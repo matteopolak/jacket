@@ -1,11 +1,11 @@
 get_display :: () -> *X11.Display {
-    if !Link.session.display {
+    if !X11.x_global_display {
         // Xlib requires this before the first display, including when Clipboard
         // later starts its independent selection-service connection/thread.
         initialized := X11.XInitThreads();
         if initialized == 0 return null;
 
-        Link.session.display = X11.XOpenDisplay(null);
+        X11.x_global_display = X11.XOpenDisplay(null);
 
         // An X server under load, such as a shared Xvfb with many clients connecting at once,
         // sometimes refuses a connection that succeeds a moment later. Only the first attempt in
@@ -17,15 +17,15 @@ get_display :: () -> *X11.Display {
         delay: s32 = CONNECT_RETRY_FIRST_MILLISECONDS;
 
         for 1..retries {
-            if Link.session.display break;
+            if X11.x_global_display break;
 
             Basic.sleep_milliseconds(delay);
             delay *= 2;
-            Link.session.display = X11.XOpenDisplay(null);
+            X11.x_global_display = X11.XOpenDisplay(null);
         }
     }
 
-    return Link.session.display;
+    return X11.x_global_display;
 }
 
 register_window :: (window: X11.Window, colormap: X11.Colormap) {
@@ -34,7 +34,7 @@ register_window :: (window: X11.Window, colormap: X11.Colormap) {
 
 release_window :: (window: X11.Window) {
     for resource, index: resources if resource.window == window {
-        if resource.colormap != 0 X11.XFreeColormap(Link.session.display, resource.colormap);
+        if resource.colormap != 0 X11.XFreeColormap(X11.x_global_display, resource.colormap);
         Basic.array_unordered_remove_by_index(*resources, index);
         break;
     }

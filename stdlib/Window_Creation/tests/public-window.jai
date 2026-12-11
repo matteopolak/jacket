@@ -26,10 +26,9 @@ main :: () {
         assert(Native.DestroyWindow(window) != 0);
     } else #if OS == .LINUX {
         Native :: #import "X11";
-        Link :: #import "internal/window/x11-link";
 
-        Native.XDestroyWindow(Link.session.display, window);
-        Native.XSync(Link.session.display, 0);
+        Native.XDestroyWindow(Native.x_global_display, window);
+        Native.XSync(Native.x_global_display, 0);
         I.update_window_events();
     }
 

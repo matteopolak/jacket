@@ -3,12 +3,12 @@
 
 #scope_module
 
-Link :: #import "internal/window/x11-link";
+X11 :: #import "X11";
 
 // The display Window_Creation opened its windows on.
 webgpu_x11_display :: () -> *void {
-    if !Link.session.display log_error("WebGPU: no X display (create the window first)");
-    return Link.session.display;
+    if !X11.x_global_display log_error("WebGPU: no X display (create the window first)");
+    return X11.x_global_display;
 }
 
 wgpu_libm :: #system_library,link_always "libm"; @native(external)

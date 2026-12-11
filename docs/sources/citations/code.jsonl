@@ -3181,6 +3181,9 @@
 {"declaration": "Windows_Utf8.wide_to_utf8", "key": "davidcolson/photon", "locator": "source/platform_windows.jai:11", "tier": "code", "date": "2026-11-19"}
 {"declaration": "Windows_Utf8.wide_to_utf8", "key": "gufnz/jai", "locator": "oldModules/File_Async/examples/count_lines_in_tree.jai:253", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Windows_Utf8.wide_to_utf8", "key": "gufnz/jaimodules-jai_parser", "locator": "examples/differential_runner.jai:514", "tier": "code", "date": "2026-12-03"}
+{"declaration": "X11.x_global_display", "key": "davidcolson/photon", "locator": "modules/Input/x11.jai:435", "tier": "code", "date": "2026-11-19"}
+{"declaration": "X11.x_global_display", "key": "jai-toolbox/engine", "locator": "windowed_program.jai:173", "tier": "code", "date": "2026-11-25"}
+{"declaration": "X11.x_global_display", "key": "pixelrifts/jai-shader-transpiler", "locator": "src/backend.jai:68", "tier": "code", "date": "2026-02-07"}
 {"declaration": "Xar.Xar", "key": "fda0/treasure", "locator": "src/modules/tr_box_layout.jai:1743", "tier": "code", "date": "2026-01-13"}
 {"declaration": "Xar.Xar", "key": "tackwin/iceescape", "locator": "src/Store.jai:53", "tier": "code", "date": "2026-11-07"}
 {"declaration": "Xar.xar_add", "key": "fda0/treasure", "locator": "src/modules/tr_box_layout.jai:670", "tier": "code", "date": "2026-01-13"}

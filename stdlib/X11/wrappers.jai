@@ -1,14 +1,21 @@
+// The connection to the X server that [init_global_display] opens and that windows, the clipboard and the GL
+// and WebGPU back ends share.
+//
+// Null until the first window is created or [init_global_display] runs.
+// Sources: [@jai-toolbox/engine, windowed_program.jai:173], [@davidcolson/photon, modules/Input/x11.jai:435], [@pixelrifts/jai-shader-transpiler, src/backend.jai:68]
+x_global_display: *Display;
+
 // Xlib requests retain the connection's existing asynchronous error handler.
 // Integer return values of queued drawing requests are not server statuses.
 // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 0:38:23], [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 1:02:39], [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 4:03:14]
 init_global_display :: () {
-    if Link.session.display return;
+    if x_global_display return;
     if XInitThreads() == 0 binding_abort();
 
     display := XOpenDisplay(null);
     if !display binding_abort();
 
-    Link.session.display = display;
+    x_global_display = display;
     Link.session.atoms.delete_window = XInternAtom(display, "WM_DELETE_WINDOW", 0);
     Link.session.atoms.protocols = XInternAtom(display, "WM_PROTOCOLS", 0);
     Link.session.atoms.demands_attention = XInternAtom(display, "_NET_WM_STATE_DEMANDS_ATTENTION", 0);
@@ -60,7 +67,7 @@ init_global_display :: () {
 // or `window` is 0.
 // Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:38:22], [@jblow-stream-2025-03-19-macrodata-refinement, 0:49:52], [@jblow-stream-2023-01-31-compilermans, 3:08:55]
 enable_drag_and_drop :: (window: Window, typelist: [] string) {
-    display := Link.session.display;
+    display := x_global_display;
     if !display || window == 0 || typelist.count > 0x7fff_ffff binding_abort();
 
     atoms: [..] Atom;
@@ -109,7 +116,7 @@ enable_drag_and_drop :: (window: Window, typelist: [] string) {
 // Frees the clipboard contents this process owns. Aborts when [init_global_display] has not run.
 // Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 3:45:37]
 x_release_clipboard_data :: () {
-    display := Link.session.display;
+    display := x_global_display;
     if !display binding_abort();
 
     XLockDisplay(display);
