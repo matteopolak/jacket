@@ -219,6 +219,10 @@ catalog! {
             "a backtick form in a macro that has a replacement: `` `return ``, `` `defer ``, `` `push_context,defer_pop `` or `` `name ``",
             explain = "A backtick in front of `return`, `defer`, `push_context,defer_pop` or a name reaches into the procedure that called the macro. Each has a spelling that says so in words: `return,invoker`, `defer,scope(caller)`, `push_context,defer_pop(caller)` and `caller.name`, where `caller` is a parameter `caller := #scope_caller` of the macro. The backtick forms still compile and mean the same. A backtick that declares a name in the caller (`` `it := x ``) has no replacement and does not warn. `jacket migrate` rewrites the forms that have one.",
             example = "leave :: (ok: bool) #expand {\n    if !ok `return;\n}\nmain :: () { leave(true); }";
+        PrefixDereference = "prefix-dereference", Warning,
+            "`<<p`, a dereference written before the pointer",
+            explain = "`<<p` reads the value `p` points to. The current spelling is `p.*`, after the pointer, and it chains with the other postfix operators (`p.*.x`, `f().*`). The prefix form still compiles and means the same.",
+            example = "main :: () {\n    x := 3;\n    p := *x;\n    y := <<p;\n}";
     }
 
     "checks" => {

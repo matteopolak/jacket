@@ -344,11 +344,11 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Note a backtick form that has a replacement. Only files the program supplies are noted:
-    /// the standard library's are parsed for a target and are not warned about.
-    fn note_deprecated_backtick(&mut self, span: Span) {
+    /// Note a form that has a replacement. Only files the program supplies are noted: the
+    /// standard library's are parsed for a target and are not warned about.
+    fn note_deprecated(&mut self, code: Code, span: Span) {
         if self.platform.is_none() {
-            self.note_lenient(crate::diagnostics::Code::DeprecatedBacktick, span);
+            self.note_lenient(code, span);
         }
     }
 

@@ -168,7 +168,7 @@ impl Parser<'_> {
                 if replaced {
                     let span = self.span().to(self.token_at(1).span);
 
-                    self.note_deprecated_backtick(span);
+                    self.note_deprecated(Code::DeprecatedBacktick, span);
                 }
 
                 self.bump();

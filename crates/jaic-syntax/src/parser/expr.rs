@@ -146,6 +146,7 @@ impl Parser<'_> {
 
     fn parse_unary_inner(&mut self) -> PResult<Expr> {
         let start = self.span();
+        let shl = matches!(self.tok(), Tok::Punct(P::Shl));
         let op = match self.tok() {
             Tok::Punct(P::Minus) => UnOp::Neg,
             Tok::Punct(P::Plus) => UnOp::Plus,
@@ -172,6 +173,10 @@ impl Parser<'_> {
         self.bump();
         let operand = self.parse_unary()?;
         let span = start.to(operand.span);
+
+        if shl {
+            self.note_deprecated(crate::diagnostics::Code::PrefixDereference, span);
+        }
 
         // `*Block.[a, b]` is an array literal of `*Block`; `*(Block.[a, b])` takes the address of
         // an array literal.
@@ -224,7 +229,7 @@ impl Parser<'_> {
         let inner = self.parse_primary()?;
         let span = start.to(inner.span);
 
-        self.note_deprecated_backtick(span);
+        self.note_deprecated(crate::diagnostics::Code::DeprecatedBacktick, span);
 
         let expr = mk(ExprKind::Backtick(Box::new(inner)), span);
 

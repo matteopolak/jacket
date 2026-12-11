@@ -892,6 +892,61 @@ fn backtick_declarations_and_imported_modules_do_not_warn() {
     assert!(found.is_empty(), "{found:?}");
 }
 
+/// Each `prefix-dereference` warning of a compile that must succeed: its message and the
+/// replacement it suggests.
+fn prefix_dereference_warnings(main: &str, modules: &[(&str, &str)]) -> Vec<(String, String)> {
+    let (result, compiler) = compile(main, modules);
+
+    result.expect("a warning does not stop the compile");
+    let mut found: Vec<(String, String)> = compiler
+        .diag
+        .warnings
+        .iter()
+        .filter(|w| w.code == Code::PrefixDereference)
+        .map(|w| {
+            let titles: Vec<&str> = w.suggestions().iter().map(|s| s.title.as_str()).collect();
+
+            (w.message.clone(), titles.join("; "))
+        })
+        .collect();
+
+    found.sort();
+    found
+}
+
+#[test]
+fn a_prefix_dereference_warns_in_the_program_and_names_the_postfix_form() {
+    let found = prefix_dereference_warnings(
+        "#import \"older\";
+        S :: struct { n: *int; }
+        main :: () {
+            x := 3;
+            p := *x;
+            s := S.{p};
+            a := <<p;
+            <<s.n = 4;
+            b := <<cast(*int) p;
+            c := older_read(p) + 1 << 2;
+        }",
+        &[("older", "older_read :: (p: *int) -> int { return <<p; }")],
+    );
+
+    assert_eq!(
+        found,
+        [
+            (
+                "`<<cast(*int) p` is deprecated".to_string(),
+                "write `(cast(*int) p).*`".to_string()
+            ),
+            ("`<<p` is deprecated".to_string(), "write `p.*`".to_string()),
+            (
+                "`<<s.n` is deprecated".to_string(),
+                "write `s.n.*`".to_string()
+            ),
+        ]
+    );
+}
+
 #[test]
 fn a_repeated_add_context_member_is_reported_at_the_later_declaration() {
     let first = "#add_context shared: int;";

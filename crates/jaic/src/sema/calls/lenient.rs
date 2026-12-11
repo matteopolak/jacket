@@ -265,6 +265,21 @@ impl Compiler {
                     ),
                     None,
                 ),
+                Code::PrefixDereference => {
+                    let pointer = text.trim_start_matches('<').trim_start();
+                    let postfix = if is_postfix_chain(pointer) {
+                        format!("{pointer}.*")
+                    } else {
+                        format!("({pointer}).*")
+                    };
+
+                    (
+                        format!("`{text}` is deprecated"),
+                        "reads the value the pointer points to",
+                        Some(format!("write `{postfix}`")),
+                        Some((postfix, Applicability::MachineApplicable)),
+                    )
+                }
                 Code::DeprecatedBacktick => {
                     let (message, help, fix) = deprecated_backtick(&text);
 
@@ -302,7 +317,10 @@ impl Compiler {
             }
 
             // A module the program imports may keep the older form; its author migrates it.
-            if matches!(found.kind, Code::DeprecatedBacktick | Code::ForeignLibrary) {
+            if matches!(
+                found.kind,
+                Code::DeprecatedBacktick | Code::ForeignLibrary | Code::PrefixDereference
+            ) {
                 if Some(module) == self.ns.main_module {
                     self.warn(d);
                 }
@@ -625,6 +643,25 @@ impl Compiler {
 
 /// The message, help and fix for a deprecated backtick form, from the source `text` of the
 /// backtick and the word after it. Only `` `return `` has a fix that needs no other edit.
+/// Whether `text` is a name with only postfix operators after it (`s.n`, `f(a, b)`, `xs[i]`),
+/// which `.*` can follow without parentheses.
+fn is_postfix_chain(text: &str) -> bool {
+    let mut depth = 0usize;
+
+    text.chars().all(|c| match c {
+        '(' | '[' => {
+            depth += 1;
+            true
+        }
+        ')' | ']' => {
+            depth = depth.saturating_sub(1);
+            true
+        }
+        _ if depth > 0 => true,
+        c => c.is_alphanumeric() || c == '_' || c == '.',
+    }) && text.starts_with(|c: char| c.is_alphabetic() || c == '_' || c == '(')
+}
+
 fn deprecated_backtick(text: &str) -> (String, String, Option<(String, Applicability)>) {
     let word = text.trim_start_matches('`').trim_start();
     let migrate = "`jacket migrate` rewrites it";
