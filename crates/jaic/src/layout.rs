@@ -182,11 +182,12 @@ impl DataLayout {
         crate::target::Target::new(os, cpu).data_layout()
     }
 
-    /// Whether pointers are narrower than the compiler's own, so the target's addresses are
-    /// offsets into the interpreter's window and its compile-time code cannot call the
-    /// compiler's C functions.
+    /// Whether pointers are narrower than 8 bytes, so the target's addresses are offsets into
+    /// the interpreter's window and its compile-time code cannot call the compiler's C
+    /// functions. A compiler with 4-byte pointers of its own is no different: procedure values
+    /// are tags that do not fit in 4 bytes of host address space.
     pub const fn is_narrow(&self) -> bool {
-        (self.pointer_size as usize) < std::mem::size_of::<usize>()
+        self.pointer_size < 8
     }
 
     /// Whether the program's memory cannot be the compiler's own: its pointers are narrower, or
@@ -442,6 +443,20 @@ mod tests {
                 time_long: 4,
             },
         }
+    }
+
+    /// A 4-byte-pointer program is narrow whatever the compiler's own pointer size is: its
+    /// procedure values do not fit the host's addresses, so it runs in the interpreter's window
+    /// on its emulated C library, as on a 64-bit compiler.
+    #[test]
+    fn four_byte_pointers_are_narrow_on_every_host() {
+        let little_32 = DataLayout {
+            endian: Endian::Little,
+            ..big_32()
+        };
+
+        assert!(little_32.is_narrow() && little_32.is_foreign_memory());
+        assert!(!DataLayout::lp64_little().is_narrow());
     }
 
     #[test]
