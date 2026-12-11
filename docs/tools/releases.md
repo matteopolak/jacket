@@ -58,6 +58,8 @@ A packaged binary finds its stdlib through `jaic::default_stdlib_dir`: `JAIC_STD
 
 ### PGO and BOLT
 
+The Linux archives are built on the `ubuntu-22.04` and `ubuntu-22.04-arm` runners, so they need glibc 2.35 (Ubuntu 22.04, Debian 12) or newer. A symbol the C library gained later would still name its version even when bound weakly (Rust's standard library binds glibc 2.39's `pidfd_spawnp` that way), and an older loader then warns at every start. The smoke test fails when any executable or library in the archive needs a newer glibc version (`tools/ci/check_glibc_floor.py`).
+
 Our Rust code is built with profile-guided optimisation (`tools/dev/build_pgo.py`): an instrumented build, a training run (corpus sweeps, short `benchmarks/*.jai` programs, a `jaifmt` build, `jailint` over a stdlib subset, a scripted `jailsp` session), a merge, and an optimised rebuild. Only our code is profiled. On Linux x86-64, BOLT then reorders code (`--bolt`). Linux arm64, macOS arm64 and Windows x64 get PGO only. Windows arm64 gets a plain build because the profile runtime crashes there (`pgo_works()`), and macOS Intel gets one (`--no-pgo`, `pgo: false` in the matrix) because training on its slow runner exceeds the job timeout.
 
 - Profiles must be merged by the `llvm-profdata` of rustc's LLVM (rustup `llvm-tools`), not the LLVM `jaic` links.
