@@ -381,7 +381,7 @@ fn a_rejected_construct_in_the_program_file_is_an_error_with_a_fix() {
     let output = jaic_on(
         &dir,
         "main.jai",
-        "S :: struct { a: u16; #place a; b: float64; }\nmain :: () { s: S; s.b = 1; }\n",
+        "D :: enum { E; N; }\nmain :: () { y: D.loose; y = 3; }\n",
         "-check",
         &[],
     );
@@ -390,8 +390,8 @@ fn a_rejected_construct_in_the_program_file_is_an_error_with_a_fix() {
     assert_in_order(
         &stderr(&output),
         &[
-            "error[place-directive]: `#place` is a deprecated directive",
-            "help: write `#overlay(member)`",
+            "error[loose-enum]: `loose` is not a member of `D`",
+            "help: write the integer type, `s64`, and cast to `D` where the enum is needed",
         ],
     );
 }
