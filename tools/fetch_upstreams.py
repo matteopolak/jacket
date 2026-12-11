@@ -1076,6 +1076,17 @@ def remote_head(repo: str) -> str:
     return out.split()[0]
 
 
+def pin_revision(repo: str, pinned: dict | None, update: bool) -> str | None:
+    """The commit to pin `repo` at: its manifest pin, or with `update` the default branch's head.
+    A dependency held at a consumer's submodule commit goes to that commit on update.
+    `None`: a new repository with no fixed commit, which takes the cache's head."""
+    if update:
+        return SUBMODULE_REVISIONS.get(repo) or remote_head(repo)
+    if pinned:
+        return pinned["revision"]
+    return SUBMODULE_REVISIONS.get(repo)
+
+
 def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool = False) -> dict:
     key = repo.replace("/", "--")
     cache = cache_dir(repo)
@@ -1083,12 +1094,7 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool =
     if not cache.exists():
         clone_bare(repo, cache)
     # Existing manifest pins win even on a machine with no cache, unless `update` moves them.
-    if update and repo not in SUBMODULE_REVISIONS:
-        revision = remote_head(repo)
-    elif pinned:
-        revision = pinned["revision"]
-    else:
-        revision = SUBMODULE_REVISIONS.get(repo) or git(cache, "rev-parse", "HEAD")
+    revision = pin_revision(repo, pinned, update) or git(cache, "rev-parse", "HEAD")
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError(f"invalid revision: {revision}")
     if subprocess.run(
