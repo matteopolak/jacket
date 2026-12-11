@@ -1,5 +1,5 @@
-// Allocates `size` bytes with the context allocator and returns a pointer to them. The bytes are not cleared. Give them
-// back with `free`. Prefer `New` or `NewArray` when you know the type.
+// Allocates `size` bytes with `allocator`, the context allocator by default, and returns a pointer to them. The bytes
+// are not cleared. Give them back with `free`. Prefer `New` or `NewArray` when you know the type.
 //
 // ```jai
 // memory := cast(*u8) alloc(16);
@@ -8,9 +8,9 @@
 // assert(memory[0] == 7);
 // ```
 // Sources: [@jblow-2020-12-06-q-programming-language-users, 0:30:02], [@steven-mccauley-2026-11-23-learning-jai-programming-episode-6, 0:25:38], [@jblow-clips-2026-09-10-jonathan-blow-solving-dependency-hell-memory, 0:13:03]
-alloc :: (size: s64) -> *void {
+alloc :: (size: s64, allocator := context.allocator) -> *void {
     assert(size >= 0);
-    return allocator_call(context.allocator, .ALLOCATE, size, 0, null);
+    return allocator_call(allocator, .ALLOCATE, size, 0, null);
 }
 
 // What the allocator `b` can do (its `Allocator_Caps`) and its name.
@@ -63,7 +63,7 @@ free :: inline (s: string) {
     free(s.data);
 }
 
-// A string of `count` bytes in newly allocated memory, with the context allocator. The bytes are not
+// A string of `count` bytes in newly allocated memory, with `allocator`, the context allocator by default. The bytes are not
 // cleared, so write all of them before reading. Free it with `free`. With a `count` of 0 the string is
 // empty and may have no data.
 //
@@ -74,8 +74,8 @@ free :: inline (s: string) {
 // assert(s == "abc");
 // ```
 // Sources: [@tsoding/markut, jai/modules/jaison/module.jai:179], [@nulldonut/tm, modules/id/module.jai:62], [@jai-toolbox/assets, module.jai:149]
-alloc_string :: (count: int) -> string {
-    memory := alloc(count);
+alloc_string :: (count: int, allocator := context.allocator) -> string {
+    memory := alloc(count, allocator);
     assert(memory != null || count == 0);
     return .{ count, cast(*u8) memory };
 }
@@ -206,7 +206,7 @@ New :: ($T: Type, $initialize := true, $initialized := true @deprecated) -> *T {
     return memory;
 }
 
-// Allocates `count` elements of `T` with `context.allocator`. They start as the default for `T`.
+// Allocates `count` elements of `T` with `allocator`, the context allocator by default. They start as the default for `T`.
 //
 // The second result is the pointer the allocator gave out. Free that one, not `result.data`, which may have been moved
 // forward to meet `alignment`.
@@ -220,9 +220,10 @@ New :: ($T: Type, $initialize := true, $initialized := true @deprecated) -> *T {
 //
 // - alignment: in bytes, a power of two. The type's own alignment when negative.
 // - initialize: set to `false` to leave the elements as the allocator returned them.
+// - allocator: where the elements come from. Free the base with that allocator.
 // - initialized: deprecated, use `initialize`. It is the last parameter, so positional calls never reach it.
 // Sources: [@jblow-stream-2021-03-29-compiler-thread-stuff, 2:34:05], [@mimhufford/adventofcode, 2015/06.jai:4], [@rluba/jai-postgres, module.jai:75]
-NewArray :: (count: s64, $T: Type, $initialize := true, alignment: s32 = -1, $initialized := true @deprecated) -> (result: [] T, unaligned_base: *void) {
+NewArray :: (count: s64, $T: Type, $initialize := true, alignment: s32 = -1, allocator := context.allocator, $initialized := true @deprecated) -> (result: [] T, unaligned_base: *void) {
     assert(count >= 0);
     desired := cast(s64) alignment;
     if desired < 0 desired = align_of(T);
@@ -231,7 +232,7 @@ NewArray :: (count: s64, $T: Type, $initialize := true, alignment: s32 = -1, $in
     if count == 0 return .{}, null;
 
     #if size_of(T) > 0 assert(count <= (0x7fffffffffffffff - desired) / size_of(T));
-    base := alloc(count * size_of(T) + desired - 1);
+    base := alloc(count * size_of(T) + desired - 1, allocator);
 
     assert(base != null);
     data := cast(*T) align_forward(cast(s64) base, desired);
