@@ -191,11 +191,6 @@ impl Compiler {
         let results = results?;
 
         for (name, value, ty) in results {
-            // A type variable left `void` stays unbound.
-            if matches!(value, Value::Type(TypeId::VOID)) {
-                continue;
-            }
-
             bindings.retain(|(n, ..)| *n != name);
             bindings.push((name, value, ty));
         }
