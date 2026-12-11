@@ -108,8 +108,8 @@ main :: () { a:u8=3; b:u16=4; twice(a); twice(b); }
 
     assert_eq!(result.0, ["u16", "u8"]);
     assert_eq!(
-        result.1, 1,
-        "the uninstantiated source template remains syntax"
+        result.1, 0,
+        "only the instances' bodies are reported, not the polymorphic procedure's own"
     );
 }
 
