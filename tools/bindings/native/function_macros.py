@@ -1,39 +1,15 @@
-"""Procedures for the function-like macros of C headers, written from the macro's own body.
+"""Declarations for the C header constructs that Bindings_Generator does not bind, written from the header's own text.
 
-Bindings_Generator binds object-like macros as constants; a macro with parameters has no symbol and no type, so
-`MACROS` below gives each one the types of its parameters and result and the body is translated from the header.
+Bindings_Generator binds function-like macros itself (`function_macros` in `generate.jai`). This file writes the
+`static inline` functions of the `Metal` headers, the object-like macros that are another name for a C type, and the
+compound-literal macros of `Raylib`:
 
-    declarations(MACROS['freetype'], read_header)   # the text to append to the module's generated declarations
+    declarations('Metal', read_header, list_headers)   # the text to append to the module's generated declarations
 
 Docs: docs/tools/native-bindings.md.
 """
 
 import re
-
-# Module name -> (pin of the headers, macros). A macro is (name, header, [(parameter, type)], result type): the header
-# is relative to its pin's folder and the types are Jai types. The result of a macro that is a statement list is None.
-MACROS = {
-    'freetype': ('freetype', [
-        ('FT_HAS_KERNING', 'include/freetype/freetype.h', [('face', 'FT_Face')], 'bool'),
-        ('FT_HAS_COLOR', 'include/freetype/freetype.h', [('face', 'FT_Face')], 'bool'),
-    ]),
-    'SDL': ('sdl2-runtime-headers', [
-        ('SDL_BUTTON', 'include/SDL2/SDL_mouse.h', [('x', 's32')], 'u32'),
-        ('SDL_VERSION', 'include/SDL2/SDL_version.h', [('x', '*SDL_version')], None),
-        ('SDL_LoadBMP', 'include/SDL2/SDL_surface.h', [('file', '*u8')], '*SDL_Surface'),
-    ]),
-    'X11': ('x11', [
-        ('ScreenOfDisplay', 'include/X11/Xlib.h', [('dpy', '*Display'), ('scr', 's32')], '*Screen'),
-        ('DefaultScreen', 'include/X11/Xlib.h', [('dpy', '*Display')], 's32'),
-        ('DefaultScreenOfDisplay', 'include/X11/Xlib.h', [('dpy', '*Display')], '*Screen'),
-        ('DefaultRootWindow', 'include/X11/Xlib.h', [('dpy', '*Display')], 'Window'),
-        ('DefaultGC', 'include/X11/Xlib.h', [('dpy', '*Display'), ('scr', 's32')], 'GC'),
-        ('DefaultVisual', 'include/X11/Xlib.h', [('dpy', '*Display'), ('scr', 's32')], '*Visual'),
-        ('BlackPixel', 'include/X11/Xlib.h', [('dpy', '*Display'), ('scr', 's32')], 'u64'),
-        ('WhitePixel', 'include/X11/Xlib.h', [('dpy', '*Display'), ('scr', 's32')], 'u64'),
-        ('XDestroyImage', 'include/X11/Xutil.h', [('ximage', '*XImage')], 's32'),
-    ]),
-}
 
 # Modules whose headers define `static inline` functions, as {module: (pin, folder of the headers, the specifier the
 # headers write them with)}: each one is written as an `inline` procedure, its types and body read from the header.
@@ -41,9 +17,10 @@ STATIC_INLINE = {
     'Metal': ('sdk', 'System/Library/Frameworks/Metal.framework/Headers', 'MTL_INLINE'),
 }
 
-# Object-like macros that are another name for a C type, as {module: [(name, header)]}: written `name :: <that type>;`.
+# Object-like macros that are another name for a C type, as {module: (pin, [(name, header)])}: written
+# `name :: <that type>;`.
 TYPE_ALIASES = {
-    'X11': [('Bool', 'include/X11/Xlib.h'), ('Status', 'include/X11/Xlib.h')],
+    'X11': ('x11', [('Bool', 'include/X11/Xlib.h'), ('Status', 'include/X11/Xlib.h')]),
 }
 
 # Object-like macros that are a compound literal, `#define RED CLITERAL(Color){ 230, 41, 55, 255 }`, as
@@ -227,67 +204,6 @@ def jai(node, nested=False):
     return f'({text})' if nested else text
 
 
-def macro_text(header, name):
-    """(parameters, body) of the function-like macro `name` in the text of a header."""
-    found = re.search(r'^[ \t]*#[ \t]*define[ \t]+' + re.escape(name) + r'\(([^)]*)\)((?:\\\n|[^\n])*)', header, re.M)
-    if not found:
-        raise ValueError(f'no function-like macro {name} in the header')
-    body = found.group(2).replace('\\\n', ' ')
-    body = re.sub(r'/\*.*?\*/', ' ', body, flags=re.S)
-    return [p.strip() for p in found.group(1).split(',') if p.strip()], body.strip()
-
-
-def procedure(header, name, parameters, result):
-    """The procedure for the macro `name`: its parameters are the table's, renamed from the header's."""
-    c_parameters, body = macro_text(header, name)
-    if len(c_parameters) != len(parameters):
-        raise ValueError(f'{name} takes {len(c_parameters)} parameters in the header, the table gives {len(parameters)}')
-    renames = {c: jai_name for c, (jai_name, _) in zip(c_parameters, parameters)}
-    signature = ', '.join(f'{jai_name}: {kind}' for jai_name, kind in parameters)
-    if body.startswith('{'):
-        statements = [s.strip() for s in body.strip('{} \t').split(';') if s.strip()]
-        lines = []
-        for statement in statements:
-            parser = Parser(statement, set(c_parameters))
-            target = parser.expression()
-            if parser.take()[1] != '=':
-                raise ValueError(f'{name}: a statement of the body is not an assignment')
-            value = parser.expression()
-            lines.append(f'    {jai(rename(target, renames))} = {jai(rename(value, renames))};')
-        text = f'{name} :: inline ({signature}) {{\n' + '\n'.join(lines) + '\n}\n'
-    else:
-        parser = Parser(body, set(c_parameters))
-        tree = rename(parser.expression(), renames)
-        if not parser.done():
-            raise ValueError(f'{name}: the body is more than one expression')
-        value = jai(tree)
-        if result and result[0] in 'us' and result[1:].isdigit() and tree[0] == 'bin':
-            value = f'cast({result}) ({value})'
-        text = f'{name} :: inline ({signature}) -> {result} {{\n    return {value};\n}}\n'
-    return f'// The C macro `{name}({", ".join(c_parameters)})`, as a procedure.\n' + text
-
-
-def rename(node, names):
-    """`node` with the macro's parameter names replaced by the table's."""
-    if node[0] == 'id':
-        return ('id', names.get(node[1], node[1]))
-    if node[0] in ('num', 'str'):
-        return node
-    if node[0] == 'init':
-        return ('init', [rename(item, names) for item in node[1]])
-    if node[0] == 'call':
-        return ('call', rename(node[1], names), [rename(arg, names) for arg in node[2]])
-    if node[0] == 'bin':
-        return ('bin', node[1], rename(node[2], names), rename(node[3], names))
-    if node[0] == 'un':
-        return ('un', node[1], rename(node[2], names))
-    if node[0] == 'cast':
-        return ('cast', node[1], rename(node[2], names))
-    if node[0] == 'member':
-        return ('member', rename(node[1], names), node[2])
-    return ('index', rename(node[1], names), rename(node[2], names))
-
-
 def alias(header, name):
     """`name :: <type>;` for `#define name <C type>`."""
     found = re.search(r'^[ \t]*#[ \t]*define[ \t]+' + re.escape(name) + r'[ \t]+([A-Za-z_][\w ]*?)[ \t]*$', header, re.M)
@@ -378,16 +294,14 @@ def record_constants(text):
 
 def declarations(module, read, headers=lambda pin, folder: []):
     """The text to append to the module's declarations: `read(pin, header)` is the text of a header of a pin."""
-    pin, macros = MACROS.get(module, (None, []))
     parts = []
     if module in RECORD_CONSTANTS:
         record_pin, record_headers = RECORD_CONSTANTS[module]
         for header in record_headers:
             parts += record_constants(read(record_pin, header))
-    for name, header in TYPE_ALIASES.get(module, []):
-        parts.append(alias(read(pin or module.lower(), header), name))
-    for name, header, parameters, result in macros:
-        parts.append(procedure(read(pin, header), name, parameters, result))
+    alias_pin, aliases = TYPE_ALIASES.get(module, (None, []))
+    for name, header in aliases:
+        parts.append(alias(read(alias_pin, header), name))
     if module in STATIC_INLINE:
         inline_pin, folder, specifier = STATIC_INLINE[module]
         for header in headers(inline_pin, folder):

@@ -95,6 +95,12 @@ Module :: struct {
     typedef_overrides: [][2] string;
     // The system types that the bound declarations name are bound too, from whichever header declares them.
     bind_referenced_types: bool;
+    // Function-like macros are inline procedures when their bodies give their types (`bind_function_like_macros`).
+    // `function_macro_types` gives the types of a macro whose body does not, and `function_macro_parameter_types`
+    // writes a type in place of one the body gives, as {inferred, written}.
+    function_macros: bool;
+    function_macro_types: [] B.Function_Like_Macro_Types;
+    function_macro_parameter_types: [][2] string;
     // A file of `function identifier library` lines: the library each listed function is in, with the identifier it is
     // declared as. `generate.py` writes it from the import definitions of the MinGW-w64 C runtime.
     libraries_file: string;
@@ -208,6 +214,12 @@ MODULES :: Module.[
         headers = .["freetype/include/freetype/freetype.h", "freetype/include/freetype/tttables.h"],
         includes = .["freetype/include"],
         library = "libfreetype",
+        // The face is the one parameter of the `FT_HAS_*` macros, which only read a member of it.
+        function_macros = true,
+        function_macro_types = .[
+            .{ name = "FT_HAS_KERNING", parameters = .["FT_Face"], result = "bool" },
+            .{ name = "FT_HAS_COLOR", parameters = .["FT_Face"], result = "bool" },
+        ],
         preamble = "#import \"Math\";\nptrdiff_t :: s64;\nlibfreetype :: #library,system \"freetype\";",
     },
     .{
@@ -301,6 +313,12 @@ MODULES :: Module.[
         headers = .["SDL.h"],
         // Their members depend on the windowing system: `SDL_syswm` declares them for each.
         omit = .["SDL_SysWMinfo", "SDL_SysWMmsg"],
+        // A button number shifted into its mask, and the record that `SDL_VERSION` fills.
+        function_macros = true,
+        function_macro_types = .[
+            .{ name = "SDL_BUTTON", parameters = .["s32"], result = "u32" },
+            .{ name = "SDL_VERSION", parameters = .["*SDL_version"] },
+        ],
         library = "SDL2",
         preamble = "#if OS == .WINDOWS {\n    FILE :: struct {}\n} else {\n    #import \"POSIX\";\n}\nSDL2 :: #library,system \"SDL2\";",
     },
@@ -327,6 +345,14 @@ MODULES :: Module.[
         system_includes = .["x11/include", "xorgproto/include", "libglvnd/include", "opengl_registry/api", "egl_registry/api"],
         library = "libX11",
         prefix_libraries = .[.["glX", "glx"]],
+        // The display macros take the `*Display` a program holds and cast it to `_XPrivDisplay`; a screen number is
+        // only an index, and an image only calls through its own function pointer.
+        function_macros = true,
+        function_macro_parameter_types = .[.["_XPrivDisplay", "*Display"]],
+        function_macro_types = .[
+            .{ name = "ScreenOfDisplay", parameters = .["", "s32"] },
+            .{ name = "XDestroyImage", parameters = .["*XImage"] },
+        ],
         preamble = "#import \"POSIX\";\nwchar_t :: s32;\nlibX11 :: #library,system \"X11\";\nglx :: #library,system \"GLX\";",
     },
     .{
@@ -648,6 +674,12 @@ main :: () {
     for module.system_types array_add(*options.system_types_to_include, it);
 
     if module.bind_referenced_types options.bind_referenced_system_types = true;
+
+    if module.function_macros {
+        options.bind_function_like_macros = true;
+        for module.function_macro_types array_add(*options.function_like_macro_types, it);
+        for module.function_macro_parameter_types array_add(*options.function_like_macro_parameter_types, it);
+    }
 
     if module.c_enums {
         options.c_enum_emulation = true;
