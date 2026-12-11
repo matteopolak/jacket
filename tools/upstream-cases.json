@@ -1450,7 +1450,7 @@
   {"id": "star-jason-tests", "path": "rluba--jason/tests.jai", "mode": "check", "review": "pending"},
   {"id": "star-tokimeki-app-build", "path": "gothamor--tokimeki-memorial-english-patch/app/build.jai", "mode": "check", "review": "pending", "disabled": "needs-build-script: build.jai bakes fonts and shaders into app/.build/gen inside the pinned tree, which the sandbox does not let it write"},
   {"id": "star-tokimeki-app-cli", "path": "gothamor--tokimeki-memorial-english-patch/app/src/cli.jai", "mode": "check", "review": "pending"},
-  {"id": "star-tokimeki-app-gui", "path": "gothamor--tokimeki-memorial-english-patch/app/src/gui.jai", "mode": "check", "review": "pending"},
+  {"id": "star-tokimeki-app-gui", "path": "gothamor--tokimeki-memorial-english-patch/app/src/gui.jai", "mode": "check", "review": "pending", "disabled": "needs-build-script: render/text.jai reads app/.build/gen/fonts.tkfa, which build.jai bakes inside the pinned tree."},
   {"id": "star-tokimeki-save-test", "path": "gothamor--tokimeki-memorial-english-patch/app/tests/save_test.jai", "mode": "check", "review": "pending"},
   {"id": "star-tokimeki-update-test", "path": "gothamor--tokimeki-memorial-english-patch/app/tests/update_test.jai", "mode": "check", "review": "pending"},
   {"id": "star-tokimeki-crt-test", "path": "gothamor--tokimeki-memorial-english-patch/app/tests/crt_test.jai", "mode": "check", "review": "pending"},
@@ -1459,7 +1459,7 @@
   {"id": "star-tokimeki-settings-test", "path": "gothamor--tokimeki-memorial-english-patch/app/tests/settings_test.jai", "mode": "check", "review": "pending"},
   {"id": "star-tokimeki-native-build", "path": "gothamor--tokimeki-memorial-english-patch/native/build.jai", "mode": "check", "review": "pending"},
   {"id": "star-tokimeki-native-tkn", "path": "gothamor--tokimeki-memorial-english-patch/native/src/tkn.jai", "mode": "check", "review": "pending"},
-  {"id": "star-tokimeki-window-test", "path": "gothamor--tokimeki-memorial-english-patch/native/tests/window_test.jai", "mode": "check", "review": "pending"},
-  {"id": "star-tokimeki-alsa-test", "path": "gothamor--tokimeki-memorial-english-patch/native/tests/alsa_test.jai", "mode": "check", "review": "pending"},
+  {"id": "star-tokimeki-window-test", "path": "gothamor--tokimeki-memorial-english-patch/native/tests/window_test.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: Linux-only test; present_count is defined by the Linux presenter, so the file does not compile on other systems."},
+  {"id": "star-tokimeki-alsa-test", "path": "gothamor--tokimeki-memorial-english-patch/native/tests/alsa_test.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: Linux-only test; alsa_play_wav is defined by the Linux ALSA player, so the file does not compile on other systems."},
   {"id": "star-tokimeki-recomp-test", "path": "gothamor--tokimeki-memorial-english-patch/native/tests/recomp_test.jai", "mode": "check", "review": "pending"}
 ]
