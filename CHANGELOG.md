@@ -20,6 +20,7 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
 - A note ends at `)`, `]`, `}`, `,` or `;`, so `@deprecated)` parses, and `@note(a b)` is one note.
 - `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests, not only the first one named.
+- A `TYPECHECKED` body's subexpressions no longer include the notes of a procedure it calls from another module, so the first caller of `assert` counts as many as the next and Iprof's `-min_size` picks the same procedures in every workspace.
 - `SDL` declares its C enums as types, so `.RESIZABLE`, `.ACCELERATED` and `SDL_WindowFlags.SDL_WINDOW_RESIZABLE` work and the C names stay integer constants.
 - `POSIX` declares `clockid_t` as an enum on Linux, Android and macOS, so `clockid_t.MONOTONIC` and `clockid_t.CLOCK_MONOTONIC` both work.
 - Generated bindings type integer parameters with the named values the header defines for them ([native bindings](docs/tools/native-bindings.md)).

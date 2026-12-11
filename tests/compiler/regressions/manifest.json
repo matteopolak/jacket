@@ -641,6 +641,10 @@
     "interpreter_only": true
   },
   {
+    "name": "compiler-typechecked-callee-notes",
+    "interpreter_only": true
+  },
+  {
     "name": "compiler-typechecked-contents-read",
     "interpreter_only": true
   },
