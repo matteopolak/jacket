@@ -717,13 +717,11 @@
   },
   {
     "name": "long-double-shortest-print",
-    "unsupported_modes": [
-      "wasm-interp",
-      "wasm-native"
-    ],
-    "required_capabilities": [
-      "x87 long double"
-    ]
+    "required_cpu": "x64"
+  },
+  {
+    "name": "long-double-to-float16",
+    "required_cpu": "x64"
   },
   {
     "name": "module-code-parameter-context-import",
