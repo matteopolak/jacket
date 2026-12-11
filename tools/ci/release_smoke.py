@@ -258,6 +258,42 @@ def backend(bin_dir: Path) -> None:
         print("backend: opened by a build only: ok")
 
 
+def tpde_missing(stderr: str) -> bool:
+    """Whether `jaic` says it has no TPDE: a build without the feature, or a release that has no
+    `-backend tpde` at all."""
+    return "built without TPDE" in stderr or "not `tpde`" in stderr
+
+
+def tpde(bin_dir: Path, require: bool = False) -> None:
+    """The archive's `jaic` compiles and runs hello with `-backend tpde` (docs/native/tpde-backend.md).
+
+    TPDE writes ELF for x86-64 and arm64 Linux, so other hosts skip. Releases made before TPDE
+    shipped in the archives skip too, unless `require` (the release's own build must have it).
+    """
+    if not platform_name().startswith("linux"):
+        print("tpde: ELF targets only: skipped")
+        return
+    jaic = bin_dir / exe("jaic")
+    with tempfile.TemporaryDirectory(prefix="tpde-") as work:
+        work = Path(work)
+        (work / "hello.jai").write_text(
+            '#import "Basic";\nmain :: () { print("Hello from TPDE!\\n"); }\n'
+        )
+        result = run(
+            [jaic, "hello.jai", "-backend", "tpde", "-exe", "hello", "-verbose"], cwd=work
+        )
+        if result.returncode and not require and tpde_missing(result.stderr):
+            print("tpde: this release has no TPDE: skipped")
+            return
+        need(result, "a -backend tpde build")
+        if "Backend" not in result.stderr or "tpde" not in result.stderr:
+            raise SystemExit(f"the build must say TPDE wrote it:\n{result.stderr}")
+        out = need(run([work / exe("hello")], cwd=work), "the TPDE-built program")
+        if "Hello from TPDE!" not in out:
+            raise SystemExit(f"the TPDE-built program printed {out!r}")
+        print("tpde: hello built and run with -backend tpde: ok")
+
+
 C_HEADER = "int add(int a, int b);\n"
 C_SOURCE = '#include "add.h"\n#if defined(_WIN32)\n__declspec(dllexport)\n#endif\nint add(int a, int b) { return a + b; }\n'
 # Issue 26's program: a C++ class, no language option.
@@ -482,9 +518,13 @@ def main() -> int:
         p = sub.add_parser(name)
         p.add_argument("--tag", required=True)
         p.add_argument("--dest", type=Path, required=True)
-    for name in ("project", "bindings", "backend"):
+    for name in ("project", "bindings", "backend", "tpde"):
         p = sub.add_parser(name)
         p.add_argument("--bin", type=Path, required=True)
+        if name == "tpde":
+            p.add_argument(
+                "--require", action="store_true", help="fail, not skip, when jaic has no TPDE"
+            )
     p = sub.add_parser("published")
     p.add_argument("--run", required=True)
     p = sub.add_parser("version")
@@ -499,6 +539,8 @@ def main() -> int:
         bindings(args.bin)
     elif args.command == "backend":
         backend(args.bin)
+    elif args.command == "tpde":
+        tpde(args.bin, args.require)
     elif args.command == "published":
         print(f"published={str(release_published(args.run)).lower()}")
     elif args.command == "vsix":

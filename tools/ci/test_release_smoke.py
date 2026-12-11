@@ -36,5 +36,13 @@ class Published(unittest.TestCase):
         self.assertFalse(smoke.run_published([]))
 
 
+class Tpde(unittest.TestCase):
+    def test_a_jaic_without_tpde_is_recognised(self):
+        self.assertTrue(smoke.tpde_missing("error: this jaic was built without TPDE\nhelp: build"))
+        self.assertTrue(smoke.tpde_missing("error: `-backend` takes llvm or cranelift, not `tpde`"))
+        self.assertFalse(smoke.tpde_missing("error: TPDE could not compile this build: boom"))
+        self.assertFalse(smoke.tpde_missing(""))
+
+
 if __name__ == "__main__":
     unittest.main()
