@@ -42,7 +42,8 @@ fn a_case_may_point_back_at_the_struct() {
          Leaf :: struct {{ name: string; }}\n\
          Branch :: struct {{ children: [..] *Tree; }}\n\
          #assert size_of(Tree) == size_of(Branch);\n\
-         #assert size_of(Branch) == 40;\n\
+         Flat :: struct {{ children: [..] *void; }}\n\
+         #assert size_of(Branch) == size_of(Flat);\n\
          main :: () {{ tree: Tree; branch: Branch; array_add(*branch.children, *tree); }}"
     );
 
@@ -56,7 +57,8 @@ fn the_case_order_does_not_matter() {
          Branch :: struct {{ children: [..] *Tree; }}\n\
          Leaf :: struct {{ name: string; }}\n\
          Tree :: Box(Branch, Leaf);\n\
-         #assert size_of(Tree) == 40;\n\
+         Flat :: struct {{ children: [..] *void; }}\n\
+         #assert size_of(Tree) == size_of(Flat);\n\
          main :: () {{ tree: Tree; }}"
     );
 
@@ -70,7 +72,8 @@ fn a_variant_may_hold_pointers_to_itself() {
          Tree :: Variant(Leaf, Branch);\n\
          Leaf :: struct { value: s64; }\n\
          Branch :: struct { children: [..] *Tree; }\n\
-         #assert size_of(Tree) == 48;\n\
+         Flat :: struct { children: [..] *void; }\n\
+         #assert size_of(Tree) == size_of(Variant(Leaf, Flat));\n\
          main :: () {\n\
              root: Tree;\n\
              branch: Branch;\n\

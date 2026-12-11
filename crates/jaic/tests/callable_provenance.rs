@@ -424,7 +424,8 @@ fn annotated_procedure_sentinels_remain_constants_with_exact_pointer_bits() {
         Table :: struct { callback:Handler=IGNORE; }
         verify :: ()->bool {
             table:Table;
-            return cast(s64) cast(*void) table.callback==1 && cast(s64) cast(*void) ERROR==-1;
+            all_bits :: ifx size_of(*void) == 8 then -1 else 0xFFFF_FFFF;
+            return cast(s64) cast(*void) table.callback==1 && cast(s64) cast(*void) ERROR==all_bits;
         }
         #assert verify();
         main :: () {}

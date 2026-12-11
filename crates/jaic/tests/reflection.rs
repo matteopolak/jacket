@@ -14,7 +14,7 @@ fn hidden_procedure_members_keep_the_marker_and_struct_alignment() {
         #assert((info.members[0].flags & 8) != 0);
         #assert((info.members[1].flags & 8) == 0);
         #assert(info.members[1].type == type_info(u8));
-        #assert(info.members[1].offset_in_bytes == 8);
+        #assert(info.members[1].offset_in_bytes == size_of(*void));
     ",
     );
 }

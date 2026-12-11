@@ -27,7 +27,8 @@ fn type_default_image_has_the_same_relocation_as_explicit_void() {
         .default_initializer(TypeId::TYPE, Span::NONE)
         .unwrap()
         .expect("Type requires a descriptor, not zero bytes");
-    let mut explicit = Aggregate::zeroed(8, Span::NONE).unwrap();
+    let size = compiler.size_of(TypeId::TYPE, Span::NONE).unwrap();
+    let mut explicit = Aggregate::zeroed(size, Span::NONE).unwrap();
 
     compiler
         .write_value(
