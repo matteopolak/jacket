@@ -7,10 +7,15 @@ The language server checks on worker threads and stays responsive. Linux release
 ### Highlights
 
 - `jailsp` compiles on worker threads, so inlay hints update about 25 ms after an edit.
-- `-backend tpde-direct` compiles x86-64 Linux programs with TPDE straight from jaic's IR; Linux releases include `-backend tpde` ([TPDE](docs/native/tpde-backend.md)).
+- `jailsp` asks on a project's first open which programs to check in the background, and completes `#import` parameters.
+- `-backend tpde-direct` compiles x86-64 Linux programs with TPDE straight from jaic's IR ([TPDE](docs/native/tpde-direct.md)).
+- Linux releases (x86-64 and arm64) include the TPDE backend: `jaic -backend tpde` ([TPDE](docs/native/tpde-backend.md)).
 - Workspaces share settings and pins across member packages ([workspaces](docs/tools/dependencies.md#workspaces)).
-- `#dynamic_specialize`, `$loc := #caller_location` defaults and `#from` on distinct integer types; `#deprecated`, `#place` and prefix `<<p` warn.
-- The bindings generator binds function-like macros and printf-style functions; `Extensions/Raylib` binds raylib 6.2 ([raylib](docs/extensions/raylib.md)).
+- `#dynamic_specialize`, `$loc := #caller_location` defaults, and `#from` to give a distinct integer type other integers.
+- `#deprecated` declarations, `#place` and prefix `<<p` warn at each use and name the replacement.
+- The bindings generator binds function-like macros and printf-style functions, and C integer types with named values as enums.
+- `Extensions/Raylib` binds raylib 6.2 on macOS, Linux and Windows ([raylib](docs/extensions/raylib.md)).
+- Citations in `jacket doc` and editor hovers link to the cited code line or video time.
 - Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket`.
 
 ### Fixes
@@ -44,7 +49,6 @@ The language server checks on worker threads and stays responsive. Linux release
 
 #### Tools
 
-- Citations in `jacket doc` and editor hovers link to the cited code line or video time, numbered `[1]`, `[2]`.
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
 - `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests.
 - Unoptimized builds with `s128`, `u128` or x86 `#asm` instructions use Cranelift instead of falling back to LLVM.
