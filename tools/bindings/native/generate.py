@@ -29,6 +29,7 @@ import gl_procedures
 import winmd
 import windows_members
 import windows_parameters
+import windows_types
 from native_bindings import rpmalloc_profiles
 from native.build_native_libs import fetch
 from toolkit.download import pinned
@@ -427,10 +428,15 @@ def windows_metadata_types(source, include):
     package = pinned(archive['url'], archive['sha256'], f'pinned/{archive["sha256"]}')
     with zipfile.ZipFile(package) as unzip:
         data = unzip.read(source['winmd'])
-    # Flags are left out: code combines them into integer variables before the call (`style := WS_POPUP | ...`),
-    # and a variable does not convert to an enum. A choice of one named value is passed as that name.
-    types = {name: enum for name, enum in {**winmd.enums(data), **winmd.booleans(data)}.items()
-             if not enum.flags and name not in COMPILER_NAMES}
+    # Flags are left out unless public code names one of their members (`.SRCCOPY`): code combines them into integer
+    # variables before the call (`style := WS_POPUP | ...`), and a variable does not convert to an enum. A choice of
+    # one named value is passed as that name. `windows-types.json` lists the exceptions both ways.
+    table = windows_types.load()
+    every = {**winmd.enums(data), **winmd.booleans(data)}
+    keep = windows_types.flag_enums(table)
+    types = {name: enum for name, enum in every.items()
+             if (not enum.flags or name in keep) and name not in COMPILER_NAMES}
+    public = windows_types.names(table)
     lines = []
     for name, enum in sorted(types.items()):
         members, seen = [], set()
@@ -440,24 +446,29 @@ def windows_metadata_types(source, include):
             seen.add(member)
             members.append(f'{member} {hex(value) if enum.flags and value >= 0 else value}')
         if members:
-            lines.append(f'enum {name} {enum.integer} {"flags" if enum.flags else "plain"} {" ".join(members)}')
+            lines.append(f'enum {public.get(name, name)} {enum.integer} {"flags" if enum.flags else "plain"} {" ".join(members)}')
     headers = [header.read_text(errors='replace') for header in sorted(include.glob('*.h'))]
     spelled = re.compile(r'^\s*#\s*define\s+(\w+)\s+([A-Za-z_]\w*)\s*$', re.M)
     for text in headers:
         for name, typedef in spelled.findall(text):
             if name in types:
-                lines.append(f'alias {typedef} {name}')
-    # A member the header writes as a cast to an integer type (`#define STD_ERROR_HANDLE ((DWORD)-12)`) is written
-    # as its untyped value, so that it converts to the enum as the member's name does.
+                lines.append(f'alias {typedef} {public.get(name, name)}')
+    # A member the header writes as a cast to an integer type (`#define STD_ERROR_HANDLE ((DWORD)-12)`, `#define
+    # SRCCOPY (DWORD)0x00CC0020`) is written as its untyped value, so that it converts to the enum as the member's
+    # name does.
     members = {member: value for enum in types.values() for member, value in enum.members}
     integers = integer_typedefs(headers)
-    cast = re.compile(r'^\s*#\s*define\s+(\w+)\s+\(\s*\(\s*(\w+)\s*\)\s*[-~]?\s*\w+\s*\)\s*$', re.M)
+    cast = re.compile(r'^\s*#\s*define\s+(\w+)\s+(?:\(\s*\(\s*(\w+)\s*\)\s*[-~]?\s*\w+\s*\)'
+                      r'|\(\s*(\w+)\s*\)\s*[-~]?\s*\w+)\s*$', re.M)
     for text in headers:
-        for name, typedef in cast.findall(text):
+        for name, wrapped, bare in cast.findall(text):
+            typedef = wrapped or bare
             if name in members and typedef in integers:
                 lines.append(f'untyped {name} {members[name]}')
-    for function, parameters in sorted(winmd.parameter_types(data, set(types)).items()):
-        lines.extend(f'parameter {function} {parameter} {name}' for parameter, name in sorted(parameters.items()))
+    chosen = windows_types.apply(table, winmd.parameter_types(data, set(types)), every)
+    for function, parameters in sorted(chosen.items()):
+        lines.extend(f'parameter {function} {parameter} {public.get(name, name)}'
+                     for parameter, name in sorted(parameters.items()))
     return ''.join(line + '\n' for line in lines)
 
 

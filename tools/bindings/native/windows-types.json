@@ -1,0 +1,61 @@
+{
+  "parameters": [
+    {
+      "function": "BitBlt",
+      "parameter": "rop",
+      "type": "ROP_CODE",
+      "sources": [
+        "qiekn/ootss-cmd, src/platform/windows/capture.jai:37"
+      ]
+    },
+    {
+      "function": "StretchBlt",
+      "parameter": "rop",
+      "type": "ROP_CODE",
+      "sources": [
+        "creikey/fastcord, src/video/capture_windows.jai:155"
+      ]
+    },
+    {
+      "function": "CreateProcessA",
+      "parameter": "dwCreationFlags",
+      "type": "PROCESS_CREATION_FLAGS",
+      "sources": [
+        "Tackwin/IceEscape, src/entry/win32.jai:724"
+      ]
+    },
+    {
+      "function": "CreateFileW",
+      "parameter": "dwCreationDisposition",
+      "type": "integer",
+      "sources": [
+        "focus-editor/focus, modules/File_Async/io_completion_ports.jai:41"
+      ]
+    },
+    {
+      "function": "ShowWindow",
+      "parameter": "nCmdShow",
+      "type": "integer",
+      "sources": [
+        "LuisThiamNye/ButteryTaskbar2, main.jai:363",
+        "onelivesleft/jai-gui, GUI/GUI.jai:603"
+      ]
+    }
+  ],
+  "names": [
+    {
+      "enum": "ROP_CODE",
+      "name": "ROP",
+      "sources": [
+        "qiekn/ootss-cmd, src/platform/windows/image.jai:281"
+      ]
+    },
+    {
+      "enum": "PROCESS_CREATION_FLAGS",
+      "name": "Creation_Flags",
+      "sources": [
+        "charlesastaylor/Performance_Monitoring_Counters, Windows_Event_Tracing/examples/miniperf.jai:383"
+      ]
+    }
+  ]
+}

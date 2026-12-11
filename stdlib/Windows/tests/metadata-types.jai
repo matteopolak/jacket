@@ -13,7 +13,7 @@ main :: () {
     // A BOOL result reads as a condition, compares with 0 and with its members.
     path: [W.MAX_PATH] u16;
     length := W.GetTempPathW(W.MAX_PATH, path.data);
-    directory := W.CreateFileW(path.data, 0, W.FILE_SHARE_READ | W.FILE_SHARE_WRITE, null, .OPEN_EXISTING, W.FILE_FLAG_BACKUP_SEMANTICS);
+    directory := W.CreateFileW(path.data, 0, W.FILE_SHARE_READ | W.FILE_SHARE_WRITE, null, W.OPEN_EXISTING, W.FILE_FLAG_BACKUP_SEMANTICS);
 
     assert(length > 0 && directory != W.INVALID_HANDLE_VALUE, "the temporary folder opens");
 
