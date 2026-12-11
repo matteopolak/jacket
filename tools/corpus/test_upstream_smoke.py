@@ -13,7 +13,7 @@ def checks():
 
 
 class LinkProjects(unittest.TestCase):
-    def test_a_project_is_copied_where_windows_refuses_the_link(self):
+    def test_a_project_is_junctioned_where_windows_refuses_the_link(self):
         import errno
         from unittest import mock
 
@@ -29,9 +29,10 @@ class LinkProjects(unittest.TestCase):
             with (
                 mock.patch.object(smoke, "UPSTREAM", base / "upstream"),
                 mock.patch.object(Path, "symlink_to", side_effect=error),
+                mock.patch.object(fetch_upstreams, "make_junction") as junction,
             ):
                 smoke.link_projects(base / "work", ["dep"])
-            self.assertEqual((base / "work/dep/a.jai").read_text(), "a")
+            junction.assert_called_once_with(base / "work/dep", base / "upstream/dep")
 
 
 class CheckFile(unittest.TestCase):
