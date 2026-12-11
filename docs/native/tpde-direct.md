@@ -100,15 +100,15 @@ Scope, roughly: a C++ adaptor of a few hundred lines; a compiler base of the siz
 
 ## Debug information
 
-The vendored TPDE writes only `.eh_frame`. Upstream has added nothing since: its `master` is the vendored commit (`050927e`, 16 November 2026), so `tools/native/vendor_tpde.py` changes nothing.
+Upstream TPDE writes only `.eh_frame`; its `master` is the vendored commit (`050927e`, 16 November 2026).
 
 The design gives both TPDE paths line tables and function ranges from one writer:
 
 1. **One DWARF writer** (done: `jaic-dwarf`). The `gimli` code that was `jaic-cranelift/src/debuginfo.rs` writes what LLVM's `-O0` debug information describes (compile unit, `DW_TAG_subprogram` with `low_pc` and `high_pc`, lexical blocks, variables, types, `.debug_line`) from a backend-neutral input: per function its symbol, code size, frame size, the code ranges of each source location and the frame offset of each variable. It is a crate of its own, returning sections whose relocations name the caller's symbols. Cranelift keeps writing them into its `object` file (Mach-O patching stays there); TPDE gets them through the C entry point, which adds each section and its relocations to TPDE's ELF assembler (`create_section`, `rename_section`, `reloc_sec`) before the object is built.
 2. **Locations, direct path.** The compiler records the text offset each time it reaches an `Inst::Loc`, which is the same record Cranelift gets from its source-location ranges. Slots get frame offsets from TPDE's stack layout, relative to the frame pointer TPDE always keeps, so variables in stack slots cost nothing more there: the writer already describes them.
-3. **Locations, LLVM path.** The lowering adds line locations only (a compile unit, a `DISubprogram` per function and a `DILocation` per `Loc`, no types or variables) when the writer is TPDE and debug information is on. A patch in `tpde-sys/patches/` makes `tpde-llvm`'s instruction loop record each instruction's `DebugLoc` with the text offset, and each function's symbol and size. The C entry point returns those records; Rust maps the file names to `Program::file_paths` and calls the same writer. Variables stay out of scope on this path: they would need TPDE's alloca offsets matched to `#dbg_declare` records.
+3. **Locations, LLVM path** (done). The lowering adds line locations only (a compile unit, a `DISubprogram` per function and a `DILocation` per `Loc`, no types or variables) when the writer is TPDE and debug information is on. `tpde-sys/patches/0002-record-code-and-add-sections.patch` makes `tpde-llvm`'s instruction loop record where the code of each new `DebugLoc` starts, and each function's size, and hands them to a callback whose sections it adds to the object. The C entry point passes each location's line and column and each `llvm::Function`; Rust finds the program function by the `FunctionValue` the lowering defined, takes the file from it (LLVM's locations are in the procedure's own file) and calls the same writer (`jaic_tpde::debug::sections`). Variables stay out of scope on this path: they would need TPDE's alloca offsets matched to `#dbg_declare` records. See [TPDE backend](tpde-backend.md).
 
-Tests: a program run under gdb on each target (`break file.jai:N`, `run`, `next`, `bt`), and `llvm-dwarfdump --verify`, with LLVM's own output as the reference for structure only.
+Tests: `crates/jaic-cli/tests/debug_info.rs` runs a program under gdb (`break file.jai:N`, `run`, `next`, `bt`) and `llvm-dwarfdump --verify` for both paths, `-backend tpde` on x86-64 and arm64 Linux, `-backend tpde-direct` on x86-64.
 
 ## Estimate
 

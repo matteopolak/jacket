@@ -748,7 +748,9 @@ version = "0.45.0"
 dependencies = [
  "inkwell",
  "jaic",
+ "jaic-dwarf",
  "jaic-native",
+ "jaic-tpde",
  "llvm-sys",
  "test-support",
  "tpde-sys",

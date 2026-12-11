@@ -5,7 +5,7 @@
 //! bounds checks, memory results, intrinsics as calls), so the C++ side maps each instruction to
 //! one TPDE encoder. A construct it cannot compile is an [`Error::Unsupported`] naming it; the
 //! driver never builds with another backend instead.
-mod debug;
+pub mod debug;
 mod lower;
 mod symbols;
 
@@ -140,7 +140,7 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         .map_err(|e| format!("TPDE could not compile this build:\n{e}"))?;
     let sections = if options.debug_info {
         stages::time(Stage::Unit, || {
-            debug::sections(program, &module, &compiled, debug)
+            debug::direct_sections(program, &module, &compiled, debug)
         })?
     } else {
         Vec::new()

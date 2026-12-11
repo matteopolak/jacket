@@ -79,7 +79,8 @@ struct Backend<'ctx, 'p> {
 const INLINE_COPY_MAX: u64 = 64;
 
 impl<'ctx> Backend<'ctx, '_> {
-    fn run(&mut self) -> R<()> {
+    /// Lower the program; returns the functions this module defines, by program index.
+    fn run(&mut self) -> R<Vec<(usize, FunctionValue<'ctx>)>> {
         if self.shard.is_none() {
             // One module holds everything: declare it all, functions first.
             for i in 0..self.funcs.len() {
@@ -120,6 +121,8 @@ impl<'ctx> Backend<'ctx, '_> {
             self.define_multi3()?;
         }
 
+        let mut defined = Vec::new();
+
         for (i, func) in self.program.funcs.iter().enumerate() {
             if let Some(func) = func
                 && self.owns_func(i)
@@ -128,6 +131,7 @@ impl<'ctx> Backend<'ctx, '_> {
 
                 self.define_function(func, f)
                     .map_err(|e| Error(format!("in '{}': {}", func.name, e.0)))?;
+                defined.push((i, f));
             }
         }
 
@@ -146,7 +150,7 @@ impl<'ctx> Backend<'ctx, '_> {
             debug.finalize();
         }
 
-        Ok(())
+        Ok(defined)
     }
 
     /// compiler-rt's `__multi3` (128-bit multiply), as a weak definition. wasm has no

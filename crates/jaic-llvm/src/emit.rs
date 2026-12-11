@@ -77,8 +77,8 @@ fn emit_module(
 
     module.set_triple(&triple);
     module.set_data_layout(&machine.get_target_data().get_data_layout());
-    // TPDE writes no debug information, so the module carries none.
-    let debug = (options.debug_info && !tpde).then(|| {
+    // For TPDE, the module's locations only: `tpde::write` turns them into line tables.
+    let debug = options.debug_info.then(|| {
         (
             debuginfo::DebugFormat::for_target(build_target),
             options.opt_level != OptLevel::O0,
@@ -98,8 +98,8 @@ fn emit_module(
         }};
     }
 
-    claim!(Stage::Lower, {
-        lower::lower_program(
+    let defined = claim!(Stage::Lower, {
+        let defined = lower::lower_program(
             &context,
             &module,
             program,
@@ -119,7 +119,8 @@ fn emit_module(
                 writer: options.codegen.writer,
             },
         )?;
-        apply_abi_unwind_attributes(&context, &module, arch)
+
+        apply_abi_unwind_attributes(&context, &module, arch).map(|()| defined)
     })?;
     let unit = shard.map_or(0, |s| s.index);
 
@@ -262,7 +263,13 @@ fn emit_module(
     claim!(
         Stage::Emit,
         if tpde {
-            tpde::write(&module, path)
+            let lines = debug.is_some().then_some(tpde::Lines {
+                program,
+                arch,
+                defined: &defined,
+            });
+
+            tpde::write(&module, path, lines)
         } else {
             machine
                 .write_to_file(&module, FileType::Object, path)

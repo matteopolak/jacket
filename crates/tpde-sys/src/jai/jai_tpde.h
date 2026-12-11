@@ -14,6 +14,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "sections.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -162,25 +164,6 @@ typedef struct JtLine {
   uint32_t func, loc;
 } JtLine;
 
-// A relocation in a debug section: an absolute address of `size` bytes (4 or 8) at `offset`, of
-// module symbol `target` or, with `to_section`, of the start of debug section `target`, plus
-// `addend`.
-typedef struct JtDebugReloc {
-  uint64_t offset;
-  int64_t addend;
-  uint32_t target;
-  uint8_t size, to_section, pad[2];
-} JtDebugReloc;
-
-// A debug section to add to the object: its name (".debug_info"), bytes and relocations.
-typedef struct JtDebugSection {
-  const char *name;
-  const uint8_t *bytes;
-  const JtDebugReloc *relocs;
-  uint64_t name_len, size;
-  uint32_t nrelocs, pad;
-} JtDebugSection;
-
 typedef struct JtCompiler JtCompiler;
 
 // Compile `module` for x86-64 ELF. On failure returns NULL and sets `*error` to a message to
@@ -189,8 +172,8 @@ JtCompiler *jt_compile_x64(const JtModule *module, char **error);
 // Where each function landed, in module order.
 const JtFuncRange *jt_func_ranges(const JtCompiler *c, size_t *count);
 const JtLine *jt_lines(const JtCompiler *c, size_t *count);
-// Add `count` debug sections to the object, before jt_finish. Returns 0, or 1 with `*error` set
-// to a message to release with jt_free.
+// Add `count` debug sections to the object, before jt_finish; their symbol targets are module
+// symbols. Returns 0, or 1 with `*error` set to a message to release with jt_free.
 int jt_add_debug(JtCompiler *c, const JtDebugSection *sections, size_t count, char **error);
 // The object file; releases the compiler. Release the bytes with jt_free.
 uint8_t *jt_finish(JtCompiler *c, size_t *size);

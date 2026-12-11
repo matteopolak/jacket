@@ -14,6 +14,8 @@ inkwell.workspace = true
 # Linked through inkwell; a direct dependency so build.rs sees `DEP_LLVM_23_CONFIG_PATH`.
 llvm-sys.workspace = true
 tpde-sys = { path = "../tpde-sys", optional = true }
+jaic-tpde = { path = "../jaic-tpde", optional = true }
+jaic-dwarf = { path = "../jaic-dwarf", optional = true }
 
 [features]
 default = ["dynamic"]
@@ -23,7 +25,7 @@ dynamic = ["inkwell/llvm23-1-prefer-dynamic"]
 static = ["inkwell/llvm23-1-force-static"]
 # TPDE as a second writer of machine code for unoptimized Linux builds (`-backend tpde`,
 # docs/native/tpde-backend.md). Building it needs CMake, Python 3 and LLVM's Clang.
-tpde = ["dep:tpde-sys"]
+tpde = ["dep:tpde-sys", "dep:jaic-tpde", "dep:jaic-dwarf"]
 
 [dev-dependencies]
 test-support = { path = "../test-support", features = ["backend"] }

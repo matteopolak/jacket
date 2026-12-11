@@ -133,5 +133,5 @@ target_link_libraries(tpde_capture PUBLIC tpde)
 add_library(tpde_jai STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/jai/JaiCompilerX64.cpp
     ${GENERATED}/encode_template_x64.hpp)
-target_include_directories(tpde_jai PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/jai ${GENERATED})
+target_include_directories(tpde_jai PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/jai ${CMAKE_CURRENT_SOURCE_DIR}/src ${GENERATED})
 target_link_libraries(tpde_jai PUBLIC tpde_capture)

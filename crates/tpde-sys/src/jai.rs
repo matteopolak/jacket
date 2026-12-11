@@ -7,6 +7,8 @@
 
 use std::ffi::{CStr, c_char, c_void};
 
+use crate::sections::{DebugSection, JtDebugSection, RawSections};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum Ty {
@@ -306,32 +308,6 @@ pub struct Line {
     pub loc: u32,
 }
 
-/// What a debug relocation points at.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RelocTarget {
-    /// A [`Module::syms`] entry.
-    Symbol(u32),
-    /// The start of another section of the same [`Compiled::finish`] call, by position.
-    Section(u32),
-}
-
-/// An absolute address of `size` bytes (4 or 8) at `offset` in a debug section.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DebugReloc {
-    pub offset: u64,
-    pub size: u8,
-    pub target: RelocTarget,
-    pub addend: i64,
-}
-
-/// A debug section to add to the object, such as `.debug_info`.
-#[derive(Clone, Debug)]
-pub struct DebugSection {
-    pub name: &'static str,
-    pub bytes: Vec<u8>,
-    pub relocs: Vec<DebugReloc>,
-}
-
 /// A compiled module whose object file is not written yet.
 #[derive(Debug)]
 pub struct Compiled {
@@ -380,27 +356,6 @@ struct JtModule {
     null_fail: u32,
     reason_divide_by_zero: u32,
     reason_bounds: u32,
-}
-
-#[repr(C)]
-struct JtDebugReloc {
-    offset: u64,
-    addend: i64,
-    target: u32,
-    size: u8,
-    to_section: u8,
-    pad: [u8; 2],
-}
-
-#[repr(C)]
-struct JtDebugSection {
-    name: *const c_char,
-    bytes: *const u8,
-    relocs: *const JtDebugReloc,
-    name_len: u64,
-    size: u64,
-    nrelocs: u32,
-    pad: u32,
 }
 
 #[repr(C)]
@@ -542,47 +497,12 @@ impl Compiled {
     pub fn finish(self, debug: &[DebugSection]) -> Result<Vec<u8>, String> {
         let this = std::mem::ManuallyDrop::new(self);
         let compiler = this.raw;
-        let relocs: Vec<Vec<JtDebugReloc>> = debug
-            .iter()
-            .map(|d| {
-                d.relocs
-                    .iter()
-                    .map(|r| {
-                        let (target, to_section) = match r.target {
-                            RelocTarget::Symbol(i) => (i, 0),
-                            RelocTarget::Section(i) => (i, 1),
-                        };
-                        JtDebugReloc {
-                            offset: r.offset,
-                            addend: r.addend,
-                            target,
-                            size: r.size,
-                            to_section,
-                            pad: [0; 2],
-                        }
-                    })
-                    .collect()
-            })
-            .collect();
-        let sections: Vec<JtDebugSection> = debug
-            .iter()
-            .zip(&relocs)
-            .map(|(d, r)| JtDebugSection {
-                name: d.name.as_ptr().cast(),
-                bytes: d.bytes.as_ptr(),
-                relocs: r.as_ptr(),
-                name_len: d.name.len() as u64,
-                size: d.bytes.len() as u64,
-                nrelocs: u32::try_from(r.len()).expect("more than 4G relocations"),
-                pad: 0,
-            })
-            .collect();
+        let raw = RawSections::new(debug);
         let mut error = std::ptr::null_mut();
 
         // SAFETY: the compiler is live (not finished or discarded); each section borrows live
         // arrays of the lengths beside them, read only during this call.
-        if unsafe { jt_add_debug(compiler, sections.as_ptr(), sections.len(), &raw mut error) } != 0
-        {
+        if unsafe { jt_add_debug(compiler, raw.as_ptr(), raw.len(), &raw mut error) } != 0 {
             // SAFETY: the compiler is released once; `error` was set by `jt_add_debug`.
             unsafe { jt_discard(compiler) };
             // SAFETY: as above.
@@ -613,6 +533,7 @@ impl Drop for Compiled {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{DebugReloc, RelocTarget};
 
     fn val(kind: ValKind, ty: Ty, bits: u64) -> Val {
         Val {

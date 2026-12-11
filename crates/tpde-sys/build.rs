@@ -31,6 +31,7 @@ fn main() {
         "src/shim.cpp",
         "src/capture.cpp",
         "src/capture.hpp",
+        "src/sections.h",
         "src/jai",
         "vendor",
     ] {

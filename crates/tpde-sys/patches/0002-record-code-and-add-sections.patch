@@ -1,0 +1,225 @@
+diff --git a/tpde-llvm/include/tpde-llvm/LLVMCompiler.hpp b/tpde-llvm/include/tpde-llvm/LLVMCompiler.hpp
+index a21a3c6..5505d1a 100644
+--- a/tpde-llvm/include/tpde-llvm/LLVMCompiler.hpp
++++ b/tpde-llvm/include/tpde-llvm/LLVMCompiler.hpp
+@@ -5,10 +5,14 @@
+ #include <cstdint>
+ #include <functional>
+ #include <memory>
++#include <span>
+ #include <string_view>
++#include <utility>
+ #include <vector>
+ 
+ namespace llvm {
++class DILocation;
++class Function;
+ class GlobalValue;
+ class Module;
+ class Triple;
+@@ -68,6 +72,41 @@ public:
+   /// \returns true on success.
+   virtual bool compile_to_elf(llvm::Module &mod, std::vector<uint8_t> &buf) = 0;
+ 
++  /// A compiled function's code size, and where the code of each debug
++  /// location in it starts, as offsets from the function's start.
++  struct FuncCode {
++    const llvm::Function *func;
++    uint32_t size;
++    std::vector<std::pair<uint32_t, const llvm::DILocation *>> lines;
++  };
++
++  /// A section to add to the object file. Each relocation, of ELF type `type`
++  /// at `offset`, points at a compiled function, or, when `func` is null, at
++  /// the start of the added section `section`.
++  struct ExtraSection {
++    struct Reloc {
++      uint64_t offset;
++      int64_t addend;
++      const llvm::Function *func;
++      uint32_t section;
++      uint32_t type;
++    };
++
++    std::string_view name;
++    std::span<const uint8_t> bytes;
++    std::vector<Reloc> relocs;
++  };
++
++  using MakeSections = std::function<bool(std::span<const FuncCode>,
++                                          std::vector<ExtraSection> &)>;
++
++  /// Like compile_to_elf, and add to the object the sections that `make`
++  /// builds from the compiled functions' code, such as debug information.
++  /// Their names and bytes are read before this returns.
++  virtual bool compile_to_elf(llvm::Module &mod,
++                              std::vector<uint8_t> &buf,
++                              const MakeSections &make) = 0;
++
+   /// Compile the module and map it into memory, calling resolver to resolve
+   /// references to external symbols. This function will also register unwind
+   /// information. The module might be modified during compilation.
+diff --git a/tpde-llvm/src/LLVMCompilerBase.hpp b/tpde-llvm/src/LLVMCompilerBase.hpp
+index ccbd741..d8d0a85 100644
+--- a/tpde-llvm/src/LLVMCompilerBase.hpp
++++ b/tpde-llvm/src/LLVMCompilerBase.hpp
+@@ -165,6 +165,13 @@ struct LLVMCompilerBase : public LLVMCompiler,
+   llvm::SmallPtrSet<const llvm::GlobalObject *, 2> used_globals;
+ 
+   llvm::DenseMap<const llvm::GlobalValue *, SymRef> global_syms;
++
++  /// Whether to record each compiled function's code (`code`), for the
++  /// compile_to_elf that adds sections.
++  bool record_code = false;
++  std::vector<FuncCode> code;
++  /// The current function's debug locations and where each one's code starts.
++  std::vector<std::pair<tpde::Label, const llvm::DILocation *>> pending_lines;
+   /// Map from LLVM Comdat to the corresponding group section.
+   llvm::DenseMap<const llvm::Comdat *, SecRef> group_secs;
+ 
+@@ -539,6 +546,16 @@ public:
+ 
+   bool compile_to_elf(llvm::Module &mod, std::vector<uint8_t> &buf) override;
+ 
++  bool compile_to_elf(llvm::Module &mod,
++                      std::vector<uint8_t> &buf,
++                      const MakeSections &make) override;
++
++  /// After the current function is finished: record where its code is, when
++  /// `record_code` is set. `start` is the function's offset in its section.
++  void record_func_code(u32 start);
++
++  bool add_extra_sections(std::span<const ExtraSection> sections);
++
+   JITMapper compile_and_map(
+       llvm::Module &mod,
+       std::function<void *(std::string_view)> resolver) override;
+@@ -1427,6 +1444,14 @@ template <typename Adaptor, typename Derived, typename Config>
+ bool LLVMCompilerBase<Adaptor, Derived, Config>::compile_inst(
+     const llvm::Instruction *i, InstRange) {
+   TPDE_LOG_TRACE("Compiling inst {}", this->adaptor->inst_fmt_ref(i));
++  if (record_code) [[unlikely]] {
++    const llvm::DILocation *loc = i->getDebugLoc().get();
++    if (loc && (pending_lines.empty() || pending_lines.back().second != loc)) {
++      tpde::Label label = this->text_writer.label_create();
++      this->label_place(label);
++      pending_lines.emplace_back(label, loc);
++    }
++  }
+   static constexpr auto fns = []() constexpr {
+     // TODO: maybe don't use member-function pointers here, these are twice the
+     // size of regular function pointers (hence an entry size is 0x18).
+@@ -5985,6 +6010,81 @@ bool LLVMCompilerBase<Adaptor, Derived, Config>::compile_to_elf(
+   return true;
+ }
+ 
++template <typename Adaptor, typename Derived, typename Config>
++bool LLVMCompilerBase<Adaptor, Derived, Config>::compile_to_elf(
++    llvm::Module &mod, std::vector<uint8_t> &buf, const MakeSections &make) {
++  if (this->adaptor->mod) {
++    derived()->reset();
++  }
++  record_code = true;
++  code.clear();
++  pending_lines.clear();
++  bool compiled = compile(mod);
++  record_code = false;
++  if (!compiled) {
++    return false;
++  }
++
++  std::vector<ExtraSection> sections;
++  if (!make(code, sections) || !add_extra_sections(sections)) {
++    return false;
++  }
++
++  llvm::TimeTraceScope time_scope("TPDE_EmitObj");
++  buf = this->assembler.build_object_file();
++  return true;
++}
++
++template <typename Adaptor, typename Derived, typename Config>
++void LLVMCompilerBase<Adaptor, Derived, Config>::record_func_code(u32 start) {
++  if (!record_code) {
++    return;
++  }
++  // Labels know how much the prologue was shortened by.
++  FuncCode &func = code.emplace_back();
++  func.func = this->adaptor->cur_func;
++  func.size = this->text_writer.offset() - start;
++  func.lines.reserve(pending_lines.size());
++  for (const auto &[label, loc] : pending_lines) {
++    func.lines.emplace_back(this->text_writer.label_offset(label) - start, loc);
++  }
++  pending_lines.clear();
++}
++
++template <typename Adaptor, typename Derived, typename Config>
++bool LLVMCompilerBase<Adaptor, Derived, Config>::add_extra_sections(
++    std::span<const ExtraSection> sections) {
++  // Every section is named before any section symbol exists: ELF section
++  // symbols are made once.
++  std::vector<SecRef> refs;
++  for (const ExtraSection &section : sections) {
++    SecRef ref = this->assembler.create_section(
++        {.type = tpde::elf::SHT_PROGBITS, .flags = 0, .name = 0});
++    this->assembler.rename_section(ref, section.name);
++    refs.push_back(ref);
++  }
++  for (size_t i = 0; i < sections.size(); ++i) {
++    const ExtraSection &section = sections[i];
++    this->assembler.get_section(refs[i]).data.append(section.bytes.begin(),
++                                                     section.bytes.end());
++    for (const ExtraSection::Reloc &reloc : section.relocs) {
++      SymRef sym;
++      if (reloc.func) {
++        sym = global_syms.lookup(reloc.func);
++      } else if (reloc.section < refs.size()) {
++        sym = this->assembler.section_symbol(refs[reloc.section]);
++      }
++      if (!sym.valid() || reloc.offset >= section.bytes.size()) {
++        TPDE_LOG_ERR("invalid relocation in section {}", section.name);
++        return false;
++      }
++      this->assembler.reloc_sec(
++          refs[i], sym, reloc.type, u32(reloc.offset), reloc.addend);
++    }
++  }
++  return true;
++}
++
+ template <typename Adaptor, typename Derived, typename Config>
+ JITMapper LLVMCompilerBase<Adaptor, Derived, Config>::compile_and_map(
+     llvm::Module &mod, std::function<void *(std::string_view)> resolver) {
+diff --git a/tpde-llvm/src/arm64/LLVMCompilerArm64.cpp b/tpde-llvm/src/arm64/LLVMCompilerArm64.cpp
+index 20e0cc2..7770d30 100644
+--- a/tpde-llvm/src/arm64/LLVMCompilerArm64.cpp
++++ b/tpde-llvm/src/arm64/LLVMCompilerArm64.cpp
+@@ -59,6 +59,11 @@ struct LLVMCompilerArm64 : tpde::a64::CompilerA64<LLVMAdaptor,
+     EncodeCompiler::reset();
+   }
+ 
++  void finish_func(u32 func_idx) {
++    Base::finish_func(func_idx);
++    this->record_func_code(this->func_start_off);
++  }
++
+   bool arg_allow_split_reg_stack_passing(IRValueRef value) const {
+     // All types except i128 and arrays can be split across registers/stack.
+     llvm::Type *ty = value->getType();
+diff --git a/tpde-llvm/src/x64/LLVMCompilerX64.cpp b/tpde-llvm/src/x64/LLVMCompilerX64.cpp
+index 19c32a2..3be3c65 100644
+--- a/tpde-llvm/src/x64/LLVMCompilerX64.cpp
++++ b/tpde-llvm/src/x64/LLVMCompilerX64.cpp
+@@ -62,6 +62,11 @@ struct LLVMCompilerX64 : tpde::x64::CompilerX64<LLVMAdaptor,
+     EncodeCompiler::reset();
+   }
+ 
++  void finish_func(u32 func_idx) {
++    Base::finish_func(func_idx);
++    this->record_func_code(this->func_start_off);
++  }
++
+   bool arg_allow_split_reg_stack_passing(IRValueRef value) const {
+     // All types except i128 can be split across registers/stack.
+     return !value->getType()->isIntegerTy(128);
