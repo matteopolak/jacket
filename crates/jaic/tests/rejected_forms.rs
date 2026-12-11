@@ -2,7 +2,7 @@
 //! an `ifx` of integer constants narrowed without a cast, and a declaration named like a builtin
 //! type. They are errors in imported modules as well.
 
-use jaic::diagnostics::{Code, Diagnostic};
+use jaic::diagnostics::{Code, Diagnostic, Severity};
 use test_support::compiler::compile_with_modules as compile;
 
 /// The error of `main` alone, and the same error when the source is a module `User` that the
@@ -65,6 +65,7 @@ fn a_declaration_named_like_a_builtin_type_is_an_error() {
     );
 
     assert_eq!(d.code.name(), "shadows-builtin-type");
+    assert_eq!(d.code.severity(), Severity::Error);
     assert_eq!(
         d.message,
         "`Code` is the name of a builtin type and cannot be declared"

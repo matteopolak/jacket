@@ -234,7 +234,7 @@ fn another_files_header_names_its_topmost_label() {
 #[test]
 fn multi_line_spans_get_a_connector() {
     let source = "f :: () {\n    a := 1;\n    b := 2;\n}\nmain :: () {}\n";
-    let mut report = Report::new(Code::ShadowsBuiltinType, "`f` is never used");
+    let mut report = Report::new(Code::DeprecatedBacktick, "`f` is never used");
     let start = 0;
     let end = source.find("}\n").unwrap() + 1;
 
@@ -250,7 +250,7 @@ fn multi_line_spans_get_a_connector() {
 
     assert_eq!(
         text,
-        "warning[shadows-builtin-type]: `f` is never used\n\
+        "warning[deprecated-backtick]: `f` is never used\n\
          \x20  ╭─[m.jai:1:1]\n\
          \x201 │ ╭ f :: () {\n\
          \x202 │ │     a := 1;\n\

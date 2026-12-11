@@ -97,10 +97,10 @@ catalog! {
             "a constant, procedure or type of a body used above the line that declares it",
             explain = "Inside a procedure body, a constant, procedure or type is only visible below the line that declares it. Move the declaration up, or move the use down.",
             example = "main :: () {\n    x := Limit;\n    Limit :: 10;   // declared too late\n}";
-        ShadowsBuiltinType = "shadows-builtin-type", Warning,
-            "a declaration named like a builtin type",
-            explain = "A declaration with the name of a builtin type such as `int` or `string` hides that type for everything below it in the scope, which is rarely what the code means. Pick another name.",
-            example = "string := 3;";
+        ShadowsBuiltinType = "shadows-builtin-type", Error,
+            "a file-level declaration named like a builtin type",
+            explain = "A file-level declaration with the name of a builtin type such as `int` or `string` would hide that type from the whole program. A procedure or struct may declare such a name for itself. Pick another name.",
+            example = "string :: 3;";
         UnknownLibrary = "unknown-library", Error,
             "a `#foreign` procedure names a library that no `#library` declares";
         MissingFile = "missing-file", Error,
