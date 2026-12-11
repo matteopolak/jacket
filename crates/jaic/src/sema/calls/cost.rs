@@ -475,6 +475,31 @@ impl Compiler {
             return Ok(convert::LITERAL);
         }
 
+        // A `#code` literal is `Code` and nothing else: it fits no value-typed parameter.
+        if matches!(arg.expr.as_ref().map(|e| &e.kind), Some(E::Code(_)))
+            && matches!(
+                self.ty.types.kind(self.ty.types.repr_struct(param)),
+                TypeKind::Bool
+                    | TypeKind::Int { .. }
+                    | TypeKind::Float { .. }
+                    | TypeKind::String
+                    | TypeKind::Type
+                    | TypeKind::Pointer(_)
+                    | TypeKind::Array { .. }
+                    | TypeKind::Struct(_)
+                    | TypeKind::Enum(_)
+            )
+        {
+            return err(
+                Code::CallMismatch,
+                arg.span,
+                format!(
+                    "type mismatch: expected `{}`, found `Code`",
+                    self.ty.types.name(param)
+                ),
+            );
+        }
+
         // `ifx c then a else b`: each branch must fit (`"-->"` does not fit a `u8`).
         if let Some(ast::Expr {
             kind:
