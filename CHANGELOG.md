@@ -19,7 +19,6 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 - Unoptimized x86-64 builds with `#asm` `pause`, fences, prefetch, `rdtsc`, `rdrand` or `syscall` use Cranelift, not LLVM.
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
 - `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests, not only the first one named.
-- A `TYPECHECKED` body's subexpressions no longer include the notes of a procedure it calls from another module, so the first caller of `assert` counts as many as the next and Iprof's `-min_size` picks the same procedures in every workspace.
 - A note ends at an unmatched `)`, `]` or `}`, so `@deprecated)` parses, and `@note(a b)` is one note.
 - `jailint` warns on a note ending with `,` or `;` (`note_ends_with_separator`), which is part of the note.
 - `SDL` declares its C enums as types, so `.RESIZABLE`, `.ACCELERATED` and `SDL_WindowFlags.SDL_WINDOW_RESIZABLE` work and the C names stay integer constants.
