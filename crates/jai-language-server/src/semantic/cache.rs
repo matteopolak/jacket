@@ -9,6 +9,7 @@ use jaic::sema::ProcId;
 use jaic::source::{FileId, Span};
 use jaic::target::TargetOs;
 
+use self::inputs::{Inputs, hash, quick_key, unaffected};
 use self::workers::Workers;
 use super::compile::{Compiled, Mode};
 use super::doc_map::Place;
@@ -19,6 +20,7 @@ use super::{
     SyntaxOf,
 };
 
+mod inputs;
 mod workers;
 
 /// Bodies of one file replaced in a compile before the next edit checks the program again.
@@ -162,82 +164,6 @@ struct Ask {
     remember: bool,
     /// An analysis with replaced bodies may answer.
     edited: bool,
-}
-
-/// A compile's open texts by canonical path, with the keys they are known by.
-struct Inputs {
-    quick: u64,
-    key: u64,
-    files: BTreeMap<PathBuf, Arc<[u8]>>,
-}
-
-/// Whether `analysis` answers for `files` as well as for the texts it was compiled from: every
-/// changed buffer is unrelated, and opened or closed inputs still have their checked bytes. A
-/// buffer is related when the compile read it, or when it stands for a file that is not on disk
-/// and the compile listed a folder it lies in: a buffer over a file on disk changes no listing.
-fn unaffected(
-    analysis: &Analysis,
-    files: &BTreeMap<PathBuf, Arc<[u8]>>,
-    base: &dyn jaic::sema::FileSystem,
-) -> bool {
-    let reads = analysis.reads.borrow();
-    let same = |old: &Arc<[u8]>, new: &Arc<[u8]>| Arc::ptr_eq(old, new) || old == new;
-    let related =
-        |path: &Path| reads.reads_content(path) || reads.concerns(path) && !base.is_file(path);
-
-    analysis.files.iter().all(|(path, old)| {
-        !related(path)
-            || match files.get(path) {
-                Some(new) => same(old, new),
-                None => base
-                    .read(path)
-                    .is_some_and(|bytes| bytes.as_slice() == old.as_ref()),
-            }
-    }) && files.iter().all(|(path, text)| {
-        analysis.files.contains_key(path)
-            || !related(path)
-            || std::iter::once(&analysis.compiler)
-                .chain(analysis.others.iter().map(|p| &p.compiler))
-                .any(|compiler| {
-                    super::compile::find_file(compiler, path).is_some_and(|file| {
-                        compiler.ide_records_source(file)
-                            && compiler.src.sources.get(file).text.as_bytes() == text.as_ref()
-                    })
-                })
-    })
-}
-
-pub(super) fn hash(
-    root: &Path,
-    dirs: &[PathBuf],
-    files: &BTreeMap<PathBuf, Arc<[u8]>>,
-    os: Option<TargetOs>,
-) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = jaic::fxhash::FxHasher::default();
-
-    format!("{os:?}").hash(&mut h);
-    root.hash(&mut h);
-    dirs.hash(&mut h);
-    files.hash(&mut h);
-    h.finish()
-}
-
-/// A key for inputs by the map of texts they share rather than its contents: equal only for
-/// the very same map (or one at the same address, which `Analysis::quick` keeps alive).
-fn quick_key(root: &Path, dirs: &[PathBuf], files: &Buffers, os: Option<TargetOs>) -> u64 {
-    use std::hash::{Hash, Hasher};
-    let mut h = jaic::fxhash::FxHasher::default();
-
-    os.map(|os| os as u8).hash(&mut h);
-    h.write(root.as_os_str().as_encoded_bytes());
-
-    for dir in dirs {
-        h.write(dir.as_os_str().as_encoded_bytes());
-    }
-
-    (Arc::as_ptr(files) as usize).hash(&mut h);
-    h.finish()
 }
 
 impl Cache {
