@@ -7,7 +7,7 @@ The language server checks on worker threads and stays responsive. Linux release
 ### Highlights
 
 - `jailsp` compiles on worker threads, so inlay hints update about 25 ms after an edit.
-- `jailsp` asks on a project's first open which programs to check in the background, and completes `#import` parameters.
+- `jailsp` asks on a project's first open which programs to check in the background, and completes `#import` parameters. (#99, @zhylmzr)
 - `-backend tpde-direct` compiles x86-64 Linux programs with TPDE straight from jaic's IR ([TPDE](docs/native/tpde-direct.md)).
 - Linux releases (x86-64 and arm64) include the TPDE backend: `jaic -backend tpde` ([TPDE](docs/native/tpde-backend.md)).
 - Workspaces share settings and pins across member packages ([workspaces](docs/tools/dependencies.md#workspaces)).
@@ -16,7 +16,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - The bindings generator binds function-like macros and printf-style functions, and C integer types with named values as enums.
 - `Extensions/Raylib` binds raylib 6.2 on macOS, Linux and Windows ([raylib](docs/extensions/raylib.md)).
 - Citations in `jacket doc` and editor hovers link to the cited code line or video time.
-- Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket`.
+- Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket`. (#100, @Sorrow-Scarlet)
 
 ### Fixes
 
@@ -57,6 +57,7 @@ The language server checks on worker threads and stays responsive. Linux release
 
 #### Tools
 
+- `jailsp` keeps semantic colors steady while a file is rechecked, such as after moving its tab to a new window. (#98, @zhylmzr)
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
 - `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests.
 - Unoptimized builds with `s128`, `u128` or x86 `#asm` instructions use Cranelift instead of falling back to LLVM.
