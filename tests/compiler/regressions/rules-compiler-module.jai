@@ -29,8 +29,8 @@ check_options :: () -> bool {
     assert(fresh.os_target == OS && fresh.cpu_target == CPU, "compiler.3: target default");
     assert(fresh.temporary_storage_size == defaults.temporary_storage_size, "compiler.3: temporary storage default");
 
-    // compiler.7: the default import_path is empty.
-    assert(fresh.import_path.count == 0, "compiler.7: default import_path is empty");
+    // compiler.7: a new workspace's import_path lists the folders #import searches, as docs/language/build-system.md says.
+    assert(fresh.import_path.count == own.import_path.count && fresh.import_path.count > 0, "compiler.7: default import_path lists the #import folders");
 
     // compiler.4: get_build_options returns what set_build_options stored.
     fresh.output_type = .NO_OUTPUT;
