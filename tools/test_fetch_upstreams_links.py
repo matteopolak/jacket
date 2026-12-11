@@ -8,6 +8,27 @@ from unittest import mock
 import fetch_upstreams
 
 
+class RemoveTreeTests(unittest.TestCase):
+    def test_read_only_files_are_removed_where_the_system_refuses_to_delete_them(self):
+        # Git writes its packs read-only, and Windows will not delete a read-only file.
+        with tempfile.TemporaryDirectory() as folder:
+            tree = Path(folder) / 'cache.partial'
+            (tree / 'objects').mkdir(parents=True)
+            pack = tree / 'objects' / 'a.pack'
+            pack.write_text('x')
+            pack.chmod(0o444)
+            real_remove = os.remove
+
+            def refuse_read_only(path, *args, **kwargs):
+                if not os.access(path, os.W_OK):
+                    raise PermissionError(errno.EACCES, 'read-only', path)
+                real_remove(path, *args, **kwargs)
+
+            with mock.patch.object(os, 'remove', refuse_read_only), mock.patch.object(os, 'unlink', refuse_read_only):
+                fetch_upstreams.remove_tree(tree)
+            self.assertFalse(tree.exists())
+
+
 class LinkFolderTests(unittest.TestCase):
     def test_a_relative_symlink_is_made_where_allowed(self):
         with tempfile.TemporaryDirectory() as folder:

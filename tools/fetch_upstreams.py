@@ -10,8 +10,10 @@ import json
 import os
 import re
 import shutil
+import stat
 from pathlib import Path, PurePosixPath
 import subprocess
+import sys
 import urllib.parse
 
 from repo_output import main_checkout, shared_output_dir, upstream_root
@@ -1068,11 +1070,27 @@ def cache_dir(repo: str) -> Path:
 CLONE_TIMEOUT = 900
 
 
+def remove_tree(path: Path) -> None:
+    """Delete the folder `path` and everything in it, read-only files included: Git writes its packs
+    read-only and Windows refuses to delete those. A missing folder is fine.
+
+    For example `remove_tree(cache.with_suffix(".partial"))`."""
+
+    def make_writable_and_retry(function, failed, _error):
+        os.chmod(failed, stat.S_IWRITE)
+        function(failed)
+
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, ignore_errors=not path.exists(), onexc=make_writable_and_retry)
+    else:
+        shutil.rmtree(path, ignore_errors=not path.exists(), onerror=make_writable_and_retry)
+
+
 def clone_bare(repo: str, cache: Path) -> None:
     """Clone `repo` as the bare `cache`. A clone that stalls (a slow network) is stopped after
     CLONE_TIMEOUT seconds, and a partial clone never takes the place of the cache."""
     partial = cache.with_suffix(".partial")
-    shutil.rmtree(partial, ignore_errors=True)
+    remove_tree(partial)
     subprocess.run(
         [
             "git",
@@ -1221,7 +1239,7 @@ def link_folder(path: Path, target: Path) -> None:
         try:
             os.rmdir(path)  # a junction from an earlier run
         except OSError:
-            shutil.rmtree(path)  # a copy from an earlier run
+            remove_tree(path)  # a copy from an earlier run
     elif path.exists():
         path.unlink()
     try:
