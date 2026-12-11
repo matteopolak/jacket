@@ -192,6 +192,8 @@ mod range_length;
 mod reexport_navigation;
 #[path = "refactor.rs"]
 mod refactor;
+#[path = "refresh_after_check.rs"]
+mod refresh_after_check;
 #[path = "refresh_coalescing.rs"]
 mod refresh_coalescing;
 #[path = "rename.rs"]
