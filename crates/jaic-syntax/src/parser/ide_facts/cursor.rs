@@ -164,11 +164,13 @@ pub fn cursor_context_in(text: &str, offset: u32, lexed: &Lexed) -> CursorContex
 }
 
 /// The `#import` / `#load` a string at the end of `before` is the argument of, past options
-/// such as `,file` or `,dir`.
+/// such as `,file` or `,dir` and an opening parenthesis.
 fn path_directive(before: &[Token]) -> Option<PathDirective> {
-    for t in before.iter().rev().take(8) {
+    for (i, t) in before.iter().rev().take(8).enumerate() {
         match &t.tok {
             Tok::Punct(P::Comma) | Tok::Ident(_) => {}
+            // `#load("`: the string is in parentheses.
+            Tok::Punct(P::LParen) if i == 0 => {}
             Tok::Directive(name) => {
                 return match name.as_str() {
                     "import" => Some(PathDirective::Import),

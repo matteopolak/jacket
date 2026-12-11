@@ -288,6 +288,16 @@ pub fn scan_directives(tokens: &[Token]) -> Vec<DirectiveLink> {
             at += 2;
         }
 
+        // `#load("x")`: the string may be in parentheses.
+        if matches!(tokens.get(at).map(|t| &t.tok), Some(Tok::Punct(P::LParen)))
+            && matches!(
+                tokens.get(at + 2).map(|t| &t.tok),
+                Some(Tok::Punct(P::RParen))
+            )
+        {
+            at += 1;
+        }
+
         let Some(Token {
             tok: Tok::Str(bytes),
             span,

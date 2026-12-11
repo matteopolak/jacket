@@ -274,7 +274,7 @@ impl Parser<'_> {
             }
         }
 
-        let (text, _) = self.string_lit("after `#import`")?;
+        let (text, _) = self.directive_string("after `#import`")?;
         let text: Arc<str> = String::from_utf8_lossy(&text).into();
         let source = match kind {
             Some("file") => ImportSource::File(text),
@@ -316,7 +316,7 @@ impl Parser<'_> {
         let start = self.bump();
 
         self.parse_directive_flags()?;
-        let (path, span) = self.string_lit("after `#load`")?;
+        let (path, span) = self.directive_string("after `#load`")?;
 
         self.end_stmt("after `#load`")?;
         let path: Arc<str> = String::from_utf8_lossy(&path).into();

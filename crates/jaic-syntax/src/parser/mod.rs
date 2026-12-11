@@ -606,6 +606,24 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// The string after `#import` or `#load`, written bare (`#load "f"`) or in parentheses (`#load("f")`).
+    fn directive_string(&mut self, context: &str) -> PResult<(std::sync::Arc<[u8]>, Span)> {
+        if self.at(P::LParen)
+            && matches!(self.tok_at(1), Tok::Str(_))
+            && matches!(self.tok_at(2), Tok::Punct(P::RParen))
+        {
+            self.bump();
+
+            let literal = self.string_lit(context)?;
+
+            self.bump();
+
+            return Ok(literal);
+        }
+
+        self.string_lit(context)
+    }
+
     /// Consumes any trailing `@note` tokens.
     fn parse_notes(&mut self) -> Vec<Note> {
         let after_block = self.at_prev(P::RBrace);
