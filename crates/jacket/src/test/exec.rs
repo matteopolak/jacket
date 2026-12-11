@@ -1031,12 +1031,14 @@ mod process_tests {
     #[test]
     fn programs_started_at_once_do_not_hold_each_other_open() {
         // A program started while another's output pipe is being made must not inherit it:
-        // the reader of the first would wait for the other to end.
+        // the reader of the first would wait for the other to end. The sleepers outlast the test by
+        // far, and the time counted starts once the program is running: waiting for the one start
+        // at a time behind the other starts says nothing about an inherited pipe.
         let sleepers: Vec<_> = (0..8)
             .map(|_| {
                 std::thread::spawn(|| {
                     (0..60)
-                        .map(|_| spawn(&script("sleep 3")).unwrap())
+                        .map(|_| spawn(&script("sleep 30")).unwrap())
                         .collect::<Vec<_>>()
                 })
             })
@@ -1047,8 +1049,8 @@ mod process_tests {
                     let mut slowest = Duration::ZERO;
 
                     for _ in 0..80 {
-                        let started = Instant::now();
                         let mut child = spawn(&script("printf out")).unwrap();
+                        let started = Instant::now();
                         let mut out = Vec::new();
 
                         child.stdout.take().unwrap().read_to_end(&mut out).unwrap();
