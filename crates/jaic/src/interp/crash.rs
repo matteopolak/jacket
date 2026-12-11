@@ -372,13 +372,7 @@ mod sys {
         fn pause() -> c_int;
         fn getrlimit(resource: c_int, limit: *mut [u64; 2]) -> c_int;
         fn setrlimit(resource: c_int, limit: *const [u64; 2]) -> c_int;
-
-        #[cfg(target_os = "linux")]
-        fn prctl(option: c_int, arg: u64, a3: u64, a4: u64, a5: u64) -> c_int;
     }
-
-    #[cfg(target_os = "linux")]
-    const PR_SET_DUMPABLE: c_int = 4;
 
     const RLIMIT_CORE: c_int = 4;
 
@@ -487,10 +481,8 @@ mod sys {
         // still stops every thread to stream the whole image, which on a process with many threads
         // outlasts the caller's patience. A process that is not dumpable is never dumped.
         #[cfg(target_os = "linux")]
-        // SAFETY: plain C call; clears the dumpable flag of this process.
-        unsafe {
-            prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
-        }
+        let _ =
+            rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable);
         let mut limit = [0u64; 2];
 
         // SAFETY: plain C calls on a `struct rlimit` (two 64-bit fields on both platforms).
@@ -758,22 +750,15 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn skipping_the_core_dump_makes_the_process_undumpable() {
-        unsafe extern "C" {
-            fn prctl(option: i32, arg: u64, a3: u64, a4: u64, a5: u64) -> i32;
-        }
+        use rustix::process::{DumpableBehavior, dumpable_behavior, set_dumpable_behavior};
 
-        const PR_GET_DUMPABLE: i32 = 3;
-        const PR_SET_DUMPABLE: i32 = 4;
-        // SAFETY: plain C calls reading and restoring this process's dumpable flag.
-        unsafe {
-            let before = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);
+        let before = dumpable_behavior().unwrap();
 
-            skip_core_dump();
-            let after = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);
+        skip_core_dump();
+        let after = dumpable_behavior().unwrap();
 
-            prctl(PR_SET_DUMPABLE, before as u64, 0, 0, 0);
-            assert_eq!(after, 0);
-        }
+        set_dumpable_behavior(before).unwrap();
+        assert_eq!(after, DumpableBehavior::NotDumpable);
     }
 
     #[test]
