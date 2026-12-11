@@ -86,7 +86,10 @@ def run_check(module):
 # in its own workspaces gets it once per build: `iprof-client-setup` builds 8 Iprof configurations at
 # O0 and O2, which the debug compiler on the Intel macOS runner took over 60 seconds to do.
 COMMAND_TIMEOUT = 60
-PROGRAMS_BUILT = {"iprof-client-setup": 16}
+PROGRAMS_BUILT = {"iprof-client-setup": 16, "iprof-size-boundary": 5, "iprof-hooks": 2}
+# What a case prints interpreted when it is more than its program's own `ok`: `iprof-intercept-interpreter`'s
+# metaprogram runs the program it builds at compile time, which prints first.
+INTERPRETED_OUTPUT = {"iprof-intercept-interpreter": "ok\nok\n"}
 
 
 def run(command, *, output=None, error="", builds=1):
@@ -262,7 +265,8 @@ def inline_case(case):
         error = "native debug output\n"
     expected = "x = 7 (s32)\nok\n" if case == "print-vars" else "ok\n"
     builds = PROGRAMS_BUILT.get(case, 1)
-    run([JAIC, source, "-interp", "-I", output_dir()], output=expected, error=error, builds=builds)
+    run([JAIC, source, "-interp", "-I", output_dir()], output=INTERPRETED_OUTPUT.get(case, expected), error=error,
+        builds=builds)
     if case == "bindings-clang-build-system":
         check_framework_consumer(prefix, "interp")
     if case == "bindings-bridge":
@@ -466,6 +470,15 @@ CASES = [
     "iprof-stack-depth",
     "iprof-manual-clock",
     "iprof-client-setup",
+    "iprof-automatic",
+    "iprof-frames",
+    "iprof-graphics",
+    "iprof-hooks",
+    "iprof-intercept-interpreter",
+    "iprof-options",
+    "iprof-public-state",
+    "iprof-size-boundary",
+    "iprof-traverse",
     "codex-metrics",
 ]
 

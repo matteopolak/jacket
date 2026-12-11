@@ -8,7 +8,7 @@ I :: #import "Iprof"(USE_GRAPHICS = false);
     p.workspace = compiler_create_workspace("Original interpreted edited profiler body");
     options := get_build_options(p.workspace);
     options.output_type = .NO_OUTPUT;
-    options.import_path = .[tprint("%profiler-modules", #filepath)];
+    options.import_path = .[tprint("%../../../../tests/compiler/profiler-modules", #filepath)];
     set_build_options(options, p.workspace);
     destination := tprint("%/profiler-codex-interpreted-edited.csv", Env_Output.output_directory());
 
