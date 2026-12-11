@@ -364,7 +364,7 @@ reset :: (builder: *String_Builder) {
     #if ENABLE_ASSERT get_base_buffer(builder).ensured_count = ensured;
 }
 
-// The text in `builder` as a new string, allocated with `allocator`, the context allocator by default (not the builder's).
+// The text in `builder` as a new string, allocated with `allocator`, or the context allocator when it is not given (not the builder's).
 // You free it. The builder is emptied afterwards unless `do_reset` is `false`. `extra_bytes_to_prepend` leaves that many
 // unwritten bytes in front of the text. A failed builder gives an empty string.
 //
@@ -377,11 +377,12 @@ reset :: (builder: *String_Builder) {
 // assert(text == "total: 42");
 // ```
 // Sources: [@jblow-stream-2025-03-17-documentholio, 1:35:50], [@jblow-stream-2022-06-02-magical-soda-incantation-cam-pwning-boxes, 2:05:39], [@corruptmemory/jai-wayland, src/xml.jai:265]
-builder_to_string :: (builder: *String_Builder, extra_bytes_to_prepend := 0, do_reset := true, allocator := context.allocator) -> string {
+builder_to_string :: (builder: *String_Builder, extra_bytes_to_prepend := 0, do_reset := true, allocator := Allocator.{}) -> string {
     assert(extra_bytes_to_prepend >= 0);
     if builder.failed return "";
 
-    result := alloc_string(builder_string_length(builder) + extra_bytes_to_prepend, allocator);
+    // A zero `allocator` is the context allocator.
+    result := alloc_string(builder_string_length(builder) + extra_bytes_to_prepend, ifx allocator.proc then allocator else context.allocator);
     cursor := extra_bytes_to_prepend;
 
     if builder.initialized {
