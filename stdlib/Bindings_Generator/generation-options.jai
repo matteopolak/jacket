@@ -3,7 +3,7 @@
 // Stands for the system include directories of the C compiler when it is added to `system_include_paths`.
 //
 // A list with no system include path gets the compiler's own directories ([get_default_system_include_paths]); a
-// list with paths gets only those. [generate_bindings] and [normalize_options] replace this constant, at its
+// list with paths gets only those. [generate_bindings] and `normalize_options` replace this constant, at its
 // place, with the compiler's directories, so a program can add its own paths and keep the defaults. Later
 // copies of the constant are dropped.
 //
