@@ -1251,10 +1251,19 @@ def link_target(path: Path, target: Path) -> str:
     return os.path.relpath(target, folder)
 
 
-def link_folder(path: Path, target: Path) -> None:
+def make_junction(path: Path, target: Path) -> None:
+    """Make `path` a Windows directory junction to `target`, which needs no privilege."""
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(path), str(target)], check=True, capture_output=True)
+
+
+def link_folder(path: Path, target: Path, junction: bool = False) -> None:
     """Point `path` at the folder `target` with a symlink (see `link_target`). Windows refuses symlinks without
     Developer Mode or elevation, so there it holds a copy of the folder instead: a junction would record the
-    absolute host path, which dangles once the checkout is mapped or moved elsewhere."""
+    absolute host path, which dangles once the checkout is mapped or moved elsewhere. A scratch folder that
+    lives and dies on this machine passes `junction=True` and gets that junction, so linking every corpus
+    repository into it costs nothing.
+
+    For example `link_folder(work / "owner--repo", UPSTREAM / "owner--repo", junction=True)`."""
     if path.is_symlink():
         path.unlink()
     elif path.is_dir():
@@ -1269,7 +1278,10 @@ def link_folder(path: Path, target: Path) -> None:
     except OSError as error:
         if getattr(error, "winerror", None) != ERROR_PRIVILEGE_NOT_HELD:
             raise
-        shutil.copytree(target, path)
+        if junction:
+            make_junction(path, target)
+        else:
+            shutil.copytree(target, path)
 
 
 def main() -> None:

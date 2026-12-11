@@ -70,6 +70,20 @@ class LinkFolderTests(unittest.TestCase):
             self.assertFalse((base / 'link').is_symlink())
             self.assertEqual((base / 'link' / 'a.jai').read_text(), 'a')
 
+    def test_a_scratch_folder_gets_a_junction_instead_of_a_copy_without_the_privilege(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder).resolve()
+            (base / 'target').mkdir()
+            error = OSError(errno.EPERM, 'privilege')
+            error.winerror = fetch_upstreams.ERROR_PRIVILEGE_NOT_HELD
+            with (
+                mock.patch.object(Path, 'symlink_to', side_effect=error),
+                mock.patch.object(fetch_upstreams, 'make_junction') as junction,
+            ):
+                fetch_upstreams.link_folder(base / 'link', base / 'target', junction=True)
+            junction.assert_called_once_with(base / 'link', base / 'target')
+            self.assertFalse((base / 'link').exists())
+
 
 class CloneTests(unittest.TestCase):
     def test_a_stalled_clone_leaves_no_cache_behind(self):
