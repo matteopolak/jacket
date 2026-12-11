@@ -443,8 +443,8 @@ sent_params :: (sent: [] u8) -> [] Sent_Param, ok: bool {
             for i: 0..count - 1 {
                 p: Sent_Param;
                 p.oid = ifx i < oids.count then oids[i] else 0;
-                if format_count == 1 p.format = (cast(u16) formats[0] << 8) | formats[1];
-                else if format_count > 1 p.format = (cast(u16) formats[2 * i] << 8) | formats[2 * i + 1];
+                if format_count == 1 p.format = ((cast(u16) formats[0]) << 8) | formats[1];
+                else if format_count > 1 p.format = ((cast(u16) formats[2 * i]) << 8) | formats[2 * i + 1];
 
                 n := cast,no_check(s32) u32_at(at);
 
