@@ -53,7 +53,7 @@ MAX_INSTS :: 1_000_000;
 compile_program :: (parsed: *Parsed, reverse: bool) -> Program, ok: bool, error: string {
     c: Compiler;
     c.reverse = reverse;
-    init(*c.shared, 64);
+    expand(*c.shared, 64);
     match := emit(*c, .{ kind = .MATCH });
     entry: u32;
 
