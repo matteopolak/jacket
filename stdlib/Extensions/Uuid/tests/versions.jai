@@ -56,12 +56,20 @@ main :: () {
 
     v5 := U.uuid_v5(namespace, "python.org");
 
-    expect(U.format_uuid(v5) == "886313e1-3b8a-5372-9b90-0c9aee199e5d", tprint("uuid_v5 gives %", U.format_uuid(v5)));
+    text5 := U.format_uuid(v5);
+
+    defer free(text5);
+
+    expect(text5 == "886313e1-3b8a-5372-9b90-0c9aee199e5d", tprint("uuid_v5 gives %", text5));
     expect(U.uuid_version(v5) == 5 && U.uuid_variant(v5) == .RFC, "uuid_v5 version and variant");
 
     v3 := U.uuid_v3(namespace, "python.org");
 
-    expect(U.format_uuid(v3) == "6fa459ea-ee8a-3ca4-894e-db77e160355e", tprint("uuid_v3 gives %", U.format_uuid(v3)));
+    text3 := U.format_uuid(v3);
+
+    defer free(text3);
+
+    expect(text3 == "6fa459ea-ee8a-3ca4-894e-db77e160355e", tprint("uuid_v3 gives %", text3));
     expect(U.uuid_version(v3) == 3 && U.uuid_variant(v3) == .RFC, "uuid_v3 version and variant");
 
     // Names are exact bytes: a different case is a different UUID.
