@@ -143,8 +143,10 @@ class PinnedBlobsTests(unittest.TestCase):
         run.assert_called_once()
         self.assertEqual(
             run.call_args.kwargs["input"],
-            f"{self.TREE['a.jai']}\n{self.TREE['big.dat']}\n",
+            f"{self.TREE['a.jai']}\n{self.TREE['big.dat']}\n".encode(),
         )
+        # Bytes, not text: a text pipe writes CRLF on Windows and git reads the CR as part of the id.
+        self.assertFalse(run.call_args.kwargs.get("text"))
         self.assertIn("--stdin", run.call_args.args[0])
         size_read = next(i for i, args in enumerate(calls) if "-l" in args)
         self.assertEqual(calls[0][0], "ls-tree")

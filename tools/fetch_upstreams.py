@@ -1046,8 +1046,8 @@ def fetch_missing_blobs(cache: Path, revision: str) -> None:
                 "git", "--git-dir", str(cache), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
                 "--recurse-submodules=no", "--filter=blob:none", "--stdin", "origin",
             ],
-            input="\n".join(needed) + "\n",
-            text=True,
+            # Bytes, so Windows does not turn each newline into CRLF and git read the CR as part of the id.
+            input=("\n".join(needed) + "\n").encode(),
             check=True,
         )
 
