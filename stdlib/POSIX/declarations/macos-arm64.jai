@@ -10915,7 +10915,7 @@ dirent :: struct {
     d_seekoff: u64;
     d_reclen: u16;
     d_namlen: u16;
-    d_type: u8;
+    d_type: DT;
     d_name: [1024] u8;
 }
 
@@ -26327,6 +26327,27 @@ vm_page_disposition_t :: enum_flags s32 {
     VM_PAGE_QUERY_PAGE_REUSABLE :: REUSABLE;
     WIRED :: cast(s32) (0x1000);
     VM_PAGE_QUERY_PAGE_WIRED :: WIRED;
+}
+
+DT :: enum u8 {
+    UNKNOWN :: cast(u8) (0x0);
+    DT_UNKNOWN :: UNKNOWN;
+    FIFO :: cast(u8) (1);
+    DT_FIFO :: FIFO;
+    CHR :: cast(u8) (2);
+    DT_CHR :: CHR;
+    DIR :: cast(u8) (4);
+    DT_DIR :: DIR;
+    BLK :: cast(u8) (6);
+    DT_BLK :: BLK;
+    REG :: cast(u8) (8);
+    DT_REG :: REG;
+    LNK :: cast(u8) (10);
+    DT_LNK :: LNK;
+    SOCK :: cast(u8) (12);
+    DT_SOCK :: SOCK;
+    WHT :: cast(u8) (14);
+    DT_WHT :: WHT;
 }
 
 sigacts :: struct {} // Native incomplete type; pointers only.
