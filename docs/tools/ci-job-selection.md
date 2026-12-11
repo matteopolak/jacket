@@ -27,7 +27,7 @@ Hand-written policy in `ci_changes.py`:
 
 ## Splitting work across jobs
 
-**Compiler target checks.** Full-tier Intel macOS divides the stdlib module/target checks and the cross-OS doc checks between its `rust` and `checks` jobs (`targets_part=2/2` and `1/2`). Objective-C selectors run only in the first share. `matrix.shard` still selects the whole native Rust suite on each full-tier Mac Rust job; the target steps use `matrix.targets_part` when set, else `matrix.shard`. When changing the matrix, update both target-step environment values together and keep a complete, disjoint set of shares per platform. `test_ci_changes.py` checks the shares.
+**Compiler target checks.** Full-tier macOS (Apple silicon and Intel) divides the stdlib module/target checks and the cross-OS doc checks between its `rust` and `checks` jobs (`targets_part=2/2` and `1/2`). Objective-C selectors run only in the first share. `matrix.shard` still selects the whole native Rust suite on each full-tier Mac Rust job; the target steps use `matrix.targets_part` when set, else `matrix.shard`. When changing the matrix, update both target-step environment values together and keep a complete, disjoint set of shares per platform. `test_ci_changes.py` checks the shares.
 
 **Producer suites.** Full-tier Intel macOS runs `tooling` and `bindings` on its catalogue job; the other producer suites stay with the native/interpreted/O2 Jacket run. Tooling rebuilds native tools that bindings reads, so keep them together (`check_stdlib_suites.py` runs them in one resource group). The `suites` matrix field selects the drivers. Keep each producer suite exactly once, keep the independent catalogue, Jacket and WebGPU coverage, and update `test_ci_changes.py` with the matrix.
 
