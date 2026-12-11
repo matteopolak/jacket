@@ -676,19 +676,25 @@ impl Compiler {
             | Operand::Value {
                 ..
             }) => {
-                // `using a.b;`: bind a hidden local pointing at the place (or holding the
-                // pointer itself when `a.b` is one).
+                // `using a.b;`: bind a hidden local pointing at the place. When `a.b` is a
+                // pointer, the local points at that pointer, so every use reads `a.b` anew
+                // (`using_member` loads through it); a computed pointer has no place and is kept.
                 self.ty.check_using_target(op.ty(), value.span)?;
-                let (ptr, ptr_value) = if self.ty.types.pointee(op.ty()).is_some() {
-                    let ty = op.ty();
-                    let (_, v) = self.rvalue(f, op, value.span)?;
+                let target = op.ty();
+                let through_pointer = self.ty.types.pointee(target).is_some();
+                let (ptr, ptr_value) = match op {
+                    Operand::Value {
+                        ..
+                    } if through_pointer => {
+                        let (_, v) = self.rvalue(f, op, value.span)?;
 
-                    (ty, v)
-                } else {
-                    let ty = self.ty.types.pointer(op.ty());
-                    let (_, a) = self.address_of(f, op, value.span)?;
+                        (target, v)
+                    }
+                    op => {
+                        let (_, a) = self.address_of(f, op, value.span)?;
 
-                    (ty, a)
+                        (self.ty.types.pointer(target), a)
+                    }
                 };
                 let slot = self.spill(f, ptr, ptr_value, value.span)?;
                 let depth = self.scope(scope).proc_depth;
@@ -705,7 +711,11 @@ impl Compiler {
                 );
 
                 UsingEntry::Place {
-                    ty: ptr,
+                    ty: if through_pointer {
+                        target
+                    } else {
+                        ptr
+                    },
                     entity: e,
                 }
             }

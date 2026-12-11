@@ -33,13 +33,14 @@ impl Compiler {
                 Found::Entities(ids) => self.entities_operand(f, ScopeId(0), &ids, span),
             },
             UsingEntry::Place {
-                entity, ..
+                entity,
+                ty,
             } => {
                 let base = match self.entity(entity).kind {
                     // A local reads like its name would, so `using` of an enclosing procedure's
                     // local in a nested `#run` gives its type's constants and nothing else.
                     EntityKind::Local {
-                        ..
+                        ty: local, ..
                     } => {
                         if let Some(op) =
                             self.outer_local_constant(f, scope, entity, member, span)?
@@ -47,7 +48,20 @@ impl Compiler {
                             return Ok(op);
                         }
 
-                        self.entity_operand(f, scope, entity, span)?
+                        let op = self.entity_operand(f, scope, entity, span)?;
+
+                        // The local of `using a.ptr;` holds where the pointer lives, so each
+                        // use reads the pointer as it is now.
+                        if local != ty && self.ty.types.pointee(local) == Some(ty) {
+                            let (_, addr) = self.rvalue(f, op, span)?;
+
+                            Operand::Place {
+                                ty,
+                                addr,
+                            }
+                        } else {
+                            op
+                        }
                     }
                     _ => match self.resolve_entity(entity)? {
                         Resolved::Global {
