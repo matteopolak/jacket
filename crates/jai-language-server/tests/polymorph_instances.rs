@@ -200,8 +200,8 @@ fn partial_analysis_is_not_reported_as_zero_known_instances() {
 
 #[test]
 fn shared_nominal_types_deduplicate_across_entry_programs() {
-    let lib = "T :: struct {x:u32;} identity :: (x:$T)->T {return x;}";
-    let main = "L :: #import \"Lib\"; main :: () {x:L.T; L.identity(x);}";
+    let lib = "Item :: struct {x:u32;} identity :: (x:$T)->T {return x;}";
+    let main = "L :: #import \"Lib\"; main :: () {x:L.Item; L.identity(x);}";
     let mut s = virtual_session(
         &[
             ("/app/jacket.toml", "[project]\nentry=[\"a.jai\",\"b.jai\"]"),
@@ -219,7 +219,7 @@ fn shared_nominal_types_deduplicate_across_entry_programs() {
     s.open(uri.clone(), 1, lib.into()).unwrap();
     let lens = s.code_lenses(&uri).unwrap();
 
-    assert_eq!(s.polymorphs(&uri, lens[0].range.start), ["T = T"]);
+    assert_eq!(s.polymorphs(&uri, lens[0].range.start), ["T = Item"]);
 }
 
 #[test]
@@ -310,8 +310,8 @@ fn all_child_workspaces_of_a_build_contribute() {
 
 #[test]
 fn nested_calls_preserve_parameterized_module_type_identity() {
-    let lib = "#module_parameters (FLAG := true); T :: struct {x:u32;} identity :: (x:$T)->T {return x;} wrap :: (x:$T)->T {return identity(x);}";
-    let main = "A :: #import \"Lib\"; B :: #import \"Lib\"(FLAG=false); main :: () {a:A.T; b:B.T; A.wrap(a); B.wrap(b);}";
+    let lib = "#module_parameters (FLAG := true); Item :: struct {x:u32;} identity :: (x:$T)->T {return x;} wrap :: (x:$T)->T {return identity(x);}";
+    let main = "A :: #import \"Lib\"; B :: #import \"Lib\"(FLAG=false); main :: () {a:A.Item; b:B.Item; A.wrap(a); B.wrap(b);}";
     let mut s = virtual_session(
         &[("/app/main.jai", main), ("/shared/Lib/module.jai", lib)],
         &["/shared"],
