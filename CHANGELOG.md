@@ -2,43 +2,53 @@
 
 ## [Unreleased]
 
-Standard library citations are links, and `jaifmt` writes keyword flags without spaces.
+The language server checks on worker threads and stays responsive. Linux releases ship TPDE, and a new TPDE backend skips LLVM IR entirely.
 
 ### Highlights
 
-- Workspaces share settings and pins across member packages, and `jacket dep add user/repo#Module` takes one module ([workspaces](docs/tools/dependencies.md#workspaces)).
-- `Extensions/Raylib` binds raylib 6.2 on macOS, Linux and Windows, generated from its headers ([raylib](docs/extensions/raylib.md)).
-- Citations in `jacket doc` pages and editor hovers open the cited code line or video time.
-- `jailsp` completes an `#import`'s module and program parameters, such as `#import "Basic"()(MEMORY_DEBUGGER = true)`, with their defaults and comments.
-- Linux releases (x86-64 and arm64) include the TPDE backend: `jaic -backend tpde` ([TPDE](docs/native/tpde-backend.md)).
-- Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket` ([install channels](docs/tools/releases.md#install-channels)).
+- `jailsp` compiles on worker threads, so inlay hints update about 25 ms after an edit.
+- `-backend tpde-direct` compiles x86-64 Linux programs with TPDE straight from jaic's IR; Linux releases include `-backend tpde` ([TPDE](docs/native/tpde-backend.md)).
+- Workspaces share settings and pins across member packages ([workspaces](docs/tools/dependencies.md#workspaces)).
+- `#dynamic_specialize`, `$loc := #caller_location` defaults and `#from` on distinct integer types; `#deprecated`, `#place` and prefix `<<p` warn.
+- The bindings generator binds function-like macros and printf-style functions; `Extensions/Raylib` binds raylib 6.2 ([raylib](docs/extensions/raylib.md)).
+- Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket`.
 
 ### Fixes
 
-- `jailsp` keeps a file's semantic colors and type hints while more programs are open than it keeps compiled.
-- Unoptimized builds that use `s128` or `u128` are written by Cranelift instead of LLVM.
-- Unoptimized x86-64 builds with `#asm` `pause`, fences, prefetch, `rdtsc`, `rdrand` or `syscall` use Cranelift, not LLVM.
-- `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
-- `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests, not only the first one named.
-- A note ends at an unmatched `)`, `]` or `}`, so `@deprecated)` parses, and `@note(a b)` is one note.
-- `jailint` warns on a note ending with `,` or `;` (`note_ends_with_separator`), which is part of the note.
-- `SDL` declares its C enums as types, so `.RESIZABLE`, `.ACCELERATED` and `SDL_WindowFlags.SDL_WINDOW_RESIZABLE` work and the C names stay integer constants.
-- `POSIX` declares `clockid_t` as an enum on Linux, Android and macOS, so `clockid_t.MONOTONIC` and `clockid_t.CLOCK_MONOTONIC` both work.
-- Generated bindings type integer parameters with the named values the header defines for them ([native bindings](docs/tools/native-bindings.md)).
-- Generated bindings keep the length of a fixed-size array parameter, so `pipe2` takes `*[2] s32` ([native bindings](docs/tools/native-bindings.md)).
-- `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
-- `Basic` has the `TEMP_ALLOCATOR_POISON_FREED_MEMORY` parameter, and `Operating_System_Tag` has `OUNCE`.
-- `Mimic_Spacing_Flags` has `VTABLE` and `GLOBAL`.
-- A module's own procedure hides a re-exported one with the same parameter types, so a redeclared Windows function is unambiguous.
-- `Vulkan(VK_NO_PROTOTYPES)` leaves out the procedures, and `d3d11` and `d3d12` declare the debug layer only with `INCLUDE_DEBUG_BINDINGS`.
-- `Vulkan` on Windows declares the Win32 surface types ([native bindings](docs/tools/native-bindings.md)).
-- `BitBlt(..., .SRCCOPY)` and `CreateProcessA(..., .CREATE_NEW_CONSOLE)` compile, with `ROP` and `Creation_Flags` as types, and integer disposition and show-command arguments pass.
-- `Pool(USE_UNMAPPING_ALLOCATOR)` and `d3d11(INCLUDE_DEBUG_BINDINGS)` are set in the second import list: `#import "Pool"()(USE_UNMAPPING_ALLOCATOR = true)`.
-- `get_build_options().import_path` lists the folders `#import` searches, so build programs can read `import_path[0]`.
+#### Language and compiler
+
+- A note runs to whitespace but keeps bracketed groups whole, so `@note(a b)` is one note.
+- `*Thing.{...}` builds a fresh value each time it runs instead of sharing one.
 - `#import("M")` and `#load("f")` accept the string in parentheses.
-- `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset, so build scripts link where Visual Studio's install records are unreadable.
-- The Neovim plugin indents as `jaifmt` does, so a line after `x: int` no longer moves to column 0. (#102, @gamesh411)
-- A metaprogram reading `TYPECHECKED` messages no longer fails with `unknown identifier` on a polymorphic struct's anonymous member (focus on Linux).
+- A module's own procedure hides a re-exported one with the same parameter types.
+- `get_build_options().import_path` lists the folders `#import` searches.
+- Big-endian targets store 16-byte integers, `float16` and `float128` in the target's byte order.
+- `FLOAT32_NAN` and `FLOAT64_NAN` are quiet NaNs.
+- A metaprogram reading `TYPECHECKED` messages no longer fails on a polymorphic struct's anonymous member.
+
+#### Standard library
+
+- `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
+- `get_absolute_path` returns a path that does not exist yet instead of failing.
+- Extracting an archive refuses an entry whose name ends in a slash.
+- `Text_Buffer` steps back over a stray byte as a character of its own.
+- `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset when Visual Studio's install records are unreadable.
+
+#### Bindings
+
+- C enums are types in `SDL` and `POSIX`, so `.RESIZABLE` and `clockid_t.MONOTONIC` work ([native bindings](docs/tools/native-bindings.md)).
+- Fixed-size array parameters keep their length, so `pipe2` takes `*[2] s32`.
+- `BitBlt(..., .SRCCOPY)` and `CreateProcessA(..., .CREATE_NEW_CONSOLE)` compile.
+- `Vulkan(VK_NO_PROTOTYPES)` leaves out the procedures; `d3d11` and `d3d12` add the debug layer only with `INCLUDE_DEBUG_BINDINGS`.
+- `GLsizei` is `s32` and still takes `u32` counts.
+
+#### Tools
+
+- Citations in `jacket doc` and editor hovers link to the cited code line or video time, numbered `[1]`, `[2]`.
+- `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
+- `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests.
+- Unoptimized builds with `s128`, `u128` or x86 `#asm` instructions use Cranelift instead of falling back to LLVM.
+- The Neovim plugin indents as `jaifmt` does. (#102, @gamesh411)
 
 ## [0.45.0] - 2026-12-07
 
