@@ -173,6 +173,13 @@ fn corpus_runs_natively_with_tpde() {
     corpus_runs_natively_with("native-corpus-tpde", &["-backend", "tpde"]);
 }
 
+/// The same with tpde-direct (docs/native/tpde-direct.md).
+#[test]
+#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
+fn corpus_runs_natively_with_tpde_direct() {
+    corpus_runs_natively_with("native-corpus-tpde-direct", &["-backend", "tpde-direct"]);
+}
+
 /// Every corpus case the interpreter passes, built natively with `args` and run, passes too.
 fn corpus_runs_natively_with(scratch: &str, args: &[&str]) {
     let dir = TempDir::new(scratch);
@@ -541,6 +548,16 @@ fn compiler_and_abi_regressions_run_natively_with_tpde() {
     regressions_run_natively_with("native-stdlib-tests-tpde", &["-backend", "tpde"]);
 }
 
+/// The same with tpde-direct, TPDE compiling jaic IR without LLVM IR (docs/native/tpde-direct.md).
+#[test]
+#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
+fn compiler_and_abi_regressions_run_natively_with_tpde_direct() {
+    regressions_run_natively_with(
+        "native-stdlib-tests-tpde-direct",
+        &["-backend", "tpde-direct"],
+    );
+}
+
 /// Every program of `examples/` that prints the same each run behaves the same built with
 /// Cranelift as with LLVM.
 #[test]
@@ -557,6 +574,13 @@ fn examples_run_the_same_with_cranelift() {
 ))]
 fn examples_run_the_same_with_tpde() {
     examples_run_the_same_with("tpde");
+}
+
+/// The same with tpde-direct (docs/native/tpde-direct.md).
+#[test]
+#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
+fn examples_run_the_same_with_tpde_direct() {
+    examples_run_the_same_with("tpde-direct");
 }
 
 /// Build and run the deterministic programs of `examples/` with LLVM and with `backend`, and
@@ -743,6 +767,18 @@ fn asm_instructions_run_natively_with_tpde() {
         "native-asm-tests-tpde",
         &["-backend", "tpde"],
         &ASM_TESTS[..4],
+    );
+}
+
+/// The same with tpde-direct (docs/native/tpde-direct.md), except the string compares, which it
+/// refuses.
+#[test]
+#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
+fn asm_instructions_run_natively_with_tpde_direct() {
+    asm_instructions_run_natively_with(
+        "native-asm-tests-tpde-direct",
+        &["-backend", "tpde-direct"],
+        &ASM_TESTS[..5],
     );
 }
 
