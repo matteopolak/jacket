@@ -77,11 +77,12 @@ pub(super) fn float_to_int(
 
     let x = to_f64(f, from, x);
     let r = round_f64(f, x, mode);
-    let w = bits(to) as i32;
+    let w = bits(to);
+    // Powers of two from shifts: exact, where `powi`'s precision is unspecified.
     let (lo, hi) = if unsigned {
-        (0.0, 2f64.powi(w))
+        (0.0, (1u128 << w) as f64)
     } else {
-        (-(2f64.powi(w - 1)), 2f64.powi(w - 1))
+        (-((1u128 << (w - 1)) as f64), (1u128 << (w - 1)) as f64)
     };
     let lo_v = f.b.fconst(Ty::F64, lo);
     let hi_v = f.b.fconst(Ty::F64, hi);
