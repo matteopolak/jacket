@@ -959,7 +959,7 @@
   {"id": "recent-bs-modules-imgui-1-9-backend", "path": "bSalmon842--bs_modules/ImGui_1_9/backend.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: backend.jai:648:1: error[module-not]: module `raylib` not found"},
   {"id": "recent-jaini-test", "path": "churchianity--jaini/test.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: test.jai:4:1: error[module-not]: module `../../jaini` not found"},
   {"id": "recent-jaigameoflife-build", "path": "clibc--JaiGameOfLife/build.jai", "mode": "check", "review": "pending"},
-  {"id": "recent-jai-modules-angle-generate", "path": "constantitus--jai_modules/ANGLE/generate.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: generate.jai:412:1: error[module-not]: module `Toolchains/iOS` not found"},
+  {"id": "recent-jai-modules-angle-generate", "path": "constantitus--jai_modules/ANGLE/generate.jai", "mode": "check", "review": "pending"},
   {"id": "recent-jl-build", "path": "CoolDove--jl/build.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: <stdlib>/Windows/module.jai:4:9: error[static-assert]: #assert failed: Windows requires its documented native platform"},
   {"id": "recent-jl-src-main", "path": "CoolDove--jl/src/main.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: <stdlib>/Windows/module.jai:4:9: error[static-assert]: #assert failed: Windows requires its documented native platform"},
   {"id": "recent-jai-fun-first", "path": "corruptmemory--jai-fun/first.jai", "mode": "check", "review": "pending"},
