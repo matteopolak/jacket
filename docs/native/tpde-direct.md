@@ -13,19 +13,21 @@ Codegen should take about a third of the CPU time it takes today on `gen-300k` (
 - **Where it is.** `crates/tpde-sys/src/jai/` (the flat module's C header, the adaptor and the x86-64 compiler, built as `tpde_jai`), `crates/tpde-sys/src/jai.rs` (the Rust view of the flat module), `crates/jaic-tpde` (checks, symbols, the lowering to the flat module) and `crates/jaic-native/src/machine_code.rs` (the cpuid, xgetbv, cycle counter and pause routines as bytes, shared with Cranelift).
 - **What it compiles.** Scalars, calls with the SysV classification of `jaic::abi` (results in memory past two registers of a class), memory, the checks (null, zero, bounds, overflow), switches, atomics (load, store, read-modify-write, compare-exchange), the C library and `libm` intrinsics Cranelift calls, `llvm.*` intrinsics in the same set, and the machine routines above.
 - **Debug information.** Line tables and one `DW_TAG_subprogram` per procedure (name, `low_pc`, `high_pc`), written by `jaic-dwarf` from where TPDE placed each function and each `Inst::Loc` (`crates/jaic-tpde/src/debug.rs`) and added to TPDE's object (`jt_add_debug`). gdb and lldb break by `file:line`, step and show backtraces (`cargo nextest run -p jaic-cli --features tpde --test debug_info tpde_direct`). Variables are not described yet: they need the frame offsets of the IR's slots from TPDE.
-- **Not yet.** `long double` values, C structs passed or returned by value, `@Module_Asm` and fibers, variables in debug information, AArch64, and more than one codegen unit (the whole program is one unit on one thread).
+- **Codegen units.** The program's functions are shared among units, the largest first to the unit with the least work, one unit per 10,000 IR instructions and at most two per thread (`-codegen_units` sets the number, `-no_split` makes one). Each unit lowers, compiles and writes its own object on jaic's thread pool, with its own TPDE compiler; unit 0 also defines the data. A unit's object declares only the symbols it refers to, and only the internal functions and globals another unit uses become global and hidden, so the link costs what it costs for one object (`crates/jaic-tpde/src/units.rs`).
+- **Not yet.** `long double` values, C structs passed or returned by value, `@Module_Asm` and fibers, variables in debug information, and AArch64.
 - **Checked.** `hello`, `matrix`, `nbody`, `calls`, `merge-sort`, `sieve`, `open-hash` and `gen-10k` build and print the same output as their LLVM, Cranelift and `-backend tpde` builds.
 
-Measured on 4 cores, whole build with `-no_debug_info`, median of 5 (wall time):
+Measured on 4 cores (a cloud container, so a few milliseconds of noise), whole build, median of 7 (wall time), without and with debug information:
 
 | Workload | llvm | cranelift | tpde | tpde-direct |
 | --- | --- | --- | --- | --- |
-| `hello` | 121 ms | 108 ms | 100 ms | 102 ms |
-| `matrix` | 117 ms | 103 ms | 99 ms | 95 ms |
-| `nbody` | 119 ms | 106 ms | 102 ms | 95 ms |
-| `gen-10k` | 192 ms | 169 ms | 177 ms | 153 ms |
+| `hello` | 113 / 126 ms | 98 / 104 ms | 98 / 92 ms | 90 / 89 ms |
+| `matrix` | 113 / 126 ms | 91 / 105 ms | 90 / 98 ms | 84 / 90 ms |
+| `nbody` | 106 / 119 ms | 92 / 99 ms | 91 / 98 ms | 86 / 95 ms |
+| `gen-10k` | 178 / 211 ms | 162 / 169 ms | 150 / 157 ms | 140 / 143 ms |
+| `gen-60k` | 562 / 666 ms | 458 / 500 ms | 408 / 456 ms | 365 / 408 ms |
 
-On `gen-10k` the codegen stage takes 66 ms with LLVM (12 units), 41 ms with Cranelift, 25 ms with `-backend tpde` (12 units, about 0.09 s of CPU) and 20.7 ms with `tpde-direct` on one thread (10.8 ms lowering to the flat module, 9.4 ms in TPDE, 0.4 ms writing the object), which is under a quarter of `-backend tpde`'s CPU time.
+The codegen stage (`-timings`, without debug information) on `gen-60k` takes 217 ms with LLVM, 131 ms with Cranelift, 75 ms with `-backend tpde` (about 0.26 s of CPU) and 30 ms with `tpde-direct` (about 0.10 s of CPU); on `gen-10k`, 56, 34, 22 and 10 ms. The front end, the same for all four, is most of every build. On one thread (`-threads 1`) `gen-60k` builds in 549 ms with `-backend tpde` and 419 ms with `tpde-direct`.
 
 ## How TPDE's adaptor maps onto jaic's IR
 

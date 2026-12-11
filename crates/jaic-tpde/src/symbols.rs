@@ -1,10 +1,16 @@
 //! The module's symbols: the program's functions, foreign symbols and globals, named as the
 //! Cranelift backend names them, and the C library functions and file names lowering adds.
+//!
+//! [`Names`] names the program's symbols once for every unit. A unit's module ([`Symbols`])
+//! defines its own functions and, in unit 0, the data, and declares the rest when first used, so
+//! each object lists only what it refers to. Internal functions and globals another unit uses
+//! ([`Plan::shared_funcs`], [`Plan::shared_globals`]) are global and hidden.
 use jaic::fxhash::HashMap;
-use jaic::ir::{CheckReason, FuncId, Linkage, Program, RelocTarget};
+use jaic::ir::{CheckReason, FuncId, GlobalId, Linkage, Program, RelocTarget};
 use jaic::target::Target;
 use tpde_sys::jai::{self, Module};
 
+use super::units::Plan;
 use super::{R, unsupported};
 
 /// What a foreign symbol is to the code that uses it.
@@ -17,18 +23,126 @@ pub(crate) enum Foreign {
     Unreferenced,
 }
 
-/// Every symbol of the program, by IR id, as indices into [`Module::syms`].
-pub(crate) struct Symbols {
-    pub(crate) funcs: Vec<Option<u32>>,
-    pub(crate) foreigns: Vec<Foreign>,
-    pub(crate) globals: Vec<u32>,
-    /// The name of each source file a check reports, as a C string; made when first used.
-    check_files: Vec<Option<u32>>,
-    /// `jaic.null_fail(desc, address, file)`, when some function checks for null pointers.
-    pub(crate) null_fail: Option<u32>,
-    /// `Program::check_failed`: what a failed check calls.
-    pub(crate) check_handler: Option<FuncId>,
-    by_name: HashMap<String, u32>,
+/// A foreign symbol's name, the same in every unit.
+enum ForeignName {
+    /// A function (`data: false`) or variable, by its linker name, or the program's own
+    /// function of that name (a `#program_export` is what the linker would bind to).
+    Symbol {
+        name: String,
+        data: bool,
+        program: Option<FuncId>,
+    },
+    Llvm(String),
+    Unreferenced,
+}
+
+/// The program's symbol names and their flags without [`jai::SYM_DEFINED`], made once for all
+/// units.
+pub(crate) struct Names {
+    funcs: Vec<Option<(String, u32)>>,
+    /// Each function by its symbol name.
+    by_name: HashMap<String, FuncId>,
+    foreigns: Vec<ForeignName>,
+    globals: Vec<(String, u32)>,
+}
+
+impl Names {
+    pub(crate) fn new(program: &Program, target: Target, plan: &Plan) -> R<Names> {
+        // Internal symbols that other objects reach.
+        let reach = |shared: bool| {
+            if shared {
+                jai::SYM_GLOBAL | jai::SYM_HIDDEN
+            } else {
+                0
+            }
+        };
+        let mut by_name: HashMap<String, FuncId> = HashMap::default();
+        let mut funcs = Vec::with_capacity(program.funcs.len());
+
+        for (i, func) in program.funcs.iter().enumerate() {
+            let Some(func) = func else {
+                funcs.push(None);
+                continue;
+            };
+
+            if func.section.is_some() {
+                return Err(unsupported(format!(
+                    "placing procedure '{}' in a section (`@Section`) yet",
+                    func.name
+                )));
+            }
+
+            let (name, flags) = match &func.linkage {
+                Linkage::Export(name) => (name.clone(), jai::SYM_GLOBAL),
+                Linkage::Internal => (format!("{}.{i}", func.name), reach(plan.shared_funcs[i])),
+            };
+
+            funcs.push(Some((name, flags)));
+        }
+
+        for (i, func) in funcs.iter().enumerate() {
+            if let Some((name, _)) = func
+                && by_name.insert(name.clone(), FuncId(i as u32)).is_some()
+            {
+                return Err(format!("two procedures are named '{name}'").into());
+            }
+        }
+
+        let referenced = program.referenced_foreigns();
+        let foreigns = program
+            .foreigns
+            .iter()
+            .zip(referenced)
+            .map(|(foreign, referenced)| {
+                let symbol = foreign.symbol.as_str();
+
+                if !referenced {
+                    ForeignName::Unreferenced
+                } else if let Some(name) = symbol.strip_prefix("llvm.") {
+                    ForeignName::Llvm(name.to_string())
+                } else {
+                    // A runtime may export a function under another name
+                    // (`Toolchain::renames`).
+                    let name = if foreign.is_data {
+                        symbol
+                    } else {
+                        target.toolchain().rename(symbol).unwrap_or(symbol)
+                    };
+
+                    ForeignName::Symbol {
+                        name: name.to_string(),
+                        data: foreign.is_data,
+                        program: by_name.get(name).copied(),
+                    }
+                }
+            })
+            .collect();
+        let mut globals = Vec::with_capacity(program.globals.len());
+
+        for (i, g) in program.globals.iter().enumerate() {
+            if g.section.is_some() {
+                return Err(unsupported(format!(
+                    "placing global '{}' in a section (`@Section`) yet",
+                    g.name
+                )));
+            }
+
+            globals.push(match &g.export {
+                Some(name) => (name.clone(), jai::SYM_DATA | jai::SYM_GLOBAL),
+                None => (
+                    format!("{}.g{i}", g.name),
+                    jai::SYM_DATA | reach(plan.shared_globals[i]),
+                ),
+            });
+        }
+
+        Ok(Names {
+            funcs,
+            by_name,
+            foreigns,
+            globals,
+        })
+    }
 }
 
 /// An empty module.
@@ -64,135 +178,183 @@ fn add(m: &mut Module, name: &str, flags: u32) -> u32 {
     m.syms.len() as u32 - 1
 }
 
-impl Symbols {
-    pub(crate) fn declare(m: &mut Module, program: &Program, target: Target) -> R<Symbols> {
-        let mut by_name: HashMap<String, u32> = HashMap::default();
-        let mut funcs = Vec::with_capacity(program.funcs.len());
+/// The symbols of one unit's module, by IR id, as indices into [`Module::syms`] ([`jai::NONE`]
+/// until first used).
+pub(crate) struct Symbols<'n> {
+    names: &'n Names,
+    /// The unit of each function (`Plan::owner`), and this module's.
+    owner: &'n [u32],
+    unit: u32,
+    funcs: Vec<u32>,
+    foreigns: Vec<u32>,
+    globals: Vec<u32>,
+    /// The name of each source file a check reports, as a C string; made when first used.
+    check_files: Vec<Option<u32>>,
+    /// `jaic.null_fail(desc, address, file)`, when some function checks for null pointers.
+    pub(crate) null_fail: Option<u32>,
+    /// `Program::check_failed`: what a failed check calls.
+    pub(crate) check_handler: Option<FuncId>,
+    by_name: HashMap<String, u32>,
+}
 
-        for (i, func) in program.funcs.iter().enumerate() {
-            let Some(func) = func else {
-                funcs.push(None);
-                continue;
-            };
+impl<'n> Symbols<'n> {
+    /// The symbols of unit `unit`'s module: its own functions, in program order, then the check
+    /// reporter and the null check helper when it uses them.
+    pub(crate) fn declare(
+        m: &mut Module,
+        program: &Program,
+        names: &'n Names,
+        plan: &'n Plan,
+        unit: u32,
+    ) -> R<Symbols<'n>> {
+        let mut syms = Symbols {
+            names,
+            owner: &plan.owner,
+            unit,
+            funcs: vec![jai::NONE; program.funcs.len()],
+            foreigns: vec![jai::NONE; program.foreigns.len()],
+            globals: vec![jai::NONE; program.globals.len()],
+            check_files: vec![None; program.file_paths.len()],
+            null_fail: None,
+            check_handler: program.check_failed,
+            by_name: HashMap::default(),
+        };
 
-            if func.section.is_some() {
-                return Err(unsupported(format!(
-                    "placing procedure '{}' in a section (`@Section`) yet",
-                    func.name
-                )));
+        for i in 0..program.funcs.len() {
+            if names.funcs[i].is_some() && plan.owner[i] == unit {
+                syms.func(m, program, FuncId(i as u32))?;
             }
-
-            let (name, flags) = match &func.linkage {
-                Linkage::Export(name) => (name.clone(), jai::SYM_DEFINED | jai::SYM_GLOBAL),
-                Linkage::Internal => (format!("{}.{i}", func.name), jai::SYM_DEFINED),
-            };
-
-            if by_name.contains_key(&name) {
-                return Err(format!("two procedures are named '{name}'").into());
-            }
-
-            let sym = add(m, &name, flags);
-
-            by_name.insert(name, sym);
-            funcs.push(Some(sym));
         }
 
-        let referenced = program.referenced_foreigns();
-        let mut foreigns = Vec::with_capacity(program.foreigns.len());
+        // Each unit that checks for null pointers has its own copy of the helper.
+        syms.null_fail = program
+            .funcs
+            .iter()
+            .zip(&plan.owner)
+            .any(|(f, &owner)| owner == unit && f.as_ref().is_some_and(|f| f.null_checks))
+            .then(|| add(m, "jaic.null_fail", jai::SYM_DEFINED));
+        m.null_fail = syms.null_fail.unwrap_or(jai::NONE);
+        m.check_handler = match program.check_failed {
+            Some(id) => syms
+                .func(m, program, id)
+                .map_err(|_| "the check reporter has no body")?,
+            None => jai::NONE,
+        };
 
-        for (foreign, referenced) in program.foreigns.iter().zip(referenced) {
-            let symbol = foreign.symbol.as_str();
+        Ok(syms)
+    }
 
-            foreigns.push(if !referenced {
-                Foreign::Unreferenced
-            } else if let Some(name) = symbol.strip_prefix("llvm.") {
-                Foreign::Llvm(name.to_string())
+    /// The symbol of program function `id`.
+    pub(crate) fn func(&mut self, m: &mut Module, program: &Program, id: FuncId) -> R<u32> {
+        self.func_sym(m, id).ok_or_else(|| {
+            format!(
+                "'{}' is referenced but was never lowered",
+                program.func_names[id.0 as usize]
+            )
+            .into()
+        })
+    }
+
+    /// The symbol of program function `id`, if it has a body.
+    fn func_sym(&mut self, m: &mut Module, id: FuncId) -> Option<u32> {
+        let i = id.0 as usize;
+
+        if self.funcs[i] == jai::NONE {
+            let (name, flags) = self.names.funcs[i].as_ref()?;
+            let defined = if self.owner[i] == self.unit {
+                jai::SYM_DEFINED
             } else {
-                // A runtime may export a function under another name (`Toolchain::renames`),
-                // and a `#program_export` of the same name is what the linker would bind to.
-                let name = if foreign.is_data {
-                    symbol
-                } else {
-                    target.toolchain().rename(symbol).unwrap_or(symbol)
-                };
-                let sym = if let Some(&sym) = by_name.get(name) {
-                    sym
-                } else {
-                    let flags = if foreign.is_data {
+                0
+            };
+
+            self.funcs[i] = add(m, name, flags | defined);
+        }
+
+        Some(self.funcs[i])
+    }
+
+    /// The symbol of global `id`, defined by unit 0.
+    pub(crate) fn global(&mut self, m: &mut Module, id: GlobalId) -> u32 {
+        let i = id.0 as usize;
+
+        if self.globals[i] == jai::NONE {
+            let (name, flags) = &self.names.globals[i];
+            let defined = if self.unit == 0 {
+                jai::SYM_DEFINED
+            } else {
+                0
+            };
+
+            self.globals[i] = add(m, name, flags | defined);
+        }
+
+        self.globals[i]
+    }
+
+    /// What foreign symbol `id` is, declaring it when first used.
+    pub(crate) fn foreign(
+        &mut self,
+        m: &mut Module,
+        program: &Program,
+        id: jaic::ir::ForeignId,
+    ) -> R<Foreign> {
+        let i = id.0 as usize;
+
+        Ok(match &self.names.foreigns[i] {
+            ForeignName::Llvm(name) => Foreign::Llvm(name.clone()),
+            ForeignName::Unreferenced => Foreign::Unreferenced,
+            &ForeignName::Symbol {
+                ref name,
+                data,
+                program: own,
+            } => {
+                if self.foreigns[i] == jai::NONE {
+                    let flags = if data {
                         jai::SYM_DATA
                     } else {
                         0
                     };
-                    let sym = add(m, name, flags);
 
-                    by_name.insert(name.to_string(), sym);
-                    sym
-                };
-
-                if foreign.is_data {
-                    Foreign::Data(sym)
-                } else {
-                    Foreign::Func(sym)
+                    self.foreigns[i] = if let Some(f) = own {
+                        self.func(m, program, f)?
+                    } else {
+                        self.external(m, name, flags)
+                    };
                 }
-            });
-        }
 
-        let mut globals = Vec::with_capacity(program.globals.len());
-
-        for (i, g) in program.globals.iter().enumerate() {
-            if g.section.is_some() {
-                return Err(unsupported(format!(
-                    "placing global '{}' in a section (`@Section`) yet",
-                    g.name
-                )));
+                if data {
+                    Foreign::Data(self.foreigns[i])
+                } else {
+                    Foreign::Func(self.foreigns[i])
+                }
             }
-
-            let (name, flags) = match &g.export {
-                Some(name) => (
-                    name.clone(),
-                    jai::SYM_DATA | jai::SYM_DEFINED | jai::SYM_GLOBAL,
-                ),
-                None => (format!("{}.g{i}", g.name), jai::SYM_DATA | jai::SYM_DEFINED),
-            };
-
-            globals.push(add(m, &name, flags));
-        }
-
-        let null_fail = program
-            .funcs
-            .iter()
-            .flatten()
-            .any(|f| f.null_checks)
-            .then(|| add(m, "jaic.null_fail", jai::SYM_DEFINED));
-        let check_handler = program.check_failed;
-
-        m.null_fail = null_fail.unwrap_or(jai::NONE);
-        m.check_handler = match check_handler {
-            Some(id) => funcs[id.0 as usize].ok_or("the check reporter has no body")?,
-            None => jai::NONE,
-        };
-
-        Ok(Symbols {
-            funcs,
-            foreigns,
-            globals,
-            check_files: vec![None; program.file_paths.len()],
-            null_fail,
-            check_handler,
-            by_name,
         })
     }
 
-    /// A C library function (`memcpy`, `sin`...), declared when first used.
-    pub(crate) fn helper(&mut self, m: &mut Module, name: &str) -> u32 {
+    /// The external symbol `name`, declared once per module.
+    fn external(&mut self, m: &mut Module, name: &str, flags: u32) -> u32 {
         if let Some(&sym) = self.by_name.get(name) {
             return sym;
         }
 
-        let sym = add(m, name, 0);
+        let sym = add(m, name, flags);
 
         self.by_name.insert(name.to_string(), sym);
         sym
+    }
+
+    /// Whether foreign symbol `id` is `#intrinsic "llvm.<name>"`.
+    pub(crate) fn is_llvm(&self, id: jaic::ir::ForeignId, name: &str) -> bool {
+        matches!(&self.names.foreigns[id.0 as usize], ForeignName::Llvm(have) if have == name)
+    }
+
+    /// A C library function (`memcpy`, `sin`...), declared when first used, or the program's
+    /// own function of that name.
+    pub(crate) fn helper(&mut self, m: &mut Module, name: &str) -> u32 {
+        match self.names.by_name.get(name) {
+            Some(&f) if let Some(sym) = self.func_sym(m, f) => sym,
+            _ => self.external(m, name, 0),
+        }
     }
 
     /// The function `name`, defined in the object by its machine code
@@ -236,29 +398,24 @@ impl Symbols {
         }))
     }
 
-    /// The symbol of program function `id`.
-    pub(crate) fn func(&self, program: &Program, id: FuncId) -> R<u32> {
-        self.funcs[id.0 as usize].ok_or_else(|| {
-            format!(
-                "'{}' is referenced but was never lowered",
-                program.func_names[id.0 as usize]
-            )
-            .into()
-        })
-    }
+    /// Give every global (in unit 0) and source file name its contents.
+    pub(crate) fn define_data(&mut self, m: &mut Module, program: &Program) -> R<()> {
+        let globals = if self.unit == 0 {
+            &program.globals[..]
+        } else {
+            &[]
+        };
 
-    /// Give every global and source file name its contents.
-    pub(crate) fn define_data(&self, m: &mut Module, program: &Program) -> R<()> {
-        for (i, g) in program.globals.iter().enumerate() {
+        for (i, g) in globals.iter().enumerate() {
             let size = g.size.max(g.init.len() as u64).max(1);
             let first_reloc = m.relocs.len() as u32;
 
             for reloc in &g.relocs {
                 let sym = match reloc.target {
-                    RelocTarget::Global(id) => self.globals[id.0 as usize],
-                    RelocTarget::Func(id) => self.func(program, id)?,
-                    RelocTarget::Foreign(id) => match &self.foreigns[id.0 as usize] {
-                        Foreign::Func(sym) | Foreign::Data(sym) => *sym,
+                    RelocTarget::Global(id) => self.global(m, id),
+                    RelocTarget::Func(id) => self.func(m, program, id)?,
+                    RelocTarget::Foreign(id) => match self.foreign(m, program, id)? {
+                        Foreign::Func(sym) | Foreign::Data(sym) => sym,
                         Foreign::Llvm(name) => {
                             return Err(unsupported(format!(
                                 "the address of the intrinsic `llvm.{name}`"
@@ -292,10 +449,12 @@ impl Symbols {
                 None
             };
 
+            let sym = self.global(m, GlobalId(i as u32));
+
             m.data.push(jai::Data {
                 bytes,
                 size,
-                sym: self.globals[i],
+                sym,
                 align: u32::try_from(g.align.max(1)).unwrap_or(u32::MAX),
                 first_reloc,
                 nrelocs: m.relocs.len() as u32 - first_reloc,

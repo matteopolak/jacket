@@ -8,6 +8,7 @@
 pub mod debug;
 mod lower;
 mod symbols;
+mod units;
 
 use std::path::{Path, PathBuf};
 
@@ -17,7 +18,8 @@ use jaic_native::stages::{self, Stage};
 use jaic_native::{OptLevel, Options};
 use tpde_sys::jai;
 
-use self::symbols::Symbols;
+use self::symbols::{Names, Symbols};
+use self::units::Plan;
 
 /// Why this backend wrote no object.
 #[derive(Debug)]
@@ -90,26 +92,57 @@ pub(crate) fn unsupported(what: impl std::fmt::Display) -> Error {
     }
 }
 
-/// Translate `program` to one ELF object at `path`. Returns the objects written (just `path`).
+/// Translate `program` to ELF objects, compiling its codegen units on the thread pool: `path`,
+/// then `x.1.o`, `x.2.o`... beside it ([`units::path`]). Returns the objects written.
 ///
 /// # Errors
-/// [`Error::Unsupported`] when the build needs what this backend does not compile, before
-/// anything is written.
+/// [`Error::Unsupported`] when the build needs what this backend does not compile; the error of
+/// the first unit that has one.
 pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<PathBuf>> {
     let target = options.target.unwrap_or_else(Target::host);
 
     check(options, target)?;
     check_program(program)?;
+    let plan = units::plan(program, options);
+    let names = Names::new(program, target, &plan)?;
+
+    jaic::pool::units(
+        plan.units as usize,
+        |unit| {
+            let unit = unit as u32;
+            let path = units::path(path, unit);
+
+            emit_unit(program, options, &names, &plan, unit, &path).map(|()| path)
+        },
+        || {},
+    )
+    .into_iter()
+    .collect()
+}
+
+/// Lower, compile and write unit `unit` of `plan` to `path`.
+fn emit_unit(
+    program: &Program,
+    options: &Options,
+    names: &Names,
+    plan: &Plan,
+    unit: u32,
+    path: &Path,
+) -> R<()> {
     let started = std::time::Instant::now();
     let mut module = symbols::new_module();
-    let mut symbols = Symbols::declare(&mut module, program, target)?;
-
+    let mut symbols = Symbols::declare(&mut module, program, names, plan, unit)?;
     let mut debug = Vec::new();
 
-    for index in 0..program.funcs.len() {
-        let Some(func) = &program.funcs[index] else {
+    for (index, func) in program.funcs.iter().enumerate() {
+        let Some(func) = func else {
             continue;
         };
+
+        if plan.owner[index] != unit {
+            continue;
+        }
+
         let flat = module.funcs.len();
         let locs = lower::function(
             &mut module,
@@ -153,8 +186,8 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
             path.display(),
             jaic::io_reason(&e)
         )
-    })?;
-    Ok(vec![path.to_path_buf()])
+        .into()
+    })
 }
 
 /// Build options and targets this backend cannot honour: it writes unoptimized ELF objects for

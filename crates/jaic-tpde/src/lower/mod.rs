@@ -115,16 +115,16 @@ enum Flow {
 }
 
 /// Writing flat values and instructions into the module.
-struct Flat<'a> {
+struct Flat<'a, 'n> {
     m: &'a mut Module,
-    syms: &'a mut Symbols,
+    syms: &'a mut Symbols<'n>,
     program: &'a Program,
     has_calls: bool,
     /// (file, line) of the last `Inst::Loc`: where a failed check reports itself.
     loc: (u32, u32),
 }
 
-impl Flat<'_> {
+impl Flat<'_, '_> {
     fn new_val(&mut self, ty: Ty) -> u32 {
         self.push_val(ty, jai::ValKind::Value, 0, 0)
     }
@@ -366,7 +366,7 @@ impl Flat<'_> {
             argv.push(self.coerce(v, have, want));
         }
 
-        let sym = self.syms.func(self.program, handler)?;
+        let sym = self.syms.func(self.m, self.program, handler)?;
 
         self.call(Target::Sym(sym), &argv, &[], false);
         Ok(())
@@ -447,7 +447,7 @@ impl Flat<'_> {
 /// [`Op::Loc`]s index.
 pub(crate) fn function(
     m: &mut Module,
-    syms: &mut Symbols,
+    syms: &mut Symbols<'_>,
     program: &Program,
     index: usize,
     debug_info: bool,
@@ -455,7 +455,7 @@ pub(crate) fn function(
     let func = program.funcs[index]
         .as_ref()
         .ok_or("function has no body")?;
-    let sym = syms.funcs[index].ok_or("function was never declared")?;
+    let sym = syms.func(m, program, jaic::ir::FuncId(index as u32))?;
 
     check_sig(&func.sig)?;
 
@@ -504,7 +504,7 @@ pub(crate) fn function(
 /// `jaic.null_fail(desc, address, file)`: reports a null pointer access through the program's
 /// check reporter and traps. `desc` is the access kind in its low byte and the source line
 /// above it.
-pub(crate) fn null_fail(m: &mut Module, syms: &mut Symbols, program: &Program) -> R<()> {
+pub(crate) fn null_fail(m: &mut Module, syms: &mut Symbols<'_>, program: &Program) -> R<()> {
     let sym = syms.null_fail.ok_or("no null check helper was declared")?;
     let first_val = m.vals.len() as u32;
     let first_block = m.blocks.len() as u32;
@@ -541,8 +541,8 @@ pub(crate) fn null_fail(m: &mut Module, syms: &mut Symbols, program: &Program) -
 }
 
 /// One function's lowering.
-struct Fx<'a> {
-    f: Flat<'a>,
+struct Fx<'a, 'n> {
+    f: Flat<'a, 'n>,
     func: &'a Func,
     /// Per IR value: its flat value and that value's class.
     vals: Vec<Option<(u32, Ty)>>,
@@ -563,7 +563,7 @@ struct Fx<'a> {
     helper_out: Option<u32>,
 }
 
-impl Fx<'_> {
+impl Fx<'_, '_> {
     /// The blocks, after the parameters; returns how many parameters the function takes.
     fn body(&mut self) -> R<u32> {
         let sig = &self.func.sig;
@@ -658,10 +658,7 @@ impl Fx<'_> {
                 _ => false,
             },
             Inst::Call(call) => match call.callee {
-                Callee::Foreign(id) => matches!(
-                    &self.f.syms.foreigns[id.0 as usize],
-                    Foreign::Llvm(name) if name == "trap"
-                ),
+                Callee::Foreign(id) => self.f.syms.is_llvm(id, "trap"),
                 _ => false,
             },
             _ => false,
@@ -868,7 +865,8 @@ impl Fx<'_> {
                 dst,
                 global,
             } => {
-                let v = self.f.sym_addr(self.f.syms.globals[global.0 as usize]);
+                let sym = self.f.syms.global(self.f.m, *global);
+                let v = self.f.sym_addr(sym);
 
                 self.checks.address(*dst);
                 self.set(*dst, v, Ty::I64);
@@ -877,7 +875,7 @@ impl Fx<'_> {
                 dst,
                 func,
             } => {
-                let sym = self.f.syms.func(self.f.program, *func)?;
+                let sym = self.f.syms.func(self.f.m, self.f.program, *func)?;
                 let v = self.f.sym_addr(sym);
 
                 self.checks.address(*dst);
@@ -887,8 +885,8 @@ impl Fx<'_> {
                 dst,
                 foreign,
             } => {
-                let sym = match &self.f.syms.foreigns[foreign.0 as usize] {
-                    Foreign::Func(sym) | Foreign::Data(sym) => *sym,
+                let sym = match self.f.syms.foreign(self.f.m, self.f.program, *foreign)? {
+                    Foreign::Func(sym) | Foreign::Data(sym) => sym,
                     Foreign::Llvm(name) => {
                         return Err(unsupported(format!(
                             "the address of the intrinsic `llvm.{name}`"
@@ -1126,17 +1124,15 @@ impl Fx<'_> {
                         program.func_names[id.0 as usize]
                     )
                 })?;
-                let sym = self.f.syms.func(program, *id)?;
+                let sym = self.f.syms.func(self.f.m, program, *id)?;
 
                 self.call(Target::Sym(sym), sig, args)?
             }
             Callee::Foreign(id) => {
                 let foreign = &program.foreigns[id.0 as usize];
 
-                match &self.f.syms.foreigns[id.0 as usize] {
+                match self.f.syms.foreign(self.f.m, program, *id)? {
                     Foreign::Llvm(name) => {
-                        let name = name.clone();
-
                         return self.llvm_intrinsic(&name, results, args);
                     }
                     Foreign::Data(_) => {
@@ -1149,7 +1145,7 @@ impl Fx<'_> {
                         )
                         .into());
                     }
-                    &Foreign::Func(sym) => self.call(Target::Sym(sym), &foreign.sig, args)?,
+                    Foreign::Func(sym) => self.call(Target::Sym(sym), &foreign.sig, args)?,
                 }
             }
             Callee::Indirect(target, sig) => {

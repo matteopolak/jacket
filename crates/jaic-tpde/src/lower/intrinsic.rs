@@ -6,7 +6,7 @@ use tpde_sys::jai::{self, Op, Ty};
 
 use super::{Flow, Fx, R, Target, int_of, ty, unsupported};
 
-impl Fx<'_> {
+impl Fx<'_, '_> {
     /// The constant value of IR value `v`, which the IR requires to be one.
     fn constant(&self, v: Val, what: &str) -> R<u64> {
         self.consts[v.0 as usize].ok_or_else(|| format!("{what} is not a constant").into())

@@ -147,7 +147,9 @@ pub(crate) fn direct_sections(
                 index: f.index,
                 symbol: Symbol {
                     symbol: sym,
-                    external: module.syms[sym as usize].flags & jai::SYM_GLOBAL != 0,
+                    // A split program's internal functions are global but hidden.
+                    external: module.syms[sym as usize].flags & (jai::SYM_GLOBAL | jai::SYM_HIDDEN)
+                        == jai::SYM_GLOBAL,
                 },
                 name: String::from_utf8_lossy(
                     &module.names[start as usize..(start + len) as usize],

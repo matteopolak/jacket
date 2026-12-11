@@ -5,7 +5,7 @@ use tpde_sys::jai::{self, Ty};
 
 use super::{Flat, Fx, R, mask, sign_extend, ty};
 
-impl Fx<'_> {
+impl Fx<'_, '_> {
     pub(super) fn bin(&mut self, op: BinOp, t: ir::Ty, a: Val, b: Val) -> R<u32> {
         let x = self.get_as(a, t)?;
         let y = self.get_as(b, t)?;
@@ -168,7 +168,7 @@ impl Fx<'_> {
 }
 
 /// A saturating float to integer conversion; narrow results saturate to their own range.
-fn float_to_int(f: &mut Flat, signed: bool, v: u32, have: Ty, want: Ty) -> u32 {
+fn float_to_int(f: &mut Flat<'_, '_>, signed: bool, v: u32, have: Ty, want: Ty) -> u32 {
     let op = if signed {
         jai::Conv::FToS
     } else {
