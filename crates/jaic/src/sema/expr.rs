@@ -785,7 +785,7 @@ impl Compiler {
                 let proc = if let Some(&p) = self.pr.anonymous_procs.get(&(key, scope)) {
                     p
                 } else {
-                    let p = self.new_proc(name, lit.clone(), scope, span);
+                    let p = self.new_source_proc(name, lit.clone(), scope, span);
 
                     self.pr.anonymous_procs.insert((key, scope), p);
                     p

@@ -368,7 +368,7 @@ impl Compiler {
             // `a, b :: #run f();` takes one value each (below).
             _ if multiple => {}
             ast::ExprKind::Proc(lit) => {
-                let proc = self.new_proc(name, lit.clone(), scope, value.span);
+                let proc = self.new_source_proc(name, lit.clone(), scope, value.span);
 
                 if !decl.notes.is_empty() {
                     self.pr.proc_decl_notes.insert(proc, decl.notes.to_vec());
@@ -381,7 +381,7 @@ impl Compiler {
                 body,
             } => {
                 let lit = lambda::lambda_lit(header, body);
-                return Ok(Resolved::Proc(self.new_proc(name, lit, scope, value.span)));
+                return Ok(Resolved::Proc(self.new_source_proc(name, lit, scope, value.span)));
             }
             // `Iter :: #type (value: *$T, body: Code);` names a shape: `$` stands for the variable.
             ast::ExprKind::TypeDirective {
@@ -412,7 +412,7 @@ impl Compiler {
                     .any(|f| f.name.as_str() == "entry_point") =>
             {
                 let lit = Arc::new(ast::ProcLit::new(header.clone(), None));
-                return Ok(Resolved::Proc(self.new_proc(name, lit, scope, value.span)));
+                return Ok(Resolved::Proc(self.new_source_proc(name, lit, scope, value.span)));
             }
             ast::ExprKind::Struct(lit) => {
                 if !lit.params.is_empty() {

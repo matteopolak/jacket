@@ -82,7 +82,7 @@ impl Compiler {
         }
 
         let name = Sym::intern("lambda");
-        let p = self.new_proc(name, lambda_lit(header, body), scope, span);
+        let p = self.new_source_proc(name, lambda_lit(header, body), scope, span);
 
         self.pr.anonymous_procs.insert((header.id, scope), p);
         p

@@ -5,7 +5,7 @@ use crate::ide::{Owner, Recorder};
 use crate::lang_items::PreludeType;
 use crate::sema::SourceState;
 use crate::sema::lower::Operand;
-use crate::sema::scope::{EntityKind, Resolved};
+use crate::sema::scope::{EntityKind, Resolved, ScopeKind};
 use crate::sema::speculative::FirstUse;
 use crate::sema::{
     Arc, Compiler, Diagnostic, EntityId, ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast,
@@ -58,6 +58,72 @@ impl Compiler {
         }
 
         id
+    }
+
+    /// `new_proc` for a procedure written in source. `x: $Name`, where `Name` already names
+    /// something in `scope`, is the baked parameter `$x: Name`: `size: $int` fixes an array
+    /// count and `code: $Code` takes code, as public code writes them. A name not declared
+    /// there, or bound as a type variable of an enclosing polymorph, is a new type variable.
+    pub fn new_source_proc(
+        &mut self,
+        name: Sym,
+        lit: Arc<ast::ProcLit>,
+        scope: ScopeId,
+        span: Span,
+    ) -> ProcId {
+        let mut header = None;
+
+        for (i, p) in lit.header.params.iter().enumerate() {
+            let Some(ast::Expr {
+                kind: ast::ExprKind::PolyVar {
+                    name: ty,
+                    baked: false,
+                },
+                span: ty_span,
+                parens,
+            }) = &p.ty
+            else {
+                continue;
+            };
+
+            if p.baked || p.auto_bake || p.variadic {
+                continue;
+            }
+
+            // A type variable bound in an enclosing polymorph is a constant in that procedure's
+            // scope, and the nested `$T` declares a new one.
+            let declared = self.lookup(scope, *ty).is_ok_and(|ids| {
+                !ids.is_empty()
+                    && ids.iter().all(|&e| {
+                        let entity = self.entity(e);
+                        !(matches!(entity.kind, EntityKind::Const { .. })
+                            && matches!(
+                                self.scope(entity.scope).kind,
+                                ScopeKind::Proc | ScopeKind::Block
+                            ))
+                    })
+            });
+
+            if !declared {
+                continue;
+            }
+
+            let param = &mut header.get_or_insert_with(|| (*lit.header).clone()).params[i];
+
+            param.baked = true;
+            param.ty = Some(ast::Expr {
+                kind: ast::ExprKind::Ident(*ty),
+                span: *ty_span,
+                parens: *parens,
+            });
+        }
+
+        let lit = match header {
+            Some(header) => Arc::new(lit.with_header(Arc::new(header))),
+            None => lit,
+        };
+
+        self.new_proc(name, lit, scope, span)
     }
 
     /// A parameter typed with a bare polymorphic struct (`t: *Table`) makes the
