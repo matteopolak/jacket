@@ -10,6 +10,7 @@ license = "AGPL-3.0-or-later"
 [dependencies]
 arbitrary = "1"
 jaic = { path = "../../crates/jaic" }
+jaic-native = { path = "../../crates/jaic-native" }
 jai-wasm = { path = "../../crates/jai-wasm" }
 jai-language-server = { path = "../../crates/jai-language-server" }
 jacket_dep = { package = "jacket", path = "../../crates/jacket" }
