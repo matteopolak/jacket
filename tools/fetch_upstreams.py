@@ -245,6 +245,8 @@ STAR_REPOSITORIES = (
     "kevinw/jai-imgui",
     "saverio-cioccolini/no_api",
     "tsoding/markut",
+    "gothamor/tokimeki-memorial-english-patch",
+    "rluba/jason",
 )
 # Non-fork repositories under STAR_THRESHOLD stars whose Jai source changed since 2025-10-01, found with
 # `gh search repos --language=Jai --stars=1..4`, `gh search code` (`extension:jai`) and the awesome-jai lists.
@@ -445,6 +447,8 @@ RECENT_REPOSITORIES = (
     "Zexyp/ruckus",
     "ziedbha/jai-superluminal",
     "ziedbha/jai-timelinefx",
+    "DemonKingSwarn/pcg32",
+    "gabrielmfern/Handmade-Hero",
 )
 # Repositories found by the searches above that are deliberately not pinned, with the reason.
 EXCLUDED_REPOSITORIES = {
