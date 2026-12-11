@@ -122,6 +122,8 @@ mod interpolates;
 mod jacket_toml;
 #[path = "kept_decorations.rs"]
 mod kept_decorations;
+#[path = "lent_for_lints.rs"]
+mod lent_for_lints;
 #[path = "linked_editing.rs"]
 mod linked_editing;
 #[path = "links.rs"]
