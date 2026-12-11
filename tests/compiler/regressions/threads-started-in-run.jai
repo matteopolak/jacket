@@ -28,10 +28,12 @@ start_all :: () -> [4] *Thread {
 
 check_results :: () -> int {
     total := 0;
+
     for i: 0..3 {
         assert(results[i] == i * 10);
         total += results[i];
     }
+
     return total;
 }
 
@@ -49,4 +51,5 @@ TOTAL :: #run -> int {
 
 main :: () {
     #assert TOTAL == 60;
+    print("ok\n");
 }
