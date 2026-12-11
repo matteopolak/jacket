@@ -360,13 +360,17 @@ impl Compiler {
                 } else {
                     ty
                 };
+                // Only a number the import gives without a type converts as a literal would:
+                // any other value already has the type it shows (`#code main` is `Code`).
+                let untyped =
+                    ty == TypeId::VOID && matches!(value, Value::Int(_) | Value::Float(_, _));
                 let mut f = self.thunk_ctx(ir::FuncOrigin::ConstInit, self.scope_file(eval_scope));
                 let op = self.convert(
                     &mut f,
                     lower::Operand::Const {
                         ty: actual,
                         value,
-                        untyped: ty == TypeId::VOID,
+                        untyped,
                         origin: Origin::Computed,
                     },
                     expected,
