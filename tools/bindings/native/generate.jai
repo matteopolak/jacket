@@ -92,6 +92,9 @@ Module :: struct {
     // Records written as a type the preamble brings in, as {C name, type}: `.["ImVec2", "Vector2"]` leaves the record out
     // and writes `ImVec2 :: Vector2;`. The type must have the record's layout.
     record_aliases: [][2] string;
+    // A variadic function with a printf format is bound as `<name>_CFormat`, and `<name>` takes a Jai format string and
+    // its arguments (`Bindings_Generator`'s `generate_printf_wrappers`).
+    printf_wrappers: bool;
     // More headers and defines when the declarations are for Windows.
     // Typedefs the module declares differently without changing the size: `bool` for a byte, or an
     // integer type whose first letter, `u` or `s`, sets the signedness while the width stays the typedef's.
@@ -678,6 +681,7 @@ main :: () {
     if module.com_interfaces options.strip_flags |= .INLINED_FUNCTIONS;
 
     options.generate_bitfield_helpers = !module.omit_bitfield_helpers;
+    options.generate_printf_wrappers = module.printf_wrappers;
     options.generate_library_declarations = false;
     // Constants such as `VK_API_VERSION_1_0` are written through function-like macros and are bound by value.
     options.bind_function_like_macro_uses = true;
