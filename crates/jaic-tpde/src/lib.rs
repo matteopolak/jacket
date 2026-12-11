@@ -5,6 +5,7 @@
 //! bounds checks, memory results, intrinsics as calls), so the C++ side maps each instruction to
 //! one TPDE encoder. A construct it cannot compile is an [`Error::Unsupported`] naming it; the
 //! driver never builds with another backend instead.
+mod debug;
 mod lower;
 mod symbols;
 
@@ -103,12 +104,14 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
     let mut module = symbols::new_module();
     let mut symbols = Symbols::declare(&mut module, program, target)?;
 
+    let mut debug = Vec::new();
+
     for index in 0..program.funcs.len() {
         let Some(func) = &program.funcs[index] else {
             continue;
         };
-
-        lower::function(
+        let flat = module.funcs.len();
+        let locs = lower::function(
             &mut module,
             &mut symbols,
             program,
@@ -116,6 +119,14 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
             options.debug_info,
         )
         .map_err(|e| e.at(|| format!("in '{}'", func.display_name())))?;
+
+        if let Some(locs) = locs {
+            debug.push(debug::Lowered {
+                index,
+                flat,
+                locs,
+            });
+        }
     }
 
     if symbols.null_fail.is_some() {
@@ -125,10 +136,18 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
     symbols.define_data(&mut module, program)?;
     stages::record(Stage::Lower, started, started.elapsed());
 
-    let output = stages::time(Stage::Emit, || jai::compile_x64(&module))
+    let compiled = stages::time(Stage::Emit, || jai::compile_x64(&module))
         .map_err(|e| format!("TPDE could not compile this build:\n{e}"))?;
+    let sections = if options.debug_info {
+        stages::time(Stage::Unit, || {
+            debug::sections(program, &module, &compiled, debug)
+        })?
+    } else {
+        Vec::new()
+    };
+    let object = stages::time(Stage::Emit, || compiled.finish(&sections))?;
 
-    stages::time(Stage::Unit, || std::fs::write(path, &output.object)).map_err(|e| {
+    stages::time(Stage::Unit, || std::fs::write(path, &object)).map_err(|e| {
         format!(
             "could not write `{}`: {}",
             path.display(),

@@ -43,7 +43,7 @@ enum JtOp {
   JT_CHECK_ZERO,   // ops [x]: report division by zero when x is 0 (imm: line)
   JT_CHECK_BOUNDS, // ops [index, count]: report when index >= count, unsigned (imm: line)
   JT_DEBUGTRAP,    // int3
-  JT_LOC,          // imm: line | col << 32, aux: file number (debug information only)
+  JT_LOC,          // imm: the caller's location index, reported back in JtLine (debug information only)
   // Terminators: the last instruction of each block.
   JT_BR,     // aux: block
   JT_CONDBR, // ops [cond], ty: cond type; aux: then block, aux2: else block
@@ -155,11 +155,31 @@ typedef struct JtFuncRange {
   uint64_t offset, size;
 } JtFuncRange;
 
-// A JT_LOC's place: the offset in the text section, the function, and the instruction's fields.
+// A JT_LOC's place: the offset in the text section, the function, and the instruction's location
+// index.
 typedef struct JtLine {
   uint64_t offset;
-  uint32_t func, line, col, file;
+  uint32_t func, loc;
 } JtLine;
+
+// A relocation in a debug section: an absolute address of `size` bytes (4 or 8) at `offset`, of
+// module symbol `target` or, with `to_section`, of the start of debug section `target`, plus
+// `addend`.
+typedef struct JtDebugReloc {
+  uint64_t offset;
+  int64_t addend;
+  uint32_t target;
+  uint8_t size, to_section, pad[2];
+} JtDebugReloc;
+
+// A debug section to add to the object: its name (".debug_info"), bytes and relocations.
+typedef struct JtDebugSection {
+  const char *name;
+  const uint8_t *bytes;
+  const JtDebugReloc *relocs;
+  uint64_t name_len, size;
+  uint32_t nrelocs, pad;
+} JtDebugSection;
 
 typedef struct JtCompiler JtCompiler;
 
@@ -169,6 +189,9 @@ JtCompiler *jt_compile_x64(const JtModule *module, char **error);
 // Where each function landed, in module order.
 const JtFuncRange *jt_func_ranges(const JtCompiler *c, size_t *count);
 const JtLine *jt_lines(const JtCompiler *c, size_t *count);
+// Add `count` debug sections to the object, before jt_finish. Returns 0, or 1 with `*error` set
+// to a message to release with jt_free.
+int jt_add_debug(JtCompiler *c, const JtDebugSection *sections, size_t count, char **error);
 // The object file; releases the compiler. Release the bytes with jt_free.
 uint8_t *jt_finish(JtCompiler *c, size_t *size);
 void jt_discard(JtCompiler *c);

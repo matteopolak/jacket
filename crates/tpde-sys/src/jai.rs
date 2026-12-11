@@ -1,8 +1,9 @@
 //! The flat IR that `-backend tpde-direct` hands TPDE, and its compiler (`src/jai/`).
 //!
 //! The types mirror `src/jai/jai_tpde.h` field for field; that header documents what each one
-//! means. [`Module`] owns the arrays and [`compile_x64`] turns them into an ELF object file for
-//! x86-64, with where each function and each [`Op::Loc`] landed for debug information.
+//! means. [`Module`] owns the arrays and [`compile_x64`] compiles them for x86-64, reporting where
+//! each function and each [`Op::Loc`] landed; [`Compiled::finish`] adds any debug sections and
+//! writes the ELF object file.
 
 use std::ffi::{CStr, c_char, c_void};
 
@@ -295,21 +296,46 @@ pub struct FuncRange {
     pub size: u64,
 }
 
-/// Where an [`Op::Loc`] landed, with its fields.
+/// Where an [`Op::Loc`] landed: its text offset, its function and the location index it carried
+/// in [`Inst::imm`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C)]
 pub struct Line {
     pub offset: u64,
     pub func: u32,
-    pub line: u32,
-    pub col: u32,
-    pub file: u32,
+    pub loc: u32,
 }
 
-/// What [`compile_x64`] makes.
+/// What a debug relocation points at.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RelocTarget {
+    /// A [`Module::syms`] entry.
+    Symbol(u32),
+    /// The start of another section of the same [`Compiled::finish`] call, by position.
+    Section(u32),
+}
+
+/// An absolute address of `size` bytes (4 or 8) at `offset` in a debug section.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DebugReloc {
+    pub offset: u64,
+    pub size: u8,
+    pub target: RelocTarget,
+    pub addend: i64,
+}
+
+/// A debug section to add to the object, such as `.debug_info`.
+#[derive(Clone, Debug)]
+pub struct DebugSection {
+    pub name: &'static str,
+    pub bytes: Vec<u8>,
+    pub relocs: Vec<DebugReloc>,
+}
+
+/// A compiled module whose object file is not written yet.
 #[derive(Debug)]
-pub struct Output {
-    pub object: Vec<u8>,
+pub struct Compiled {
+    raw: *mut JtCompiler,
     /// In [`Module::funcs`] order.
     pub ranges: Vec<FuncRange>,
     pub lines: Vec<Line>,
@@ -357,6 +383,28 @@ struct JtModule {
 }
 
 #[repr(C)]
+struct JtDebugReloc {
+    offset: u64,
+    addend: i64,
+    target: u32,
+    size: u8,
+    to_section: u8,
+    pad: [u8; 2],
+}
+
+#[repr(C)]
+struct JtDebugSection {
+    name: *const c_char,
+    bytes: *const u8,
+    relocs: *const JtDebugReloc,
+    name_len: u64,
+    size: u64,
+    nrelocs: u32,
+    pad: u32,
+}
+
+#[repr(C)]
+#[derive(Debug)]
 struct JtCompiler {
     _private: [u8; 0],
 }
@@ -365,7 +413,14 @@ unsafe extern "C" {
     fn jt_compile_x64(module: *const JtModule, error: *mut *mut c_char) -> *mut JtCompiler;
     fn jt_func_ranges(c: *const JtCompiler, count: *mut usize) -> *const FuncRange;
     fn jt_lines(c: *const JtCompiler, count: *mut usize) -> *const Line;
+    fn jt_add_debug(
+        c: *mut JtCompiler,
+        sections: *const JtDebugSection,
+        count: usize,
+        error: *mut *mut c_char,
+    ) -> i32;
     fn jt_finish(c: *mut JtCompiler, size: *mut usize) -> *mut u8;
+    fn jt_discard(c: *mut JtCompiler);
     fn jt_free(p: *mut c_void);
 }
 
@@ -381,7 +436,24 @@ unsafe fn copy<T: Copy>(ptr: *const T, count: usize) -> Vec<T> {
     unsafe { std::slice::from_raw_parts(ptr, count) }.to_vec()
 }
 
-/// Compile `module` to an x86-64 ELF object.
+/// Take a message from C, released with `jt_free`, or `fallback` when there is none.
+///
+/// # Safety
+/// `error` is null or a NUL-terminated string from `malloc` that is not used again.
+unsafe fn take_message(error: *mut c_char, fallback: &str) -> String {
+    if error.is_null() {
+        return fallback.into();
+    }
+    // SAFETY: the caller's contract.
+    let message = unsafe { CStr::from_ptr(error) }
+        .to_string_lossy()
+        .into_owned();
+    // SAFETY: as above; released once.
+    unsafe { jt_free(error.cast()) };
+    message
+}
+
+/// Compile `module` for x86-64.
 ///
 /// # Errors
 /// TPDE's message when it cannot compile a function, such as a call that passes more than the
@@ -389,7 +461,7 @@ unsafe fn copy<T: Copy>(ptr: *const T, count: usize) -> Vec<T> {
 ///
 /// # Panics
 /// When a name or byte range lies outside [`Module::names`] or [`Module::bytes`].
-pub fn compile_x64(module: &Module) -> Result<Output, String> {
+pub fn compile_x64(module: &Module) -> Result<Compiled, String> {
     let syms: Vec<JtSym> = module
         .syms
         .iter()
@@ -445,38 +517,97 @@ pub fn compile_x64(module: &Module) -> Result<Output, String> {
     let compiler = unsafe { jt_compile_x64(&raw const raw, &raw mut error) };
 
     if compiler.is_null() {
-        if error.is_null() {
-            return Err("TPDE could not compile the module".into());
-        }
-        // SAFETY: a NUL-terminated string from `malloc`, released once.
-        let message = unsafe { CStr::from_ptr(error) }
-            .to_string_lossy()
-            .into_owned();
-        // SAFETY: `error` came from `malloc` and is not used again.
-        unsafe { jt_free(error.cast()) };
-        return Err(message);
+        // SAFETY: set by `jt_compile_x64` on failure.
+        return Err(unsafe { take_message(error, "TPDE could not compile the module") });
     }
 
-    let (mut nranges, mut nlines, mut size) = (0, 0, 0);
+    let (mut nranges, mut nlines) = (0, 0);
     // SAFETY: the compiler is live until `jt_finish`; each array has the length it reports.
     let ranges = unsafe { copy(jt_func_ranges(compiler, &raw mut nranges), nranges) };
     // SAFETY: as for the ranges.
     let lines = unsafe { copy(jt_lines(compiler, &raw mut nlines), nlines) };
-    // SAFETY: releases the compiler; the bytes come from `malloc` and are released once.
-    let bytes = unsafe { jt_finish(compiler, &raw mut size) };
-    if bytes.is_null() {
-        return Err("out of memory writing the object file".into());
-    }
-    // SAFETY: `jt_finish` returned `size` initialized bytes.
-    let object = unsafe { copy(bytes, size) };
-    // SAFETY: the bytes came from `malloc` and are not used again.
-    unsafe { jt_free(bytes.cast()) };
 
-    Ok(Output {
-        object,
+    Ok(Compiled {
+        raw: compiler,
         ranges,
         lines,
     })
+}
+
+impl Compiled {
+    /// Add `debug` to the object and write it.
+    ///
+    /// # Errors
+    /// When a relocation is out of its section or names no symbol or section, or memory runs out.
+    pub fn finish(self, debug: &[DebugSection]) -> Result<Vec<u8>, String> {
+        let this = std::mem::ManuallyDrop::new(self);
+        let compiler = this.raw;
+        let relocs: Vec<Vec<JtDebugReloc>> = debug
+            .iter()
+            .map(|d| {
+                d.relocs
+                    .iter()
+                    .map(|r| {
+                        let (target, to_section) = match r.target {
+                            RelocTarget::Symbol(i) => (i, 0),
+                            RelocTarget::Section(i) => (i, 1),
+                        };
+                        JtDebugReloc {
+                            offset: r.offset,
+                            addend: r.addend,
+                            target,
+                            size: r.size,
+                            to_section,
+                            pad: [0; 2],
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        let sections: Vec<JtDebugSection> = debug
+            .iter()
+            .zip(&relocs)
+            .map(|(d, r)| JtDebugSection {
+                name: d.name.as_ptr().cast(),
+                bytes: d.bytes.as_ptr(),
+                relocs: r.as_ptr(),
+                name_len: d.name.len() as u64,
+                size: d.bytes.len() as u64,
+                nrelocs: u32::try_from(r.len()).expect("more than 4G relocations"),
+                pad: 0,
+            })
+            .collect();
+        let mut error = std::ptr::null_mut();
+
+        // SAFETY: the compiler is live (not finished or discarded); each section borrows live
+        // arrays of the lengths beside them, read only during this call.
+        if unsafe { jt_add_debug(compiler, sections.as_ptr(), sections.len(), &raw mut error) } != 0
+        {
+            // SAFETY: the compiler is released once; `error` was set by `jt_add_debug`.
+            unsafe { jt_discard(compiler) };
+            // SAFETY: as above.
+            return Err(unsafe { take_message(error, "could not add debug information") });
+        }
+
+        let mut size = 0;
+        // SAFETY: releases the compiler; the bytes come from `malloc` and are released once.
+        let bytes = unsafe { jt_finish(compiler, &raw mut size) };
+        if bytes.is_null() {
+            return Err("out of memory writing the object file".into());
+        }
+        // SAFETY: `jt_finish` returned `size` initialized bytes.
+        let object = unsafe { copy(bytes, size) };
+        // SAFETY: the bytes came from `malloc` and are not used again.
+        unsafe { jt_free(bytes.cast()) };
+        Ok(object)
+    }
+}
+
+impl Drop for Compiled {
+    fn drop(&mut self) {
+        // SAFETY: a compiler not finished, released once.
+        unsafe { jt_discard(self.raw) };
+    }
 }
 
 #[cfg(test)]
@@ -558,8 +689,22 @@ mod tests {
         };
         let out = compile_x64(&module).unwrap();
 
-        assert_eq!(&out.object[..4], b"\x7fELF");
         assert_eq!(out.ranges.len(), 1);
         assert!(out.ranges[0].size > 0);
+        let object = out
+            .finish(&[DebugSection {
+                name: ".debug_x",
+                bytes: vec![0; 8],
+                relocs: vec![DebugReloc {
+                    offset: 0,
+                    size: 8,
+                    target: RelocTarget::Symbol(0),
+                    addend: 0,
+                }],
+            }])
+            .unwrap();
+
+        assert_eq!(&object[..4], b"\x7fELF");
+        assert!(object.windows(9).any(|w| w == b".debug_x\0"));
     }
 }

@@ -81,7 +81,7 @@ struct JaiCompilerX64 : x64::CompilerX64<JaiAdaptor, JaiCompilerX64, CompilerBas
 
   struct PendingLine {
     Label label;
-    u32 line, col, file;
+    u32 loc;
   };
 
   const JtModule *m;
@@ -139,6 +139,8 @@ struct JaiCompilerX64 : x64::CompilerX64<JaiAdaptor, JaiCompilerX64, CompilerBas
   bool hook_post_func_sym_init();
 
   void finish_func(u32 func_idx);
+  // Add debug sections after compilation; false with `error` set when a relocation is invalid.
+  bool add_debug(const JtDebugSection *sections, size_t count, std::string &error);
 
   bool compile_inst(IRInstRef, InstRange);
 
@@ -317,9 +319,38 @@ void JaiCompilerX64::finish_func(u32 func_idx) {
   // The prologue was shortened in place; labels know by how much.
   ranges[func_idx] = {this->func_start_off, this->text_writer.offset() - this->func_start_off};
   for (const PendingLine &p : pending) {
-    lines.push_back({this->text_writer.label_offset(p.label), func_idx, p.line, p.col, p.file});
+    lines.push_back({this->text_writer.label_offset(p.label), func_idx, p.loc});
   }
   pending.clear();
+}
+
+bool JaiCompilerX64::add_debug(const JtDebugSection *sections, size_t count, std::string &error) {
+  // Every section is named before any section symbol exists: ELF section symbols are made once.
+  std::vector<SecRef> refs;
+  for (size_t i = 0; i < count; ++i) {
+    const tpde::Assembler::TargetInfo::SectionFlags flags{.type = elf::SHT_PROGBITS, .flags = 0, .name = 0};
+    SecRef ref = this->assembler.create_section(flags);
+    this->assembler.rename_section(ref, std::string_view(sections[i].name, sections[i].name_len));
+    refs.push_back(ref);
+  }
+  for (size_t i = 0; i < count; ++i) {
+    const JtDebugSection &sec = sections[i];
+    auto &data = this->assembler.get_section(refs[i]).data;
+    data.append(sec.bytes, sec.bytes + sec.size);
+    for (u32 r = 0; r < sec.nrelocs; ++r) {
+      const JtDebugReloc &rel = sec.relocs[r];
+      // `m` is gone by now (it lived for the compile only); `syms` is the compiler's own.
+      if ((rel.size != 4 && rel.size != 8) || rel.offset + rel.size > sec.size ||
+          rel.target >= (rel.to_section ? count : syms.size())) {
+        error = "invalid relocation in debug section " + std::string(sec.name, sec.name_len);
+        return false;
+      }
+      SymRef sym = rel.to_section ? this->assembler.section_symbol(refs[rel.target]) : syms[rel.target];
+      u32 type = rel.size == 4 ? elf::R_X86_64_32 : elf::R_X86_64_64;
+      this->assembler.reloc_sec(refs[i], sym, type, u32(rel.offset), rel.addend);
+    }
+  }
+  return true;
 }
 
 bool JaiCompilerX64::compile_inst(IRInstRef ref, InstRange) {
@@ -365,7 +396,7 @@ bool JaiCompilerX64::compile_inst(IRInstRef ref, InstRange) {
   case JT_LOC: {
     Label label = this->text_writer.label_create();
     this->label_place(label);
-    pending.push_back({label, u32(in.imm), u32(in.imm >> 32), in.aux});
+    pending.push_back({label, u32(in.imm)});
     return true;
   }
   case JT_BR: this->generate_uncond_branch(IRBlockRef(in.aux)); return true;
@@ -819,6 +850,16 @@ const JtFuncRange *jt_func_ranges(const JtCompiler *c, size_t *count) {
 const JtLine *jt_lines(const JtCompiler *c, size_t *count) {
   *count = c->compiler->lines.size();
   return c->compiler->lines.data();
+}
+
+int jt_add_debug(JtCompiler *c, const JtDebugSection *sections, size_t count, char **error) {
+  *error = nullptr;
+  std::string message;
+  if (!c->compiler->add_debug(sections, count, message)) {
+    *error = jaic_tpde::copy_string(message);
+    return 1;
+  }
+  return 0;
 }
 
 uint8_t *jt_finish(JtCompiler *c, size_t *size) {

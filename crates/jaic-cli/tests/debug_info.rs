@@ -589,3 +589,124 @@ fn lldb_session(dir: &str, backend: &str) {
         );
     }
 }
+
+/// `-backend tpde-direct` writes line tables and procedures (no variables yet;
+/// docs/native/tpde-direct.md).
+#[test]
+#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
+fn tpde_direct_dwarf_describes_procedures_and_lines() {
+    let Some(tool) = dwarfdump() else {
+        eprintln!("skipped: llvm-dwarfdump not found");
+        return;
+    };
+    let (_dir, exe) = build(
+        "debug-info-dwarf-tpde-direct",
+        "prog",
+        &["-backend", "tpde-direct"],
+        None,
+        false,
+    );
+
+    if let Err(text) = verify(&tool, &exe) {
+        panic!("llvm-dwarfdump --verify failed:\n{text}");
+    }
+
+    let (_, info) = run_dwarfdump(&tool, &["--debug-info", "--debug-line"], &exe);
+
+    for expected in [
+        "DW_AT_producer\t(\"jaic (TPDE)\")",
+        "DW_AT_name\t(\"main\")",
+        "DW_AT_name\t(\"scale\")",
+        "DW_AT_name\t(\"total_of\")",
+        "DW_AT_low_pc",
+        "DW_AT_high_pc",
+        "main.jai",
+        "shapes.jai",
+    ] {
+        assert!(info.contains(expected), "missing {expected:?} in:\n{info}");
+    }
+}
+
+/// gdb on a `-backend tpde-direct` build: breakpoints by `file:line` in both files, `next`, and
+/// backtraces with Jai names and lines.
+#[test]
+#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
+fn tpde_direct_gdb_breaks_by_line_steps_and_backtraces() {
+    let gdb = || {
+        let mut command = Command::new("gdb");
+
+        command.args(["--nx", "--batch"]);
+        command
+    };
+
+    if !gdb()
+        .arg("--version")
+        .output()
+        .is_ok_and(|o| o.status.success())
+    {
+        eprintln!("skipped: gdb not found");
+        return;
+    }
+
+    let (_dir, exe) = build(
+        "debug-info-gdb-tpde-direct",
+        "prog",
+        &["-backend", "tpde-direct"],
+        None,
+        false,
+    );
+    let mut session = gdb();
+    let Some(out) = test_support::process::output_within(
+        session
+            .args([
+                "-ex",
+                "break shapes.jai:25",
+                "-ex",
+                "run",
+                "-ex",
+                "bt",
+                "-ex",
+                "next",
+            ])
+            .args([
+                "-ex",
+                "delete 1",
+                "-ex",
+                "break main.jai:27",
+                "-ex",
+                "continue",
+            ])
+            .args(["-ex", "bt", "-ex", "next"])
+            .arg(&exe),
+        LLDB_LIMIT,
+    ) else {
+        panic!("gdb did not finish the debug session in {LLDB_LIMIT:?}");
+    };
+    let mut text = String::from_utf8_lossy(&out.stdout).into_owned();
+
+    text.push_str(&String::from_utf8_lossy(&out.stderr));
+
+    if text.contains("ptrace: Operation not permitted") || text.contains("Couldn't get registers") {
+        eprintln!("skipped: gdb cannot trace processes here:\n{text}");
+        return;
+    }
+
+    // gdb does not echo its commands: the second breakpoint's line divides the session.
+    let (first, second) = text.split_once("Breakpoint 2 at").unwrap_or((&text, ""));
+
+    for expected in [
+        "total_of () at shapes.jai:25",
+        "in main () at",
+        "main.jai:23",
+        "24\t    for xs {",
+    ] {
+        assert!(first.contains(expected), "missing {expected:?} in:\n{text}");
+    }
+
+    for expected in ["main () at", "main.jai:27", "29\t    counter += 1;"] {
+        assert!(
+            second.contains(expected),
+            "missing {expected:?} in:\n{text}"
+        );
+    }
+}

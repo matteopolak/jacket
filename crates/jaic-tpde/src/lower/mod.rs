@@ -9,6 +9,7 @@ use jaic::ir::{
     self, Callee, CheckReason, CmpOp, Func, Inst, Intrinsic, NullChecks, Program, Sig, Term, UnOp,
     Val,
 };
+use jaic_dwarf::SrcLoc;
 use tpde_sys::jai::{self, Module, Op, Ty};
 
 use super::symbols::{Foreign, Symbols};
@@ -442,14 +443,15 @@ impl Flat<'_> {
     }
 }
 
-/// Lower program function `index` into `m`.
+/// Lower program function `index` into `m`. With `debug_info`, returns the source positions its
+/// [`Op::Loc`]s index.
 pub(crate) fn function(
     m: &mut Module,
     syms: &mut Symbols,
     program: &Program,
     index: usize,
     debug_info: bool,
-) -> R<()> {
+) -> R<Option<Vec<SrcLoc>>> {
     let func = program.funcs[index]
         .as_ref()
         .ok_or("function has no body")?;
@@ -487,15 +489,16 @@ pub(crate) fn function(
         slots: Vec::with_capacity(func.slots.len()),
         blocks: vec![None; func.blocks.len()],
         checks: NullChecks::new(func),
-        debug_info,
+        locs: debug_info.then(Vec::new),
         ret_mem: None,
         results_slot: None,
         helper_out: None,
     };
     let nparams = fx.body()?;
+    let locs = fx.locs.take();
 
     fx.f.finish(sym, first_block, first_val, nparams);
-    Ok(())
+    Ok(locs)
 }
 
 /// `jaic.null_fail(desc, address, file)`: reports a null pointer access through the program's
@@ -550,7 +553,8 @@ struct Fx<'a> {
     /// Per IR block: its flat block, if reachable.
     blocks: Vec<Option<u32>>,
     checks: NullChecks,
-    debug_info: bool,
+    /// With debug information: the source positions the function's [`Op::Loc`]s index.
+    locs: Option<Vec<SrcLoc>>,
     /// This function returns its results through memory: the hidden pointer and the offsets.
     ret_mem: Option<(u32, Vec<u64>)>,
     /// The slot calls returning through memory use, and its size so far.
@@ -991,15 +995,20 @@ impl Fx<'_> {
                 line,
                 col,
                 file,
-                ..
+                scope,
             } => {
                 self.f.loc = (file, line);
 
-                if self.debug_info {
-                    let inst = self.f.inst(Op::Loc, 0, Ty::I64, &[], &[]);
+                if let Some(locs) = &mut self.locs {
+                    let index = locs.len() as u64;
 
-                    inst.imm = u64::from(line) | (u64::from(col) << 32);
-                    inst.aux = file;
+                    locs.push(SrcLoc {
+                        file,
+                        line,
+                        col,
+                        scope,
+                    });
+                    self.f.inst(Op::Loc, 0, Ty::I64, &[], &[]).imm = index;
                 }
             }
         }
