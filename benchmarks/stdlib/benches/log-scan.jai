@@ -61,7 +61,7 @@ scan :: (log: string, classes: *[6] int) -> int, int, int {
         status, ok := parse_int(*field);
 
         if ok && status >= 100 && status < 600 {
-            (<<classes)[status / 100] += 1;
+            classes.*[status / 100] += 1;
         }
 
         rest := string.{ line.count - space - 1, line.data + space + 1 };
