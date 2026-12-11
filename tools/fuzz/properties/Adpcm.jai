@@ -1,7 +1,7 @@
 // IMA ADPCM blocks of every valid shape (1 to ADPCM_CHANNELS_MAX channels, a block size that agrees
 // with its samples, room for padding) and arbitrary bytes: the decoder writes exactly the whole
 // blocks that are in the input and fit the output, nothing past them, and the same samples as a
-// plain one-channel-at-a-time decode of the IMA algorithm over the module's step and index tables.
+// plain one-channel-at-a-time decode with `IMA_ADPCM_nibble`.
 fuzz_adpcm_blocks :: (r: *Rng) {
     channels := cast(s32) (1 + below(r, Target.ADPCM_CHANNELS_MAX));
     groups := cast(s32) below(r, 6);
@@ -29,7 +29,7 @@ fuzz_adpcm_blocks :: (r: *Rng) {
     for block: 0..blocks - 1 {
         for c: 0..channels - 1 {
             at := block * info.nBlockAlign + c * 4;
-            state: Adpcm_Reference;
+            state: Target.Adpcm_Channel;
             state.sample = cast(s32) cast,no_check(s16) ((cast(u16) input[at]) | ((cast(u16) input[at + 1]) << 8));
             state.index = cast,trunc(s8) input[at + 2];
             assert(adpcm_sample(dest, block * block_bytes, frame_bytes, 0, c) == state.sample, "a block starts at its header's sample");
@@ -39,9 +39,9 @@ fuzz_adpcm_blocks :: (r: *Rng) {
                 start := block * info.nBlockAlign + channels * 4 + (group * channels + c) * 4;
                 for k: 0..3 {
                     byte := input[start + k];
-                    low := adpcm_reference_nibble(*state, byte & 15);
+                    low := Target.IMA_ADPCM_nibble(*state, byte & 15);
                     assert(adpcm_sample(dest, block * block_bytes, frame_bytes, frame, c) == low, "a low nibble decodes in its place");
-                    high := adpcm_reference_nibble(*state, byte >> 4);
+                    high := Target.IMA_ADPCM_nibble(*state, byte >> 4);
                     assert(adpcm_sample(dest, block * block_bytes, frame_bytes, frame + 1, c) == high, "a high nibble decodes in its place");
                     frame += 2;
                 }
@@ -56,24 +56,3 @@ adpcm_sample :: (dest: [] u8, base: s64, frame_bytes: s64, frame: s64, c: s64) -
     return cast(s32) cast,no_check(s16) ((cast(u16) dest[at]) | ((cast(u16) dest[at + 1]) << 8));
 }
 
-// One channel of the IMA ADPCM algorithm, kept apart from the module's own state.
-Adpcm_Reference :: struct {
-    sample: s32;
-    index: s8;
-}
-
-adpcm_reference_nibble :: (state: *Adpcm_Reference, code: u8) -> s32 {
-    index := clamp(cast(s64) state.index, 0, 88);
-    step := Target.step_table[index];
-    delta := step >> 3;
-
-    if code & 1 delta += step >> 2;
-    if code & 2 delta += step >> 1;
-    if code & 4 delta += step;
-    sample := cast(s64) state.sample + ifx code & 8 then -delta else delta;
-
-    state.sample = cast(s32) clamp(sample, -32768, 32767);
-    state.index = cast(s8) (index + Target.index_table[code]);
-
-    return state.sample;
-}
