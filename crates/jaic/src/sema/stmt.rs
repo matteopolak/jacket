@@ -5,5 +5,6 @@ mod block;
 mod branch;
 mod insert;
 mod locals;
+mod loop_bodies;
 mod loops;
 mod returns;

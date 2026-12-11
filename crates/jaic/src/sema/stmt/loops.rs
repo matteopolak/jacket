@@ -1,4 +1,5 @@
 //! `while`, `for`, `break`/`continue`/`remove` and for-expansion.
+use super::loop_bodies;
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::ir::{CmpOp, Ty};
@@ -607,7 +608,7 @@ impl Compiler {
         f: &mut FnCtx,
         elem: TypeId,
         elem_addr: ir::Val,
-        by_pointer: bool,
+        (by_pointer, in_place): (bool, bool),
         region: (ir::Val, TypeId),
         span: Span,
     ) -> Result<(TypeId, ir::Val)> {
@@ -628,12 +629,20 @@ impl Compiler {
 
             let pt = self.ty.types.pointer(elem);
             (pt, self.spill(f, pt, elem_addr, span)?)
-        } else if self.is_memory_type(elem) {
-            // A by-value `it` over aggregates names the element itself: `*it` is the
-            // element's address and stays valid after the loop, but nothing can be written
-            // through `it`.
+        } else if self.is_memory_type(elem) && in_place {
+            // Nothing in the body can write the array, so `it` can name the element itself: no
+            // copy, and `*it` is the element's address. Nothing can be written through `it`.
             f.immutable.push((elem_addr, Immutable::Iterator));
             (elem, elem_addr)
+        } else if self.is_memory_type(elem) {
+            // The body might grow or overwrite the array, so `it` is its own copy of the element.
+            let size = self.size_of(elem, span)?;
+            let align = self.align_of(elem, span)?;
+            let copy = f.b.alloca(size.max(1), align);
+
+            f.b.copy(copy, elem_addr, size);
+            f.immutable.push((copy, Immutable::Iterator));
+            (elem, copy)
         } else {
             // A scalar element is copied into `it`, which then outlives a `remove`.
             let (_, value) = self.rvalue(
@@ -745,6 +754,8 @@ impl Compiler {
         (op, cty, stand_in_elem): (Operand, TypeId, Option<TypeId>),
     ) -> Result<()> {
         let condition_span = c.span;
+        let it_name = lp.for_.it.map_or_else(|| Sym::intern("it"), |i| i.name);
+        let in_place = loop_bodies::names_element_in_place(&lp.for_.body, c, it_name);
         let ForLoop {
             for_,
             span,
@@ -851,7 +862,7 @@ impl Compiler {
             f,
             elem,
             elem_addr,
-            for_.by_pointer,
+            (for_.by_pointer, in_place),
             (caddr, cty),
             iterated,
         )?;
