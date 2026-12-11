@@ -133,7 +133,11 @@ fn wide_integer_operations_match_in_both_backends() {
 
         let run = Command::new(&exe).output().unwrap();
 
-        assert_eq!(String::from_utf8_lossy(&run.stdout), expected, "{backend}");
+        assert_eq!(
+            String::from_utf8_lossy(&run.stdout).replace('\r', ""),
+            expected.replace('\r', ""),
+            "{backend}"
+        );
     }
 }
 
@@ -187,7 +191,10 @@ main :: () {
         std::fs::read_to_string(repo_root().join("stdlib/Basic/tests/wide-scalar-printing.stdout"))
             .unwrap();
 
-    assert_eq!(String::from_utf8_lossy(&run.stdout), expected);
+    assert_eq!(
+        String::from_utf8_lossy(&run.stdout).replace('\r', ""),
+        expected.replace('\r', "")
+    );
 }
 
 /// The overflow checks of `+`, `-` and `*` on `s128` and `u128` report exactly the operations
