@@ -200,14 +200,13 @@ fn write_report(current: Current, what: &str, out: &mut Report<8192>) {
     // thread's state and the program it points at) is alive, and the fault interrupted that
     // call on this thread.
     let (symbol, state, program) = unsafe {
-        let bytes = std::slice::from_raw_parts(current.symbol.0, current.symbol.1);
-
         (
-            std::str::from_utf8(bytes).unwrap_or("?"),
+            std::slice::from_raw_parts(current.symbol.0, current.symbol.1),
             &*current.state,
             &*current.program,
         )
     };
+    let symbol = std::str::from_utf8(symbol).unwrap_or("?");
     let at = |loc: Option<(u32, u32, u32)>| {
         loc.and_then(|(file, line, col)| {
             let path = program.file_paths.get(file as usize)?;
@@ -367,14 +366,9 @@ mod sys {
 
     unsafe extern "C" {
         fn sigaction(sig: c_int, act: *const SigAction, old: *mut SigAction) -> c_int;
-        fn write(fd: c_int, buf: *const c_void, count: usize) -> isize;
+        // `rustix` has no `_exit` outside its runtime support: async-signal-safe and final.
         fn _exit(status: c_int) -> !;
-        fn pause() -> c_int;
-        fn getrlimit(resource: c_int, limit: *mut [u64; 2]) -> c_int;
-        fn setrlimit(resource: c_int, limit: *const [u64; 2]) -> c_int;
     }
-
-    const RLIMIT_CORE: c_int = 4;
 
     const SIGNALS: [c_int; 4] = [SIGSEGV, SIGBUS, SIGILL, SIGFPE];
 
@@ -465,14 +459,11 @@ mod sys {
 
     pub(super) fn write_stderr(mut bytes: &[u8]) {
         while !bytes.is_empty() {
-            // SAFETY: writes the initialized bytes of a live slice.
-            let n = unsafe { write(2, bytes.as_ptr().cast(), bytes.len()) };
-
-            if n <= 0 {
-                return;
+            // A raw `write` system call: async-signal-safe.
+            match rustix::io::write(rustix::stdio::stderr(), bytes) {
+                Ok(0) | Err(_) => return,
+                Ok(n) => bytes = &bytes[n..],
             }
-
-            bytes = &bytes[n as usize..];
         }
     }
 
@@ -483,15 +474,14 @@ mod sys {
         #[cfg(target_os = "linux")]
         let _ =
             rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable);
-        let mut limit = [0u64; 2];
-
-        // SAFETY: plain C calls on a `struct rlimit` (two 64-bit fields on both platforms).
-        unsafe {
-            if getrlimit(RLIMIT_CORE, &raw mut limit) == 0 {
-                limit[0] = 0;
-                setrlimit(RLIMIT_CORE, &raw const limit);
-            }
-        }
+        let limit = rustix::process::getrlimit(rustix::process::Resource::Core);
+        let _ = rustix::process::setrlimit(
+            rustix::process::Resource::Core,
+            rustix::process::Rlimit {
+                current: Some(0),
+                ..limit
+            },
+        );
     }
 
     pub(super) fn exit_now(status: i32) -> ! {
@@ -502,78 +492,39 @@ mod sys {
     /// Block this thread until the process ends.
     pub(super) fn wait_forever() -> ! {
         loop {
-            // SAFETY: `pause` is async-signal-safe and only suspends the calling thread.
-            unsafe {
-                pause();
-            }
+            rustix::event::pause();
         }
     }
 }
 
 #[cfg(windows)]
 mod sys {
-    use std::ffi::c_void;
-
-    const EXCEPTION_ACCESS_VIOLATION: u32 = 0xC000_0005;
-    const EXCEPTION_IN_PAGE_ERROR: u32 = 0xC000_0006;
-    const EXCEPTION_ILLEGAL_INSTRUCTION: u32 = 0xC000_001D;
-    const EXCEPTION_INT_DIVIDE_BY_ZERO: u32 = 0xC000_0094;
-    const EXCEPTION_PRIV_INSTRUCTION: u32 = 0xC000_0096;
-    const EXCEPTION_STACK_OVERFLOW: u32 = 0xC000_00FD;
-    const EXCEPTION_CONTINUE_SEARCH: i32 = 0;
-    const STD_ERROR_HANDLE: u32 = 0xFFFF_FFF4;
-
-    #[repr(C)]
-    struct ExceptionRecord {
-        code: u32,
-        flags: u32,
-        record: *const ExceptionRecord,
-        address: *const c_void,
-        parameter_count: u32,
-        information: [usize; 15],
-    }
-
-    #[repr(C)]
-    struct ExceptionPointers {
-        record: *const ExceptionRecord,
-        context: *mut c_void,
-    }
-
-    type Handler = unsafe extern "system" fn(*mut ExceptionPointers) -> i32;
-
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn AddVectoredExceptionHandler(first: u32, handler: Handler) -> *mut c_void;
-        fn GetStdHandle(which: u32) -> *mut c_void;
-
-        fn WriteFile(
-            file: *mut c_void,
-            buffer: *const c_void,
-            length: u32,
-            written: *mut u32,
-            overlapped: *mut c_void,
-        ) -> i32;
-
-        fn GetCurrentProcess() -> *mut c_void;
-        fn TerminateProcess(process: *mut c_void, code: u32) -> i32;
-        fn Sleep(milliseconds: u32);
-    }
+    use windows_sys::Win32::Foundation::{
+        EXCEPTION_ACCESS_VIOLATION, EXCEPTION_ILLEGAL_INSTRUCTION, EXCEPTION_IN_PAGE_ERROR,
+        EXCEPTION_INT_DIVIDE_BY_ZERO, EXCEPTION_PRIV_INSTRUCTION, EXCEPTION_STACK_OVERFLOW,
+    };
+    use windows_sys::Win32::Storage::FileSystem::WriteFile;
+    use windows_sys::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE};
+    use windows_sys::Win32::System::Diagnostics::Debug::{
+        AddVectoredExceptionHandler, EXCEPTION_CONTINUE_SEARCH, EXCEPTION_POINTERS,
+    };
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, INFINITE, Sleep, TerminateProcess,
+    };
 
     pub(super) fn install() {
         // SAFETY: registers a handler with the documented signature.
-        unsafe {
-            AddVectoredExceptionHandler(1, on_exception);
-        }
+        unsafe { AddVectoredExceptionHandler(1, Some(on_exception)) };
     }
 
-    unsafe extern "system" fn on_exception(pointers: *mut ExceptionPointers) -> i32 {
+    unsafe extern "system" fn on_exception(pointers: *mut EXCEPTION_POINTERS) -> i32 {
         // SAFETY: Windows passes valid exception pointers.
-        let record = unsafe { &*(*pointers).record };
+        let record = unsafe { &*(*pointers).ExceptionRecord };
 
-        let address = record.address as usize;
+        let address = record.ExceptionAddress as usize;
 
-        let target = if record.parameter_count >= 2 {
-            record.information[1]
+        let target = if record.NumberParameters >= 2 {
+            record.ExceptionInformation[1]
         } else {
             0
         };
@@ -582,7 +533,7 @@ mod sys {
 
         let what = {
             use std::fmt::Write;
-            let _ = match record.code {
+            let _ = match record.ExceptionCode {
                 EXCEPTION_ACCESS_VIOLATION | EXCEPTION_IN_PAGE_ERROR => {
                     write!(
                         text,
@@ -606,35 +557,35 @@ mod sys {
 
     pub(super) fn write_stderr(bytes: &[u8]) {
         let mut written = 0u32;
+        // SAFETY: GetStdHandle has no preconditions.
+        let stderr = unsafe { GetStdHandle(STD_ERROR_HANDLE) };
 
-        // SAFETY: writes the initialized bytes of a live slice to the standard error handle.
+        // SAFETY: writes the initialized bytes of a live slice; a missing handle fails the call.
         unsafe {
             WriteFile(
-                GetStdHandle(STD_ERROR_HANDLE),
-                bytes.as_ptr().cast(),
+                stderr,
+                bytes.as_ptr(),
                 bytes.len() as u32,
                 &raw mut written,
                 std::ptr::null_mut(),
-            );
-        }
+            )
+        };
     }
 
     pub(super) fn skip_core_dump() {
     }
 
     pub(super) fn exit_now(status: i32) -> ! {
-        // SAFETY: ends this process.
-        unsafe {
-            TerminateProcess(GetCurrentProcess(), status as u32);
-        }
+        // SAFETY: GetCurrentProcess has no preconditions; terminating this process ends it.
+        unsafe { TerminateProcess(GetCurrentProcess(), status as u32) };
         std::process::abort()
     }
 
     /// Block this thread until the process ends.
     pub(super) fn wait_forever() -> ! {
         loop {
-            // SAFETY: suspends the calling thread (0xFFFFFFFF is INFINITE).
-            unsafe { Sleep(u32::MAX) }
+            // SAFETY: suspends the calling thread.
+            unsafe { Sleep(INFINITE) }
         }
     }
 }
