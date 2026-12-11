@@ -563,7 +563,7 @@ impl Parser<'_> {
     fn parse_place(&mut self) -> PResult<Stmt> {
         let start = self.bump();
 
-        self.note_lenient(Code::PlaceDirective, start);
+        self.note_deprecated(Code::PlaceDirective, start);
         let target = self.parse_expr()?;
 
         self.end_stmt("after `#place`")?;

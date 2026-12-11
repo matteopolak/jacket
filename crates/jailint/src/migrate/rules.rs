@@ -656,37 +656,37 @@ const PLACE_DIRECTIVE: Migration = Migration {
     name: "place-directive",
     summary: "`#place a;` before a struct member is `#overlay(a)`",
     ambiguous: false,
-    detect: Detect::Error {
-        codes: &["place-directive"],
-        answer: place_directive,
-    },
+    detect: Detect::Tokens(place_directive),
 };
 
-/// The error is reported on `#place`; `#place name;` becomes `#overlay(name)`.
-fn place_directive(e: &CompileError, source: &Source) -> Option<Answer> {
-    let tokens = source.tokens;
-    let at = tokens
-        .iter()
-        .position(|t| t.span.start as usize == e.start)?;
-    let [place, name, semi] = tokens.get(at..at + 3)? else {
-        return None;
-    };
+/// `#place name;` becomes `#overlay(name)`. The directive means nothing else, so every
+/// occurrence with a plain member name is rewritten.
+fn place_directive(source: &Source) -> Vec<Answer> {
+    source
+        .tokens
+        .windows(3)
+        .filter_map(|w| {
+            let [place, name, semi] = w else {
+                return None;
+            };
 
-    if place.tok.directive() != Some("place")
-        || !matches!(name.tok, Tok::Ident(_))
-        || semi.tok != Tok::Punct(P::Semi)
-    {
-        return None;
-    }
+            if place.tok.directive() != Some("place")
+                || !matches!(name.tok, Tok::Ident(_))
+                || semi.tok != Tok::Punct(P::Semi)
+            {
+                return None;
+            }
 
-    Some(Answer::Edit {
-        start: place.span.start as usize,
-        end: semi.span.end as usize,
-        text: format!(
-            "#overlay({})",
-            source.slice(name.span.start as usize, name.span.end as usize)
-        ),
-    })
+            Some(Answer::Edit {
+                start: place.span.start as usize,
+                end: semi.span.end as usize,
+                text: format!(
+                    "#overlay({})",
+                    source.slice(name.span.start as usize, name.span.end as usize)
+                ),
+            })
+        })
+        .collect()
 }
 
 /// A call's tokens: the procedure's name, `(` and the matching `)`.

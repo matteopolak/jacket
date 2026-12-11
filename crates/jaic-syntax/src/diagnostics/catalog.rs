@@ -164,9 +164,9 @@ catalog! {
     "leniencies" => {
         NamespacedForExpansion = "namespaced-for-expansion", Error,
             "`for x` over a type whose `for_expansion` only its module's namespace holds";
-        PlaceDirective = "place-directive", Error,
-            "`#place a;` in a struct body",
-            explain = "`#place` in a struct body is not supported. Replace it with `#overlay(member)` before the member that shares the space.",
+        PlaceDirective = "place-directive", Warning,
+            "`#place a;` in a struct body, the older way to overlay members",
+            explain = "`#place a;` in a struct body starts the members after it at the offset of `a`. The current spelling is `#overlay(a)` before the member that shares the space. `#place` still compiles and means the same. `jacket migrate` rewrites `#place name;`.",
             example = "S :: struct { a: u16; #place a; b: float64; }";
         LooseEnum = "loose-enum", Error,
             "`Enum.loose` as a type",

@@ -319,7 +319,10 @@ impl Compiler {
             // A module the program imports may keep the older form; its author migrates it.
             if matches!(
                 found.kind,
-                Code::DeprecatedBacktick | Code::ForeignLibrary | Code::PrefixDereference
+                Code::DeprecatedBacktick
+                    | Code::ForeignLibrary
+                    | Code::PrefixDereference
+                    | Code::PlaceDirective
             ) {
                 if Some(module) == self.ns.main_module {
                     self.warn(d);

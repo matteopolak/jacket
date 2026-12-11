@@ -161,21 +161,32 @@ fn rejected_in_the_program_and_in_a_module(code: Code, main: &str, in_module: &s
     text
 }
 
+/// `#place` still lays out the members after it; the program's own uses warn with the current
+/// spelling, a module's do not.
 #[test]
-fn place_is_rejected_and_names_overlay() {
-    let text = rejected_in_the_program_and_in_a_module(
-        Code::PlaceDirective,
-        "Ts :: struct { a: u16; #place a; b: float64; }
-        main :: () { t: Ts; t.b = 1; }",
-        "Ts :: struct { a: u16; #place a; b: float64; }
-        go :: () { t: Ts; t.b = 1; }",
+fn place_warns_in_the_program_only_and_names_overlay() {
+    let (result, compiler) = compile(
+        "#import \"Older\";
+        Ts :: struct { a: u16; #place a; b: float64; }
+        main :: () { t: Ts; t.b = 1; go(); }",
+        &[(
+            "Older",
+            "Tm :: struct { a: u16; #place a; b: float64; }
+            go :: () { t: Tm; t.b = 1; }",
+        )],
     );
 
-    assert!(
-        text.contains("`#place` is a deprecated directive"),
-        "{text}"
-    );
-    assert!(text.contains("write `#overlay(member)`"), "{text}");
+    result.expect("a warning does not stop the compile");
+    let found: Vec<&Diagnostic> = compiler
+        .diag
+        .warnings
+        .iter()
+        .filter(|w| w.code == Code::PlaceDirective)
+        .collect();
+
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].message, "`#place` is a deprecated directive");
+    assert_eq!(found[0].help, ["write `#overlay(member)` before the member that shares the space"]);
 }
 
 /// `#foreign_library` and `#foreign_system_library` still declare a library; the program's own
