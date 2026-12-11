@@ -497,7 +497,9 @@ def driver(jaic, scratch, system):
     return exe
 
 
-def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, raw_only=False, sdk=None):
+def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, raw_only=False, sdk=None, parts=None):
+    """The declarations of `module` for `system`, formatted. A module that sets `groups` in generate.jai also has some
+    of its declarations in files of their own: `parts` receives their text, by group name."""
     sources, folders = [], []
     for manifest, pin in MODULES[module]:
         source = pins_of(manifest)[pin]
@@ -526,31 +528,56 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
             pins_of(SDK_HEADERS)['win32metadata'], Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include'))
     header = scratch / (module + '.header')
     header.write_text(header_comment(sources))
-    raw = scratch / (module + '.jai')
     extra = ['--', *clang_arguments] if clang_arguments else []
-    done = subprocess.run([str(driver(jaic, scratch, system)), module, str(raw), str(header), *folders, *extra],
-                          cwd=ROOT, env=stdlib_env(), capture_output=True, text=True)
-    if done.returncode != 0:
-        sys.exit(f'{module}: generation failed\n{done.stdout}{done.stderr}')
-    for line in (done.stdout + done.stderr).splitlines():
-        if 'error' in line.lower() or 'skipped' in line or 'Bindings_Generator: note:' in line:
-            print(f'{module}: {line}', file=sys.stderr)
-    text = quote_bracketed_notes(raw.read_text())
-    if module == 'dxc_compiler':
-        header_text = (Path(folders[0].split('=', 1)[1]) / 'include/dxc/dxcapi.h').read_text()
-        text += '\n#scope_export\n' + dxc_identifiers(header_text)
-    elif module in WINDOWS_ONLY:
-        text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
-    if (module in function_macros.MACROS or module in function_macros.STATIC_INLINE or module in function_macros.RECORD_CONSTANTS) and not raw_only:
-        pinned = dict(entry.split('=', 1) for entry in folders)
-        text += '\n#scope_export\n' + function_macros.declarations(
-            module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace'),
-            lambda pin, folder: sorted(str(path.relative_to(pinned[pin])) for path in (Path(pinned[pin]) / folder).glob('*.h')))
+    exe = str(driver(jaic, scratch, system))
+    groups = subprocess.run([exe, '--groups', module], cwd=ROOT, env=stdlib_env(), capture_output=True, text=True,
+                            check=True).stdout.split()
+    texts = {}
+    # The module's own file first, then each group of its declarations: the generator writes the declarations of
+    # one group per run.
+    for group in ['', *groups]:
+        raw = scratch / (module + (f'-{group}' if group else '') + '.jai')
+        selection = [f'--group={group}'] if group else []
+        done = subprocess.run([exe, *selection, module, str(raw), str(header), *folders, *extra],
+                              cwd=ROOT, env=stdlib_env(), capture_output=True, text=True)
+        if done.returncode != 0:
+            sys.exit(f'{module}: generation failed\n{done.stdout}{done.stderr}')
+        for line in (done.stdout + done.stderr).splitlines():
+            if group and 'Bindings_Generator: note:' in line:
+                continue
+            if 'error' in line.lower() or 'skipped' in line or 'Bindings_Generator: note:' in line:
+                print(f'{module}: {line}', file=sys.stderr)
+        text = quote_bracketed_notes(raw.read_text())
+        if module == 'dxc_compiler':
+            header_text = (Path(folders[0].split('=', 1)[1]) / 'include/dxc/dxcapi.h').read_text()
+            text += '\n#scope_export\n' + dxc_identifiers(header_text)
+        elif module in WINDOWS_ONLY:
+            text += '\n#scope_export\n' + com_identifiers(text, Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include')
+        if (module in function_macros.MACROS or module in function_macros.STATIC_INLINE or module in function_macros.RECORD_CONSTANTS) \
+                and not raw_only and not group:
+            pinned = dict(entry.split('=', 1) for entry in folders)
+            text += '\n#scope_export\n' + function_macros.declarations(
+                module, lambda pin, header: (Path(pinned[pin]) / header).read_text(errors='replace'),
+                lambda pin, folder: sorted(str(path.relative_to(pinned[pin])) for path in (Path(pinned[pin]) / folder).glob('*.h')))
+        texts[group] = text
     if raw_only:
-        return text
-    formatted = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
-                               input=text, capture_output=True, text=True, check=True)
-    return formatted.stdout
+        return texts['']
+    for group, text in texts.items():
+        texts[group] = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
+                                      input=text, capture_output=True, text=True, check=True).stdout
+    if parts is not None:
+        parts.update({group: text for group, text in texts.items() if group})
+    return texts['']
+
+
+def group_file(name, group):
+    """The file a group of the declarations of `name` is written to, beside it: `declarations-prototypes.jai` for
+    the group `prototypes` of `declarations.jai`, `declarations/windows-debug.jai` for `debug` of `declarations/windows.jai`.
+
+    >>> group_file('declarations/windows.jai', 'debug')
+    'declarations/windows-debug.jai'
+    """
+    return name[:-len('.jai')] + f'-{group}.jai'
 
 
 def generate_gl(jaic, jaifmt, scratch, windows):
@@ -687,19 +714,23 @@ def main():
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
                                 msvc_arguments(windows) if module in MSVC_CXX else windows))
             for name, system, clang_arguments in outputs:
-                text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments, args.aftermath_sdk, sdk=sysroots.get(name))
+                parts = {}
+                text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments, args.aftermath_sdk,
+                                sdk=sysroots.get(name), parts=parts)
                 if module == 'rpmalloc':
                     text = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
                                           input=rpmalloc_profiles.sdk_module(text), capture_output=True, text=True,
                                           check=True).stdout
-                out = ROOT / 'stdlib' / folder / name
-                if args.check:
-                    if not out.is_file() or out.read_text() != text:
-                        stale.append(str(out.relative_to(ROOT)))
-                else:
-                    out.parent.mkdir(exist_ok=True)
-                    out.write_text(text)
-                    print('wrote ' + str(out.relative_to(ROOT)))
+                files = {name: text, **{group_file(name, group): part for group, part in parts.items()}}
+                for file, content in files.items():
+                    out = ROOT / 'stdlib' / folder / file
+                    if args.check:
+                        if not out.is_file() or out.read_text() != content:
+                            stale.append(str(out.relative_to(ROOT)))
+                    else:
+                        out.parent.mkdir(exist_ok=True)
+                        out.write_text(content)
+                        print('wrote ' + str(out.relative_to(ROOT)))
     if stale:
         sys.exit('Stale generated bindings:\n' + '\n'.join(stale))
 

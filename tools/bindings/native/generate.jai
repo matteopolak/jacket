@@ -116,6 +116,20 @@ Module :: struct {
     metadata_types_file: string;
     windows_headers: [] string;
     windows_defines: [] string;
+    // Declarations written to files of their own, each beside the module's file with the group's name added
+    // (`declarations-prototypes.jai` next to `declarations.jai`), so that the module can load or leave out each group
+    // with a module parameter. A declaration belongs to the first group that selects it; the others stay in the module's
+    // own file. `generate.py` asks for the names with `--groups` and has one run write each group (`--group=NAME`).
+    groups: [] Output_Group;
+}
+
+// A set of top-level declarations that are written to a file of their own.
+Output_Group :: struct {
+    name: string;
+    // Selects the functions declared at file scope.
+    functions: bool;
+    // Selects every declaration made in a header whose path holds one of these.
+    paths: [] string;
 }
 
 MODULES :: Module.[
@@ -233,6 +247,8 @@ MODULES :: Module.[
         // Declared by `d3d_compiler`, which the headers' other users share.
         omit = .["D3D_SHADER_MACRO", "D3D_INCLUDE_TYPE", "ID3DBlob"],
         omit_prefixes = .["IID_", "ID3D10Blob", "ID3DInclude", "ID3D10Effect", "ID3D11Linker", "ID3D11Module"],
+        // `d3d11(INCLUDE_DEBUG_BINDINGS)` adds the debug layer's interfaces.
+        groups = .[.{ name = "debug", paths = .["d3d11sdklayers.h"] }],
         library = "d3d11",
         preamble = "#import \"Windows\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d11 :: #library,system \"d3d11\"; @native(external)",
     },
@@ -249,6 +265,8 @@ MODULES :: Module.[
         // Declared by `d3d_compiler`, which the headers' other users share.
         omit = .["D3D_SHADER_MACRO", "D3D_INCLUDE_TYPE", "ID3DBlob"],
         omit_prefixes = .["IID_", "ID3D10Blob", "ID3DInclude", "ID3D10Effect", "ID3D11Linker", "ID3D11Module"],
+        // `d3d12(INCLUDE_DEBUG_BINDINGS)` adds the debug layer's interfaces.
+        groups = .[.{ name = "debug", paths = .["d3d12sdklayers.h"] }],
         library = "d3d12",
         preamble = "#import \"Windows\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d12 :: #library,system \"d3d12\"; @native(external)",
     },
@@ -509,6 +527,8 @@ MODULES :: Module.[
         includes = .["vulkan_headers/include"],
         headers = .["vulkan/vulkan.h"],
         windows_defines = .["VK_USE_PLATFORM_WIN32_KHR"],
+        // `Vulkan(VK_NO_PROTOTYPES)` leaves the procedures out, as defining that macro does in C.
+        groups = .[.{ name = "prototypes", functions = true }],
         library = "vulkan",
         preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n}\nvulkan :: #library,system \"vulkan\"; @native(external)",
     },
@@ -531,10 +551,47 @@ MODULES :: Module.[
     },
 ];
 
+// Takes `--group=NAME`, the first argument after the program's name, off `args` and returns the name; the group of
+// declarations to write, or empty for the module's own file.
+take_group :: (args: *[] string) -> string {
+    if args.count < 2 || !begins_with(args.*[1], "--group=") return "";
+
+    group := slice(args.*[1], "--group=".count, args.*[1].count - "--group=".count);
+    rest: [..] string;
+
+    array_add(*rest, args.*[0]);
+    for 2..args.count - 1 array_add(*rest, args.*[it]);
+
+    args.* = rest;
+
+    return group;
+}
+
+// Stops unless `module` has a group named `group`, which may be empty.
+require_group :: (module: *Module, group: string) {
+    if !group return;
+
+    for module.groups if it.name == group return;
+
+    print("% has no group %\n", module.name, group);
+    exit(2);
+}
+
 main :: () {
     args := get_command_line_arguments();
+
+    // `generate --groups MODULE` lists the names of the module's groups; `generate --group=NAME MODULE ...` writes the
+    // declarations of one group, and without the option the module's own file.
+    if args.count == 3 && args[1] == "--groups" {
+        for *MODULES if it.name == args[2] for group: it.groups print("%\n", group.name);
+        return;
+    }
+
+    group := take_group(*args);
+
     if args.count < 4 {
-        print("usage: generate MODULE OUTPUT HEADER PIN=FOLDER... [-- CLANG_ARGUMENT...]\n");
+        print("usage: generate [--group=NAME] MODULE OUTPUT HEADER PIN=FOLDER... [-- CLANG_ARGUMENT...]\n");
+        print("       generate --groups MODULE\n");
         exit(2);
     }
 
@@ -644,7 +701,9 @@ main :: () {
     library: B.Library_Info;
     library.identifier = module.library;
     library.is_system_library = true;
-    state := Visit_State.{ module = module, library = *library };
+    state := Visit_State.{ module = module, library = *library, group = group };
+
+    require_group(module, group);
 
     if module.libraries_file {
         text, found := read_entire_file(module.libraries_file);
@@ -689,42 +748,8 @@ main :: () {
         options.optional_argument_data = *state;
     }
 
-    if module.parameter_names_file {
-        text, found := read_entire_file(module.parameter_names_file);
-        if !found {
-            print("cannot read %\n", module.parameter_names_file);
-            exit(1);
-        }
-
-        for line: split(text, "\n") {
-            parts := split(line, " ");
-            if parts.count != 4 continue;
-
-            entry: Parameter_Entry;
-            entry.function = copy_string(parts[0]);
-            entry.parameter = copy_string(parts[1]);
-            entry.name = copy_string(parts[2]);
-            entry.default_value = copy_string(parts[3]);
-            array_add(*state.parameter_entries, entry);
-        }
-    }
-
-    if module.member_overlays_file {
-        text, found := read_entire_file(module.member_overlays_file);
-        if !found {
-            print("cannot read %\n", module.member_overlays_file);
-            exit(1);
-        }
-
-        for line: split(text, "\n") {
-            parts := split(line, " ");
-            if parts.count != 4 continue;
-
-            array_add(*Overlays.member_overlays, .{
-                record = copy_string(parts[0]), member = copy_string(parts[1]), type = copy_string(parts[2]), over = copy_string(parts[3])
-            });
-        }
-    }
+    if module.parameter_names_file read_parameter_names(*state, module.parameter_names_file);
+    if module.member_overlays_file read_member_overlays(module.member_overlays_file);
 
     if module.metadata_types_file read_metadata_types(*state, module.metadata_types_file);
 
@@ -752,8 +777,8 @@ main :: () {
     if !ok || builder.failed exit(1);
 
     // The declarations may end in a file-scope section.
-    if state.metadata_enums.count append(*builder, "\n#scope_export\n");
-    for state.metadata_enums if it.used append_metadata_enum(*builder, it);
+    if !group && state.metadata_enums.count append(*builder, "\n#scope_export\n");
+    if !group for state.metadata_enums if it.used append_metadata_enum(*builder, it);
 
     if !write_entire_file(args[2], *builder) exit(1);
 }
@@ -783,6 +808,8 @@ header_in_pin :: (module: *Module, name: string) -> string {
 
 Visit_State :: struct {
     module: *Module;
+    // The group of declarations this run writes, or empty for the module's own file.
+    group: string;
     library: *B.Library_Info;
     others: [..] B.Library_Info;
     function_libraries: Table(string, string);
@@ -816,6 +843,45 @@ Metadata_Enum :: struct {
     used: bool;
     // The headers declare something else under the name, so the enum is not written.
     blocked: bool;
+}
+
+// Reads the module's `parameter_names_file` at `path` into `state`.
+read_parameter_names :: (state: *Visit_State, path: string) {
+    text, found := read_entire_file(path);
+    if !found {
+        print("cannot read %\n", path);
+        exit(1);
+    }
+
+    for line: split(text, "\n") {
+        parts := split(line, " ");
+        if parts.count != 4 continue;
+
+        entry: Parameter_Entry;
+        entry.function = copy_string(parts[0]);
+        entry.parameter = copy_string(parts[1]);
+        entry.name = copy_string(parts[2]);
+        entry.default_value = copy_string(parts[3]);
+        array_add(*state.parameter_entries, entry);
+    }
+}
+
+// Reads the module's `member_overlays_file` at `path` into the members the overlay extension adds.
+read_member_overlays :: (path: string) {
+    text, found := read_entire_file(path);
+    if !found {
+        print("cannot read %\n", path);
+        exit(1);
+    }
+
+    for line: split(text, "\n") {
+        parts := split(line, " ");
+        if parts.count != 4 continue;
+
+        array_add(*Overlays.member_overlays, .{
+            record = copy_string(parts[0]), member = copy_string(parts[1]), type = copy_string(parts[2]), over = copy_string(parts[3])
+        });
+    }
 }
 
 // Reads the module's `metadata_types_file` at `path` into `state`.
@@ -1038,8 +1104,31 @@ apply_enum_types :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Decla
     }
 }
 
+// The name of the group of `module` that holds the top-level declaration `decl`, or empty when the declaration stays in
+// the module's own file.
+group_of :: (module: *Module, decl: *B.Declaration) -> string {
+    for group: module.groups {
+        if group.functions && decl.kind == .FUNCTION return group.name;
+
+        if group.paths.count && decl.location.file {
+            location := B.to_string(decl.location);
+
+            for group.paths if contains(location, it) return group.name;
+        }
+    }
+
+    return "";
+}
+
 visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
     state := cast(*Visit_State) data;
+
+    // Each run writes one group, the rest are left out of its file.
+    if !parent && state.module.groups.count && group_of(state.module, decl) != state.group {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return .STOP;
+    }
+
     if !parent && (array_find(state.module.omit, decl.name) || omitted_by_prefix(state.module, decl.name)) {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return .STOP;

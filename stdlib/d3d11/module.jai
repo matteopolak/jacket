@@ -1,14 +1,16 @@
 // Bindings to Direct3D 11. `D3D11CreateDevice` creates a device and its immediate context; the interfaces
 // are COM structs.
 //
-// The debug-layer interfaces are always included. `#import "d3d11"()(INCLUDE_DEBUG_BINDINGS = true)` is accepted.
+// The debug-layer interfaces of `d3d11sdklayers.h` (`ID3D11Debug`, `ID3D11InfoQueue` and the rest) are left out unless
+// the import asks for them: `#import "d3d11"()(INCLUDE_DEBUG_BINDINGS = true)`.
 
 #module_parameters()(
-    // Accepted so a program written for another binding of this API imports unchanged. The debug-layer interfaces
-    // are always present.
+    // Includes the debug-layer interfaces, their enums and constants.
     INCLUDE_DEBUG_BINDINGS := false
 );
 
 #assert OS == .WINDOWS, "d3d11 requires its documented native platform";
 
 #load "declarations.jai";
+
+#if INCLUDE_DEBUG_BINDINGS #load "declarations-debug.jai";

@@ -9386,143 +9386,6 @@ PFN_vkCmdResolveImage :: #type (commandBuffer: VkCommandBuffer, srcImage: VkImag
 PFN_vkCmdBeginRenderPass :: #type (commandBuffer: VkCommandBuffer, pRenderPassBegin: *VkRenderPassBeginInfo, contents: VkSubpassContents) -> void #c_call;
 PFN_vkCmdNextSubpass :: #type (commandBuffer: VkCommandBuffer, contents: VkSubpassContents) -> void #c_call;
 PFN_vkCmdEndRenderPass :: #type (commandBuffer: VkCommandBuffer) -> void #c_call;
-vkCreateInstance :: (pCreateInfo: *VkInstanceCreateInfo, pAllocator: *VkAllocationCallbacks, pInstance: *VkInstance) -> VkResult #c_call #foreign vulkan;
-vkDestroyInstance :: (instance: VkInstance, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkEnumeratePhysicalDevices :: (instance: VkInstance, pPhysicalDeviceCount: *u32, pPhysicalDevices: *VkPhysicalDevice) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceFeatures :: (physicalDevice: VkPhysicalDevice, pFeatures: *VkPhysicalDeviceFeatures) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceFormatProperties :: (physicalDevice: VkPhysicalDevice, format: VkFormat, pFormatProperties: *VkFormatProperties) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceImageFormatProperties :: (physicalDevice: VkPhysicalDevice, format: VkFormat, type: VkImageType, tiling: VkImageTiling, usage: VkImageUsageFlags, flags: VkImageCreateFlags, pImageFormatProperties: *VkImageFormatProperties) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceProperties :: (physicalDevice: VkPhysicalDevice, pProperties: *VkPhysicalDeviceProperties) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceQueueFamilyProperties :: (physicalDevice: VkPhysicalDevice, pQueueFamilyPropertyCount: *u32, pQueueFamilyProperties: *VkQueueFamilyProperties) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceMemoryProperties :: (physicalDevice: VkPhysicalDevice, pMemoryProperties: *VkPhysicalDeviceMemoryProperties) -> void #c_call #foreign vulkan;
-vkGetInstanceProcAddr :: (instance: VkInstance, pName: *u8) -> PFN_vkVoidFunction #c_call #foreign vulkan;
-vkGetDeviceProcAddr :: (device: VkDevice, pName: *u8) -> PFN_vkVoidFunction #c_call #foreign vulkan;
-vkCreateDevice :: (physicalDevice: VkPhysicalDevice, pCreateInfo: *VkDeviceCreateInfo, pAllocator: *VkAllocationCallbacks, pDevice: *VkDevice) -> VkResult #c_call #foreign vulkan;
-vkDestroyDevice :: (device: VkDevice, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkEnumerateInstanceExtensionProperties :: (pLayerName: *u8, pPropertyCount: *u32, pProperties: *VkExtensionProperties) -> VkResult #c_call #foreign vulkan;
-vkEnumerateDeviceExtensionProperties :: (physicalDevice: VkPhysicalDevice, pLayerName: *u8, pPropertyCount: *u32, pProperties: *VkExtensionProperties) -> VkResult #c_call #foreign vulkan;
-vkEnumerateInstanceLayerProperties :: (pPropertyCount: *u32, pProperties: *VkLayerProperties) -> VkResult #c_call #foreign vulkan;
-vkEnumerateDeviceLayerProperties :: (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkLayerProperties) -> VkResult #c_call #foreign vulkan;
-vkGetDeviceQueue :: (device: VkDevice, queueFamilyIndex: u32, queueIndex: u32, pQueue: *VkQueue) -> void #c_call #foreign vulkan;
-vkQueueSubmit :: (queue: VkQueue, submitCount: u32, pSubmits: *VkSubmitInfo, fence: VkFence) -> VkResult #c_call #foreign vulkan;
-vkQueueWaitIdle :: (queue: VkQueue) -> VkResult #c_call #foreign vulkan;
-vkDeviceWaitIdle :: (device: VkDevice) -> VkResult #c_call #foreign vulkan;
-vkAllocateMemory :: (device: VkDevice, pAllocateInfo: *VkMemoryAllocateInfo, pAllocator: *VkAllocationCallbacks, pMemory: *VkDeviceMemory) -> VkResult #c_call #foreign vulkan;
-vkFreeMemory :: (device: VkDevice, memory: VkDeviceMemory, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkMapMemory :: (device: VkDevice, memory: VkDeviceMemory, offset: VkDeviceSize, size: VkDeviceSize, flags: VkMemoryMapFlags, ppData: **void) -> VkResult #c_call #foreign vulkan;
-vkUnmapMemory :: (device: VkDevice, memory: VkDeviceMemory) -> void #c_call #foreign vulkan;
-vkFlushMappedMemoryRanges :: (device: VkDevice, memoryRangeCount: u32, pMemoryRanges: *VkMappedMemoryRange) -> VkResult #c_call #foreign vulkan;
-vkInvalidateMappedMemoryRanges :: (device: VkDevice, memoryRangeCount: u32, pMemoryRanges: *VkMappedMemoryRange) -> VkResult #c_call #foreign vulkan;
-vkGetDeviceMemoryCommitment :: (device: VkDevice, memory: VkDeviceMemory, pCommittedMemoryInBytes: *VkDeviceSize) -> void #c_call #foreign vulkan;
-vkBindBufferMemory :: (device: VkDevice, buffer: VkBuffer, memory: VkDeviceMemory, memoryOffset: VkDeviceSize) -> VkResult #c_call #foreign vulkan;
-vkBindImageMemory :: (device: VkDevice, image: VkImage, memory: VkDeviceMemory, memoryOffset: VkDeviceSize) -> VkResult #c_call #foreign vulkan;
-vkGetBufferMemoryRequirements :: (device: VkDevice, buffer: VkBuffer, pMemoryRequirements: *VkMemoryRequirements) -> void #c_call #foreign vulkan;
-vkGetImageMemoryRequirements :: (device: VkDevice, image: VkImage, pMemoryRequirements: *VkMemoryRequirements) -> void #c_call #foreign vulkan;
-vkGetImageSparseMemoryRequirements :: (device: VkDevice, image: VkImage, pSparseMemoryRequirementCount: *u32, pSparseMemoryRequirements: *VkSparseImageMemoryRequirements) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceSparseImageFormatProperties :: (physicalDevice: VkPhysicalDevice, format: VkFormat, type: VkImageType, samples: VkSampleCountFlagBits, usage: VkImageUsageFlags, tiling: VkImageTiling, pPropertyCount: *u32, pProperties: *VkSparseImageFormatProperties) -> void #c_call #foreign vulkan;
-vkQueueBindSparse :: (queue: VkQueue, bindInfoCount: u32, pBindInfo: *VkBindSparseInfo, fence: VkFence) -> VkResult #c_call #foreign vulkan;
-vkCreateFence :: (device: VkDevice, pCreateInfo: *VkFenceCreateInfo, pAllocator: *VkAllocationCallbacks, pFence: *VkFence) -> VkResult #c_call #foreign vulkan;
-vkDestroyFence :: (device: VkDevice, fence: VkFence, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkResetFences :: (device: VkDevice, fenceCount: u32, pFences: *VkFence) -> VkResult #c_call #foreign vulkan;
-vkGetFenceStatus :: (device: VkDevice, fence: VkFence) -> VkResult #c_call #foreign vulkan;
-vkWaitForFences :: (device: VkDevice, fenceCount: u32, pFences: *VkFence, waitAll: VkBool32, timeout: u64) -> VkResult #c_call #foreign vulkan;
-vkCreateSemaphore :: (device: VkDevice, pCreateInfo: *VkSemaphoreCreateInfo, pAllocator: *VkAllocationCallbacks, pSemaphore: *VkSemaphore) -> VkResult #c_call #foreign vulkan;
-vkDestroySemaphore :: (device: VkDevice, semaphore: VkSemaphore, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCreateQueryPool :: (device: VkDevice, pCreateInfo: *VkQueryPoolCreateInfo, pAllocator: *VkAllocationCallbacks, pQueryPool: *VkQueryPool) -> VkResult #c_call #foreign vulkan;
-vkDestroyQueryPool :: (device: VkDevice, queryPool: VkQueryPool, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetQueryPoolResults :: (device: VkDevice, queryPool: VkQueryPool, firstQuery: u32, queryCount: u32, dataSize: u64, pData: *void, stride: VkDeviceSize, flags: VkQueryResultFlags) -> VkResult #c_call #foreign vulkan;
-vkCreateBuffer :: (device: VkDevice, pCreateInfo: *VkBufferCreateInfo, pAllocator: *VkAllocationCallbacks, pBuffer: *VkBuffer) -> VkResult #c_call #foreign vulkan;
-vkDestroyBuffer :: (device: VkDevice, buffer: VkBuffer, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCreateImage :: (device: VkDevice, pCreateInfo: *VkImageCreateInfo, pAllocator: *VkAllocationCallbacks, pImage: *VkImage) -> VkResult #c_call #foreign vulkan;
-vkDestroyImage :: (device: VkDevice, image: VkImage, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetImageSubresourceLayout :: (device: VkDevice, image: VkImage, pSubresource: *VkImageSubresource, pLayout: *VkSubresourceLayout) -> void #c_call #foreign vulkan;
-vkCreateImageView :: (device: VkDevice, pCreateInfo: *VkImageViewCreateInfo, pAllocator: *VkAllocationCallbacks, pView: *VkImageView) -> VkResult #c_call #foreign vulkan;
-vkDestroyImageView :: (device: VkDevice, imageView: VkImageView, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCreateCommandPool :: (device: VkDevice, pCreateInfo: *VkCommandPoolCreateInfo, pAllocator: *VkAllocationCallbacks, pCommandPool: *VkCommandPool) -> VkResult #c_call #foreign vulkan;
-vkDestroyCommandPool :: (device: VkDevice, commandPool: VkCommandPool, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkResetCommandPool :: (device: VkDevice, commandPool: VkCommandPool, flags: VkCommandPoolResetFlags) -> VkResult #c_call #foreign vulkan;
-vkAllocateCommandBuffers :: (device: VkDevice, pAllocateInfo: *VkCommandBufferAllocateInfo, pCommandBuffers: *VkCommandBuffer) -> VkResult #c_call #foreign vulkan;
-vkFreeCommandBuffers :: (device: VkDevice, commandPool: VkCommandPool, commandBufferCount: u32, pCommandBuffers: *VkCommandBuffer) -> void #c_call #foreign vulkan;
-vkBeginCommandBuffer :: (commandBuffer: VkCommandBuffer, pBeginInfo: *VkCommandBufferBeginInfo) -> VkResult #c_call #foreign vulkan;
-vkEndCommandBuffer :: (commandBuffer: VkCommandBuffer) -> VkResult #c_call #foreign vulkan;
-vkResetCommandBuffer :: (commandBuffer: VkCommandBuffer, flags: VkCommandBufferResetFlags) -> VkResult #c_call #foreign vulkan;
-vkCmdCopyBuffer :: (commandBuffer: VkCommandBuffer, srcBuffer: VkBuffer, dstBuffer: VkBuffer, regionCount: u32, pRegions: *VkBufferCopy) -> void #c_call #foreign vulkan;
-vkCmdCopyImage :: (commandBuffer: VkCommandBuffer, srcImage: VkImage, srcImageLayout: VkImageLayout, dstImage: VkImage, dstImageLayout: VkImageLayout, regionCount: u32, pRegions: *VkImageCopy) -> void #c_call #foreign vulkan;
-vkCmdCopyBufferToImage :: (commandBuffer: VkCommandBuffer, srcBuffer: VkBuffer, dstImage: VkImage, dstImageLayout: VkImageLayout, regionCount: u32, pRegions: *VkBufferImageCopy) -> void #c_call #foreign vulkan;
-vkCmdCopyImageToBuffer :: (commandBuffer: VkCommandBuffer, srcImage: VkImage, srcImageLayout: VkImageLayout, dstBuffer: VkBuffer, regionCount: u32, pRegions: *VkBufferImageCopy) -> void #c_call #foreign vulkan;
-vkCmdUpdateBuffer :: (commandBuffer: VkCommandBuffer, dstBuffer: VkBuffer, dstOffset: VkDeviceSize, dataSize: VkDeviceSize, pData: *void) -> void #c_call #foreign vulkan;
-vkCmdFillBuffer :: (commandBuffer: VkCommandBuffer, dstBuffer: VkBuffer, dstOffset: VkDeviceSize, size: VkDeviceSize, data: u32) -> void #c_call #foreign vulkan;
-vkCmdPipelineBarrier :: (commandBuffer: VkCommandBuffer, srcStageMask: VkPipelineStageFlags, dstStageMask: VkPipelineStageFlags, dependencyFlags: VkDependencyFlags, memoryBarrierCount: u32, pMemoryBarriers: *VkMemoryBarrier, bufferMemoryBarrierCount: u32, pBufferMemoryBarriers: *VkBufferMemoryBarrier, imageMemoryBarrierCount: u32, pImageMemoryBarriers: *VkImageMemoryBarrier) -> void #c_call #foreign vulkan;
-vkCmdBeginQuery :: (commandBuffer: VkCommandBuffer, queryPool: VkQueryPool, query: u32, flags: VkQueryControlFlags) -> void #c_call #foreign vulkan;
-vkCmdEndQuery :: (commandBuffer: VkCommandBuffer, queryPool: VkQueryPool, query: u32) -> void #c_call #foreign vulkan;
-vkCmdResetQueryPool :: (commandBuffer: VkCommandBuffer, queryPool: VkQueryPool, firstQuery: u32, queryCount: u32) -> void #c_call #foreign vulkan;
-vkCmdWriteTimestamp :: (commandBuffer: VkCommandBuffer, pipelineStage: VkPipelineStageFlagBits, queryPool: VkQueryPool, query: u32) -> void #c_call #foreign vulkan;
-vkCmdCopyQueryPoolResults :: (commandBuffer: VkCommandBuffer, queryPool: VkQueryPool, firstQuery: u32, queryCount: u32, dstBuffer: VkBuffer, dstOffset: VkDeviceSize, stride: VkDeviceSize, flags: VkQueryResultFlags) -> void #c_call #foreign vulkan;
-vkCmdExecuteCommands :: (commandBuffer: VkCommandBuffer, commandBufferCount: u32, pCommandBuffers: *VkCommandBuffer) -> void #c_call #foreign vulkan;
-vkCreateEvent :: (device: VkDevice, pCreateInfo: *VkEventCreateInfo, pAllocator: *VkAllocationCallbacks, pEvent: *VkEvent) -> VkResult #c_call #foreign vulkan;
-vkDestroyEvent :: (device: VkDevice, event: VkEvent, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetEventStatus :: (device: VkDevice, event: VkEvent) -> VkResult #c_call #foreign vulkan;
-vkSetEvent :: (device: VkDevice, event: VkEvent) -> VkResult #c_call #foreign vulkan;
-vkResetEvent :: (device: VkDevice, event: VkEvent) -> VkResult #c_call #foreign vulkan;
-vkCreateBufferView :: (device: VkDevice, pCreateInfo: *VkBufferViewCreateInfo, pAllocator: *VkAllocationCallbacks, pView: *VkBufferView) -> VkResult #c_call #foreign vulkan;
-vkDestroyBufferView :: (device: VkDevice, bufferView: VkBufferView, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCreateShaderModule :: (device: VkDevice, pCreateInfo: *VkShaderModuleCreateInfo, pAllocator: *VkAllocationCallbacks, pShaderModule: *VkShaderModule) -> VkResult #c_call #foreign vulkan;
-vkDestroyShaderModule :: (device: VkDevice, shaderModule: VkShaderModule, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCreatePipelineCache :: (device: VkDevice, pCreateInfo: *VkPipelineCacheCreateInfo, pAllocator: *VkAllocationCallbacks, pPipelineCache: *VkPipelineCache) -> VkResult #c_call #foreign vulkan;
-vkDestroyPipelineCache :: (device: VkDevice, pipelineCache: VkPipelineCache, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetPipelineCacheData :: (device: VkDevice, pipelineCache: VkPipelineCache, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkMergePipelineCaches :: (device: VkDevice, dstCache: VkPipelineCache, srcCacheCount: u32, pSrcCaches: *VkPipelineCache) -> VkResult #c_call #foreign vulkan;
-vkCreateComputePipelines :: (device: VkDevice, pipelineCache: VkPipelineCache, createInfoCount: u32, pCreateInfos: *VkComputePipelineCreateInfo, pAllocator: *VkAllocationCallbacks, pPipelines: *VkPipeline) -> VkResult #c_call #foreign vulkan;
-vkDestroyPipeline :: (device: VkDevice, pipeline: VkPipeline, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCreatePipelineLayout :: (device: VkDevice, pCreateInfo: *VkPipelineLayoutCreateInfo, pAllocator: *VkAllocationCallbacks, pPipelineLayout: *VkPipelineLayout) -> VkResult #c_call #foreign vulkan;
-vkDestroyPipelineLayout :: (device: VkDevice, pipelineLayout: VkPipelineLayout, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCreateSampler :: (device: VkDevice, pCreateInfo: *VkSamplerCreateInfo, pAllocator: *VkAllocationCallbacks, pSampler: *VkSampler) -> VkResult #c_call #foreign vulkan;
-vkDestroySampler :: (device: VkDevice, sampler: VkSampler, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCreateDescriptorSetLayout :: (device: VkDevice, pCreateInfo: *VkDescriptorSetLayoutCreateInfo, pAllocator: *VkAllocationCallbacks, pSetLayout: *VkDescriptorSetLayout) -> VkResult #c_call #foreign vulkan;
-vkDestroyDescriptorSetLayout :: (device: VkDevice, descriptorSetLayout: VkDescriptorSetLayout, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCreateDescriptorPool :: (device: VkDevice, pCreateInfo: *VkDescriptorPoolCreateInfo, pAllocator: *VkAllocationCallbacks, pDescriptorPool: *VkDescriptorPool) -> VkResult #c_call #foreign vulkan;
-vkDestroyDescriptorPool :: (device: VkDevice, descriptorPool: VkDescriptorPool, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkResetDescriptorPool :: (device: VkDevice, descriptorPool: VkDescriptorPool, flags: VkDescriptorPoolResetFlags) -> VkResult #c_call #foreign vulkan;
-vkAllocateDescriptorSets :: (device: VkDevice, pAllocateInfo: *VkDescriptorSetAllocateInfo, pDescriptorSets: *VkDescriptorSet) -> VkResult #c_call #foreign vulkan;
-vkFreeDescriptorSets :: (device: VkDevice, descriptorPool: VkDescriptorPool, descriptorSetCount: u32, pDescriptorSets: *VkDescriptorSet) -> VkResult #c_call #foreign vulkan;
-vkUpdateDescriptorSets :: (device: VkDevice, descriptorWriteCount: u32, pDescriptorWrites: *VkWriteDescriptorSet, descriptorCopyCount: u32, pDescriptorCopies: *VkCopyDescriptorSet) -> void #c_call #foreign vulkan;
-vkCmdBindPipeline :: (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, pipeline: VkPipeline) -> void #c_call #foreign vulkan;
-vkCmdBindDescriptorSets :: (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, layout: VkPipelineLayout, firstSet: u32, descriptorSetCount: u32, pDescriptorSets: *VkDescriptorSet, dynamicOffsetCount: u32, pDynamicOffsets: *u32) -> void #c_call #foreign vulkan;
-vkCmdClearColorImage :: (commandBuffer: VkCommandBuffer, image: VkImage, imageLayout: VkImageLayout, pColor: *VkClearColorValue, rangeCount: u32, pRanges: *VkImageSubresourceRange) -> void #c_call #foreign vulkan;
-vkCmdDispatch :: (commandBuffer: VkCommandBuffer, groupCountX: u32, groupCountY: u32, groupCountZ: u32) -> void #c_call #foreign vulkan;
-vkCmdDispatchIndirect :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize) -> void #c_call #foreign vulkan;
-vkCmdSetEvent :: (commandBuffer: VkCommandBuffer, event: VkEvent, stageMask: VkPipelineStageFlags) -> void #c_call #foreign vulkan;
-vkCmdResetEvent :: (commandBuffer: VkCommandBuffer, event: VkEvent, stageMask: VkPipelineStageFlags) -> void #c_call #foreign vulkan;
-vkCmdWaitEvents :: (commandBuffer: VkCommandBuffer, eventCount: u32, pEvents: *VkEvent, srcStageMask: VkPipelineStageFlags, dstStageMask: VkPipelineStageFlags, memoryBarrierCount: u32, pMemoryBarriers: *VkMemoryBarrier, bufferMemoryBarrierCount: u32, pBufferMemoryBarriers: *VkBufferMemoryBarrier, imageMemoryBarrierCount: u32, pImageMemoryBarriers: *VkImageMemoryBarrier) -> void #c_call #foreign vulkan;
-vkCmdPushConstants :: (commandBuffer: VkCommandBuffer, layout: VkPipelineLayout, stageFlags: VkShaderStageFlags, offset: u32, size: u32, pValues: *void) -> void #c_call #foreign vulkan;
-vkCreateGraphicsPipelines :: (device: VkDevice, pipelineCache: VkPipelineCache, createInfoCount: u32, pCreateInfos: *VkGraphicsPipelineCreateInfo, pAllocator: *VkAllocationCallbacks, pPipelines: *VkPipeline) -> VkResult #c_call #foreign vulkan;
-vkCreateFramebuffer :: (device: VkDevice, pCreateInfo: *VkFramebufferCreateInfo, pAllocator: *VkAllocationCallbacks, pFramebuffer: *VkFramebuffer) -> VkResult #c_call #foreign vulkan;
-vkDestroyFramebuffer :: (device: VkDevice, framebuffer: VkFramebuffer, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCreateRenderPass :: (device: VkDevice, pCreateInfo: *VkRenderPassCreateInfo, pAllocator: *VkAllocationCallbacks, pRenderPass: *VkRenderPass) -> VkResult #c_call #foreign vulkan;
-vkDestroyRenderPass :: (device: VkDevice, renderPass: VkRenderPass, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetRenderAreaGranularity :: (device: VkDevice, renderPass: VkRenderPass, pGranularity: *VkExtent2D) -> void #c_call #foreign vulkan;
-vkCmdSetViewport :: (commandBuffer: VkCommandBuffer, firstViewport: u32, viewportCount: u32, pViewports: *VkViewport) -> void #c_call #foreign vulkan;
-vkCmdSetScissor :: (commandBuffer: VkCommandBuffer, firstScissor: u32, scissorCount: u32, pScissors: *VkRect2D) -> void #c_call #foreign vulkan;
-vkCmdSetLineWidth :: (commandBuffer: VkCommandBuffer, lineWidth: float32) -> void #c_call #foreign vulkan;
-vkCmdSetDepthBias :: (commandBuffer: VkCommandBuffer, depthBiasConstantFactor: float32, depthBiasClamp: float32, depthBiasSlopeFactor: float32) -> void #c_call #foreign vulkan;
-vkCmdSetBlendConstants :: (commandBuffer: VkCommandBuffer, blendConstants: *[4] float32) -> void #c_call #foreign vulkan;
-vkCmdSetDepthBounds :: (commandBuffer: VkCommandBuffer, minDepthBounds: float32, maxDepthBounds: float32) -> void #c_call #foreign vulkan;
-vkCmdSetStencilCompareMask :: (commandBuffer: VkCommandBuffer, faceMask: VkStencilFaceFlags, compareMask: u32) -> void #c_call #foreign vulkan;
-vkCmdSetStencilWriteMask :: (commandBuffer: VkCommandBuffer, faceMask: VkStencilFaceFlags, writeMask: u32) -> void #c_call #foreign vulkan;
-vkCmdSetStencilReference :: (commandBuffer: VkCommandBuffer, faceMask: VkStencilFaceFlags, reference: u32) -> void #c_call #foreign vulkan;
-vkCmdBindIndexBuffer :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, indexType: VkIndexType) -> void #c_call #foreign vulkan;
-vkCmdBindVertexBuffers :: (commandBuffer: VkCommandBuffer, firstBinding: u32, bindingCount: u32, pBuffers: *VkBuffer, pOffsets: *VkDeviceSize) -> void #c_call #foreign vulkan;
-vkCmdDraw :: (commandBuffer: VkCommandBuffer, vertexCount: u32, instanceCount: u32, firstVertex: u32, firstInstance: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawIndexed :: (commandBuffer: VkCommandBuffer, indexCount: u32, instanceCount: u32, firstIndex: u32, vertexOffset: s32, firstInstance: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawIndirect :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, drawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawIndexedIndirect :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, drawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
-vkCmdBlitImage :: (commandBuffer: VkCommandBuffer, srcImage: VkImage, srcImageLayout: VkImageLayout, dstImage: VkImage, dstImageLayout: VkImageLayout, regionCount: u32, pRegions: *VkImageBlit, filter: VkFilter) -> void #c_call #foreign vulkan;
-vkCmdClearDepthStencilImage :: (commandBuffer: VkCommandBuffer, image: VkImage, imageLayout: VkImageLayout, pDepthStencil: *VkClearDepthStencilValue, rangeCount: u32, pRanges: *VkImageSubresourceRange) -> void #c_call #foreign vulkan;
-vkCmdClearAttachments :: (commandBuffer: VkCommandBuffer, attachmentCount: u32, pAttachments: *VkClearAttachment, rectCount: u32, pRects: *VkClearRect) -> void #c_call #foreign vulkan;
-vkCmdResolveImage :: (commandBuffer: VkCommandBuffer, srcImage: VkImage, srcImageLayout: VkImageLayout, dstImage: VkImage, dstImageLayout: VkImageLayout, regionCount: u32, pRegions: *VkImageResolve) -> void #c_call #foreign vulkan;
-vkCmdBeginRenderPass :: (commandBuffer: VkCommandBuffer, pRenderPassBegin: *VkRenderPassBeginInfo, contents: VkSubpassContents) -> void #c_call #foreign vulkan;
-vkCmdNextSubpass :: (commandBuffer: VkCommandBuffer, contents: VkSubpassContents) -> void #c_call #foreign vulkan;
-vkCmdEndRenderPass :: (commandBuffer: VkCommandBuffer) -> void #c_call #foreign vulkan;
 VkDescriptorUpdateTemplate_T :: struct {} // Native incomplete type; pointers only.
 VkDescriptorUpdateTemplate :: *VkDescriptorUpdateTemplate_T;
 VkSamplerYcbcrConversion_T :: struct {} // Native incomplete type; pointers only.
@@ -10396,34 +10259,6 @@ PFN_vkUpdateDescriptorSetWithTemplate :: #type (device: VkDevice, descriptorSet:
 PFN_vkGetDescriptorSetLayoutSupport :: #type (device: VkDevice, pCreateInfo: *VkDescriptorSetLayoutCreateInfo, pSupport: *VkDescriptorSetLayoutSupport) -> void #c_call;
 PFN_vkCreateSamplerYcbcrConversion :: #type (device: VkDevice, pCreateInfo: *VkSamplerYcbcrConversionCreateInfo, pAllocator: *VkAllocationCallbacks, pYcbcrConversion: *VkSamplerYcbcrConversion) -> VkResult #c_call;
 PFN_vkDestroySamplerYcbcrConversion :: #type (device: VkDevice, ycbcrConversion: VkSamplerYcbcrConversion, pAllocator: *VkAllocationCallbacks) -> void #c_call;
-vkEnumerateInstanceVersion :: (pApiVersion: *u32) -> VkResult #c_call #foreign vulkan;
-vkBindBufferMemory2 :: (device: VkDevice, bindInfoCount: u32, pBindInfos: *VkBindBufferMemoryInfo) -> VkResult #c_call #foreign vulkan;
-vkBindImageMemory2 :: (device: VkDevice, bindInfoCount: u32, pBindInfos: *VkBindImageMemoryInfo) -> VkResult #c_call #foreign vulkan;
-vkGetDeviceGroupPeerMemoryFeatures :: (device: VkDevice, heapIndex: u32, localDeviceIndex: u32, remoteDeviceIndex: u32, pPeerMemoryFeatures: *VkPeerMemoryFeatureFlags) -> void #c_call #foreign vulkan;
-vkCmdSetDeviceMask :: (commandBuffer: VkCommandBuffer, deviceMask: u32) -> void #c_call #foreign vulkan;
-vkEnumeratePhysicalDeviceGroups :: (instance: VkInstance, pPhysicalDeviceGroupCount: *u32, pPhysicalDeviceGroupProperties: *VkPhysicalDeviceGroupProperties) -> VkResult #c_call #foreign vulkan;
-vkGetImageMemoryRequirements2 :: (device: VkDevice, pInfo: *VkImageMemoryRequirementsInfo2, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkGetBufferMemoryRequirements2 :: (device: VkDevice, pInfo: *VkBufferMemoryRequirementsInfo2, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkGetImageSparseMemoryRequirements2 :: (device: VkDevice, pInfo: *VkImageSparseMemoryRequirementsInfo2, pSparseMemoryRequirementCount: *u32, pSparseMemoryRequirements: *VkSparseImageMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceFeatures2 :: (physicalDevice: VkPhysicalDevice, pFeatures: *VkPhysicalDeviceFeatures2) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceProperties2 :: (physicalDevice: VkPhysicalDevice, pProperties: *VkPhysicalDeviceProperties2) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceFormatProperties2 :: (physicalDevice: VkPhysicalDevice, format: VkFormat, pFormatProperties: *VkFormatProperties2) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceImageFormatProperties2 :: (physicalDevice: VkPhysicalDevice, pImageFormatInfo: *VkPhysicalDeviceImageFormatInfo2, pImageFormatProperties: *VkImageFormatProperties2) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceQueueFamilyProperties2 :: (physicalDevice: VkPhysicalDevice, pQueueFamilyPropertyCount: *u32, pQueueFamilyProperties: *VkQueueFamilyProperties2) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceMemoryProperties2 :: (physicalDevice: VkPhysicalDevice, pMemoryProperties: *VkPhysicalDeviceMemoryProperties2) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceSparseImageFormatProperties2 :: (physicalDevice: VkPhysicalDevice, pFormatInfo: *VkPhysicalDeviceSparseImageFormatInfo2, pPropertyCount: *u32, pProperties: *VkSparseImageFormatProperties2) -> void #c_call #foreign vulkan;
-vkTrimCommandPool :: (device: VkDevice, commandPool: VkCommandPool, flags: VkCommandPoolTrimFlags) -> void #c_call #foreign vulkan;
-vkGetDeviceQueue2 :: (device: VkDevice, pQueueInfo: *VkDeviceQueueInfo2, pQueue: *VkQueue) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceExternalBufferProperties :: (physicalDevice: VkPhysicalDevice, pExternalBufferInfo: *VkPhysicalDeviceExternalBufferInfo, pExternalBufferProperties: *VkExternalBufferProperties) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceExternalFenceProperties :: (physicalDevice: VkPhysicalDevice, pExternalFenceInfo: *VkPhysicalDeviceExternalFenceInfo, pExternalFenceProperties: *VkExternalFenceProperties) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceExternalSemaphoreProperties :: (physicalDevice: VkPhysicalDevice, pExternalSemaphoreInfo: *VkPhysicalDeviceExternalSemaphoreInfo, pExternalSemaphoreProperties: *VkExternalSemaphoreProperties) -> void #c_call #foreign vulkan;
-vkCmdDispatchBase :: (commandBuffer: VkCommandBuffer, baseGroupX: u32, baseGroupY: u32, baseGroupZ: u32, groupCountX: u32, groupCountY: u32, groupCountZ: u32) -> void #c_call #foreign vulkan;
-vkCreateDescriptorUpdateTemplate :: (device: VkDevice, pCreateInfo: *VkDescriptorUpdateTemplateCreateInfo, pAllocator: *VkAllocationCallbacks, pDescriptorUpdateTemplate: *VkDescriptorUpdateTemplate) -> VkResult #c_call #foreign vulkan;
-vkDestroyDescriptorUpdateTemplate :: (device: VkDevice, descriptorUpdateTemplate: VkDescriptorUpdateTemplate, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkUpdateDescriptorSetWithTemplate :: (device: VkDevice, descriptorSet: VkDescriptorSet, descriptorUpdateTemplate: VkDescriptorUpdateTemplate, pData: *void) -> void #c_call #foreign vulkan;
-vkGetDescriptorSetLayoutSupport :: (device: VkDevice, pCreateInfo: *VkDescriptorSetLayoutCreateInfo, pSupport: *VkDescriptorSetLayoutSupport) -> void #c_call #foreign vulkan;
-vkCreateSamplerYcbcrConversion :: (device: VkDevice, pCreateInfo: *VkSamplerYcbcrConversionCreateInfo, pAllocator: *VkAllocationCallbacks, pYcbcrConversion: *VkSamplerYcbcrConversion) -> VkResult #c_call #foreign vulkan;
-vkDestroySamplerYcbcrConversion :: (device: VkDevice, ycbcrConversion: VkSamplerYcbcrConversion, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
 
 VkDriverId :: enum u32 {
     AMD_PROPRIETARY :: cast(u32) (1);
@@ -11203,19 +11038,6 @@ PFN_vkCreateRenderPass2 :: #type (device: VkDevice, pCreateInfo: *VkRenderPassCr
 PFN_vkCmdBeginRenderPass2 :: #type (commandBuffer: VkCommandBuffer, pRenderPassBegin: *VkRenderPassBeginInfo, pSubpassBeginInfo: *VkSubpassBeginInfo) -> void #c_call;
 PFN_vkCmdNextSubpass2 :: #type (commandBuffer: VkCommandBuffer, pSubpassBeginInfo: *VkSubpassBeginInfo, pSubpassEndInfo: *VkSubpassEndInfo) -> void #c_call;
 PFN_vkCmdEndRenderPass2 :: #type (commandBuffer: VkCommandBuffer, pSubpassEndInfo: *VkSubpassEndInfo) -> void #c_call;
-vkResetQueryPool :: (device: VkDevice, queryPool: VkQueryPool, firstQuery: u32, queryCount: u32) -> void #c_call #foreign vulkan;
-vkGetSemaphoreCounterValue :: (device: VkDevice, semaphore: VkSemaphore, pValue: *u64) -> VkResult #c_call #foreign vulkan;
-vkWaitSemaphores :: (device: VkDevice, pWaitInfo: *VkSemaphoreWaitInfo, timeout: u64) -> VkResult #c_call #foreign vulkan;
-vkSignalSemaphore :: (device: VkDevice, pSignalInfo: *VkSemaphoreSignalInfo) -> VkResult #c_call #foreign vulkan;
-vkGetBufferDeviceAddress :: (device: VkDevice, pInfo: *VkBufferDeviceAddressInfo) -> VkDeviceAddress #c_call #foreign vulkan;
-vkGetBufferOpaqueCaptureAddress :: (device: VkDevice, pInfo: *VkBufferDeviceAddressInfo) -> u64 #c_call #foreign vulkan;
-vkGetDeviceMemoryOpaqueCaptureAddress :: (device: VkDevice, pInfo: *VkDeviceMemoryOpaqueCaptureAddressInfo) -> u64 #c_call #foreign vulkan;
-vkCmdDrawIndirectCount :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawIndexedIndirectCount :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
-vkCreateRenderPass2 :: (device: VkDevice, pCreateInfo: *VkRenderPassCreateInfo2, pAllocator: *VkAllocationCallbacks, pRenderPass: *VkRenderPass) -> VkResult #c_call #foreign vulkan;
-vkCmdBeginRenderPass2 :: (commandBuffer: VkCommandBuffer, pRenderPassBegin: *VkRenderPassBeginInfo, pSubpassBeginInfo: *VkSubpassBeginInfo) -> void #c_call #foreign vulkan;
-vkCmdNextSubpass2 :: (commandBuffer: VkCommandBuffer, pSubpassBeginInfo: *VkSubpassBeginInfo, pSubpassEndInfo: *VkSubpassEndInfo) -> void #c_call #foreign vulkan;
-vkCmdEndRenderPass2 :: (commandBuffer: VkCommandBuffer, pSubpassEndInfo: *VkSubpassEndInfo) -> void #c_call #foreign vulkan;
 VkFlags64 :: u64;
 VkPrivateDataSlot_T :: struct {} // Native incomplete type; pointers only.
 VkPrivateDataSlot :: *VkPrivateDataSlot_T;
@@ -11900,43 +11722,6 @@ PFN_vkCmdSetStencilOp :: #type (commandBuffer: VkCommandBuffer, faceMask: VkSten
 PFN_vkCmdSetRasterizerDiscardEnable :: #type (commandBuffer: VkCommandBuffer, rasterizerDiscardEnable: VkBool32) -> void #c_call;
 PFN_vkCmdSetDepthBiasEnable :: #type (commandBuffer: VkCommandBuffer, depthBiasEnable: VkBool32) -> void #c_call;
 PFN_vkCmdSetPrimitiveRestartEnable :: #type (commandBuffer: VkCommandBuffer, primitiveRestartEnable: VkBool32) -> void #c_call;
-vkGetPhysicalDeviceToolProperties :: (physicalDevice: VkPhysicalDevice, pToolCount: *u32, pToolProperties: *VkPhysicalDeviceToolProperties) -> VkResult #c_call #foreign vulkan;
-vkCreatePrivateDataSlot :: (device: VkDevice, pCreateInfo: *VkPrivateDataSlotCreateInfo, pAllocator: *VkAllocationCallbacks, pPrivateDataSlot: *VkPrivateDataSlot) -> VkResult #c_call #foreign vulkan;
-vkDestroyPrivateDataSlot :: (device: VkDevice, privateDataSlot: VkPrivateDataSlot, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkSetPrivateData :: (device: VkDevice, objectType: VkObjectType, objectHandle: u64, privateDataSlot: VkPrivateDataSlot, data: u64) -> VkResult #c_call #foreign vulkan;
-vkGetPrivateData :: (device: VkDevice, objectType: VkObjectType, objectHandle: u64, privateDataSlot: VkPrivateDataSlot, pData: *u64) -> void #c_call #foreign vulkan;
-vkCmdPipelineBarrier2 :: (commandBuffer: VkCommandBuffer, pDependencyInfo: *VkDependencyInfo) -> void #c_call #foreign vulkan;
-vkCmdWriteTimestamp2 :: (commandBuffer: VkCommandBuffer, stage: VkPipelineStageFlags2, queryPool: VkQueryPool, query: u32) -> void #c_call #foreign vulkan;
-vkQueueSubmit2 :: (queue: VkQueue, submitCount: u32, pSubmits: *VkSubmitInfo2, fence: VkFence) -> VkResult #c_call #foreign vulkan;
-vkCmdCopyBuffer2 :: (commandBuffer: VkCommandBuffer, pCopyBufferInfo: *VkCopyBufferInfo2) -> void #c_call #foreign vulkan;
-vkCmdCopyImage2 :: (commandBuffer: VkCommandBuffer, pCopyImageInfo: *VkCopyImageInfo2) -> void #c_call #foreign vulkan;
-vkCmdCopyBufferToImage2 :: (commandBuffer: VkCommandBuffer, pCopyBufferToImageInfo: *VkCopyBufferToImageInfo2) -> void #c_call #foreign vulkan;
-vkCmdCopyImageToBuffer2 :: (commandBuffer: VkCommandBuffer, pCopyImageToBufferInfo: *VkCopyImageToBufferInfo2) -> void #c_call #foreign vulkan;
-vkGetDeviceBufferMemoryRequirements :: (device: VkDevice, pInfo: *VkDeviceBufferMemoryRequirements, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkGetDeviceImageMemoryRequirements :: (device: VkDevice, pInfo: *VkDeviceImageMemoryRequirements, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkGetDeviceImageSparseMemoryRequirements :: (device: VkDevice, pInfo: *VkDeviceImageMemoryRequirements, pSparseMemoryRequirementCount: *u32, pSparseMemoryRequirements: *VkSparseImageMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkCmdSetEvent2 :: (commandBuffer: VkCommandBuffer, event: VkEvent, pDependencyInfo: *VkDependencyInfo) -> void #c_call #foreign vulkan;
-vkCmdResetEvent2 :: (commandBuffer: VkCommandBuffer, event: VkEvent, stageMask: VkPipelineStageFlags2) -> void #c_call #foreign vulkan;
-vkCmdWaitEvents2 :: (commandBuffer: VkCommandBuffer, eventCount: u32, pEvents: *VkEvent, pDependencyInfos: *VkDependencyInfo) -> void #c_call #foreign vulkan;
-vkCmdBlitImage2 :: (commandBuffer: VkCommandBuffer, pBlitImageInfo: *VkBlitImageInfo2) -> void #c_call #foreign vulkan;
-vkCmdResolveImage2 :: (commandBuffer: VkCommandBuffer, pResolveImageInfo: *VkResolveImageInfo2) -> void #c_call #foreign vulkan;
-vkCmdBeginRendering :: (commandBuffer: VkCommandBuffer, pRenderingInfo: *VkRenderingInfo) -> void #c_call #foreign vulkan;
-vkCmdEndRendering :: (commandBuffer: VkCommandBuffer) -> void #c_call #foreign vulkan;
-vkCmdSetCullMode :: (commandBuffer: VkCommandBuffer, cullMode: VkCullModeFlags) -> void #c_call #foreign vulkan;
-vkCmdSetFrontFace :: (commandBuffer: VkCommandBuffer, frontFace: VkFrontFace) -> void #c_call #foreign vulkan;
-vkCmdSetPrimitiveTopology :: (commandBuffer: VkCommandBuffer, primitiveTopology: VkPrimitiveTopology) -> void #c_call #foreign vulkan;
-vkCmdSetViewportWithCount :: (commandBuffer: VkCommandBuffer, viewportCount: u32, pViewports: *VkViewport) -> void #c_call #foreign vulkan;
-vkCmdSetScissorWithCount :: (commandBuffer: VkCommandBuffer, scissorCount: u32, pScissors: *VkRect2D) -> void #c_call #foreign vulkan;
-vkCmdBindVertexBuffers2 :: (commandBuffer: VkCommandBuffer, firstBinding: u32, bindingCount: u32, pBuffers: *VkBuffer, pOffsets: *VkDeviceSize, pSizes: *VkDeviceSize, pStrides: *VkDeviceSize) -> void #c_call #foreign vulkan;
-vkCmdSetDepthTestEnable :: (commandBuffer: VkCommandBuffer, depthTestEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetDepthWriteEnable :: (commandBuffer: VkCommandBuffer, depthWriteEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetDepthCompareOp :: (commandBuffer: VkCommandBuffer, depthCompareOp: VkCompareOp) -> void #c_call #foreign vulkan;
-vkCmdSetDepthBoundsTestEnable :: (commandBuffer: VkCommandBuffer, depthBoundsTestEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetStencilTestEnable :: (commandBuffer: VkCommandBuffer, stencilTestEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetStencilOp :: (commandBuffer: VkCommandBuffer, faceMask: VkStencilFaceFlags, failOp: VkStencilOp, passOp: VkStencilOp, depthFailOp: VkStencilOp, compareOp: VkCompareOp) -> void #c_call #foreign vulkan;
-vkCmdSetRasterizerDiscardEnable :: (commandBuffer: VkCommandBuffer, rasterizerDiscardEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetDepthBiasEnable :: (commandBuffer: VkCommandBuffer, depthBiasEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetPrimitiveRestartEnable :: (commandBuffer: VkCommandBuffer, primitiveRestartEnable: VkBool32) -> void #c_call #foreign vulkan;
 
 VkPipelineRobustnessBufferBehavior :: enum u32 {
     DEVICE_DEFAULT :: cast(u32) (0);
@@ -12527,25 +12312,6 @@ PFN_vkCmdBindIndexBuffer2 :: #type (commandBuffer: VkCommandBuffer, buffer: VkBu
 PFN_vkGetRenderingAreaGranularity :: #type (device: VkDevice, pRenderingAreaInfo: *VkRenderingAreaInfo, pGranularity: *VkExtent2D) -> void #c_call;
 PFN_vkCmdSetRenderingAttachmentLocations :: #type (commandBuffer: VkCommandBuffer, pLocationInfo: *VkRenderingAttachmentLocationInfo) -> void #c_call;
 PFN_vkCmdSetRenderingInputAttachmentIndices :: #type (commandBuffer: VkCommandBuffer, pInputAttachmentIndexInfo: *VkRenderingInputAttachmentIndexInfo) -> void #c_call;
-vkMapMemory2 :: (device: VkDevice, pMemoryMapInfo: *VkMemoryMapInfo, ppData: **void) -> VkResult #c_call #foreign vulkan;
-vkUnmapMemory2 :: (device: VkDevice, pMemoryUnmapInfo: *VkMemoryUnmapInfo) -> VkResult #c_call #foreign vulkan;
-vkGetDeviceImageSubresourceLayout :: (device: VkDevice, pInfo: *VkDeviceImageSubresourceInfo, pLayout: *VkSubresourceLayout2) -> void #c_call #foreign vulkan;
-vkGetImageSubresourceLayout2 :: (device: VkDevice, image: VkImage, pSubresource: *VkImageSubresource2, pLayout: *VkSubresourceLayout2) -> void #c_call #foreign vulkan;
-vkCopyMemoryToImage :: (device: VkDevice, pCopyMemoryToImageInfo: *VkCopyMemoryToImageInfo) -> VkResult #c_call #foreign vulkan;
-vkCopyImageToMemory :: (device: VkDevice, pCopyImageToMemoryInfo: *VkCopyImageToMemoryInfo) -> VkResult #c_call #foreign vulkan;
-vkCopyImageToImage :: (device: VkDevice, pCopyImageToImageInfo: *VkCopyImageToImageInfo) -> VkResult #c_call #foreign vulkan;
-vkTransitionImageLayout :: (device: VkDevice, transitionCount: u32, pTransitions: *VkHostImageLayoutTransitionInfo) -> VkResult #c_call #foreign vulkan;
-vkCmdPushDescriptorSet :: (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, layout: VkPipelineLayout, set: u32, descriptorWriteCount: u32, pDescriptorWrites: *VkWriteDescriptorSet) -> void #c_call #foreign vulkan;
-vkCmdPushDescriptorSetWithTemplate :: (commandBuffer: VkCommandBuffer, descriptorUpdateTemplate: VkDescriptorUpdateTemplate, layout: VkPipelineLayout, set: u32, pData: *void) -> void #c_call #foreign vulkan;
-vkCmdBindDescriptorSets2 :: (commandBuffer: VkCommandBuffer, pBindDescriptorSetsInfo: *VkBindDescriptorSetsInfo) -> void #c_call #foreign vulkan;
-vkCmdPushConstants2 :: (commandBuffer: VkCommandBuffer, pPushConstantsInfo: *VkPushConstantsInfo) -> void #c_call #foreign vulkan;
-vkCmdPushDescriptorSet2 :: (commandBuffer: VkCommandBuffer, pPushDescriptorSetInfo: *VkPushDescriptorSetInfo) -> void #c_call #foreign vulkan;
-vkCmdPushDescriptorSetWithTemplate2 :: (commandBuffer: VkCommandBuffer, pPushDescriptorSetWithTemplateInfo: *VkPushDescriptorSetWithTemplateInfo) -> void #c_call #foreign vulkan;
-vkCmdSetLineStipple :: (commandBuffer: VkCommandBuffer, lineStippleFactor: u32, lineStipplePattern: u16) -> void #c_call #foreign vulkan;
-vkCmdBindIndexBuffer2 :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, size: VkDeviceSize, indexType: VkIndexType) -> void #c_call #foreign vulkan;
-vkGetRenderingAreaGranularity :: (device: VkDevice, pRenderingAreaInfo: *VkRenderingAreaInfo, pGranularity: *VkExtent2D) -> void #c_call #foreign vulkan;
-vkCmdSetRenderingAttachmentLocations :: (commandBuffer: VkCommandBuffer, pLocationInfo: *VkRenderingAttachmentLocationInfo) -> void #c_call #foreign vulkan;
-vkCmdSetRenderingInputAttachmentIndices :: (commandBuffer: VkCommandBuffer, pInputAttachmentIndexInfo: *VkRenderingInputAttachmentIndexInfo) -> void #c_call #foreign vulkan;
 VkSurfaceKHR_T :: struct {} // Native incomplete type; pointers only.
 VkSurfaceKHR :: *VkSurfaceKHR_T;
 
@@ -12677,11 +12443,6 @@ PFN_vkGetPhysicalDeviceSurfaceSupportKHR :: #type (physicalDevice: VkPhysicalDev
 PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR :: #type (physicalDevice: VkPhysicalDevice, surface: VkSurfaceKHR, pSurfaceCapabilities: *VkSurfaceCapabilitiesKHR) -> VkResult #c_call;
 PFN_vkGetPhysicalDeviceSurfaceFormatsKHR :: #type (physicalDevice: VkPhysicalDevice, surface: VkSurfaceKHR, pSurfaceFormatCount: *u32, pSurfaceFormats: *VkSurfaceFormatKHR) -> VkResult #c_call;
 PFN_vkGetPhysicalDeviceSurfacePresentModesKHR :: #type (physicalDevice: VkPhysicalDevice, surface: VkSurfaceKHR, pPresentModeCount: *u32, pPresentModes: *VkPresentModeKHR) -> VkResult #c_call;
-vkDestroySurfaceKHR :: (instance: VkInstance, surface: VkSurfaceKHR, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceSurfaceSupportKHR :: (physicalDevice: VkPhysicalDevice, queueFamilyIndex: u32, surface: VkSurfaceKHR, pSupported: *VkBool32) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceSurfaceCapabilitiesKHR :: (physicalDevice: VkPhysicalDevice, surface: VkSurfaceKHR, pSurfaceCapabilities: *VkSurfaceCapabilitiesKHR) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceSurfaceFormatsKHR :: (physicalDevice: VkPhysicalDevice, surface: VkSurfaceKHR, pSurfaceFormatCount: *u32, pSurfaceFormats: *VkSurfaceFormatKHR) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceSurfacePresentModesKHR :: (physicalDevice: VkPhysicalDevice, surface: VkSurfaceKHR, pPresentModeCount: *u32, pPresentModes: *VkPresentModeKHR) -> VkResult #c_call #foreign vulkan;
 VkSwapchainKHR_T :: struct {} // Native incomplete type; pointers only.
 VkSwapchainKHR :: *VkSwapchainKHR_T;
 
@@ -12810,15 +12571,6 @@ PFN_vkGetDeviceGroupPresentCapabilitiesKHR :: #type (device: VkDevice, pDeviceGr
 PFN_vkGetDeviceGroupSurfacePresentModesKHR :: #type (device: VkDevice, surface: VkSurfaceKHR, pModes: *VkDeviceGroupPresentModeFlagsKHR) -> VkResult #c_call;
 PFN_vkGetPhysicalDevicePresentRectanglesKHR :: #type (physicalDevice: VkPhysicalDevice, surface: VkSurfaceKHR, pRectCount: *u32, pRects: *VkRect2D) -> VkResult #c_call;
 PFN_vkAcquireNextImage2KHR :: #type (device: VkDevice, pAcquireInfo: *VkAcquireNextImageInfoKHR, pImageIndex: *u32) -> VkResult #c_call;
-vkCreateSwapchainKHR :: (device: VkDevice, pCreateInfo: *VkSwapchainCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pSwapchain: *VkSwapchainKHR) -> VkResult #c_call #foreign vulkan;
-vkDestroySwapchainKHR :: (device: VkDevice, swapchain: VkSwapchainKHR, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetSwapchainImagesKHR :: (device: VkDevice, swapchain: VkSwapchainKHR, pSwapchainImageCount: *u32, pSwapchainImages: *VkImage) -> VkResult #c_call #foreign vulkan;
-vkAcquireNextImageKHR :: (device: VkDevice, swapchain: VkSwapchainKHR, timeout: u64, semaphore: VkSemaphore, fence: VkFence, pImageIndex: *u32) -> VkResult #c_call #foreign vulkan;
-vkQueuePresentKHR :: (queue: VkQueue, pPresentInfo: *VkPresentInfoKHR) -> VkResult #c_call #foreign vulkan;
-vkGetDeviceGroupPresentCapabilitiesKHR :: (device: VkDevice, pDeviceGroupPresentCapabilities: *VkDeviceGroupPresentCapabilitiesKHR) -> VkResult #c_call #foreign vulkan;
-vkGetDeviceGroupSurfacePresentModesKHR :: (device: VkDevice, surface: VkSurfaceKHR, pModes: *VkDeviceGroupPresentModeFlagsKHR) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDevicePresentRectanglesKHR :: (physicalDevice: VkPhysicalDevice, surface: VkSurfaceKHR, pRectCount: *u32, pRects: *VkRect2D) -> VkResult #c_call #foreign vulkan;
-vkAcquireNextImage2KHR :: (device: VkDevice, pAcquireInfo: *VkAcquireNextImageInfoKHR, pImageIndex: *u32) -> VkResult #c_call #foreign vulkan;
 VkDisplayKHR_T :: struct {} // Native incomplete type; pointers only.
 VkDisplayKHR :: *VkDisplayKHR_T;
 VkDisplayModeKHR_T :: struct {} // Native incomplete type; pointers only.
@@ -12905,13 +12657,6 @@ PFN_vkGetDisplayModePropertiesKHR :: #type (physicalDevice: VkPhysicalDevice, di
 PFN_vkCreateDisplayModeKHR :: #type (physicalDevice: VkPhysicalDevice, display: VkDisplayKHR, pCreateInfo: *VkDisplayModeCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pMode: *VkDisplayModeKHR) -> VkResult #c_call;
 PFN_vkGetDisplayPlaneCapabilitiesKHR :: #type (physicalDevice: VkPhysicalDevice, mode: VkDisplayModeKHR, planeIndex: u32, pCapabilities: *VkDisplayPlaneCapabilitiesKHR) -> VkResult #c_call;
 PFN_vkCreateDisplayPlaneSurfaceKHR :: #type (instance: VkInstance, pCreateInfo: *VkDisplaySurfaceCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pSurface: *VkSurfaceKHR) -> VkResult #c_call;
-vkGetPhysicalDeviceDisplayPropertiesKHR :: (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkDisplayPropertiesKHR) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceDisplayPlanePropertiesKHR :: (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkDisplayPlanePropertiesKHR) -> VkResult #c_call #foreign vulkan;
-vkGetDisplayPlaneSupportedDisplaysKHR :: (physicalDevice: VkPhysicalDevice, planeIndex: u32, pDisplayCount: *u32, pDisplays: *VkDisplayKHR) -> VkResult #c_call #foreign vulkan;
-vkGetDisplayModePropertiesKHR :: (physicalDevice: VkPhysicalDevice, display: VkDisplayKHR, pPropertyCount: *u32, pProperties: *VkDisplayModePropertiesKHR) -> VkResult #c_call #foreign vulkan;
-vkCreateDisplayModeKHR :: (physicalDevice: VkPhysicalDevice, display: VkDisplayKHR, pCreateInfo: *VkDisplayModeCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pMode: *VkDisplayModeKHR) -> VkResult #c_call #foreign vulkan;
-vkGetDisplayPlaneCapabilitiesKHR :: (physicalDevice: VkPhysicalDevice, mode: VkDisplayModeKHR, planeIndex: u32, pCapabilities: *VkDisplayPlaneCapabilitiesKHR) -> VkResult #c_call #foreign vulkan;
-vkCreateDisplayPlaneSurfaceKHR :: (instance: VkInstance, pCreateInfo: *VkDisplaySurfaceCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pSurface: *VkSurfaceKHR) -> VkResult #c_call #foreign vulkan;
 
 VkDisplayPresentInfoKHR :: struct {
     sType: VkStructureType #align 8;
@@ -12922,7 +12667,6 @@ VkDisplayPresentInfoKHR :: struct {
 }
 
 PFN_vkCreateSharedSwapchainsKHR :: #type (device: VkDevice, swapchainCount: u32, pCreateInfos: *VkSwapchainCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pSwapchains: *VkSwapchainKHR) -> VkResult #c_call;
-vkCreateSharedSwapchainsKHR :: (device: VkDevice, swapchainCount: u32, pCreateInfos: *VkSwapchainCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pSwapchains: *VkSwapchainKHR) -> VkResult #c_call #foreign vulkan;
 VkVideoSessionKHR_T :: struct {} // Native incomplete type; pointers only.
 VkVideoSessionKHR :: *VkVideoSessionKHR_T;
 VkVideoSessionParametersKHR_T :: struct {} // Native incomplete type; pointers only.
@@ -13203,18 +12947,6 @@ PFN_vkDestroyVideoSessionParametersKHR :: #type (device: VkDevice, videoSessionP
 PFN_vkCmdBeginVideoCodingKHR :: #type (commandBuffer: VkCommandBuffer, pBeginInfo: *VkVideoBeginCodingInfoKHR) -> void #c_call;
 PFN_vkCmdEndVideoCodingKHR :: #type (commandBuffer: VkCommandBuffer, pEndCodingInfo: *VkVideoEndCodingInfoKHR) -> void #c_call;
 PFN_vkCmdControlVideoCodingKHR :: #type (commandBuffer: VkCommandBuffer, pCodingControlInfo: *VkVideoCodingControlInfoKHR) -> void #c_call;
-vkGetPhysicalDeviceVideoCapabilitiesKHR :: (physicalDevice: VkPhysicalDevice, pVideoProfile: *VkVideoProfileInfoKHR, pCapabilities: *VkVideoCapabilitiesKHR) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceVideoFormatPropertiesKHR :: (physicalDevice: VkPhysicalDevice, pVideoFormatInfo: *VkPhysicalDeviceVideoFormatInfoKHR, pVideoFormatPropertyCount: *u32, pVideoFormatProperties: *VkVideoFormatPropertiesKHR) -> VkResult #c_call #foreign vulkan;
-vkCreateVideoSessionKHR :: (device: VkDevice, pCreateInfo: *VkVideoSessionCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pVideoSession: *VkVideoSessionKHR) -> VkResult #c_call #foreign vulkan;
-vkDestroyVideoSessionKHR :: (device: VkDevice, videoSession: VkVideoSessionKHR, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetVideoSessionMemoryRequirementsKHR :: (device: VkDevice, videoSession: VkVideoSessionKHR, pMemoryRequirementsCount: *u32, pMemoryRequirements: *VkVideoSessionMemoryRequirementsKHR) -> VkResult #c_call #foreign vulkan;
-vkBindVideoSessionMemoryKHR :: (device: VkDevice, videoSession: VkVideoSessionKHR, bindSessionMemoryInfoCount: u32, pBindSessionMemoryInfos: *VkBindVideoSessionMemoryInfoKHR) -> VkResult #c_call #foreign vulkan;
-vkCreateVideoSessionParametersKHR :: (device: VkDevice, pCreateInfo: *VkVideoSessionParametersCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pVideoSessionParameters: *VkVideoSessionParametersKHR) -> VkResult #c_call #foreign vulkan;
-vkUpdateVideoSessionParametersKHR :: (device: VkDevice, videoSessionParameters: VkVideoSessionParametersKHR, pUpdateInfo: *VkVideoSessionParametersUpdateInfoKHR) -> VkResult #c_call #foreign vulkan;
-vkDestroyVideoSessionParametersKHR :: (device: VkDevice, videoSessionParameters: VkVideoSessionParametersKHR, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCmdBeginVideoCodingKHR :: (commandBuffer: VkCommandBuffer, pBeginInfo: *VkVideoBeginCodingInfoKHR) -> void #c_call #foreign vulkan;
-vkCmdEndVideoCodingKHR :: (commandBuffer: VkCommandBuffer, pEndCodingInfo: *VkVideoEndCodingInfoKHR) -> void #c_call #foreign vulkan;
-vkCmdControlVideoCodingKHR :: (commandBuffer: VkCommandBuffer, pCodingControlInfo: *VkVideoCodingControlInfoKHR) -> void #c_call #foreign vulkan;
 
 VkVideoDecodeCapabilityFlagBitsKHR :: enum u32 {
     DPB_AND_OUTPUT_COINCIDE_BIT_KHR :: cast(u32) (1);
@@ -13269,7 +13001,6 @@ VkVideoDecodeInfoKHR :: struct {
 }
 
 PFN_vkCmdDecodeVideoKHR :: #type (commandBuffer: VkCommandBuffer, pDecodeInfo: *VkVideoDecodeInfoKHR) -> void #c_call;
-vkCmdDecodeVideoKHR :: (commandBuffer: VkCommandBuffer, pDecodeInfo: *VkVideoDecodeInfoKHR) -> void #c_call #foreign vulkan;
 
 StdVideoH264ChromaFormatIdc :: enum u32 {
     MONOCHROME :: cast(u32) (0);
@@ -16698,8 +16429,6 @@ VkPhysicalDeviceDynamicRenderingFeaturesKHR :: VkPhysicalDeviceDynamicRenderingF
 VkCommandBufferInheritanceRenderingInfoKHR :: VkCommandBufferInheritanceRenderingInfo;
 PFN_vkCmdBeginRenderingKHR :: #type (commandBuffer: VkCommandBuffer, pRenderingInfo: *VkRenderingInfo) -> void #c_call;
 PFN_vkCmdEndRenderingKHR :: #type (commandBuffer: VkCommandBuffer) -> void #c_call;
-vkCmdBeginRenderingKHR :: (commandBuffer: VkCommandBuffer, pRenderingInfo: *VkRenderingInfo) -> void #c_call #foreign vulkan;
-vkCmdEndRenderingKHR :: (commandBuffer: VkCommandBuffer) -> void #c_call #foreign vulkan;
 VkRenderPassMultiviewCreateInfoKHR :: VkRenderPassMultiviewCreateInfo;
 VkPhysicalDeviceMultiviewFeaturesKHR :: VkPhysicalDeviceMultiviewFeatures;
 VkPhysicalDeviceMultiviewPropertiesKHR :: VkPhysicalDeviceMultiviewProperties;
@@ -16719,13 +16448,6 @@ PFN_vkGetPhysicalDeviceImageFormatProperties2KHR :: #type (physicalDevice: VkPhy
 PFN_vkGetPhysicalDeviceQueueFamilyProperties2KHR :: #type (physicalDevice: VkPhysicalDevice, pQueueFamilyPropertyCount: *u32, pQueueFamilyProperties: *VkQueueFamilyProperties2) -> void #c_call;
 PFN_vkGetPhysicalDeviceMemoryProperties2KHR :: #type (physicalDevice: VkPhysicalDevice, pMemoryProperties: *VkPhysicalDeviceMemoryProperties2) -> void #c_call;
 PFN_vkGetPhysicalDeviceSparseImageFormatProperties2KHR :: #type (physicalDevice: VkPhysicalDevice, pFormatInfo: *VkPhysicalDeviceSparseImageFormatInfo2, pPropertyCount: *u32, pProperties: *VkSparseImageFormatProperties2) -> void #c_call;
-vkGetPhysicalDeviceFeatures2KHR :: (physicalDevice: VkPhysicalDevice, pFeatures: *VkPhysicalDeviceFeatures2) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceProperties2KHR :: (physicalDevice: VkPhysicalDevice, pProperties: *VkPhysicalDeviceProperties2) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceFormatProperties2KHR :: (physicalDevice: VkPhysicalDevice, format: VkFormat, pFormatProperties: *VkFormatProperties2) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceImageFormatProperties2KHR :: (physicalDevice: VkPhysicalDevice, pImageFormatInfo: *VkPhysicalDeviceImageFormatInfo2, pImageFormatProperties: *VkImageFormatProperties2) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceQueueFamilyProperties2KHR :: (physicalDevice: VkPhysicalDevice, pQueueFamilyPropertyCount: *u32, pQueueFamilyProperties: *VkQueueFamilyProperties2) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceMemoryProperties2KHR :: (physicalDevice: VkPhysicalDevice, pMemoryProperties: *VkPhysicalDeviceMemoryProperties2) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceSparseImageFormatProperties2KHR :: (physicalDevice: VkPhysicalDevice, pFormatInfo: *VkPhysicalDeviceSparseImageFormatInfo2, pPropertyCount: *u32, pProperties: *VkSparseImageFormatProperties2) -> void #c_call #foreign vulkan;
 VkPeerMemoryFeatureFlagsKHR :: VkPeerMemoryFeatureFlags;
 VkPeerMemoryFeatureFlagBitsKHR :: VkPeerMemoryFeatureFlagBits;
 VkMemoryAllocateFlagsKHR :: VkMemoryAllocateFlags;
@@ -16740,16 +16462,11 @@ VkBindImageMemoryDeviceGroupInfoKHR :: VkBindImageMemoryDeviceGroupInfo;
 PFN_vkGetDeviceGroupPeerMemoryFeaturesKHR :: #type (device: VkDevice, heapIndex: u32, localDeviceIndex: u32, remoteDeviceIndex: u32, pPeerMemoryFeatures: *VkPeerMemoryFeatureFlags) -> void #c_call;
 PFN_vkCmdSetDeviceMaskKHR :: #type (commandBuffer: VkCommandBuffer, deviceMask: u32) -> void #c_call;
 PFN_vkCmdDispatchBaseKHR :: #type (commandBuffer: VkCommandBuffer, baseGroupX: u32, baseGroupY: u32, baseGroupZ: u32, groupCountX: u32, groupCountY: u32, groupCountZ: u32) -> void #c_call;
-vkGetDeviceGroupPeerMemoryFeaturesKHR :: (device: VkDevice, heapIndex: u32, localDeviceIndex: u32, remoteDeviceIndex: u32, pPeerMemoryFeatures: *VkPeerMemoryFeatureFlags) -> void #c_call #foreign vulkan;
-vkCmdSetDeviceMaskKHR :: (commandBuffer: VkCommandBuffer, deviceMask: u32) -> void #c_call #foreign vulkan;
-vkCmdDispatchBaseKHR :: (commandBuffer: VkCommandBuffer, baseGroupX: u32, baseGroupY: u32, baseGroupZ: u32, groupCountX: u32, groupCountY: u32, groupCountZ: u32) -> void #c_call #foreign vulkan;
 VkCommandPoolTrimFlagsKHR :: VkCommandPoolTrimFlags;
 PFN_vkTrimCommandPoolKHR :: #type (device: VkDevice, commandPool: VkCommandPool, flags: VkCommandPoolTrimFlags) -> void #c_call;
-vkTrimCommandPoolKHR :: (device: VkDevice, commandPool: VkCommandPool, flags: VkCommandPoolTrimFlags) -> void #c_call #foreign vulkan;
 VkPhysicalDeviceGroupPropertiesKHR :: VkPhysicalDeviceGroupProperties;
 VkDeviceGroupDeviceCreateInfoKHR :: VkDeviceGroupDeviceCreateInfo;
 PFN_vkEnumeratePhysicalDeviceGroupsKHR :: #type (instance: VkInstance, pPhysicalDeviceGroupCount: *u32, pPhysicalDeviceGroupProperties: *VkPhysicalDeviceGroupProperties) -> VkResult #c_call;
-vkEnumeratePhysicalDeviceGroupsKHR :: (instance: VkInstance, pPhysicalDeviceGroupCount: *u32, pPhysicalDeviceGroupProperties: *VkPhysicalDeviceGroupProperties) -> VkResult #c_call #foreign vulkan;
 VkExternalMemoryHandleTypeFlagsKHR :: VkExternalMemoryHandleTypeFlags;
 VkExternalMemoryHandleTypeFlagBitsKHR :: VkExternalMemoryHandleTypeFlagBits;
 VkExternalMemoryFeatureFlagsKHR :: VkExternalMemoryFeatureFlags;
@@ -16761,7 +16478,6 @@ VkPhysicalDeviceExternalBufferInfoKHR :: VkPhysicalDeviceExternalBufferInfo;
 VkExternalBufferPropertiesKHR :: VkExternalBufferProperties;
 VkPhysicalDeviceIDPropertiesKHR :: VkPhysicalDeviceIDProperties;
 PFN_vkGetPhysicalDeviceExternalBufferPropertiesKHR :: #type (physicalDevice: VkPhysicalDevice, pExternalBufferInfo: *VkPhysicalDeviceExternalBufferInfo, pExternalBufferProperties: *VkExternalBufferProperties) -> void #c_call;
-vkGetPhysicalDeviceExternalBufferPropertiesKHR :: (physicalDevice: VkPhysicalDevice, pExternalBufferInfo: *VkPhysicalDeviceExternalBufferInfo, pExternalBufferProperties: *VkExternalBufferProperties) -> void #c_call #foreign vulkan;
 VkExternalMemoryImageCreateInfoKHR :: VkExternalMemoryImageCreateInfo;
 VkExternalMemoryBufferCreateInfoKHR :: VkExternalMemoryBufferCreateInfo;
 VkExportMemoryAllocateInfoKHR :: VkExportMemoryAllocateInfo;
@@ -16788,8 +16504,6 @@ VkMemoryGetFdInfoKHR :: struct {
 
 PFN_vkGetMemoryFdKHR :: #type (device: VkDevice, pGetFdInfo: *VkMemoryGetFdInfoKHR, pFd: *s32) -> VkResult #c_call;
 PFN_vkGetMemoryFdPropertiesKHR :: #type (device: VkDevice, handleType: VkExternalMemoryHandleTypeFlagBits, fd: s32, pMemoryFdProperties: *VkMemoryFdPropertiesKHR) -> VkResult #c_call;
-vkGetMemoryFdKHR :: (device: VkDevice, pGetFdInfo: *VkMemoryGetFdInfoKHR, pFd: *s32) -> VkResult #c_call #foreign vulkan;
-vkGetMemoryFdPropertiesKHR :: (device: VkDevice, handleType: VkExternalMemoryHandleTypeFlagBits, fd: s32, pMemoryFdProperties: *VkMemoryFdPropertiesKHR) -> VkResult #c_call #foreign vulkan;
 VkExternalSemaphoreHandleTypeFlagsKHR :: VkExternalSemaphoreHandleTypeFlags;
 VkExternalSemaphoreHandleTypeFlagBitsKHR :: VkExternalSemaphoreHandleTypeFlagBits;
 VkExternalSemaphoreFeatureFlagsKHR :: VkExternalSemaphoreFeatureFlags;
@@ -16797,7 +16511,6 @@ VkExternalSemaphoreFeatureFlagBitsKHR :: VkExternalSemaphoreFeatureFlagBits;
 VkPhysicalDeviceExternalSemaphoreInfoKHR :: VkPhysicalDeviceExternalSemaphoreInfo;
 VkExternalSemaphorePropertiesKHR :: VkExternalSemaphoreProperties;
 PFN_vkGetPhysicalDeviceExternalSemaphorePropertiesKHR :: #type (physicalDevice: VkPhysicalDevice, pExternalSemaphoreInfo: *VkPhysicalDeviceExternalSemaphoreInfo, pExternalSemaphoreProperties: *VkExternalSemaphoreProperties) -> void #c_call;
-vkGetPhysicalDeviceExternalSemaphorePropertiesKHR :: (physicalDevice: VkPhysicalDevice, pExternalSemaphoreInfo: *VkPhysicalDeviceExternalSemaphoreInfo, pExternalSemaphoreProperties: *VkExternalSemaphoreProperties) -> void #c_call #foreign vulkan;
 VkSemaphoreImportFlagsKHR :: VkSemaphoreImportFlags;
 VkSemaphoreImportFlagBitsKHR :: VkSemaphoreImportFlagBits;
 VkExportSemaphoreCreateInfoKHR :: VkExportSemaphoreCreateInfo;
@@ -16820,13 +16533,9 @@ VkSemaphoreGetFdInfoKHR :: struct {
 
 PFN_vkImportSemaphoreFdKHR :: #type (device: VkDevice, pImportSemaphoreFdInfo: *VkImportSemaphoreFdInfoKHR) -> VkResult #c_call;
 PFN_vkGetSemaphoreFdKHR :: #type (device: VkDevice, pGetFdInfo: *VkSemaphoreGetFdInfoKHR, pFd: *s32) -> VkResult #c_call;
-vkImportSemaphoreFdKHR :: (device: VkDevice, pImportSemaphoreFdInfo: *VkImportSemaphoreFdInfoKHR) -> VkResult #c_call #foreign vulkan;
-vkGetSemaphoreFdKHR :: (device: VkDevice, pGetFdInfo: *VkSemaphoreGetFdInfoKHR, pFd: *s32) -> VkResult #c_call #foreign vulkan;
 VkPhysicalDevicePushDescriptorPropertiesKHR :: VkPhysicalDevicePushDescriptorProperties;
 PFN_vkCmdPushDescriptorSetKHR :: #type (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, layout: VkPipelineLayout, set: u32, descriptorWriteCount: u32, pDescriptorWrites: *VkWriteDescriptorSet) -> void #c_call;
 PFN_vkCmdPushDescriptorSetWithTemplateKHR :: #type (commandBuffer: VkCommandBuffer, descriptorUpdateTemplate: VkDescriptorUpdateTemplate, layout: VkPipelineLayout, set: u32, pData: *void) -> void #c_call;
-vkCmdPushDescriptorSetKHR :: (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, layout: VkPipelineLayout, set: u32, descriptorWriteCount: u32, pDescriptorWrites: *VkWriteDescriptorSet) -> void #c_call #foreign vulkan;
-vkCmdPushDescriptorSetWithTemplateKHR :: (commandBuffer: VkCommandBuffer, descriptorUpdateTemplate: VkDescriptorUpdateTemplate, layout: VkPipelineLayout, set: u32, pData: *void) -> void #c_call #foreign vulkan;
 VkPhysicalDeviceShaderFloat16Int8FeaturesKHR :: VkPhysicalDeviceShaderFloat16Int8Features;
 VkPhysicalDeviceFloat16Int8FeaturesKHR :: VkPhysicalDeviceShaderFloat16Int8Features;
 VkPhysicalDevice16BitStorageFeaturesKHR :: VkPhysicalDevice16BitStorageFeatures;
@@ -16857,9 +16566,6 @@ VkDescriptorUpdateTemplateCreateInfoKHR :: VkDescriptorUpdateTemplateCreateInfo;
 PFN_vkCreateDescriptorUpdateTemplateKHR :: #type (device: VkDevice, pCreateInfo: *VkDescriptorUpdateTemplateCreateInfo, pAllocator: *VkAllocationCallbacks, pDescriptorUpdateTemplate: *VkDescriptorUpdateTemplate) -> VkResult #c_call;
 PFN_vkDestroyDescriptorUpdateTemplateKHR :: #type (device: VkDevice, descriptorUpdateTemplate: VkDescriptorUpdateTemplate, pAllocator: *VkAllocationCallbacks) -> void #c_call;
 PFN_vkUpdateDescriptorSetWithTemplateKHR :: #type (device: VkDevice, descriptorSet: VkDescriptorSet, descriptorUpdateTemplate: VkDescriptorUpdateTemplate, pData: *void) -> void #c_call;
-vkCreateDescriptorUpdateTemplateKHR :: (device: VkDevice, pCreateInfo: *VkDescriptorUpdateTemplateCreateInfo, pAllocator: *VkAllocationCallbacks, pDescriptorUpdateTemplate: *VkDescriptorUpdateTemplate) -> VkResult #c_call #foreign vulkan;
-vkDestroyDescriptorUpdateTemplateKHR :: (device: VkDevice, descriptorUpdateTemplate: VkDescriptorUpdateTemplate, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkUpdateDescriptorSetWithTemplateKHR :: (device: VkDevice, descriptorSet: VkDescriptorSet, descriptorUpdateTemplate: VkDescriptorUpdateTemplate, pData: *void) -> void #c_call #foreign vulkan;
 VkPhysicalDeviceImagelessFramebufferFeaturesKHR :: VkPhysicalDeviceImagelessFramebufferFeatures;
 VkFramebufferAttachmentsCreateInfoKHR :: VkFramebufferAttachmentsCreateInfo;
 VkFramebufferAttachmentImageInfoKHR :: VkFramebufferAttachmentImageInfo;
@@ -16875,10 +16581,6 @@ PFN_vkCreateRenderPass2KHR :: #type (device: VkDevice, pCreateInfo: *VkRenderPas
 PFN_vkCmdBeginRenderPass2KHR :: #type (commandBuffer: VkCommandBuffer, pRenderPassBegin: *VkRenderPassBeginInfo, pSubpassBeginInfo: *VkSubpassBeginInfo) -> void #c_call;
 PFN_vkCmdNextSubpass2KHR :: #type (commandBuffer: VkCommandBuffer, pSubpassBeginInfo: *VkSubpassBeginInfo, pSubpassEndInfo: *VkSubpassEndInfo) -> void #c_call;
 PFN_vkCmdEndRenderPass2KHR :: #type (commandBuffer: VkCommandBuffer, pSubpassEndInfo: *VkSubpassEndInfo) -> void #c_call;
-vkCreateRenderPass2KHR :: (device: VkDevice, pCreateInfo: *VkRenderPassCreateInfo2, pAllocator: *VkAllocationCallbacks, pRenderPass: *VkRenderPass) -> VkResult #c_call #foreign vulkan;
-vkCmdBeginRenderPass2KHR :: (commandBuffer: VkCommandBuffer, pRenderPassBegin: *VkRenderPassBeginInfo, pSubpassBeginInfo: *VkSubpassBeginInfo) -> void #c_call #foreign vulkan;
-vkCmdNextSubpass2KHR :: (commandBuffer: VkCommandBuffer, pSubpassBeginInfo: *VkSubpassBeginInfo, pSubpassEndInfo: *VkSubpassEndInfo) -> void #c_call #foreign vulkan;
-vkCmdEndRenderPass2KHR :: (commandBuffer: VkCommandBuffer, pSubpassEndInfo: *VkSubpassEndInfo) -> void #c_call #foreign vulkan;
 
 VkSharedPresentSurfaceCapabilitiesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -16887,7 +16589,6 @@ VkSharedPresentSurfaceCapabilitiesKHR :: struct {
 }
 
 PFN_vkGetSwapchainStatusKHR :: #type (device: VkDevice, swapchain: VkSwapchainKHR) -> VkResult #c_call;
-vkGetSwapchainStatusKHR :: (device: VkDevice, swapchain: VkSwapchainKHR) -> VkResult #c_call #foreign vulkan;
 VkExternalFenceHandleTypeFlagsKHR :: VkExternalFenceHandleTypeFlags;
 VkExternalFenceHandleTypeFlagBitsKHR :: VkExternalFenceHandleTypeFlagBits;
 VkExternalFenceFeatureFlagsKHR :: VkExternalFenceFeatureFlags;
@@ -16895,7 +16596,6 @@ VkExternalFenceFeatureFlagBitsKHR :: VkExternalFenceFeatureFlagBits;
 VkPhysicalDeviceExternalFenceInfoKHR :: VkPhysicalDeviceExternalFenceInfo;
 VkExternalFencePropertiesKHR :: VkExternalFenceProperties;
 PFN_vkGetPhysicalDeviceExternalFencePropertiesKHR :: #type (physicalDevice: VkPhysicalDevice, pExternalFenceInfo: *VkPhysicalDeviceExternalFenceInfo, pExternalFenceProperties: *VkExternalFenceProperties) -> void #c_call;
-vkGetPhysicalDeviceExternalFencePropertiesKHR :: (physicalDevice: VkPhysicalDevice, pExternalFenceInfo: *VkPhysicalDeviceExternalFenceInfo, pExternalFenceProperties: *VkExternalFenceProperties) -> void #c_call #foreign vulkan;
 VkFenceImportFlagsKHR :: VkFenceImportFlags;
 VkFenceImportFlagBitsKHR :: VkFenceImportFlagBits;
 VkExportFenceCreateInfoKHR :: VkExportFenceCreateInfo;
@@ -16918,8 +16618,6 @@ VkFenceGetFdInfoKHR :: struct {
 
 PFN_vkImportFenceFdKHR :: #type (device: VkDevice, pImportFenceFdInfo: *VkImportFenceFdInfoKHR) -> VkResult #c_call;
 PFN_vkGetFenceFdKHR :: #type (device: VkDevice, pGetFdInfo: *VkFenceGetFdInfoKHR, pFd: *s32) -> VkResult #c_call;
-vkImportFenceFdKHR :: (device: VkDevice, pImportFenceFdInfo: *VkImportFenceFdInfoKHR) -> VkResult #c_call #foreign vulkan;
-vkGetFenceFdKHR :: (device: VkDevice, pGetFdInfo: *VkFenceGetFdInfoKHR, pFd: *s32) -> VkResult #c_call #foreign vulkan;
 
 VkPerformanceCounterUnitKHR :: enum u32 {
     GENERIC_KHR :: cast(u32) (0);
@@ -17073,10 +16771,6 @@ PFN_vkEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR :: #type (ph
 PFN_vkGetPhysicalDeviceQueueFamilyPerformanceQueryPassesKHR :: #type (physicalDevice: VkPhysicalDevice, pPerformanceQueryCreateInfo: *VkQueryPoolPerformanceCreateInfoKHR, pNumPasses: *u32) -> void #c_call;
 PFN_vkAcquireProfilingLockKHR :: #type (device: VkDevice, pInfo: *VkAcquireProfilingLockInfoKHR) -> VkResult #c_call;
 PFN_vkReleaseProfilingLockKHR :: #type (device: VkDevice) -> void #c_call;
-vkEnumeratePhysicalDeviceQueueFamilyPerformanceQueryCountersKHR :: (physicalDevice: VkPhysicalDevice, queueFamilyIndex: u32, pCounterCount: *u32, pCounters: *VkPerformanceCounterKHR, pCounterDescriptions: *VkPerformanceCounterDescriptionKHR) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceQueueFamilyPerformanceQueryPassesKHR :: (physicalDevice: VkPhysicalDevice, pPerformanceQueryCreateInfo: *VkQueryPoolPerformanceCreateInfoKHR, pNumPasses: *u32) -> void #c_call #foreign vulkan;
-vkAcquireProfilingLockKHR :: (device: VkDevice, pInfo: *VkAcquireProfilingLockInfoKHR) -> VkResult #c_call #foreign vulkan;
-vkReleaseProfilingLockKHR :: (device: VkDevice) -> void #c_call #foreign vulkan;
 VkPointClippingBehaviorKHR :: VkPointClippingBehavior;
 VkTessellationDomainOriginKHR :: VkTessellationDomainOrigin;
 VkPhysicalDevicePointClippingPropertiesKHR :: VkPhysicalDevicePointClippingProperties;
@@ -17105,8 +16799,6 @@ VkSurfaceFormat2KHR :: struct {
 
 PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR :: #type (physicalDevice: VkPhysicalDevice, pSurfaceInfo: *VkPhysicalDeviceSurfaceInfo2KHR, pSurfaceCapabilities: *VkSurfaceCapabilities2KHR) -> VkResult #c_call;
 PFN_vkGetPhysicalDeviceSurfaceFormats2KHR :: #type (physicalDevice: VkPhysicalDevice, pSurfaceInfo: *VkPhysicalDeviceSurfaceInfo2KHR, pSurfaceFormatCount: *u32, pSurfaceFormats: *VkSurfaceFormat2KHR) -> VkResult #c_call;
-vkGetPhysicalDeviceSurfaceCapabilities2KHR :: (physicalDevice: VkPhysicalDevice, pSurfaceInfo: *VkPhysicalDeviceSurfaceInfo2KHR, pSurfaceCapabilities: *VkSurfaceCapabilities2KHR) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceSurfaceFormats2KHR :: (physicalDevice: VkPhysicalDevice, pSurfaceInfo: *VkPhysicalDeviceSurfaceInfo2KHR, pSurfaceFormatCount: *u32, pSurfaceFormats: *VkSurfaceFormat2KHR) -> VkResult #c_call #foreign vulkan;
 VkPhysicalDeviceVariablePointerFeaturesKHR :: VkPhysicalDeviceVariablePointersFeatures;
 VkPhysicalDeviceVariablePointersFeaturesKHR :: VkPhysicalDeviceVariablePointersFeatures;
 
@@ -17145,10 +16837,6 @@ PFN_vkGetPhysicalDeviceDisplayProperties2KHR :: #type (physicalDevice: VkPhysica
 PFN_vkGetPhysicalDeviceDisplayPlaneProperties2KHR :: #type (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkDisplayPlaneProperties2KHR) -> VkResult #c_call;
 PFN_vkGetDisplayModeProperties2KHR :: #type (physicalDevice: VkPhysicalDevice, display: VkDisplayKHR, pPropertyCount: *u32, pProperties: *VkDisplayModeProperties2KHR) -> VkResult #c_call;
 PFN_vkGetDisplayPlaneCapabilities2KHR :: #type (physicalDevice: VkPhysicalDevice, pDisplayPlaneInfo: *VkDisplayPlaneInfo2KHR, pCapabilities: *VkDisplayPlaneCapabilities2KHR) -> VkResult #c_call;
-vkGetPhysicalDeviceDisplayProperties2KHR :: (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkDisplayProperties2KHR) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceDisplayPlaneProperties2KHR :: (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkDisplayPlaneProperties2KHR) -> VkResult #c_call #foreign vulkan;
-vkGetDisplayModeProperties2KHR :: (physicalDevice: VkPhysicalDevice, display: VkDisplayKHR, pPropertyCount: *u32, pProperties: *VkDisplayModeProperties2KHR) -> VkResult #c_call #foreign vulkan;
-vkGetDisplayPlaneCapabilities2KHR :: (physicalDevice: VkPhysicalDevice, pDisplayPlaneInfo: *VkDisplayPlaneInfo2KHR, pCapabilities: *VkDisplayPlaneCapabilities2KHR) -> VkResult #c_call #foreign vulkan;
 VkMemoryDedicatedRequirementsKHR :: VkMemoryDedicatedRequirements;
 VkMemoryDedicatedAllocateInfoKHR :: VkMemoryDedicatedAllocateInfo;
 
@@ -17168,9 +16856,6 @@ VkSparseImageMemoryRequirements2KHR :: VkSparseImageMemoryRequirements2;
 PFN_vkGetImageMemoryRequirements2KHR :: #type (device: VkDevice, pInfo: *VkImageMemoryRequirementsInfo2, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call;
 PFN_vkGetBufferMemoryRequirements2KHR :: #type (device: VkDevice, pInfo: *VkBufferMemoryRequirementsInfo2, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call;
 PFN_vkGetImageSparseMemoryRequirements2KHR :: #type (device: VkDevice, pInfo: *VkImageSparseMemoryRequirementsInfo2, pSparseMemoryRequirementCount: *u32, pSparseMemoryRequirements: *VkSparseImageMemoryRequirements2) -> void #c_call;
-vkGetImageMemoryRequirements2KHR :: (device: VkDevice, pInfo: *VkImageMemoryRequirementsInfo2, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkGetBufferMemoryRequirements2KHR :: (device: VkDevice, pInfo: *VkBufferMemoryRequirementsInfo2, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkGetImageSparseMemoryRequirements2KHR :: (device: VkDevice, pInfo: *VkImageSparseMemoryRequirementsInfo2, pSparseMemoryRequirementCount: *u32, pSparseMemoryRequirements: *VkSparseImageMemoryRequirements2) -> void #c_call #foreign vulkan;
 VkImageFormatListCreateInfoKHR :: VkImageFormatListCreateInfo;
 VkSamplerYcbcrConversionKHR :: VkSamplerYcbcrConversion;
 VkSamplerYcbcrModelConversionKHR :: VkSamplerYcbcrModelConversion;
@@ -17184,22 +16869,15 @@ VkPhysicalDeviceSamplerYcbcrConversionFeaturesKHR :: VkPhysicalDeviceSamplerYcbc
 VkSamplerYcbcrConversionImageFormatPropertiesKHR :: VkSamplerYcbcrConversionImageFormatProperties;
 PFN_vkCreateSamplerYcbcrConversionKHR :: #type (device: VkDevice, pCreateInfo: *VkSamplerYcbcrConversionCreateInfo, pAllocator: *VkAllocationCallbacks, pYcbcrConversion: *VkSamplerYcbcrConversion) -> VkResult #c_call;
 PFN_vkDestroySamplerYcbcrConversionKHR :: #type (device: VkDevice, ycbcrConversion: VkSamplerYcbcrConversion, pAllocator: *VkAllocationCallbacks) -> void #c_call;
-vkCreateSamplerYcbcrConversionKHR :: (device: VkDevice, pCreateInfo: *VkSamplerYcbcrConversionCreateInfo, pAllocator: *VkAllocationCallbacks, pYcbcrConversion: *VkSamplerYcbcrConversion) -> VkResult #c_call #foreign vulkan;
-vkDestroySamplerYcbcrConversionKHR :: (device: VkDevice, ycbcrConversion: VkSamplerYcbcrConversion, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
 VkBindBufferMemoryInfoKHR :: VkBindBufferMemoryInfo;
 VkBindImageMemoryInfoKHR :: VkBindImageMemoryInfo;
 PFN_vkBindBufferMemory2KHR :: #type (device: VkDevice, bindInfoCount: u32, pBindInfos: *VkBindBufferMemoryInfo) -> VkResult #c_call;
 PFN_vkBindImageMemory2KHR :: #type (device: VkDevice, bindInfoCount: u32, pBindInfos: *VkBindImageMemoryInfo) -> VkResult #c_call;
-vkBindBufferMemory2KHR :: (device: VkDevice, bindInfoCount: u32, pBindInfos: *VkBindBufferMemoryInfo) -> VkResult #c_call #foreign vulkan;
-vkBindImageMemory2KHR :: (device: VkDevice, bindInfoCount: u32, pBindInfos: *VkBindImageMemoryInfo) -> VkResult #c_call #foreign vulkan;
 VkPhysicalDeviceMaintenance3PropertiesKHR :: VkPhysicalDeviceMaintenance3Properties;
 VkDescriptorSetLayoutSupportKHR :: VkDescriptorSetLayoutSupport;
 PFN_vkGetDescriptorSetLayoutSupportKHR :: #type (device: VkDevice, pCreateInfo: *VkDescriptorSetLayoutCreateInfo, pSupport: *VkDescriptorSetLayoutSupport) -> void #c_call;
-vkGetDescriptorSetLayoutSupportKHR :: (device: VkDevice, pCreateInfo: *VkDescriptorSetLayoutCreateInfo, pSupport: *VkDescriptorSetLayoutSupport) -> void #c_call #foreign vulkan;
 PFN_vkCmdDrawIndirectCountKHR :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call;
 PFN_vkCmdDrawIndexedIndirectCountKHR :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call;
-vkCmdDrawIndirectCountKHR :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawIndexedIndirectCountKHR :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
 VkPhysicalDeviceShaderSubgroupExtendedTypesFeaturesKHR :: VkPhysicalDeviceShaderSubgroupExtendedTypesFeatures;
 VkPhysicalDevice8BitStorageFeaturesKHR :: VkPhysicalDevice8BitStorageFeatures;
 VkPhysicalDeviceShaderAtomicInt64FeaturesKHR :: VkPhysicalDeviceShaderAtomicInt64Features;
@@ -17373,9 +17051,6 @@ VkSemaphoreSignalInfoKHR :: VkSemaphoreSignalInfo;
 PFN_vkGetSemaphoreCounterValueKHR :: #type (device: VkDevice, semaphore: VkSemaphore, pValue: *u64) -> VkResult #c_call;
 PFN_vkWaitSemaphoresKHR :: #type (device: VkDevice, pWaitInfo: *VkSemaphoreWaitInfo, timeout: u64) -> VkResult #c_call;
 PFN_vkSignalSemaphoreKHR :: #type (device: VkDevice, pSignalInfo: *VkSemaphoreSignalInfo) -> VkResult #c_call;
-vkGetSemaphoreCounterValueKHR :: (device: VkDevice, semaphore: VkSemaphore, pValue: *u64) -> VkResult #c_call #foreign vulkan;
-vkWaitSemaphoresKHR :: (device: VkDevice, pWaitInfo: *VkSemaphoreWaitInfo, timeout: u64) -> VkResult #c_call #foreign vulkan;
-vkSignalSemaphoreKHR :: (device: VkDevice, pSignalInfo: *VkSemaphoreSignalInfo) -> VkResult #c_call #foreign vulkan;
 VkPhysicalDeviceVulkanMemoryModelFeaturesKHR :: VkPhysicalDeviceVulkanMemoryModelFeatures;
 VkPhysicalDeviceShaderTerminateInvocationFeaturesKHR :: VkPhysicalDeviceShaderTerminateInvocationFeatures;
 
@@ -17455,8 +17130,6 @@ VkRenderingFragmentShadingRateAttachmentInfoKHR :: struct {
 
 PFN_vkGetPhysicalDeviceFragmentShadingRatesKHR :: #type (physicalDevice: VkPhysicalDevice, pFragmentShadingRateCount: *u32, pFragmentShadingRates: *VkPhysicalDeviceFragmentShadingRateKHR) -> VkResult #c_call;
 PFN_vkCmdSetFragmentShadingRateKHR :: #type (commandBuffer: VkCommandBuffer, pFragmentSize: *VkExtent2D, combinerOps: *[2] VkFragmentShadingRateCombinerOpKHR) -> void #c_call;
-vkGetPhysicalDeviceFragmentShadingRatesKHR :: (physicalDevice: VkPhysicalDevice, pFragmentShadingRateCount: *u32, pFragmentShadingRates: *VkPhysicalDeviceFragmentShadingRateKHR) -> VkResult #c_call #foreign vulkan;
-vkCmdSetFragmentShadingRateKHR :: (commandBuffer: VkCommandBuffer, pFragmentSize: *VkExtent2D, combinerOps: *[2] VkFragmentShadingRateCombinerOpKHR) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceShaderConstantDataFeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -17469,8 +17142,6 @@ VkRenderingAttachmentLocationInfoKHR :: VkRenderingAttachmentLocationInfo;
 VkRenderingInputAttachmentIndexInfoKHR :: VkRenderingInputAttachmentIndexInfo;
 PFN_vkCmdSetRenderingAttachmentLocationsKHR :: #type (commandBuffer: VkCommandBuffer, pLocationInfo: *VkRenderingAttachmentLocationInfo) -> void #c_call;
 PFN_vkCmdSetRenderingInputAttachmentIndicesKHR :: #type (commandBuffer: VkCommandBuffer, pInputAttachmentIndexInfo: *VkRenderingInputAttachmentIndexInfo) -> void #c_call;
-vkCmdSetRenderingAttachmentLocationsKHR :: (commandBuffer: VkCommandBuffer, pLocationInfo: *VkRenderingAttachmentLocationInfo) -> void #c_call #foreign vulkan;
-vkCmdSetRenderingInputAttachmentIndicesKHR :: (commandBuffer: VkCommandBuffer, pInputAttachmentIndexInfo: *VkRenderingInputAttachmentIndexInfo) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceShaderAbortFeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -17514,7 +17185,6 @@ VkPhysicalDevicePresentWaitFeaturesKHR :: struct {
 }
 
 PFN_vkWaitForPresentKHR :: #type (device: VkDevice, swapchain: VkSwapchainKHR, presentId: u64, timeout: u64) -> VkResult #c_call;
-vkWaitForPresentKHR :: (device: VkDevice, swapchain: VkSwapchainKHR, presentId: u64, timeout: u64) -> VkResult #c_call #foreign vulkan;
 VkPhysicalDeviceUniformBufferStandardLayoutFeaturesKHR :: VkPhysicalDeviceUniformBufferStandardLayoutFeatures;
 VkPhysicalDeviceBufferDeviceAddressFeaturesKHR :: VkPhysicalDeviceBufferDeviceAddressFeatures;
 VkBufferDeviceAddressInfoKHR :: VkBufferDeviceAddressInfo;
@@ -17524,9 +17194,6 @@ VkDeviceMemoryOpaqueCaptureAddressInfoKHR :: VkDeviceMemoryOpaqueCaptureAddressI
 PFN_vkGetBufferDeviceAddressKHR :: #type (device: VkDevice, pInfo: *VkBufferDeviceAddressInfo) -> VkDeviceAddress #c_call;
 PFN_vkGetBufferOpaqueCaptureAddressKHR :: #type (device: VkDevice, pInfo: *VkBufferDeviceAddressInfo) -> u64 #c_call;
 PFN_vkGetDeviceMemoryOpaqueCaptureAddressKHR :: #type (device: VkDevice, pInfo: *VkDeviceMemoryOpaqueCaptureAddressInfo) -> u64 #c_call;
-vkGetBufferDeviceAddressKHR :: (device: VkDevice, pInfo: *VkBufferDeviceAddressInfo) -> VkDeviceAddress #c_call #foreign vulkan;
-vkGetBufferOpaqueCaptureAddressKHR :: (device: VkDevice, pInfo: *VkBufferDeviceAddressInfo) -> u64 #c_call #foreign vulkan;
-vkGetDeviceMemoryOpaqueCaptureAddressKHR :: (device: VkDevice, pInfo: *VkDeviceMemoryOpaqueCaptureAddressInfo) -> u64 #c_call #foreign vulkan;
 VkDeferredOperationKHR_T :: struct {} // Native incomplete type; pointers only.
 VkDeferredOperationKHR :: *VkDeferredOperationKHR_T;
 PFN_vkCreateDeferredOperationKHR :: #type (device: VkDevice, pAllocator: *VkAllocationCallbacks, pDeferredOperation: *VkDeferredOperationKHR) -> VkResult #c_call;
@@ -17534,11 +17201,6 @@ PFN_vkDestroyDeferredOperationKHR :: #type (device: VkDevice, operation: VkDefer
 PFN_vkGetDeferredOperationMaxConcurrencyKHR :: #type (device: VkDevice, operation: VkDeferredOperationKHR) -> u32 #c_call;
 PFN_vkGetDeferredOperationResultKHR :: #type (device: VkDevice, operation: VkDeferredOperationKHR) -> VkResult #c_call;
 PFN_vkDeferredOperationJoinKHR :: #type (device: VkDevice, operation: VkDeferredOperationKHR) -> VkResult #c_call;
-vkCreateDeferredOperationKHR :: (device: VkDevice, pAllocator: *VkAllocationCallbacks, pDeferredOperation: *VkDeferredOperationKHR) -> VkResult #c_call #foreign vulkan;
-vkDestroyDeferredOperationKHR :: (device: VkDevice, operation: VkDeferredOperationKHR, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetDeferredOperationMaxConcurrencyKHR :: (device: VkDevice, operation: VkDeferredOperationKHR) -> u32 #c_call #foreign vulkan;
-vkGetDeferredOperationResultKHR :: (device: VkDevice, operation: VkDeferredOperationKHR) -> VkResult #c_call #foreign vulkan;
-vkDeferredOperationJoinKHR :: (device: VkDevice, operation: VkDeferredOperationKHR) -> VkResult #c_call #foreign vulkan;
 
 VkPipelineExecutableStatisticFormatKHR :: enum u32 {
     BOOL32_KHR :: cast(u32) (0);
@@ -17610,17 +17272,12 @@ VkPipelineExecutableInternalRepresentationKHR :: struct {
 PFN_vkGetPipelineExecutablePropertiesKHR :: #type (device: VkDevice, pPipelineInfo: *VkPipelineInfoKHR, pExecutableCount: *u32, pProperties: *VkPipelineExecutablePropertiesKHR) -> VkResult #c_call;
 PFN_vkGetPipelineExecutableStatisticsKHR :: #type (device: VkDevice, pExecutableInfo: *VkPipelineExecutableInfoKHR, pStatisticCount: *u32, pStatistics: *VkPipelineExecutableStatisticKHR) -> VkResult #c_call;
 PFN_vkGetPipelineExecutableInternalRepresentationsKHR :: #type (device: VkDevice, pExecutableInfo: *VkPipelineExecutableInfoKHR, pInternalRepresentationCount: *u32, pInternalRepresentations: *VkPipelineExecutableInternalRepresentationKHR) -> VkResult #c_call;
-vkGetPipelineExecutablePropertiesKHR :: (device: VkDevice, pPipelineInfo: *VkPipelineInfoKHR, pExecutableCount: *u32, pProperties: *VkPipelineExecutablePropertiesKHR) -> VkResult #c_call #foreign vulkan;
-vkGetPipelineExecutableStatisticsKHR :: (device: VkDevice, pExecutableInfo: *VkPipelineExecutableInfoKHR, pStatisticCount: *u32, pStatistics: *VkPipelineExecutableStatisticKHR) -> VkResult #c_call #foreign vulkan;
-vkGetPipelineExecutableInternalRepresentationsKHR :: (device: VkDevice, pExecutableInfo: *VkPipelineExecutableInfoKHR, pInternalRepresentationCount: *u32, pInternalRepresentations: *VkPipelineExecutableInternalRepresentationKHR) -> VkResult #c_call #foreign vulkan;
 VkMemoryUnmapFlagBitsKHR :: VkMemoryUnmapFlagBits;
 VkMemoryUnmapFlagsKHR :: VkMemoryUnmapFlags;
 VkMemoryMapInfoKHR :: VkMemoryMapInfo;
 VkMemoryUnmapInfoKHR :: VkMemoryUnmapInfo;
 PFN_vkMapMemory2KHR :: #type (device: VkDevice, pMemoryMapInfo: *VkMemoryMapInfo, ppData: **void) -> VkResult #c_call;
 PFN_vkUnmapMemory2KHR :: #type (device: VkDevice, pMemoryUnmapInfo: *VkMemoryUnmapInfo) -> VkResult #c_call;
-vkMapMemory2KHR :: (device: VkDevice, pMemoryMapInfo: *VkMemoryMapInfo, ppData: **void) -> VkResult #c_call #foreign vulkan;
-vkUnmapMemory2KHR :: (device: VkDevice, pMemoryUnmapInfo: *VkMemoryUnmapInfo) -> VkResult #c_call #foreign vulkan;
 VkPhysicalDeviceShaderIntegerDotProductFeaturesKHR :: VkPhysicalDeviceShaderIntegerDotProductFeatures;
 VkPhysicalDeviceShaderIntegerDotProductPropertiesKHR :: VkPhysicalDeviceShaderIntegerDotProductProperties;
 
@@ -17857,9 +17514,6 @@ VkVideoEncodeSessionParametersFeedbackInfoKHR :: struct {
 PFN_vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR :: #type (physicalDevice: VkPhysicalDevice, pQualityLevelInfo: *VkPhysicalDeviceVideoEncodeQualityLevelInfoKHR, pQualityLevelProperties: *VkVideoEncodeQualityLevelPropertiesKHR) -> VkResult #c_call;
 PFN_vkGetEncodedVideoSessionParametersKHR :: #type (device: VkDevice, pVideoSessionParametersInfo: *VkVideoEncodeSessionParametersGetInfoKHR, pFeedbackInfo: *VkVideoEncodeSessionParametersFeedbackInfoKHR, pDataSize: *u64, pData: *void) -> VkResult #c_call;
 PFN_vkCmdEncodeVideoKHR :: #type (commandBuffer: VkCommandBuffer, pEncodeInfo: *VkVideoEncodeInfoKHR) -> void #c_call;
-vkGetPhysicalDeviceVideoEncodeQualityLevelPropertiesKHR :: (physicalDevice: VkPhysicalDevice, pQualityLevelInfo: *VkPhysicalDeviceVideoEncodeQualityLevelInfoKHR, pQualityLevelProperties: *VkVideoEncodeQualityLevelPropertiesKHR) -> VkResult #c_call #foreign vulkan;
-vkGetEncodedVideoSessionParametersKHR :: (device: VkDevice, pVideoSessionParametersInfo: *VkVideoEncodeSessionParametersGetInfoKHR, pFeedbackInfo: *VkVideoEncodeSessionParametersFeedbackInfoKHR, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkCmdEncodeVideoKHR :: (commandBuffer: VkCommandBuffer, pEncodeInfo: *VkVideoEncodeInfoKHR) -> void #c_call #foreign vulkan;
 VkPipelineStageFlags2KHR :: VkPipelineStageFlags2;
 VkPipelineStageFlagBits2KHR :: VkPipelineStageFlagBits2;
 VkAccessFlags2KHR :: VkAccessFlags2;
@@ -17880,12 +17534,6 @@ PFN_vkCmdWaitEvents2KHR :: #type (commandBuffer: VkCommandBuffer, eventCount: u3
 PFN_vkCmdPipelineBarrier2KHR :: #type (commandBuffer: VkCommandBuffer, pDependencyInfo: *VkDependencyInfo) -> void #c_call;
 PFN_vkCmdWriteTimestamp2KHR :: #type (commandBuffer: VkCommandBuffer, stage: VkPipelineStageFlags2, queryPool: VkQueryPool, query: u32) -> void #c_call;
 PFN_vkQueueSubmit2KHR :: #type (queue: VkQueue, submitCount: u32, pSubmits: *VkSubmitInfo2, fence: VkFence) -> VkResult #c_call;
-vkCmdSetEvent2KHR :: (commandBuffer: VkCommandBuffer, event: VkEvent, pDependencyInfo: *VkDependencyInfo) -> void #c_call #foreign vulkan;
-vkCmdResetEvent2KHR :: (commandBuffer: VkCommandBuffer, event: VkEvent, stageMask: VkPipelineStageFlags2) -> void #c_call #foreign vulkan;
-vkCmdWaitEvents2KHR :: (commandBuffer: VkCommandBuffer, eventCount: u32, pEvents: *VkEvent, pDependencyInfos: *VkDependencyInfo) -> void #c_call #foreign vulkan;
-vkCmdPipelineBarrier2KHR :: (commandBuffer: VkCommandBuffer, pDependencyInfo: *VkDependencyInfo) -> void #c_call #foreign vulkan;
-vkCmdWriteTimestamp2KHR :: (commandBuffer: VkCommandBuffer, stage: VkPipelineStageFlags2, queryPool: VkQueryPool, query: u32) -> void #c_call #foreign vulkan;
-vkQueueSubmit2KHR :: (queue: VkQueue, submitCount: u32, pSubmits: *VkSubmitInfo2, fence: VkFence) -> VkResult #c_call #foreign vulkan;
 VkAccelerationStructureKHR_T :: struct {} // Native incomplete type; pointers only.
 VkAccelerationStructureKHR :: *VkAccelerationStructureKHR_T;
 
@@ -18117,28 +17765,6 @@ PFN_vkCmdDrawMeshTasksIndirect2EXT :: #type (commandBuffer: VkCommandBuffer, pIn
 PFN_vkCmdDrawMeshTasksIndirectCount2EXT :: #type (commandBuffer: VkCommandBuffer, pInfo: *VkDrawIndirectCount2InfoKHR) -> void #c_call;
 PFN_vkCmdWriteMarkerToMemoryAMD :: #type (commandBuffer: VkCommandBuffer, pInfo: *VkMemoryMarkerInfoAMD) -> void #c_call;
 PFN_vkCreateAccelerationStructure2KHR :: #type (device: VkDevice, pCreateInfo: *VkAccelerationStructureCreateInfo2KHR, pAllocator: *VkAllocationCallbacks, pAccelerationStructure: *VkAccelerationStructureKHR) -> VkResult #c_call;
-vkCmdBindIndexBuffer3KHR :: (commandBuffer: VkCommandBuffer, pInfo: *VkBindIndexBuffer3InfoKHR) -> void #c_call #foreign vulkan;
-vkCmdBindVertexBuffers3KHR :: (commandBuffer: VkCommandBuffer, firstBinding: u32, bindingCount: u32, pBindingInfos: *VkBindVertexBuffer3InfoKHR) -> void #c_call #foreign vulkan;
-vkCmdDrawIndirect2KHR :: (commandBuffer: VkCommandBuffer, pInfo: *VkDrawIndirect2InfoKHR) -> void #c_call #foreign vulkan;
-vkCmdDrawIndexedIndirect2KHR :: (commandBuffer: VkCommandBuffer, pInfo: *VkDrawIndirect2InfoKHR) -> void #c_call #foreign vulkan;
-vkCmdDispatchIndirect2KHR :: (commandBuffer: VkCommandBuffer, pInfo: *VkDispatchIndirect2InfoKHR) -> void #c_call #foreign vulkan;
-vkCmdCopyMemoryKHR :: (commandBuffer: VkCommandBuffer, pCopyMemoryInfo: *VkCopyDeviceMemoryInfoKHR) -> void #c_call #foreign vulkan;
-vkCmdCopyMemoryToImageKHR :: (commandBuffer: VkCommandBuffer, pCopyMemoryInfo: *VkCopyDeviceMemoryImageInfoKHR) -> void #c_call #foreign vulkan;
-vkCmdCopyImageToMemoryKHR :: (commandBuffer: VkCommandBuffer, pCopyMemoryInfo: *VkCopyDeviceMemoryImageInfoKHR) -> void #c_call #foreign vulkan;
-vkCmdUpdateMemoryKHR :: (commandBuffer: VkCommandBuffer, pDstRange: *VkDeviceAddressRangeKHR, dstFlags: VkAddressCommandFlagsKHR, dataSize: VkDeviceSize, pData: *void) -> void #c_call #foreign vulkan;
-vkCmdFillMemoryKHR :: (commandBuffer: VkCommandBuffer, pDstRange: *VkDeviceAddressRangeKHR, dstFlags: VkAddressCommandFlagsKHR, data: u32) -> void #c_call #foreign vulkan;
-vkCmdCopyQueryPoolResultsToMemoryKHR :: (commandBuffer: VkCommandBuffer, queryPool: VkQueryPool, firstQuery: u32, queryCount: u32, pDstRange: *VkStridedDeviceAddressRangeKHR, dstFlags: VkAddressCommandFlagsKHR, queryResultFlags: VkQueryResultFlags) -> void #c_call #foreign vulkan;
-vkCmdDrawIndirectCount2KHR :: (commandBuffer: VkCommandBuffer, pInfo: *VkDrawIndirectCount2InfoKHR) -> void #c_call #foreign vulkan;
-vkCmdDrawIndexedIndirectCount2KHR :: (commandBuffer: VkCommandBuffer, pInfo: *VkDrawIndirectCount2InfoKHR) -> void #c_call #foreign vulkan;
-vkCmdBeginConditionalRendering2EXT :: (commandBuffer: VkCommandBuffer, pConditionalRenderingBegin: *VkConditionalRenderingBeginInfo2EXT) -> void #c_call #foreign vulkan;
-vkCmdBindTransformFeedbackBuffers2EXT :: (commandBuffer: VkCommandBuffer, firstBinding: u32, bindingCount: u32, pBindingInfos: *VkBindTransformFeedbackBuffer2InfoEXT) -> void #c_call #foreign vulkan;
-vkCmdBeginTransformFeedback2EXT :: (commandBuffer: VkCommandBuffer, firstCounterRange: u32, counterRangeCount: u32, pCounterInfos: *VkBindTransformFeedbackBuffer2InfoEXT) -> void #c_call #foreign vulkan;
-vkCmdEndTransformFeedback2EXT :: (commandBuffer: VkCommandBuffer, firstCounterRange: u32, counterRangeCount: u32, pCounterInfos: *VkBindTransformFeedbackBuffer2InfoEXT) -> void #c_call #foreign vulkan;
-vkCmdDrawIndirectByteCount2EXT :: (commandBuffer: VkCommandBuffer, instanceCount: u32, firstInstance: u32, pCounterInfo: *VkBindTransformFeedbackBuffer2InfoEXT, counterOffset: u32, vertexStride: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawMeshTasksIndirect2EXT :: (commandBuffer: VkCommandBuffer, pInfo: *VkDrawIndirect2InfoKHR) -> void #c_call #foreign vulkan;
-vkCmdDrawMeshTasksIndirectCount2EXT :: (commandBuffer: VkCommandBuffer, pInfo: *VkDrawIndirectCount2InfoKHR) -> void #c_call #foreign vulkan;
-vkCmdWriteMarkerToMemoryAMD :: (commandBuffer: VkCommandBuffer, pInfo: *VkMemoryMarkerInfoAMD) -> void #c_call #foreign vulkan;
-vkCreateAccelerationStructure2KHR :: (device: VkDevice, pCreateInfo: *VkAccelerationStructureCreateInfo2KHR, pAllocator: *VkAllocationCallbacks, pAccelerationStructure: *VkAccelerationStructureKHR) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -18186,12 +17812,6 @@ PFN_vkCmdCopyBufferToImage2KHR :: #type (commandBuffer: VkCommandBuffer, pCopyBu
 PFN_vkCmdCopyImageToBuffer2KHR :: #type (commandBuffer: VkCommandBuffer, pCopyImageToBufferInfo: *VkCopyImageToBufferInfo2) -> void #c_call;
 PFN_vkCmdBlitImage2KHR :: #type (commandBuffer: VkCommandBuffer, pBlitImageInfo: *VkBlitImageInfo2) -> void #c_call;
 PFN_vkCmdResolveImage2KHR :: #type (commandBuffer: VkCommandBuffer, pResolveImageInfo: *VkResolveImageInfo2) -> void #c_call;
-vkCmdCopyBuffer2KHR :: (commandBuffer: VkCommandBuffer, pCopyBufferInfo: *VkCopyBufferInfo2) -> void #c_call #foreign vulkan;
-vkCmdCopyImage2KHR :: (commandBuffer: VkCommandBuffer, pCopyImageInfo: *VkCopyImageInfo2) -> void #c_call #foreign vulkan;
-vkCmdCopyBufferToImage2KHR :: (commandBuffer: VkCommandBuffer, pCopyBufferToImageInfo: *VkCopyBufferToImageInfo2) -> void #c_call #foreign vulkan;
-vkCmdCopyImageToBuffer2KHR :: (commandBuffer: VkCommandBuffer, pCopyImageToBufferInfo: *VkCopyImageToBufferInfo2) -> void #c_call #foreign vulkan;
-vkCmdBlitImage2KHR :: (commandBuffer: VkCommandBuffer, pBlitImageInfo: *VkBlitImageInfo2) -> void #c_call #foreign vulkan;
-vkCmdResolveImage2KHR :: (commandBuffer: VkCommandBuffer, pResolveImageInfo: *VkResolveImageInfo2) -> void #c_call #foreign vulkan;
 VkFormatFeatureFlags2KHR :: VkFormatFeatureFlags2;
 VkFormatFeatureFlagBits2KHR :: VkFormatFeatureFlagBits2;
 VkFormatProperties3KHR :: VkFormatProperties3;
@@ -18221,7 +17841,6 @@ VkTraceRaysIndirectCommand2KHR :: struct {
 }
 
 PFN_vkCmdTraceRaysIndirect2KHR :: #type (commandBuffer: VkCommandBuffer, indirectDeviceAddress: VkDeviceAddress) -> void #c_call;
-vkCmdTraceRaysIndirect2KHR :: (commandBuffer: VkCommandBuffer, indirectDeviceAddress: VkDeviceAddress) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceShaderUntypedPointersFeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -18236,9 +17855,6 @@ VkDeviceImageMemoryRequirementsKHR :: VkDeviceImageMemoryRequirements;
 PFN_vkGetDeviceBufferMemoryRequirementsKHR :: #type (device: VkDevice, pInfo: *VkDeviceBufferMemoryRequirements, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call;
 PFN_vkGetDeviceImageMemoryRequirementsKHR :: #type (device: VkDevice, pInfo: *VkDeviceImageMemoryRequirements, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call;
 PFN_vkGetDeviceImageSparseMemoryRequirementsKHR :: #type (device: VkDevice, pInfo: *VkDeviceImageMemoryRequirements, pSparseMemoryRequirementCount: *u32, pSparseMemoryRequirements: *VkSparseImageMemoryRequirements2) -> void #c_call;
-vkGetDeviceBufferMemoryRequirementsKHR :: (device: VkDevice, pInfo: *VkDeviceBufferMemoryRequirements, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkGetDeviceImageMemoryRequirementsKHR :: (device: VkDevice, pInfo: *VkDeviceImageMemoryRequirements, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkGetDeviceImageSparseMemoryRequirementsKHR :: (device: VkDevice, pInfo: *VkDeviceImageMemoryRequirements, pSparseMemoryRequirementCount: *u32, pSparseMemoryRequirements: *VkSparseImageMemoryRequirements2) -> void #c_call #foreign vulkan;
 VkPhysicalDeviceShaderSubgroupRotateFeaturesKHR :: VkPhysicalDeviceShaderSubgroupRotateFeatures;
 
 VkPhysicalDeviceShaderMaximalReconvergenceFeaturesKHR :: struct {
@@ -18263,10 +17879,6 @@ PFN_vkCmdBindIndexBuffer2KHR :: #type (commandBuffer: VkCommandBuffer, buffer: V
 PFN_vkGetRenderingAreaGranularityKHR :: #type (device: VkDevice, pRenderingAreaInfo: *VkRenderingAreaInfo, pGranularity: *VkExtent2D) -> void #c_call;
 PFN_vkGetDeviceImageSubresourceLayoutKHR :: #type (device: VkDevice, pInfo: *VkDeviceImageSubresourceInfo, pLayout: *VkSubresourceLayout2) -> void #c_call;
 PFN_vkGetImageSubresourceLayout2KHR :: #type (device: VkDevice, image: VkImage, pSubresource: *VkImageSubresource2, pLayout: *VkSubresourceLayout2) -> void #c_call;
-vkCmdBindIndexBuffer2KHR :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, size: VkDeviceSize, indexType: VkIndexType) -> void #c_call #foreign vulkan;
-vkGetRenderingAreaGranularityKHR :: (device: VkDevice, pRenderingAreaInfo: *VkRenderingAreaInfo, pGranularity: *VkExtent2D) -> void #c_call #foreign vulkan;
-vkGetDeviceImageSubresourceLayoutKHR :: (device: VkDevice, pInfo: *VkDeviceImageSubresourceInfo, pLayout: *VkSubresourceLayout2) -> void #c_call #foreign vulkan;
-vkGetImageSubresourceLayout2KHR :: (device: VkDevice, image: VkImage, pSubresource: *VkImageSubresource2, pLayout: *VkSubresourceLayout2) -> void #c_call #foreign vulkan;
 
 VkSurfaceCapabilitiesPresentId2KHR :: struct {
     sType: VkStructureType #align 8;
@@ -18307,7 +17919,6 @@ VkPresentWait2InfoKHR :: struct {
 }
 
 PFN_vkWaitForPresent2KHR :: #type (device: VkDevice, swapchain: VkSwapchainKHR, pPresentWait2Info: *VkPresentWait2InfoKHR) -> VkResult #c_call;
-vkWaitForPresent2KHR :: (device: VkDevice, swapchain: VkSwapchainKHR, pPresentWait2Info: *VkPresentWait2InfoKHR) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceRayTracingPositionFetchFeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -18402,11 +18013,6 @@ PFN_vkDestroyPipelineBinaryKHR :: #type (device: VkDevice, pipelineBinary: VkPip
 PFN_vkGetPipelineKeyKHR :: #type (device: VkDevice, pPipelineCreateInfo: *VkPipelineCreateInfoKHR, pPipelineKey: *VkPipelineBinaryKeyKHR) -> VkResult #c_call;
 PFN_vkGetPipelineBinaryDataKHR :: #type (device: VkDevice, pInfo: *VkPipelineBinaryDataInfoKHR, pPipelineBinaryKey: *VkPipelineBinaryKeyKHR, pPipelineBinaryDataSize: *u64, pPipelineBinaryData: *void) -> VkResult #c_call;
 PFN_vkReleaseCapturedPipelineDataKHR :: #type (device: VkDevice, pInfo: *VkReleaseCapturedPipelineDataInfoKHR, pAllocator: *VkAllocationCallbacks) -> VkResult #c_call;
-vkCreatePipelineBinariesKHR :: (device: VkDevice, pCreateInfo: *VkPipelineBinaryCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pBinaries: *VkPipelineBinaryHandlesInfoKHR) -> VkResult #c_call #foreign vulkan;
-vkDestroyPipelineBinaryKHR :: (device: VkDevice, pipelineBinary: VkPipelineBinaryKHR, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetPipelineKeyKHR :: (device: VkDevice, pPipelineCreateInfo: *VkPipelineCreateInfoKHR, pPipelineKey: *VkPipelineBinaryKeyKHR) -> VkResult #c_call #foreign vulkan;
-vkGetPipelineBinaryDataKHR :: (device: VkDevice, pInfo: *VkPipelineBinaryDataInfoKHR, pPipelineBinaryKey: *VkPipelineBinaryKeyKHR, pPipelineBinaryDataSize: *u64, pPipelineBinaryData: *void) -> VkResult #c_call #foreign vulkan;
-vkReleaseCapturedPipelineDataKHR :: (device: VkDevice, pInfo: *VkReleaseCapturedPipelineDataInfoKHR, pAllocator: *VkAllocationCallbacks) -> VkResult #c_call #foreign vulkan;
 
 VkPresentScalingFlagBitsKHR :: enum u32 {
     ONE_TO_ONE_BIT_KHR :: cast(u32) (1);
@@ -18513,7 +18119,6 @@ VkReleaseSwapchainImagesInfoKHR :: struct {
 }
 
 PFN_vkReleaseSwapchainImagesKHR :: #type (device: VkDevice, pReleaseInfo: *VkReleaseSwapchainImagesInfoKHR) -> VkResult #c_call;
-vkReleaseSwapchainImagesKHR :: (device: VkDevice, pReleaseInfo: *VkReleaseSwapchainImagesInfoKHR) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceInternallySynchronizedQueuesFeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -18643,7 +18248,6 @@ VkPhysicalDeviceCooperativeMatrixPropertiesKHR :: struct {
 }
 
 PFN_vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR :: #type (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkCooperativeMatrixPropertiesKHR) -> VkResult #c_call;
-vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR :: (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkCooperativeMatrixPropertiesKHR) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -21035,7 +20639,6 @@ VkPhysicalDeviceLineRasterizationFeaturesKHR :: VkPhysicalDeviceLineRasterizatio
 VkPhysicalDeviceLineRasterizationPropertiesKHR :: VkPhysicalDeviceLineRasterizationProperties;
 VkPipelineRasterizationLineStateCreateInfoKHR :: VkPipelineRasterizationLineStateCreateInfo;
 PFN_vkCmdSetLineStippleKHR :: #type (commandBuffer: VkCommandBuffer, lineStippleFactor: u32, lineStipplePattern: u16) -> void #c_call;
-vkCmdSetLineStippleKHR :: (commandBuffer: VkCommandBuffer, lineStippleFactor: u32, lineStipplePattern: u16) -> void #c_call #foreign vulkan;
 
 VkTimeDomainKHR :: enum u32 {
     DEVICE_KHR :: cast(u32) (0);
@@ -21070,8 +20673,6 @@ VkCalibratedTimestampInfoKHR :: struct {
 
 PFN_vkGetPhysicalDeviceCalibrateableTimeDomainsKHR :: #type (physicalDevice: VkPhysicalDevice, pTimeDomainCount: *u32, pTimeDomains: *VkTimeDomainKHR) -> VkResult #c_call;
 PFN_vkGetCalibratedTimestampsKHR :: #type (device: VkDevice, timestampCount: u32, pTimestampInfos: *VkCalibratedTimestampInfoKHR, pTimestamps: *u64, pMaxDeviation: *u64) -> VkResult #c_call;
-vkGetPhysicalDeviceCalibrateableTimeDomainsKHR :: (physicalDevice: VkPhysicalDevice, pTimeDomainCount: *u32, pTimeDomains: *VkTimeDomainKHR) -> VkResult #c_call #foreign vulkan;
-vkGetCalibratedTimestampsKHR :: (device: VkDevice, timestampCount: u32, pTimestampInfos: *VkCalibratedTimestampInfoKHR, pTimestamps: *u64, pMaxDeviation: *u64) -> VkResult #c_call #foreign vulkan;
 VkPhysicalDeviceShaderExpectAssumeFeaturesKHR :: VkPhysicalDeviceShaderExpectAssumeFeatures;
 VkPhysicalDeviceMaintenance6FeaturesKHR :: VkPhysicalDeviceMaintenance6Features;
 VkPhysicalDeviceMaintenance6PropertiesKHR :: VkPhysicalDeviceMaintenance6Properties;
@@ -21106,12 +20707,6 @@ PFN_vkCmdPushDescriptorSet2KHR :: #type (commandBuffer: VkCommandBuffer, pPushDe
 PFN_vkCmdPushDescriptorSetWithTemplate2KHR :: #type (commandBuffer: VkCommandBuffer, pPushDescriptorSetWithTemplateInfo: *VkPushDescriptorSetWithTemplateInfo) -> void #c_call;
 PFN_vkCmdSetDescriptorBufferOffsets2EXT :: #type (commandBuffer: VkCommandBuffer, pSetDescriptorBufferOffsetsInfo: *VkSetDescriptorBufferOffsetsInfoEXT) -> void #c_call;
 PFN_vkCmdBindDescriptorBufferEmbeddedSamplers2EXT :: #type (commandBuffer: VkCommandBuffer, pBindDescriptorBufferEmbeddedSamplersInfo: *VkBindDescriptorBufferEmbeddedSamplersInfoEXT) -> void #c_call;
-vkCmdBindDescriptorSets2KHR :: (commandBuffer: VkCommandBuffer, pBindDescriptorSetsInfo: *VkBindDescriptorSetsInfo) -> void #c_call #foreign vulkan;
-vkCmdPushConstants2KHR :: (commandBuffer: VkCommandBuffer, pPushConstantsInfo: *VkPushConstantsInfo) -> void #c_call #foreign vulkan;
-vkCmdPushDescriptorSet2KHR :: (commandBuffer: VkCommandBuffer, pPushDescriptorSetInfo: *VkPushDescriptorSetInfo) -> void #c_call #foreign vulkan;
-vkCmdPushDescriptorSetWithTemplate2KHR :: (commandBuffer: VkCommandBuffer, pPushDescriptorSetWithTemplateInfo: *VkPushDescriptorSetWithTemplateInfo) -> void #c_call #foreign vulkan;
-vkCmdSetDescriptorBufferOffsets2EXT :: (commandBuffer: VkCommandBuffer, pSetDescriptorBufferOffsetsInfo: *VkSetDescriptorBufferOffsetsInfoEXT) -> void #c_call #foreign vulkan;
-vkCmdBindDescriptorBufferEmbeddedSamplers2EXT :: (commandBuffer: VkCommandBuffer, pBindDescriptorBufferEmbeddedSamplersInfo: *VkBindDescriptorBufferEmbeddedSamplersInfoEXT) -> void #c_call #foreign vulkan;
 
 VkAddressCopyFlagBitsKHR :: enum u32 {
     DEVICE_LOCAL_BIT_KHR :: cast(u32) (1);
@@ -21176,8 +20771,6 @@ VkPhysicalDeviceCopyMemoryIndirectPropertiesKHR :: struct {
 
 PFN_vkCmdCopyMemoryIndirectKHR :: #type (commandBuffer: VkCommandBuffer, pCopyMemoryIndirectInfo: *VkCopyMemoryIndirectInfoKHR) -> void #c_call;
 PFN_vkCmdCopyMemoryToImageIndirectKHR :: #type (commandBuffer: VkCommandBuffer, pCopyMemoryToImageIndirectInfo: *VkCopyMemoryToImageIndirectInfoKHR) -> void #c_call;
-vkCmdCopyMemoryIndirectKHR :: (commandBuffer: VkCommandBuffer, pCopyMemoryIndirectInfo: *VkCopyMemoryIndirectInfoKHR) -> void #c_call #foreign vulkan;
-vkCmdCopyMemoryToImageIndirectKHR :: (commandBuffer: VkCommandBuffer, pCopyMemoryToImageIndirectInfo: *VkCopyMemoryToImageIndirectInfoKHR) -> void #c_call #foreign vulkan;
 
 VkVideoEncodeIntraRefreshModeFlagBitsKHR :: enum u32 {
     NONE_KHR :: cast(u32) (0);
@@ -21479,8 +21072,6 @@ VkDeviceFaultVendorBinaryHeaderVersionOneKHR :: struct {
 
 PFN_vkGetDeviceFaultReportsKHR :: #type (device: VkDevice, timeout: u64, pFaultCounts: *u32, pFaultInfo: *VkDeviceFaultInfoKHR) -> VkResult #c_call;
 PFN_vkGetDeviceFaultDebugInfoKHR :: #type (device: VkDevice, pDebugInfo: *VkDeviceFaultDebugInfoKHR) -> VkResult #c_call;
-vkGetDeviceFaultReportsKHR :: (device: VkDevice, timeout: u64, pFaultCounts: *u32, pFaultInfo: *VkDeviceFaultInfoKHR) -> VkResult #c_call #foreign vulkan;
-vkGetDeviceFaultDebugInfoKHR :: (device: VkDevice, pDebugInfo: *VkDeviceFaultDebugInfoKHR) -> VkResult #c_call #foreign vulkan;
 VkAccessFlags3KHR :: VkFlags64;
 // Flag bits for VkAccessFlagBits3KHR
 VkAccessFlagBits3KHR :: VkFlags64;
@@ -21770,7 +21361,6 @@ VkResolveImageModeInfoKHR :: struct {
 }
 
 PFN_vkCmdEndRendering2KHR :: #type (commandBuffer: VkCommandBuffer, pRenderingEndInfo: *VkRenderingEndInfoKHR) -> void #c_call;
-vkCmdEndRendering2KHR :: (commandBuffer: VkCommandBuffer, pRenderingEndInfo: *VkRenderingEndInfoKHR) -> void #c_call #foreign vulkan;
 
 VkPhysicalDevicePipelineLibraryGroupHandlesFeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -21973,9 +21563,6 @@ VkDebugReportCallbackCreateInfoEXT :: struct {
 PFN_vkCreateDebugReportCallbackEXT :: #type (instance: VkInstance, pCreateInfo: *VkDebugReportCallbackCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pCallback: *VkDebugReportCallbackEXT) -> VkResult #c_call;
 PFN_vkDestroyDebugReportCallbackEXT :: #type (instance: VkInstance, callback: VkDebugReportCallbackEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call;
 PFN_vkDebugReportMessageEXT :: #type (instance: VkInstance, flags: VkDebugReportFlagsEXT, objectType: VkDebugReportObjectTypeEXT, object: u64, location: u64, messageCode: s32, pLayerPrefix: *u8, pMessage: *u8) -> void #c_call;
-vkCreateDebugReportCallbackEXT :: (instance: VkInstance, pCreateInfo: *VkDebugReportCallbackCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pCallback: *VkDebugReportCallbackEXT) -> VkResult #c_call #foreign vulkan;
-vkDestroyDebugReportCallbackEXT :: (instance: VkInstance, callback: VkDebugReportCallbackEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkDebugReportMessageEXT :: (instance: VkInstance, flags: VkDebugReportFlagsEXT, objectType: VkDebugReportObjectTypeEXT, object: u64, location: u64, messageCode: s32, pLayerPrefix: *u8, pMessage: *u8) -> void #c_call #foreign vulkan;
 
 VkRasterizationOrderAMD :: enum u32 {
     STRICT_AMD :: cast(u32) (0);
@@ -22022,11 +21609,6 @@ PFN_vkDebugMarkerSetObjectNameEXT :: #type (device: VkDevice, pNameInfo: *VkDebu
 PFN_vkCmdDebugMarkerBeginEXT :: #type (commandBuffer: VkCommandBuffer, pMarkerInfo: *VkDebugMarkerMarkerInfoEXT) -> void #c_call;
 PFN_vkCmdDebugMarkerEndEXT :: #type (commandBuffer: VkCommandBuffer) -> void #c_call;
 PFN_vkCmdDebugMarkerInsertEXT :: #type (commandBuffer: VkCommandBuffer, pMarkerInfo: *VkDebugMarkerMarkerInfoEXT) -> void #c_call;
-vkDebugMarkerSetObjectTagEXT :: (device: VkDevice, pTagInfo: *VkDebugMarkerObjectTagInfoEXT) -> VkResult #c_call #foreign vulkan;
-vkDebugMarkerSetObjectNameEXT :: (device: VkDevice, pNameInfo: *VkDebugMarkerObjectNameInfoEXT) -> VkResult #c_call #foreign vulkan;
-vkCmdDebugMarkerBeginEXT :: (commandBuffer: VkCommandBuffer, pMarkerInfo: *VkDebugMarkerMarkerInfoEXT) -> void #c_call #foreign vulkan;
-vkCmdDebugMarkerEndEXT :: (commandBuffer: VkCommandBuffer) -> void #c_call #foreign vulkan;
-vkCmdDebugMarkerInsertEXT :: (commandBuffer: VkCommandBuffer, pMarkerInfo: *VkDebugMarkerMarkerInfoEXT) -> void #c_call #foreign vulkan;
 
 VkDedicatedAllocationImageCreateInfoNV :: struct {
     sType: VkStructureType #align 8;
@@ -22084,12 +21666,6 @@ PFN_vkCmdEndTransformFeedbackEXT :: #type (commandBuffer: VkCommandBuffer, first
 PFN_vkCmdBeginQueryIndexedEXT :: #type (commandBuffer: VkCommandBuffer, queryPool: VkQueryPool, query: u32, flags: VkQueryControlFlags, index: u32) -> void #c_call;
 PFN_vkCmdEndQueryIndexedEXT :: #type (commandBuffer: VkCommandBuffer, queryPool: VkQueryPool, query: u32, index: u32) -> void #c_call;
 PFN_vkCmdDrawIndirectByteCountEXT :: #type (commandBuffer: VkCommandBuffer, instanceCount: u32, firstInstance: u32, counterBuffer: VkBuffer, counterBufferOffset: VkDeviceSize, counterOffset: u32, vertexStride: u32) -> void #c_call;
-vkCmdBindTransformFeedbackBuffersEXT :: (commandBuffer: VkCommandBuffer, firstBinding: u32, bindingCount: u32, pBuffers: *VkBuffer, pOffsets: *VkDeviceSize, pSizes: *VkDeviceSize) -> void #c_call #foreign vulkan;
-vkCmdBeginTransformFeedbackEXT :: (commandBuffer: VkCommandBuffer, firstCounterBuffer: u32, counterBufferCount: u32, pCounterBuffers: *VkBuffer, pCounterBufferOffsets: *VkDeviceSize) -> void #c_call #foreign vulkan;
-vkCmdEndTransformFeedbackEXT :: (commandBuffer: VkCommandBuffer, firstCounterBuffer: u32, counterBufferCount: u32, pCounterBuffers: *VkBuffer, pCounterBufferOffsets: *VkDeviceSize) -> void #c_call #foreign vulkan;
-vkCmdBeginQueryIndexedEXT :: (commandBuffer: VkCommandBuffer, queryPool: VkQueryPool, query: u32, flags: VkQueryControlFlags, index: u32) -> void #c_call #foreign vulkan;
-vkCmdEndQueryIndexedEXT :: (commandBuffer: VkCommandBuffer, queryPool: VkQueryPool, query: u32, index: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawIndirectByteCountEXT :: (commandBuffer: VkCommandBuffer, instanceCount: u32, firstInstance: u32, counterBuffer: VkBuffer, counterBufferOffset: VkDeviceSize, counterOffset: u32, vertexStride: u32) -> void #c_call #foreign vulkan;
 VkCuModuleNVX_T :: struct {} // Native incomplete type; pointers only.
 VkCuModuleNVX :: *VkCuModuleNVX_T;
 VkCuFunctionNVX_T :: struct {} // Native incomplete type; pointers only.
@@ -22137,11 +21713,6 @@ PFN_vkCreateCuFunctionNVX :: #type (device: VkDevice, pCreateInfo: *VkCuFunction
 PFN_vkDestroyCuModuleNVX :: #type (device: VkDevice, module: VkCuModuleNVX, pAllocator: *VkAllocationCallbacks) -> void #c_call;
 PFN_vkDestroyCuFunctionNVX :: #type (device: VkDevice, function: VkCuFunctionNVX, pAllocator: *VkAllocationCallbacks) -> void #c_call;
 PFN_vkCmdCuLaunchKernelNVX :: #type (commandBuffer: VkCommandBuffer, pLaunchInfo: *VkCuLaunchInfoNVX) -> void #c_call;
-vkCreateCuModuleNVX :: (device: VkDevice, pCreateInfo: *VkCuModuleCreateInfoNVX, pAllocator: *VkAllocationCallbacks, pModule: *VkCuModuleNVX) -> VkResult #c_call #foreign vulkan;
-vkCreateCuFunctionNVX :: (device: VkDevice, pCreateInfo: *VkCuFunctionCreateInfoNVX, pAllocator: *VkAllocationCallbacks, pFunction: *VkCuFunctionNVX) -> VkResult #c_call #foreign vulkan;
-vkDestroyCuModuleNVX :: (device: VkDevice, module: VkCuModuleNVX, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkDestroyCuFunctionNVX :: (device: VkDevice, function: VkCuFunctionNVX, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCmdCuLaunchKernelNVX :: (commandBuffer: VkCommandBuffer, pLaunchInfo: *VkCuLaunchInfoNVX) -> void #c_call #foreign vulkan;
 
 VkImageViewHandleInfoNVX :: struct {
     sType: VkStructureType #align 8;
@@ -22162,14 +21733,8 @@ PFN_vkGetImageViewHandleNVX :: #type (device: VkDevice, pInfo: *VkImageViewHandl
 PFN_vkGetImageViewHandle64NVX :: #type (device: VkDevice, pInfo: *VkImageViewHandleInfoNVX) -> u64 #c_call;
 PFN_vkGetImageViewAddressNVX :: #type (device: VkDevice, imageView: VkImageView, pProperties: *VkImageViewAddressPropertiesNVX) -> VkResult #c_call;
 PFN_vkGetDeviceCombinedImageSamplerIndexNVX :: #type (device: VkDevice, imageViewIndex: u64, samplerIndex: u64) -> u64 #c_call;
-vkGetImageViewHandleNVX :: (device: VkDevice, pInfo: *VkImageViewHandleInfoNVX) -> u32 #c_call #foreign vulkan;
-vkGetImageViewHandle64NVX :: (device: VkDevice, pInfo: *VkImageViewHandleInfoNVX) -> u64 #c_call #foreign vulkan;
-vkGetImageViewAddressNVX :: (device: VkDevice, imageView: VkImageView, pProperties: *VkImageViewAddressPropertiesNVX) -> VkResult #c_call #foreign vulkan;
-vkGetDeviceCombinedImageSamplerIndexNVX :: (device: VkDevice, imageViewIndex: u64, samplerIndex: u64) -> u64 #c_call #foreign vulkan;
 PFN_vkCmdDrawIndirectCountAMD :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call;
 PFN_vkCmdDrawIndexedIndirectCountAMD :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call;
-vkCmdDrawIndirectCountAMD :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawIndexedIndirectCountAMD :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
 
 VkTextureLODGatherFormatPropertiesAMD :: struct {
     sType: VkStructureType #align 8;
@@ -22207,7 +21772,6 @@ VkShaderStatisticsInfoAMD :: struct {
 }
 
 PFN_vkGetShaderInfoAMD :: #type (device: VkDevice, pipeline: VkPipeline, shaderStage: VkShaderStageFlagBits, infoType: VkShaderInfoTypeAMD, pInfoSize: *u64, pInfo: *void) -> VkResult #c_call;
-vkGetShaderInfoAMD :: (device: VkDevice, pipeline: VkPipeline, shaderStage: VkShaderStageFlagBits, infoType: VkShaderInfoTypeAMD, pInfoSize: *u64, pInfo: *void) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceCornerSampledImageFeaturesNV :: struct {
     sType: VkStructureType #align 8;
@@ -22251,7 +21815,6 @@ VkExternalImageFormatPropertiesNV :: struct {
 }
 
 PFN_vkGetPhysicalDeviceExternalImageFormatPropertiesNV :: #type (physicalDevice: VkPhysicalDevice, format: VkFormat, type: VkImageType, tiling: VkImageTiling, usage: VkImageUsageFlags, flags: VkImageCreateFlags, externalHandleType: VkExternalMemoryHandleTypeFlagsNV, pExternalImageFormatProperties: *VkExternalImageFormatPropertiesNV) -> VkResult #c_call;
-vkGetPhysicalDeviceExternalImageFormatPropertiesNV :: (physicalDevice: VkPhysicalDevice, format: VkFormat, type: VkImageType, tiling: VkImageTiling, usage: VkImageUsageFlags, flags: VkImageCreateFlags, externalHandleType: VkExternalMemoryHandleTypeFlagsNV, pExternalImageFormatProperties: *VkExternalImageFormatPropertiesNV) -> VkResult #c_call #foreign vulkan;
 
 VkExternalMemoryImageCreateInfoNV :: struct {
     sType: VkStructureType #align 8;
@@ -22324,8 +21887,6 @@ VkCommandBufferInheritanceConditionalRenderingInfoEXT :: struct {
 
 PFN_vkCmdBeginConditionalRenderingEXT :: #type (commandBuffer: VkCommandBuffer, pConditionalRenderingBegin: *VkConditionalRenderingBeginInfoEXT) -> void #c_call;
 PFN_vkCmdEndConditionalRenderingEXT :: #type (commandBuffer: VkCommandBuffer) -> void #c_call;
-vkCmdBeginConditionalRenderingEXT :: (commandBuffer: VkCommandBuffer, pConditionalRenderingBegin: *VkConditionalRenderingBeginInfoEXT) -> void #c_call #foreign vulkan;
-vkCmdEndConditionalRenderingEXT :: (commandBuffer: VkCommandBuffer) -> void #c_call #foreign vulkan;
 
 VkViewportWScalingNV :: struct {
     xcoeff: float32 #align 4;
@@ -22341,9 +21902,7 @@ VkPipelineViewportWScalingStateCreateInfoNV :: struct {
 }
 
 PFN_vkCmdSetViewportWScalingNV :: #type (commandBuffer: VkCommandBuffer, firstViewport: u32, viewportCount: u32, pViewportWScalings: *VkViewportWScalingNV) -> void #c_call;
-vkCmdSetViewportWScalingNV :: (commandBuffer: VkCommandBuffer, firstViewport: u32, viewportCount: u32, pViewportWScalings: *VkViewportWScalingNV) -> void #c_call #foreign vulkan;
 PFN_vkReleaseDisplayEXT :: #type (physicalDevice: VkPhysicalDevice, display: VkDisplayKHR) -> VkResult #c_call;
-vkReleaseDisplayEXT :: (physicalDevice: VkPhysicalDevice, display: VkDisplayKHR) -> VkResult #c_call #foreign vulkan;
 
 VkSurfaceCounterFlagBitsEXT :: enum u32 {
     VBLANK_BIT_EXT :: cast(u32) (1);
@@ -22374,7 +21933,6 @@ VkSurfaceCapabilities2EXT :: struct {
 }
 
 PFN_vkGetPhysicalDeviceSurfaceCapabilities2EXT :: #type (physicalDevice: VkPhysicalDevice, surface: VkSurfaceKHR, pSurfaceCapabilities: *VkSurfaceCapabilities2EXT) -> VkResult #c_call;
-vkGetPhysicalDeviceSurfaceCapabilities2EXT :: (physicalDevice: VkPhysicalDevice, surface: VkSurfaceKHR, pSurfaceCapabilities: *VkSurfaceCapabilities2EXT) -> VkResult #c_call #foreign vulkan;
 
 VkDisplayPowerStateEXT :: enum u32 {
     OFF_EXT :: cast(u32) (0);
@@ -22429,10 +21987,6 @@ PFN_vkDisplayPowerControlEXT :: #type (device: VkDevice, display: VkDisplayKHR, 
 PFN_vkRegisterDeviceEventEXT :: #type (device: VkDevice, pDeviceEventInfo: *VkDeviceEventInfoEXT, pAllocator: *VkAllocationCallbacks, pFence: *VkFence) -> VkResult #c_call;
 PFN_vkRegisterDisplayEventEXT :: #type (device: VkDevice, display: VkDisplayKHR, pDisplayEventInfo: *VkDisplayEventInfoEXT, pAllocator: *VkAllocationCallbacks, pFence: *VkFence) -> VkResult #c_call;
 PFN_vkGetSwapchainCounterEXT :: #type (device: VkDevice, swapchain: VkSwapchainKHR, counter: VkSurfaceCounterFlagBitsEXT, pCounterValue: *u64) -> VkResult #c_call;
-vkDisplayPowerControlEXT :: (device: VkDevice, display: VkDisplayKHR, pDisplayPowerInfo: *VkDisplayPowerInfoEXT) -> VkResult #c_call #foreign vulkan;
-vkRegisterDeviceEventEXT :: (device: VkDevice, pDeviceEventInfo: *VkDeviceEventInfoEXT, pAllocator: *VkAllocationCallbacks, pFence: *VkFence) -> VkResult #c_call #foreign vulkan;
-vkRegisterDisplayEventEXT :: (device: VkDevice, display: VkDisplayKHR, pDisplayEventInfo: *VkDisplayEventInfoEXT, pAllocator: *VkAllocationCallbacks, pFence: *VkFence) -> VkResult #c_call #foreign vulkan;
-vkGetSwapchainCounterEXT :: (device: VkDevice, swapchain: VkSwapchainKHR, counter: VkSurfaceCounterFlagBitsEXT, pCounterValue: *u64) -> VkResult #c_call #foreign vulkan;
 
 VkRefreshCycleDurationGOOGLE :: struct {
     refreshDuration: u64 #align 8;
@@ -22460,8 +22014,6 @@ VkPresentTimesInfoGOOGLE :: struct {
 
 PFN_vkGetRefreshCycleDurationGOOGLE :: #type (device: VkDevice, swapchain: VkSwapchainKHR, pDisplayTimingProperties: *VkRefreshCycleDurationGOOGLE) -> VkResult #c_call;
 PFN_vkGetPastPresentationTimingGOOGLE :: #type (device: VkDevice, swapchain: VkSwapchainKHR, pPresentationTimingCount: *u32, pPresentationTimings: *VkPastPresentationTimingGOOGLE) -> VkResult #c_call;
-vkGetRefreshCycleDurationGOOGLE :: (device: VkDevice, swapchain: VkSwapchainKHR, pDisplayTimingProperties: *VkRefreshCycleDurationGOOGLE) -> VkResult #c_call #foreign vulkan;
-vkGetPastPresentationTimingGOOGLE :: (device: VkDevice, swapchain: VkSwapchainKHR, pPresentationTimingCount: *u32, pPresentationTimings: *VkPastPresentationTimingGOOGLE) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceMultiviewPerViewAttributesPropertiesNVX :: struct {
     sType: VkStructureType #align 8;
@@ -22543,9 +22095,6 @@ VkPipelineDiscardRectangleStateCreateInfoEXT :: struct {
 PFN_vkCmdSetDiscardRectangleEXT :: #type (commandBuffer: VkCommandBuffer, firstDiscardRectangle: u32, discardRectangleCount: u32, pDiscardRectangles: *VkRect2D) -> void #c_call;
 PFN_vkCmdSetDiscardRectangleEnableEXT :: #type (commandBuffer: VkCommandBuffer, discardRectangleEnable: VkBool32) -> void #c_call;
 PFN_vkCmdSetDiscardRectangleModeEXT :: #type (commandBuffer: VkCommandBuffer, discardRectangleMode: VkDiscardRectangleModeEXT) -> void #c_call;
-vkCmdSetDiscardRectangleEXT :: (commandBuffer: VkCommandBuffer, firstDiscardRectangle: u32, discardRectangleCount: u32, pDiscardRectangles: *VkRect2D) -> void #c_call #foreign vulkan;
-vkCmdSetDiscardRectangleEnableEXT :: (commandBuffer: VkCommandBuffer, discardRectangleEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetDiscardRectangleModeEXT :: (commandBuffer: VkCommandBuffer, discardRectangleMode: VkDiscardRectangleModeEXT) -> void #c_call #foreign vulkan;
 
 VkConservativeRasterizationModeEXT :: enum u32 {
     DISABLED_EXT :: cast(u32) (0);
@@ -22616,7 +22165,6 @@ VkHdrMetadataEXT :: struct {
 }
 
 PFN_vkSetHdrMetadataEXT :: #type (device: VkDevice, swapchainCount: u32, pSwapchains: *VkSwapchainKHR, pMetadata: *VkHdrMetadataEXT) -> void #c_call;
-vkSetHdrMetadataEXT :: (device: VkDevice, swapchainCount: u32, pSwapchains: *VkSwapchainKHR, pMetadata: *VkHdrMetadataEXT) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceRelaxedLineRasterizationFeaturesIMG :: struct {
     sType: VkStructureType #align 8;
@@ -22721,17 +22269,6 @@ PFN_vkCmdInsertDebugUtilsLabelEXT :: #type (commandBuffer: VkCommandBuffer, pLab
 PFN_vkCreateDebugUtilsMessengerEXT :: #type (instance: VkInstance, pCreateInfo: *VkDebugUtilsMessengerCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pMessenger: *VkDebugUtilsMessengerEXT) -> VkResult #c_call;
 PFN_vkDestroyDebugUtilsMessengerEXT :: #type (instance: VkInstance, messenger: VkDebugUtilsMessengerEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call;
 PFN_vkSubmitDebugUtilsMessageEXT :: #type (instance: VkInstance, messageSeverity: VkDebugUtilsMessageSeverityFlagBitsEXT, messageTypes: VkDebugUtilsMessageTypeFlagsEXT, pCallbackData: *VkDebugUtilsMessengerCallbackDataEXT) -> void #c_call;
-vkSetDebugUtilsObjectNameEXT :: (device: VkDevice, pNameInfo: *VkDebugUtilsObjectNameInfoEXT) -> VkResult #c_call #foreign vulkan;
-vkSetDebugUtilsObjectTagEXT :: (device: VkDevice, pTagInfo: *VkDebugUtilsObjectTagInfoEXT) -> VkResult #c_call #foreign vulkan;
-vkQueueBeginDebugUtilsLabelEXT :: (queue: VkQueue, pLabelInfo: *VkDebugUtilsLabelEXT) -> void #c_call #foreign vulkan;
-vkQueueEndDebugUtilsLabelEXT :: (queue: VkQueue) -> void #c_call #foreign vulkan;
-vkQueueInsertDebugUtilsLabelEXT :: (queue: VkQueue, pLabelInfo: *VkDebugUtilsLabelEXT) -> void #c_call #foreign vulkan;
-vkCmdBeginDebugUtilsLabelEXT :: (commandBuffer: VkCommandBuffer, pLabelInfo: *VkDebugUtilsLabelEXT) -> void #c_call #foreign vulkan;
-vkCmdEndDebugUtilsLabelEXT :: (commandBuffer: VkCommandBuffer) -> void #c_call #foreign vulkan;
-vkCmdInsertDebugUtilsLabelEXT :: (commandBuffer: VkCommandBuffer, pLabelInfo: *VkDebugUtilsLabelEXT) -> void #c_call #foreign vulkan;
-vkCreateDebugUtilsMessengerEXT :: (instance: VkInstance, pCreateInfo: *VkDebugUtilsMessengerCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pMessenger: *VkDebugUtilsMessengerEXT) -> VkResult #c_call #foreign vulkan;
-vkDestroyDebugUtilsMessengerEXT :: (instance: VkInstance, messenger: VkDebugUtilsMessengerEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkSubmitDebugUtilsMessageEXT :: (instance: VkInstance, messageSeverity: VkDebugUtilsMessageSeverityFlagBitsEXT, messageTypes: VkDebugUtilsMessageTypeFlagsEXT, pCallbackData: *VkDebugUtilsMessengerCallbackDataEXT) -> void #c_call #foreign vulkan;
 VkSamplerReductionModeEXT :: VkSamplerReductionMode;
 VkSamplerReductionModeCreateInfoEXT :: VkSamplerReductionModeCreateInfo;
 VkPhysicalDeviceSamplerFilterMinmaxPropertiesEXT :: VkPhysicalDeviceSamplerFilterMinmaxProperties;
@@ -23007,18 +22544,6 @@ PFN_vkGetGpaSessionStatusAMD :: #type (device: VkDevice, gpaSession: VkGpaSessio
 PFN_vkGetGpaSessionResultsAMD :: #type (device: VkDevice, gpaSession: VkGpaSessionAMD, sampleID: u32, pSizeInBytes: *u64, pData: *void) -> VkResult #c_call;
 PFN_vkResetGpaSessionAMD :: #type (device: VkDevice, gpaSession: VkGpaSessionAMD) -> VkResult #c_call;
 PFN_vkCmdCopyGpaSessionResultsAMD :: #type (commandBuffer: VkCommandBuffer, gpaSession: VkGpaSessionAMD) -> void #c_call;
-vkCreateGpaSessionAMD :: (device: VkDevice, pCreateInfo: *VkGpaSessionCreateInfoAMD, pAllocator: *VkAllocationCallbacks, pGpaSession: *VkGpaSessionAMD) -> VkResult #c_call #foreign vulkan;
-vkDestroyGpaSessionAMD :: (device: VkDevice, gpaSession: VkGpaSessionAMD, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkSetGpaDeviceClockModeAMD :: (device: VkDevice, pInfo: *VkGpaDeviceClockModeInfoAMD) -> VkResult #c_call #foreign vulkan;
-vkGetGpaDeviceClockInfoAMD :: (device: VkDevice, pInfo: *VkGpaDeviceGetClockInfoAMD) -> VkResult #c_call #foreign vulkan;
-vkCmdBeginGpaSessionAMD :: (commandBuffer: VkCommandBuffer, gpaSession: VkGpaSessionAMD) -> VkResult #c_call #foreign vulkan;
-vkCmdEndGpaSessionAMD :: (commandBuffer: VkCommandBuffer, gpaSession: VkGpaSessionAMD) -> VkResult #c_call #foreign vulkan;
-vkCmdBeginGpaSampleAMD :: (commandBuffer: VkCommandBuffer, gpaSession: VkGpaSessionAMD, pGpaSampleBeginInfo: *VkGpaSampleBeginInfoAMD, pSampleID: *u32) -> VkResult #c_call #foreign vulkan;
-vkCmdEndGpaSampleAMD :: (commandBuffer: VkCommandBuffer, gpaSession: VkGpaSessionAMD, sampleID: u32) -> void #c_call #foreign vulkan;
-vkGetGpaSessionStatusAMD :: (device: VkDevice, gpaSession: VkGpaSessionAMD) -> VkResult #c_call #foreign vulkan;
-vkGetGpaSessionResultsAMD :: (device: VkDevice, gpaSession: VkGpaSessionAMD, sampleID: u32, pSizeInBytes: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkResetGpaSessionAMD :: (device: VkDevice, gpaSession: VkGpaSessionAMD) -> VkResult #c_call #foreign vulkan;
-vkCmdCopyGpaSessionResultsAMD :: (commandBuffer: VkCommandBuffer, gpaSession: VkGpaSessionAMD) -> void #c_call #foreign vulkan;
 VkTensorARM_T :: struct {} // Native incomplete type; pointers only.
 VkTensorARM :: *VkTensorARM_T;
 
@@ -23337,16 +22862,6 @@ PFN_vkGetPhysicalDeviceDescriptorSizeEXT :: #type (physicalDevice: VkPhysicalDev
 PFN_vkRegisterCustomBorderColorEXT :: #type (device: VkDevice, pBorderColor: *VkSamplerCustomBorderColorCreateInfoEXT, requestIndex: VkBool32, pIndex: *u32) -> VkResult #c_call;
 PFN_vkUnregisterCustomBorderColorEXT :: #type (device: VkDevice, index: u32) -> void #c_call;
 PFN_vkGetTensorOpaqueCaptureDataARM :: #type (device: VkDevice, tensorCount: u32, pTensors: *VkTensorARM, pDatas: *VkHostAddressRangeEXT) -> VkResult #c_call;
-vkWriteSamplerDescriptorsEXT :: (device: VkDevice, samplerCount: u32, pSamplers: *VkSamplerCreateInfo, pDescriptors: *VkHostAddressRangeEXT) -> VkResult #c_call #foreign vulkan;
-vkWriteResourceDescriptorsEXT :: (device: VkDevice, resourceCount: u32, pResources: *VkResourceDescriptorInfoEXT, pDescriptors: *VkHostAddressRangeEXT) -> VkResult #c_call #foreign vulkan;
-vkCmdBindSamplerHeapEXT :: (commandBuffer: VkCommandBuffer, pBindInfo: *VkBindHeapInfoEXT) -> void #c_call #foreign vulkan;
-vkCmdBindResourceHeapEXT :: (commandBuffer: VkCommandBuffer, pBindInfo: *VkBindHeapInfoEXT) -> void #c_call #foreign vulkan;
-vkCmdPushDataEXT :: (commandBuffer: VkCommandBuffer, pPushDataInfo: *VkPushDataInfoEXT) -> void #c_call #foreign vulkan;
-vkGetImageOpaqueCaptureDataEXT :: (device: VkDevice, imageCount: u32, pImages: *VkImage, pDatas: *VkHostAddressRangeEXT) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceDescriptorSizeEXT :: (physicalDevice: VkPhysicalDevice, descriptorType: VkDescriptorType) -> VkDeviceSize #c_call #foreign vulkan;
-vkRegisterCustomBorderColorEXT :: (device: VkDevice, pBorderColor: *VkSamplerCustomBorderColorCreateInfoEXT, requestIndex: VkBool32, pIndex: *u32) -> VkResult #c_call #foreign vulkan;
-vkUnregisterCustomBorderColorEXT :: (device: VkDevice, index: u32) -> void #c_call #foreign vulkan;
-vkGetTensorOpaqueCaptureDataARM :: (device: VkDevice, tensorCount: u32, pTensors: *VkTensorARM, pDatas: *VkHostAddressRangeEXT) -> VkResult #c_call #foreign vulkan;
 
 VkAttachmentSampleCountInfoAMD :: struct {
     sType: VkStructureType #align 8;
@@ -23419,8 +22934,6 @@ VkMultisamplePropertiesEXT :: struct {
 
 PFN_vkCmdSetSampleLocationsEXT :: #type (commandBuffer: VkCommandBuffer, pSampleLocationsInfo: *VkSampleLocationsInfoEXT) -> void #c_call;
 PFN_vkGetPhysicalDeviceMultisamplePropertiesEXT :: #type (physicalDevice: VkPhysicalDevice, samples: VkSampleCountFlagBits, pMultisampleProperties: *VkMultisamplePropertiesEXT) -> void #c_call;
-vkCmdSetSampleLocationsEXT :: (commandBuffer: VkCommandBuffer, pSampleLocationsInfo: *VkSampleLocationsInfoEXT) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceMultisamplePropertiesEXT :: (physicalDevice: VkPhysicalDevice, samples: VkSampleCountFlagBits, pMultisampleProperties: *VkMultisamplePropertiesEXT) -> void #c_call #foreign vulkan;
 
 VkBlendOverlapEXT :: enum u32 {
     UNCORRELATED_EXT :: cast(u32) (0);
@@ -23565,7 +23078,6 @@ VkDrmFormatModifierPropertiesList2EXT :: struct {
 }
 
 PFN_vkGetImageDrmFormatModifierPropertiesEXT :: #type (device: VkDevice, image: VkImage, pProperties: *VkImageDrmFormatModifierPropertiesEXT) -> VkResult #c_call;
-vkGetImageDrmFormatModifierPropertiesEXT :: (device: VkDevice, image: VkImage, pProperties: *VkImageDrmFormatModifierPropertiesEXT) -> VkResult #c_call #foreign vulkan;
 VkValidationCacheEXT_T :: struct {} // Native incomplete type; pointers only.
 VkValidationCacheEXT :: *VkValidationCacheEXT_T;
 
@@ -23596,10 +23108,6 @@ PFN_vkCreateValidationCacheEXT :: #type (device: VkDevice, pCreateInfo: *VkValid
 PFN_vkDestroyValidationCacheEXT :: #type (device: VkDevice, validationCache: VkValidationCacheEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call;
 PFN_vkMergeValidationCachesEXT :: #type (device: VkDevice, dstCache: VkValidationCacheEXT, srcCacheCount: u32, pSrcCaches: *VkValidationCacheEXT) -> VkResult #c_call;
 PFN_vkGetValidationCacheDataEXT :: #type (device: VkDevice, validationCache: VkValidationCacheEXT, pDataSize: *u64, pData: *void) -> VkResult #c_call;
-vkCreateValidationCacheEXT :: (device: VkDevice, pCreateInfo: *VkValidationCacheCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pValidationCache: *VkValidationCacheEXT) -> VkResult #c_call #foreign vulkan;
-vkDestroyValidationCacheEXT :: (device: VkDevice, validationCache: VkValidationCacheEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkMergeValidationCachesEXT :: (device: VkDevice, dstCache: VkValidationCacheEXT, srcCacheCount: u32, pSrcCaches: *VkValidationCacheEXT) -> VkResult #c_call #foreign vulkan;
-vkGetValidationCacheDataEXT :: (device: VkDevice, validationCache: VkValidationCacheEXT, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
 VkDescriptorBindingFlagBitsEXT :: VkDescriptorBindingFlagBits;
 VkDescriptorBindingFlagsEXT :: VkDescriptorBindingFlags;
 VkDescriptorSetLayoutBindingFlagsCreateInfoEXT :: VkDescriptorSetLayoutBindingFlagsCreateInfo;
@@ -23702,9 +23210,6 @@ VkPipelineViewportCoarseSampleOrderStateCreateInfoNV :: struct {
 PFN_vkCmdBindShadingRateImageNV :: #type (commandBuffer: VkCommandBuffer, imageView: VkImageView, imageLayout: VkImageLayout) -> void #c_call;
 PFN_vkCmdSetViewportShadingRatePaletteNV :: #type (commandBuffer: VkCommandBuffer, firstViewport: u32, viewportCount: u32, pShadingRatePalettes: *VkShadingRatePaletteNV) -> void #c_call;
 PFN_vkCmdSetCoarseSampleOrderNV :: #type (commandBuffer: VkCommandBuffer, sampleOrderType: VkCoarseSampleOrderTypeNV, customSampleOrderCount: u32, pCustomSampleOrders: *VkCoarseSampleOrderCustomNV) -> void #c_call;
-vkCmdBindShadingRateImageNV :: (commandBuffer: VkCommandBuffer, imageView: VkImageView, imageLayout: VkImageLayout) -> void #c_call #foreign vulkan;
-vkCmdSetViewportShadingRatePaletteNV :: (commandBuffer: VkCommandBuffer, firstViewport: u32, viewportCount: u32, pShadingRatePalettes: *VkShadingRatePaletteNV) -> void #c_call #foreign vulkan;
-vkCmdSetCoarseSampleOrderNV :: (commandBuffer: VkCommandBuffer, sampleOrderType: VkCoarseSampleOrderTypeNV, customSampleOrderCount: u32, pCustomSampleOrders: *VkCoarseSampleOrderCustomNV) -> void #c_call #foreign vulkan;
 VkAccelerationStructureNV_T :: struct {} // Native incomplete type; pointers only.
 VkAccelerationStructureNV :: *VkAccelerationStructureNV_T;
 
@@ -24096,19 +23601,6 @@ PFN_vkGetRayTracingShaderGroupHandlesNV :: #type (device: VkDevice, pipeline: Vk
 PFN_vkGetAccelerationStructureHandleNV :: #type (device: VkDevice, accelerationStructure: VkAccelerationStructureNV, dataSize: u64, pData: *void) -> VkResult #c_call;
 PFN_vkCmdWriteAccelerationStructuresPropertiesNV :: #type (commandBuffer: VkCommandBuffer, accelerationStructureCount: u32, pAccelerationStructures: *VkAccelerationStructureNV, queryType: VkQueryType, queryPool: VkQueryPool, firstQuery: u32) -> void #c_call;
 PFN_vkCompileDeferredNV :: #type (device: VkDevice, pipeline: VkPipeline, shader: u32) -> VkResult #c_call;
-vkCreateAccelerationStructureNV :: (device: VkDevice, pCreateInfo: *VkAccelerationStructureCreateInfoNV, pAllocator: *VkAllocationCallbacks, pAccelerationStructure: *VkAccelerationStructureNV) -> VkResult #c_call #foreign vulkan;
-vkDestroyAccelerationStructureNV :: (device: VkDevice, accelerationStructure: VkAccelerationStructureNV, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetAccelerationStructureMemoryRequirementsNV :: (device: VkDevice, pInfo: *VkAccelerationStructureMemoryRequirementsInfoNV, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkBindAccelerationStructureMemoryNV :: (device: VkDevice, bindInfoCount: u32, pBindInfos: *VkBindAccelerationStructureMemoryInfoNV) -> VkResult #c_call #foreign vulkan;
-vkCmdBuildAccelerationStructureNV :: (commandBuffer: VkCommandBuffer, pInfo: *VkAccelerationStructureInfoNV, instanceData: VkBuffer, instanceOffset: VkDeviceSize, update: VkBool32, dst: VkAccelerationStructureNV, src: VkAccelerationStructureNV, scratch: VkBuffer, scratchOffset: VkDeviceSize) -> void #c_call #foreign vulkan;
-vkCmdCopyAccelerationStructureNV :: (commandBuffer: VkCommandBuffer, dst: VkAccelerationStructureNV, src: VkAccelerationStructureNV, mode: VkCopyAccelerationStructureModeKHR) -> void #c_call #foreign vulkan;
-vkCmdTraceRaysNV :: (commandBuffer: VkCommandBuffer, raygenShaderBindingTableBuffer: VkBuffer, raygenShaderBindingOffset: VkDeviceSize, missShaderBindingTableBuffer: VkBuffer, missShaderBindingOffset: VkDeviceSize, missShaderBindingStride: VkDeviceSize, hitShaderBindingTableBuffer: VkBuffer, hitShaderBindingOffset: VkDeviceSize, hitShaderBindingStride: VkDeviceSize, callableShaderBindingTableBuffer: VkBuffer, callableShaderBindingOffset: VkDeviceSize, callableShaderBindingStride: VkDeviceSize, width: u32, height: u32, depth: u32) -> void #c_call #foreign vulkan;
-vkCreateRayTracingPipelinesNV :: (device: VkDevice, pipelineCache: VkPipelineCache, createInfoCount: u32, pCreateInfos: *VkRayTracingPipelineCreateInfoNV, pAllocator: *VkAllocationCallbacks, pPipelines: *VkPipeline) -> VkResult #c_call #foreign vulkan;
-vkGetRayTracingShaderGroupHandlesKHR :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkGetRayTracingShaderGroupHandlesNV :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkGetAccelerationStructureHandleNV :: (device: VkDevice, accelerationStructure: VkAccelerationStructureNV, dataSize: u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkCmdWriteAccelerationStructuresPropertiesNV :: (commandBuffer: VkCommandBuffer, accelerationStructureCount: u32, pAccelerationStructures: *VkAccelerationStructureNV, queryType: VkQueryType, queryPool: VkQueryPool, firstQuery: u32) -> void #c_call #foreign vulkan;
-vkCompileDeferredNV :: (device: VkDevice, pipeline: VkPipeline, shader: u32) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceRepresentativeFragmentTestFeaturesNV :: struct {
     sType: VkStructureType #align 8;
@@ -24170,11 +23662,8 @@ VkPhysicalDeviceExternalMemoryHostPropertiesEXT :: struct {
 }
 
 PFN_vkGetMemoryHostPointerPropertiesEXT :: #type (device: VkDevice, handleType: VkExternalMemoryHandleTypeFlagBits, pHostPointer: *void, pMemoryHostPointerProperties: *VkMemoryHostPointerPropertiesEXT) -> VkResult #c_call;
-vkGetMemoryHostPointerPropertiesEXT :: (device: VkDevice, handleType: VkExternalMemoryHandleTypeFlagBits, pHostPointer: *void, pMemoryHostPointerProperties: *VkMemoryHostPointerPropertiesEXT) -> VkResult #c_call #foreign vulkan;
 PFN_vkCmdWriteBufferMarkerAMD :: #type (commandBuffer: VkCommandBuffer, pipelineStage: VkPipelineStageFlagBits, dstBuffer: VkBuffer, dstOffset: VkDeviceSize, marker: u32) -> void #c_call;
 PFN_vkCmdWriteBufferMarker2AMD :: #type (commandBuffer: VkCommandBuffer, stage: VkPipelineStageFlags2, dstBuffer: VkBuffer, dstOffset: VkDeviceSize, marker: u32) -> void #c_call;
-vkCmdWriteBufferMarkerAMD :: (commandBuffer: VkCommandBuffer, pipelineStage: VkPipelineStageFlagBits, dstBuffer: VkBuffer, dstOffset: VkDeviceSize, marker: u32) -> void #c_call #foreign vulkan;
-vkCmdWriteBufferMarker2AMD :: (commandBuffer: VkCommandBuffer, stage: VkPipelineStageFlags2, dstBuffer: VkBuffer, dstOffset: VkDeviceSize, marker: u32) -> void #c_call #foreign vulkan;
 
 VkPipelineCompilerControlFlagBitsAMD :: enum u32 {
     VK_PIPELINE_COMPILER_CONTROL_FLAG_BITS_MAX_ENUM_AMD :: cast(u32) (2147483647);
@@ -24192,8 +23681,6 @@ VkTimeDomainEXT :: VkTimeDomainKHR;
 VkCalibratedTimestampInfoEXT :: VkCalibratedTimestampInfoKHR;
 PFN_vkGetPhysicalDeviceCalibrateableTimeDomainsEXT :: #type (physicalDevice: VkPhysicalDevice, pTimeDomainCount: *u32, pTimeDomains: *VkTimeDomainKHR) -> VkResult #c_call;
 PFN_vkGetCalibratedTimestampsEXT :: #type (device: VkDevice, timestampCount: u32, pTimestampInfos: *VkCalibratedTimestampInfoKHR, pTimestamps: *u64, pMaxDeviation: *u64) -> VkResult #c_call;
-vkGetPhysicalDeviceCalibrateableTimeDomainsEXT :: (physicalDevice: VkPhysicalDevice, pTimeDomainCount: *u32, pTimeDomains: *VkTimeDomainKHR) -> VkResult #c_call #foreign vulkan;
-vkGetCalibratedTimestampsEXT :: (device: VkDevice, timestampCount: u32, pTimestampInfos: *VkCalibratedTimestampInfoKHR, pTimestamps: *u64, pMaxDeviation: *u64) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceShaderCorePropertiesAMD :: struct {
     sType: VkStructureType #align 8;
@@ -24279,9 +23766,6 @@ VkDrawMeshTasksIndirectCommandNV :: struct {
 PFN_vkCmdDrawMeshTasksNV :: #type (commandBuffer: VkCommandBuffer, taskCount: u32, firstTask: u32) -> void #c_call;
 PFN_vkCmdDrawMeshTasksIndirectNV :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, drawCount: u32, stride: u32) -> void #c_call;
 PFN_vkCmdDrawMeshTasksIndirectCountNV :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call;
-vkCmdDrawMeshTasksNV :: (commandBuffer: VkCommandBuffer, taskCount: u32, firstTask: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawMeshTasksIndirectNV :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, drawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawMeshTasksIndirectCountNV :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
 VkPhysicalDeviceFragmentShaderBarycentricFeaturesNV :: VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR;
 
 VkPhysicalDeviceShaderImageFootprintFeaturesNV :: struct {
@@ -24305,8 +23789,6 @@ VkPhysicalDeviceExclusiveScissorFeaturesNV :: struct {
 
 PFN_vkCmdSetExclusiveScissorEnableNV :: #type (commandBuffer: VkCommandBuffer, firstExclusiveScissor: u32, exclusiveScissorCount: u32, pExclusiveScissorEnables: *VkBool32) -> void #c_call;
 PFN_vkCmdSetExclusiveScissorNV :: #type (commandBuffer: VkCommandBuffer, firstExclusiveScissor: u32, exclusiveScissorCount: u32, pExclusiveScissors: *VkRect2D) -> void #c_call;
-vkCmdSetExclusiveScissorEnableNV :: (commandBuffer: VkCommandBuffer, firstExclusiveScissor: u32, exclusiveScissorCount: u32, pExclusiveScissorEnables: *VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetExclusiveScissorNV :: (commandBuffer: VkCommandBuffer, firstExclusiveScissor: u32, exclusiveScissorCount: u32, pExclusiveScissors: *VkRect2D) -> void #c_call #foreign vulkan;
 
 VkQueueFamilyCheckpointPropertiesNV :: struct {
     sType: VkStructureType #align 8;
@@ -24337,9 +23819,6 @@ VkCheckpointData2NV :: struct {
 PFN_vkCmdSetCheckpointNV :: #type (commandBuffer: VkCommandBuffer, pCheckpointMarker: *void) -> void #c_call;
 PFN_vkGetQueueCheckpointDataNV :: #type (queue: VkQueue, pCheckpointDataCount: *u32, pCheckpointData: *VkCheckpointDataNV) -> void #c_call;
 PFN_vkGetQueueCheckpointData2NV :: #type (queue: VkQueue, pCheckpointDataCount: *u32, pCheckpointData: *VkCheckpointData2NV) -> void #c_call;
-vkCmdSetCheckpointNV :: (commandBuffer: VkCommandBuffer, pCheckpointMarker: *void) -> void #c_call #foreign vulkan;
-vkGetQueueCheckpointDataNV :: (queue: VkQueue, pCheckpointDataCount: *u32, pCheckpointData: *VkCheckpointDataNV) -> void #c_call #foreign vulkan;
-vkGetQueueCheckpointData2NV :: (queue: VkQueue, pCheckpointDataCount: *u32, pCheckpointData: *VkCheckpointData2NV) -> void #c_call #foreign vulkan;
 
 VkPresentStageFlagBitsEXT :: enum u32 {
     QUEUE_OPERATIONS_END_BIT_EXT :: cast(u32) (1);
@@ -24472,10 +23951,6 @@ PFN_vkSetSwapchainPresentTimingQueueSizeEXT :: #type (device: VkDevice, swapchai
 PFN_vkGetSwapchainTimingPropertiesEXT :: #type (device: VkDevice, swapchain: VkSwapchainKHR, pSwapchainTimingProperties: *VkSwapchainTimingPropertiesEXT, pSwapchainTimingPropertiesCounter: *u64) -> VkResult #c_call;
 PFN_vkGetSwapchainTimeDomainPropertiesEXT :: #type (device: VkDevice, swapchain: VkSwapchainKHR, pSwapchainTimeDomainProperties: *VkSwapchainTimeDomainPropertiesEXT, pTimeDomainsCounter: *u64) -> VkResult #c_call;
 PFN_vkGetPastPresentationTimingEXT :: #type (device: VkDevice, pPastPresentationTimingInfo: *VkPastPresentationTimingInfoEXT, pPastPresentationTimingProperties: *VkPastPresentationTimingPropertiesEXT) -> VkResult #c_call;
-vkSetSwapchainPresentTimingQueueSizeEXT :: (device: VkDevice, swapchain: VkSwapchainKHR, size: u32) -> VkResult #c_call #foreign vulkan;
-vkGetSwapchainTimingPropertiesEXT :: (device: VkDevice, swapchain: VkSwapchainKHR, pSwapchainTimingProperties: *VkSwapchainTimingPropertiesEXT, pSwapchainTimingPropertiesCounter: *u64) -> VkResult #c_call #foreign vulkan;
-vkGetSwapchainTimeDomainPropertiesEXT :: (device: VkDevice, swapchain: VkSwapchainKHR, pSwapchainTimeDomainProperties: *VkSwapchainTimeDomainPropertiesEXT, pTimeDomainsCounter: *u64) -> VkResult #c_call #foreign vulkan;
-vkGetPastPresentationTimingEXT :: (device: VkDevice, pPastPresentationTimingInfo: *VkPastPresentationTimingInfoEXT, pPastPresentationTimingProperties: *VkPastPresentationTimingPropertiesEXT) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceShaderIntegerFunctions2FeaturesINTEL :: struct {
     sType: VkStructureType #align 8;
@@ -24595,15 +24070,6 @@ PFN_vkAcquirePerformanceConfigurationINTEL :: #type (device: VkDevice, pAcquireI
 PFN_vkReleasePerformanceConfigurationINTEL :: #type (device: VkDevice, configuration: VkPerformanceConfigurationINTEL) -> VkResult #c_call;
 PFN_vkQueueSetPerformanceConfigurationINTEL :: #type (queue: VkQueue, configuration: VkPerformanceConfigurationINTEL) -> VkResult #c_call;
 PFN_vkGetPerformanceParameterINTEL :: #type (device: VkDevice, parameter: VkPerformanceParameterTypeINTEL, pValue: *VkPerformanceValueINTEL) -> VkResult #c_call;
-vkInitializePerformanceApiINTEL :: (device: VkDevice, pInitializeInfo: *VkInitializePerformanceApiInfoINTEL) -> VkResult #c_call #foreign vulkan;
-vkUninitializePerformanceApiINTEL :: (device: VkDevice) -> void #c_call #foreign vulkan;
-vkCmdSetPerformanceMarkerINTEL :: (commandBuffer: VkCommandBuffer, pMarkerInfo: *VkPerformanceMarkerInfoINTEL) -> VkResult #c_call #foreign vulkan;
-vkCmdSetPerformanceStreamMarkerINTEL :: (commandBuffer: VkCommandBuffer, pMarkerInfo: *VkPerformanceStreamMarkerInfoINTEL) -> VkResult #c_call #foreign vulkan;
-vkCmdSetPerformanceOverrideINTEL :: (commandBuffer: VkCommandBuffer, pOverrideInfo: *VkPerformanceOverrideInfoINTEL) -> VkResult #c_call #foreign vulkan;
-vkAcquirePerformanceConfigurationINTEL :: (device: VkDevice, pAcquireInfo: *VkPerformanceConfigurationAcquireInfoINTEL, pConfiguration: *VkPerformanceConfigurationINTEL) -> VkResult #c_call #foreign vulkan;
-vkReleasePerformanceConfigurationINTEL :: (device: VkDevice, configuration: VkPerformanceConfigurationINTEL) -> VkResult #c_call #foreign vulkan;
-vkQueueSetPerformanceConfigurationINTEL :: (queue: VkQueue, configuration: VkPerformanceConfigurationINTEL) -> VkResult #c_call #foreign vulkan;
-vkGetPerformanceParameterINTEL :: (device: VkDevice, parameter: VkPerformanceParameterTypeINTEL, pValue: *VkPerformanceValueINTEL) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDevicePCIBusInfoPropertiesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -24627,7 +24093,6 @@ VkSwapchainDisplayNativeHdrCreateInfoAMD :: struct {
 }
 
 PFN_vkSetLocalDimmingAMD :: #type (device: VkDevice, swapChain: VkSwapchainKHR, localDimmingEnable: VkBool32) -> void #c_call;
-vkSetLocalDimmingAMD :: (device: VkDevice, swapChain: VkSwapchainKHR, localDimmingEnable: VkBool32) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceFragmentDensityMapFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -24732,12 +24197,10 @@ VkBufferDeviceAddressCreateInfoEXT :: struct {
 }
 
 PFN_vkGetBufferDeviceAddressEXT :: #type (device: VkDevice, pInfo: *VkBufferDeviceAddressInfo) -> VkDeviceAddress #c_call;
-vkGetBufferDeviceAddressEXT :: (device: VkDevice, pInfo: *VkBufferDeviceAddressInfo) -> VkDeviceAddress #c_call #foreign vulkan;
 VkToolPurposeFlagBitsEXT :: VkToolPurposeFlagBits;
 VkToolPurposeFlagsEXT :: VkToolPurposeFlags;
 VkPhysicalDeviceToolPropertiesEXT :: VkPhysicalDeviceToolProperties;
 PFN_vkGetPhysicalDeviceToolPropertiesEXT :: #type (physicalDevice: VkPhysicalDevice, pToolCount: *u32, pToolProperties: *VkPhysicalDeviceToolProperties) -> VkResult #c_call;
-vkGetPhysicalDeviceToolPropertiesEXT :: (physicalDevice: VkPhysicalDevice, pToolCount: *u32, pToolProperties: *VkPhysicalDeviceToolProperties) -> VkResult #c_call #foreign vulkan;
 VkImageStencilUsageCreateInfoEXT :: VkImageStencilUsageCreateInfo;
 
 VkValidationFeatureEnableEXT :: enum u32 {
@@ -24815,7 +24278,6 @@ VkPhysicalDeviceCooperativeMatrixPropertiesNV :: struct {
 }
 
 PFN_vkGetPhysicalDeviceCooperativeMatrixPropertiesNV :: #type (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkCooperativeMatrixPropertiesNV) -> VkResult #c_call;
-vkGetPhysicalDeviceCooperativeMatrixPropertiesNV :: (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkCooperativeMatrixPropertiesNV) -> VkResult #c_call #foreign vulkan;
 
 VkCoverageReductionModeNV :: enum u32 {
     MERGE_NV :: cast(u32) (0);
@@ -24851,7 +24313,6 @@ VkFramebufferMixedSamplesCombinationNV :: struct {
 }
 
 PFN_vkGetPhysicalDeviceSupportedFramebufferMixedSamplesCombinationsNV :: #type (physicalDevice: VkPhysicalDevice, pCombinationCount: *u32, pCombinations: *VkFramebufferMixedSamplesCombinationNV) -> VkResult #c_call;
-vkGetPhysicalDeviceSupportedFramebufferMixedSamplesCombinationsNV :: (physicalDevice: VkPhysicalDevice, pCombinationCount: *u32, pCombinations: *VkFramebufferMixedSamplesCombinationNV) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceFragmentShaderInterlockFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -24905,13 +24366,11 @@ VkHeadlessSurfaceCreateInfoEXT :: struct {
 }
 
 PFN_vkCreateHeadlessSurfaceEXT :: #type (instance: VkInstance, pCreateInfo: *VkHeadlessSurfaceCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pSurface: *VkSurfaceKHR) -> VkResult #c_call;
-vkCreateHeadlessSurfaceEXT :: (instance: VkInstance, pCreateInfo: *VkHeadlessSurfaceCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pSurface: *VkSurfaceKHR) -> VkResult #c_call #foreign vulkan;
 VkLineRasterizationModeEXT :: VkLineRasterizationMode;
 VkPhysicalDeviceLineRasterizationFeaturesEXT :: VkPhysicalDeviceLineRasterizationFeatures;
 VkPhysicalDeviceLineRasterizationPropertiesEXT :: VkPhysicalDeviceLineRasterizationProperties;
 VkPipelineRasterizationLineStateCreateInfoEXT :: VkPipelineRasterizationLineStateCreateInfo;
 PFN_vkCmdSetLineStippleEXT :: #type (commandBuffer: VkCommandBuffer, lineStippleFactor: u32, lineStipplePattern: u16) -> void #c_call;
-vkCmdSetLineStippleEXT :: (commandBuffer: VkCommandBuffer, lineStippleFactor: u32, lineStipplePattern: u16) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceShaderAtomicFloatFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -24932,7 +24391,6 @@ VkPhysicalDeviceShaderAtomicFloatFeaturesEXT :: struct {
 
 VkPhysicalDeviceHostQueryResetFeaturesEXT :: VkPhysicalDeviceHostQueryResetFeatures;
 PFN_vkResetQueryPoolEXT :: #type (device: VkDevice, queryPool: VkQueryPool, firstQuery: u32, queryCount: u32) -> void #c_call;
-vkResetQueryPoolEXT :: (device: VkDevice, queryPool: VkQueryPool, firstQuery: u32, queryCount: u32) -> void #c_call #foreign vulkan;
 VkPhysicalDeviceIndexTypeUint8FeaturesEXT :: VkPhysicalDeviceIndexTypeUint8Features;
 
 VkPhysicalDeviceExtendedDynamicStateFeaturesEXT :: struct {
@@ -24953,18 +24411,6 @@ PFN_vkCmdSetDepthCompareOpEXT :: #type (commandBuffer: VkCommandBuffer, depthCom
 PFN_vkCmdSetDepthBoundsTestEnableEXT :: #type (commandBuffer: VkCommandBuffer, depthBoundsTestEnable: VkBool32) -> void #c_call;
 PFN_vkCmdSetStencilTestEnableEXT :: #type (commandBuffer: VkCommandBuffer, stencilTestEnable: VkBool32) -> void #c_call;
 PFN_vkCmdSetStencilOpEXT :: #type (commandBuffer: VkCommandBuffer, faceMask: VkStencilFaceFlags, failOp: VkStencilOp, passOp: VkStencilOp, depthFailOp: VkStencilOp, compareOp: VkCompareOp) -> void #c_call;
-vkCmdSetCullModeEXT :: (commandBuffer: VkCommandBuffer, cullMode: VkCullModeFlags) -> void #c_call #foreign vulkan;
-vkCmdSetFrontFaceEXT :: (commandBuffer: VkCommandBuffer, frontFace: VkFrontFace) -> void #c_call #foreign vulkan;
-vkCmdSetPrimitiveTopologyEXT :: (commandBuffer: VkCommandBuffer, primitiveTopology: VkPrimitiveTopology) -> void #c_call #foreign vulkan;
-vkCmdSetViewportWithCountEXT :: (commandBuffer: VkCommandBuffer, viewportCount: u32, pViewports: *VkViewport) -> void #c_call #foreign vulkan;
-vkCmdSetScissorWithCountEXT :: (commandBuffer: VkCommandBuffer, scissorCount: u32, pScissors: *VkRect2D) -> void #c_call #foreign vulkan;
-vkCmdBindVertexBuffers2EXT :: (commandBuffer: VkCommandBuffer, firstBinding: u32, bindingCount: u32, pBuffers: *VkBuffer, pOffsets: *VkDeviceSize, pSizes: *VkDeviceSize, pStrides: *VkDeviceSize) -> void #c_call #foreign vulkan;
-vkCmdSetDepthTestEnableEXT :: (commandBuffer: VkCommandBuffer, depthTestEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetDepthWriteEnableEXT :: (commandBuffer: VkCommandBuffer, depthWriteEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetDepthCompareOpEXT :: (commandBuffer: VkCommandBuffer, depthCompareOp: VkCompareOp) -> void #c_call #foreign vulkan;
-vkCmdSetDepthBoundsTestEnableEXT :: (commandBuffer: VkCommandBuffer, depthBoundsTestEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetStencilTestEnableEXT :: (commandBuffer: VkCommandBuffer, stencilTestEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetStencilOpEXT :: (commandBuffer: VkCommandBuffer, faceMask: VkStencilFaceFlags, failOp: VkStencilOp, passOp: VkStencilOp, depthFailOp: VkStencilOp, compareOp: VkCompareOp) -> void #c_call #foreign vulkan;
 VkHostImageCopyFlagBitsEXT :: VkHostImageCopyFlagBits;
 VkHostImageCopyFlagsEXT :: VkHostImageCopyFlags;
 VkPhysicalDeviceHostImageCopyFeaturesEXT :: VkPhysicalDeviceHostImageCopyFeatures;
@@ -24984,11 +24430,6 @@ PFN_vkCopyImageToMemoryEXT :: #type (device: VkDevice, pCopyImageToMemoryInfo: *
 PFN_vkCopyImageToImageEXT :: #type (device: VkDevice, pCopyImageToImageInfo: *VkCopyImageToImageInfo) -> VkResult #c_call;
 PFN_vkTransitionImageLayoutEXT :: #type (device: VkDevice, transitionCount: u32, pTransitions: *VkHostImageLayoutTransitionInfo) -> VkResult #c_call;
 PFN_vkGetImageSubresourceLayout2EXT :: #type (device: VkDevice, image: VkImage, pSubresource: *VkImageSubresource2, pLayout: *VkSubresourceLayout2) -> void #c_call;
-vkCopyMemoryToImageEXT :: (device: VkDevice, pCopyMemoryToImageInfo: *VkCopyMemoryToImageInfo) -> VkResult #c_call #foreign vulkan;
-vkCopyImageToMemoryEXT :: (device: VkDevice, pCopyImageToMemoryInfo: *VkCopyImageToMemoryInfo) -> VkResult #c_call #foreign vulkan;
-vkCopyImageToImageEXT :: (device: VkDevice, pCopyImageToImageInfo: *VkCopyImageToImageInfo) -> VkResult #c_call #foreign vulkan;
-vkTransitionImageLayoutEXT :: (device: VkDevice, transitionCount: u32, pTransitions: *VkHostImageLayoutTransitionInfo) -> VkResult #c_call #foreign vulkan;
-vkGetImageSubresourceLayout2EXT :: (device: VkDevice, image: VkImage, pSubresource: *VkImageSubresource2, pLayout: *VkSubresourceLayout2) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceMapMemoryPlacedFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -25041,7 +24482,6 @@ VkSwapchainPresentModeInfoEXT :: VkSwapchainPresentModeInfoKHR;
 VkSwapchainPresentScalingCreateInfoEXT :: VkSwapchainPresentScalingCreateInfoKHR;
 VkReleaseSwapchainImagesInfoEXT :: VkReleaseSwapchainImagesInfoKHR;
 PFN_vkReleaseSwapchainImagesEXT :: #type (device: VkDevice, pReleaseInfo: *VkReleaseSwapchainImagesInfoKHR) -> VkResult #c_call;
-vkReleaseSwapchainImagesEXT :: (device: VkDevice, pReleaseInfo: *VkReleaseSwapchainImagesInfoKHR) -> VkResult #c_call #foreign vulkan;
 VkPhysicalDeviceShaderDemoteToHelperInvocationFeaturesEXT :: VkPhysicalDeviceShaderDemoteToHelperInvocationFeatures;
 VkIndirectCommandsLayoutNV_T :: struct {} // Native incomplete type; pointers only.
 VkIndirectCommandsLayoutNV :: *VkIndirectCommandsLayoutNV_T;
@@ -25222,12 +24662,6 @@ PFN_vkCmdExecuteGeneratedCommandsNV :: #type (commandBuffer: VkCommandBuffer, is
 PFN_vkCmdBindPipelineShaderGroupNV :: #type (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, pipeline: VkPipeline, groupIndex: u32) -> void #c_call;
 PFN_vkCreateIndirectCommandsLayoutNV :: #type (device: VkDevice, pCreateInfo: *VkIndirectCommandsLayoutCreateInfoNV, pAllocator: *VkAllocationCallbacks, pIndirectCommandsLayout: *VkIndirectCommandsLayoutNV) -> VkResult #c_call;
 PFN_vkDestroyIndirectCommandsLayoutNV :: #type (device: VkDevice, indirectCommandsLayout: VkIndirectCommandsLayoutNV, pAllocator: *VkAllocationCallbacks) -> void #c_call;
-vkGetGeneratedCommandsMemoryRequirementsNV :: (device: VkDevice, pInfo: *VkGeneratedCommandsMemoryRequirementsInfoNV, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkCmdPreprocessGeneratedCommandsNV :: (commandBuffer: VkCommandBuffer, pGeneratedCommandsInfo: *VkGeneratedCommandsInfoNV) -> void #c_call #foreign vulkan;
-vkCmdExecuteGeneratedCommandsNV :: (commandBuffer: VkCommandBuffer, isPreprocessed: VkBool32, pGeneratedCommandsInfo: *VkGeneratedCommandsInfoNV) -> void #c_call #foreign vulkan;
-vkCmdBindPipelineShaderGroupNV :: (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, pipeline: VkPipeline, groupIndex: u32) -> void #c_call #foreign vulkan;
-vkCreateIndirectCommandsLayoutNV :: (device: VkDevice, pCreateInfo: *VkIndirectCommandsLayoutCreateInfoNV, pAllocator: *VkAllocationCallbacks, pIndirectCommandsLayout: *VkIndirectCommandsLayoutNV) -> VkResult #c_call #foreign vulkan;
-vkDestroyIndirectCommandsLayoutNV :: (device: VkDevice, indirectCommandsLayout: VkIndirectCommandsLayoutNV, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceInheritedViewportScissorFeaturesNV :: struct {
     sType: VkStructureType #align 8;
@@ -25300,7 +24734,6 @@ VkDepthBiasRepresentationInfoEXT :: struct {
 }
 
 PFN_vkCmdSetDepthBias2EXT :: #type (commandBuffer: VkCommandBuffer, pDepthBiasInfo: *VkDepthBiasInfoEXT) -> void #c_call;
-vkCmdSetDepthBias2EXT :: (commandBuffer: VkCommandBuffer, pDepthBiasInfo: *VkDepthBiasInfoEXT) -> void #c_call #foreign vulkan;
 
 VkDeviceMemoryReportEventTypeEXT :: enum u32 {
     ALLOCATE_EXT :: cast(u32) (0);
@@ -25349,8 +24782,6 @@ VkDeviceDeviceMemoryReportCreateInfoEXT :: struct {
 
 PFN_vkAcquireDrmDisplayEXT :: #type (physicalDevice: VkPhysicalDevice, drmFd: s32, display: VkDisplayKHR) -> VkResult #c_call;
 PFN_vkGetDrmDisplayEXT :: #type (physicalDevice: VkPhysicalDevice, drmFd: s32, connectorId: u32, display: *VkDisplayKHR) -> VkResult #c_call;
-vkAcquireDrmDisplayEXT :: (physicalDevice: VkPhysicalDevice, drmFd: s32, display: VkDisplayKHR) -> VkResult #c_call #foreign vulkan;
-vkGetDrmDisplayEXT :: (physicalDevice: VkPhysicalDevice, drmFd: s32, connectorId: u32, display: *VkDisplayKHR) -> VkResult #c_call #foreign vulkan;
 VkPhysicalDeviceRobustness2FeaturesEXT :: VkPhysicalDeviceRobustness2FeaturesKHR;
 VkPhysicalDeviceRobustness2PropertiesEXT :: VkPhysicalDeviceRobustness2PropertiesKHR;
 
@@ -25401,10 +24832,6 @@ PFN_vkCreatePrivateDataSlotEXT :: #type (device: VkDevice, pCreateInfo: *VkPriva
 PFN_vkDestroyPrivateDataSlotEXT :: #type (device: VkDevice, privateDataSlot: VkPrivateDataSlot, pAllocator: *VkAllocationCallbacks) -> void #c_call;
 PFN_vkSetPrivateDataEXT :: #type (device: VkDevice, objectType: VkObjectType, objectHandle: u64, privateDataSlot: VkPrivateDataSlot, data: u64) -> VkResult #c_call;
 PFN_vkGetPrivateDataEXT :: #type (device: VkDevice, objectType: VkObjectType, objectHandle: u64, privateDataSlot: VkPrivateDataSlot, pData: *u64) -> void #c_call;
-vkCreatePrivateDataSlotEXT :: (device: VkDevice, pCreateInfo: *VkPrivateDataSlotCreateInfo, pAllocator: *VkAllocationCallbacks, pPrivateDataSlot: *VkPrivateDataSlot) -> VkResult #c_call #foreign vulkan;
-vkDestroyPrivateDataSlotEXT :: (device: VkDevice, privateDataSlot: VkPrivateDataSlot, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkSetPrivateDataEXT :: (device: VkDevice, objectType: VkObjectType, objectHandle: u64, privateDataSlot: VkPrivateDataSlot, data: u64) -> VkResult #c_call #foreign vulkan;
-vkGetPrivateDataEXT :: (device: VkDevice, objectType: VkObjectType, objectHandle: u64, privateDataSlot: VkPrivateDataSlot, pData: *u64) -> void #c_call #foreign vulkan;
 VkPhysicalDevicePipelineCreationCacheControlFeaturesEXT :: VkPhysicalDevicePipelineCreationCacheControlFeatures;
 
 VkDeviceDiagnosticsConfigFlagBitsNV :: enum u32 {
@@ -25467,7 +24894,6 @@ VkPhysicalDeviceQueuePerfHintPropertiesQCOM :: struct {
 }
 
 PFN_vkQueueSetPerfHintQCOM :: #type (queue: VkQueue, pPerfHintInfo: *VkPerfHintInfoQCOM) -> VkResult #c_call;
-vkQueueSetPerfHintQCOM :: (queue: VkQueue, pPerfHintInfo: *VkPerfHintInfoQCOM) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceImageProcessing3FeaturesQCOM :: struct {
     sType: VkStructureType #align 8;
@@ -25565,9 +24991,6 @@ VkDispatchTileInfoQCOM :: struct {
 PFN_vkCmdDispatchTileQCOM :: #type (commandBuffer: VkCommandBuffer, pDispatchTileInfo: *VkDispatchTileInfoQCOM) -> void #c_call;
 PFN_vkCmdBeginPerTileExecutionQCOM :: #type (commandBuffer: VkCommandBuffer, pPerTileBeginInfo: *VkPerTileBeginInfoQCOM) -> void #c_call;
 PFN_vkCmdEndPerTileExecutionQCOM :: #type (commandBuffer: VkCommandBuffer, pPerTileEndInfo: *VkPerTileEndInfoQCOM) -> void #c_call;
-vkCmdDispatchTileQCOM :: (commandBuffer: VkCommandBuffer, pDispatchTileInfo: *VkDispatchTileInfoQCOM) -> void #c_call #foreign vulkan;
-vkCmdBeginPerTileExecutionQCOM :: (commandBuffer: VkCommandBuffer, pPerTileBeginInfo: *VkPerTileBeginInfoQCOM) -> void #c_call #foreign vulkan;
-vkCmdEndPerTileExecutionQCOM :: (commandBuffer: VkCommandBuffer, pPerTileEndInfo: *VkPerTileEndInfoQCOM) -> void #c_call #foreign vulkan;
 
 VkQueryLowLatencySupportNV :: struct {
     sType: VkStructureType #align 8;
@@ -25582,13 +25005,6 @@ PFN_vkGetLatencyTimingsLegacyNV :: #type (device: VkDevice, pTimings: *void) -> 
 PFN_vkQueueNotifyOutOfBandLegacyNV :: #type (queue: VkQueue, queueType: u32) -> void #c_call;
 PFN_vkGetSleepStatusLegacyNV :: #type (device: VkDevice, pLowLatencyMode: *VkBool32) -> void #c_call;
 PFN_vkShutdownLatencyDeviceLegacyNV :: #type (device: VkDevice) -> void #c_call;
-vkSetLatencySleepModeLegacyNV :: (device: VkDevice, lowLatencyMode: VkBool32, lowLatencyBoost: VkBool32, minimumIntervalUs: u32) -> void #c_call #foreign vulkan;
-vkLatencySleepLegacyNV :: (device: VkDevice, signalSemaphore: VkSemaphore, value: u64) -> void #c_call #foreign vulkan;
-vkSetLatencyMarkerLegacyNV :: (device: VkDevice, frameID: u64, marker: u32) -> void #c_call #foreign vulkan;
-vkGetLatencyTimingsLegacyNV :: (device: VkDevice, pTimings: *void) -> void #c_call #foreign vulkan;
-vkQueueNotifyOutOfBandLegacyNV :: (queue: VkQueue, queueType: u32) -> void #c_call #foreign vulkan;
-vkGetSleepStatusLegacyNV :: (device: VkDevice, pLowLatencyMode: *VkBool32) -> void #c_call #foreign vulkan;
-vkShutdownLatencyDeviceLegacyNV :: (device: VkDevice) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceDescriptorBufferPropertiesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -25732,17 +25148,6 @@ PFN_vkGetImageOpaqueCaptureDescriptorDataEXT :: #type (device: VkDevice, pInfo: 
 PFN_vkGetImageViewOpaqueCaptureDescriptorDataEXT :: #type (device: VkDevice, pInfo: *VkImageViewCaptureDescriptorDataInfoEXT, pData: *void) -> VkResult #c_call;
 PFN_vkGetSamplerOpaqueCaptureDescriptorDataEXT :: #type (device: VkDevice, pInfo: *VkSamplerCaptureDescriptorDataInfoEXT, pData: *void) -> VkResult #c_call;
 PFN_vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT :: #type (device: VkDevice, pInfo: *VkAccelerationStructureCaptureDescriptorDataInfoEXT, pData: *void) -> VkResult #c_call;
-vkGetDescriptorSetLayoutSizeEXT :: (device: VkDevice, layout: VkDescriptorSetLayout, pLayoutSizeInBytes: *VkDeviceSize) -> void #c_call #foreign vulkan;
-vkGetDescriptorSetLayoutBindingOffsetEXT :: (device: VkDevice, layout: VkDescriptorSetLayout, binding: u32, pOffset: *VkDeviceSize) -> void #c_call #foreign vulkan;
-vkGetDescriptorEXT :: (device: VkDevice, pDescriptorInfo: *VkDescriptorGetInfoEXT, dataSize: u64, pDescriptor: *void) -> void #c_call #foreign vulkan;
-vkCmdBindDescriptorBuffersEXT :: (commandBuffer: VkCommandBuffer, bufferCount: u32, pBindingInfos: *VkDescriptorBufferBindingInfoEXT) -> void #c_call #foreign vulkan;
-vkCmdSetDescriptorBufferOffsetsEXT :: (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, layout: VkPipelineLayout, firstSet: u32, setCount: u32, pBufferIndices: *u32, pOffsets: *VkDeviceSize) -> void #c_call #foreign vulkan;
-vkCmdBindDescriptorBufferEmbeddedSamplersEXT :: (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, layout: VkPipelineLayout, set: u32) -> void #c_call #foreign vulkan;
-vkGetBufferOpaqueCaptureDescriptorDataEXT :: (device: VkDevice, pInfo: *VkBufferCaptureDescriptorDataInfoEXT, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkGetImageOpaqueCaptureDescriptorDataEXT :: (device: VkDevice, pInfo: *VkImageCaptureDescriptorDataInfoEXT, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkGetImageViewOpaqueCaptureDescriptorDataEXT :: (device: VkDevice, pInfo: *VkImageViewCaptureDescriptorDataInfoEXT, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkGetSamplerOpaqueCaptureDescriptorDataEXT :: (device: VkDevice, pInfo: *VkSamplerCaptureDescriptorDataInfoEXT, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT :: (device: VkDevice, pInfo: *VkAccelerationStructureCaptureDescriptorDataInfoEXT, pData: *void) -> VkResult #c_call #foreign vulkan;
 
 VkGraphicsPipelineLibraryFlagBitsEXT :: enum u32 {
     VERTEX_INPUT_INTERFACE_BIT_EXT :: cast(u32) (1);
@@ -25845,7 +25250,6 @@ VkPipelineFragmentShadingRateEnumStateCreateInfoNV :: struct {
 }
 
 PFN_vkCmdSetFragmentShadingRateEnumNV :: #type (commandBuffer: VkCommandBuffer, shadingRate: VkFragmentShadingRateNV, combinerOps: *[2] VkFragmentShadingRateCombinerOpKHR) -> void #c_call;
-vkCmdSetFragmentShadingRateEnumNV :: (commandBuffer: VkCommandBuffer, shadingRate: VkFragmentShadingRateNV, combinerOps: *[2] VkFragmentShadingRateCombinerOpKHR) -> void #c_call #foreign vulkan;
 
 VkAccelerationStructureMotionInstanceTypeNV :: enum u32 {
     STATIC_NV :: cast(u32) (0);
@@ -26187,7 +25591,6 @@ VkDeviceFaultAddressInfoEXT :: VkDeviceFaultAddressInfoKHR;
 VkDeviceFaultVendorInfoEXT :: VkDeviceFaultVendorInfoKHR;
 VkDeviceFaultVendorBinaryHeaderVersionOneEXT :: VkDeviceFaultVendorBinaryHeaderVersionOneKHR;
 PFN_vkGetDeviceFaultInfoEXT :: #type (device: VkDevice, pFaultCounts: *VkDeviceFaultCountsEXT, pFaultInfo: *VkDeviceFaultInfoEXT) -> VkResult #c_call;
-vkGetDeviceFaultInfoEXT :: (device: VkDevice, pFaultCounts: *VkDeviceFaultCountsEXT, pFaultInfo: *VkDeviceFaultInfoEXT) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceRasterizationOrderAttachmentAccessFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -26254,7 +25657,6 @@ VkVertexInputAttributeDescription2EXT :: struct {
 }
 
 PFN_vkCmdSetVertexInputEXT :: #type (commandBuffer: VkCommandBuffer, vertexBindingDescriptionCount: u32, pVertexBindingDescriptions: *VkVertexInputBindingDescription2EXT, vertexAttributeDescriptionCount: u32, pVertexAttributeDescriptions: *VkVertexInputAttributeDescription2EXT) -> void #c_call;
-vkCmdSetVertexInputEXT :: (commandBuffer: VkCommandBuffer, vertexBindingDescriptionCount: u32, pVertexBindingDescriptions: *VkVertexInputBindingDescription2EXT, vertexAttributeDescriptionCount: u32, pVertexAttributeDescriptions: *VkVertexInputAttributeDescription2EXT) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceDrmPropertiesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -26342,8 +25744,6 @@ VkPhysicalDeviceSubpassShadingPropertiesHUAWEI :: struct {
 
 PFN_vkGetDeviceSubpassShadingMaxWorkgroupSizeHUAWEI :: #type (device: VkDevice, renderpass: VkRenderPass, pMaxWorkgroupSize: *VkExtent2D) -> VkResult #c_call;
 PFN_vkCmdSubpassShadingHUAWEI :: #type (commandBuffer: VkCommandBuffer) -> void #c_call;
-vkGetDeviceSubpassShadingMaxWorkgroupSizeHUAWEI :: (device: VkDevice, renderpass: VkRenderPass, pMaxWorkgroupSize: *VkExtent2D) -> VkResult #c_call #foreign vulkan;
-vkCmdSubpassShadingHUAWEI :: (commandBuffer: VkCommandBuffer) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceInvocationMaskFeaturesHUAWEI :: struct {
     sType: VkStructureType #align 8;
@@ -26352,7 +25752,6 @@ VkPhysicalDeviceInvocationMaskFeaturesHUAWEI :: struct {
 }
 
 PFN_vkCmdBindInvocationMaskHUAWEI :: #type (commandBuffer: VkCommandBuffer, imageView: VkImageView, imageLayout: VkImageLayout) -> void #c_call;
-vkCmdBindInvocationMaskHUAWEI :: (commandBuffer: VkCommandBuffer, imageView: VkImageView, imageLayout: VkImageLayout) -> void #c_call #foreign vulkan;
 VkRemoteAddressNV :: *void;
 
 VkMemoryGetRemoteAddressInfoNV :: struct {
@@ -26369,7 +25768,6 @@ VkPhysicalDeviceExternalMemoryRDMAFeaturesNV :: struct {
 }
 
 PFN_vkGetMemoryRemoteAddressNV :: #type (device: VkDevice, pMemoryGetRemoteAddressInfo: *VkMemoryGetRemoteAddressInfoNV, pAddress: *VkRemoteAddressNV) -> VkResult #c_call;
-vkGetMemoryRemoteAddressNV :: (device: VkDevice, pMemoryGetRemoteAddressInfo: *VkMemoryGetRemoteAddressInfoNV, pAddress: *VkRemoteAddressNV) -> VkResult #c_call #foreign vulkan;
 VkPipelineInfoEXT :: VkPipelineInfoKHR;
 
 VkPipelinePropertiesIdentifierEXT :: struct {
@@ -26385,7 +25783,6 @@ VkPhysicalDevicePipelinePropertiesFeaturesEXT :: struct {
 }
 
 PFN_vkGetPipelinePropertiesEXT :: #type (device: VkDevice, pPipelineInfo: *VkPipelineInfoKHR, pPipelineProperties: *VkBaseOutStructure) -> VkResult #c_call;
-vkGetPipelinePropertiesEXT :: (device: VkDevice, pPipelineInfo: *VkPipelineInfoKHR, pPipelineProperties: *VkBaseOutStructure) -> VkResult #c_call #foreign vulkan;
 
 VkFrameBoundaryFlagBitsEXT :: enum u32 {
     FRAME_END_BIT_EXT :: cast(u32) (1);
@@ -26448,11 +25845,6 @@ PFN_vkCmdSetRasterizerDiscardEnableEXT :: #type (commandBuffer: VkCommandBuffer,
 PFN_vkCmdSetDepthBiasEnableEXT :: #type (commandBuffer: VkCommandBuffer, depthBiasEnable: VkBool32) -> void #c_call;
 PFN_vkCmdSetLogicOpEXT :: #type (commandBuffer: VkCommandBuffer, logicOp: VkLogicOp) -> void #c_call;
 PFN_vkCmdSetPrimitiveRestartEnableEXT :: #type (commandBuffer: VkCommandBuffer, primitiveRestartEnable: VkBool32) -> void #c_call;
-vkCmdSetPatchControlPointsEXT :: (commandBuffer: VkCommandBuffer, patchControlPoints: u32) -> void #c_call #foreign vulkan;
-vkCmdSetRasterizerDiscardEnableEXT :: (commandBuffer: VkCommandBuffer, rasterizerDiscardEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetDepthBiasEnableEXT :: (commandBuffer: VkCommandBuffer, depthBiasEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetLogicOpEXT :: (commandBuffer: VkCommandBuffer, logicOp: VkLogicOp) -> void #c_call #foreign vulkan;
-vkCmdSetPrimitiveRestartEnableEXT :: (commandBuffer: VkCommandBuffer, primitiveRestartEnable: VkBool32) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceColorWriteEnableFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -26468,7 +25860,6 @@ VkPipelineColorWriteCreateInfoEXT :: struct {
 }
 
 PFN_vkCmdSetColorWriteEnableEXT :: #type (commandBuffer: VkCommandBuffer, attachmentCount: u32, pColorWriteEnables: *VkBool32) -> void #c_call;
-vkCmdSetColorWriteEnableEXT :: (commandBuffer: VkCommandBuffer, attachmentCount: u32, pColorWriteEnables: *VkBool32) -> void #c_call #foreign vulkan;
 
 VkPhysicalDevicePrimitivesGeneratedQueryFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -26587,8 +25978,6 @@ VkMultiDrawIndexedInfoEXT :: struct {
 
 PFN_vkCmdDrawMultiEXT :: #type (commandBuffer: VkCommandBuffer, drawCount: u32, pVertexInfo: *VkMultiDrawInfoEXT, instanceCount: u32, firstInstance: u32, stride: u32) -> void #c_call;
 PFN_vkCmdDrawMultiIndexedEXT :: #type (commandBuffer: VkCommandBuffer, drawCount: u32, pIndexInfo: *VkMultiDrawIndexedInfoEXT, instanceCount: u32, firstInstance: u32, stride: u32, pVertexOffset: *s32) -> void #c_call;
-vkCmdDrawMultiEXT :: (commandBuffer: VkCommandBuffer, drawCount: u32, pVertexInfo: *VkMultiDrawInfoEXT, instanceCount: u32, firstInstance: u32, stride: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawMultiIndexedEXT :: (commandBuffer: VkCommandBuffer, drawCount: u32, pIndexInfo: *VkMultiDrawIndexedInfoEXT, instanceCount: u32, firstInstance: u32, stride: u32, pVertexOffset: *s32) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceImage2DViewOf3DFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -26808,20 +26197,6 @@ PFN_vkCmdCopyMemoryToMicromapEXT :: #type (commandBuffer: VkCommandBuffer, pInfo
 PFN_vkCmdWriteMicromapsPropertiesEXT :: #type (commandBuffer: VkCommandBuffer, micromapCount: u32, pMicromaps: *VkMicromapEXT, queryType: VkQueryType, queryPool: VkQueryPool, firstQuery: u32) -> void #c_call;
 PFN_vkGetDeviceMicromapCompatibilityEXT :: #type (device: VkDevice, pVersionInfo: *VkMicromapVersionInfoEXT, pCompatibility: *VkAccelerationStructureCompatibilityKHR) -> void #c_call;
 PFN_vkGetMicromapBuildSizesEXT :: #type (device: VkDevice, buildType: VkAccelerationStructureBuildTypeKHR, pBuildInfo: *VkMicromapBuildInfoEXT, pSizeInfo: *VkMicromapBuildSizesInfoEXT) -> void #c_call;
-vkCreateMicromapEXT :: (device: VkDevice, pCreateInfo: *VkMicromapCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pMicromap: *VkMicromapEXT) -> VkResult #c_call #foreign vulkan;
-vkDestroyMicromapEXT :: (device: VkDevice, micromap: VkMicromapEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCmdBuildMicromapsEXT :: (commandBuffer: VkCommandBuffer, infoCount: u32, pInfos: *VkMicromapBuildInfoEXT) -> void #c_call #foreign vulkan;
-vkBuildMicromapsEXT :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, infoCount: u32, pInfos: *VkMicromapBuildInfoEXT) -> VkResult #c_call #foreign vulkan;
-vkCopyMicromapEXT :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pInfo: *VkCopyMicromapInfoEXT) -> VkResult #c_call #foreign vulkan;
-vkCopyMicromapToMemoryEXT :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pInfo: *VkCopyMicromapToMemoryInfoEXT) -> VkResult #c_call #foreign vulkan;
-vkCopyMemoryToMicromapEXT :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pInfo: *VkCopyMemoryToMicromapInfoEXT) -> VkResult #c_call #foreign vulkan;
-vkWriteMicromapsPropertiesEXT :: (device: VkDevice, micromapCount: u32, pMicromaps: *VkMicromapEXT, queryType: VkQueryType, dataSize: u64, pData: *void, stride: u64) -> VkResult #c_call #foreign vulkan;
-vkCmdCopyMicromapEXT :: (commandBuffer: VkCommandBuffer, pInfo: *VkCopyMicromapInfoEXT) -> void #c_call #foreign vulkan;
-vkCmdCopyMicromapToMemoryEXT :: (commandBuffer: VkCommandBuffer, pInfo: *VkCopyMicromapToMemoryInfoEXT) -> void #c_call #foreign vulkan;
-vkCmdCopyMemoryToMicromapEXT :: (commandBuffer: VkCommandBuffer, pInfo: *VkCopyMemoryToMicromapInfoEXT) -> void #c_call #foreign vulkan;
-vkCmdWriteMicromapsPropertiesEXT :: (commandBuffer: VkCommandBuffer, micromapCount: u32, pMicromaps: *VkMicromapEXT, queryType: VkQueryType, queryPool: VkQueryPool, firstQuery: u32) -> void #c_call #foreign vulkan;
-vkGetDeviceMicromapCompatibilityEXT :: (device: VkDevice, pVersionInfo: *VkMicromapVersionInfoEXT, pCompatibility: *VkAccelerationStructureCompatibilityKHR) -> void #c_call #foreign vulkan;
-vkGetMicromapBuildSizesEXT :: (device: VkDevice, buildType: VkAccelerationStructureBuildTypeKHR, pBuildInfo: *VkMicromapBuildInfoEXT, pSizeInfo: *VkMicromapBuildSizesInfoEXT) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceClusterCullingShaderFeaturesHUAWEI :: struct {
     sType: VkStructureType #align 8;
@@ -26847,8 +26222,6 @@ VkPhysicalDeviceClusterCullingShaderVrsFeaturesHUAWEI :: struct {
 
 PFN_vkCmdDrawClusterHUAWEI :: #type (commandBuffer: VkCommandBuffer, groupCountX: u32, groupCountY: u32, groupCountZ: u32) -> void #c_call;
 PFN_vkCmdDrawClusterIndirectHUAWEI :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize) -> void #c_call;
-vkCmdDrawClusterHUAWEI :: (commandBuffer: VkCommandBuffer, groupCountX: u32, groupCountY: u32, groupCountZ: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawClusterIndirectHUAWEI :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceBorderColorSwizzleFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -26871,7 +26244,6 @@ VkPhysicalDevicePageableDeviceLocalMemoryFeaturesEXT :: struct {
 }
 
 PFN_vkSetDeviceMemoryPriorityEXT :: #type (device: VkDevice, memory: VkDeviceMemory, priority: float32) -> void #c_call;
-vkSetDeviceMemoryPriorityEXT :: (device: VkDevice, memory: VkDeviceMemory, priority: float32) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceShaderCorePropertiesARM :: struct {
     sType: VkStructureType #align 8;
@@ -26920,7 +26292,6 @@ VkPhysicalDeviceSchedulingControlsDispatchParametersPropertiesARM :: struct {
 }
 
 PFN_vkCmdSetDispatchParametersARM :: #type (commandBuffer: VkCommandBuffer, pDispatchParameters: *VkDispatchParametersARM) -> void #c_call;
-vkCmdSetDispatchParametersARM :: (commandBuffer: VkCommandBuffer, pDispatchParameters: *VkDispatchParametersARM) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceImageSlicedViewOf3DFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -26957,8 +26328,6 @@ VkDescriptorSetLayoutHostMappingInfoVALVE :: struct {
 
 PFN_vkGetDescriptorSetLayoutHostMappingInfoVALVE :: #type (device: VkDevice, pBindingReference: *VkDescriptorSetBindingReferenceVALVE, pHostMapping: *VkDescriptorSetLayoutHostMappingInfoVALVE) -> void #c_call;
 PFN_vkGetDescriptorSetHostMappingVALVE :: #type (device: VkDevice, descriptorSet: VkDescriptorSet, ppData: **void) -> void #c_call;
-vkGetDescriptorSetLayoutHostMappingInfoVALVE :: (device: VkDevice, pBindingReference: *VkDescriptorSetBindingReferenceVALVE, pHostMapping: *VkDescriptorSetLayoutHostMappingInfoVALVE) -> void #c_call #foreign vulkan;
-vkGetDescriptorSetHostMappingVALVE :: (device: VkDevice, descriptorSet: VkDescriptorSet, ppData: **void) -> void #c_call #foreign vulkan;
 VkPhysicalDeviceDepthClampZeroOneFeaturesEXT :: VkPhysicalDeviceDepthClampZeroOneFeaturesKHR;
 
 VkPhysicalDeviceNonSeamlessCubeMapFeaturesEXT :: struct {
@@ -27036,8 +26405,6 @@ VkPhysicalDeviceCopyMemoryIndirectFeaturesNV :: struct {
 VkPhysicalDeviceCopyMemoryIndirectPropertiesNV :: VkPhysicalDeviceCopyMemoryIndirectPropertiesKHR;
 PFN_vkCmdCopyMemoryIndirectNV :: #type (commandBuffer: VkCommandBuffer, copyBufferAddress: VkDeviceAddress, copyCount: u32, stride: u32) -> void #c_call;
 PFN_vkCmdCopyMemoryToImageIndirectNV :: #type (commandBuffer: VkCommandBuffer, copyBufferAddress: VkDeviceAddress, copyCount: u32, stride: u32, dstImage: VkImage, dstImageLayout: VkImageLayout, pImageSubresources: *VkImageSubresourceLayers) -> void #c_call;
-vkCmdCopyMemoryIndirectNV :: (commandBuffer: VkCommandBuffer, copyBufferAddress: VkDeviceAddress, copyCount: u32, stride: u32) -> void #c_call #foreign vulkan;
-vkCmdCopyMemoryToImageIndirectNV :: (commandBuffer: VkCommandBuffer, copyBufferAddress: VkDeviceAddress, copyCount: u32, stride: u32, dstImage: VkImage, dstImageLayout: VkImageLayout, pImageSubresources: *VkImageSubresourceLayers) -> void #c_call #foreign vulkan;
 // Flag bits for VkMemoryDecompressionMethodFlagBitsEXT
 VkMemoryDecompressionMethodFlagBitsEXT :: VkFlags64;
 VkMemoryDecompressionMethodFlagBitsNV :: VkMemoryDecompressionMethodFlagBitsEXT;
@@ -27070,8 +26437,6 @@ VkPhysicalDeviceMemoryDecompressionPropertiesEXT :: struct {
 VkPhysicalDeviceMemoryDecompressionPropertiesNV :: VkPhysicalDeviceMemoryDecompressionPropertiesEXT;
 PFN_vkCmdDecompressMemoryNV :: #type (commandBuffer: VkCommandBuffer, decompressRegionCount: u32, pDecompressMemoryRegions: *VkDecompressMemoryRegionNV) -> void #c_call;
 PFN_vkCmdDecompressMemoryIndirectCountNV :: #type (commandBuffer: VkCommandBuffer, indirectCommandsAddress: VkDeviceAddress, indirectCommandsCountAddress: VkDeviceAddress, stride: u32) -> void #c_call;
-vkCmdDecompressMemoryNV :: (commandBuffer: VkCommandBuffer, decompressRegionCount: u32, pDecompressMemoryRegions: *VkDecompressMemoryRegionNV) -> void #c_call #foreign vulkan;
-vkCmdDecompressMemoryIndirectCountNV :: (commandBuffer: VkCommandBuffer, indirectCommandsAddress: VkDeviceAddress, indirectCommandsCountAddress: VkDeviceAddress, stride: u32) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceDeviceGeneratedCommandsComputeFeaturesNV :: struct {
     sType: VkStructureType #align 8;
@@ -27103,9 +26468,6 @@ VkBindPipelineIndirectCommandNV :: struct {
 PFN_vkGetPipelineIndirectMemoryRequirementsNV :: #type (device: VkDevice, pCreateInfo: *VkComputePipelineCreateInfo, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call;
 PFN_vkCmdUpdatePipelineIndirectBufferNV :: #type (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, pipeline: VkPipeline) -> void #c_call;
 PFN_vkGetPipelineIndirectDeviceAddressNV :: #type (device: VkDevice, pInfo: *VkPipelineIndirectDeviceAddressInfoNV) -> VkDeviceAddress #c_call;
-vkGetPipelineIndirectMemoryRequirementsNV :: (device: VkDevice, pCreateInfo: *VkComputePipelineCreateInfo, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkCmdUpdatePipelineIndirectBufferNV :: (commandBuffer: VkCommandBuffer, pipelineBindPoint: VkPipelineBindPoint, pipeline: VkPipeline) -> void #c_call #foreign vulkan;
-vkGetPipelineIndirectDeviceAddressNV :: (device: VkDevice, pInfo: *VkPipelineIndirectDeviceAddressInfoNV) -> VkDeviceAddress #c_call #foreign vulkan;
 
 VkRayTracingLssIndexingModeNV :: enum u32 {
     LIST_NV :: cast(u32) (0);
@@ -27309,37 +26671,6 @@ PFN_vkCmdSetCoverageModulationTableNV :: #type (commandBuffer: VkCommandBuffer, 
 PFN_vkCmdSetShadingRateImageEnableNV :: #type (commandBuffer: VkCommandBuffer, shadingRateImageEnable: VkBool32) -> void #c_call;
 PFN_vkCmdSetRepresentativeFragmentTestEnableNV :: #type (commandBuffer: VkCommandBuffer, representativeFragmentTestEnable: VkBool32) -> void #c_call;
 PFN_vkCmdSetCoverageReductionModeNV :: #type (commandBuffer: VkCommandBuffer, coverageReductionMode: VkCoverageReductionModeNV) -> void #c_call;
-vkCmdSetDepthClampEnableEXT :: (commandBuffer: VkCommandBuffer, depthClampEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetPolygonModeEXT :: (commandBuffer: VkCommandBuffer, polygonMode: VkPolygonMode) -> void #c_call #foreign vulkan;
-vkCmdSetRasterizationSamplesEXT :: (commandBuffer: VkCommandBuffer, rasterizationSamples: VkSampleCountFlagBits) -> void #c_call #foreign vulkan;
-vkCmdSetSampleMaskEXT :: (commandBuffer: VkCommandBuffer, samples: VkSampleCountFlagBits, pSampleMask: *VkSampleMask) -> void #c_call #foreign vulkan;
-vkCmdSetAlphaToCoverageEnableEXT :: (commandBuffer: VkCommandBuffer, alphaToCoverageEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetAlphaToOneEnableEXT :: (commandBuffer: VkCommandBuffer, alphaToOneEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetLogicOpEnableEXT :: (commandBuffer: VkCommandBuffer, logicOpEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetColorBlendEnableEXT :: (commandBuffer: VkCommandBuffer, firstAttachment: u32, attachmentCount: u32, pColorBlendEnables: *VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetColorBlendEquationEXT :: (commandBuffer: VkCommandBuffer, firstAttachment: u32, attachmentCount: u32, pColorBlendEquations: *VkColorBlendEquationEXT) -> void #c_call #foreign vulkan;
-vkCmdSetColorWriteMaskEXT :: (commandBuffer: VkCommandBuffer, firstAttachment: u32, attachmentCount: u32, pColorWriteMasks: *VkColorComponentFlags) -> void #c_call #foreign vulkan;
-vkCmdSetTessellationDomainOriginEXT :: (commandBuffer: VkCommandBuffer, domainOrigin: VkTessellationDomainOrigin) -> void #c_call #foreign vulkan;
-vkCmdSetRasterizationStreamEXT :: (commandBuffer: VkCommandBuffer, rasterizationStream: u32) -> void #c_call #foreign vulkan;
-vkCmdSetConservativeRasterizationModeEXT :: (commandBuffer: VkCommandBuffer, conservativeRasterizationMode: VkConservativeRasterizationModeEXT) -> void #c_call #foreign vulkan;
-vkCmdSetExtraPrimitiveOverestimationSizeEXT :: (commandBuffer: VkCommandBuffer, extraPrimitiveOverestimationSize: float32) -> void #c_call #foreign vulkan;
-vkCmdSetDepthClipEnableEXT :: (commandBuffer: VkCommandBuffer, depthClipEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetSampleLocationsEnableEXT :: (commandBuffer: VkCommandBuffer, sampleLocationsEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetColorBlendAdvancedEXT :: (commandBuffer: VkCommandBuffer, firstAttachment: u32, attachmentCount: u32, pColorBlendAdvanced: *VkColorBlendAdvancedEXT) -> void #c_call #foreign vulkan;
-vkCmdSetProvokingVertexModeEXT :: (commandBuffer: VkCommandBuffer, provokingVertexMode: VkProvokingVertexModeEXT) -> void #c_call #foreign vulkan;
-vkCmdSetLineRasterizationModeEXT :: (commandBuffer: VkCommandBuffer, lineRasterizationMode: VkLineRasterizationModeEXT) -> void #c_call #foreign vulkan;
-vkCmdSetLineStippleEnableEXT :: (commandBuffer: VkCommandBuffer, stippledLineEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetDepthClipNegativeOneToOneEXT :: (commandBuffer: VkCommandBuffer, negativeOneToOne: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetViewportWScalingEnableNV :: (commandBuffer: VkCommandBuffer, viewportWScalingEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetViewportSwizzleNV :: (commandBuffer: VkCommandBuffer, firstViewport: u32, viewportCount: u32, pViewportSwizzles: *VkViewportSwizzleNV) -> void #c_call #foreign vulkan;
-vkCmdSetCoverageToColorEnableNV :: (commandBuffer: VkCommandBuffer, coverageToColorEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetCoverageToColorLocationNV :: (commandBuffer: VkCommandBuffer, coverageToColorLocation: u32) -> void #c_call #foreign vulkan;
-vkCmdSetCoverageModulationModeNV :: (commandBuffer: VkCommandBuffer, coverageModulationMode: VkCoverageModulationModeNV) -> void #c_call #foreign vulkan;
-vkCmdSetCoverageModulationTableEnableNV :: (commandBuffer: VkCommandBuffer, coverageModulationTableEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetCoverageModulationTableNV :: (commandBuffer: VkCommandBuffer, coverageModulationTableCount: u32, pCoverageModulationTable: *float32) -> void #c_call #foreign vulkan;
-vkCmdSetShadingRateImageEnableNV :: (commandBuffer: VkCommandBuffer, shadingRateImageEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetRepresentativeFragmentTestEnableNV :: (commandBuffer: VkCommandBuffer, representativeFragmentTestEnable: VkBool32) -> void #c_call #foreign vulkan;
-vkCmdSetCoverageReductionModeNV :: (commandBuffer: VkCommandBuffer, coverageReductionMode: VkCoverageReductionModeNV) -> void #c_call #foreign vulkan;
 
 VkSubpassMergeStatusEXT :: enum u32 {
     MERGED_EXT :: cast(u32) (0);
@@ -27661,17 +26992,6 @@ PFN_vkCmdCopyTensorARM :: #type (commandBuffer: VkCommandBuffer, pCopyTensorInfo
 PFN_vkGetPhysicalDeviceExternalTensorPropertiesARM :: #type (physicalDevice: VkPhysicalDevice, pExternalTensorInfo: *VkPhysicalDeviceExternalTensorInfoARM, pExternalTensorProperties: *VkExternalTensorPropertiesARM) -> void #c_call;
 PFN_vkGetTensorOpaqueCaptureDescriptorDataARM :: #type (device: VkDevice, pInfo: *VkTensorCaptureDescriptorDataInfoARM, pData: *void) -> VkResult #c_call;
 PFN_vkGetTensorViewOpaqueCaptureDescriptorDataARM :: #type (device: VkDevice, pInfo: *VkTensorViewCaptureDescriptorDataInfoARM, pData: *void) -> VkResult #c_call;
-vkCreateTensorARM :: (device: VkDevice, pCreateInfo: *VkTensorCreateInfoARM, pAllocator: *VkAllocationCallbacks, pTensor: *VkTensorARM) -> VkResult #c_call #foreign vulkan;
-vkDestroyTensorARM :: (device: VkDevice, tensor: VkTensorARM, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCreateTensorViewARM :: (device: VkDevice, pCreateInfo: *VkTensorViewCreateInfoARM, pAllocator: *VkAllocationCallbacks, pView: *VkTensorViewARM) -> VkResult #c_call #foreign vulkan;
-vkDestroyTensorViewARM :: (device: VkDevice, tensorView: VkTensorViewARM, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetTensorMemoryRequirementsARM :: (device: VkDevice, pInfo: *VkTensorMemoryRequirementsInfoARM, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkBindTensorMemoryARM :: (device: VkDevice, bindInfoCount: u32, pBindInfos: *VkBindTensorMemoryInfoARM) -> VkResult #c_call #foreign vulkan;
-vkGetDeviceTensorMemoryRequirementsARM :: (device: VkDevice, pInfo: *VkDeviceTensorMemoryRequirementsARM, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkCmdCopyTensorARM :: (commandBuffer: VkCommandBuffer, pCopyTensorInfo: *VkCopyTensorInfoARM) -> void #c_call #foreign vulkan;
-vkGetPhysicalDeviceExternalTensorPropertiesARM :: (physicalDevice: VkPhysicalDevice, pExternalTensorInfo: *VkPhysicalDeviceExternalTensorInfoARM, pExternalTensorProperties: *VkExternalTensorPropertiesARM) -> void #c_call #foreign vulkan;
-vkGetTensorOpaqueCaptureDescriptorDataARM :: (device: VkDevice, pInfo: *VkTensorCaptureDescriptorDataInfoARM, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkGetTensorViewOpaqueCaptureDescriptorDataARM :: (device: VkDevice, pInfo: *VkTensorViewCaptureDescriptorDataInfoARM, pData: *void) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceShaderModuleIdentifierFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -27701,8 +27021,6 @@ VkShaderModuleIdentifierEXT :: struct {
 
 PFN_vkGetShaderModuleIdentifierEXT :: #type (device: VkDevice, shaderModule: VkShaderModule, pIdentifier: *VkShaderModuleIdentifierEXT) -> void #c_call;
 PFN_vkGetShaderModuleCreateInfoIdentifierEXT :: #type (device: VkDevice, pCreateInfo: *VkShaderModuleCreateInfo, pIdentifier: *VkShaderModuleIdentifierEXT) -> void #c_call;
-vkGetShaderModuleIdentifierEXT :: (device: VkDevice, shaderModule: VkShaderModule, pIdentifier: *VkShaderModuleIdentifierEXT) -> void #c_call #foreign vulkan;
-vkGetShaderModuleCreateInfoIdentifierEXT :: (device: VkDevice, pCreateInfo: *VkShaderModuleCreateInfo, pIdentifier: *VkShaderModuleIdentifierEXT) -> void #c_call #foreign vulkan;
 VkOpticalFlowSessionNV_T :: struct {} // Native incomplete type; pointers only.
 VkOpticalFlowSessionNV :: *VkOpticalFlowSessionNV_T;
 
@@ -27873,11 +27191,6 @@ PFN_vkCreateOpticalFlowSessionNV :: #type (device: VkDevice, pCreateInfo: *VkOpt
 PFN_vkDestroyOpticalFlowSessionNV :: #type (device: VkDevice, session: VkOpticalFlowSessionNV, pAllocator: *VkAllocationCallbacks) -> void #c_call;
 PFN_vkBindOpticalFlowSessionImageNV :: #type (device: VkDevice, session: VkOpticalFlowSessionNV, bindingPoint: VkOpticalFlowSessionBindingPointNV, view: VkImageView, layout: VkImageLayout) -> VkResult #c_call;
 PFN_vkCmdOpticalFlowExecuteNV :: #type (commandBuffer: VkCommandBuffer, session: VkOpticalFlowSessionNV, pExecuteInfo: *VkOpticalFlowExecuteInfoNV) -> void #c_call;
-vkGetPhysicalDeviceOpticalFlowImageFormatsNV :: (physicalDevice: VkPhysicalDevice, pOpticalFlowImageFormatInfo: *VkOpticalFlowImageFormatInfoNV, pFormatCount: *u32, pImageFormatProperties: *VkOpticalFlowImageFormatPropertiesNV) -> VkResult #c_call #foreign vulkan;
-vkCreateOpticalFlowSessionNV :: (device: VkDevice, pCreateInfo: *VkOpticalFlowSessionCreateInfoNV, pAllocator: *VkAllocationCallbacks, pSession: *VkOpticalFlowSessionNV) -> VkResult #c_call #foreign vulkan;
-vkDestroyOpticalFlowSessionNV :: (device: VkDevice, session: VkOpticalFlowSessionNV, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkBindOpticalFlowSessionImageNV :: (device: VkDevice, session: VkOpticalFlowSessionNV, bindingPoint: VkOpticalFlowSessionBindingPointNV, view: VkImageView, layout: VkImageLayout) -> VkResult #c_call #foreign vulkan;
-vkCmdOpticalFlowExecuteNV :: (commandBuffer: VkCommandBuffer, session: VkOpticalFlowSessionNV, pExecuteInfo: *VkOpticalFlowExecuteInfoNV) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceLegacyDitheringFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -27929,7 +27242,6 @@ VkAntiLagDataAMD :: struct {
 }
 
 PFN_vkAntiLagUpdateAMD :: #type (device: VkDevice, pData: *VkAntiLagDataAMD) -> void #c_call;
-vkAntiLagUpdateAMD :: (device: VkDevice, pData: *VkAntiLagDataAMD) -> void #c_call #foreign vulkan;
 VkShaderEXT_T :: struct {} // Native incomplete type; pointers only.
 VkShaderEXT :: *VkShaderEXT_T;
 
@@ -28026,11 +27338,6 @@ PFN_vkDestroyShaderEXT :: #type (device: VkDevice, shader: VkShaderEXT, pAllocat
 PFN_vkGetShaderBinaryDataEXT :: #type (device: VkDevice, shader: VkShaderEXT, pDataSize: *u64, pData: *void) -> VkResult #c_call;
 PFN_vkCmdBindShadersEXT :: #type (commandBuffer: VkCommandBuffer, stageCount: u32, pStages: *VkShaderStageFlagBits, pShaders: *VkShaderEXT) -> void #c_call;
 PFN_vkCmdSetDepthClampRangeEXT :: #type (commandBuffer: VkCommandBuffer, depthClampMode: VkDepthClampModeEXT, pDepthClampRange: *VkDepthClampRangeEXT) -> void #c_call;
-vkCreateShadersEXT :: (device: VkDevice, createInfoCount: u32, pCreateInfos: *VkShaderCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pShaders: *VkShaderEXT) -> VkResult #c_call #foreign vulkan;
-vkDestroyShaderEXT :: (device: VkDevice, shader: VkShaderEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetShaderBinaryDataEXT :: (device: VkDevice, shader: VkShaderEXT, pDataSize: *u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkCmdBindShadersEXT :: (commandBuffer: VkCommandBuffer, stageCount: u32, pStages: *VkShaderStageFlagBits, pShaders: *VkShaderEXT) -> void #c_call #foreign vulkan;
-vkCmdSetDepthClampRangeEXT :: (commandBuffer: VkCommandBuffer, depthClampMode: VkDepthClampModeEXT, pDepthClampRange: *VkDepthClampRangeEXT) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceTilePropertiesFeaturesQCOM :: struct {
     sType: VkStructureType #align 8;
@@ -28048,8 +27355,6 @@ VkTilePropertiesQCOM :: struct {
 
 PFN_vkGetFramebufferTilePropertiesQCOM :: #type (device: VkDevice, framebuffer: VkFramebuffer, pPropertiesCount: *u32, pProperties: *VkTilePropertiesQCOM) -> VkResult #c_call;
 PFN_vkGetDynamicRenderingTilePropertiesQCOM :: #type (device: VkDevice, pRenderingInfo: *VkRenderingInfo, pProperties: *VkTilePropertiesQCOM) -> VkResult #c_call;
-vkGetFramebufferTilePropertiesQCOM :: (device: VkDevice, framebuffer: VkFramebuffer, pPropertiesCount: *u32, pProperties: *VkTilePropertiesQCOM) -> VkResult #c_call #foreign vulkan;
-vkGetDynamicRenderingTilePropertiesQCOM :: (device: VkDevice, pRenderingInfo: *VkRenderingInfo, pProperties: *VkTilePropertiesQCOM) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceAmigoProfilingFeaturesSEC :: struct {
     sType: VkStructureType #align 8;
@@ -28157,9 +27462,6 @@ VkConvertCooperativeVectorMatrixInfoNV :: struct {
 PFN_vkGetPhysicalDeviceCooperativeVectorPropertiesNV :: #type (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkCooperativeVectorPropertiesNV) -> VkResult #c_call;
 PFN_vkConvertCooperativeVectorMatrixNV :: #type (device: VkDevice, pInfo: *VkConvertCooperativeVectorMatrixInfoNV) -> VkResult #c_call;
 PFN_vkCmdConvertCooperativeVectorMatrixNV :: #type (commandBuffer: VkCommandBuffer, infoCount: u32, pInfos: *VkConvertCooperativeVectorMatrixInfoNV) -> void #c_call;
-vkGetPhysicalDeviceCooperativeVectorPropertiesNV :: (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkCooperativeVectorPropertiesNV) -> VkResult #c_call #foreign vulkan;
-vkConvertCooperativeVectorMatrixNV :: (device: VkDevice, pInfo: *VkConvertCooperativeVectorMatrixInfoNV) -> VkResult #c_call #foreign vulkan;
-vkCmdConvertCooperativeVectorMatrixNV :: (commandBuffer: VkCommandBuffer, infoCount: u32, pInfos: *VkConvertCooperativeVectorMatrixInfoNV) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceExtendedSparseAddressSpaceFeaturesNV :: struct {
     sType: VkStructureType #align 8;
@@ -28361,11 +27663,6 @@ PFN_vkLatencySleepNV :: #type (device: VkDevice, swapchain: VkSwapchainKHR, pSle
 PFN_vkSetLatencyMarkerNV :: #type (device: VkDevice, swapchain: VkSwapchainKHR, pLatencyMarkerInfo: *VkSetLatencyMarkerInfoNV) -> void #c_call;
 PFN_vkGetLatencyTimingsNV :: #type (device: VkDevice, swapchain: VkSwapchainKHR, pLatencyMarkerInfo: *VkGetLatencyMarkerInfoNV) -> void #c_call;
 PFN_vkQueueNotifyOutOfBandNV :: #type (queue: VkQueue, pQueueTypeInfo: *VkOutOfBandQueueTypeInfoNV) -> void #c_call;
-vkSetLatencySleepModeNV :: (device: VkDevice, swapchain: VkSwapchainKHR, pSleepModeInfo: *VkLatencySleepModeInfoNV) -> VkResult #c_call #foreign vulkan;
-vkLatencySleepNV :: (device: VkDevice, swapchain: VkSwapchainKHR, pSleepInfo: *VkLatencySleepInfoNV) -> VkResult #c_call #foreign vulkan;
-vkSetLatencyMarkerNV :: (device: VkDevice, swapchain: VkSwapchainKHR, pLatencyMarkerInfo: *VkSetLatencyMarkerInfoNV) -> void #c_call #foreign vulkan;
-vkGetLatencyTimingsNV :: (device: VkDevice, swapchain: VkSwapchainKHR, pLatencyMarkerInfo: *VkGetLatencyMarkerInfoNV) -> void #c_call #foreign vulkan;
-vkQueueNotifyOutOfBandNV :: (queue: VkQueue, pQueueTypeInfo: *VkOutOfBandQueueTypeInfoNV) -> void #c_call #foreign vulkan;
 VkDataGraphPipelineSessionARM_T :: struct {} // Native incomplete type; pointers only.
 VkDataGraphPipelineSessionARM :: *VkDataGraphPipelineSessionARM_T;
 
@@ -28606,17 +27903,6 @@ PFN_vkGetDataGraphPipelineAvailablePropertiesARM :: #type (device: VkDevice, pPi
 PFN_vkGetDataGraphPipelinePropertiesARM :: #type (device: VkDevice, pPipelineInfo: *VkDataGraphPipelineInfoARM, propertiesCount: u32, pProperties: *VkDataGraphPipelinePropertyQueryResultARM) -> VkResult #c_call;
 PFN_vkGetPhysicalDeviceQueueFamilyDataGraphPropertiesARM :: #type (physicalDevice: VkPhysicalDevice, queueFamilyIndex: u32, pQueueFamilyDataGraphPropertyCount: *u32, pQueueFamilyDataGraphProperties: *VkQueueFamilyDataGraphPropertiesARM) -> VkResult #c_call;
 PFN_vkGetPhysicalDeviceQueueFamilyDataGraphProcessingEnginePropertiesARM :: #type (physicalDevice: VkPhysicalDevice, pQueueFamilyDataGraphProcessingEngineInfo: *VkPhysicalDeviceQueueFamilyDataGraphProcessingEngineInfoARM, pQueueFamilyDataGraphProcessingEngineProperties: *VkQueueFamilyDataGraphProcessingEnginePropertiesARM) -> void #c_call;
-vkCreateDataGraphPipelinesARM :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pipelineCache: VkPipelineCache, createInfoCount: u32, pCreateInfos: *VkDataGraphPipelineCreateInfoARM, pAllocator: *VkAllocationCallbacks, pPipelines: *VkPipeline) -> VkResult #c_call #foreign vulkan;
-vkCreateDataGraphPipelineSessionARM :: (device: VkDevice, pCreateInfo: *VkDataGraphPipelineSessionCreateInfoARM, pAllocator: *VkAllocationCallbacks, pSession: *VkDataGraphPipelineSessionARM) -> VkResult #c_call #foreign vulkan;
-vkGetDataGraphPipelineSessionBindPointRequirementsARM :: (device: VkDevice, pInfo: *VkDataGraphPipelineSessionBindPointRequirementsInfoARM, pBindPointRequirementCount: *u32, pBindPointRequirements: *VkDataGraphPipelineSessionBindPointRequirementARM) -> VkResult #c_call #foreign vulkan;
-vkGetDataGraphPipelineSessionMemoryRequirementsARM :: (device: VkDevice, pInfo: *VkDataGraphPipelineSessionMemoryRequirementsInfoARM, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkBindDataGraphPipelineSessionMemoryARM :: (device: VkDevice, bindInfoCount: u32, pBindInfos: *VkBindDataGraphPipelineSessionMemoryInfoARM) -> VkResult #c_call #foreign vulkan;
-vkDestroyDataGraphPipelineSessionARM :: (device: VkDevice, session: VkDataGraphPipelineSessionARM, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCmdDispatchDataGraphARM :: (commandBuffer: VkCommandBuffer, session: VkDataGraphPipelineSessionARM, pInfo: *VkDataGraphPipelineDispatchInfoARM) -> void #c_call #foreign vulkan;
-vkGetDataGraphPipelineAvailablePropertiesARM :: (device: VkDevice, pPipelineInfo: *VkDataGraphPipelineInfoARM, pPropertiesCount: *u32, pProperties: *VkDataGraphPipelinePropertyARM) -> VkResult #c_call #foreign vulkan;
-vkGetDataGraphPipelinePropertiesARM :: (device: VkDevice, pPipelineInfo: *VkDataGraphPipelineInfoARM, propertiesCount: u32, pProperties: *VkDataGraphPipelinePropertyQueryResultARM) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceQueueFamilyDataGraphPropertiesARM :: (physicalDevice: VkPhysicalDevice, queueFamilyIndex: u32, pQueueFamilyDataGraphPropertyCount: *u32, pQueueFamilyDataGraphProperties: *VkQueueFamilyDataGraphPropertiesARM) -> VkResult #c_call #foreign vulkan;
-vkGetPhysicalDeviceQueueFamilyDataGraphProcessingEnginePropertiesARM :: (physicalDevice: VkPhysicalDevice, pQueueFamilyDataGraphProcessingEngineInfo: *VkPhysicalDeviceQueueFamilyDataGraphProcessingEngineInfoARM, pQueueFamilyDataGraphProcessingEngineProperties: *VkQueueFamilyDataGraphProcessingEnginePropertiesARM) -> void #c_call #foreign vulkan;
 
 VkDataGraphTOSALevelARM :: enum u32 {
     TOSA_LEVEL_NONE_ARM :: cast(u32) (0);
@@ -28658,7 +27944,6 @@ VkQueueFamilyDataGraphTOSAPropertiesARM :: struct {
 }
 
 PFN_vkGetPhysicalDeviceQueueFamilyDataGraphEngineOperationPropertiesARM :: #type (physicalDevice: VkPhysicalDevice, queueFamilyIndex: u32, pQueueFamilyDataGraphProperties: *VkQueueFamilyDataGraphPropertiesARM, pProperties: *VkBaseOutStructure) -> VkResult #c_call;
-vkGetPhysicalDeviceQueueFamilyDataGraphEngineOperationPropertiesARM :: (physicalDevice: VkPhysicalDevice, queueFamilyIndex: u32, pQueueFamilyDataGraphProperties: *VkQueueFamilyDataGraphPropertiesARM, pProperties: *VkBaseOutStructure) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceMultiviewPerViewRenderAreasFeaturesQCOM :: struct {
     sType: VkStructureType #align 8;
@@ -28765,7 +28050,6 @@ VkPhysicalDeviceAttachmentFeedbackLoopDynamicStateFeaturesEXT :: struct {
 }
 
 PFN_vkCmdSetAttachmentFeedbackLoopEnableEXT :: #type (commandBuffer: VkCommandBuffer, aspectMask: VkImageAspectFlags) -> void #c_call;
-vkCmdSetAttachmentFeedbackLoopEnableEXT :: (commandBuffer: VkCommandBuffer, aspectMask: VkImageAspectFlags) -> void #c_call #foreign vulkan;
 
 VkLayeredDriverUnderlyingApiMSFT :: enum u32 {
     NONE_MSFT :: cast(u32) (0);
@@ -28821,7 +28105,6 @@ VkTileMemorySizeInfoQCOM :: struct {
 }
 
 PFN_vkCmdBindTileMemoryQCOM :: #type (commandBuffer: VkCommandBuffer, pTileMemoryBindInfo: *VkTileMemoryBindInfoQCOM) -> void #c_call;
-vkCmdBindTileMemoryQCOM :: (commandBuffer: VkCommandBuffer, pTileMemoryBindInfo: *VkTileMemoryBindInfoQCOM) -> void #c_call #foreign vulkan;
 
 VkDecompressMemoryRegionEXT :: struct {
     srcAddress: VkDeviceAddress #align 8;
@@ -28840,8 +28123,6 @@ VkDecompressMemoryInfoEXT :: struct {
 
 PFN_vkCmdDecompressMemoryEXT :: #type (commandBuffer: VkCommandBuffer, pDecompressMemoryInfoEXT: *VkDecompressMemoryInfoEXT) -> void #c_call;
 PFN_vkCmdDecompressMemoryIndirectCountEXT :: #type (commandBuffer: VkCommandBuffer, decompressionMethod: VkMemoryDecompressionMethodFlagsEXT, indirectCommandsAddress: VkDeviceAddress, indirectCommandsCountAddress: VkDeviceAddress, maxDecompressionCount: u32, stride: u32) -> void #c_call;
-vkCmdDecompressMemoryEXT :: (commandBuffer: VkCommandBuffer, pDecompressMemoryInfoEXT: *VkDecompressMemoryInfoEXT) -> void #c_call #foreign vulkan;
-vkCmdDecompressMemoryIndirectCountEXT :: (commandBuffer: VkCommandBuffer, decompressionMethod: VkMemoryDecompressionMethodFlagsEXT, indirectCommandsAddress: VkDeviceAddress, indirectCommandsCountAddress: VkDeviceAddress, maxDecompressionCount: u32, stride: u32) -> void #c_call #foreign vulkan;
 
 VkDisplaySurfaceStereoTypeNV :: enum u32 {
     NONE_NV :: cast(u32) (0);
@@ -28905,9 +28186,6 @@ VkPhysicalDeviceExternalComputeQueuePropertiesNV :: struct {
 PFN_vkCreateExternalComputeQueueNV :: #type (device: VkDevice, pCreateInfo: *VkExternalComputeQueueCreateInfoNV, pAllocator: *VkAllocationCallbacks, pExternalQueue: *VkExternalComputeQueueNV) -> VkResult #c_call;
 PFN_vkDestroyExternalComputeQueueNV :: #type (device: VkDevice, externalQueue: VkExternalComputeQueueNV, pAllocator: *VkAllocationCallbacks) -> void #c_call;
 PFN_vkGetExternalComputeQueueDataNV :: #type (externalQueue: VkExternalComputeQueueNV, params: *VkExternalComputeQueueDataParamsNV, pData: *void) -> void #c_call;
-vkCreateExternalComputeQueueNV :: (device: VkDevice, pCreateInfo: *VkExternalComputeQueueCreateInfoNV, pAllocator: *VkAllocationCallbacks, pExternalQueue: *VkExternalComputeQueueNV) -> VkResult #c_call #foreign vulkan;
-vkDestroyExternalComputeQueueNV :: (device: VkDevice, externalQueue: VkExternalComputeQueueNV, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkGetExternalComputeQueueDataNV :: (externalQueue: VkExternalComputeQueueNV, params: *VkExternalComputeQueueDataParamsNV, pData: *void) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceCommandBufferInheritanceFeaturesNV :: struct {
     sType: VkStructureType #align 8;
@@ -29370,8 +28648,6 @@ VkRayTracingPipelineClusterAccelerationStructureCreateInfoNV :: struct {
 
 PFN_vkGetClusterAccelerationStructureBuildSizesNV :: #type (device: VkDevice, pInfo: *VkClusterAccelerationStructureInputInfoNV, pSizeInfo: *VkAccelerationStructureBuildSizesInfoKHR) -> void #c_call;
 PFN_vkCmdBuildClusterAccelerationStructureIndirectNV :: #type (commandBuffer: VkCommandBuffer, pCommandInfos: *VkClusterAccelerationStructureCommandsInfoNV) -> void #c_call;
-vkGetClusterAccelerationStructureBuildSizesNV :: (device: VkDevice, pInfo: *VkClusterAccelerationStructureInputInfoNV, pSizeInfo: *VkAccelerationStructureBuildSizesInfoKHR) -> void #c_call #foreign vulkan;
-vkCmdBuildClusterAccelerationStructureIndirectNV :: (commandBuffer: VkCommandBuffer, pCommandInfos: *VkClusterAccelerationStructureCommandsInfoNV) -> void #c_call #foreign vulkan;
 
 VkPartitionedAccelerationStructureOpTypeNV :: enum u32 {
     WRITE_INSTANCE_NV :: cast(u32) (0);
@@ -29478,8 +28754,6 @@ VkBuildPartitionedAccelerationStructureInfoNV :: struct {
 
 PFN_vkGetPartitionedAccelerationStructuresBuildSizesNV :: #type (device: VkDevice, pInfo: *VkPartitionedAccelerationStructureInstancesInputNV, pSizeInfo: *VkAccelerationStructureBuildSizesInfoKHR) -> void #c_call;
 PFN_vkCmdBuildPartitionedAccelerationStructuresNV :: #type (commandBuffer: VkCommandBuffer, pBuildInfo: *VkBuildPartitionedAccelerationStructureInfoNV) -> void #c_call;
-vkGetPartitionedAccelerationStructuresBuildSizesNV :: (device: VkDevice, pInfo: *VkPartitionedAccelerationStructureInstancesInputNV, pSizeInfo: *VkAccelerationStructureBuildSizesInfoKHR) -> void #c_call #foreign vulkan;
-vkCmdBuildPartitionedAccelerationStructuresNV :: (commandBuffer: VkCommandBuffer, pBuildInfo: *VkBuildPartitionedAccelerationStructureInfoNV) -> void #c_call #foreign vulkan;
 VkIndirectExecutionSetEXT_T :: struct {} // Native incomplete type; pointers only.
 VkIndirectExecutionSetEXT :: *VkIndirectExecutionSetEXT_T;
 VkIndirectCommandsLayoutEXT_T :: struct {} // Native incomplete type; pointers only.
@@ -29737,15 +29011,6 @@ PFN_vkCreateIndirectExecutionSetEXT :: #type (device: VkDevice, pCreateInfo: *Vk
 PFN_vkDestroyIndirectExecutionSetEXT :: #type (device: VkDevice, indirectExecutionSet: VkIndirectExecutionSetEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call;
 PFN_vkUpdateIndirectExecutionSetPipelineEXT :: #type (device: VkDevice, indirectExecutionSet: VkIndirectExecutionSetEXT, executionSetWriteCount: u32, pExecutionSetWrites: *VkWriteIndirectExecutionSetPipelineEXT) -> void #c_call;
 PFN_vkUpdateIndirectExecutionSetShaderEXT :: #type (device: VkDevice, indirectExecutionSet: VkIndirectExecutionSetEXT, executionSetWriteCount: u32, pExecutionSetWrites: *VkWriteIndirectExecutionSetShaderEXT) -> void #c_call;
-vkGetGeneratedCommandsMemoryRequirementsEXT :: (device: VkDevice, pInfo: *VkGeneratedCommandsMemoryRequirementsInfoEXT, pMemoryRequirements: *VkMemoryRequirements2) -> void #c_call #foreign vulkan;
-vkCmdPreprocessGeneratedCommandsEXT :: (commandBuffer: VkCommandBuffer, pGeneratedCommandsInfo: *VkGeneratedCommandsInfoEXT, stateCommandBuffer: VkCommandBuffer) -> void #c_call #foreign vulkan;
-vkCmdExecuteGeneratedCommandsEXT :: (commandBuffer: VkCommandBuffer, isPreprocessed: VkBool32, pGeneratedCommandsInfo: *VkGeneratedCommandsInfoEXT) -> void #c_call #foreign vulkan;
-vkCreateIndirectCommandsLayoutEXT :: (device: VkDevice, pCreateInfo: *VkIndirectCommandsLayoutCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pIndirectCommandsLayout: *VkIndirectCommandsLayoutEXT) -> VkResult #c_call #foreign vulkan;
-vkDestroyIndirectCommandsLayoutEXT :: (device: VkDevice, indirectCommandsLayout: VkIndirectCommandsLayoutEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCreateIndirectExecutionSetEXT :: (device: VkDevice, pCreateInfo: *VkIndirectExecutionSetCreateInfoEXT, pAllocator: *VkAllocationCallbacks, pIndirectExecutionSet: *VkIndirectExecutionSetEXT) -> VkResult #c_call #foreign vulkan;
-vkDestroyIndirectExecutionSetEXT :: (device: VkDevice, indirectExecutionSet: VkIndirectExecutionSetEXT, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkUpdateIndirectExecutionSetPipelineEXT :: (device: VkDevice, indirectExecutionSet: VkIndirectExecutionSetEXT, executionSetWriteCount: u32, pExecutionSetWrites: *VkWriteIndirectExecutionSetPipelineEXT) -> void #c_call #foreign vulkan;
-vkUpdateIndirectExecutionSetShaderEXT :: (device: VkDevice, indirectExecutionSet: VkIndirectExecutionSetEXT, executionSetWriteCount: u32, pExecutionSetWrites: *VkWriteIndirectExecutionSetShaderEXT) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceImageAlignmentControlFeaturesMESA :: struct {
     sType: VkStructureType #align 8;
@@ -29861,7 +29126,6 @@ VkPhysicalDeviceCooperativeMatrix2PropertiesNV :: struct {
 }
 
 PFN_vkGetPhysicalDeviceCooperativeMatrixFlexibleDimensionsPropertiesNV :: #type (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkCooperativeMatrixFlexibleDimensionsPropertiesNV) -> VkResult #c_call;
-vkGetPhysicalDeviceCooperativeMatrixFlexibleDimensionsPropertiesNV :: (physicalDevice: VkPhysicalDevice, pPropertyCount: *u32, pProperties: *VkCooperativeMatrixFlexibleDimensionsPropertiesNV) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDevicePipelineOpacityMicromapFeaturesARM :: struct {
     sType: VkStructureType #align 8;
@@ -29911,7 +29175,6 @@ VkRenderPassPerformanceCountersByRegionBeginInfoARM :: struct {
 }
 
 PFN_vkEnumeratePhysicalDeviceQueueFamilyPerformanceCountersByRegionARM :: #type (physicalDevice: VkPhysicalDevice, queueFamilyIndex: u32, pCounterCount: *u32, pCounters: *VkPerformanceCounterARM, pCounterDescriptions: *VkPerformanceCounterDescriptionARM) -> VkResult #c_call;
-vkEnumeratePhysicalDeviceQueueFamilyPerformanceCountersByRegionARM :: (physicalDevice: VkPhysicalDevice, queueFamilyIndex: u32, pCounterCount: *u32, pCounters: *VkPerformanceCounterARM, pCounterDescriptions: *VkPerformanceCounterDescriptionARM) -> VkResult #c_call #foreign vulkan;
 VkShaderInstrumentationARM_T :: struct {} // Native incomplete type; pointers only.
 VkShaderInstrumentationARM :: *VkShaderInstrumentationARM_T;
 VkShaderInstrumentationValuesFlagsARM :: VkFlags;
@@ -29955,13 +29218,6 @@ PFN_vkCmdBeginShaderInstrumentationARM :: #type (commandBuffer: VkCommandBuffer,
 PFN_vkCmdEndShaderInstrumentationARM :: #type (commandBuffer: VkCommandBuffer) -> void #c_call;
 PFN_vkGetShaderInstrumentationValuesARM :: #type (device: VkDevice, instrumentation: VkShaderInstrumentationARM, pMetricBlockCount: *u32, pMetricValues: *void, flags: VkShaderInstrumentationValuesFlagsARM) -> VkResult #c_call;
 PFN_vkClearShaderInstrumentationMetricsARM :: #type (device: VkDevice, instrumentation: VkShaderInstrumentationARM) -> void #c_call;
-vkEnumeratePhysicalDeviceShaderInstrumentationMetricsARM :: (physicalDevice: VkPhysicalDevice, pDescriptionCount: *u32, pDescriptions: *VkShaderInstrumentationMetricDescriptionARM) -> VkResult #c_call #foreign vulkan;
-vkCreateShaderInstrumentationARM :: (device: VkDevice, pCreateInfo: *VkShaderInstrumentationCreateInfoARM, pAllocator: *VkAllocationCallbacks, pInstrumentation: *VkShaderInstrumentationARM) -> VkResult #c_call #foreign vulkan;
-vkDestroyShaderInstrumentationARM :: (device: VkDevice, instrumentation: VkShaderInstrumentationARM, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCmdBeginShaderInstrumentationARM :: (commandBuffer: VkCommandBuffer, instrumentation: VkShaderInstrumentationARM) -> void #c_call #foreign vulkan;
-vkCmdEndShaderInstrumentationARM :: (commandBuffer: VkCommandBuffer) -> void #c_call #foreign vulkan;
-vkGetShaderInstrumentationValuesARM :: (device: VkDevice, instrumentation: VkShaderInstrumentationARM, pMetricBlockCount: *u32, pMetricValues: *void, flags: VkShaderInstrumentationValuesFlagsARM) -> VkResult #c_call #foreign vulkan;
-vkClearShaderInstrumentationMetricsARM :: (device: VkDevice, instrumentation: VkShaderInstrumentationARM) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceVertexAttributeRobustnessFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -30020,7 +29276,6 @@ VkSwapchainFlagsSurfaceCapabilitiesEXT :: struct {
 
 VkRenderingEndInfoEXT :: VkRenderingEndInfoKHR;
 PFN_vkCmdEndRendering2EXT :: #type (commandBuffer: VkCommandBuffer, pRenderingEndInfo: *VkRenderingEndInfoKHR) -> void #c_call;
-vkCmdEndRendering2EXT :: (commandBuffer: VkCommandBuffer, pRenderingEndInfo: *VkRenderingEndInfoKHR) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceZeroInitializeDeviceMemoryFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -30056,7 +29311,6 @@ VkCustomResolveCreateInfoEXT :: struct {
 }
 
 PFN_vkCmdBeginCustomResolveEXT :: #type (commandBuffer: VkCommandBuffer, pBeginCustomResolveInfo: *VkBeginCustomResolveInfoEXT) -> void #c_call;
-vkCmdBeginCustomResolveEXT :: (commandBuffer: VkCommandBuffer, pBeginCustomResolveInfo: *VkBeginCustomResolveInfoEXT) -> void #c_call #foreign vulkan;
 
 VkDataGraphModelCacheTypeQCOM :: enum u32 {
     GENERIC_BINARY_QCOM :: cast(u32) (0);
@@ -30259,7 +29513,6 @@ VkDataGraphPipelineSingleNodeCreateInfoARM :: struct {
 }
 
 PFN_vkGetPhysicalDeviceQueueFamilyDataGraphOpticalFlowImageFormatsARM :: #type (physicalDevice: VkPhysicalDevice, queueFamilyIndex: u32, pQueueFamilyDataGraphProperties: *VkQueueFamilyDataGraphPropertiesARM, pOpticalFlowImageFormatInfo: *VkDataGraphOpticalFlowImageFormatInfoARM, pFormatCount: *u32, pImageFormatProperties: *VkDataGraphOpticalFlowImageFormatPropertiesARM) -> VkResult #c_call;
-vkGetPhysicalDeviceQueueFamilyDataGraphOpticalFlowImageFormatsARM :: (physicalDevice: VkPhysicalDevice, queueFamilyIndex: u32, pQueueFamilyDataGraphProperties: *VkQueueFamilyDataGraphPropertiesARM, pOpticalFlowImageFormatInfo: *VkDataGraphOpticalFlowImageFormatInfoARM, pFormatCount: *u32, pImageFormatProperties: *VkDataGraphOpticalFlowImageFormatPropertiesARM) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceShaderLongVectorFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -30299,7 +29552,6 @@ VkPhysicalDeviceComputeOccupancyPriorityFeaturesNV :: struct {
 }
 
 PFN_vkCmdSetComputeOccupancyPriorityNV :: #type (commandBuffer: VkCommandBuffer, pParameters: *VkComputeOccupancyPriorityParametersNV) -> void #c_call;
-vkCmdSetComputeOccupancyPriorityNV :: (commandBuffer: VkCommandBuffer, pParameters: *VkComputeOccupancyPriorityParametersNV) -> void #c_call #foreign vulkan;
 
 VkCooperativeMatrixFlagBitsEXT :: enum u32 {
     SATURATING_ACCUMULATION_BIT_EXT :: cast(u32) (1);
@@ -30342,7 +29594,6 @@ VkPhysicalDeviceCooperativeMatrixMaintenance1FeaturesEXT :: struct {
 }
 
 PFN_vkGetPhysicalDeviceCooperativeMatrixProperties2EXT :: #type (physicalDevice: VkPhysicalDevice, pCooperativeMatrixInfo: *VkPhysicalDeviceCooperativeMatrixInfo2EXT, pPropertyCount: *u32, pProperties: *VkCooperativeMatrixProperties2EXT) -> VkResult #c_call;
-vkGetPhysicalDeviceCooperativeMatrixProperties2EXT :: (physicalDevice: VkPhysicalDevice, pCooperativeMatrixInfo: *VkPhysicalDeviceCooperativeMatrixInfo2EXT, pPropertyCount: *u32, pProperties: *VkCooperativeMatrixProperties2EXT) -> VkResult #c_call #foreign vulkan;
 
 VkPhysicalDeviceShaderSubgroupPartitionedFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -30427,7 +29678,6 @@ VkPhysicalDevicePrimitiveRestartIndexFeaturesEXT :: struct {
 }
 
 PFN_vkCmdSetPrimitiveRestartIndexEXT :: #type (commandBuffer: VkCommandBuffer, primitiveRestartIndex: u32) -> void #c_call;
-vkCmdSetPrimitiveRestartIndexEXT :: (commandBuffer: VkCommandBuffer, primitiveRestartIndex: u32) -> void #c_call #foreign vulkan;
 
 VkImageTilingControlEXT :: enum u32 {
     DEFAULT_EXT :: cast(u32) (0);
@@ -30654,22 +29904,6 @@ PFN_vkGetAccelerationStructureDeviceAddressKHR :: #type (device: VkDevice, pInfo
 PFN_vkCmdWriteAccelerationStructuresPropertiesKHR :: #type (commandBuffer: VkCommandBuffer, accelerationStructureCount: u32, pAccelerationStructures: *VkAccelerationStructureKHR, queryType: VkQueryType, queryPool: VkQueryPool, firstQuery: u32) -> void #c_call;
 PFN_vkGetDeviceAccelerationStructureCompatibilityKHR :: #type (device: VkDevice, pVersionInfo: *VkAccelerationStructureVersionInfoKHR, pCompatibility: *VkAccelerationStructureCompatibilityKHR) -> void #c_call;
 PFN_vkGetAccelerationStructureBuildSizesKHR :: #type (device: VkDevice, buildType: VkAccelerationStructureBuildTypeKHR, pBuildInfo: *VkAccelerationStructureBuildGeometryInfoKHR, pMaxPrimitiveCounts: *u32, pSizeInfo: *VkAccelerationStructureBuildSizesInfoKHR) -> void #c_call;
-vkCreateAccelerationStructureKHR :: (device: VkDevice, pCreateInfo: *VkAccelerationStructureCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pAccelerationStructure: *VkAccelerationStructureKHR) -> VkResult #c_call #foreign vulkan;
-vkDestroyAccelerationStructureKHR :: (device: VkDevice, accelerationStructure: VkAccelerationStructureKHR, pAllocator: *VkAllocationCallbacks) -> void #c_call #foreign vulkan;
-vkCmdBuildAccelerationStructuresKHR :: (commandBuffer: VkCommandBuffer, infoCount: u32, pInfos: *VkAccelerationStructureBuildGeometryInfoKHR, ppBuildRangeInfos: **VkAccelerationStructureBuildRangeInfoKHR) -> void #c_call #foreign vulkan;
-vkCmdBuildAccelerationStructuresIndirectKHR :: (commandBuffer: VkCommandBuffer, infoCount: u32, pInfos: *VkAccelerationStructureBuildGeometryInfoKHR, pIndirectDeviceAddresses: *VkDeviceAddress, pIndirectStrides: *u32, ppMaxPrimitiveCounts: **u32) -> void #c_call #foreign vulkan;
-vkBuildAccelerationStructuresKHR :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, infoCount: u32, pInfos: *VkAccelerationStructureBuildGeometryInfoKHR, ppBuildRangeInfos: **VkAccelerationStructureBuildRangeInfoKHR) -> VkResult #c_call #foreign vulkan;
-vkCopyAccelerationStructureKHR :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pInfo: *VkCopyAccelerationStructureInfoKHR) -> VkResult #c_call #foreign vulkan;
-vkCopyAccelerationStructureToMemoryKHR :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pInfo: *VkCopyAccelerationStructureToMemoryInfoKHR) -> VkResult #c_call #foreign vulkan;
-vkCopyMemoryToAccelerationStructureKHR :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pInfo: *VkCopyMemoryToAccelerationStructureInfoKHR) -> VkResult #c_call #foreign vulkan;
-vkWriteAccelerationStructuresPropertiesKHR :: (device: VkDevice, accelerationStructureCount: u32, pAccelerationStructures: *VkAccelerationStructureKHR, queryType: VkQueryType, dataSize: u64, pData: *void, stride: u64) -> VkResult #c_call #foreign vulkan;
-vkCmdCopyAccelerationStructureKHR :: (commandBuffer: VkCommandBuffer, pInfo: *VkCopyAccelerationStructureInfoKHR) -> void #c_call #foreign vulkan;
-vkCmdCopyAccelerationStructureToMemoryKHR :: (commandBuffer: VkCommandBuffer, pInfo: *VkCopyAccelerationStructureToMemoryInfoKHR) -> void #c_call #foreign vulkan;
-vkCmdCopyMemoryToAccelerationStructureKHR :: (commandBuffer: VkCommandBuffer, pInfo: *VkCopyMemoryToAccelerationStructureInfoKHR) -> void #c_call #foreign vulkan;
-vkGetAccelerationStructureDeviceAddressKHR :: (device: VkDevice, pInfo: *VkAccelerationStructureDeviceAddressInfoKHR) -> VkDeviceAddress #c_call #foreign vulkan;
-vkCmdWriteAccelerationStructuresPropertiesKHR :: (commandBuffer: VkCommandBuffer, accelerationStructureCount: u32, pAccelerationStructures: *VkAccelerationStructureKHR, queryType: VkQueryType, queryPool: VkQueryPool, firstQuery: u32) -> void #c_call #foreign vulkan;
-vkGetDeviceAccelerationStructureCompatibilityKHR :: (device: VkDevice, pVersionInfo: *VkAccelerationStructureVersionInfoKHR, pCompatibility: *VkAccelerationStructureCompatibilityKHR) -> void #c_call #foreign vulkan;
-vkGetAccelerationStructureBuildSizesKHR :: (device: VkDevice, buildType: VkAccelerationStructureBuildTypeKHR, pBuildInfo: *VkAccelerationStructureBuildGeometryInfoKHR, pMaxPrimitiveCounts: *u32, pSizeInfo: *VkAccelerationStructureBuildSizesInfoKHR) -> void #c_call #foreign vulkan;
 
 VkShaderGroupShaderKHR :: enum u32 {
     GENERAL_KHR :: cast(u32) (0);
@@ -30754,12 +29988,6 @@ PFN_vkGetRayTracingCaptureReplayShaderGroupHandlesKHR :: #type (device: VkDevice
 PFN_vkCmdTraceRaysIndirectKHR :: #type (commandBuffer: VkCommandBuffer, pRaygenShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pMissShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pHitShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pCallableShaderBindingTable: *VkStridedDeviceAddressRegionKHR, indirectDeviceAddress: VkDeviceAddress) -> void #c_call;
 PFN_vkGetRayTracingShaderGroupStackSizeKHR :: #type (device: VkDevice, pipeline: VkPipeline, group: u32, groupShader: VkShaderGroupShaderKHR) -> VkDeviceSize #c_call;
 PFN_vkCmdSetRayTracingPipelineStackSizeKHR :: #type (commandBuffer: VkCommandBuffer, pipelineStackSize: u32) -> void #c_call;
-vkCmdTraceRaysKHR :: (commandBuffer: VkCommandBuffer, pRaygenShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pMissShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pHitShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pCallableShaderBindingTable: *VkStridedDeviceAddressRegionKHR, width: u32, height: u32, depth: u32) -> void #c_call #foreign vulkan;
-vkCreateRayTracingPipelinesKHR :: (device: VkDevice, deferredOperation: VkDeferredOperationKHR, pipelineCache: VkPipelineCache, createInfoCount: u32, pCreateInfos: *VkRayTracingPipelineCreateInfoKHR, pAllocator: *VkAllocationCallbacks, pPipelines: *VkPipeline) -> VkResult #c_call #foreign vulkan;
-vkGetRayTracingCaptureReplayShaderGroupHandlesKHR :: (device: VkDevice, pipeline: VkPipeline, firstGroup: u32, groupCount: u32, dataSize: u64, pData: *void) -> VkResult #c_call #foreign vulkan;
-vkCmdTraceRaysIndirectKHR :: (commandBuffer: VkCommandBuffer, pRaygenShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pMissShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pHitShaderBindingTable: *VkStridedDeviceAddressRegionKHR, pCallableShaderBindingTable: *VkStridedDeviceAddressRegionKHR, indirectDeviceAddress: VkDeviceAddress) -> void #c_call #foreign vulkan;
-vkGetRayTracingShaderGroupStackSizeKHR :: (device: VkDevice, pipeline: VkPipeline, group: u32, groupShader: VkShaderGroupShaderKHR) -> VkDeviceSize #c_call #foreign vulkan;
-vkCmdSetRayTracingPipelineStackSizeKHR :: (commandBuffer: VkCommandBuffer, pipelineStackSize: u32) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceRayQueryFeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -30819,9 +30047,6 @@ VkDrawMeshTasksIndirectCommandEXT :: struct {
 PFN_vkCmdDrawMeshTasksEXT :: #type (commandBuffer: VkCommandBuffer, groupCountX: u32, groupCountY: u32, groupCountZ: u32) -> void #c_call;
 PFN_vkCmdDrawMeshTasksIndirectEXT :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, drawCount: u32, stride: u32) -> void #c_call;
 PFN_vkCmdDrawMeshTasksIndirectCountEXT :: #type (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call;
-vkCmdDrawMeshTasksEXT :: (commandBuffer: VkCommandBuffer, groupCountX: u32, groupCountY: u32, groupCountZ: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawMeshTasksIndirectEXT :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, drawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
-vkCmdDrawMeshTasksIndirectCountEXT :: (commandBuffer: VkCommandBuffer, buffer: VkBuffer, offset: VkDeviceSize, countBuffer: VkBuffer, countBufferOffset: VkDeviceSize, maxDrawCount: u32, stride: u32) -> void #c_call #foreign vulkan;
 
 #scope_file
 #assert(size_of(VkExtent2D) == 8);
