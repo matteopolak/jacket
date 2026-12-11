@@ -200,6 +200,14 @@ Utf8 :: #import "Extensions/Utf8";
 
 #load "storage.jai";
 
+// Allocates byte storage whose caller must completely initialize before exposing it.
+allocate_bytes :: (count: s64) -> [] u8 {
+    if !count return .{};
+    data := cast(*u8) alloc(count);
+    assert(data != null);
+    return .{ count, data };
+}
+
 // The first sizes of an encode live in the encoder's own frame; only a message tree
 // with more than 64 length-delimited messages makes the size cache touch the heap.
 Size_Seed :: struct {
