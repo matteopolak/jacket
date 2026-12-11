@@ -89,6 +89,7 @@ A construct TPDE cannot compile is reported with TPDE's own message after `TPDE 
 - TPDE turns LLVM IR into an object 10 to 12 times faster than LLVM's code generator, and 14 to 17 times faster with debug information on.
 - Building the LLVM module costs both writers the same, so it is now TPDE's largest stage: on `gen-300k`, 0.60 s of its 1.25 s codegen, against 0.30 s for TPDE itself and 0.21 s for creating and dropping modules. In parallel, building the modules takes 1.5 s of CPU against TPDE's 0.53 s.
 - Cranelift builds its own IR in 0.37 s of CPU on `gen-300k` and compiles it in 1.82 s.
+- [TPDE from jaic IR](tpde-direct.md) is a design for skipping the LLVM module: TPDE reading jaic's IR through an adaptor of its own.
 
 ## Changing the backend
 
