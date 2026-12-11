@@ -21,6 +21,7 @@ Hand-written policy in `ci_changes.py`:
 | Table | Meaning |
 | --- | --- |
 | `NARROW` | The macOS sanitizer leg runs on pushes only for codegen, driver, sweep, native tooling and shared checkout-policy inputs. |
+| `NARROW["tpde"]` | The `tpde` job (jaic built with TPDE, then the `tpde` native tests) runs for `crates/tpde-sys`, `jaic-llvm`, `jaic-native`, `jaic-backend`, `jaic-cli` and the TPDE vendoring script, not for every crate the compiler depends on. Linux arm64 joins in the full tier (`tpde_matrix`). |
 | `MANUAL_ONLY` | Focused acceptance jobs such as `images-ui-intel` run only when explicitly named in a manual `jobs=` request. |
 | `OWN_PATHS_ONLY` | `sdl3` does not run for a workflow edit. |
 | `PROSE`, `READ_BY_TESTS` | Docs-only changes skip the code jobs, except docs a test reads. Checkout policies are code inputs even under `docs/`. |
