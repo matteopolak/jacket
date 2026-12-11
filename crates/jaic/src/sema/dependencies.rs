@@ -121,6 +121,28 @@ impl Compiler {
                         .interp
                         .resume_for_compiler(&self.out.program, continuation);
                 }
+                CompileCall::NeedsSpecialization {
+                    site,
+                    args,
+                    continuation,
+                } => {
+                    match self.specialize(site, args) {
+                        Ok(ty) => self.ct.interp.answer_specialization(ty),
+                        Err(error) => {
+                            self.ct
+                                .interp
+                                .cancel_compiler_call(&self.out.program, continuation);
+                            *deferred = Some(error);
+
+                            return Err(crate::interp::Trap::new("#dynamic_specialize failed"));
+                        }
+                    }
+
+                    call = self
+                        .ct
+                        .interp
+                        .resume_for_compiler(&self.out.program, continuation);
+                }
             }
         }
     }

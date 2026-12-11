@@ -115,12 +115,18 @@ impl Convert<'_, '_> {
                 ExprKind::Exists(Box::new(self.child(at, ty, "query_expression")?), None)
             }
             "DIRECTIVE_BAKE" => {
-                let constants = self.enum_is(at, ty, "bake_type", "CONSTANTS_BAKE")?;
-
-                self.word(if constants {
-                    "#bake_constants"
+                let kind = if self.enum_is(at, ty, "bake_type", "CONSTANTS_BAKE")? {
+                    ast::BakeKind::Constants
+                } else if self.enum_is(at, ty, "bake_type", "DYNAMIC_SPECIALIZE")? {
+                    ast::BakeKind::DynamicSpecialize
                 } else {
-                    "#bake_arguments"
+                    ast::BakeKind::Arguments
+                };
+
+                self.word(match kind {
+                    ast::BakeKind::Constants => "#bake_constants",
+                    ast::BakeKind::Arguments => "#bake_arguments",
+                    ast::BakeKind::DynamicSpecialize => "#dynamic_specialize",
                 });
                 let call = self.child(at, ty, "procedure_call")?;
                 let ExprKind::Call {
@@ -135,7 +141,7 @@ impl Convert<'_, '_> {
                 ExprKind::Bake {
                     callee,
                     args,
-                    constants,
+                    kind,
                 }
             }
             "DIRECTIVE_INSERT" => {

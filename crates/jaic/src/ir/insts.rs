@@ -134,6 +134,9 @@ pub enum Intrinsic {
     Bswap,
     /// 1 when executing at compile time (`#compile_time`).
     IsCompileTime,
+    /// `(args) -> Type`: `#dynamic_specialize` site `.0` (`Compiler::check_dynamic_specialize`),
+    /// its arguments stored at `args`. Only compile-time code runs it.
+    DynamicSpecialize(u32),
     /// `(a, b, width_bytes) -> bool`: 1 when the signed (`S`) or unsigned (`U`) operation does not
     /// fit in `width_bytes` bytes. Used by arithmetic overflow checks.
     SAddOverflow,

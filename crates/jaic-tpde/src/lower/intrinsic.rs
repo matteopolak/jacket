@@ -149,6 +149,11 @@ impl Fx<'_, '_> {
                 flow = Flow::Stop;
                 vec![]
             }
+            // `#dynamic_specialize` runs only at compile time.
+            Intrinsic::DynamicSpecialize(_) => {
+                flow = Flow::Stop;
+                vec![]
+            }
             Intrinsic::CheckFailed => {
                 let reason = self.constant(args[0], "check reason")?;
                 let (a, b) = (self.get_i64(args[1])?, self.get_i64(args[2])?);

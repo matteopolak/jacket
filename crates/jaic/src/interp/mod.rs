@@ -255,6 +255,10 @@ pub struct Interp {
     pub missing_func: Option<FuncId>,
     defer_missing_bodies: bool,
     callable_request: Option<(FuncId, bool)>,
+    /// The `#dynamic_specialize` site and argument address compile-time code waits at, and then
+    /// the `Type` the compiler answered with, for the instruction to return when it runs again.
+    specialize_request: Option<(u32, u64)>,
+    specialized: Option<u64>,
     inspected_callables: crate::fxhash::HashSet<FuncId>,
     ready_callables: crate::fxhash::HashSet<FuncId>,
     /// Those typed exports (root record, node records), by code index, in the order the
@@ -503,6 +507,8 @@ impl Interp {
             missing_func: None,
             defer_missing_bodies: false,
             callable_request: None,
+            specialize_request: None,
+            specialized: None,
             inspected_callables: crate::fxhash::HashSet::default(),
             ready_callables: crate::fxhash::HashSet::default(),
             code_exports: HashMap::default(),

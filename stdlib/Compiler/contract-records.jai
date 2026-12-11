@@ -1285,7 +1285,8 @@ Code_Directive_Exists :: struct {
     sync_expression: *Code_Node;
 }
 
-// A `#bake_arguments` or `#bake_constants` applied to `procedure_call`. `bake_type` says which.
+// A `#bake_arguments`, `#bake_constants` or `#dynamic_specialize` applied to `procedure_call`.
+// `bake_type` says which.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:283], [@gufnz/jaimodules-ast_utils, module.jai:88], [@acoto87/jai-modules, meta/module.jai:153]
 Code_Directive_Bake :: struct {
     using #as base: Code_Node;
@@ -1297,6 +1298,8 @@ Code_Directive_Bake :: struct {
         CONSTANTS_BAKE :: 0;
         // `#bake_arguments`.
         PARAMETER_VALUE_BAKE :: 1;
+        // `#dynamic_specialize`.
+        DYNAMIC_SPECIALIZE :: 2;
     }
 }
 

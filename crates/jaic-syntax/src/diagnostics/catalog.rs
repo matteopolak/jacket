@@ -369,6 +369,8 @@ catalog! {
             "an `#asm` feature, instruction or operand size jaic does not support";
         CallBakeArguments = "call-bake-arguments", Error,
             "`#bake_arguments` given something it cannot bake";
+        CallDynamicSpecialize = "call-dynamic-specialize", Error,
+            "`#dynamic_specialize` needs a polymorphic struct";
         TypesOnlyCompared = "types-only-compared", Error,
             "types can only be compared with == and !=";
         ContextualTypeInference = "contextual-type-inference", Error,

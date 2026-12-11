@@ -131,6 +131,9 @@ pub enum TrapKind {
     Suspended,
     /// A declared compile-time callee needs its body compiled by its owning compiler.
     CompileDependency(FuncId),
+    /// Compile-time code reached a `#dynamic_specialize`: its owning compiler instantiates the
+    /// struct (`Interp::specialize_request`) and resumes it.
+    Specialize,
     /// Execution ran past its step budget (`Interp::step_budget`).
     BudgetExhausted,
     /// The host asked execution to stop (`Host::stop_requested`): the wall-clock limit of an
@@ -163,7 +166,7 @@ impl Trap {
     pub(super) fn suspends_frames(&self) -> bool {
         matches!(
             self.kind,
-            Some(TrapKind::Suspended | TrapKind::CompileDependency(_))
+            Some(TrapKind::Suspended | TrapKind::CompileDependency(_) | TrapKind::Specialize)
         )
     }
 

@@ -47,6 +47,8 @@ pub struct CompileTime {
     /// Expressions left to check until the check's time limit is asked again
     /// (`Compiler::check_expr`).
     pub(crate) expr_polls: u8,
+    /// The `#dynamic_specialize`s in lowered code, by the site number their instruction carries.
+    pub(crate) specializations: Vec<super::dynamic_specialize::Specialization>,
 }
 
 impl CompileTime {
@@ -67,6 +69,7 @@ impl CompileTime {
             frozen: Probed::default(),
             twin: Probed::default(),
             expr_polls: 0,
+            specializations: Vec::new(),
         }
     }
 }

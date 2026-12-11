@@ -53,7 +53,8 @@ impl<'ctx> Backend<'ctx, '_> {
             | Intrinsic::Trap
             | Intrinsic::CheckFailed
             | Intrinsic::BoundsCheck
-            | Intrinsic::CompilerWrite => self.intrinsic_traps(st, op, args, want),
+            | Intrinsic::CompilerWrite
+            | Intrinsic::DynamicSpecialize(_) => self.intrinsic_traps(st, op, args, want),
             Intrinsic::Sqrt
             | Intrinsic::Sin
             | Intrinsic::Cos
@@ -354,6 +355,13 @@ impl<'ctx> Backend<'ctx, '_> {
 
                 self.call_intrinsic("llvm.trap", &[], &[])?;
                 Ok(vec![])
+            }
+            // Only compile-time code reaches it; elsewhere it stops the program.
+            Intrinsic::DynamicSpecialize(_) => {
+                self.call_intrinsic("llvm.trap", &[], &[])?;
+                Ok(vec![
+                    self.ll(Ty::Ptr).into_pointer_type().const_null().into(),
+                ])
             }
             Intrinsic::CheckFailed => {
                 let reason = self.constant_operand(args[0], "check reason")?;

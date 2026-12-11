@@ -458,6 +458,7 @@ fn help_for(kind: TrapKind) -> Option<String> {
         | TrapKind::Stopped
         | TrapKind::Suspended
         | TrapKind::CompileDependency(_)
+        | TrapKind::Specialize
         | TrapKind::Exit(_)
         | TrapKind::ThreadExit(_) => return None,
     };

@@ -283,6 +283,18 @@ pub enum TypeModifier {
     Isa,
 }
 
+/// What a bake directive does with the call it is written on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum BakeKind {
+    /// `#bake_arguments`: a procedure with some arguments fixed.
+    Arguments,
+    /// `#bake_constants`: a polymorph with some constants fixed.
+    Constants,
+    /// `#dynamic_specialize`: a polymorphic struct instantiated, in compile-time code, with the
+    /// values its arguments have when it runs.
+    DynamicSpecialize,
+}
+
 #[derive(Clone, Debug)]
 /// What an expression is. Types are expressions too, so type syntax (`*T`, `[] T`, `struct {}`,
 /// procedure headers) is here as well.
@@ -395,11 +407,12 @@ pub enum ExprKind {
     ProcedureName(Option<Box<Expr>>),
     This,
     CompileTime,
-    /// `#bake_arguments f(a = 1)` / `#bake_constants`.
+    /// `#bake_arguments f(a = 1)`, `#bake_constants f(T = int)` or
+    /// `#dynamic_specialize P(n = count)`.
     Bake {
         callee: Box<Expr>,
         args: Vec<Arg>,
-        constants: bool,
+        kind: BakeKind,
     },
     /// `#procedure_of_call f(x)`
     ProcedureOfCall(Box<Expr>),

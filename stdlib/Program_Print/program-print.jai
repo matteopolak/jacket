@@ -743,6 +743,7 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             n := cast(*C.Code_Directive_Bake) node;
             if n.bake_type == .CONSTANTS_BAKE Basic.append(builder, "#bake_constants ");
             else if n.bake_type == .PARAMETER_VALUE_BAKE Basic.append(builder, "#bake_arguments ");
+            else if n.bake_type == .DYNAMIC_SPECIALIZE Basic.append(builder, "#dynamic_specialize ");
             else return false;
 
             return print_node(builder, n.procedure_call, true, bodies, next);

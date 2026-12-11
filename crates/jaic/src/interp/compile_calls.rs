@@ -18,6 +18,12 @@ pub(crate) enum CompileCall {
         optional: bool,
         continuation: CompileContinuation,
     },
+    /// `#dynamic_specialize` site `site` waits for the `Type` its arguments at `args` make.
+    NeedsSpecialization {
+        site: u32,
+        args: u64,
+        continuation: CompileContinuation,
+    },
 }
 
 impl Interp {
@@ -65,6 +71,32 @@ impl Interp {
         }
     }
 
+    /// `#dynamic_specialize` site `site` ran with its arguments at `args`: only the compiler
+    /// that owns this run can instantiate the struct, so the run waits for it like for a body.
+    pub(super) fn request_specialization(&mut self, site: u32, args: u64) -> Res<Rets> {
+        if !self.compile_time {
+            return self.trap("#dynamic_specialize runs only at compile time".to_string());
+        }
+
+        if !self.defer_missing_bodies || self.call_nesting != 1 || !self.compiler_threads_idle() {
+            return self.trap(
+                "cannot run #dynamic_specialize inside a native callback or managed thread"
+                    .to_string(),
+            );
+        }
+
+        self.specialize_request = Some((site, args));
+        self.trap_of(
+            TrapKind::Specialize,
+            "waiting for #dynamic_specialize".to_string(),
+        )
+    }
+
+    /// The `Type` the waiting `#dynamic_specialize` returns once the run is resumed.
+    pub(crate) fn answer_specialization(&mut self, ty: u64) {
+        self.specialized = Some(ty);
+    }
+
     pub(crate) fn invalidate_callable_inspections(&mut self) {
         self.inspected_callables.clear();
     }
@@ -83,30 +115,53 @@ impl Interp {
     }
 
     fn compiler_outcome(&mut self, result: Res<Vec<u64>>) -> CompileCall {
-        if let Err(trap) = &result
-            && let Some(TrapKind::CompileDependency(function)) = trap.kind
-        {
-            let frames = std::mem::take(&mut self.captured);
+        let kind = match &result {
+            Err(trap) => trap.kind,
+            Ok(_) => None,
+        };
 
-            debug_assert!(!frames.is_empty(), "compiler entry thunks have bodies");
-            let request = self.callable_request.take();
+        match kind {
+            Some(TrapKind::CompileDependency(function)) => {
+                let request = self.callable_request.take();
 
-            CompileCall::NeedsBody {
-                function,
-                callable: request.is_some_and(|(id, _)| id == function),
-                optional: request.is_some_and(|(_, optional)| optional),
-                continuation: CompileContinuation {
-                    frames,
-                    stack_top: self.sp,
-                    depth: self.depth,
-                    calls: self.calls.len(),
-                    loc: self.loc,
-                    trace_loc: self.trace_loc,
-                },
+                CompileCall::NeedsBody {
+                    function,
+                    callable: request.is_some_and(|(id, _)| id == function),
+                    optional: request.is_some_and(|(_, optional)| optional),
+                    continuation: self.compile_continuation(),
+                }
             }
-        } else {
-            self.callable_request = None;
-            CompileCall::Complete(result)
+            Some(TrapKind::Specialize) => {
+                let (site, args) = self
+                    .specialize_request
+                    .take()
+                    .expect("a specialization trap records its request");
+
+                CompileCall::NeedsSpecialization {
+                    site,
+                    args,
+                    continuation: self.compile_continuation(),
+                }
+            }
+            _ => {
+                self.callable_request = None;
+                CompileCall::Complete(result)
+            }
+        }
+    }
+
+    /// The frames a trap that waits for the compiler parked, and where the stack stood.
+    fn compile_continuation(&mut self) -> CompileContinuation {
+        let frames = std::mem::take(&mut self.captured);
+
+        debug_assert!(!frames.is_empty(), "compiler entry thunks have bodies");
+        CompileContinuation {
+            frames,
+            stack_top: self.sp,
+            depth: self.depth,
+            calls: self.calls.len(),
+            loc: self.loc,
+            trace_loc: self.trace_loc,
         }
     }
 

@@ -63,6 +63,7 @@ mod debug_info;
 mod decl_count_hints;
 mod decls;
 mod dependencies;
+mod dynamic_specialize;
 pub mod deprecated;
 mod diagnostics;
 mod driver;

@@ -373,6 +373,11 @@ impl Cx<'_, '_> {
                 let ty = clif_ty(want.first().copied().unwrap_or(Ty::I8))?;
                 vec![self.b.ins().iconst(ty, 0)]
             }
+            // Only compile-time code reaches it; elsewhere it stops the program.
+            Intrinsic::DynamicSpecialize(_) => {
+                self.trap_here();
+                vec![self.b.ins().iconst(types::I64, 0)]
+            }
             // Native fibers hold nothing but their stacks, which the program owns.
             Intrinsic::FiberFree => vec![],
             Intrinsic::FiberSwitch => {

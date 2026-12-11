@@ -639,7 +639,7 @@ impl Exporter<'_> {
             E::Bake {
                 callee,
                 args,
-                constants,
+                kind,
             } => {
                 let call = ast::Expr {
                     kind: E::Call {
@@ -653,9 +653,13 @@ impl Exporter<'_> {
                 let call = self.expr(&call);
                 let mut rec = self.node(RecordTag::CodeDirectiveBake, node::DIRECTIVE_BAKE, span);
 
-                // CONSTANTS_BAKE or PARAMETER_VALUE_BAKE.
-                rec.ptr("procedure_call", call)
-                    .int("bake_type", i64::from(!*constants));
+                let bake_type = match kind {
+                    ast::BakeKind::Constants => 0,         // CONSTANTS_BAKE
+                    ast::BakeKind::Arguments => 1,         // PARAMETER_VALUE_BAKE
+                    ast::BakeKind::DynamicSpecialize => 2, // DYNAMIC_SPECIALIZE
+                };
+
+                rec.ptr("procedure_call", call).int("bake_type", bake_type);
                 rec
             }
             E::Asm(block) => return Err(self.asm_syntax(block, span)),

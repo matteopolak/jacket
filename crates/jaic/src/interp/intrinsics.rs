@@ -168,6 +168,10 @@ impl Interp {
             I::Cttz => Rets::one((a[0].trailing_zeros()).min(a[1] as u32) as u64),
             I::Bswap => Rets::one(a[0].swap_bytes() >> (64 - a[1] as u32)),
             I::IsCompileTime => Rets::one(self.compile_time as u64),
+            I::DynamicSpecialize(site) => match self.specialized.take() {
+                Some(ty) => Rets::one(ty),
+                None => return self.request_specialization(site, a[0]),
+            },
             I::SAddOverflow | I::SSubOverflow | I::SMulOverflow => {
                 let bits = (a[2] as u32 * 8).min(64);
                 let wide = |v: u64| ((v as i128) << (128 - bits)) >> (128 - bits);

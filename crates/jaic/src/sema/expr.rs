@@ -1070,6 +1070,11 @@ impl Compiler {
             E::Bake {
                 callee,
                 args,
+                kind: ast::BakeKind::DynamicSpecialize,
+            } => self.check_dynamic_specialize(f, scope, callee, args, span),
+            E::Bake {
+                callee,
+                args,
                 ..
             } => self.check_bake(scope, callee, args, span),
             E::ProcedureOfCall(call) => self.check_procedure_of_call(f, scope, call),
