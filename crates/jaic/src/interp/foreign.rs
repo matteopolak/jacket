@@ -203,29 +203,26 @@ impl Interp {
                 continue;
             }
 
-            let mut failure = None;
-            let library =
-                self.libraries
-                    .entry(index)
-                    .or_insert_with(|| {
-                        match native::Library::open_checked(&info.name, info.system, &info.base_dir)
-                        {
-                            Ok(library) => Some(library),
-                            Err(error) => {
-                                failure = Some(error);
-                                None
-                            }
-                        }
-                    });
+            let library = self.libraries.entry(index).or_insert_with(|| {
+                native::Library::open_checked(&info.name, info.system, &info.base_dir).map(Some)
+            });
 
-            if library.is_none() {
-                return self.trap(format!(
-                    "required native library `{}` could not be loaded{}",
-                    info.name,
-                    failure
-                        .map(|reason| format!(": {reason}"))
-                        .unwrap_or_default()
-                ));
+            match library {
+                Ok(Some(_)) => {}
+                Ok(None) => {
+                    return self.trap(format!(
+                        "required native library `{}` could not be loaded",
+                        info.name
+                    ));
+                }
+                Err(reason) => {
+                    let message = format!(
+                        "required native library `{}` could not be loaded: {reason}",
+                        info.name
+                    );
+
+                    return self.trap(message);
+                }
             }
         }
 
@@ -290,61 +287,27 @@ impl Interp {
                         ));
                     }
 
-                    #[cfg(windows)]
-                    let mut failure = None;
-                    let library = self
-                        .libraries
-                        .entry(l)
-                        .or_insert_with(|| {
-                            #[cfg(windows)]
-                            {
-                                match native::Library::open_checked(
-                                    &lib_info.name,
-                                    lib_info.system,
-                                    &lib_info.base_dir,
-                                ) {
-                                    Ok(library) => Some(library),
-                                    Err(error) if native::Library::is_absent(&error) => None,
-                                    Err(error) => {
-                                        failure = Some(error);
-                                        None
-                                    }
-                                }
-                            }
-                            #[cfg(not(windows))]
-                            {
-                                native::Library::open(
-                                    &lib_info.name,
-                                    lib_info.system,
-                                    &lib_info.base_dir,
-                                )
-                            }
-                        })
-                        .clone();
-
-                    #[cfg(not(windows))]
-                    if library.is_none()
-                        && let Some(note) = native::missing_library(&lib_info.name)
-                    {
-                        return self.trap(format!(
-                            "native library `{}` could not be loaded: {note}",
-                            lib_info.name
-                        ));
-                    }
+                    let library = self.libraries.entry(l).or_insert_with(|| {
+                        native::Library::open_for_call(
+                            &lib_info.name,
+                            lib_info.system,
+                            &lib_info.base_dir,
+                        )
+                    });
 
                     // A library that does not exist leaves the symbol unavailable, as on other
                     // hosts; one that exists and fails to load says why.
-                    #[cfg(windows)]
-                    if library.is_none()
-                        && let Some(failure) = failure
-                    {
-                        return self.trap(format!(
-                            "native library `{}` could not be loaded: {failure}",
-                            lib_info.name
-                        ));
-                    }
+                    match library {
+                        Ok(library) => library.clone(),
+                        Err(failure) => {
+                            let message = format!(
+                                "native library `{}` could not be loaded: {failure}",
+                                lib_info.name
+                            );
 
-                    library
+                            return self.trap(message);
+                        }
+                    }
                 }
                 None => None,
             };
