@@ -462,7 +462,9 @@
       "alloc": "asserts size >= 0 and aborts when memory runs out; a negative or huge size is a programming error, not input",
       "alloc_string": "asserts a non-negative size and a non-null buffer, and aborts when memory runs out",
       "align_forward": "asserts alignment > 0",
+      "exit": "ends the process with the status it is given; that is its whole job",
       "parse_number": "asserts the cursor lies inside the string",
+      "sleep_milliseconds": "asserts a non-negative duration and blocks for as long as it is told, so generated durations only measure the clock",
       "talloc": "asserts non-negative sizes and aborts when temporary storage cannot grow",
       "temporary_alloc": "asserts non-negative sizes and aborts when temporary storage cannot grow",
       "talloc_string": "asserts a non-negative size and a non-null buffer, and aborts when temporary storage cannot grow"
