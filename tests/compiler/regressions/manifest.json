@@ -771,5 +771,11 @@
     "mode": "check-fail",
     "diagnostic_contains": "Plain does not satisfy the restriction `Node`",
     "positive_baseline": "type-parameter-restriction"
+  },
+  {
+    "name": "negative/modify-operator-array-operands",
+    "mode": "check-fail",
+    "diagnostic_contains": "#modify rejected the arguments to `operator+`: only three-element arrays add",
+    "positive_baseline": "modify-operator-array-operands"
   }
 ]

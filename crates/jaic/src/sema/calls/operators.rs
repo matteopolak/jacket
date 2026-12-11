@@ -35,6 +35,13 @@ fn operand_arg(scope: ScopeId, span: Span, op: &Operand) -> CallArg {
     }
 }
 
+/// What looking for an operator overload came to: the call it made, or nothing, with why each
+/// candidate's `#modify` turned the operands down.
+pub(in crate::sema) enum Overloaded {
+    Called(Operand),
+    Declined(Vec<String>),
+}
+
 impl Compiler {
     /// The overloads of `operator <text>` visible from `scope`. Operators obey ordinary
     /// visibility and filtered reexports; an operand type alias does not import the defining
@@ -336,19 +343,19 @@ impl Compiler {
         lhs: &Operand,
         rhs: &Operand,
         span: Span,
-    ) -> Result<Option<Operand>> {
+    ) -> Result<Overloaded> {
         let (lt, rt) = (lhs.ty(), rhs.ty());
 
         if !(self.ty.overloadable(lt) || self.ty.overloadable(rt))
             || matches!(lhs, Operand::Type(_))
         {
-            return Ok(None);
+            return Ok(Overloaded::Declined(Vec::new()));
         }
 
         if (self.ty.types.is_pointer(lt) || matches!(self.ty.types.kind(lt), TypeKind::Enum(_)))
             && !matches!(self.ty.types.kind(rt), TypeKind::Struct(_))
         {
-            return Ok(None);
+            return Ok(Overloaded::Declined(Vec::new()));
         }
 
         let args = vec![operand_arg(scope, span, lhs), operand_arg(scope, span, rhs)];
@@ -592,7 +599,7 @@ impl Compiler {
         args: Vec<CallArg>,
         reports_failure: bool,
         span: Span,
-    ) -> Result<Option<Operand>> {
+    ) -> Result<Overloaded> {
         let op = node.op;
         let attempts = self.operator_attempts(scope, op, &args)?;
         // Why a candidate's `#modify` turned the operands down, for the error when none fits.
@@ -628,14 +635,14 @@ impl Compiler {
             self.ide_note_operator_use(self.operator_token(node), proc);
 
             if !attempt.negate {
-                return Ok(Some(r));
+                return Ok(Overloaded::Called(r));
             }
 
             let (ty, v) = self.rvalue(f, r, span)?;
             let b = self.truthy(f, ty, v, span)?;
             let one = f.b.iconst(ir::Ty::I8, 1);
 
-            return Ok(Some(Operand::Value {
+            return Ok(Overloaded::Called(Operand::Value {
                 ty: TypeId::BOOL,
                 val: f.b.bin(ir::BinOp::Xor, ir::Ty::I8, b, one),
             }));
@@ -694,7 +701,7 @@ impl Compiler {
             )));
         }
 
-        Ok(None)
+        Ok(Overloaded::Declined(rejections))
     }
 
     /// Does any of `procs` accept `args`? Nothing is emitted.
