@@ -66,6 +66,12 @@
     {
       "id": "jails",
       "project": "SogoCZE--Jails",
+      "expected_failure": {
+        "*": {
+          "reason": "it records `modules/jai_parser` at a commit from August 2026 and uses `.DIRECTIVE_SCOPE`, which the pinned latest `SogoCZE/jai_parser` no longer has; the check links that pin",
+          "output_contains": "enum `Kind` has no member `DIRECTIVE_SCOPE`"
+        }
+      },
       "link": [
         "rluba--jaison",
         "SogoCZE--jai_parser"
@@ -367,6 +373,12 @@
     {
       "id": "toml-jai",
       "project": "sjorsdonkers--toml-jai",
+      "expected_failure": {
+        "*": {
+          "reason": "its serializer tests `builder.flags & .INITIALIZED`, and Basic's `String_Builder` has the `initialized` member older code uses instead of `flags`",
+          "output_contains": "type `String_Builder` has no member `flags`"
+        }
+      },
       "steps": [
         {
           "name": "examples/first.jai",
@@ -879,6 +891,12 @@
     {
       "id": "jai-utils",
       "project": "Stuart-Mouse--jai-utils",
+      "expected_failure": {
+        "*": {
+          "reason": "closure.jai calls `make_closure` with two arguments but declares it as `make_closure :: () {` with a half-written body",
+          "output_contains": "in call to `make_closure`: too many arguments"
+        }
+      },
       "steps": [
         {
           "name": "closure.jai (compile-time tests)",
