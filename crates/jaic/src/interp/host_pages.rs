@@ -15,6 +15,9 @@ pub(super) enum Access {
 
 pub(super) use sys::{commit, decommit, page_size, protect, release, reserve};
 
+/// Whether the host maps pages at all; without (wasm32), `reserve` always says no.
+pub(super) const HAS_PAGES: bool = cfg!(any(unix, windows));
+
 /// The alignment of every reservation's start.
 pub(super) fn granularity() -> usize {
     if cfg!(windows) {

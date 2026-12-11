@@ -65,6 +65,12 @@ impl ZeroedBlock {
                     },
                 });
             }
+
+            // The system has no room for the block: the allocator has none either, and asking it
+            // for a size past the address space aborts under some (AddressSanitizer's).
+            if super::host_pages::HAS_PAGES {
+                return None;
+            }
         }
 
         Some(ZeroedBlock {
