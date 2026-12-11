@@ -1,6 +1,6 @@
 // test: only(.LINUX,.MACOS)
 // A line of a comment that only fences it off, such as `/*-----` or `/*******` and the rule closing it, is dropped, so it
-// is not joined to the text next to it.
+// is not joined to the text next to it. The stars down the right edge of a box and the indentation of its title go too.
 #import "Basic";
 #import "String";
 B :: #import "Bindings_Generator";
@@ -27,5 +27,7 @@ main :: () {
     assert(contains(text, "// Streaming Functions\nfenced_title_line: s32;"), "the fence around a title on one line is dropped");
     assert(contains(text, "fenced_title_line: s32;\nfence_only: s32;"), "a comment that is only a fence leaves no empty comment");
     assert(contains(text, "// Mentions char * at the end of a line, * and *** inside the text.\nkept_stars: s32;"), "stars inside text are kept");
+    assert(contains(text, "// Boxed Title\nboxed_title: s32;"), "a title centered in a box is plain text");
+    assert(contains(text, "// Text wrapped inside a box ends with the box's edge, which is not part of it.\nboxed_text: s32;"), "the right edge of a box is dropped");
     assert(contains(text, "// A list item - with a dash and ---- inside the sentence.\nkept_inline: s32;"), "dashes inside text are kept");
 }

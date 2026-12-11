@@ -96,6 +96,53 @@ ge_strip_comment_fences :: (text: string) -> string {
     return result;
 }
 
+// Whether `text`, a trimmed line of a comment, ends with the `*` of the right edge of a box: a star after a space.
+ge_has_box_edge :: (text: string) -> bool {
+    return text.count >= 2 && text[text.count - 1] == #char "*" && (text[text.count - 2] == #char " " || text[text.count - 2] == #char "\t");
+}
+
+// Whether the lines of a comment are a box a header draws around its text: fence lines, and every other line ends with
+// the star of the box's right edge, as `/****` `*     Title     *` `****/` does.
+ge_is_comment_box :: (bodies: [] string) -> bool {
+    fences, edges := 0;
+
+    for body: bodies {
+        text := trim(body);
+
+        if !text.count continue;
+
+        if !ge_strip_comment_fences(text).count {
+            fences += 1;
+            continue;
+        }
+
+        if !ge_has_box_edge(text) return false;
+
+        edges += 1;
+    }
+
+    return fences > 0 && edges > 0;
+}
+
+// `body`, a line of a box, as the text it holds: without the right edge, and centered titles without their indentation.
+ge_comment_box_text :: (body: string) -> string {
+    text := trim(body);
+
+    // A row of the box with nothing in it.
+    if text == "*" return "";
+
+    if ge_has_box_edge(text) text = trim_right(slice(text, 0, text.count - 1));
+
+    return text;
+}
+
+// Replaces each line of `bodies`, in place, by the text it holds when they are a box (see `ge_is_comment_box`).
+ge_open_comment_box :: (bodies: [] string) {
+    if !ge_is_comment_box(bodies) return;
+
+    for *bodies it.* = ge_comment_box_text(it.*);
+}
+
 // Paragraphs wrap at words; list continuations stay inside their Markdown item.
 ge_comment_paragraph :: (builder: *String_Builder, paragraph: *String_Builder, width: int) {
     text := builder_to_string(paragraph);
@@ -178,6 +225,9 @@ ge_comment_text :: (raw: string, width: int, blocks := true) -> string {
     bodies := split(trim(clean, "\r\n"), "\n");
 
     defer array_free(bodies);
+
+    ge_open_comment_box(bodies);
+
     output, paragraph: String_Builder;
 
     defer free_buffers(*output);
