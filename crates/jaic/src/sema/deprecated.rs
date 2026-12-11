@@ -42,10 +42,12 @@ pub fn decl_is_deprecated(decl: &ast::Decl) -> bool {
 /// How the declaration, or the procedure, struct or enum it binds, is marked deprecated.
 pub fn deprecation(decl: &ast::Decl) -> Option<Deprecation> {
     let value = decl.value.get();
-    let directive = decl.deprecated_flag().or_else(|| match value.map(|v| &v.kind) {
-        Some(E::Proc(lit)) => lit.header.flags.deprecated.as_ref().map(|m| m.as_deref()),
-        _ => None,
-    });
+    let directive = decl
+        .deprecated_flag()
+        .or_else(|| match value.map(|v| &v.kind) {
+            Some(E::Proc(lit)) => lit.header.flags.deprecated.as_ref().map(|m| m.as_deref()),
+            _ => None,
+        });
     let noted = is_deprecated(&decl.notes)
         || match value.map(|v| &v.kind) {
             Some(E::Proc(lit)) => is_deprecated(&lit.header.notes),
@@ -171,7 +173,14 @@ impl Compiler {
         let name = info.name;
         let how = Deprecation {
             directive: info.lit.header.flags.deprecated.is_some(),
-            message: info.lit.header.flags.deprecated.clone().flatten().map(|m| String::from_utf8_lossy(&m).into_owned()),
+            message: info
+                .lit
+                .header
+                .flags
+                .deprecated
+                .clone()
+                .flatten()
+                .map(|m| String::from_utf8_lossy(&m).into_owned()),
             target: None,
         };
 

@@ -107,6 +107,7 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
 
     compilers.reverse();
     compilers.push((compiler, !top_complete));
+
     // Check every program first: which files this root compiled settles which it reports.
     struct Checked {
         compiler: Box<Compiler>,

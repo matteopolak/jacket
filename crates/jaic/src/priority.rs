@@ -47,6 +47,7 @@ mod win32 {
         // SAFETY: `GetCurrentThread` has no preconditions; it returns the calling thread's
         // pseudo handle.
         let thread = unsafe { GetCurrentThread() };
+
         // SAFETY: the pseudo handle is valid for any call made on the thread it names.
         unsafe { SetThreadPriority(thread, THREAD_PRIORITY_BELOW_NORMAL) };
     }

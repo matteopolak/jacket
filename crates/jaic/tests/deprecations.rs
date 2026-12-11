@@ -44,9 +44,18 @@ fn a_procedure_marked_deprecated_warns_at_every_call_with_its_message() {
     assert_eq!(
         found,
         [
-            ("`old_sum` is deprecated: use sum".to_string(), String::new()),
-            ("`OLD_LIMIT` is deprecated: use LIMIT".to_string(), String::new()),
-            ("`old_sum` is deprecated: use sum".to_string(), String::new()),
+            (
+                "`old_sum` is deprecated: use sum".to_string(),
+                String::new()
+            ),
+            (
+                "`OLD_LIMIT` is deprecated: use LIMIT".to_string(),
+                String::new()
+            ),
+            (
+                "`old_sum` is deprecated: use sum".to_string(),
+                String::new()
+            ),
             (
                 "`old_negate` is deprecated".to_string(),
                 "its doc comment says what to use instead".to_string()
@@ -66,7 +75,10 @@ fn a_deprecated_overload_warns_only_where_a_call_picks_it() {
 
     assert_eq!(
         found,
-        [("`area` is deprecated: pass a Circle".to_string(), String::new())]
+        [(
+            "`area` is deprecated: pass a Circle".to_string(),
+            String::new()
+        )]
     );
 }
 

@@ -680,9 +680,11 @@ fn a_blank_line_typed_after_a_modify_procedure_keeps_the_colors_of_its_body() {
             include_str!("../../../tests/corpus/positive/modify-poly-struct-type-info.jai");
         let at = before.rfind('}').unwrap();
         let mut after = before.to_string();
+
         after.insert_str(at, "   \n");
         let mut edited = open(before);
         let _ = edited.semantic_tokens(&uri());
+
         edited
             .change(
                 &uri(),

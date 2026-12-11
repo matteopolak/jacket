@@ -846,7 +846,9 @@ impl Parser<'_> {
 
         for i in 0.. {
             match self.tok_at(i) {
-                Tok::Punct(p @ (P::LBrace | P::DotBrace | P::LParen | P::LBracket | P::DotBracket)) => {
+                Tok::Punct(
+                    p @ (P::LBrace | P::DotBrace | P::LParen | P::LBracket | P::DotBracket),
+                ) => {
                     openers.push(*p);
                     last_closed = None;
                 }

@@ -363,14 +363,17 @@ impl Compiler {
             // load the runtime support.
             Err(_) => return Ok(0),
         };
+
         if self.ct.context_building {
             return Ok(0);
         }
 
         let size = self.size_of(ty, span)?;
         let align = self.align_of(ty, span)?;
+
         self.ct.context_building = true;
         let img = self.default_initializer(ty, span);
+
         self.ct.context_building = false;
         let img = img?;
         let (init, relocs) = img
