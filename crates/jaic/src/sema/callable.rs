@@ -155,6 +155,7 @@ impl Compiler {
             E::TypeDirective {
                 modifier: ast::TypeModifier::Plain,
                 ty,
+                ..
             } => return self.callable_expression_parameters_in(scope, Some(ty), visiting),
             E::Unary(ast::UnOp::Star | ast::UnOp::Deref, inner) => {
                 return self.callable_expression_parameters_in(scope, Some(inner), visiting);

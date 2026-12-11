@@ -473,12 +473,32 @@ impl Parser<'_> {
         } else {
             self.parse_unary()?
         };
-        let span = start.to(ty.span);
+        let mut span = start.to(ty.span);
+        let mut from = Vec::new();
+
+        // `#type,isa s32 #from(s32, u32)`: the types it takes as its own bits.
+        if self.at_directive("from") {
+            self.bump();
+            self.expect(P::LParen, "after `#from`")?;
+
+            loop {
+                from.push(self.parse_expr()?);
+
+                if !self.eat(P::Comma) || self.at(P::RParen) {
+                    break;
+                }
+            }
+
+            let close = self.expect(P::RParen, "after the types of `#from`")?;
+
+            span = start.to(close);
+        }
 
         Ok(mk(
             ExprKind::TypeDirective {
                 modifier,
                 ty: Box::new(ty),
+                from,
             },
             span,
         ))

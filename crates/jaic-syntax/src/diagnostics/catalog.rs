@@ -114,6 +114,10 @@ catalog! {
             "a value whose type does not convert to the type expected there",
             explain = "The place that receives the value expects one type and the value has another that Jai does not convert implicitly. Cast it with `cast(T)` when the conversion is what you mean, or fix the declaration of one side.",
             example = "x: int = \"hello\";   // a string where an int goes";
+        DistinctFrom = "distinct-from", Error,
+            "a `#from` list that the type cannot take",
+            explain = "`#from` after a `#type,distinct` or `#type,isa` type lists the types whose values the distinct type takes as its own bits, with no cast. It needs a distinct type over an integer, and each listed type must be an integer of the same size as that base.",
+            example = "Size :: #type,isa s32 #from(u64);   // u64 is wider than s32";
         CallMismatch = "call-mismatch", Error,
             "a call that the callee does not accept, with the reason in the message",
             explain = "The call does not fit the procedure it names. The message after `in call to` says why: an argument has the wrong type, a parameter name is unknown, an argument is missing, or the arguments do not match any overload.",

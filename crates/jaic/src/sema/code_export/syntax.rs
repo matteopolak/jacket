@@ -58,9 +58,11 @@ impl Exporter<'_> {
                 rec.ptr("type_valued_expression", value)
                     .int("inst_flags", inst_flags::TYPE_OF_PROCEDURE);
             }
+            // A `#from` list has no field in a `Code_Type_Instantiation`; the node keeps the rest.
             ast::ExprKind::TypeDirective {
                 modifier,
                 ty,
+                ..
             } => {
                 let value = self.type_inst(ty);
 

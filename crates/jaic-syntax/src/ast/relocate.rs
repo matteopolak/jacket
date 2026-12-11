@@ -388,8 +388,16 @@ impl<'m> Relocator<'m> {
             ExprKind::Struct(lit) => self.struct_lit(lit),
             ExprKind::Enum(lit) => self.enum_lit(lit),
             ExprKind::TypeDirective {
-                ty, ..
-            } => self.expr(ty),
+                ty,
+                from,
+                ..
+            } => {
+                self.expr(ty);
+
+                for t in from {
+                    self.expr(t);
+                }
+            }
             ExprKind::Run {
                 body,
                 flags,

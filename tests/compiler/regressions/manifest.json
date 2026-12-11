@@ -792,5 +792,23 @@
     "mode": "check-fail",
     "diagnostic_contains": "#modify rejected the arguments to `operator+`: only three-element arrays add",
     "positive_baseline": "modify-operator-array-operands"
+  },
+  {
+    "name": "negative/distinct-from-on-alias",
+    "mode": "check-fail",
+    "diagnostic_contains": "error[distinct-from]: `#from` needs a distinct type",
+    "positive_baseline": "distinct-from-same-bits"
+  },
+  {
+    "name": "negative/distinct-from-other-size",
+    "mode": "check-fail",
+    "diagnostic_contains": "error[distinct-from]: `#from` takes integers of the size of `s32`, and `u64` is not one",
+    "positive_baseline": "distinct-from-same-bits"
+  },
+  {
+    "name": "negative/distinct-from-one-way",
+    "mode": "check-fail",
+    "diagnostic_contains": "type mismatch: expected `u32`, found `Size`",
+    "positive_baseline": "distinct-from-same-bits"
   }
 ]

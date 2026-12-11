@@ -387,6 +387,7 @@ impl Compiler {
             ast::ExprKind::TypeDirective {
                 modifier: ast::TypeModifier::Plain,
                 ty: inner,
+                ..
             } if matches!(inner.kind, ast::ExprKind::ProcType(_)) && procs::has_poly(inner) => {
                 let ast::ExprKind::ProcType(header) = &inner.kind else {
                     return err(
@@ -442,13 +443,14 @@ impl Compiler {
             ast::ExprKind::TypeDirective {
                 modifier,
                 ty,
-            } if *modifier != ast::TypeModifier::Plain => {
-                let base = self.eval_type(scope, ty)?;
-                let isa = *modifier == ast::TypeModifier::Isa;
+                from,
+            } if *modifier != ast::TypeModifier::Plain || !from.is_empty() => {
+                let (base, from) = self.eval_distinct(scope, *modifier, ty, from)?;
                 let ty = self.ty.types.new_distinct(DistinctInfo {
                     name,
                     base,
-                    isa,
+                    isa: *modifier == ast::TypeModifier::Isa,
+                    from,
                 });
 
                 self.ty.nominal_origins.insert(ty, (value.span, scope));
@@ -814,6 +816,23 @@ impl Compiler {
     pub fn eval_type(&mut self, scope: ScopeId, expr: &ast::Expr) -> Result<TypeId> {
         let op = self.eval_const(scope, expr, Some(TypeId::TYPE))?;
         self.operand_as_type(op, expr.span)
+    }
+
+    /// The base of a `#type` directive declared at `scope` and the types it lists in `#from`.
+    fn eval_distinct(
+        &mut self,
+        scope: ScopeId,
+        modifier: ast::TypeModifier,
+        base: &ast::Expr,
+        from: &[ast::Expr],
+    ) -> Result<(TypeId, Vec<TypeId>)> {
+        let base = self.eval_type(scope, base)?;
+        let from = from
+            .iter()
+            .map(|t| Ok((self.eval_type(scope, t)?, t.span)))
+            .collect::<Result<Vec<_>>>()?;
+
+        Ok((base, self.distinct_from_types(modifier, base, &from)?))
     }
 
     /// Reads `op` as a type: a type, a procedure (its procedure type), or a polymorphic struct whose parameters all have defaults (instantiated with them). Anything else fails with `ExpectedType`.

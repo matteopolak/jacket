@@ -368,6 +368,8 @@ pub enum ExprKind {
     TypeDirective {
         modifier: TypeModifier,
         ty: Box<Expr>,
+        /// `#from(A, B)` after the type: types whose values a distinct type takes as its own bits.
+        from: Vec<Expr>,
     },
     /// `#run expr` or `#run { ... }`.
     Run {
