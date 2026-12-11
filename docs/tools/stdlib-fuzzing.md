@@ -12,7 +12,7 @@ PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py --replay                     
 PYTHONPATH=tools python3 tools/fuzz/stdlib_fuzz.py --list                                                # the fuzzed modules
 ```
 
-With no module names the driver fuzzes every module it finds. The procedures it cannot generate arguments for (polymorphic, `Any`, `Type`, `Code`, resizable arrays, procedure values, foreign) are listed in each run as `not fuzzable: <reason>`, so the gaps stay visible.
+With no module names the driver fuzzes every module it finds. The procedures it cannot generate arguments for (polymorphic, `Any`, `Type`, `Code`, resizable arrays, procedure values, foreign, `#compiler` and `#compile_time`) are listed in each run as `not fuzzable: <reason>`, so the gaps stay visible.
 
 Exit status is 1 when a finding is not listed as `known` for its module.
 
