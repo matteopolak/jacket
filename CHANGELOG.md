@@ -77,6 +77,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests.
 - Unoptimized builds with `s128`, `u128` or x86 `#asm` instructions use Cranelift instead of falling back to LLVM.
 - The Neovim plugin indents as `jaifmt` does. (#102, @gamesh411)
+- VS Code opens standard library files read-only; `jacket.stdlib.readOnly` changes it. A stdlib inside an open folder stays editable.
 - VS Code settings and commands are now `jacket.*`; the old `jai.*` settings still work but are deprecated.
 - VS Code dims the Jai code blocks inside comments (`jacket.comments.dimCode`).
 

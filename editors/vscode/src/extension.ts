@@ -14,6 +14,7 @@ import { underlineRelatedNotes } from "./relatedNotesUi";
 import { dimDocumentationCode } from "./docCodeUi";
 import { toolEnvironment as configuredEnvironment } from "./toolEnvironment";
 import type { ProgramStatus } from "./programs";
+import { protectsStdlib, type StdlibReadOnly } from "./stdlibReadOnly";
 import { ProgramsStatusBar } from "./programsUi";
 import { acceptedKey, probeVersion, staleMessage, staleToolchain } from "./pathVersion";
 import { withToolFolder } from "./testProcess";
@@ -104,6 +105,29 @@ function locate<T>(find: () => T): T | undefined {
   }
 }
 
+/** The stdlib folder jailsp reads, from `jai/programs`. */
+let stdlibUri: string | undefined;
+/** Stdlib files already made read-only, so a later "Toggle Active Editor Read-only" by the user sticks. */
+const protectedStdlib = new Set<string>();
+
+/**
+ * Makes the stdlib file in `editor` read-only for this session (`jacket.stdlib.readOnly`), through
+ * VS Code's own command, which changes no setting. It acts on the active editor, so files are
+ * protected as they become active.
+ */
+function protectStdlib(editor: vscode.TextEditor | undefined): void {
+  const document = editor?.document;
+  if (!document || document.uri.scheme !== "file" || stdlibUri === undefined) return;
+  const key = document.uri.toString();
+  if (protectedStdlib.has(key)) return;
+  const mode = setting<StdlibReadOnly>("stdlib.readOnly", "auto");
+  const insensitive = process.platform !== "linux";
+  const folders = (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.fsPath);
+  if (!protectsStdlib(mode, document.uri.fsPath, vscode.Uri.parse(stdlibUri).fsPath, folders, insensitive)) return;
+  protectedStdlib.add(key);
+  void vscode.commands.executeCommand("workbench.action.files.setActiveEditorReadonlyInSession");
+}
+
 export async function activate(context: vscode.ExtensionContext): Promise<{ client: () => LanguageClient | undefined }> {
   extensionContext = context;
   log = vscode.window.createOutputChannel("jacket", { log: true });
@@ -165,7 +189,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     vscode.workspace.onDidChangeTextDocument((event) => {
       if (event.contentChanges.length > 0) limitPopups.edited(event.document.uri.toString());
     }),
+    vscode.window.onDidChangeActiveTextEditor(protectStdlib),
     vscode.workspace.onDidChangeConfiguration((event) => {
+      if (affects(event, "stdlib.readOnly")) {
+        protectedStdlib.clear();
+        protectStdlib(vscode.window.activeTextEditor);
+      }
       if (["server.path", "compiler.path", "toolchain.preferDownloaded", "stdlib.path", "stdlib.prelude"].some((s) => affects(event, s))) {
         void restart(expansions);
       } else if (affects(event)) {
@@ -314,7 +343,13 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
   next.registerFeature(new NoWorkDoneProgress());
   next.onNotification("jai/compileTimeLimit", (notice: LimitNotice) => void limitPopups.notice(notice));
   next.onNotification("jai/updateAvailable", (update: UpdateAvailable) => void offerUpdate(update, server.source));
-  next.onNotification("jai/programs", (status: ProgramStatus) => programs.running(status));
+  next.onNotification("jai/programs", (status: ProgramStatus) => {
+    programs.running(status);
+    if (status.stdlib !== undefined && status.stdlib !== stdlibUri) {
+      stdlibUri = status.stdlib;
+      protectStdlib(vscode.window.activeTextEditor);
+    }
+  });
   next.onDidChangeState((event) => {
     if (client === next && event.newState === State.Stopped) programs.stopped();
   });

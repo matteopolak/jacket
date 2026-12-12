@@ -375,6 +375,22 @@
           "scope": "machine-overridable",
           "markdownDescription": "Prelude file, passed to `jailsp` and `jaic` as `JAIC_PRELUDE`. Relative paths are relative to the standard library directory; `~` expands to your home directory. Empty: inherit `JAIC_PRELUDE` or detect the prelude."
         },
+        "jacket.stdlib.readOnly": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "always",
+            "never"
+          ],
+          "enumDescriptions": [
+            "Standard library files open read-only, unless an open folder contains the standard library.",
+            "Standard library files always open read-only.",
+            "Standard library files are editable."
+          ],
+          "default": "auto",
+          "scope": "window",
+          "markdownDescription": "Whether files of the installed standard library open read-only, so a stray save does not change every program. Use \"Toggle Active Editor Read-only in Session\" to edit one anyway."
+        },
         "jacket.toolchain.autoDownload": {
           "type": "string",
           "enum": [

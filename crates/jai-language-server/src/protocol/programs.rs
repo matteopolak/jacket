@@ -13,7 +13,7 @@ const MEMORY_INTERVAL: Duration = Duration::from_secs(3);
 impl JsonSession {
     /// A `jai/programs` notification when what it says changed since the last, for a client
     /// that asked for them: `{ checking, programs: [{ uri, unloaded }], indexing, memory,
-    /// memoryLimit }`; `memory` is the server's resident bytes and `memoryLimit` its cap, each
+    /// memoryLimit, stdlib }`; `stdlib` is the folder the server reads the standard library from, as a URI, left out when it is not a folder; `memory` is the server's resident bytes and `memoryLimit` its cap, each
     /// left out when unknown; `progress` is `{ finished, total, percentage }` of the indexing
     /// under way, left out otherwise. A change of `memory` alone is sent at most every three seconds.
     /// While the programs are being worked out the last list stands.
@@ -76,6 +76,14 @@ impl JsonSession {
             now["memory"] = json!(memory);
         } else if let Some(memory) = last.get("memory") {
             now["memory"] = memory.clone();
+        }
+
+        let stdlib = jaic::default_stdlib_dir();
+
+        if stdlib.is_dir()
+            && let Some(uri) = self.session.client_uri(&stdlib)
+        {
+            now["stdlib"] = json!(uri.as_str());
         }
 
         if let Some(limit) = jaic::memory_limit::limit() {

@@ -36,6 +36,8 @@ export interface ProgramStatus {
   memory?: number;
   /** The most bytes the server may use, when it has a limit. */
   memoryLimit?: number;
+  /** The standard library folder the server reads, as a URI; missing from an older jailsp. */
+  stdlib?: string;
   /** How far indexing is; missing from an older jailsp and when nothing is being indexed. */
   progress?: { finished: number; total: number; percentage: number };
 }

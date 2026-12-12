@@ -114,6 +114,21 @@ fn reports_the_programs_and_when_checking_ends() {
     assert!(json.program_status().unwrap().is_empty());
 }
 
+#[test]
+fn reports_the_stdlib_folder_so_the_editor_can_protect_it() {
+    let dir = project("stdlib-root", FILES);
+    let mut json = start(dir.path());
+    let out = settle(&mut json);
+    let shown = statuses(&out);
+    let last = shown.last().expect("a status was sent");
+    let uri = last["stdlib"].as_str().expect("the stdlib is reported");
+
+    assert!(
+        uri.starts_with("file://") && uri.ends_with("/stdlib"),
+        "{last}"
+    );
+}
+
 #[cfg(any(target_os = "linux", target_vendor = "apple", windows))]
 #[test]
 fn reports_the_resident_memory_without_resending_for_it_alone() {
