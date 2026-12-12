@@ -48,6 +48,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - `FormatStruct.recursive_long_form_depth` applies a struct's print settings to the structs nested in it.
 - `Windows_Utf8` has `wide_to_utf8_new`, which returns the converted string alone.
 - A positional struct literal gives no value to a member written after `#place`.
+- A positional struct literal gives no value to a `void` member.
 
 #### Standard library
 

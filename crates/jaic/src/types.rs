@@ -129,6 +129,12 @@ pub struct Field {
 }
 
 impl Field {
+    /// Whether a positional struct literal gives this member a value: not when it shares another
+    /// member's storage or holds nothing.
+    pub fn takes_literal_value(&self) -> bool {
+        !self.overlay && !self.placed && self.ty != TypeId::VOID
+    }
+
     /// Whether the containing struct converts to this member's type, by value and through a
     /// pointer: members marked `#as` or `using` do.
     pub fn converts(&self) -> bool {
