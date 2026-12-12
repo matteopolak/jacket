@@ -188,12 +188,6 @@ impl Compiler {
                     )),
                     None,
                 ),
-                Code::IfxThenSemicolon => (
-                    "`;` before `else` ends the `#ifx`".to_string(),
-                    "the `else` has nothing to belong to",
-                    Some("remove the `;`: `#ifx c then a else b;`".to_string()),
-                    Some((String::new(), Applicability::MachineApplicable)),
-                ),
                 Code::FloatExponent => {
                     let portable = text.replacen(['e', 'E'], ".0e", 1);
 

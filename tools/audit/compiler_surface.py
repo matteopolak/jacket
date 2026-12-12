@@ -1503,7 +1503,6 @@ def main():
         "loose-enum": "rejected:loose-enum",
         "foreign-library-directive": "rejected:foreign-library-directive",
         "unnamed-library-directive": "rejected:unnamed-library-directive",
-        "ifx-then-semicolon": "rejected:ifx-then-semicolon",
         "float-exponent-without-fraction": "rejected:float-exponent-without-fraction",
         "struct-align-directive": "rejected:struct-align-directive",
         "for-over-array-literal": "rejected:for-over-array-literal",

@@ -1114,11 +1114,9 @@ impl Parser<'_> {
             Some(Box::new(self.parse_branch_value()?))
         };
 
-        // `#ifx c then a; else b;` (seen in older code): the `;` before `else` is dropped.
+        // `#ifx c then a; else b;`: the `;` before `else` is allowed, as in `if c then a; else b;`.
         if is_static && matches!(self.tok(), Tok::Punct(P::Semi)) && self.kw_at(1) == Some("else") {
-            let semicolon = self.bump();
-
-            self.note_lenient(crate::diagnostics::Code::IfxThenSemicolon, semicolon);
+            self.bump();
         }
 
         let else_value = if self.eat_kw("else") {
