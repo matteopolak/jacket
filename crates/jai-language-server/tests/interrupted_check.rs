@@ -97,11 +97,12 @@ fn a_stopped_check_keeps_the_compile_requests_use() {
     session.open(uri.clone(), 1, SOURCE.into()).unwrap();
     session.publications();
     let (compiles, alive) = session.compile_counts();
-    // An edit changes the program; its check is stopped part way.
+    // An edit declares something new, so the program is checked again; the check is stopped
+    // part way.
     let edit = jai_language_server::TextChange {
         range: None,
         range_length: None,
-        text: SOURCE.replace("total := ", "total2 := "),
+        text: SOURCE.replace("main :: () {", "LIMIT :: 3;\nmain :: () {"),
     };
 
     session.change(&uri, 2, &[edit]).unwrap();

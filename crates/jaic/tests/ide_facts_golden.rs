@@ -768,6 +768,75 @@ fn replacing_a_body_that_fails_matches_a_fresh_compile() {
     });
 }
 
+/// A body with a syntax error is replaced by what an editor's parse of the file reads of it,
+/// with the facts and syntax errors a compile of the edited text has; one whose error reaches
+/// past the body is refused.
+#[test]
+fn replacing_a_body_with_a_syntax_error_matches_a_fresh_compile() {
+    const GOOD: &str = "{\n    x := 1;\n    y := x + 1;\n    z := 2;\n}";
+    const OPEN: &str = "{\n    x := 1;\n    y := (x + 1;\n    z := 2;\n}";
+    const HALF: &str = "{\n    x := 1;\n    y := x +;\n    z := y + 2;\n}";
+    const COMMENT: &str = "{\n    x := 1;\n    /* y := x + 1;\n    z := 2;\n}";
+    const TAIL: &str = "\n\nother :: (a: int) -> int {\n    return a + 7;\n}\n";
+
+    big_stack(|| {
+        let naming = Naming {
+            root: PathBuf::from("/w"),
+            library: None,
+            placed: true,
+        };
+        let placed = |c: &Compiler, errors: &[jaic::diagnostics::Diagnostic]| {
+            let mut placed: Vec<String> = errors
+                .iter()
+                .map(|d| {
+                    let (line, col) = c.src.sources.get(d.span.file).line_col(d.span.start);
+
+                    format!("{line}:{col} {}", d.message)
+                })
+                .collect();
+
+            placed.sort();
+            placed
+        };
+        let same = |fresh: &str, c: &Compiler, errors: &[jaic::diagnostics::Diagnostic]| {
+            let (fresh, fresh_errors) = checked_document_errors(fresh);
+            let facts = fresh.ed.facts().unwrap();
+
+            assert_eq!(
+                placed(c, &c.ed.facts().unwrap().parse_errors),
+                placed(&fresh, &facts.parse_errors)
+            );
+            assert_eq!(placed(c, errors), placed(&fresh, &fresh_errors));
+
+            let (a, b) = (
+                verify::facts_digest(&fresh, &naming, Vec::new()),
+                verify::facts_digest(c, &naming, Vec::new()),
+            );
+
+            assert!(a == b, "{}", a.diff(&b));
+        };
+        let text = |body: &str| format!("main :: () {body}{TAIL}");
+        let mut compiler = checked_document(&text(GOOD));
+        let main = proc_named(&compiler, "main");
+
+        for body in [OPEN, HALF, GOOD, HALF] {
+            let errors = replace_errors(&mut compiler, main, &text(body), body);
+
+            same(&text(body), &compiler, &errors);
+        }
+
+        let full = text(COMMENT);
+        let at = full.find(COMMENT).unwrap();
+
+        assert_eq!(
+            compiler
+                .ide_replace_body(main, &Arc::from(full.as_str()), at..at + COMMENT.len())
+                .err(),
+            Some(jaic::ide::Refused::Syntax)
+        );
+    });
+}
+
 /// `replace_in`, giving the errors of the new body.
 fn replace_errors(
     compiler: &mut Compiler,
@@ -784,6 +853,12 @@ fn replace_errors(
 
 /// The compile of `text` as the open document `/w/main.jai`, as an editor checks it.
 fn checked_document(text: &str) -> Compiler {
+    checked_document_errors(text).0
+}
+
+/// `checked_document`, with the errors the check reports: the one the compile stopped at,
+/// then those of the bodies checked after.
+fn checked_document_errors(text: &str) -> (Compiler, Vec<jaic::diagnostics::Diagnostic>) {
     let mut fs = jaic::sema::VirtualFs::default();
 
     fs.insert("/w/main.jai", text.as_bytes());
@@ -799,11 +874,24 @@ fn checked_document(text: &str) -> Compiler {
     compiler
         .begin_sources(&[ProgramSource::File(PathBuf::from("/w/main.jai"))])
         .unwrap();
-    let _ = compiler.finish_program();
-    let _ = compiler.ide_check_all();
+    let mut errors: Vec<_> = compiler
+        .finish_program()
+        .err()
+        .map(|e| *e)
+        .into_iter()
+        .collect();
+
+    for error in compiler.ide_check_all() {
+        if !errors
+            .iter()
+            .any(|e| e.span == error.span && e.message == error.message)
+        {
+            errors.push(error);
+        }
+    }
 
     compiler.ide_sketch_polymorphs();
-    compiler
+    (compiler, errors)
 }
 
 /// The edits since the last rebase, to map offsets of the file and of each body's segment

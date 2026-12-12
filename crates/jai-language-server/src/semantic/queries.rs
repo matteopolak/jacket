@@ -150,15 +150,17 @@ impl Analysis {
         self.key
     }
 
-    /// Whether some file of `groups` has no lints found yet.
+    /// Whether some file of `groups` has no lints found yet, or a library body the lints read
+    /// is left unchecked.
     pub(crate) fn lints_missing(&self, groups: &[(jailint::config::Config, Vec<PathBuf>)]) -> bool {
         let missing = |compiler: &jaic::sema::Compiler,
                        cache: &BTreeMap<FileId, Vec<jailint::Lint>>| {
-            groups
-                .iter()
-                .flat_map(|(_, paths)| paths)
-                .filter_map(|p| find_file(compiler, p))
-                .any(|f| !cache.contains_key(&f))
+            compiler.bodies_deferred()
+                || groups
+                    .iter()
+                    .flat_map(|(_, paths)| paths)
+                    .filter_map(|p| find_file(compiler, p))
+                    .any(|f| !cache.contains_key(&f))
         };
 
         missing(&self.compiler, &self.lints)
@@ -180,6 +182,15 @@ impl Analysis {
             summaries: &jailint::ProgramSummaries,
             groups: &[(jailint::config::Config, Vec<PathBuf>)],
         ) -> bool {
+            // The lints read the bodies of what the code calls: those are checked even when no
+            // file is left to lint (a document that does not parse is not linted), so what the
+            // compile holds does not depend on which documents parse.
+            compiler.lower_deferred_bodies();
+
+            if jaic::interrupt::fired() {
+                return false;
+            }
+
             for (config, paths) in groups {
                 let files: Vec<_> = paths
                     .iter()
@@ -193,13 +204,6 @@ impl Analysis {
 
                 if todo.is_empty() {
                     continue;
-                }
-
-                // The lints read the bodies of what the code calls.
-                compiler.lower_deferred_bodies();
-
-                if jaic::interrupt::fired() {
-                    return false;
                 }
 
                 let done = jailint::lint_each(

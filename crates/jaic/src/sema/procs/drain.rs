@@ -322,6 +322,10 @@ impl Compiler {
     /// takes effect between bodies: what was lowered is kept, and the rest is left queued for
     /// the next call.
     pub fn lower_deferred_bodies(&mut self) {
+        if !self.bodies_deferred() {
+            return;
+        }
+
         // Lowering only adds to what the editor recorded.
         let index = self.ide_index_mark(None);
         let was = std::mem::replace(&mut self.options.defer_library_bodies, false);
@@ -365,6 +369,14 @@ impl Compiler {
 
         self.options.defer_library_bodies = was;
         self.ide_index_follow(index, []);
+    }
+
+    /// Whether a body is left unchecked (`BodyState::Deferred`): `lower_deferred_bodies` has
+    /// work to do.
+    pub fn bodies_deferred(&self) -> bool {
+        self.pr
+            .ids()
+            .any(|id| self.proc(id).body_state == BodyState::Deferred)
     }
 
     /// Lower the queued bodies reachable from IR function `root` (calls, procedure addresses,

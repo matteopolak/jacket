@@ -92,10 +92,6 @@ impl Session {
             return Some(Vec::new());
         };
 
-        if crate::semantic::parse_error(&doc.text).is_some() {
-            return Some(Vec::new());
-        }
-
         let Some(config) = self.lint_config(Path::new(uri.path())) else {
             return Some(Vec::new());
         };
@@ -120,8 +116,14 @@ impl Session {
                 return Some(Vec::new());
             };
 
+            // A document that does not parse has no lints, but its program's library bodies are
+            // checked as for any other (`Analysis::warm_lints`).
             if !self.semantic.borrow_mut().warm_lints(key, &group) {
                 return None;
+            }
+
+            if crate::semantic::parse_error(&doc.text).is_some() {
+                return Some(Vec::new());
             }
 
             let lints = self.run_semantic(uri, &doc.text, |analysis, path| {
