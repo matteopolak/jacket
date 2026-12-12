@@ -12,7 +12,7 @@ use crate::sema::{
 impl Compiler {
     /// The callable target of a procedure, reserving it (and queueing its body) on first use.
     pub fn proc_func(&mut self, id: ProcId, span: Span) -> Result<ProcTarget> {
-        self.ide_note_polymorph(id);
+        self.ide_note_proc_use(id);
 
         if let Some(t) = self.proc(id).target {
             crate::sema::speculative::refuse_provisional(t, &self.out.program);
@@ -27,7 +27,7 @@ impl Compiler {
     /// `proc_func` for a call or a procedure's address, whose IR only names the function by id: a
     /// speculative body may be handed a provisional one.
     pub fn proc_func_in_code(&mut self, id: ProcId, span: Span) -> Result<ProcTarget> {
-        self.ide_note_polymorph(id);
+        self.ide_note_proc_use(id);
 
         if let Some(t) = self.proc(id).target {
             return Ok(t);

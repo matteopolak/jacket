@@ -785,6 +785,16 @@ impl<T: Keyed> OwnedSet<T> {
         self.notes.contributions(item).next().is_some()
     }
 
+    /// The owners that noted `item`.
+    pub fn owners_of<'a>(&'a self, item: &T) -> impl Iterator<Item = Owner> + use<'a, T> {
+        self.notes
+            .by_file
+            .get(&item.file())
+            .and_then(|keys| keys.get(item))
+            .into_iter()
+            .flat_map(|list| list.as_slice().iter().map(|(o, ())| *o))
+    }
+
     /// Whether `owner` noted `item`.
     pub fn noted_by(&self, owner: Owner, item: &T) -> bool {
         self.notes

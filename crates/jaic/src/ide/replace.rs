@@ -28,16 +28,17 @@ pub enum Refused {
     /// this is found by checking the body: the compile holds part of the new body's facts and
     /// must be checked again rather than used.
     NeedsCompileTime,
-    /// The old body was the last to use an instance of a polymorphic procedure, which the new
-    /// body does not use: a fresh compile would not make it. Found by checking the body, so
-    /// the compile has changed, as for `NeedsCompileTime`.
-    DropsInstance,
+    /// The old body was the last to use an instance of a polymorphic procedure, or a library
+    /// procedure whose body is checked only for those that use it, which the new body does not
+    /// use: a fresh compile would not check it. Found by checking the body, so the compile has
+    /// changed, as for `NeedsCompileTime`.
+    DropsUse,
 }
 
 impl Refused {
     /// The compile changed before the refusal: it answers for neither text.
     pub fn changed_compile(self) -> bool {
-        matches!(self, Self::NeedsCompileTime | Self::DropsInstance)
+        matches!(self, Self::NeedsCompileTime | Self::DropsUse)
     }
 }
 
@@ -129,8 +130,12 @@ impl Compiler {
 
         self.pr.procs[id.0 as usize].lit = Arc::new(ast::ProcLit::new(header, Some(block)));
         let made = self.pr.procs.len();
-        let selected = self.ed.facts().map_or_else(Vec::new, |facts| {
-            facts.selected_polymorphs.of(crate::ide::Owner::Body(id))
+        let used = self.ed.facts().map_or_else(Vec::new, |facts| {
+            let owner = crate::ide::Owner::Body(id);
+            let mut used = facts.selected_polymorphs.of(owner);
+
+            used.extend(facts.needed_bodies.of(owner));
+            used
         });
         let closed_before = self.ed.facts().map_or(0, |facts| facts.closed_calls);
         let _ = self.ide_recheck_body(id);
@@ -141,27 +146,77 @@ impl Compiler {
             .chain(self.pr.ids_from(made))
             .map(crate::ide::Owner::Body)
             .collect();
-        let Some(ide) = self.ed.facts_mut() else {
-            return Ok(Vec::new());
-        };
 
         // The check asked for code to run (see `NeedsCompileTime`): in the body, or in a
         // declaration or struct instance the body reached first (`Vec3 :: Vec(3, float32)`).
-        if ide.closed_calls != closed_before {
+        if self
+            .ed
+            .facts()
+            .is_some_and(|ide| ide.closed_calls != closed_before)
+        {
             return Err(Refused::NeedsCompileTime);
         }
 
-        if selected
-            .iter()
-            .any(|instance| !ide.selected_polymorphs.contains(instance))
-        {
-            return Err(Refused::DropsInstance);
+        if used.iter().any(|&used| !self.ide_still_used(used)) {
+            return Err(Refused::DropsUse);
         }
+
+        let Some(ide) = self.ed.facts_mut() else {
+            return Ok(Vec::new());
+        };
 
         Ok(ours
             .into_iter()
             .flat_map(|owner| ide.errors.retract(owner))
             .collect())
+    }
+
+    /// Whether `id` is a library procedure whose body is checked only for those that use it: in
+    /// a file the editor does not check whole (`ide_wants`, asked before), the bodies of what it
+    /// declares are checked as something uses them (`Compiler::library_body`).
+    pub(crate) fn ide_on_demand(&self, id: ProcId) -> bool {
+        let file = self.proc(id).span.file;
+
+        self.library_body(id)
+            && self
+                .ed
+                .facts()
+                .is_some_and(|facts| facts.wanted.get(&file) == Some(&false))
+    }
+
+    /// Whether a fresh compile would still check `id`, an instance or a procedure checked on
+    /// demand (`ide_on_demand`): some owner uses it that is neither, or one that is itself still
+    /// used so.
+    fn ide_still_used(&self, id: ProcId) -> bool {
+        let Some(facts) = self.ed.facts() else {
+            return true;
+        };
+        let mut seen = crate::fxhash::HashSet::default();
+        let mut work = vec![id];
+
+        seen.insert(id);
+
+        while let Some(used) = work.pop() {
+            let owners = facts
+                .selected_polymorphs
+                .owners_of(&used)
+                .chain(facts.needed_bodies.owners_of(&used));
+
+            for owner in owners {
+                match owner {
+                    crate::ide::Owner::Body(by) | crate::ide::Owner::Signature(by)
+                        if self.proc(by).bindings.is_some() || self.ide_on_demand(by) =>
+                    {
+                        if seen.insert(by) {
+                            work.push(by);
+                        }
+                    }
+                    _ => return true,
+                }
+            }
+        }
+
+        false
     }
 
     /// The procedure whose body block contains `start..end` of `file` (the innermost one), and

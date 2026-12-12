@@ -121,6 +121,9 @@ pub struct IdeFacts {
     pub(crate) passed: Contributions<Span, Vec<String>>,
     /// Actual selections, before per-site merging or display limits discard instances.
     pub(crate) selected_polymorphs: OwnedSet<ProcId>,
+    /// The library procedures each owner used whose bodies are checked only for those that
+    /// use them (`Compiler::library_body`).
+    pub(crate) needed_bodies: OwnedSet<ProcId>,
     pub(crate) polymorph_summaries: Option<Vec<super::IdePolymorph>>,
     /// Procedures whose body expanded a macro that returns from its caller.
     pub(crate) macro_returners: OwnedSet<ProcId>,
@@ -870,6 +873,7 @@ impl IdeFacts {
         self.expanded_macros.retract(owner);
         self.macro_returners.retract(owner);
         self.selected_polymorphs.retract(owner);
+        self.needed_bodies.retract(owner);
         self.errors.retract(owner);
         self.expansion_notes.retract(owner);
         self.interpolation_notes.retract(owner);

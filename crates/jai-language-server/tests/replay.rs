@@ -504,6 +504,21 @@ fn typing_in_a_body_and_deleting_it_again() {
     });
 }
 
+/// Deleting the only call to a library procedure leaves the compile as one that never called it:
+/// the library bodies only that call needed are not checked.
+#[test]
+fn deleting_the_last_call_to_a_library_procedure() {
+    on_big_stack(|| {
+        let mut r = Replay::start(&files(), &["main.jai"], false);
+
+        r.check("opened");
+        r.set("main.jai", &MAIN.replace("    print(\"%\\n\", w);\n", ""));
+        r.check("print deleted");
+        r.set("main.jai", MAIN);
+        r.check("print back");
+    });
+}
+
 #[test]
 fn compile_time_code_edits() {
     on_big_stack(|| {
@@ -740,7 +755,9 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
             "the dead code is reported"
         );
 
-        let earlier = dead.replace("return a + b;", "sum := a;\n    sum += b;\n    return sum;");
+        // A body that uses nothing from a library: `add` runs at compile time, with the checks on
+        // that the body checked again does not have.
+        let earlier = dead.replace("r := p;", "first := p;\n    r := first;");
 
         r.set("main.jai", &earlier);
         assert_eq!(r.check_round("body in front"), 0, "body in front compiled");

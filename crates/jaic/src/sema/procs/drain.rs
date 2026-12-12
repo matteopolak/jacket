@@ -303,17 +303,18 @@ impl Compiler {
             .find(|&id| self.proc(id).needs_body())
     }
 
-    /// Whether the body of `id` is left unchecked (`Options::defer_library_bodies`): it is a
-    /// library procedure that is not generic, not a macro and not made for a call (an instance
-    /// is checked where it was asked for).
+    /// Whether the body of `id` is left unchecked (`Options::defer_library_bodies`).
     pub(in crate::sema) fn defers_body(&self, id: ProcId) -> bool {
+        self.options.defer_library_bodies && self.library_body(id)
+    }
+
+    /// Whether `id` is a library procedure that is not generic, not a macro and not made for a
+    /// call (an instance is checked where it was asked for): its body is checked only when
+    /// something uses it, and may be left unchecked until then (`defers_body`).
+    pub(crate) fn library_body(&self, id: ProcId) -> bool {
         let p = self.proc(id);
 
-        self.options.defer_library_bodies
-            && !p.is_poly
-            && !p.is_macro
-            && p.bindings.is_none()
-            && self.is_library_file(p.span.file)
+        !p.is_poly && !p.is_macro && p.bindings.is_none() && self.is_library_file(p.span.file)
     }
 
     /// Check every body left unchecked and what they reach: the lints read the bodies of what
