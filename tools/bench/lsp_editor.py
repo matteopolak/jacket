@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-r"""Typing in a procedure body of a generated program, as an editor does: after each keystroke it asks for the
-requests an editor sends while the user types. Checks that the language server rechecks only the edited
-body (no compile of the program starts while typing) and that its peak memory stays within a budget per
-thousand lines. Counts and memory, not wall time, are checked: shared runners make times noisy. The
-request times are printed for reading.
+r"""An editor session on a generated program, timed request by request.
 
-  PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_typing.py \
-    --server target/release/jailsp 3000 25000 60000x12
+It opens a file, types in a procedure body, changes a procedure's result type, saves, and uses hover, inlay hints,
+completion, definition, references, rename and the rest as an editor asks for them, then prints each action's
+median, 95th percentile and slowest answer against a target. It checks that typing in a body starts no compile of
+the program and that peak memory stays within a budget per thousand lines; with --enforce, also that the named
+actions answer within the target at the 95th percentile.
+
+  PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_editor.py \
+    --server target/release/jailsp 25000x6 152000x36
 """
 from __future__ import annotations
 
@@ -18,116 +20,304 @@ import time
 from pathlib import Path
 
 from bench.lsp_client import Client, capabilities, file_uri
+from bench.lsp_positions import insert_edit, pick_positions, replace_edit
 from bench.lsp_workloads import GeneratedWorkspace
 
 # A line benchgen writes at the top of most procedure bodies. Digits typed before its `0` keep the
 # program valid while changing what the body computes.
 BODY_LINE = '    local_acc := 0;'
-REQUESTS = (
-    ('folding', 'textDocument/foldingRange'),
-    ('hover', 'textDocument/hover'),
-    ('inlay', 'textDocument/inlayHint'),
-    ('tokens', 'textDocument/semanticTokens/range'),
-    ('completion', 'textDocument/completion'),
-    ('symbols', 'textDocument/documentSymbol'),
-)
+# What the session adds to the program: a procedure whose result type it changes, a call to it in the
+# document and in another file, and a local whose type it changes by editing the body.
+PROBE = 'editor_result :: () -> s64 { return 1; }'
+CALL = '    editor_call := editor_result();'
+LOCAL = '    editor_local := 1;'
+
+ACTIONS = {
+    'open': 'didOpen until inlay hints show types',
+    'keystroke hints': 'inlay hints of the visible lines, after a keystroke',
+    'keystroke tokens': 'semantic tokens of the visible lines, after a keystroke',
+    'keystroke folding': 'folding ranges, after a keystroke',
+    'keystroke symbols': 'document symbols, after a keystroke',
+    'keystroke actions': 'code actions at the cursor, after a keystroke',
+    'keystroke highlight': 'highlights at the cursor, after a keystroke',
+    'keystroke hover': 'hover in the visible lines, after a keystroke',
+    'keystroke definition': 'go to definition in the visible lines, after a keystroke',
+    'body edit': "a local's type changed in a body, until its inlay hint shows the new type",
+    'signature edit': "a result type changed, until the inlay hint of a call in the same file shows it",
+    'signature edit, other file': 'the same, for a call in another open file',
+    'save hover': 'hover just after didSave',
+    'hover': 'hover',
+    'definition': 'go to definition',
+    'references': 'references to a procedure, across the workspace',
+    'highlight': 'highlights of a name',
+    'prepare rename': 'prepare rename',
+    'rename': 'rename a procedure across the workspace',
+    'signature help': 'signature help in a call',
+    'completion member': 'completion after `.`',
+    'completion name': 'completion of a name typed in a body',
+    'workspace symbols': 'workspace symbols',
+}
 
 
-def workspace(spec: str) -> GeneratedWorkspace:
-    lines, _, files = spec.partition('x')
-    return GeneratedWorkspace(f'typing-{spec}', int(lines), int(files or 1))
+class Editor:
+    """The documents the session has open and the requests it sends about them."""
+
+    def __init__(self, client: Client, timeout: float):
+        self.client = client
+        self.timeout = timeout
+        self.texts: dict[Path, str] = {}
+        self.versions: dict[Path, int] = {}
+
+    def open(self, path: Path) -> float:
+        self.texts[path] = path.read_text(encoding='utf-8')
+        self.versions[path] = 1
+        return self.client.notify('textDocument/didOpen', {'textDocument': {
+            'uri': file_uri(path), 'languageId': 'jai', 'version': 1, 'text': self.texts[path]}})
+
+    def change(self, path: Path, edit: dict, text: str) -> float:
+        self.texts[path] = text
+        self.versions[path] += 1
+        return self.client.notify('textDocument/didChange', {
+            'textDocument': {'uri': file_uri(path), 'version': self.versions[path]}, 'contentChanges': [edit]})
+
+    def replace(self, path: Path, old: str, new: str) -> float:
+        """Replaces the first `old` in the document with `new`; the time the change was sent."""
+        text = self.texts[path]
+        at = text.index(old)
+        first, last = position(text, at), position(text, at + len(old))
+        return self.change(path, replace_edit(*first, *last, new), text[:at] + new + text[at + len(old):])
+
+    def request(self, method: str, params: dict) -> tuple[float, object]:
+        """(milliseconds until the answer, its result)."""
+        seconds, response = self.client.request(method, params, self.timeout)
+        if 'error' in response:
+            raise RuntimeError(f"{method}: {response['error'].get('message')}")
+        return seconds * 1000, response.get('result')
+
+    def hints(self, path: Path, line: int) -> str:
+        _, result = self.request('textDocument/inlayHint', {
+            'textDocument': {'uri': file_uri(path)},
+            'range': {'start': {'line': line, 'character': 0}, 'end': {'line': line + 1, 'character': 0}}})
+        return ' '.join(h['label'] if isinstance(h['label'], str) else ''.join(p['value'] for p in h['label'])
+                        for h in result or [])
+
+    def until_hint(self, path: Path, needle: str, want: str, start: float) -> float:
+        """Milliseconds from `start` until the inlay hints of the line holding `needle` show `want`."""
+        line = self.texts[path][:self.texts[path].index(needle)].count('\n')
+        while want not in self.hints(path, line):
+            if time.perf_counter() - start > self.timeout:
+                raise RuntimeError(f'no {want!r} hint on line {line + 1} within {self.timeout:g} s')
+        return (time.perf_counter() - start) * 1000
 
 
-def compiles(client: Client, timeout: float) -> int:
-    return client.request('jai/stats', None, timeout)[1]['result']['compiles']
+def position(text: str, at: int) -> tuple[int, int]:
+    """The LSP line and UTF-16 column of byte `at` of ASCII `text`."""
+    line = text.count('\n', 0, at)
+    return line, at - (text.rfind('\n', 0, at) + 1)
 
 
-def settle(client: Client, timeout: float) -> int:
+def add_probe(document: Path, other: Path | None) -> None:
+    """Puts the probe procedure in `document`, and a call of it into a body of `document` and of `other`."""
+    for path, lines in ((document, f'\n{CALL}\n{LOCAL}'), (other, f'\n{CALL}')):
+        if path is None:
+            continue
+        text = path.read_text(encoding='utf-8')
+        at = text.index(BODY_LINE) + len(BODY_LINE)
+        text = text[:at] + lines + text[at:]
+        path.write_text(text + (f'\n{PROBE}\n' if path == document else ''), encoding='utf-8')
+
+
+def compiles(editor: Editor) -> int:
+    return editor.request('jai/stats', None)[1]['compiles']
+
+
+def settle(editor: Editor) -> int:
     """The compile count once it has stopped moving: the opening check and the work after it are done."""
-    count = compiles(client, timeout)
+    count = compiles(editor)
     while True:
         time.sleep(2)
-        now = compiles(client, timeout)
+        now = compiles(editor)
         if now == count:
             return count
         count = now
 
 
-def run(server: str, spec: str, keys: int, timeout: float) -> dict:
+def run(server: str, spec: str, keys: int, rounds: int, timeout: float) -> dict:
+    lines, _, files = spec.partition('x')
+    program = GeneratedWorkspace(spec, int(lines), int(files or 1))
+    times: dict[str, list[float]] = {name: [] for name in ACTIONS}
+
     with tempfile.TemporaryDirectory() as scratch:
-        prepared = workspace(spec).prepare(Path(scratch))
-        text = prepared.document.read_text(encoding='utf-8')
-        lines = text.splitlines()
-        row = next(i for i in range(len(lines) // 2, len(lines)) if lines[i] == BODY_LINE)
-        column = BODY_LINE.index('0')
-        uri = file_uri(prepared.document)
-        document = {'textDocument': {'uri': uri}}
-        around = {'start': {'line': max(row - 40, 0), 'character': 0}, 'end': {'line': row + 40, 'character': 0}}
-        params = {
-            'textDocument/foldingRange': document,
-            'textDocument/hover': {**document, 'position': {'line': row, 'character': 6}},
-            'textDocument/inlayHint': {**document, 'range': around},
-            'textDocument/semanticTokens/range': {**document, 'range': around},
-            'textDocument/completion': {**document, 'position': {'line': row, 'character': 6}},
-            'textDocument/documentSymbol': document,
-        }
+        prepared = program.prepare(Path(scratch))
+        doc, other = prepared.document, prepared.watch_file
+        add_probe(doc, other)
         client = Client([server], cwd=prepared.workspace)
+        editor = Editor(client, timeout)
         try:
-            client.request('initialize', {
+            editor.request('initialize', {
                 'processId': None,
                 'rootUri': file_uri(prepared.workspace),
-                'capabilities': capabilities(True),
+                'capabilities': capabilities(False),
                 'initializationOptions': {'indexing': 'all'},
-                'workspaceFolders': [{'uri': file_uri(prepared.workspace), 'name': 'typing'}],
-            }, timeout)
+                'workspaceFolders': [{'uri': file_uri(prepared.workspace), 'name': 'editor'}],
+            })
             client.notify('initialized', {})
-            client.notify('textDocument/didOpen',
-                          {'textDocument': {'uri': uri, 'languageId': 'jai', 'version': 1, 'text': text}})
-            # Inlay hints wait for the document's check.
-            client.request('textDocument/inlayHint', params['textDocument/inlayHint'], timeout)
-            before = settle(client, timeout)
-            times: dict[str, list[float]] = {name: [] for name, _ in REQUESTS}
+            opened = editor.open(doc)
+            times['open'].append(editor.until_hint(doc, LOCAL, 's64', opened))
+            if other:
+                editor.open(other)
+                editor.until_hint(other, CALL, 's64', time.perf_counter())
+            before = settle(editor)
 
-            for version in range(2, keys + 2):
-                at = {'line': row, 'character': column}
-                client.notify('textDocument/didChange', {
-                    'textDocument': {'uri': uri, 'version': version},
-                    'contentChanges': [{'range': {'start': at, 'end': at}, 'text': '1'}],
-                })
-                for name, method in REQUESTS:
-                    times[name].append(client.request(method, params[method], timeout)[0] * 1000)
-
-            during = compiles(client, timeout) - before
+            during = typing(editor, doc, keys, times) - before
+            edits(editor, doc, other, rounds, times)
+            settle(editor)
+            navigation(editor, doc, rounds, times)
         finally:
             peak = client.finish(True)
 
-    return {'lines': workspace(spec).lines, 'compiles': during, 'peak': peak or 0.0, 'times': times}
+    return {'lines': program.lines, 'compiles': during, 'peak': peak or 0.0, 'times': times}
+
+
+def typing(editor: Editor, doc: Path, keys: int, times: dict) -> int:
+    """Types `keys` digits into a body, asking after each what an editor asks; the compile count after."""
+    text = editor.texts[doc]
+    lines = text.split('\n')
+    row = next(i for i in range(len(lines) // 2, len(lines)) if lines[i] == BODY_LINE)
+    cursor = {'line': row, 'character': BODY_LINE.index('0')}
+    uri = {'uri': file_uri(doc)}
+    visible = {'start': {'line': max(row - 40, 0), 'character': 0}, 'end': {'line': row + 40, 'character': 0}}
+    name = {'line': row + 1, 'character': 6}
+    asks = {
+        'keystroke hints': ('textDocument/inlayHint', {'textDocument': uri, 'range': visible}),
+        'keystroke tokens': ('textDocument/semanticTokens/range', {'textDocument': uri, 'range': visible}),
+        'keystroke folding': ('textDocument/foldingRange', {'textDocument': uri}),
+        'keystroke symbols': ('textDocument/documentSymbol', {'textDocument': uri}),
+        'keystroke actions': ('textDocument/codeAction', {
+            'textDocument': uri, 'range': {'start': cursor, 'end': cursor}, 'context': {'diagnostics': []}}),
+        'keystroke highlight': ('textDocument/documentHighlight', {'textDocument': uri, 'position': cursor}),
+        'keystroke hover': ('textDocument/hover', {'textDocument': uri, 'position': name}),
+        'keystroke definition': ('textDocument/definition', {'textDocument': uri, 'position': name}),
+    }
+    for _ in range(keys):
+        at = position(text, len('\n'.join(lines[:row])) + 1 + cursor['character'])
+        lines[row] = lines[row][:cursor['character']] + '1' + lines[row][cursor['character']:]
+        text = '\n'.join(lines)
+        editor.change(doc, insert_edit(*at, '1'), text)
+        for action, (method, params) in asks.items():
+            times[action].append(editor.request(method, params)[0])
+    return compiles(editor)
+
+
+def edits(editor: Editor, doc: Path, other: Path | None, rounds: int, times: dict) -> None:
+    """Changes a local's type in a body and the probe's result type, each until the hints show it, and saves."""
+    for r in range(rounds):
+        (old, value), (new, changed) = (('s64', '1'), ('float', '1.5'))[::1 if r % 2 == 0 else -1]
+        start = editor.replace(doc, LOCAL.replace(' 1;', f' {value};'), LOCAL.replace(' 1;', f' {changed};'))
+        times['body edit'].append(editor.until_hint(doc, 'editor_local :=', new, start))
+
+        start = editor.replace(doc, f'-> {old} {{ return {value}; }}', f'-> {new} {{ return {changed}; }}')
+        times['signature edit'].append(editor.until_hint(doc, 'editor_call :=', new, start))
+        if other:
+            times['signature edit, other file'].append(editor.until_hint(other, 'editor_call :=', new, start))
+
+        doc.write_text(editor.texts[doc], encoding='utf-8')
+        editor.client.notify('textDocument/didSave', {'textDocument': {'uri': file_uri(doc)}})
+        text = editor.texts[doc]
+        line, column = position(text, text.index('editor_result()'))
+        times['save hover'].append(editor.request('textDocument/hover', {
+            'textDocument': {'uri': file_uri(doc)}, 'position': {'line': line, 'character': column + 2}})[0])
+
+
+def navigation(editor: Editor, doc: Path, rounds: int, times: dict) -> None:
+    """What a reader of the code asks for, each `rounds` times."""
+    picks = pick_positions(editor.texts[doc])
+    uri = {'uri': file_uri(doc)}
+    declaration = picks['declaration']
+    at = lambda place, **extra: {  # noqa: E731
+        'textDocument': uri, 'position': {'line': place['line'], 'character': place['character']}, **extra}
+    asks = {
+        'hover': ('textDocument/hover', at(picks['hover'])),
+        'definition': ('textDocument/definition', at(picks['hover'])),
+        'references': ('textDocument/references', at(declaration, context={'includeDeclaration': True})),
+        'highlight': ('textDocument/documentHighlight', at(picks['hover'])),
+        'prepare rename': ('textDocument/prepareRename', at(declaration)),
+        'rename': ('textDocument/rename', at(declaration, newName=declaration['name'] + '_renamed')),
+        'workspace symbols': ('workspace/symbol', {'query': declaration['name'][:6]}),
+    }
+    if picks['call']:
+        asks['signature help'] = ('textDocument/signatureHelp', at(picks['call'], context={
+            'triggerKind': 2, 'triggerCharacter': '(', 'isRetrigger': False}))
+    if picks['member']:
+        asks['completion member'] = ('textDocument/completion', at(picks['member'], context={
+            'triggerKind': 2, 'triggerCharacter': '.'}))
+
+    for _ in range(rounds):
+        for action, (method, params) in asks.items():
+            times[action].append(editor.request(method, params)[0])
+
+        # A name typed in a body, then taken out again.
+        line, indent, prefix = picks['insert_line'], picks['indent'], picks['hover']['name'][:3]
+        text = editor.texts[doc]
+        at_line = len('\n'.join(text.split('\n')[:line])) + 1
+        editor.change(doc, insert_edit(line, 0, f'{indent}{prefix}\n'),
+                      text[:at_line] + f'{indent}{prefix}\n' + text[at_line:])
+        times['completion name'].append(editor.request('textDocument/completion', at(
+            {'line': line, 'character': len(indent) + len(prefix)}, context={'triggerKind': 1}))[0])
+        editor.change(doc, replace_edit(line, 0, line + 1, 0, ''), text)
+
+
+def percentile(samples: list[float], fraction: float) -> float:
+    ordered = sorted(samples)
+    return ordered[min(len(ordered) - 1, int(len(ordered) * fraction))]
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('workspaces', nargs='+', metavar='LINES[xFILES]',
-                        help='generated programs to type in: total lines, and the files they are split over')
+                        help='generated programs to work in: total lines, and the files they are split over')
     parser.add_argument('--server', required=True, help='the jailsp executable')
-    parser.add_argument('--keys', type=int, default=20, help='keystrokes typed (default: %(default)s)')
+    parser.add_argument('--keys', type=int, default=20, help='keystrokes typed in a body (default: %(default)s)')
+    parser.add_argument('--rounds', type=int, default=6, help='times each other action is timed (default: %(default)s)')
+    parser.add_argument('--target-ms', type=float, default=10, help='the answer time to meet (default: %(default)s)')
+    parser.add_argument('--enforce', default='', metavar='ACTION,...',
+                        help='fail when one of these actions (or "all") misses the target at the 95th percentile')
     parser.add_argument('--mib-per-kloc', type=float, default=0,
                         help='fail when peak memory passes this many MiB per thousand lines, over --base-mib')
     parser.add_argument('--base-mib', type=float, default=0, help='memory allowed before --mib-per-kloc')
+    parser.add_argument('--markdown', type=Path, help='also write the tables to this file')
     parser.add_argument('--timeout', type=float, default=600, help='seconds to wait for one answer')
     args = parser.parse_args()
+    enforced = set(ACTIONS) if args.enforce == 'all' else {a for a in args.enforce.split(',') if a}
+    if unknown := enforced - set(ACTIONS):
+        parser.error(f'unknown actions: {", ".join(sorted(unknown))}')
     failed = []
+    report = []
 
-    print(f"{'program':>12} {'compiles':>8} {'peak MiB':>9}  request p50 / max ms")
     for spec in args.workspaces:
-        result = run(str(Path(args.server).resolve()), spec, args.keys, args.timeout)
-        times = '  '.join(f'{name} {statistics.median(ts):.1f}/{max(ts):.1f}' for name, ts in result['times'].items())
-        print(f"{spec:>12} {result['compiles']:>8} {result['peak']:>9.0f}  {times}")
+        result = run(str(Path(args.server).resolve()), spec, args.keys, args.rounds, args.timeout)
+        first = len(report)
+        report += [f'### {spec} lines: {result["compiles"]} compiles while typing, peak {result["peak"]:.0f} MiB', '',
+                   f'| action | p50 ms | p95 ms | max ms | within {args.target_ms:g} ms |', '|---|---:|---:|---:|---|']
+        for action, samples in result['times'].items():
+            if not samples:
+                continue
+            p95 = percentile(samples, 0.95)
+            met = p95 <= args.target_ms
+            report.append(f'| {action} | {statistics.median(samples):.1f} | {p95:.1f} | {max(samples):.1f} | '
+                          f'{"yes" if met else "no"} |')
+            if action in enforced and not met:
+                failed.append(f'{spec}: {action} took {p95:.1f} ms at the 95th percentile, over {args.target_ms:g} ms')
+        report.append('')
         if result['compiles']:
             failed.append(f'{spec}: typing in a body compiled the program {result["compiles"]} times')
         budget = args.base_mib + args.mib_per_kloc * result['lines'] / 1000
         if args.mib_per_kloc and result['peak'] > budget:
             failed.append(f'{spec}: peak memory {result["peak"]:.0f} MiB is over the budget of {budget:.0f} MiB')
+        print('\n'.join(report[first:]), flush=True)
 
+    if args.markdown:
+        args.markdown.write_text('\n'.join(report) + '\n', encoding='utf-8')
     for failure in failed:
         print(failure, file=sys.stderr)
     return 1 if failed else 0

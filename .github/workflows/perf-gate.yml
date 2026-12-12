@@ -14,6 +14,7 @@ on:
       - 'tools/bench/gate*.py'
       - 'tools/bench/gate-baseline.json'
       - 'tools/bench/gate-corpus.json'
+      - 'tools/bench/lsp_*.py'
       - 'tools/benchgen.py'
       - 'tools/corpus-shape.json'
       - 'corpus/upstreams.json'
@@ -29,6 +30,7 @@ on:
       - 'tools/bench/gate*.py'
       - 'tools/bench/gate-baseline.json'
       - 'tools/bench/gate-corpus.json'
+      - 'tools/bench/lsp_*.py'
       - 'tools/benchgen.py'
       - 'tools/corpus-shape.json'
       - 'corpus/upstreams.json'
@@ -97,3 +99,30 @@ jobs:
         with:
           name: gate-baseline
           path: tools/bench/gate-baseline.json
+  editor:
+    # Each request of an editor session in generated programs (tools/bench/lsp_editor.py), timed on the
+    # release language server and written to the job summary. The actions named in --enforce already
+    # answer within 10 ms at the 95th percentile and must keep doing so; the rest are reported.
+    name: language server editor session (ubuntu-24.04)
+    if: ${{ !inputs.update }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          leg: ${{ strategy.job-index }}
+          native-libs: 'false'
+          font: 'false'
+      - name: Build the release language server
+        run: cargo build --locked --release -p jai-language-server --bin jailsp
+      - name: Time an editor session
+        run: >-
+          python3 tools/bench/lsp_editor.py --server target/release/jailsp --markdown editor.md
+          --enforce 'save hover,signature help,completion member' 25000x6 150000x36
+      - name: Write the summary
+        if: ${{ !cancelled() }}
+        run: if [ -f editor.md ]; then cat editor.md >> "$GITHUB_STEP_SUMMARY"; fi
