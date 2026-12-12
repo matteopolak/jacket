@@ -110,8 +110,12 @@ pub(super) fn limit_hits(
 }
 
 impl Analysis {
-    /// Filesystem sources retained by the entry and its build-created programs.
-    pub(crate) fn workspace_sources(&self) -> BTreeMap<PathBuf, Arc<str>> {
+    /// Filesystem sources retained by the entry and its build-created programs whose path
+    /// `keep` accepts (the library's thousands are left out before they are copied and sorted).
+    pub(crate) fn workspace_sources(
+        &self,
+        keep: impl Fn(&Path) -> bool,
+    ) -> BTreeMap<PathBuf, Arc<str>> {
         self.polymorph_compilers()
             .flat_map(|(compiler, _)| {
                 (0..compiler.src.sources.len() as u32).filter_map(|id| {
@@ -120,6 +124,7 @@ impl Analysis {
                     source
                         .path
                         .as_file()
+                        .filter(|path| keep(path))
                         .map(|path| (path.to_path_buf(), source.text.clone()))
                 })
             })

@@ -454,11 +454,7 @@ impl Session {
     ) -> BTreeMap<PathBuf, Arc<str>> {
         let scope = self.workspace_scope(env, root);
 
-        analysis
-            .workspace_sources()
-            .into_iter()
-            .filter(|(path, _)| scope.iter().any(|dir| path.starts_with(dir)))
-            .collect()
+        analysis.workspace_sources(|path| scope.iter().any(|dir| path.starts_with(dir)))
     }
 
     /// The folders whose files of the program `root` the workspace's diagnostics cover.
