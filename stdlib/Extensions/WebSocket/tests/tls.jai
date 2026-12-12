@@ -11,11 +11,11 @@ fixture :: (name: string) -> string {
     return "";
 }
 
-echo :: (connection: *Ws_Connection, data: *void) {
-    event := ws_read(connection);
+echo :: (connection: *Ws_Connection) {
+    event := read(connection);
     assert(event.kind == .MESSAGE);
-    assert(ws_write(connection, event.data, event.opcode).kind == .NONE);
-    assert(ws_read(connection).kind == .CLOSE);
+    assert(write(connection, event.data, event.opcode).kind == .NONE);
+    assert(read(connection).kind == .CLOSE);
 }
 
 route :: (request: *Http.Request) -> Http.Response {
@@ -46,13 +46,13 @@ main :: () {
         defer Http.free(*server);
         api: Http.Client;
         api.tls = *roots;
-        connection, error := ws_connect(tprint("wss://%/", Io.address_to_string(server.address)), .{ handshake_timeout = 500 }, *api);
+        connection, error := ws_connect(tprint("wss://%/", Io.address_to_string(server.address)), .{ handshake_timeout = 500, client = *api });
 
         assert(error.kind == .NONE, "%", error.message);
-        assert(ws_write(*connection, cast([] u8) "secure").kind == .NONE);
-        event := ws_read(*connection);
+        assert(write(*connection, cast([] u8) "secure").kind == .NONE);
+        event := read(*connection);
 
         assert(event.kind == .MESSAGE && cast(string) event.data == "secure");
-        assert(ws_close(*connection).kind == .NONE);
+        assert(close(*connection).kind == .NONE);
     });
 }

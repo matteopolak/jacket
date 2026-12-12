@@ -12,7 +12,7 @@ main :: () {
             for size: s64.[126, 65536] {
                 codec: Ws_Codec;
                 codec.role = .CLIENT;
-                defer ws_free(*codec);
+                defer free(*codec);
                 data := NewArray(size, u8);
 
                 defer free(data.data);
@@ -22,24 +22,24 @@ main :: () {
                 error := ws_frame(*wire, .BINARY, data);
 
                 assert(error.kind == .NONE);
-                used, event := ws_parse(*codec, wire);
+                used, event := parse(*codec, wire);
 
                 assert(used == wire.count && event.kind == .MESSAGE && event.data.count == size);
             }
 
             codec: Ws_Codec;
             codec.role = ifx masked == 1 then .SERVER else .CLIENT;
-            defer ws_free(*codec);
+            defer free(*codec);
             wire: [..] u8;
 
             defer array_free(wire);
-            error := ws_frame(*wire, .TEXT, cast([] u8) "hello", true, masked == 1, .[1, 2, 3, 4]);
+            error := ws_frame(*wire, .TEXT, cast([] u8) "hello", .{ masked = masked == 1, key = .[1, 2, 3, 4] });
 
             assert(error.kind == .NONE);
 
             for wire {
                 one := u8.[it];
-                used, event := ws_parse(*codec, one);
+                used, event := parse(*codec, one);
                 assert(used == 1 && event.error.kind == .NONE);
                 if it_index == wire.count - 1 assert(event.kind == .MESSAGE && cast(string) event.data == "hello");
             }
@@ -47,32 +47,32 @@ main :: () {
 
         codec: Ws_Codec;
 
-        defer ws_free(*codec);
-        _, event := ws_parse(*codec, u8.[0x81, 0]);
+        defer free(*codec);
+        _, event := parse(*codec, u8.[0x81, 0]);
 
         assert(event.error.kind == .PROTOCOL);
-        ws_free(*codec);
+        free(*codec);
         codec.role = .CLIENT;
-        _, event = ws_parse(*codec, u8.[0x01, 1, 0xE2, 0x89, 0, 0x80, 2, 0x82, 0xAC]);
+        _, event = parse(*codec, u8.[0x01, 1, 0xE2, 0x89, 0, 0x80, 2, 0x82, 0xAC]);
         assert(event.kind == .PING);
-        _, event = ws_parse(*codec, u8.[0x80, 2, 0x82, 0xAC]);
+        _, event = parse(*codec, u8.[0x80, 2, 0x82, 0xAC]);
         assert(event.kind == .MESSAGE && event.data.count == 3);
-        ws_free(*codec);
+        free(*codec);
         codec.role = .CLIENT;
-        _, event = ws_parse(*codec, u8.[0x81, 2, 0xC0, 0x80]);
+        _, event = parse(*codec, u8.[0x81, 2, 0xC0, 0x80]);
         assert(event.error.kind == .UTF8);
-        ws_free(*codec);
+        free(*codec);
         codec.role = .CLIENT;
-        _, event = ws_parse(*codec, u8.[0x88, 2, 3, 0xED]);
+        _, event = parse(*codec, u8.[0x88, 2, 3, 0xED]);
         assert(event.error.kind == .PROTOCOL);
-        ws_free(*codec);
+        free(*codec);
         codec.role = .CLIENT;
-        _, event = ws_parse(*codec, u8.[0x88, 2, 3, 0xE8]);
+        _, event = parse(*codec, u8.[0x88, 2, 3, 0xE8]);
         assert(event.kind == .CLOSE && event.code == 1000);
-        ws_free(*codec);
+        free(*codec);
         codec.role = .CLIENT;
-        codec.options.max_frame_size = 2;
-        _, event = ws_parse(*codec, u8.[0x82, 3]);
+        codec.limits.max_frame_size = 2;
+        _, event = parse(*codec, u8.[0x82, 3]);
         assert(event.error.kind == .LIMIT);
     }
 

@@ -7,11 +7,11 @@
 Http :: #import "Extensions/Http";
 Io :: #import "Extensions/Io";
 
-echo :: (connection: *Ws_Connection, data: *void) {
+echo :: (connection: *Ws_Connection) {
     while true {
-        event := ws_read(connection);
+        event := read(connection);
         if event.kind != .MESSAGE return;
-        if ws_write(connection, event.data, event.opcode).kind != .NONE return;
+        if write(connection, event.data, event.opcode).kind != .NONE return;
     }
 }
 route :: (request: *Http.Request) -> Http.Response {
@@ -27,7 +27,7 @@ main :: () {
 
 ## Connecting as a client
 
-Call `ws_connect("wss://host/echo", config, *http_client)` inside `Io.io_run`. The optional Http client supplies its transport and TLS trust configuration.
+Call `ws_connect("wss://host/echo")` inside `Io.io_run`. `Ws_Options.client` is an optional Http client that supplies the transport and TLS trust configuration.
 
 - URLs must be absolute `ws://` or `wss://`.
 - Redirects are refused.
@@ -38,16 +38,18 @@ Call `ws_connect("wss://host/echo", config, *http_client)` inside `Io.io_run`. T
 
 `ws_upgrade` validates the HTTP/1.1 GET, version 13 and the canonical 16-byte Base64 key. It chooses the first configured subprotocol the client offered and returns a 101 response. Route middleware can reject the request like any response.
 
-After writing the response, Http invokes the callback with the active plain or TLS link and any bytes already read after the head. The server keeps ownership of the link and closes it when the callback returns.
+After writing the response, Http invokes the handler with the active plain or TLS link and any bytes already read after the head. The server keeps ownership of the link and closes it when the handler returns.
+
+A handler that works on state of yours takes a typed pointer: `ws_upgrade(request, handler, *state)` calls `handler(connection, *state)`. The state must outlive the connection.
 
 ## Reading, writing and closing
 
-- `ws_read` returns messages or close events. It answers pings and consumes pongs.
-- `ws_write` sends a message. Native `ws_write` validates text and fragments messages at the configured frame limit.
-- `ws_close` sends close, waits for the peer under a cleanup deadline, then releases buffers and any client-owned link.
-- `ws_dispose` aborts without a close handshake and is safe to repeat.
+- `read` returns messages or close events. It answers pings and consumes pongs.
+- `write` sends a message. Native `write` validates text and fragments messages at the configured frame limit.
+- `close` sends close, waits for the peer under a cleanup deadline, then releases buffers and any client-owned link.
+- `free` aborts without a close handshake and is safe to repeat.
 
-Server callbacks borrow their connection, and returning closes it. Client callers own their connection and should always `defer ws_dispose`.
+Server handlers borrow their connection, and returning closes it. Client callers own their connection and should always `defer free`.
 
 Do not copy an active `Ws_Connection`. One reader and one writer may run concurrently; writes are serialized across whole messages. Close must run without a concurrent reader.
 
@@ -55,15 +57,15 @@ A raw EOF without a close frame is an error. Protocol failures send a close when
 
 ## Limits and timeouts
 
-`Ws_Options` defaults to a 16 MiB frame and a 64 MiB message. Set it on `Ws_Codec.options` or `Ws_Config.limits`. Both wire message storage and inflated output are bounded. Native writes require a positive frame limit.
+`Ws_Limits` defaults to a 16 MiB frame and a 64 MiB message. Set it on `Ws_Codec.limits` or `Ws_Options.limits`. Both wire message storage and inflated output are bounded. Native writes require a positive frame limit.
 
-`Ws_Config.compression` defaults to true. `protocols` is an ordered borrowed list, empty by default.
+`Ws_Options.compression` defaults to true. `protocols` is an ordered borrowed list, empty by default.
 
 Timeouts are in milliseconds: handshake and write 30000, read 0, close 5000. A nonpositive timeout disables that budget, and outer Io deadlines still apply. Close cleanup uses `Io.with_grace`. Automatic control replies obey the write budget.
 
 ## Compression
 
-`ws_negotiate` parses a header capped at 8 KiB. Server and client no-context-takeover and window bits 8 to 15 are supported.
+`ws_negotiate(header, role)` parses a header capped at 8 KiB; `.CLIENT` reads a server's answer, which is stricter than an offer. Server and client no-context-takeover and window bits 8 to 15 are supported.
 
 - A server can decline an unsupported or invalid offer while accepting the base protocol.
 - A client rejects invalid or unsolicited extension responses.
@@ -79,19 +81,19 @@ Deflate's `deflate_sync` and `inflate_sync` operate on a message with the RFC 76
 
 ## The sans-IO codec
 
-`ws_parse(*codec, bytes)` returns the consumed bytes and one `Ws_Event`. Feed the remainder after each event, and read more after `.NEED_MORE`.
+`parse(*codec, bytes)` returns the consumed bytes and one `Ws_Event`. Feed the remainder after each event, and read more after `.NEED_MORE`.
 
 Set `codec.role` to `.CLIENT` when receiving server frames (the default is `.SERVER`). Clients must mask every frame and servers must not.
 
 The codec rejects reserved bits and opcodes, noncanonical lengths, invalid continuations and malformed control frames before accepting their payloads. Text UTF-8 validation continues across fragments, which allows control frames between them. Close codes and UTF-8 reasons are checked too.
 
-Events borrow codec-owned storage until the next parse. `ws_free(*codec)` frees all buffers and resets the codec.
+Events borrow codec-owned storage until the next parse. `free(*codec)` frees all buffers and resets the codec.
 
 Failures are sticky values with a kind, a static message and a byte offset. For compressed content the offset locates the wire message, since an output byte has no unique wire offset.
 
 The codec retains only one bounded message, a control payload and at most one negotiated history window.
 
-`ws_frame` appends one frame to a caller-owned dynamic byte array. Its explicit masking key keeps the portable codec independent of an OS random source; native client writes get a fresh key from the OS secure generator for every frame.
+`ws_frame(*out, opcode, data, options)` appends one frame to a caller-owned dynamic byte array. `Ws_Frame_Options` holds `final`, `compressed`, `masked`, the masking `key` and the limits. The explicit key keeps the portable codec independent of an OS random source; native client writes get a fresh key from the OS secure generator for every frame.
 
 ## Testing
 

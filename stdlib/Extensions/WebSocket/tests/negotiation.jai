@@ -13,10 +13,10 @@ main :: () {
     assert(error.kind == .HANDSHAKE);
     _, error = ws_negotiate("permessage-deflate; client_no_context_takeover; client_no_context_takeover");
     assert(error.kind == .HANDSHAKE);
-    _, error = ws_negotiate("permessage-deflate; client_max_window_bits", true);
+    _, error = ws_negotiate("permessage-deflate; client_max_window_bits", .CLIENT);
     assert(error.kind == .HANDSHAKE);
-    _, error = ws_negotiate("permessage-deflate;", true);
+    _, error = ws_negotiate("permessage-deflate;", .CLIENT);
     assert(error.kind == .HANDSHAKE);
-    _, error = ws_negotiate("permessage-deflate,", true);
+    _, error = ws_negotiate("permessage-deflate,", .CLIENT);
     assert(error.kind == .HANDSHAKE);
 }

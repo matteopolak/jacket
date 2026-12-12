@@ -19,8 +19,8 @@ ws_accept_key :: (key: string) -> string {
 }
 
 // Parses a `Sec-WebSocket-Extensions` header into permessage-deflate settings; `enabled` stays
-// false when the header offers no permessage-deflate. With `response`, the value is a server's
-// answer, where any other extension is an error and a window parameter must state its bits. A malformed, duplicate or unknown
+// false when the header offers no permessage-deflate. With `role = .CLIENT`, the value is a
+// server's answer, where any other extension is an error and a window parameter must state its bits. A malformed, duplicate or unknown
 // parameter fails with `.HANDSHAKE`, and a header over 8192 bytes with `.LIMIT`.
 //
 // ```jai
@@ -29,7 +29,7 @@ ws_accept_key :: (key: string) -> string {
 // _, bad := ws_negotiate("permessage-deflate; level=3");
 // assert(bad.kind == .HANDSHAKE);
 // ```
-ws_negotiate :: (value: string, response := false) -> Ws_Deflate, Ws_Error {
+ws_negotiate :: (value: string, role := Ws_Role.SERVER) -> Ws_Deflate, Ws_Error {
     if value.count > 8192 return .{}, .{ .LIMIT, "extension header too large", 0 };
 
     remaining := value;
@@ -44,7 +44,7 @@ ws_negotiate :: (value: string, response := false) -> Ws_Deflate, Ws_Error {
         if has_params && trim(params, " \t").count == 0 return .{}, .{ .HANDSHAKE, "empty extension parameter", offset + offer.count };
 
         if trim(name, " \t") != "permessage-deflate" {
-            if response return .{}, .{ .HANDSHAKE, "unsolicited extension", offset };
+            if role == .CLIENT return .{}, .{ .HANDSHAKE, "unsolicited extension", offset };
             remaining = rest;
             offset = value.count - rest.count;
             continue;
@@ -80,7 +80,7 @@ ws_negotiate :: (value: string, response := false) -> Ws_Deflate, Ws_Error {
                 bits := 15;
 
                 if !has_value {
-                    if bit == 4 || response return .{}, .{ .HANDSHAKE, "missing window bits", offset };
+                    if bit == 4 || role == .CLIENT return .{}, .{ .HANDSHAKE, "missing window bits", offset };
                 } else {
                     if val.count >= 2 && val[0] == #char "\"" && val[val.count - 1] == #char "\"" val = slice(val, 1, val.count - 2);
                     if val == "8" bits = 8;

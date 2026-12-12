@@ -11,7 +11,7 @@ Sink :: struct {
 
 consume :: (data: *void, bytes: [] u8) -> s64, Io.Io_Error {
     sink := cast(*Sink) data;
-    used, event := ws_parse(*sink.codec, bytes);
+    used, event := parse(*sink.codec, bytes);
 
     assert(used == bytes.count && event.kind == .MESSAGE);
     assert(cast(string) event.data == "hello hello hello");
@@ -28,16 +28,16 @@ main :: () {
             push_allocator(tally_proc, *tally);
             sink: Sink;
             sink.codec.compression.enabled = true;
-            defer ws_free(*sink.codec);
+            defer free(*sink.codec);
             connection: Ws_Connection;
             connection.codec.role = .CLIENT;
             connection.codec.compression.enabled = true;
             connection.link.writer = .{ data = *sink, write_proc = consume };
-            for 0..9 assert(ws_write(*connection, cast([] u8) "hello hello hello").kind == .NONE);
+            for 0..9 assert(write(*connection, cast([] u8) "hello hello hello").kind == .NONE);
 
             assert(sink.messages == 10 && connection.dictionary.count > 0);
-            ws_dispose(*connection);
-            ws_dispose(*connection);
+            free(*connection);
+            free(*connection);
         }
 
         assert(tally.outstanding == 0);

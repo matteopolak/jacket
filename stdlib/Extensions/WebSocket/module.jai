@@ -1,7 +1,7 @@
 // WebSocket (RFC 6455) framing and messages with bounded permessage-deflate (RFC 7692), plus a
 // connection type for servers (`ws_upgrade`) and clients (`ws_connect`). The codec is sans-IO: feed
-// it bytes with [ws_parse] and build frames with [ws_frame]. Event bytes belong to the codec until
-// the next parse; release it with [ws_free].
+// it bytes with [parse] and build frames with [ws_frame]. Event bytes belong to the codec until
+// the next parse; release it with [free].
 //
 // ```jai
 // #import "Extensions/WebSocket";
@@ -11,8 +11,8 @@
 // assert(ws_frame(*frame, .TEXT, cast([] u8) "hi").kind == .NONE);
 //
 // codec := Ws_Codec.{ role = .CLIENT };
-// defer ws_free(*codec);
-// used, event := ws_parse(*codec, frame);
+// defer free(*codec);
+// used, event := parse(*codec, frame);
 // assert(used == frame.count && event.kind == .MESSAGE);
 // assert(event.data.count == 2);
 // ```
@@ -40,11 +40,11 @@ Ws_Error_Kind :: enum {
     NONE;
     PROTOCOL; // the peer broke the framing rules
     UTF8; // a text message or close reason is not valid UTF-8
-    LIMIT; // a frame or message exceeds [Ws_Options]
+    LIMIT; // a frame or message exceeds [Ws_Limits]
     COMPRESSION; // a compressed message did not inflate
     HANDSHAKE; // the upgrade request, response or extension offer was invalid
     TRANSPORT; // the underlying connection failed
-    TIMED_OUT; // a [Ws_Config] timeout elapsed
+    TIMED_OUT; // a [Ws_Options] timeout elapsed
     CLOSED; // the connection is closing or already disposed
 }
 
@@ -56,8 +56,20 @@ Ws_Error :: struct {
     offset: s64;
 }
 
+// A one-line description of an error, for logs.
+//
+// ```jai
+// assert(error_text(Ws_Error.{}) == "no error");
+// assert(error_text(Ws_Error.{ .LIMIT, "frame exceeds limit", 12 }) == "LIMIT at byte 12: frame exceeds limit");
+// ```
+error_text :: (error: Ws_Error) -> string {
+    if error.kind == .NONE return "no error";
+
+    return tprint("% at byte %: %", error.kind, error.offset, error.message);
+}
+
 // Size limits for incoming data and for [ws_frame]. Exceeding one fails with `.LIMIT`.
-Ws_Options :: struct {
+Ws_Limits :: struct {
     max_frame_size: s64 = 16 << 20;
     max_message_size: s64 = 64 << 20; // after decompression
 }
@@ -74,7 +86,7 @@ Ws_Deflate :: struct {
     client_max_window_bits: int = 15;
 }
 
-// What [ws_parse] and [ws_read] found.
+// What [parse] and [read] found.
 Ws_Event_Kind :: enum {
     NEED_MORE; // the input ended mid-frame; feed more bytes
     MESSAGE; // a complete text or binary message
@@ -94,12 +106,30 @@ Ws_Event :: struct {
     error: Ws_Error;
 }
 
-// An incremental frame parser for one direction of a connection. Set `role`, `options` and
-// `compression` before the first [ws_parse]; the other fields are its state. Release it with
-// [ws_free].
+// How [ws_frame] writes a frame. `.{}` is a final, unmasked, uncompressed frame, which is what a
+// server sends.
+//
+// ```jai
+// out: [..] u8;
+// defer array_free(out);
+// options := Ws_Frame_Options.{ masked = true, key = .[1, 2, 3, 4] }; // a client's frame
+// assert(ws_frame(*out, .TEXT, cast([] u8) "hi", options).kind == .NONE);
+// assert(out.count == 8 && out[1] == 0x82);
+// ```
+Ws_Frame_Options :: struct {
+    final := true; // false: a fragment, to be followed by `.CONTINUATION` frames
+    compressed: bool; // the data is a permessage-deflate message (see [ws_deflate])
+    masked: bool; // XOR the data with `key`, as every frame a client sends must be
+    key: [4] u8;
+    limits: Ws_Limits;
+}
+
+// An incremental frame parser for one direction of a connection. Set `role`, `limits` and
+// `compression` before the first [parse]; the other fields are its state. Release it with
+// [free].
 Ws_Codec :: struct {
     role: Ws_Role;
-    options: Ws_Options;
+    limits: Ws_Limits;
     compression: Ws_Deflate;
     header: [14] u8;
     header_count: int;
@@ -134,13 +164,13 @@ Ws_Codec :: struct {
 // defer array_free(frame);
 // ws_frame(*frame, .PING, cast([] u8) "p");
 // codec := Ws_Codec.{ role = .CLIENT };
-// defer ws_free(*codec);
-// used, event := ws_parse(*codec, array_view(frame, 0, 1));
+// defer free(*codec);
+// used, event := parse(*codec, array_view(frame, 0, 1));
 // assert(used == 1 && event.kind == .NEED_MORE);
-// used, event = ws_parse(*codec, array_view(frame, 1));
+// used, event = parse(*codec, array_view(frame, 1));
 // assert(event.kind == .PING && cast(string) event.data == "p");
 // ```
-ws_parse :: (c: *Ws_Codec, bytes: [] u8) -> used: s64, event: Ws_Event {
+parse :: (c: *Ws_Codec, bytes: [] u8) -> used: s64, event: Ws_Event {
     if c.error.kind != .NONE return 0, .{ kind = .ERROR, error = c.error };
     if c.closed return 0, .{ kind = .CLOSE };
 
@@ -223,7 +253,7 @@ ws_parse :: (c: *Ws_Codec, bytes: [] u8) -> used: s64, event: Ws_Event {
         c.fragmented = false;
         if c.compressed {
             window_bits := ifx c.role == .SERVER then c.compression.client_max_window_bits else c.compression.server_max_window_bits;
-            output, ok, why := Deflate.inflate_sync(c.message, c.dictionary, c.options.max_message_size, window_bits);
+            output, ok, why := Deflate.inflate_sync(c.message, c.dictionary, c.limits.max_message_size, window_bits);
 
             if !ok {
                 c.error = .{ .COMPRESSION, why, c.offset - c.length };
@@ -261,22 +291,29 @@ ws_parse :: (c: *Ws_Codec, bytes: [] u8) -> used: s64, event: Ws_Event {
     return used, .{};
 }
 
-// Appends one frame to `out`, masked with `key` when `masked` is set. A client must mask every
-// frame with a fresh unpredictable key. Fails with `.PROTOCOL` for a reserved opcode, a control
-// frame that is fragmented, compressed or over 125 bytes, or an invalid close payload, and with
-// `.LIMIT` past `options.max_frame_size`; nothing is appended then.
+// Appends one frame to `out`. A client must mask every frame with a fresh unpredictable key (see
+// [Ws_Frame_Options]). Fails with `.PROTOCOL` for a reserved opcode, a control frame that is
+// fragmented, compressed or over 125 bytes, or an invalid close payload, and with `.LIMIT` past
+// `options.limits.max_frame_size`; nothing is appended then.
 //
 // ```jai
 // out: [..] u8;
 // defer array_free(out);
 // assert(ws_frame(*out, .TEXT, cast([] u8) "hi").kind == .NONE);
 // assert(out.count == 4 && out[0] == 0x81 && out[1] == 2);
-// assert(ws_frame(*out, .PING, .[], final = false).kind == .PROTOCOL);
+// assert(ws_frame(*out, .PING, .[], .{ final = false }).kind == .PROTOCOL);
 // ```
-ws_frame :: (out: *[..] u8, opcode: Ws_Opcode, data: [] u8, final := true, masked := false, key: [4] u8 = .{}, compressed := false, options := Ws_Options.{}) -> Ws_Error {
+ws_frame :: (out: *[..] u8, opcode: Ws_Opcode, data: [] u8, options := Ws_Frame_Options.{}) -> Ws_Error {
+    final := options.final;
+    masked := options.masked;
+    key := options.key;
+    compressed := options.compressed;
+    limits := options.limits;
+
     op := cast(u8) opcode;
+
     if op != 0 && op != 1 && op != 2 && op != 8 && op != 9 && op != 10 return .{ .PROTOCOL, "reserved opcode", 0 };
-    if data.count > options.max_frame_size || options.max_frame_size < 0 return .{ .LIMIT, "frame exceeds limit", 0 };
+    if data.count > limits.max_frame_size || limits.max_frame_size < 0 return .{ .LIMIT, "frame exceeds limit", 0 };
     if op >= 8 && (!final || data.count > 125 || compressed) return .{ .PROTOCOL, "invalid control frame", 0 };
     if compressed && op != 1 && op != 2 return .{ .PROTOCOL, "invalid compression bit", 0 };
 
@@ -320,15 +357,15 @@ ws_deflate :: (role: Ws_Role, settings: Ws_Deflate, data: [] u8, history: [] u8)
     return Deflate.deflate_sync(data, 6, history, bits);
 }
 
-// Releases the codec's buffers and resets every field, `role` and `options` included, so the
+// Releases the codec's buffers and resets every field, `role` and `limits` included, so the
 // codec must be set up again before reuse. Event data from it is invalid afterwards.
 //
 // ```jai
 // codec := Ws_Codec.{ role = .CLIENT };
-// ws_free(*codec);
+// free(*codec);
 // assert(codec.role == .SERVER);
 // ```
-ws_free :: (c: *Ws_Codec) {
+free :: (c: *Ws_Codec) {
     array_free(c.message);
     array_free(c.control);
     array_free(c.dictionary);
@@ -370,7 +407,7 @@ begin_frame :: (c: *Ws_Codec) -> Ws_Error {
         if (tag == 126 && size < 126) || (tag == 127 && (size < 65536 || c.header[2] & 128)) return .{ .PROTOCOL, "noncanonical frame length", c.offset - c.header_size };
     }
 
-    if c.options.max_frame_size < 0 || size > cast(u64) c.options.max_frame_size return .{ .LIMIT, "frame exceeds limit", c.offset - c.header_size };
+    if c.limits.max_frame_size < 0 || size > cast(u64) c.limits.max_frame_size return .{ .LIMIT, "frame exceeds limit", c.offset - c.header_size };
 
     c.opcode = cast(Ws_Opcode) (c.header[0] & 15);
     c.final = (c.header[0] & 128) != 0;
@@ -382,7 +419,7 @@ begin_frame :: (c: *Ws_Codec) -> Ws_Error {
         return .{};
     }
 
-    if c.options.max_message_size < 0 || c.length > c.options.max_message_size - c.message.count return .{ .LIMIT, "message exceeds limit", c.offset - c.header_size };
+    if c.limits.max_message_size < 0 || c.length > c.limits.max_message_size - c.message.count return .{ .LIMIT, "message exceeds limit", c.offset - c.header_size };
 
     if c.opcode != .CONTINUATION {
         c.message_opcode = c.opcode;

@@ -48,15 +48,16 @@ main :: () {
             defer Http.release_tls_config(*roots);
             api: Http.Client;
             api.tls = *roots;
-            connection, error := ws_connect(peer_args[2], config, *api);
+            config.client = *api;
+            connection, error := ws_connect(peer_args[2], config);
 
             assert(error.kind == .NONE, "%", error.message);
-            defer ws_dispose(*connection);
+            defer free(*connection);
             assert(connection.protocol == "echo");
 
             for message: string.["hello", "日本語😀", "", "repeat repeat repeat repeat repeat"] {
-                assert(ws_write(*connection, cast([] u8) message).kind == .NONE);
-                event := ws_read(*connection);
+                assert(write(*connection, cast([] u8) message).kind == .NONE);
+                event := read(*connection);
                 assert(event.kind == .MESSAGE && cast(string) event.data == message);
             }
 
@@ -66,15 +67,15 @@ main :: () {
             for *big it.* = #char "x";
 
             for 0..2 {
-                assert(ws_write(*connection, cast([] u8) big, .BINARY).kind == .NONE);
-                event := ws_read(*connection);
+                assert(write(*connection, cast([] u8) big, .BINARY).kind == .NONE);
+                event := read(*connection);
                 assert(event.kind == .MESSAGE && cast(string) event.data == big);
             }
 
-            assert(ws_write(*connection, cast([] u8) "ping", .PING).kind == .NONE);
-            assert(ws_write(*connection, cast([] u8) "after ping").kind == .NONE);
-            assert(cast(string) ws_read(*connection).data == "after ping");
-            assert(ws_close(*connection, 1000, "done").kind == .NONE);
+            assert(write(*connection, cast([] u8) "ping", .PING).kind == .NONE);
+            assert(write(*connection, cast([] u8) "after ping").kind == .NONE);
+            assert(cast(string) read(*connection).data == "after ping");
+            assert(close(*connection, 1000, "done").kind == .NONE);
         }
     });
 }

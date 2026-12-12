@@ -51,11 +51,11 @@ mock_server :: (pipe: *Io.Pipe_Stream) {
     if mode == 6 {
         codec: Ws_Codec;
 
-        defer ws_free(*codec);
+        defer free(*codec);
         count, error := Io.read(pipe, buffer);
 
         assert(error == .NONE);
-        _, event := ws_parse(*codec, .{ count, buffer.data });
+        _, event := parse(*codec, .{ count, buffer.data });
 
         assert(event.kind == .PONG && cast(string) event.data == "ping");
 
@@ -83,18 +83,18 @@ main :: () {
             mode = i;
             // Only mode 4 should run out of time; the others get room for a slow runner.
             handshake_timeout := ifx i == 4 then 10 else 10000;
-            connection, error := ws_connect("ws://localhost/", .{ protocols = string.["echo"], compression = false, handshake_timeout = handshake_timeout, close_timeout = 10 }, *api);
+            connection, error := ws_connect("ws://localhost/", .{ protocols = string.["echo"], compression = false, handshake_timeout = handshake_timeout, close_timeout = 10, client = *api });
 
             if i >= 1 && i <= 4 {
                 assert(error.kind != .NONE, "mode % accepted invalid handshake", i);
                 if i == 4 assert(error.kind == .TIMED_OUT);
             } else {
                 assert(error.kind == .NONE);
-                event := ws_read(*connection);
+                event := read(*connection);
 
                 assert(event.kind == .MESSAGE && cast(string) event.data == "early");
-                if i == 6 ws_dispose(*connection);
-                else assert(ws_close(*connection).kind == .TIMED_OUT);
+                if i == 6 free(*connection);
+                else assert(close(*connection).kind == .TIMED_OUT);
             }
         }
     });

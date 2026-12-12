@@ -47,11 +47,13 @@ websocket_case :: (b: *Bench, compression: bool, secure: bool, input: int) {
         api: Http.Client;
         if state.secure api.tls = *roots;
 
+        config.client = *api;
+
         url := tprint("%://localhost:%/", ifx state.secure then "wss" else "ws", server.address.port);
-        connection, failure := ws_connect(url, config, *api);
+        connection, failure := ws_connect(url, config);
 
         assert(failure.kind == .NONE, "%", failure.message);
-        defer ws_dispose(*connection);
+        defer free(*connection);
         big := alloc_string(100000);
 
         defer free(big);
@@ -62,18 +64,18 @@ websocket_case :: (b: *Bench, compression: bool, secure: bool, input: int) {
         set_bytes(b, message.count);
 
         for b {
-            if state.input == 5 assert(ws_write(*connection, cast([] u8) black_box("ping"), .PING).kind == .NONE);
+            if state.input == 5 assert(write(*connection, cast([] u8) black_box("ping"), .PING).kind == .NONE);
 
             opcode: Ws_Opcode = ifx state.input == 4 then .BINARY else .TEXT;
 
-            assert(ws_write(*connection, cast([] u8) black_box(message), opcode).kind == .NONE);
-            event := ws_read(*connection);
+            assert(write(*connection, cast([] u8) black_box(message), opcode).kind == .NONE);
+            event := read(*connection);
 
             assert(event.kind == .MESSAGE && cast(string) event.data == message);
             black_box(event);
         }
 
-        assert(ws_close(*connection, 1000, "done").kind == .NONE);
+        assert(close(*connection, 1000, "done").kind == .NONE);
     }, *state);
 }
 

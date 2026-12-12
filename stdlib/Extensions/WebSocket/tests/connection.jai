@@ -4,14 +4,14 @@
 Http :: #import "Extensions/Http";
 Io :: #import "Extensions/Io";
 
-echo :: (connection: *Ws_Connection, data: *void) {
-    event := ws_read(connection);
+echo :: (connection: *Ws_Connection) {
+    event := read(connection);
 
     assert(event.kind == .MESSAGE && cast(string) event.data == "hello");
-    error := ws_write(connection, event.data, event.opcode);
+    error := write(connection, event.data, event.opcode);
 
     assert(error.kind == .NONE);
-    event = ws_read(connection);
+    event = read(connection);
     assert(event.kind == .CLOSE && event.code == 1000);
 }
 
@@ -25,15 +25,15 @@ main :: () {
 
         Http.get(*app, "/", route);
         api := Http.test_client(*app);
-        connection, error := ws_connect("ws://localhost/", .{}, api);
+        connection, error := ws_connect("ws://localhost/", .{ client = api });
 
         assert(error.kind == .NONE);
-        error = ws_write(*connection, cast([] u8) "hello", .TEXT);
+        error = write(*connection, cast([] u8) "hello", .TEXT);
         assert(error.kind == .NONE);
-        event := ws_read(*connection);
+        event := read(*connection);
 
         assert(event.kind == .MESSAGE && cast(string) event.data == "hello");
-        error = ws_close(*connection);
+        error = close(*connection);
         assert(error.kind == .NONE, "%: %", error.kind, error.message);
     });
 }
