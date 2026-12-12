@@ -24,6 +24,10 @@ impl Session {
                 continue;
             }
 
+            if let Some((key, parse)) = document.take_edit_parse() {
+                self.semantic.borrow_mut().offer_edit_parse(key, parse);
+            }
+
             let outline = document.take_outline();
             let kept = self.analysis_for(uri).filter(|a| {
                 outline.is_none()

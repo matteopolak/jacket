@@ -83,6 +83,9 @@ pub(crate) struct Cache {
     canonical: Arc<jaic::paths::CanonCache>,
     /// The hashes of the texts the inputs were keyed by (`TextHashes`).
     text_hashes: TextHashes,
+    /// The parses made ahead of the texts with a syntax error, by key of the text, newest last:
+    /// the body a replacement reads is taken from the one of its text.
+    edit_parses: Vec<((u64, usize), jaic::ide::EditParse)>,
     /// Tells the compiles' file systems when the standard library changed (`StdlibWatch`).
     pub(crate) stdlib: Arc<super::overlay::StdlibWatch>,
     /// Programs compiled so far.
@@ -176,6 +179,7 @@ impl Default for Cache {
             retired: Vec::new(),
             canonical: Arc::default(),
             text_hashes: TextHashes::default(),
+            edit_parses: Vec::new(),
             stdlib: Arc::default(),
             compiles: 0,
             work: CompileWork::default(),
@@ -952,6 +956,30 @@ impl Cache {
         Ok(at)
     }
 
+    /// Keeps `parse`, made ahead of the text with `key`, for a body of it to be replaced from.
+    pub(crate) fn offer_edit_parse(&mut self, key: (u64, usize), parse: jaic::ide::EditParse) {
+        const KEPT: usize = 4;
+
+        self.edit_parses.retain(|(kept, _)| *kept != key);
+        self.edit_parses.push((key, parse));
+
+        if self.edit_parses.len() > KEPT {
+            self.edit_parses.remove(0);
+        }
+    }
+
+    /// The parse made ahead of `text`, once.
+    fn take_edit_parse(&mut self, text: &str) -> Option<jaic::ide::EditParse> {
+        if self.edit_parses.is_empty() {
+            return None;
+        }
+
+        let key = super::text_key(text);
+        let at = self.edit_parses.iter().position(|(kept, _)| *kept == key)?;
+
+        Some(self.edit_parses.remove(at).1)
+    }
+
     /// Make a kept compile of `root` answer for `inputs` by replacing the one procedure body
     /// they edited, and where it is now: the newest whose text differs from `inputs` in one
     /// body that `Compiler::ide_replace_body` takes (a newer compile of a completion's trial
@@ -985,13 +1013,14 @@ impl Cache {
 
             Some((at, kept.then(|| body_edit(a, inputs)).flatten()?))
         })?;
+        let ahead = self.take_edit_parse(&new_text);
         let entry = &mut self.entries[at];
         let segment = FileId(entry.compiler.src.sources.len() as u32);
         // Cut off half way, the body would stay half checked in a compile that is kept.
         let errors = match jaic::interrupt::shielded(|| {
             entry
                 .compiler
-                .ide_replace_body(id, &new_text, block_now.0..block_now.1)
+                .ide_replace_body_with(id, &new_text, block_now.0..block_now.1, ahead)
         }) {
             Ok(errors) => errors,
             // The compile took in part of the new body: it answers for neither text.

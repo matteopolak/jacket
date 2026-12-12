@@ -98,6 +98,19 @@ pub fn relocate_stmts(stmts: &mut [Stmt], real: FileId) {
     r.stmts(stmts);
 }
 
+/// Rewrites a block built under `PLACEHOLDER_FILE` so its spans name `real`. The tree the block
+/// was taken from may share nodes with it: they are rewritten there too, so that tree must not
+/// be used again.
+pub fn relocate_block(block: &mut Block, real: FileId) {
+    let mut map = Placeholder(real);
+    let mut r = Relocator {
+        map: &mut map,
+        shared: HashSet::default(),
+    };
+
+    r.block(block);
+}
+
 /// Mutable access to an `Arc`'s contents. The tree being relocated is owned by one thread and
 /// nothing else holds its nodes, so no reference to the contents exists while it is edited.
 #[allow(unsafe_code, clippy::mut_from_ref)]

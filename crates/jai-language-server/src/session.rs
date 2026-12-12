@@ -32,6 +32,8 @@ pub(crate) struct Document {
     pub(crate) parsing: bool,
     /// The outline made with the parse, until `Session::rebuild` takes it.
     outline: Cell<Option<Analysis>>,
+    /// The parse a replaced body is read from, kept for `Session::rebuild` to hand on.
+    edit_parse: Cell<Option<((u64, usize), jaic::ide::EditParse)>>,
     /// The names `text` exports, found on first use (or with the parse, on its thread).
     scan: OnceCell<Arc<FileScan>>,
     /// The outline as the protocol writes it, made on first use or ahead on a thread (see
@@ -53,6 +55,7 @@ impl Document {
             lexical_damage: Vec::new(),
             parsing: false,
             outline: Cell::new(None),
+            edit_parse: Cell::new(None),
             scan: OnceCell::new(),
             symbols: OnceCell::new(),
         }
@@ -83,9 +86,15 @@ impl Document {
         self.ide_syntax = parse.ide_syntax.map_or_else(OnceCell::new, OnceCell::from);
         self.lexical_damage = parse.damage;
         self.outline.set(Some(parse.analysis));
+        self.edit_parse.set(parse.recovered);
         self.sites = parse.sites.map_or_else(OnceCell::new, OnceCell::from);
         self.scan = parse.scan.map_or_else(OnceCell::new, OnceCell::from);
         self.parsing = false;
+    }
+
+    /// The parse a replaced body is read from, once.
+    pub(crate) fn take_edit_parse(&self) -> Option<((u64, usize), jaic::ide::EditParse)> {
+        self.edit_parse.take()
     }
 
     /// The outline made with the parse, once.

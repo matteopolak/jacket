@@ -727,6 +727,56 @@ fn replacing_a_body_matches_a_fresh_compile() {
     });
 }
 
+/// A body with a syntax error, replaced from the parse made of the text ahead (`EditParse`),
+/// leaves the facts and the errors that replacing it with the parse made at the replacement
+/// does.
+#[test]
+fn a_body_with_a_syntax_error_replaced_from_an_early_parse_matches_a_late_one() {
+    const BEFORE: &str = "main :: () {\n    x := 1;\n    y := x + 1;\n}\n\nother :: (a: int) -> int {\n    return a + 7;\n}\n";
+    const OLD: &str = "{\n    x := 1;\n    y := x + 1;\n}";
+    const BROKEN: &str = "{\n    x := 1;\n    y := x + ;\n    z := missing_name;\n    other(\n}";
+
+    big_stack(|| {
+        let naming = Naming {
+            root: repo(),
+            library: None,
+            placed: true,
+        };
+        let digest = |c: &Compiler, errors: Vec<jaic::diagnostics::Diagnostic>| {
+            verify::facts_digest(
+                c,
+                &naming,
+                errors.iter().map(|e| format!("{e:?}")).collect(),
+            )
+        };
+        let edited = BEFORE.replace(OLD, BROKEN);
+        let at = edited.find(BROKEN).unwrap();
+        let text: Arc<str> = Arc::from(edited.as_str());
+        let mut made = Vec::new();
+
+        for ahead in [false, true] {
+            let mut compiler = checked(BEFORE);
+            let main = proc_named(&compiler, "main");
+            let parsed = ahead.then(|| jaic::ide::EditParse::of(&text));
+            let errors = compiler
+                .ide_replace_body_with(main, &text, at..at + BROKEN.len(), parsed)
+                .unwrap();
+
+            made.push((digest(&compiler, errors.clone()), errors));
+        }
+
+        let (late, early) = (&made[0], &made[1]);
+
+        assert!(late.0 == early.0, "{}", late.0.diff(&early.0));
+        assert_eq!(
+            format!("{:?}", late.1),
+            format!("{:?}", early.1),
+            "the errors of the replaced body"
+        );
+        assert!(!early.1.is_empty());
+    });
+}
+
 /// A body that failed to check can be replaced by one that passes, one that fails differently,
 /// and the other way round, leaving the facts a compile of the edited text has.
 #[test]
