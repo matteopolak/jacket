@@ -357,3 +357,58 @@ fn the_workspace_report_of_a_file_follows_an_unsaved_change_to_what_it_loads() {
         "and not any more"
     );
 }
+
+#[test]
+fn deleting_or_creating_a_file_no_program_asked_about_compiles_nothing_again() {
+    let (project, _stdlib, mut s) = workspace("topology");
+    let a = uri_of(&project.path().join("a/main.jai"));
+
+    project.write_all(&[("notes/readme.txt", "x")]);
+    s.open(a, 1, program("a/main.jai")).unwrap();
+    index(&s);
+    let (compiles, _) = s.compile_counts();
+    let extra = project.path().join("notes/other.txt");
+
+    std::fs::write(&extra, "y").unwrap();
+    s.file_changed(&extra, true);
+    std::fs::remove_file(&extra).unwrap();
+    s.file_changed(&extra, true);
+    index(&s);
+    assert_eq!(s.compile_counts().0, compiles);
+}
+
+#[test]
+fn a_comment_in_jacket_toml_compiles_nothing_again() {
+    let project = TempDir::new("jailsp-toml-comment");
+    let stdlib = TempDir::new("jailsp-toml-comment-stdlib");
+
+    stdlib.write_all(&[("Shared/module.jai", MODULE)]);
+    project.write_all(&[
+        ("jacket.toml", "[project]\nentry = [\"main.jai\"]\n"),
+        ("main.jai", &program("main.jai")),
+    ]);
+    let mut s = session_over(
+        Arc::new(jaic::sema::NativeFs),
+        &[stdlib.path().to_str().unwrap()],
+        None,
+    );
+
+    s.set_workspace_folders(vec![project.path().to_path_buf()]);
+    s.open(
+        uri_of(&project.path().join("main.jai")),
+        1,
+        program("main.jai"),
+    )
+    .unwrap();
+    index(&s);
+    let (compiles, _) = s.compile_counts();
+    let toml = project.path().join("jacket.toml");
+
+    saved(
+        &mut s,
+        &toml,
+        "# the entry\n[project]\nentry = [\"main.jai\"]\n",
+    );
+    index(&s);
+    assert_eq!(s.compile_counts().0, compiles);
+}

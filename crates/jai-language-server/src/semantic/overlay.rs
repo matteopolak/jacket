@@ -20,6 +20,8 @@ pub(crate) struct Reads {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct FileRead {
     content: bool,
+    /// What the text read says (`meaning_stamp`), when it was read.
+    stamp: Option<u64>,
     exists: Option<bool>,
 }
 
@@ -30,11 +32,34 @@ impl Reads {
         self.files.get(path).is_some_and(|read| read.content)
     }
 
+    /// What the text of `path` said when the compile read it (`meaning_stamp`).
+    pub(crate) fn stamp_of(&self, path: &Path) -> Option<u64> {
+        self.files.get(path).and_then(|read| read.stamp)
+    }
+
     /// Whether a file appearing, going away or changing at `path` could change the compile:
     /// a folder the compile listed may have gained or lost the entry it looked for.
     pub(crate) fn concerns(&self, path: &Path) -> bool {
         self.files.contains_key(path) || path.ancestors().any(|dir| self.dirs.contains(dir))
     }
+}
+
+/// A hash of what `bytes`, the text of `path`, says to a compile: for a settings file the
+/// comments and blank lines say nothing, so an edit of them leaves it as it was.
+pub(crate) fn meaning_stamp(path: &Path, bytes: &[u8]) -> u64 {
+    if path.extension().is_none_or(|e| e != "toml") {
+        return super::text_hash(bytes);
+    }
+
+    let text = String::from_utf8_lossy(bytes);
+    let meaning: String = text
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .flat_map(|line| [line, "\n"])
+        .collect();
+
+    super::text_hash(meaning.as_bytes())
 }
 
 /// Open documents over the environment's file system.
@@ -72,17 +97,16 @@ impl FileSystem for OverlayFs {
         let key = self.canonical_of(path);
         let found = self.files.get(&key);
 
-        self.reads
-            .borrow_mut()
-            .files
-            .entry(key)
-            .or_default()
-            .content = true;
-
-        match found {
+        let bytes = match found {
             Some(bytes) => Some(bytes.to_vec()),
             None => self.base.read(&self.at(path)),
-        }
+        };
+        let mut reads = self.reads.borrow_mut();
+        let read = reads.files.entry(key.clone()).or_default();
+
+        read.content = true;
+        read.stamp = bytes.as_deref().map(|bytes| meaning_stamp(&key, bytes));
+        bytes
     }
 
     fn is_file(&self, path: &Path) -> bool {

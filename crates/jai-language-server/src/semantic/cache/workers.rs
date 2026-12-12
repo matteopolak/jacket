@@ -48,7 +48,10 @@ impl Workers {
     /// read it is dropped when it comes back, as a kept one is.
     pub(super) fn changed(&mut self, path: &Path, topology: bool) {
         for pending in &mut self.pending {
-            pending.topology |= topology;
+            if topology {
+                pending.moved.push(path.to_path_buf());
+            }
+
             pending.changed.push(path.to_path_buf());
         }
     }
@@ -80,7 +83,7 @@ struct Pending {
     /// is dropped when it comes back, as a kept one is (`invalidate`).
     changed: Vec<PathBuf>,
     /// Files appeared or went away since then: the result is dropped.
-    topology: bool,
+    moved: Vec<PathBuf>,
 }
 
 /// What a worker has.
@@ -144,7 +147,10 @@ impl Pending {
 
     /// Whether what it read (`reads`) is still what the files hold.
     fn fresh(&self, reads: &Shared<Reads>) -> bool {
-        !self.topology && !self.changed.iter().any(|p| reads.borrow().reads_content(p))
+        let reads = reads.borrow();
+
+        !self.moved.iter().any(|p| reads.concerns(p))
+            && !self.changed.iter().any(|p| reads.reads_content(p))
     }
 
     fn of_program(&self, root: &Path, dirs: &[PathBuf], os: Option<TargetOs>) -> bool {
@@ -367,7 +373,7 @@ impl Cache {
             dropped: false,
             out,
             changed: Vec::new(),
-            topology: false,
+            moved: Vec::new(),
         });
         false
     }
@@ -551,7 +557,7 @@ impl Cache {
             dropped: false,
             out: Out::Compile(started),
             changed: Vec::new(),
-            topology: false,
+            moved: Vec::new(),
         });
     }
 }

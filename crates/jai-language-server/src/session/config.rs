@@ -357,7 +357,35 @@ impl Session {
         seen
     }
 
+    /// Whether `path`, a settings file, now says what the compiles that read it saw: only its
+    /// comments or blank lines changed.
+    fn settings_say_the_same(&self, path: &Path) -> bool {
+        let Some(env) = self.environment.as_ref() else {
+            return false;
+        };
+        let key = self.key(env, path);
+        let text = match self.open_file_uri(path) {
+            Some(uri) => self.document_text(&uri).ok().map(|t| t.as_bytes().to_vec()),
+            None => env.fs.read(path),
+        };
+        let Some(text) = text else {
+            return false;
+        };
+        let now = crate::semantic::meaning_stamp(&key, &text);
+        let seen = self.semantic.borrow().stamps_of(&key);
+
+        !seen.is_empty() && seen.iter().all(|stamp| *stamp == Some(now))
+    }
+
     fn inputs_changed(&mut self, path: &Path, created_or_deleted: bool, disk: bool) {
+        if !created_or_deleted
+            && path.extension().is_some_and(|e| e == "toml")
+            && !self.semantic.borrow().compiles_waiting()
+            && self.settings_say_the_same(path)
+        {
+            return;
+        }
+
         if disk && !created_or_deleted && self.disk_change_is_invisible(path) {
             return;
         }

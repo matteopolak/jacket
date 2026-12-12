@@ -325,6 +325,18 @@ impl Cache {
         !self.untrusted
     }
 
+    /// What the kept compiles that read `path` saw in it (`Reads::stamp_of`).
+    pub(crate) fn stamps_of(&self, path: &Path) -> Vec<Option<u64>> {
+        self.entries
+            .iter()
+            .filter_map(|a| {
+                let reads = a.reads.borrow();
+
+                reads.reads_content(path).then(|| reads.stamp_of(path))
+            })
+            .collect()
+    }
+
     /// What the newest kept check of the program `root` read.
     pub(crate) fn reads_of(&self, root: &Path) -> Option<super::Reads> {
         self.entries
@@ -392,7 +404,17 @@ impl Cache {
 
     /// Disk or buffer contents changed; opening identical disk text does not call this.
     pub(crate) fn invalidate(&mut self, path: &Path, topology: bool) {
-        self.retire(|_, a| topology || a.reads.borrow().reads_content(path));
+        // A file that appeared or went away matters to the compiles that asked about it or
+        // listed a folder above it.
+        self.retire(|_, a| {
+            let reads = a.reads.borrow();
+
+            if topology {
+                reads.concerns(path)
+            } else {
+                reads.reads_content(path)
+            }
+        });
 
         if let Some(workers) = &mut self.workers {
             workers.changed(path, topology);
