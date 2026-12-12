@@ -103,6 +103,13 @@ impl Session {
         self.semantic.borrow().work()
     }
 
+    /// Every program compiled, and every procedure body replaced in a kept compile, since the
+    /// session began, oldest first, with the files each read. A checker reads it to see what
+    /// an edit cost: an edit in one file leaves the programs without that file out of it.
+    pub fn compile_log(&self) -> Vec<crate::semantic::CompileRecord> {
+        self.semantic.borrow().log().to_vec()
+    }
+
     /// How many replaced compiles wait to be freed by `background_work` (for tests).
     pub fn retired_compiles(&self) -> usize {
         self.semantic.borrow().retired()
