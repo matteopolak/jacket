@@ -91,6 +91,18 @@ impl Exporter<'_> {
                 Ok(rec) => rec,
                 Err(id) => return id,
             },
+            E::Assign {
+                op,
+                target,
+                value,
+            } => {
+                return self.assign_record(
+                    *op,
+                    std::slice::from_ref(&**target),
+                    std::slice::from_ref(&**value),
+                    span,
+                );
+            }
             E::Ident(name) => return self.ident(*name, span),
         };
 

@@ -6,10 +6,12 @@ Comparison, equality and assignment operators.
 
 ### Statement form
 
-The `=` operator performs assignment and is accepted only at statement level, so it cannot appear inside an expression. Chained assignments are rejected for the same reason. The example below chains two assignments, and the compiler rejects it. [@jblow-stream-2021-03-22-sidney-coleman-tuesdays-2, 3:20:52]
+An assignment is a statement. It may also be the value of another assignment, and it may be written in parentheses inside an expression. The inner assignment (plain or compound, such as `+=` or `<<=`) runs first, and its value is the target's new value. The target is evaluated once. Chains group to the right.
 
 ```jai
 d[dp + 55] = d[dp + 41] = -t04;
+end = p += 1;
+q = -(r = s);
 ```
 
 ### Assignment operators
@@ -22,7 +24,7 @@ new_fill_weight := fill_weight_total + child.size;
 
 ### Assignment semantics
 
-Assignment copies memory from the source to the destination. Assignments do not return values. A locally created array can be assigned to a destination with an automatic cast. Code can assign the elements of a compile-time global array, with no dedicated directive. [@jblow-2016-08-23-demo-operator-overloading, 0:52:08] [@jblow-stream-2021-03-22-making-gains, 4:17:14] [@jblow-stream-2021-04-17-do-things-document-ship, 1:41:20] [@jblow-stream-2025-10-03-compiler-chill, 2:37:52]
+Assignment copies memory from the source to the destination. A locally created array can be assigned to a destination with an automatic cast. Code can assign the elements of a compile-time global array, with no dedicated directive. [@jblow-2016-08-23-demo-operator-overloading, 0:52:08] [@jblow-stream-2021-03-22-making-gains, 4:17:14] [@jblow-stream-2021-04-17-do-things-document-ship, 1:41:20] [@jblow-stream-2025-10-03-compiler-chill, 2:37:52]
 
 ### Pointers and assignment operators
 

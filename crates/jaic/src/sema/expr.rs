@@ -173,6 +173,11 @@ impl Compiler {
             | E::Null
             | E::Uninit
             | E::Context => self.check_literal_expr(f, scope, expr, expected),
+            E::Assign {
+                op,
+                target,
+                value,
+            } => self.check_assign_value(f, scope, (*op, target, value), expr.span),
             E::Binary(..)
             | E::Unary(..)
             | E::Call {

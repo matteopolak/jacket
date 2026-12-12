@@ -599,6 +599,30 @@ impl Compiler {
         (ty, addr): (TypeId, ir::Val),
         span: Span,
     ) -> Result<()> {
+        let (inner, target) = self.hidden_target(f, scope, place_expr, (ty, addr), span)?;
+        let value = ast::Expr {
+            kind: E::Binary(bin, Box::new(target), Box::new(operand.clone())),
+            span,
+            parens: None,
+        };
+        let result = self.check_expr(f, inner, &value, Some(ty))?;
+        let result = self.convert(f, result, ty, Site::opaque(span))?;
+        let (_, v) = self.rvalue(f, result, span)?;
+
+        self.store_value(f, ty, addr, v, span)?;
+        Ok(())
+    }
+
+    /// Evaluates a target's address once into a hidden pointer and returns a scope that names it
+    /// together with the expression `*pointer`, which stands for the target from then on.
+    fn hidden_target(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        place_expr: &ast::Expr,
+        (ty, addr): (TypeId, ir::Val),
+        span: Span,
+    ) -> Result<(ScopeId, ast::Expr)> {
         let inner = self.new_hidden_scope(scope);
         let ptr_ty = self.ty.types.pointer(ty);
         let slot = self.spill(f, ptr_ty, addr, span)?;
@@ -631,17 +655,45 @@ impl Compiler {
             span: at,
             parens: None,
         };
-        let value = ast::Expr {
-            kind: E::Binary(bin, Box::new(target), Box::new(operand.clone())),
-            span,
-            parens: None,
-        };
-        let result = self.check_expr(f, inner, &value, Some(ty))?;
-        let result = self.convert(f, result, ty, Site::opaque(span))?;
-        let (_, v) = self.rvalue(f, result, span)?;
 
-        self.store_value(f, ty, addr, v, span)?;
-        Ok(())
+        Ok((inner, target))
+    }
+
+    /// An assignment used as a value (`end = p += 1;`, `-(a = b)`): the inner assignment runs
+    /// first and the result is the target's new value. The target is evaluated once.
+    pub(in crate::sema) fn check_assign_value(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        (op, target, value): (ast::AssignOp, &ast::Expr, &ast::Expr),
+        span: Span,
+    ) -> Result<Operand> {
+        let result = if self.is_plain_variable_target(scope, target) {
+            let (target, value) = (std::slice::from_ref(target), std::slice::from_ref(value));
+
+            self.check_assign(f, scope, op, target, value, span)?;
+            self.check_expr(f, scope, &target[0], None)?
+        } else {
+            let place = self.check_target(f, scope, target)?.without_callable();
+            let Operand::Place {
+                ty,
+                addr,
+            } = place
+            else {
+                return Err(self.not_assignable(scope, target, &place));
+            };
+            let (inner, hidden) = self.hidden_target(f, scope, target, (ty, addr), span)?;
+            let one = std::slice::from_ref(&hidden);
+
+            self.check_assign(f, inner, op, one, std::slice::from_ref(value), span)?;
+            self.check_expr(f, inner, &hidden, None)?
+        };
+        let (ty, val) = self.rvalue(f, result, span)?;
+
+        Ok(Operand::Value {
+            ty,
+            val,
+        })
     }
 
     /// `target = value`.

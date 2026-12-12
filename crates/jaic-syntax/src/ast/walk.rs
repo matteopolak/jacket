@@ -137,7 +137,13 @@ pub fn walk_node<'a>(
 fn edge_children(node: Node<'_>) -> (Option<Node<'_>>, Option<Node<'_>>) {
     if let Node::Expr(x) = node {
         match &x.kind {
-            E::Binary(_, a, b) | E::Index(a, b) => {
+            E::Binary(_, a, b)
+            | E::Index(a, b)
+            | E::Assign {
+                target: a,
+                value: b,
+                ..
+            } => {
                 return (Some(Node::Expr(a)), Some(Node::Expr(b)));
             }
             E::Unary(_, a) | E::Member(a, _) | E::Backtick(a) | E::ProcedureOfCall(a) => {
@@ -393,7 +399,13 @@ fn expr_children<'a>(x: &'a Expr, out: &mut Vec<Node<'a>>) {
     let mut e = |x: &'a Expr| out.push(Node::Expr(x));
 
     match &x.kind {
-        E::Binary(_, a, b) | E::Index(a, b) => {
+        E::Binary(_, a, b)
+        | E::Index(a, b)
+        | E::Assign {
+            target: a,
+            value: b,
+            ..
+        } => {
             e(a);
             e(b);
         }

@@ -485,3 +485,45 @@ fn a_stoppable_lex_ends_when_asked_in_the_middle_of_a_statement() {
 
     assert!(lexed.is_ok_and(|tokens| tokens.is_some()));
 }
+
+#[test]
+fn an_assignment_is_the_value_of_another() {
+    let stmts = body_of("a = b = c += 1;\nd = -(e = 2);\nf(x = 1);");
+    let StmtKind::Assign {
+        rhs, ..
+    } = &stmts[0].kind
+    else {
+        panic!("expected an assignment");
+    };
+    let ExprKind::Assign {
+        op,
+        value,
+        ..
+    } = &rhs[0].kind
+    else {
+        panic!("expected a nested assignment, found {:?}", rhs[0].kind);
+    };
+
+    assert_eq!(*op, AssignOp::Assign);
+    assert!(matches!(
+        &value.kind,
+        ExprKind::Assign {
+            op: AssignOp::Op(BinOp::Add),
+            ..
+        }
+    ));
+
+    let StmtKind::Assign {
+        rhs, ..
+    } = &stmts[1].kind
+    else {
+        panic!("expected an assignment");
+    };
+    let ExprKind::Unary(_, inner) = &rhs[0].kind else {
+        panic!("expected a negation");
+    };
+
+    assert!(inner.parens.is_some() && matches!(inner.kind, ExprKind::Assign { .. }));
+    // A named argument is not an assignment value.
+    assert!(matches!(&stmts[2].kind, StmtKind::Expr(_)));
+}

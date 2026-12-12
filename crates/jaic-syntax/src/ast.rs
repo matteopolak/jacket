@@ -330,6 +330,12 @@ pub enum ExprKind {
         args: Vec<Arg>,
         hint: CallHint,
     },
+    /// An assignment used as a value (`a = b += 1;`, `-(a = b)`): the target after it runs.
+    Assign {
+        op: AssignOp,
+        target: Box<Expr>,
+        value: Box<Expr>,
+    },
     /// `a.b`
     Member(Box<Expr>, Ident),
     /// `.FOO`: enum member whose type comes from context.
