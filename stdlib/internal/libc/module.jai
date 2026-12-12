@@ -40,6 +40,16 @@ c_memmove :: inline (destination: *void, source: *void, count: u64) -> *void #no
     return memmove(destination, source, cast,trunc(C_Size) count);
 }
 
+// The malloc zone that owns the block starting at `memory`, or null when no zone does; safe for any address.
+// Interior pointers may be reported as foreign. With [c_malloc_size] this is how a pointer is checked against the
+// C allocator without reading it.
+#if OS == .MACOS {
+    c_malloc_zone_from_ptr :: (memory: *void) -> *void #foreign libc "malloc_zone_from_ptr";
+
+    // The size of the malloc block starting at `memory`, or 0 when `memory` does not start a live block.
+    c_malloc_size :: (memory: *void) -> C_Size #foreign libc "malloc_size";
+}
+
 c_abort :: () #foreign libc "abort"; @Exits
 
 // Ends the process with `status` after the C library's exit handlers run.

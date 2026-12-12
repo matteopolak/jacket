@@ -27,12 +27,21 @@ allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *
         return null;
     }
 
+    #if OS == .MACOS {
+        if mode == .IS_THIS_YOURS return cast(*void) cast(u64) owns(old_memory);
+    }
+
     if mode == .CAPS {
         if old_memory {
             (cast(*string) old_memory).* = "Default_Allocator C fallback";
         }
 
-        return cast(*void) cast(u64) (Allocator_Caps.MULTIPLE_THREADS | .FREE | .ACTUALLY_RESIZE | .HINT_I_AM_A_GENERAL_HEAP_ALLOCATOR);
+        caps := Allocator_Caps.MULTIPLE_THREADS | .FREE | .ACTUALLY_RESIZE | .HINT_I_AM_A_GENERAL_HEAP_ALLOCATOR;
+
+        // Only macOS can tell whether the C allocator owns an address without reading it.
+        #if OS == .MACOS caps |= .IS_THIS_YOURS;
+
+        return cast(*void) cast(u64) caps;
     }
 
     if mode == .STARTUP || mode == .SHUTDOWN || mode == .THREAD_START || mode == .THREAD_STOP return null;
@@ -94,6 +103,22 @@ is_tagged :: (contents: *void) -> bool {
 
 untag :: (contents: *void) {
     tag_slot(contents).* = 0;
+}
+
+#if OS == .MACOS {
+    // Whether `contents` is a live block this allocator handed out. A block's malloc region starts 32 to 80 bytes
+    // before its contents, so the candidates are checked with malloc's own bookkeeping before the block's tag is read.
+    owns :: (contents: *void) -> bool {
+        if !contents return false;
+
+        for step: 0..3 {
+            region := cast(*void) (cast(u64) contents - cast(u64) (PREFIX + 16 * step));
+
+            if is_block_of_region(contents, region) && is_tagged(contents) return true;
+        }
+
+        return false;
+    }
 }
 
 // The caller handed over something that is not a live block. Nothing is released; it gets the report and null.

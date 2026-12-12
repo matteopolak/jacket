@@ -30,7 +30,11 @@ main :: () {
     #if CPU == .X64 && OS != .IOS {
         assert((caps & (.CREATE_HEAP | .IS_THIS_YOURS)) == (.CREATE_HEAP | .IS_THIS_YOURS));
     } else {
-        assert((caps & (.CREATE_HEAP | .IS_THIS_YOURS)) == 0);
+        assert((caps & .CREATE_HEAP) == 0);
+
+        // Only macOS can check a pointer against the C allocator without reading it.
+        #if OS == .MACOS assert((caps & .IS_THIS_YOURS) != 0);
+        else assert((caps & .IS_THIS_YOURS) == 0);
     }
 
     D.allocator_proc(.FREE, 0, 128, grown, null);
