@@ -279,6 +279,87 @@ fn inlay_hints_read_loops_as_fully_written() {
     assert_eq!(loops.len(), want.len(), "{loops:?}");
 }
 
+fn type_labels(text: &str) -> Vec<(Position, String)> {
+    let mut s = session();
+
+    s.open(uri(), 1, text.into()).unwrap();
+    s.inlay_hints(&uri(), everything(text))
+        .unwrap()
+        .iter()
+        .filter(|h| h.kind == Some(InlayHintKind::Type))
+        .map(|h| (h.position, h.label.clone()))
+        .collect()
+}
+
+const POLY_BODY: &str = "names :: () -> [] string { return .[]; }\n\
+    pair :: ($T: Type, x: T) -> T {\n\
+    \x20   words := names();\n\
+    \x20   copy := x;\n\
+    \x20   return copy;\n\
+    }\n\
+    main :: () {\n\
+    \x20   a := pair(int, 1);\n\
+    \x20   POLY_SECOND\n\
+    }\n";
+
+#[test]
+fn inlay_hints_inside_a_polymorphic_body_come_from_its_instances() {
+    // One instance: both names get their type.
+    let text = POLY_BODY.replace("POLY_SECOND", "");
+    let hints = type_labels(&text);
+
+    assert!(
+        hints.contains(&(at_nth(&text, "copy :=", 0, 4), ": s64".into())),
+        "{hints:?}"
+    );
+    assert!(
+        hints.contains(&(at_nth(&text, "words :=", 0, 5), ": [] string".into())),
+        "{hints:?}"
+    );
+
+    // Two instances: a type that does not depend on T stays, one that does is written as T.
+    let text = POLY_BODY.replace("POLY_SECOND", "b := pair(string, \"s\");");
+    let hints = type_labels(&text);
+
+    assert!(
+        hints.contains(&(at_nth(&text, "words :=", 0, 5), ": [] string".into())),
+        "{hints:?}"
+    );
+    assert!(
+        hints.contains(&(at_nth(&text, "copy :=", 0, 4), ": T".into())),
+        "{hints:?}"
+    );
+
+    // A parameter built from the type variable does not hide what is independent of it.
+    let text = "Box :: struct ($T: Type) { v: T; }\n\
+        B :: Box(int).{v = 1};\n\
+        names :: () -> [] string { return .[]; }\n\
+        parse :: ($T: Type, $box: Box(T)) -> T {\n\
+        \x20   words := names();\n\
+        \x20   return box.v;\n\
+        }\n\
+        main :: () {\n\
+        \x20   n := parse(int, B);\n\
+        }\n";
+    let hints = type_labels(text);
+
+    assert!(
+        hints.contains(&(at_nth(text, "words :=", 0, 5), ": [] string".into())),
+        "{hints:?}"
+    );
+
+    // Never called: the body is read with its type variables as written.
+    let text = POLY_BODY
+        .replace("POLY_SECOND", "")
+        .replace("a := pair(int, 1);", "");
+    let hints = type_labels(&text);
+
+    assert!(
+        hints.contains(&(at_nth(&text, "copy :=", 0, 4), ": T".into())),
+        "{hints:?}"
+    );
+}
+
 fn loop_type_hints(text: &str) -> Vec<(Position, String, bool)> {
     let mut s = session();
 

@@ -9,7 +9,7 @@ use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved};
 use crate::sema::{Compiler, Value, scope};
 use crate::source::FileId;
 use crate::source::Span;
-use crate::types::{TypeId, TypeKind, Types};
+use crate::types::{ArrayKind, TypeId, TypeKind, Types};
 
 impl Compiler {
     /// Inferred types of declarations `x := value` in `file`: (name span, type), spelled in
@@ -107,9 +107,10 @@ impl Compiler {
         let Some(ide) = self.ed.facts() else {
             return Vec::new();
         };
-        let mut out: Vec<(Span, String)> = Vec::new();
-        // Where each name is in `out`; `None` once two checks gave it different types.
-        let mut at: HashMap<Span, Option<usize>> = HashMap::default();
+        // Each name's type in every body that declares it: an instance of a polymorphic
+        // procedure declares it once, so the instances can differ.
+        let mut rows: HashMap<Span, Vec<(String, Option<String>)>> = HashMap::default();
+        let mut order: Vec<Span> = Vec::new();
 
         for r in ide
             .refs
@@ -126,21 +127,91 @@ impl Compiler {
                 continue;
             };
             let name = spell(&self.ty.types, ty);
+            let general = self.in_polymorph_variables(e, ty);
 
-            match at.get(&r.span) {
-                Some(Some(i)) if out[*i].1 != name => {
-                    at.insert(r.span, None);
-                }
-                Some(_) => {}
-                None => {
-                    at.insert(r.span, Some(out.len()));
-                    out.push((r.span, name));
-                }
-            }
+            rows.entry(r.span)
+                .or_insert_with(|| {
+                    order.push(r.span);
+                    Vec::new()
+                })
+                .push((name, general));
         }
 
-        out.retain(|(s, _)| at[s].is_some());
-        out
+        order
+            .into_iter()
+            .filter_map(|span| {
+                let seen = rows.remove(&span)?;
+                let (first, general) = &seen[0];
+
+                if seen.iter().all(|(name, _)| name == first) {
+                    return Some((span, first.clone()));
+                }
+
+                // The instances differ: say it with their type variables when each one does.
+                let general = general.as_ref()?;
+
+                seen.iter()
+                    .all(|(_, g)| g.as_ref() == Some(general))
+                    .then(|| (span, general.clone()))
+            })
+            .collect()
+    }
+
+    /// `ty`, the type of local `e`, written with the type variables (`T`, `*T`, `[] T`) of the
+    /// polymorphic instance `e` is in; `None` when it is in none or mentions no variable.
+    fn in_polymorph_variables(&self, e: EntityId, ty: TypeId) -> Option<String> {
+        let mut scope = self.entity(e).scope;
+
+        let bindings = loop {
+            let s = self.scope(scope);
+
+            if let (scope::ScopeKind::Proc, Some(p)) = (s.kind, s.proc)
+                && let Some(b) = self.proc(p).bindings
+            {
+                break b;
+            }
+
+            scope = s.parent?;
+        };
+        let variables: Vec<(String, TypeId)> = self
+            .scope(bindings)
+            .names
+            .iter()
+            .flat_map(|(name, ids)| ids.iter().map(move |id| (name, *id)))
+            .filter_map(|(name, id)| match self.entity(id).kind {
+                EntityKind::Const {
+                    value: Value::Type(t),
+                    ..
+                } => Some((name.to_string(), t)),
+                _ => None,
+            })
+            .collect();
+
+        self.spell_with(ty, &variables)
+    }
+
+    /// `ty` with each type in `variables` written as its name, or `None` when none occurs.
+    fn spell_with(&self, ty: TypeId, variables: &[(String, TypeId)]) -> Option<String> {
+        if let Some((name, _)) = variables.iter().find(|(_, t)| *t == ty) {
+            return Some(name.clone());
+        }
+
+        match self.ty.types.kind(ty) {
+            TypeKind::Pointer(t) => Some(format!("*{}", self.spell_with(*t, variables)?)),
+            TypeKind::Array {
+                elem,
+                kind,
+            } => {
+                let elem = self.spell_with(*elem, variables)?;
+
+                Some(match kind {
+                    ArrayKind::Fixed(n) => format!("[{n}] {elem}"),
+                    ArrayKind::View => format!("[] {elem}"),
+                    ArrayKind::Resizable => format!("[..] {elem}"),
+                })
+            }
+            _ => None,
+        }
     }
 
     fn ide_class_of_entity(&self, id: EntityId) -> Option<IdeClass> {
