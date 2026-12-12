@@ -328,3 +328,35 @@ fn subfolder_entries_are_programs_unless_loaded_or_configured() {
         "{names:?}"
     );
 }
+
+#[test]
+fn reports_the_indexing_progress_and_drops_it_when_indexing_ends() {
+    let dir = project("programs_progress", FILES);
+    let mut json = start(dir.path());
+    let out = settle(&mut json);
+    let shown = statuses(&out);
+    let progress: Vec<&Value> = shown
+        .iter()
+        .map(|s| &s["progress"])
+        .filter(|p| !p.is_null())
+        .collect();
+
+    assert!(!progress.is_empty(), "progress was sent: {shown:?}");
+    assert!(
+        progress
+            .iter()
+            .all(|p| p["total"].as_u64() >= p["finished"].as_u64()
+                && p["percentage"].as_u64() <= Some(100)),
+        "{progress:?}"
+    );
+    let percentages: Vec<u64> = progress
+        .iter()
+        .map(|p| p["percentage"].as_u64().unwrap())
+        .collect();
+
+    assert!(
+        percentages.windows(2).all(|w| w[0] <= w[1]),
+        "{percentages:?}"
+    );
+    assert!(shown.last().unwrap()["progress"].is_null());
+}

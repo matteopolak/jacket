@@ -102,6 +102,9 @@ pub struct JsonSession {
     /// The compile's diagnostics were published and the lints (the rest of the check) were not.
     lints_pending: bool,
     index_progress: progress::IndexProgress,
+    /// The indexing counts as `jai/programs` reports them, kept apart so they move forward
+    /// whether or not the client shows work-done progress.
+    status_progress: progress::IndexProgress,
     workspace_published: std::collections::BTreeSet<String>,
     /// The `jai-generated:` documents the client has open, which a push client is sent the
     /// diagnostics of.

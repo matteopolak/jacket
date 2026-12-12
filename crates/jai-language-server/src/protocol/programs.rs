@@ -14,7 +14,8 @@ impl JsonSession {
     /// A `jai/programs` notification when what it says changed since the last, for a client
     /// that asked for them: `{ checking, programs: [{ uri, unloaded }], indexing, memory,
     /// memoryLimit }`; `memory` is the server's resident bytes and `memoryLimit` its cap, each
-    /// left out when unknown. A change of `memory` alone is sent at most every three seconds.
+    /// left out when unknown; `progress` is `{ finished, total, percentage }` of the indexing
+    /// under way, left out otherwise. A change of `memory` alone is sent at most every three seconds.
     /// While the programs are being worked out the last list stands.
     pub fn program_status(&mut self) -> Result<Vec<String>, ProtocolError> {
         let Some(last) = &self.program_status else {
@@ -43,6 +44,22 @@ impl JsonSession {
             "programs": programs,
             "indexing": self.session.indexing().name(),
         });
+
+        if self.session.indexing_pending() {
+            let (finished, total) = self.session.indexing_counts();
+
+            if let Some(progress) = self.status_progress.status(finished, total) {
+                now["progress"] = progress;
+            }
+        } else {
+            self.status_progress.restart();
+
+            // Work-done progress forgets the counts when it ends; without it, nothing else does.
+            if !self.index_progress.supported {
+                self.session.reset_indexing_counts();
+            }
+        }
+
         let mut last_other = last.clone();
 
         if let Some(last) = last_other.as_object_mut() {

@@ -14,9 +14,20 @@ pub(super) struct IndexProgress {
     message: String,
     percentage: u32,
     finished: usize,
+    total: usize,
 }
 
 impl IndexProgress {
+    /// The `jai/programs` progress during indexing: `{ finished, total, percentage }`, left out
+    /// until the first entry is counted. All three only move forward within one run.
+    pub(super) fn status(&mut self, finished: usize, total: usize) -> Option<Value> {
+        let (percentage, _) = self.advance(finished, total);
+
+        (self.total > 0).then(
+            || json!({"finished": self.finished, "total": self.total, "percentage": percentage}),
+        )
+    }
+
     /// The `(percentage, message)` for a combined `(finished, total)` count. Both only move
     /// forward within one begin/end, even when a build metaprogram grows the total.
     fn advance(&mut self, finished: usize, total: usize) -> (u32, String) {
@@ -26,15 +37,18 @@ impl IndexProgress {
 
         self.finished = self.finished.max(finished);
         let total = total.max(self.finished);
+
+        self.total = total;
         let percentage = u32::try_from(self.finished * 100 / total).unwrap_or(100);
 
         self.percentage = self.percentage.max(percentage);
         (self.percentage, format!("{}/{total}", self.finished))
     }
 
-    fn restart(&mut self) {
+    pub(super) fn restart(&mut self) {
         self.percentage = 0;
         self.finished = 0;
+        self.total = 0;
     }
 }
 
@@ -82,7 +96,7 @@ impl JsonSession {
                 state.active = true;
                 state.message.clone_from(&message);
                 vec![json!({"jsonrpc":"2.0","method":"$/progress","params":{
-                    "token":token,"value":{"kind":"begin","title":"jailsp","message":message,"percentage":percentage,"cancellable":false}}})]
+                    "token":token,"value":{"kind":"begin","title":"jacket","message":message,"percentage":percentage,"cancellable":false}}})]
             }
         } else {
             state.sequence += 1;
