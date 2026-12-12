@@ -1233,3 +1233,21 @@ fn block_path(compiler: &jaic::sema::Compiler, id: FileId) -> Option<PathBuf> {
         .as_file()
         .map(Path::to_path_buf)
 }
+
+#[cfg(test)]
+mod stdlib_watch_tests {
+    use std::sync::Arc;
+
+    use super::Cache;
+
+    #[test]
+    fn emptying_the_cache_keeps_the_watch_the_workers_hold_and_gives_it_a_new_epoch() {
+        let mut cache = Cache::default();
+        let watch = Arc::clone(&cache.stdlib);
+        let before = watch.current();
+        let emptied = cache.emptied();
+
+        assert!(Arc::ptr_eq(&watch, &emptied.stdlib));
+        assert_ne!(watch.current(), before);
+    }
+}

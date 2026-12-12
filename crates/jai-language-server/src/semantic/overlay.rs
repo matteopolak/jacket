@@ -110,6 +110,11 @@ impl StdlibWatch {
         }
     }
 
+    /// The number a compile's file system answers for the library now.
+    pub(super) fn current(&self) -> u64 {
+        self.epoch.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     /// The library's folders may all be different (every compile was dropped).
     pub(crate) fn reset(&self) {
         self.epoch
