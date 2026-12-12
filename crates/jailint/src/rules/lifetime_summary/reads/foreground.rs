@@ -193,6 +193,10 @@ pub(in crate::rules) fn solve<'a>(
     wanted: super::super::Wanted<'_>,
 ) {
     for component in components.iter().filter(|c| wanted(c)) {
+        if jaic::interrupt::should_stop() {
+            return;
+        }
+
         let once = acyclic(component, graph);
         let mut resolvers = HashMap::default();
 

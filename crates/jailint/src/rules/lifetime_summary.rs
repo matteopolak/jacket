@@ -1084,6 +1084,11 @@ impl Summaries {
         all.version = next_version();
         all.rebuilt = all.version;
         all.program_wide(compiler, &valid, entry_module, None);
+
+        if jaic::interrupt::should_stop() {
+            return Self::default();
+        }
+
         // A build for a few files is not updated after an edit (`update`); one for the whole
         // program keeps what an update needs.
         let keep = files.is_empty();
@@ -1155,23 +1160,31 @@ impl Summaries {
 
         self.propagate_writes(&mut cache, compiler, valid, components, graph, &wanted);
 
-        if jaic::interrupt::fired() {
-            *self = Self::default();
-            return;
-        }
-
         if jacket_config::env::LIFETIME_STATS.is_set() {
             eprintln!("lifetime-summary-writes-end");
+        }
+
+        if self.stopped() {
+            return;
         }
 
         finish(self, 1, &mut stages);
         reads::foreground::solve(
             &mut cache, compiler, valid, graph, self, components, &wanted,
         );
+
+        if self.stopped() {
+            return;
+        }
+
         finish(self, 2, &mut stages);
         reads::solve_queries(
             &mut cache, compiler, valid, graph, self, components, &wanted,
         );
+
+        if self.stopped() {
+            return;
+        }
 
         self.procs.settle();
 
@@ -1221,9 +1234,13 @@ impl Summaries {
             &wanted_reads,
         );
 
+        if self.stopped() {
+            return;
+        }
+
         self.procs.settle();
 
-        if keep && !jaic::interrupt::fired() {
+        if keep {
             let named = program::named(
                 &stages,
                 &self.procs,

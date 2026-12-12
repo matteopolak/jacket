@@ -240,6 +240,10 @@ pub(super) fn solve<'a>(
     ids.sort_unstable_by_key(|p| p.0);
 
     for component in super::sccs(&ids, graph).iter().filter(|c| wanted(c)) {
+        if jaic::interrupt::should_stop() {
+            return 0;
+        }
+
         let once = super::acyclic(component, graph);
         let mut resolvers = HashMap::default();
 

@@ -344,10 +344,11 @@ impl ProgramSummaries {
 
         // A stopped pass is thrown away, whatever it reads: solving anything for it is waste,
         // and a rule asks once per call it looks at.
-        if jaic::interrupt::fired()
-            && let Some((_, held)) = &*self.0.held.borrow()
-        {
-            return held.clone();
+        if jaic::interrupt::fired() {
+            return match &*self.0.held.borrow() {
+                Some((_, held)) => held.clone(),
+                None => Arc::default(),
+            };
         }
 
         let moved = self.0.moved.borrow().clone();
@@ -444,6 +445,16 @@ impl Default for ProgramSummaries {
 }
 
 impl Summaries {
+    /// Whether the pass was stopped: its summaries are thrown away, and the solve ends at the
+    /// stage it was in rather than begin the next.
+    pub(super) fn stopped(&mut self) -> bool {
+        if jaic::interrupt::fired() {
+            *self = Self::default();
+        }
+
+        jaic::interrupt::fired()
+    }
+
     /// The procedures of `valid` outside `dirty` take their summaries from `stage`. Those with
     /// no body are never solved, so `stage` holds theirs as the summaries do, but for those
     /// this update seeded again: the summaries are `stage` with what `dirty` and those hold.

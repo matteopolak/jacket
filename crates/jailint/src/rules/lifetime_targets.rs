@@ -118,6 +118,11 @@ impl Universe {
             let mut changed = false;
 
             for &id in &ids {
+                // A stopped pass is thrown away.
+                if jaic::interrupt::should_stop() {
+                    return this;
+                }
+
                 let next = graphs[&id].solve(&this, valid);
 
                 for (global, mut set) in next.globals {

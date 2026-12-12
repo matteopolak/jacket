@@ -247,6 +247,10 @@ impl Compiler {
     /// level (outside `#scope_file`), best ranked first (`ModuleRanking`) and jaic's `Extensions/` modules
     /// (named by that path) last. At most [`MAX_IMPORTS`].
     fn imports_declaring(&self, name: &str) -> Vec<ImportSuggestion> {
+        if self.caches.unseen.get() {
+            return Vec::new();
+        }
+
         let key = DeclaringKey::Name(name.to_string());
 
         if let Some(found) = self.caches.declaring_imports.borrow().get(&key) {
@@ -272,6 +276,10 @@ impl Compiler {
         text: &str,
         tys: &[TypeId],
     ) -> Vec<ImportSuggestion> {
+        if self.caches.unseen.get() {
+            return Vec::new();
+        }
+
         let mut names = Vec::new();
         let mut homes = Vec::new();
 

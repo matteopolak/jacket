@@ -68,6 +68,10 @@ pub(in crate::rules::lifetime_summary) fn solve<'a>(
     use super::super::{Event, Resolver, Root, acyclic};
 
     for component in components.iter().filter(|c| wanted(c)) {
+        if jaic::interrupt::should_stop() {
+            return;
+        }
+
         let once = acyclic(component, graph);
         let mut resolvers = super::HashMap::default();
 
