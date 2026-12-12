@@ -1,5 +1,5 @@
 // The language server's programs as `jai/programs` reports them, and what the status bar item,
-// its hover popover and the Show Programs menu show for them. It does not import `vscode`, so it runs in the unit tests;
+// its popover and the Show Programs menu show for them. It does not import `vscode`, so it runs in the unit tests;
 // `programsUi.ts` is the VS Code side.
 
 /** A program of the workspace, by its entry file. An unloaded one is not checked until asked. */
@@ -27,6 +27,8 @@ export interface ProgramStatus {
   memory?: number;
   /** The most bytes the server may use, when it has a limit. */
   memoryLimit?: number;
+  /** How far indexing is; missing from an older jailsp and when nothing is being indexed. */
+  progress?: { finished: number; total: number; percentage: number };
 }
 
 /** Bytes as `212 MiB`, or `1.5 GiB` from 1 GiB up. */
@@ -62,21 +64,21 @@ export interface MenuItem {
   buttons?: Button[];
 }
 
-/** The status bar item's text (with its icon) and tooltip. */
-export function statusBar(state: ServerState): { text: string; tooltip: string } {
+/** What the language status item shows: its text, the popover's detail line, and whether it spins or marks an error. */
+export function statusBar(state: ServerState): { text: string; detail: string; busy: boolean; error: boolean } {
   switch (state.kind) {
     case "starting":
-      return { text: "$(sync~spin) jacket", tooltip: "jacket: starting the language server" };
+      return { text: "jacket", detail: "starting the language server", busy: true, error: false };
     case "stopped":
-      return { text: "$(circle-slash) jacket", tooltip: "jacket: the language server is not running" };
+      return { text: "jacket", detail: "the language server is not running", busy: false, error: true };
     case "running": {
-      const { checking, programs, memory, memoryLimit } = state.status;
+      const { checking, programs, memory, memoryLimit, progress } = state.status;
       const unloaded = programs.filter((p) => p.unloaded).length;
-      const loaded = programs.length - unloaded;
-      let tooltip = `jacket: ${checking ? "checking" : "up to date"}`;
-      if (programs.length > 0) tooltip += ` (${loaded} ${loaded === 1 ? "program" : "programs"}${unloaded > 0 ? `, ${unloaded} unloaded` : ""})`;
-      if (memory !== undefined) tooltip += ` · ${formatMemory(memory)}${memoryLimit ? ` of ${formatMemory(memoryLimit)}` : ""}`;
-      return { text: `${checking ? "$(sync~spin)" : "$(check)"} jacket${memory !== undefined ? ` • ${formatMemory(memory)}` : ""}`, tooltip };
+      const parts = [programs.length === 0 ? "no programs" : `${programs.length} ${programs.length === 1 ? "program" : "programs"}${unloaded > 0 ? `, ${unloaded} unloaded` : ""}`];
+      parts.push(progress ? `indexing ${progress.percentage}% (${progress.finished}/${progress.total})` : checking ? "checking" : "up to date");
+      if (memory !== undefined) parts.push(`${formatMemory(memory)}${memoryLimit ? ` of ${formatMemory(memoryLimit)}` : ""}`);
+      const text = ["jacket", ...(progress ? [`indexing ${progress.percentage}%`] : []), ...(memory !== undefined ? [formatMemory(memory)] : [])].join(" • ");
+      return { text, detail: parts.join(" • "), busy: checking || progress !== undefined, error: false };
     }
   }
 }
@@ -107,35 +109,6 @@ export function menu(state: ServerState, relative: (uri: string) => string): Men
   items.push({ label: "$(debug-restart) Restart Language Server", action: { kind: "restart" } });
   items.push({ label: "$(output) Show Output", action: { kind: "log" } });
   return items;
-}
-
-/** The command a popover link runs; its argument is the link's `Action`. */
-export const ACTION_COMMAND = "jai.programAction";
-
-/** A Markdown link that runs `action` when clicked. */
-function link(label: string, action: Action, title?: string): string {
-  const args = encodeURIComponent(JSON.stringify([action]));
-  return `[${label}](command:${ACTION_COMMAND}?${args}${title ? ` "${title.replace(/"/g, "'")}"` : ""})`;
-}
-
-/**
- * The status bar item's hover popover, as trusted Markdown with theme icons: the state, each program
- * with its buttons, then the menu's other entries, every one a link that runs its action.
- */
-export function popover(state: ServerState, relative: (uri: string) => string): string {
-  const lines = [`**${statusBar(state).tooltip.replace(/^jacket: /, "jacket · ")}**`];
-  for (const item of menu(state, relative)) {
-    if (item.separator) {
-      lines.push(item.label ? `\n**${item.label}**` : "\n---");
-      continue;
-    }
-    if (!item.action) continue;
-    let line = link(item.label, item.action, item.description);
-    if (item.description) line += ` — ${item.description.replace(/[\\`*_[\]]/g, "\\$&")}`;
-    for (const button of item.buttons ?? []) line += ` ${link(`$(${button.icon})`, button.action, button.tooltip)}`;
-    lines.push(line);
-  }
-  return lines.join("\n\n");
 }
 
 function fileName(uri: string): string {

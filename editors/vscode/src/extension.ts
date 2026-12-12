@@ -1,6 +1,6 @@
 import * as os from "node:os";
 import * as vscode from "vscode";
-import { DidOpenTextDocumentNotification, LanguageClient, type LanguageClientOptions, type ServerOptions, State, TransportKind } from "vscode-languageclient/node";
+import { type ClientCapabilities, DidOpenTextDocumentNotification, type FeatureState, LanguageClient, type LanguageClientOptions, type ServerOptions, State, type StaticFeature, TransportKind } from "vscode-languageclient/node";
 import { type JaicCommand, runJaic } from "./commands";
 import { JaiDebugProvider } from "./debug";
 import { hasPendingOpens, orderPendingOpens } from "./openOrder";
@@ -11,7 +11,7 @@ import { LimitPopups, type LimitNotice } from "./limitPopups";
 import { limitSettings, vscodeLimitUi } from "./limitUi";
 import { underlineRelatedNotes } from "./relatedNotesUi";
 import { toolEnvironment as configuredEnvironment } from "./toolEnvironment";
-import { ACTION_COMMAND, type Action, type ProgramStatus } from "./programs";
+import type { ProgramStatus } from "./programs";
 import { ProgramsStatusBar } from "./programsUi";
 import { acceptedKey, probeVersion, staleMessage, staleToolchain } from "./pathVersion";
 import { withToolFolder } from "./testProcess";
@@ -27,6 +27,24 @@ let serverOutput: vscode.LogOutputChannel;
 let toolchain: ToolchainManager;
 let installed: Installed | undefined;
 let lifecycle: Promise<void> = Promise.resolve();
+/**
+ * Takes `window.workDoneProgress` out of the client capabilities: jailsp then sends no generic
+ * progress, and the indexing progress is only in the status item (`jai/programs`).
+ */
+class NoWorkDoneProgress implements StaticFeature {
+  fillClientCapabilities(capabilities: ClientCapabilities): void {
+    if (capabilities.window) capabilities.window.workDoneProgress = false;
+  }
+
+  initialize(): void {}
+
+  getState(): FeatureState {
+    return { kind: "static" };
+  }
+
+  clear(): void {}
+}
+
 /** The status bar item: whether jailsp is checking, and the menu of its programs. */
 let programs: ProgramsStatusBar;
 
@@ -106,7 +124,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     vscode.commands.registerCommand("jai.showOutput", () => log.show()),
     programs,
     vscode.commands.registerCommand("jai.showPrograms", () => programs.show()),
-    vscode.commands.registerCommand(ACTION_COMMAND, (action: Action) => programs.run(action)),
     vscode.commands.registerCommand("jai.downloadToolchain", async () => {
       const result = await toolchain.download();
       if (result) {
@@ -287,6 +304,7 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
     },
   };
   const next = new LanguageClient("jai", "jacket", serverOptions, clientOptions);
+  next.registerFeature(new NoWorkDoneProgress());
   next.onNotification("jai/compileTimeLimit", (notice: LimitNotice) => void limitPopups.notice(notice));
   next.onNotification("jai/updateAvailable", (update: UpdateAvailable) => void offerUpdate(update, server.source));
   next.onNotification("jai/programs", (status: ProgramStatus) => programs.running(status));

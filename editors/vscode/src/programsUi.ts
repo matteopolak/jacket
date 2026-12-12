@@ -1,7 +1,7 @@
-// The VS Code side of `programs.ts`: the status bar item with its hover popover, and the Show Programs menu.
+// The VS Code side of `programs.ts`: the language status item (a popover in the status bar, once pinned) and the Show Programs menu.
 import * as vscode from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
-import { ACTION_COMMAND, type Action, type Button, INDEXING, type MenuItem, type ProgramStatus, type ServerState, menu, popover, statusBar } from "./programs";
+import { type Action, type Button, INDEXING, type MenuItem, type ProgramStatus, type ServerState, menu, statusBar } from "./programs";
 
 type ActionButton = vscode.QuickInputButton & { action: Action };
 type PickItem = vscode.QuickPickItem & { action?: Action; buttons?: ActionButton[] };
@@ -17,15 +17,14 @@ function relativePath(uri: string): string {
 }
 
 export class ProgramsStatusBar implements vscode.Disposable {
-  private readonly item = vscode.window.createStatusBarItem("jai.programs", vscode.StatusBarAlignment.Left);
+  private readonly item = vscode.languages.createLanguageStatusItem("jai.programs", { language: "jai" });
   private state: ServerState = { kind: "starting" };
   private picker: vscode.QuickPick<PickItem> | undefined;
 
   constructor(private readonly client: () => LanguageClient | undefined) {
     this.item.name = "jacket";
-    this.item.command = "jai.showPrograms";
+    this.item.command = { title: "Show programs…", command: "jai.showPrograms" };
     this.render();
-    this.item.show();
   }
 
   starting(): void {
@@ -80,10 +79,11 @@ export class ProgramsStatusBar implements vscode.Disposable {
   }
 
   private render(): void {
-    this.item.text = statusBar(this.state).text;
-    const tooltip = new vscode.MarkdownString(popover(this.state, relativePath), true);
-    tooltip.isTrusted = { enabledCommands: [ACTION_COMMAND] };
-    this.item.tooltip = tooltip;
+    const { text, detail, busy, error } = statusBar(this.state);
+    this.item.text = text;
+    this.item.detail = detail;
+    this.item.busy = busy;
+    this.item.severity = error ? vscode.LanguageStatusSeverity.Error : vscode.LanguageStatusSeverity.Information;
   }
 
   private items(): PickItem[] {
@@ -98,7 +98,7 @@ export class ProgramsStatusBar implements vscode.Disposable {
     });
   }
 
-  /** Runs what a menu item, or a popover link, stands for. */
+  /** Runs what a menu item stands for. */
   async run(action: Action): Promise<void> {
     switch (action.kind) {
       case "open":

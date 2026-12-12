@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type ProgramStatus, type ServerState, formatMemory, menu, popover, statusBar } from "../../src/programs";
+import { type ProgramStatus, type ServerState, formatMemory, menu, statusBar } from "../../src/programs";
 
 const running = (status: ProgramStatus): ServerState => ({ kind: "running", status });
 const relative = (uri: string) => uri.replace("file:///w/", "");
-const args = (action: object) => encodeURIComponent(JSON.stringify([action]));
 const status: ProgramStatus = {
   checking: false,
   programs: [
@@ -14,17 +13,26 @@ const status: ProgramStatus = {
   indexing: "programs",
 };
 
-describe("status bar", () => {
-  it("spins while the server starts or checks", () => {
-    assert.equal(statusBar({ kind: "starting" }).text, "$(sync~spin) jacket");
-    assert.equal(statusBar(running({ ...status, checking: true })).text, "$(sync~spin) jacket");
-    assert.equal(statusBar(running(status)).text, "$(check) jacket");
-    assert.equal(statusBar({ kind: "stopped" }).text, "$(circle-slash) jacket");
+describe("status item", () => {
+  it("is plain text, spinning while the server starts or checks", () => {
+    assert.deepEqual(statusBar({ kind: "starting" }), { text: "jacket", detail: "starting the language server", busy: true, error: false });
+    assert.equal(statusBar(running({ ...status, checking: true })).busy, true);
+    assert.equal(statusBar(running(status)).busy, false);
+    assert.deepEqual(statusBar({ kind: "stopped" }), { text: "jacket", detail: "the language server is not running", busy: false, error: true });
   });
 
   it("counts the programs, and the unloaded ones apart", () => {
-    assert.equal(statusBar(running(status)).tooltip, "jacket: up to date (1 program, 1 unloaded)");
-    assert.equal(statusBar(running({ checking: true, programs: [] })).tooltip, "jacket: checking");
+    assert.equal(statusBar(running(status)).detail, "2 programs, 1 unloaded • up to date");
+    assert.equal(statusBar(running({ checking: true, programs: [] })).detail, "no programs • checking");
+  });
+
+  it("shows the indexing progress in the text and the detail", () => {
+    const indexing = { ...status, checking: true, memory: 100 * 2 ** 20, progress: { finished: 5, total: 12, percentage: 42 } };
+    const shown = statusBar(running(indexing));
+
+    assert.equal(shown.text, "jacket • indexing 42% • 100 MiB");
+    assert.equal(shown.detail, "2 programs, 1 unloaded • indexing 42% (5/12) • 100 MiB");
+    assert.equal(shown.busy, true);
   });
 });
 
@@ -36,13 +44,11 @@ describe("memory", () => {
     assert.equal(formatMemory(4 * 2 ** 30), "4.0 GiB");
   });
 
-  it("follows the status bar text after a bullet, and the limit is in the tooltip only", () => {
+  it("follows the text after a bullet, and the limit is in the detail only", () => {
     const sized = { ...status, memory: 212 * 2 ** 20, memoryLimit: 2 ** 32 };
 
-    assert.equal(statusBar(running(sized)).text, "$(check) jacket • 212 MiB");
-    assert.equal(statusBar(running({ ...sized, checking: true })).text, "$(sync~spin) jacket • 212 MiB");
-    assert.equal(statusBar(running(sized)).tooltip, "jacket: up to date (1 program, 1 unloaded) · 212 MiB of 4.0 GiB");
-    assert.equal(statusBar(running({ ...status, memory: 2 ** 20 })).tooltip, "jacket: up to date (1 program, 1 unloaded) · 1 MiB");
+    assert.equal(statusBar(running(sized)).text, "jacket • 212 MiB");
+    assert.equal(statusBar(running(sized)).detail, "2 programs, 1 unloaded • up to date • 212 MiB of 4.0 GiB");
   });
 });
 
@@ -90,24 +96,5 @@ describe("menu", () => {
       menu({ kind: "stopped" }, relative).map((i) => i.action?.kind),
       ["restart", "log"],
     );
-  });
-});
-
-describe("popover", () => {
-  it("links every entry and button to its action", () => {
-    const text = popover(running(status), relative);
-    const lines = text.split("\n\n");
-
-    assert.equal(lines[0], "**jacket · up to date (1 program, 1 unloaded)**");
-    assert.ok(text.includes(`[$(file-code) main.jai](command:jai.programAction?${args({ kind: "open", uri: "file:///w/main.jai" })} "main.jai")`));
-    assert.ok(text.includes(`[$(close)](command:jai.programAction?${args({ kind: "unload", uri: "file:///w/main.jai" })} "Unload")`));
-    assert.ok(text.includes(`[$(refresh) Check All Programs Again](command:jai.programAction?${args({ kind: "reload" })})`));
-    assert.ok(text.includes("— Programs only"));
-  });
-
-  it("offers a restart and the output when the server is not running", () => {
-    const text = popover({ kind: "stopped" }, relative);
-    assert.ok(text.startsWith("**jacket · the language server is not running**"));
-    assert.ok(text.includes("Restart Language Server") && text.includes("Show Output"));
   });
 });
