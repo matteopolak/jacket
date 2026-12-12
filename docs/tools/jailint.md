@@ -300,6 +300,9 @@ Off by default. Scores how hard a procedure is to follow.
 ### constant_condition
 Reports the condition behind a branch that never runs, such as `if count < 5` inside `if count > 10`, or an `else` after a test that always holds. It reads the compiler's reachability facts (`jaic::sema::reachability` and `jaic::ide::values`, the code the editor fades).
 
+### context_spelling
+Only a `Context` that no declaration provides. A `Context` the program declares or imports is left alone.
+
 ### defer_frees_returned
 The `defer` must be a single call that frees its first argument, a local.
 

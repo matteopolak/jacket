@@ -119,6 +119,7 @@ rules! {
     pub(crate) broken_doc_link,
     cognitive_complexity,
     constant_condition,
+    context_spelling,
     defer_frees_returned,
     defer_in_loop,
     detached_doc_comment,
