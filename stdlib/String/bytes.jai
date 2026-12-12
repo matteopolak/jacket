@@ -270,6 +270,7 @@ find_index_from_right :: (s: string, substring: string) -> s64 {
 // index, found := last_index_of_string("jai/bin/jai/x", "jai/");
 // assert(found && index == 8);
 // ```
+// Sources: [@onelivesleft/jai-cookbook, compiling/windows_application.jai:119], [@nafonso/netrix, build.jai:67]
 last_index_of_string :: (s: string, substring: string) -> int, found: bool {
     index := find_index_from_right(s, substring);
 

@@ -20,7 +20,6 @@ Message :: struct {
         FAILED_IMPORT :: 3;
         PHASE :: 4;
         // The older name of `PHASE`.
-        // Sources: [@onelivesleft/jai-cookbook, compiling/make_constructors.jai:24], [@onelivesleft/jai-cookbook, tools/Locate/Locate.jai:250]
         COMPILATION_PHASE :: 4;
         TYPECHECKED :: 5;
         COMPLETE :: 6;
@@ -31,6 +30,7 @@ Message :: struct {
 }
 
 // The older name of [Message].
+// Sources: [@kevinw/jai-shooter, first.jai:52], [@nafonso/netrix, build.jai:131]
 Compiler_Message :: Message;
 
 // A source file was loaded.
@@ -386,10 +386,8 @@ Build_Options :: struct {
     interactive_bytecode_debugger := false;
     enable_bytecode_inliner := true;
     // Merges identical compile-time procedures. jaic reads it and does not need it, so either value builds the same program.
-    // Sources: [@kujukuju/playdatejai, example/build.jai:45], [@666rayen999/optimized_plugin, Optimize.jai:42], [@judah-caruso/bare-metal-jai, build.jai:78]
     enable_bytecode_deduplication := true;
     // `RELEASE` when the LLVM stage optimizes, `DEBUG` when it does not. Changing it changes the LLVM settings to match, unless the same record also changes them; `set_optimization_level` picks exact settings.
-    // Sources: [@acoto87/war1-jai, main.jai:34], [@easierbycode/jai-sandbox, build.jai:132], [@kujukuju/contiguousjsonjai, example/run.jai:17]
     optimization_level: enum u32 {
         DEBUG :: 0;
         RELEASE :: 1;
@@ -462,7 +460,6 @@ Build_Options :: struct {
     }
 
     // Folders added to `import_path` when the options are set. It reads as empty: `import_path` lists every folder.
-    // Sources: [@smari/cavy, build.jai:9], [@nafonso/netrix, build.jai:28]
     modules_search_path_array: [..] string;
 
     Backend :: enum u32 {

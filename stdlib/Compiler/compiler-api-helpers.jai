@@ -55,7 +55,7 @@ set_optimization :: (build_options: *C.Build_Options, type: C.Optimization_Type,
 // set_optimization_level(*options, 3, 0);
 // assert(options.llvm_options.bitcode_optimization_setting == .O3);
 // ```
-// Sources: [@kevinw/jai-shooter, first.jai:42], [@kujukuju/contiguousjsonjai, example/run.jai:18]
+// Sources: [@kevinw/jai-shooter, first.jai:42]
 set_optimization_level :: (build_options: *C.Build_Options, level: s32, size_level: s32) {
     if size_level >= 2 {
         build_options.llvm_options.bitcode_optimization_setting = .OZ;

@@ -468,5 +468,9 @@
  "https://github.com/focus-editor/focus@c6b3ead7d4174527d0138e8a31f7c3c5663badec": "focus-editor/focus",
  "https://github.com/ostef/Vk-Engine@cc91b617d93d13144c947fba925c6c64594ac1d7": "ostef/vk-engine",
  "https://github.com/kujukuju/MetaAssertDiscard@49e96abe201ccbfdc8324bf65230b1214d2f7b59": "kujukuju/metaassertdiscard",
- "https://github.com/wrapperup/mew@36a18a2e329b20c1338842b80218f269907c0143": "wrapperup/mew"
+ "https://github.com/wrapperup/mew@36a18a2e329b20c1338842b80218f269907c0143": "wrapperup/mew",
+ "https://github.com/acoto87/war1-jai@18c1c8faa35e22154d70bc38ede7af7403cafea3": "acoto87/war1-jai",
+ "https://github.com/asmvik/spaced@ceebeaad778eab19b52593270953394dcf7c9610": "asmvik/spaced",
+ "https://github.com/easierbycode/jai-sandbox@9746227f17a769ccbea92b5bbf89750af3a6908b": "easierbycode/jai-sandbox",
+ "https://github.com/judah-caruso/bare-metal-jai@852c9c16bd7e30b5d8e66295683d18fad942b543": "judah-caruso/bare-metal-jai"
 }

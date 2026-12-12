@@ -17,6 +17,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - `Extensions/Raylib` binds raylib 6.2 on macOS, Linux and Windows ([raylib](docs/extensions/raylib.md)).
 - Citations in `jacket doc` and editor hovers link to the cited code line or video time.
 - Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket`. (#100, @Sorrow-Scarlet)
+- `MacOS_Bundler` writes a custom `Info.plist` (`plist_start`, `plist_write_key_value`, `plist_end`), signs with `codesign` and packs a disk image with `create_dmg`.
 
 ### Fixes
 

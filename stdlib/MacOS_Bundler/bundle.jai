@@ -11,7 +11,7 @@
 // Relative paths are taken from the current directory. Returns two empty strings, after logging the failing
 // tool, if `app_name` or `app_exe_path` is empty or any step fails; a partly built bundle is left on disk. On
 // success the caller frees both strings.
-// Sources: [@yanchith/editor, build.jai:289], [@colinbellino/chess-jai, first.jai:81], [@kevinw/jai-shooter, first.jai:91]
+// Sources: [@yanchith/editor, build.jai:289], [@asmvik/spaced, build.jai:92], [@colinbellino/chess-jai, first.jai:81]
 create_app_bundle :: (app_name: string, app_exe_path: string, icon_file_path: string, resource_directory_to_copy: string, only_copy_subdirectories_and_files: bool, write_plist: bool) -> app_bundle_dir: string, resources_path: string {
     #if OS == .MACOS {
         if app_name.count == 0 || app_exe_path.count == 0 {
@@ -111,6 +111,7 @@ create_app_bundle :: (app_name: string, app_exe_path: string, icon_file_path: st
 //     plist_write_key_value("LSMinimumSystemVersion", "13.0");
 //     plist_write_key_value("LSBackgroundOnly", true);
 //     plist_end();
+// Sources: [@asmvik/spaced, build.jai:85]
 plist_start :: (bundle_id: string, name: string, version: string) {
     free_plist();
     List.open_document(*pending_plist);
@@ -128,6 +129,7 @@ plist_start :: (bundle_id: string, name: string, version: string) {
 //
 // Returns false and adds nothing if no plist is open, if `key` or a string value is not valid XML text, or if
 // the value is of any other type. Writing a key twice writes it twice; the later entry is not merged.
+// Sources: [@asmvik/spaced, build.jai:86]
 plist_write_key_value :: (key: string, value: Any) -> success: bool {
     if pending_state != .OPEN return false;
 
@@ -136,6 +138,7 @@ plist_write_key_value :: (key: string, value: Any) -> success: bool {
 
 // Closes the plist started by [plist_start]. The next two-argument [create_app_bundle] writes it as
 // `Contents/Info.plist`.
+// Sources: [@asmvik/spaced, build.jai:90]
 plist_end :: () {
     if pending_state != .OPEN return;
 
@@ -155,6 +158,7 @@ plist_end :: () {
 //     plist_start("com.example.demo", "demo", "1.2.0");
 //     plist_end();
 //     bundle, resources := create_app_bundle("demo", "../bin/demo");  // creates demo.app
+// Sources: [@yanchith/editor, build.jai:289], [@asmvik/spaced, build.jai:92], [@colinbellino/chess-jai, first.jai:81]
 create_app_bundle :: (app_name: string, app_exe_path: string) -> app_bundle_dir: string, resources_path: string {
     use_pending := pending_state == .CLOSED;
 
@@ -188,6 +192,7 @@ create_app_bundle :: (app_name: string, app_exe_path: string) -> app_bundle_dir:
 // Example:
 //
 //     codesign("demo.app", "Developer ID Application: Example (ABCDE12345)");
+// Sources: [@asmvik/spaced, build.jai:93]
 codesign :: (path: string, certificate: string) -> bool {
     #if OS == .MACOS {
         if path.count == 0 || certificate.count == 0 {
@@ -213,6 +218,7 @@ codesign :: (path: string, certificate: string) -> bool {
 // Example:
 //
 //     create_dmg("demo", "demo.app");  // writes demo.dmg
+// Sources: [@asmvik/spaced, build.jai:95]
 create_dmg :: (name: string, app_path: string) -> bool {
     #if OS == .MACOS {
         if name.count == 0 || app_path.count == 0 {
