@@ -262,6 +262,8 @@ impl<'a> Cx<'a> {
                     .collect()
             })
             .get(&at)
+            // `?` is what the compiler writes for a type it did not work out (code it skipped).
+            .filter(|ty| ty.as_str() != "?")
             .cloned()
     }
 
