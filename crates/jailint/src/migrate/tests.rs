@@ -57,16 +57,13 @@ fn ambiguous_migrations_run_only_when_named() {
 
     assert!(all.iter().all(|m| !m.ambiguous));
     let err = Selection {
-        only: Some(vec!["context-type-directiv".into()]),
+        only: Some(vec!["renamed-identifier".into()]),
     }
     .migrations()
     .err()
     .unwrap();
 
-    assert!(
-        err.contains("did you mean `context-type-directive`"),
-        "{err}"
-    );
+    assert!(err.contains("did you mean `renamed-identifiers`"), "{err}");
 }
 
 #[test]
