@@ -161,8 +161,8 @@ impl JsonSession {
     /// Keeps what the workers compiled and the documents' parses, and answers the requests
     /// that waited for them, or for the workspace's files to be scanned.
     pub fn compiles_landed(&mut self) -> Result<Vec<String>, ProtocolError> {
-        let parsed = self.land_parses(false);
-        let collected = self.session.collect_compiles();
+        let parsed = super::phase("parses", || self.land_parses(false));
+        let collected = super::phase("compiles", || self.session.collect_compiles());
         let scanned = self.waiting_for_scan && !self.session.scanning();
         // A message that read the documents meanwhile took the parse in itself, which left
         // the requests parked for it with nothing else to wake them.
@@ -185,9 +185,13 @@ impl JsonSession {
             Request::parse(method).is_some_and(Request::pulls_diagnostics)
         });
 
-        for (id, method, params) in parked {
-            out.extend(self.handle_request(id, &method, params)?);
-        }
+        super::phase("parked requests", || {
+            for (id, method, params) in parked {
+                out.extend(self.handle_request(id, &method, params)?);
+            }
+
+            Ok::<(), ProtocolError>(())
+        })?;
 
         if collected && self.refresh_when_landed && !self.session.compiles_waiting() {
             self.refresh_when_landed = false;
