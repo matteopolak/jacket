@@ -319,7 +319,7 @@ impl Compiler {
             .intern(TypeKind::Proc(Arc::new(crate::types::ProcType {
                 params: vec![TypeId::VOID_PTR],
                 returns: Vec::new(),
-                variadic: false,
+                variadic: None,
                 c_varargs: false,
                 c_call: false,
                 no_context: true,

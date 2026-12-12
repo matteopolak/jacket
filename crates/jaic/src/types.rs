@@ -26,8 +26,9 @@ pub enum ArrayKind {
 pub struct ProcType {
     pub params: Vec<TypeId>,
     pub returns: Vec<TypeId>,
-    /// Last parameter is a Jai variadic (`..T`, received as `[] T`).
-    pub variadic: bool,
+    /// The position of the Jai variadic parameter (`..T`, received as `[] T`), if any: a
+    /// parameter after it takes its default.
+    pub variadic: Option<usize>,
     /// C-style varargs (`..` with `#c_call`/`#foreign`).
     pub c_varargs: bool,
     pub c_call: bool,

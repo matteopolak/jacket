@@ -893,7 +893,7 @@ impl Compiler {
         // `#cpp_method` procedures use the C calling convention with the object as first argument.
         let c_call = header.uses_c_abi();
         let mut params = Vec::new();
-        let mut variadic = false;
+        let mut variadic = None;
         let mut c_varargs = false;
 
         for p in &header.params {
@@ -926,7 +926,7 @@ impl Compiler {
                     continue;
                 }
 
-                variadic = true;
+                variadic = Some(params.len());
                 params.push(self.ty.types.array(ty, ArrayKind::View));
             } else {
                 params.push(ty);

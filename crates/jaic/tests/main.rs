@@ -192,6 +192,8 @@ mod polymorph_hints;
 mod polymorphic_type_values;
 #[path = "prelude_entry.rs"]
 mod prelude_entry;
+#[path = "procedure_type_defaults.rs"]
+mod procedure_type_defaults;
 #[path = "program_file_checks.rs"]
 mod program_file_checks;
 #[path = "program_parameter_origin.rs"]

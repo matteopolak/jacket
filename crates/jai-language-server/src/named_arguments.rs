@@ -146,7 +146,7 @@ fn callback(
 
                 Parameter {
                     name,
-                    variadic: signature.variadic && i + 1 == signature.params.len(),
+                    variadic: signature.variadic == Some(i),
                     detail,
                     deprecated: false,
                 }

@@ -630,11 +630,10 @@ impl Compiler {
         args: &[CallArg],
         span: Span,
     ) -> Result<Vec<Slot>> {
-        let last = pt.params.len().checked_sub(1);
         let mut params: Vec<SlotParam> = (0..pt.params.len())
             .map(|i| SlotParam {
                 name: info.and_then(|info| info.names.get(i).copied().flatten().map(|n| n.name)),
-                variadic: pt.variadic && Some(i) == last,
+                variadic: pt.variadic == Some(i),
             })
             .collect();
 
@@ -727,10 +726,8 @@ impl Compiler {
             values.push(ctx);
         }
 
-        let last = pt.params.len().checked_sub(1);
-
         for (i, &param_ty) in pt.params.iter().enumerate() {
-            let pack = pt.variadic && Some(i) == last;
+            let pack = pt.variadic == Some(i);
             let (value, anchor) = match &slots[i] {
                 Slot::Variadic(list) => (
                     self.variadic_pack(f, param_ty, &args, list, span)?,

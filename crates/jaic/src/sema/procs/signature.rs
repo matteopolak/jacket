@@ -734,7 +734,10 @@ impl Compiler {
                 .map(|p| p.ty)
                 .collect(),
             returns: returns.clone(),
-            variadic: params.last().is_some_and(|p| p.variadic) && !c_varargs,
+            variadic: params
+                .iter()
+                .position(|p| p.variadic)
+                .filter(|_| !c_varargs),
             c_varargs,
             c_call,
             no_context: !has_context,
