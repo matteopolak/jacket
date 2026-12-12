@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "rpmalloc has no wasm build")
 // rpmalloc advertises IS_THIS_YOURS and answers it from the address ranges it mapped: its own blocks (small, large
 // and huge) are yours, and a stack variable, a global, a C allocation and a wild address are not, without any of
 // them being read.
