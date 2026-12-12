@@ -538,3 +538,13 @@ fn nested_procedures_in_run_and_insert_operands_keep_their_boundaries() {
         assert!(findings.is_empty(), "{}", rendered(&findings, &text, &path));
     }
 }
+
+#[test]
+fn context_spelling_leaves_a_declared_context_and_unchecked_code_alone() {
+    for name in ["declared.jai", "unchecked.jai"] {
+        let path = repo().join("tests/lint/context_spelling").join(name);
+        let (lints, text) = lint(&path, &[("context_spelling", Level::Warn)]);
+
+        assert!(lints.is_empty(), "{}", rendered(&lints, &text, &path));
+    }
+}
