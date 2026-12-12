@@ -38,6 +38,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - Threads get an 8 MiB stack on every system, so deep recursion on a macOS worker thread no longer crashes.
 - A procedure type's parameter can default to `#caller_location`, as in `#type (text: string, loc := #caller_location) -> bool`.
 - A call through a procedure value can leave out a defaulted parameter that follows a variadic one.
+- `#this` at the top level of a file names the module, as in `This_Module :: #this;`.
 
 #### Standard library
 

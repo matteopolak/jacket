@@ -146,6 +146,8 @@ mod machine_intrinsics;
 mod meta_op_names;
 #[path = "mixed_comparisons.rs"]
 mod mixed_comparisons;
+#[path = "module_this.rs"]
+mod module_this;
 #[path = "module_written_defaults.rs"]
 mod module_written_defaults;
 #[path = "modules.rs"]

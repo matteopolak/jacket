@@ -858,7 +858,8 @@ impl Compiler {
             }))
     }
 
-    /// `#this`: the innermost enclosing struct type or, inside a procedure body, the procedure.
+    /// `#this`: the innermost enclosing struct type or, inside a procedure body, the procedure;
+    /// outside both, the module the code is in.
     pub(super) fn check_this(&mut self, scope: ScopeId, span: Span) -> Result<Operand> {
         let mut s = Some(scope);
 
@@ -870,6 +871,9 @@ impl Compiler {
                         return Ok(Operand::Procs(vec![p]));
                     }
                 }
+                ScopeKind::Module | ScopeKind::File => {
+                    return Ok(Operand::Module(self.scope(sid).module));
+                }
                 _ => {}
             }
 
@@ -879,7 +883,7 @@ impl Compiler {
         err(
             Code::UsedOutsideStruct,
             span,
-            "#this used outside of a struct or procedure",
+            "#this used outside of a module, struct or procedure",
         )
     }
 
