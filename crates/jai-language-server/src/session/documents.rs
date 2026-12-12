@@ -173,6 +173,16 @@ impl Session {
             return Ok(());
         }
 
+        // A change that leaves the text as it was (an editor reverting to the saved text, say) has
+        // nothing to check again.
+        if text == document.text {
+            if let Some(document) = self.documents.get_mut(uri) {
+                document.version = version;
+            }
+
+            return Ok(());
+        }
+
         let document = if self.parses.on_thread() {
             self.parses.edited(uri, version, Arc::from(text.as_str()));
             Document::waiting(version, text, index)
