@@ -412,3 +412,43 @@ fn a_comment_in_jacket_toml_compiles_nothing_again() {
     index(&s);
     assert_eq!(s.compile_counts().0, compiles);
 }
+
+#[test]
+fn starting_up_compiles_each_program_once_for_its_check_and_its_lints() {
+    const COUNT: usize = 12;
+    let project = TempDir::new("jailsp-startup-once");
+
+    for n in 0..COUNT {
+        project.write_all(&[(
+            &format!("p{n}/main.jai"),
+            &format!("main :: () {{ x: int = {n}; }}\n"),
+        )]);
+    }
+
+    let mut json = jai_language_server::JsonSession::with_environment(
+        jai_language_server::Limits::default(),
+        test_support::lsp::environment(),
+    );
+
+    say(
+        &mut json,
+        &serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "workspaceFolders": [{"uri": uri_of(project.path()).as_str(), "name": "w"}],
+            "capabilities": {"textDocument": {"diagnostic": {}}}}}),
+    );
+    say(
+        &mut json,
+        &serde_json::json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+
+    for _ in 0..2000 {
+        if !json.has_background_work() {
+            break;
+        }
+
+        json.background_work().unwrap();
+    }
+
+    assert!(!json.has_background_work(), "background work never ended");
+    assert_eq!(json.compile_counts().0, COUNT);
+}
