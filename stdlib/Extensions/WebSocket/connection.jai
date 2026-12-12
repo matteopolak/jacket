@@ -422,6 +422,8 @@ abort :: (connection: *Ws_Connection) {
 // [abort]; freeing one whose link is still open asserts. Calling it again does nothing.
 //
 // ```jai
+// #import "Extensions/WebSocket";
+//
 // connection: Ws_Connection;
 // free(*connection);
 // free(*connection);
