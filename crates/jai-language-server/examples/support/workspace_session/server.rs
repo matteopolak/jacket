@@ -104,6 +104,11 @@ impl Server {
         self.json.session().compile_log()
     }
 
+    /// The files each program has read so far, lazy reads after the compile included.
+    pub(super) fn files_read(&self) -> Vec<jai_language_server::ProgramReads> {
+        self.json.session().files_read()
+    }
+
     pub(super) fn roots(&self) -> Option<Vec<PathBuf>> {
         Some(
             self.json

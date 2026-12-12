@@ -54,6 +54,17 @@ pub struct CompileRecord {
     pub seconds: f64,
 }
 
+/// What a program's compile has read (see `Session::files_read`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProgramReads {
+    /// The program's entry file.
+    pub root: PathBuf,
+    /// The files whose text it read.
+    pub files: Vec<PathBuf>,
+    /// The folders it listed.
+    pub dirs: Vec<PathBuf>,
+}
+
 /// How much of a program a compile covered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CompileKind {
@@ -369,6 +380,22 @@ impl Cache {
     }
 
     /// The compiles that finished so far, oldest first.
+    /// The files each kept compile has read so far, queries since the compile included.
+    pub(crate) fn files_read(&self) -> Vec<ProgramReads> {
+        self.entries
+            .iter()
+            .map(|a| {
+                let reads = a.reads_snapshot();
+
+                ProgramReads {
+                    root: a.root.clone(),
+                    files: reads.content_read().map(Path::to_path_buf).collect(),
+                    dirs: reads.listed_dirs().map(Path::to_path_buf).collect(),
+                }
+            })
+            .collect()
+    }
+
     pub(crate) fn log(&self) -> &[CompileRecord] {
         &self.log
     }

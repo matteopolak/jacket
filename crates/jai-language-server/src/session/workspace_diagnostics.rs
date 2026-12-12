@@ -87,6 +87,26 @@ pub(super) fn merge(all: &mut Vec<Diagnostic>, more: &[Diagnostic]) {
 }
 
 impl WorkspaceDiagnostics {
+    /// The files the snapshot of each program read.
+    pub(super) fn files_read(&self) -> Vec<crate::semantic::ProgramReads> {
+        self.roots
+            .iter()
+            .map(|(root, s)| crate::semantic::ProgramReads {
+                root: root.clone(),
+                files: s
+                    .dependencies
+                    .content_read()
+                    .map(Path::to_path_buf)
+                    .collect(),
+                dirs: s
+                    .dependencies
+                    .listed_dirs()
+                    .map(Path::to_path_buf)
+                    .collect(),
+            })
+            .collect()
+    }
+
     pub(super) fn invalidate(&mut self, path: &Path, topology: bool) {
         let mut reach = false;
         let mut in_program = false;

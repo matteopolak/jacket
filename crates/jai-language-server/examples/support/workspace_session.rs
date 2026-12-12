@@ -209,6 +209,10 @@ struct Rig<'a, C: Choices> {
     dirty: BTreeMap<PathBuf, usize>,
     /// The files each program's last compile read.
     files_of: BTreeMap<PathBuf, Vec<PathBuf>>,
+    /// What the session tracks each program as having read as of the last step: the compile's
+    /// files and what queries read after it (a hint naming a metaprogram beside a program reads
+    /// its folder), which also decide whether an edit checks it again.
+    reads_of: BTreeMap<PathBuf, (Vec<PathBuf>, Vec<PathBuf>)>,
     /// Stdlib files saved so far, with the text they had.
     originals: BTreeMap<PathBuf, String>,
     seen_log: usize,
@@ -271,6 +275,7 @@ fn run_steps(
         past: BTreeMap::new(),
         dirty: BTreeMap::new(),
         files_of: BTreeMap::new(),
+        reads_of: BTreeMap::new(),
         originals: BTreeMap::new(),
         seen_log: 0,
         created: 0,
@@ -426,6 +431,7 @@ impl<C: Choices> Rig<'_, C> {
 
     /// The compiles since the last call.
     fn take_cost(&mut self) -> Cost {
+        self.note_reads();
         let log = self.server.log();
         let new = &log[self.seen_log.min(log.len())..];
         let mut cost = Cost::default();
@@ -443,6 +449,13 @@ impl<C: Choices> Rig<'_, C> {
         self.seen_log = log.len();
         self.absorb(new);
         cost
+    }
+
+    /// Notes what the programs have read so far, before the next step is made.
+    fn note_reads(&mut self) {
+        for read in self.server.files_read() {
+            self.reads_of.insert(read.root, (read.files, read.dirs));
+        }
     }
 
     fn absorb(&mut self, records: &[CompileRecord]) {
@@ -469,9 +482,17 @@ impl<C: Choices> Rig<'_, C> {
     }
 
     fn programs_with(&self, file: &Path) -> BTreeSet<PathBuf> {
+        let read = |root: &PathBuf| {
+            self.reads_of
+                .get(root)
+                .is_some_and(|(files, _)| files.iter().any(|f| f == file))
+        };
+
         self.files_of
             .iter()
-            .filter(|(root, files)| root.as_path() == file || files.iter().any(|f| f == file))
+            .filter(|(root, files)| {
+                root.as_path() == file || files.iter().any(|f| f == file) || read(root)
+            })
             .map(|(root, _)| root.clone())
             .collect()
     }
@@ -1073,6 +1094,14 @@ impl<C: Choices> Rig<'_, C> {
                     .any(|t| t.contains(&stem));
 
                 if mentions {
+                    allowed.insert(root.clone());
+                }
+            }
+
+            // A program that listed the folder (to look for a metaprogram beside it) sees a
+            // file appear in it or go.
+            for (root, (_, dirs)) in &self.reads_of {
+                if file.ancestors().any(|d| dirs.iter().any(|l| l == d)) {
                     allowed.insert(root.clone());
                 }
             }

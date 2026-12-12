@@ -64,7 +64,7 @@ pub use position::{Position, Range};
 pub use protocol::{
     JsonSession, ProtocolError, RequestId, UpdateAvailable, message_too_large, oversized_replies,
 };
-pub use semantic::{CompileKind, CompileRecord, CompileWork};
+pub use semantic::{CompileKind, CompileRecord, CompileWork, ProgramReads};
 pub use semantic::{Environment, SemanticAnalysisContext, SemanticCoverage, SemanticPath};
 pub use session::{Session, Stage};
 

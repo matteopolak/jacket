@@ -110,6 +110,17 @@ impl Session {
         self.semantic.borrow().log().to_vec()
     }
 
+    /// The files each program's compile has read so far, as the session tracks them (what
+    /// decides whether an edit checks the program again): the kept compiles' and the
+    /// workspace diagnostics' snapshots, queries made after a compile included. For tests and
+    /// checkers: `compile_log` only lists the files a compile loaded.
+    pub fn files_read(&self) -> Vec<crate::semantic::ProgramReads> {
+        let mut all = self.semantic.borrow().files_read();
+
+        all.extend(self.workspace_diagnostics.borrow().files_read());
+        all
+    }
+
     /// How many replaced compiles wait to be freed by `background_work` (for tests).
     pub fn retired_compiles(&self) -> usize {
         self.semantic.borrow().retired()
