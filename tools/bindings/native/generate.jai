@@ -412,9 +412,11 @@ MODULES :: Module.[
         host_sdk = true,
         bit_enums_are_flags = true,
         omit_bitfield_helpers = true,
-        bound_paths = .["/linux/input", "/linux/io_uring.h", "/linux/time_types.h"],
+        bound_paths = .["/linux/input", "/linux/io_uring.h", "/linux/time_types.h", "/linux/eventpoll.h"],
+        // `linux/eventpoll.h` is read for `EPOLLNVAL`, which glibc's `sys/epoll.h` lacks; POSIX declares the rest of it.
+        omit = .["epoll_event", "EPOLL_CLOEXEC", "EPOLL_CTL_ADD", "EPOLL_CTL_DEL", "EPOLL_CTL_MOD", "EPOLLIN", "EPOLLPRI", "EPOLLOUT", "EPOLLERR", "EPOLLHUP", "EPOLLRDNORM", "EPOLLRDBAND", "EPOLLWRNORM", "EPOLLWRBAND", "EPOLLMSG", "EPOLLRDHUP", "EPOLLEXCLUSIVE", "EPOLLWAKEUP", "EPOLLONESHOT", "EPOLLET"],
         defines = .["_GNU_SOURCE"],
-        headers = .["@sdk/usr/include/linux/input.h", "@sdk/usr/include/linux/io_uring.h"],
+        headers = .["@sdk/usr/include/linux/input.h", "@sdk/usr/include/linux/io_uring.h", "@sdk/usr/include/linux/eventpoll.h"],
         library = "libc",
         preamble = "#import \"POSIX\";\nlibc :: #library,system \"c\"; @native(external)",
     },
