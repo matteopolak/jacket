@@ -34,16 +34,16 @@ Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, ma
 
 ```jai
 r := csv_reader(cast([] u8) "name,age\r\nAda,36\r\n", .{header = true});
-defer csv_reader_free(*r);
-fields, present, error := csv_next(*r);
+defer free(*r);
+fields, present, error := next(*r);
 assert(present && error.kind == .NONE && fields[0] == "Ada");
 ```
 
-- The reader keeps one decoded record in reusable storage. Fields and their array are views valid until the next call; `csv_record_copy` makes owned copies, released with `csv_record_free`.
+- The reader keeps one decoded record in reusable storage. Fields and their array are views valid until the next call; `copy(fields)` makes an owned `Csv_Record`, released with `free(*record)`.
 - The input slice stays borrowed.
 - A final newline does not produce another record. A blank line is one empty field.
 - Header mode keeps a copy of the first record in `reader.header` and rejects duplicate names.
-- The reader's own storage (header, column map, buffers) comes from the allocator current at creation and is released by `csv_reader_free`. `csv_next(*r,, temp)` only moves the decoded row to another allocator.
+- The reader's own storage (header, column map, buffers) comes from the allocator current at creation and is released by `free(*reader)`. `next(*r,, temp)` only moves the decoded row to another allocator.
 
 ### Chunked input
 
@@ -54,7 +54,7 @@ r := csv_reader(Csv_Source.{*state, fill}, .{header = true});
 ```
 
 - Tokens may be split at any byte boundary.
-- The reader reads into its own window: 8192 bytes at first, larger once a record needs more. The window is allocated at the first read and released by `csv_reader_free`.
+- The reader reads into its own window: 8192 bytes at first, larger once a record needs more. The window is allocated at the first read and released by `free(*reader)`.
 - It neither closes nor frees the source.
 - Memory is bounded by one record, field metadata, the optional header and one window; the input is never gathered.
 
@@ -68,12 +68,12 @@ r := csv_reader(Csv_Source.{*state, fill}, .{header = true});
 - **`borrow = true`** makes a typed row's strings (and the strings behind its `*string` members) slices of the input when the field needed no unquoting, saving one allocation per string field.
   - It needs a slice input; `csv_reader(Row, source, ...)` with `borrow` fails with `OPTIONS`.
   - Untyped records are borrowed already.
-  - The input must outlive the rows. Do not pass a borrowed row to `csv_row_free(*row)`: decode into `temp` or an arena and reset that, or use `csv_row_free(*reader, *row)`, which frees only the optional pointers.
+  - The input must outlive the rows. Do not pass a borrowed row to `free(*row, Csv_Decoded)`: decode into `temp` or an arena and reset that, or use `free(*reader, *row)`, which frees only the optional pointers.
 
 ```jai
 reader := csv_reader(Person, input, .{header = true, borrow = true});
-defer csv_reader_free(*reader);
-person, present, error := csv_next(*reader,, temp);
+defer free(*reader);
+person, present, error := next(*reader,, temp);
 // person.name points into `input`
 reset_temporary_storage();
 ```
@@ -101,7 +101,7 @@ reset_temporary_storage();
 
 ## Writing records
 
-`csv_write_record(*builder, fields, options)` validates before appending. It quotes fields that contain the delimiter, quote, CR or LF, doubles quotes, and protects surrounding whitespace when trimming is on. `line_ending` selects `CRLF`, `LF` or `CR`. An empty record array is rejected; one empty field is written as an empty line.
+`write_csv(*builder, fields, options)` validates before appending. It quotes fields that contain the delimiter, quote, CR or LF, doubles quotes, and protects surrounding whitespace when trimming is on. `line_ending` selects `CRLF`, `LF` or `CR`. An empty record array is rejected; one empty field is written as an empty line.
 
 ## Typed rows
 
@@ -113,19 +113,19 @@ Person :: struct {
     local: int; @csv(skip)
 }
 r := csv_reader(Person, cast([] u8) "full-name,age,nickname\nAda,36,\n", .{header = true});
-defer csv_reader_free(*r);
-person, present, error := csv_next(*r);
+defer free(*r);
+person, present, error := next(*r);
 assert(present && error.kind == .NONE && person.nickname == null);
-csv_row_free(*person);
+free(*person, Csv_Decoded);
 ```
 
-`csv_reader(Row, input_or_source, options)` makes a `Csv_Reader(Row)`, whose `csv_next(*r)` returns `Row, bool, Csv_Error`. A reader without a row type (`Csv_Reader`, which is `Csv_Reader(void)`) returns `[] string, bool, Csv_Error`. `csv_reader_free` and the writers work for both. `Csv_Reader(Row)` wraps the untyped state (`Csv_Core`) through `#as using`, so `error`, `header` and `options` read the same on both.
+`csv_reader(Row, input_or_source, options)` makes a `Csv_Reader(Row)`, whose `next(*r)` returns `Row, bool, Csv_Error`. A reader without a row type (`Csv_Reader`, which is `Csv_Reader(void)`) returns `[] string, bool, Csv_Error`. `free(*reader)` and the writers work for both. `Csv_Reader(Row)` wraps the untyped state (`Csv_Core`) through `#as using`, so `error`, `header` and `options` read the same on both.
 
 A reader is iterable; `reader.error` says afterwards why the loop ended (`.NONE` at the end of the input):
 
 ```jai
 for person, index: r {
-    defer csv_row_free(*person);
+    defer free(*person, Csv_Decoded);
     print("%: %\n", index, person.name);
 }
 if r.error.kind != .NONE print("%\n", r.error.message);
@@ -142,13 +142,13 @@ if r.error.kind != .NONE print("%\n", r.error.message);
 
 - Integers are range-checked. Floats keep round-trip precision when written. Booleans are `true` and `false`. Decoded strings are owned.
 - Pointers to these scalar types are optional: an empty cell becomes null. An empty cell for a nonoptional number fails.
-- Declared initializers stay when a failure comes before a field is read. `csv_row_free` leaves default storage alone and resets decoded members.
+- Declared initializers stay when a failure comes before a field is read. `free(*row, Csv_Decoded)` leaves default storage alone and resets decoded members.
 
 `read_cell` parses plain integers (up to 18 digits) and short plain decimals (up to 15 digits for `float64`, 7 for `float32`, no exponent) in place. Anything else (white space, values near the type's limits, exponents, `inf`) goes to `string_to_int` or `string_to_float`. Both give the same result; `numbers_read_like_the_general_readers` checks it.
 
 ### Writing rows
 
-`csv_write_rows(*builder, rows, options)` emits a header, then the structs, one record at a time, so a failure can leave earlier records in the builder. Release typed values and optional pointers with `csv_row_free`; skipped fields stay with the caller.
+`write_csv(*builder, rows, options)` emits a header, then the structs, one record at a time, so a failure can leave earlier records in the builder. Release typed values and optional pointers with `free(*row, Csv_Decoded)`; skipped fields stay with the caller.
 
 ## Changing it
 

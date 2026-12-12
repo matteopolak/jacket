@@ -19,25 +19,25 @@ typed_rows :: () {
         push_allocator(tally_proc, *tally);
         reader := csv_reader(Person, cast([] u8) "age,full-name,score,active,nick\n42,Ada,1.25,true,Al\n7,Bob,2,false,\n", .{ header = true });
 
-        defer csv_reader_free(*reader);
-        a, ok, e := csv_next(*reader);
+        defer free(*reader);
+        a, ok, e := next(*reader);
 
         require(ok && e.kind == .NONE);
-        defer csv_row_free(*a);
+        defer free(*a, Csv_Decoded);
         expect_equal(a.name, "Ada");
         expect_equal(a.age, 42);
         expect_equal(a.score, 1.25);
         require(a.nick != null);
         expect_equal(a.nick.*, "Al");
-        b, valid := csv_next(*reader);
+        b, valid := next(*reader);
 
         require(valid);
-        defer csv_row_free(*b);
+        defer free(*b, Csv_Decoded);
         expect(b.nick == null);
         builder: String_Builder;
 
         defer free_buffers(*builder);
-        error := csv_write_rows(*builder, Person.[a, b]);
+        error := write_csv(*builder, Person.[a, b]);
 
         require(error.kind == .NONE);
         text := builder_to_string(*builder);
@@ -45,12 +45,12 @@ typed_rows :: () {
         defer free(text);
         again := csv_reader(Person, cast([] u8) text, .{ header = true });
 
-        defer csv_reader_free(*again);
-        row, present, err := csv_next(*again);
+        defer free(*again);
+        row, present, err := next(*again);
 
         require(present && err.kind == .NONE);
         expect_equal(row.name, "Ada");
-        csv_row_free(*row);
+        free(*row, Csv_Decoded);
     }
 
     expect_equal(tally.outstanding, 0);
@@ -64,12 +64,12 @@ typed_errors :: () {
             push_allocator(tally_proc, *tally);
             reader := csv_reader(Person, cast([] u8) text);
 
-            defer csv_reader_free(*reader);
-            row, ok, e := csv_next(*reader);
+            defer free(*reader);
+            row, ok, e := next(*reader);
 
             expect(!ok && e.kind == .TYPE);
             expect(e.column_name.count > 0);
-            csv_row_free(*row);
+            free(*row, Csv_Decoded);
         }
 
         expect_equal(tally.outstanding, 0);
@@ -77,8 +77,8 @@ typed_errors :: () {
 
     reader := csv_reader(Person, cast([] u8) "age,age\n1,2", .{ header = true });
 
-    defer csv_reader_free(*reader);
-    _, ok, error := csv_next(*reader);
+    defer free(*reader);
+    _, ok, error := next(*reader);
 
     expect(!ok && error.kind == .HEADER);
 } @test
@@ -91,12 +91,12 @@ Defaults :: struct {
 default_ownership :: () {
     reader := csv_reader(Defaults, cast([] u8) "wrong,age\nx,no", .{ header = true });
 
-    defer csv_reader_free(*reader);
-    row, ok, error := csv_next(*reader);
+    defer free(*reader);
+    row, ok, error := next(*reader);
 
     expect(!ok && error.kind == .HEADER);
     expect_equal(row.name, "guest");
-    csv_row_free(*row);
+    free(*row, Csv_Decoded);
 } @test
 
 Numbers :: struct {
@@ -107,8 +107,8 @@ Numbers :: struct {
 numbers :: () {
     reader := csv_reader(Numbers, cast([] u8) "18446744073709551615,1.2345678901234567");
 
-    defer csv_reader_free(*reader);
-    row, ok, e := csv_next(*reader);
+    defer free(*reader);
+    row, ok, e := next(*reader);
 
     require(ok && e.kind == .NONE);
     expect_equal(row.unsigned, cast(u64) 0xffffffffffffffff);
@@ -116,7 +116,7 @@ numbers :: () {
     builder: String_Builder;
 
     defer free_buffers(*builder);
-    error := csv_write_rows(*builder, Numbers.[row]);
+    error := write_csv(*builder, Numbers.[row]);
 
     require(error.kind == .NONE);
     text := builder_to_string(*builder);
@@ -124,8 +124,8 @@ numbers :: () {
     defer free(text);
     again := csv_reader(Numbers, cast([] u8) text, .{ header = true });
 
-    defer csv_reader_free(*again);
-    decoded, valid, err := csv_next(*again);
+    defer free(*again);
+    decoded, valid, err := next(*again);
 
     require(valid && err.kind == .NONE);
     expect_equal(decoded.real, row.real);
@@ -134,9 +134,9 @@ numbers :: () {
 typed_location :: () {
     reader := csv_reader(Numbers, cast([] u8) "1,2\r\n4,no");
 
-    defer csv_reader_free(*reader);
-    csv_next(*reader);
-    _, ok, error := csv_next(*reader);
+    defer free(*reader);
+    next(*reader);
+    _, ok, error := next(*reader);
 
     expect(!ok && error.kind == .TYPE);
     expect_equal(error.line, 2);
@@ -151,8 +151,8 @@ Small :: struct {
 small_rounding :: () {
     reader := csv_reader(Small, cast([] u8) "1.0000000596046447753906250000000000000000000000000001");
 
-    defer csv_reader_free(*reader);
-    value, ok, error := csv_next(*reader);
+    defer free(*reader);
+    value, ok, error := next(*reader);
 
     require(ok && error.kind == .NONE);
     expect_equal(value.number, cast(float32) 1.00000011920928955078125);
@@ -171,13 +171,13 @@ optional_number_ownership :: () {
             push_allocator(tally_proc, *tally);
             reader := csv_reader(Optional_Number, cast([] u8) input);
 
-            defer csv_reader_free(*reader);
-            row, ok, error := csv_next(*reader);
+            defer free(*reader);
+            row, ok, error := next(*reader);
 
             expect_equal(ok, input != "a,bad");
             expect_equal(error.kind, ifx input == "a,bad" then Csv_Error_Kind.TYPE else .NONE);
-            csv_row_free(*row);
-            csv_row_free(*row);
+            free(*row, Csv_Decoded);
+            free(*row, Csv_Decoded);
         }
 
         expect_equal(tally.outstanding, 0);
@@ -193,7 +193,7 @@ quoted_note :: () {
     builder: String_Builder;
 
     defer free_buffers(*builder);
-    error := csv_write_rows(*builder, Named.[.{ "Ada", 7 }]);
+    error := write_csv(*builder, Named.[.{ "Ada", 7 }]);
 
     require(error.kind == .NONE);
     text := builder_to_string(*builder);
@@ -201,13 +201,13 @@ quoted_note :: () {
     defer free(text);
     reader := csv_reader(Named, cast([] u8) text, .{ header = true });
 
-    defer csv_reader_free(*reader);
-    row, ok, e := csv_next(*reader);
+    defer free(*reader);
+    row, ok, e := next(*reader);
 
     require(ok && e.kind == .NONE);
     expect_equal(row.value, "Ada");
     expect_equal(row.ignored, 0);
-    csv_row_free(*row);
+    free(*row, Csv_Decoded);
 } @test
 
 Escaped :: struct {
@@ -218,7 +218,7 @@ escaped_note_name :: () {
     builder: String_Builder;
 
     defer free_buffers(*builder);
-    error := csv_write_rows(*builder, Escaped.[.{ "x" }]);
+    error := write_csv(*builder, Escaped.[.{ "x" }]);
 
     require(error.kind == .NONE);
     text := builder_to_string(*builder);
@@ -236,23 +236,23 @@ Left :: struct {
 columns_fixed_per_reader :: () {
     reader := csv_reader(Left, cast([] u8) "a,b,c\n1,2,3\n4,5,6\n7,8,9\n", .{ header = true });
 
-    defer csv_reader_free(*reader);
-    first, ok, e := csv_next(*reader);
+    defer free(*reader);
+    first, ok, e := next(*reader);
 
     require(ok && e.kind == .NONE);
     expect_equal(first.b, 2);
     expect_equal(first.a, 1);
-    second, valid, e2 := csv_next(*reader);
+    second, valid, e2 := next(*reader);
 
     require(valid && e2.kind == .NONE);
     expect_equal(second.b, 5);
     expect_equal(second.a, 4);
-    third, again, e3 := csv_next(*reader);
+    third, again, e3 := next(*reader);
 
     require(again && e3.kind == .NONE);
     expect_equal(third.b, 8);
     expect_equal(third.a, 7);
-    _, more, e4 := csv_next(*reader);
+    _, more, e4 := next(*reader);
 
     expect(!more && e4.kind == .NONE);
 } @test
@@ -261,15 +261,15 @@ columns_fixed_per_reader :: () {
 missing_column :: () {
     only_header := csv_reader(Left, cast([] u8) "a,c\n", .{ header = true });
 
-    defer csv_reader_free(*only_header);
-    _, present, error := csv_next(*only_header);
+    defer free(*only_header);
+    _, present, error := next(*only_header);
 
     expect(!present && error.kind == .NONE);
 
     reader := csv_reader(Left, cast([] u8) "a,c\n1,2\n", .{ header = true });
 
-    defer csv_reader_free(*reader);
-    _, ok, e := csv_next(*reader);
+    defer free(*reader);
+    _, ok, e := next(*reader);
 
     expect(!ok && e.kind == .HEADER);
     expect_equal(e.column_name, "b");
@@ -279,11 +279,11 @@ missing_column :: () {
 iterate_typed :: () {
     reader := csv_reader(Person, cast([] u8) "full-name,age,score,active,nick\nAda,36,1.5,true,\nBob,41,2,false,Rob\n", .{ header = true });
 
-    defer csv_reader_free(*reader);
+    defer free(*reader);
     count := 0;
 
     for row, index: reader {
-        defer csv_row_free(*row);
+        defer free(*row, Csv_Decoded);
         expect_equal(index, count);
         expect_equal(row.name, ifx index == 0 then "Ada" else "Bob");
         count += 1;
@@ -296,7 +296,7 @@ iterate_typed :: () {
 iterate_stops_on_error :: () {
     reader := csv_reader(Numbers, cast([] u8) "1,2\n3,x\n5,6\n");
 
-    defer csv_reader_free(*reader);
+    defer free(*reader);
     count := 0;
 
     for row: reader count += 1;
@@ -309,7 +309,7 @@ iterate_stops_on_error :: () {
 iterate_untyped :: () {
     reader := csv_reader(cast([] u8) "x,y\n1,2\n3,4\n5,6\n", .{ header = true });
 
-    defer csv_reader_free(*reader);
+    defer free(*reader);
     total := 0;
 
     for fields: reader {
@@ -337,8 +337,8 @@ borrowed_strings :: () {
     input := "id,plain,quoted,doubled,nick\n7,abc,\"x, y\",\"say \"\"hi\"\"\",nick\n";
     reader := csv_reader(Borrowed, cast([] u8) input, .{ header = true, borrow = true });
 
-    defer csv_reader_free(*reader);
-    row, ok, error := csv_next(*reader);
+    defer free(*reader);
+    row, ok, error := next(*reader);
 
     require(ok && error.kind == .NONE);
     expect_equal(row.plain, "abc");
@@ -352,12 +352,12 @@ borrowed_strings :: () {
 
     // Releasing through the reader frees only what the row owns: the pointer. The copied string is the caller's.
     free(row.doubled.data);
-    csv_row_free(*reader, *row);
+    free(*reader, *row);
     expect(row.nick == null);
     expect_equal(row.plain, "");
 } @test
 
-// Neither a failed decode nor `csv_row_free(*reader, ...)` frees a borrowed slice.
+// Neither a failed decode nor `free(*reader, ...)` frees a borrowed slice.
 borrowed_failure_and_free :: () {
     tally: Tally;
 
@@ -365,8 +365,8 @@ borrowed_failure_and_free :: () {
         push_allocator(tally_proc, *tally);
         reader := csv_reader(Borrowed, cast([] u8) "id,plain,quoted,doubled,nick\nx,abc,def,ghi,jkl\n", .{ header = true, borrow = true });
 
-        defer csv_reader_free(*reader);
-        _, ok, error := csv_next(*reader);
+        defer free(*reader);
+        _, ok, error := next(*reader);
 
         expect(!ok && error.kind == .TYPE);
     }
@@ -379,11 +379,11 @@ borrowed_failure_and_free :: () {
         push_allocator(tally_proc, *tally);
         reader := csv_reader(Borrowed, cast([] u8) "id,plain,quoted,doubled,nick\n1,a,b,c,d\n", .{ header = true, borrow = true });
 
-        defer csv_reader_free(*reader);
-        row, ok, error := csv_next(*reader);
+        defer free(*reader);
+        row, ok, error := next(*reader);
 
         require(ok && error.kind == .NONE);
-        csv_row_free(*reader, *row);
+        free(*reader, *row);
     }
 
     expect_equal(tally.outstanding, 0);
@@ -394,11 +394,11 @@ owned_strings :: () {
     input := "id,plain,quoted,doubled,nick\n7,abc,def,ghi,\n";
     reader := csv_reader(Borrowed, cast([] u8) input, .{ header = true });
 
-    defer csv_reader_free(*reader);
-    row, ok, error := csv_next(*reader);
+    defer free(*reader);
+    row, ok, error := next(*reader);
 
     require(ok && error.kind == .NONE);
-    defer csv_row_free(*row);
+    defer free(*row, Csv_Decoded);
     expect(!inside(row.plain, input));
 } @test
 
@@ -411,8 +411,8 @@ borrow_needs_slice_input :: () {
     state: int;
     reader := csv_reader(Numbers, Csv_Source.{ *state, empty_fill }, .{ borrow = true });
 
-    defer csv_reader_free(*reader);
-    _, present, error := csv_next(*reader);
+    defer free(*reader);
+    _, present, error := next(*reader);
 
     expect(!present && error.kind == .OPTIONS);
 } @test
@@ -426,10 +426,10 @@ reader_storage_ignores_call_allocator :: () {
         push_allocator(tally_proc, *tally);
         reader := csv_reader(Borrowed, cast([] u8) "id,plain,quoted,doubled,nick\n1,a,b,c,d\n2,e,f,g,\n", .{ header = true, borrow = true });
 
-        defer csv_reader_free(*reader);
+        defer free(*reader);
 
         for 0..1 {
-            row, ok, error := csv_next(*reader,, temp);
+            row, ok, error := next(*reader,, temp);
 
             require(ok && error.kind == .NONE);
             expect_equal(row.id, it + 1);
@@ -454,8 +454,8 @@ narrow_integers :: () {
     for text: accepted {
         reader := csv_reader(Narrow, cast([] u8) text);
 
-        defer csv_reader_free(*reader);
-        _, ok, error := csv_next(*reader);
+        defer free(*reader);
+        _, ok, error := next(*reader);
 
         expect(ok && error.kind == .NONE);
     }
@@ -465,16 +465,16 @@ narrow_integers :: () {
     for text: rejected {
         reader := csv_reader(Narrow, cast([] u8) text);
 
-        defer csv_reader_free(*reader);
-        _, ok, error := csv_next(*reader);
+        defer free(*reader);
+        _, ok, error := next(*reader);
 
         expect(!ok && error.kind == .TYPE);
     }
 
     reader := csv_reader(Narrow, cast([] u8) "-128,255,-5,7");
 
-    defer csv_reader_free(*reader);
-    row, ok, error := csv_next(*reader);
+    defer free(*reader);
+    row, ok, error := next(*reader);
 
     require(ok && error.kind == .NONE);
     expect_equal(row.small, -128);
@@ -492,8 +492,8 @@ Cell :: struct(T: Type) {
 expect_cell :: (text: string, $T: Type) {
     reader := csv_reader(Cell(T), cast([] u8) tprint("\"%\"", text));
 
-    defer csv_reader_free(*reader);
-    row, ok, error := csv_next(*reader);
+    defer free(*reader);
+    row, ok, error := next(*reader);
 
     want: T;
     want_ok: bool;

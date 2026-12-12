@@ -1,24 +1,33 @@
-// Reads and writes CSV with explicit limits. A record read from a [Csv_Reader] is borrowed until
-// the next call; copy it to keep it. A reader made with a row type (`csv_reader(User, ...)`)
-// decodes each record into that struct; its rows own their strings unless `borrow` is set.
+// Reads and writes CSV with explicit limits. [from_csv] decodes every record into your struct and
+// [to_csv] writes them; for a large document, read it record by record with a [Csv_Reader]. A
+// record read from a reader is borrowed until the next call; copy it to keep it. A reader made
+// with a row type (`csv_reader(User, ...)`) decodes each record into that struct; its rows own
+// their strings unless `borrow` is set.
 //
 // ```jai
 // #import "Extensions/Csv";
-//
-// r := csv_reader(cast([] u8) "name,age\nada,36\n", .{ header = true });
-// defer csv_reader_free(*r);
-// fields, present, error := csv_next(*r);
-// assert(present && error.kind == .NONE);
-// assert(fields[0] == "ada" && fields[1] == "36");
 //
 // User :: struct {
 //     name: string;
 //     age: int;
 // }
+//
+// users, error := from_csv(User, "name,age\nada,36\n", .{ header = true });
+// assert(error.kind == .NONE && users[0].name == "ada" && users[0].age == 36);
+// text, _ := to_csv(users, .{ line_ending = .LF });
+// assert(text == "name,age\nada,36\n");
+// free(text);
+// free(*users, Csv_Decoded);
+//
+// r := csv_reader(cast([] u8) "name,age\nada,36\n", .{ header = true });
+// defer free(*r);
+// fields, present, _ := next(*r);
+// assert(present && fields[0] == "ada" && fields[1] == "36");
+//
 // typed := csv_reader(User, cast([] u8) "name,age\nada,36\n", .{ header = true });
-// defer csv_reader_free(*typed);
+// defer free(*typed);
 // for user: typed {
-//     defer csv_row_free(*user);
+//     defer free(*user, Csv_Decoded);
 //     assert(user.name == "ada" && user.age == 36);
 // }
 // assert(typed.error.kind == .NONE);
@@ -39,21 +48,21 @@ Csv_Options :: struct {
 
     // A typed row's strings (and the strings behind its optional pointers) are slices of the input
     // when the field needed no unquoting, and copies when it had doubled quotes. The input must
-    // outlive the rows, and a row must not go through `csv_row_free(*row)`: decode with
+    // outlive the rows, and a row must not go through `free(*row, Csv_Decoded)`: decode with
     // `context.allocator` set to an arena or `temp` and reset that, or free through
-    // `csv_row_free(*reader, *row)`, which leaves slices alone. Only for a slice input: a chunked
+    // `free(*reader, *row)`, which leaves slices alone. Only for a slice input: a chunked
     // source reuses its buffer, so `csv_reader(.., source, ..)` fails with `.OPTIONS`. Untyped
     // records are always borrowed, so it changes nothing there.
     //
     // ```jai
     // reader := csv_reader(User, input, .{ header = true, borrow = true },, temp);
-    // user, ok, error := csv_next(*reader,, temp); // user.name is a slice of `input`
+    // user, ok, error := next(*reader,, temp); // user.name is a slice of `input`
     // reset_temporary_storage();
     // ```
     borrow: bool;
 }
 
-// The record terminator written by [csv_write_record].
+// The record terminator written by [write_csv].
 Csv_Line_Ending :: enum {
     CRLF;
     LF;
@@ -122,7 +131,7 @@ Csv_Core :: struct {
     block_base: int = -1; // the window offset of the 64-byte block the two masks describe (-1: none)
     block_unquoted: u64; // bit i: byte `block_base + i` ends a run in an unquoted field
     block_quoted: u64; // the same for a quoted field
-    decoded: [..] Csv_Decoded; // the fields of the current record the block scanner decoded into `buffer`
+    decoded: [..] Decoded_Field; // the fields of the current record the block scanner decoded into `buffer`
     bytewise: bool; // read every record byte by byte; the tests use it as the reference for the block scanner
     source_failed: bool; // the source failed while the block scanner was refilling: `fill_to` reports it
     error: Csv_Error;
@@ -134,7 +143,7 @@ Csv_Core :: struct {
 }
 
 // A reader over CSV bytes or a chunk source. Create it with [csv_reader], advance it with
-// [csv_next] (or `for row: reader`) and release it with [csv_reader_free]. `Row` is the struct each
+// [next] (or `for row: reader`) and release it with `free(*reader)`. `Row` is the struct each
 // record is decoded into; the default `void` reads records as `[] string`. Once reading stops,
 // `reader.error` says why (`.NONE` at the end of the input). The reader's own storage uses the
 // allocator that was current when it was made; a typed row uses the one current at the call.
@@ -142,11 +151,11 @@ Csv_Reader :: struct(Row: Type = void) {
     #as using core: Csv_Core;
 }
 
-// Creates a reader of records over `input`, which it borrows; release it with csv_reader_free.
+// Creates a reader of records over `input`, which it borrows; release it with `free(*reader)`.
 //
 // ```jai
 // r := csv_reader(cast([] u8) "one,two\n", .{ header = true });
-// defer csv_reader_free(*r);
+// defer free(*r);
 // ```
 csv_reader :: (input: [] u8, options := Csv_Options.{}) -> Csv_Reader {
     r: Csv_Reader;
@@ -176,8 +185,8 @@ csv_reader :: (input: [] u8, options := Csv_Options.{}) -> Csv_Reader {
 //
 // feed := Feed.{ "one,two\n" };
 // r := csv_reader(Csv_Source.{ *feed, fill });
-// defer csv_reader_free(*r);
-// fields, present, error := csv_next(*r);
+// defer free(*r);
+// fields, present, error := next(*r);
 // assert(present && fields[1] == "two");
 // ```
 csv_reader :: (source: Csv_Source, options := Csv_Options.{}) -> Csv_Reader {
@@ -200,10 +209,10 @@ csv_reader :: (source: Csv_Source, options := Csv_Options.{}) -> Csv_Reader {
 // }
 //
 // r := csv_reader(User, cast([] u8) "age,name\n36,ada\n", .{ header = true });
-// defer csv_reader_free(*r);
-// user, present, error := csv_next(*r);
+// defer free(*r);
+// user, present, error := next(*r);
 // assert(present && user.name == "ada" && user.age == 36);
-// csv_row_free(*user);
+// free(*user, Csv_Decoded);
 // ```
 csv_reader :: ($Row: Type, input: [] u8, options := Csv_Options.{}) -> Csv_Reader(Row) {
     r: Csv_Reader(Row);
@@ -227,8 +236,8 @@ csv_reader :: ($Row: Type, input: [] u8, options := Csv_Options.{}) -> Csv_Reade
 // }
 //
 // r := csv_reader(User, Csv_Source.{ null, fill }, .{ header = true });
-// defer csv_reader_free(*r);
-// _, present, error := csv_next(*r);
+// defer free(*r);
+// _, present, error := next(*r);
 // assert(!present && error.kind == .NONE);
 // ```
 csv_reader :: ($Row: Type, source: Csv_Source, options := Csv_Options.{}) -> Csv_Reader(Row) {
@@ -245,16 +254,16 @@ csv_reader :: ($Row: Type, source: Csv_Source, options := Csv_Options.{}) -> Csv
 // #import "Extensions/Csv";
 //
 // r := csv_reader(cast([] u8) "a,b\n1,2\n");
-// defer csv_reader_free(*r);
-// fields, present, error := csv_next(*r);
+// defer free(*r);
+// fields, present, error := next(*r);
 // assert(present && fields.count == 2 && fields[1] == "b");
 // ```
-csv_next :: (r: *Csv_Reader(void)) -> [] string, bool, Csv_Error {
+next :: (r: *Csv_Reader(void)) -> [] string, bool, Csv_Error {
     return next_fields(*r.core);
 }
 
 // Returns the next record decoded into the reader's `Row`, or false with `.NONE` at the end of
-// the input. The row owns its strings (see `Csv_Options.borrow`); release it with csv_row_free.
+// the input. The row owns its strings (see `Csv_Options.borrow`); release it with `free(*row, Csv_Decoded)`.
 // A failure is final: the row holds what was decoded before it, already released.
 //
 // ```jai
@@ -266,14 +275,14 @@ csv_next :: (r: *Csv_Reader(void)) -> [] string, bool, Csv_Error {
 // }
 //
 // r := csv_reader(User, cast([] u8) "ada,36\nbob,x\n");
-// defer csv_reader_free(*r);
-// user, present, error := csv_next(*r);
+// defer free(*r);
+// user, present, error := next(*r);
 // assert(present && user.age == 36);
-// csv_row_free(*user);
-// _, present, error = csv_next(*r);
+// free(*user, Csv_Decoded);
+// _, present, error = next(*r);
 // assert(!present && error.kind == .TYPE && error.column_name == "age");
 // ```
-csv_next :: (r: *Csv_Reader($Row)) -> Row, bool, Csv_Error #modify {
+next :: (r: *Csv_Reader($Row)) -> Row, bool, Csv_Error #modify {
     return Row != void;
 } {
     value: Row;
@@ -287,7 +296,7 @@ csv_next :: (r: *Csv_Reader($Row)) -> Row, bool, Csv_Error #modify {
     }
 
     if !decode_row(*r.core, fields, *value) {
-        csv_row_free(r, *value);
+        free(r, *value);
         return value, false, r.error;
     }
 
@@ -307,10 +316,10 @@ csv_next :: (r: *Csv_Reader($Row)) -> Row, bool, Csv_Error #modify {
 // }
 //
 // reader := csv_reader(User, cast([] u8) "name,age\nada,36\nbob,x\n", .{ header = true });
-// defer csv_reader_free(*reader);
+// defer free(*reader);
 // count := 0;
 // for user, index: reader {
-//     defer csv_row_free(*user);
+//     defer free(*user, Csv_Decoded);
 //     assert(user.name == "ada" && index == 0);
 //     count += 1;
 // }
@@ -323,7 +332,7 @@ for_expansion :: (r: *Csv_Reader($Row), body: Code, flags: For_Flags) #expand {
     index := 0;
 
     while true {
-        value, present := csv_next(r);
+        value, present := next(r);
         if !present break;
 
         `it := value;
@@ -333,36 +342,38 @@ for_expansion :: (r: *Csv_Reader($Row), body: Code, flags: For_Flags) #expand {
     }
 }
 
-// Copies a borrowed record into fields it owns, so they outlive the next [csv_next] call and
-// the reader. Allocates one array and one string per field; release them with [csv_record_free].
+// A record that owns its fields, made by [copy].
+Csv_Record :: struct {
+    fields: [] string;
+}
+
+// Copies a borrowed record into fields it owns, so they outlive the next [next] call and the
+// reader. Allocates one array and one string per field with `context.allocator`; release the
+// result with `free(*record)`.
 //
 // ```jai
 // r := csv_reader(cast([] u8) "a,b\n");
-// fields, present, error := csv_next(*r);
-// owned := csv_record_copy(fields);
-// defer csv_record_free(owned);
-// csv_reader_free(*r);
-// assert(owned.count == 2 && owned[1] == "b");
+// fields, present, error := next(*r);
+// owned := copy(fields);
+// defer free(*owned);
+// free(*r);
+// assert(owned.fields.count == 2 && owned.fields[1] == "b");
 // ```
-csv_record_copy :: (fields: [] string) -> [] string {
-    result: [] string;
-    result.count = fields.count;
-    result.data = cast(*string) alloc(fields.count * size_of(string));
-    for fields result[it_index] = copy_string(it);
-
-    return result;
+copy :: (fields: [] string) -> Csv_Record {
+    return .{ copy_strings(fields) };
 }
 
-// Releases a record from [csv_record_copy], including its field strings. Never pass the borrowed
-// fields of [csv_next]: the reader owns those.
+// Releases a record from [copy], including its field strings, and zeroes it. Never pass the
+// borrowed fields of [next]: the reader owns those.
 //
 // ```jai
-// owned := csv_record_copy(string.["x", "y"]);
-// csv_record_free(owned);
+// owned := copy(string.["x", "y"]);
+// free(*owned);
+// assert(owned.fields.count == 0);
 // ```
-csv_record_free :: (fields: [] string) {
-    for fields if it.data free(it.data);
-    if fields.data free(fields.data);
+free :: (record: *Csv_Record) {
+    free_strings(record.fields);
+    record.* = .{};
 }
 
 // Releases the reader's storage with the allocator it was made under. The input bytes and the
@@ -371,11 +382,11 @@ csv_record_free :: (fields: [] string) {
 //
 // ```jai
 // r := csv_reader(cast([] u8) "one\n");
-// _, present, _ := csv_next(*r);
-// csv_reader_free(*r);
+// _, present, _ := next(*r);
+// free(*r);
 // assert(present);
 // ```
-csv_reader_free :: (r: *Csv_Reader($Row)) {
+free :: (r: *Csv_Reader) {
     push_allocator(r.allocator);
 
     array_free(r.buffer);
@@ -387,8 +398,95 @@ csv_reader_free :: (r: *Csv_Reader($Row)) {
 
     r.window = .[];
     Hash_Map.deinit(*r.header_index);
-    csv_record_free(r.header);
+    free_strings(r.header);
     r.header = .[];
+}
+
+// Decodes every record of `text` into a `Row`, matching header names (or declaration order
+// without a header; see `@csv(name=...)` and `@csv(skip)`). The rows own their strings: release
+// them with `free(*rows, Csv_Decoded)`. On a failure nothing is kept: the result is empty and the
+// error has the kind, position and column.
+//
+// ```jai
+// User :: struct {
+//     name: string;
+//     age: int;
+// }
+//
+// users, error := from_csv(User, "name,age\nada,36\nbob,41\n", .{ header = true });
+// assert(error.kind == .NONE && users.count == 2 && users[1].age == 41);
+// free(*users, Csv_Decoded);
+//
+// _, bad := from_csv(User, "ada,x\n");
+// assert(bad.kind == .TYPE);
+// ```
+from_csv :: ($Row: Type, text: string, options := Csv_Options.{}) -> [..] Row, Csv_Error {
+    copying := options;
+    copying.borrow = false;
+
+    reader := csv_reader(Row, cast([] u8) text, copying);
+
+    defer free(*reader);
+
+    rows: [..] Row;
+
+    for row: reader array_add(*rows, row);
+
+    if reader.error.kind != .NONE {
+        free(*rows, Csv_Decoded);
+
+        empty: [..] Row;
+
+        return empty, reader.error;
+    }
+
+    return rows, .{};
+}
+
+// Names the decoder that built a row, so `free(*row, Csv_Decoded)` can release it. A plain
+// `free(*row)` would reach `Basic`'s `free(*void)` for a struct of yours, so the marker is the
+// second argument.
+Csv_Decoded :: struct {}
+
+// Releases every row of an array from [from_csv] and the array.
+//
+// ```jai
+// User :: struct {
+//     name: string;
+// }
+//
+// users, _ := from_csv(User, "ada\nbob\n");
+// free(*users, Csv_Decoded);
+// assert(users.count == 0);
+// ```
+free :: (rows: *[..] $Row, $format: Type) #modify {
+    return format == Csv_Decoded;
+} {
+    for *row: rows.* free(row, Csv_Decoded);
+
+    array_free(rows.*);
+
+    rows.data = null;
+    rows.count = 0;
+    rows.allocated = 0;
+}
+
+// The error as one line: `message at line 3, column 5`, and the header column when it has one.
+//
+// ```jai
+// User :: struct {
+//     age: int;
+// }
+//
+// _, error := from_csv(User, "x\n");
+// assert(error.kind == .TYPE && error_text(error).count > 0);
+// ```
+error_text :: (error: Csv_Error) -> string {
+    if error.kind == .NONE return "no error";
+
+    if error.column_name.count return tprint("% at line %, column % (%)", error.message, error.line, error.column, error.column_name);
+
+    return tprint("% at line %, column %", error.message, error.line, error.column);
 }
 
 // Appends one record with `options.line_ending`, quoting the fields that need it. The limits are
@@ -397,14 +495,14 @@ csv_reader_free :: (r: *Csv_Reader($Row)) {
 //
 // ```jai
 // builder: String_Builder;
-// error := csv_write_record(*builder, string.["a,b", "two"], .{ line_ending = .LF });
+// error := write_csv(*builder, string.["a,b", "two"], .{ line_ending = .LF });
 // assert(error.kind == .NONE);
 // text := builder_to_string(*builder);
 // defer free(text);
 // assert(text == "\"a,b\",two\n");
-// assert(csv_write_record(*builder, .[]).kind == .FIELD_COUNT);
+// assert(write_csv(*builder, .[]).kind == .FIELD_COUNT);
 // ```
-csv_write_record :: (out: *String_Builder, fields: [] string, options := Csv_Options.{}) -> Csv_Error {
+write_csv :: (out: *String_Builder, fields: [] string, options := Csv_Options.{}) -> Csv_Error {
     error := validate_options(options);
     if error.kind != .NONE return error;
     if fields.count == 0 || fields.count > options.max_fields return .{ kind = .FIELD_COUNT, message = "invalid field count" };
@@ -462,6 +560,21 @@ csv_write_record :: (out: *String_Builder, fields: [] string, options := Csv_Opt
 }
 
 #scope_module
+
+copy_strings :: (fields: [] string) -> [] string {
+    result: [] string;
+    result.count = fields.count;
+    result.data = cast(*string) alloc(fields.count * size_of(string));
+    for fields result[it_index] = copy_string(it);
+
+    return result;
+}
+
+free_strings :: (fields: [] string) {
+    for fields if it.data free(it.data);
+    if fields.data free(fields.data);
+}
+
 #import "Basic";
 #import "String";
 #import "Compiler";
@@ -535,13 +648,13 @@ next_fields :: (r: *Csv_Core) -> [] string, bool, Csv_Error {
         header, ok := read_record(r);
         if !ok return .[], false, r.error;
 
-        r.header = csv_record_copy(header);
+        r.header = copy_strings(header);
         r.header_ready = true;
         for r.header {
             _, replaced := Hash_Map.insert(*r.header_index, it, it_index);
             if replaced {
                 fail(r, .HEADER, "duplicate header");
-                r.error.column_name = it;
+                r.error.column_name = copy_string(it,, temp);
                 locate_error(r, it_index);
                 return .[], false, r.error;
             }
@@ -991,7 +1104,7 @@ FAST_FAILED :: 1; // the record is malformed or over a limit: `read_record` read
 FAST_MORE :: 2; // the window ends inside the record and the source may have more
 
 // A field decoded into `buffer` because it held doubled quotes: field `index` is `start`..`end`.
-Csv_Decoded :: struct {
+Decoded_Field :: struct {
     index: int;
     start: int;
     end: int;

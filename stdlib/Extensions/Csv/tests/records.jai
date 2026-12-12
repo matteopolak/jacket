@@ -7,11 +7,11 @@
 records :: () {
     reader := csv_reader(cast([] u8) "\xef\xbb\xbfa,b\r\n\"x,y\",\"a\"\"b\"\r\n\"one\rtwo\nthree\",z\r");
 
-    defer csv_reader_free(*reader);
+    defer free(*reader);
     expected := string.["a", "b", "x,y", "a\"b", "one\rtwo\nthree", "z"];
 
     for 0..2 {
-        row, ok, error := csv_next(*reader);
+        row, ok, error := next(*reader);
 
         require(ok && error.kind == .NONE);
         expect_equal(row.count, 2);
@@ -19,7 +19,7 @@ records :: () {
         expect_equal(row[1], expected[it * 2 + 1]);
     }
 
-    _, ok, error := csv_next(*reader);
+    _, ok, error := next(*reader);
 
     expect(!ok && error.kind == .NONE);
 } @test
@@ -31,7 +31,7 @@ roundtrip :: () {
         builder: String_Builder;
 
         defer free_buffers(*builder);
-        error := csv_write_record(*builder, fields, .{ trim = trim });
+        error := write_csv(*builder, fields, .{ trim = trim });
 
         require(error.kind == .NONE);
         text := builder_to_string(*builder);
@@ -39,18 +39,18 @@ roundtrip :: () {
         defer free(text);
         reader := csv_reader(cast([] u8) text, .{ trim = trim });
 
-        defer csv_reader_free(*reader);
-        row, ok, e := csv_next(*reader);
+        defer free(*reader);
+        row, ok, e := next(*reader);
 
         require(ok && e.kind == .NONE);
         expect_equal(row.count, fields.count);
         for row expect_equal(it, fields[it_index]);
 
-        copy := csv_record_copy(row);
+        owned := copy(row);
 
-        defer csv_record_free(copy);
-        csv_next(*reader);
-        for copy expect_equal(it, fields[it_index]);
+        defer free(*owned);
+        next(*reader);
+        for owned.fields expect_equal(it, fields[it_index]);
     }
 } @test
 
@@ -58,7 +58,7 @@ quote_runs :: () {
     builder: String_Builder;
 
     defer free_buffers(*builder);
-    error := csv_write_record(*builder, string.["\"", "a\"\"b", "\"x", "x\"", "p,q\"r\"s", "plain"], .{ line_ending = .LF });
+    error := write_csv(*builder, string.["\"", "a\"\"b", "\"x", "x\"", "p,q\"r\"s", "plain"], .{ line_ending = .LF });
 
     require(error.kind == .NONE);
     text := builder_to_string(*builder);
@@ -70,10 +70,10 @@ quote_runs :: () {
 reject :: (text: string, kind: Csv_Error_Kind, options := Csv_Options.{}) {
     reader := csv_reader(cast([] u8) text, options);
 
-    defer csv_reader_free(*reader);
+    defer free(*reader);
 
     while true {
-        _, ok, error := csv_next(*reader);
+        _, ok, error := next(*reader);
         if !ok {
             expect_equal(error.kind, kind);
             break;
@@ -93,9 +93,9 @@ errors :: () {
     reject("", .OPTIONS, .{ max_fields = 0 });
     reader := csv_reader(cast([] u8) "a\r\nb\"c");
 
-    defer csv_reader_free(*reader);
-    csv_next(*reader);
-    _, ok, error := csv_next(*reader);
+    defer free(*reader);
+    next(*reader);
+    _, ok, error := next(*reader);
 
     expect(!ok && error.kind == .QUOTE);
     expect_equal(error.offset, 4);
@@ -106,8 +106,8 @@ errors :: () {
 dialects :: () {
     reader := csv_reader(cast([] u8) " a ;'b;b'; c'd\n", .{ delimiter = #char ";", quote = #char "'", trim = true, lax_quotes = true });
 
-    defer csv_reader_free(*reader);
-    row, ok, error := csv_next(*reader);
+    defer free(*reader);
+    row, ok, error := next(*reader);
 
     require(ok && error.kind == .NONE);
     expect_equal(row[0], "a");
@@ -115,16 +115,16 @@ dialects :: () {
     expect_equal(row[2], "c'd");
     empty := csv_reader(cast([] u8) "\n\n");
 
-    defer csv_reader_free(*empty);
+    defer free(*empty);
 
     for 0..1 {
-        r, valid := csv_next(*empty);
+        r, valid := next(*empty);
         require(valid);
         expect_equal(r.count, 1);
         expect_equal(r[0], "");
     }
 
-    _, valid := csv_next(*empty);
+    _, valid := next(*empty);
 
     expect(!valid);
 } @test
@@ -142,7 +142,7 @@ writer_limits :: () {
 
         defer free_buffers(*builder);
         append(*builder, "prefix");
-        error := csv_write_record(*builder, string.["ab", "cd"], options);
+        error := write_csv(*builder, string.["ab", "cd"], options);
 
         expect_equal(error.kind, kinds[it_index]);
         text := builder_to_string(*builder);
@@ -155,7 +155,7 @@ writer_limits :: () {
         builder: String_Builder;
 
         defer free_buffers(*builder);
-        e := csv_write_record(*builder, string.[""], .{ line_ending = ending });
+        e := write_csv(*builder, string.[""], .{ line_ending = ending });
 
         require(e.kind == .NONE);
         text := builder_to_string(*builder);
@@ -168,8 +168,8 @@ writer_limits :: () {
 lax_and_bounds :: () {
     reader := csv_reader(cast([] u8) "a\"b,x\r\n", .{ lax_quotes = true, max_field_bytes = 3, max_fields = 2, max_record_bytes = 8 });
 
-    defer csv_reader_free(*reader);
-    row, ok, error := csv_next(*reader);
+    defer free(*reader);
+    row, ok, error := next(*reader);
 
     require(ok && error.kind == .NONE);
     expect_equal(row[0], "a\"b");
@@ -180,8 +180,8 @@ lax_and_bounds :: () {
 space_delimiter :: () {
     reader := csv_reader(cast([] u8) "\"a\" \"b\"\n", .{ delimiter = 32, trim = true });
 
-    defer csv_reader_free(*reader);
-    row, ok, error := csv_next(*reader);
+    defer free(*reader);
+    row, ok, error := next(*reader);
 
     require(ok && error.kind == .NONE);
     expect_equal(row.count, 2);
@@ -197,13 +197,13 @@ malformed_ownership :: () {
             push_allocator(tally_proc, *tally);
             reader := csv_reader(cast([] u8) slice(text, 0, length));
 
-            defer csv_reader_free(*reader);
+            defer free(*reader);
 
             while true {
-                fields, ok := csv_next(*reader);
+                fields, ok := next(*reader);
                 if !ok break;
-                owned := csv_record_copy(fields);
-                csv_record_free(owned);
+                owned := copy(fields);
+                free(*owned);
             }
         }
 

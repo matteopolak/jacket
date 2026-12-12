@@ -37,10 +37,10 @@ chunk_boundaries :: () {
             chunks := Chunks.{ text = text, split = split, size = text.count };
             reader := csv_reader(Csv_Source.{ *chunks, fill });
 
-            defer csv_reader_free(*reader);
+            defer free(*reader);
 
             for row_index: 0..2 {
-                row, ok, error := csv_next(*reader);
+                row, ok, error := next(*reader);
 
                 require(ok && error.kind == .NONE);
                 expect_equal(row.count, 2);
@@ -61,7 +61,7 @@ chunk_boundaries :: () {
                 }
             }
 
-            _, ok, e := csv_next(*reader);
+            _, ok, e := next(*reader);
 
             expect(!ok && e.kind == .NONE);
         }
@@ -75,16 +75,16 @@ source_failures :: () {
         chunks := Chunks.{ bad = bad };
         reader := csv_reader(Csv_Source.{ *chunks, fill });
 
-        defer csv_reader_free(*reader);
-        _, ok, error := csv_next(*reader);
+        defer free(*reader);
+        _, ok, error := next(*reader);
 
         expect(!ok && error.kind == .SOURCE);
     }
 
     missing := csv_reader(Csv_Source.{});
 
-    defer csv_reader_free(*missing);
-    _, ok, error := csv_next(*missing);
+    defer free(*missing);
+    _, ok, error := next(*missing);
 
     expect(!ok && error.kind == .OPTIONS);
 } @test
@@ -94,14 +94,14 @@ one_byte_and_large :: () {
         chunks := Chunks.{ text = text };
         reader := csv_reader(Csv_Source.{ *chunks, fill });
 
-        defer csv_reader_free(*reader);
+        defer free(*reader);
         slice_reader := csv_reader(cast([] u8) text);
 
-        defer csv_reader_free(*slice_reader);
+        defer free(*slice_reader);
 
         while true {
-            row, ok, e := csv_next(*reader);
-            other, valid, error := csv_next(*slice_reader);
+            row, ok, e := next(*reader);
+            other, valid, error := next(*slice_reader);
 
             expect_equal(ok, valid);
             expect_equal(e.kind, error.kind);
@@ -120,8 +120,8 @@ one_byte_and_large :: () {
     chunks := Chunks.{ text = text, size = 997 };
     reader := csv_reader(Csv_Source.{ *chunks, fill });
 
-    defer csv_reader_free(*reader);
-    row, ok, error := csv_next(*reader);
+    defer free(*reader);
+    row, ok, error := next(*reader);
 
     require(ok && error.kind == .NONE);
     expect_equal(row[0], text);
@@ -130,7 +130,7 @@ one_byte_and_large :: () {
 // The error a reader ends on, or NONE at a clean end.
 final_error :: (reader: *Csv_Reader) -> Csv_Error {
     while true {
-        _, ok, error := csv_next(reader);
+        _, ok, error := next(reader);
         if !ok return error;
     }
 
@@ -141,14 +141,14 @@ final_error :: (reader: *Csv_Reader) -> Csv_Error {
 expect_error_at :: (text: string, options: Csv_Options, kind: Csv_Error_Kind, offset: int, line: int, column: int) {
     slice_reader := csv_reader(cast([] u8) text, options);
 
-    defer csv_reader_free(*slice_reader);
+    defer free(*slice_reader);
     errors := Csv_Error.[final_error(*slice_reader), .{}, .{}, .{}, .{}, .{}, .{}, .{}];
 
     for size: int.[1, 5, 63, 64, 65, 8192, 100000] {
         chunks := Chunks.{ text = text, size = size };
         reader := csv_reader(Csv_Source.{ *chunks, fill }, options);
 
-        defer csv_reader_free(*reader);
+        defer free(*reader);
         errors[1 + it_index] = final_error(*reader);
     }
 
@@ -239,34 +239,34 @@ chunked_documents_match :: () {
     for option: Csv_Options.[.{}, .{ trim = true }, .{ lax_quotes = true, trim = true }] {
         slice_reader := csv_reader(cast([] u8) text, option);
 
-        defer csv_reader_free(*slice_reader);
-        rows: [..][] string;
+        defer free(*slice_reader);
+        rows: [..] Csv_Record;
         ending: Csv_Error;
 
         defer {
-            for rows csv_record_free(it);
+            for rows free(*it);
             array_free(rows);
         }
 
         while true {
-            row, ok, error := csv_next(*slice_reader);
+            row, ok, error := next(*slice_reader);
             if !ok {
                 ending = error;
                 break;
             }
 
-            array_add(*rows, csv_record_copy(row));
+            array_add(*rows, copy(row));
         }
 
         for size: int.[1, 13, 63, 64, 65, 997, 8192, 100000] {
             chunks := Chunks.{ text = text, size = size };
             reader := csv_reader(Csv_Source.{ *chunks, fill }, option);
 
-            defer csv_reader_free(*reader);
+            defer free(*reader);
             index := 0;
 
             while true {
-                row, ok, error := csv_next(*reader);
+                row, ok, error := next(*reader);
                 if !ok {
                     expect_equal(error.kind, ending.kind);
                     expect_equal(error.offset, ending.offset);
@@ -276,9 +276,9 @@ chunked_documents_match :: () {
                 }
 
                 require(index < rows.count);
-                require(row.count == rows[index].count);
+                require(row.count == rows[index].fields.count);
 
-                for field: row expect_equal(field, rows[index][it_index], tprint("size % row % field %", size, index, it_index));
+                for field: row expect_equal(field, rows[index].fields[it_index], tprint("size % row % field %", size, index, it_index));
 
                 index += 1;
             }
