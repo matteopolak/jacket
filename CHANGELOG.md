@@ -73,6 +73,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - Jai_Format: redesigned API: `format_source` and `parse_config` return `Format_Error`, and the `format_` prefix is gone from `find_config`, `is_ignored` and `apply_setting`.
 - Archive: `free` replaces `free_archive`; entries are read by name or index with `find_entry`; `error_text` added.
 - Image: redesigned API: decoders return `Image_Error` and take `Decode_Options`, `free` replaces `deinit`, `decode_ico_entry` and `Turn`.
+- UI: redesigned API: `free` replaces `free_ui`, `free_draw_list`, `free_text_system` and `free_text_edit`; `close` replaces `destroy_renderer`.
 
 #### Bindings
 

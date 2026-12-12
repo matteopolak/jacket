@@ -4,12 +4,12 @@
 only_committed_composition_marks_a_document_dirty :: () {
     doc: Document;
 
-    defer free_text_edit(*doc.edit);
+    defer free(*doc.edit);
     set_contents(*doc.edit, "saved");
     doc.saved_version = doc.edit.buffer.version;
     ui := headless();
 
-    defer free_ui(*ui);
+    defer free(*ui);
     move_caret(*doc.edit, 5);
     handle_key(*ui, *doc.edit, .{ kind = .COMPOSITION, composition = "かな" }, .{}, .{}, 10);
     expect(!is_dirty(*doc));

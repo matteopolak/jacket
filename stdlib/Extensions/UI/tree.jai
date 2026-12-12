@@ -60,7 +60,7 @@ Node :: struct {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -90,7 +90,7 @@ Node_Events :: struct {
 //
 // ```jai
 // ui := headless(.{ width = 640, height = 480 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // assert(ui.size.x == 640);
 // ```
 UI_State :: struct {
@@ -135,7 +135,7 @@ UI_State :: struct {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // ui.hooks.clipboard_get = () -> string {
 //     return "from the hook";
 // };
@@ -162,7 +162,7 @@ Cursor_Kind :: enum u8 {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_ui(*ui);
 // assert(current_ui() == *ui);
 // pop_ui();
@@ -177,15 +177,15 @@ current_ui :: () -> *UI_State {
 //
 // ```jai
 // ui := headless();
-// free_ui(*ui);
+// free(*ui);
 // ```
-free_ui :: (ui: *UI_State) {
+free :: (ui: *UI_State) {
     for ui.nodes free_node(it);
 
     deinit(*ui.nodes);
     array_free(ui.stack);
-    free_text_system(*ui.text);
-    free_draw_list(*ui.draw);
+    free(*ui.text);
+    free(*ui.draw);
     free_input(*ui.input);
     fini(*ui.frame_pool);
     ui.* = .{};
@@ -197,7 +197,7 @@ free_ui :: (ui: *UI_State) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_ui(*ui);
 // begin_frame(*ui);
 // label("hello");
@@ -232,7 +232,7 @@ begin_frame :: (ui: *UI_State) {
 //
 // ```jai
 // ui := headless(.{ width = 200, height = 100 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_ui(*ui);
 // begin_frame(*ui);
 // button("OK");
@@ -264,7 +264,7 @@ end_frame :: (ui: *UI_State) {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -305,8 +305,8 @@ frame :: (ui: *UI_State, app: *$T, build: (app: *T)) {
 // ```jai
 // first := headless();
 // second := headless();
-// defer free_ui(*first);
-// defer free_ui(*second);
+// defer free(*first);
+// defer free(*second);
 //
 // push_ui(*first);
 // push_ui(*second);
@@ -324,7 +324,7 @@ push_ui :: (ui: *UI_State) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_ui(*ui);
 // pop_ui();
 // ```
@@ -345,7 +345,7 @@ pop_ui :: () {
 // items := Item.[.{ 7, "seven" }, .{ 9, "nine" }];
 //
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *items, (list: *[2] Item) {
 //     for column() {
 //         for list.* {
@@ -371,7 +371,7 @@ key :: (value: $T) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_ui(*ui);
 // begin_frame(*ui);
 // node := widget(.LEAF, .CUSTOM, .{ width = 10, height = 10 }, #location());
@@ -404,7 +404,7 @@ state :: (node: *Node, $T: Type) -> *T {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_ui(*ui);
 // begin_frame(*ui);
 // node := widget(.LEAF, .CUSTOM, .{ width = 40, height = 20 }, #location());
@@ -445,7 +445,7 @@ widget :: (kind: Node_Kind, role: Role, style: Style, loc: Source_Code_Location)
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_ui(*ui);
 // begin_frame(*ui);
 // begin_container(.VERTICAL, .GROUP, .{ gap = 4 }, #location());
@@ -468,7 +468,7 @@ begin_container :: (axis: Axis, role: Role, style: Style, loc: Source_Code_Locat
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_ui(*ui);
 // begin_frame(*ui);
 // begin_container(.HORIZONTAL, .GROUP, .{}, #location());
@@ -486,7 +486,7 @@ end_container :: (ui: *UI_State) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // scratch := alloc(16,, frame_allocator(*ui)); // freed when the next frame begins
 // assert(scratch != null);
 // ```
@@ -501,7 +501,7 @@ frame_allocator :: (ui: *UI_State) -> Allocator {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // copy := frame_string(*ui, "kept until the next frame");
 // assert(copy == "kept until the next frame");
 // ```
@@ -523,7 +523,7 @@ frame_string :: (ui: *UI_State, text: string) -> string {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -555,7 +555,7 @@ events_of :: (ui: *UI_State, node: *Node) -> Node_Events {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {

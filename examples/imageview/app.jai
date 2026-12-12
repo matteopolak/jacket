@@ -33,8 +33,8 @@ set_status :: (app: *Viewer, message: string) {
 close_viewer :: (app: *Viewer) {
     free_cache(*app.cache);
     release_picture(*app.picture);
-    free_text_edit(*app.open_path);
-    free_text_edit(*app.export_path);
+    free(*app.open_path);
+    free(*app.export_path);
     free(app.status);
 }
 

@@ -70,7 +70,7 @@ run_app :: (options: App_Options, app: *$T, build: (app: *T)) -> bool {
     ui := New(UI_State);
 
     defer {
-        free_ui(ui);
+        free(ui);
         free(ui);
     }
 
@@ -137,7 +137,7 @@ run_app_with :: (options: App_Options, ui: *UI_State, app: *$T, build: (app: *T)
         return false;
     }
 
-    defer destroy_renderer(renderer);
+    defer close(renderer);
 
     last_x := -1.0;
     last_y := -1.0;
@@ -217,7 +217,7 @@ run_app_with :: (options: App_Options, ui: *UI_State, app: *$T, build: (app: *T)
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // #import "Extensions/Desktop";
 // items := Menu_Item.[.{ menu = "File", title = "Open", action = 1, key = #char "O" }];
 // send_menu_action(*ui, items, 1);

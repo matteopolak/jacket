@@ -7,7 +7,7 @@
     rgba_images_record_borrowed_pixels :: (t: *Test) {
         ui := headless(.{ width = 32, height = 24 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
         picture := Image.make_image(2, 1, .RGBA8);
 
         defer Image.free(*picture);

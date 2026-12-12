@@ -86,7 +86,7 @@ Text_System :: struct {
 //
 // ```jai,no_run
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // if !load_font(*ui.text, "fonts/Inter-Regular.ttf") print("font missing\n");
 // ```
 load_font :: (text: *Text_System, path: string) -> bool {
@@ -105,7 +105,7 @@ load_font :: (text: *Text_System, path: string) -> bool {
 //
 // ```jai,no_run
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // #import "File";
 //
 // data := read_entire_file("fonts/Inter-Regular.ttf");
@@ -143,7 +143,7 @@ load_font_data :: (text: *Text_System, data: string, name: string = "") -> bool 
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // width := text_width(*ui.text, "abcde", .{ size = 10 });
 // assert(width == 30); // every character is 0.6 of the size wide
 // ```
@@ -163,7 +163,7 @@ add_synthetic_font :: (text: *Text_System) {
 //
 // ```jai,no_run
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // error := load_system_fonts(*ui.text);
 // assert(error == "", error);
 // ```
@@ -220,7 +220,7 @@ load_system_fonts :: (text: *Text_System) -> string {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // before := ui.text.fonts.count;
 // error := load_fonts_from(*ui.text, string.["/no/such/sans.ttf"], string.["/no/such/mono.ttf"], string.[]);
 // assert(error != "" && ui.text.fonts.count == before);
@@ -249,6 +249,8 @@ load_fonts_from :: (text: *Text_System, sans_paths: [] string, mono_paths: [] st
     return "";
 }
 
+#scope_module
+
 // Frees the fonts in slots `first` and up, leaving the earlier ones.
 release_fonts_from :: (text: *Text_System, first: int) {
     while text.fonts.count > first {
@@ -264,15 +266,17 @@ release_fonts_from :: (text: *Text_System, first: int) {
     }
 }
 
+#scope_export
+
 // Release every font and the glyph cache.
 //
 // - text: the text system to release. It is reset to empty.
 //
 // ```jai
 // ui := headless();
-// free_ui(*ui);
+// free(*ui);
 // ```
-free_text_system :: (text: *Text_System) {
+free :: (text: *Text_System) {
     release_fonts_from(text, 0);
 
     if text.library FT_Done_FreeType(text.library);
@@ -292,7 +296,7 @@ free_text_system :: (text: *Text_System) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // set_scale(*ui.text, 2); // a Retina display
 // ```
 set_scale :: (text: *Text_System, scale: float) {
@@ -307,7 +311,7 @@ set_scale :: (text: *Text_System, scale: float) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // metrics := font_metrics(*ui.text, .SANS, 20);
 // assert(metrics.line_height > 0);
 // ```
@@ -346,7 +350,7 @@ font_metrics :: (text: *Text_System, slot: Font_Slot, size: float) -> Font_Metri
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // assert(text_width(*ui.text, "ten chars!", .{ size = 10 }) == 60);
 // ```
 text_width :: (text: *Text_System, string_to_measure: string, style: Text_Style) -> float {
@@ -369,7 +373,7 @@ text_width :: (text: *Text_System, string_to_measure: string, style: Text_Style)
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // assert(pair_kerning(*ui.text, #char "A", #char "V", .{ font = .MONO }) == 0);
 // ```
 pair_kerning :: (text: *Text_System, left: u32, right: u32, style: Text_Style) -> float {
@@ -411,7 +415,7 @@ pair_kerning :: (text: *Text_System, left: u32, right: u32, style: Text_Style) -
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // assert(glyph_advance(*ui.text, #char "a", .{ size = 10 }) == 6);
 // ```
 glyph_advance :: (text: *Text_System, code: u32, style: Text_Style) -> float {
@@ -431,7 +435,7 @@ glyph_advance :: (text: *Text_System, code: u32, style: Text_Style) -> float {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // assert(text_offset_x(*ui.text, "abc", 2, .{ size = 10 }) == 12);
 // ```
 text_offset_x :: (text: *Text_System, line: string, offset: int, style: Text_Style) -> float {
@@ -456,7 +460,7 @@ text_offset_x :: (text: *Text_System, line: string, offset: int, style: Text_Sty
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // index := index_at_x(*ui.text, "abcdef", .{ size = 10 }, 13); // x = 13 falls in the third character
 // assert(index == 2);
 // ```
@@ -503,7 +507,7 @@ index_at_x :: (text: *Text_System, string_to_measure: string, style: Text_Style,
 //
 // ```jai,no_run
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // glyph := get_glyph(*ui.text, #char "A", .SANS, 16);
 // ```
 get_glyph :: (text: *Text_System, code: u32, slot: Font_Slot, size: float) -> Glyph {

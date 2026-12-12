@@ -21,7 +21,7 @@ mouse_selection_clipboard_and_keyboard :: () {
     feed(*app.grid, "hello world");
     ui := headless(.{ width = 150, height = 90 });
 
-    defer free_ui(*ui);
+    defer free(*ui);
     ui.hooks.clipboard_set = record_copy;
     ui.hooks.clipboard_get = () -> string {
         return "paste\nline";
@@ -74,7 +74,7 @@ styled_cells_render_from_the_glyph_cache :: () {
     feed(*app.grid, "\x1b[1;3;4;7mA");
     ui := headless(.{ width = 120, height = 90, system_fonts = true });
 
-    defer free_ui(*ui);
+    defer free(*ui);
     frame(*ui, *app, build_terminal);
     glyphs := 0;
     for ui.draw.cmds if it.kind == .GLYPH glyphs += 1;

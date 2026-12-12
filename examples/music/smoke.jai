@@ -42,7 +42,7 @@ run_smoke :: (folder: string) {
     assert(app.wave.ok && app.wave.peaks[64] > 0);
     ui := headless(.{ width = 1100, height = 760 });
 
-    defer free_ui(*ui);
+    defer free(*ui);
     frame(*ui, app, build);
     waveform := find_label(*ui, "Waveform");
 

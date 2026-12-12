@@ -83,7 +83,7 @@ main :: () {
         exit(1);
     }
 
-    defer destroy_renderer(renderer);
+    defer close(renderer);
     info: WGPUAdapterInfo;
 
     wgpuAdapterGetInfo(renderer.adapter, *info);
@@ -97,7 +97,7 @@ main :: () {
 
     ui := headless(.{ width = WIDTH, height = HEIGHT });
 
-    defer free_ui(*ui);
+    defer free(*ui);
 
     // Non-square destination with a nonzero origin; samples lie well within texels.
     draw_image(*ui, .{ 2, 3, 8, 6 }, source);
@@ -166,7 +166,7 @@ main :: () {
     // Scale and fractional clip: floor(1.25*2)=2, ceil(4.25*2)=9.
     scaled := headless(.{ width = WIDTH, height = HEIGHT, scale = 2 });
 
-    defer free_ui(*scaled);
+    defer free(*scaled);
     for 0..3 source.pixels[it * 4 + 3] = 255;
 
     push_clip(*scaled, .{ 1.25, -1, 3, 5.25 });

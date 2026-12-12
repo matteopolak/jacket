@@ -61,7 +61,7 @@ Testing a build procedure needs no window or GPU:
 
 ```jai
 ui := headless(.{width = 320, height = 200});
-defer free_ui(*ui);
+defer free(*ui);
 
 frame(*ui, *app, build);
 click(*ui, find_label(*ui, "Click me"));

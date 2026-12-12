@@ -11,10 +11,10 @@
     marked_updates_commit_once_and_undo_restores_the_selection :: () {
         ui := headless();
 
-        defer free_ui(*ui);
+        defer free(*ui);
         edit: Text_Edit;
 
-        defer free_text_edit(*edit);
+        defer free(*edit);
         set_contents(*edit, "before selected after");
         frame(*ui, *edit, build_composition);
         click(*ui, find_role(*ui, .TEXT_EDITOR));
@@ -47,10 +47,10 @@
     cancelled_preedit_does_not_modify_the_document :: () {
         ui := headless();
 
-        defer free_ui(*ui);
+        defer free(*ui);
         edit: Text_Edit;
 
-        defer free_text_edit(*edit);
+        defer free(*edit);
         set_contents(*edit, "unchanged");
         options: Editor_Options;
         style: Text_Style;
@@ -71,10 +71,10 @@
     composition_does_not_merge_with_adjacent_typing :: () {
         ui := headless();
 
-        defer free_ui(*ui);
+        defer free(*ui);
         edit: Text_Edit;
 
-        defer free_text_edit(*edit);
+        defer free(*edit);
         handle_key(*ui, *edit, .{ kind = .TEXT, character = #char "a" }, .{}, .{}, 10);
         handle_key(*ui, *edit, .{ kind = .COMPOSITION, composition = "e" }, .{}, .{}, 10);
         handle_key(*ui, *edit, .{ kind = .COMPOSITION, composition = "é", commit = true }, .{}, .{}, 10);

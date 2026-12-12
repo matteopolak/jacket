@@ -73,13 +73,13 @@ create_window_renderer :: (window: Window_Type, width: int, height: int) -> *Ren
     r := New(Renderer);
     r.instance = wgpuCreateInstance(null);
     if !r.instance {
-        destroy_renderer(r);
+        close(r);
         return null;
     }
 
     r.surface = webgpu_create_surface(r.instance, window);
     if !r.surface {
-        destroy_renderer(r);
+        close(r);
         return null;
     }
 
@@ -88,7 +88,7 @@ create_window_renderer :: (window: Window_Type, width: int, height: int) -> *Ren
     r.adapter = webgpu_request_adapter(r.instance, *options);
 
     if !r.adapter || !start_device(r) {
-        destroy_renderer(r);
+        close(r);
         return null;
     }
 
@@ -108,23 +108,23 @@ create_window_renderer :: (window: Window_Type, width: int, height: int) -> *Ren
 //
 // ```jai,no_run
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // renderer := create_offscreen_renderer(640, 480);
-// defer destroy_renderer(renderer);
+// defer close(renderer);
 // image := render_to_image(renderer, *ui, rgb(20, 20, 30));
 // ```
 create_offscreen_renderer :: (width: int, height: int, adapter_options: *WGPURequestAdapterOptions = null) -> *Renderer {
     r := New(Renderer);
     r.instance = wgpuCreateInstance(null);
     if !r.instance {
-        destroy_renderer(r);
+        close(r);
         return null;
     }
 
     r.adapter = webgpu_request_adapter(r.instance, adapter_options);
 
     if !r.adapter || !start_device(r) {
-        destroy_renderer(r);
+        close(r);
         return null;
     }
 
@@ -141,9 +141,9 @@ create_offscreen_renderer :: (width: int, height: int, adapter_options: *WGPUReq
 //
 // ```jai,no_run
 // renderer := create_offscreen_renderer(320, 200);
-// destroy_renderer(renderer);
+// close(renderer);
 // ```
-destroy_renderer :: (r: *Renderer) {
+close :: (r: *Renderer) {
     if r.target_view wgpuTextureViewRelease(r.target_view);
     if r.target wgpuTextureRelease(r.target);
     if r.bind_group wgpuBindGroupRelease(r.bind_group);
@@ -215,7 +215,7 @@ resize_target :: (r: *Renderer, width: int, height: int) {
 // #import "Window_Creation";
 //
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // window := create_window(800, 600, "ui");
 // renderer := create_window_renderer(window, 800, 600);
 // present(renderer, *ui, rgb(20, 20, 30));
@@ -250,9 +250,9 @@ present :: (r: *Renderer, ui: *UI_State, clear: Color) -> bool {
 //
 // ```jai,no_run
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // renderer := create_offscreen_renderer(320, 200);
-// defer destroy_renderer(renderer);
+// defer close(renderer);
 // image := render_to_image(renderer, *ui, rgb(255, 255, 255));
 // ```
 render_to_image :: (r: *Renderer, ui: *UI_State, clear: Color) -> Rendered_Image {
@@ -280,7 +280,7 @@ render_to_image :: (r: *Renderer, ui: *UI_State, clear: Color) -> Rendered_Image
 //
 // ```jai,no_run
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // write_screenshot(*ui, "frame.png");
 // ```
 write_screenshot :: (ui: *UI_State, path: string) -> bool {
@@ -290,7 +290,7 @@ write_screenshot :: (ui: *UI_State, path: string) -> bool {
 
     if !r return false;
 
-    defer destroy_renderer(r);
+    defer close(r);
 
     image := render_to_image(r, ui, ui.theme.background);
 

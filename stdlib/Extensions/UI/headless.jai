@@ -5,7 +5,7 @@
 // ```jai
 // options := Headless_Options.{ width = 1024, height = 768, scale = 2 };
 // ui := headless(options);
-// defer free_ui(*ui);
+// defer free(*ui);
 // assert(ui.size.x == 1024);
 // ```
 Headless_Options :: struct {
@@ -18,13 +18,13 @@ Headless_Options :: struct {
 
 // A UI that is not attached to a window. Fonts are synthetic (every character is 0.6 of the font
 // size wide) unless `system_fonts` is set, so layouts are the same on every machine. Release it
-// with `free_ui`.
+// with `free`.
 //
 // - options: window size, scale, fonts and theme.
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -62,7 +62,7 @@ headless :: (options: Headless_Options = .{}) -> UI_State {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // resize(*ui, 400, 300);
 // assert(ui.size.x == 400 && ui.size.y == 300);
 // ```
@@ -75,7 +75,7 @@ resize :: (ui: *UI_State, width: float, height: float) {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -103,7 +103,7 @@ Find_Query :: struct {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -127,7 +127,7 @@ find :: (ui: *UI_State, query: Find_Query) -> *Node {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -151,7 +151,7 @@ find_label :: (ui: *UI_State, label: string) -> *Node {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -175,7 +175,7 @@ find_role :: (ui: *UI_State, role: Role, index: int = 0) -> *Node {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -204,7 +204,7 @@ click :: (ui: *UI_State, node: *Node) {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -231,7 +231,7 @@ click_at :: (ui: *UI_State, x: float, y: float) {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {

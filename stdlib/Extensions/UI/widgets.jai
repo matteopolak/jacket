@@ -8,7 +8,7 @@
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     for row(.{ gap = 8 }) {
 //         label("a");
@@ -38,7 +38,7 @@ for_expansion :: (container: Container, body: Code, flags: For_Flags) #expand {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     for row(.{ gap = 10 }) {
 //         label("left");
@@ -58,7 +58,7 @@ row :: (style: Style = .{}, loc := #caller_location) -> Container {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     for column(.{ gap = 10 }) {
 //         label("top");
@@ -78,7 +78,7 @@ column :: (style: Style = .{}, loc := #caller_location) -> Container {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     for stack() {
 //         label("under");
@@ -98,7 +98,7 @@ stack :: (style: Style = .{}, loc := #caller_location) -> Container {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     for panel(.{ padding = 12 }) {
 //         label("Settings");
@@ -121,7 +121,7 @@ panel :: (style: Style = .{}, loc := #caller_location) -> Container {
 //
 // ```jai
 // ui := headless(.{ width = 200, height = 100 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     for scroll(.{ height = 100 }) {
 //         for 0..19 label(tprint("line %", it));
@@ -140,7 +140,7 @@ scroll :: (style: Style = .{}, axis: Axis = .VERTICAL, loc := #caller_location) 
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     label("big and quiet", .{ size = 24, muted = true });
 // });
@@ -163,7 +163,7 @@ Text_Options :: struct {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     label("Hello");
 // });
@@ -187,7 +187,7 @@ label :: (text: string, options: Text_Options = .{}, loc := #caller_location) ->
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     button("Save", .{ variant = .PRIMARY });
 //     button("Cancel", .{ variant = .SUBTLE });
@@ -203,7 +203,7 @@ Button_Variant :: enum u8 {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     button("Delete", .{ enabled = false });
 // });
@@ -224,7 +224,7 @@ Button_Options :: struct {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -297,7 +297,7 @@ button :: (text: string, options: Button_Options = .{}, loc := #caller_location)
 // ```jai
 // on := false;
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // build := (value: *bool) {
 //     checkbox(value, "Dark mode");
 // };
@@ -348,7 +348,7 @@ checkbox :: (value: *bool, text: string = "", loc := #caller_location) -> change
 // ```jai
 // selected := -1;
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // build := (choice: *int) {
 //     for column() {
 //         for 0..2 {
@@ -395,7 +395,7 @@ list_item :: (text: string, selected: bool = false, indent: float = 0, loc := #c
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     for column() {
 //         label("above");
@@ -424,7 +424,7 @@ separator :: (loc := #caller_location) {
 //
 // ```jai
 // ui := headless(.{ width = 300, height = 40 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     for row(.{ width = 300 }) {
 //         label("left");
@@ -447,7 +447,7 @@ spacer :: (grow: float = 1, loc := #caller_location) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     for tab_bar() {
 //         tab("One", true);
@@ -479,7 +479,7 @@ Tab_Result :: enum u8 {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     for tab_bar() {
 //         tab("main.jai", true, .{ dirty = true, closable = true });
@@ -501,7 +501,7 @@ Tab_Options :: struct {
 // ```jai
 // current := 0;
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // build := (selected: *int) {
 //     for tab_bar() {
 //         if tab("One", selected.* == 0) == .SELECT selected.* = 0;
@@ -564,7 +564,7 @@ tab :: (text: string, active: bool, options: Tab_Options = .{}, loc := #caller_l
 // ```jai
 // width: float = 150.0;
 // ui := headless(.{ width = 400, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *width, (w: *float) {
 //     for pane: split(.HORIZONTAL, w) {
 //         if pane == 0 label("left pane");
@@ -604,7 +604,7 @@ Split_Options :: struct {
 // ```jai
 // width: float = 150.0;
 // ui := headless(.{ width = 400, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *width, (w: *float) {
 //     for pane: split(.HORIZONTAL, w, .{ min = 100 }) {
 //         if pane == 0 label("files");

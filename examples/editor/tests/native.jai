@@ -21,7 +21,7 @@ cancel_does_not_open_fallback :: (t: *Test) {
 unsupported_and_failed_dialogs_use_the_right_prompt :: (t: *Test) {
     ed: Editor;
     ed.quick_open_path.single_line = true;
-    defer free_text_edit(*ed.quick_open_path);
+    defer free(*ed.quick_open_path);
     apply_dialog_result(*ed, .SAVE, .{ status = .UNSUPPORTED });
     expect(ed.quick_open_open && ed.prompt_kind == .SAVE);
     apply_dialog_result(*ed, .FOLDER, .{ status = .FAILED });

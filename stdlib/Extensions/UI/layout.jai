@@ -9,7 +9,7 @@
 //
 // ```jai
 // ui := headless(.{ width = 200, height = 100 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_ui(*ui);
 // begin_frame(*ui);
 // button("OK");

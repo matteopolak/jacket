@@ -8,7 +8,7 @@
     menu_click_queues_exactly_one_primary_shortcut :: (t: *Test) {
         ui := headless();
 
-        defer free_ui(*ui);
+        defer free(*ui);
         items := Menu_Item.[.{ menu = "File", title = "Save As", action = 2, key = #char "S", shift = true }];
 
         send_menu_action(*ui, items, 2);
@@ -25,7 +25,7 @@
     menu_without_shortcut_queues_a_command :: (t: *Test) {
         ui := headless();
 
-        defer free_ui(*ui);
+        defer free(*ui);
         items := Menu_Item.[.{ menu = "Tools", title = "Run", action = 42 }];
 
         send_menu_action(*ui, items, 42);
@@ -49,7 +49,7 @@
     command_reaches_the_build_frame_once :: (t: *Test) {
         ui := headless();
 
-        defer free_ui(*ui);
+        defer free(*ui);
         receiver: Command_Receiver;
 
         send_command(*ui, 42);

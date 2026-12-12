@@ -5,7 +5,7 @@
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // draw_rect(*ui, .{ 0, 0, 10, 10 }, rgb(255, 0, 0));
 // assert(ui.draw.cmds[0].kind == .RECT);
 // ```
@@ -20,7 +20,7 @@ Draw_Kind :: enum u8 {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // draw_rect(*ui, .{ 5, 5, 20, 10 }, rgb(0, 255, 0), radius = 4);
 // cmd := ui.draw.cmds[0];
 // assert(cmd.rect.w == 20 && cmd.radius == 4);
@@ -40,7 +40,7 @@ Draw_Cmd :: struct {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // assert(ui.draw.cmds.count == 0);
 // ```
 Draw_List :: struct {
@@ -54,9 +54,9 @@ Draw_List :: struct {
 //
 // ```jai
 // list: Draw_List;
-// free_draw_list(*list);
+// free(*list);
 // ```
-free_draw_list :: (list: *Draw_List) {
+free :: (list: *Draw_List) {
     array_free(list.cmds);
     array_free(list.clips);
 }
@@ -67,7 +67,7 @@ free_draw_list :: (list: *Draw_List) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // draw_rect(*ui, .{ 0, 0, 10, 10 }, rgb(255, 0, 0));
 // reset_draw_list(*ui.draw);
 // assert(ui.draw.cmds.count == 0);
@@ -88,7 +88,7 @@ reset_draw_list :: (list: *Draw_List) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // draw_rect(*ui, .{ 10, 10, 100, 40 }, rgb(40, 40, 60), radius = 6, border = 1, border_color = rgb(90, 90, 120));
 // assert(ui.draw.cmds.count == 1);
 // ```
@@ -109,7 +109,7 @@ draw_rect :: (ui: *UI_State, rect: Rect, color: Color, radius: float = 0, border
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // width := draw_text(*ui, 10, 10, "hello", .{ size = 10 });
 // assert(width == 30);
 // ```
@@ -128,7 +128,7 @@ draw_text :: (ui: *UI_State, x: float, y: float, text: string, style: Text_Style
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // width := draw_text_baseline(*ui, 10, 30, "hello", .{ size = 10 });
 // assert(width == 30);
 // ```
@@ -175,7 +175,7 @@ draw_text_baseline :: (ui: *UI_State, x: float, baseline: float, text: string, s
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_clip(*ui, .{ 0, 0, 50, 50 });
 // draw_rect(*ui, .{ 0, 0, 100, 100 }, rgb(255, 255, 255));
 // pop_clip(*ui);
@@ -194,7 +194,7 @@ push_clip :: (ui: *UI_State, rect: Rect) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_clip(*ui, .{ 0, 0, 50, 50 });
 // pop_clip(*ui);
 // ```
@@ -251,7 +251,7 @@ paint_node :: (ui: *UI_State, node: *Node) {
 // image := Raster.make_image(2, 2, .RGBA8);
 // defer Raster.free(*image);
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // draw_image(*ui, .{ 0, 0, 20, 20 }, image);
 // ```
 draw_image :: (ui: *UI_State, rect: Rect, image: Image) {

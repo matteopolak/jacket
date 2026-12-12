@@ -158,7 +158,7 @@ Justify :: enum u8 {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // frame(*ui, *ui, (u: *UI_State) {
 //     button("OK");
 // });
