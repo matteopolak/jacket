@@ -742,6 +742,19 @@ impl Compiler {
                         .as_ref()
                         .and_then(|info| info.defaults[i].as_ref().map(|d| (d.clone(), info.scope)))
                     {
+                        Some((default, _)) if matches!(default.kind, E::CallerLocation) => {
+                            let op = self.location_operand(f, span)?;
+                            let op = self.convert(f, op, param_ty, &default)?;
+
+                            (
+                                if self.is_memory_type(param_ty) {
+                                    self.address_of(f, op, span)?.1
+                                } else {
+                                    self.rvalue(f, op, span)?.1
+                                },
+                                None,
+                            )
+                        }
                         Some((default, scope)) => {
                             let arg = CallArg {
                                 name: None,
