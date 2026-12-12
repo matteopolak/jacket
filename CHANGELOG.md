@@ -76,6 +76,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - Image: redesigned API: decoders return `Image_Error` and take `Decode_Options`, `free` replaces `deinit`, `decode_ico_entry` and `Turn`.
 - Image: `encode_image` replaces the per-format encoders, `read_image_info` reads every format, and `Decode_Options.format` forces a decoder.
 - UI: redesigned API: `free` replaces `free_ui`, `free_draw_list`, `free_text_system` and `free_text_edit`; `close` replaces `destroy_renderer`.
+- UI: generic types get UI names (`UI_Rect`, `Node_Style`, `Layout_Axis` and others); font and atlas internals are private.
 - Io: redesigned API: `free` replaces `free_channel` and `free_line_reader`; `error_text` renders an `Io_Error`.
 
 #### Bindings

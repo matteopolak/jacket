@@ -91,7 +91,7 @@ resize :: (ui: *UI_State, width: float, height: float) {
 Find_Query :: struct {
     label: string; // the node's label
     text: string; // the text it draws
-    role: Role;
+    role: Node_Role;
     match_role: bool; // `role` counts
     index: int; // the nth match, from 0
 }
@@ -163,7 +163,7 @@ find_label :: (ui: *UI_State, label: string) -> *Node {
 // assert(find_role(*ui, .TEXT).text == "Clicked 0 times");
 // assert(find_role(*ui, .BUTTON) != null);
 // ```
-find_role :: (ui: *UI_State, role: Role, index: int = 0) -> *Node {
+find_role :: (ui: *UI_State, role: Node_Role, index: int = 0) -> *Node {
     return find(ui, .{ role = role, match_role = true, index = index });
 }
 

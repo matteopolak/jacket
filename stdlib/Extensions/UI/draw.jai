@@ -27,7 +27,7 @@ Draw_Kind :: enum u8 {
 // ```
 Draw_Cmd :: struct {
     kind: Draw_Kind;
-    rect: Rect;
+    rect: UI_Rect;
     color: Color;
     border_color: Color;
     radius: float;
@@ -45,7 +45,7 @@ Draw_Cmd :: struct {
 // ```
 Draw_List :: struct {
     cmds: [..] Draw_Cmd;
-    clips: [..] Rect;
+    clips: [..] UI_Rect;
 }
 
 // Release the display list.
@@ -92,7 +92,7 @@ reset_draw_list :: (list: *Draw_List) {
 // draw_rect(*ui, .{ 10, 10, 100, 40 }, rgb(40, 40, 60), radius = 6, border = 1, border_color = rgb(90, 90, 120));
 // assert(ui.draw.cmds.count == 1);
 // ```
-draw_rect :: (ui: *UI_State, rect: Rect, color: Color, radius: float = 0, border: float = 0, border_color: Color = .{}) {
+draw_rect :: (ui: *UI_State, rect: UI_Rect, color: Color, radius: float = 0, border: float = 0, border_color: Color = .{}) {
     if rect.w <= 0 || rect.h <= 0 return;
     if color.w <= 0 && (border <= 0 || border_color.w <= 0) return;
 
@@ -158,7 +158,7 @@ draw_text_baseline :: (ui: *UI_State, x: float, baseline: float, text: string, s
         if glyph.visible {
             px := round_half_up(pen * scale + glyph.left);
             py := round_half_up(baseline * scale - glyph.top);
-            rect := Rect.{ px / scale, py / scale, glyph.width / scale, glyph.height / scale };
+            rect := UI_Rect.{ px / scale, py / scale, glyph.width / scale, glyph.height / scale };
             array_add(*ui.draw.cmds, .{ kind = .GLYPH, rect = rect, color = style.color, uv = .{ glyph.u0, glyph.v0, glyph.u1, glyph.v1 } });
         }
 
@@ -180,7 +180,7 @@ draw_text_baseline :: (ui: *UI_State, x: float, baseline: float, text: string, s
 // draw_rect(*ui, .{ 0, 0, 100, 100 }, rgb(255, 255, 255));
 // pop_clip(*ui);
 // ```
-push_clip :: (ui: *UI_State, rect: Rect) {
+push_clip :: (ui: *UI_State, rect: UI_Rect) {
     current := rect;
     if ui.draw.clips.count current = intersect(current, ui.draw.clips[ui.draw.clips.count - 1]);
 
@@ -204,7 +204,7 @@ pop_clip :: (ui: *UI_State) {
     pop(*ui.draw.clips);
 
     // With no clip left the rectangle covers the window.
-    rect := Rect.{ 0, 0, ui.size.x, ui.size.y };
+    rect := UI_Rect.{ 0, 0, ui.size.x, ui.size.y };
     if ui.draw.clips.count rect = ui.draw.clips[ui.draw.clips.count - 1];
 
     array_add(*ui.draw.cmds, .{ kind = .CLIP, rect = rect });
@@ -254,7 +254,7 @@ paint_node :: (ui: *UI_State, node: *Node) {
 // defer free(*ui);
 // draw_image(*ui, .{ 0, 0, 20, 20 }, image);
 // ```
-draw_image :: (ui: *UI_State, rect: Rect, image: Image) {
+draw_image :: (ui: *UI_State, rect: UI_Rect, image: Image) {
     if rect.w <= 0 || rect.h <= 0 || image.width <= 0 || image.height <= 0 return;
     if image.format != .RGBA8 || image.pixels.count != cast(s64) image.width * image.height * 4 return;
     array_add(*ui.draw.cmds, .{ kind = .IMAGE, rect = rect, image = image, color = .{ 1, 1, 1, 1 }, uv = .{ 0, 0, 1, 1 } });

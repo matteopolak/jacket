@@ -4,11 +4,11 @@
 // An axis-aligned rectangle: `x`, `y` is the top left corner.
 //
 // ```jai
-// r := Rect.{ x = 10, y = 20, w = 100, h = 50 };
+// r := UI_Rect.{ x = 10, y = 20, w = 100, h = 50 };
 // assert(contains(r, 10, 20));
 // assert(!contains(r, 110, 20));
 // ```
-Rect :: struct {
+UI_Rect :: struct {
     x: float;
     y: float;
     w: float;
@@ -76,11 +76,11 @@ with_alpha :: (color: Color, alpha: float) -> Color {
 // - y: the point's vertical position.
 //
 // ```jai
-// r := Rect.{ 0, 0, 10, 10 };
+// r := UI_Rect.{ 0, 0, 10, 10 };
 // assert(contains(r, 0, 0));
 // assert(!contains(r, 10, 10));
 // ```
-contains :: (rect: Rect, x: float, y: float) -> bool {
+contains :: (rect: UI_Rect, x: float, y: float) -> bool {
     return x >= rect.x && y >= rect.y && x < rect.x + rect.w && y < rect.y + rect.h;
 }
 
@@ -94,7 +94,7 @@ contains :: (rect: Rect, x: float, y: float) -> bool {
 // assert(overlap.x == 5 && overlap.w == 5 && overlap.h == 5);
 // assert(intersect(.{ 0, 0, 1, 1 }, .{ 5, 5, 1, 1 }).w == 0);
 // ```
-intersect :: (a: Rect, b: Rect) -> Rect {
+intersect :: (a: UI_Rect, b: UI_Rect) -> UI_Rect {
     x0 := max(a.x, b.x);
     y0 := max(a.y, b.y);
     x1 := min(a.x + a.w, b.x + b.w);
@@ -112,17 +112,17 @@ intersect :: (a: Rect, b: Rect) -> Rect {
 // r := inset(.{ 0, 0, 100, 40 }, 10);
 // assert(r.x == 10 && r.w == 80 && r.h == 20);
 // ```
-inset :: (rect: Rect, amount: float) -> Rect {
+inset :: (rect: UI_Rect, amount: float) -> UI_Rect {
     return .{ rect.x + amount, rect.y + amount, max(rect.w - 2 * amount, 0), max(rect.h - 2 * amount, 0) };
 }
 
 // Which way a container lays out its children.
 //
 // ```jai
-// axis := Axis.HORIZONTAL;
+// axis := Layout_Axis.HORIZONTAL;
 // assert(axis != .VERTICAL);
 // ```
-Axis :: enum u8 {
+Layout_Axis :: enum u8 {
     VERTICAL; // a column
     HORIZONTAL; // a row
     STACK; // children overlap, each placed in the container's rectangle
@@ -131,10 +131,10 @@ Axis :: enum u8 {
 // How a container places children across its axis.
 //
 // ```jai
-// style := Style.{ align = .CENTER };
+// style := Node_Style.{ align = .CENTER };
 // assert(style.align == .CENTER);
 // ```
-Align :: enum u8 {
+Layout_Align :: enum u8 {
     STRETCH; // fill the container
     START;
     CENTER;
@@ -144,10 +144,10 @@ Align :: enum u8 {
 // How a container places children along its axis when none of them grow.
 //
 // ```jai
-// style := Style.{ justify = .SPACE_BETWEEN };
+// style := Node_Style.{ justify = .SPACE_BETWEEN };
 // assert(style.justify == .SPACE_BETWEEN);
 // ```
-Justify :: enum u8 {
+Layout_Justify :: enum u8 {
     START;
     CENTER;
     END;
@@ -164,7 +164,7 @@ Justify :: enum u8 {
 // });
 // assert(find_role(*ui, .BUTTON).label == "OK");
 // ```
-Role :: enum u8 {
+Node_Role :: enum u8 {
     GROUP;
     TEXT;
     BUTTON;
@@ -185,10 +185,10 @@ Role :: enum u8 {
 // style is written with only what differs: `.{gap = 8, padding = 12}`.
 //
 // ```jai
-// style := Style.{ gap = 8, padding = 12, background = rgb(30, 30, 40), radius = 6 };
+// style := Node_Style.{ gap = 8, padding = 12, background = rgb(30, 30, 40), radius = 6 };
 // assert(style.grow == 0); // zero means automatic
 // ```
-Style :: struct {
+Node_Style :: struct {
     gap: float; // space between children
     padding: float; // space inside the edge, all sides
     padding_x: float; // added to `padding` on the left and right
@@ -198,8 +198,8 @@ Style :: struct {
     height: float; // fixed height (0: from content)
     min_width: float;
     min_height: float;
-    align: Align; // placement of children across the axis
-    justify: Justify; // placement of children along the axis
+    align: Layout_Align; // placement of children across the axis
+    justify: Layout_Justify; // placement of children along the axis
     background: Color; // alpha 0: none
     border_color: Color;
     border: float; // border width

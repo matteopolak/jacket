@@ -51,11 +51,11 @@ warn_zero_size_focusables :: (ui: *UI_State) {
 
 #scope_file
 
-pad_x :: (style: Style) -> float {
+pad_x :: (style: Node_Style) -> float {
     return 2 * (style.padding + style.padding_x);
 }
 
-pad_y :: (style: Style) -> float {
+pad_y :: (style: Node_Style) -> float {
     return 2 * (style.padding + style.padding_y);
 }
 
@@ -115,18 +115,18 @@ measure :: (ui: *UI_State, node: *Node) {
     node.natural = size;
 }
 
-main_size :: (axis: Axis, v: Vector2) -> float {
+main_size :: (axis: Layout_Axis, v: Vector2) -> float {
     if axis == .HORIZONTAL return v.x;
     return v.y;
 }
 
-cross_size :: (axis: Axis, v: Vector2) -> float {
+cross_size :: (axis: Layout_Axis, v: Vector2) -> float {
     if axis == .HORIZONTAL return v.y;
     return v.x;
 }
 
 // Place `node` at `rect`, clipped to `clip`, then its children.
-arrange :: (ui: *UI_State, node: *Node, rect: Rect, clip: Rect) {
+arrange :: (ui: *UI_State, node: *Node, rect: UI_Rect, clip: UI_Rect) {
     node.rect = rect;
     node.clip = intersect(rect, clip);
     arrange_children(ui, node);
@@ -140,7 +140,7 @@ arrange_children :: (ui: *UI_State, node: *Node) {
 
     pad_left := style.padding + style.padding_x;
     pad_top := style.padding + style.padding_y;
-    inner := Rect.{ node.rect.x + pad_left, node.rect.y + pad_top, max(node.rect.w - pad_x(style), 0), max(node.rect.h - pad_y(style), 0) };
+    inner := UI_Rect.{ node.rect.x + pad_left, node.rect.y + pad_top, max(node.rect.w - pad_x(style), 0), max(node.rect.h - pad_y(style), 0) };
 
     child_clip := node.clip;
 
@@ -229,7 +229,7 @@ arrange_children :: (ui: *UI_State, node: *Node) {
         if style.align == .CENTER cross_start += (cross_extent - cross) / 2;
         else if style.align == .END cross_start += cross_extent - cross;
 
-        rect: Rect;
+        rect: UI_Rect;
 
         if horizontal {
             rect = .{ position, cross_start, main, cross };
@@ -242,13 +242,13 @@ arrange_children :: (ui: *UI_State, node: *Node) {
     }
 }
 
-inner_clip :: (node: *Node) -> Rect {
+inner_clip :: (node: *Node) -> UI_Rect {
     return node.rect;
 }
 
 // A rectangle of `size` placed inside `outer` with the given alignments.
-aligned_in :: (outer: Rect, size: Vector2, horizontal: Align, vertical: Align) -> Rect {
-    rect := Rect.{ outer.x, outer.y, size.x, size.y };
+aligned_in :: (outer: UI_Rect, size: Vector2, horizontal: Layout_Align, vertical: Layout_Align) -> UI_Rect {
+    rect := UI_Rect.{ outer.x, outer.y, size.x, size.y };
 
     if horizontal == .CENTER rect.x += (outer.w - size.x) / 2;
     else if horizontal == .END rect.x += outer.w - size.x;

@@ -30,6 +30,8 @@ Renderer :: struct {
     batches: [..] Batch;
 }
 
+#scope_module
+
 // One entry of the instance buffer, as the shader reads it.
 Instance_Data :: struct {
     rect: Vector4; // x, y, width, height in pixels
@@ -38,6 +40,10 @@ Instance_Data :: struct {
     border_color: Vector4;
     params: Vector4; // radius, border width, 1 for a glyph, unused
 }
+
+#scope_export
+
+#scope_module
 
 // A run of instances drawn with one scissor rectangle.
 Batch :: struct {
@@ -49,6 +55,8 @@ Batch :: struct {
     h: int;
     image: int = -1;
 }
+
+#scope_export
 
 // Pixels read back from an offscreen render: rows top to bottom, 4 bytes per pixel (R, G, B, A).
 Rendered_Image :: struct {

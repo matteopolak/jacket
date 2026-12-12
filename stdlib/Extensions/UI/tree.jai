@@ -25,9 +25,9 @@ Node :: struct {
 
     // Declared every frame.
     kind: Node_Kind;
-    role: Role;
-    axis: Axis;
-    style: Style;
+    role: Node_Role;
+    axis: Layout_Axis;
+    style: Node_Style;
     text: string;
     text_style: Text_Style;
     label: string; // names the widget to tests and a later accessibility export
@@ -42,8 +42,8 @@ Node :: struct {
 
     // Computed by layout.
     natural: Vector2;
-    rect: Rect;
-    clip: Rect; // the visible part, after the clips of ancestors
+    rect: UI_Rect;
+    clip: UI_Rect; // the visible part, after the clips of ancestors
     content: Vector2; // size of a scroll container's content
 
     // Kept between frames.
@@ -96,7 +96,7 @@ Node_Events :: struct {
 UI_State :: struct {
     native_window: Window_Type; // valid only during run_app_with; zero for headless UIs
     ime_active: bool;
-    ime_rect: Rect; // focused editable caret in logical window points
+    ime_rect: UI_Rect; // focused editable caret in logical window points
     text: Text_System;
     theme: Theme;
     root: *Node;
@@ -413,7 +413,7 @@ state :: (node: *Node, $T: Type) -> *T {
 // pop_ui();
 // assert(node.kind == .LEAF);
 // ```
-widget :: (kind: Node_Kind, role: Role, style: Style, loc: Source_Code_Location) -> *Node {
+widget :: (kind: Node_Kind, role: Node_Role, style: Node_Style, loc: Source_Code_Location) -> *Node {
     ui := context.ui;
     parent := ui.stack[ui.stack.count - 1];
     node := declare_node(ui, parent, hash_location(loc));
@@ -455,7 +455,7 @@ widget :: (kind: Node_Kind, role: Role, style: Style, loc: Source_Code_Location)
 // pop_ui();
 // assert(find_role(*ui, .TEXT).text == "inside");
 // ```
-begin_container :: (axis: Axis, role: Role, style: Style, loc: Source_Code_Location) -> *Node {
+begin_container :: (axis: Layout_Axis, role: Node_Role, style: Node_Style, loc: Source_Code_Location) -> *Node {
     node := widget(.CONTAINER, role, style, loc);
     node.axis = axis;
     array_add(*context.ui.stack, node);

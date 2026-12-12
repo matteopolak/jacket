@@ -315,7 +315,7 @@ delete_selection :: (edit: *Text_Edit) -> bool {
 // assert(offset_by(*edit, 0, .WORD, 1) == 3);
 // assert(offset_by(*edit, 0, .DOCUMENT, 1) == 7);
 // ```
-Unit :: enum u8 {
+Edit_Unit :: enum u8 {
     CHARACTER; // one grapheme cluster
     WORD;
     LINE; // to the start or end of the line
@@ -336,7 +336,7 @@ Unit :: enum u8 {
 // assert(offset_by(*edit, 0, .CHARACTER, 1) == 1);
 // assert(offset_by(*edit, 5, .WORD, -1) == 3);
 // ```
-offset_by :: (edit: *Text_Edit, from: int, unit: Unit, direction: int) -> int {
+offset_by :: (edit: *Text_Edit, from: int, unit: Edit_Unit, direction: int) -> int {
     buffer := *edit.buffer;
 
     if unit == .DOCUMENT return ifx direction < 0 then 0 else buffer.length;
@@ -403,7 +403,7 @@ offset_by :: (edit: *Text_Edit, from: int, unit: Unit, direction: int) -> int {
 // move_by(*edit, .DOCUMENT, 1, extend = true);
 // assert(selected_text(*edit) == " two");
 // ```
-move_by :: (edit: *Text_Edit, unit: Unit, direction: int, extend: bool = false) {
+move_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int, extend: bool = false) {
     // With a selection, a plain left or right collapses to that side of it.
     if !extend && has_selection(edit) && unit == .CHARACTER {
         start, end := selection_range(edit);
@@ -428,7 +428,7 @@ move_by :: (edit: *Text_Edit, unit: Unit, direction: int, extend: bool = false) 
 // delete_by(*edit, .WORD, -1);
 // assert(contents(*edit) == "one ");
 // ```
-delete_by :: (edit: *Text_Edit, unit: Unit, direction: int) {
+delete_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int) {
     if delete_selection(edit) return;
 
     target := offset_by(edit, edit.cursor, unit, direction);
@@ -723,9 +723,9 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
 
     if event.key == {
         case .ARROW_LEFT;
-            move_by(edit, ifx line_unit then Unit.LINE else (ifx word then Unit.WORD else Unit.CHARACTER), -1, extend);
+            move_by(edit, ifx line_unit then Edit_Unit.LINE else (ifx word then Edit_Unit.WORD else Edit_Unit.CHARACTER), -1, extend);
         case .ARROW_RIGHT;
-            move_by(edit, ifx line_unit then Unit.LINE else (ifx word then Unit.WORD else Unit.CHARACTER), 1, extend);
+            move_by(edit, ifx line_unit then Edit_Unit.LINE else (ifx word then Edit_Unit.WORD else Edit_Unit.CHARACTER), 1, extend);
         case .ARROW_UP;
             if mac && mods.super move_by(edit, .DOCUMENT, -1, extend);
             else if edit.single_line move_by(edit, .DOCUMENT, -1, extend);
@@ -739,17 +739,17 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
         case .PAGE_DOWN;
             move_vertically(ui, edit, page_lines, style, extend);
         case .HOME;
-            move_by(edit, ifx mods.ctrl then Unit.DOCUMENT else Unit.LINE, -1, extend);
+            move_by(edit, ifx mods.ctrl then Edit_Unit.DOCUMENT else Edit_Unit.LINE, -1, extend);
         case .END;
-            move_by(edit, ifx mods.ctrl then Unit.DOCUMENT else Unit.LINE, 1, extend);
+            move_by(edit, ifx mods.ctrl then Edit_Unit.DOCUMENT else Edit_Unit.LINE, 1, extend);
         case .BACKSPACE;
             if options.read_only return result;
 
-            delete_by(edit, ifx line_unit then Unit.LINE else (ifx word then Unit.WORD else Unit.CHARACTER), -1);
+            delete_by(edit, ifx line_unit then Edit_Unit.LINE else (ifx word then Edit_Unit.WORD else Edit_Unit.CHARACTER), -1);
         case .DELETE;
             if options.read_only return result;
 
-            delete_by(edit, ifx word then Unit.WORD else Unit.CHARACTER, 1);
+            delete_by(edit, ifx word then Edit_Unit.WORD else Edit_Unit.CHARACTER, 1);
         case .ENTER;
             if edit.single_line {
                 result.submitted = true;
@@ -980,14 +980,14 @@ editor_text_style :: (ui: *UI_State, options: Editor_Options) -> Text_Style {
     return .{ font = options.font, size = size, color = ui.theme.text };
 }
 
-edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Role, loc: Source_Code_Location) -> changed: bool, submitted: bool {
+edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Node_Role, loc: Source_Code_Location) -> changed: bool, submitted: bool {
     ui := context.ui;
     t := *ui.theme;
     field := role == .TEXT_FIELD;
     style := editor_text_style(ui, options);
     metrics := font_metrics(*ui.text, style.font, style.size);
 
-    layout: Style;
+    layout: Node_Style;
     layout.grow = options.grow;
     layout.clip = true;
 
@@ -1111,7 +1111,7 @@ editor_gutter :: (ui: *UI_State, edit: *Text_Edit, options: Editor_Options, styl
     return digits * glyph_advance(*ui.text, #char "0", style) + GUTTER_PADDING;
 }
 
-keep_caret_visible :: (ui: *UI_State, edit: *Text_Edit, inner: Rect, gutter: float, style: Text_Style, metrics: Font_Metrics, field: bool) {
+keep_caret_visible :: (ui: *UI_State, edit: *Text_Edit, inner: UI_Rect, gutter: float, style: Text_Style, metrics: Font_Metrics, field: bool) {
     if inner.w <= 0 || inner.h <= 0 return;
 
     line := line_of_offset(*edit.buffer, edit.cursor);

@@ -27,12 +27,18 @@ Text_Style :: struct {
     color: Color = .{ 1, 1, 1, 1 };
 }
 
+#scope_module
+
 // A loaded font file. Created by `load_font` and owned by the `Text_System`.
 Font :: struct {
     face: FT_Face;
     data: [..] u8; // the file, which FreeType reads from for the face's lifetime
     name: string;
 }
+
+#scope_export
+
+#scope_module
 
 // Where a glyph is in the atlas and how to place it.
 Glyph :: struct {
@@ -48,12 +54,16 @@ Glyph :: struct {
     visible: bool; // false: nothing to draw (a space)
 }
 
+#scope_export
+
 // Vertical metrics in points.
 Font_Metrics :: struct {
     ascent: float;
     descent: float;
     line_height: float;
 }
+
+#scope_module
 
 // The glyph atlas: a one-channel texture filled row by row, uploaded by the renderer when
 // `version` changes.
@@ -67,6 +77,8 @@ Atlas :: struct {
     version: int; // changes whenever pixels do
     full: bool; // ran out of room; the cache is cleared at the start of the next frame
 }
+
+#scope_export
 
 // Everything text needs: fonts, the glyph cache and the atlas.
 Text_System :: struct {
@@ -137,6 +149,8 @@ load_font_data :: (text: *Text_System, data: string, name: string = "") -> bool 
     return true;
 }
 
+#scope_module
+
 // Add a fixed-metrics font (no glyphs are drawn) to the next slot.
 //
 // - text: the text system to add the font to.
@@ -150,6 +164,8 @@ load_font_data :: (text: *Text_System, data: string, name: string = "") -> bool 
 add_synthetic_font :: (text: *Text_System) {
     array_add(*text.fonts, New(Font));
 }
+
+#scope_export
 
 // Load the platform's usual fonts: a sans font into slot 0, a monospace font into slot 1, then a
 // few fallbacks for symbols and CJK. The environment variables `JAI_UI_FONT` and
@@ -209,6 +225,8 @@ load_system_fonts :: (text: *Text_System) -> string {
     return load_fonts_from(text, sans_paths, mono_paths, fallback_paths);
 }
 
+#scope_module
+
 // `load_system_fonts` for these candidate files: the first sans file that loads, the first
 // monospace file that loads, then every fallback that loads. Nothing is added when either of the
 // first two is missing.
@@ -217,14 +235,6 @@ load_system_fonts :: (text: *Text_System) -> string {
 // - sans_paths: candidates for slot 0, in order.
 // - mono_paths: candidates for slot 1, in order.
 // - fallback_paths: fonts for glyphs the first two lack; each that loads is added.
-//
-// ```jai
-// ui := headless();
-// defer free(*ui);
-// before := ui.text.fonts.count;
-// error := load_fonts_from(*ui.text, string.["/no/such/sans.ttf"], string.["/no/such/mono.ttf"], string.[]);
-// assert(error != "" && ui.text.fonts.count == before);
-// ```
 load_fonts_from :: (text: *Text_System, sans_paths: [] string, mono_paths: [] string, fallback_paths: [] string) -> string {
     first := text.fonts.count;
 
@@ -248,6 +258,8 @@ load_fonts_from :: (text: *Text_System, sans_paths: [] string, mono_paths: [] st
 
     return "";
 }
+
+#scope_export
 
 #scope_module
 
@@ -497,6 +509,8 @@ index_at_x :: (text: *Text_System, string_to_measure: string, style: Text_Style,
     return string_to_measure.count;
 }
 
+#scope_module
+
 // The glyph for `code` in a font slot at `size` points, rasterized into the atlas on first use.
 // Falls back through the later fonts when the slot's font has no glyph for it.
 //
@@ -504,12 +518,6 @@ index_at_x :: (text: *Text_System, string_to_measure: string, style: Text_Style,
 // - code: the code point.
 // - slot: which font to prefer.
 // - size: the font size in points.
-//
-// ```jai,no_run
-// ui := headless();
-// defer free(*ui);
-// glyph := get_glyph(*ui.text, #char "A", .SANS, 16);
-// ```
 get_glyph :: (text: *Text_System, code: u32, slot: Font_Slot, size: float) -> Glyph {
     index := font_index(text, slot);
     pixels := pixel_size(text, size);

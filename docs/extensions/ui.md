@@ -99,7 +99,7 @@ Extend `tests/driven/images.jai` when changing rendering semantics, and keep bor
 ## Changing it
 
 - New widget: call `widget(kind, role, style, loc)`, or `begin_container` and `end_container`, with `#caller_location`. Set what it needs on the node (`pointer`, `focusable`, `text`, `paint`), read `events_of(ui, node)` and return what happened. A `.LEAF` node's `paint_data` must outlive the frame (`frame_allocator(ui)`).
-- Style defaults live in `Theme` (`theme.jai`). Layout is in `layout.jai`, text in `text.jai`, text editing in `text_edit.jai` and rendering in `render.jai`.
+- Node style defaults live in `Theme` (`theme.jai`). Layout is in `layout.jai`, text in `text.jai`, text editing in `text_edit.jai` and rendering in `render.jai`.
 - New draw primitive: add a `Draw_Kind`, a case in `encode`, and the shader in `render.jai`.
 - A focusable widget that ends layout with zero size is reported once as a warning naming its role, label and key. `#import "Extensions/UI"(DEBUG_WARNINGS = false)` turns it off.
 - Text layout changes must keep width, byte offsets, hit testing and drawing in step. Test them with a real font; synthetic metrics have no kerning.

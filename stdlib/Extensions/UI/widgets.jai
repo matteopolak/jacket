@@ -17,7 +17,7 @@
 // });
 // assert(find_label(*ui, "b") != null);
 // ```
-Container :: struct {
+Widget_Container :: struct {
     node: *Node;
 }
 
@@ -26,7 +26,7 @@ Container :: struct {
 // - container: the container to close afterwards.
 // - body: the `for` body, run once.
 // - flags: the `for` flags. Unused.
-for_expansion :: (container: Container, body: Code, flags: For_Flags) #expand {
+for_expansion :: (container: Widget_Container, body: Code, flags: For_Flags) #expand {
     defer end_container(context.ui);
     #insert body;
 }
@@ -47,7 +47,7 @@ for_expansion :: (container: Container, body: Code, flags: For_Flags) #expand {
 // });
 // assert(find_label(*ui, "right").rect.x > find_label(*ui, "left").rect.x);
 // ```
-row :: (style: Style = .{}, loc := #caller_location) -> Container {
+row :: (style: Node_Style = .{}, loc := #caller_location) -> Widget_Container {
     return .{ begin_container(.HORIZONTAL, .GROUP, style, loc) };
 }
 
@@ -67,7 +67,7 @@ row :: (style: Style = .{}, loc := #caller_location) -> Container {
 // });
 // assert(find_label(*ui, "bottom").rect.y > find_label(*ui, "top").rect.y);
 // ```
-column :: (style: Style = .{}, loc := #caller_location) -> Container {
+column :: (style: Node_Style = .{}, loc := #caller_location) -> Widget_Container {
     return .{ begin_container(.VERTICAL, .GROUP, style, loc) };
 }
 
@@ -87,7 +87,7 @@ column :: (style: Style = .{}, loc := #caller_location) -> Container {
 // });
 // assert(find_label(*ui, "under").rect.y == find_label(*ui, "over").rect.y);
 // ```
-stack :: (style: Style = .{}, loc := #caller_location) -> Container {
+stack :: (style: Node_Style = .{}, loc := #caller_location) -> Widget_Container {
     return .{ begin_container(.STACK, .GROUP, style, loc) };
 }
 
@@ -106,7 +106,7 @@ stack :: (style: Style = .{}, loc := #caller_location) -> Container {
 // });
 // assert(find_label(*ui, "Settings") != null);
 // ```
-panel :: (style: Style = .{}, loc := #caller_location) -> Container {
+panel :: (style: Node_Style = .{}, loc := #caller_location) -> Widget_Container {
     s := style;
     if s.background.w == 0 s.background = context.ui.theme.surface;
     return .{ begin_container(.VERTICAL, .GROUP, s, loc) };
@@ -129,7 +129,7 @@ panel :: (style: Style = .{}, loc := #caller_location) -> Container {
 // });
 // assert(find_role(*ui, .SCROLL) != null);
 // ```
-scroll :: (style: Style = .{}, axis: Axis = .VERTICAL, loc := #caller_location) -> Container {
+scroll :: (style: Node_Style = .{}, axis: Layout_Axis = .VERTICAL, loc := #caller_location) -> Widget_Container {
     node := begin_container(axis, .SCROLL, style, loc);
     node.scrolls = true;
     node.pointer = true;
@@ -171,7 +171,7 @@ Text_Options :: struct {
 // ```
 label :: (text: string, options: Text_Options = .{}, loc := #caller_location) -> *Node {
     ui := context.ui;
-    style: Style;
+    style: Node_Style;
     style.grow = options.grow;
     style.padding = options.padding;
 
@@ -241,7 +241,7 @@ button :: (text: string, options: Button_Options = .{}, loc := #caller_location)
     ui := context.ui;
     t := *ui.theme;
 
-    style: Style;
+    style: Node_Style;
     style.padding_x = t.padding + 2;
     style.padding_y = t.padding / 2;
     style.radius = t.radius;
@@ -310,7 +310,7 @@ checkbox :: (value: *bool, text: string = "", loc := #caller_location) -> change
     ui := context.ui;
     t := *ui.theme;
 
-    style: Style;
+    style: Node_Style;
     style.gap = t.gap / 2;
     style.align = .CENTER;
     node := begin_container(.HORIZONTAL, .CHECKBOX, style, loc);
@@ -365,7 +365,7 @@ list_item :: (text: string, selected: bool = false, indent: float = 0, loc := #c
     ui := context.ui;
     t := *ui.theme;
 
-    style: Style;
+    style: Node_Style;
     style.padding_x = t.padding;
     style.padding_y = 3;
     style.radius = 3;
@@ -409,7 +409,7 @@ separator :: (loc := #caller_location) {
     ui := context.ui;
     parent := ui.stack[ui.stack.count - 1];
 
-    style: Style;
+    style: Node_Style;
     style.background = ui.theme.outline;
     if parent.axis == .HORIZONTAL style.width = 1;
     else style.height = 1;
@@ -435,7 +435,7 @@ separator :: (loc := #caller_location) {
 // assert(find_label(*ui, "right").rect.x > 200);
 // ```
 spacer :: (grow: float = 1, loc := #caller_location) {
-    style: Style;
+    style: Node_Style;
     style.grow = grow;
     widget(.LEAF, .GROUP, style, loc);
 }
@@ -456,7 +456,7 @@ spacer :: (grow: float = 1, loc := #caller_location) {
 // });
 // assert(find_role(*ui, .TAB_LIST) != null);
 // ```
-tab_bar :: (style: Style = .{}, loc := #caller_location) -> Container {
+tab_bar :: (style: Node_Style = .{}, loc := #caller_location) -> Widget_Container {
     s := style;
     if s.background.w == 0 s.background = context.ui.theme.surface;
     s.clip = true;
@@ -517,7 +517,7 @@ tab :: (text: string, active: bool, options: Tab_Options = .{}, loc := #caller_l
     ui := context.ui;
     t := *ui.theme;
 
-    style: Style;
+    style: Node_Style;
     style.padding_x = t.padding + 2;
     style.padding_y = TAB_PADDING;
     style.gap = TAB_PADDING;
@@ -573,10 +573,10 @@ tab :: (text: string, active: bool, options: Tab_Options = .{}, loc := #caller_l
 // });
 // assert(find_label(*ui, "left pane") != null);
 // ```
-Split :: struct {
+Split_Pane :: struct {
     node: *Node;
     position: *float;
-    axis: Axis;
+    axis: Layout_Axis;
     min_size: float;
 }
 
@@ -613,7 +613,7 @@ Split_Options :: struct {
 // });
 // assert(width == 150);
 // ```
-split :: (axis: Axis, position: *float, options: Split_Options = .{}, loc := #caller_location) -> Split {
+split :: (axis: Layout_Axis, position: *float, options: Split_Options = .{}, loc := #caller_location) -> Split_Pane {
     node := begin_container(axis, .SPLIT, .{}, loc);
     node.style.grow = 1;
 
@@ -630,14 +630,14 @@ split :: (axis: Axis, position: *float, options: Split_Options = .{}, loc := #ca
 // - s: the split being visited.
 // - body: the `for` body. It runs once per pane, with `it` set to the pane number.
 // - flags: the `for` flags. Unused.
-for_expansion :: (s: Split, body: Code, flags: For_Flags) #expand {
+for_expansion :: (s: Split_Pane, body: Code, flags: For_Flags) #expand {
     ui := context.ui;
 
     defer end_container(ui);
 
     horizontal := s.axis == .HORIZONTAL;
 
-    first_style: Style;
+    first_style: Node_Style;
     first_style.clip = true;
     if horizontal first_style.width = s.position.*;
     else first_style.height = s.position.*;
@@ -667,11 +667,11 @@ for_expansion :: (s: Split, body: Code, flags: For_Flags) #expand {
 //     label("pane");
 // }
 // ```
-divider :: (s: Split, loc := #caller_location) {
+divider :: (s: Split_Pane, loc := #caller_location) {
     ui := context.ui;
     horizontal := s.axis == .HORIZONTAL;
 
-    style: Style;
+    style: Node_Style;
 
     if horizontal style.width = DIVIDER_WIDTH;
     else style.height = DIVIDER_WIDTH;
@@ -740,7 +740,7 @@ checkbox_paint :: (ui: *UI_State, node: *Node) {
 divider_paint :: (ui: *UI_State, node: *Node) {
     r := node.rect;
     horizontal := r.w < r.h;
-    line := ifx horizontal then Rect.{ r.x + r.w / 2, r.y, 1, r.h } else Rect.{ r.x, r.y + r.h / 2, r.w, 1 };
+    line := ifx horizontal then UI_Rect.{ r.x + r.w / 2, r.y, 1, r.h } else UI_Rect.{ r.x, r.y + r.h / 2, r.w, 1 };
 
     draw_rect(ui, line, ui.theme.outline);
 
