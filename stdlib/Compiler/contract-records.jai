@@ -124,7 +124,7 @@ Message_Typechecked :: struct {
 // A type checked item and the nodes inside it.
 // Sources: [@tsoding-daily-2026-06-13-ctags-vs-etags, 0:10:05], [@orangelightning219/jai-format, tests/tests.jai:77], [@evocn/graphics, modules/ctags/module.jai:49]
 Typechecked :: struct(T: Type) {
-    expression: *T;
+    using expression: *T;
     subexpressions: [] *Code_Node;
 }
 

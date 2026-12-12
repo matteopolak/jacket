@@ -3166,7 +3166,7 @@
       "cases": [
         {"id": "star-jai-cookbook-examples-bar", "path": "onelivesleft--jai-cookbook/examples/bar.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
         {"id": "star-jai-cookbook-compiling-generate-code-for-tags", "path": "onelivesleft--jai-cookbook/compiling/generate_code_for_tags.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "jaic-gap: compiling/generate_code_for_tags.jai:59 names the message kind `.COMPILATION_PHASE`; our Message kinds are named differently (`.PHASE`)."},
-        {"id": "star-jai-cookbook-examples-make-constructors-example", "path": "onelivesleft--jai-cookbook/examples/make_constructors_example.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "jaic-gap: compiling/make_constructors.jai:24 names the message kind `.COMPILATION_PHASE`; our Message kinds are named differently (`.PHASE`)."}
+        {"id": "star-jai-cookbook-examples-make-constructors-example", "path": "onelivesleft--jai-cookbook/examples/make_constructors_example.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "jaic-gap: compiling/make_constructors.jai:16 reads `expressions` on a `Typechecked(Code_Declaration)`; our Code_Declaration has the single member `expression`."}
       ]
     },
     {
