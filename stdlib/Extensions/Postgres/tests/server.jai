@@ -1097,7 +1097,7 @@ test_pool :: () {
     // Closing with a borrowed connection: the pool goes when it comes back.
     c = acquire_ok(pool);
     assert(c.backend_pid != old_pid);
-    Pg.free(pool);
+    Pg.close(pool);
     _, error = Pg.acquire(pool);
     assert(error.kind == .USAGE);
     Pg.release(pool, c);
@@ -1114,7 +1114,7 @@ test_pool :: () {
     }
 
     assert(pool.idle.count == 2 && pool.open == 2, "idle % open %", pool.idle.count, pool.open);
-    Pg.free(pool);
+    Pg.close(pool);
 }
 
 waiting_pool: *Pg.Pool;
@@ -1159,7 +1159,7 @@ test_transactions :: () {
     pool, error := Pg.create_pool(config_for("postgres"));
 
     assert_ok(error, "create_pool");
-    defer Pg.free(pool);
+    defer Pg.close(pool);
 
     setup := acquire_ok(pool);
 
@@ -1413,7 +1413,7 @@ test_pipeline_deadline :: () {
 
     assert(error.kind == .TIMED_OUT, "got %", Pg.error_text(error));
 
-    Pg.free(p);
+    Pg.close(p);
 
     assert(!db.broken, "the connection broke");
     assert(!p.active);
@@ -1900,7 +1900,7 @@ test_listener :: () {
     pool, pool_error := Pg.create_pool(config_for("postgres"), .{ max_size = 3 });
 
     assert_ok(pool_error, "create_pool");
-    defer Pg.free(pool);
+    defer Pg.close(pool);
 
     sender := connect_ok(config_for("postgres"));
 
@@ -1950,7 +1950,7 @@ test_listener :: () {
     assert(n.channel == "pg_gap_b" && n.payload == "after");
     Pg.free(*n);
 
-    Pg.free(listener);
+    Pg.close(listener);
     assert(pool.open == 1 && pool.idle.count == 1, "the connection went back to the pool");
 
     c, acquire_error := Pg.acquire(pool);
@@ -2187,7 +2187,7 @@ SQL
     pool, pool_error := Pg.create_pool(config_for("postgres"));
 
     assert_ok(pool_error, "create_pool");
-    defer Pg.free(pool);
+    defer Pg.close(pool);
 
     via_pool, via_error := Pg.copy_out(pool, "copy (select 5::int8, 'x'::text) to stdout (format binary)", Small, .["id", "name"]);
 

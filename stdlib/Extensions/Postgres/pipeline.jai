@@ -399,7 +399,7 @@ free :: (item: *Pipeline_Result) {
 // breaks if the server does not finish within `cancel_timeout`.
 //
 // - p: the pipeline from `begin_pipeline`.
-free :: (p: *Pipeline) {
+close :: (p: *Pipeline) {
     if !p.active return;
 
     c := p.connection;
@@ -872,7 +872,7 @@ run_named :: (c: *Connection, step: Pipeline_Step, name: string, kind := #char "
 
     if error.kind != .NONE {
         free(*item);
-        free(p);
+        close(p);
 
         return .{}, error;
     }

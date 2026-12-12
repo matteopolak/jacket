@@ -32,7 +32,7 @@ run_tpcb :: (b: *Bench, prepared: bool) {
         error: Pg.Pg_Error;
         pool, error = Pg.create_pool(server.config, .{ max_size = settings.clients });
         assert(error.kind == .NONE, "%", Pg.error_text(error));
-        defer Pg.free(pool);
+        defer Pg.close(pool);
         load_tables();
         group: Io.Wait_Group;
 

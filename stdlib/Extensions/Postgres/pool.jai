@@ -55,10 +55,11 @@ create_pool :: (config: Config, settings := Pool_Config.{}) -> *Pool, Pg_Error {
     return pool, .{};
 }
 
-// Closes the idle connections and frees the pool once every borrowed one is back.
+// Closes the idle connections now and shuts the pool down: the pool is freed once every borrowed
+// connection is released.
 //
 // - pool: the pool.
-free :: (pool: *Pool) {
+close :: (pool: *Pool) {
     if !pool || pool.closed return;
 
     pool.closed = true;

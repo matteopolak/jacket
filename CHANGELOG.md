@@ -52,7 +52,7 @@ The language server checks on worker threads and stays responsive. Linux release
 
 #### Standard library
 
-- Postgres: redesigned API. `free` replaces the `free_*` names, `parse_config` replaces `parse_url`, `Pg_Error` owns nothing.
+- Postgres: redesigned API: `free` replaces the `free_*` names, `close` shuts down pools, listeners and pipelines, `parse_config` replaces `parse_url`.
 - `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
 - `Extensions/Json`: redesigned API; `free_json` is `free(*value, Json_Decoded)` and `Json_Options.scan` replaces the SIMD globals.
 - `Extensions/Toml`: redesigned API; `free_toml` is `free`, `toml_decode` is `from_toml`, `write_toml` is `to_toml`.

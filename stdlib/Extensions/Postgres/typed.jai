@@ -605,7 +605,7 @@ start_stream :: (c: *Connection, pipeline: **Pipeline, sql: string, params: [] P
     if error.kind == .NONE && !chunk_rows(p, batch) error = make_error(.USAGE, "the statement's rows could not be asked for in batches");
 
     if error.kind != .NONE {
-        free(p);
+        close(p);
         return error;
     }
 
@@ -653,7 +653,7 @@ end_stream :: (p: *Pipeline, error: *Pg_Error) {
         if error.kind == .NONE error.* = failure;
     }
 
-    free(p);
+    close(p);
 }
 
 // A result moved into temporary storage, so a value read from it outlives the result's owner.

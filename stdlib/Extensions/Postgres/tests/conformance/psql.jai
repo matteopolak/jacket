@@ -1741,7 +1741,7 @@ run_extended_alone :: (sql: string, hooks: *Query_Hooks) -> Pg.Pg_Error {
     if error.kind == .NONE error = Pg.sync(p);
 
     if error.kind != .NONE {
-        Pg.free(p);
+        Pg.close(p);
         return error;
     }
 
@@ -1751,7 +1751,7 @@ run_extended_alone :: (sql: string, hooks: *Query_Hooks) -> Pg.Pg_Error {
         item, read_error := Pg.next_result(p);
 
         if read_error.kind != .NONE {
-            Pg.free(p);
+            Pg.close(p);
 
             return read_error;
         }
@@ -1772,7 +1772,7 @@ run_extended_alone :: (sql: string, hooks: *Query_Hooks) -> Pg.Pg_Error {
     }
 
     exit_error := Pg.end_pipeline(p);
-    if exit_error.kind != .NONE Pg.free(p);
+    if exit_error.kind != .NONE Pg.close(p);
 
     return failure;
 }
@@ -1966,7 +1966,7 @@ pipeline_command :: (l: *Loop, name: string) -> Command_Status {
         exit_error := Pg.end_pipeline(psql.pipe);
 
         if exit_error.kind != .NONE {
-            Pg.free(psql.pipe);
+            Pg.close(psql.pipe);
         }
 
         leave_pipeline();
@@ -2012,7 +2012,7 @@ read_pipeline_results :: (requested: s64, everything := false) -> bool {
 
         if error.kind != .NONE {
             print_error_raw(build_error_message(error, "", true));
-            Pg.free(p);
+            Pg.close(p);
             leave_pipeline();
 
             return false;

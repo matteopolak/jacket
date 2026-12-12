@@ -14,7 +14,7 @@
 //     defer Pg.free(*n);
 //     print("% on %\n", n.payload, n.channel);
 // }
-// Pg.free(listener);
+// Pg.close(listener);
 // ```
 //
 // Not run: it needs a PostgreSQL server.
@@ -94,7 +94,7 @@ receive :: (listener: *Listener) -> Notification, Pg_Error {
 // listener is freed. Notifications not taken yet are dropped.
 //
 // - listener: the listener to close. Null does nothing.
-free :: (listener: *Listener) {
+close :: (listener: *Listener) {
     if !listener return;
 
     listener.closing = true;
