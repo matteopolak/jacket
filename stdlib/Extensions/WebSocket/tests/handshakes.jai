@@ -93,8 +93,10 @@ main :: () {
                 event := read(*connection);
 
                 assert(event.kind == .MESSAGE && cast(string) event.data == "early");
-                if i == 6 free(*connection);
+                if i == 6 abort(*connection);
                 else assert(close(*connection).kind == .TIMED_OUT);
+
+                free(*connection);
             }
         }
     });

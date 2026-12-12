@@ -54,5 +54,6 @@ main :: () {
 
         assert(event.kind == .MESSAGE && cast(string) event.data == "secure");
         assert(close(*connection).kind == .NONE);
+        free(*connection);
     });
 }

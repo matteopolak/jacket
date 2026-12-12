@@ -62,6 +62,7 @@ Ws_Handler :: #type (connection: *Ws_Connection);
 //         event := read(*connection);
 //         assert(event.kind == .MESSAGE && cast(string) event.data == "hello");
 //         assert(close(*connection, 1000, "done").kind == .NONE);
+//         free(*connection);
 //     });
 // }
 // ```
@@ -113,6 +114,7 @@ Connection_State :: struct {
     close_sent: bool;
     owned: bool;
     disposed: bool;
+    freed: bool;
 }
 
 upgrade_request :: (request: *Http.Request, plain: Ws_Handler, typed: Data_Handler, data: *void, config: Ws_Options) -> Http.Response {
@@ -207,6 +209,7 @@ upgrade_request :: (request: *Http.Request, plain: Ws_Handler, typed: Data_Handl
 //         event := read(*connection);
 //         assert(event.kind == .MESSAGE && cast(string) event.data == "hello");
 //         assert(close(*connection, 1000, "done").kind == .NONE);
+//         free(*connection);
 //     });
 // }
 // ```
@@ -314,7 +317,7 @@ read :: (connection: *Ws_Connection) -> Ws_Event {
     Io.with_deadline(budget(connection.options.read_timeout), #code {
         event = read_event(connection);
     });
-    if event.kind == .ERROR free(connection);
+    if event.kind == .ERROR abort(connection);
 
     return event;
 }
@@ -339,12 +342,13 @@ write :: (connection: *Ws_Connection, data: [] u8, opcode := Ws_Opcode.TEXT) -> 
     Io.with_deadline(budget(connection.options.write_timeout), #code {
         result = send_message(connection, data, opcode);
     });
-    if result.kind == .TRANSPORT || result.kind == .TIMED_OUT free(connection);
+    if result.kind == .TRANSPORT || result.kind == .TIMED_OUT abort(connection);
 
     return result;
 }
 
-// Sends close and waits for the peer under close_timeout, then releases the connection.
+// Sends close and waits for the peer under close_timeout, then closes the link. Release the buffers
+// with [free].
 // Do not call it while another fiber reads the connection. A reason over 123 bytes fails with
 // `.PROTOCOL`. See [ws_connect] for an example.
 close :: (connection: *Ws_Connection, code: u16 = 1000, reason: string = "") -> Ws_Error {
@@ -371,14 +375,13 @@ close :: (connection: *Ws_Connection, code: u16 = 1000, reason: string = "") -> 
             if event.kind == .ERROR result = event.error;
         }
     });
-    free(connection);
+    abort(connection);
 
     return result;
 }
 
-// Releases the connection's buffers. A link still open is closed first, without a handshake; use
-// `close` to end a connection politely. Calling it again does nothing; later reads and writes fail
-// with `.CLOSED`.
+// Drops the connection at once, without a close handshake: the link is closed and later reads and
+// writes fail with `.CLOSED`. Calling it again does nothing. The buffers stay till [free].
 //
 // ```jai,skip_on(wasm)
 // #import "Basic";
@@ -386,14 +389,10 @@ close :: (connection: *Ws_Connection, code: u16 = 1000, reason: string = "") -> 
 // Http :: #import "Extensions/Http";
 // Io :: #import "Extensions/Io";
 //
-// echo :: (connection: *Ws_Connection) {
-//     event := read(connection);
-//     if event.kind == .MESSAGE write(connection, event.data, event.opcode);
-//     read(connection);
-// }
-//
 // route :: (request: *Http.Request) -> Http.Response {
-//     return ws_upgrade(request, echo);
+//     return ws_upgrade(request, (connection: *Ws_Connection) {
+//         read(connection);
+//     });
 // }
 //
 // main :: () {
@@ -402,16 +401,38 @@ close :: (connection: *Ws_Connection, code: u16 = 1000, reason: string = "") -> 
 //         Http.get(*app, "/", route);
 //         connection, error := ws_connect("ws://localhost/", .{ client = Http.test_client(*app) });
 //         assert(error.kind == .NONE);
-//         free(*connection);
+//         defer free(*connection);
+//         abort(*connection);
 //         assert(write(*connection, cast([] u8) "late").kind == .CLOSED);
 //     });
 // }
 // ```
-free :: (connection: *Ws_Connection) {
+abort :: (connection: *Ws_Connection) {
     if connection.state.disposed return;
 
     connection.state.disposed = true;
-    if connection.state.owned Http.close(connection.state.link);
+
+    if connection.state.owned {
+        connection.state.owned = false;
+        Http.close(connection.state.link);
+    }
+}
+
+// Releases the connection's buffers. The connection must be closed first, with [close] or
+// [abort]; freeing one whose link is still open asserts. Calling it again does nothing.
+//
+// ```jai
+// connection: Ws_Connection;
+// free(*connection);
+// free(*connection);
+// ```
+free :: (connection: *Ws_Connection) {
+    if connection.state.freed return;
+
+    assert(!connection.state.owned, "free(*Ws_Connection) needs close or abort first");
+
+    connection.state.disposed = true;
+    connection.state.freed = true;
 
     free(*connection.state.codec);
     array_free(connection.state.dictionary);
@@ -450,7 +471,8 @@ serve_websocket :: (link: Http.Link, pending: [] u8, data: *void) {
     defer free(*connection);
     if state.typed state.typed(*connection, state.data);
     else state.plain(*connection);
-    if !connection.state.disposed close(*connection);
+
+    close(*connection);
 }
 
 budget :: (ms: s64) -> s64 {

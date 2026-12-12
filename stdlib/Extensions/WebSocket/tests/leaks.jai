@@ -36,6 +36,7 @@ main :: () {
             for 0..9 assert(write(*connection, cast([] u8) "hello hello hello").kind == .NONE);
 
             assert(sink.messages == 10 && connection.state.dictionary.count > 0);
+            abort(*connection);
             free(*connection);
             free(*connection);
         }

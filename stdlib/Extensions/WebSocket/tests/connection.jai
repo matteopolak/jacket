@@ -35,5 +35,6 @@ main :: () {
         assert(event.kind == .MESSAGE && cast(string) event.data == "hello");
         error = close(*connection);
         assert(error.kind == .NONE, "%: %", error.kind, error.message);
+        free(*connection);
     });
 }

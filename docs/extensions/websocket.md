@@ -46,14 +46,15 @@ A handler that works on state of yours takes a typed pointer: `ws_upgrade(reques
 
 - `read` returns messages or close events. It answers pings and consumes pongs.
 - `write` sends a message. Native `write` validates text and fragments messages at the configured frame limit.
-- `close` sends close, waits for the peer under a cleanup deadline, then releases buffers and any client-owned link.
-- `free` aborts without a close handshake and is safe to repeat.
+- `close` sends close, waits for the peer under a cleanup deadline, then closes any client-owned link.
+- `abort` closes the link without a close handshake.
+- `free` releases the buffers. It asserts if the client-owned link is still open, so call `close` or `abort` first; repeating it is safe.
 
-Server handlers borrow their connection, and returning closes it. Client callers own their connection and should always `defer free`.
+Server handlers borrow their connection, and returning closes it. Client callers own their connection and should `defer free` after `close` or `abort`.
 
 Do not copy an active `Ws_Connection`. One reader and one writer may run concurrently; writes are serialized across whole messages. Close must run without a concurrent reader.
 
-A raw EOF without a close frame is an error. Protocol failures send a close when possible, and transport failures release the connection.
+A raw EOF without a close frame is an error. Protocol failures send a close when possible, and transport failures abort the connection.
 
 ## Limits and timeouts
 
