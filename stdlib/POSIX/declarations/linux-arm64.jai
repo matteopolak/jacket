@@ -9758,10 +9758,6 @@ ualarm :: (__value: u32, __interval: u32) -> u32 #c_call #foreign libc;
 //
 // This function is a cancellation point and therefore not marked with __THROW.
 usleep :: (__useconds: u32) -> s32 #c_call #foreign libc;
-// Suspend the process until a signal arrives. This always returns -1 and sets `errno' to EINTR.
-//
-// This function is a cancellation point and therefore not marked with __THROW.
-pause :: () -> s32 #c_call #foreign libc;
 // Change the owner and group of FILE.
 chown :: (__file: *u8, __owner: u32, __group: u32) -> s32 #c_call #foreign libc;
 // Change the owner and group of the file that FD is open on.

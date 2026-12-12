@@ -8705,7 +8705,6 @@ lseek64 :: (__fd: s32, __offset: s64, __whence: s32) -> s64 #c_call #foreign lib
 pread64 :: (__fd: s32, __buf: *void, __count: u64, __offset: s64) -> s64 #c_call #foreign libc;
 pwrite64 :: (__fd: s32, __buf: *void, __count: u64, __offset: s64) -> s64 #c_call #foreign libc;
 ftruncate64 :: (__fd: s32, __length: s64) -> s32 #c_call #foreign libc;
-pause :: () -> s32 #c_call #foreign libc;
 alarm :: (__seconds: u32) -> u32 #c_call #foreign libc;
 sleep :: (__seconds: u32) -> u32 #c_call #foreign libc;
 usleep :: (__microseconds: useconds_t) -> s32 #c_call #foreign libc;
