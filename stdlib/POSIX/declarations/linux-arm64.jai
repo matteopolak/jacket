@@ -10767,9 +10767,9 @@ stat_t :: struct {
     st_mtim: timespec;
     st_ctim: timespec;
     __glibc_reserved: [2] s32;
-    #overlay (st_atim.tv_sec) st_atime: s64;
-    #overlay (st_mtim.tv_sec) st_mtime: s64;
-    #overlay (st_ctim.tv_sec) st_ctime: s64;
+    #overlay (st_atim) st_atime: timespec;
+    #overlay (st_mtim) st_mtime: timespec;
+    #overlay (st_ctim) st_ctime: timespec;
 }
 
 stat64 :: struct {
@@ -10789,9 +10789,9 @@ stat64 :: struct {
     st_mtim: timespec;
     st_ctim: timespec;
     __glibc_reserved: [2] s32;
-    #overlay (st_atim.tv_sec) st_atime: s64;
-    #overlay (st_mtim.tv_sec) st_mtime: s64;
-    #overlay (st_ctim.tv_sec) st_ctime: s64;
+    #overlay (st_atim) st_atime: timespec;
+    #overlay (st_mtim) st_mtime: timespec;
+    #overlay (st_ctim) st_ctime: timespec;
 }
 
 fcntl :: (__fd: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;
@@ -17361,8 +17361,8 @@ utmpx :: struct {
     ut_tv: timeval;
     ut_addr_v6: [4] s32;
     __glibc_reserved: [20] u8;
-    #overlay (ut_tv.tv_sec) ut_time: s64;
-    #overlay (ut_tv.tv_sec) ut_xtime: s64;
+    #overlay (ut_tv) ut_time: timeval;
+    #overlay (ut_tv) ut_xtime: timeval;
 }
 
 utmp :: struct {
@@ -17377,8 +17377,8 @@ utmp :: struct {
     ut_tv: timeval;
     ut_addr_v6: [4] s32;
     __glibc_reserved: [20] u8;
-    #overlay (ut_tv.tv_sec) ut_time: s64;
-    #overlay (ut_tv.tv_sec) ut_xtime: s64;
+    #overlay (ut_tv) ut_time: timeval;
+    #overlay (ut_tv) ut_xtime: timeval;
 }
 
 // Open user accounting database.

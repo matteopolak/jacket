@@ -10806,9 +10806,9 @@ ostat :: struct {
     st_blocks: s32; // blocks allocated for file
     st_flags: u32; // user defined flags for file
     st_gen: u32; // file generation number
-    #overlay (st_atimespec.tv_sec) st_atime: s64;
-    #overlay (st_mtimespec.tv_sec) st_mtime: s64;
-    #overlay (st_ctimespec.tv_sec) st_ctime: s64;
+    #overlay (st_atimespec) st_atime: timespec;
+    #overlay (st_mtimespec) st_mtime: timespec;
+    #overlay (st_ctimespec) st_ctime: timespec;
 }
 
 stat_t :: struct {
@@ -10830,10 +10830,10 @@ stat_t :: struct {
     st_gen: u32; // file generation number
     st_lspare: s32; // RESERVED: DO NOT USE!
     st_qspare: [2] s64; // RESERVED: DO NOT USE!
-    #overlay (st_atimespec.tv_sec) st_atime: s64;
-    #overlay (st_mtimespec.tv_sec) st_mtime: s64;
-    #overlay (st_ctimespec.tv_sec) st_ctime: s64;
-    #overlay (st_birthtimespec.tv_sec) st_birthtime: s64;
+    #overlay (st_atimespec) st_atime: timespec;
+    #overlay (st_mtimespec) st_mtime: timespec;
+    #overlay (st_ctimespec) st_ctime: timespec;
+    #overlay (st_birthtimespec) st_birthtime: timespec;
 }
 
 // `[XSI]`
