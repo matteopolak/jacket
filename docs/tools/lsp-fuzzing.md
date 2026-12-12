@@ -45,3 +45,34 @@ Traffic includes typing one character at a time (with auto-closed brackets), bac
 ## Requirements
 
 `jai-language-server` (public `Session` API only) and `jaic`. The libFuzzer target adds `jai-wasm` and `arbitrary`.
+
+# Workspace work
+
+A second checker opens a multi-program workspace on disk with indexing set to all programs, applies edits, saves, reverts, undo, created and deleted files, `jacket.toml` edits, stdlib saves and restarts, and records the work the server did for each step. It finds answers that are right but cost too much: programs re-checked that do not read the changed file, indexing that stalls, an edit that waits.
+
+```sh
+cargo test -p jai-language-server --test integration workspace_session::     # fixed seeds, W3 to W6
+cargo run --release -p jai-language-server --example workspace_fuzz -- \
+    --generated --seeds 0..20 --steps 40 --fresh-every 10                    # small generated workspaces
+cargo run --release -p jai-language-server --example workspace_fuzz -- \
+    --dir examples --only imageview,basics,sum --known                       # fixed steps on a copy of examples/
+cargo run --release -p jai-language-server --example workspace_fuzz -- \
+    --dir examples --seeds 0..2 --workers                                    # whole examples/, compiling on workers
+```
+
+The workspace is copied to a temporary folder and the stdlib to another, so stdlib saves never touch the repository. `Session::compile_log` lists every program compiled and every body replaced, with the files each read and its seconds; the checker reads it after each step. Without `--workers` compiles run in the idle loop; with it they run on worker threads as in `jailsp`.
+
+| Check | Verifies |
+| --- | --- |
+| W1 | A change to a file re-checks only the programs whose last compile read it, plus those that name a created or deleted file. Indexing from nothing compiles each program about once. |
+| W2 | A save that changes no program text, and a `jacket.toml` comment, re-check nothing. A revert or undo re-checks no more programs than the edits it undoes (the report counts how many came from the cache). |
+| W3 | An edited document's diagnostics need at most one program compile and arrive within `latency_factor` times a fresh server's check of that document alone plus `latency_slack`. |
+| W4 | Indexing progress begins, only moves forward, ends, finishes in bounded steps, and never advances after more than two compiles without the counts moving. |
+| W5 | The errors of every file equal a fresh server's over the same files and open buffers (every `--fresh-every` steps and at the end). |
+| W6 | No panic, and no step past `Config::hang` (the process ends with status 112). |
+
+Each seed prints the compiles per kind of step, restores served from the cache, the time to the edited document's diagnostics next to a fresh server's, the startup and restart times and the longest gap between two progress advances. `--no-scope` turns W1 and W2 off and leaves the numbers; the `cargo test` slice does the same until invalidation is exact.
+
+## Corpus projects
+
+`corpus/upstream` is untrusted. The checker parses and checks a copy of the project and runs no linking or program, but a trusted session also evaluates `#run` inside the interpreter's budget, and an untrusted one (`--untrusted`) does not index at all. Run corpus projects only inside the `tools/bench` sandbox, one process at a time, with `--dir corpus/upstream/<project>`.

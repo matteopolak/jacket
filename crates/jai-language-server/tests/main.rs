@@ -254,8 +254,13 @@ mod update_notice;
 mod using_filters;
 #[path = "watch_registration.rs"]
 mod watch_registration;
+#[path = "../examples/support/workspace_session.rs"]
+#[allow(dead_code)]
+mod workspace_checker;
 #[path = "workspace_scan_on_thread.rs"]
 mod workspace_scan_on_thread;
+#[path = "workspace_session.rs"]
+mod workspace_session;
 #[path = "workspace_trust.rs"]
 mod workspace_trust;
 
