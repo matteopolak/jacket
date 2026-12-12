@@ -42,3 +42,23 @@ struct taken {
 #define whole taken_u.whole
 #define unknown_member taken_u.unknown
 #define unknown_record absent.whole
+
+// The seconds of a timestamp name the whole timestamp, as `st_mtime` does in `struct stat`.
+struct timestamp {
+    long tv_sec;
+    long tv_nsec;
+};
+struct file_info {
+    long size;
+    struct timestamp mtim;
+};
+#define mtime mtim.tv_sec
+
+// An unnamed timestamp has no type to name: the alias stays the seconds.
+struct unnamed_info {
+    struct {
+        int tv_sec;
+        int tv_usec;
+    } born;
+};
+#define born_time born.tv_sec

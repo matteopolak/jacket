@@ -11,7 +11,7 @@ GR_Member_Alias :: struct {
 
 // Writes each such macro as a member of every record that has the first member of its path, laid over the member
 // the path names (`#overlay (__sigaction_u.__sa_handler) sa_handler: ...`), so `act.sa_handler` reads and writes the
-// same bytes as in C. A record that already has a member of that name is left as it is.
+// same bytes as in C. A path that ends in the `tv_sec` of a named record names that record. A record that already has a member of that name is left as it is.
 gr_member_aliases :: (generator: *Generator, owner: *Generator_Session.Session) {
     aliases: [..] GR_Member_Alias;
 
@@ -118,6 +118,11 @@ gr_add_member_alias :: (owner: *Generator_Session.Session, record: *Struct, alia
         if !holder || !holder.type_of_struct return;
 
         inner := holder.type_of_struct;
+
+        // A macro for the seconds of a named timestamp (`#define st_mtime st_mtim.tv_sec`) names the whole timestamp, as
+        // the public bindings of `stat_t` do: `info.st_mtime.tv_sec` and `info.st_mtime.tv_nsec` both work.
+        if index == alias.path.count - 1 && alias.path[index] == "tv_sec" && inner.name.count > 0 break;
+
         next := gr_data_member(inner, alias.path[index], inner.declarations.count);
 
         if !next || !next.type return;
