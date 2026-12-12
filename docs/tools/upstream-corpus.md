@@ -18,7 +18,15 @@ Files live in the gitignored `corpus/upstream/`. The committed `corpus/upstreams
 
 ## Sweep cases
 
-Working entry points are cases in `tools/upstream-cases.json`, run by the sweep ([testing](testing.md)). Heavy ones use `check` mode, with `setup` commands for prerequisites.
+Each entry of `corpus/upstreams.json` holds the repository'"'"'s pin, its `cases` (one per line) and its `smoke` checks. A case is listed under the repository it reads; its `path` starts with that repository'"'"'s folder (`owner--repo`), or for a driver case that writes its own `files`, the first `link` names the repository. The file is hand-edited except for the pin fields, which `fetch_upstreams.py` rewrites in a fixed layout and keeps the lists intact. Generated sweep results live apart, in `tools/corpus/sweep-status-*.json`.
+
+```json
+{"repository": "o/r", "revision": "<sha>", "latest_jai_change": "...", "source_of_truth": "...", "selection": "recent-source", "file_count": 12,
+ "cases": [{"id": "r-tests", "path": "o--r/tests.jai", "mode": "run"}],
+ "smoke": [{"id": "r", "steps": [{"name": "build", "kind": "jaic", "argv": ["main.jai"]}]}]}
+```
+
+Working entry points are cases, run by the sweep ([testing](testing.md)). Heavy ones use `check` mode, with `setup` commands for prerequisites.
 
 ```json
 {"id": "ttwj-16-16.3-enum-specified", "mode": "run",
@@ -33,7 +41,7 @@ Working entry points are cases in `tools/upstream-cases.json`, run by the sweep 
 - `disabled` with a reason: the case is skipped and counted separately. The reason names what blocks it today.
 - `why_check`: one line on why a `check` case isn't promoted to `run`.
 - `jaic_sweep.py --include-disabled` runs the disabled cases too, to check that their reasons still hold. Reason prefixes: `unpinned-dependency` (a module no pinned repository or stdlib provides), `needs-platform`, `needs-native-lib`, `needs-data`, `needs-build-script`, `not-standalone` (a file only an importing program can check), `jaic-gap` (a construct other public code uses that `jaic` does not accept yet) and `upstream-broken` (no other public code uses the construct).
-- `JAIC_UPSTREAM_CASES=<file>` reads cases from another file, for triage.
+- `JAIC_UPSTREAM_CASES=<file>` reads cases from another manifest or from a plain JSON list of cases, for triage.
 - A case that uses `#target_features` passes with a warning.
 
 ## Sweep status
@@ -46,7 +54,7 @@ python3 tools/differential/jaic_sweep.py --jaic target/release/jaic --status ups
 
 ## Nightly sweep
 
-`.github/workflows/upstream-corpus.yml` runs every enabled case of `tools/upstream-cases.json` each night, on Linux (bwrap, windowed programs under `xvfb-run`) and macOS (`sandbox-exec`, windowed programs only built), in four shards each. Each shard sweeps interpreted, then natively for `run` cases (`--native --mode run`). Run cases must exit 0 and match their `expect`. `$GITHUB_STEP_SUMMARY` counts outcomes per mode and lists failures, and the `--results` files are uploaded as artifacts.
+`.github/workflows/upstream-corpus.yml` runs every enabled case of `corpus/upstreams.json` each night, on Linux (bwrap, windowed programs under `xvfb-run`) and macOS (`sandbox-exec`, windowed programs only built), in four shards each. Each shard sweeps interpreted, then natively for `run` cases (`--native --mode run`). Run cases must exit 0 and match their `expect`. `$GITHUB_STEP_SUMMARY` counts outcomes per mode and lists failures, and the `--results` files are uploaded as artifacts.
 
 ```sh
 python3 tools/differential/jaic_sweep.py --jaic target/release/jaic --shard 1/4 --results out.json upstream
@@ -55,7 +63,7 @@ python3 tools/corpus/sweep_summary.py interpreted=out.json
 
 ## Smoke tests
 
-`tools/corpus/upstream_smoke.py` builds each project with its own entry point and runs it unattended. Checks live in `tools/corpus/upstream-smoke.json` (validated by `test_upstream_smoke.py`); CI runs them in the `upstream-smoke` job.
+`tools/corpus/upstream_smoke.py` builds each project with its own entry point and runs it unattended. Checks are the `smoke` lists of `corpus/upstreams.json` (validated by `test_upstream_smoke.py`); CI runs them in the `upstream-smoke` job.
 
 ```sh
 PYTHONPATH=tools python3 tools/fetch_upstreams.py --only $(PYTHONPATH=tools python3 tools/corpus/upstream_smoke.py --jaic x --projects)
@@ -104,12 +112,12 @@ PYTHONPATH=tools python3 tools/corpus/corpus_updates.py pull --all-changed --job
 
 - `status` lists each repository that moved with its commits behind, the number of changed pinned files (the files `fetch_upstreams.py` would pin: a binary or vendored base module does not count), the date of its newest commit and a compare link. Deleted or private repositories are marked `missing`. Dependencies held at a consumer's submodule commit (`SUBMODULE_SOURCES` in `fetch_upstreams.py`, each naming its consumer and the submodule's path) are not listed. After a consumer's pin moves, `fetch_upstreams.py --only OWNER/REPO --update` pins the dependency at the commit the consumer's new tree records, with no commit to edit by hand.
 - `diff` shows only the pinned files between the pin and the head, from the fetcher's bare cache; `corpus/upstream` is not touched.
-- `pull` runs `fetch_upstreams.py --only ... --update`, then lists the cases of `tools/upstream-cases.json` that read those repositories and the sandboxed sweep command for them. `--jobs` fetches that many repositories at once (default 4). With `--sweep` it runs those cases before and after the move and prints the cases that newly fail and newly pass. Commit `corpus/upstreams.json` when the result is acceptable.
+- `pull` runs `fetch_upstreams.py --only ... --update`, then lists the cases of `corpus/upstreams.json` that read those repositories and the sandboxed sweep command for them. `--jobs` fetches that many repositories at once (default 4). With `--sweep` it runs those cases before and after the move and prints the cases that newly fail and newly pass. Commit `corpus/upstreams.json` when the result is acceptable.
 - `status` covers pinned repositories only; new ones are found by the searches under "Adding projects".
 
 ## Adding projects
 
-- **Add a project:** add it to `REPOSITORIES`, `DEPENDENCIES` or `LIBRARIES`, run `fetch_upstreams.py`, commit `corpus/upstreams.json` (never `corpus/upstream/`), add entry points to `upstream-cases.json`, and a smoke check if it can run. Prefer projects that check themselves.
+- **Add a project:** add it to `REPOSITORIES`, `DEPENDENCIES` or `LIBRARIES`, run `fetch_upstreams.py`, commit `corpus/upstreams.json` (never `corpus/upstream/`), add `cases` to its entry, and a `smoke` check if it can run. Prefer projects that check themselves.
 - `INVENTORY_REPOSITORIES`: repositories from the GitHub inventory of public Jai code, neither listed nor excluded. Unreviewed, held to `--since`. Repositories with a `high` scan finding are left out of the list until read, and their directories stay in the root.
 - **Add a star or recent repository:** append to `STAR_REPOSITORIES` (5 or more stars) or `RECENT_REPOSITORIES`, fetch, run `scan_upstream.py`, read any `high` finding, then add `"review": "pending"` cases.
 - **Find candidates:** `PYTHONPATH=tools python3 tools/corpus/discover_upstreams.py` (`--days N` or `--since DATE`, `--json`). It searches repositories GitHub labels Jai with 0 to 4 stars and with 5 or more, code search for `.jai` files under any label, and the links of `Jai-Community/awesome-jai`; keeps those pushed within the last 30 days; drops everything `fetch_upstreams.py` lists, excludes or pins as a dependency or submodule; and keeps those where Jai is the substance (a fifth of the files, or 20 or more `.jai` files, and fewer than 1500 files in all). It prints each with stars, push date and `.jai` count and pins nothing. A weekly workflow (`discover-upstreams.yml`) writes the same list to its job summary. Append what is worth pinning to `STAR_REPOSITORIES` (5 or more stars) or `RECENT_REPOSITORIES` (0 to 4 stars, Jai source pushed within 30 days, passes the substance rule), and add the incidental ones to `EXCLUDED_REPOSITORIES`.
@@ -120,7 +128,7 @@ Needs Python 3.11+ and network access to GitHub; `gh` for searching; clang for c
 
 ## Standard library references
 
-`tools/corpus/stdlib_references.py` checks every case of `tools/upstream-cases.json`, and entry points of the other projects (under `corpus/upstream` and the cloned reference repositories), with `jaic -check -emit_references` inside the sandbox above. It collects the standard library declarations each project's own files use. A project that does not check is skipped and listed in `units.jsonl`.
+`tools/corpus/stdlib_references.py` checks every case of `corpus/upstreams.json`, and entry points of the other projects (under `corpus/upstream` and the cloned reference repositories), with `jaic -check -emit_references` inside the sandbox above. It collects the standard library declarations each project's own files use. A project that does not check is skipped and listed in `units.jsonl`.
 
 ```sh
 PYTHONPATH=tools python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs

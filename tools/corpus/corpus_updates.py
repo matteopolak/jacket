@@ -15,7 +15,7 @@ beside changed files can be counted as changed.
 
 `diff` uses the fetcher's bare cache under `target/cache/upstream` and never touches `corpus/upstream`.
 `pull` moves the pins through `fetch_upstreams.py --only ... --update`, lists the cases of
-`tools/upstream-cases.json` that read those repositories and prints the sandboxed sweep command that
+the `cases` of `corpus/upstreams.json` that read those repositories and prints the sandboxed sweep command that
 runs them; `--sweep` runs the cases before and after and reports the ones that changed outcome.
 """
 

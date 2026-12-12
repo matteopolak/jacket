@@ -1,7 +1,6 @@
 """The compile benchmark's workloads: what they exercise, where their sources come from, how to build them."""
 from __future__ import annotations
 
-import json
 import os
 import re
 import shutil
@@ -13,6 +12,7 @@ from pathlib import Path
 from typing import Protocol
 
 import benchgen
+from corpus import upstream_manifest
 from bench.dialects import Mode
 from repo_output import host_platform, shared_output_dir, upstream_root
 from bench.results import ROOT
@@ -24,7 +24,7 @@ RUNTIME_PROGRAMS = ROOT / 'benchmarks' / 'runtime'
 # Entry files that make an upstream library do real work; each is copied into its project.
 PROJECT_DRIVERS = ROOT / 'benchmarks' / 'runtime-projects'
 # The upstream smoke's checks: the prebuilt files (`platform_files`) a project needs on a platform.
-UPSTREAM_SMOKE = ROOT / 'tools' / 'corpus' / 'upstream-smoke.json'
+UPSTREAM_SMOKE = ROOT / 'corpus' / 'upstreams.json'
 BUILD_NATIVE_LIBS = 'PYTHONPATH=tools python3 tools/native/build_native_libs.py'
 
 
@@ -136,7 +136,7 @@ class RepoDirectory:
 @dataclass(frozen=True)
 class CorpusProject:
     """A pinned upstream project (`python3 tools/fetch_upstreams.py`), optionally with setup commands from
-    tools/upstream-cases.json that prepare vendored libraries first."""
+    the `cases` of corpus/upstreams.json that prepare vendored libraries first."""
     project: str
     setup_ids: tuple[str, ...] = ()
     # A file copied into the project's folder (a driver from PROJECT_DRIVERS), for a library with no
@@ -175,7 +175,7 @@ class CorpusProject:
         """The files this host needs copied into the project, from the upstream smoke's check of it."""
         if not self.native_libs:
             return {}
-        checks = json.loads(UPSTREAM_SMOKE.read_text(encoding='utf-8'))['checks']
+        checks = upstream_manifest.smoke_checks(UPSTREAM_SMOKE)
         files = {}
         for check in checks:
             if check.get('project') == self.project:
@@ -197,7 +197,7 @@ class CorpusProject:
     def setup_cases(self) -> list[dict]:
         if not self.setup_ids:
             return []
-        cases = json.loads((ROOT / 'tools' / 'upstream-cases.json').read_text(encoding='utf-8'))
+        cases = upstream_manifest.cases(ROOT / 'corpus' / 'upstreams.json')
         return [case for case in cases if case['id'] in self.setup_ids]
 
     def missing_tools(self) -> list[str]:

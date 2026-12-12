@@ -5,7 +5,7 @@ Usage: tools/differential/jaic_sweep.py [--jaic PATH] [--filter TEXT] [--verbose
 Sets: corpus (tests/corpus/positive with expected runtime), negative (tests/corpus/negative:
 `jaic -check` must fail and report the recorded text), regressions (tests/compiler/regressions, described by its manifest.json rows; run must succeed), examples (tests/corpus/examples.json:
 example workspaces (examples/<name>), whose stdout must contain the listed lines), upstream
-(tools/upstream-cases.json: upstream project entry points that must pass, with the output the
+(`cases` in corpus/upstreams.json: upstream project entry points that must pass, with the output the
 project documents where a case has an `expect` record), or file paths.
 
 --native builds each `run` case with `jaic` and runs the executable instead, with the
@@ -28,7 +28,7 @@ from toolkit.host import brew_prefix
 from toolkit.process import NEW_GROUP, kill_tree
 from toolkit.repo import ROOT
 from toolkit.cli import add_jaic_argument
-from corpus import select_upstream_cases
+from corpus import select_upstream_cases, upstream_manifest
 from fetch_upstreams import link_folder
 from repo_output import upstream_root
 from corpus import upstream_sandbox as usb
@@ -42,8 +42,8 @@ WORKDIRS = {}
 CASE_METADATA = {}
 # Upstream cases that name the platforms they can run on (`only`, with `only_reason`), by id.
 UPSTREAM_PLATFORMS = {}
-# The upstream case list; `JAIC_UPSTREAM_CASES` points a run at another copy (for trying entry points).
-UPSTREAM_CASES = Path(os.environ.get("JAIC_UPSTREAM_CASES") or ROOT / "tools/upstream-cases.json")
+# The upstream case list (the manifest); `JAIC_UPSTREAM_CASES` points a run at another manifest or a flat list of cases (for trying entry points).
+UPSTREAM_CASES = Path(os.environ.get("JAIC_UPSTREAM_CASES") or upstream_manifest.MANIFEST)
 # Upstream cases with `"review": "pending"`: unreviewed code that only runs inside a sandbox.
 UPSTREAM_PENDING = set()
 
@@ -58,7 +58,7 @@ _case = threading.local()
 # the one asked for).
 BACKENDS = {}
 
-# Cases switched off with a `disabled` reason, by id: upstream cases (tools/upstream-cases.json) and negative corpus rows.
+# Cases switched off with a `disabled` reason, by id: upstream cases (corpus/upstreams.json) and negative corpus rows.
 DISABLED_REASONS = {}
 
 
@@ -223,7 +223,7 @@ def cases(name):
                 c.get("args", []),
             )
     elif name == "upstream":
-        for c in json.loads(UPSTREAM_CASES.read_text()):
+        for c in upstream_manifest.cases(UPSTREAM_CASES):
             UPSTREAM_IDS.add(c["id"])
             if "only" in c:
                 UPSTREAM_PLATFORMS[c["id"]] = c
@@ -544,7 +544,7 @@ def main():
     ap.add_argument(
         "--only-platform",
         metavar="PLATFORM",
-        help="upstream: only the enabled cases restricted to PLATFORM (`only` in tools/upstream-cases.json)",
+        help="upstream: only the enabled cases restricted to PLATFORM (`only` in corpus/upstreams.json)",
     )
     ap.add_argument(
         "--mode",
@@ -700,12 +700,12 @@ def main():
             # Absolute: the default lookup goes through `crates/jaic/..`, which a sandbox does not mount.
             os.environ.setdefault("JAIC_STDLIB", str(ROOT / "stdlib"))
             SANDBOX = {"reads": usb.jaic_reads(a.jaic, Path(os.environ["JAIC_STDLIB"]), UPSTREAM) + [Path(tempfile.gettempdir())]}
-        for c in json.loads(UPSTREAM_CASES.read_text()):
+        for c in upstream_manifest.cases(UPSTREAM_CASES):
             UPSTREAM_IDS.add(c["id"])
         # Name every missing repository up front rather than failing partway through the run.
         missing = sorted({
             name
-            for c in json.loads(UPSTREAM_CASES.read_text())
+            for c in upstream_manifest.cases(UPSTREAM_CASES)
             if a.filter in c["id"] and wanted(c["id"])
             for name in case_repositories(c)
             if not (UPSTREAM / name).is_dir()
@@ -715,7 +715,7 @@ def main():
     # Upstream cases may name setup commands (building a C library the program loads); they run
     # once, serially, in the case's directory before any case starts.
     if "upstream" in a.sets:
-        for c in json.loads(UPSTREAM_CASES.read_text()):
+        for c in upstream_manifest.cases(UPSTREAM_CASES):
             if a.filter in c["id"] and wanted(c["id"]) and not (select_upstream_cases.pending(c) and not SANDBOX):
                 if "copy" in c or (SANDBOX and (c["mode"] == "build" or c.get("run_after") or c.get("setup"))):
                     WORKDIRS[c["id"]] = make_workdir(c)

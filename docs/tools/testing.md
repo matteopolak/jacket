@@ -21,7 +21,7 @@ Rust test helpers and the snapshot workflow (`INSTA_UPDATE=always`) are in [the 
 | `negative` | `kind: negative` manifest cases: check mode, non-zero exit, recorded text in stderr |
 | `regressions` | `tests/compiler/regressions/*.jai`, refined by the folder's `manifest.json` |
 | `examples` | `tests/corpus/examples.json`, one folder per example in `examples/` |
-| `upstream` | `tools/upstream-cases.json` ([upstream corpus](upstream-corpus.md)) |
+| `upstream` | `corpus/upstreams.json` ([upstream corpus](upstream-corpus.md)) |
 | a path | that file |
 
 ```sh
@@ -42,7 +42,7 @@ Adding cases:
 - Must be rejected: `tests/corpus/negative/` plus a `kind: negative` manifest entry with `sha256` and a `negative.check` string found in the diagnostic.
 - Regression: a self-checking `tests/compiler/regressions/<name>.jai` (assert or return non-zero).
 - Must stop with a runtime error: `tests/corpus/positive/` with `"runtime": {"error": "<message>", "stdout": "<output before the error>"}`.
-- Upstream entry point: `tools/upstream-cases.json`. A case may list `setup`, `copy`, `link`, `run_after`, `files` and an `expect` record (values from the project, never from jaic's output).
+- Upstream entry point: `corpus/upstreams.json`. A case may list `setup`, `copy`, `link`, `run_after`, `files` and an `expect` record (values from the project, never from jaic's output).
 
 Output must not depend on threads or hash order: [determinism](determinism.md). Every diagnostic needs a test: [diagnostic coverage](diagnostic-coverage.md).
 

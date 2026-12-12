@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build pinned open-source Jai projects with their own entry points and run them headlessly.
 
-Checks live in tools/corpus/upstream-smoke.json (docs/tools/upstream-corpus.md). Each runs in a
+Checks are the `smoke` lists of corpus/upstreams.json (docs/tools/upstream-corpus.md). Each runs in a
 scratch copy of its project under corpus/upstream, so a build that writes into its tree never
 changes the pinned sources. Exits 1 when a check that was not skipped fails, or passes though it lists
 an `expected_failure`.
@@ -25,6 +25,7 @@ import time
 import urllib.request
 from pathlib import Path
 
+from corpus import upstream_manifest
 from fetch_upstreams import link_folder
 from stdlib.case_capabilities import user_deferred_reason
 import corpus.upstream_sandbox as usb
@@ -34,7 +35,7 @@ from repo_output import host_platform, output_dir, upstream_root
 from toolkit.cli import add_jaic_argument
 
 UPSTREAM = upstream_root()
-CHECKS = ROOT / "tools/corpus/upstream-smoke.json"
+CHECKS = upstream_manifest.MANIFEST
 WINDOWS = sys.platform == "win32"
 STDLIB = ROOT / "stdlib"  # replaced by $JAIC_STDLIB in main()
 
@@ -647,7 +648,7 @@ def main():
     )
     args = ap.parse_args()
     args.dlls = sorted(Path(args.dlls).glob("*.dll")) if args.dlls else []
-    checks = json.loads(Path(args.checks).read_text())["checks"]
+    checks = upstream_manifest.smoke_checks(Path(args.checks))
     if args.filter:
         checks = [c for c in checks if any(f in c["id"] for f in args.filter)]
     if args.projects:
