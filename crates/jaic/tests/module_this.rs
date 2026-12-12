@@ -18,3 +18,15 @@ fn this_at_file_scope_names_the_module() {
 
     assert_eq!(result, Ok(()));
 }
+
+#[test]
+fn this_in_a_file_level_macro_names_the_procedure_it_expands_into() {
+    let result = outcome(
+        "seen: *void;
+        Remember :: () #expand { seen = cast(*void) #this; }
+        remembering :: () { Remember(); }
+        main :: () { remembering(); }",
+    );
+
+    assert_eq!(result, Ok(()));
+}
