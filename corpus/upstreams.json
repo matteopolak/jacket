@@ -1447,7 +1447,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "ast-utils-build", "path": "GufNZ--JaiModules-AST_Utils/examples/build.jai", "mode": "run", "args": ["-I", "../../_modules"], "disabled": "jaic-gap: module.jai:405 reads `belongs_to_struct` on Code_Block, which our Compiler module does not declare."},
+        {"id": "ast-utils-build", "path": "GufNZ--JaiModules-AST_Utils/examples/build.jai", "mode": "run", "args": ["-I", "../../_modules"]},
         {"id": "ast-utils-tests", "path": "GufNZ--JaiModules-AST_Utils/examples/astTests.jai", "mode": "run"}
       ],
       "smoke": [
@@ -2322,7 +2322,7 @@
         {"id": "star-lava-jai-modules-chamber-module", "path": "lava-Chamber.jai", "mode": "check", "args": ["-I", "Breush--lava-jai/modules", "-I", "Breush--lava-jai-bindings", "-os", "linux", "-cpu", "x64"], "copy": [], "link": ["Breush--lava-jai", "Breush--lava-jai-bindings"], "files": {"lava-Chamber.jai": "tools/corpus/upstream-drivers/lava-Chamber.jai"}, "why_check": "targets linux, which this host cannot run"},
         {"id": "star-lava-jai-modules-crater-module", "path": "lava-Crater.jai", "mode": "check", "args": ["-I", "Breush--lava-jai/modules", "-I", "Breush--lava-jai-bindings", "-os", "linux", "-cpu", "x64"], "copy": [], "link": ["Breush--lava-jai", "Breush--lava-jai-bindings"], "files": {"lava-Crater.jai": "tools/corpus/upstream-drivers/lava-Crater.jai"}, "why_check": "targets linux, which this host cannot run"},
         {"id": "star-lava-jai-modules-magma-module", "disabled": "unpinned-dependency: expects the author Vulkan binding with prefix-stripped names (Vk.Instance, ...) and a data/shaders directory that the vendored copy lacks; our Vulkan module uses VkInstance.", "path": "lava-Magma.jai", "mode": "check", "args": ["-I", "Breush--lava-jai/modules", "-I", "Breush--lava-jai-bindings", "-os", "linux", "-cpu", "x64"], "copy": [], "link": ["Breush--lava-jai", "Breush--lava-jai-bindings"], "files": {"lava-Magma.jai": "tools/corpus/upstream-drivers/lava-Magma.jai"}},
-        {"id": "star-lava-jai-modules-sill-module", "disabled": "unpinned-dependency: expects the author Vulkan binding with prefix-stripped names (Vk.Instance, ...) and a data/shaders directory that the vendored copy lacks; our Vulkan module uses VkInstance.", "path": "lava-Sill.jai", "mode": "check", "args": ["-I", "Breush--lava-jai/modules", "-I", "Breush--lava-jai-bindings", "-os", "linux", "-cpu", "x64"], "copy": [], "link": ["Breush--lava-jai", "Breush--lava-jai-bindings"], "files": {"lava-Sill.jai": "tools/corpus/upstream-drivers/lava-Sill.jai"}}
+        {"id": "star-lava-jai-modules-sill-module", "disabled": "upstream-broken: modules/Magma/vulkan/engine.jai:40 uses `Vulkan.Instance`, a name the generated Vulkan bindings (VkInstance) do not declare.", "path": "lava-Sill.jai", "mode": "check", "args": ["-I", "Breush--lava-jai/modules", "-I", "Breush--lava-jai-bindings", "-os", "linux", "-cpu", "x64"], "copy": [], "link": ["Breush--lava-jai", "Breush--lava-jai-bindings"], "files": {"lava-Sill.jai": "tools/corpus/upstream-drivers/lava-Sill.jai"}}
       ]
     },
     {
@@ -2367,17 +2367,17 @@
       "selection": "recent-source",
       "file_count": 102,
       "cases": [
-        {"id": "star-gaco-examples-camera-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/camera/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-compressed-texture-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/compressed_texture/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-compute-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/compute/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-get-rect-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/get_rect/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-instancing-main", "disabled": "jaic-gap: a `#code` expression without braces as the last argument (`check_hr(\"...\", #code `return null);` at Gaco/backends/d3d11.jai:1323) does not parse; the D3D11 backend is also Windows-only (checked on Windows).", "path": "yasinkaraaslan--Gaco/examples/instancing/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-jon-cube-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/jon_cube/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-render-thread-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/render_thread/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-screenshot-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/screenshot/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-skybox-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/skybox/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-text-rendering-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/text_rendering/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-triangle-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/triangle/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "why_check": "targets windows, which this host cannot run"}
+        {"id": "star-gaco-examples-camera-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/camera/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-compressed-texture-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/compressed_texture/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-compute-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/compute/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-get-rect-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/get_rect/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-instancing-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/instancing/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-jon-cube-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/jon_cube/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-render-thread-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/render_thread/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-screenshot-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/screenshot/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-skybox-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/skybox/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-text-rendering-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/text_rendering/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-triangle-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/triangle/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -2712,7 +2712,7 @@
       "file_count": 83,
       "cases": [
         {"id": "star-uppies-build", "path": "rubenbala--uppies/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-uppies-src-main", "path": "rubenbala--uppies/src/main.jai", "mode": "check", "args": ["-add", "APP_RELEASE :: false; APP_BUNDLE :: false; APP_VERSION :: \"1.0.2\";"], "review": "pending", "disabled": "jaic-gap: render/emoji_macos.jai:113 passes `false` to the `isExternalRepresentation: Boolean` parameter of CFStringCreateWithBytes, which jaic rejects as a bool-to-u8 mismatch; the theme data is pinned."}
+        {"id": "star-uppies-src-main", "path": "rubenbala--uppies/src/main.jai", "mode": "check", "args": ["-add", "APP_RELEASE :: false; APP_BUNDLE :: false; APP_VERSION :: \"1.0.2\";"], "review": "pending", "disabled": "jaic-gap: render/vulkan/renderer_vulkan.jai:666 assigns `.OPAQUE_BIT_KHR` to a `VkFlags` (u32) field; the bindings need the `Vk*Flags` types to be the matching `Vk*FlagBits` enum_flags (a bindings-generator change). render/emoji_macos.jai:113 also passes `false` for a `Boolean` (u8) parameter."}
       ]
     },
     {
@@ -2806,7 +2806,7 @@
       "selection": "recent-source",
       "file_count": 36,
       "cases": [
-        {"id": "star-6502-simulator-first", "disabled": "jaic-gap: src/6502.jai:5 `general_text: Col = .{240, 240, 220, 255};` with `Col :: struct { r, g, b, a: u8; #place r; data: u32; }` (first.jai:178); jaic counts the overlaid `data` as a fifth positional value and reports not enough values (checked on Windows); the program is Windows-only.", "path": "QuattroMusic--6502-Simulator/first.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-add", "DEBUG :: true;"], "copy": ["QuattroMusic--6502-Simulator"], "setup": [["perl", "-pi", "-e", "s/(\"base must to be a power of two\")\\s*$/$1;\\n/", "src/utils.jai"], ["perl", "-pi", "-e", "s/#place r; data: u32;/#place r; data: u32 = 0;/", "first.jai"], ["bash", "-c", "grep -rlw Swap src first.jai | xargs perl -pi -e 's/\\bSwap\\(/swap(/g'"], ["perl", "-pi", "-e", "s/#if wrap if/#if wrap != 0 if/", "src/engine/rendering.jai"], ["perl", "-pi", "-e", "s/for row: start_row \\.\\. cast\\(s64, end_row\\)/for row: cast(s64, start_row) .. cast(s64, end_row)/; s/for cursor_start_row \\.\\. \\(/for cast(s64, cursor_start_row) .. (/", "src/gui.jai"], ["perl", "-pi", "-e", "s/then 0x8000 else 0xFFFC/then cast(u16) 0x8000 else cast(u16) 0xFFFC/", "src/6502.jai"], ["bash", "-c", "grep -rl clipboard_ src | xargs perl -pi -e 's/\\bclipboard_get_text\\(vp\\.window\\)/os_clipboard_get_text()/g; s/\\bclipboard_set_text\\(vp\\.window, /os_clipboard_set_text(/g'"]]},
+        {"id": "star-6502-simulator-first", "disabled": "jaic-gap: src/engine/widgets.jai:315 writes into the enum names from type info during a `#run`, which jaic reports as a write to read-only memory; decide whether type info names are writable at compile time.", "path": "QuattroMusic--6502-Simulator/first.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-add", "DEBUG :: true;"], "copy": ["QuattroMusic--6502-Simulator"], "setup": [["perl", "-pi", "-e", "s/(\"base must to be a power of two\")\\s*$/$1;\\n/", "src/utils.jai"], ["perl", "-pi", "-e", "s/#place r; data: u32;/#place r; data: u32 = 0;/", "first.jai"], ["bash", "-c", "grep -rlw Swap src first.jai | xargs perl -pi -e 's/\\bSwap\\(/swap(/g'"], ["perl", "-pi", "-e", "s/#if wrap if/#if wrap != 0 if/", "src/engine/rendering.jai"], ["perl", "-pi", "-e", "s/for row: start_row \\.\\. cast\\(s64, end_row\\)/for row: cast(s64, start_row) .. cast(s64, end_row)/; s/for cursor_start_row \\.\\. \\(/for cast(s64, cursor_start_row) .. (/", "src/gui.jai"], ["perl", "-pi", "-e", "s/then 0x8000 else 0xFFFC/then cast(u16) 0x8000 else cast(u16) 0xFFFC/", "src/6502.jai"], ["bash", "-c", "grep -rl clipboard_ src | xargs perl -pi -e 's/\\bclipboard_get_text\\(vp\\.window\\)/os_clipboard_get_text()/g; s/\\bclipboard_set_text\\(vp\\.window, /os_clipboard_set_text(/g'"]]},
         {"id": "star-6502-simulator-build", "disabled": "jaic-gap: src/6502.jai:5 `general_text: Col = .{240, 240, 220, 255};` with `Col :: struct { r, g, b, a: u8; #place r; data: u32; }` (first.jai:178); jaic counts the overlaid `data` as a fifth positional value and reports not enough values (checked on Windows); the program is Windows-only.", "path": "QuattroMusic--6502-Simulator/build.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"]}
       ]
     },
@@ -2959,7 +2959,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "star-x-math-x-math", "path": "666rayen999--x-math/x_math.jai", "mode": "check", "why_check": "library or module file with no entry point to run"}
+        {"id": "star-x-math-x-math", "disabled": "not-standalone: x_math.jai:232 reads `MATH_ACC`, which the file that loads it declares before the `#load` (see the header of x_math.jai).", "path": "666rayen999--x-math/x_math.jai", "mode": "check", "why_check": "library or module file with no entry point to run"}
       ]
     },
     {
@@ -3393,8 +3393,8 @@
       "selection": "recent-source",
       "file_count": 42,
       "cases": [
-        {"id": "star-jai-shooter-first", "path": "kevinw--jai-shooter/first.jai", "mode": "check", "disabled": "upstream-broken: imports `Render`, but the file is `src/render.jai`, which only resolves on a case-insensitive filesystem."},
-        {"id": "star-jai-shooter-src-main", "path": "kevinw--jai-shooter/src/main.jai", "mode": "check", "disabled": "upstream-broken: imports `Render`, but the file is `src/render.jai`, which only resolves on a case-insensitive filesystem."}
+        {"id": "star-jai-shooter-first", "path": "kevinw--jai-shooter/first.jai", "mode": "check", "disabled": "unpinned-dependency: `Render` is not on a module search root; src/render.jai sits beside the importing file."},
+        {"id": "star-jai-shooter-src-main", "path": "kevinw--jai-shooter/src/main.jai", "mode": "check", "disabled": "unpinned-dependency: `Render` is not on a module search root; src/render.jai sits beside the importing file."}
       ]
     },
     {
@@ -3699,7 +3699,7 @@
       "file_count": 64,
       "cases": [
         {"id": "star-jai-sokol-wasm-playground-first", "path": "colinbellino--jai-sokol-wasm-playground/first.jai", "mode": "check", "review": "pending", "disabled": "needs-native-lib: build program runs ./sokol-shdc (not pinned) and emcc, writes dist/; browser WASM demo."},
-        {"id": "star-jai-sokol-wasm-playground-src-main", "path": "colinbellino--jai-sokol-wasm-playground/src/main.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: main.jai:9 `default_context: Context;`; also needs wasm target and sokol libs.."}
+        {"id": "star-jai-sokol-wasm-playground-src-main", "path": "colinbellino--jai-sokol-wasm-playground/src/main.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: main.jai:41 passes `sglue_environment()` to a parameter with `xx`, but sokol/glue imports `../gfx` with other module parameters than main.jai does, so the two `sg_environment` types are different; `xx,force` converts them. Also needs the wasm target and sokol libs."}
       ]
     },
     {
@@ -4088,7 +4088,7 @@
       "selection": "recent-source",
       "file_count": 546,
       "cases": [
-        {"id": "recent-bs-modules-imgui-1-9-backend", "path": "bSalmon842--bs_modules/ImGui_1_9/backend.jai", "mode": "check", "review": "pending", "args": ["-I", ".."], "disabled": "jaic-gap: backend.jai:562:53: error[unknown-identifier]: unknown identifier `Key`"}
+        {"id": "recent-bs-modules-imgui-1-9-backend", "path": "bSalmon842--bs_modules/ImGui_1_9/backend.jai", "mode": "check", "review": "pending", "args": ["-I", ".."], "disabled": "not-standalone: backend.jai:562 uses `Key`, which unix.jai and windows.jai declare; the module's module.jai loads them."}
       ]
     },
     {
@@ -4702,7 +4702,7 @@
       "selection": "recent-source",
       "file_count": 49,
       "cases": [
-        {"id": "recent-jai-gltf-test", "path": "IrvingWash--Jai_GLTF/test.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: test.jai:120:22: error[unknown-identifier]: unknown identifier `native_XXH64`"}
+        {"id": "recent-jai-gltf-test", "path": "IrvingWash--Jai_GLTF/test.jai", "mode": "check", "review": "pending", "disabled": "needs-native-lib: the test calls `native_XXH64`, which needs the `xxhash070` library."}
       ]
     },
     {
@@ -4907,7 +4907,7 @@
       "selection": "recent-source",
       "file_count": 71,
       "cases": [
-        {"id": "recent-gpu-rhi-build", "path": "lalishansh--GPU-RHI/build.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: modules/GPU/slang_reflect.jai:63:9: error[runtime-trap]: error during compile-time execution: required native library `mac/libslang` could not be loaded: dynamic loader could not open the library"}
+        {"id": "recent-gpu-rhi-build", "path": "lalishansh--GPU-RHI/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: modules/GPU/vulkan.jai:132 assigns `.ERROR_BIT_EXT | .WARNING_BIT_EXT` to a `VkFlags` (u32) field; the bindings need the `Vk*Flags` types to be the matching `Vk*FlagBits` enum_flags, which is a bindings-generator change."}
       ]
     },
     {
@@ -4965,7 +4965,7 @@
       "selection": "recent-source",
       "file_count": 240,
       "cases": [
-        {"id": "recent-juice-src-main", "path": "maojiaxing--juice/src/main.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: imports `Juice`, but the file is `packages/juice/module.jai`, which only resolves on a case-insensitive filesystem."},
+        {"id": "recent-juice-src-main", "path": "maojiaxing--juice/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: `Juice` is not on a module search root; the module is packages/juice/module.jai."},
         {"id": "recent-juice-build", "disabled": "upstream-broken: the build program asserts the version of the compiler that runs it, and stops with `Version assertion failed`", "path": "maojiaxing--juice/build.jai", "mode": "check", "review": "pending", "copy": ["maojiaxing--juice"]}
       ]
     },
@@ -5214,7 +5214,7 @@
       "file_count": 44,
       "cases": [
         {"id": "recent-jaivox-build", "path": "RyDawgE--jaivox/build.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: src/main.jai:91:26: error[static-assert]: #assert failed: MacOS is not supported at this time."},
-        {"id": "recent-jaivox-src-main", "path": "RyDawgE--jaivox/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: render/render.jai:98:25: error[unknown-identifier]: unknown identifier `RENDERER`"}
+        {"id": "recent-jaivox-src-main", "path": "RyDawgE--jaivox/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "needs-build-script: render/render.jai:98 uses `RENDERER`, which build.jai adds with add_build_string."}
       ]
     },
     {
@@ -5424,8 +5424,8 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "recent-jai-reflect-module", "path": "Stuart-Mouse--jai-reflect/module.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../Stuart-Mouse--jai-code-format/module.jai:211:11: error[parse-expected-token]: expected expression, found `,`", "args": ["-I", "../_modules"]},
-        {"id": "recent-jai-reflect-examples-example", "path": "Stuart-Mouse--jai-reflect/examples/example.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../../Stuart-Mouse--jai-code-format/module.jai:211:11: error[parse-expected-token]: expected expression, found `,`", "args": ["-I", "../../_modules"]}
+        {"id": "recent-jai-reflect-module", "path": "Stuart-Mouse--jai-reflect/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: type_info.jai:270 calls `assert_base_type(union_type)` without the baked `$type_tag` parameter, which has no default; the repository's own comment says the compiler rejects an optional bake.", "args": ["-I", "../_modules"]},
+        {"id": "recent-jai-reflect-examples-example", "path": "Stuart-Mouse--jai-reflect/examples/example.jai", "mode": "check", "review": "pending", "args": ["-I", "../../_modules"]}
       ]
     },
     {
@@ -5583,7 +5583,7 @@
       "selection": "recent-source",
       "file_count": 199,
       "cases": [
-        {"id": "recent-big-mango-build", "disabled": "upstream-broken: src/world.jai:365 declares `save :: (...)` in a scope that already has `save :: #bake_arguments ...`; a baked procedure is not a procedure literal, so the two are not overloads; build.jai:365 also calls `native_XXH64`, which nothing declares", "path": "TraceMyers--Big-Mango/build.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-big-mango-build", "disabled": "unpinned-dependency: src/game.jai:416 imports `jai-raddebugger`, which is not pinned.", "path": "TraceMyers--Big-Mango/build.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -6270,7 +6270,7 @@
       "selection": "recent-source",
       "file_count": 14,
       "cases": [
-        {"id": "inventory-berdal84-serialijai-module", "path": "inventory-berdal84-serialijai-module.jai", "mode": "check", "copy": [], "link": ["berdal84--serialijai"], "files": {"inventory-berdal84-serialijai-module.jai": "tools/corpus/upstream-drivers/inventory-berdal84-serialijai-module.jai"}, "review": "pending", "disabled": "jaic-gap: berdal84--serialijai/src/common.jai:28:95: error[caller-location-outside-default]: `#caller_location` is only allowed as the default value of a parameter"}
+        {"id": "inventory-berdal84-serialijai-module", "path": "inventory-berdal84-serialijai-module.jai", "mode": "check", "copy": [], "link": ["berdal84--serialijai"], "files": {"inventory-berdal84-serialijai-module.jai": "tools/corpus/upstream-drivers/inventory-berdal84-serialijai-module.jai"}, "review": "pending"}
       ]
     },
     {
@@ -6786,7 +6786,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-gorevojd-my-jai-batcher-module", "path": "inventory-gorevojd-my-jai-batcher-module.jai", "mode": "check", "review": "pending", "args": ["-I", "_modules"], "copy": [], "link": ["gorevojd--my-jai-batcher", "_modules"], "files": {"inventory-gorevojd-my-jai-batcher-module.jai": "tools/corpus/upstream-drivers/inventory-gorevojd-my-jai-batcher-module.jai"}, "disabled": "jaic-gap: gorevojd--my-jai-math/rectangle.jai:14:1: error[already-declared-scope]: `rect_min` is already declared in this scope"}
+        {"id": "inventory-gorevojd-my-jai-batcher-module", "path": "inventory-gorevojd-my-jai-batcher-module.jai", "mode": "check", "review": "pending", "args": ["-I", "_modules"], "copy": [], "link": ["gorevojd--my-jai-batcher", "_modules"], "files": {"inventory-gorevojd-my-jai-batcher-module.jai": "tools/corpus/upstream-drivers/inventory-gorevojd-my-jai-batcher-module.jai"}}
       ]
     },
     {
@@ -6808,7 +6808,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "inventory-gorevojd-my-jai-config-module", "path": "gorevojd--my-jai-config/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: ../gorevojd--my-jai-math/rectangle.jai:14:1: error[already-declared-scope]: `rect_min` is already declared in this scope"}
+        {"id": "inventory-gorevojd-my-jai-config-module", "path": "gorevojd--my-jai-config/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "unpinned-dependency: ../gorevojd--my-jai-core/module.jai:5:7 imports `MyAssets`, which is not pinned."}
       ]
     },
     {
@@ -6819,7 +6819,7 @@
       "selection": "recent-source",
       "file_count": 21,
       "cases": [
-        {"id": "inventory-gorevojd-my-jai-core-module", "path": "gorevojd--my-jai-core/module.jai", "mode": "check", "review": "pending", "args": ["-I", ".", "-I", "../_modules"], "disabled": "jaic-gap: ../gorevojd--my-jai-math/rectangle.jai:14:1: error[already-declared-scope]: `rect_min` is already declared in this scope"}
+        {"id": "inventory-gorevojd-my-jai-core-module", "path": "gorevojd--my-jai-core/module.jai", "mode": "check", "review": "pending", "args": ["-I", ".", "-I", "../_modules"]}
       ]
     },
     {
@@ -6830,7 +6830,7 @@
       "selection": "recent-source",
       "file_count": 2,
       "cases": [
-        {"id": "inventory-gorevojd-my-jai-curve-module", "path": "gorevojd--my-jai-curve/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: ../gorevojd--my-jai-math/rectangle.jai:14:1: error[already-declared-scope]: `rect_min` is already declared in this scope"}
+        {"id": "inventory-gorevojd-my-jai-curve-module", "path": "gorevojd--my-jai-curve/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -8030,7 +8030,7 @@
       "selection": "recent-source",
       "file_count": 37,
       "cases": [
-        {"id": "inventory-michaelsmiller-jai-chem-build", "path": "michaelsmiller--jai-chem/build.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: src/main.jai:74 imports `math`, which the repository does not contain (only test/test_suite/math.jai); it resolves only where the import is matched without case to the standard `Math` module."}
+        {"id": "inventory-michaelsmiller-jai-chem-build", "path": "michaelsmiller--jai-chem/build.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: src/main.jai:54 calls `create`, which nothing in the repository declares; `import \"math\"` now finds the standard `Math` module."}
       ]
     },
     {
@@ -8522,7 +8522,7 @@
       "selection": "recent-source",
       "file_count": 7,
       "cases": [
-        {"id": "inventory-stuart-mouse-jai-convert-module", "path": "Stuart-Mouse--jai-convert/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: ../Stuart-Mouse--jai-code-format/module.jai:211:11: error[parse-expected-token]: expected expression, found `,`"}
+        {"id": "inventory-stuart-mouse-jai-convert-module", "path": "Stuart-Mouse--jai-convert/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "upstream-broken: module.jai:796 calls `abs(...)` inside `int_to_abs_and_sign`, whose named result `abs: u64` hides the procedure."}
       ]
     },
     {
