@@ -74,7 +74,7 @@ namespace_collisions :: () {
     decoded, error := Proto.decode(Collisions.Node, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*decoded);
+    defer Proto.free(*decoded, Proto.Protobuf_Decoded);
     map: Collisions.Map;
     mbytes := Proto.encode(map);
 
@@ -82,7 +82,7 @@ namespace_collisions :: () {
     m, me := Proto.decode(Collisions.Map, mbytes);
 
     require(me.kind == .NONE);
-    defer Proto.free(*m);
+    defer Proto.free(*m, Proto.Protobuf_Decoded);
     expect(Proto.equal(map, m));
     choice: Collisions.Variant;
 
@@ -91,7 +91,7 @@ namespace_collisions :: () {
     decoded_choice, ce := Proto.decode(Collisions.Variant, bytes_reserved);
 
     require(ce.kind == .NONE);
-    defer Proto.free(*decoded_choice);
+    defer Proto.free(*decoded_choice, Proto.Protobuf_Decoded);
     expect(decoded_choice.kind.which == .PAYLOAD && decoded_choice.kind.payload_ == 5);
     choice.kind.which = .TYPE;
     choice.kind.type_ = 1;

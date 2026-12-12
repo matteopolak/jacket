@@ -38,7 +38,6 @@ Json_Any :: struct(T: Type) {
             value, error := decode(T, bytes);
 
             defer T.proto_free(*value);
-            defer json_free_error(*error);
 
             if error.kind != .NONE return json_write_fail(out, .BAD_VALUE, "an Any holds bytes that don't decode as its type");
 
@@ -61,7 +60,6 @@ Json_Any :: struct(T: Type) {
             encoded, error := encode(value);
 
             if error.kind != .NONE {
-                json_free_error(*error);
                 ok = Json.json_fail(*input.r, .INVALID_VALUE, "an Any's message doesn't encode");
             } else result.* = encoded;
         }
@@ -190,14 +188,8 @@ Json_Flags :: enum_flags u8 {
 
 // ---- writing ----
 
-json_free_error :: (error: *Error) {
-    Basic.free(error.path);
-    Basic.free(error.message);
-    error.* = .{};
-}
-
 json_write_fail :: (o: *Json_Out, kind: Error_Kind, message: string) -> bool {
-    if o.error.kind == .NONE o.error = .{ kind = kind, message = copy_string(message) };
+    if o.error.kind == .NONE o.error = .{ kind = kind, message = copy_string(message,, temp) };
     return false;
 }
 
@@ -207,10 +199,8 @@ json_write_path :: (o: *Json_Out, name: string, index: s64 = -1) -> bool {
     if index >= 0 prefix = tprint("%[%]", name, index);
 
     old := o.error.path;
-    if old.count o.error.path = sprint("%.%", prefix, old);
-    else o.error.path = copy_string(prefix);
-
-    Basic.free(old);
+    if old.count o.error.path = tprint("%.%", prefix, old);
+    else o.error.path = copy_string(prefix,, temp);
 
     return false;
 }
@@ -799,8 +789,6 @@ json_get_extension :: (i: *Json_In, v: *$E, extension: Extension(E, $T, $kind)) 
     error := set(v, extension, item);
     if error.kind == .NONE return true;
 
-    json_free_error(*error);
-
     return Json.json_fail(r, .INVALID_VALUE, "the extension's message doesn't encode");
 }
 
@@ -821,8 +809,6 @@ json_get_extension :: (i: *Json_In, v: *$E, extension: Repeated_Extension(E, $T,
 
     error := set(v, extension, values);
     if error.kind == .NONE return true;
-
-    json_free_error(*error);
 
     return Json.json_fail(r, .INVALID_VALUE, "the extension's message doesn't encode");
 }
@@ -1141,7 +1127,6 @@ json_read_float :: (i: *Json_In, out: *$T) -> bool {
     #if T == float32 ok = Json.json_read_float32(*sub, out);
     else ok = Json.json_read_float64(*sub, out);
 
-    if sub.error.message.data Basic.free(sub.error.message);
     if !ok || sub.pos != text.count return Json.json_fail_at(r, .INVALID_VALUE, tprint("`%` isn't a number", text), start);
 
     return true;

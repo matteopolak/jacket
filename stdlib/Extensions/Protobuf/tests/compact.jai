@@ -38,7 +38,7 @@ constant_multibyte_tags :: () {
     decoded, de := Proto.decode(Api.M, bytes);
 
     require(de.kind == .NONE);
-    defer Proto.free(*decoded);
+    defer Proto.free(*decoded, Proto.Protobuf_Decoded);
     expect(decoded.high == 1);
 } @test
 
@@ -60,7 +60,7 @@ packed_fixed_bulk_bounds_and_append :: () {
     m, error := Proto.decode(Fixed.M, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*m);
+    defer Proto.free(*m, Proto.Protobuf_Decoded);
     expect(m.a.count == 3 && m.a[0] == 1 && m.a[1] == 0xffffffff && m.a[2] == 2);
     expect(m.b.count == 1 && m.b[0] == -1);
     expect(m.c.count == 1 && m.c[0] == 1 && m.d.count == 1 && m.d[0] == 1);
@@ -71,7 +71,7 @@ packed_fixed_bulk_bounds_and_append :: () {
     back, be := Proto.decode(Fixed.M, encoded);
 
     require(be.kind == .NONE);
-    defer Proto.free(*back);
+    defer Proto.free(*back, Proto.Protobuf_Decoded);
     expect(Proto.equal(m, back));
 
     for width: 4..8 {
@@ -84,7 +84,6 @@ packed_fixed_bulk_bounds_and_append :: () {
             _, de := Proto.decode(Fixed.M, .{ count + 2, bad.data });
 
             expect(de.kind == .TRUNCATED);
-            Proto.free(*de);
         }
     }
 } @test
@@ -95,7 +94,7 @@ wrong_wire_oneof_does_not_switch :: () {
     m, error := Proto.decode(Choice.M, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*m);
+    defer Proto.free(*m, Proto.Protobuf_Decoded);
     expect(m.x.which == .S && m.x.s == "x" && Proto.unknown_fields(*m).count == 3);
 } @test
 
@@ -105,7 +104,7 @@ implicit_negative_zero_is_present :: () {
     m, error := Proto.decode(Floating.M, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*m);
+    defer Proto.free(*m, Proto.Protobuf_Decoded);
     encoded, ee := Proto.encode(m);
 
     require(ee.kind == .NONE);

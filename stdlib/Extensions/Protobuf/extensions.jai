@@ -72,8 +72,6 @@ get :: (message: *$E, extension: Extension(E, $T, $kind)) -> T, bool {
         }
     }
 
-    Basic.free(r.error.path);
-
     #if kind == .MESSAGE || kind == .GROUP keep_blocks(*value, blocks);
 
     return value, found;
@@ -142,13 +140,19 @@ get :: (message: *$E, extension: Repeated_Extension(E, $T, $kind)) -> [..] T {
         array_add(*values, item);
     }
 
-    Basic.free(r.error.path);
-
     return values;
 }
 
-// Releases the result of `get` on a repeated extension, including message elements.
-free :: (values: *[..] $T) {
+// Releases the result of `get` on a repeated extension, including message elements, and zeroes
+// it.
+//
+// ```
+// values := Proto.get(*message, extension);
+// Proto.free(*values, Proto.Protobuf_Decoded);
+// ```
+free :: (values: *[..] $T, $format: Type) #modify {
+    return format == Protobuf_Decoded;
+} {
     #if type_info(T).type == .STRUCT for *values.* T.proto_free(it);
     array_free(values.*);
     values.* = type_of(values.*).{};

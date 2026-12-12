@@ -12,7 +12,7 @@ borrowed_payloads :: () {
 
     value, error := Proto.decode(Api.M, bytes, .{ borrow = true });
 
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     require(error.kind == .NONE);
     expect(value.text.data == bytes.data + 2 && value.text == "hi");
     expect(value.data.data == bytes.data + 6 && value.data[0] == 255);
@@ -25,7 +25,6 @@ borrowed_payloads :: () {
     broken := u8.[10, 2, 104, 105, 18, 2, 255];
     empty, failure := Proto.decode(Api.M, broken, .{ borrow = true });
 
-    defer Proto.free(*failure);
     expect(failure.kind == .TRUNCATED && empty.text.count == 0);
 } @test
 
@@ -93,7 +92,7 @@ borrowed_messages_share_the_arena :: () {
         expect(value.kids[0].name.data >= bytes.data && value.kids[0].name.data < bytes.data + bytes.count);
         // 200 nested messages and a 100-element array come from a few arena blocks.
         expect(state.allocations <= 4, tprint("% allocations", state.allocations));
-        Proto.free(*value);
+        Proto.free(*value, Proto.Protobuf_Decoded);
     }
 
     expect(state.live == 0, tprint("% live allocations", state.live));
@@ -105,18 +104,17 @@ skip_utf8_accepts_any_bytes :: () {
 
     _, checked := Proto.decode(Api.M, bytes);
 
-    defer Proto.free(*checked);
     expect(checked.kind == .BAD_UTF8);
 
     copied, error := Proto.decode(Api.M, bytes, .{ skip_utf8 = true });
 
-    defer Proto.free(*copied);
+    defer Proto.free(*copied, Proto.Protobuf_Decoded);
     require(error.kind == .NONE);
     expect(copied.text.count == 2 && copied.text[0] == 0xc0 && copied.text.data != bytes.data + 2);
 
     borrowed, borrow_error := Proto.decode(Api.M, bytes, .{ borrow = true, skip_utf8 = true });
 
-    defer Proto.free(*borrowed);
+    defer Proto.free(*borrowed, Proto.Protobuf_Decoded);
     require(borrow_error.kind == .NONE);
     expect(borrowed.text.data == bytes.data + 2);
 } @test

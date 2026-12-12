@@ -69,15 +69,13 @@ Closed :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto2'; enum E {
 round_trip :: ($T: Type, text: string, want: string, options := Proto.Json_Options.{}, loc := #caller_location) {
     value, error := Proto.from_json(T, text, options);
 
-    defer Proto.free(*value);
-    defer Proto.free(*error);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
 
     if !expect(error.kind == .NONE, tprint("% at %: %", error.kind, error.path, error.message), loc = loc) return;
 
     out, oe := Proto.to_json(value, options);
 
     defer free(out);
-    defer Proto.free(*oe);
     expect(oe.kind == .NONE, loc = loc);
     expect_equal(out, want, loc = loc);
 }
@@ -86,8 +84,7 @@ round_trip :: ($T: Type, text: string, want: string, options := Proto.Json_Optio
 rejects :: ($T: Type, text: string, kind: Proto.Error_Kind, path := "", options := Proto.Json_Options.{}, loc := #caller_location) {
     value, error := Proto.from_json(T, text, options);
 
-    defer Proto.free(*value);
-    defer Proto.free(*error);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
 
     expect(error.kind == kind, tprint("got % (%) for %", error.kind, error.message, text), loc = loc);
     if path.count expect_equal(error.path, path, loc = loc);
@@ -114,14 +111,14 @@ json_scalars :: () {
     long.data = NewArray(1001, u8);
     for *long.data it.* = cast,trunc(u8) (it_index * 7);
 
-    defer Proto.free(*long);
+    defer Proto.free(*long, Proto.Protobuf_Decoded);
     long_text := Proto.to_json(long);
 
     defer free(long_text);
     expect(long_text.count == 1347);
     long_back, long_error := Proto.from_json(Api.demo.All, long_text);
 
-    defer Proto.free(*long_back);
+    defer Proto.free(*long_back, Proto.Protobuf_Decoded);
     expect(long_error.kind == .NONE && Proto.equal(long, long_back));
 
     rejects(Api.demo.All, "{\"i32\": 2147483648}", .BAD_VALUE, "i32");
@@ -224,7 +221,7 @@ json_pretty_and_merge :: () {
     value.i32 = 1;
     array_add(*value.nums, 2, 3);
 
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     text := Proto.to_json(value, .{ pretty = true });
 
     defer free(text);
@@ -236,7 +233,6 @@ json_pretty_and_merge :: () {
     expect(value.i32 == 1 && value.u32_ == 5 && value.nums.count == 3);
 
     error = Proto.merge_json(*value, "{\"i32\": 9, \"u32\": true}");
-    defer Proto.free(*error);
 
     expect(error.kind == .BAD_JSON && error.path == "u32");
     expect(value.i32 == 9);
@@ -270,20 +266,18 @@ json_well_known :: () {
     value.time = New(type_of(value.time.*));
     value.time.seconds = 253402300800;
 
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     text, error := Proto.to_json(value);
 
-    defer Proto.free(*error);
     expect(error.kind == .BAD_VALUE && error.path == "time" && text == "", error.message);
 
     mask: Api.demo.Known;
     mask.mask = New(type_of(mask.mask.*));
     array_add(*mask.mask.paths, copy_string("Upper"));
 
-    defer Proto.free(*mask);
+    defer Proto.free(*mask, Proto.Protobuf_Decoded);
     _, me := Proto.to_json(mask);
 
-    defer Proto.free(*me);
     expect(me.kind == .BAD_VALUE);
 } @test
 
@@ -299,10 +293,9 @@ json_struct_values :: () {
     value: Api.demo.Known;
     value.value = New(type_of(value.value.*));
 
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     _, error := Proto.to_json(value);
 
-    defer Proto.free(*error);
     expect(error.kind == .BAD_VALUE && error.path == "value");
 } @test
 
@@ -330,13 +323,11 @@ json_any :: () {
     value.any.value = NewArray(1, u8);
     value.any.value[0] = 0xff;
 
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     _, unknown := Proto.to_json(value);
 
-    defer Proto.free(*unknown);
     expect(unknown.kind == .UNKNOWN_TYPE);
     _, bad := Proto.to_json(value, options);
 
-    defer Proto.free(*bad);
     expect(bad.kind == .BAD_VALUE && bad.path == "any");
 } @test

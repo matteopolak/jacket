@@ -56,7 +56,7 @@ echo :: (call: *$T, mode: int) -> G.Status {
             if kind != .MESSAGE return .{ code = .INTERNAL };
             for value.data array_add(*all, it);
 
-            P.free(*value);
+            P.free(*value, P.Protobuf_Decoded);
         }
 
         return T.send(call, Api.fixture.Payload.{ data = all });
@@ -67,7 +67,7 @@ echo :: (call: *$T, mode: int) -> G.Status {
         if kind == .END break;
         if kind != .MESSAGE return .{ code = .INTERNAL };
 
-        defer P.free(*value);
+        defer P.free(*value, P.Protobuf_Decoded);
         request_text := string.{ value.data.count, value.data.data };
         if mode == 0 && request_text == "hello" check_request_metadata(T.metadata(call));
         if mode == 0 && request_text == "error" return unary_status(true);

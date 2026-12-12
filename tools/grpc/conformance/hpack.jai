@@ -52,7 +52,7 @@ story :: (path: string) {
     doc, error := J.from_json(J.Json_Value, text);
 
     assert(error.kind == .NONE);
-    defer J.free_json(*doc);
+    defer J.free(*doc, J.Json_Decoded);
     cases := J.json_get(*doc, "cases");
 
     assert(cases && cases.kind == .ARRAY);
@@ -140,6 +140,6 @@ main :: () {
     paths, error := J.from_json([] string, text);
 
     assert(error.kind == .NONE);
-    defer J.free_json(*paths);
+    defer J.free(*paths, J.Json_Decoded);
     for paths story(it);
 }

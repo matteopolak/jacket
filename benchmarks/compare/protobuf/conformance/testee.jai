@@ -48,8 +48,7 @@ transcode :: ($T: Type, request: C.ConformanceRequest, registry: [] Proto.Json_T
     if request.payload.which == .PROTOBUF_PAYLOAD value, error = Proto.decode(T, request.payload.protobuf_payload);
     else value, error = Proto.from_json(T, request.payload.json_payload, options);
 
-    defer Proto.free(*value);
-    defer Proto.free(*error);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
 
     if error.kind != .NONE {
         response.result.which = .PARSE_ERROR;
@@ -59,8 +58,6 @@ transcode :: ($T: Type, request: C.ConformanceRequest, registry: [] Proto.Json_T
 
     if request.requested_output_format == .JSON {
         text, je := Proto.to_json(value, options);
-
-        defer Proto.free(*je);
 
         if je.kind != .NONE {
             response.result.which = .SERIALIZE_ERROR;
@@ -74,8 +71,6 @@ transcode :: ($T: Type, request: C.ConformanceRequest, registry: [] Proto.Json_T
     }
 
     encoded, ee := Proto.encode(value);
-
-    defer Proto.free(*ee);
 
     if ee.kind != .NONE {
         response.result.which = .SERIALIZE_ERROR;
@@ -133,8 +128,7 @@ main :: () {
 
         request, error := Proto.decode(C.ConformanceRequest, bytes);
 
-        defer Proto.free(*request);
-        defer Proto.free(*error);
+        defer Proto.free(*request, Proto.Protobuf_Decoded);
         response: C.ConformanceResponse;
 
         if error.kind != .NONE {
@@ -142,11 +136,10 @@ main :: () {
             response.result.runtime_error = copy_string("invalid ConformanceRequest");
         } else response = respond(request);
 
-        defer Proto.free(*response);
+        defer Proto.free(*response, Proto.Protobuf_Decoded);
         encoded, ee := Proto.encode(response);
 
         defer free(encoded.data);
-        defer Proto.free(*ee);
         if ee.kind != .NONE break;
         for *header it.* = cast(u8) ((cast(u64) encoded.count >> cast(u64) (8 * it_index)) & 255);
         if !write_exact(header) || !write_exact(encoded) break;

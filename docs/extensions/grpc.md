@@ -17,7 +17,7 @@ defer Grpc.close(*call);
 sent := Grpc.send(*call, request);
 half := Grpc.close_send(*call);
 response, kind := Grpc.receive(*call, Api.Response);
-defer Proto.free(*response);
+defer Proto.free(*response, Proto.Protobuf_Decoded);
 status := Grpc.finish(*call);
 defer Grpc.free_status(*status);
 ```
@@ -86,7 +86,7 @@ Each service exposes method descriptors, `<Method>_Client`, `<Method>_Server`, `
 echo :: (call: *Api.example.Echo.Unary_Server, state: *void) -> Grpc.Status {
     request, kind := Api.example.Echo.Unary_Server.receive(call);
     if kind != .MESSAGE return .{ code = .INVALID_ARGUMENT };
-    defer Proto.free(*request);
+    defer Proto.free(*request, Proto.Protobuf_Decoded);
     return Api.example.Echo.Unary_Server.send(call, request);
 }
 handlers := Api.example.Echo.Handlers.{ state = *state, Unary = echo };

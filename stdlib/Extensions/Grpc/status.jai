@@ -310,7 +310,5 @@ valid_status_details :: (bytes: string, code: Status_Code) -> bool {
 
     valid := reader.error.kind == .NONE && (!found || cast,trunc(u32) value == cast(u32) code);
 
-    Proto.free(*reader.error);
-
     return valid;
 }

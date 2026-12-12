@@ -77,7 +77,7 @@ scalar_fixtures :: () {
     value, error := from_hex(M, "08ffffffffffffffffff01100218032004280130023d040302014108070605040302014dfeffffff51feffffffffffffff5d0000c03f6100000000000002406801720268697a02ff00800102");
 
     require(error.kind == .NONE);
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     expect_equal(value.i32, -1);
     expect_equal(value.i64, 2);
     expect_equal(value.u32_, 3);
@@ -100,7 +100,7 @@ scalar_fixtures :: () {
     again, e := Proto.decode(M, encoded);
 
     require(e.kind == .NONE);
-    defer Proto.free(*again);
+    defer Proto.free(*again, Proto.Protobuf_Decoded);
     expect(Proto.equal(value, again));
     expect_equal(Proto.size(value), encoded.count);
     negative := Proto.encode(M.{ i32 = -1 });
@@ -113,12 +113,12 @@ scalar_fixtures :: () {
     short, se := from_hex(M, "08ffffffff0f");
 
     require(se.kind == .NONE);
-    defer Proto.free(*short);
+    defer Proto.free(*short, Proto.Protobuf_Decoded);
     expect_equal(short.i32, -1);
     wide, we := from_hex(M, "2880808080109a01058080808010");
 
     require(we.kind == .NONE);
-    defer Proto.free(*wide);
+    defer Proto.free(*wide, Proto.Protobuf_Decoded);
     expect(wide.s32_ == 0 && wide.packed.count == 1 && wide.packed[0] == 0);
 } @test
 
@@ -126,7 +126,7 @@ presence_unknown_groups :: () {
     value, error := from_hex(M, "8801009201001007a80607");
 
     require(error.kind == .NONE);
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     expect(value.present.has && value.present.value == 0);
     expect(value.child != null);
     expect_equal(value.i64, 7);
@@ -137,18 +137,18 @@ presence_unknown_groups :: () {
     again, e := Proto.decode(M, bytes);
 
     require(e.kind == .NONE);
-    defer Proto.free(*again);
+    defer Proto.free(*again, Proto.Protobuf_Decoded);
     expect(Proto.equal(value, again));
     group, ge := from_hex(M, "0b08010c");
 
     require(ge.kind == .NONE);
-    defer Proto.free(*group);
+    defer Proto.free(*group, Proto.Protobuf_Decoded);
     expect_equal(group.i32, 0);
     expect_equal(Proto.unknown_fields(*group).count, 4);
     discarded, de := from_hex(M, "a80607", .{ discard_unknown = true });
 
     require(de.kind == .NONE);
-    defer Proto.free(*discarded);
+    defer Proto.free(*discarded, Proto.Protobuf_Decoded);
     expect_equal(Proto.unknown_fields(*discarded).count, 0);
 } @test
 
@@ -156,7 +156,7 @@ repeated_and_merge :: () {
     value, error := from_hex(M, "9a01020102980103a00101a201020101aa010161aa010162b20102080192010208019201022002");
 
     require(error.kind == .NONE);
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     expect_equal(value.packed.count, 3);
     expect(value.packed[0] == -1 && value.packed[1] == 1 && value.packed[2] == -2);
     expect_equal(value.unpacked.count, 3);
@@ -171,15 +171,15 @@ repeated_and_merge :: () {
     require(e.kind == .NONE);
     expect_equal(value.i32, 2);
     expect_equal(value.packed.count, 4);
-    Proto.free(*value);
-    Proto.free(*value);
+    Proto.free(*value, Proto.Protobuf_Decoded);
+    Proto.free(*value, Proto.Protobuf_Decoded);
 } @test
 
 oneof_ownership :: () {
     value, error := from_hex(M, "ca0103616461d20103353535da01020801da01022002");
 
     require(error.kind == .NONE);
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     expect(value.via.which == .POST && value.via.post.x == 1 && value.via.post.y == 2);
     bytes := hex("e00100");
 
@@ -200,20 +200,20 @@ maps_all_modes :: () {
     value, error := from_hex(M, text);
 
     require(error.kind == .NONE);
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     expect(value.records.count == 1 && get(*value.records, "a").y == 2);
     expect_equal(cast(s32) get(*value.statuses, 1), 2);
     expect_equal(cast(s32) get(*value.statuses, 0), 0);
     flat, fe := from_hex(Flat.sample.api.All, text);
 
     require(fe.kind == .NONE);
-    defer Proto.free(*flat);
+    defer Proto.free(*flat, Proto.Protobuf_Decoded);
     expect(flat.records.count == 2 && flat.records[0].value.x == 1 && flat.records[1].value.y == 2);
     expect_equal(flat.statuses.count, 3);
     table, te := from_hex(Tables.sample.api.All, text);
 
     require(te.kind == .NONE);
-    defer Proto.free(*table);
+    defer Proto.free(*table, Proto.Protobuf_Decoded);
     found, child := table_find(*table.records, "a");
 
     expect(found && child.y == 2);
@@ -223,7 +223,7 @@ maps_all_modes :: () {
     again, ae := Proto.decode(M, encoded);
 
     require(ae.kind == .NONE);
-    defer Proto.free(*again);
+    defer Proto.free(*again, Proto.Protobuf_Decoded);
     expect(Proto.equal(value, again));
     fbytes := Proto.encode(flat);
 
@@ -231,7 +231,7 @@ maps_all_modes :: () {
     f2, f2e := Proto.decode(Flat.sample.api.All, fbytes);
 
     require(f2e.kind == .NONE);
-    defer Proto.free(*f2);
+    defer Proto.free(*f2, Proto.Protobuf_Decoded);
     expect(Proto.equal(flat, f2));
     tbytes := Proto.encode(table);
 
@@ -239,7 +239,7 @@ maps_all_modes :: () {
     t2, t2e := Proto.decode(Tables.sample.api.All, tbytes);
 
     require(t2e.kind == .NONE);
-    defer Proto.free(*t2);
+    defer Proto.free(*t2, Proto.Protobuf_Decoded);
     expect(Proto.equal(table, t2));
     expect_equal(Flat.sample.api.All.Status.ACTIVE, cast(Flat.sample.api.All.Status) 1);
 } @test
@@ -250,24 +250,21 @@ wire_errors :: () {
 
     for inputs {
         value, error := from_hex(M, it);
-        defer Proto.free(*error);
         expect_equal(error.kind, kinds[it_index]);
         expect(value.child == null && value.records.count == 0 && value.text.count == 0);
     }
 
     _, large := from_hex(M, "720500", .{ max_size = 3 });
 
-    defer Proto.free(*large);
     expect(large.kind == .TOO_LARGE);
     _, depth := from_hex(M, "9201021a00", .{ max_depth = 1 });
 
-    defer Proto.free(*depth);
     expect(depth.kind == .TOO_DEEP);
     expect_equal(depth.path, "child.next");
     bad, e := from_hex(M, "7a01ff");
 
     require(e.kind == .NONE);
-    defer Proto.free(*bad);
+    defer Proto.free(*bad, Proto.Protobuf_Decoded);
     expect_equal(bad.data[0], 255);
 } @test
 
@@ -279,7 +276,6 @@ truncation_and_random_bytes :: () {
 
     for cut: 1..bytes.count - 1 {
         value, error := Proto.decode(M, .{ cut, bytes.data });
-        defer Proto.free(*error);
         expect(error.kind == .TRUNCATED);
         expect(value.child == null);
     }
@@ -296,8 +292,7 @@ truncation_and_random_bytes :: () {
 
         value, error := Proto.decode(M, .{ n, data.data });
 
-        Proto.free(*value);
-        Proto.free(*error);
+        Proto.free(*value, Proto.Protobuf_Decoded);
     }
 } @test
 
@@ -326,8 +321,8 @@ round_trip_properties :: () {
 
         require(error.kind == .NONE);
         expect(Proto.equal(original, value));
-        Proto.free(*original);
-        Proto.free(*value);
+        Proto.free(*original, Proto.Protobuf_Decoded);
+        Proto.free(*value, Proto.Protobuf_Decoded);
     }
 } @test
 
@@ -339,7 +334,7 @@ append_and_optional_payloads :: () {
     value, error := Proto.decode(Small.M, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     expect(value.name.has && value.name.value.count == 0);
     expect(value.data.has && value.data.value.count == 2 && value.data.value[0] == 255);
     expect(value.flag.has && !value.flag.value);
@@ -351,18 +346,17 @@ append_and_optional_payloads :: () {
     Proto.encode_into(*out, value);
     expect_equal(out[0], 123);
     expect_equal(out.count - 1, Proto.size(value));
-    builder: String_Builder;
+    encoded, encode_error := Proto.encode(value);
 
-    defer free_buffers(*builder);
-    Proto.encode_into(*builder, value);
-    text := builder_to_string(*builder);
+    require(encode_error.kind == .NONE);
+    defer free(encoded.data);
+    text := string.{ encoded.count, encoded.data };
 
-    defer free(text);
     expect(Proto.bytes_equal(.{ text.count, text.data }, .{ out.count - 1, out.data + 1 }));
     again, ae := Proto.decode(Small.M, .{ text.count, text.data });
 
     require(ae.kind == .NONE);
-    defer Proto.free(*again);
+    defer Proto.free(*again, Proto.Protobuf_Decoded);
     expect(Proto.equal(value, again));
 } @test
 
@@ -376,18 +370,17 @@ default_depth_limit :: () {
         next = next.next;
     }
 
-    defer Proto.free(*root);
+    defer Proto.free(*root, Proto.Protobuf_Decoded);
     bytes := Proto.encode(root);
 
     defer free(bytes.data);
     value, error := Proto.decode(Chain.Node, bytes);
 
-    defer Proto.free(*error);
     expect(error.kind == .TOO_DEEP && value.next == null);
     success, se := Proto.decode(Chain.Node, bytes, .{ max_depth = 101 });
 
     require(se.kind == .NONE);
-    defer Proto.free(*success);
+    defer Proto.free(*success, Proto.Protobuf_Decoded);
     expect(Proto.equal(root, success));
 } @test
 
@@ -401,7 +394,7 @@ utf8_boundaries :: () {
         decoded, error := Proto.decode(M, bytes);
 
         require(error.kind == .NONE);
-        defer Proto.free(*decoded);
+        defer Proto.free(*decoded, Proto.Protobuf_Decoded);
         expect_equal(decoded.text, it);
     }
 
@@ -434,7 +427,6 @@ utf8_boundaries :: () {
     invalid := string.["7202c080", "7203eda080", "7204f4908080", "7201c2", "720180", "7204f5808080"];
     for invalid {
         _, error := from_hex(M, it);
-        defer Proto.free(*error);
         expect(error.kind == .BAD_UTF8);
     }
 } @test
@@ -446,8 +438,7 @@ mutation_ownership :: () {
 
     for cut: 0..bytes.count {
         value, error := Proto.decode(M, .{ cut, bytes.data });
-        Proto.free(*value);
-        Proto.free(*error);
+        Proto.free(*value, Proto.Protobuf_Decoded);
     }
 
     replacements := u8.[0, 128, 255];
@@ -458,8 +449,7 @@ mutation_ownership :: () {
         for replacement: replacements {
             slot.* = replacement;
             value, error := Proto.decode(M, bytes);
-            Proto.free(*value);
-            Proto.free(*error);
+            Proto.free(*value, Proto.Protobuf_Decoded);
         }
 
         slot.* = original;
@@ -481,11 +471,11 @@ other_schema_properties :: () {
         y, error := Proto.decode(Scalars.Numbers, bytes);
 
         require(error.kind == .NONE);
-        defer Proto.free(*y);
+        defer Proto.free(*y, Proto.Protobuf_Decoded);
         expect(Proto.equal(x, y));
         list: Lists.Values;
 
-        defer Proto.free(*list);
+        defer Proto.free(*list, Proto.Protobuf_Decoded);
 
         for i: 0..Fuzz.below(*rng, 10) - 1 {
             array_add(*list.values, cast,trunc(s64) Fuzz.next(*rng));
@@ -498,7 +488,7 @@ other_schema_properties :: () {
         decoded, e := Proto.decode(Lists.Values, encoded);
 
         require(e.kind == .NONE);
-        defer Proto.free(*decoded);
+        defer Proto.free(*decoded, Proto.Protobuf_Decoded);
         expect(Proto.equal(list, decoded));
     }
 } @test
@@ -514,8 +504,8 @@ payload_decode_ownership :: () {
     expect_equal(value.children[0].label, "kid");
     expect_equal(value.data.count, 2);
     expect_equal(Proto.unknown_fields(*value).count, 0); // Field 31 is a known field.
-    Proto.free(*value);
-    Proto.free(*value);
+    Proto.free(*value, Proto.Protobuf_Decoded);
+    Proto.free(*value, Proto.Protobuf_Decoded);
 } @test
 
 payload_merge_keeps_backing :: () {
@@ -532,7 +522,7 @@ payload_merge_keeps_backing :: () {
     expect_equal(value.text, "bar");
     expect_equal(old, "foo"); // Replaced block slices remain valid until owner free.
     expect_equal(value.labels[0], "x");
-    Proto.free(*value);
+    Proto.free(*value, Proto.Protobuf_Decoded);
 } @test
 
 payload_redecode_existing :: () {
@@ -550,7 +540,7 @@ payload_redecode_existing :: () {
 
     expect_equal(value.labels.count, 9);
     expect_equal(value.text, "z");
-    Proto.free(*value);
+    Proto.free(*value, Proto.Protobuf_Decoded);
 } @test
 
 payload_hand_replacements :: () {
@@ -559,7 +549,7 @@ payload_hand_replacements :: () {
     require(error.kind == .NONE);
     value.text = copy_string("assigned");
     value.data = NewArray(3, u8);
-    Proto.free(*value);
+    Proto.free(*value, Proto.Protobuf_Decoded);
 } @test
 
 payload_setters_copy_other_decode :: () {
@@ -571,12 +561,12 @@ payload_setters_copy_other_decode :: () {
     require(oe.kind == .NONE);
     Proto.set_string(*value, *value.text, other.text);
     Proto.set_bytes(*value, *value.data, other.data);
-    Proto.free(*other);
+    Proto.free(*other, Proto.Protobuf_Decoded);
     expect_equal(value.text, "def");
     expect_equal(value.data[0], 3);
     Proto.set_string(*value, *value.text, value.text);
     Proto.set_bytes(*value, *value.data, value.data);
-    Proto.free(*value);
+    Proto.free(*value, Proto.Protobuf_Decoded);
 } @test
 
 payload_hand_built_free :: () {
@@ -589,8 +579,8 @@ payload_hand_built_free :: () {
     array_add(*value.children, .{ label = copy_string("child") });
     array_add(Proto.unknown_bytes(*value), 8);
     array_add(Proto.unknown_bytes(*value), 1);
-    Proto.free(*value);
-    Proto.free(*value);
+    Proto.free(*value, Proto.Protobuf_Decoded);
+    Proto.free(*value, Proto.Protobuf_Decoded);
 } @test
 
 payload_independent_child_merge :: () {
@@ -608,7 +598,7 @@ payload_independent_child_merge :: () {
 
     require(merged.kind == .NONE);
     expect_equal(value.child.label, "new");
-    Proto.free(*value);
+    Proto.free(*value, Proto.Protobuf_Decoded);
 } @test
 
 payload_unknown_storage :: () {
@@ -634,8 +624,8 @@ payload_unknown_storage :: () {
 
     require(ae.kind == .NONE);
     expect(Proto.equal(value, again));
-    Proto.free(*value);
-    Proto.free(*again);
+    Proto.free(*value, Proto.Protobuf_Decoded);
+    Proto.free(*again, Proto.Protobuf_Decoded);
 } @test
 
 // Interleaved repeated fields force in-place growth, block resizing and scrap reuse.
@@ -667,8 +657,8 @@ arena_growth_roundtrip :: () {
         require(merged.kind == .NONE);
         expect_equal(value.labels.count, 6000);
         expect_equal(value.labels[5999], "label");
-        Proto.free(*value);
+        Proto.free(*value, Proto.Protobuf_Decoded);
     }
 
-    Proto.free(*source);
+    Proto.free(*source, Proto.Protobuf_Decoded);
 } @test

@@ -112,7 +112,7 @@ nested_unknown_fields_survive_encode_and_merge :: () {
     value, error := Proto.decode(Plain.plain.Holder, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
 
     expect(Proto.bytes_equal(Proto.unknown_fields(value.inner), u8.[0xa0, 0x06, 0x05]));
     expect(Proto.bytes_equal(Proto.unknown_fields(*value.items[0]), u8.[0xaa, 0x06, 0x02, 0x61, 0x62]));
@@ -127,7 +127,7 @@ nested_unknown_fields_survive_encode_and_merge :: () {
     again, again_error := Proto.decode(Plain.plain.Holder, encoded);
 
     require(again_error.kind == .NONE);
-    defer Proto.free(*again);
+    defer Proto.free(*again, Proto.Protobuf_Decoded);
     expect(Proto.equal(value, again));
 
     // Merging the same input appends the unknown bytes of the message it merges into.
@@ -182,8 +182,8 @@ extensions_on_decoded_and_hand_built_messages :: () {
         expect_equal(Proto.get(*value, Api.extra.count), 1);
         expect_equal(value.kids.count, 4);
 
-        Proto.free(*value);
-        Proto.free(*value);
+        Proto.free(*value, Proto.Protobuf_Decoded);
+        Proto.free(*value, Proto.Protobuf_Decoded);
     }
 
     expect_equal(state.live.count, 0);
@@ -205,7 +205,7 @@ extensions_on_decoded_and_hand_built_messages :: () {
         expect_equal(Proto.get(*built, Api.extra.label), "hand");
         expect_equal(Proto.get(built.child, Api.extra.count), 9);
 
-        Proto.free(*built);
+        Proto.free(*built, Proto.Protobuf_Decoded);
     }
 
     expect_equal(state.live.count, 0);
@@ -228,7 +228,7 @@ borrowed_messages_keep_unknown_fields :: () {
         expect_equal(Proto.get(value.child, Api.extra.count), 9);
         expect(Proto.unknown_fields(value.child).count == 3);
         expect(Proto.set(value.child, Api.extra.label, "x").kind == .NONE);
-        Proto.free(*value);
+        Proto.free(*value, Proto.Protobuf_Decoded);
     }
 
     expect_equal(state.live.count, 0);
@@ -243,7 +243,7 @@ json_round_trip_with_unknown_fields :: () {
     value, error := Proto.decode(Base, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
 
     text, json_error := Proto.to_json(value);
 
@@ -253,7 +253,7 @@ json_round_trip_with_unknown_fields :: () {
     back, back_error := Proto.from_json(Base, text);
 
     require(back_error.kind == .NONE);
-    defer Proto.free(*back);
+    defer Proto.free(*back, Proto.Protobuf_Decoded);
     expect_equal(back.id.value, 1);
     expect_equal(Proto.get(*back, Api.extra.count), 7);
     expect_equal(Proto.get(back.child, Api.extra.count), 9);

@@ -33,7 +33,7 @@ empty :: (call: *$T) -> G.Status {
     request, kind := read_message(call, Api.grpc.testing.Empty);
     if kind != .MESSAGE return .{ code = .INTERNAL };
 
-    defer P.free(*request);
+    defer P.free(*request, P.Protobuf_Decoded);
 
     return write_message(call, Api.grpc.testing.Empty.{});
 }
@@ -45,7 +45,7 @@ unary :: (call: *$T) -> G.Status {
     request, kind := read_message(call, Api.grpc.testing.SimpleRequest);
     if kind != .MESSAGE return .{ code = .INTERNAL };
 
-    defer P.free(*request);
+    defer P.free(*request, P.Protobuf_Decoded);
     if request.expect_compressed && request.expect_compressed.value != compressed_request(call) return .{ code = .INVALID_ARGUMENT };
     if request.response_status return result(call, request.response_status);
     if request.response_size < 0 || request.response_size > 4 * 1024 * 1024 return .{ code = .INVALID_ARGUMENT };
@@ -73,7 +73,7 @@ input_stream :: (call: *$T) -> G.Status {
         if kind == .END break;
         if kind != .MESSAGE return .{ code = .INTERNAL };
 
-        defer P.free(*request);
+        defer P.free(*request, P.Protobuf_Decoded);
         if request.expect_compressed && request.expect_compressed.value != compressed_request(call) return .{ code = .INVALID_ARGUMENT };
         if request.payload total += cast(s32) request.payload.body.count;
     }
@@ -90,7 +90,7 @@ output_stream :: (call: *$T, bidi: bool) -> G.Status {
         if kind == .END return result(call);
         if kind != .MESSAGE return .{ code = .INTERNAL };
 
-        defer P.free(*request);
+        defer P.free(*request, P.Protobuf_Decoded);
         if request.response_status return result(call, request.response_status);
 
         for request.response_parameters {

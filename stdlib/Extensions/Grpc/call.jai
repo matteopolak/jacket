@@ -239,7 +239,6 @@ send :: (call: *Call, message: $T, options := Send_Options.{}) -> Status {
 
     bytes, failure := Proto.encode(message);
     if failure.kind != .NONE {
-        Proto.free(*failure);
         return rpc_fail(state, .INTERNAL, .PROTOCOL);
     }
 
@@ -429,7 +428,7 @@ receive_bytes :: (call: *Call) -> message: [] u8, kind: Receive_Kind {
 //     reply, kind := receive(*call, Api.echo.Say);
 //     if kind == .MESSAGE {
 //         print("%\n", reply.text);
-//         P.free(*reply);
+//         P.free(*reply, P.Protobuf_Decoded);
 //     }
 // }
 // ```
@@ -440,7 +439,6 @@ receive :: (call: *Call, $T: Type) -> value: T, kind: Receive_Kind {
     defer if bytes.data free(bytes.data);
     value, error := Proto.decode(T, bytes);
     if error.kind != .NONE {
-        Proto.free(*error);
         state := cast(*Call_State) call.state;
         discard := rpc_fail(state, .INTERNAL, .PROTOCOL);
 

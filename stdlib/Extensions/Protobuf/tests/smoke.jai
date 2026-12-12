@@ -12,6 +12,6 @@ main :: () {
 
     assert(error.kind == .NONE);
     assert(Proto.equal(p, q));
-    Proto.free(*q);
-    Proto.free(*q);
+    Proto.free(*q, Proto.Protobuf_Decoded);
+    Proto.free(*q, Proto.Protobuf_Decoded);
 }

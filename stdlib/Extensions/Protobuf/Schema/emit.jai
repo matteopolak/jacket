@@ -838,7 +838,7 @@ proto_emit_service :: (_s: *proto_Schema, b: *String_Builder, service: *proto_Se
             proto_emit(b, "status = %_Client.send(*client, request); proto_g.free_status(*status);\n", name);
             proto_emit(b, "status = %_Client.close_send(*client); proto_g.free_status(*status);\n", name);
             proto_emit(b, "response, kind := %_Client.receive(*client); final := %_Client.finish(*client);\n", name, name);
-            append(b, "if final.code != .OK || kind != .MESSAGE { proto_r.free(*response); return .{}, final; } return response, final; }\n");
+            append(b, "if final.code != .OK || kind != .MESSAGE { proto_r.free(*response, proto_r.Protobuf_Decoded); return .{}, final; } return response, final; }\n");
         }
     }
 

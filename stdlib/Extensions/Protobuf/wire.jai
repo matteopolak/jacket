@@ -63,10 +63,8 @@ field_error :: (r: *Reader, name: string, index: s64 = -1) -> bool {
     if index >= 0 prefix = tprint("%[%]", name, index);
 
     old := r.error.path;
-    if old.count r.error.path = sprint("%.%", prefix, old);
-    else r.error.path = copy_string(prefix);
-
-    Basic.free(old);
+    if old.count r.error.path = tprint("%.%", prefix, old);
+    else r.error.path = copy_string(prefix,, temp);
 
     return false;
 }

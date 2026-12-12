@@ -64,12 +64,11 @@ main :: () {
     p := Inline.Ping.{ id = 7, note = "hi" };
     bytes := Proto.encode(p);                          // [] u8 from context.allocator
     q, error := Proto.decode(Inline.Ping, bytes);      // error.kind == .NONE on success
-    Proto.free(*q);
-    Proto.free(*error);
+    Proto.free(*q, Proto.Protobuf_Decoded);
 }
 ```
 
-Import the runtime with a name (`Proto ::`). A plain `#import` puts `encode`, `free` and `Error` in your scope.
+Import the runtime with a name (`Proto ::`). A plain `#import` puts `encode`, `free` and `Error` in your scope. `free(*message)` for a generated struct would reach `Basic`'s `free(*void)`, so the decoder's marker is the second argument: `Proto.free(*message, Proto.Protobuf_Decoded)`.
 
 ## Schemas
 
@@ -152,11 +151,12 @@ proto2 and proto3 have fixed defaults for these. In editions, `option features.x
 | Proc | Does |
 | --- | --- |
 | `encode(value)` | bytes and `Error`: one exact-size allocation, or `.TOO_LARGE` past 2 GiB - 1 |
-| `encode_into(*[..] u8 or *String_Builder, value)` | appends; on error the destination is unchanged |
+| `encode_into(*[..] u8, value)` | appends; on error the destination is unchanged |
 | `size(value)` | encoded size in bytes |
 | `decode(T, bytes, options)` | value plus `Error`; a failed decode frees what it made and returns zero |
 | `merge(*value, bytes, options)` | protobuf merge: scalars replace, repeated append, messages merge, map keys replace |
-| `free(*value)`, `free(*error)` | safe to call twice |
+| `free(*value, Protobuf_Decoded)` | releases a decoded message; safe to call twice. An `Error` owns nothing: `path` and `message` live in temporary storage |
+| `error_text(error)` | the error on one line |
 | `equal(a, b)` | deep, including unknown fields |
 | `to_json(value, options)` | proto3 JSON text and `Error` |
 | `write_json(*String_Builder, value, options)` | appends the JSON |
@@ -177,6 +177,8 @@ proto2 and proto3 have fixed defaults for these. In editions, `option features.x
 - `path`, for example `address.lines[2]`.
 - `message`, from JSON.
 
+An `Error` owns nothing: `path` and `message` live in temporary storage and stay valid till the next reset.
+
 ### Extensions
 
 Each `extend` field becomes a constant, in its package or inside the message that declares it. Its value lives in the extended message's unknown fields, so decode, encode, merge and equality carry it with no extra work:
@@ -186,7 +188,7 @@ Proto.set(*base, Api.ext.label, "hi");
 label, found := Proto.get(*base, Api.ext.label);
 Proto.add(*base, Api.ext.nums, 3);
 nums := Proto.get(*base, Api.ext.nums);   // [..] s32
-defer Proto.free(*nums);
+defer Proto.free(*nums, Proto.Protobuf_Decoded);
 ```
 
 - `get` returns the value and whether it was there. It returns the `[default = ...]` when the value is absent. A repeated extension returns every element, packed or not. The last scalar wins and message occurrences merge.
