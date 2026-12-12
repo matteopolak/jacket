@@ -523,7 +523,7 @@ query_scalar :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := J
 } @Interpolates("sql")
 
 // `query` into your own struct. The columns are matched to fields by name, and checked: a column
-// that can be NULL needs a `Nullable` field, the types must be assignable, and a `Json(T)` field
+// that can be NULL needs a `Nullable` field, the types must be assignable, and a `Sql_Json(T)` field
 // says which type a json column holds. `project_file` is as for `execute`.
 //
 // - T: the struct each row is read into.

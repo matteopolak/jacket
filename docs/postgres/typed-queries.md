@@ -10,7 +10,7 @@ Pg.free(*rows);
 
 `query_one` and `query_scalar` return `.NOT_FOUND` for no row and `.USAGE` for more than one.
 
-`query_as(T, ...)` checks a hand-written struct. Columns match fields by name, nullable columns need `Nullable`, and `Json(T)` fields say what a json column holds.
+`query_as(T, ...)` checks a hand-written struct. Columns match fields by name, nullable columns need `Nullable`, and `Sql_Json(T)` fields say what a json column holds.
 
 When every column comes straight from one table (`select *`, `returning *`), the macro returns that table's struct from `db/schema.jai` instead of an anonymous `Row`. The result then flows into code that takes `User`. If the name is not visible at the call or the fields differ, it falls back to `Row`.
 
@@ -36,14 +36,14 @@ Pg.pipeline_exit(p);
 
 ## Time arithmetic
 
-`Pg.days(n)`, `hours`, `minutes` and `seconds` build a `Pg.Interval`. `+` and `-` work with `Pg.Timestamp`. A day is a calendar day and the others are exact. The operators work in UTC, while SQL's `now() - interval '7 days'` uses the session zone. With a namespaced import, write `Pg.operator -(a, b)` or `using Pg;`.
+`Pg.days(n)`, `hours`, `minutes` and `seconds` build a `Pg.Sql_Interval`. `+` and `-` work with `Pg.Timestamp`. A day is a calendar day and the others are exact. The operators work in UTC, while SQL's `now() - interval '7 days'` uses the session zone. With a namespaced import, write `Pg.operator -(a, b)` or `using Pg;`.
 
 ## JSON columns
 
 A `json` or `jsonb` column is a `Json_Raw` (its text) unless one of these names its type:
 
 - an alias override
-- a `Json(T)` field in `query_as`
+- a `Sql_Json(T)` field in `query_as`
 - a `Json_Columns` entry
 
 `Pg.json_value(raw)` reads any document. Free it with `free_json` from the Json module.
@@ -51,7 +51,7 @@ A `json` or `jsonb` column is a `Json_Raw` (its text) unless one of these names 
 Decoding strictness is `Pg.Json_Options` (`unknown_fields`, `missing_fields`, `duplicate_keys`). It has layers, and each falls through `.INHERIT` to the next:
 
 1. The connection (`Config.json_options`).
-2. The column (`Json(T, OPTIONS)`).
+2. The column (`Sql_Json(T, OPTIONS)`).
 3. The query (`json = .{ unknown_fields = .DENY }`).
 
 A struct's own `@json(...)` notes win over all of them.
@@ -91,11 +91,11 @@ With a `db/migrations` folder, queries are described in a database built from th
 
 1. **Rewrite.** `sql_scan.jai` turns each `%` into `$n`, skipping quotes, comments and dollar quotes. `%%` is a literal `%`, and a Postgres `$n` is rejected. The statement id is a hash of the rewritten text.
 2. **Resolve.** `resolve.jai` looks for `<QUERY_CACHE>/<id>.json` (`db/queries`) under the project root. On a miss it asks the describe service, which uses the URL or, with managed mode on, a [managed server](managed.md).
-3. **Describe.** `describe_service.jai` is a `jaic -interp` worker that keeps connections per URL and backs off on failure. `describe.jai` does Parse and Describe, resolves domains, arrays and enums, reads `attnotnull`, and runs `EXPLAIN` on the generic plan to find outer-join nullability. Aliases override: `name!`, `name?`, `name: Jai_Type`.
+3. **Describe.** `Tool/describe_service.jai` is a `jaic -interp` worker that keeps connections per URL and backs off on failure. `describe.jai` does Parse and Describe, resolves domains, arrays and enums, reads `attnotnull`, and runs `EXPLAIN` on the generic plan to find outer-join nullability. Aliases override: `name!`, `name?`, `name: Jai_Type`.
 4. **Shape.** `shape.jai` builds `Row(shape)` and checks arguments against parameter types (`s64` does not narrow to `integer`). Errors point at the argument, or at the byte in the string for server errors.
 5. **Arguments.** The macros take `..Any`, so the call boxes each argument. They do not look at the box to find the type. Instead, `arguments_code` (`shape.jai`) reads each argument's static type from the call and writes the encoding.
    - Plain types, `Nullable`s and arrays of them go to `argument_param` (`encoders.jai`). It calls `param_of` or `array_param_of` for that type, with no test of the type at run time.
-   - Other types (enums, `Json(T)`, `Pg.NULL`) and an argument list spread from an array (`..values`) are encoded by `encode_param`, as `query_dynamic` does.
+   - Other types (enums, `Sql_Json(T)`, `Pg.NULL`) and an argument list spread from an array (`..values`) are encoded by `encode_param`, as `query_dynamic` does.
    - A spread of a fixed `[N] Any` counts as N arguments in the placeholder check (`argument_count`, `resolve.jai`). A spread of a `[] Any` or `[..] Any` is only checked at run time.
    - An argument whose boxed type differs from the one at the call also goes to `encode_param`.
 6. **Run.** `typed.jai` expands to a call that uses a cached named statement. It is parsed once per connection and then only bound. `plan = .CUSTOM` uses the unnamed statement.
@@ -119,5 +119,5 @@ Gotchas:
 
 - `Rows` buffers the whole result. `fetch_all` copies rows and everything they point to into one block that outlives `free`.
 - `query_one`, `query_opt` and `query_scalar` return values in temporary storage.
-- Alias type overrides resolve in the module's scope, so user types in `Json(T)` overrides need `query_as`.
+- Alias type overrides resolve in the module's scope, so user types in `Sql_Json(T)` overrides need `query_as`.
 - Unreachable databases are silent in the editor and errors in builds.

@@ -133,7 +133,7 @@ insert into intervals values
     ('-2147483648 mons -2147483648 days -2562047788:00:54.775807'),
     ('00:00:00.000001'), ('-00:00:00.000001'), ('23:59:59.999999'), ('100:00:00'), (null);
 
--- Interval infinities exist from PostgreSQL 17.
+-- Sql_Interval infinities exist from PostgreSQL 17.
 do $$
 begin
     if current_setting('server_version_num')::int >= 170000 then

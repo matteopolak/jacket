@@ -240,13 +240,13 @@ check_oid :: (check: *Check, oid: Pg.Oid) -> bool {
         case .FLOAT8; check_type(check, float64, "float8");
         case .BPCHAR; check_type(check, string, "bpchar");
         case .VARCHAR; check_type(check, string, "varchar");
-        case .DATE; check_type(check, Pg.Date, "date");
-        case .TIME; check_type(check, Pg.Time, "time");
+        case .DATE; check_type(check, Pg.Sql_Date, "date");
+        case .TIME; check_type(check, Pg.Sql_Time, "time");
         case .TIMESTAMP; check_type(check, Pg.Local_Timestamp, "timestamp");
         case .TIMESTAMPTZ; check_type(check, Pg.Timestamp, "timestamptz");
-        case .INTERVAL; check_type(check, Pg.Interval, "interval");
+        case .INTERVAL; check_type(check, Pg.Sql_Interval, "interval");
         case .NUMERIC; check_type(check, Pg.Numeric, "numeric");
-        case .UUID; check_type(check, Pg.Uuid, "uuid");
+        case .UUID; check_type(check, Pg.Sql_Uuid, "uuid");
         case .JSON; check_json_column(check, "json");
         case .JSONB; check_json_column(check, "jsonb");
 
@@ -264,12 +264,12 @@ check_oid :: (check: *Check, oid: Pg.Oid) -> bool {
         case .FLOAT4_ARRAY; check_type(check, [] Pg.Nullable(float32), "float4[]");
         case .FLOAT8_ARRAY; check_type(check, [] Pg.Nullable(float64), "float8[]");
         case .TIMESTAMP_ARRAY; check_type(check, [] Pg.Nullable(Pg.Local_Timestamp), "timestamp[]");
-        case .DATE_ARRAY; check_type(check, [] Pg.Nullable(Pg.Date), "date[]");
-        case .TIME_ARRAY; check_type(check, [] Pg.Nullable(Pg.Time), "time[]");
+        case .DATE_ARRAY; check_type(check, [] Pg.Nullable(Pg.Sql_Date), "date[]");
+        case .TIME_ARRAY; check_type(check, [] Pg.Nullable(Pg.Sql_Time), "time[]");
         case .TIMESTAMPTZ_ARRAY; check_type(check, [] Pg.Nullable(Pg.Timestamp), "timestamptz[]");
-        case .INTERVAL_ARRAY; check_type(check, [] Pg.Nullable(Pg.Interval), "interval[]");
+        case .INTERVAL_ARRAY; check_type(check, [] Pg.Nullable(Pg.Sql_Interval), "interval[]");
         case .NUMERIC_ARRAY; check_type(check, [] Pg.Nullable(Pg.Numeric), "numeric[]");
-        case .UUID_ARRAY; check_type(check, [] Pg.Nullable(Pg.Uuid), "uuid[]");
+        case .UUID_ARRAY; check_type(check, [] Pg.Nullable(Pg.Sql_Uuid), "uuid[]");
         // json arrays keep each element's text, which the cast from jsonb[] does not.
         case .JSON_ARRAY;
             check.exact_text = false;
@@ -536,8 +536,8 @@ check_json_text :: (db: *Pg.Connection, kind: string, text: string, label: strin
         return .FAILED;
     }
 
-    from_text, text_error := Pg.get(*text_result, 0, 0, Pg.Json(Json.Json_Value));
-    from_binary, from_binary_error := Pg.get(*binary_result, 0, 0, Pg.Json(Json.Json_Value));
+    from_text, text_error := Pg.get(*text_result, 0, 0, Pg.Sql_Json(Json.Json_Value));
+    from_binary, from_binary_error := Pg.get(*binary_result, 0, 0, Pg.Sql_Json(Json.Json_Value));
 
     if text_error.kind != .NONE || from_binary_error.kind != .NONE {
         // json keeps the text of a lone surrogate escape ("\ud83d"), which no Json_Value string
@@ -569,7 +569,7 @@ check_json_text :: (db: *Pg.Connection, kind: string, text: string, label: strin
         return .FAILED;
     }
 
-    again, again_error := Pg.get(*echo, 0, 0, Pg.Json(Json.Json_Value));
+    again, again_error := Pg.get(*echo, 0, 0, Pg.Sql_Json(Json.Json_Value));
 
     if again_error.kind != .NONE || !json_same(*from_text.value, *again.value) {
         fail(*check, 0, text, tprint("the document sent back reads as %", get_or(*echo, 0, string, "")));

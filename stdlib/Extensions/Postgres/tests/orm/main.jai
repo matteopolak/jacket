@@ -77,7 +77,7 @@ test_select :: (db: *Pg.Connection) {
     Pg.free(*contacts);
 
     // Descending, limit and offset.
-    users, error = Pg.select(db, User, order_by = #code it.id, desc = true, limit = 1);
+    users, error = Pg.select(db, User, order_by = #code it.id, direction = .DESCENDING, limit = 1);
     all = Pg.fetch_all(*users);
     check(error.kind == .NONE && all.count == 1 && all[0].email == "b@example.com", Pg.error_text(error));
     Pg.free(*users);
@@ -296,8 +296,8 @@ test_json_maybe :: (db: *Pg.Connection) {
 
 Copy_Row :: struct {
     n: Pg.Numeric;
-    j: Pg.Json(Settings); @pg_json
-    jb: Pg.Nullable(Pg.Json(Settings));
+    j: Pg.Sql_Json(Settings); @pg_json
+    jb: Pg.Nullable(Pg.Sql_Json(Settings));
     b: [] u8;
     at: Pg.Timestamp;
     a: [] s64;

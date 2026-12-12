@@ -48,7 +48,7 @@ Active_User :: struct @pg_table(public.active_users) {
 /// Table public.posts.
 Post :: struct @pg_table(public.posts) @pg_belongs_to(author:author_id:User:id) @pg_belongs_to(editor:editor_id:User:id) {
     /// uuid, not null
-    id: Pg.Uuid; @pg_primary_key
+    id: Pg.Sql_Uuid; @pg_primary_key
     /// bigint, not null
     author_id: s64;
     /// bigint, nullable
@@ -86,7 +86,7 @@ User :: struct @pg_table(public.users) @pg_belongs_to(team:team_id:Team:id) @pg_
     /// text[], not null
     tags: [] string; @pg_default
     /// jsonb, nullable
-    settings: Pg.Nullable(Pg.Json(Pg.json_column_type("users.settings"), Pg.json_column_options("users.settings")));
+    settings: Pg.Nullable(Pg.Sql_Json(Pg.json_column_type("users.settings"), Pg.json_column_options("users.settings")));
     /// json, not null
-    payload: Pg.Json(Pg.json_column_type("users.payload"), Pg.json_column_options("users.payload")); @pg_default @pg_json
+    payload: Pg.Sql_Json(Pg.json_column_type("users.payload"), Pg.json_column_options("users.payload")); @pg_default @pg_json
 }

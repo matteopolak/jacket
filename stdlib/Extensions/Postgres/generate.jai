@@ -485,7 +485,7 @@ json_key :: (relation: Catalog_Relation, column: Catalog_Column) -> string {
 
 // ---- output ----
 
-MODULE_TYPES :: string.["Uuid", "Timestamp", "Local_Timestamp", "Date", "Time", "Interval", "Numeric", "Json_Raw"];
+MODULE_TYPES :: string.["Sql_Uuid", "Timestamp", "Local_Timestamp", "Sql_Date", "Sql_Time", "Sql_Interval", "Numeric", "Json_Raw"];
 
 // The Jai type of a Postgres base type (not an enum or json), as `Pg` names it.
 pg_type_text :: (base: string) -> string {
@@ -520,7 +520,7 @@ field_type :: (relation: Catalog_Relation, column: Catalog_Column, catalog: Cata
 
         if column.base == "enum[]" text = tprint("[] %", text);
     } else if column.base == "json" || column.base == "jsonb" {
-        text = tprint("Pg.Json(Pg.json_column_type(\"%\"), Pg.json_column_options(\"%\"))", json_key(relation, column), json_key(relation, column));
+        text = tprint("Pg.Sql_Json(Pg.json_column_type(\"%\"), Pg.json_column_options(\"%\"))", json_key(relation, column), json_key(relation, column));
     } else {
         text = pg_type_text(column.base);
     }

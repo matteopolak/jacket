@@ -162,7 +162,7 @@ check_values :: (result: *Pg.Result) {
     f8, e4 := Pg.get(result, 0, 3, float64);
     n, e5 := Pg.get(result, 0, 4, Pg.Numeric);
     ts, e6 := Pg.get(result, 0, 5, Pg.Timestamp);
-    u, e7 := Pg.get(result, 0, 6, Pg.Uuid);
+    u, e7 := Pg.get(result, 0, 6, Pg.Sql_Uuid);
     by, e8 := Pg.get(result, 0, 7, [] u8);
     a, e9 := Pg.get(result, 0, 8, [] s32);
     j, e10 := Pg.get(result, 0, 9, Pg.Json_Raw);
@@ -189,7 +189,7 @@ decode_all :: (result: *Pg.Result) {
         Pg.get(result, row, 3, float64);
         Pg.get(result, row, 4, Pg.Numeric);
         Pg.get(result, row, 5, Pg.Timestamp);
-        Pg.get(result, row, 6, Pg.Uuid);
+        Pg.get(result, row, 6, Pg.Sql_Uuid);
         Pg.get(result, row, 7, [] u8);
         Pg.get(result, row, 8, [] s32);
         Pg.get(result, row, 9, Pg.Json_Raw);

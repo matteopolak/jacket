@@ -30,15 +30,15 @@ Result :: struct {
 
     values: [..] Value_Span; // row_count * columns.count of them, row by row
     data: [..] u8;
-    json_options: Json_Options; // for `Json(T)` columns; the connection's to begin with
+    json_options: Json_Options; // for `Sql_Json(T)` columns; the connection's to begin with
     json_query: Json_Options; // the query's own (`json = ...` on a typed query), over `json_options`
     allocations: [..] *void;
     allocator: Allocator; // context.allocator when the query ran: it owns everything above
 }
 
 // Runs one statement with parameters `$1`, `$2`, ... taken from `args`, and returns its rows in
-// text format. Arguments may be integers, floats, bools, strings, `[] u8` (bytea), `Uuid`,
-// `Timestamp`, `Local_Timestamp`, `Date`, `Time`, `Interval`, `Numeric`, `Nullable` of any of
+// text format. Arguments may be integers, floats, bools, strings, `[] u8` (bytea), `Sql_Uuid`,
+// `Timestamp`, `Local_Timestamp`, `Sql_Date`, `Sql_Time`, `Sql_Interval`, `Numeric`, `Nullable` of any of
 // those, and one-dimensional arrays of them.
 //
 // - c: the connection.

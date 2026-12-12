@@ -17,7 +17,7 @@ String_Literal :: #import "Extensions/String_Literal";
 Typed_Files :: #import "File_Utilities";
 #import "Compiler";
 
-DESCRIBE_SERVICE :: #run join(#filepath, "describe_service.jai");
+DESCRIBE_SERVICE :: #run join(#filepath, "Tool/describe_service.jai");
 
 // What one call site got: the rewritten statement and its description.
 Prepared :: struct {

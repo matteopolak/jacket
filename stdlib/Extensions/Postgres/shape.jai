@@ -21,12 +21,12 @@ jai_type_of :: (base: string) -> string {
     if base == "float4" return "float32";
     if base == "float8" return "float64";
     if base == "bytea" return "[] u8";
-    if base == "uuid" return "Uuid";
+    if base == "uuid" return "Sql_Uuid";
     if base == "timestamptz" return "Timestamp";
     if base == "timestamp" return "Local_Timestamp";
-    if base == "date" return "Date";
-    if base == "time" return "Time";
-    if base == "interval" return "Interval";
+    if base == "date" return "Sql_Date";
+    if base == "time" return "Sql_Time";
+    if base == "interval" return "Sql_Interval";
     if base == "numeric" return "Numeric";
     if base == "json" || base == "jsonb" return "Json_Raw";
 
@@ -343,12 +343,12 @@ parameter_accepts :: (base: string, info: *Type_Info, literal: bool) -> bool {
         return base == "float8";
     }
 
-    if info == type_info(Uuid) return base == "uuid";
+    if info == type_info(Sql_Uuid) return base == "uuid";
     if info == type_info(Timestamp) return base == "timestamptz";
     if info == type_info(Local_Timestamp) return base == "timestamp";
-    if info == type_info(Date) return base == "date";
-    if info == type_info(Time) return base == "time";
-    if info == type_info(Interval) return base == "interval";
+    if info == type_info(Sql_Date) return base == "date";
+    if info == type_info(Sql_Time) return base == "time";
+    if info == type_info(Sql_Interval) return base == "interval";
     if info == type_info(Numeric) return base == "numeric";
 
     if info.type == .ARRAY {
@@ -420,12 +420,12 @@ value_fits :: (base: string, info: *Type_Info) -> bool {
 
     if info.type == .ARRAY return base == "bytea" && (cast(*Type_Info_Array) info).element_type == type_info(u8);
 
-    if info == type_info(Uuid) return base == "uuid";
+    if info == type_info(Sql_Uuid) return base == "uuid";
     if info == type_info(Timestamp) return base == "timestamptz";
     if info == type_info(Local_Timestamp) return base == "timestamp";
-    if info == type_info(Date) return base == "date";
-    if info == type_info(Time) return base == "time";
-    if info == type_info(Interval) return base == "interval";
+    if info == type_info(Sql_Date) return base == "date";
+    if info == type_info(Sql_Time) return base == "time";
+    if info == type_info(Sql_Interval) return base == "interval";
     if info == type_info(Numeric) return base == "numeric";
 
     return false;

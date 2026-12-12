@@ -21,14 +21,14 @@ Theme_Only :: struct {
 }
 
 Theme_Row :: struct {
-    settings: Pg.Nullable(Pg.Json(Theme_Only));
+    settings: Pg.Nullable(Pg.Sql_Json(Theme_Only));
 }
 
 User_Summary :: struct {
     id: s64;
     email: string;
     display_name: Pg.Nullable(string);
-    settings: Pg.Nullable(Pg.Json(Settings));
+    settings: Pg.Nullable(Pg.Sql_Json(Settings));
     tags: [] string;
 }
 
@@ -269,7 +269,7 @@ test_query_as :: (db: *Pg.Connection) {
 
     for rows {
         if index == 0 {
-            check(it.id == 1 && it.settings.value.value.theme == "dark" && it.settings.value.value.font_size == 16, "Json(T) field");
+            check(it.id == 1 && it.settings.value.value.theme == "dark" && it.settings.value.value.font_size == 16, "Sql_Json(T) field");
             check(it.tags.count == 2 && it.tags[1] == "y", "text[] field");
         } else {
             check(it.settings.null && it.tags.count == 0, "NULL json and empty array");
@@ -290,9 +290,9 @@ test_json_and_arrays :: (db: *Pg.Connection) {
     check(row.tags.count == 2, "array");
     check(row.created_at.microseconds > 0, "timestamptz");
 
-    typed, typed_error := Pg.query_one(db, "select settings as \"settings!: Json(Json_Value)\" from users where id = 1");
+    typed, typed_error := Pg.query_one(db, "select settings as \"settings!: Sql_Json(Json_Value)\" from users where id = 1");
 
-    check(typed_error.kind == .NONE && typed.settings.value.kind == .OBJECT, "Json(T) override");
+    check(typed_error.kind == .NONE && typed.settings.value.kind == .OBJECT, "Sql_Json(T) override");
 
     // timestamps take spans: rows created in the last week are all of them, none in the next day
     since := Pg.operator -(Pg.now(), Pg.days(7));

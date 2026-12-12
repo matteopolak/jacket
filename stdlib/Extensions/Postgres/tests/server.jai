@@ -311,7 +311,7 @@ test_values :: (format: Pg.Format) {
     bytes := get(*result, 9, [] u8);
 
     assert(bytes.count == 3 && bytes[0] == 0 && bytes[1] == 0xff && bytes[2] == 0x10);
-    assert(Pg.uuid_text(get(*result, 10, Pg.Uuid)) == "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11");
+    assert(Pg.uuid_text(get(*result, 10, Pg.Sql_Uuid)) == "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11");
     assert(get(*result, 11, u32) == 4294967295);
     assert(get(*result, 12, string) == "{\"a\": [1, 2]}");
 
@@ -336,18 +336,18 @@ test_values :: (format: Pg.Format) {
     local := get(*result2, 1, Pg.Local_Timestamp);
 
     assert(local.microseconds == -1_000_000);
-    assert(get(*result2, 2, Pg.Date).days == 0);
-    year, month, day := Pg.civil_from_date(get(*result2, 3, Pg.Date));
+    assert(get(*result2, 2, Pg.Sql_Date).days == 0);
+    year, month, day := Pg.civil_from_date(get(*result2, 3, Pg.Sql_Date));
 
     assert(year == -43 && month == 3 && day == 15);
-    assert(get(*result2, 4, Pg.Time).microseconds == 86_399_500_000);
-    interval := get(*result2, 5, Pg.Interval);
+    assert(get(*result2, 4, Pg.Sql_Time).microseconds == 86_399_500_000);
+    interval := get(*result2, 5, Pg.Sql_Interval);
 
     assert(interval.months == 14 && interval.days == -3 && interval.microseconds == 14_706_700_000);
     assert(get(*result2, 6, Pg.Numeric).text == "-12345678901234567890.0012300");
     assert(get(*result2, 7, Pg.Numeric).text == "NaN");
     assert(get(*result2, 8, Pg.Timestamp).microseconds == Pg.TIMESTAMP_INFINITY);
-    assert(get(*result2, 9, Pg.Date).days == Pg.DATE_MINUS_INFINITY);
+    assert(get(*result2, 9, Pg.Sql_Date).days == Pg.DATE_MINUS_INFINITY);
     assert(get(*result2, 10, Pg.Nullable(s32)).null);
     _, error = Pg.get(*result2, 0, 10, s32);
     assert(error.kind == .DECODE);
@@ -406,7 +406,7 @@ SQL;
 
     defer Pg.free(*result);
 
-    first := get(*result, 0, Pg.Json(Settings));
+    first := get(*result, 0, Pg.Sql_Json(Settings));
 
     assert(first.value.theme == "dark" && first.value.font_size == 14);
     assert(first.value.beta.state == .NULL);
@@ -417,20 +417,20 @@ SQL;
 
     assert(theme >= result.data.data && theme < result.data.data + result.data.count);
 
-    second := get(*result, 1, Pg.Json(Settings));
+    second := get(*result, 1, Pg.Sql_Json(Settings));
 
     assert(second.value.theme == "light" && second.value.font_size == 12 && second.value.beta.state == .MISSING);
 
     // SQL NULL is the column's nullability, not the document's.
-    missing := get(*result, 2, Pg.Nullable(Pg.Json(Settings)));
+    missing := get(*result, 2, Pg.Nullable(Pg.Sql_Json(Settings)));
 
     assert(missing.null);
 
-    list := get(*result, 3, [] Pg.Json(Settings));
+    list := get(*result, 3, [] Pg.Sql_Json(Settings));
 
     assert(list.count == 2 && list[0].value.theme == "x" && list[1].value.beta.state == .SET && list[1].value.beta.value);
 
-    texts := get(*result, 4, [] Pg.Json(Settings));
+    texts := get(*result, 4, [] Pg.Sql_Json(Settings));
 
     assert(texts.count == 1 && texts[0].value.theme == "z");
 
@@ -438,39 +438,39 @@ SQL;
 
     assert(raw.text == "{\"a\": [true, null], \"b\": 1}", raw.text);
 
-    tree := get(*result, 5, Pg.Json(Json_Value));
+    tree := get(*result, 5, Pg.Sql_Json(Json_Value));
 
     assert(json_count(*tree.value) == 2);
 
-    null_document := get(*result, 6, Pg.Json(Json_Maybe(Settings)));
+    null_document := get(*result, 6, Pg.Sql_Json(Json_Maybe(Settings)));
 
     assert(null_document.value.state == .NULL);
 
     // Errors name the column and the path inside the document.
-    _, error := Pg.get(*result, 0, 1, [] Pg.Json(Settings));
+    _, error := Pg.get(*result, 0, 1, [] Pg.Sql_Json(Settings));
 
     assert(error.kind == .DECODE);
     Pg.free(*error);
 
-    _, error = Pg.get(*result, 0, 5, Pg.Json(Settings));
+    _, error = Pg.get(*result, 0, 5, Pg.Sql_Json(Settings));
     assert(error.kind == .DECODE && contains(error.message, "column \"jsonb\""), error.message);
     Pg.free(*error);
 
     // Unknown fields are ignored unless the result's options deny them.
-    only := get(*result, 0, Pg.Json(Theme_Only));
+    only := get(*result, 0, Pg.Sql_Json(Theme_Only));
 
     assert(only.value.theme == "dark");
 
     result.json_options.unknown_fields = .DENY;
-    _, error = Pg.get(*result, 0, 3, [] Pg.Json(Theme_Only));
+    _, error = Pg.get(*result, 0, 3, [] Pg.Sql_Json(Theme_Only));
     assert(error.kind == .DECODE && contains(error.message, "element 2: at $"), error.message);
     Pg.free(*error);
     result.json_options = .{};
 
     // Strictness has three layers: the connection's, a `Json_Columns` entry's (the `OPTIONS` of
     // the column's type) and the query's, the most specific last.
-    Strict :: Pg.Json(Theme_Only, Pg.pack_json_options(.{ unknown_fields = .DENY }));
-    Relaxed :: Pg.Json(Theme_Only, Pg.pack_json_options(.{ unknown_fields = .IGNORE }));
+    Strict :: Pg.Sql_Json(Theme_Only, Pg.pack_json_options(.{ unknown_fields = .DENY }));
+    Relaxed :: Pg.Sql_Json(Theme_Only, Pg.pack_json_options(.{ unknown_fields = .IGNORE }));
 
     _, error = Pg.get(*result, 0, 0, Strict);
     assert(error.kind == .DECODE && contains(error.message, "at $"), error.message);
@@ -493,11 +493,11 @@ SQL;
 
     defer Pg.free(*empty);
 
-    _, error = Pg.get(*empty, 0, 0, Pg.Json(Theme_Only));
+    _, error = Pg.get(*empty, 0, 0, Pg.Sql_Json(Theme_Only));
     assert(error.kind == .DECODE, "a missing field decoded");
     Pg.free(*error);
 
-    defaulted := get(*empty, 0, Pg.Json(Theme_Only, Pg.pack_json_options(.{ missing_fields = .DEFAULT })));
+    defaulted := get(*empty, 0, Pg.Sql_Json(Theme_Only, Pg.pack_json_options(.{ missing_fields = .DEFAULT })));
 
     assert(defaulted.value.theme == "");
 
@@ -507,12 +507,12 @@ SQL;
     defer Pg.free(*duplicate);
 
     duplicate.json_options.duplicate_keys = .LAST;
-    last := get(*duplicate, 0, Pg.Json(Settings));
+    last := get(*duplicate, 0, Pg.Sql_Json(Settings));
 
     assert(last.value.theme == "b");
 
     duplicate.json_options.duplicate_keys = .ERROR;
-    _, error = Pg.get(*duplicate, 0, 0, Pg.Json(Settings));
+    _, error = Pg.get(*duplicate, 0, 0, Pg.Sql_Json(Settings));
     assert(error.kind == .DECODE && contains(error.message, "theme"), error.message);
     Pg.free(*error);
 
@@ -529,7 +529,7 @@ SQL;
     assert(get(*echo, 0, string) == "solar");
     assert(get(*echo, 1, string) == "true");
 
-    back := get(*echo, 2, [] Pg.Json(Settings));
+    back := get(*echo, 2, [] Pg.Sql_Json(Settings));
 
     assert(back.count == 1 && back[0].value.theme == "solar" && back[0].value.beta.value);
     assert(get(*echo, 3, string) == "[1, 2]");
@@ -565,7 +565,7 @@ test_arrays :: () {
         shifted := get(*result, 3, [] s16);
 
         assert(shifted.count == 2 && shifted[0] == 7 && shifted[1] == 8);
-        uuids := get(*result, 4, [] Pg.Uuid);
+        uuids := get(*result, 4, [] Pg.Sql_Uuid);
 
         assert(uuids.count == 1 && uuids[0].bytes[15] == 1);
         _, error = Pg.get(*result, 0, 0, [] s32);
@@ -595,7 +595,7 @@ test_parameters :: () {
                $8::int8 is null, $9::numeric, $10::text, array_length($11::int8[], 1), $12::text[],
                $13::numeric * 2, $14::date, $15::interval
     SQL, 41, "hey", true, 1.25, bytes, uuid, when, nothing, big, Pg.some("set"), ids, names,
-        Pg.Numeric.{ "1.5" }, Pg.date_from_civil(1999, 12, 31), Pg.Interval.{ months = 1, days = 2, microseconds = 3 });
+        Pg.Numeric.{ "1.5" }, Pg.date_from_civil(1999, 12, 31), Pg.Sql_Interval.{ months = 1, days = 2, microseconds = 3 });
 
     assert_ok(error, "parameters");
     defer Pg.free(*result);
@@ -606,7 +606,7 @@ test_parameters :: () {
     got := get(*result, 4, [] u8);
 
     assert(got.count == 3 && got[2] == 255);
-    assert(Pg.uuid_text(get(*result, 5, Pg.Uuid)) == Pg.uuid_text(uuid));
+    assert(Pg.uuid_text(get(*result, 5, Pg.Sql_Uuid)) == Pg.uuid_text(uuid));
     assert(get(*result, 6, Pg.Timestamp).microseconds == when.microseconds);
     assert(get(*result, 7, bool));
     assert(get(*result, 8, Pg.Numeric).text == "18000000000000000000");
@@ -2038,11 +2038,11 @@ Copy_Kinds :: struct {
     g: float32;
     h: float64;
     i: bool;
-    j: Pg.Uuid;
+    j: Pg.Sql_Uuid;
     k: Pg.Local_Timestamp;
-    l: Pg.Date;
-    m: Pg.Time;
-    n: Pg.Interval;
+    l: Pg.Sql_Date;
+    m: Pg.Sql_Time;
+    n: Pg.Sql_Interval;
     o: Copy_Mood;
     p: string;
     q: Pg.Numeric;

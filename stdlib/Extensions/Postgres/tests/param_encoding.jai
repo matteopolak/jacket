@@ -31,11 +31,11 @@ Copy_Shapes :: struct {
     flags: [] bool;
     raw: [] u8;
     blobs: [][] u8;
-    ids: [] Pg.Uuid;
+    ids: [] Pg.Sql_Uuid;
     prices: [] Pg.Numeric;
-    spans: [] Pg.Interval;
+    spans: [] Pg.Sql_Interval;
     empty: [] s64;
-    doc: Pg.Json(Theme);
+    doc: Pg.Sql_Json(Theme);
     plain: Pg.Json_Raw; @pg_json
     note: Pg.Nullable(Pg.Json_Raw);
     after: Pg.Nullable([] s32);
@@ -126,13 +126,13 @@ test_scalars :: (db: *Pg.Connection) {
     expect(db, "select $1::uuid::text", "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11", uuid);
     expect(db, "select $1::timestamptz::text", "2030-01-02 03:04:05.000006+00", Pg.timestamp_from_civil(2030, 1, 2, 3, 4, 5, 6));
     expect(db, "select $1::date::text", "1999-12-31", Pg.date_from_civil(1999, 12, 31));
-    expect(db, "select $1::interval::text", "1 mon 2 days 00:00:00.000003", Pg.Interval.{ months = 1, days = 2, microseconds = 3 });
+    expect(db, "select $1::interval::text", "1 mon 2 days 00:00:00.000003", Pg.Sql_Interval.{ months = 1, days = 2, microseconds = 3 });
     expect(db, "select ($1::numeric * 2)::text", "3.0", Pg.Numeric.{ "1.5" });
 
     bytes: [3] u8 = .[1, 0, 255];
 
     expect(db, "select $1::bytea::text", "\\x0100ff", bytes);
-    expect(db, "select $1::timestamp::text || ',' || $2::time::text", "2000-01-02 00:00:00,01:00:00", Pg.Local_Timestamp.{ 86_400_000_000 }, Pg.Time.{ 3_600_000_000 });
+    expect(db, "select $1::timestamp::text || ',' || $2::time::text", "2000-01-02 00:00:00,01:00:00", Pg.Local_Timestamp.{ 86_400_000_000 }, Pg.Sql_Time.{ 3_600_000_000 });
 
     // A NULL, a value in a Nullable, and enums and json, which are sent with no type of their own.
     nothing: Pg.Nullable(s64);
@@ -162,18 +162,18 @@ test_arrays :: (db: *Pg.Connection) {
     uuid, uuid_ok := Pg.parse_uuid("a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11");
 
     assert(uuid_ok);
-    ids: [] Pg.Uuid = .[uuid];
+    ids: [] Pg.Sql_Uuid = .[uuid];
     prices: [] Pg.Numeric = .[.{ "1.50" }, .{ "-2" }];
-    spans: [] Pg.Interval = .[.{ months = 1, days = 2, microseconds = 3 }];
+    spans: [] Pg.Sql_Interval = .[.{ months = 1, days = 2, microseconds = 3 }];
     stamps: [] Pg.Timestamp = .[Pg.timestamp_from_civil(2030, 1, 2, 3, 4, 5, 6)];
     locals: [] Pg.Local_Timestamp = .[.{ 0 }];
-    dates: [] Pg.Date = .[Pg.date_from_civil(1999, 12, 31)];
-    times: [] Pg.Time = .[.{ 3_600_000_000 }];
+    dates: [] Pg.Sql_Date = .[Pg.date_from_civil(1999, 12, 31)];
+    times: [] Pg.Sql_Time = .[.{ 3_600_000_000 }];
     blobs: [][] u8 = .[bytes, bytes];
     empty: [] s64;
     absent: [] Pg.Nullable(s32) = .[.{ null = true }, .{ null = true }];
     moods: [] Mood = .[.happy, .sad];
-    docs: [] Pg.Json(Theme) = .[Pg.json(Theme.{ "a" }), Pg.json(Theme.{ "b" })];
+    docs: [] Pg.Sql_Json(Theme) = .[Pg.json(Theme.{ "a" }), Pg.json(Theme.{ "b" })];
     raws: [] Pg.Json_Raw = .[.{ "{\"k\": 1}" }];
 
     expect(db, "select $1::text", "{3,1,2}", ints);

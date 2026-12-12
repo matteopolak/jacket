@@ -11,7 +11,13 @@
 // In a filter, `it.<field>` is a column, literals stay literals, and any other expression is a
 // parameter, evaluated where the filter was written. See docs/postgres/orm.md.
 
-// The rows of `T`'s table that pass `where`, in `order_by` order (`desc` for descending), at most
+// The direction of `order_by` in `select` and `each`.
+Order :: enum u8 {
+    ASCENDING;
+    DESCENDING;
+}
+
+// The rows of `T`'s table that pass `where`, in `order_by` order (`direction = .DESCENDING` to reverse it), at most
 // `limit` of them (-1: all) after skipping `offset`. `from_sql` replaces the table with a query of
 // your own that returns its columns, with `%name` / `%(expression)` parameters:
 // `from_sql = "select * from users_visible_to(%viewer)"`. `fields = "id, email"` selects only
@@ -21,14 +27,14 @@
 // - T: the table struct.
 // - where: the filter. Every row by default.
 // - order_by: the sort key. No order by default.
-// - desc: sort descending.
+// - direction: `.DESCENDING` to reverse the order; `.ASCENDING` by default.
 // - limit: the most rows to return. -1 for all.
 // - offset: how many rows to skip first.
 // - from_sql: a query to select from instead of the table.
 // - fields: the comma-separated columns to select. All by default.
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
-select :: (db: $D, $T: Type, $where: Code = EVERY_ROW, $order_by: Code = NO_ORDER, $desc := false, $limit := -1, $offset := 0, $from_sql := "", $fields := "", $call := #caller_code) -> Rows(#insert #run orm_select_row(fields)), Pg_Error #expand {
-    #insert #run orm_statement_code(T, .SELECT, where, order_by, where, desc, limit, offset, from_sql, fields, call);
+select :: (db: $D, $T: Type, $where: Code = EVERY_ROW, $order_by: Code = NO_ORDER, $direction := Order.ASCENDING, $limit := -1, $offset := 0, $from_sql := "", $fields := "", $call := #caller_code) -> Rows(#insert #run orm_select_row(fields)), Pg_Error #expand {
+    #insert #run orm_statement_code(T, .SELECT, where, order_by, where, direction == .DESCENDING, limit, offset, from_sql, fields, call);
 }
 
 // Some fields of a table struct, with their types and notes: the rows of `select(..., fields = ...)`.
@@ -107,7 +113,7 @@ insert_many :: (db: $D, values: [] $T, $call := #caller_code) -> [] T, Pg_Error 
 // - error: set to the failure, if any, once the loop starts.
 // - where: the filter. Every row by default.
 // - order_by: the sort key. No order by default.
-// - desc: sort descending.
+// - direction: `.DESCENDING` to reverse the order; `.ASCENDING` by default.
 // - limit: the most rows to read. -1 for all.
 // - offset: how many rows to skip first.
 // - from_sql: a query to select from instead of the table.
@@ -120,7 +126,7 @@ insert_many :: (db: $D, values: [] $T, $call := #caller_code) -> [] T, Pg_Error 
 // ```
 //
 // Not run: it needs a PostgreSQL server.
-each :: (db: $D, $T: Type, error: *Pg_Error, $where: Code = EVERY_ROW, $order_by: Code = NO_ORDER, $desc := false, $limit := -1, $offset := 0, $from_sql := "", $strategy := Orm_Strategy.PRELOAD, $call := #caller_code) -> Orm_Each(D, T, where, order_by, desc, limit, offset, from_sql, strategy, call) {
+each :: (db: $D, $T: Type, error: *Pg_Error, $where: Code = EVERY_ROW, $order_by: Code = NO_ORDER, $direction := Order.ASCENDING, $limit := -1, $offset := 0, $from_sql := "", $strategy := Orm_Strategy.PRELOAD, $call := #caller_code) -> Orm_Each(D, T, where, order_by, direction == .DESCENDING, limit, offset, from_sql, strategy, call) {
     if error error.* = .{};
     return .{ db = db, error = error };
 }
@@ -737,7 +743,7 @@ DONE);
 }
 
 // A value sent as a json document (for `contains`).
-orm_json_value :: (value: $V) -> Json(V) {
+orm_json_value :: (value: $V) -> Sql_Json(V) {
     return .{ value = value };
 }
 
@@ -785,12 +791,12 @@ parameter_cast :: (T: Type) -> string {
         case; // Other members deliberately do nothing.
     }
 
-    if info == type_info(Uuid) return "uuid";
+    if info == type_info(Sql_Uuid) return "uuid";
     if info == type_info(Timestamp) return "timestamptz";
     if info == type_info(Local_Timestamp) return "timestamp";
-    if info == type_info(Date) return "date";
-    if info == type_info(Time) return "time";
-    if info == type_info(Interval) return "interval";
+    if info == type_info(Sql_Date) return "date";
+    if info == type_info(Sql_Time) return "time";
+    if info == type_info(Sql_Interval) return "interval";
     if info == type_info(Numeric) return "numeric";
 
     return "";
@@ -1035,7 +1041,7 @@ orm_relation :: (T: Type, name: string) -> Orm_Relation, problem: string {
     return relation, "";
 }
 
-// `it.settings.theme`: a key of a `Json(T)` column, by `T`'s json names. A string leaf is read as
+// `it.settings.theme`: a key of a `Sql_Json(T)` column, by `T`'s json names. A string leaf is read as
 // text (`->>`); any other leaf is cast from its text. `as_document` keeps the leaf a jsonb
 // document (`->` all the way), for the jsonb operators.
 orm_json_path :: (sql: *Orm_Sql, node: *Code_Node, member: *Type_Info_Struct_Member, path: [] string, as_document := false) {
@@ -1932,7 +1938,7 @@ orm_each_code :: (T: Type, where: Code, order_by: Code, desc: bool, limit: s64, 
                 print_to_builder(*builder, "    #if orm_is_nullable(Orm_F%) %: Orm_F%; else %: Nullable(Orm_F%);\n", it_index, orm_relation_alias(entry), it_index, orm_relation_alias(entry), it_index);
             } else if entry.pruned {
                 nullable := orm_is_nullable(orm_member_type(T, entry.name));
-                print_to_builder(*builder, "    %: %Json(Orm_Doc%)%;\n", entry.name, ifx nullable then "Nullable(" else "", it_index, ifx nullable then ")" else "");
+                print_to_builder(*builder, "    %: %Sql_Json(Orm_Doc%)%;\n", entry.name, ifx nullable then "Nullable(" else "", it_index, ifx nullable then ")" else "");
             } else {
                 print_to_builder(*builder, "    %: #run orm_member_type(T, %);\n", entry.name, jai_string(entry.name,, temp));
             }
@@ -2368,7 +2374,7 @@ orm_member_type :: (T: Type, name: string) -> Type {
     return get_type(member.type);
 }
 
-// The struct a json column holds: `Settings` for `Nullable(Json(Settings))`.
+// The struct a json column holds: `Settings` for `Nullable(Sql_Json(Settings))`.
 orm_json_document_type :: (T: Type, column: string) -> Type {
     info := member_of(T, column).type;
     if is_nullable_info(info) info = nullable_value_type(info);

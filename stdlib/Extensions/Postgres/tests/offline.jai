@@ -581,7 +581,7 @@ test_calendar :: () {
 
     // months clamp to the end of a shorter month, and negative ones borrow from the year
     end_of_january := Pg.timestamp_from_civil(2024, 1, 31, 8, 30);
-    step: Pg.Interval;
+    step: Pg.Sql_Interval;
     step.months = 1;
 
     assert((end_of_january + step).microseconds == Pg.timestamp_from_civil(2024, 2, 29, 8, 30).microseconds);

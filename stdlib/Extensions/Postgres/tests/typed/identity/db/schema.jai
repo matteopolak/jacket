@@ -28,7 +28,7 @@ User :: struct @pg_table(public.users) {
     email: string;
     display_name: Pg.Nullable(string);
     created_at: Pg.Timestamp;
-    settings: Pg.Nullable(Pg.Json(Pg.Json_Raw));
+    settings: Pg.Nullable(Pg.Sql_Json(Pg.Json_Raw));
     mood: Mood;
     score: s32;
     tags: [] string;

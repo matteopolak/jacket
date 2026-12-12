@@ -211,7 +211,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         }
 
         return "";
-    } else #if T == Uuid {
+    } else #if T == Sql_Uuid {
         if binary {
             if bytes.count != 16 return "a binary uuid is 16 bytes";
             memcpy(out.bytes.data, bytes.data, 16);
@@ -234,7 +234,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         if !valid return tprint("\"%\" is not a timestamp", text);
 
         return "";
-    } else #if T == Date {
+    } else #if T == Sql_Date {
         if binary {
             if bytes.count != 4 return "a binary date is 4 bytes";
             out.days = cast,no_check(s32) read_u32(bytes.data);
@@ -247,7 +247,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         out.days = days;
 
         return "";
-    } else #if T == Time {
+    } else #if T == Sql_Time {
         if binary {
             if bytes.count != 8 return "a binary time is 8 bytes";
             out.microseconds = cast,no_check(s64) read_u64(bytes.data);
@@ -260,7 +260,7 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
         if !valid || r return tprint("\"%\" is not a time", text);
 
         return "";
-    } else #if T == Interval {
+    } else #if T == Sql_Interval {
         if binary {
             if bytes.count != 16 return "a binary interval is 16 bytes";
 
@@ -855,7 +855,7 @@ parse_digits :: (r: *string, count: s64, out: *s64) -> bool {
 }
 
 // IntervalStyle postgres: "1 year 2 mons -3 days +04:05:06.5", "00:00:00", "-1 days".
-parse_interval_text :: (text: string, out: *Interval) -> bool {
+parse_interval_text :: (text: string, out: *Sql_Interval) -> bool {
     out.* = .{};
     r := text;
     while r {
@@ -910,7 +910,7 @@ Param :: struct {
 // (bytea, floats, uuid, dates and times, arrays) go as binary with their OID.
 //
 // The types in PLAIN_TYPES, and arrays of them, are sent by the encoder written for the type
-// (encoders.jai). The rest (enums, `Json(T)`, a `Nullable` of those, other arrays) are read from
+// (encoders.jai). The rest (enums, `Sql_Json(T)`, a `Nullable` of those, other arrays) are read from
 // their type information here.
 encode_param :: (value: Any) -> Param, string {
     info := value.type;
@@ -1087,7 +1087,7 @@ encode_array :: (value: Any) -> Param, string {
 }
 
 // The binary form of one array element known only by its type information, and its OID: a
-// byte string, a `Json(T)`, or one of PLAIN_TYPES.
+// byte string, a `Sql_Json(T)`, or one of PLAIN_TYPES.
 put_any_element :: (out: *[..] u8, value: Any) -> Oid, string {
     info := value.type;
 
@@ -1138,7 +1138,7 @@ is_json :: ($T: Type) -> bool {
 
 is_json_info :: (info: *Type_Info) -> bool {
     if info.type != .STRUCT return false;
-    return (cast(*Type_Info_Struct) info).polymorph_source_struct == type_info(Json);
+    return (cast(*Type_Info_Struct) info).polymorph_source_struct == type_info(Sql_Json);
 }
 
 // The document text of a `json` or `jsonb` value (or a text one holding JSON). Binary jsonb
@@ -1157,7 +1157,7 @@ json_document :: (bytes: [] u8, format: Format, oid: u32) -> string, string {
     return "", tprint("% is not json", type_name(oid));
 }
 
-// The text of a `Json(T)` passed as `Any`, written by its `write` member.
+// The text of a `Sql_Json(T)` passed as `Any`, written by its `write` member.
 json_parameter_text :: (value: Any) -> string, string {
     if value.type == type_info(Json_Raw) return (cast(*Json_Raw) value.value_pointer).text, "";
 

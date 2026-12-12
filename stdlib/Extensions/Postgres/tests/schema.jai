@@ -225,8 +225,8 @@ User :: struct @pg_table(public.users) @pg_belongs_to(team:team_id:Team:id) {
     team_id: s32;
     mood: Pg.Nullable(Mood);
     past_moods: [] Mood;
-    settings: Pg.Nullable(Pg.Json(Pg.json_column_type("users.settings")));
-    born: Pg.Date;
+    settings: Pg.Nullable(Pg.Sql_Json(Pg.json_column_type("users.settings")));
+    born: Pg.Sql_Date;
     nickname: Pg.Nullable(string);
     age: s32;
     created_at: Pg.Timestamp; @pg_default
@@ -239,7 +239,7 @@ Post :: struct @pg_table(public.posts) @pg_belongs_to(author:author_id:User:id) 
     title: string;
     plan: Plan;
     body: Pg.Nullable(string);
-    token: Pg.Uuid;
+    token: Pg.Sql_Uuid;
     tags: [] string;
     strange: Settings;
 }
@@ -447,11 +447,11 @@ test_enums :: (db: *Pg.Connection) {
     Pg.free(*result);
 }
 
-// A json column nobody mapped is `Pg.Json(Pg.Json_Raw)`: the document's text, both ways.
+// A json column nobody mapped is `Pg.Sql_Json(Pg.Json_Raw)`: the document's text, both ways.
 test_json_raw :: (db: *Pg.Connection) {
-    raw := Pg.Json(Pg.Json_Raw).{ value = .{ text = "{\"a\": [1, 2]}" } };
+    raw := Pg.Sql_Json(Pg.Json_Raw).{ value = .{ text = "{\"a\": [1, 2]}" } };
     result := query_one_row(db, "select $1::jsonb, $1::jsonb->'a'->>1", raw);
-    document, e1 := Pg.get(*result, 0, 0, Pg.Json(Pg.Json_Raw));
+    document, e1 := Pg.get(*result, 0, 0, Pg.Sql_Json(Pg.Json_Raw));
     second, e2 := Pg.get(*result, 0, 1, string);
 
     assert(e1.kind == .NONE && contains(document.value.text, "\"a\"") && e2.kind == .NONE && second == "2", "%", Pg.error_text(e1));

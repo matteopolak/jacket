@@ -1,6 +1,6 @@
 // Describing a statement against a live server: its parameter and column types, which columns can
 // be NULL, and which tables, views, types and functions it depends on. This is the work of the
-// describe service (describe_service.jai) and of the pg tool; the macros only read the answers.
+// describe service (Tool/describe_service.jai) and of the pg tool; the macros only read the answers.
 //
 // Requests and answers are JSON (`Json_Value`), so the service protocol can grow fields without
 // breaking an older client. See docs/postgres/typed-queries.md.

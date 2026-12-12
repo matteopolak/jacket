@@ -81,7 +81,7 @@ Io.io_run(() {
 
 NULL into a non-`Nullable` type, or a value that does not fit, is a `.DECODE` error, never a silent zero.
 
-- **JSON.** `json` and `jsonb` columns decode into `Json(T)` through the [Json](json.md) generated decoder, into `Json_Raw`, or into `string`. `result.json_options` (from `Config.json_options`) controls strictness. Decode errors name the column and jsonpath.
+- **JSON.** `json` and `jsonb` columns decode into `Sql_Json(T)` through the [Json](json.md) generated decoder, into `Json_Raw`, or into `string`. `result.json_options` (from `Config.json_options`) controls strictness. Decode errors name the column and jsonpath.
 - **Enums.** A Jai enum maps to a Postgres enum by label. Labels that are not plain names are spelled like `__in_20progress`. `enum_member_name` and `enum_label` convert. [`generate`](../postgres/schema.md) writes these from the catalog.
 
 ### Statement cache

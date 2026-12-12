@@ -4,7 +4,7 @@
 // ```jai,ignore
 // #run Pg.check_schema(#file);                       // stale file: compile error
 // #run Pg.check_json_columns(Json_Columns, string.[...]);
-// settings: Pg.Json(Pg.json_column_type("users.settings"), Pg.json_column_options("users.settings"));
+// settings: Pg.Sql_Json(Pg.json_column_type("users.settings"), Pg.json_column_options("users.settings"));
 // ```
 
 #scope_export
@@ -174,7 +174,7 @@ file_exists_beside :: (file: string, name: string) -> bool {
 }
 
 // The options of the `Json_Columns` entry for `column`, packed as the second parameter of
-// `Json(T, OPTIONS)`; 0 when it has none.
+// `Sql_Json(T, OPTIONS)`; 0 when it has none.
 //
 // - column: "table.column", as in `Json_Column`.
 json_column_options :: (column: string) -> u32 #expand {

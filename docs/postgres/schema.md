@@ -19,7 +19,7 @@ User :: struct @pg_table(public.users) @pg_belongs_to(team:team_id:Team:id) @pg_
     id: s64; @pg_primary_key @pg_default
     team_id: s64;
     role: Member_Role; @pg_default
-    settings: Pg.Nullable(Pg.Json(Pg.json_column_type("users.settings")));
+    settings: Pg.Nullable(Pg.Sql_Json(Pg.json_column_type("users.settings")));
 }
 ```
 
@@ -43,7 +43,7 @@ User :: struct @pg_table(public.users) @pg_belongs_to(team:team_id:Team:id) @pg_
 
 ### JSON columns
 
-Every `json` or `jsonb` column is `Pg.Json(Pg.json_column_type("table.column"), ...)`. The Jai type it holds comes from `Json_Columns`, so changing a mapping needs no `generate`:
+Every `json` or `jsonb` column is `Pg.Sql_Json(Pg.json_column_type("table.column"), ...)`. The Jai type it holds comes from `Json_Columns`, so changing a mapping needs no `generate`:
 
 ```jai
 // db/json_columns.jai, next to schema.jai; loaded by it when it exists

@@ -26,12 +26,12 @@ some :: (value: $T) -> Nullable(T) {
 // `T`, under the result's `json_options` and the query's `json` (json_options.jai); as a parameter
 // it is encoded with `write_json`. `OPTIONS` is a `Json_Columns` entry's options (packed by
 // `pack_json_options`), which the generated schema puts in the type; 0 says nothing.
-// `write` lets a parameter passed as `Any` find its encoder, so leave it as it is. `Json(Json_Raw)`
+// `write` lets a parameter passed as `Any` find its encoder, so leave it as it is. `Sql_Json(Json_Raw)`
 // keeps the document undecoded: it is what a generated schema gives a json column nobody mapped.
-Json :: struct(T: Type, OPTIONS: u32 = 0) {
+Sql_Json :: struct(T: Type, OPTIONS: u32 = 0) {
     value: T;
     write: (value: *T, builder: *String_Builder) = (value: *T, builder: *String_Builder) {
-        // Json(Json_Raw) is a column with no mapped type: its text goes out as it is.
+        // Sql_Json(Json_Raw) is a column with no mapped type: its text goes out as it is.
         #if T == Json_Raw append(builder, value.text);
         else Json_Module.write_json(builder, value.*);
     };
@@ -40,7 +40,7 @@ Json :: struct(T: Type, OPTIONS: u32 = 0) {
 // `value` as a `json`/`jsonb` parameter.
 //
 // - value: the document to encode.
-json :: (value: $T) -> Json(T) {
+json :: (value: $T) -> Sql_Json(T) {
     return .{ value = value };
 }
 
@@ -71,7 +71,7 @@ json_value :: (raw: Json_Raw, options := Json_Options.{}) -> Json_Module.Json_Va
 }
 
 // `uuid`: the 16 bytes in network order.
-Uuid :: struct {
+Sql_Uuid :: struct {
     bytes: [16] u8;
 }
 
@@ -88,12 +88,12 @@ Local_Timestamp :: struct {
 
 // `date`: days since 2000-01-01. DATE_INFINITY and DATE_MINUS_INFINITY are `infinity` and
 // `-infinity`.
-Date :: struct {
+Sql_Date :: struct {
     days: s32;
 }
 
 // `time` (without time zone): microseconds since midnight.
-Time :: struct {
+Sql_Time :: struct {
     microseconds: s64;
 }
 
@@ -101,7 +101,7 @@ Time :: struct {
 // month has no fixed number of days and a day has no fixed number of microseconds across a
 // daylight-saving change. From PostgreSQL 17 `infinity` is every field at S32_MAX / S64_MAX and
 // `-infinity` every field at the minimum.
-Interval :: struct {
+Sql_Interval :: struct {
     months: s32;
     days: s32;
     microseconds: s64;
@@ -117,9 +117,9 @@ Numeric :: struct {
 TIMESTAMP_INFINITY :: S64_MAX;
 // `-infinity` of a `Timestamp` or `Local_Timestamp`.
 TIMESTAMP_MINUS_INFINITY :: S64_MIN;
-// `infinity` of a `Date`.
+// `infinity` of a `Sql_Date`.
 DATE_INFINITY :: S32_MAX;
-// `-infinity` of a `Date`.
+// `-infinity` of a `Sql_Date`.
 DATE_MINUS_INFINITY :: S32_MIN;
 
 // The number of microseconds in a day.
@@ -144,13 +144,13 @@ now :: () -> Timestamp {
 
 // The date of a proleptic Gregorian calendar day. Year 0 is 1 BC, as in ISO 8601. A month or day
 // past its range rolls over into the next larger part (month 13 is January of the next year, day 0
-// the last day of the month before), and a day too far for a `Date` is DATE_INFINITY or
+// the last day of the month before), and a day too far for a `Sql_Date` is DATE_INFINITY or
 // DATE_MINUS_INFINITY.
 //
 // - year: the year; 0 is 1 BC.
 // - month: 1 to 12.
 // - day: the day of the month, from 1.
-date_from_civil :: (year: s64, month: s64, day: s64) -> Date {
+date_from_civil :: (year: s64, month: s64, day: s64) -> Sql_Date {
     days, _, beyond := civil_instant(year, month, day, 0, 0, 0, 0);
 
     if beyond > 0 || days >= DATE_INFINITY return .{ DATE_INFINITY };
@@ -162,7 +162,7 @@ date_from_civil :: (year: s64, month: s64, day: s64) -> Date {
 // The year, month and day of a date.
 //
 // - date: the date, which must not be infinite.
-civil_from_date :: (date: Date) -> year: s64, month: s64, day: s64 {
+civil_from_date :: (date: Sql_Date) -> year: s64, month: s64, day: s64 {
     year, month, day := civil_from_days(cast(s64) date.days + DAYS_1970_TO_2000);
     return year, month, day;
 }
@@ -204,39 +204,39 @@ timestamp_from_civil :: (year: s64, month: s64, day: s64, hour := 0, minute := 0
     return .{ days * MICROSECONDS_PER_DAY + of_day };
 }
 
-// Spans of time as an `Interval`, for arithmetic on timestamps: `Pg.now() - Pg.days(7)`. A day is
+// Spans of time as an `Sql_Interval`, for arithmetic on timestamps: `Pg.now() - Pg.days(7)`. A day is
 // a calendar day, not 24 hours, as in Postgres; the rest are exact.
 //
 // - count: how many calendar days; negative for the past.
-days :: (count: s32) -> Interval {
+days :: (count: s32) -> Sql_Interval {
     return .{ days = count };
 }
 
 // An interval of exact hours.
 //
 // - count: how many hours; negative for the past.
-hours :: (count: s64) -> Interval {
+hours :: (count: s64) -> Sql_Interval {
     return .{ microseconds = count * MICROSECONDS_PER_HOUR };
 }
 
 // An interval of exact minutes.
 //
 // - count: how many minutes; negative for the past.
-minutes :: (count: s64) -> Interval {
+minutes :: (count: s64) -> Sql_Interval {
     return .{ microseconds = count * MICROSECONDS_PER_MINUTE };
 }
 
 // An interval of exact seconds.
 //
 // - count: how many seconds; negative for the past.
-seconds :: (count: s64) -> Interval {
+seconds :: (count: s64) -> Sql_Interval {
     return .{ microseconds = count * MICROSECONDS_PER_SECOND };
 }
 
 // Every field negated.
 //
 // - interval: the interval to negate.
-operator - :: (interval: Interval) -> Interval {
+operator - :: (interval: Sql_Interval) -> Sql_Interval {
     return .{ -interval.months, -interval.days, -interval.microseconds };
 }
 
@@ -244,7 +244,7 @@ operator - :: (interval: Interval) -> Interval {
 //
 // - a: the first interval.
 // - b: the second interval.
-operator + :: (a: Interval, b: Interval) -> Interval {
+operator + :: (a: Sql_Interval, b: Sql_Interval) -> Sql_Interval {
     return .{ a.months + b.months, a.days + b.days, a.microseconds + b.microseconds };
 }
 
@@ -252,7 +252,7 @@ operator + :: (a: Interval, b: Interval) -> Interval {
 //
 // - a: the interval to take from.
 // - b: the interval to take away.
-operator - :: (a: Interval, b: Interval) -> Interval {
+operator - :: (a: Sql_Interval, b: Sql_Interval) -> Sql_Interval {
     return .{ a.months - b.months, a.days - b.days, a.microseconds - b.microseconds };
 }
 
@@ -261,7 +261,7 @@ operator - :: (a: Interval, b: Interval) -> Interval {
 //
 // - t: the instant.
 // - interval: the span to add.
-operator + :: (t: Timestamp, interval: Interval) -> Timestamp {
+operator + :: (t: Timestamp, interval: Sql_Interval) -> Timestamp {
     if t.microseconds == TIMESTAMP_INFINITY || t.microseconds == TIMESTAMP_MINUS_INFINITY return t;
 
     microseconds := t.microseconds;
@@ -285,7 +285,7 @@ operator + :: (t: Timestamp, interval: Interval) -> Timestamp {
 //
 // - interval: the span to add.
 // - t: the instant.
-operator + :: (interval: Interval, t: Timestamp) -> Timestamp {
+operator + :: (interval: Sql_Interval, t: Timestamp) -> Timestamp {
     return t + interval;
 }
 
@@ -293,15 +293,15 @@ operator + :: (interval: Interval, t: Timestamp) -> Timestamp {
 //
 // - t: the instant.
 // - interval: the span to take away.
-operator - :: (t: Timestamp, interval: Interval) -> Timestamp {
+operator - :: (t: Timestamp, interval: Sql_Interval) -> Timestamp {
     return t + (-interval);
 }
 
-// `Uuid` from "0f8fad5b-d9cb-469f-a165-70867728950e" (dashes optional, any case).
+// `Sql_Uuid` from "0f8fad5b-d9cb-469f-a165-70867728950e" (dashes optional, any case).
 //
 // - text: the uuid in hex, with or without dashes.
-parse_uuid :: (text: string) -> Uuid, bool {
-    u: Uuid;
+parse_uuid :: (text: string) -> Sql_Uuid, bool {
+    u: Sql_Uuid;
     count := 0;
     i := 0;
 
@@ -329,7 +329,7 @@ parse_uuid :: (text: string) -> Uuid, bool {
 // "0f8fad5b-d9cb-469f-a165-70867728950e", in temporary storage.
 //
 // - u: the uuid.
-uuid_text :: (u: Uuid) -> string {
+uuid_text :: (u: Sql_Uuid) -> string {
     DIGITS :: "0123456789abcdef";
     out := talloc_string(36);
     at := 0;
