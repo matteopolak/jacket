@@ -79,6 +79,13 @@ fn mentions(cond: &Expr, names: &[&str]) -> bool {
 }
 
 impl Compiler {
+    /// Builds, or finds kept from an earlier compile, the standard library's index that
+    /// [`Self::with_name_suggestion`] looks names up in, so the first suggestion does not
+    /// wait for it. A server calls it on the worker that made the compile.
+    pub fn ide_prepare_name_suggestions(&self) {
+        self.stdlib_view();
+    }
+
     /// `d` with a `help: a similar name exists` line when it reports an unknown identifier
     /// and a visible name is close to it, the namespaced import that provides it, and the
     /// modules that declare it; the same modules for an unknown member of a module.

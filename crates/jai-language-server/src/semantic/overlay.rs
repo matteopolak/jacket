@@ -175,7 +175,7 @@ impl FileSystem for OverlayFs {
     fn untracked(&self) -> Option<SharedFs> {
         Some(Arc::new(OverlayFs {
             stdlib: self.stdlib.clone(),
-            base: self.base.clone(),
+            base: self.base.untracked().unwrap_or_else(|| self.base.clone()),
             dir: self.dir.clone(),
             files: self.files.clone(),
             canonical: self.canonical.clone(),

@@ -66,6 +66,11 @@ impl Job {
             compiled.closed_syntax = closed_syntax(compilers, &open, &self.root, of);
         }
 
+        // Suggestions for the errors of an edit look names up in the library's index. It is
+        // made here, where nothing waits for it, once for the server and not at the first
+        // publication of an error.
+        compiled.compiler.ide_prepare_name_suggestions();
+
         compiled.calls = open_calls(&compiled, open.keys());
         compiled.parses = super::parses::parses(&open);
 

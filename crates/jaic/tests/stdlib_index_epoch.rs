@@ -12,12 +12,14 @@ struct Counting {
     epoch: AtomicU64,
     asked: Arc<AtomicUsize>,
     stamps: Arc<AtomicUsize>,
+    indexed: Arc<AtomicUsize>,
 }
 
-struct Quiet;
+struct Quiet(Arc<AtomicUsize>);
 
 impl FileSystem for Quiet {
     fn read(&self, path: &Path) -> Option<Vec<u8>> {
+        self.0.fetch_add(1, Ordering::Relaxed);
         NativeFs.read(path)
     }
 
@@ -66,7 +68,7 @@ impl FileSystem for Counting {
     }
 
     fn untracked(&self) -> Option<Arc<dyn FileSystem + Send + Sync>> {
-        Some(Arc::new(Quiet))
+        Some(Arc::new(Quiet(self.indexed.clone())))
     }
 }
 
@@ -77,6 +79,7 @@ fn compile_asking(epoch: u64) -> (usize, usize) {
         epoch: AtomicU64::new(epoch),
         asked: asked.clone(),
         stamps: stamps.clone(),
+        indexed: Arc::default(),
     });
     let stdlib: PathBuf = test_support::repo::stdlib();
     let mut options = Options::host();
@@ -109,4 +112,36 @@ fn a_suggestion_does_not_read_the_whole_library() {
     assert_eq!(second.1, 0, "stamps for the next");
     assert!(first.0 < 150, "{} reads for the first compile", first.0);
     assert!(second.0 < 150, "{} reads for the next", second.0);
+}
+
+#[test]
+fn the_library_index_can_be_built_before_a_suggestion_asks_for_it() {
+    let indexed = Arc::new(AtomicUsize::new(0));
+    let fs: jaic::sema::SharedFs = Arc::new(Counting {
+        epoch: AtomicU64::new(2_000_000_011),
+        asked: Arc::default(),
+        stamps: Arc::default(),
+        indexed: indexed.clone(),
+    });
+    let stdlib: PathBuf = test_support::repo::stdlib();
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&*fs, &stdlib);
+    let mut compiler = Compiler::new(options, fs);
+    let program = "main :: () { x := sqrt(2.0); }\n";
+    let found = compiler
+        .compile_sources(&[ProgramSource::String(program.into())])
+        .expect_err("sqrt is not imported");
+
+    compiler.ide_prepare_name_suggestions();
+
+    let prepared = indexed.load(Ordering::Relaxed);
+
+    assert!(prepared > 0, "the index was not built");
+    assert!(
+        compiler.with_name_suggestion(&found).is_some(),
+        "no suggestion for sqrt"
+    );
+    assert_eq!(indexed.load(Ordering::Relaxed), prepared);
 }
