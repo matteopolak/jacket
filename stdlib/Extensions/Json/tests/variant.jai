@@ -251,7 +251,7 @@ containers :: () {
     Many :: struct {
         list: [..] Shape;
         by_name: Table(string, Shape);
-        maybe: Json_Maybe(Shape);
+        maybe: Json_Field(Shape);
         pointer: *Shape;
         fixed: [2] Number_Or_Text;
     }
@@ -262,22 +262,22 @@ containers :: () {
 
     check(many.list.count == 3 && many.list[2] == variant(Shape, Rect.{ 2, 3 }), "an array of variants");
     check(many.by_name.count == 2 && table_find_pointer(*many.by_name, "b").* == variant(Shape, Circle.{ 9 }), "a table of variants");
-    check(many.maybe.state == .SET && many.maybe.value == variant(Shape, Rect.{ 4, 5 }), "a Json_Maybe of a variant");
+    check(many.maybe.state == .SET && many.maybe.value == variant(Shape, Rect.{ 4, 5 }), "a Json_Field of a variant");
     check(many.pointer != null && many.pointer.* == variant(Shape, Circle.{ 6 }), "a pointer to a variant");
     check(many.fixed[0] == variant(Number_Or_Text, 1) && many.fixed[1] == variant(Number_Or_Text, "x"), "a fixed array of variants");
 
     again := encode(many);
 
     check(contains(again, "\"list\":[{\"circle\":{\"radius\":1}},{\"empty\":{}},{\"rect\":{\"width\":2,\"height\":3}}]"), "the array encodes");
-    check(contains(again, "\"maybe\":{\"rect\":{\"width\":4,\"height\":5}}"), "the Json_Maybe encodes");
+    check(contains(again, "\"maybe\":{\"rect\":{\"width\":4,\"height\":5}}"), "the Json_Field encodes");
     check(contains(again, "\"pointer\":{\"circle\":{\"radius\":6}}"), "the pointer encodes");
     check(contains(again, "\"fixed\":[1,\"x\"]"), "the fixed array encodes");
 
     free(*many, Json_Decoded);
 
-    // A Json_Maybe that is missing or null.
+    // A Json_Field that is missing or null.
     Optional :: struct {
-        shape: Json_Maybe(Shape);
+        shape: Json_Field(Shape);
     }
 
     check(decode(Optional, "{}").shape.state == .MISSING, "a missing variant");

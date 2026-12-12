@@ -321,7 +321,7 @@ Client_Error :: struct {
     kind: Client_Error_Kind;
     message: string; // what happened; a literal or in temporary storage
     transport: Io.Io_Error; // for TRANSPORT and TIMED_OUT: the Io error behind it
-    json: Json_Error; // for DECODE: where and why the JSON did not fit
+    json: Json_Error; // for DECODE: where and why the JSON did not fit; its `path` and `message` are in temporary storage
 
     // For DECODE and STATUS: the response that was being read.
     status: int;
@@ -1092,7 +1092,6 @@ read_json :: (response: *Client_Response, $T: Type) -> T, Client_Error {
         failed.json = failure;
         failed.json.message = copy_string(failure.message,, temp);
         failed.json.path = copy_string(failure.path,, temp);
-
 
         return .{}, failed;
     }

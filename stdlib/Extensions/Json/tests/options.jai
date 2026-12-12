@@ -1,4 +1,4 @@
-// Json_Options (deny_unknown_fields, missing_fields_default, duplicate_keys, borrow), Json_Maybe
+// Json_Options (deny_unknown_fields, missing_fields_default, duplicate_keys, borrow), Json_Field
 // and json_path_text.
 //
 //     jaic stdlib/Extensions/Json/tests/options.jai -interp
@@ -44,14 +44,14 @@ Owner :: struct @json(default) {
 
 Settings :: struct {
     theme: string;
-    size: Json_Maybe(int);
-    note: Json_Maybe(string);
-    flag: Json_Maybe(bool);
-    items: Json_Maybe([..] string);
+    size: Json_Field(int);
+    note: Json_Field(string);
+    flag: Json_Field(bool);
+    items: Json_Field([..] string);
 }
 
 Holder :: struct {
-    list: [..] Json_Maybe(int);
+    list: [..] Json_Field(int);
     name: string;
 }
 
@@ -150,7 +150,7 @@ duplicate_keys :: () {
 
     check(kind == .TYPE && tally.outstanding == 0, tprint("a failure after a repeat leaves % blocks", tally.outstanding));
 
-    // A repeated Json_Maybe.
+    // A repeated Json_Field.
     tally = .{};
 
     {
@@ -158,11 +158,11 @@ duplicate_keys :: () {
 
         value, failure := scanned(Settings, "{\"theme\":\"a\",\"note\":\"first\",\"note\":null,\"items\":[\"p\"],\"items\":[\"q\",\"r\"],\"theme\":\"b\"}", .{ duplicate_keys = .LAST });
 
-        check(failure.kind == .NONE && value.note.state == .NULL && value.items.state == .SET && value.items.value.count == 2 && value.theme == "b", "repeated Json_Maybe keeps the last");
+        check(failure.kind == .NONE && value.note.state == .NULL && value.items.state == .SET && value.items.value.count == 2 && value.theme == "b", "repeated Json_Field keeps the last");
         free(*value, Json_Decoded);
     }
 
-    check(tally.outstanding == 0, tprint("repeated Json_Maybe left % blocks", tally.outstanding));
+    check(tally.outstanding == 0, tprint("repeated Json_Field left % blocks", tally.outstanding));
 
     // A Hash_Table replaces by default.
     table, table_error := scanned(Table(string, int), "{\"k\":1,\"k\":2}");
@@ -270,19 +270,19 @@ maybe :: () {
     free(holder_text);
     free(*holder, Json_Decoded);
 
-    top, top_error := scanned(Json_Maybe(string), "null");
+    top, top_error := scanned(Json_Field(string), "null");
 
     check(top_error.kind == .NONE && top.state == .NULL, "top-level null");
     check(to_json(top) == "null", "top-level null encodes");
 
-    top, top_error = scanned(Json_Maybe(string), "\"x\"");
+    top, top_error = scanned(Json_Field(string), "\"x\"");
     check(top_error.kind == .NONE && top.state == .SET && top.value == "x", "top-level value");
     text = to_json(top);
     check(text == "\"x\"", "top-level value encodes");
     free(text);
     free(*top, Json_Decoded);
 
-    nested, nested_error := scanned([] Json_Maybe(Plain), "[{\"a\":1},null]");
+    nested, nested_error := scanned([] Json_Field(Plain), "[{\"a\":1},null]");
 
     check(nested_error.kind == .NONE && nested.count == 2 && nested[0].state == .SET && nested[0].value.a == 1 && nested[1].state == .NULL, "views of Maybe structs");
     free(*nested, Json_Decoded);

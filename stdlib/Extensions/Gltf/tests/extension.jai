@@ -44,10 +44,10 @@ typed_extensions :: () {
     expect(!none && empty_ior.ior == 1.5);
 
     // Other extensions stay raw.
-    unknown := json_get(ext, "EXT_unknown");
+    unknown := get(ext, "EXT_unknown");
 
     require(unknown != null);
-    expect_equal(json_count(json_get(unknown, "anything")), 2);
+    expect_equal(count(get(unknown, "anything")), 2);
 
     transform, x_found, xe := gltf_extension(*d.materials[0].emissive_texture.extensions, "KHR_texture_transform", Gltf_Texture_Transform);
 
@@ -151,7 +151,7 @@ edited_extensions_are_written :: () {
         strength, _, _ := gltf_extension(e, "KHR_materials_emissive_strength", Gltf_Emissive_Strength);
 
         expect(strength.emissive_strength == 4.5);
-        expect_equal(json_count(json_get(json_get(e, "EXT_unknown"), "anything")), 2);
+        expect_equal(count(get(get(e, "EXT_unknown"), "anything")), 2);
 
         read_transform, _, _ := gltf_extension(*a.materials[0].emissive_texture.extensions, "KHR_texture_transform", Gltf_Texture_Transform);
 
@@ -216,7 +216,7 @@ set_extension_refuses_a_non_object :: () {
 
     expect(set.kind == .INVALID);
     gltf_error_free(*set);
-    expect_equal(json_count(*extensions), 0);
+    expect_equal(count(*extensions), 0);
 } @test
 
 SURFACE_EXTENSIONS :: "{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_materials_sheen\",\"KHR_materials_specular\",\"KHR_materials_volume\",\"KHR_materials_iridescence\",\"KHR_materials_anisotropy\",\"KHR_materials_unlit\"],\"images\":[{\"uri\":\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==\"}],\"textures\":[{\"source\":0}],\"materials\":[{\"extensions\":{\"KHR_materials_sheen\":{\"sheenColorFactor\":[0.9,0.5,0.1],\"sheenColorTexture\":{\"index\":0,\"texCoord\":1},\"sheenRoughnessFactor\":0.3,\"sheenRoughnessTexture\":{\"index\":0}},\"KHR_materials_specular\":{\"specularFactor\":0.5,\"specularTexture\":{\"index\":0},\"specularColorFactor\":[1,0.8,0.6],\"specularColorTexture\":{\"index\":0}},\"KHR_materials_volume\":{\"thicknessFactor\":0.5,\"thicknessTexture\":{\"index\":0},\"attenuationDistance\":2,\"attenuationColor\":[0.2,0.9,0.4]},\"KHR_materials_iridescence\":{\"iridescenceFactor\":1,\"iridescenceTexture\":{\"index\":0},\"iridescenceIor\":1.5,\"iridescenceThicknessMinimum\":200,\"iridescenceThicknessMaximum\":800,\"iridescenceThicknessTexture\":{\"index\":0}},\"KHR_materials_anisotropy\":{\"anisotropyStrength\":0.6,\"anisotropyRotation\":1.5,\"anisotropyTexture\":{\"index\":0}},\"KHR_materials_unlit\":{}}},{\"extensions\":{\"KHR_materials_sheen\":{},\"KHR_materials_specular\":{},\"KHR_materials_volume\":{},\"KHR_materials_iridescence\":{},\"KHR_materials_anisotropy\":{}}}]}";

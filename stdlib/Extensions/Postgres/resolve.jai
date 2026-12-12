@@ -322,21 +322,21 @@ describe_with_service :: (prepared: *Prepared, settings: Typed_Settings, sql: st
     }
 
     kind := string_member(*document, "kind");
-    stale := json_get(*document, "stale_schema");
+    stale := get(*document, "stale_schema");
 
     if kind == "migration_error" {
-        failure, _ := report_migration_failure(json_get(*document, "migration"));
+        failure, _ := report_migration_failure(get(*document, "migration"));
         report_at(prepared.sql_node, tprint("the migrations do not build, so this query cannot be checked: %", failure));
 
         return .{}, false, "", false;
     }
 
     if kind == "sql_error" {
-        report_sql_error(prepared, sql, json_get(*document, "error"), stale);
+        report_sql_error(prepared, sql, get(*document, "error"), stale);
         return .{}, false, "", false;
     }
 
-    answer := json_get(*document, "entry");
+    answer := get(*document, "entry");
 
     if kind != "ok" || !answer {
         report_at(prepared.sql_node, tprint("the describe service could not describe the query: %", string_member(*document, "message")));
@@ -388,11 +388,11 @@ report_sql_error :: (prepared: *Prepared, sql: string, details: *Json_Value, sta
         print_to_builder(*builder, "\n  note: checked against the schema before the failed migration; %", failure);
     }
 
-    byte_node := json_get(details, "byte");
-    position := json_get(details, "position");
+    byte_node := get(details, "byte");
+    position := get(details, "position");
 
     if position && byte_node {
-        rewritten_byte, _ := json_as_s64(byte_node);
+        rewritten_byte, _ := as_s64(byte_node);
         source_byte := source_offset_of(*prepared.rewrite, rewritten_byte);
         report_at_byte(prepared.sql_node, sql, source_byte, builder_to_string(*builder));
     } else {
@@ -473,13 +473,13 @@ check_cache_entry :: (prepared: *Prepared, settings: Typed_Settings, entry: Quer
     document, error := Json_Module.from_json(Json_Value, reply,, temp);
     if error.kind != .NONE || string_member(*document, "kind") != "ok" return .STALE;
 
-    major := json_get(*document, "server_major");
+    major := get(*document, "server_major");
     if major {
-        value, _ := json_as_s64(major);
+        value, _ := as_s64(major);
         if value != entry.server_major return .STALE;
     }
 
-    prints := json_get(*document, "fingerprints");
+    prints := get(*document, "fingerprints");
     if !prints return .STALE;
 
     for entry.deps {

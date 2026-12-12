@@ -128,7 +128,7 @@ Json_Options :: struct {
 //
 // ```jai
 // Patch :: struct {
-//     nickname: Json_Maybe(string);
+//     nickname: Json_Field(string);
 // }
 //
 // patch, _ := from_json(Patch, "{\"nickname\": null}");
@@ -144,7 +144,7 @@ Json_Presence :: enum u8 {
 //
 // ```jai
 // Patch :: struct {
-//     name: Json_Maybe(string);
+//     name: Json_Field(string);
 // }
 //
 // missing, _ := from_json(Patch, "{}");
@@ -157,7 +157,7 @@ Json_Presence :: enum u8 {
 // assert(renamed.name.state == .SET && renamed.name.value == "Ada");
 // free(*renamed, Json_Decoded);
 // ```
-Json_Maybe :: struct(T: Type) {
+Json_Field :: struct(T: Type) {
     state: Json_Presence;
     value: T;
 }

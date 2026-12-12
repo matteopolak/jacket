@@ -91,14 +91,14 @@ is_scalar_case :: (info: *Type_Info) -> bool {
     return info.type == .INTEGER || info.type == .FLOAT || info.type == .BOOL || info.type == .STRING || info.type == .ENUM;
 }
 
-// A struct that is written as an object of its fields (not a Json_Value, Hash_Table, Json_Maybe
+// A struct that is written as an object of its fields (not a Json_Value, Hash_Table, Json_Field
 // or Variant), which an internal tag can be added to.
 is_plain_struct :: (info: *Type_Info) -> bool {
     return info.type == .STRUCT && !is_json_value(info) && !is_table(info) && !is_maybe(info) && !is_variant(info);
 }
 
 // Whether a field's type has a Variant in it that a tagging note would reach: the type itself, or
-// the element of an array, pointer, Json_Maybe or Hash_Table.
+// the element of an array, pointer, Json_Field or Hash_Table.
 reaches_variant :: (info: *Type_Info) -> bool {
     if info.type == {
         case .ARRAY;

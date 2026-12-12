@@ -159,7 +159,7 @@ Gltf_Camera_Type :: enum u8 {
 }
 
 // The glTF root object: every array of scene data, which refer to each other by index. Decoded from
-// and encoded to JSON through the `@json` notes; an optional index is a `Json_Maybe` so that
+// and encoded to JSON through the `@json` notes; an optional index is a `Json_Field` so that
 // omission differs from index 0. `extensions` and `extras` keep unknown data as `Json_Value`.
 //
 // ```jai
@@ -172,7 +172,7 @@ Gltf_Camera_Type :: enum u8 {
 // ```
 Gltf_Document :: struct @json(rename_all=camelCase) {
     asset: Gltf_Metadata;
-    scene: Json_Maybe(u32);
+    scene: Json_Field(u32);
     scenes: [] Gltf_Scene; @json(default,skip_serializing_if=empty)
     nodes: [] Gltf_Node; @json(default,skip_serializing_if=empty)
     meshes: [] Gltf_Mesh; @json(default,skip_serializing_if=empty)
@@ -241,9 +241,9 @@ Gltf_Scene :: struct @json(rename_all=camelCase) {
 // ```
 Gltf_Node :: struct @json(rename_all=camelCase) {
     children: [] u32; @json(default,skip_serializing_if=empty)
-    mesh: Json_Maybe(u32);
-    skin: Json_Maybe(u32);
-    camera: Json_Maybe(u32);
+    mesh: Json_Field(u32);
+    skin: Json_Field(u32);
+    camera: Json_Field(u32);
     matrix: [] float32; @json(default,skip_serializing_if=empty)
     rotation: [] float32; @json(default,skip_serializing_if=empty)
     scale: [] float32; @json(default,skip_serializing_if=empty)
@@ -285,8 +285,8 @@ Gltf_Mesh :: struct @json(rename_all=camelCase) {
 // ```
 Gltf_Primitive :: struct @json(rename_all=camelCase) {
     attributes: Table(string, u32);
-    indices: Json_Maybe(u32);
-    material: Json_Maybe(u32);
+    indices: Json_Field(u32);
+    material: Json_Field(u32);
     mode: Gltf_Mode = .TRIANGLES; @json(default,as_number)
     targets: [] Table(string, u32); @json(default,skip_serializing_if=empty)
     name: string; @json(default,skip_serializing_if=empty)
@@ -325,8 +325,8 @@ Gltf_Buffer_View :: struct @json(rename_all=camelCase) {
     buffer: u32;
     byte_offset: u32 = 0; @json(default,skip_serializing_if=zero)
     byte_length: u32;
-    byte_stride: Json_Maybe(u32);
-    target: Json_Maybe(Gltf_Target); @json(as_number)
+    byte_stride: Json_Field(u32);
+    target: Json_Field(Gltf_Target); @json(as_number)
     name: string; @json(default,skip_serializing_if=empty)
     extensions: Json_Value; @json(default,skip_serializing_if=null)
     extras: Json_Value; @json(default,skip_serializing_if=null)
@@ -343,7 +343,7 @@ Gltf_Buffer_View :: struct @json(rename_all=camelCase) {
 // assert(accessor.component_type == .FLOAT && accessor.type == .VEC3 && accessor.count == 3);
 // ```
 Gltf_Accessor :: struct @json(rename_all=camelCase) {
-    buffer_view: Json_Maybe(u32);
+    buffer_view: Json_Field(u32);
     byte_offset: u32 = 0; @json(default,skip_serializing_if=zero)
     component_type: Gltf_Component; @json(as_number)
     normalized: bool = false; @json(default)
@@ -420,8 +420,8 @@ Gltf_Sparse_Values :: struct @json(rename_all=camelCase) {
 // assert(texture.sampler.state == .SET && texture.source.value == 0);
 // ```
 Gltf_Texture :: struct @json(rename_all=camelCase) {
-    sampler: Json_Maybe(u32);
-    source: Json_Maybe(u32);
+    sampler: Json_Field(u32);
+    source: Json_Field(u32);
     name: string; @json(default,skip_serializing_if=empty)
     extensions: Json_Value; @json(default,skip_serializing_if=null)
     extras: Json_Value; @json(default,skip_serializing_if=null)
@@ -440,7 +440,7 @@ Gltf_Texture :: struct @json(rename_all=camelCase) {
 Gltf_Image :: struct @json(rename_all=camelCase) {
     uri: string; @json(default,skip_serializing_if=empty)
     mime_type: string; @json(default,skip_serializing_if=empty)
-    buffer_view: Json_Maybe(u32);
+    buffer_view: Json_Field(u32);
     name: string; @json(default,skip_serializing_if=empty)
     extensions: Json_Value; @json(default,skip_serializing_if=null)
     extras: Json_Value; @json(default,skip_serializing_if=null)
@@ -456,8 +456,8 @@ Gltf_Image :: struct @json(rename_all=camelCase) {
 // assert(sampler.wrap_s == .CLAMP_TO_EDGE);
 // ```
 Gltf_Sampler :: struct @json(rename_all=camelCase) {
-    mag_filter: Json_Maybe(Gltf_Filter); @json(as_number)
-    min_filter: Json_Maybe(Gltf_Filter); @json(as_number)
+    mag_filter: Json_Field(Gltf_Filter); @json(as_number)
+    min_filter: Json_Field(Gltf_Filter); @json(as_number)
     wrap_s: Gltf_Wrap = .REPEAT; @json(default,as_number)
     wrap_t: Gltf_Wrap = .REPEAT; @json(default,as_number)
     name: string; @json(default,skip_serializing_if=empty)
@@ -540,8 +540,8 @@ Gltf_Material :: struct @json(rename_all=camelCase) {
 // assert(skin.joints.count == 1 && skin.joints[0] == 1);
 // ```
 Gltf_Skin :: struct @json(rename_all=camelCase) {
-    inverse_bind_matrices: Json_Maybe(u32);
-    skeleton: Json_Maybe(u32);
+    inverse_bind_matrices: Json_Field(u32);
+    skeleton: Json_Field(u32);
     joints: [] u32;
     name: string; @json(default,skip_serializing_if=empty)
     extensions: Json_Value; @json(default,skip_serializing_if=null)
@@ -592,7 +592,7 @@ Gltf_Channel :: struct @json(rename_all=camelCase) {
 // assert(target.path == .TRANSLATION);
 // ```
 Gltf_Animation_Target :: struct @json(rename_all=camelCase) {
-    node: Json_Maybe(u32);
+    node: Json_Field(u32);
     path: Gltf_Path; @json(rename_all=lowercase)
     name: string; @json(default,skip_serializing_if=empty)
     extensions: Json_Value; @json(default,skip_serializing_if=null)
@@ -646,9 +646,9 @@ Gltf_Camera :: struct @json(rename_all=camelCase) {
 // assert(perspective.yfov == 0.8 && perspective.zfar.state == .MISSING); // an infinite far plane
 // ```
 Gltf_Perspective :: struct @json(rename_all=camelCase) {
-    aspect_ratio: Json_Maybe(float32);
+    aspect_ratio: Json_Field(float32);
     yfov: float32;
-    zfar: Json_Maybe(float32);
+    zfar: Json_Field(float32);
     znear: float32;
     name: string; @json(default,skip_serializing_if=empty)
     extensions: Json_Value; @json(default,skip_serializing_if=null)

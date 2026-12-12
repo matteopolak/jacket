@@ -99,8 +99,8 @@ describe_value :: (db: *Connection, request: Describe_Request) -> Json_Value {
 
     free(*info);
 
-    json_set(*answer, "kind", json_string("ok"));
-    json_set(*answer, "entry", entry_to_json(entry));
+    set(*answer, "kind", json_string("ok"));
+    set(*answer, "entry", entry_to_json(entry));
     add_stale(*answer, stale, request.migrations);
 
     return answer;
@@ -194,11 +194,11 @@ failure_json :: (failure: Migration_Failure, folder: string) -> Json_Value {
     object := json_object();
     file := ifx failure.file then failure.file else migration_file(folder, failure.name);
 
-    json_set(*object, "name", json_string(failure.name));
-    json_set(*object, "file", json_string(file));
-    json_set(*object, "line", json_int(failure.line));
-    json_set(*object, "column", json_int(failure.column));
-    json_set(*object, "message", json_string(failure.message));
+    set(*object, "name", json_string(failure.name));
+    set(*object, "file", json_string(file));
+    set(*object, "line", json_int(failure.line));
+    set(*object, "column", json_int(failure.column));
+    set(*object, "message", json_string(failure.message));
 
     return object;
 }
@@ -207,8 +207,8 @@ failure_json :: (failure: Migration_Failure, folder: string) -> Json_Value {
 migration_error_answer :: (failure: Migration_Failure, folder: string) -> Json_Value {
     answer := json_object();
 
-    json_set(*answer, "kind", json_string("migration_error"));
-    json_set(*answer, "migration", failure_json(failure, folder));
+    set(*answer, "kind", json_string("migration_error"));
+    set(*answer, "migration", failure_json(failure, folder));
 
     return answer;
 }
@@ -217,7 +217,7 @@ migration_error_answer :: (failure: Migration_Failure, folder: string) -> Json_V
 add_stale :: (answer: *Json_Value, stale: Migration_Failure, folder: string) {
     if !stale.name return;
 
-    json_set(answer, "stale_schema", failure_json(stale, folder));
+    set(answer, "stale_schema", failure_json(stale, folder));
 }
 
 abandon :: (db: *Connection, error: Pg_Error) -> Json_Value {
@@ -228,8 +228,8 @@ abandon :: (db: *Connection, error: Pg_Error) -> Json_Value {
 
 failure_answer :: (error: Pg_Error) -> Json_Value {
     answer := json_object();
-    json_set(*answer, "kind", json_string("error"));
-    json_set(*answer, "message", json_string(error_text(error)));
+    set(*answer, "kind", json_string("error"));
+    set(*answer, "message", json_string(error_text(error)));
 
     return answer;
 }
@@ -252,22 +252,22 @@ sql_error_answer :: (db: *Connection, sql: string, error: Pg_Error) -> Json_Valu
     answer := json_object();
     details := json_object();
 
-    json_set(*details, "code", json_string(sqlstate_text(error.code)));
-    json_set(*details, "message", json_string(error.message));
+    set(*details, "code", json_string(sqlstate_text(error.code)));
+    set(*details, "message", json_string(error.message));
 
     fields := error_fields(error);
 
-    if fields.detail json_set(*details, "detail", json_string(fields.detail));
-    if fields.hint json_set(*details, "hint", json_string(fields.hint));
-    if fields.position > 0 json_set(*details, "position", json_int(fields.position));
+    if fields.detail set(*details, "detail", json_string(fields.detail));
+    if fields.hint set(*details, "hint", json_string(fields.hint));
+    if fields.position > 0 set(*details, "position", json_int(fields.position));
 
-    json_set(*details, "byte", json_int(byte_of_character(sql, fields.position)));
+    set(*details, "byte", json_int(byte_of_character(sql, fields.position)));
 
     suggestion := suggest_name(db, error);
-    if suggestion json_set(*details, "suggestion", json_string(suggestion));
+    if suggestion set(*details, "suggestion", json_string(suggestion));
 
-    json_set(*answer, "kind", json_string("sql_error"));
-    json_set(*answer, "error", details);
+    set(*answer, "kind", json_string("sql_error"));
+    set(*answer, "error", details);
 
     return answer;
 }
@@ -590,16 +590,16 @@ explain_plan :: (db: *Connection, sql: string, parameters: s64, columns: s64) ->
         return plan;
     }
 
-    root := json_at(*document, 0);
+    root := at(*document, 0);
     top: *Json_Value;
 
-    if root top = json_get(root, "Plan");
+    if root top = get(root, "Plan");
 
     if top {
         plan.found = true;
-        outputs := json_get(top, "Output");
+        outputs := get(top, "Output");
 
-        if outputs for 0..json_count(outputs) - 1 {
+        if outputs for 0..count(outputs) - 1 {
             array_add(*plan.outputs, copy_string(string_member_at(outputs, it)));
         }
 
@@ -612,28 +612,28 @@ explain_plan :: (db: *Connection, sql: string, parameters: s64, columns: s64) ->
 }
 
 string_member :: (object: *Json_Value, key: string) -> string {
-    member := json_get(object, key);
+    member := get(object, key);
     if !member return "";
 
-    text, _ := json_as_string(member);
+    text, _ := as_string(member);
 
     return text;
 }
 
 int_member :: (object: *Json_Value, key: string) -> s64 {
-    member := json_get(object, key);
+    member := get(object, key);
     if !member return 0;
 
-    value, _ := json_as_s64(member);
+    value, _ := as_s64(member);
 
     return value;
 }
 
 string_member_at :: (array: *Json_Value, index: s64) -> string {
-    item := json_at(array, index);
+    item := at(array, index);
     if !item return "";
 
-    text, _ := json_as_string(item);
+    text, _ := as_string(item);
 
     return text;
 }
@@ -648,12 +648,12 @@ collect_nullable_aliases :: (node: *Json_Value, nullable: bool, aliases: *[..] s
     }
 
     join := string_member(node, "Join Type");
-    children := json_get(node, "Plans");
+    children := get(node, "Plans");
 
     if !children return;
 
-    for 0..json_count(children) - 1 {
-        child := json_at(children, it);
+    for 0..count(children) - 1 {
+        child := at(children, it);
         side := string_member(child, "Parent Relationship");
 
         below := nullable;
@@ -1190,8 +1190,8 @@ fingerprints_answer :: (db: *Connection, request: Describe_Request) -> string {
     too_old := server_too_old(db, request);
 
     if too_old {
-        json_set(*answer, "kind", json_string("error"));
-        json_set(*answer, "message", json_string(too_old));
+        set(*answer, "kind", json_string("error"));
+        set(*answer, "message", json_string(too_old));
 
         return Json_Module.to_json(answer);
     }
@@ -1199,8 +1199,8 @@ fingerprints_answer :: (db: *Connection, request: Describe_Request) -> string {
     error := apply_search_path(db, request.search_path);
 
     if error.kind != .NONE {
-        json_set(*answer, "kind", json_string("error"));
-        json_set(*answer, "message", json_string(error_text(error)));
+        set(*answer, "kind", json_string("error"));
+        set(*answer, "message", json_string(error_text(error)));
 
         return Json_Module.to_json(answer);
     }
@@ -1214,8 +1214,8 @@ fingerprints_answer :: (db: *Connection, request: Describe_Request) -> string {
         error = begin_with_setup(db, request, *stale, *used_setup);
 
         if error.kind != .NONE {
-            json_set(*answer, "kind", json_string("error"));
-            json_set(*answer, "message", json_string(error_text(error)));
+            set(*answer, "kind", json_string("error"));
+            set(*answer, "message", json_string(error_text(error)));
 
             return Json_Module.to_json(answer);
         }
@@ -1235,19 +1235,19 @@ fingerprints_answer :: (db: *Connection, request: Describe_Request) -> string {
     }
 
     if fail.kind != .NONE {
-        json_set(*answer, "kind", json_string("error"));
-        json_set(*answer, "message", json_string(error_text(fail)));
+        set(*answer, "kind", json_string("error"));
+        set(*answer, "message", json_string(error_text(fail)));
 
         return Json_Module.to_json(answer);
     }
 
-    json_set(*answer, "kind", json_string("ok"));
-    json_set(*answer, "server_major", json_int(db.server_version / VERSION_MAJOR));
+    set(*answer, "kind", json_string("ok"));
+    set(*answer, "server_major", json_int(db.server_version / VERSION_MAJOR));
 
     object := json_object();
-    for request.keys json_set(*object, it, json_string(prints[it_index]));
+    for request.keys set(*object, it, json_string(prints[it_index]));
 
-    json_set(*answer, "fingerprints", object);
+    set(*answer, "fingerprints", object);
 
     return Json_Module.to_json(answer);
 }

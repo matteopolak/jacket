@@ -506,7 +506,7 @@ validate_cameras :: (asset: *Gltf_Asset, options: Gltf_Options) -> Gltf_Error {
     return .{};
 }
 
-valid_ref :: (r: Json_Maybe(u32), count: s64) -> bool {
+valid_ref :: (r: Json_Field(u32), count: s64) -> bool {
     return r.state == .MISSING || (r.state == .SET && r.value < count);
 }
 
@@ -603,7 +603,7 @@ view_data :: (asset: *Gltf_Asset, view: u32, offset: u32) -> string, s64 {
     return asset.buffers[v.buffer], cast(s64) v.byte_offset + offset;
 }
 
-target_is_index :: (target: Json_Maybe(Gltf_Target)) -> bool {
+target_is_index :: (target: Json_Field(Gltf_Target)) -> bool {
     return target.state == .SET && target.value == .ELEMENT_ARRAY_BUFFER;
 }
 
@@ -612,7 +612,7 @@ bound :: (value: float64, kind: Gltf_Component) -> float64 {
     return value;
 }
 
-validate_indices :: (asset: *Gltf_Asset, indices: Json_Maybe(u32), count: s64, p: string) -> Gltf_Error {
+validate_indices :: (asset: *Gltf_Asset, indices: Json_Field(u32), count: s64, p: string) -> Gltf_Error {
     d := *asset.document;
 
     if indices.state == .SET && count >= 0 {

@@ -1070,7 +1070,7 @@ orm_json_path :: (sql: *Orm_Sql, node: *Code_Node, member: *Type_Info_Struct_Mem
     }
 }
 
-// The json keys of `path` after its column `path[0]`, and the type at its end. A `Json_Maybe`'s
+// The json keys of `path` after its column `path[0]`, and the type at its end. A `Json_Field`'s
 // `value` is the key itself, so it adds no key.
 orm_json_keys :: (sql: *Orm_Sql, node: *Code_Node, member: *Type_Info_Struct_Member, path: [] string) -> [] string, *Type_Info, bool {
     info := member.type;
@@ -1096,7 +1096,7 @@ orm_json_keys :: (sql: *Orm_Sql, node: *Code_Node, member: *Type_Info_Struct_Mem
         }
 
         if maybe && name == "state" {
-            orm_fail(sql, node, "compare a Json_Maybe's state with .MISSING, .NULL or .SET");
+            orm_fail(sql, node, "compare a Json_Field's state with .MISSING, .NULL or .SET");
             return .[], null, false;
         }
 
@@ -1133,18 +1133,18 @@ orm_json_access :: (sql: *Orm_Sql, column: string, keys: [] string, as_document:
     append(*sql.builder, ")");
 }
 
-// The value type of a `Json_Maybe(T)`, or null for any other type.
+// The value type of a `Json_Field(T)`, or null for any other type.
 json_maybe_value :: (info: *Type_Info) -> *Type_Info {
     if !info || info.type != .STRUCT return null;
 
     struct_info := cast(*Type_Info_Struct) info;
-    if !begins_with(struct_info.name, "Json_Maybe") || struct_info.members.count != 2 return null;
+    if !begins_with(struct_info.name, "Json_Field") || struct_info.members.count != 2 return null;
     if struct_info.members[0].name != "state" || struct_info.members[1].name != "value" return null;
 
     return struct_info.members[1].type;
 }
 
-// `it.settings.beta.state == .MISSING` (or `.NULL`, `.SET`, or `!=`) for a `Json_Maybe` field. A
+// `it.settings.beta.state == .MISSING` (or `.NULL`, `.SET`, or `!=`) for a `Json_Field` field. A
 // row whose column is SQL null has none of the three states. Returns false when `binary` is not
 // such a comparison.
 orm_maybe_state :: (sql: *Orm_Sql, binary: *Code_Binary_Operator) -> bool {
@@ -1168,7 +1168,7 @@ orm_maybe_state :: (sql: *Orm_Sql, binary: *Code_Binary_Operator) -> bool {
     if !ok return true;
 
     if !json_maybe_value(info) || !keys.count {
-        orm_fail(sql, side, "only a Json_Maybe field inside a json column has a state");
+        orm_fail(sql, side, "only a Json_Field field inside a json column has a state");
         return true;
     }
 
@@ -1190,7 +1190,7 @@ orm_maybe_state :: (sql: *Orm_Sql, binary: *Code_Binary_Operator) -> bool {
             orm_json_access(sql, path[0], keys, true);
             append(*sql.builder, "::jsonb) <> 'null'");
         case;
-            orm_fail(sql, state_node, tprint("Json_Maybe has no state .%", state));
+            orm_fail(sql, state_node, tprint("Json_Field has no state .%", state));
             return true;
     }
 

@@ -52,7 +52,7 @@ if error.kind == .NONE {
 
 ## Types
 
-`types.jai` uses Json's typed `from_json` and the `@json` names and defaults. Optional indices use `Json_Maybe(u32)`, so omission differs from index zero.
+`types.jai` uses Json's typed `from_json` and the `@json` names and defaults. Optional indices use `Json_Field(u32)`, so omission differs from index zero.
 
 The spec's closed sets are enums with the spec's names and values: `Gltf_Component` (`FLOAT` is 5126), `Gltf_Accessor_Type` (`VEC3`), `Gltf_Mode`, `Gltf_Target`, `Gltf_Filter`, `Gltf_Wrap`, `Gltf_Alpha_Mode`, `Gltf_Interpolation`, `Gltf_Path` and `Gltf_Camera_Type`.
 
@@ -165,7 +165,7 @@ Typed structs exist for:
 | `KHR_texture_transform` | `Gltf_Texture_Transform` |
 | `KHR_lights_punctual` | `Gltf_Lights` on the document, `Gltf_Node_Light` on a node |
 
-Read other extensions with `json_get`. Release structs that hold pointers (texture infos, lights) with `free`.
+Read other extensions with `get`. Release structs that hold pointers (texture infos, lights) with `free`.
 
 ### Editing extensions
 

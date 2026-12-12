@@ -180,7 +180,7 @@ types :: () {
 
     check(found && one == 2, "table entry");
     check(back.t != null && back.t.street == "Main", "pointer");
-    check(json_get(*back.u, "k") != null && json_count(json_get(*back.u, "k")) == 5, "Json_Value member");
+    check(get(*back.u, "k") != null && count(get(*back.u, "k")) == 5, "Json_Value member");
     check(back.v.count == 2 && back.v[0] == .ADMIN && back.v[1] == .MEMBER, "enum array");
     found2, entries := table_find(*back.w, "k");
 
@@ -398,38 +398,38 @@ errors :: () {
 values :: () {
     v := json_object();
 
-    json_set(*v, "name", json_string("n"));
-    json_set(*v, "n", json_int(-5));
-    json_set(*v, "f", json_float(2.5));
+    set(*v, "name", json_string("n"));
+    set(*v, "n", json_int(-5));
+    set(*v, "f", json_float(2.5));
     list := json_array();
 
-    json_push(*list, json_bool(true));
-    json_push(*list, json_null());
-    json_set(*v, "list", list);
-    json_set(*v, "name", json_string("replaced"));
+    push(*list, json_bool(true));
+    push(*list, json_null());
+    set(*v, "list", list);
+    set(*v, "name", json_string("replaced"));
 
     check(to_json(v,, temp) == "{\"name\":\"replaced\",\"n\":-5,\"f\":2.5,\"list\":[true,null]}", to_json(v));
 
-    n, ok := json_as_s64(json_get(*v, "n"));
+    n, ok := as_s64(get(*v, "n"));
 
-    check(ok && n == -5, "json_as_s64");
-    _, ok = json_as_s64(json_get(*v, "f"));
+    check(ok && n == -5, "as_s64");
+    _, ok = as_s64(get(*v, "f"));
     check(!ok, "2.5 is not an integer");
-    f, ok2 := json_as_float64(json_get(*v, "n"));
+    f, ok2 := as_float64(get(*v, "n"));
 
     check(ok2 && f == -5.0, "an integer reads as a float");
-    s, ok3 := json_as_string(json_get(*v, "name"));
+    s, ok3 := as_string(get(*v, "name"));
 
-    check(ok3 && s == "replaced", "json_as_string");
-    check(json_get(*v, "missing") == null && json_at(json_get(*v, "list"), 1).kind == .NULL, "lookups");
+    check(ok3 && s == "replaced", "as_string");
+    check(get(*v, "missing") == null && at(get(*v, "list"), 1).kind == .NULL, "lookups");
 
     big, error := scanned(Json_Value, "[123456789012345678901234567890, 18446744073709551615]");
 
     check(error.kind == .NONE && to_json(big,, temp) == "[123456789012345678901234567890,18446744073709551615]", "big integers keep their digits");
-    u, ok4 := json_as_u64(json_at(*big, 1));
+    u, ok4 := as_u64(at(*big, 1));
 
     check(ok4 && u == 18446744073709551615, "u64");
-    _, ok5 := json_as_s64(json_at(*big, 0));
+    _, ok5 := as_s64(at(*big, 0));
 
     check(!ok5, "too big for s64");
 

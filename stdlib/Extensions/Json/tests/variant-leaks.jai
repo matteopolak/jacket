@@ -54,7 +54,7 @@ Plain :: struct {
     loose: Variant(Named, Listed); @json(untagged)
     scalar: Scalars;
     many: [..] Payload;
-    maybe: Json_Maybe(Payload);
+    maybe: Json_Field(Payload);
     by_name: Table(string, Payload);
     last: string;
 }
@@ -133,7 +133,7 @@ shapes :: () {
     decode_and_release("{\"loose\": {\"items\": [\"a\", 2]}}", "an untagged case that fails after allocating", .FAILS);
     decode_and_release("{\"scalar\": []}", "no scalar fits", .FAILS);
     decode_and_release("{\"many\": [{\"text\": \"ok\"}, {\"text\": 3}]}", "a bad element after a good one", .FAILS);
-    decode_and_release("{\"maybe\": {\"listed\": {\"items\": [\"a\"], \"extra\": []}}}", "a bad Json_Maybe payload", .FAILS);
+    decode_and_release("{\"maybe\": {\"listed\": {\"items\": [\"a\"], \"extra\": []}}}", "a bad Json_Field payload", .FAILS);
     decode_and_release("{\"by_name\": {\"a\": {\"list\": [\"x\", 1]}}}", "a bad table payload", .FAILS);
 }
 

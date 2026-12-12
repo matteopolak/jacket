@@ -338,14 +338,14 @@ refresh :: (db: *Pg.Connection, path: string, id: string, schema_hash: string, s
     kind := member_text(*answer, "kind");
 
     if kind != "ok" {
-        details := Json.json_get(*answer, "error");
+        details := Json.get(*answer, "error");
         message := ifx details then member_text(details, "message") else member_text(*answer, "message");
         problem(tprint("%.json: %", id, message));
 
         return false;
     }
 
-    fresh, fresh_ok := Pg.entry_from_json(Json.json_get(*answer, "entry"));
+    fresh, fresh_ok := Pg.entry_from_json(Json.get(*answer, "entry"));
 
     if !fresh_ok {
         problem(tprint("%.json: the description is not readable", id));
@@ -371,10 +371,10 @@ refresh :: (db: *Pg.Connection, path: string, id: string, schema_hash: string, s
 }
 
 member_text :: (object: *Json.Json_Value, key: string) -> string {
-    member := Json.json_get(object, key);
+    member := Json.get(object, key);
     if !member return "";
 
-    value, _ := Json.json_as_string(member);
+    value, _ := Json.as_string(member);
 
     return value;
 }

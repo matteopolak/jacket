@@ -427,12 +427,12 @@ stop :: (client: *Client) {
 
 get :: (value: *Json_Value, name: string) -> *Json_Value {
     if !value return null;
-    return json_get(value, name);
+    return get(value, name);
 }
 
 number :: (value: *Json_Value) -> int {
     if !value return 0;
-    n, _ := json_as_s64(value);
+    n, _ := as_s64(value);
     return n;
 }
 

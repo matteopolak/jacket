@@ -330,7 +330,7 @@ word :: (bytes: string, offset: s64, size: s64) -> u32 {
     return result;
 }
 
-reference :: (value: Json_Maybe(u32)) -> s64 {
+reference :: (value: Json_Field(u32)) -> s64 {
     if value.state == .SET return value.value;
     return -1;
 }

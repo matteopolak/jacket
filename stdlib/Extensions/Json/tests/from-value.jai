@@ -44,7 +44,7 @@ Doc :: struct @json(rename_all=camelCase) {
     list: [..] Point; @json(default)
     note: *Point; @json(default,skip_serializing_if=null)
     extras: Json_Value; @json(default,skip_serializing_if=null)
-    maybe: Json_Maybe(s32);
+    maybe: Json_Field(s32);
     counts: Table(string, s32); @json(default)
     shape: Shape; @json(default)
     scalar: Scalar; @json(default)
@@ -210,7 +210,7 @@ main :: () {
     same(string, "5");
     same(Json_Value, "{\"a\":[1,2,{\"b\":true}]}");
     same(Table(string, [] s32), "{\"a\":[1],\"b\":[]}");
-    same(Json_Maybe(s32), "null");
+    same(Json_Field(s32), "null");
     same(Shape, "{\"circle\":{\"radius\":2}}");
     same(Scalar, "7");
 
@@ -263,7 +263,7 @@ main :: () {
     borrowed, borrow_error := from_json(Doc, *tree, Json_Options.{ borrow = true });
 
     check(borrow_error.kind == .NONE, "borrowed decode");
-    check(borrowed.name == "borrowed" && borrowed.name.data == json_get(*tree, "name").text.data, "borrowed strings point into the tree");
+    check(borrowed.name == "borrowed" && borrowed.name.data == get(*tree, "name").text.data, "borrowed strings point into the tree");
     free(*tree, Json_Decoded);
 
     // The result does not depend on the tree: free it first.
@@ -272,7 +272,7 @@ main :: () {
 
     free(*tree, Json_Decoded);
     check(owned_error.kind == .NONE && owned.name == "owned" && owned.tags[0] == "x", "owned decode");
-    check(json_count(json_get(*owned.extras, "k")) == 2, "extras are copied");
+    check(count(get(*owned.extras, "k")) == 2, "extras are copied");
     free(*owned, Json_Decoded);
 
     // to_json_value: encoding into a tree and decoding it again gives the value back.
@@ -310,9 +310,9 @@ main :: () {
     same_tree(raw(u8.[110, 117, 108, 0, 98, 101, 108, 108, 7, 31, 127]));
     same_tree(raw(u8.[98, 97, 100, 255, 98, 121, 116, 101, 115, 0xc3, 32, 0xe2, 0x82]));
     same_tree(Color.GREEN);
-    same_tree(Json_Maybe(s32).{ state = .NULL });
-    same_tree(Json_Maybe(string).{ state = .SET, value = "x" });
-    same_tree(Json_Maybe(s32).{});
+    same_tree(Json_Field(s32).{ state = .NULL });
+    same_tree(Json_Field(string).{ state = .SET, value = "x" });
+    same_tree(Json_Field(s32).{});
     same_tree(Shape.{});
 
     shape := variant(Shape, Rect.{ 2, 3 });
@@ -345,8 +345,8 @@ main :: () {
     notes.odd_name = 4;
     notes.price = 1250;
     notes.extras = json_array();
-    json_push(*notes.extras, json_int(5));
-    json_push(*notes.extras, json_string("six \xff"));
+    push(*notes.extras, json_int(5));
+    push(*notes.extras, json_string("six \xff"));
     same_tree(notes);
     free(*notes.extras, Json_Decoded);
 

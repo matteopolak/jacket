@@ -150,7 +150,7 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
         ed.hover_version = doc.edit.buffer.version;
     } else if pending.method == "textDocument/definition" {
         location := result;
-        if result.kind == .ARRAY location = json_at(result, 0);
+        if result.kind == .ARRAY location = at(result, 0);
 
         path := Lsp.path_from_uri(Lsp.text(Lsp.get(location, "uri")));
         range := Lsp.get(location, "range");

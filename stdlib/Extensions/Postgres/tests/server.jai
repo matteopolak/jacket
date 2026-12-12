@@ -381,7 +381,7 @@ get :: (result: *Pg.Result, column: s64, $T: Type, location := #caller_location)
 Settings :: struct {
     theme: string;
     font_size := 14; @json(default)
-    beta: Json_Maybe(bool);
+    beta: Json_Field(bool);
     tags: [..] string; @json(default)
 }
 
@@ -437,9 +437,9 @@ SQL;
 
     tree := get(*result, 5, Pg.Sql_Json(Json_Value));
 
-    assert(json_count(*tree.value) == 2);
+    assert(count(*tree.value) == 2);
 
-    null_document := get(*result, 6, Pg.Sql_Json(Json_Maybe(Settings)));
+    null_document := get(*result, 6, Pg.Sql_Json(Json_Field(Settings)));
 
     assert(null_document.value.state == .NULL);
 

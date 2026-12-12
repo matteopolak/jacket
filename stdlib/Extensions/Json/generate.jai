@@ -129,13 +129,13 @@ is_json_value :: (info: *Type_Info) -> bool {
     return info == type_info(Json_Value);
 }
 
-// A Json_Maybe(T): the presence and the value (see module.jai).
+// A Json_Field(T): the presence and the value (see module.jai).
 is_maybe :: (info: *Type_Info) -> bool {
     if info.type != .STRUCT return false;
 
     struct_info := cast(*Type_Info_Struct) info;
 
-    if !begins_with(struct_info.name, "Json_Maybe") || struct_info.members.count != 2 return false;
+    if !begins_with(struct_info.name, "Json_Field") || struct_info.members.count != 2 return false;
 
     return struct_info.members[0].name == "state" && struct_info.members[0].type == type_info(Json_Presence) && struct_info.members[1].name == "value";
 }
@@ -309,7 +309,7 @@ read_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, struct
 
     if !renamed leaf.key = apply_rule(member.name, struct_rule);
 
-    // A missing key is a state of a Json_Maybe, not an error.
+    // A missing key is a state of a Json_Field, not an error.
     if is_maybe(member.type) leaf.optional = true;
 
     return ok;

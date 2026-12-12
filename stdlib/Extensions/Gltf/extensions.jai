@@ -17,7 +17,7 @@ gltf_extension :: (extensions: *Json_Value, name: string, $T: Type) -> T, bool, 
     empty: T;
     if extensions.kind != .OBJECT return empty, false, .{};
 
-    member := json_get(extensions, name);
+    member := get(extensions, name);
     if !member return empty, false, .{};
 
     value, decode := from_json(T, member);
@@ -54,7 +54,7 @@ gltf_set_extension :: (extensions: *Json_Value, name: string, value: $T) -> Gltf
 
     if extensions.kind == .NULL extensions.* = json_object();
 
-    json_set(extensions, name, to_json_value(value));
+    set(extensions, name, to_json_value(value));
 
     return .{};
 }
@@ -105,7 +105,7 @@ gltf_use_extension :: (asset: *Gltf_Asset, name: string) {
 // assert(asset.document.extensions_used.count == 0);
 // ```
 gltf_remove_extension :: (asset: *Gltf_Asset, extensions: *Json_Value, name: string) -> bool {
-    if !json_remove(extensions, name) return false;
+    if !erase(extensions, name) return false;
 
     forget_if_unused(asset, name);
 
@@ -128,7 +128,7 @@ gltf_remove_extension :: (asset: *Gltf_Asset, extensions: *Json_Value, name: str
 gltf_remove_extensions :: (asset: *Gltf_Asset, extensions: [] *Json_Value, name: string) -> s64 {
     removed: s64;
 
-    for extensions if json_remove(it, name) removed += 1;
+    for extensions if erase(it, name) removed += 1;
 
     if removed forget_if_unused(asset, name);
 
@@ -165,7 +165,7 @@ has_extension :: (value: *Json_Value, name: string) -> bool {
     for member: value.members {
         if member.key == "extras" continue;
 
-        if member.key == "extensions" && json_get(*member.value, name) return true;
+        if member.key == "extensions" && get(*member.value, name) return true;
 
         if has_extension(*member.value, name) return true;
     }
@@ -351,7 +351,7 @@ Gltf_Specular :: struct @json(rename_all=camelCase) {
 Gltf_Volume :: struct @json(rename_all=camelCase) {
     thickness_factor: float32 = 0.0; @json(default)
     thickness_texture: *Gltf_Texture_Info; @json(default,skip_serializing_if=null)
-    attenuation_distance: Json_Maybe(float32);
+    attenuation_distance: Json_Field(float32);
     attenuation_color: [3] float32 = .[1, 1, 1]; @json(default)
     extras: Json_Value; @json(default,skip_serializing_if=null)
 }
@@ -431,7 +431,7 @@ Gltf_Texture_Transform :: struct @json(rename_all=camelCase) {
     offset: [2] float32 = .[0, 0]; @json(default)
     rotation: float32 = 0.0; @json(default)
     scale: [2] float32 = .[1, 1]; @json(default)
-    tex_coord: Json_Maybe(u32);
+    tex_coord: Json_Field(u32);
     extras: Json_Value; @json(default,skip_serializing_if=null)
 }
 

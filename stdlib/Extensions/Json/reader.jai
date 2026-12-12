@@ -1438,7 +1438,7 @@ take_members :: (r: *Json_Reader, base: int) -> [..] Json_Member {
 // defer json_reader_free(*r);
 // value: Json_Value;
 // assert(json_read_value(*r, *value));
-// assert(json_count(json_get(*value, "a")) == 2);
+// assert(count(get(*value, "a")) == 2);
 // free(*value, Json_Decoded);
 // ```
 json_read_value :: (r: *Json_Reader, out: *Json_Value) -> bool {

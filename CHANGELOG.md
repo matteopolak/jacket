@@ -54,10 +54,10 @@ The language server checks on worker threads and stays responsive. Linux release
 
 - Postgres: redesigned API: `free` replaces the `free_*` names, `close` shuts down pools, listeners and pipelines, `parse_config` replaces `parse_url`.
 - `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
-- `Extensions/Json`: redesigned API; `free_json` is `free(*value, Json_Decoded)` and `Json_Options.scan` replaces the SIMD globals.
-- `Extensions/Toml`: redesigned API; `free_toml` is `free`, `toml_decode` is `from_toml`, `write_toml` is `to_toml`.
+- `Extensions/Json`: redesigned API; `free_json` is `free`, `json_get` is `get`, `Json_Maybe` is `Json_Field`.
+- `Extensions/Toml`: redesigned API; `free_toml` is `free`, `toml_decode` is `from_toml`, `toml_get` is `get`.
 - `Extensions/Csv`: redesigned API; `from_csv` and `to_csv` read and write documents, and `csv_next` is `next`.
-- `Extensions/Protobuf`: redesigned API; `free(*message, Protobuf_Decoded)` replaces `free(*value)`, and errors own nothing.
+- `Extensions/Protobuf`: redesigned API; `free(*message, Protobuf_Decoded)` replaces `free(*value)`, `Error` is `Protobuf_Error`.
 - `String_Builder.flags` reports `.INITIALIZED`, and `Type_Info_Tag` has `SCOPE`.
 - `Thread` makes `atomic_swap` and `atomic_read` available, and `quick_sort` takes a caller-supplied value for the comparison.
 - `get_absolute_path` returns a path that does not exist yet instead of failing.

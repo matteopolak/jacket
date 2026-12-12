@@ -28,14 +28,14 @@ json_array :: Json_Module.json_array;
 json_string :: Json_Module.json_string;
 json_int :: Json_Module.json_int;
 json_bool :: Json_Module.json_bool;
-json_set :: Json_Module.json_set;
-json_get :: Json_Module.json_get;
-json_at :: Json_Module.json_at;
-json_push :: Json_Module.json_push;
-json_count :: Json_Module.json_count;
-json_as_string :: Json_Module.json_as_string;
-json_as_s64 :: Json_Module.json_as_s64;
-json_as_bool :: Json_Module.json_as_bool;
+set :: Json_Module.set;
+get :: Json_Module.get;
+at :: Json_Module.at;
+push :: Json_Module.push;
+count :: Json_Module.count;
+as_string :: Json_Module.as_string;
+as_s64 :: Json_Module.as_s64;
+as_bool :: Json_Module.as_bool;
 
 #scope_export
 
@@ -51,46 +51,46 @@ ENTRY_FORMAT :: 1;
 entry_to_json :: (entry: Query_Entry) -> Json_Value {
     object := json_object();
 
-    json_set(*object, "format", json_int(entry.format));
-    json_set(*object, "id", json_string(statement_digest_hex(entry.sql)));
-    json_set(*object, "sql", json_string(entry.sql));
-    json_set(*object, "schema_hash", json_string(entry.schema_hash));
-    json_set(*object, "server_major", json_int(entry.server_major));
-    json_set(*object, "search_path", json_string(entry.search_path));
+    set(*object, "format", json_int(entry.format));
+    set(*object, "id", json_string(statement_digest_hex(entry.sql)));
+    set(*object, "sql", json_string(entry.sql));
+    set(*object, "schema_hash", json_string(entry.schema_hash));
+    set(*object, "server_major", json_int(entry.server_major));
+    set(*object, "search_path", json_string(entry.search_path));
 
     deps := json_object();
-    for entry.deps json_set(*deps, it.key, json_string(it.fingerprint));
+    for entry.deps set(*deps, it.key, json_string(it.fingerprint));
 
-    json_set(*object, "deps", deps);
-    json_set(*object, "deps_complete", json_bool(entry.deps_complete));
+    set(*object, "deps", deps);
+    set(*object, "deps_complete", json_bool(entry.deps_complete));
 
     params := json_array();
 
     for entry.params {
         item := json_object();
-        json_set(*item, "type", json_string(it.type));
-        json_set(*item, "base", json_string(it.base));
-        json_push(*params, item);
+        set(*item, "type", json_string(it.type));
+        set(*item, "base", json_string(it.base));
+        push(*params, item);
     }
 
-    json_set(*object, "params", params);
+    set(*object, "params", params);
 
     columns := json_array();
 
     for entry.columns {
         item := json_object();
 
-        json_set(*item, "name", json_string(it.name));
-        json_set(*item, "type", json_string(it.type));
-        json_set(*item, "base", json_string(it.base));
-        json_set(*item, "nullable", json_bool(it.nullable));
-        if it.origin json_set(*item, "origin", json_string(it.origin));
-        if it.jai json_set(*item, "jai", json_string(it.jai));
+        set(*item, "name", json_string(it.name));
+        set(*item, "type", json_string(it.type));
+        set(*item, "base", json_string(it.base));
+        set(*item, "nullable", json_bool(it.nullable));
+        if it.origin set(*item, "origin", json_string(it.origin));
+        if it.jai set(*item, "jai", json_string(it.jai));
 
-        json_push(*columns, item);
+        push(*columns, item);
     }
 
-    json_set(*object, "columns", columns);
+    set(*object, "columns", columns);
 
     return object;
 }
@@ -102,24 +102,24 @@ entry_from_json :: (document: *Json_Value) -> Query_Entry, bool {
     entry: Query_Entry;
     if document.kind != .OBJECT return entry, false;
 
-    format := json_get(document, "format");
-    if format entry.format, _ = json_as_s64(format);
+    format := get(document, "format");
+    if format entry.format, _ = as_s64(format);
 
     entry.sql = copy_string(string_member(document, "sql"));
     entry.schema_hash = copy_string(string_member(document, "schema_hash"));
     entry.search_path = copy_string(string_member(document, "search_path"));
 
-    major := json_get(document, "server_major");
-    if major entry.server_major, _ = json_as_s64(major);
+    major := get(document, "server_major");
+    if major entry.server_major, _ = as_s64(major);
 
-    complete := json_get(document, "deps_complete");
-    if complete entry.deps_complete, _ = json_as_bool(complete);
+    complete := get(document, "deps_complete");
+    if complete entry.deps_complete, _ = as_bool(complete);
 
-    deps := json_get(document, "deps");
+    deps := get(document, "deps");
     if deps for *deps.members array_add(*entry.deps, .{ copy_string(it.key), copy_string(string_member_of(*it.value)) });
 
-    params := json_get(document, "params");
-    columns := json_get(document, "columns");
+    params := get(document, "params");
+    columns := get(document, "columns");
 
     if !params || !columns || params.kind != .ARRAY || columns.kind != .ARRAY return entry, false;
 
@@ -135,10 +135,10 @@ entry_from_json :: (document: *Json_Value) -> Query_Entry, bool {
         column.origin = copy_string(string_member(it, "origin"));
         column.jai = copy_string(string_member(it, "jai"));
 
-        nullable := json_get(it, "nullable");
+        nullable := get(it, "nullable");
 
         column.nullable = true;
-        if nullable column.nullable, _ = json_as_bool(nullable);
+        if nullable column.nullable, _ = as_bool(nullable);
 
         array_add(*entry.columns, column);
     }
@@ -149,7 +149,7 @@ entry_from_json :: (document: *Json_Value) -> Query_Entry, bool {
 #scope_module
 
 string_member_of :: (value: *Json_Value) -> string {
-    text, _ := json_as_string(value);
+    text, _ := as_string(value);
 
     return text;
 }

@@ -250,7 +250,7 @@ test_writes :: (db: *Pg.Connection) {
     check(error.kind == .NONE && gone == 1, Pg.error_text(error));
 }
 
-// A Json_Maybe field's three states. User 1's settings have no "beta" key, user 2 has no settings.
+// A Json_Field field's three states. User 1's settings have no "beta" key, user 2 has no settings.
 test_json_maybe :: (db: *Pg.Connection) {
     users, error := Pg.select(db, User, where = #code it.settings.beta.state == .MISSING);
     all := Pg.fetch_all(*users);

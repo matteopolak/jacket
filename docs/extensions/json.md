@@ -11,7 +11,7 @@
 | String escapes | decoded | decoded | not decoded |
 | Errors with offset, line, column and path | yes | no | no |
 | Surrogate pairs | yes | no | no |
-| Absent told apart from `null` | yes (`Json_Maybe`) | no | no |
+| Absent told apart from `null` | yes (`Json_Field`) | no | no |
 | Tagged unions | yes ([Variant](variant.md)) | no | no |
 | Maps, `flatten` | yes | no | no |
 | Depth and size limits | yes | no | no |
@@ -66,11 +66,11 @@ free(*user, Json_Decoded);                      // a Json_Value is freed with fr
 
 ### Untyped trees
 
-`Json_Value` is the untyped tree. Build it with `json_null`, `json_bool`, `json_int` and the like, `json_push` and `json_set`. Read it with `json_get`, `json_at`, `json_count` and `json_as_*`. `json_remove` removes every member of a key and keeps the order.
+`Json_Value` is the untyped tree. Build it with `json_null`, `json_bool`, `json_int` and the like, `push` and `set`. Read it with `get`, `at`, `count` and `as_s64`, `as_string` and the other `as_*`. `erase` removes every member of a key and keeps the order.
 
-`from_json($T, *tree, options)` decodes a parsed `Json_Value` (the whole document or one member from `json_get`) into `T`, with the same notes, options, errors and paths as text. Errors report offset 0, line 1, column 1.
+`from_json($T, *tree, options)` decodes a parsed `Json_Value` (the whole document or one member from `get`) into `T`, with the same notes, options, errors and paths as text. Errors report offset 0, line 1, column 1.
 
-`to_json_value(value)` returns the tree that parsing `to_json` would give, with invalid UTF-8 as U+FFFD. Use it to edit a value or store it with `json_set`.
+`to_json_value(value)` returns the tree that parsing `to_json` would give, with invalid UTF-8 as U+FFFD. Use it to edit a value or store it with `set`.
 
 The tree must outlive a `borrow` result and must not change while decoding.
 
@@ -108,7 +108,7 @@ Member notes go after the member's `;`, struct notes before `{`. Mistakes are co
 
 ### Missing, null and set
 
-`Json_Maybe(T)` has a `value` and a `state` of `.MISSING`, `.NULL` or `.SET`, telling a missing key, a `null` and a value apart. Encoding omits a `.MISSING` member.
+`Json_Field(T)` has a `value` and a `state` of `.MISSING`, `.NULL` or `.SET`, telling a missing key, a `null` and a value apart. Encoding omits a `.MISSING` member.
 
 ## Variants
 
@@ -153,7 +153,7 @@ The attribute names and encoding rules are modelled on [serde](https://serde.rs)
 ## Changing it
 
 - **Runtime option.** Add the field to `Json_Options`, copy it onto `Json_Reader` in `reader_init`, and test `r.<field>` in the code `generate_decoder` emits.
-- **Wrapper type** (like `Json_Maybe` or `Variant`). Add an `is_*` helper, cases in `emit_encode`, `emit_decode` and `emit_free`, and the top-level checks in the generators. Variant code is in `variant.jai`.
+- **Wrapper type** (like `Json_Field` or `Variant`). Add an `is_*` helper, cases in `emit_encode`, `emit_decode` and `emit_free`, and the top-level checks in the generators. Variant code is in `variant.jai`.
 - **Attribute.** Parse it in `collect_leaves` (`generate.jai`), carry it on `Leaf`, and emit it in both generators. A new owning type needs `emit_free`, or failed decodes leak (`tests/leaks.jai`).
 - **Query field kinds** need a `Pair_Kind` and a case in `generate_pair_kinds`.
 - **Writer.** A reserved window is valid only until the next append; write at most what you reserved, then `builder_commit`. `tests/encode.jai` pins output text exactly.
