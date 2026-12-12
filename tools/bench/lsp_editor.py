@@ -405,7 +405,7 @@ def main() -> int:
                 failed.append(f'{spec}: {action} took {p95:.1f} ms at the 95th percentile, over {args.target_ms:g} ms')
         report.append('')
         ranked = sorted(result['steps'].items(), key=lambda item: -item[1]['total'])
-        busiest = ranked[:12] + [item for item in ranked[12:] if item[0].startswith(('input waited', 'textDocument/completion'))]
+        busiest = ranked[:12] + [item for item in ranked[12:] if item[0].startswith(('input waited', 'textDocument/completion', 'publish /'))]
         report += ['Server steps while the navigation actions ran (`jai/stats`, the max is over the whole session):', '',
                    '| step | count | total ms | max ms |', '|---|---:|---:|---:|']
         report += [f'| {name} | {step["count"]} | {step["total"]:.1f} | {step["max"]:.1f} |'

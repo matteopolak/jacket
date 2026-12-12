@@ -484,7 +484,9 @@ impl JsonSession {
 
         // The compiler's diagnostics go out as soon as the compile is done; the lints follow
         // from `flush_lints_unless_interrupted` when input is quiet.
-        let Some((publications, complete)) = self.session.staged(Stage::Compile) else {
+        let Some((publications, complete)) =
+            super::phase("diagnostics", || self.session.staged(Stage::Compile))
+        else {
             return Ok(Vec::new());
         };
 
@@ -501,7 +503,7 @@ impl JsonSession {
             messages.extend(json_messages(self.compile_refreshes()));
         }
 
-        self.encode_unprompted(messages)
+        super::phase("encode", || self.encode_unprompted(messages))
     }
 
     /// The compile's diagnostics were published and the lints were not.

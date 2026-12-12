@@ -102,6 +102,7 @@ impl JsonSession {
         enter_step("idle");
 
         self.steps.record(name, started.elapsed());
+        self.record_phases(name);
         out
     }
 

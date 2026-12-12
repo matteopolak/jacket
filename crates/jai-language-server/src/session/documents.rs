@@ -586,13 +586,15 @@ impl Session {
             return Ok(());
         }
 
-        let mut found: Vec<Diagnostic> = self
-            .try_check_findings(uri)?
-            .into_iter()
-            .map(|f| f.diagnostic)
-            .collect();
+        let mut found: Vec<Diagnostic> =
+            crate::protocol::phase("compile errors", || self.try_check_findings(uri))?
+                .into_iter()
+                .map(|f| f.diagnostic)
+                .collect();
 
-        found.extend(self.unreachable_diagnostics(uri));
+        found.extend(crate::protocol::phase("unreachable code", || {
+            self.unreachable_diagnostics(uri)
+        }));
 
         if stage == Stage::Full {
             // Lints still being made leave the publication incomplete: it is made again
@@ -607,7 +609,9 @@ impl Session {
         } else {
             // Until the lints of this text are found, those of the last text stand in where
             // no edit touched them, so they are not cleared and drawn again on every edit.
-            found.extend(self.carried_lints(uri));
+            found.extend(crate::protocol::phase("carried lints", || {
+                self.carried_lints(uri)
+            }));
         }
 
         // After the checks: they run the build metaprograms whose facts say what is reached.

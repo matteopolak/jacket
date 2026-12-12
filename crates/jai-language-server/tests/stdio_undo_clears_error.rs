@@ -279,7 +279,7 @@ fn undone_after(pauses: &[Duration]) {
         json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
         "textDocument": {"uri": uri, "languageId": "jai", "version": 1, "text": CLEAN}}}),
     );
-    let clean = pulled_until(&server, &uri, &mut next, 60, |errors| errors.is_empty());
+    let clean = pulled_until(&server, &uri, &mut next, 60, <[String]>::is_empty);
 
     assert!(clean.is_empty(), "{clean:?}");
     let mut version = 1;
@@ -298,7 +298,7 @@ fn undone_after(pauses: &[Duration]) {
 
         version += 1;
         change(&server, &uri, version, CLEAN);
-        let left = pulled_until(&server, &uri, &mut next, 30, |errors| errors.is_empty());
+        let left = pulled_until(&server, &uri, &mut next, 30, <[String]>::is_empty);
 
         assert!(left.is_empty(), "the error stayed after the undo: {left:?}");
     }
