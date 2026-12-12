@@ -81,7 +81,7 @@ round_trip :: ($T: Type, text: string, want: string, options := Proto.Json_Optio
 }
 
 // Decoding text must fail with kind, and at path when one is given.
-rejects :: ($T: Type, text: string, kind: Proto.Error_Kind, path := "", options := Proto.Json_Options.{}, loc := #caller_location) {
+rejects :: ($T: Type, text: string, kind: Proto.Protobuf_Error_Kind, path := "", options := Proto.Json_Options.{}, loc := #caller_location) {
     value, error := Proto.from_json(T, text, options);
 
     defer Proto.free(*value, Proto.Protobuf_Decoded);

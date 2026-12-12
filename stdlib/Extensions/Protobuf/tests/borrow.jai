@@ -80,7 +80,7 @@ borrowed_messages_share_the_arena :: () {
 
     state := Borrow_Count.{ input = bytes };
     value: Tree.Node;
-    error: Proto.Error;
+    error: Proto.Protobuf_Error;
 
     ctx := context;
     ctx.allocator = .{ borrow_count, *state };

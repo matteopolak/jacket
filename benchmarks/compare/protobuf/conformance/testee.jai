@@ -43,7 +43,7 @@ transcode :: ($T: Type, request: C.ConformanceRequest, registry: [] Proto.Json_T
     if request.test_category == .JSON_IGNORE_UNKNOWN_PARSING_TEST options.ignore_unknown_fields = true;
 
     value: T;
-    error: Proto.Error;
+    error: Proto.Protobuf_Error;
 
     if request.payload.which == .PROTOBUF_PAYLOAD value, error = Proto.decode(T, request.payload.protobuf_payload);
     else value, error = Proto.from_json(T, request.payload.json_payload, options);

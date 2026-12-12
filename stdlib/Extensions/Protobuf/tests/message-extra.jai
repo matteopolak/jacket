@@ -92,7 +92,7 @@ message_adds_one_pointer :: () {
     }
 
     Base_Fields :: struct {
-        id: Proto.Optional(s32);
+        id: Proto.Protobuf_Optional(s32);
         child: *Base;
         kids: [..] Base;
         record: *void;

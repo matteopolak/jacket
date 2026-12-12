@@ -11,7 +11,7 @@
 // `proto_registry` in Json_Options.
 
 // Why encoding or decoding stopped. Decode offsets are measured from the start of input.
-Error_Kind :: enum u8 {
+Protobuf_Error_Kind :: enum u8 {
     NONE;
     TRUNCATED;
     BAD_TAG;
@@ -35,8 +35,8 @@ Error_Kind :: enum u8 {
 
 // An encoding or decoding failure. It owns nothing: `path`, which names a field including
 // repeated indices, and `message` live in temporary storage until it is next reset.
-Error :: struct {
-    kind: Error_Kind;
+Protobuf_Error :: struct {
+    kind: Protobuf_Error_Kind;
     offset: s64;
     path: string;
     // An explanation, set by the JSON mapping.
@@ -56,19 +56,19 @@ Decode_Options :: struct {
 }
 
 // Explicit scalar presence, including a present default value.
-Optional :: struct(T: Type) {
+Protobuf_Optional :: struct(T: Type) {
     has: bool;
     value: T;
 }
 
 // A map entry for MAP=.ARRAY; duplicates and wire order are retained.
-Map_Entry :: struct(K: Type, V: Type) {
+Protobuf_Map_Entry :: struct(K: Type, V: Type) {
     key: K;
     value: V;
 }
 
 // Encodes into one exact-sized allocation; TOO_LARGE returns no bytes before allocation.
-encode :: (value: $T) -> [] u8, Error {
+encode :: (value: $T) -> [] u8, Protobuf_Error {
     r := Reader.{ options = .{ max_depth = 2147483647 } };
 
     #if T.proto_has_required if !T.proto_check(*value, *r) return .{}, r.error;
@@ -92,7 +92,7 @@ encode :: (value: $T) -> [] u8, Error {
 }
 
 // Appends a generated message to a resizable byte array.
-encode_into :: (out: *[..] u8, value: $T) -> Error {
+encode_into :: (out: *[..] u8, value: $T) -> Protobuf_Error {
     bytes, error := encode(value);
     if error.kind != .NONE return error;
 
@@ -114,7 +114,7 @@ size :: (value: $T) -> s64 {
 }
 
 // Decodes a generated message. A failure releases all allocations and returns a zero value.
-decode :: ($T: Type, bytes: [] u8, options := Decode_Options.{}) -> T, Error {
+decode :: ($T: Type, bytes: [] u8, options := Decode_Options.{}) -> T, Protobuf_Error {
     value: T;
     error := merge(*value, bytes, options);
     if error.kind != .NONE T.proto_free(*value);
@@ -123,7 +123,7 @@ decode :: ($T: Type, bytes: [] u8, options := Decode_Options.{}) -> T, Error {
 
 // Merges wire data into a generated message. On failure the successfully merged prefix remains
 // owned by value and must be freed. Strings and scalar values replace; message values merge.
-merge :: (value: *$T, bytes: [] u8, options := Decode_Options.{}) -> Error {
+merge :: (value: *$T, bytes: [] u8, options := Decode_Options.{}) -> Protobuf_Error {
     blocks := blocks_of(value);
 
     defer keep_blocks(value, blocks);
@@ -148,7 +148,7 @@ merge :: (value: *$T, bytes: [] u8, options := Decode_Options.{}) -> Error {
 // is the second argument.
 Protobuf_Decoded :: struct {}
 
-// Releases a decoded message recursively and resets it; safe to call twice. An [Error] owns
+// Releases a decoded message recursively and resets it; safe to call twice. An [Protobuf_Error] owns
 // nothing.
 //
 // ```
@@ -158,7 +158,7 @@ Protobuf_Decoded :: struct {}
 free :: (value: *$T, $format: Type) #modify {
     return format == Protobuf_Decoded;
 } {
-    #assert T != Error "an Error owns nothing, so there is nothing to free";
+    #assert T != Protobuf_Error "an Protobuf_Error owns nothing, so there is nothing to free";
 
     T.proto_free(value);
 }
@@ -169,7 +169,7 @@ free :: (value: *$T, $format: Type) #modify {
 // _, error := Proto.decode(Message, .[0xff]);
 // assert(error.kind != .NONE && Proto.error_text(error).count > 0);
 // ```
-error_text :: (error: Error) -> string {
+error_text :: (error: Protobuf_Error) -> string {
     if error.kind == .NONE return "no error";
 
     text := tprint("%", error.kind);

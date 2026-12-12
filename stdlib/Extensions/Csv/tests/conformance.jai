@@ -39,7 +39,7 @@ spectrum :: () {
             expect_equal(row.count, object.members.count);
 
             for header: reader.header {
-                value := json_get(object, header);
+                value := get(object, header);
                 require(value != null && value.kind == .STRING);
                 expect_equal(row[it_index], value.text, tprint("%: %", name, header));
             }

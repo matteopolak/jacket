@@ -29,7 +29,7 @@ Reader :: struct {
     end: s64 = -1;
     depth: s64;
     options: Decode_Options;
-    error: Error;
+    error: Protobuf_Error;
     group: u64;
     group_ended: bool;
     extra: **Message_Extra;
@@ -52,7 +52,7 @@ Writer :: struct {
 }
 
 // Records the first failure; generated code adds path segments while unwinding.
-fail :: (r: *Reader, kind: Error_Kind) -> bool {
+fail :: (r: *Reader, kind: Protobuf_Error_Kind) -> bool {
     if r.error.kind == .NONE r.error = .{ kind = kind, offset = r.pos };
     return false;
 }

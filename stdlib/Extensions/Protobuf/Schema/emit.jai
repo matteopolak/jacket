@@ -91,7 +91,7 @@ proto_map_type :: (s: *proto_Schema, f: *proto_Field) -> string {
     k := proto_field_type(f.map_entry.fields[0]);
     v := proto_field_type(f.map_entry.fields[1]);
 
-    if s.options.map == .ARRAY return proto_schema_format("[..] proto_r.Map_Entry(%, %)", k, v);
+    if s.options.map == .ARRAY return proto_schema_format("[..] proto_r.Protobuf_Map_Entry(%, %)", k, v);
     if s.options.map == .HASH_MAP return proto_schema_format("proto_m.Map(%, %)", k, v);
     if s.options.map == .TABLE return proto_schema_format("proto_m.Table(%, %)", k, v);
 
@@ -125,7 +125,7 @@ proto_emit_node :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
         if it.map_entry append(b, proto_map_type(s, it));
         else {
             if it.repeated append(b, "[..] ");
-            if it.optional && !proto_is_message(it) proto_emit(b, "proto_r.Optional(%)", proto_field_type(it));
+            if it.optional && !proto_is_message(it) proto_emit(b, "proto_r.Protobuf_Optional(%)", proto_field_type(it));
             else append(b, proto_field_type(it));
         }
 
@@ -650,7 +650,7 @@ proto_map_mode :: (s: *proto_Schema) -> string {
     return "ARRAY";
 }
 
-// Schema defaults live in the Optional payload; presence remains false.
+// Schema defaults live in the Protobuf_Optional payload; presence remains false.
 proto_emit_default :: (b: *String_Builder, f: *proto_Field) {
     value := proto_default_value(f);
     if value.count proto_emit(b, " = .{value = %}", value);

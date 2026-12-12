@@ -322,7 +322,7 @@ prepare :: () {
     build_jp_spans(plan);
 
     // The bytes of each library.
-    error: Proto.Error;
+    error: Proto.Protobuf_Error;
     our_mixed_bytes, error = Proto.encode(our_mixed);
     assert(error.kind == .NONE);
     our_packed_bytes, error = Proto.encode(our_packed);

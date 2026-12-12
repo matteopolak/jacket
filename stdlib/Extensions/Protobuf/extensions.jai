@@ -171,7 +171,7 @@ has :: (message: *$E, extension: Repeated_Extension(E, $T, $kind)) -> bool {
 // Sets a singular extension, replacing every earlier occurrence. A message value is encoded
 // (copied) and stays the caller's; it fails like `encode` when a required field is missing,
 // leaving the extendee unchanged.
-set :: (message: *$E, extension: Extension(E, $T, $kind), value: T) -> Error {
+set :: (message: *$E, extension: Extension(E, $T, $kind), value: T) -> Protobuf_Error {
     field: [..] u8;
 
     defer array_free(field);
@@ -185,7 +185,7 @@ set :: (message: *$E, extension: Extension(E, $T, $kind), value: T) -> Error {
 }
 
 // Replaces all elements of a repeated extension.
-set :: (message: *$E, extension: Repeated_Extension(E, $T, $kind), values: [] T) -> Error {
+set :: (message: *$E, extension: Repeated_Extension(E, $T, $kind), values: [] T) -> Protobuf_Error {
     field: [..] u8;
 
     defer array_free(field);
@@ -199,7 +199,7 @@ set :: (message: *$E, extension: Repeated_Extension(E, $T, $kind), values: [] T)
 }
 
 // Appends one element to a repeated extension.
-add :: (message: *$E, extension: Repeated_Extension(E, $T, $kind), value: T) -> Error {
+add :: (message: *$E, extension: Repeated_Extension(E, $T, $kind), value: T) -> Protobuf_Error {
     field: [..] u8;
 
     defer array_free(field);
@@ -371,7 +371,7 @@ replace_extension :: (message: *$E, number: s64, $kind: Scalar, repeated: bool, 
 }
 
 // Appends tag and payload of one value to `out`.
-encode_extension :: (out: *[..] u8, number: s64, value: $T, $kind: Scalar) -> Error {
+encode_extension :: (out: *[..] u8, number: s64, value: $T, $kind: Scalar) -> Protobuf_Error {
     tag := cast(u64) number * 8 + scalar_wire(kind);
     start := out.count;
 
@@ -412,7 +412,7 @@ encode_extension :: (out: *[..] u8, number: s64, value: $T, $kind: Scalar) -> Er
 
 // Appends the elements of a repeated extension: one packed field for numbers when the
 // extension is packed, otherwise one field per element.
-encode_extension_values :: (out: *[..] u8, extension: Repeated_Extension($E, $T, $kind), values: [] T) -> Error {
+encode_extension_values :: (out: *[..] u8, extension: Repeated_Extension($E, $T, $kind), values: [] T) -> Protobuf_Error {
     PACKABLE :: #run packable_kind(kind);
 
     #if PACKABLE {

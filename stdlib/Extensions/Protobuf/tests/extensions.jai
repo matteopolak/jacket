@@ -89,7 +89,7 @@ hex :: (text: string) -> [] u8 {
     return result;
 }
 
-from_hex :: ($T: Type, text: string, options := Proto.Decode_Options.{}) -> T, Proto.Error {
+from_hex :: ($T: Type, text: string, options := Proto.Decode_Options.{}) -> T, Proto.Protobuf_Error {
     bytes := hex(text);
     defer free(bytes.data);
     return Proto.decode(T, bytes, options);
@@ -491,7 +491,7 @@ json_extensions :: () {
     expect(e1.kind == .NONE && !Proto.unknown_fields(*empty).count);
 
     // Unknown names, duplicates and bad values fail like regular fields.
-    rejects :: (text: string, kind: Proto.Error_Kind, path := "", options := Proto.Json_Options.{}, loc := #caller_location) {
+    rejects :: (text: string, kind: Proto.Protobuf_Error_Kind, path := "", options := Proto.Json_Options.{}, loc := #caller_location) {
         value, error := Proto.from_json(Base, text, options);
 
         defer Proto.free(*value, Proto.Protobuf_Decoded);

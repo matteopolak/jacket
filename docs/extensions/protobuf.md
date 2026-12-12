@@ -87,7 +87,7 @@ Other parameters:
 
 | Parameter | Default | Effect |
 | --- | --- | --- |
-| `MAP` | `.HASH_MAP` | map type: `.HASH_MAP` (`Extensions/Hash_Map`), `.TABLE` (`Hash_Table`), `.ARRAY` (`[..] Proto.Map_Entry(K, V)`, wire order, duplicates kept), `.CUSTOM` |
+| `MAP` | `.HASH_MAP` | map type: `.HASH_MAP` (`Extensions/Hash_Map`), `.TABLE` (`Hash_Table`), `.ARRAY` (`[..] Proto.Protobuf_Map_Entry(K, V)`, wire order, duplicates kept), `.CUSTOM` |
 | `MAP_MODULE`, `MAP_TYPE`, `MAP_INSERT`, `MAP_DEINIT` | | with `.CUSTOM`: a module whose polymorphic `TYPE(K, V)` has an insert `(*map, key, value)`, a deinit, and a `for_expansion` that gives the key as `it_index` |
 | `IMPORT_PATHS` | | extra folders to search for imports |
 | `STRIP_ENUM_PREFIX` | `false` | `Status.STATUS_ACTIVE` becomes `Status.ACTIVE`, unless another value already has the short name |
@@ -120,8 +120,8 @@ Schema errors point at the `.proto` file, line and column.
 | `string` / `bytes` | `string` (UTF-8 checked on decode) / `[] u8` |
 | enum | `enum s32`; an open enum keeps an unknown number as the value, a closed enum (proto2, `enum_type = CLOSED`) puts it in the unknown fields |
 | message field | `*T`; null means absent |
-| `optional` scalar (proto3), explicit presence (proto2, editions) | `Proto.Optional(T)`: `has`, `value`; `[default = x]` sets `value` while `has` stays false |
-| `required` / `LEGACY_REQUIRED` | `Proto.Optional(T)` for scalars, `*T` for messages; checked on decode and encode (`.MISSING_REQUIRED` with the path) |
+| `optional` scalar (proto3), explicit presence (proto2, editions) | `Proto.Protobuf_Optional(T)`: `has`, `value`; `[default = x]` sets `value` while `has` stays false |
+| `required` / `LEGACY_REQUIRED` | `Proto.Protobuf_Optional(T)` for scalars, `*T` for messages; checked on decode and encode (`.MISSING_REQUIRED` with the path) |
 | proto2 `group` | a nested message, delimited on the wire |
 | `repeated T` | `[..] T`; packed by default in proto3 and editions, expanded in proto2, both forms decoded |
 | `map<K, V>` | set by `MAP` |

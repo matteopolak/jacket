@@ -20,7 +20,7 @@ repeated_fields_get_exact_capacity :: () {
         array_add(*value.numbers, 1, 300, 70000, -1);
         value.tail = 9;
 
-        write_error: Proto.Error;
+        write_error: Proto.Protobuf_Error;
         bytes, write_error = Proto.encode(value);
         require(write_error.kind == .NONE);
     }
@@ -77,7 +77,7 @@ long_tags_and_lengths_are_counted :: () {
 
         for 1..5 array_add(*value.far, .{ name = name });
 
-        write_error: Proto.Error;
+        write_error: Proto.Protobuf_Error;
         bytes, write_error = Proto.encode(value);
         require(write_error.kind == .NONE);
     }
