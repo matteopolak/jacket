@@ -61,6 +61,7 @@ The extension looks for `jailsp` in `jacket.server.path`, then on `PATH`, then n
   "jacket.completion.autoImport": true, // offer names from modules and files not imported yet
   "jacket.completion.callSnippets": "addParentheses", // or "fillArguments" / "none"
   "jacket.indexing": "",               // "all", "programs" (no tests) or "open"; empty asks once per project
+  "jacket.comments.dimCode": true,     // dim the Jai code blocks inside comments
   "jacket.inlayHints.closingBraceMinLines": 25, // "// name" after a long procedure's "}"; 0 turns it off
   "[jai]": {
     "editor.formatOnSave": true,

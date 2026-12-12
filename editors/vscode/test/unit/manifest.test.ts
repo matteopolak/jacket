@@ -47,7 +47,9 @@ describe("workspace trust", () => {
 
   it("keeps every jai.* setting as a deprecated alias of its jacket.* setting", () => {
     const old = Object.keys(properties).filter((name) => name.startsWith("jai."));
-    const current = Object.keys(properties).filter((name) => name.startsWith("jacket."));
+    // Settings added after the rename have no old name.
+    const added = ["jacket.comments.dimCode"];
+    const current = Object.keys(properties).filter((name) => name.startsWith("jacket.") && !added.includes(name));
     assert.equal(old.length, current.length);
     for (const name of old) {
       const replacement = name.replace(/^jai\./, "jacket.");

@@ -189,10 +189,6 @@
           ],
           "decorator": [
             "storage.modifier.note.jai"
-          ],
-          "*.documentation": [
-            "comment.line.double-slash.jai",
-            "comment"
           ]
         }
       }
@@ -425,6 +421,11 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Underline each place a diagnostic's note points to (such as the call that instantiated a procedure with an error) with a wavy line in the `jai.relatedDiagnostic` colour. Off, those places show as hint dots."
+        },
+        "jacket.comments.dimCode": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Dim the Jai code blocks (` ```jai `) inside comments, whatever colours the theme gives them."
         },
         "jacket.inlayHints.closingBraceMinLines": {
           "type": "integer",

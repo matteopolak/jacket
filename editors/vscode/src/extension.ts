@@ -11,6 +11,7 @@ import { GENERATED_SCHEME, GeneratedDocuments } from "./generated";
 import { LimitPopups, type LimitNotice } from "./limitPopups";
 import { limitSettings, vscodeLimitUi } from "./limitUi";
 import { underlineRelatedNotes } from "./relatedNotesUi";
+import { dimDocumentationCode } from "./docCodeUi";
 import { toolEnvironment as configuredEnvironment } from "./toolEnvironment";
 import type { ProgramStatus } from "./programs";
 import { ProgramsStatusBar } from "./programsUi";
@@ -116,6 +117,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     log,
     serverOutput,
     underlineRelatedNotes(),
+    dimDocumentationCode(),
     vscode.workspace.registerTextDocumentContentProvider(EXPANSION_SCHEME, expansions),
     vscode.workspace.registerTextDocumentContentProvider(GENERATED_SCHEME, new GeneratedDocuments(() => client)),
     vscode.workspace.onDidOpenTextDocument((document) => void GeneratedDocuments.onOpen(document)),
