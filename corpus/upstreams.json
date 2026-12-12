@@ -314,7 +314,7 @@
         {"id": "ttwj-30-build-debug-release", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/build_debug_release.jai", "mode": "run"},
         {"id": "ttwj-30-cpp-library-linux", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/cpp_library/linux.jai", "mode": "run"},
         {"id": "ttwj-30-cpp-library-macos", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/cpp_library/macos.jai", "mode": "run"},
-        {"id": "ttwj-30-cpp-library-main", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/cpp_library/main.jai", "mode": "run", "setup": [["clang++", "-g", "-shared", "-fpic", "-install_name", "@rpath/cpp_library.dylib", "-o", "cpp_library.dylib", "cpp_library.cpp"]]},
+        {"id": "ttwj-30-cpp-library-main", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/cpp_library/main.jai", "mode": "run", "setup": [["clang++", "-g", "-shared", "-fpic", "-install_name", "@rpath/cpp_library.dylib", "-o", "cpp_library.dylib", "cpp_library.cpp"]], "disabled": "needs-native-lib: main.jai:13 calls into `./cpp_library`, a prebuilt C++ library that the repository does not contain."},
         {"id": "ttwj-30-dynlib", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/dynlib.jai", "mode": "run"},
         {"id": "ttwj-30-jai-raylib-build", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "build.jai selects the x64 backend (options.backend = .X64), which needs an x86-64 host", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/jai_raylib/build.jai", "mode": "run"},
         {"id": "ttwj-30-jai-raylib-local-modules-raylib-win64-module", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/jai_raylib/local_modules/raylib_win64/module.jai", "mode": "run"},
@@ -1589,7 +1589,7 @@
       "file_count": 11,
       "cases": [
         {"id": "jai-tracy-plugin-check", "path": "rluba--jai-tracy/tests/test.jai", "mode": "check", "args": ["-I", "../../_modules", "+tracy"], "why_check": "run attempt fails: test.jai:5:5: error: runtime error: foreign procedure `___tracy_alloc_srcloc` is not available here (library `"},
-        {"id": "jai-tracy-plugin-build", "path": "rluba--jai-tracy/tests/test.jai", "mode": "build", "args": ["-I", "../../_modules", "+tracy", "-min_size", "1"], "setup": [["sh", "-c", "test -f ../macos/libtracy.a || (mkdir -p ../macos && clang++ -O2 -DTRACY_ENABLE -std=c++11 -Wno-deprecated-declarations -c -o ../macos/TracyClient.o ../tracy/public/TracyClient.cpp && ar -rc ../macos/libtracy.a ../macos/TracyClient.o)"]]}
+        {"id": "jai-tracy-plugin-build", "path": "rluba--jai-tracy/tests/test.jai", "mode": "build", "args": ["-I", "../../_modules", "+tracy", "-min_size", "1"], "setup": [["sh", "-c", "test -f ../macos/libtracy.a || (mkdir -p ../macos && clang++ -O2 -DTRACY_ENABLE -std=c++11 -Wno-deprecated-declarations -c -o ../macos/TracyClient.o ../tracy/public/TracyClient.cpp && ar -rc ../macos/libtracy.a ../macos/TracyClient.o)"]], "disabled": "needs-native-lib: the plugin links `linux/libtracy`, which has to be built from the Tracy client sources first."}
       ],
       "smoke": [
         {
@@ -2029,7 +2029,7 @@
         {"id": "jai-protobuf-tests", "path": "segcore--jai-protobuf/tests/test.jai", "mode": "run", "copy": ["segcore--jai-protobuf"], "expect": {"stdout_contains": ["All tests passed!"], "source": "segcore/jai-protobuf tests/test.jai main: prints All tests passed! unless a test failed, then exits 1"}},
         {"id": "jai-protobuf-01-compiletime", "path": "segcore--jai-protobuf/examples/01-compiletime.jai", "mode": "run", "copy": ["segcore--jai-protobuf"]},
         {"id": "jai-protobuf-02a-pregenerate", "path": "segcore--jai-protobuf/examples/02a-pregenerate.jai", "mode": "run", "copy": ["segcore--jai-protobuf"]},
-        {"id": "jai-protobuf-02b-use-generated", "path": "segcore--jai-protobuf/examples/02b-use_generated.jai", "mode": "run", "copy": ["segcore--jai-protobuf"]},
+        {"id": "jai-protobuf-02b-use-generated", "path": "segcore--jai-protobuf/examples/02b-use_generated.jai", "mode": "run", "copy": ["segcore--jai-protobuf"], "disabled": "upstream-broken: 02b-use_generated.jai:21 loads `generated/protobuf_definitions.jai`, which the repository does not contain."},
         {"id": "jai-protobuf-03-imports", "path": "segcore--jai-protobuf/examples/03-imports.jai", "mode": "run", "copy": ["segcore--jai-protobuf"]},
         {"id": "jai-protobuf-04-memory-allocation", "path": "segcore--jai-protobuf/examples/04-memory-allocation.jai", "mode": "run", "copy": ["segcore--jai-protobuf"]},
         {"id": "jai-protobuf-protoc-check", "path": "segcore--jai-protobuf/tools/protoc-jai.jai", "mode": "check", "why_check": "run attempt fails: ../generator.jai:427:21: warning: incorrect number of arguments supplied to `print_to_builder`: the format str"}
@@ -2119,7 +2119,7 @@
       "selection": "recent-source",
       "file_count": 24,
       "cases": [
-        {"id": "jai-xml-tests", "path": "smari--jai-xml/test.jai", "mode": "run", "disabled": "test.jai loads module.jai as a program file, where #module_parameters is not allowed (it is only valid in an imported module)."},
+        {"id": "jai-xml-tests", "path": "smari--jai-xml/test.jai", "mode": "run", "copy": ["smari--jai-xml"], "setup": [["sed", "-i", "s|^#load \"module.jai\";|#import,file \"module.jai\";|", "test.jai"]], "disabled": "jaic-gap: test.jai:41:12: error[unknown-identifier]: unknown identifier `contains`"},
         {"id": "jai-xml-continue-iter", "path": "smari--jai-xml/examples/continue_iter.jai", "mode": "run"},
         {"id": "jai-xml-traverse-check", "path": "smari--jai-xml/examples/traverse.jai", "mode": "run"},
         {"id": "jai-xml-traverse-bf-with-callbacks-check", "path": "smari--jai-xml/examples/traverse_bf_with_callbacks.jai", "mode": "run"},
@@ -2269,7 +2269,7 @@
         {"id": "star-advent-of-code-2016-2016", "path": "mimhufford--AdventOfCode/2016/2016.jai", "mode": "check", "why_check": "run attempt fails: timeout"},
         {"id": "star-advent-of-code-2017-2017", "path": "mimhufford--AdventOfCode/2017/2017.jai", "mode": "run", "disabled": "upstream-broken: 10.jai:41 returns the local array `numbers` as a `[]u8`, a slice of stack memory that is read after `hash` returns"},
         {"id": "star-advent-of-code-2018-2018", "path": "mimhufford--AdventOfCode/2018/2018.jai", "mode": "run"},
-        {"id": "star-advent-of-code-2019-2019", "path": "mimhufford--AdventOfCode/2019/2019.jai", "mode": "check", "disabled": "unpinned-dependency: #import \"Queue\" (Queue(T)) is neither in the repo nor in jaic stdlib; not a module this corpus pins."},
+        {"id": "star-advent-of-code-2019-2019", "path": "mimhufford--AdventOfCode/2019/2019.jai", "mode": "check", "args": ["-I", "../2026/modules"], "disabled": "jaic-gap: 22.jai:35:58: error[call-no-operator]: no `operator *` for `S128` and `S128`"},
         {"id": "star-advent-of-code-2020-2020", "path": "mimhufford--AdventOfCode/2020/2020.jai", "mode": "run"},
         {"id": "star-advent-of-code-2021-2021", "path": "mimhufford--AdventOfCode/2021/2021.jai", "mode": "run"},
         {"id": "star-advent-of-code-2022-2022", "path": "mimhufford--AdventOfCode/2022/2022.jai", "mode": "check", "why_check": "run attempt fails: error: runtime error in a thread: array bounds check failed: index 0 is outside an array of 0 elements (line 5"},
@@ -2344,7 +2344,7 @@
       "selection": "recent-source",
       "file_count": 7,
       "cases": [
-        {"id": "star-glyph-cache-module", "path": "filippocrocchini--Glyph_Cache/module.jai", "mode": "check", "disabled": "unpinned-dependency: Rect_Pack (filippocrocchini/Rect_Pack); also module.jai:616 imports the versioned name `freetype-2.12.1` (our module is `freetype`)."},
+        {"id": "star-glyph-cache-module", "path": "filippocrocchini--Glyph_Cache/module.jai", "mode": "check", "disabled": "unpinned-dependency: imports module `freetype-2.12.1`, which no pinned repository provides; the standard library module is named `freetype`."},
         {"id": "star-glyph-cache-examples-example", "path": "filippocrocchini--Glyph_Cache/examples/example.jai", "mode": "check", "disabled": "unpinned-dependency: Rect_Pack (filippocrocchini/Rect_Pack); also imports the versioned `freetype-2.12.1` module via ../module.jai."}
       ]
     },
@@ -2500,7 +2500,7 @@
       "selection": "recent-source",
       "file_count": 16,
       "cases": [
-        {"id": "star-jai-simpler-module", "path": "jai-simpler-import.jai", "mode": "check", "copy": [], "link": ["dbechrd--jai-simpler"], "files": {"jai-simpler-import.jai": "tools/corpus/upstream-drivers/jai-simpler-import.jai"}, "disabled": "unpinned-dependency: input.jai:112 `#import \"Trivial\";` is a module of the unpinned dbechrd/jai-modules repository (unused import). With an empty stand-in Trivial module the rest of the module type-checks."}
+        {"id": "star-jai-simpler-module", "path": "jai-simpler-import.jai", "mode": "check", "copy": [], "link": ["dbechrd--jai-simpler", "_modules"], "files": {"jai-simpler-import.jai": "tools/corpus/upstream-drivers/jai-simpler-import.jai"}, "args": ["-I", "_modules"]}
       ]
     },
     {
@@ -2582,7 +2582,7 @@
       "file_count": 18,
       "cases": [
         {"id": "star-vulkan-jai-binding-module", "path": "drshapeless--vulkan-jai-binding/module.jai", "mode": "check", "why_check": "library or module file with no entry point to run"},
-        {"id": "star-vulkan-jai-binding-main", "path": "drshapeless--vulkan-jai-binding/main.jai", "mode": "check", "disabled": "unpinned-dependency: generator imports a local `XML` directory module (generate_vulkan.jai:1777, not the pinned smari jai-xml) and reads vk.xml/video.xml, neither of which is in the repo."}
+        {"id": "star-vulkan-jai-binding-main", "path": "drshapeless--vulkan-jai-binding/main.jai", "mode": "check"}
       ]
     },
     {
@@ -2724,7 +2724,7 @@
       "file_count": 27,
       "cases": [
         {"id": "star-clipman-first", "path": "farzher--clipman/first.jai", "mode": "check", "disabled": "needs-platform: Windows-only build program (calls Windows_Resources.set_icon_by_filename at compile time; a non-Windows host cannot run it even with -os windows)."},
-        {"id": "star-clipman-src-main", "path": "farzher--clipman/src/main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-I", "modules"], "copy": ["farzher--clipman"], "setup": [["perl", "-pi", "-e", "s/context\\.input_handler\\.window_proc = clipman_window_proc;//", "main.jai"]], "why_check": "targets windows, which this host cannot run"}
+        {"id": "star-clipman-src-main", "path": "farzher--clipman/src/main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-I", "modules"], "copy": ["farzher--clipman"], "setup": [["perl", "-pi", "-e", "s/context\\.input_handler\\.window_proc = clipman_window_proc;//", "main.jai"]], "why_check": "targets windows, which this host cannot run", "disabled": "upstream-broken: modules/mybasic.jai:226 loads `curl`, which the repository does not contain."}
       ]
     },
     {
@@ -2875,7 +2875,7 @@
       "selection": "recent-source",
       "file_count": 15,
       "cases": [
-        {"id": "star-jai-wasm-first", "path": "tsoding--jai-wasm/first.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: Linux-only build program that runs clang, wasm-ld and the unpinned ./3rd_party/wasm64232."},
+        {"id": "star-jai-wasm-first", "path": "tsoding--jai-wasm/first.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: main.jai:20:21: error[unknown-identifier]: unknown identifier `Context`", "copy": ["tsoding--jai-wasm"]},
         {"id": "star-jai-wasm-main", "path": "tsoding--jai-wasm/main.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: main.jai:20 `set_context :: (c: *Context)`; also bakes img/WebAssembly_Logo.png at compile time, which is not pinned."}
       ]
     },
@@ -3057,7 +3057,7 @@
       "cases": [
         {"id": "star-the-language-src-vscodelocate", "path": "onelivesleft--the-language/src/VSCodeLocate.jai", "mode": "check", "disabled": "upstream-broken: VSCodeLocate.jai:31 `plugin.handle_one_option = handle_one_option;` (our Metaprogram_Plugin has no such member; options go through init); it is a plugin that needs a target project, not a program."},
         {"id": "star-the-language-src-asm-from-xml", "path": "onelivesleft--the-language/src/asm_from_xml.jai", "mode": "check", "disabled": "unpinned-dependency/upstream-broken: imports `Time` (not in our stdlib) and the author modules Strings_Alloc (jai-string repo ships Strings and Scratch only), and downloads from uops.info at runtime."},
-        {"id": "star-the-language-src-jai-run", "path": "onelivesleft--the-language/src/jai_run.jai", "mode": "check", "disabled": "needs-arguments: the program exits 1 with `Must specify a .jai src file!` when run without a source file argument."},
+        {"id": "star-the-language-src-jai-run", "path": "onelivesleft--the-language/src/jai_run.jai", "mode": "check", "args": ["-", "foo.jai"]},
         {"id": "star-the-language-src-validate-files", "path": "onelivesleft--the-language/src/validate_files.jai", "mode": "check", "why_check": "run attempt fails: file_open failed"},
         {"id": "star-the-language-src-json-from-yaml", "path": "onelivesleft--the-language/src/json_from_yaml.jai", "mode": "check", "setup": [["{jacket}", "migrate", "--apply", "--allow-no-vcs", "."]]}
       ]
@@ -3393,8 +3393,8 @@
       "selection": "recent-source",
       "file_count": 42,
       "cases": [
-        {"id": "star-jai-shooter-first", "path": "kevinw--jai-shooter/first.jai", "mode": "check", "disabled": "jaic-gap: first.jai:80 calls `os_run_command`, which our stdlib does not provide; src/main.jai also imports module `Render`, which our stdlib does not provide."},
-        {"id": "star-jai-shooter-src-main", "path": "kevinw--jai-shooter/src/main.jai", "mode": "check", "disabled": "unpinned-dependency: src/main.jai:5 `#import \"Render\"` (module not in our stdlib)."}
+        {"id": "star-jai-shooter-first", "path": "kevinw--jai-shooter/first.jai", "mode": "check", "disabled": "upstream-broken: imports `Render`, but the file is `src/render.jai`, which only resolves on a case-insensitive filesystem."},
+        {"id": "star-jai-shooter-src-main", "path": "kevinw--jai-shooter/src/main.jai", "mode": "check", "disabled": "upstream-broken: imports `Render`, but the file is `src/render.jai`, which only resolves on a case-insensitive filesystem."}
       ]
     },
     {
@@ -3491,7 +3491,7 @@
       "selection": "recent-source",
       "file_count": 406,
       "cases": [
-        {"id": "star-jaibullet-example-main", "path": "kujukuju--JaiBullet/example/main.jai", "mode": "check", "disabled": "upstream-broken: main.jai:7 uses __temporary_allocator (ours is temporary_allocator); the build program also hardcodes C:/jai/modules and a sibling FatGoblins tree."},
+        {"id": "star-jaibullet-example-main", "path": "kujukuju--JaiBullet/example/main.jai", "mode": "check", "args": ["-I", "../../_modules"], "disabled": "jaic-gap: src/FatGoblins.jai:5:7: error[unknown-identifier]: unknown identifier `Mesh`"},
         {"id": "star-jaibullet-module", "path": "kujukuju--JaiBullet/module.jai", "mode": "check", "why_check": "library or module file with no entry point to run"},
         {"id": "star-jaibullet-example-src-fatgoblins", "path": "kujukuju--JaiBullet/example/src/FatGoblins.jai", "mode": "check", "copy": ["kujukuju--JaiBullet"], "link": ["_modules"], "args": ["-I", "../../../_modules", "-I", "../../../"], "setup": [["ln", "-s", "kujukuju--JaiBullet", "../../../JaiBullet"]], "disabled": "unpinned-dependency: FatGoblins.jai uses Mesh (and JaiSerializer-style loading), which neither the pinned KodaJai nor KodaSerializer defines (README: depends on KodaJai and JaiSerializer, not pinned)."}
       ]
@@ -3603,9 +3603,9 @@
       "selection": "recent-source",
       "file_count": 12,
       "cases": [
-        {"id": "star-harfbuzz-build", "path": "filippocrocchini--Harfbuzz/build.jai", "mode": "check", "review": "pending", "disabled": "needs network: build.jai downloads freetype and harfbuzz sources (sourceforge, github), unpacks them with tar and compiles C++; the sandbox has no network and the module depends on prebuilt/generated libraries."},
+        {"id": "star-harfbuzz-build", "path": "filippocrocchini--Harfbuzz/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: curl_download.jai:10:18: error[unknown-identifier]: unknown identifier `Context`", "copy": ["filippocrocchini--Harfbuzz"]},
         {"id": "star-harfbuzz-examples-simple", "path": "filippocrocchini--Harfbuzz/examples/simple.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
-        {"id": "star-harfbuzz-examples-with-freetype", "disabled": "unpinned-dependency: imports module `freetype-2.12.1`, which our stdlib does not provide.", "path": "filippocrocchini--Harfbuzz/examples/with_freetype.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"]}
+        {"id": "star-harfbuzz-examples-with-freetype", "disabled": "unpinned-dependency: imports module `freetype-2.12.1`, which no pinned repository provides; the standard library module is named `freetype`.", "path": "filippocrocchini--Harfbuzz/examples/with_freetype.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"]}
       ]
     },
     {
@@ -3687,7 +3687,7 @@
       "selection": "recent-source",
       "file_count": 16,
       "cases": [
-        {"id": "star-clap-jai-example-plugin-build-clap", "path": "jatinchowdhury18--clap-jai-example-plugin/build_clap.jai", "mode": "check", "disabled": "unpinned-dependency: the plugin imports the clap-jai and clap-jai-plugin-base modules (README: `jai -import_dir path/to/modules build_clap.jai`), from unpinned jatinchowdhury18 repositories."}
+        {"id": "star-clap-jai-example-plugin-build-clap", "path": "jatinchowdhury18--clap-jai-example-plugin/build_clap.jai", "mode": "check", "args": ["-I", "../_modules"], "disabled": "jaic-gap: ../jatinchowdhury18--clap-jai-plugin-base/src/plugin_base.jai:93:9: error[unknown-identifier]: unknown identifier `set_initial_data`"}
       ]
     },
     {
@@ -3836,7 +3836,7 @@
       "selection": "recent-source",
       "file_count": 35,
       "cases": [
-        {"id": "recent-webrtc-jai-main", "path": "0xab3--webrtc-jai/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:11:1: error[module-not]: module `LibAV` not found"}
+        {"id": "recent-webrtc-jai-main", "path": "0xab3--webrtc-jai/main.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: ../0xab3--jai-libav/module.jai:1 loads `./generated/linux/avcodec.jai`, which the repository does not contain.", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -3858,7 +3858,7 @@
       "selection": "recent-source",
       "file_count": 21,
       "cases": [
-        {"id": "recent-jrhi-module", "path": "4iwen--jrhi/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/jrhi.jai:4:1: error[missing-file]: file `Vulkan :: #import,file \"../modules/Vulkan/module.jai` does not exist"}
+        {"id": "recent-jrhi-module", "path": "4iwen--jrhi/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: src/jrhi.jai:4 loads `../modules/Vulkan/module.jai`, which the repository does not contain."}
       ]
     },
     {
@@ -3880,7 +3880,7 @@
       "selection": "recent-source",
       "file_count": 474,
       "cases": [
-        {"id": "recent-voxerra-first", "path": "4iwen--Voxerra/first.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: engine/core/window.jai:7:1: error[module-not]: module `glfw` not found"}
+        {"id": "recent-voxerra-first", "path": "4iwen--Voxerra/first.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../4iwen--jassimp/module.jai:7:13: error[static-assert]: #assert failed: this OS is not currently supported. You must generate bindings for it. Check the README for information."}
       ]
     },
     {
@@ -3902,8 +3902,8 @@
       "selection": "recent-source",
       "file_count": 52,
       "cases": [
-        {"id": "recent-kingdom-core-build-demo", "path": "acgollapalli--Kingdom-Core/build_demo.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: modules/protocol.jai:628:1: error[module-not]: module `jai-crypto` not found"},
-        {"id": "recent-kingdom-core-client", "path": "acgollapalli--Kingdom-Core/client.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: modules/wasm/module.jai:10:7: error[missing-file]: file `generated_macos.jai` does not exist"}
+        {"id": "recent-kingdom-core-build-demo", "path": "acgollapalli--Kingdom-Core/build_demo.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: modules/quic/module.jai:281 loads `linux.jai`, which the repository does not contain."},
+        {"id": "recent-kingdom-core-client", "path": "acgollapalli--Kingdom-Core/client.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: modules/wasm/module.jai:8 loads `generated_linux.jai`, which the repository does not contain."}
       ]
     },
     {
@@ -3927,7 +3927,7 @@
       "file_count": 8,
       "cases": [
         {"id": "recent-tinyrenderer-jai-src-main", "only": ["linux-x64"], "only_reason": "imports the X11 module, which requires its native platform", "path": "AlecGoncharow--tinyrenderer-jai/src/main.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-tinyrenderer-jai-build", "disabled": "upstream-broken: build.jai is a copy of a default build program that stops unless the command line names a source file to compile", "path": "AlecGoncharow--tinyrenderer-jai/build.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-tinyrenderer-jai-build", "path": "AlecGoncharow--tinyrenderer-jai/build.jai", "mode": "check", "review": "pending", "args": ["-", "src/main.jai"]}
       ]
     },
     {
@@ -3951,7 +3951,7 @@
       "selection": "recent-source",
       "file_count": 11,
       "cases": [
-        {"id": "recent-vulkan-jai-test", "path": "apilatosba--vulkan_jai/test.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: test.jai:7:1: error[module-not]: module `ApilaDispatch` not found"}
+        {"id": "recent-vulkan-jai-test", "path": "apilatosba--vulkan_jai/test.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -4015,7 +4015,7 @@
       "selection": "recent-source",
       "file_count": 111,
       "cases": [
-        {"id": "recent-awayofmusic-build-dl-thegame", "path": "awayofmusic--awayofmusic/build_dl_thegame.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: build_dl_thegame.jai:5:1: error[module-not]: module `shared_names` not found"},
+        {"id": "recent-awayofmusic-build-dl-thegame", "path": "awayofmusic--awayofmusic/build_dl_thegame.jai", "mode": "check", "review": "pending", "args": ["-I", "."]},
         {"id": "recent-awayofmusic-my-windows", "disabled": "upstream-broken: My_Windows.jai:212 has a `case` statement outside any switch (a fragment of a larger file)", "path": "awayofmusic--awayofmusic/My_Windows.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -4088,7 +4088,7 @@
       "selection": "recent-source",
       "file_count": 546,
       "cases": [
-        {"id": "recent-bs-modules-imgui-1-9-backend", "path": "bSalmon842--bs_modules/ImGui_1_9/backend.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: backend.jai:648:1: error[module-not]: module `raylib` not found"}
+        {"id": "recent-bs-modules-imgui-1-9-backend", "path": "bSalmon842--bs_modules/ImGui_1_9/backend.jai", "mode": "check", "review": "pending", "args": ["-I", ".."], "disabled": "jaic-gap: backend.jai:562:53: error[unknown-identifier]: unknown identifier `Key`"}
       ]
     },
     {
@@ -4134,7 +4134,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "recent-jaini-test", "path": "churchianity--jaini/test.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: test.jai:4:1: error[module-not]: module `../../jaini` not found"}
+        {"id": "recent-jaini-test", "path": "churchianity--jaini/test.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: test.jai:4 imports module `../../jaini`, which no pinned repository provides.", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -4275,7 +4275,7 @@
       "selection": "recent-source",
       "file_count": 2,
       "cases": [
-        {"id": "recent-jai-netcode-tests", "path": "dbechrd--jai-netcode/tests.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: tests.jai:48:1: error[module-not]: module `Assertive` not found"}
+        {"id": "recent-jai-netcode-tests", "path": "dbechrd--jai-netcode/tests.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: tests.jai:2479:14: error[unknown-identifier]: unknown identifier `netcode_client_t`", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -4306,8 +4306,8 @@
       "file_count": 42,
       "cases": [
         {"id": "recent-pimp-module", "path": "de-senk--Pimp/module.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-pimp-examples-main", "path": "de-senk--Pimp/examples/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:688:1: error[module-not]: module `Drawing_Primitives` not found"},
-        {"id": "recent-pimp-examples-first", "path": "de-senk--Pimp/examples/first.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:689:1: error[missing-file]: folder `../../Pimp` does not exist"}
+        {"id": "recent-pimp-examples-main", "path": "de-senk--Pimp/examples/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "unpinned-dependency: main.jai:690 imports module `PimpC`, which no pinned repository provides."},
+        {"id": "recent-pimp-examples-first", "path": "de-senk--Pimp/examples/first.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:690 imports module `PimpC`, which no pinned repository provides."}
       ]
     },
     {
@@ -4451,8 +4451,8 @@
       "selection": "recent-source",
       "file_count": 126,
       "cases": [
-        {"id": "recent-emberborn-voxel-build", "path": "DirtHutGames--emberborn-voxel/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: <#insert at <stdlib>/internal/build/plugin-initialization.jai>:1:1: error[module-not]: module `tracy` not found"},
-        {"id": "recent-emberborn-voxel-src-main", "path": "DirtHutGames--emberborn-voxel/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: voxel/vox_import.jai:133:1: error[module-not]: module `ogt_vox` not found"}
+        {"id": "recent-emberborn-voxel-build", "path": "DirtHutGames--emberborn-voxel/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: src/rendering/rendering.jai:212:36: error[module-parameter-invalid]: argument `ENABLE_RENDER_CAPTURE` is not a parameter of this module", "args": ["-I", "../_modules"]},
+        {"id": "recent-emberborn-voxel-src-main", "path": "DirtHutGames--emberborn-voxel/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: rendering/rendering.jai:212:36: error[module-parameter-invalid]: argument `ENABLE_RENDER_CAPTURE` is not a parameter of this module"}
       ]
     },
     {
@@ -4482,7 +4482,7 @@
       "selection": "recent-source",
       "file_count": 127,
       "cases": [
-        {"id": "recent-vulkan-sandbox-build", "path": "dstasio--Vulkan_Sandbox/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: source/shader_compiler.jai:149:1: error[module-not]: module `slang` not found"}
+        {"id": "recent-vulkan-sandbox-build", "path": "dstasio--Vulkan_Sandbox/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: source/main.jai:3:14: error[placeholder-never-defined]: `IS_VR` is a #placeholder that was never defined"}
       ]
     },
     {
@@ -4523,7 +4523,7 @@
       "selection": "recent-source",
       "file_count": 17,
       "cases": [
-        {"id": "recent-falcon-module", "path": "feather-io--Falcon/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: server.jai:10:1: error[missing-file]: folder `modules/Feather` does not exist"}
+        {"id": "recent-falcon-module", "path": "feather-io--Falcon/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4591,7 +4591,7 @@
       "selection": "recent-source",
       "file_count": 84,
       "cases": [
-        {"id": "recent-yae-jai-module", "path": "Grouflon--yae-jai/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:84:5: error[missing-file]: file `ImGui :: #import,dir \"./modules/ImGui` does not exist"}
+        {"id": "recent-yae-jai-module", "path": "Grouflon--yae-jai/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: module.jai:84 loads `./modules/ImGui`, which the repository does not contain."}
       ]
     },
     {
@@ -4622,7 +4622,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "recent-jaimodules-units-tests", "path": "GufNZ--JaiModules-Units/tests.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: tests.jai:1:1: error[module-not]: module `Units` not found"}
+        {"id": "recent-jaimodules-units-tests", "path": "GufNZ--JaiModules-Units/tests.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: module.jai:127:4: error[call-no-overload-matches-arguments]: no overload of `print` matches these arguments", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -4645,7 +4645,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "recent-jolt-jai-module", "path": "happyplace--jolt-jai/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:9:11: error[missing-file]: file `unix.jai` does not exist"}
+        {"id": "recent-jolt-jai-module", "path": "happyplace--jolt-jai/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: module.jai:9 loads `unix.jai`, which the repository does not contain."}
       ]
     },
     {
@@ -4656,8 +4656,8 @@
       "selection": "recent-source",
       "file_count": 128,
       "cases": [
-        {"id": "recent-jai-test-build", "path": "Hasexd--jai-test/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/main.jai:336:1: error[missing-file]: folder `../libs/ImGui` does not exist"},
-        {"id": "recent-jai-test-src-main", "path": "Hasexd--jai-test/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:336:1: error[missing-file]: folder `../libs/ImGui` does not exist"}
+        {"id": "recent-jai-test-build", "path": "Hasexd--jai-test/build.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: src/main.jai:336 loads `../libs/ImGui`, which the repository does not contain."},
+        {"id": "recent-jai-test-src-main", "path": "Hasexd--jai-test/src/main.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: main.jai:336 loads `../libs/ImGui`, which the repository does not contain."}
       ]
     },
     {
@@ -4702,7 +4702,7 @@
       "selection": "recent-source",
       "file_count": 49,
       "cases": [
-        {"id": "recent-jai-gltf-test", "path": "IrvingWash--Jai_GLTF/test.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/gltf_reader.jai:157:1: error[module-not]: module `jaison` not found"}
+        {"id": "recent-jai-gltf-test", "path": "IrvingWash--Jai_GLTF/test.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: test.jai:120:22: error[unknown-identifier]: unknown identifier `native_XXH64`"}
       ]
     },
     {
@@ -4768,7 +4768,7 @@
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
-        {"id": "recent-jai-uuid-uuid", "path": "isomorphic-tech--jai-uuid/Uuid.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: Uuid.jai:2:1: error[module-not]: module `Sodium` not found"}
+        {"id": "recent-jai-uuid-uuid", "path": "isomorphic-tech--jai-uuid/Uuid.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: Uuid.jai:31 imports module `Unixtime`, which no pinned repository provides.", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -4779,8 +4779,8 @@
       "selection": "recent-source",
       "file_count": 13,
       "cases": [
-        {"id": "recent-mwe-bsp-loading-build", "path": "jai-toolbox--mwe_bsp_loading/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/main.jai:4:1: error[module-not]: module `tbx/model_loading` not found"},
-        {"id": "recent-mwe-bsp-loading-src-main", "path": "jai-toolbox--mwe_bsp_loading/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:4:1: error[module-not]: module `tbx/model_loading` not found"}
+        {"id": "recent-mwe-bsp-loading-build", "path": "jai-toolbox--mwe_bsp_loading/build.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-mwe-bsp-loading-src-main", "path": "jai-toolbox--mwe_bsp_loading/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../../_modules"]}
       ]
     },
     {
@@ -4814,7 +4814,7 @@
       "selection": "recent-source",
       "file_count": 243,
       "cases": [
-        {"id": "recent-trueno-src-main", "path": "Katajisto--trueno/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:12:1: error[module-not]: module `Simple_Package_Reader` not found"},
+        {"id": "recent-trueno-src-main", "path": "Katajisto--trueno/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: main.jai:18:22: error[unknown-identifier]: unknown identifier `FLAG_TEST_ENGINE`"},
         {"id": "recent-trueno-first", "disabled": "upstream-broken: first.jai copies `./game/resources` and `.build/generated`, which are not in the repository, and runs `sokol-shdc`", "path": "Katajisto--trueno/first.jai", "mode": "check", "review": "pending", "copy": ["Katajisto--trueno"]}
       ]
     },
@@ -4838,7 +4838,7 @@
       "selection": "recent-source",
       "file_count": 395,
       "cases": [
-        {"id": "recent-peel-build", "path": "kevinw--peel/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: build.jai:420:9: error[module-not]: module `tracy` not found"}
+        {"id": "recent-peel-build", "path": "kevinw--peel/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: build.jai:464 imports module `Performance_Report`, which no pinned repository provides."}
       ]
     },
     {
@@ -4865,7 +4865,7 @@
       "selection": "recent-source",
       "file_count": 4,
       "cases": [
-        {"id": "recent-kodaphysicsutilities-module", "path": "kujukuju--KodaPhysicsUtilities/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/Gjk.jai:378:9: error[module-not]: module `KodaJai` not found"}
+        {"id": "recent-kodaphysicsutilities-module", "path": "kujukuju--KodaPhysicsUtilities/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: ../kujukuju--KodaJai/src/deferred/SSAOPass.jai:5:55: error[unknown-identifier]: unknown identifier `depth`"}
       ]
     },
     {
@@ -4876,7 +4876,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "recent-metathreadsafe-example-main", "path": "kujukuju--MetaThreadSafe/example/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:12:5: error[module-not]: module `MetaThreadSafe` not found"},
+        {"id": "recent-metathreadsafe-example-main", "path": "kujukuju--MetaThreadSafe/example/main.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../module.jai:874:61: error[no-member]: type `Code_Compound_Declaration` has no member `notes`", "args": ["-I", "../../_modules"]},
         {"id": "recent-metathreadsafe-module", "disabled": "upstream-broken: module.jai:711 names `Code_Node.Location`, a nested type that `Code_Node` does not declare", "path": "kujukuju--MetaThreadSafe/module.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -4896,7 +4896,7 @@
       "selection": "recent-source",
       "file_count": 4,
       "cases": [
-        {"id": "recent-mongoosejaihelpers-module", "path": "kujukuju--mongooseJaiHelpers/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: mg_endpoint_server.jai:1066:1: error[module-not]: module `mongooseJai` not found"}
+        {"id": "recent-mongoosejaihelpers-module", "path": "kujukuju--mongooseJaiHelpers/module.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: mg_endpoint_server.jai:971:51: error[call-mismatch]: in call to `mg_http_connect`: procedure does not match parameter type (*mg_connection, s32, *void) #c_call", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -4942,7 +4942,7 @@
       "selection": "recent-source",
       "file_count": 84,
       "cases": [
-        {"id": "recent-sokoban2048-first", "path": "lukejohnson04--Sokoban2048/first.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: source/main.jai:137:1: error[module-not]: module `SDL_ttf` not found"}
+        {"id": "recent-sokoban2048-first", "path": "lukejohnson04--Sokoban2048/first.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: source/main.jai:137 imports module `SDL_ttf`, which no pinned repository provides."}
       ]
     },
     {
@@ -4965,7 +4965,7 @@
       "selection": "recent-source",
       "file_count": 240,
       "cases": [
-        {"id": "recent-juice-src-main", "path": "maojiaxing--juice/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: juice_module.jai:20:1: error[module-not]: module `Juice` not found"},
+        {"id": "recent-juice-src-main", "path": "maojiaxing--juice/src/main.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: imports `Juice`, but the file is `packages/juice/module.jai`, which only resolves on a case-insensitive filesystem."},
         {"id": "recent-juice-build", "disabled": "upstream-broken: the build program asserts the version of the compiler that runs it, and stops with `Version assertion failed`", "path": "maojiaxing--juice/build.jai", "mode": "check", "review": "pending", "copy": ["maojiaxing--juice"]}
       ]
     },
@@ -5020,7 +5020,7 @@
       "selection": "recent-source",
       "file_count": 42,
       "cases": [
-        {"id": "recent-wc-path-tracer-src-main", "path": "myri4--WC-Path-tracer/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:223:21: error[module-not]: module `VKUtils` not found"},
+        {"id": "recent-wc-path-tracer-src-main", "path": "myri4--WC-Path-tracer/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "unpinned-dependency: main.jai:224 imports module `Vulkan2`, which no pinned repository provides."},
         {"id": "recent-wc-path-tracer-src-build", "disabled": "upstream-broken: build.jai:58 calls `getenv`, which only the Windows module declares (imported under `#if OS == .WINDOWS`)", "path": "myri4--WC-Path-tracer/src/build.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -5077,8 +5077,8 @@
       "selection": "recent-source",
       "file_count": 30,
       "cases": [
-        {"id": "recent-jai-gui-test", "path": "onelivesleft--jai-gui/test.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: test.jai:4:1: error[module-not]: module `GUI` not found"},
-        {"id": "recent-jai-gui-example", "path": "onelivesleft--jai-gui/example.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: example.jai:1:1: error[module-not]: module `GUI` not found"}
+        {"id": "recent-jai-gui-test", "path": "onelivesleft--jai-gui/test.jai", "mode": "check", "review": "pending", "args": ["-I", "."], "disabled": "upstream-broken: GUI/module.jai:52 imports the directory `modules/Input`, which the repository does not contain."},
+        {"id": "recent-jai-gui-example", "path": "onelivesleft--jai-gui/example.jai", "mode": "check", "review": "pending", "args": ["-I", "."], "disabled": "upstream-broken: GUI/module.jai:52 imports the directory `modules/Input`, which the repository does not contain."}
       ]
     },
     {
@@ -5101,7 +5101,7 @@
       "file_count": 47,
       "cases": [
         {"id": "recent-jai-modules-assimp-generate", "path": "OrangeLightning219--jai-modules/assimp/generate.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-jai-modules-assimp-module", "path": "OrangeLightning219--jai-modules/assimp/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:9:11: error[missing-file]: file `unix.jai` does not exist"}
+        {"id": "recent-jai-modules-assimp-module", "path": "OrangeLightning219--jai-modules/assimp/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: module.jai:9 loads `unix.jai`, which the repository does not contain."}
       ]
     },
     {
@@ -5159,7 +5159,7 @@
       "selection": "recent-source",
       "file_count": 259,
       "cases": [
-        {"id": "recent-mewlife-src-main", "path": "qiekn--mewlife/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:181:1: error[module-not]: module `sgpu` not found"},
+        {"id": "recent-mewlife-src-main", "path": "qiekn--mewlife/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: ../modules/imgui_sgpu/input.jai:92:37: error[no-member]: enum `Key` has no member `Mod_Ctrl`"},
         {"id": "recent-mewlife-build", "disabled": "upstream-broken: modules/imgui_sgpu/ui.jai:10 names `ImGui.ImGuiContext`; the ImGui module declares the type as `Context`", "path": "qiekn--mewlife/build.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -5190,7 +5190,7 @@
       "selection": "recent-source",
       "file_count": 7,
       "cases": [
-        {"id": "recent-simple-entities-module", "path": "roeyb1--simple_entities/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:6:7: error[missing-file]: file `replication.jai` does not exist"}
+        {"id": "recent-simple-entities-module", "path": "roeyb1--simple_entities/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: module.jai:6 loads `replication.jai`, which the repository does not contain."}
       ]
     },
     {
@@ -5214,7 +5214,7 @@
       "file_count": 44,
       "cases": [
         {"id": "recent-jaivox-build", "path": "RyDawgE--jaivox/build.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: src/main.jai:91:26: error[static-assert]: #assert failed: MacOS is not supported at this time."},
-        {"id": "recent-jaivox-src-main", "path": "RyDawgE--jaivox/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:103:1: error[module-not]: module `Jolt` not found"}
+        {"id": "recent-jaivox-src-main", "path": "RyDawgE--jaivox/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: render/render.jai:98:25: error[unknown-identifier]: unknown identifier `RENDERER`"}
       ]
     },
     {
@@ -5245,7 +5245,7 @@
       "selection": "recent-source",
       "file_count": 51,
       "cases": [
-        {"id": "recent-jai-c-compiler-src-main", "path": "seg4lt--jai-c-compiler/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:68:1: error[module-not]: module `Not_Basic` not found"},
+        {"id": "recent-jai-c-compiler-src-main", "path": "seg4lt--jai-c-compiler/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: stdlib/Basic/module.jai:22:28: error[interface-constraint]: ARENA_AWARE_MEMORY_DEBUGGER does not satisfy interface Memory_Debugger_Interface: incompatible member `check_alloc`"},
         {"id": "recent-jai-c-compiler-build", "disabled": "upstream-broken: modules/Not_Basic/Arena.jai:134 defines the members of its memory debugger (`check_alloc`, `check_free`) as `#expand` macros, and the `Memory_Debugger_Interface` of `Basic` declares them as ordinary procedures", "path": "seg4lt--jai-c-compiler/build.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -5257,7 +5257,7 @@
       "selection": "recent-source",
       "file_count": 32,
       "cases": [
-        {"id": "recent-jai-snake-main", "path": "Sehgel--jai_snake/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/text_renderer.jai:1:1: error[module-not]: module `freetype-2.12.1` not found"}
+        {"id": "recent-jai-snake-main", "path": "Sehgel--jai_snake/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: imports module `freetype-2.12.1`, which no pinned repository provides; the standard library module is named `freetype`."}
       ]
     },
     {
@@ -5269,7 +5269,7 @@
       "file_count": 51,
       "cases": [
         {"id": "recent-tempest-first", "path": "ShadowCurse--tempest/first.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-tempest-src-main", "path": "ShadowCurse--tempest/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:2141:1: error[module-not]: module `Json` not found"}
+        {"id": "recent-tempest-src-main", "path": "ShadowCurse--tempest/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: main.jai:199:70: error[unknown-identifier]: unknown identifier `VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT`"}
       ]
     },
     {
@@ -5303,8 +5303,8 @@
       "selection": "recent-source",
       "file_count": 18,
       "cases": [
-        {"id": "recent-aste-build", "path": "simalei--aste/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/main.jai:64:1: error[module-not]: module `freetype-2.12.1` not found"},
-        {"id": "recent-aste-src-main", "path": "simalei--aste/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:64:1: error[module-not]: module `freetype-2.12.1` not found"}
+        {"id": "recent-aste-build", "path": "simalei--aste/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: imports module `freetype-2.12.1`, which no pinned repository provides; the standard library module is named `freetype`."},
+        {"id": "recent-aste-src-main", "path": "simalei--aste/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: imports module `freetype-2.12.1`, which no pinned repository provides; the standard library module is named `freetype`."}
       ]
     },
     {
@@ -5315,7 +5315,7 @@
       "selection": "recent-source",
       "file_count": 26,
       "cases": [
-        {"id": "recent-jai-microz-test", "path": "smari--jai-microz/test.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: test.jai:1:7: error[missing-file]: file `modules/stubborn/run.jai` does not exist"}
+        {"id": "recent-jai-microz-test", "path": "smari--jai-microz/test.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -5382,7 +5382,7 @@
       "selection": "recent-source",
       "file_count": 36,
       "cases": [
-        {"id": "recent-negative-zero-build", "path": "spvky--negative-zero/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/input.jai:38:1: error[module-not]: module `InputBuffer` not found"}
+        {"id": "recent-negative-zero-build", "path": "spvky--negative-zero/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../spvky--input/module.jai:22:29: error[struct-contains-itself-use]: struct `Context` contains itself (use a pointer)", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -5393,8 +5393,8 @@
       "selection": "recent-source",
       "file_count": 61,
       "cases": [
-        {"id": "recent-room-first", "path": "spvky--room/first.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/main.jai:64:1: error[module-not]: module `Simp_Extended` not found"},
-        {"id": "recent-room-src-main", "path": "spvky--room/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:64:1: error[module-not]: module `Simp_Extended` not found"}
+        {"id": "recent-room-first", "path": "spvky--room/first.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/main.jai:76 imports module `Trees`, which no pinned repository provides.", "args": ["-I", "../_modules"]},
+        {"id": "recent-room-src-main", "path": "spvky--room/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:76 imports module `Trees`, which no pinned repository provides.", "args": ["-I", "../../_modules"]}
       ]
     },
     {
@@ -5413,7 +5413,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "recent-jai-lsd-module", "path": "Stuart-Mouse--jai-lsd/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:55:1: error[module-not]: module `Utils` not found"}
+        {"id": "recent-jai-lsd-module", "path": "Stuart-Mouse--jai-lsd/module.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../Stuart-Mouse--lead-sheets/operator.jai:138:45: error[parse-expected-token]: expected expression, found `=`", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -5424,8 +5424,8 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "recent-jai-reflect-module", "path": "Stuart-Mouse--jai-reflect/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:13:1: error[module-not]: module `Code_Format` not found"},
-        {"id": "recent-jai-reflect-examples-example", "path": "Stuart-Mouse--jai-reflect/examples/example.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: ../module.jai:13:1: error[module-not]: module `Code_Format` not found"}
+        {"id": "recent-jai-reflect-module", "path": "Stuart-Mouse--jai-reflect/module.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../Stuart-Mouse--jai-code-format/module.jai:211:11: error[parse-expected-token]: expected expression, found `,`", "args": ["-I", "../_modules"]},
+        {"id": "recent-jai-reflect-examples-example", "path": "Stuart-Mouse--jai-reflect/examples/example.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../../Stuart-Mouse--jai-code-format/module.jai:211:11: error[parse-expected-token]: expected expression, found `,`", "args": ["-I", "../../_modules"]}
       ]
     },
     {
@@ -5493,7 +5493,7 @@
       "file_count": 39,
       "cases": [
         {"id": "recent-ground-algebra", "path": "Tackwin--Ground/Algebra.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-ground-assets", "path": "Tackwin--Ground/Assets.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: Assets.jai:1:1: error[module-not]: module `Ground/platform` not found"}
+        {"id": "recent-ground-assets", "path": "Tackwin--Ground/Assets.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -5504,7 +5504,7 @@
       "selection": "recent-source",
       "file_count": 597,
       "cases": [
-        {"id": "recent-iceescape-assets-ztotez-regular", "path": "Tackwin--IceEscape/assets/ZTOtez_regular.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: ZTOtez_regular.jai:12:1: error[module-not]: module `Platform` not found"},
+        {"id": "recent-iceescape-assets-ztotez-regular", "path": "Tackwin--IceEscape/assets/ZTOtez_regular.jai", "mode": "check", "review": "pending", "args": ["-I", "../src"], "disabled": "upstream-broken: ../src/webgpu.jai:1 loads `webgpu_wgpu.jai`, which the repository does not contain."},
         {"id": "recent-iceescape-build", "disabled": "upstream-broken: Build.jai:139 compares `module_type` with `.FILE`", "path": "Tackwin--IceEscape/Build.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -5517,7 +5517,7 @@
       "file_count": 77,
       "cases": [
         {"id": "recent-molecule-src-algebra", "path": "Tackwin--Molecule/src/Algebra.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-molecule-build", "disabled": "needs-platform: src/GUI.jai:310 writes `remove key` in `for *widget, key: ...`, naming the index variable; `remove` names the value variable; the program is also Windows-only (`#assert OS == .WINDOWS`)", "path": "Tackwin--Molecule/Build.jai", "mode": "check", "review": "pending", "copy": ["Tackwin--Molecule"]}
+        {"id": "recent-molecule-build", "disabled": "upstream-broken: imports `Game`, but the file is `src/game.jai`, which only resolves on a case-insensitive filesystem; the program is also Windows-only (`#assert OS == .WINDOWS`).", "path": "Tackwin--Molecule/Build.jai", "mode": "check", "review": "pending", "copy": ["Tackwin--Molecule"]}
       ]
     },
     {
@@ -5552,7 +5552,7 @@
       "selection": "recent-source",
       "file_count": 745,
       "cases": [
-        {"id": "recent-ffarm-main", "disabled": "unpinned-dependency: main.jai:5 imports module jai-sdl3, which another repository ships and this one does not pin.", "path": "tonadr1022--ffarm/main.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-ffarm-main", "disabled": "upstream-broken: ../tonadr1022--jai-box2d/module.jai:2 loads `linux/linux.jai`, which the repository does not contain.", "path": "tonadr1022--ffarm/main.jai", "mode": "check", "review": "pending", "args": ["-I", "third_party"]}
       ]
     },
     {
@@ -5563,8 +5563,8 @@
       "selection": "recent-source",
       "file_count": 21,
       "cases": [
-        {"id": "recent-lol-world-build", "path": "tonadr1022--lol_world/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/graphics/gfx.jai:40:5: error[missing-file]: file `BE :: #import,file \"vulkan/module.jai` does not exist"},
-        {"id": "recent-lol-world-src-main", "path": "tonadr1022--lol_world/src/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: graphics/gfx.jai:40:5: error[missing-file]: file `BE :: #import,file \"vulkan/module.jai` does not exist"}
+        {"id": "recent-lol-world-build", "path": "tonadr1022--lol_world/build.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: src/graphics/gfx.jai:40 loads `vulkan/module.jai`, which the repository does not contain."},
+        {"id": "recent-lol-world-src-main", "path": "tonadr1022--lol_world/src/main.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: graphics/gfx.jai:40 loads `vulkan/module.jai`, which the repository does not contain."}
       ]
     },
     {
@@ -5758,7 +5758,7 @@
       "selection": "recent-source",
       "file_count": 94,
       "cases": [
-        {"id": "inventory-ismyhc-jai-lsp-build", "path": "ismyhc--jai-lsp/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-ismyhc-jai-lsp-build", "path": "ismyhc--jai-lsp/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: src/analysis.jai:432:47: error[no-member]: enum `Token_Type` has no member `RIGHT_ARROW`"}
       ]
     },
     {
@@ -5859,7 +5859,7 @@
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
-        {"id": "inventory-0xab3-jai-libav-module", "path": "0xab3--jai-libav/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-0xab3-jai-libav-module", "path": "0xab3--jai-libav/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: module.jai:1 loads `./generated/linux/avcodec.jai`, which the repository does not contain."}
       ]
     },
     {
@@ -6002,7 +6002,7 @@
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
-        {"id": "inventory-52hells-ufbx-jai-module", "path": "52Hells--ufbx-Jai/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-52hells-ufbx-jai-module", "path": "52Hells--ufbx-Jai/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: module.jai:4 loads `linux.jai`, which the repository does not contain."}
       ]
     },
     {
@@ -6248,7 +6248,7 @@
       "selection": "recent-source",
       "file_count": 12,
       "cases": [
-        {"id": "inventory-autols-tetristower-first", "path": "AutoLS--TetrisTower/first.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-autols-tetristower-first", "path": "AutoLS--TetrisTower/first.jai", "mode": "check", "review": "pending", "args": ["-I", "."], "disabled": "unpinned-dependency: src/main.jai:2 imports module `raylib`, which no pinned repository provides."}
       ]
     },
     {
@@ -6259,7 +6259,7 @@
       "selection": "recent-source",
       "file_count": 17,
       "cases": [
-        {"id": "inventory-autols-tr-bingooptimizer-build", "path": "AutoLS--TR_BingoOptimizer/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-autols-tr-bingooptimizer-build", "path": "AutoLS--TR_BingoOptimizer/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/main.jai:15 imports module `Raylib_Patched`, which no pinned repository provides."}
       ]
     },
     {
@@ -6366,7 +6366,7 @@
       "selection": "recent-source",
       "file_count": 4,
       "cases": [
-        {"id": "inventory-cjmines-server-build", "path": "cjmines--server/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-cjmines-server-build", "path": "cjmines--server/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/coop.jai:10 imports module `game_logic`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -6377,7 +6377,7 @@
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
-        {"id": "inventory-cjmines-shared-module", "path": "cjmines--shared/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-cjmines-shared-module", "path": "cjmines--shared/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:5 imports module `game_logic`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -6410,7 +6410,7 @@
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
-        {"id": "inventory-clorl-wm-first", "path": "clorl--wm/first.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-clorl-wm-first", "path": "clorl--wm/first.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:481 imports module `Set`, which no pinned repository provides."}
       ]
     },
     {
@@ -6808,7 +6808,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "inventory-gorevojd-my-jai-config-module", "path": "gorevojd--my-jai-config/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-gorevojd-my-jai-config-module", "path": "gorevojd--my-jai-config/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: ../gorevojd--my-jai-math/rectangle.jai:14:1: error[already-declared-scope]: `rect_min` is already declared in this scope"}
       ]
     },
     {
@@ -6819,7 +6819,7 @@
       "selection": "recent-source",
       "file_count": 21,
       "cases": [
-        {"id": "inventory-gorevojd-my-jai-core-module", "path": "gorevojd--my-jai-core/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-gorevojd-my-jai-core-module", "path": "gorevojd--my-jai-core/module.jai", "mode": "check", "review": "pending", "args": ["-I", ".", "-I", "../_modules"], "disabled": "jaic-gap: ../gorevojd--my-jai-math/rectangle.jai:14:1: error[already-declared-scope]: `rect_min` is already declared in this scope"}
       ]
     },
     {
@@ -6830,7 +6830,7 @@
       "selection": "recent-source",
       "file_count": 2,
       "cases": [
-        {"id": "inventory-gorevojd-my-jai-curve-module", "path": "gorevojd--my-jai-curve/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-gorevojd-my-jai-curve-module", "path": "gorevojd--my-jai-curve/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: ../gorevojd--my-jai-math/rectangle.jai:14:1: error[already-declared-scope]: `rect_min` is already declared in this scope"}
       ]
     },
     {
@@ -6885,7 +6885,7 @@
       "selection": "recent-source",
       "file_count": 7,
       "cases": [
-        {"id": "inventory-gorevojd-my-jai-reflection-module", "path": "gorevojd--my-jai-reflection/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-gorevojd-my-jai-reflection-module", "path": "gorevojd--my-jai-reflection/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "unpinned-dependency: ../gorevojd--my-jai-core/module.jai:5 imports module `MyAssets`, which no pinned repository provides."}
       ]
     },
     {
@@ -6896,7 +6896,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "inventory-gorevojd-my-jai-serializer-module", "path": "gorevojd--my-jai-serializer/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-gorevojd-my-jai-serializer-module", "path": "gorevojd--my-jai-serializer/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "unpinned-dependency: ../gorevojd--my-jai-core/module.jai:5 imports module `MyAssets`, which no pinned repository provides."}
       ]
     },
     {
@@ -6942,7 +6942,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-hkmori15-stb-image-jai-module", "path": "Hkmori15--stb_image_jai/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-hkmori15-stb-image-jai-module", "path": "Hkmori15--stb_image_jai/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: module.jai:4 loads `bindings.jai`, which the repository does not contain."}
       ]
     },
     {
@@ -6983,7 +6983,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-isaplane-vial-first", "path": "isaplane--vial/first.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-isaplane-vial-first", "path": "isaplane--vial/first.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: build_test_runner.jai:17 imports module `Verifai`, which no pinned repository provides."}
       ]
     },
     {
@@ -7051,7 +7051,7 @@
       "selection": "recent-source",
       "file_count": 12,
       "cases": [
-        {"id": "inventory-jai-ports-libwebm-module", "path": "Jai-Ports--libwebm/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-ports-libwebm-module", "path": "Jai-Ports--libwebm/module.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: src/file_util.jai:884 uses `POSIX.stat64_t`, which the standard library's POSIX module does not declare."}
       ]
     },
     {
@@ -7128,7 +7128,7 @@
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
-        {"id": "inventory-jai-toolbox-camera-module", "path": "jai-toolbox--camera/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-camera-module", "path": "jai-toolbox--camera/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -7150,7 +7150,7 @@
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
-        {"id": "inventory-jai-toolbox-collision-module", "path": "jai-toolbox--collision/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-collision-module", "path": "jai-toolbox--collision/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "unpinned-dependency: module.jai:6 imports module `tbx/physics`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7172,7 +7172,7 @@
       "selection": "recent-source",
       "file_count": 38,
       "cases": [
-        {"id": "inventory-jai-toolbox-engine-module", "path": "jai-toolbox--engine/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:22:1: error[module-not]: module `tbx/input` not found"}
+        {"id": "inventory-jai-toolbox-engine-module", "path": "jai-toolbox--engine/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:25 imports module `tbx/movement`, which is a submodule whose repository is not public.", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -7183,7 +7183,7 @@
       "selection": "recent-source",
       "file_count": 2,
       "cases": [
-        {"id": "inventory-jai-toolbox-file-module", "path": "jai-toolbox--file/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-file-module", "path": "jai-toolbox--file/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -7216,7 +7216,7 @@
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
-        {"id": "inventory-jai-toolbox-frame-profiler-module", "path": "jai-toolbox--frame_profiler/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-frame-profiler-module", "path": "jai-toolbox--frame_profiler/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: module.jai:97:5: error[unknown-identifier]: unknown identifier `init_section_timer`"}
       ]
     },
     {
@@ -7227,7 +7227,7 @@
       "selection": "recent-source",
       "file_count": 4,
       "cases": [
-        {"id": "inventory-jai-toolbox-geometry-module", "path": "jai-toolbox--geometry/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-geometry-module", "path": "jai-toolbox--geometry/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: module.jai:381:5: error[call-no-overload-matches-arguments]: no overload of `array_copy` matches these arguments"}
       ]
     },
     {
@@ -7293,7 +7293,7 @@
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
-        {"id": "inventory-jai-toolbox-linear-algebra-module", "path": "jai-toolbox--linear_algebra/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-linear-algebra-module", "path": "jai-toolbox--linear_algebra/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: module.jai:9:14: error[unknown-identifier]: unknown identifier `one_quarter_turn`"}
       ]
     },
     {
@@ -7315,7 +7315,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "inventory-jai-toolbox-model-loading-module", "path": "jai-toolbox--model_loading/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:5:1: error[module-not]: module `tbx/assets` not found"}
+        {"id": "inventory-jai-toolbox-model-loading-module", "path": "jai-toolbox--model_loading/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -7326,7 +7326,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-3d-world-build", "path": "jai-toolbox--mwe_3d_world/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-3d-world-build", "path": "jai-toolbox--mwe_3d_world/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: the project builds against its own commit of the opengl module; the pinned one (the commit jai-toolbox/tbx records) imports `tbx/assets`, which this project does not provide."}
       ]
     },
     {
@@ -7337,7 +7337,7 @@
       "selection": "recent-source",
       "file_count": 21,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-collision-build", "path": "jai-toolbox--mwe_collision/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-collision-build", "path": "jai-toolbox--mwe_collision/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/main.jai:18 imports module `tbx/movement`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7348,7 +7348,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-engine-build", "path": "jai-toolbox--mwe_engine/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-engine-build", "path": "jai-toolbox--mwe_engine/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: ../jai-toolbox--engine/module.jai:25 imports module `tbx/movement`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7359,7 +7359,7 @@
       "selection": "recent-source",
       "file_count": 11,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-lighting-build", "path": "jai-toolbox--mwe_lighting/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-lighting-build", "path": "jai-toolbox--mwe_lighting/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/main.jai:5 imports module `tbx/movement`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7370,7 +7370,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-model-loading-build", "path": "jai-toolbox--mwe_model_loading/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-model-loading-build", "path": "jai-toolbox--mwe_model_loading/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/main.jai:5 imports module `movement`, which is the submodule `tbx/movement` of jai-toolbox/tbx, whose repository is not public."}
       ]
     },
     {
@@ -7381,7 +7381,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-opengl-build", "path": "jai-toolbox--mwe_opengl/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-opengl-build", "path": "jai-toolbox--mwe_opengl/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: the project builds against its own commit of the opengl module; the pinned one (the commit jai-toolbox/tbx records) imports `tbx/assets`, which this project does not provide."}
       ]
     },
     {
@@ -7403,7 +7403,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-profiler-build", "path": "jai-toolbox--mwe_profiler/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-profiler-build", "path": "jai-toolbox--mwe_profiler/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../jai-toolbox--frame_profiler/module.jai:97:5: error[unknown-identifier]: unknown identifier `init_section_timer`"}
       ]
     },
     {
@@ -7414,7 +7414,7 @@
       "selection": "recent-source",
       "file_count": 11,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-proof-build", "path": "jai-toolbox--mwe_proof/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-proof-build", "path": "jai-toolbox--mwe_proof/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: src/main.jai:768:23: error[no-member]: enum `Operator_Type` has no member `POINTER_DEREFERENCE`"}
       ]
     },
     {
@@ -7425,7 +7425,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-section-logger-build", "path": "jai-toolbox--mwe_section_logger/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-section-logger-build", "path": "jai-toolbox--mwe_section_logger/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: src/main.jai:149:22: error[unknown-identifier]: unknown identifier `Log_Entry`"}
       ]
     },
     {
@@ -7447,7 +7447,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-spatial-sound-build", "path": "jai-toolbox--mwe_spatial_sound/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-spatial-sound-build", "path": "jai-toolbox--mwe_spatial_sound/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: ../jai-toolbox--engine/module.jai:25 imports module `tbx/movement`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7458,7 +7458,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-ui-build", "path": "jai-toolbox--mwe_ui/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-mwe-ui-build", "path": "jai-toolbox--mwe_ui/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: ../jai-toolbox--engine/module.jai:25 imports module `tbx/movement`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7469,7 +7469,7 @@
       "selection": "recent-source",
       "file_count": 2,
       "cases": [
-        {"id": "inventory-jai-toolbox-networked-interpolator-module", "path": "jai-toolbox--networked_interpolator/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-networked-interpolator-module", "path": "jai-toolbox--networked_interpolator/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -7480,7 +7480,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "inventory-jai-toolbox-physically-based-rendering-module", "path": "jai-toolbox--physically_based_rendering/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-physically-based-rendering-module", "path": "jai-toolbox--physically_based_rendering/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "unpinned-dependency: ../jai-toolbox--opengl/generation/shader_program_jai_bindings.jai:11 imports module `tbx/virtual_gpu_rendering/shaders/mesh`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7587,7 +7587,7 @@
       "selection": "recent-source",
       "file_count": 35,
       "cases": [
-        {"id": "inventory-jai-toolbox-tbx-foundry-build", "path": "jai-toolbox--tbx_foundry/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-tbx-foundry-build", "path": "jai-toolbox--tbx_foundry/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: ../jai-toolbox--engine/module.jai:25 imports module `tbx/movement`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7609,7 +7609,7 @@
       "selection": "recent-source",
       "file_count": 21,
       "cases": [
-        {"id": "inventory-jai-toolbox-tbx-light-baker-build", "path": "jai-toolbox--tbx_light_baker/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-tbx-light-baker-build", "path": "jai-toolbox--tbx_light_baker/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "unpinned-dependency: src/main.jai:1 imports module `tbx/light_baking`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7620,7 +7620,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "inventory-jai-toolbox-tbx-music-build", "path": "jai-toolbox--tbx_music/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-tbx-music-build", "path": "jai-toolbox--tbx_music/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "unpinned-dependency: src/main.jai:804 imports module `tbx/music`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7642,7 +7642,7 @@
       "selection": "recent-source",
       "file_count": 12,
       "cases": [
-        {"id": "inventory-jai-toolbox-tbx-section-logger-visualizer-build", "path": "jai-toolbox--tbx_section_logger_visualizer/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-tbx-section-logger-visualizer-build", "path": "jai-toolbox--tbx_section_logger_visualizer/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: ../jai-toolbox--engine/module.jai:25 imports module `tbx/movement`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7675,7 +7675,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "inventory-jai-toolbox-texture-packing-module", "path": "jai-toolbox--texture_packing/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-texture-packing-module", "path": "jai-toolbox--texture_packing/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "unpinned-dependency: ../jai-toolbox--opengl/generation/shader_program_jai_bindings.jai:11 imports module `tbx/virtual_gpu_rendering/shaders/mesh`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7697,7 +7697,7 @@
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
-        {"id": "inventory-jai-toolbox-turns-module", "path": "jai-toolbox--turns/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:20:1: error[module-not]: module `tbx/math` not found"}
+        {"id": "inventory-jai-toolbox-turns-module", "path": "jai-toolbox--turns/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -7708,7 +7708,7 @@
       "selection": "recent-source",
       "file_count": 4,
       "cases": [
-        {"id": "inventory-jai-toolbox-ui-module", "path": "jai-toolbox--ui/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-ui-module", "path": "jai-toolbox--ui/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "unpinned-dependency: msdf.jai:12 imports module `tbx/distance_field_generation`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -7752,7 +7752,7 @@
       "selection": "recent-source",
       "file_count": 1322,
       "cases": [
-        {"id": "inventory-joaobzrr-jot-core-build", "path": "joaobzrr--jot_core/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-joaobzrr-jot-core-build", "path": "joaobzrr--jot_core/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: build.jai:149 imports module `generate_c_header`, which no pinned repository provides."}
       ]
     },
     {
@@ -7779,7 +7779,7 @@
       "selection": "recent-source",
       "file_count": 2,
       "cases": [
-        {"id": "inventory-kcajeel-guessing-game-main", "path": "kcajeel--guessing_game/main.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-kcajeel-guessing-game-main", "path": "kcajeel--guessing_game/main.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: main.jai:22 calls the Windows API `GetStdHandle` at compile time."}
       ]
     },
     {
@@ -7839,7 +7839,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "inventory-kujukuju-pixelscanjai-module", "path": "kujukuju--PixelScanJai/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-kujukuju-pixelscanjai-module", "path": "kujukuju--PixelScanJai/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: src/Math.jai:341:15: error[type-mismatch]: type mismatch: expected `float32`, found `s64`"}
       ]
     },
     {
@@ -7858,7 +7858,7 @@
       "selection": "recent-source",
       "file_count": 4,
       "cases": [
-        {"id": "inventory-lainlayer-debugging-jai-bullshit-first", "path": "LainLayer--debugging-jai-bullshit/first.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-lainlayer-debugging-jai-bullshit-first", "path": "LainLayer--debugging-jai-bullshit/first.jai", "mode": "check", "review": "pending", "copy": ["LainLayer--debugging-jai-bullshit"], "disabled": "needs-native-lib: first.jai:35 calls `generate_bindings`, which needs the `generator_platform` library that the sweep does not provide."}
       ]
     },
     {
@@ -7869,7 +7869,7 @@
       "selection": "recent-source",
       "file_count": 20,
       "cases": [
-        {"id": "inventory-loochio-ez-build", "path": "loochio--ez/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-loochio-ez-build", "path": "loochio--ez/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: src/engine.jai:39 imports module `Darkmoon`, which no pinned repository provides."}
       ]
     },
     {
@@ -7968,7 +7968,7 @@
       "selection": "recent-source",
       "file_count": 114,
       "cases": [
-        {"id": "inventory-lukejohnson04-leukdemo-first", "path": "lukejohnson04--LeukDemo/first.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-lukejohnson04-leukdemo-first", "path": "lukejohnson04--LeukDemo/first.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: source/main.jai:146 imports module `SDL_ttf`, which no pinned repository provides."}
       ]
     },
     {
@@ -8030,7 +8030,7 @@
       "selection": "recent-source",
       "file_count": 37,
       "cases": [
-        {"id": "inventory-michaelsmiller-jai-chem-build", "path": "michaelsmiller--jai-chem/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-michaelsmiller-jai-chem-build", "path": "michaelsmiller--jai-chem/build.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: src/main.jai:74 imports `math`, which the repository does not contain (only test/test_suite/math.jai); it resolves only where the import is matched without case to the standard `Math` module."}
       ]
     },
     {
@@ -8296,7 +8296,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "inventory-piggybankstudios-myjai-build", "path": "PiggybankStudios--MyJai/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-piggybankstudios-myjai-build", "path": "PiggybankStudios--MyJai/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: build.jai:123 imports module `DebugOutput`, which no pinned repository provides."}
       ]
     },
     {
@@ -8385,7 +8385,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "inventory-sam-hedges-editor-first", "path": "Sam-Hedges--Editor/first.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-sam-hedges-editor-first", "path": "Sam-Hedges--Editor/first.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: modules/File_Custom/module.jai:3 loads `unix.jai`, which the repository does not contain."}
       ]
     },
     {
@@ -8445,7 +8445,7 @@
       "selection": "recent-source",
       "file_count": 15,
       "cases": [
-        {"id": "inventory-spvky-divine-baby-first", "path": "spvky--divine-baby/first.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-spvky-divine-baby-first", "path": "spvky--divine-baby/first.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: ../spvky--input/module.jai:22:29: error[struct-contains-itself-use]: struct `Context` contains itself (use a pointer)"}
       ]
     },
     {
@@ -8522,7 +8522,7 @@
       "selection": "recent-source",
       "file_count": 7,
       "cases": [
-        {"id": "inventory-stuart-mouse-jai-convert-module", "path": "Stuart-Mouse--jai-convert/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-stuart-mouse-jai-convert-module", "path": "Stuart-Mouse--jai-convert/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: ../Stuart-Mouse--jai-code-format/module.jai:211:11: error[parse-expected-token]: expected expression, found `,`"}
       ]
     },
     {
@@ -8585,7 +8585,7 @@
       "selection": "recent-source",
       "file_count": 88,
       "cases": [
-        {"id": "inventory-uncrumpled2-uncrumpled-context-switcher-build", "path": "uncrumpled2--uncrumpled-context-switcher/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-uncrumpled2-uncrumpled-context-switcher-build", "path": "uncrumpled2--uncrumpled-context-switcher/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: modules/skia_linux.jai:1:3: error[lex-unexpected-character]: unexpected character `#`"}
       ]
     },
     {
@@ -8615,7 +8615,7 @@
       "selection": "recent-source",
       "file_count": 44,
       "cases": [
-        {"id": "inventory-weirdbirds-jay-build", "path": "WeirdBirds--Jay/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-weirdbirds-jay-build", "path": "WeirdBirds--Jay/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: ../WeirdBirds--Jay_Render/module.jai:38 imports module `Jay_Package`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -8637,7 +8637,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-worstprgr-context-thing-build", "path": "worstprgr--context-thing/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-worstprgr-context-thing-build", "path": "worstprgr--context-thing/build.jai", "mode": "check", "review": "pending", "copy": ["worstprgr--context-thing"], "disabled": "needs-native-lib: build.jai:52 calls `generate_bindings`, which needs the `generator_platform` library that the sweep does not provide."}
       ]
     },
     {
@@ -8659,7 +8659,7 @@
       "selection": "recent-source",
       "file_count": 23,
       "cases": [
-        {"id": "inventory-wz-wahffle-gba-first", "path": "WZ-Wahffle--gba/first.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-wz-wahffle-gba-first", "path": "WZ-Wahffle--gba/first.jai", "mode": "check", "review": "pending", "disabled": "needs-data: source/main.jai:20 reads `in/gba_bios.bin`, a console BIOS image that is not in the repository."}
       ]
     },
     {
@@ -8752,7 +8752,7 @@
       "selection": "recent-source",
       "file_count": 50,
       "cases": [
-        {"id": "inventory-gufnz-jai-parser-module", "path": "GufNZ--jai_parser/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-gufnz-jai-parser-module", "path": "GufNZ--jai_parser/module.jai", "mode": "check", "review": "pending", "args": ["-I", "cmd/modules"], "disabled": "jaic-gap: ../GufNZ--JaiModules-Jai_Parser/parser.jai:301:2: error[unknown-identifier]: unknown identifier `Code_Directive_Bind_Scope`"}
       ]
     },
     {
@@ -8796,7 +8796,7 @@
       "selection": "recent-source",
       "file_count": 16,
       "cases": [
-        {"id": "inventory-candtechsoftware-jai-format-first", "path": "candtechsoftware--jai-format/first.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-candtechsoftware-jai-format-first", "path": "candtechsoftware--jai-format/first.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: module.jai:2067:10: error[unknown-identifier]: unknown identifier `Directive_Scope`"}
       ]
     },
     {
@@ -8955,7 +8955,7 @@
       "selection": "recent-source",
       "file_count": 94,
       "cases": [
-        {"id": "inventory-supplee-jai-lsp-build", "path": "supplee--jai-lsp/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-supplee-jai-lsp-build", "path": "supplee--jai-lsp/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: src/analysis.jai:432:47: error[no-member]: enum `Token_Type` has no member `RIGHT_ARROW`"}
       ]
     },
     {
@@ -9227,7 +9227,7 @@
         {"id": "star-tokimeki-pictures-test", "path": "gothamor--tokimeki-memorial-english-patch/app/tests/pictures_test.jai", "mode": "check", "review": "pending"},
         {"id": "star-tokimeki-engine-test", "path": "gothamor--tokimeki-memorial-english-patch/app/tests/engine_test.jai", "mode": "check", "review": "pending"},
         {"id": "star-tokimeki-settings-test", "path": "gothamor--tokimeki-memorial-english-patch/app/tests/settings_test.jai", "mode": "check", "review": "pending"},
-        {"id": "star-tokimeki-native-build", "path": "gothamor--tokimeki-memorial-english-patch/native/build.jai", "mode": "check", "review": "pending"},
+        {"id": "star-tokimeki-native-build", "path": "gothamor--tokimeki-memorial-english-patch/native/build.jai", "mode": "check", "review": "pending", "disabled": "needs-build-script: build.jai:38 compiles the presenter's shaders with `glslc`, which is not installed."},
         {"id": "star-tokimeki-native-tkn", "path": "gothamor--tokimeki-memorial-english-patch/native/src/tkn.jai", "mode": "check", "review": "pending"},
         {"id": "star-tokimeki-window-test", "path": "gothamor--tokimeki-memorial-english-patch/native/tests/window_test.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: Linux-only test; present_count is defined by the Linux presenter, so the file does not compile on other systems."},
         {"id": "star-tokimeki-alsa-test", "path": "gothamor--tokimeki-memorial-english-patch/native/tests/alsa_test.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: Linux-only test; alsa_play_wav is defined by the Linux ALSA player, so the file does not compile on other systems."},
