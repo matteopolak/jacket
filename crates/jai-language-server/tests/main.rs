@@ -230,6 +230,8 @@ mod sketch_parameters;
 mod source;
 #[path = "stdio.rs"]
 mod stdio;
+#[path = "stdio_pull_after_edit.rs"]
+mod stdio_pull_after_edit;
 #[path = "suggestion_actions.rs"]
 mod suggestion_actions;
 #[path = "test_lenses.rs"]

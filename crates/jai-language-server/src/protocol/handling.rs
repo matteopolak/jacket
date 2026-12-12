@@ -175,7 +175,16 @@ impl JsonSession {
 
         let mut out = Vec::new();
 
-        for (id, method, params) in std::mem::take(&mut self.parked) {
+        // A pull waits for the lints, which a request that only needs the analysis takes the
+        // analysis back from while they are made. Answered after those, a pull and such a
+        // request do not take it from each other for ever.
+        let mut parked = std::mem::take(&mut self.parked);
+
+        parked.sort_by_key(|(_, method, _)| {
+            Request::parse(method).is_some_and(Request::pulls_diagnostics)
+        });
+
+        for (id, method, params) in parked {
             out.extend(self.handle_request(id, &method, params)?);
         }
 
