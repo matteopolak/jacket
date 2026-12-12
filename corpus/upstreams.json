@@ -1486,7 +1486,7 @@
       "selection": "recent-source",
       "file_count": 11,
       "cases": [
-        {"id": "shader-transpiler-build", "path": "PixelRifts--Jai-Shader-Transpiler/build.jai", "mode": "run"}
+        {"id": "shader-transpiler-build", "only": ["macos-arm64", "windows-x64"], "only_reason": "the build program uses the window-info lookup that exists only for Windows and macOS", "path": "PixelRifts--Jai-Shader-Transpiler/build.jai", "mode": "run"}
       ],
       "smoke": [
         {
@@ -2367,17 +2367,17 @@
       "selection": "recent-source",
       "file_count": 102,
       "cases": [
-        {"id": "star-gaco-examples-camera-main", "path": "yasinkaraaslan--Gaco/examples/camera/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "disabled": "jaic-gap: a `#code` expression without braces as the last argument (`check_hr(\"...\", #code `return null);` at Gaco/backends/d3d11.jai:1323) does not parse (two public Jai parsers document that form); the D3D11 backend is also Windows-only. The .hlsl files are pinned."},
-        {"id": "star-gaco-examples-compressed-texture-main", "path": "yasinkaraaslan--Gaco/examples/compressed_texture/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "disabled": "jaic-gap: a `#code` expression without braces as the last argument (`check_hr(\"...\", #code `return null);` at Gaco/backends/d3d11.jai:1323) does not parse (two public Jai parsers document that form); the D3D11 backend is also Windows-only. The .hlsl files are pinned."},
-        {"id": "star-gaco-examples-compute-main", "path": "yasinkaraaslan--Gaco/examples/compute/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "disabled": "jaic-gap: a `#code` expression without braces as the last argument (`check_hr(\"...\", #code `return null);` at Gaco/backends/d3d11.jai:1323) does not parse (two public Jai parsers document that form); the D3D11 backend is also Windows-only. The .hlsl files are pinned."},
-        {"id": "star-gaco-examples-get-rect-main", "path": "yasinkaraaslan--Gaco/examples/get_rect/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "disabled": "jaic-gap: a `#code` expression without braces as the last argument (`check_hr(\"...\", #code `return null);` at Gaco/backends/d3d11.jai:1323) does not parse (two public Jai parsers document that form); the D3D11 backend is also Windows-only. The .hlsl files are pinned."},
-        {"id": "star-gaco-examples-instancing-main", "path": "yasinkaraaslan--Gaco/examples/instancing/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "disabled": "jaic-gap: a `#code` expression without braces as the last argument (`check_hr(\"...\", #code `return null);` at Gaco/backends/d3d11.jai:1323) does not parse (two public Jai parsers document that form); the D3D11 backend is also Windows-only. The .hlsl files are pinned."},
-        {"id": "star-gaco-examples-jon-cube-main", "path": "yasinkaraaslan--Gaco/examples/jon_cube/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "disabled": "jaic-gap: a `#code` expression without braces as the last argument (`check_hr(\"...\", #code `return null);` at Gaco/backends/d3d11.jai:1323) does not parse (two public Jai parsers document that form); the D3D11 backend is also Windows-only. The .hlsl files are pinned."},
-        {"id": "star-gaco-examples-render-thread-main", "path": "yasinkaraaslan--Gaco/examples/render_thread/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "disabled": "jaic-gap: a `#code` expression without braces as the last argument (`check_hr(\"...\", #code `return null);` at Gaco/backends/d3d11.jai:1323) does not parse (two public Jai parsers document that form); the D3D11 backend is also Windows-only. The .hlsl files are pinned."},
-        {"id": "star-gaco-examples-screenshot-main", "path": "yasinkaraaslan--Gaco/examples/screenshot/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "disabled": "jaic-gap: a `#code` expression without braces as the last argument (`check_hr(\"...\", #code `return null);` at Gaco/backends/d3d11.jai:1323) does not parse (two public Jai parsers document that form); the D3D11 backend is also Windows-only. The .hlsl files are pinned."},
-        {"id": "star-gaco-examples-skybox-main", "path": "yasinkaraaslan--Gaco/examples/skybox/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "disabled": "jaic-gap: a `#code` expression without braces as the last argument (`check_hr(\"...\", #code `return null);` at Gaco/backends/d3d11.jai:1323) does not parse (two public Jai parsers document that form); the D3D11 backend is also Windows-only. The .hlsl files are pinned."},
-        {"id": "star-gaco-examples-text-rendering-main", "path": "yasinkaraaslan--Gaco/examples/text_rendering/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "disabled": "jaic-gap: a `#code` expression without braces as the last argument (`check_hr(\"...\", #code `return null);` at Gaco/backends/d3d11.jai:1323) does not parse (two public Jai parsers document that form); the D3D11 backend is also Windows-only. The .hlsl files are pinned."},
-        {"id": "star-gaco-examples-triangle-main", "path": "yasinkaraaslan--Gaco/examples/triangle/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "why_check": "targets windows, which this host cannot run"}
+        {"id": "star-gaco-examples-camera-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/camera/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-compressed-texture-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/compressed_texture/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-compute-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/compute/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-get-rect-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/get_rect/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-instancing-main", "disabled": "jaic-gap: a `#code` expression without braces as the last argument (`check_hr(\"...\", #code `return null);` at Gaco/backends/d3d11.jai:1323) does not parse; the D3D11 backend is also Windows-only (checked on Windows).", "path": "yasinkaraaslan--Gaco/examples/instancing/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-jon-cube-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/jon_cube/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-render-thread-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/render_thread/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-screenshot-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/screenshot/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-skybox-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/skybox/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-text-rendering-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/text_rendering/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-triangle-main", "disabled": "jaic-gap: Gaco/backends/d3d11.jai:407 reads `D3DCOMPILE.ENABLE_STRICTNESS`, an enum that stdlib/d3d11 does not declare (checked on Windows and macOS); the D3D11 backend is Windows-only.", "path": "yasinkaraaslan--Gaco/examples/triangle/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -2664,7 +2664,7 @@
       "file_count": 12,
       "cases": [
         {"id": "star-jai-wgpu-native-wgpu-module", "path": "SogoCZE--jai_wgpu_native/wgpu/module.jai", "mode": "check", "why_check": "library or module file with no entry point to run"},
-        {"id": "star-jai-wgpu-native-hello-triangle", "path": "SogoCZE--jai_wgpu_native/examples/hello_triangle/main.jai", "mode": "check", "copy": ["SogoCZE--jai_wgpu_native"], "setup": [["perl", "-pi", "-e", "s/new_context: Context;/new_context: #Context;/", "helpers.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"}
+        {"id": "star-jai-wgpu-native-hello-triangle", "only": ["macos-arm64", "windows-x64"], "only_reason": "helpers.jai asserts that the OS is Windows or macOS", "path": "SogoCZE--jai_wgpu_native/examples/hello_triangle/main.jai", "mode": "check", "copy": ["SogoCZE--jai_wgpu_native"], "setup": [["perl", "-pi", "-e", "s/new_context: Context;/new_context: #Context;/", "helpers.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     },
     {
@@ -2688,7 +2688,7 @@
       "selection": "recent-source",
       "file_count": 643,
       "cases": [
-        {"id": "star-treasure-compile", "path": "fda0--Treasure/compile.jai", "mode": "check", "args": ["-os", "windows"], "why_check": "targets windows, which this host cannot run"}
+        {"id": "star-treasure-compile", "disabled": "jaic-gap: stdlib/dxc_compiler/declarations.jai:325 uses `LPCVOID`, which no stdlib module declares (checked on Windows and macOS).", "path": "fda0--Treasure/compile.jai", "mode": "check", "args": ["-os", "windows"], "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -2723,7 +2723,7 @@
       "selection": "recent-source",
       "file_count": 27,
       "cases": [
-        {"id": "star-clipman-first", "path": "farzher--clipman/first.jai", "mode": "check", "disabled": "needs-platform: Windows-only build program (calls Windows_Resources.set_icon_by_filename at compile time; a non-Windows host cannot run it even with -os windows)."},
+        {"id": "star-clipman-first", "disabled": "unpinned-dependency: src/modules/mybasic.jai:226 imports the `curl` folder, which the repository does not contain (checked on Windows); the build program also needs Windows_Resources.", "path": "farzher--clipman/first.jai", "mode": "check"},
         {"id": "star-clipman-src-main", "path": "farzher--clipman/src/main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-I", "modules"], "copy": ["farzher--clipman"], "setup": [["perl", "-pi", "-e", "s/context\\.input_handler\\.window_proc = clipman_window_proc;//", "main.jai"]], "why_check": "targets windows, which this host cannot run", "disabled": "upstream-broken: modules/mybasic.jai:226 loads `curl`, which the repository does not contain."}
       ]
     },
@@ -2806,8 +2806,8 @@
       "selection": "recent-source",
       "file_count": 36,
       "cases": [
-        {"id": "star-6502-simulator-first", "path": "QuattroMusic--6502-Simulator/first.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-add", "DEBUG :: true;"], "copy": ["QuattroMusic--6502-Simulator"], "setup": [["perl", "-pi", "-e", "s/(\"base must to be a power of two\")\\s*$/$1;\\n/", "src/utils.jai"], ["perl", "-pi", "-e", "s/#place r; data: u32;/#place r; data: u32 = 0;/", "first.jai"], ["bash", "-c", "grep -rlw Swap src first.jai | xargs perl -pi -e 's/\\bSwap\\(/swap(/g'"], ["perl", "-pi", "-e", "s/#if wrap if/#if wrap != 0 if/", "src/engine/rendering.jai"], ["perl", "-pi", "-e", "s/for row: start_row \\.\\. cast\\(s64, end_row\\)/for row: cast(s64, start_row) .. cast(s64, end_row)/; s/for cursor_start_row \\.\\. \\(/for cast(s64, cursor_start_row) .. (/", "src/gui.jai"], ["perl", "-pi", "-e", "s/then 0x8000 else 0xFFFC/then cast(u16) 0x8000 else cast(u16) 0xFFFC/", "src/6502.jai"], ["bash", "-c", "grep -rl clipboard_ src | xargs perl -pi -e 's/\\bclipboard_get_text\\(vp\\.window\\)/os_clipboard_get_text()/g; s/\\bclipboard_set_text\\(vp\\.window, /os_clipboard_set_text(/g'"]], "disabled": "upstream-broken: uses Swap (ours is swap), clipboard_get_text(window) (ours is os_clipboard_get_text) and `!mods & .SHIFT` at src/code_editor/events.jai:431; checked with -os windows plus a scratch patch of earlier issues."},
-        {"id": "star-6502-simulator-build", "path": "QuattroMusic--6502-Simulator/build.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "disabled": "jaic-gap: the build program's #run is rejected by the C-promotion check `small integer addition requires an explicit intermediate integer cast` at src/memory.jai:69; the program is also Windows-only."}
+        {"id": "star-6502-simulator-first", "disabled": "jaic-gap: src/6502.jai:5 `general_text: Col = .{240, 240, 220, 255};` with `Col :: struct { r, g, b, a: u8; #place r; data: u32; }` (first.jai:178); jaic counts the overlaid `data` as a fifth positional value and reports not enough values (checked on Windows); the program is Windows-only.", "path": "QuattroMusic--6502-Simulator/first.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-add", "DEBUG :: true;"], "copy": ["QuattroMusic--6502-Simulator"], "setup": [["perl", "-pi", "-e", "s/(\"base must to be a power of two\")\\s*$/$1;\\n/", "src/utils.jai"], ["perl", "-pi", "-e", "s/#place r; data: u32;/#place r; data: u32 = 0;/", "first.jai"], ["bash", "-c", "grep -rlw Swap src first.jai | xargs perl -pi -e 's/\\bSwap\\(/swap(/g'"], ["perl", "-pi", "-e", "s/#if wrap if/#if wrap != 0 if/", "src/engine/rendering.jai"], ["perl", "-pi", "-e", "s/for row: start_row \\.\\. cast\\(s64, end_row\\)/for row: cast(s64, start_row) .. cast(s64, end_row)/; s/for cursor_start_row \\.\\. \\(/for cast(s64, cursor_start_row) .. (/", "src/gui.jai"], ["perl", "-pi", "-e", "s/then 0x8000 else 0xFFFC/then cast(u16) 0x8000 else cast(u16) 0xFFFC/", "src/6502.jai"], ["bash", "-c", "grep -rl clipboard_ src | xargs perl -pi -e 's/\\bclipboard_get_text\\(vp\\.window\\)/os_clipboard_get_text()/g; s/\\bclipboard_set_text\\(vp\\.window, /os_clipboard_set_text(/g'"]]},
+        {"id": "star-6502-simulator-build", "disabled": "jaic-gap: src/6502.jai:5 `general_text: Col = .{240, 240, 220, 255};` with `Col :: struct { r, g, b, a: u8; #place r; data: u32; }` (first.jai:178); jaic counts the overlaid `data` as a fifth positional value and reports not enough values (checked on Windows); the program is Windows-only.", "path": "QuattroMusic--6502-Simulator/build.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"]}
       ]
     },
     {
@@ -2818,8 +2818,8 @@
       "selection": "recent-source",
       "file_count": 11,
       "cases": [
-        {"id": "star-butterytaskbar2-first", "path": "LuisThiamNye--ButteryTaskbar2/first.jai", "mode": "check", "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"LOCAL_ENV_ICON_FILE_PATH :: \\\"\\\";\\n\" > local_environment.jai"]], "disabled": "needs-platform: Windows-only build program (set_icon_by_data/add_manifest_to_executable from Windows_Resources, which is Windows-only); also needs gitignored local_environment.jai (defines LOCAL_ENV_ICON_FILE_PATH)."},
-        {"id": "star-butterytaskbar2-main", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"RELEASE_MODE :: false;\\nBUILD_DATE_STRING :: \\\"x\\\";\\nUSE_DEFAULT_ICON :: true;\\n#load \\\"main.jai\\\";\\n\" > check_main.jai; sed -i \"\" \"s/, *TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE//\" main.jai; sed -i \"\" \"s/utf8_to_wide_new/utf8_to_wide/g\" *.jai"]], "disabled": "needs-platform (Windows-only app, checked with -os windows via a wrapper that supplies RELEASE_MODE etc.); stops at unknown `Context` (main.jai:184, `handle_window_message_context: Context;`), also uses Basic module parameter TEMP_ALLOCATOR_POISON_FREED_MEMORY and Windows_Utf8.utf8_to_wide_new, which our stdlib lacks."}
+        {"id": "star-butterytaskbar2-first", "disabled": "jaic-gap: main.jai:242 calls `wide_to_utf8_new`, which stdlib/Windows_Utf8 does not provide (it has `wide_to_utf8`) (checked on Windows); Windows-only app.", "path": "LuisThiamNye--ButteryTaskbar2/first.jai", "mode": "check", "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"LOCAL_ENV_ICON_FILE_PATH :: \\\"\\\";\\n\" > local_environment.jai"]]},
+        {"id": "star-butterytaskbar2-main", "disabled": "jaic-gap: main.jai:242 calls `wide_to_utf8_new`, which stdlib/Windows_Utf8 does not provide (it has `wide_to_utf8`) (checked on Windows); Windows-only app.", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"RELEASE_MODE :: false;\\nBUILD_DATE_STRING :: \\\"x\\\";\\nUSE_DEFAULT_ICON :: true;\\n#load \\\"main.jai\\\";\\n\" > check_main.jai; sed -i \"\" \"s/, *TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE//\" main.jai; sed -i \"\" \"s/utf8_to_wide_new/utf8_to_wide/g\" *.jai"]]}
       ]
     },
     {
@@ -2936,7 +2936,7 @@
       "selection": "recent-source",
       "file_count": 38,
       "cases": [
-        {"id": "star-war1-jai-main", "path": "acoto87--war1-jai/main.jai", "mode": "check", "disabled": "needs-platform: main.jai:4 defines OUTPUT_FOLDER_PATH only for Windows and Linux, so main.jai:31 does not compile on macOS; it also imports unpinned modules (glfw, nano)."}
+        {"id": "star-war1-jai-main", "disabled": "needs-platform: main.jai imports unpinned modules (glfw, nano); on Windows it stops at main.jai:68, an `assert(res)` of a compile-time call that fails.", "path": "acoto87--war1-jai/main.jai", "mode": "check"}
       ]
     },
     {
@@ -3177,8 +3177,8 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "star-bunnymark-jai-d3d11-first", "path": "farzher--Bunnymark-Jai-D3D11/first.jai", "mode": "check", "disabled": "needs-platform: Windows-only build program (Windows_Resources.set_icon_by_filename, disable_runtime_console exist only on Windows hosts); also writes README.md."},
-        {"id": "star-bunnymark-jai-d3d11-src-main", "path": "farzher--Bunnymark-Jai-D3D11/src/main.jai", "mode": "check", "args": ["-os", "windows"], "disabled": "jaic-gap: functions.jai:162 reads `Build_Options.optimization_level`, which our Build_Options lacks (seven other public repositories use it); Windows/D3D11 only."}
+        {"id": "star-bunnymark-jai-d3d11-first", "disabled": "jaic-gap: functions.jai:162 `RELEASE :: #run () -> bool { ... get_build_options().optimization_level == .RELEASE }();` is the argument of the `#import \"Basic\"()` at line 4; jaic reports a circular dependency on `RELEASE` (checked on Windows); Windows/D3D11 only.", "path": "farzher--Bunnymark-Jai-D3D11/first.jai", "mode": "check"},
+        {"id": "star-bunnymark-jai-d3d11-src-main", "disabled": "jaic-gap: functions.jai:162 `RELEASE :: #run () -> bool { ... get_build_options().optimization_level == .RELEASE }();` is the argument of the `#import \"Basic\"()` at line 4; jaic reports a circular dependency on `RELEASE` (checked on Windows); Windows/D3D11 only.", "path": "farzher--Bunnymark-Jai-D3D11/src/main.jai", "mode": "check", "args": ["-os", "windows"]}
       ]
     },
     {
@@ -3214,7 +3214,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "star-enet-jai-examples-example", "path": "rytc--enet-jai/examples/example.jai", "mode": "check", "disabled": "needs-platform: enet.jai:873 `Socket :: #type SOCKET;` uses the Windows SOCKET name; checked on Windows by star-enet-jai-examples-example-windows."},
+        {"id": "star-enet-jai-examples-example", "only": ["windows-x64"], "only_reason": "enet.jai:873 names the Windows `SOCKET` type", "path": "rytc--enet-jai/examples/example.jai", "mode": "check"},
         {"id": "star-enet-jai-examples-example-windows", "path": "rytc--enet-jai/examples/example.jai", "mode": "check", "args": ["-os", "windows"], "why_check": "targets windows, which this host cannot run"},
         {"id": "star-enet-jai-examples-example-linux", "path": "rytc--enet-jai/examples/example.jai", "mode": "check", "args": ["-os", "linux"], "disabled": "needs-platform: enet.jai:873 `Socket :: #type SOCKET;` uses the Windows SOCKET name (also INVALID_SOCKET at 270); checked on Windows by star-enet-jai-examples-example-windows."}
       ]
@@ -3662,9 +3662,9 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "star-miniaudio-jai-module", "path": "kooparse--miniaudio-jai/module.jai", "mode": "check", "copy": ["kooparse--miniaudio-jai"], "setup": [["sh", "-c", "printf 'OSType :: u32;\\nOSStatus :: s32;\\n' >> macos/core_audio.jai"]], "why_check": "library or module file with no entry point to run"},
+        {"id": "star-miniaudio-jai-module", "only": ["macos-arm64", "windows-x64"], "only_reason": "the module has no Linux backend: it compiles `#assert(false)` there", "path": "kooparse--miniaudio-jai/module.jai", "mode": "check", "copy": ["kooparse--miniaudio-jai"], "setup": [["sh", "-c", "printf 'OSType :: u32;\\nOSStatus :: s32;\\n' >> macos/core_audio.jai"]], "why_check": "library or module file with no entry point to run"},
         {"id": "star-miniaudio-jai-module-windows", "path": "kooparse--miniaudio-jai/module.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
-        {"id": "star-miniaudio-jai-examples-example", "path": "kooparse--miniaudio-jai/examples/example.jai", "mode": "check", "copy": ["kooparse--miniaudio-jai"], "setup": [["sh", "-c", "printf 'OSType :: u32;\\nOSStatus :: s32;\\n' >> ../macos/core_audio.jai"]], "why_check": "run attempt fails: example.jai:9:5: error: runtime error: foreign procedure `ma_engine_init` is not available here (library `maco"}
+        {"id": "star-miniaudio-jai-examples-example", "only": ["macos-arm64", "windows-x64"], "only_reason": "the module has no Linux backend: it compiles `#assert(false)` there", "path": "kooparse--miniaudio-jai/examples/example.jai", "mode": "check", "copy": ["kooparse--miniaudio-jai"], "setup": [["sh", "-c", "printf 'OSType :: u32;\\nOSStatus :: s32;\\n' >> ../macos/core_audio.jai"]], "why_check": "run attempt fails: example.jai:9:5: error: runtime error: foreign procedure `ma_engine_init` is not available here (library `maco"}
       ]
     },
     {
