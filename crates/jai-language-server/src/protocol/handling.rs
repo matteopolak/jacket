@@ -274,6 +274,14 @@ impl JsonSession {
             && (self.session.has_background_work() || self.session.closed_lints_pending())
     }
 
+    /// Whether `background_work` has something to do beyond the lints of closed files: the
+    /// indexing and the compiles a request left, which a transport does at once. The lints
+    /// of closed files may wait for the input to pause, as a step that cannot be stopped
+    /// makes the next request of a burst wait for it.
+    pub fn has_urgent_background_work(&self) -> bool {
+        !self.session.scanning() && !self.session.parsing() && self.session.has_background_work()
+    }
+
     /// One piece of work a request left for later (see `Session::background_work`), for a
     /// transport to do while no input waits. Once none is left, a client that supports it is
     /// asked to fetch the code lenses it changed again.
