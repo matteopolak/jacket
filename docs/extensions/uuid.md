@@ -44,7 +44,7 @@ V7 uses RFC 9562 section 6.2 **method 1**. An atomic word holds the timestamp an
 Map :: #import "Extensions/Hash_Map";
 map: Map.Map(Uuid, int, uuid_hash, uuid_equal);
 Map.insert(*map, UUID_NIL, 7);
-Map.deinit(*map);
+Map.free(*map);
 ```
 
 For JSON, alias Json's field handlers in the containing struct. Encoding always emits a canonical string. Decoding accepts the same forms as `parse_uuid` and reports invalid UUIDs as Json `.INVALID_VALUE`. Json's options bound the enclosing input.

@@ -42,8 +42,8 @@ init :: (w: *Site_Writer, out_dir: string, base_url: string, dry_run := false) {
 // free(*w);
 // ```
 free :: (w: *Site_Writer) {
-    Maps.deinit(*w.files);
-    Maps.deinit(*w.folders);
+    Maps.free(*w.files);
+    Maps.free(*w.folders);
     array_free(w.errors);
     Arena.release(*w.pool);
     free(w.out_dir);
@@ -138,7 +138,7 @@ check_links :: (w: *Site_Writer, check := Link_Check.RESOLVE) -> [] string {
     problems.allocator = temp;
     unique: Maps.Map(string, bool);
 
-    defer Maps.deinit(*unique);
+    defer Maps.free(*unique);
 
     using Maps;
 

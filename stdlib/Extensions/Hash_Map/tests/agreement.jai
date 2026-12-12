@@ -36,8 +36,8 @@ run :: (operations: s64, key_space: s64) {
     slow: Scalar.Map(s64, s64);
     model: Reference.Table(s64, s64);
 
-    defer Vector.deinit(*fast);
-    defer Scalar.deinit(*slow);
+    defer Vector.free(*fast);
+    defer Scalar.free(*slow);
     defer Reference.deinit(*model);
 
     for 0..operations - 1 {
