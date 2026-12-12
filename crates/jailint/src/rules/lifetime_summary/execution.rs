@@ -164,9 +164,75 @@ fn reach(compiler: &Compiler, entry_module: Option<jaic::sema::ModuleId>) -> Com
     }
 }
 
-pub(super) fn compile_time_only(
+/// The procedures only compile-time code reaches, and those of them that a run ends with and
+/// no code calls: their results are frozen into the program.
+#[derive(Clone, Default)]
+pub(in crate::rules) struct CompileTime {
+    pub(in crate::rules) only: HashSet<ProcId>,
+    pub(in crate::rules) frozen: HashSet<ProcId>,
+    /// The procedures that could be frozen: compile-time-only ones a run ends with.
+    candidates: HashSet<ProcId>,
+    /// The bodies that call a candidate.
+    callers: HashSet<ProcId>,
+}
+
+impl CompileTime {
+    pub(super) fn find(
+        compiler: &Compiler,
+        targets: &crate::rules::lifetime_targets::Universe,
+        entry_module: Option<jaic::sema::ModuleId>,
+    ) -> Self {
+        let (only, candidates) = candidates(compiler, entry_module);
+        let mut nested = HashSet::default();
+        let mut callers = HashSet::default();
+
+        for body in compiler
+            .ed
+            .facts()
+            .into_iter()
+            .flat_map(|f| f.lifetime_bodies.values())
+        {
+            let before = nested.len();
+
+            nested.extend(called(body, targets, &candidates));
+
+            if nested.len() != before {
+                callers.insert(body.procedure);
+            }
+        }
+
+        Self {
+            only,
+            frozen: candidates.difference(&nested).copied().collect(),
+            candidates,
+            callers,
+        }
+    }
+
+    /// Whether `find` finds `self` again, with the targets `self` was found with, when the
+    /// bodies `edited` are all that changed since: none of them calls a candidate, nor did.
+    pub(super) fn still(
+        &self,
+        compiler: &Compiler,
+        targets: &crate::rules::lifetime_targets::Universe,
+        entry_module: Option<jaic::sema::ModuleId>,
+        valid: &super::HashMap<ProcId, &super::LifetimeBody>,
+        edited: &HashSet<ProcId>,
+    ) -> bool {
+        let (only, candidates) = candidates(compiler, entry_module);
+
+        only == self.only
+            && candidates == self.candidates
+            && edited.iter().all(|id| {
+                !self.callers.contains(id)
+                    && called(valid[id], targets, &candidates).next().is_none()
+            })
+    }
+}
+
+/// The compile-time-only procedures, and those of them a run ends with.
+fn candidates(
     compiler: &Compiler,
-    targets: &crate::rules::lifetime_targets::Universe,
     entry_module: Option<jaic::sema::ModuleId>,
 ) -> (HashSet<ProcId>, HashSet<ProcId>) {
     let CompileTimeReach {
@@ -177,38 +243,40 @@ pub(super) fn compile_time_only(
         .facts()
         .and_then(|facts| facts.lifetime_reach.clone())
         .unwrap_or_else(|| reach(compiler, entry_module));
-    let mut nested = HashSet::default();
+    let candidates = only
+        .iter()
+        .copied()
+        .filter(|id| {
+            matches!(compiler.pr.procs[id.0 as usize].target, Some(ProcTarget::Func(f)) if roots.contains(&f))
+        })
+        .collect();
 
-    if let Some(facts) = compiler.ed.facts() {
-        for body in facts.lifetime_bodies.values() {
-            for event in body.blocks.iter().flat_map(|b| &b.events) {
-                match event {
-                    super::Event::Call {
-                        callee, ..
-                    } => {
-                        nested.insert(*callee);
-                    }
-                    super::Event::IndirectCall {
-                        callee,
-                        allocator: false,
-                        ..
-                    } => {
-                        nested.extend(
-                            targets
-                                .get(body.procedure, *callee)
-                                .procedures
-                                .iter()
-                                .copied(),
-                        );
-                    }
-                    _ => {}
-                }
-            }
-        }
-    }
+    (only, candidates)
+}
 
-    let frozen = only.iter().copied().filter(|id| {
-        !nested.contains(id) && matches!(compiler.pr.procs[id.0 as usize].target, Some(ProcTarget::Func(f)) if roots.contains(&f))
-    }).collect();
-    (only, frozen)
+/// The procedures of `candidates` that `body` calls, directly or through a value.
+fn called<'a>(
+    body: &'a super::LifetimeBody,
+    targets: &'a crate::rules::lifetime_targets::Universe,
+    candidates: &'a HashSet<ProcId>,
+) -> impl Iterator<Item = ProcId> + 'a {
+    body.blocks
+        .iter()
+        .flat_map(|b| &b.events)
+        .flat_map(move |event| match event {
+            super::Event::Call {
+                callee, ..
+            } => vec![*callee],
+            super::Event::IndirectCall {
+                callee,
+                allocator: false,
+                ..
+            } => targets
+                .get(body.procedure, *callee)
+                .procedures
+                .into_iter()
+                .collect(),
+            _ => Vec::new(),
+        })
+        .filter(|id| candidates.contains(id))
 }

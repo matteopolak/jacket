@@ -1,14 +1,10 @@
 //! Indirect calls intersect guarantees over every closed target; an open-world member
 //! removes guarantees without erasing known may effects.
-use super::{Effect, Event, HashMap, HashSet, ProcId, Resolver, Summary};
+use super::{Effect, Event, HashMap, HashSet, ProcId, Procs, Resolver};
 use crate::rules::lifetime_targets::Set;
 
 impl Resolver<'_> {
-    pub(crate) fn unknown_effects(
-        &self,
-        event: &Event,
-        all: &HashMap<ProcId, Summary>,
-    ) -> Vec<Effect> {
+    pub(crate) fn unknown_effects(&self, event: &Event, all: &Procs) -> Vec<Effect> {
         let (Event::Call {
             args,
             expands: false,
@@ -97,7 +93,7 @@ impl Resolver<'_> {
     pub(crate) fn call_effects(
         &self,
         event: &Event,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         guaranteed: bool,
     ) -> Vec<(Effect, Vec<super::Site>)> {
         let (Event::Call {
@@ -152,7 +148,7 @@ impl Resolver<'_> {
         result.into_iter().collect()
     }
 
-    pub(crate) fn call_stops(&self, event: &Event, all: &HashMap<ProcId, Summary>) -> bool {
+    pub(crate) fn call_stops(&self, event: &Event, all: &Procs) -> bool {
         let targets = self.call_targets(event);
 
         !targets.unknown
@@ -186,7 +182,7 @@ impl Resolver<'_> {
     pub(crate) fn released_formals(
         &self,
         event: &Event,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         guaranteed: bool,
     ) -> HashSet<usize> {
         let (Event::Call {
@@ -287,7 +283,7 @@ impl Resolver<'_> {
         callee: jaic::ir::Val,
         args: &[super::LifetimeArgument],
         index: usize,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         visiting: &mut HashSet<jaic::ir::Val>,
         depth: usize,
     ) -> Option<super::Path> {
@@ -334,7 +330,7 @@ impl Resolver<'_> {
         &self,
         event: &Event,
         index: usize,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> Option<super::LifetimeArgument> {
         let (Event::Call {
             args, ..

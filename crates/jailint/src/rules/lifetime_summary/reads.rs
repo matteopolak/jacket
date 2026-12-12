@@ -3,11 +3,11 @@ mod protocol;
 pub(in crate::rules) use protocol::address_query;
 pub(super) use protocol::solve as solve_queries;
 
-use super::{Event, HashMap, HashSet, Path, ProcId, Resolver, Root, Summary};
+use super::{Event, HashMap, HashSet, Path, ProcId, Procs, Resolver, Root, Summary};
 pub(super) mod foreground;
 
 impl Resolver<'_> {
-    pub(super) fn reads(&self, all: &HashMap<ProcId, Summary>, guaranteed: bool) -> HashSet<Path> {
+    pub(super) fn reads(&self, all: &Procs, guaranteed: bool) -> HashSet<Path> {
         let mut effects = Vec::new();
 
         for block in &self.body.blocks {
@@ -68,7 +68,7 @@ impl Resolver<'_> {
         &self,
         event: &Event,
         args: &[super::LifetimeArgument],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         guaranteed: bool,
     ) -> HashSet<Path> {
         let targets = self.call_targets(event);
@@ -161,15 +161,18 @@ impl Resolver<'_> {
 
 /// Read summaries have only one consumer: captures of a registered asynchronous callback.
 /// Solve its full callee closure, without paying for unrelated procedures in every root.
+/// The callbacks are found in `bodies` of `valid`; those that register one are returned too.
 pub(super) fn needed(
     compiler: &super::Compiler,
     valid: &HashMap<ProcId, &super::LifetimeBody>,
     all: &super::Summaries,
     graph: &HashMap<ProcId, Vec<ProcId>>,
-) -> HashSet<ProcId> {
+    bodies: impl IntoIterator<Item = ProcId>,
+) -> (HashSet<ProcId>, HashSet<ProcId>) {
     let mut queue = std::collections::VecDeque::new();
+    let mut registrars = HashSet::default();
 
-    for (&proc, body) in valid {
+    for (&proc, body) in bodies.into_iter().filter_map(|id| valid.get_key_value(&id)) {
         for event in body.blocks.iter().flat_map(|b| &b.events) {
             let Event::Call {
                 callee,
@@ -185,6 +188,10 @@ pub(super) fn needed(
                     .parse::<usize>()
                     .ok()
             });
+
+            if callback.is_some() {
+                registrars.insert(proc);
+            }
 
             if let Some(callback) = callback
                 && let Some(v) = args
@@ -211,7 +218,7 @@ pub(super) fn needed(
         }
     }
 
-    needed
+    (needed, registrars)
 }
 
 
@@ -253,7 +260,7 @@ pub(super) fn solve<'a>(
                 });
                 let guaranteed = resolver.reads(&all.procs, true);
                 let may = resolver.reads(&all.procs, false);
-                let summary = all.procs.get_mut(id).unwrap();
+                let summary = std::sync::Arc::make_mut(all.procs.get_mut(id).unwrap());
                 let before = summary.reads.len() + summary.may_reads.len();
 
                 summary.reads.extend(guaranteed);
@@ -274,7 +281,7 @@ impl Resolver<'_> {
     pub(in crate::rules) fn read_arguments<'e>(
         &self,
         event: &'e Event,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         guaranteed: bool,
     ) -> Vec<&'e super::LifetimeArgument> {
         let (Event::Call {

@@ -5,8 +5,8 @@ use std::rc::Rc;
 use jaic::sema::Compiler;
 
 use super::{
-    Def, Event, HashMap, HashSet, LifetimeBody, LifetimeOperand, Places, ProcId, Resolver, Summary,
-    allocator_context, allocators, interfaces, observable, returning_blocks,
+    Def, Event, HashMap, HashSet, LifetimeBody, LifetimeOperand, Places, ProcId, Procs, Resolver,
+    Summary, allocator_context, allocators, interfaces, observable, returning_blocks,
 };
 
 pub(in crate::rules) struct Core<'a> {
@@ -37,7 +37,7 @@ impl<'a> Prepared<'a> {
     pub(crate) fn build(
         compiler: &'a Compiler,
         body: &'a LifetimeBody,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         targets: &super::super::lifetime_targets::Universe,
     ) -> Self {
         let mut places = Places::new(compiler, body);
@@ -319,7 +319,7 @@ impl<'a> Resolver<'a> {
         compiler: &'c Compiler,
         id: ProcId,
         body: &'c LifetimeBody,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         targets: &'a super::super::lifetime_targets::Universe,
         allocators: &'a allocators::Allocators,
     ) -> Self {
@@ -334,7 +334,7 @@ impl<'a> Resolver<'a> {
         compiler: &'a Compiler,
         body: &'a LifetimeBody,
         prepared: &Prepared<'a>,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         targets: &'a super::super::lifetime_targets::Universe,
         allocators: &'a allocators::Allocators,
     ) -> Self {

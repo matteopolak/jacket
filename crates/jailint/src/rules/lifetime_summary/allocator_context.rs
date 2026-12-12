@@ -7,9 +7,7 @@ use jaic::{
 };
 
 use super::allocators::Allocators;
-use super::{
-    Event, HashMap, LifetimeBody, LifetimeOperand, Places, ProcId, Projection, Root, Summary,
-};
+use super::{Event, HashMap, LifetimeBody, LifetimeOperand, Places, Procs, Projection, Root};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::rules) enum Selection {
@@ -182,7 +180,7 @@ impl Context {
         body: &LifetimeBody,
         places: &mut Places,
         allocators: &Allocators,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> Self {
         let mut out = Self::default();
         let Some(allocator_ty) = allocators.ty else {
@@ -457,11 +455,7 @@ impl Context {
 
 /// Whether the body reads, writes or passes an `Allocator`, or calls a procedure that changes the
 /// context's.
-fn touches_allocator(
-    body: &LifetimeBody,
-    allocator_ty: TypeId,
-    all: &HashMap<ProcId, Summary>,
-) -> bool {
+fn touches_allocator(body: &LifetimeBody, allocator_ty: TypeId, all: &Procs) -> bool {
     body.blocks.iter().flat_map(|b| &b.events).any(|e| match e {
         Event::Field {
             result_ty: ty, ..
@@ -545,7 +539,7 @@ fn join<K: Eq + std::hash::Hash>(map: &mut HashMap<K, Selection>, key: K, role: 
 }
 
 impl super::Resolver<'_> {
-    pub(super) fn refresh_context(&mut self, all: &HashMap<ProcId, Summary>) {
+    pub(super) fn refresh_context(&mut self, all: &Procs) {
         self.field_origins.borrow_mut().clear();
         self.may_field_origins.borrow_mut().clear();
         self.context = Context::build(

@@ -14,7 +14,7 @@ pub(super) struct Built {
     pub(super) blocks: Rc<Vec<Block>>,
     pub(super) places: Places,
     pub(super) cells: Cells,
-    pub(super) chains: HashMap<(Span, usize), Vec<Span>>,
+    pub(super) chains: HashMap<(Span, usize), Vec<(Span, bool)>>,
 }
 
 /// One procedure's prepared definitions and CFG, made when the first rule asks and read by
@@ -88,7 +88,7 @@ fn build(
     places: &mut Places,
     cells: &mut Cells,
     summaries: &Summaries,
-    chains: &mut HashMap<(Span, usize), Vec<Span>>,
+    chains: &mut HashMap<(Span, usize), Vec<(Span, bool)>>,
 ) -> Vec<Block> {
     let mut resolver = Resolver::for_prepared(cx.compiler, body, prepared, summaries);
     let tasks = super::tasks::Builder::new(cx, body, summaries, places, &mut resolver);
@@ -194,7 +194,7 @@ struct Builder<'a> {
     places: &'a mut Places,
     cells: &'a mut Cells,
     summaries: &'a Summaries,
-    chains: &'a mut HashMap<(Span, usize), Vec<Span>>,
+    chains: &'a mut HashMap<(Span, usize), Vec<(Span, bool)>>,
     resolver: Resolver<'a>,
     resources: resources::Builder<'a>,
     elements: Facts<'a>,
@@ -720,7 +720,7 @@ impl Builder<'_> {
             resolver
                 .unknown_effects(event, &summaries.procs)
                 .into_iter()
-                .map(|e| (e, vec![span])),
+                .map(|e| (e, vec![(span, false)])),
         );
 
         for (effect, chain) in may {

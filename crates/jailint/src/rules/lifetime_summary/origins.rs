@@ -1,14 +1,13 @@
 //! Storage provenance of checked values and selected allocation results.
 use super::{
-    ArrayKind, Def, HashMap, HashSet, Path, ProcId, Projection, Resolver, Root, Step, Summary,
-    TypeKind, Val, value,
+    ArrayKind, Def, HashSet, Path, Procs, Projection, Resolver, Root, Step, TypeKind, Val, value,
 };
 
 impl Resolver<'_> {
     pub(super) fn trace(
         &self,
         v: Val,
-        summaries: &HashMap<ProcId, Summary>,
+        summaries: &Procs,
         visiting: &mut HashSet<Val>,
         depth: usize,
     ) -> Option<Path> {
@@ -211,7 +210,7 @@ impl Resolver<'_> {
 impl Resolver<'_> {
     /// The value a load of caller-owned memory yields because this body stored it there, found on
     /// first use so the calls in between can be judged by the summaries solved by then.
-    fn stored_load(&self, load: Val, summaries: &HashMap<ProcId, Summary>) -> Option<Val> {
+    fn stored_load(&self, load: Val, summaries: &Procs) -> Option<Val> {
         self.core
             .stored_loads
             .get_or_init(|| {

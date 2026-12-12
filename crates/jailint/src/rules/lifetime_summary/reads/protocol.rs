@@ -141,7 +141,7 @@ pub(in crate::rules::lifetime_summary) fn solve<'a>(
                     }
                 }
 
-                let summary = all.procs.get_mut(id).unwrap();
+                let summary = std::sync::Arc::make_mut(all.procs.get_mut(id).unwrap());
 
                 queries.retain(|n| {
                     !summary.may_read_formals.contains(n)

@@ -49,6 +49,8 @@ pub(super) struct Universe {
     pub(super) scoped_pointers: HashSet<jaic::ir::GlobalId>,
     bodies: HashMap<ProcId, Local>,
     globals: HashMap<jaic::ir::GlobalId, Set>,
+    /// The bodies the targets were found from (see `reads`): the others add nothing.
+    readers: HashSet<ProcId>,
 }
 
 #[derive(Default, PartialEq)]
@@ -75,6 +77,19 @@ impl Universe {
         )
     }
 
+    /// Whether the targets of `valid` are still those of `self`, found for the same procedures
+    /// and globals before `edited` changed: none of those bodies was read, nor is.
+    pub(super) fn still(
+        &self,
+        compiler: &Compiler,
+        valid: &HashMap<ProcId, &LifetimeBody>,
+        edited: &HashSet<ProcId>,
+    ) -> bool {
+        edited
+            .iter()
+            .all(|id| !self.readers.contains(id) && !reads(compiler, valid[id]))
+    }
+
     pub(super) fn build(
         compiler: &Compiler,
         valid: &HashMap<ProcId, &LifetimeBody>,
@@ -88,6 +103,11 @@ impl Universe {
         let mut this = Self {
             globals: globals.initial,
             scoped_pointers: scoped::build(compiler, valid, entry_module),
+            readers: valid
+                .iter()
+                .filter(|(_, body)| reads(compiler, body))
+                .map(|(&id, _)| id)
+                .collect(),
             ..Self::default()
         };
         let mut ids: Vec<_> = graphs.keys().copied().collect();
@@ -168,6 +188,53 @@ fn procedure(compiler: &Compiler, ty: TypeId) -> bool {
     matches!(compiler.ty.types.kind(ty), TypeKind::Proc(_))
 }
 
+/// Whether `event` makes, moves or calls a procedure value: a body with none has no `Graph`.
+fn holds_procedure(compiler: &Compiler, event: &Event) -> bool {
+    match event {
+        Event::Procedure {
+            ..
+        }
+        | Event::IndirectCall {
+            allocator: false, ..
+        } => true,
+        Event::Parameter {
+            ty, ..
+        }
+        | Event::Load {
+            ty, ..
+        }
+        | Event::Store {
+            ty, ..
+        }
+        | Event::Return {
+            ty, ..
+        } => procedure(compiler, *ty),
+        Event::Call {
+            results, ..
+        } => results.iter().any(|(_, _, ty)| procedure(compiler, *ty)),
+        _ => false,
+    }
+}
+
+/// Whether `build` reads anything of `body`: procedure values, or a place of a global, which
+/// `globals` and `scoped` look at.
+fn reads(compiler: &Compiler, body: &LifetimeBody) -> bool {
+    body.blocks.iter().flat_map(|b| &b.events).any(|e| {
+        holds_procedure(compiler, e)
+            || matches!(e, Event::Expression {
+                operand: LifetimeOperand::Place(_),
+                entity: Some(entity),
+                ..
+            } if matches!(
+                compiler.entity(*entity).state,
+                jaic::sema::scope::EntityState::Done(jaic::sema::scope::Resolved::Global {
+                    storage: jaic::ir::Storage::Data(_),
+                    ..
+                })
+            ))
+    })
+}
+
 impl Graph {
     fn id(&mut self, cell: Cell) -> usize {
         if let Some(&id) = self.ids.get(&cell) {
@@ -194,30 +261,7 @@ impl Graph {
     fn new(compiler: &Compiler, body: &LifetimeBody) -> Option<Self> {
         let events: Vec<_> = body.blocks.iter().flat_map(|b| &b.events).collect();
 
-        if !events.iter().any(|e| match e {
-            Event::Procedure {
-                ..
-            }
-            | Event::IndirectCall {
-                allocator: false, ..
-            } => true,
-            Event::Parameter {
-                ty, ..
-            }
-            | Event::Load {
-                ty, ..
-            }
-            | Event::Store {
-                ty, ..
-            }
-            | Event::Return {
-                ty, ..
-            } => procedure(compiler, *ty),
-            Event::Call {
-                results, ..
-            } => results.iter().any(|(_, _, ty)| procedure(compiler, *ty)),
-            _ => false,
-        }) {
+        if !events.iter().any(|e| holds_procedure(compiler, e)) {
             return None;
         }
 

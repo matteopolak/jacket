@@ -3,7 +3,7 @@
 use jaic::ast::{AssignOp, BinOp, Expr, ExprKind as E, ForOver, ProcLit, Stmt, StmtKind as S};
 use jaic::intern::Sym;
 
-use super::{Event, HashMap, ProcId, Resolver, Summary};
+use super::{Event, Procs, Resolver};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::rules) enum Ordering {
@@ -198,7 +198,7 @@ pub(super) fn scalar(proc: &ProcLit) -> Option<Ordering> {
 }
 
 impl Resolver<'_> {
-    pub(super) fn aggregate_order(&self, all: &HashMap<ProcId, Summary>) -> Option<Ordering> {
+    pub(super) fn aggregate_order(&self, all: &Procs) -> Option<Ordering> {
         let sig = self.compiler.pr.procs[self.body.procedure.0 as usize]
             .sig
             .as_ref()?;

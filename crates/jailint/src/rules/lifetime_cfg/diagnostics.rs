@@ -178,18 +178,12 @@ pub(super) fn emit(
 
         for growth in growths {
             if let Some(chain) = chains.get(&(growth, region)) {
-                for &site in chain {
+                for &(site, call) in chain {
                     if site == Span::NONE {
                         report
                             .message
                             .push_str(" (inferred chain truncated in the middle)");
-                    } else if site != growth
-                        && cx
-                            .run
-                            .lifetimes
-                            .built()
-                            .is_some_and(|s| s.call_sites.contains(&site))
-                    {
+                    } else if site != growth && call {
                         report
                             .secondary
                             .push((site, "invalidation inferred through this call".into()));

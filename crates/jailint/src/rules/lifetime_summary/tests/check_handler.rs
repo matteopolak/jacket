@@ -41,7 +41,7 @@ fn procedures_the_check_handler_calls_are_not_compile_time_only() {
             .unwrap();
 
     assert!(
-        !summaries.compile_time_only.contains(&ProcId(index as u32)),
+        !summaries.compile_time.only.contains(&ProcId(index as u32)),
         "the check handler calls it at run time"
     );
 }

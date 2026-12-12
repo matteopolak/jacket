@@ -1,7 +1,7 @@
 //! Conservative write and retention effects, solved after return provenance.
 use super::{
-    Effect, Event, HashMap, HashSet, Kind, LifetimeArgument, Path, ProcId, Resolver, Root, Step,
-    Summary, Writes, chain, returning_blocks, value,
+    Effect, Event, HashMap, HashSet, Kind, LifetimeArgument, Path, ProcId, Procs, Resolver, Root,
+    Step, Writes, chain, returning_blocks, value,
 };
 
 impl Resolver<'_> {
@@ -9,7 +9,7 @@ impl Resolver<'_> {
         &self,
         formals: &HashSet<usize>,
         args: &[LifetimeArgument],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> HashSet<usize> {
         let mut out = HashSet::default();
 
@@ -37,7 +37,7 @@ impl Resolver<'_> {
         out
     }
 
-    pub(super) fn infer_writes(&mut self, all: &HashMap<ProcId, Summary>) -> Writes {
+    pub(super) fn infer_writes(&mut self, all: &Procs) -> Writes {
         let body = self.body;
         let mut writes = Vec::new();
         let mut unknown_write = HashSet::default();
@@ -123,7 +123,7 @@ impl Resolver<'_> {
     fn write_event(
         &mut self,
         event: &Event,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         writes: &mut Vec<(Effect, Vec<super::Site>)>,
         unknown_write: &mut HashSet<usize>,
         escapes: &mut HashSet<usize>,
@@ -318,7 +318,7 @@ impl super::Summaries {
                         overwrites,
                         free_then_write,
                     } = resolver.infer_writes(&self.procs);
-                    let summary = self.procs.get_mut(id).unwrap();
+                    let summary = std::sync::Arc::make_mut(self.procs.get_mut(id).unwrap());
                     let previous = summary.unknown_write.len() + summary.escapes.len();
 
                     summary.unknown_write.extend(unknown_write);

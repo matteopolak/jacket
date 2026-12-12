@@ -1,7 +1,7 @@
 //! Observable process effects: `@Exits` and `@WritesOutput` on bodiless declarations, and the calls that reach them.
 use jaic::sema::Compiler;
 
-use super::{Event, HashMap, HashSet, LifetimeBody, ProcId, Summary, Val};
+use super::{Event, HashMap, HashSet, LifetimeBody, ProcId, Procs, Val};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(in crate::rules) struct Observable {
@@ -47,11 +47,7 @@ pub(super) struct Calls<'a> {
 }
 
 impl<'a> Calls<'a> {
-    pub(super) fn build(
-        c: &'a Compiler,
-        body: &'a LifetimeBody,
-        all: &HashMap<ProcId, Summary>,
-    ) -> Self {
+    pub(super) fn build(c: &'a Compiler, body: &'a LifetimeBody, all: &Procs) -> Self {
         let mut out = Self {
             compiler: c,
             body,
@@ -105,7 +101,7 @@ impl<'a> Calls<'a> {
         out
     }
 
-    fn always_exits(&self, all: &HashMap<ProcId, Summary>) -> bool {
+    fn always_exits(&self, all: &Procs) -> bool {
         let mut proved = vec![false; self.body.blocks.len()];
         let mut remaining = vec![usize::MAX; self.body.blocks.len()];
         let mut predecessors = vec![Vec::new(); self.body.blocks.len()];
@@ -163,7 +159,7 @@ impl<'a> Calls<'a> {
         proved.first().copied().unwrap_or(false)
     }
 
-    pub(super) fn infer(&self, all: &HashMap<ProcId, Summary>) -> Observable {
+    pub(super) fn infer(&self, all: &Procs) -> Observable {
         let mut out = Observable::default();
 
         for &(callee, args) in &self.sites {

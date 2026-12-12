@@ -1,6 +1,6 @@
 //! An aggregate's storage fields can have different return origins.
 use super::{
-    Def, Event, HashMap, HashSet, LifetimeArgument, Path, ProcId, Projection, Resolver, Root,
+    Def, Event, HashMap, HashSet, LifetimeArgument, Path, Procs, Projection, Resolver, Root,
     Selector, Step, Summary, TypeId, TypeKind, Val, value,
 };
 
@@ -261,7 +261,7 @@ impl Resolver<'_> {
         value: Val,
         ty: TypeId,
         projections: &[Projection],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         depth: usize,
     ) -> Option<Path> {
         if depth > 24 {
@@ -295,7 +295,7 @@ impl Resolver<'_> {
         value: Val,
         ty: TypeId,
         projections: &[Projection],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         depth: usize,
     ) -> Option<Path> {
         let key = (value, ty, projections.to_vec());
@@ -315,7 +315,7 @@ impl Resolver<'_> {
         value: Val,
         ty: TypeId,
         projections: &[Projection],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         depth: usize,
     ) -> Option<Path> {
         if depth > 24 {
@@ -575,7 +575,7 @@ impl Resolver<'_> {
     pub(super) fn return_guard(
         &self,
         v: Val,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         visiting: &mut HashSet<Val>,
     ) -> Option<Option<(usize, u64)>> {
         if !visiting.insert(v) {
@@ -663,7 +663,7 @@ impl Resolver<'_> {
         &self,
         mode: &LifetimeArgument,
         expected: u64,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> Option<Option<(usize, u64)>> {
         if let Some(actual) = mode.constant {
             return (actual == expected).then_some(None);
@@ -702,7 +702,7 @@ impl Resolver<'_> {
     pub(super) fn infer_return_origins(
         &mut self,
         next: &mut Summary,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         live: &super::flow::Live,
     ) {
         self.field_origins.borrow_mut().clear();
@@ -975,7 +975,7 @@ pub(super) fn stored_loads(
     places: &super::Places,
     unique: &HashMap<usize, Val>,
     owned: &HashSet<usize>,
-    calls: &HashMap<ProcId, Summary>,
+    calls: &Procs,
 ) -> HashMap<Val, Val> {
     type Stored = HashMap<usize, Val>;
     let local = |place: usize| owned.contains(&places.root_of(place)) && !places.unresolved(place);
@@ -1105,7 +1105,7 @@ pub(super) fn writes_no_memory(
     body: &super::LifetimeBody,
     places: &super::Places,
     owned: &HashSet<usize>,
-    calls: &HashMap<ProcId, Summary>,
+    calls: &Procs,
 ) -> bool {
     body.blocks
         .iter()

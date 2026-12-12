@@ -1,13 +1,13 @@
 //! Stores through a caller-provided destination are checked in the caller's storage context.
 use super::{
-    Effect, Event, HashMap, HashSet, Kind, Path, ProcId, Resolver, Root, Span, Step, Summary, value,
+    Effect, Event, HashMap, HashSet, Kind, Path, Procs, Resolver, Root, Span, Step, value,
 };
 
 impl Resolver<'_> {
     pub(in crate::rules) fn temporary_writes(
         &mut self,
         event: &Event,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> Vec<(Effect, Span, bool)> {
         let Some((target, source, ty, span)) = self.temporary_source(event, all) else {
             return Vec::new();
@@ -121,12 +121,7 @@ impl Resolver<'_> {
 
     // A string is one view, including when its ABI rvalue is its header's address.
     // Its pointed-to bytes are not additional fields copied into the destination.
-    fn string_may_temporary(
-        &mut self,
-        source: super::Val,
-        ty: super::TypeId,
-        all: &HashMap<ProcId, Summary>,
-    ) -> bool {
+    fn string_may_temporary(&mut self, source: super::Val, ty: super::TypeId, all: &Procs) -> bool {
         if self.may_temporary(source, all, &mut HashMap::default(), 0) {
             return true;
         }
@@ -149,7 +144,7 @@ impl Resolver<'_> {
     fn temporary_source(
         &mut self,
         event: &Event,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> Option<(Path, super::Val, super::TypeId, Span)> {
         match event {
             Event::Store {
@@ -202,7 +197,7 @@ impl Resolver<'_> {
     pub(in crate::rules) fn temporary_destinations(
         &mut self,
         event: &Event,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         guaranteed: bool,
     ) -> Vec<usize> {
         let (Event::Call {
@@ -302,7 +297,7 @@ impl Resolver<'_> {
     pub(super) fn may_temporary(
         &self,
         v: super::Val,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         memo: &mut HashMap<(super::Val, usize), bool>,
         depth: usize,
     ) -> bool {

@@ -1,6 +1,8 @@
 //! Compilation-local, parameter-relative effects. Only checked instances enter the call
 //! graph; SCCs are solved from callees upwards and recursion starts without guarantees.
 
+use std::sync::Arc;
+
 use jaic::fxhash::{HashMap, HashSet};
 use jaic::ide::lifetimes::{
     LifetimeArgument, LifetimeBody, LifetimeEvent as Event, LifetimeOperand,
@@ -54,11 +56,15 @@ use flow::{acyclic, guaranteed, returning_blocks, sccs};
 pub(super) use ordering::Ordering;
 pub(super) use prepared::Prepared;
 pub use program::ProgramSummaries;
-use program::{Kept, Previous, Wanted, call_graph, next_version, valid_bodies};
+use program::{Calls, Kept, Previous, Wanted, next_version, valid_bodies};
 pub(super) use reads::address_query;
 
 const MAX_PATH: usize = 8;
 const MAX_CHAIN: usize = 7;
+
+/// Each procedure's summary, shared: a pass that leaves one as it was, and an update that keeps
+/// it, copy the pointer.
+type Procs = HashMap<ProcId, Arc<Summary>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(super) enum Step {
@@ -135,9 +141,12 @@ pub(super) enum Site {
         start: i64,
         end: i64,
     },
-    /// A span in another file than the procedure's header: code a macro or an `#insert` put
+    /// A span in another file than the header of `proc`: code a macro or an `#insert` put
     /// there.
-    At(Span),
+    At {
+        proc: ProcId,
+        span: Span,
+    },
 }
 
 impl Site {
@@ -150,7 +159,10 @@ impl Site {
         let header = compiler.proc(proc).lit.header.span;
 
         if span.file != header.file {
-            return Self::At(span);
+            return Self::At {
+                proc,
+                span,
+            };
         }
 
         Self::In {
@@ -178,7 +190,9 @@ impl Site {
                     end: at(end),
                 }
             }
-            Self::At(span) => span,
+            Self::At {
+                span, ..
+            } => span,
         }
     }
 
@@ -191,13 +205,39 @@ impl Site {
                 start,
                 end,
             } => (1, proc.0, 0, start, end),
-            Self::At(span) => (2, 0, span.file.0, span.start.into(), span.end.into()),
+            Self::At {
+                span, ..
+            } => (2, 0, span.file.0, span.start.into(), span.end.into()),
         }
     }
 
-    /// `chain`'s sites where they are in the compile now.
-    pub(super) fn spans(compiler: &Compiler, chain: &[Self]) -> Vec<Span> {
-        chain.iter().map(|s| s.span(compiler)).collect()
+    /// `chain`'s sites where they are in the compile now, each with whether it is a call of
+    /// its procedure: one the effect was inferred through.
+    pub(super) fn spans(compiler: &Compiler, chain: &[Self]) -> Vec<(Span, bool)> {
+        chain
+            .iter()
+            .map(|site| {
+                let span = site.span(compiler);
+                let proc = match *site {
+                    Self::Cut => None,
+                    Self::In {
+                        proc, ..
+                    }
+                    | Self::At {
+                        proc, ..
+                    } => Some(proc),
+                };
+                let call = proc
+                    .and_then(|proc| program::valid_body(compiler, proc))
+                    .is_some_and(|body| {
+                        body.blocks.iter().flat_map(|b| &b.events).any(|e| {
+                            matches!(e, Event::Call { span: s, .. } | Event::IndirectCall { span: s, .. } if *s == span)
+                        })
+                    });
+
+                (span, call)
+            })
+            .collect()
     }
 }
 
@@ -259,7 +299,7 @@ impl Summary {
                 .values()
                 .chain(self.guaranteed.values())
                 .flatten()
-                .any(|site| matches!(site, Site::At(span) if files.contains(&span.file)))
+                .any(|site| matches!(site, Site::At { span, .. } if files.contains(&span.file)))
     }
 
     pub(super) fn preserves_address(&self, formal: usize) -> bool {
@@ -269,12 +309,12 @@ impl Summary {
 
 #[derive(Default)]
 pub(super) struct Summaries {
-    pub compile_time_only: HashSet<ProcId>,
-    pub frozen_returns: HashSet<ProcId>,
-    pub call_sites: HashSet<Span>,
+    pub compile_time: execution::CompileTime,
     pub allocators: allocators::Allocators,
-    pub targets: super::lifetime_targets::Universe,
-    pub procs: HashMap<ProcId, Summary>,
+    pub targets: Arc<super::lifetime_targets::Universe>,
+    pub procs: Procs,
+    /// The memory effects calls declare (see `contracts::seed`).
+    memory: contracts::Memory,
     pub sccs: usize,
     pub iterations: usize,
     /// What `Summaries::update` needs, for a build of the whole program.
@@ -337,7 +377,7 @@ impl Resolver<'_> {
         Site::new(self.compiler, self.body.procedure, span)
     }
 
-    pub(super) fn value(&self, v: Val, summaries: &HashMap<ProcId, Summary>) -> Option<Path> {
+    pub(super) fn value(&self, v: Val, summaries: &Procs) -> Option<Path> {
         if self
             .return_guard(v, summaries, &mut HashSet::default())?
             .is_some()
@@ -408,7 +448,7 @@ impl Resolver<'_> {
     pub(super) fn location(
         &self,
         p: usize,
-        summaries: &HashMap<ProcId, Summary>,
+        summaries: &Procs,
         visiting: &mut HashSet<Val>,
         depth: usize,
     ) -> Option<Path> {
@@ -555,7 +595,7 @@ impl Resolver<'_> {
     fn argument_trace(
         &self,
         arg: &LifetimeArgument,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         visiting: &mut HashSet<Val>,
         depth: usize,
     ) -> Option<Path> {
@@ -603,7 +643,7 @@ impl Resolver<'_> {
         &self,
         path: &Path,
         args: &[LifetimeArgument],
-        summaries: &HashMap<ProcId, Summary>,
+        summaries: &Procs,
         visiting: &mut HashSet<Val>,
         depth: usize,
     ) -> Option<Path> {
@@ -689,7 +729,7 @@ impl Resolver<'_> {
         &self,
         callee: ProcId,
         args: &[LifetimeArgument],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         guaranteed: bool,
     ) -> Vec<(Effect, Vec<Site>)> {
         if reads::address_query(self.compiler, callee, args) {
@@ -706,7 +746,7 @@ impl Resolver<'_> {
         &self,
         summary: &Summary,
         args: &[LifetimeArgument],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         guaranteed: bool,
     ) -> Vec<(Effect, Vec<Site>)> {
         let map = if guaranteed {
@@ -779,7 +819,7 @@ impl Resolver<'_> {
         result
     }
 
-    fn allocator(&self, args: &[LifetimeArgument], all: &HashMap<ProcId, Summary>) -> Vec<Effect> {
+    fn allocator(&self, args: &[LifetimeArgument], all: &Procs) -> Vec<Effect> {
         let Some(mode) = args.first() else {
             return Vec::new();
         };
@@ -1041,40 +1081,14 @@ impl Summaries {
         all.allocators = allocators;
         all.version = next_version();
         all.rebuilt = all.version;
-        all.program_wide(compiler, &valid, entry_module);
+        all.program_wide(compiler, &valid, entry_module, None);
         // A build for a few files is not updated after an edit (`update`); one for the whole
         // program keeps what an update needs.
         let keep = files.is_empty();
+        let calls = Calls::build(&valid, &all.targets);
 
-        all.solve(compiler, &valid, None, keep);
+        all.solve(compiler, &valid, calls, None, keep);
         all
-    }
-
-    /// The tables every summary reads: call sites, value targets, compile-time-only
-    /// procedures.
-    fn program_wide(
-        &mut self,
-        compiler: &Compiler,
-        valid: &HashMap<ProcId, &LifetimeBody>,
-        entry_module: Option<jaic::sema::ModuleId>,
-    ) {
-        self.call_sites = valid
-            .values()
-            .flat_map(|body| &body.blocks)
-            .flat_map(|block| &block.events)
-            .filter_map(|event| match event {
-                Event::Call {
-                    span, ..
-                }
-                | Event::IndirectCall {
-                    span, ..
-                } => Some(*span),
-                _ => None,
-            })
-            .collect();
-        self.targets = super::lifetime_targets::Universe::build(compiler, valid, entry_module);
-        (self.compile_time_only, self.frozen_returns) =
-            execution::compile_time_only(compiler, &self.targets, entry_module);
     }
 
     /// Run every pass over the procedures of `valid`, callees first. With `previous`, only the
@@ -1086,23 +1100,21 @@ impl Summaries {
         &mut self,
         compiler: &Compiler,
         valid: &HashMap<ProcId, &LifetimeBody>,
+        calls: Calls,
         previous: Option<Previous<'_>>,
         keep: bool,
     ) {
         let started = jaic::platform::Stopwatch::start();
         // Records made after this are compared at the next `unchanged`.
         let made = jaic::ide::lifetimes::records_made();
-        let graph = call_graph(valid, &self.targets);
-        let mut ids: Vec<_> = valid.keys().copied().collect();
-
-        ids.sort_by_key(|id| id.0);
+        let graph = &calls.graph;
+        let components = &calls.components;
         let mut cache = prepared::Cache::default();
-        let components = sccs(&ids, &graph);
         let dirty = previous.as_ref().map(|p| p.dirty);
         let wanted =
             |component: &[ProcId]| dirty.is_none_or(|d| component.iter().any(|p| d.contains(p)));
-        let mut stages: Vec<HashMap<ProcId, Summary>> = Vec::new();
-        let finish = |all: &mut Self, stage: usize, stages: &mut Vec<HashMap<ProcId, Summary>>| {
+        let mut stages: Vec<Procs> = Vec::new();
+        let finish = |all: &mut Self, stage: usize, stages: &mut Vec<Procs>| {
             if keep {
                 stages.push(all.procs.clone());
             }
@@ -1127,7 +1139,7 @@ impl Summaries {
                 return;
             }
 
-            self.solve_component(compiler, valid, &graph, &mut cache, component);
+            self.solve_component(compiler, valid, graph, &mut cache, component);
         }
 
         finish(self, 0, &mut stages);
@@ -1136,7 +1148,7 @@ impl Summaries {
             eprintln!("lifetime-summary-writes-begin bodies={}", valid.len());
         }
 
-        self.propagate_writes(&mut cache, compiler, valid, &components, &graph, &wanted);
+        self.propagate_writes(&mut cache, compiler, valid, components, graph, &wanted);
 
         if jaic::interrupt::fired() {
             *self = Self::default();
@@ -1149,23 +1161,11 @@ impl Summaries {
 
         finish(self, 1, &mut stages);
         reads::foreground::solve(
-            &mut cache,
-            compiler,
-            valid,
-            &graph,
-            self,
-            &components,
-            &wanted,
+            &mut cache, compiler, valid, graph, self, components, &wanted,
         );
         finish(self, 2, &mut stages);
         reads::solve_queries(
-            &mut cache,
-            compiler,
-            valid,
-            &graph,
-            self,
-            &components,
-            &wanted,
+            &mut cache, compiler, valid, graph, self, components, &wanted,
         );
 
         if keep {
@@ -1174,7 +1174,15 @@ impl Summaries {
 
         // Read summaries are solved for the procedures `reads::needed` names, callees
         // included. One that joins the set is solved; one that leaves it has none.
-        let needed = reads::needed(compiler, valid, self, &graph);
+        // Only a body that registered a callback, or one solved again, can register one now.
+        let bodies: Vec<ProcId> = match &previous {
+            Some(previous) => (previous.kept.registrars)
+                .union(previous.dirty)
+                .copied()
+                .collect(),
+            None => valid.keys().copied().collect(),
+        };
+        let (needed, registrars) = reads::needed(compiler, valid, self, graph, bodies);
         let read_dirty: Option<HashSet<ProcId>> = previous.as_ref().map(|previous| {
             let mut read_dirty = previous.dirty.clone();
 
@@ -1201,7 +1209,7 @@ impl Summaries {
             &mut cache,
             compiler,
             valid,
-            &graph,
+            graph,
             self,
             &needed,
             &wanted_reads,
@@ -1214,9 +1222,10 @@ impl Summaries {
                     .iter()
                     .map(|(&id, body)| (id, body.generation))
                     .collect(),
-                graph,
+                calls,
                 stages,
                 needed,
+                registrars,
             }));
         }
 
@@ -1242,7 +1251,7 @@ impl Summaries {
         &mut self,
         valid: &HashMap<ProcId, &LifetimeBody>,
         dirty: &HashSet<ProcId>,
-        stage: &HashMap<ProcId, Summary>,
+        stage: &Procs,
     ) {
         for &id in valid.keys().filter(|id| !dirty.contains(id)) {
             self.procs.insert(id, stage[&id].clone());
@@ -1287,7 +1296,7 @@ impl Summaries {
                 if all.procs[id].normal_return == Some(false)
                     && !returning_blocks(valid[id], &all.procs, &all.targets).is_empty()
                 {
-                    all.procs.get_mut(id).unwrap().normal_return = Some(true);
+                    Arc::make_mut(all.procs.get_mut(id).unwrap()).normal_return = Some(true);
                     changed = true;
                 }
             }
@@ -1322,8 +1331,8 @@ impl Summaries {
                 });
                 let next = resolver.infer(&all.procs[id], &all.procs);
 
-                if next != all.procs[id] {
-                    all.procs.insert(*id, next);
+                if next != *all.procs[id] {
+                    all.procs.insert(*id, Arc::new(next));
                     changed = true;
                 }
             }

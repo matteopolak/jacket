@@ -483,10 +483,10 @@ impl Proof<'_> {
         if cx.run.lifetimes.built().is_some_and(|s| {
             matches!(kind, Origin::Temporary)
                 && state[cell] & DEAD == 0
-                && s.compile_time_only.contains(&body.procedure)
+                && s.compile_time.only.contains(&body.procedure)
                 || returning
                     && matches!(kind, Origin::Stack(_) | Origin::Statement(_))
-                    && s.frozen_returns.contains(&body.procedure)
+                    && s.compile_time.frozen.contains(&body.procedure)
         }) {
             return;
         }

@@ -4,7 +4,7 @@ use jaic::ide::lifetimes::LifetimeOperand;
 use jaic::intern::Sym;
 use jaic::sema::Compiler;
 
-use super::{Event, HashMap, HashSet, Path, ProcId, Resolver, Root, Summary};
+use super::{Event, HashMap, HashSet, Path, ProcId, Procs, Resolver, Root, Summary};
 use crate::rules::lifetime_summary::{Effect, Kind, Summaries, acyclic, guaranteed};
 
 /// The member names at the start of `steps`, and whether `steps` ends there.
@@ -23,11 +23,7 @@ fn leading_members(steps: &[super::super::Step]) -> (Vec<Sym>, bool) {
 
 impl Resolver<'_> {
     /// The parameter an event reads through, and the member chain it reads.
-    fn foreground_direct(
-        &self,
-        event: &Event,
-        all: &HashMap<ProcId, Summary>,
-    ) -> Option<(usize, Vec<Sym>)> {
+    fn foreground_direct(&self, event: &Event, all: &Procs) -> Option<(usize, Vec<Sym>)> {
         let (path, member) = match event {
             Event::ReadMemory {
                 value, ..
@@ -83,7 +79,7 @@ impl Resolver<'_> {
         &self,
         event: &Event,
         arg: &super::super::LifetimeArgument,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> Option<Vec<Vec<Sym>>> {
         let targets = self.call_targets(event);
 
@@ -103,11 +99,7 @@ impl Resolver<'_> {
     }
 
     /// What a body reads through its parameters, per block: the parameter and member chain.
-    fn foreground_facts(
-        &self,
-        all: &HashMap<ProcId, Summary>,
-        must: bool,
-    ) -> Vec<Vec<(usize, Vec<Sym>)>> {
+    fn foreground_facts(&self, all: &Procs, must: bool) -> Vec<Vec<(usize, Vec<Sym>)>> {
         self.body
             .blocks
             .iter()
@@ -141,7 +133,7 @@ impl Resolver<'_> {
             .collect()
     }
 
-    fn foreground_reads(&self, all: &HashMap<ProcId, Summary>, must: bool) -> HashSet<usize> {
+    fn foreground_reads(&self, all: &Procs, must: bool) -> HashSet<usize> {
         let effects: Vec<_> = self
             .foreground_facts(all, must)
             .into_iter()
@@ -180,10 +172,7 @@ impl Resolver<'_> {
     }
 
     /// Every member chain this body may read through each parameter.
-    fn foreground_members(
-        &self,
-        all: &HashMap<ProcId, Summary>,
-    ) -> HashMap<usize, HashSet<Vec<Sym>>> {
+    fn foreground_members(&self, all: &Procs) -> HashMap<usize, HashSet<Vec<Sym>>> {
         let mut members = HashMap::<usize, HashSet<Vec<Sym>>>::default();
 
         for (formal, chain) in self.foreground_facts(all, false).into_iter().flatten() {
@@ -225,7 +214,7 @@ pub(in crate::rules) fn solve<'a>(
                 let must = resolver.foreground_reads(&all.procs, true);
                 let may = resolver.foreground_reads(&all.procs, false);
                 let members = resolver.foreground_members(&all.procs);
-                let summary = all.procs.get_mut(id).unwrap();
+                let summary = std::sync::Arc::make_mut(all.procs.get_mut(id).unwrap());
                 let size = |s: &Summary| {
                     s.read_formals.len()
                         + s.may_read_formals.len()
