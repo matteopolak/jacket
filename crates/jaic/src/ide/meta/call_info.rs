@@ -36,10 +36,12 @@ impl Compiler {
             return Vec::new();
         };
 
-        ide.loop_hint_sites()
-            .filter(|(at, _)| at.file == file && touches(*at, &within))
-            .filter_map(|(at, hint)| {
-                let hint = hint?;
+        // The sites are checked before their hints are looked up: most are in other files.
+        ide.loop_hints
+            .keys()
+            .filter(|at| at.file == file && touches(**at, &within))
+            .filter_map(|&at| {
+                let hint = ide.loop_hint(at)??;
                 let mut label = hint
                     .parts
                     .iter()
@@ -82,12 +84,7 @@ impl Compiler {
         let calls: Vec<IdeCall> = self
             .ed
             .facts()
-            .map(|ide| {
-                ide.calls()
-                    .filter(|c| c.span.file == file && touches(c.span, &within))
-                    .cloned()
-                    .collect()
-            })
+            .map(|ide| ide.calls_within(file, within).cloned().collect())
             .unwrap_or_default();
         calls.into_iter().map(|c| self.ide_call_info(&c)).collect()
     }

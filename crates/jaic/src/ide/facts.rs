@@ -6,7 +6,7 @@ mod members;
 
 use members::MemberIndex;
 
-use super::owned::{Contributions, OwnedLog, OwnedSet, Owner};
+use super::owned::{Contributions, Located, OwnedLog, OwnedSet, Owner};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::fxhash::HashMap;
@@ -832,6 +832,24 @@ impl IdeFacts {
         visible.iter().map(|&i| &self.calls[i as usize])
     }
 
+    /// The calls of `calls()` in `file` that touch `within` (byte offsets), reading only the
+    /// stretches of `calls` there: every call at a span is in such a stretch, so the first of
+    /// each span is found as `calls()` finds it.
+    pub fn calls_within(
+        &self,
+        file: FileId,
+        within: std::ops::Range<u32>,
+    ) -> impl Iterator<Item = &crate::ide::meta::IdeCall> {
+        let mut seen = HashSet::default();
+
+        self.calls.within(file, within.clone()).filter(move |c| {
+            c.span.file == file
+                && c.span.start <= within.end
+                && within.start <= c.span.end
+                && seen.insert(c.span)
+        })
+    }
+
     /// Records a call for the running owner, unless it already has one at that span or
     /// `MAX_CALLS` other spans are held.
     pub(crate) fn record_call(&mut self, call: crate::ide::meta::IdeCall) {
@@ -942,10 +960,8 @@ impl IdeFacts {
     pub(crate) fn rebase(&mut self, r: &mut super::rebase::Rebase<'_>) {
         use super::rebase::{Rebase, Respan, rekey_fact, rekey_map, rekey_set};
 
-        fn log<T: Respan>(log: &mut OwnedLog<T>, r: &mut Rebase<'_>) {
-            for item in log.items_mut() {
-                item.respan(r);
-            }
+        fn log<T: Respan + Located>(log: &mut OwnedLog<T>, r: &mut Rebase<'_>) {
+            log.rewrite(|item| item.respan(r));
         }
 
         fn by_span<K: Respan + Copy + Eq + std::hash::Hash, V: Respan>(

@@ -4,11 +4,12 @@
 //! units together, as they would had nothing been tagged.
 use std::collections::hash_map::Entry;
 use std::hash::Hash;
-use std::ops::Deref;
+use std::ops::{Deref, Range};
 
 use crate::fxhash::{HashMap, HashSet};
 use crate::sema::scope::EntityId;
 use crate::sema::value::{PolyStructId, ProcId};
+use crate::source::{FileId, Span};
 use crate::types::StructId;
 
 /// The unit of checking a fact was recorded under.
@@ -36,14 +37,109 @@ pub enum Owner {
     Audit,
 }
 
+/// Where a fact of an `OwnedLog` is in the source, for `OwnedLog::within`: `None` for one that
+/// has no single place.
+pub trait Located {
+    fn location(&self) -> Option<Span>;
+}
+
+impl Located for Span {
+    fn location(&self) -> Option<Span> {
+        Some(*self)
+    }
+}
+
+impl<T> Located for (Span, T) {
+    fn location(&self) -> Option<Span> {
+        Some(self.0)
+    }
+}
+
+impl Located for crate::diagnostics::Diagnostic {
+    fn location(&self) -> Option<Span> {
+        Some(self.span)
+    }
+}
+
+impl Located for super::facts::IdeRef {
+    fn location(&self) -> Option<Span> {
+        Some(self.span)
+    }
+}
+
+impl Located for super::meta::IdeCall {
+    fn location(&self) -> Option<Span> {
+        Some(self.span)
+    }
+}
+
+impl Located for super::meta::IdeInterpolation {
+    fn location(&self) -> Option<Span> {
+        Some(self.string)
+    }
+}
+
+/// A reader is at an offset of a text, which may be no file of the compile.
+impl Located for super::note_readers::NoteReader {
+    fn location(&self) -> Option<Span> {
+        None
+    }
+}
+
 /// An ordered list of facts, each recorded by an owner. Derefs to the facts in the order they
 /// were recorded, so readers need not know about owners; `retract` removes an owner's.
 #[derive(Debug)]
 pub struct OwnedLog<T> {
     items: Vec<T>,
-    /// Where each stretch of `items` by one owner begins; consecutive facts of one owner are one
-    /// stretch, so the cost is a stretch per change of owner, not a word per fact.
-    runs: Vec<(Owner, usize)>,
+    /// The stretches of `items` by one owner in one file; consecutive facts of one owner in one
+    /// file are one stretch, so the cost is a stretch per change of owner or file, not a word
+    /// per fact.
+    runs: Vec<Run>,
+}
+
+/// A stretch of an `OwnedLog`'s facts, from `start` to the next stretch's.
+#[derive(Clone, Copy, Debug)]
+struct Run {
+    owner: Owner,
+    start: usize,
+    /// The file of the stretch's facts and the bytes they cover between them, `None` when they
+    /// have no place: what `within` skips the stretch by. It can be wider than the facts left.
+    place: Option<Place>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Place {
+    file: FileId,
+    start: u32,
+    end: u32,
+}
+
+impl Run {
+    /// Whether a fact of `owner` at `at` goes on in this stretch.
+    fn takes(&self, owner: Owner, at: Option<Span>) -> bool {
+        self.owner == owner
+            && match (self.place, at) {
+                (None, None) => true,
+                (Some(place), Some(at)) => place.file == at.file,
+                _ => false,
+            }
+    }
+
+    /// Covers `other`'s place too (of the same file, as `takes` checked).
+    fn widen(&mut self, other: Option<Place>) {
+        if let (Some(place), Some(other)) = (&mut self.place, other) {
+            place.start = place.start.min(other.start);
+            place.end = place.end.max(other.end);
+        }
+    }
+}
+
+fn place(at: Option<Span>) -> Option<Place> {
+    at.map(|at| Place {
+        file: at.file,
+        start: at.start,
+        end: at.end,
+    })
 }
 
 impl<T> Default for OwnedLog<T> {
@@ -72,26 +168,81 @@ impl<'a, T> IntoIterator for &'a OwnedLog<T> {
     }
 }
 
-impl<T> OwnedLog<T> {
+impl<T: Located> OwnedLog<T> {
     /// Records `item` for `owner`, after everything recorded so far.
     pub fn push(&mut self, owner: Owner, item: T) {
-        if self.runs.last().is_none_or(|&(o, _)| o != owner) {
-            self.runs.push((owner, self.items.len()));
-        }
-
+        self.extend(owner, item.location(), self.items.len());
         self.items.push(item);
     }
 
+    /// Adds the fact at index `at` of `items`, of `owner` at `place`, to the last stretch or a
+    /// new one.
+    fn extend(&mut self, owner: Owner, at: Option<Span>, index: usize) {
+        match self.runs.last_mut() {
+            Some(run) if run.takes(owner, at) => run.widen(place(at)),
+            _ => self.runs.push(Run {
+                owner,
+                start: index,
+                place: place(at),
+            }),
+        }
+    }
+
+    /// Rewrites every fact with `rewrite`; the owners stay. Its place may change.
+    pub(crate) fn rewrite(&mut self, mut rewrite: impl FnMut(&mut T)) {
+        self.items.iter_mut().for_each(&mut rewrite);
+
+        let runs = std::mem::take(&mut self.runs);
+
+        for (i, run) in runs.iter().enumerate() {
+            let end = runs.get(i + 1).map_or(self.items.len(), |next| next.start);
+
+            for at in run.start..end {
+                self.extend(run.owner, self.items[at].location(), at);
+            }
+        }
+    }
+
+    /// The facts that may touch `within` (byte offsets) in `file`, in the order they were
+    /// recorded: those of every stretch in `file` whose facts cover bytes that touch it, so the
+    /// facts of other files and other stretches are not read. The caller checks each one's own
+    /// place.
+    pub fn within(&self, file: FileId, within: Range<u32>) -> impl Iterator<Item = &T> {
+        self.runs
+            .iter()
+            .enumerate()
+            .filter(move |(_, run)| {
+                run.place.is_some_and(|place| {
+                    place.file == file && place.start <= within.end && within.start <= place.end
+                })
+            })
+            .flat_map(move |(i, run)| {
+                let end = self
+                    .runs
+                    .get(i + 1)
+                    .map_or(self.items.len(), |next| next.start);
+
+                self.items[run.start..end].iter()
+            })
+    }
+}
+
+impl<T> OwnedLog<T> {
     /// Removes the fact at `at`; the others keep their owners and order.
     pub fn remove(&mut self, at: usize) -> T {
         let item = self.items.remove(at);
-        let run = self.runs.partition_point(|&(_, start)| start <= at) - 1;
+        let run = self.runs.partition_point(|run| run.start <= at) - 1;
 
-        for (_, start) in &mut self.runs[run + 1..] {
-            *start -= 1;
+        for run in &mut self.runs[run + 1..] {
+            run.start -= 1;
         }
 
-        if self.runs.get(run + 1).map_or(self.items.len(), |&(_, s)| s) == self.runs[run].1 {
+        if self
+            .runs
+            .get(run + 1)
+            .map_or(self.items.len(), |next| next.start)
+            == self.runs[run].start
+        {
             self.runs.remove(run);
         }
 
@@ -108,7 +259,7 @@ impl<T> OwnedLog<T> {
     pub fn truncate(&mut self, len: usize) {
         self.items.truncate(len);
 
-        while self.runs.last().is_some_and(|&(_, start)| start >= len) {
+        while self.runs.last().is_some_and(|run| run.start >= len) {
             self.runs.pop();
         }
     }
@@ -117,30 +268,44 @@ impl<T> OwnedLog<T> {
     /// facts before the owner's first stretch stay where they are, so taking back what was
     /// recorded last (a body checked again, then edited again) costs only its own facts.
     pub fn retract(&mut self, owner: Owner) -> Vec<T> {
-        let Some(first) = self.runs.iter().position(|&(o, _)| o == owner) else {
+        let Some(first) = self.runs.iter().position(|run| run.owner == owner) else {
             return Vec::new();
         };
         let len = self.items.len();
         let tail = self.runs.split_off(first);
-        let (mut run, mut at) = (0, tail[0].1);
+        let (mut run, mut at) = (0, tail[0].start);
         let removed = self
             .items
-            .extract_if(tail[0].1.., |_| {
-                while tail.get(run + 1).is_some_and(|&(_, start)| start <= at) {
+            .extract_if(tail[0].start.., |_| {
+                while tail.get(run + 1).is_some_and(|next| next.start <= at) {
                     run += 1;
                 }
 
                 at += 1;
-                tail[run].0 == owner
+                tail[run].owner == owner
             })
             .collect();
         let mut gone = 0;
 
-        for (i, &(o, start)) in tail.iter().enumerate() {
-            if o == owner {
-                gone += tail.get(i + 1).map_or(len, |&(_, next)| next) - start;
-            } else if self.runs.last().is_none_or(|&(last, _)| last != o) {
-                self.runs.push((o, start - gone));
+        for (i, run) in tail.iter().enumerate() {
+            if run.owner == owner {
+                gone += tail.get(i + 1).map_or(len, |next| next.start) - run.start;
+                continue;
+            }
+
+            // The stretches on either side of the owner's join when they are one owner's in one
+            // file.
+            match self.runs.last_mut() {
+                Some(last)
+                    if last.owner == run.owner
+                        && last.place.map(|p| p.file) == run.place.map(|p| p.file) =>
+                {
+                    last.widen(run.place);
+                }
+                _ => self.runs.push(Run {
+                    start: run.start - gone,
+                    ..*run
+                }),
             }
         }
 
@@ -152,23 +317,21 @@ impl<T> OwnedLog<T> {
         self.runs
             .iter()
             .enumerate()
-            .filter(|(_, (o, _))| *o == owner)
-            .map(|(i, &(_, start))| {
-                let end = self.runs.get(i + 1).map_or(self.items.len(), |&(_, s)| s);
+            .filter(|(_, run)| run.owner == owner)
+            .map(|(i, run)| {
+                let end = self
+                    .runs
+                    .get(i + 1)
+                    .map_or(self.items.len(), |next| next.start);
 
-                end.min(at).saturating_sub(start)
+                end.min(at).saturating_sub(run.start)
             })
             .sum()
     }
 
-    /// Every fact, to rewrite in place; the owners stay.
-    pub(crate) fn items_mut(&mut self) -> std::slice::IterMut<'_, T> {
-        self.items.iter_mut()
-    }
-
     /// Whether `owner` recorded anything.
     pub fn has(&self, owner: Owner) -> bool {
-        self.runs.iter().any(|&(o, _)| o == owner)
+        self.runs.iter().any(|run| run.owner == owner)
     }
 
     /// The facts `owner` recorded, in order.
@@ -176,14 +339,14 @@ impl<T> OwnedLog<T> {
         self.runs
             .iter()
             .enumerate()
-            .filter(move |(_, (o, _))| *o == owner)
-            .flat_map(move |(i, &(_, start))| {
+            .filter(move |(_, run)| run.owner == owner)
+            .flat_map(move |(i, run)| {
                 let end = self
                     .runs
                     .get(i + 1)
-                    .map_or(self.items.len(), |&(_, next)| next);
+                    .map_or(self.items.len(), |next| next.start);
 
-                self.items[start..end].iter()
+                self.items[run.start..end].iter()
             })
     }
 }
@@ -478,6 +641,60 @@ mod tests {
 
     fn body(n: u32) -> Owner {
         Owner::Body(ProcId(n))
+    }
+
+    impl Located for char {
+        fn location(&self) -> Option<Span> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_log_finds_the_facts_of_a_stretch_of_a_file() {
+        let at = |file, start| Span {
+            file: FileId(file),
+            start,
+            end: start + 1,
+        };
+        let mut log = OwnedLog::default();
+
+        for (owner, span) in [
+            (1, at(0, 10)),
+            (1, at(0, 20)),
+            (1, at(1, 15)),
+            (2, at(0, 50)),
+            (1, at(0, 12)),
+        ] {
+            log.push(body(owner), span);
+        }
+
+        let near = |log: &OwnedLog<Span>, file, within| {
+            log.within(FileId(file), within)
+                .filter(|s| s.file == FileId(file))
+                .map(|s| s.start)
+                .collect::<Vec<_>>()
+        };
+
+        // The stretches that cannot touch the bytes asked about are skipped, and what is left
+        // reads in recording order.
+        assert_eq!(near(&log, 0, 0..25), [10, 20, 12]);
+        assert_eq!(near(&log, 0, 30..40), Vec::<u32>::new());
+        assert_eq!(near(&log, 1, 0..100), [15]);
+        assert_eq!(log.within(FileId(0), 40..60).count(), 1);
+
+        // The stretches either side of a retracted owner join, each keeping its own place.
+        log.retract(body(2));
+        assert_eq!(near(&log, 0, 0..100), [10, 20, 12]);
+        assert_eq!(near(&log, 1, 0..100), [15]);
+
+        // A rewrite that moves the facts moves the stretches with them.
+        log.rewrite(|s| {
+            s.file = FileId(1);
+            s.start += 100;
+            s.end += 100;
+        });
+        assert_eq!(near(&log, 0, 0..1000), Vec::<u32>::new());
+        assert_eq!(near(&log, 1, 100..120), [110, 120, 115, 112]);
     }
 
     #[test]

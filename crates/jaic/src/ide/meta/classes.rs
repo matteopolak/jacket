@@ -44,7 +44,7 @@ impl Compiler {
 
         for r in ide
             .refs
-            .iter()
+            .within(file, within.clone())
             .filter(|r| r.decl && r.span.file == file && touches(r.span, &within))
         {
             let IdeWhat::Entity(e) = r.what else {
