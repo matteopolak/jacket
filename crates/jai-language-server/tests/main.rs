@@ -206,6 +206,8 @@ mod refresh_after_check;
 mod refresh_coalescing;
 #[path = "reindex_scope.rs"]
 mod reindex_scope;
+#[path = "related_documents.rs"]
+mod related_documents;
 #[path = "rename.rs"]
 mod rename;
 #[path = "replay.rs"]
