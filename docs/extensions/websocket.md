@@ -72,7 +72,7 @@ Timeouts are in milliseconds: handshake and write 30000, read 0, close 5000. A n
 - A client rejects invalid or unsolicited extension responses.
 - Window bits appear in the server response only when offered.
 
-Deflate's `deflate_sync` and `inflate_sync` operate on a message with the RFC 7692 four-byte flush tail omitted.
+`Deflate.deflate` and `Deflate.inflate` with `.MESSAGE` operate on a message with the RFC 7692 four-byte flush tail omitted.
 
 - Both directions retain only the negotiated sliding history, unless no-context-takeover is selected.
 - Uncompressed messages and control frames do not update compression history.

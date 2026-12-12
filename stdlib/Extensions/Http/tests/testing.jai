@@ -65,7 +65,7 @@ through_channel :: () -> string {
 
     value, _ := Io.recv(channel);
 
-    Io.free_channel(channel);
+    Io.free(channel);
 
     return tprint("got %", value);
 }
