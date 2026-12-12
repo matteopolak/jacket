@@ -391,6 +391,13 @@ impl Session {
         Some((done, entries.len()))
     }
 
+    /// Whether the workspace diagnostics are on and the snapshot of `root` is missing or stale.
+    pub(super) fn snapshot_waits(&self, root: &Path) -> bool {
+        let state = self.workspace_diagnostics.borrow();
+
+        state.active && self.trusted() && state.roots.get(root).is_none_or(|s| s.stale)
+    }
+
     /// Whether the diagnostics snapshot of the program `root` is to be taken (again).
     pub(super) fn snapshot_due(&self, root: &Path) -> bool {
         self.diagnostic_entries()

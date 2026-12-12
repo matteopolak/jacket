@@ -510,3 +510,58 @@ fn saving_a_stdlib_file_a_program_does_not_import_compiles_nothing_again_even_wi
     index(&s);
     assert_eq!(s.compile_counts().0, compiles);
 }
+
+#[test]
+fn starting_up_on_workers_compiles_each_program_once() {
+    const COUNT: usize = 12;
+    let project = TempDir::new("jailsp-startup-workers");
+
+    for n in 0..COUNT {
+        project.write_all(&[(
+            &format!("p{n}/main.jai"),
+            &format!("main :: () {{ x: int = {n}; }}\n"),
+        )]);
+    }
+
+    let mut json = jai_language_server::JsonSession::with_environment(
+        jai_language_server::Limits::default(),
+        test_support::lsp::environment(),
+    );
+    let (wake, landed) = std::sync::mpsc::channel::<()>();
+
+    json.compile_on_workers(Arc::new(move || {
+        let _ = wake.send(());
+    }));
+    say(
+        &mut json,
+        &serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "workspaceFolders": [{"uri": uri_of(project.path()).as_str(), "name": "w"}],
+            "capabilities": {"textDocument": {"diagnostic": {}}}}}),
+    );
+    say(
+        &mut json,
+        &serde_json::json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+
+    let mut quiet = 0;
+
+    for _ in 0..4000 {
+        let _ = landed.recv_timeout(std::time::Duration::from_millis(20));
+
+        json.compiles_landed().unwrap();
+        json.background_work().unwrap();
+
+        quiet = if json.has_background_work() || json.compile_counts().0 == 0 {
+            0
+        } else {
+            quiet + 1
+        };
+
+        if quiet > 25 {
+            break;
+        }
+    }
+
+    assert!(!json.has_background_work(), "background work never ended");
+    assert_eq!(json.compile_counts().0, COUNT);
+}
