@@ -94,6 +94,8 @@ error_text :: (error: Io_Error) -> string {
     return "unknown error";
 }
 
+#scope_module
+
 // The procedure a spawned fiber starts with. It gets the `data` that was passed to the spawn.
 Spawn_Entry :: #type (data: *void);
 

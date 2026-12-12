@@ -78,6 +78,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - UI: redesigned API: `free` replaces `free_ui`, `free_draw_list`, `free_text_system` and `free_text_edit`; `close` replaces `destroy_renderer`.
 - UI: generic types get UI names (`UI_Rect`, `Node_Style`, `Layout_Axis` and others); font and atlas internals are private.
 - Io: redesigned API: `free` replaces `free_channel` and `free_line_reader`; `error_text` renders an `Io_Error`.
+- Io: the scheduler's `Fiber`, `Fiber_State`, `Spawn_Entry` and `Local_Entry` types are private.
 
 #### Bindings
 

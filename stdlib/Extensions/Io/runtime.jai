@@ -359,12 +359,16 @@ run_threads :: (count: s64, entry: Thread.Thread_Proc, data: *void) {
 // `close(stream, now = true)`.
 Local_Drop :: #type (value: *void);
 
+#scope_module
+
 // One stored value of [set_scheduler_local]; the scheduler keeps a list of them.
 Local_Entry :: struct {
     key: *void;
     value: *void;
     drop: Local_Drop;
 }
+
+#scope_export
 
 // The value a library stored for `key` on the running scheduler, or null. Keys are addresses of
 // something the library owns (a global works). This is the per-thread variable the language does
