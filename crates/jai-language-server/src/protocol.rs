@@ -10,6 +10,8 @@ mod progress;
 mod request_id;
 mod requests;
 mod steps;
+pub use self::steps::current_step;
+pub(crate) use self::steps::phase;
 mod wire;
 
 use std::collections::VecDeque;

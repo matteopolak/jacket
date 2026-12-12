@@ -50,6 +50,14 @@ struct Route<'a> {
     method: Option<&'a str>,
 }
 
+/// When the oldest input the loop has not read yet arrived, in nanoseconds after `ARRIVAL_ORIGIN`
+/// (0: none waits). The loop reports how long input waited for the step in progress
+/// (`JsonSession::note_wait`), which `jai/stats` shows.
+static ARRIVED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// The step the loop was in then.
+static ARRIVED_DURING: std::sync::Mutex<&'static str> = std::sync::Mutex::new("idle");
+static ARRIVAL_ORIGIN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
 /// What the loop waits for: input, or work another thread finished (a compile, the stdlib's
 /// module index).
 enum Event {
@@ -105,6 +113,24 @@ fn read_input(chunks: std::sync::mpsc::Sender<Event>, limits: jai_language_serve
             .is_ok_and(|b| !b.ended && b.messages.is_empty() && b.oversized.is_empty())
         {
             continue;
+        }
+
+        if urgent {
+            let origin = *ARRIVAL_ORIGIN.get_or_init(std::time::Instant::now);
+            let nanos = origin.elapsed().as_nanos() as u64 + 1;
+
+            if ARRIVED
+                .compare_exchange(
+                    0,
+                    nanos,
+                    std::sync::atomic::Ordering::Relaxed,
+                    std::sync::atomic::Ordering::Relaxed,
+                )
+                .is_ok()
+                && let Ok(mut during) = ARRIVED_DURING.lock()
+            {
+                *during = jai_language_server::current_step();
+            }
         }
 
         let disconnected = chunks.send(Event::Input(received)).is_err();
@@ -343,6 +369,19 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
         };
 
         last_input = std::time::Instant::now();
+
+        let arrived = ARRIVED.swap(0, std::sync::atomic::Ordering::Relaxed);
+
+        if let Some(origin) = ARRIVAL_ORIGIN.get().filter(|_| arrived != 0) {
+            let during = ARRIVED_DURING.lock().map_or("idle", |during| *during);
+
+            session.note_wait(
+                during,
+                origin
+                    .elapsed()
+                    .saturating_sub(std::time::Duration::from_nanos(arrived - 1)),
+            );
+        }
 
         warm_needed = true;
         // Collect queued cancellations before serving requests, preserving wire order.

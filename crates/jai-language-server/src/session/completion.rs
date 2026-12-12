@@ -175,11 +175,11 @@ impl Session {
 
         // A checked member expression already has the receiver's type. Replacing its name
         // with a placeholder would recompile the entire program and its build metaprogram.
-        if let Some(((names, files), _)) =
+        if let Some(((names, files), _)) = crate::protocol::phase("member of checked text", || {
             self.with_semantic_at(uri, text, dot + 1, |a, path, at| {
                 ask(a, path, at.checked_sub(1)?)
             })
-        {
+        }) {
             return Some((prefix, names, files));
         }
 
@@ -190,13 +190,15 @@ impl Session {
                 .find(|c: char| !ident(c))
                 .unwrap_or(text.len() - byte);
         let candidate = format!("{}{PLACEHOLDER}{}", &text[..=dot], &text[tail..]);
-        let found = if self.may_compile() {
-            self.with_semantic(uri, &candidate, |a, path| ask(a, path, dot))
-        } else {
-            self.on_older_compile(uri, &candidate, |a, path, shift| {
-                ask(a, path, shift.to_old(dot)?)
-            })
-        };
+        let found = crate::protocol::phase("member of placeholder text", || {
+            if self.may_compile() {
+                self.with_semantic(uri, &candidate, |a, path| ask(a, path, dot))
+            } else {
+                self.on_older_compile(uri, &candidate, |a, path, shift| {
+                    ask(a, path, shift.to_old(dot)?)
+                })
+            }
+        });
         let (names, files) = found.unwrap_or_default();
 
         Some((prefix, names, files))
@@ -301,12 +303,16 @@ impl Session {
         self.stale_used.set(false);
         let lexed = &doc.syntax().lexed;
         let context = ide_facts::cursor_context_in(&doc.text, byte as u32, lexed);
-        let mut list = self.completion_items(uri, byte, &context, lexed)?;
+        let mut list = crate::protocol::phase("items", || {
+            self.completion_items(uri, byte, &context, lexed)
+        })?;
         let in_hole = self.hole_cursor(uri, byte).is_some();
         let mut parameters = if in_hole {
             Vec::new()
         } else {
-            self.named_argument_completions(uri, byte)
+            crate::protocol::phase("named arguments", || {
+                self.named_argument_completions(uri, byte)
+            })
         };
 
         // In a call's arguments the callee's parameter names come first (see `rank`).

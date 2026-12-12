@@ -8,6 +8,36 @@ use serde_json::{Value, json};
 
 use super::JsonSession;
 
+/// The step the loop is in, for the wait of input that arrives meanwhile.
+static CURRENT: std::sync::Mutex<&'static str> = std::sync::Mutex::new("idle");
+
+/// The name of the step the loop is in (`"idle"` between steps).
+pub fn current_step() -> &'static str {
+    CURRENT.lock().map_or("idle", |name| *name)
+}
+
+thread_local! {
+    /// The parts a request spent its time in (`phase`), kept for the request's record.
+    static PHASES: std::cell::RefCell<Vec<(&'static str, Duration)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Runs `f` as the part `name` of the request being answered: `jai/stats` lists it beside the
+/// request's own time, as `request / name`.
+pub(crate) fn phase<T>(name: &'static str, f: impl FnOnce() -> T) -> T {
+    let started = jaic::platform::Stopwatch::start();
+    let out = f();
+
+    PHASES.with(|phases| phases.borrow_mut().push((name, started.elapsed())));
+    out
+}
+
+pub(super) fn enter_step(name: &'static str) {
+    if let Ok(mut current) = CURRENT.lock() {
+        *current = name;
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Steps {
     by_name: BTreeMap<String, Step>,
@@ -62,12 +92,31 @@ impl Steps {
 
 impl JsonSession {
     /// Runs `f` as the step `name` of the transport's loop, timed for `jai/stats`.
-    pub fn timed<T>(&mut self, name: &str, f: impl FnOnce(&mut Self) -> T) -> T {
+    pub fn timed<T>(&mut self, name: &'static str, f: impl FnOnce(&mut Self) -> T) -> T {
         let started = jaic::platform::Stopwatch::start();
+
+        enter_step(name);
+
         let out = f(self);
+
+        enter_step("idle");
 
         self.steps.record(name, started.elapsed());
         out
+    }
+
+    /// Add the parts the request `step` spent its time in to its record.
+    pub(super) fn record_phases(&mut self, step: &str) {
+        for (name, took) in PHASES.with(|phases| std::mem::take(&mut *phases.borrow_mut())) {
+            self.steps.record(&format!("{step} / {name}"), took);
+        }
+    }
+
+    /// Input waited this long, since it arrived, for the step the loop was in (`jai/stats` lists
+    /// it by that step: the time an editor's request waits before the loop starts it).
+    pub fn note_wait(&mut self, during: &str, waited: Duration) {
+        self.steps
+            .record(&format!("input waited during {during}"), waited);
     }
 
     /// Log each step of the loop that takes longer than `budget` (none: log nothing).

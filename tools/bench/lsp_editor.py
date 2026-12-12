@@ -202,12 +202,17 @@ def run(server: str, spec: str, keys: int, rounds: int, timeout: float) -> dict:
             during = count - before
             edits(editor, doc, other, rounds, times)
             settle(editor)
+            first = editor.request('jai/stats', None)[1]['steps']
             navigation(editor, doc, rounds, times)
+            last = editor.request('jai/stats', None)[1]['steps']
+            steps = {name: {'count': step['count'] - first.get(name, {}).get('count', 0),
+                            'total': step['totalMs'] - first.get(name, {}).get('totalMs', 0.0),
+                            'max': step['maxMs']} for name, step in last.items()}
         finally:
             peak = client.finish(True)
 
     return {'lines': program.lines, 'compiles': during, 'idle': idle, 'typing': typed, 'peak': peak or 0.0,
-            'times': times}
+            'times': times, 'steps': steps}
 
 
 def typing(editor: Editor, doc: Path, keys: int, times: dict) -> int:
@@ -398,6 +403,13 @@ def main() -> int:
                           f'{percentile(samples, 0.99):.1f} | {max(samples):.1f} | {"yes" if met else "no"} |')
             if action in enforced and not met:
                 failed.append(f'{spec}: {action} took {p95:.1f} ms at the 95th percentile, over {args.target_ms:g} ms')
+        report.append('')
+        ranked = sorted(result['steps'].items(), key=lambda item: -item[1]['total'])
+        busiest = ranked[:12] + [item for item in ranked[12:] if item[0].startswith(('input waited', 'textDocument/completion'))]
+        report += ['Server steps while the navigation actions ran (`jai/stats`, the max is over the whole session):', '',
+                   '| step | count | total ms | max ms |', '|---|---:|---:|---:|']
+        report += [f'| {name} | {step["count"]} | {step["total"]:.1f} | {step["max"]:.1f} |'
+                   for name, step in busiest if step['count']]
         report.append('')
         if result['compiles']:
             failed.append(f'{spec}: typing in a body compiled the program {result["compiles"]} times')

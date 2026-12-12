@@ -538,6 +538,7 @@ impl JsonSession {
 
         let started = jaic::platform::Stopwatch::start();
 
+        super::steps::enter_step("request");
         self.progress_reply(input);
 
         let (step, out) = match incoming(input) {
@@ -567,7 +568,9 @@ impl JsonSession {
             }
         };
 
+        super::steps::enter_step("idle");
         self.steps.record(&step, started.elapsed());
+        self.record_phases(&step);
         out
     }
 
