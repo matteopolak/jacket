@@ -30,6 +30,9 @@ Message :: struct {
     }
 }
 
+// The older name of [Message].
+Compiler_Message :: Message;
+
 // A source file was loaded.
 // Sources: [@irvingwash/mechjet, build.jai:220], [@ivo-balbaert/the_way_to_jai, examples/30/30.5_compiler_intercept.jai:32], [@jai-toolbox/rename, module.jai:47]
 Message_File :: struct {

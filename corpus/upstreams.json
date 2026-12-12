@@ -2924,7 +2924,7 @@
       "selection": "recent-source",
       "file_count": 103,
       "cases": [
-        {"id": "star-netrix-build", "path": "nafonso--netrix/build.jai", "mode": "check", "disabled": "jaic-gap: build.jai:28 reads `Build_Options.modules_search_path_array` (also used by star-cavy-build) and calls `compiler_get_command_line_arguments`, which our Build_Options and Compiler lack or deprecate."},
+        {"id": "star-netrix-build", "path": "nafonso--netrix/build.jai", "mode": "check", "disabled": "jaic-gap: build.jai:132 uses `Compiler_Message_Complete` and `Completion_Error_Code`, the older names of `Message_Complete` and its error code, which our Compiler lacks."},
         {"id": "star-netrix-src-main", "path": "nafonso--netrix/src/main.jai", "mode": "check", "args": ["-I", "modules"], "disabled": "unpinned-dependency: src/menus/menu.jai:1 imports module \"Render\", which our stdlib does not provide (Dynamic_Font is in Simp); compile path needs -I modules."}
       ]
     },
@@ -3393,7 +3393,7 @@
       "selection": "recent-source",
       "file_count": 42,
       "cases": [
-        {"id": "star-jai-shooter-first", "path": "kevinw--jai-shooter/first.jai", "mode": "check", "disabled": "jaic-gap: first.jai:42 calls `set_optimization_level` (used by six other public repositories), which our Compiler lacks; src/main.jai also imports module `Render`, which our stdlib does not provide."},
+        {"id": "star-jai-shooter-first", "path": "kevinw--jai-shooter/first.jai", "mode": "check", "disabled": "jaic-gap: first.jai:80 calls `os_run_command`, which our stdlib does not provide; src/main.jai also imports module `Render`, which our stdlib does not provide."},
         {"id": "star-jai-shooter-src-main", "path": "kevinw--jai-shooter/src/main.jai", "mode": "check", "disabled": "unpinned-dependency: src/main.jai:5 `#import \"Render\"` (module not in our stdlib)."}
       ]
     },
