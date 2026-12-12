@@ -325,6 +325,15 @@ impl Cache {
         !self.untrusted
     }
 
+    /// What the newest kept check of the program `root` read.
+    pub(crate) fn reads_of(&self, root: &Path) -> Option<super::Reads> {
+        self.entries
+            .iter()
+            .rev()
+            .find(|a| a.root == root && a.os.is_none())
+            .map(|a| a.reads.borrow().clone())
+    }
+
     /// Programs compiled so far, and compiles alive now.
     pub(crate) fn counts(&self) -> (usize, usize) {
         (self.compiles, self.entries.len())

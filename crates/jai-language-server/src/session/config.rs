@@ -282,6 +282,7 @@ impl Session {
     /// Sets the client's workspace folders, where projects without a `jacket.toml` are inferred.
     /// Duplicates are dropped, and every compile's inputs count as changed.
     pub fn set_workspace_folders(&mut self, folders: Vec<PathBuf>) {
+        self.checked_unbuilt.borrow_mut().clear();
         self.workspace_diagnostics.borrow_mut().invalidate_all();
         self.polymorph_index.borrow_mut().clear();
         self.call_graphs.borrow_mut().clear();
@@ -373,6 +374,11 @@ impl Session {
             |env| self.key(env, path),
         );
         let path = path.as_path();
+
+        // A program that left no facts is checked again when what it read changed.
+        self.checked_unbuilt
+            .borrow_mut()
+            .retain(|_, reads| !created_or_deleted && !reads.reads_content(path));
 
         // The reads it checks are recorded under canonical keys.
         self.workspace_diagnostics

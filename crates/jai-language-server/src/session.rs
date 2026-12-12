@@ -256,6 +256,10 @@ pub struct Session {
     /// A request skipped running the project's build files, so its inputs are not kept.
     builds_skipped: std::cell::Cell<bool>,
     workspace_index: RefCell<indexing::WorkspaceIndex>,
+    /// The programs indexing checked that left no build facts (a compile with errors), with what
+    /// the check read: they are checked again only when one of those changes.
+    checked_unbuilt:
+        RefCell<std::collections::BTreeMap<std::path::PathBuf, crate::semantic::Reads>>,
     entries: RefCell<indexing::EntryMemo>,
     index_counts: std::cell::Cell<indexing::IndexCounts>,
     /// `indexing_pending`'s last answer, which stands while a document is parsed.
@@ -337,6 +341,7 @@ impl Session {
             stale_used: std::cell::Cell::new(false),
             builds_skipped: std::cell::Cell::new(false),
             workspace_index: RefCell::default(),
+            checked_unbuilt: RefCell::default(),
             entries: RefCell::default(),
             index_counts: std::cell::Cell::default(),
             indexing_was: Cell::new(false),

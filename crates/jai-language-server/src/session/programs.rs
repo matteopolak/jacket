@@ -79,6 +79,7 @@ impl Session {
     /// Check the program `entry` again from its files, or every program when `None`; an
     /// unloaded one is checked again too.
     pub fn reload_programs(&mut self, entry: Option<&Path>) {
+        self.checked_unbuilt.borrow_mut().clear();
         let Some(entry) = entry else {
             self.unloaded.clear();
             self.semantic.borrow_mut().forget_paths();

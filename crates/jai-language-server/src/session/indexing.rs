@@ -200,9 +200,10 @@ impl Session {
         drop(state);
         let entries = self.checked_entries(env);
         let index = self.index.borrow();
+        let unbuilt = self.checked_unbuilt.borrow();
         let pending = entries.iter().any(|entry| {
             !done.contains(entry)
-                && (!index.builds.contains_key(entry)
+                && (!index.builds.contains_key(entry) && !unbuilt.contains_key(entry)
                     || index.stale_source_graphs.contains_key(entry))
         });
 
@@ -253,11 +254,12 @@ impl Session {
         // of their compiles are gone from the cache, so each visit would compile one again.
         {
             let index = self.index.borrow();
+            let unbuilt = self.checked_unbuilt.borrow();
             let mut state = self.workspace_index.borrow_mut();
             let skipped = state.entries[state.next..]
                 .iter()
                 .take_while(|entry| {
-                    index.builds.contains_key(*entry)
+                    (index.builds.contains_key(*entry) || unbuilt.contains_key(*entry))
                         && !index.stale_source_graphs.contains_key(*entry)
                 })
                 .count();
@@ -294,6 +296,19 @@ impl Session {
                         .is_some();
 
                     self.sync_builds(&cache);
+
+                    // A program with errors leaves no facts: what it read says when it needs
+                    // another check.
+                    if compiled
+                        && !jaic::interrupt::fired()
+                        && !self.index.borrow().builds.contains_key(&root)
+                        && let Some(reads) = cache.reads_of(&root)
+                    {
+                        self.checked_unbuilt
+                            .borrow_mut()
+                            .insert(root.clone(), reads);
+                    }
+
                     compiled
                 };
 

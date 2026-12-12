@@ -215,3 +215,37 @@ fn programs_with_an_open_document_are_indexed_first() {
         "its compile is already there"
     );
 }
+
+#[test]
+fn a_program_with_errors_is_not_checked_again_by_an_edit_elsewhere() {
+    let (project, _stdlib, mut s) = workspace("failing-stays");
+
+    project.write_all(&[("g/main.jai", "main :: () { missing_name(); }\n")]);
+    s.set_workspace_folders(vec![project.path().to_path_buf()]);
+    let d = uri_of(&project.path().join("d/main.jai"));
+
+    s.open(d.clone(), 1, program("d/main.jai")).unwrap();
+    index(&s);
+    assert_eq!(s.indexing_counts().1, 5, "five programs");
+    let (compiles, _) = s.compile_counts();
+
+    replace(
+        &mut s,
+        &d,
+        2,
+        "#import \"Shared\";\nT :: struct { n: int; }\nmain :: () {}\n",
+    );
+    let mut steps = 0;
+
+    for _ in 0..50 {
+        if !s.indexing_pending() {
+            break;
+        }
+
+        s.index_workspace();
+        steps += 1;
+    }
+
+    assert!(steps <= 2, "{steps} steps for one stale program of five");
+    assert!(s.compile_counts().0 <= compiles + 1, "only d's program");
+}
