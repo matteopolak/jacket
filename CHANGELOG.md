@@ -42,6 +42,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - `return,macro_constant` parses in a macro, and `Code_Return.return_flags` reports `.MACRO_CONSTANT`.
 - `#import "math"` finds `Math` when no module has that exact spelling, so projects written on a case-insensitive filesystem build.
 - `xxHash` has `native_XXH32` and `native_XXH64`.
+- `Code_Procedure_Call.overloads` lists the headers of every candidate when a call names an overload set.
 
 #### Standard library
 

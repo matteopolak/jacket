@@ -30,6 +30,8 @@ pub enum Shape {
     /// A view or resizable array.
     Array,
     FixedArray,
+    /// A pointer to a view (`*[] T`), set from a list: the view is made beside the struct.
+    ArrayPointer,
 }
 
 const NO_ENTRY: u16 = u16::MAX;
@@ -665,7 +667,10 @@ impl Builder {
 
             match field {
                 FieldRef::List(items)
-                    if matches!(entry.shape, Shape::Array | Shape::FixedArray) =>
+                    if matches!(
+                        entry.shape,
+                        Shape::Array | Shape::FixedArray | Shape::ArrayPointer
+                    ) =>
                 {
                     if items.is_empty() {
                         continue;
@@ -718,6 +723,17 @@ impl Builder {
 
                     if entry.shape == Shape::FixedArray {
                         image.put(target, elements)?;
+                    } else if entry.shape == Shape::ArrayPointer {
+                        let header = self.alloc(interp, 16)?;
+                        let bytes = self.own_bytes(interp, header, 16)?;
+                        let mut view = Image {
+                            base: header,
+                            bytes,
+                            layout: image.layout,
+                        };
+
+                        view.put_view(header, items.len() as u64, data)?;
+                        image.put_ptr(target, header)?;
                     } else {
                         image.put_view(target, items.len() as u64, data)?;
                     }

@@ -884,6 +884,9 @@ Code_Procedure_Call :: struct {
     // The arguments in the order of the procedure's parameters.
     arguments_sorted: [] *Code_Node;
     resolved_procedure_expression: *Code_Node;
+    // For a call of a name that has several overloads: the headers of every candidate. Null for
+    // any other call.
+    overloads: *[] *Code_Node;
     // For a call of a `#expand` macro: a block holding one declaration per argument, then the
     // statements of the macro's body. Null for any other call.
     macro_expansion_block: *Code_Block;

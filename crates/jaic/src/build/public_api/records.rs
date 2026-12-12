@@ -69,6 +69,25 @@ fn entries(
         let name = Name::intern(&field.name);
         let size = layout.size as usize;
         let entry = match layout.kind {
+            // `*[] T`: a pointer to a view, filled from a list.
+            Kind::Pointer(inner)
+                if let Kind::Array {
+                    element,
+                    count: None,
+                    resizable: false,
+                } = schema.get(inner)?.kind =>
+            {
+                PlanEntry {
+                    offset: base + field.offset,
+                    shape: Shape::ArrayPointer,
+                    size,
+                    name,
+                    element: shape(schema, element)?,
+                    element_size: schema.get(element)?.size,
+                    target: target(element)?,
+                    resizable: false,
+                }
+            }
             Kind::Array {
                 element,
                 resizable,
