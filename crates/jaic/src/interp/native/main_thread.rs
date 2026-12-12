@@ -79,17 +79,22 @@ pub fn serve<T: Send + 'static>(
 }
 
 /// Whether calls into the image loaded at `base` must be made on the main thread: the image is a
-/// system framework, or it links one that draws windows or takes input (a windowing library such
-/// as SDL or GLFW, which call into Cocoa). A library without such a link (the TLS library the
-/// standard library ships, a codec, a database client) is thread-safe, and it is called on the
-/// worker: a callback from it may park the calling fiber, which only works on the worker's own
-/// stacks.
+/// system framework or the Objective-C runtime (which the standard library's window code calls
+/// directly), or it links one that draws windows or takes input (a windowing library such as SDL
+/// or GLFW, which call into Cocoa). A library without such a link (the TLS library the standard
+/// library ships, a codec, a database client) is thread-safe, and it is called on the worker: a
+/// callback from it may park the calling fiber, which only works on the worker's own stacks.
 fn image_needs_main_thread(path: &str, base: *const std::ffi::c_void) -> bool {
-    if path.starts_with("/System/Library/") || path.contains(".framework/") {
+    if path.starts_with("/System/Library/") || path.contains(".framework/") || is_objc_runtime(path)
+    {
         return true;
     }
 
     links_ui_framework(base)
+}
+
+fn is_objc_runtime(path: &str) -> bool {
+    path.starts_with("/usr/lib/libobjc.") || path.starts_with("/usr/lib/objc/")
 }
 
 /// The frameworks whose calls belong on the main thread.
@@ -102,8 +107,8 @@ const UI_FRAMEWORKS: [&str; 6] = [
     "/MetalKit.framework/",
 ];
 
-/// Whether the Mach-O image at `base` lists one of the [`UI_FRAMEWORKS`] among the libraries it
-/// loads.
+/// Whether the Mach-O image at `base` lists the Objective-C runtime or one of the
+/// [`UI_FRAMEWORKS`] among the libraries it loads.
 fn links_ui_framework(base: *const std::ffi::c_void) -> bool {
     const MAGIC_64: u32 = 0xfeed_facf;
     // LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB and LC_LOAD_UPWARD_DYLIB.
@@ -323,6 +328,13 @@ mod tests {
             c"/System/Library/Frameworks/AppKit.framework/AppKit",
             c"NSApplicationMain",
         );
+
+        assert!(needs_main_thread(address));
+    }
+
+    #[test]
+    fn the_objective_c_runtime_is_called_on_the_main_thread() {
+        let address = address_in(c"/usr/lib/libobjc.A.dylib", c"objc_msgSend");
 
         assert!(needs_main_thread(address));
     }
