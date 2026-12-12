@@ -202,6 +202,7 @@ pub(super) struct Mode {
 pub(super) struct Reuse<'a> {
     pub(super) parses: &'a jaic::parser::SharedParseReuse,
     pub(super) canonical: &'a Arc<jaic::paths::CanonCache>,
+    pub(super) stdlib: &'a Arc<super::overlay::StdlibWatch>,
 }
 
 /// Compile `root` with `files` over the environment's file system.
@@ -217,6 +218,7 @@ pub(super) fn compile(
     let Reuse {
         parses,
         canonical,
+        stdlib,
     } = reuse;
     let Mode {
         untrusted,
@@ -263,7 +265,13 @@ pub(super) fn compile(
         stub
     });
     let reads = Shared::<Reads>::default();
+
+    if let Some(root) = options().stdlib_root() {
+        stdlib.watch(canonical.identity(&*env.fs, root));
+    }
+
     let fs: SharedFs = Arc::new(OverlayFs {
+        stdlib: stdlib.clone(),
         base: env.fs.clone(),
         dir: dir.clone(),
         files,

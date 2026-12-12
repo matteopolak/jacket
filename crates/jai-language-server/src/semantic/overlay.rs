@@ -62,8 +62,64 @@ pub(crate) fn meaning_stamp(path: &Path, bytes: &[u8]) -> u64 {
     super::text_hash(meaning.as_bytes())
 }
 
+/// What tells a compile's file system that the standard library is as it was: a number every
+/// change under the library replaces (`touched`), from one count for the whole process, so two
+/// states never share one.
+#[derive(Debug)]
+pub(crate) struct StdlibWatch {
+    epoch: std::sync::atomic::AtomicU64,
+    roots: std::sync::Mutex<Vec<PathBuf>>,
+}
+
+static EPOCHS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+impl Default for StdlibWatch {
+    fn default() -> Self {
+        Self {
+            epoch: std::sync::atomic::AtomicU64::new(Self::next()),
+            roots: std::sync::Mutex::default(),
+        }
+    }
+}
+
+impl StdlibWatch {
+    fn next() -> u64 {
+        EPOCHS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// A compile uses the library at `root` (a canonical key).
+    pub(super) fn watch(&self, root: PathBuf) {
+        if let Ok(mut roots) = self.roots.lock()
+            && !roots.contains(&root)
+        {
+            roots.push(root);
+        }
+    }
+
+    /// Something at `path` (a canonical key) changed, appeared or went away: the library is
+    /// in another state when that is under it.
+    pub(crate) fn touched(&self, path: &Path) {
+        let under = self
+            .roots
+            .lock()
+            .is_ok_and(|roots| roots.iter().any(|root| path.starts_with(root)));
+
+        if under {
+            self.epoch
+                .store(Self::next(), std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+
+    /// The library's folders may all be different (every compile was dropped).
+    pub(crate) fn reset(&self) {
+        self.epoch
+            .store(Self::next(), std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
 /// Open documents over the environment's file system.
 pub(super) struct OverlayFs {
+    pub(super) stdlib: Arc<StdlibWatch>,
     pub(super) base: SharedFs,
     /// Where relative paths start (the root file's folder): the server's own working directory
     /// is wherever the editor started it, and a build metaprogram names its files and module
@@ -93,6 +149,21 @@ impl OverlayFs {
 }
 
 impl FileSystem for OverlayFs {
+    fn stdlib_epoch(&self) -> Option<u64> {
+        Some(self.stdlib.epoch.load(std::sync::atomic::Ordering::Relaxed))
+    }
+
+    fn untracked(&self) -> Option<SharedFs> {
+        Some(Arc::new(OverlayFs {
+            stdlib: self.stdlib.clone(),
+            base: self.base.clone(),
+            dir: self.dir.clone(),
+            files: self.files.clone(),
+            canonical: self.canonical.clone(),
+            reads: Shared::default(),
+        }))
+    }
+
     fn read(&self, path: &Path) -> Option<Vec<u8>> {
         let key = self.canonical_of(path);
         let found = self.files.get(&key);

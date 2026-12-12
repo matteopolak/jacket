@@ -228,6 +228,8 @@ mod same_name_types;
 mod same_named_types;
 #[path = "sema_version_drift.rs"]
 mod sema_version_drift;
+#[path = "stdlib_index_epoch.rs"]
+mod stdlib_index_epoch;
 #[path = "storage_aliases.rs"]
 mod storage_aliases;
 #[path = "struct_arguments.rs"]

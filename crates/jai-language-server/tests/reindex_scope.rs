@@ -488,3 +488,25 @@ fn a_program_that_stopped_compiling_is_not_checked_again_by_an_edit_elsewhere() 
     assert!(steps <= 2, "{steps} steps for one edited program of four");
     assert!(s.compile_counts().0 <= compiles + 1, "only d's program");
 }
+
+#[test]
+fn saving_a_stdlib_file_a_program_does_not_import_compiles_nothing_again_even_with_errors() {
+    let (project, stdlib, mut s) = workspace("stdlib-unrelated");
+
+    stdlib.write_all(&[("Other/module.jai", "other :: () -> int { return 1; }\n")]);
+    project.write_all(&[(
+        "e/main.jai",
+        "#import \"Shared\";\nmain :: () { shared_typo(); }\n",
+    )]);
+    s.set_workspace_folders(vec![project.path().to_path_buf()]);
+    index(&s);
+    let (compiles, _) = s.compile_counts();
+
+    saved(
+        &mut s,
+        &stdlib.path().join("Other/module.jai"),
+        "other :: () -> int { return 2; }\n",
+    );
+    index(&s);
+    assert_eq!(s.compile_counts().0, compiles);
+}

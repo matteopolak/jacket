@@ -70,6 +70,8 @@ pub(crate) struct Cache {
     /// Canonical forms of the paths asked about, by requests and by every compile (their file
     /// systems share it), so the file system is not asked again; `forget_paths` empties it.
     canonical: Arc<jaic::paths::CanonCache>,
+    /// Tells the compiles' file systems when the standard library changed (`StdlibWatch`).
+    pub(crate) stdlib: Arc<super::overlay::StdlibWatch>,
     /// Programs compiled so far.
     compiles: usize,
     /// What the compiles so far cost, interrupted ones included (`stats`).
@@ -154,6 +156,7 @@ impl Default for Cache {
             entries: Vec::new(),
             retired: Vec::new(),
             canonical: Arc::default(),
+            stdlib: Arc::default(),
             compiles: 0,
             work: CompileWork::default(),
             log: Vec::new(),
@@ -208,8 +211,12 @@ impl Cache {
             workers.stop_all();
         }
 
+        // Workers hold this watch: keep it, in a new state, rather than leave them a stale one.
+        self.stdlib.reset();
+
         Self {
             log: std::mem::take(&mut self.log),
+            stdlib: self.stdlib.clone(),
             untrusted: self.untrusted,
             defer_library_bodies: self.defer_library_bodies,
             limits: self.limits,
@@ -1023,6 +1030,7 @@ impl Cache {
             os,
             parses: self.parses.clone(),
             canonical: Arc::clone(&self.canonical),
+            stdlib: Arc::clone(&self.stdlib),
             mode: Mode {
                 untrusted: self.untrusted,
                 defer_library_bodies: self.defer_library_bodies,
