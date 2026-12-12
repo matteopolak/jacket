@@ -173,3 +173,45 @@ fn indexing_after_an_edit_skips_the_programs_it_did_not_touch() {
 
     assert!(steps <= 2, "{steps} steps for one stale program of four");
 }
+
+#[test]
+fn a_changed_stdlib_module_compiles_only_the_programs_that_import_it() {
+    let (project, stdlib, mut s) = workspace("stdlib-importers");
+    let module = stdlib.path().join("Shared/module.jai");
+
+    for name in ["e", "f"] {
+        project.write_all(&[(&format!("{name}/main.jai"), "main :: () { x := 1; }\n")]);
+    }
+
+    s.set_workspace_folders(vec![project.path().to_path_buf()]);
+    index(&s);
+    assert_eq!(s.indexing_counts().1, 6, "six programs");
+    let (compiles, _) = s.compile_counts();
+
+    saved(&mut s, &module, "shared :: () -> int { return 5; }\n");
+    index(&s);
+    assert_eq!(
+        s.compile_counts().0,
+        compiles + 4,
+        "the four programs that import Shared"
+    );
+}
+
+#[test]
+fn programs_with_an_open_document_are_indexed_first() {
+    let (project, _stdlib, mut s) = workspace("open-first");
+    let last = project.path().join("d/main.jai");
+
+    s.open(uri_of(&last), 1, program("d/main.jai")).unwrap();
+    s.index_workspace();
+    s.index_workspace();
+    // Whatever the first step compiled, the open program is one of the first two.
+    let (compiles, _) = s.compile_counts();
+
+    assert!(s.diagnostics(&uri_of(&last)).is_ok());
+    assert_eq!(
+        s.compile_counts().0,
+        compiles,
+        "its compile is already there"
+    );
+}

@@ -210,7 +210,7 @@ impl Session {
             *self.workspace_index.borrow_mut() = WorkspaceIndex {
                 generation: Some(generation),
                 next: entries.len(),
-                entries: entries.iter().cloned().collect(),
+                entries: self.ranked(&entries),
             };
         }
 
@@ -244,7 +244,7 @@ impl Session {
         if self.workspace_index.borrow().generation != Some(generation) {
             *self.workspace_index.borrow_mut() = WorkspaceIndex {
                 generation: Some(generation),
-                entries: entries.iter().cloned().collect(),
+                entries: self.ranked(&entries),
                 next: 0,
             };
         }
@@ -313,6 +313,32 @@ impl Session {
 
         let state = self.workspace_index.borrow();
         Some((state.next, state.entries.len()))
+    }
+
+    /// The programs in the order they are indexed: those an open document belongs to first (by
+    /// the sources their last check read, or the entry itself), then the cheaper ones, by how
+    /// many sources their last check read, so a huge program does not hold up the count; programs
+    /// not checked yet keep their place among the cheap ones.
+    fn ranked(&self, entries: &BTreeSet<PathBuf>) -> Vec<PathBuf> {
+        let Some(env) = self.environment.as_ref() else {
+            return entries.iter().cloned().collect();
+        };
+        let open: BTreeSet<PathBuf> = self
+            .documents
+            .keys()
+            .map(|uri| self.key(env, std::path::Path::new(uri.path())))
+            .collect();
+        let index = self.index.borrow();
+        let mut ranked: Vec<PathBuf> = entries.iter().cloned().collect();
+
+        ranked.sort_by_key(|entry| {
+            let facts = index.builds.get(entry);
+            let holds_open = open.contains(entry)
+                || facts.is_some_and(|f| f.sources.keys().any(|path| open.contains(path)));
+
+            (!holds_open, facts.map_or(0, |f| f.sources.len()))
+        });
+        ranked
     }
 
     /// Runs `f` with what it asks of the workers at `priority`: below the compiles an open
