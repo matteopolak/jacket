@@ -166,6 +166,8 @@ mod operator_home_module;
 mod operator_literal_operands;
 #[path = "operator_visibility.rs"]
 mod operator_visibility;
+#[path = "overload_defaults.rs"]
+mod overload_defaults;
 #[path = "overload_literal_fit.rs"]
 mod overload_literal_fit;
 #[path = "parser_hints.rs"]

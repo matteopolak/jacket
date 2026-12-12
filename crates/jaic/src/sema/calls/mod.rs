@@ -414,9 +414,10 @@ impl Compiler {
     /// What still separates equally cheap candidates: a fixed-arity header beats a variadic
     /// header even when its pack is empty (so a `$text` overload can specialise the no-argument
     /// call), a non-polymorphic one beats a polymorphic one, a more specific header beats a
-    /// looser one, and one that does not hand an argument to a constant parameter with a default
-    /// (`$flag := true`) beats one that does.
-    fn candidate_rank(&self, c: &Candidate) -> (bool, bool, std::cmp::Reverse<u32>, u32) {
+    /// looser one, one that fills fewer parameters from their defaults beats one that fills more
+    /// (`f(a, b)` over `f(a, b, c := 0)` for the call `f(1, 2)`), and one that does not hand an
+    /// argument to a constant parameter with a default (`$flag := true`) beats one that does.
+    fn candidate_rank(&self, c: &Candidate) -> (bool, bool, std::cmp::Reverse<u32>, usize, u32) {
         let params = &self.proc(c.proc).lit.header.params;
         let constants_given = c
             .slots
@@ -425,11 +426,17 @@ impl Compiler {
             .filter(|(slot, p)| p.baked && p.default.is_some() && !matches!(slot, Slot::Default))
             .count();
         let variadic = params.iter().any(|param| param.variadic);
+        let defaulted = c
+            .slots
+            .iter()
+            .filter(|s| matches!(s, Slot::Default))
+            .count();
 
         (
             variadic,
             self.proc(c.proc).bindings.is_some(),
             std::cmp::Reverse(c.specificity),
+            defaulted,
             u32::try_from(constants_given).unwrap_or(u32::MAX),
         )
     }
