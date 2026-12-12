@@ -200,9 +200,10 @@ pub(super) fn call(cx: &Call, interp: &mut Interp) -> Result<Rets, Trap> {
             let dc = cx.binding.parameters[0];
             let input = cx.arg(0);
 
-            if cx.number(interp, dc, input, "interactive_bytecode_debugger")? != 0 {
-                return Err(Trap::new("interactive bytecode debugging is unavailable"));
-            }
+            warn_without_debugger(
+                cx,
+                cx.number(interp, dc, input, "interactive_bytecode_debugger")?,
+            )?;
 
             for &name in COPIED {
                 cx.set_number(
@@ -460,10 +461,22 @@ fn level_change(
     })
 }
 
-fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(), Trap> {
-    if cx.number(interp, ty, at, "interactive_bytecode_debugger")? != 0 {
-        return Err(Trap::new("interactive bytecode debugging is unavailable"));
+/// Warns when a build asks for the interactive bytecode debugger; jaic has none and builds normally.
+fn warn_without_debugger(cx: &Call, requested: u64) -> Result<(), Trap> {
+    if requested == 0 {
+        return Ok(());
     }
+
+    let note = "jaic has no bytecode debugger; building without it";
+
+    engine::report(&cx.shared, note, (String::new(), 0, 0), 2)
+}
+
+fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(), Trap> {
+    warn_without_debugger(
+        cx,
+        cx.number(interp, ty, at, "interactive_bytecode_debugger")?,
+    )?;
 
     let command = cx.field(ty, at, "llvm_options.command_line")?.0;
 

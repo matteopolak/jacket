@@ -1447,7 +1447,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "ast-utils-build", "path": "GufNZ--JaiModules-AST_Utils/examples/build.jai", "mode": "run", "args": ["-I", "../../_modules"], "disabled": "jaic-gap: build.jai:22 sets a Build_Options member for interactive bytecode debugging, which the compile-time API reports as unavailable."},
+        {"id": "ast-utils-build", "path": "GufNZ--JaiModules-AST_Utils/examples/build.jai", "mode": "run", "args": ["-I", "../../_modules"], "disabled": "jaic-gap: module.jai:405 reads `belongs_to_struct` on Code_Block, which our Compiler module does not declare."},
         {"id": "ast-utils-tests", "path": "GufNZ--JaiModules-AST_Utils/examples/astTests.jai", "mode": "run"}
       ],
       "smoke": [
