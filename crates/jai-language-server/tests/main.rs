@@ -164,6 +164,8 @@ mod note_readers_deferred;
 mod outline;
 #[path = "package_versions.rs"]
 mod package_versions;
+#[path = "parked_pull_after_parse.rs"]
+mod parked_pull_after_parse;
 #[path = "parse_on_thread.rs"]
 mod parse_on_thread;
 #[path = "partial_edits.rs"]

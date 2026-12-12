@@ -163,8 +163,11 @@ impl JsonSession {
         let parsed = self.land_parses(false);
         let collected = self.session.collect_compiles();
         let scanned = self.waiting_for_scan && !self.session.scanning();
+        // A message that read the documents meanwhile took the parse in itself, which left
+        // the requests parked for it with nothing else to wake them.
+        let unblocked = !self.parked.is_empty() && !self.session.parsing();
 
-        if !parsed && !collected && !scanned {
+        if !parsed && !collected && !scanned && !unblocked {
             return Ok(Vec::new());
         }
 
