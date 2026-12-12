@@ -41,8 +41,8 @@ def fake_gh_json(*args):
                 {"fullName": LISTED, "stargazersCount": 0, "pushedAt": "2026-11-20T10:00:00Z", "isFork": False},
             ]
         return [{"fullName": "new/huge", "stargazersCount": 9, "pushedAt": "2026-11-22T10:00:00Z", "isFork": False}]
-    if args[:2] == ("search", "code"):
-        return [{"repository": {"nameWithOwner": n}} for n in ("new/incidental", "new/fork", LISTED)]
+    if args[0] == "api" and args[1].startswith("search/code?"):
+        return {"items": [{"repository": {"full_name": n}} for n in ("new/incidental", "new/fork", LISTED)]}
     path = args[1]
     if "/git/trees/" in path:
         name = path.split("/git/trees/")[0].removeprefix("repos/")
@@ -59,7 +59,8 @@ def fake_gh(*args):
 
 class Discover(unittest.TestCase):
     def run_discover(self):
-        with mock.patch.object(discover, "gh_json", fake_gh_json), mock.patch.object(discover, "gh", fake_gh):
+        with mock.patch.object(discover, "gh_json", fake_gh_json), mock.patch.object(discover, "gh", fake_gh), \
+                mock.patch.object(discover.time, "sleep", lambda _s: None):
             return discover.discover(SINCE)
 
     def test_substance_rule(self):
@@ -80,8 +81,16 @@ class Discover(unittest.TestCase):
         self.assertIn("matteopolak/jacket", known)
 
     def test_links_are_read_from_the_list(self):
-        with mock.patch.object(discover, "gh", fake_gh):
+        with mock.patch.object(discover, "gh", fake_gh), \
+                mock.patch.object(discover.time, "sleep", lambda _s: None):
             self.assertEqual(discover.awesome_links(), {"new/linked", "new/old", "new/gone"})
+
+    def test_code_search_pages_are_paced(self):
+        pauses = []
+        with mock.patch.object(discover, "gh_json", fake_gh_json):
+            names = discover.search_code(pause=pauses.append)
+        self.assertEqual(names, {"new/incidental", "new/fork", LISTED})
+        self.assertEqual(pauses, [discover.CODE_SEARCH_INTERVAL] * len(discover.CODE_SIZE_BUCKETS))
 
     def test_render(self):
         self.assertEqual(discover.render([]), "No new Jai repositories.\n")

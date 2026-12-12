@@ -20,6 +20,8 @@ import json
 import re
 import subprocess
 import sys
+import time
+from urllib.parse import quote
 from datetime import datetime, timedelta, timezone
 
 import fetch_upstreams as fetch
@@ -27,6 +29,8 @@ import fetch_upstreams as fetch
 DEFAULT_DAYS = 30
 SEARCH_LIMIT = 1000
 # `gh search code` returns at most 1000 hits per query, so `.jai` files are searched in size buckets.
+# Code search allows 10 requests a minute, so its pages are fetched one at a time, this far apart.
+CODE_SEARCH_INTERVAL = 6.5
 CODE_SIZE_BUCKETS = ("<300", "300..800", "800..2000", "2000..5000", "5000..12000", "12000..40000", ">40000")
 AWESOME_LIST = "Jai-Community/awesome-jai"
 MIN_JAI_FILES = 20
@@ -85,14 +89,19 @@ def search_labelled(cutoff: str) -> dict[str, dict]:
     return found
 
 
-def search_code() -> set[str]:
-    """Repositories with `.jai` files under any label."""
+def search_code(pause=None) -> set[str]:
+    """Repositories with `.jai` files under any label. Pages are fetched one at a time, `CODE_SEARCH_INTERVAL`
+    seconds apart, to stay under the code search rate limit."""
     names: set[str] = set()
     for bucket in CODE_SIZE_BUCKETS:
-        rows = gh_json(
-            "search", "code", f"extension:jai size:{bucket}", "--limit", str(SEARCH_LIMIT), "--json", "repository"
-        )
-        names.update(row["repository"]["nameWithOwner"] for row in rows or [])
+        query = quote(f"extension:jai size:{bucket}")
+        for page in range(1, SEARCH_LIMIT // 100 + 1):
+            rows = gh_json("api", f"search/code?q={query}&per_page=100&page={page}")
+            (pause or time.sleep)(CODE_SEARCH_INTERVAL)
+            items = (rows or {}).get("items", [])
+            names.update(item["repository"]["full_name"] for item in items)
+            if len(items) < 100:
+                break
     return names
 
 
