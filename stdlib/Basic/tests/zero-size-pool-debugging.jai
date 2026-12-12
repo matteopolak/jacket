@@ -33,7 +33,14 @@ exercise :: () {
     }
 
     // The two nonempty ranges and the page the pool committed for them.
-    assert(count == 3 && bytes == 11 + cast(s64) Virtual_Memory.page_size());
+    expected := 11 + cast(s64) Virtual_Memory.page_size();
+
+    if count != 3 || bytes != expected {
+        print("leak report has % ranges holding % bytes, want 3 holding %\n", count, bytes, expected);
+        for summary: report.sorted_summaries print("  % x % bytes\n", summary.count, summary.bytes);
+        assert(false);
+    }
+
     D.deinit(*report);
 }
 
