@@ -52,6 +52,7 @@ The language server checks on worker threads and stays responsive. Linux release
 
 #### Standard library
 
+- Extensions APIs use `free` for memory, `close` for live resources, and errors that own nothing ([guidelines](docs/stdlib/api-guidelines.md)).
 - Postgres: redesigned API: `free` replaces the `free_*` names, `close` shuts down pools, listeners and pipelines, `parse_config` replaces `parse_url`.
 - `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
 - `Extensions/Json`: redesigned API; `free_json` is `free`, `json_get` is `get`, `Json_Maybe` is `Json_Field`.
@@ -102,6 +103,9 @@ The language server checks on worker threads and stays responsive. Linux release
 - VS Code opens standard library files read-only; `jacket.stdlib.readOnly` changes it. A stdlib inside an open folder stays editable.
 - VS Code settings and commands are now `jacket.*`; the old `jai.*` settings still work but are deprecated.
 - VS Code dims the Jai code blocks inside comments (`jacket.comments.dimCode`).
+- `jailsp` sends other open files' errors with a diagnostics pull, so Neovim and Helix see them change.
+- `jailsp` checks each program once on open; a stdlib save re-checks only programs that read it.
+- `jailsp` lints finish under frequent diagnostics pulls, and a revert to unchanged text re-checks nothing.
 
 ## [0.45.0] - 2026-12-07
 
