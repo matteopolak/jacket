@@ -582,8 +582,13 @@ fn run_once(
 
     for dir in discover::roots(&args.path, &configured, &project_dir, cwd) {
         match discover::Root::read(dir, &stdlib, &jaic, &import_dirs, &mut doc_files, !bench) {
-            Ok(root) if !root.is_empty() => roots.push(root),
-            Ok(_) => {}
+            Ok(mut root) => {
+                root.drop_excluded(&target, &settings.needs);
+
+                if !root.is_empty() {
+                    roots.push(root);
+                }
+            }
             Err(error) => return fail(error),
         }
     }

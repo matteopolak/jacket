@@ -198,6 +198,22 @@ impl Root {
         })
     }
 
+    /// Forgets the unit and benchmark files whose header notes (`only`, `skip_on`, `needs`)
+    /// exclude `target`, so nothing builds a file that cannot compile there. Golden and
+    /// compile-fail tests are not built until they run, and are skipped by their own notes.
+    pub(super) fn drop_excluded(&mut self, target: &super::options::Target, have: &[String]) {
+        let runs = |file: &PathBuf| {
+            let source = std::fs::read_to_string(file).unwrap_or_default();
+            let notes = super::options::header_notes(&source);
+            let (options, _) = super::options::TestOptions::default().with_notes(&notes);
+
+            options.skip_reason(target, have).is_none()
+        };
+
+        self.unit.retain(&runs);
+        self.bench.retain(&runs);
+    }
+
     pub(super) fn is_empty(&self) -> bool {
         self.unit.is_empty()
             && self.golden.is_empty()

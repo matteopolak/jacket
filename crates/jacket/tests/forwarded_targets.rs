@@ -14,6 +14,9 @@ with open(os.environ['TARGET_LOG'], 'a') as out:
 if '-check' in args and '-interp' in args:
     sys.stderr.write('conflicting compiler modes\n')
     raise SystemExit(1)
+if os.environ.get('TARGET_SOURCES') and args and args[0].endswith('tests.jai'):
+    with open(os.environ['TARGET_SOURCES'], 'a') as out:
+        out.write(pathlib.Path(args[0]).read_text())
 if '-doc_comments' in args:
     print(os.environ.get('TARGET_DOC_RECORD', ''))
     raise SystemExit(0)
@@ -520,4 +523,35 @@ fn another_abi_on_this_os_and_cpu_runs_here() {
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+}
+
+#[test]
+fn a_test_file_the_target_excludes_is_not_compiled() {
+    let (root, jacket) = fixture();
+    let plain = root.join("tests/plain.jai");
+    let gated = root.join("tests/gated.jai");
+
+    std::fs::write(&plain, "placeholder :: () {} @test\n").unwrap();
+    std::fs::write(&gated, "// test: only(.WASM)\ninvalid source\n").unwrap();
+    let log = root.join("args.jsonl");
+    let output = Command::new(&jacket)
+        .current_dir(&root)
+        .args(["test", "--format", "json"])
+        .env("JAIC_STDLIB", root.join("stdlib"))
+        .env("TARGET_LOG", &log)
+        .env("TARGET_SOURCES", root.join("sources.txt"))
+        .env("TARGET_TEST", &plain)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let logged = std::fs::read_to_string(root.join("sources.txt")).unwrap();
+
+    assert!(logged.contains("plain.jai"), "{logged}");
+    assert!(!logged.contains("gated.jai"), "{logged}");
 }
