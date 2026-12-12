@@ -1,7 +1,8 @@
 name: discover upstreams
 # Weekly, and by hand: lists public Jai repositories the upstream corpus does not know yet
-# (tools/corpus/discover_upstreams.py, docs/tools/upstream-corpus.md) in the job summary.
-# It opens no issues and pushes nothing.
+# (tools/corpus/discover_upstreams.py, docs/tools/upstream-corpus.md) in the job summary and saves the
+# result as the `discovered` artifact, which the scheduled report turns into the wiki's "New repositories"
+# table. It opens no issues and pushes nothing.
 on:
   schedule:
     - cron: '23 6 * * 1'
@@ -26,15 +27,27 @@ jobs:
         with:
           sparse-checkout: |
             tools
-      - name: List the new repositories in the job summary
+      - name: Find the new repositories
         env:
           GH_TOKEN: ${{ github.token }}
           DAYS: ${{ inputs.days || '30' }}
+        run: |
+          python3 tools/corpus/discover_upstreams.py --days "$DAYS" --json > "$RUNNER_TEMP/found.json"
+          mkdir discovered
+          jq --arg days "$DAYS" '{generated: (now | todate), days: ($days | tonumber), repositories: .}' \
+            "$RUNNER_TEMP/found.json" > discovered/discovered.json
+      - name: List them in the job summary
         run: |
           {
             echo '## New Jai repositories'
             echo
             echo '```'
-            python3 tools/corpus/discover_upstreams.py --days "$DAYS"
+            PYTHONPATH=tools/corpus:tools python3 -c \
+              'import json, discover_upstreams as d; print(d.render(json.load(open("discovered/discovered.json"))["repositories"]), end="")'
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: discovered
+          path: discovered/discovered.json
+          retention-days: 30

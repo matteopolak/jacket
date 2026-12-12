@@ -1,7 +1,8 @@
 name: scheduled report
 # Rewrites the wiki's Scheduled checks page (tools/ci/scheduled_report.py, docs/tools/scheduled-checks.md):
 # the latest scheduled run of every timer workflow, the tool pins behind upstream and the corpus
-# repositories with new commits (tools/corpus/corpus_updates.py). It runs when one of
+# repositories with new commits (tools/corpus/corpus_updates.py) and the new Jai repositories from the latest
+# successful `discover upstreams` run (its `discovered` artifact, so the report makes no search calls). It runs when one of
 # those workflows finishes, daily as a fallback, and by hand.
 on:
   workflow_run:
@@ -57,10 +58,20 @@ jobs:
             echo "::error::The wiki has no pages yet: create the first page in the repository's Wiki tab, then rerun."
             exit 1
           fi
+      - name: Fetch the latest discovery result
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # No successful run yet, or an expired artifact: the page says so instead of failing.
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow discover-upstreams.yml --status success \
+            --limit 1 --json databaseId --jq '.[0].databaseId // empty' || true)
+          if [ -n "$id" ]; then
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" --name discovered --dir "$RUNNER_TEMP/discovered" || true
+          fi
       - name: Write the page
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/ci/scheduled_report.py --out "$RUNNER_TEMP/wiki"
+        run: python3 tools/ci/scheduled_report.py --out "$RUNNER_TEMP/wiki" --discovered "$RUNNER_TEMP/discovered/discovered.json"
       - name: Push it
         env:
           GH_TOKEN: ${{ github.token }}

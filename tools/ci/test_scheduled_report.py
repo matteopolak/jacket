@@ -71,6 +71,35 @@ class PageTests(unittest.TestCase):
         self.assertIn("Deleted or private: o/gone.", text)
         self.assertNotIn("## Corpus updates", report.page([], [], [], NOW, "abc"))
 
+    def test_new_repositories_are_listed_with_the_run_date_and_capped(self):
+        rows = [{"repository": f"o/r{i}", "stars": i, "pushed": "2026-12-01", "jai_files": 30, "files": 40}
+                for i in range(report.SHOWN_NEW + 3)]
+        found = report.Discovery(datetime(2026, 12, 1, tzinfo=timezone.utc), rows)
+        text = report.page([], [], [], NOW, "abc", discovery=found)
+        self.assertIn("## New repositories", text)
+        self.assertIn("run of 2026-12-01: 28 public Jai repositories", text)
+        self.assertIn("| [o/r0](https://github.com/o/r0) | 0 | 2026-12-01 | 30 |", text)
+        self.assertNotIn("o/r25)", text)
+        self.assertIn("3 more:", text)
+        self.assertIn("#adding-projects", text)
+        self.assertNotIn("out of date", text)
+        self.assertNotIn("## New repositories", report.page([], [], [], NOW, "abc"))
+
+    def test_old_or_missing_discovery_is_said_on_the_page(self):
+        old = report.Discovery(datetime(2026, 11, 1, tzinfo=timezone.utc), [])
+        self.assertIn("(36 days ago, out of date)", report.page([], [], [], NOW, "abc", discovery=old))
+        none = report.page([], [], [], NOW, "abc", discovery=report.load_discovery(None))
+        self.assertIn("No discovery result yet", none)
+
+    def test_a_saved_discovery_result_is_read_and_a_broken_one_is_no_result(self):
+        with tempfile.TemporaryDirectory() as d:
+            good, bad = Path(d, "g.json"), Path(d, "b.json")
+            good.write_text('{"generated": "2026-12-08T06:23:00Z", "repositories": [{"repository": "o/r"}]}')
+            bad.write_text("not json")
+            self.assertEqual(report.load_discovery(good).repositories, [{"repository": "o/r"}])
+            self.assertIsNone(report.load_discovery(bad).generated)
+            self.assertIsNone(report.load_discovery(Path(d, "none.json")).generated)
+
     def test_a_workflow_that_never_ran_says_so(self):
         self.assertIn("| fuzzing | not run yet |", report.page([], [FUZZ], [], NOW, "abc"))
 

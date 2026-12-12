@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Write the wiki's Scheduled checks page: the latest scheduled run of every workflow that runs on a timer,
 the tool pins that are behind upstream (check_pin_updates.py) and the pinned upstream
-repositories whose files changed (tools/corpus/corpus_updates.py).
+repositories whose files changed (tools/corpus/corpus_updates.py) and the public Jai repositories the
+corpus does not pin yet (the saved result of tools/corpus/discover_upstreams.py).
 
 Usage (from the repository root, with `tools/` on `PYTHONPATH`):
 
     python3 tools/ci/scheduled_report.py                 # print the page
     python3 tools/ci/scheduled_report.py --out WIKI_DIR  # write WIKI_DIR/Scheduled-checks.md
+    python3 tools/ci/scheduled_report.py --discovered discovered.json  # add the "New repositories" table
 
 The workflows are the ones under .github/workflows with a `schedule:` trigger, so a new timer shows up
 without a change here. Needs `GITHUB_REPOSITORY` (owner/name) and a token in `GITHUB_TOKEN` or `GH_TOKEN`.
@@ -14,11 +16,12 @@ Exit status: 0 written, 3 GitHub or an upstream answer could not be read.
 """
 
 import argparse
+import json
 import os
 import re
 import sys
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import check_pin_updates as pins
@@ -33,6 +36,10 @@ WORKFLOWS = ROOT / ".github" / "workflows"
 SELF = "scheduled-report.yml"
 # Failed jobs listed per workflow before the rest are counted.
 SHOWN_JOBS = 5
+# New repositories listed before the rest are counted, and the age after which a discovery result is called old.
+SHOWN_NEW = 25
+DISCOVERY_STALE = timedelta(days=14)
+ADDING_PROJECTS = "https://github.com/matteopolak/jacket/blob/main/docs/tools/upstream-corpus.md#adding-projects"
 
 
 @dataclass(frozen=True)
@@ -115,8 +122,46 @@ def corpus_section(rows: list[corpus_updates.Row]) -> list[str]:
     return lines
 
 
+@dataclass(frozen=True)
+class Discovery:
+    """The saved result of discover_upstreams.py: when it ran and the candidates it listed (None: no result)."""
+    generated: datetime | None
+    repositories: list[dict]
+
+
+def load_discovery(path: Path | None) -> Discovery:
+    """Read `{"generated": ISO time, "repositories": [...]}` from `path`; a missing or unreadable file is no result."""
+    try:
+        data = json.loads(path.read_text()) if path else None
+        return Discovery(datetime.fromisoformat(data["generated"].replace("Z", "+00:00")), list(data["repositories"]))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return Discovery(None, [])
+
+
+def discovery_section(found: Discovery, now: datetime) -> list[str]:
+    """The "New repositories" lines: public Jai repositories the corpus does not pin, newest push first."""
+    lines = ["", "## New repositories", ""]
+    if found.generated is None:
+        return lines + ["No discovery result yet: the weekly `discover upstreams` run has not finished."]
+    age = now - found.generated
+    note = f"Found by the `discover upstreams` run of {found.generated:%Y-%m-%d}"
+    if age > DISCOVERY_STALE:
+        note += f" ({age.days} days ago, out of date)"
+    rows = found.repositories
+    lines.append(f"{note}: {len(rows)} public Jai repositories the corpus does not pin "
+                 f"([how to add them]({ADDING_PROJECTS})).")
+    if rows:
+        lines += ["", "| Repository | Stars | Last push | .jai files |", "| --- | --- | --- | --- |"]
+        for r in rows[:SHOWN_NEW]:
+            lines.append(f"| [{r['repository']}](https://github.com/{r['repository']}) | {r['stars']} | "
+                         f"{r['pushed']} | {r['jai_files']} |")
+        if len(rows) > SHOWN_NEW:
+            lines += ["", f"{len(rows) - SHOWN_NEW} more: run `discover_upstreams.py` for the full list."]
+    return lines
+
+
 def page(runs: list[Run], never: list[Workflow], behind: list[pins.Row], now: datetime, sha: str,
-         corpus: list[corpus_updates.Row] | None = None) -> str:
+         corpus: list[corpus_updates.Row] | None = None, discovery: Discovery | None = None) -> str:
     """The page text. Failures come first; the rest are by name."""
     order = {"failed": 0, "timed out": 0, "cancelled": 1, "running": 2}
     runs = sorted(runs, key=lambda r: (order.get(r.result, 3), r.workflow.name.lower()))
@@ -136,12 +181,16 @@ def page(runs: list[Run], never: list[Workflow], behind: list[pins.Row], now: da
         lines.append("Every pin is current.")
     if corpus is not None:
         lines += corpus_section(corpus)
+    if discovery is not None:
+        lines += discovery_section(discovery, now)
     return "\n".join(lines) + "\n"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out", type=Path, help=f"write {PAGE} into this folder (a wiki checkout)")
+    parser.add_argument("--discovered", type=Path,
+                        help="the saved discover_upstreams.py result (JSON with `generated` and `repositories`)")
     args = parser.parse_args()
     repo = os.environ.get("GITHUB_REPOSITORY")
     if not repo:
@@ -160,7 +209,8 @@ def main() -> int:
     except LookupFailed as error:
         print(error, file=sys.stderr)
         return 3
-    text = page(runs, never, behind, now, os.environ.get("GITHUB_SHA", "local"), corpus)
+    text = page(runs, never, behind, now, os.environ.get("GITHUB_SHA", "local"), corpus,
+                load_discovery(args.discovered) if args.discovered else None)
     if args.out:
         (args.out / PAGE).write_text(text)
     else:
