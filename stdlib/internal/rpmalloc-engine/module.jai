@@ -56,5 +56,6 @@
 #load "context.jai";
 #load "declarations.jai";
 #load "wrappers.jai";
+#load "ranges.jai";
 #load "allocator.jai";
 #load "statistics.jai";

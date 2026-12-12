@@ -15,7 +15,7 @@ allocator_name: string = "rpmalloc 1.4.4";
 // - `.STARTUP` and `.SHUTDOWN` call [initialize] and [finalize]; `.THREAD_START` and `.THREAD_STOP` initialize and finalize the calling thread when the allocator is initialized.
 // - `.ALLOCATE` and `.RESIZE` return null when `requested_size` is negative or the allocator is not initialized. `.FREE` ignores a null pointer.
 // - A non-null `allocator_data` selects the heap that `.CREATE_HEAP` returned. `.CREATE_HEAP` returns null before initialization, and `.DESTROY_HEAP` releases that heap and asserts that `allocator_data` is not the default heap.
-// - `.IS_THIS_YOURS` asks whether `old_memory` belongs to the selected heap, or to the calling thread's heap when none is selected.
+// - `.IS_THIS_YOURS` asks whether `old_memory` belongs to the selected heap, or to the calling thread's heap when none is selected. A pointer outside the address ranges the allocator mapped from the operating system is not read and is not yours.
 rpmalloc_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {
     previous := Allocator_Frames.enter(cast(*void) *context);
 
@@ -27,7 +27,7 @@ rpmalloc_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size:
         }
 
         caps: Allocator_Caps = .HINT_I_AM_A_GENERAL_HEAP_ALLOCATOR | .MULTIPLE_THREADS |
-                              .FREE | .ACTUALLY_RESIZE | .CREATE_HEAP;
+                              .FREE | .ACTUALLY_RESIZE | .CREATE_HEAP | .IS_THIS_YOURS;
 
         return cast(*void) cast(u64) caps;
     }
@@ -75,7 +75,7 @@ rpmalloc_allocator_proc :: (mode: Allocator_Mode, requested_size: s64, old_size:
     }
 
     if mode == .IS_THIS_YOURS {
-        if !is_initialized() return null;
+        if !is_initialized() || !is_in_mapped_range(old_memory) return null;
         selected := allocator_data;
         if !selected selected = Allocator_Bridge.current();
         return cast(*void) cast(u64) Allocator_Bridge.contains(selected, old_memory, null);
