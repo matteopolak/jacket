@@ -481,14 +481,14 @@
           "type": "string",
           "enum": [
             "",
-            "all",
             "programs",
+            "all",
             "open"
           ],
           "enumDescriptions": [
             "Ask the first time a project is opened, and keep the answer",
-            "All programs and tests",
             "Programs only, without tests",
+            "All programs and tests",
             "Open files only: files you have not opened show no errors or lints"
           ],
           "default": "",

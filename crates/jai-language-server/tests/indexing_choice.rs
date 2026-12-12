@@ -123,7 +123,7 @@ fn the_first_open_asks_and_checks_only_open_files_until_the_answer() {
 
     assert_eq!(
         titles,
-        ["All programs and tests", "Programs only", "Open files only"]
+        ["Programs only", "All programs and tests", "Open files only"]
     );
     let out = settle(&mut json);
 

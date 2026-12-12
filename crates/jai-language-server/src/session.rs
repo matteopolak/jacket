@@ -352,7 +352,7 @@ impl Session {
             workspace_diagnostics: RefCell::default(),
             unloaded: std::collections::BTreeSet::new(),
             loaded: std::collections::BTreeSet::new(),
-            indexing: Indexing::All,
+            indexing: Indexing::Programs,
             published_lints: RefCell::default(),
             kept_decorations: RefCell::default(),
         }

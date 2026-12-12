@@ -19,9 +19,9 @@ pub(super) struct IndexCounts {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Indexing {
     /// Every program, tests included.
-    #[default]
     All,
     /// Every program but the tests.
+    #[default]
     Programs,
     /// None: only what the open files need.
     Open,

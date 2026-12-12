@@ -53,7 +53,7 @@ The settings are `jacket.*`. The older `jai.*` names still work when only they a
 | `jacket.completion.autoImport` | `true` | complete unimported names and add the import |
 | `jacket.completion.callSnippets` | `addParentheses` | `addParentheses`, `fillArguments`, `none` |
 | `jacket.diagnostics.underlineRelated` | `true` | wavy underline under each place a diagnostic's note points to |
-| `jacket.indexing` | `""` | programs checked in the background: `all`, `programs` (no tests), `open`; empty asks once per project, and the status bar popover changes it |
+| `jacket.indexing` | `""` | programs checked in the background: `programs` (no tests), `all`, `open`; empty asks once per project, and the status bar popover changes it |
 | `jacket.inlayHints.closingBraceMinLines` | `25` | name closing braces of blocks this long (`0` off) |
 | `jacket.compileTime.evaluationBudget` | `100000000` | steps one compile-time evaluation may run (`0` no limit); machine-scoped |
 | `jacket.compileTime.checkTimeLimit` | `10` | seconds a check may run compile-time code (`0` no limit); machine-scoped |

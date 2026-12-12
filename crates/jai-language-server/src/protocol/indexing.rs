@@ -12,10 +12,10 @@ use crate::session::Indexing;
 /// The id of the question `window/showMessageRequest` asks.
 const QUESTION: &str = "jai-indexing";
 
-/// What the question offers, by its titles.
+/// What the question offers, by its titles, the default first.
 const CHOICES: [(&str, Indexing); 3] = [
-    ("All programs and tests", Indexing::All),
     ("Programs only", Indexing::Programs),
+    ("All programs and tests", Indexing::All),
     ("Open files only", Indexing::Open),
 ];
 
@@ -30,7 +30,7 @@ impl JsonSession {
 
     /// Once the client is initialized: the choice kept for the workspace, else the question,
     /// with only what the open files need checked until it is answered. Without a folder to
-    /// keep the answer in nothing is asked, and every program is checked.
+    /// keep the answer in nothing is asked, and every program but the tests is checked.
     pub(super) fn indexing_on_start(&mut self) -> Vec<Value> {
         let Some(folder) = self.indexing_folder() else {
             return Vec::new();
