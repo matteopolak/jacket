@@ -34,7 +34,6 @@ load_config :: (path: string) -> Config {
     config, error := from_json(Config, text);
 
     if error.kind != .NONE {
-        free_json(*error);
         return .{};
     }
 

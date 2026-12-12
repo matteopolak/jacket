@@ -7,6 +7,7 @@
 #import "String";
 #import "Hash_Table";
 #import "Extensions/Json";
+#load "scan.inc";
 
 failures := 0;
 
@@ -147,7 +148,7 @@ make :: () -> Wide {
     array_add(*list, .{ 7, 8 });
     table_set(*w.table_of_lists, "k\"q", list);
     w.inner = .{ "Ann", "", 18446744073709551615 };
-    w.any, _ = from_json(Json_Value, "{\"k\":[1,2.5,null,true,\"s\"],\"e\":{}}");
+    w.any, _ = scanned(Json_Value, "{\"k\":[1,2.5,null,true,\"s\"],\"e\":{}}");
 
     return w;
 }
@@ -160,7 +161,7 @@ PRETTY :: "{\n  \"IDENT\": -1,\n  \"PLAIN_NAME\": \"quote \\\" slash \\\\ tab \\
 
 main :: () {
     for pass: 0..1 {
-        json_use_simd = pass == 1;
+        test_scan = ifx pass == 1 then Json_Scan.INDEXED else Json_Scan.SCALAR;
 
         w := make();
         compact := to_json(w);

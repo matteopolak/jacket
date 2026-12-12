@@ -290,7 +290,7 @@ truncation_and_random_bytes :: () {
 
         for i: 0..n - 1 data[i] = cast,trunc(u8) Fuzz.next(*rng);
 
-        value, error := Proto.decode(M, .{ n, data.data });
+        value := Proto.decode(M, .{ n, data.data });
 
         Proto.free(*value, Proto.Protobuf_Decoded);
     }
@@ -437,7 +437,7 @@ mutation_ownership :: () {
     defer free(bytes.data);
 
     for cut: 0..bytes.count {
-        value, error := Proto.decode(M, .{ cut, bytes.data });
+        value := Proto.decode(M, .{ cut, bytes.data });
         Proto.free(*value, Proto.Protobuf_Decoded);
     }
 
@@ -448,7 +448,7 @@ mutation_ownership :: () {
 
         for replacement: replacements {
             slot.* = replacement;
-            value, error := Proto.decode(M, bytes);
+            value := Proto.decode(M, bytes);
             Proto.free(*value, Proto.Protobuf_Decoded);
         }
 

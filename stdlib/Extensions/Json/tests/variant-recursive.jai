@@ -55,7 +55,7 @@ round_trip :: () {
     check(error.kind == .NONE, tprint("decoding failed: %", error.message));
     check(to_json(decoded,, temp) == text, "the decoded tree encodes the same again");
 
-    free_json(*decoded);
+    free(*decoded, Json_Decoded);
 }
 
 main :: () {

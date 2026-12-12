@@ -1,7 +1,7 @@
 // A failed from_json of a document with variants frees everything it allocated, wherever it fails,
 // in every tagging form and in an untagged variant that tries several cases. A tracking allocator
 // counts the blocks outstanding after decoding a valid document cut off at every byte and with
-// every byte replaced in turn, in the scalar and the vector paths. free_json then releases the
+// every byte replaced in turn, in the scalar and the vector paths. free then releases the
 // live cases of what decoded.
 //
 //     jaic stdlib/Extensions/Json/tests/variant-leaks.jai -interp
@@ -10,6 +10,7 @@
 #import "String";
 #import "Hash_Table";
 #import "Extensions/Json";
+#load "scan.inc";
 #import "Extensions/Variant";
 
 failures := 0;
@@ -76,17 +77,16 @@ decode_and_release :: (text: string, label: string, expectation: Expectation) {
     {
         push_allocator(tally_proc, *tally);
 
-        value, error := from_json(Plain, text);
+        value, error := scanned(Plain, text);
 
         succeeded = error.kind == .NONE;
         kind = error.kind;
         offset = error.offset;
 
         if succeeded {
-            free_json(*value);
+            free(*value, Json_Decoded);
         } else {
             default_result = value.label.count == 0 && value.many.count == 0 && value.external.which == .EMPTY && value.by_name.count == 0;
-            free_json(*error);
         }
     }
 
@@ -137,7 +137,7 @@ shapes :: () {
     decode_and_release("{\"by_name\": {\"a\": {\"list\": [\"x\", 1]}}}", "a bad table payload", .FAILS);
 }
 
-// free_json on what decoded: the live case of each variant is released, the variant zeroed, and a
+// free on what decoded: the live case of each variant is released, the variant zeroed, and a
 // second call does nothing.
 releasing :: () {
     tally: Tally;
@@ -146,24 +146,23 @@ releasing :: () {
     {
         push_allocator(tally_proc, *tally);
 
-        value := from_json(Plain, DOCUMENT);
+        value := scanned(Plain, DOCUMENT);
 
-        free_json(*value);
+        free(*value, Json_Decoded);
         cleared = value.external.which == .EMPTY && value.internal.which == .NAMED && value.adjacent.which == .EMPTY && value.loose.which == .NAMED && value.scalar.which == .S64 && value.many.count == 0 && value.maybe.state == .MISSING;
 
-        free_json(*value);
+        free(*value, Json_Decoded);
     }
 
-    check(cleared, "free_json zeroes every variant");
-    check(tally.outstanding == 0, tprint("free_json left % blocks allocated", tally.outstanding));
+    check(cleared, "free zeroes every variant");
+    check(tally.outstanding == 0, tprint("free left % blocks allocated", tally.outstanding));
 }
 
 main :: () {
     releasing();
 
     for pass: 0..1 {
-        json_use_simd = pass == 1;
-        json_index_min_size = 0;
+        test_scan = ifx pass == 1 then Json_Scan.INDEXED else Json_Scan.SCALAR;
 
         sweep();
         shapes();

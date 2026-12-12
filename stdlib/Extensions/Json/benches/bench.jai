@@ -142,18 +142,12 @@ json_case :: (b: *Bench, input: int, mode: int, encode: bool, $T: Type) {
 
     init(*pool, 1024 * 1024 * 1024);
     defer fini(*pool);
-    json_use_simd = mode != 0;
-    json_index_min_size = ifx mode == 2 then 0 else 1 << 40;
+    scan := Json_Scan.[.SCALAR, .VECTOR, .INDEXED][mode];
 
-    defer {
-        json_use_simd = true;
-        json_index_min_size = 256;
-    }
-
-    value, error := from_json(T, text);
+    value, error := from_json(T, text, .{ scan = scan });
 
     assert(error.kind == .NONE);
-    defer free_json(*value);
+    defer free(*value, Json_Decoded);
     encoded := to_json(value);
 
     defer free(encoded);
@@ -167,7 +161,7 @@ json_case :: (b: *Bench, input: int, mode: int, encode: bool, $T: Type) {
                 result := to_json(black_box(value));
                 black_box(result);
             } else {
-                result, failure := from_json(T, black_box(text));
+                result, failure := from_json(T, black_box(text), .{ scan = scan });
                 assert(failure.kind == .NONE);
                 black_box(result);
             }

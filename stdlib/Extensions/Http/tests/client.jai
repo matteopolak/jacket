@@ -312,19 +312,19 @@ json_calls :: (base: string, server: *Server) {
     user, decode_error := read_json(*response, User);
 
     check(decode_error.kind == .NONE && user.id == 1 && user.name == "Ada", "post then read_json: % %", user.name, error_text(decode_error));
-    free_json(*user);
+    free(*user, Json_Decoded);
     free(*response);
 
     response, error = get(*api, tprint("%/users/1", base));
     user, decode_error = read_json(*response, User);
     check(decode_error.kind == .NONE && user.name == "Ada", "get then read_json: %", error_text(decode_error));
-    free_json(*user);
+    free(*user, Json_Decoded);
     free(*response);
 
     response, error = put(*api, tprint("%/users/1", base), New_User.{ "Ada Lovelace" });
     user, decode_error = read_json(*response, User);
     check(decode_error.kind == .NONE && user.name == "Ada Lovelace", "put then read_json: %", error_text(decode_error));
-    free_json(*user);
+    free(*user, Json_Decoded);
     free(*response);
 
     // A 404 is a response; error_for_status turns it into an error with the problem's title and
@@ -536,7 +536,7 @@ body_readers :: (base: string, server: *Server) {
         quoted, json_error := read_json(*response, string);
 
         check(json_error.kind == .NONE && quoted == "quoted", "% read_json: % %", name, quoted, error_text(json_error));
-        free_json(*quoted);
+        free(*quoted, Json_Decoded);
         free(*response);
 
         framed.replies[0] = framing_replies(kind);

@@ -766,7 +766,7 @@ emit_leaf_encode :: (g: *Gen, leaf: *Leaf) {
 //
 // The code that releases what a decoder allocated: strings, arrays, pointers, tables and nested
 // structs. It serves two callers. A decoder that fails frees what it had stored so far (it knows
-// those values are its own, so it frees against zero). The public `free_json` frees a finished
+// those values are its own, so it frees against zero). The public `free` frees a finished
 // value and compares each field with the type's default value first, so a field that kept a
 // default such as `name := "guest"` is left alone.
 
@@ -844,7 +844,7 @@ emit_free :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, d
             print(out, "}\n");
         case .STRUCT;
             if is_json_value(info) {
-                print(out, "free_json(%);\n", address_of(target));
+                print(out, "free(%);\n", address_of(target));
             } else if is_variant(info) {
                 emit_free_variant(g, out, target, info, default);
             } else if is_maybe(info) {
@@ -963,7 +963,7 @@ emit_decode :: (g: *Gen, target: string, info: *Type_Info, style: Enum_Style, on
             emit_decode_array(g, target, cast(*Type_Info_Array) info, style, on_fail);
         case .STRUCT;
             if is_json_value(info) {
-                print(out, "if !json_read_value(r, %) { free_json(%); % }\n", address_of(target), address_of(target), on_fail);
+                print(out, "if !json_read_value(r, %) { free(%); % }\n", address_of(target), address_of(target), on_fail);
             } else if is_variant(info) {
                 // The procedure reports a bad note without this field's name, so check them here.
                 check_variant(g, info, style);

@@ -98,7 +98,7 @@ pub(super) fn result_indices(compiler: &Compiler, proc: ProcId, name: &str) -> V
 }
 
 /// The argument a declaration without a body releases: `@FreesArgument`. A body says what it
-/// frees, so the note is not read on one: `free_json` releases what a decoded value owns and
+/// frees, so the note is not read on one: `free` releases what a decoded value owns and
 /// leaves the value where it was, whatever its note says.
 pub(super) fn released_formal(compiler: &Compiler, proc: ProcId) -> Option<usize> {
     noted_formal(compiler, proc, &["FreesArgument"])

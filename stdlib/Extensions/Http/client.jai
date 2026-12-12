@@ -1056,7 +1056,7 @@ read_bytes :: (response: *Client_Response) -> [] u8, Client_Error {
 // The body decoded as a `T` (whatever the status: check `response.status` first). It is
 // `Io.read_json` over the response's body, so the body is decoded as it arrives; the limit of
 // `max_response_size` and the read-once rule are the same as for `read_text`. Strings in the
-// value are from the context allocator; `free_json` releases them.
+// value are from the context allocator; `free` releases them.
 //
 // ```jai,skip_on(wasm)
 // #import "Extensions/Json";
@@ -1082,7 +1082,7 @@ read_bytes :: (response: *Client_Response) -> [] u8, Client_Error {
 //
 //     user, error := read_json(*response, User);
 //     assert(error.kind == .NONE);
-//     defer free_json(*user);
+//     defer free(*user, Json_Decoded);
 //
 //     assert(user.id == 1 && user.name == "Ada");
 // }
@@ -1108,7 +1108,6 @@ read_json :: (response: *Client_Response, $T: Type) -> T, Client_Error {
     source.streamed = false;
 
     if body.failure.kind != .NONE {
-        free_json(*failure);
 
         return .{}, body.failure;
     }
@@ -1121,7 +1120,6 @@ read_json :: (response: *Client_Response, $T: Type) -> T, Client_Error {
         failed.json.message = copy_string(failure.message,, temp);
         failed.json.path = copy_string(failure.path,, temp);
 
-        free_json(*failure);
 
         return .{}, failed;
     }
@@ -1356,9 +1354,7 @@ error_for_status :: (response: *Client_Response) -> Client_Error {
             if problem.detail.count error.message = copy_string(problem.detail,, temp);
             if problem.title.count error.title = copy_string(problem.title,, temp);
 
-            free_json(*problem);
-        } else {
-            free_json(*failure);
+            free(*problem, Json_Decoded);
         }
     }
 

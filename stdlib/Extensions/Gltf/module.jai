@@ -86,7 +86,7 @@ Gltf_Resolver :: struct {
 // order. Owned; release it with [gltf_free].
 //
 // An asset can also be built by hand, starting from `Gltf_Asset.{}`. [gltf_free] releases the
-// document's strings and arrays as `free_json` does, so a hand-built document must hold allocated
+// document's strings and arrays as `free` does, so a hand-built document must hold allocated
 // ones (use `copy_string`), with one exception: `extensions_used` and `extensions_required` may be
 // literals. They are borrowed until [gltf_use_extension] or [gltf_remove_extension] changes them, which
 // copies them into storage the asset owns.
@@ -180,7 +180,6 @@ gltf_load :: (bytes: string, resolver := Gltf_Resolver.{}, options := Gltf_Optio
 
     if je.kind != .NONE {
         e := failure(.JSON, je.message, tprint("/%", je.path), je.offset);
-        free_json(*je);
         return result, e;
     }
 
@@ -190,7 +189,6 @@ gltf_load :: (bytes: string, resolver := Gltf_Resolver.{}, options := Gltf_Optio
     if shape_error.kind != .NONE {
         gltf_free(*result);
         e := failure(.JSON, shape_error.message, tprint("/%", shape_error.path), shape_error.offset);
-        free_json(*shape_error);
         return .{}, e;
     }
 
@@ -201,7 +199,7 @@ gltf_load :: (bytes: string, resolver := Gltf_Resolver.{}, options := Gltf_Optio
     for name: doc.extensions_used {
         found, _ := table_find(*used, name);
         if found || !name.count {
-            free_json(*shape);
+            free(*shape, Json_Decoded);
             gltf_free(*result);
             return .{}, failure(.INVALID, "duplicate or empty extension name", "/extensionsUsed");
         }
@@ -212,7 +210,7 @@ gltf_load :: (bytes: string, resolver := Gltf_Resolver.{}, options := Gltf_Optio
     for name: doc.extensions_required {
         found, _ := table_find(*used, name);
         if !found {
-            free_json(*shape);
+            free(*shape, Json_Decoded);
             gltf_free(*result);
             return .{}, failure(.INVALID, "required extension is not used", "/extensionsRequired");
         }
@@ -220,7 +218,7 @@ gltf_load :: (bytes: string, resolver := Gltf_Resolver.{}, options := Gltf_Optio
 
     shape_failure := check_shape(*shape, "", *used, options);
 
-    free_json(*shape);
+    free(*shape, Json_Decoded);
 
     if shape_failure.kind != .NONE {
         gltf_free(*result);
@@ -294,7 +292,7 @@ gltf_free :: (asset: *Gltf_Asset) {
         asset.document.extensions_required = .{};
     }
 
-    free_json(*asset.document);
+    free(*asset.document, Json_Decoded);
     asset.* = .{};
 }
 

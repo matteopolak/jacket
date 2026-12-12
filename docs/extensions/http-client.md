@@ -25,7 +25,7 @@ defer free(*response);
 
 if response.status != 200 return;              // a 404 is a response, not an error
 user, error2 := read_json(*response, User);    // the body, once
-free_json(*user);
+free(*user, Json_Decoded);
 
 created := post(*api, "/users", New_User.{ name = "Ada" });   // struct body is sent as JSON
 ```

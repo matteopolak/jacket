@@ -7,6 +7,7 @@
 #import "String";
 #import "Hash_Table";
 #import "Extensions/Json";
+#load "scan.inc";
 
 failures := 0;
 
@@ -154,7 +155,7 @@ types :: () {
     table_set(*e.s, "two", 2);
     e.t = New(Address);
     e.t.street = "Main";
-    e.u, _ = from_json(Json_Value, "{\"k\":[1,2.5,null,true,\"s\"]}");
+    e.u, _ = scanned(Json_Value, "{\"k\":[1,2.5,null,true,\"s\"]}");
     array_add(*e.v, .ADMIN);
     array_add(*e.v, .MEMBER);
     list: [..] Address;
@@ -163,7 +164,7 @@ types :: () {
     table_set(*e.w, "k", list);
 
     text := to_json(e);
-    back, error := from_json(Everything, text);
+    back, error := scanned(Everything, text);
 
     check(error.kind == .NONE, tprint("decode: %", error_text(error)));
     check(back.a == e.a && back.b == e.b && back.c == e.c && back.d == e.d, "signed integers are exact");
@@ -211,7 +212,7 @@ attributes :: () {
 
     check(text == "{\"id\":7,\"displayName\":\"Ann\",\"created\":\"yesterday\",\"role\":\"super_user\",\"street\":\"Elm\",\"zip\":12,\"tags\":[\"x\"],\"spent\":12.5}", text);
 
-    back, error := from_json(User, text);
+    back, error := scanned(User, text);
 
     check(error.kind == .NONE, error_text(error));
     check(back.id == 7 && back.display_name == "Ann" && back.created_at == "yesterday", "fields");
@@ -219,45 +220,45 @@ attributes :: () {
     check(back.spent.cents == 1250, "with=");
     check(back.password_hash == "", "skip");
 
-    alias, error2 := from_json(User, "{\"id\":1,\"displayName\":\"B\",\"createdAt\":\"t\",\"street\":\"s\",\"zip\":2,\"tags\":[],\"spent\":1}");
+    alias, error2 := scanned(User, "{\"id\":1,\"displayName\":\"B\",\"createdAt\":\"t\",\"street\":\"s\",\"zip\":2,\"tags\":[],\"spent\":1}");
 
     check(error2.kind == .NONE && alias.created_at == "t", "alias");
     check(alias.role == .MEMBER, "default keeps the initializer");
 
-    _, error3 := from_json(User, "{\"id\":1,\"displayName\":\"B\",\"created\":\"t\",\"street\":\"s\",\"zip\":2,\"tags\":[],\"spent\":1,\"extra\":{\"deep\":[1,2]}}");
+    _, error3 := scanned(User, "{\"id\":1,\"displayName\":\"B\",\"created\":\"t\",\"street\":\"s\",\"zip\":2,\"tags\":[],\"spent\":1,\"extra\":{\"deep\":[1,2]}}");
 
     check(error3.kind == .NONE, "unknown fields are ignored");
 
-    _, missing := from_json(User, "{\"id\":1}");
+    _, missing := scanned(User, "{\"id\":1}");
 
     check(missing.kind == .MISSING_FIELD && contains(missing.message, "displayName"), "a missing field is named");
 
     pretty := to_json(user, true);
 
     check(contains(pretty, "\n  \"id\": 7,\n"), "pretty printing");
-    again, error4 := from_json(User, pretty);
+    again, error4 := scanned(User, pretty);
 
     check(error4.kind == .NONE && again.id == 7, "pretty text decodes");
 
-    _, denied := from_json(Signup, "{\"name\":\"a\",\"email\":\"b\",\"admin\":true}");
+    _, denied := scanned(Signup, "{\"name\":\"a\",\"email\":\"b\",\"admin\":true}");
 
     check(denied.kind == .UNKNOWN_FIELD && contains(denied.message, "admin"), "deny_unknown_fields");
-    ok, error5 := from_json(Signup, "{\"name\":\"a\",\"email\":\"b\"}");
+    ok, error5 := scanned(Signup, "{\"name\":\"a\",\"email\":\"b\"}");
 
     check(error5.kind == .NONE && ok.name == "a", "deny_unknown_fields accepts known keys");
 
-    _, duplicate := from_json(Signup, "{\"name\":\"a\",\"name\":\"b\",\"email\":\"b\"}");
+    _, duplicate := scanned(Signup, "{\"name\":\"a\",\"name\":\"b\",\"email\":\"b\"}");
 
     check(duplicate.kind == .DUPLICATE_FIELD, "duplicate keys in a struct");
 
-    d, error6 := from_json(Defaults, "{}");
+    d, error6 := scanned(Defaults, "{}");
 
     check(error6.kind == .NONE && d.a == 5 && d.b == "x", "struct-level default");
-    d2, _ := from_json(Defaults, "{\"a\":9}");
+    d2, _ := scanned(Defaults, "{\"a\":9}");
 
     check(d2.a == 9 && d2.b == "x", "struct-level default, partly given");
 
-    wrapper, error7 := from_json(Wrapper, "[1,2,3]");
+    wrapper, error7 := scanned(Wrapper, "[1,2,3]");
 
     check(error7.kind == .NONE && wrapper.inner.count == 3, "transparent decode");
     check(to_json(wrapper,, temp) == "[1,2,3]", "transparent encode");
@@ -276,7 +277,7 @@ attributes :: () {
     array_add(*skips.items, 1);
     check(to_json(skips,, temp) == "{\"only_out\":2,\"zero\":1,\"maybe\":5,\"flag\":true,\"items\":[1],\"visible\":4}", tprint("skip_serializing_if keeps non-empty values: %", to_json(skips,, temp)));
 
-    _, error8 := from_json(Skips, "{\"both\":9,\"only_out\":9,\"only_in\":8,\"visible\":1}");
+    _, error8 := scanned(Skips, "{\"both\":9,\"only_out\":9,\"only_in\":8,\"visible\":1}");
 
     check(error8.kind == .MISSING_FIELD || error8.kind == .NONE, "skipped fields are not required");
 }
@@ -328,68 +329,68 @@ rules :: () {
 }
 
 errors :: () {
-    _, error := from_json(Address, "{\"street\": \"a\",\n  \"zip\": \"nope\"}");
+    _, error := scanned(Address, "{\"street\": \"a\",\n  \"zip\": \"nope\"}");
 
     check(error.kind == .TYPE && error.path == "zip" && error.line == 2 && error.column == 10, tprint("type error: %", error_text(error)));
 
-    _, error2 := from_json(Everything, "{\"p\":[1,2]}");
+    _, error2 := scanned(Everything, "{\"p\":[1,2]}");
 
     check(error2.kind != .NONE && error2.path == "p", tprint("short fixed array: %", error_text(error2)));
 
-    _, error3 := from_json(Node, "{\"value\":1,\"next\":null,\"children\":[{\"value\":1,\"next\":null,\"children\":[]},{\"value\":true}]}");
+    _, error3 := scanned(Node, "{\"value\":1,\"next\":null,\"children\":[{\"value\":1,\"next\":null,\"children\":[]},{\"value\":true}]}");
 
     check(error3.kind == .TYPE && error3.path == "children[1].value", tprint("deep path: %", error_text(error3)));
 
-    _, error4 := from_json(Address, "{\"street\":\"a\",\"zip\":99999999999999999999}");
+    _, error4 := scanned(Address, "{\"street\":\"a\",\"zip\":99999999999999999999}");
 
     check(error4.kind == .OUT_OF_RANGE && error4.path == "zip", "out of range");
 
-    _, error5 := from_json([3] s8, "[1,2,300]");
+    _, error5 := scanned([3] s8, "[1,2,300]");
 
     check(error5.kind == .OUT_OF_RANGE && error5.path == "[2]", tprint("s8 range: %", error_text(error5)));
 
-    _, error6 := from_json(Role, "\"NOBODY\"");
+    _, error6 := scanned(Role, "\"NOBODY\"");
 
     check(error6.kind == .INVALID_VALUE && contains(error6.message, "NOBODY"), "unknown variant");
 
-    _, error7 := from_json(int, "1 2");
+    _, error7 := scanned(int, "1 2");
 
     check(error7.kind == .SYNTAX, "trailing data");
 
-    _, error8 := from_json(int, "1.5");
+    _, error8 := scanned(int, "1.5");
 
     check(error8.kind == .TYPE, "a float is not an integer");
 
-    _, error9 := from_json(Address, "{\"street\":\"a\",}");
+    _, error9 := scanned(Address, "{\"street\":\"a\",}");
 
     check(error9.kind == .SYNTAX, "trailing comma");
 
     deep := "";
     for 1..300 deep = join(deep, "[");
 
-    _, error10 := from_json(Json_Value, deep);
+    _, error10 := scanned(Json_Value, deep);
 
     check(error10.kind == .LIMIT, "depth limit");
 
     shallow: Json_Options;
     shallow.max_depth = 2;
-    _, error11 := from_json(Json_Value, "[[[1]]]", shallow);
+    _, error11 := scanned(Json_Value, "[[[1]]]", shallow);
 
     check(error11.kind == .LIMIT, "custom depth limit");
-    _, error12 := from_json(Json_Value, "[[1]]", shallow);
+    _, error12 := scanned(Json_Value, "[[1]]", shallow);
 
     check(error12.kind == .NONE, "within the custom limit");
 
     small: Json_Options;
     small.max_size = 3;
-    _, error13 := from_json(Json_Value, "[1,2,3]", small);
+    _, error13 := scanned(Json_Value, "[1,2,3]", small);
 
     check(error13.kind == .LIMIT, "size limit");
 
-    _, error14 := from_json(Json_Value, "\n\n  [1, ?]");
+    _, error14 := scanned(Json_Value, "\n\n  [1, ?]");
 
     check(error14.kind == .SYNTAX && error14.line == 3 && error14.column == 7, tprint("position: %", error_text(error14)));
-    _, error15 := from_json(Json_Value, "[\"é\", x]");
+    _, error15 := scanned(Json_Value, "[\"é\", x]");
 
     check(error15.line == 1 && error15.column == 7, tprint("column counts characters: %", error_text(error15)));
 }
@@ -422,7 +423,7 @@ values :: () {
     check(ok3 && s == "replaced", "json_as_string");
     check(json_get(*v, "missing") == null && json_at(json_get(*v, "list"), 1).kind == .NULL, "lookups");
 
-    big, error := from_json(Json_Value, "[123456789012345678901234567890, 18446744073709551615]");
+    big, error := scanned(Json_Value, "[123456789012345678901234567890, 18446744073709551615]");
 
     check(error.kind == .NONE && to_json(big,, temp) == "[123456789012345678901234567890,18446744073709551615]", "big integers keep their digits");
     u, ok4 := json_as_u64(json_at(*big, 1));
@@ -437,9 +438,9 @@ values :: () {
     write_json(*builder, v);
     check(builder_to_string(*builder,, temp) == to_json(v,, temp), "write_json");
 
-    free_json(*v);
-    free_json(*big);
-    check(v.kind == .NULL, "free_json on a Json_Value");
+    free(*v, Json_Decoded);
+    free(*big, Json_Decoded);
+    check(v.kind == .NULL, "free on a Json_Value");
 }
 
 recursion :: () {
@@ -454,17 +455,17 @@ recursion :: () {
     text := to_json(root);
 
     check(text == "{\"value\":1,\"next\":{\"value\":2,\"next\":null,\"children\":[]},\"children\":[{\"value\":3,\"next\":null,\"children\":[]}]}", text);
-    back, error := from_json(Node, text);
+    back, error := scanned(Node, text);
 
     check(error.kind == .NONE && back.next.value == 2 && back.children[0].value == 3, "recursive types");
 }
 
 strings :: () {
-    s, error := from_json(string, "\"a\\u00e9\\ud83d\\ude00\\n\\/\"");
+    s, error := scanned(string, "\"a\\u00e9\\ud83d\\ude00\\n\\/\"");
 
     check(error.kind == .NONE && s == "aé😀\n/", "escapes decode");
 
-    _, bad := from_json(string, "\"\\ud83d\"");
+    _, bad := scanned(string, "\"\\ud83d\"");
 
     check(bad.kind == .SYNTAX, "lone surrogate");
 
@@ -480,8 +481,7 @@ main :: () {
     // Every check runs on the scalar paths and again with the vector paths and the structural
     // index forced on (even for tiny texts); the results must not differ.
     for pass: 0..1 {
-        json_use_simd = pass == 1;
-        json_index_min_size = 0;
+        test_scan = ifx pass == 1 then Json_Scan.INDEXED else Json_Scan.SCALAR;
 
         types();
         attributes();

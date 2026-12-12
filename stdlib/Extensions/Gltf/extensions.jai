@@ -1,7 +1,7 @@
 // Decode one named extension object, such as `KHR_materials_ior`, from the `extensions` of a document,
 // node, material or texture reference into a typed struct. The result is true when the extension is
 // present; an object of the wrong shape gives a `.JSON` error and `found` is still true. Extensions
-// that no struct covers stay raw in `extensions`. Release the value with `free_json` (needed only for
+// that no struct covers stay raw in `extensions`. Release the value with `free` (needed only for
 // types with pointers or extras, but always allowed) and the error with [gltf_error_free].
 //
 // ```jai
@@ -24,7 +24,6 @@ gltf_extension :: (extensions: *Json_Value, name: string, $T: Type) -> T, bool, 
 
     if decode.kind != .NONE {
         e := failure(.JSON, decode.message, json_path_text(decode), decode.offset);
-        free_json(*decode);
         return empty, true, e;
     }
 
@@ -150,7 +149,7 @@ forget_if_unused :: (asset: *Gltf_Asset, name: string) {
     // `extensions` object without a walk over each Gltf type.
     tree := to_json_value(asset.document);
 
-    defer free_json(*tree);
+    defer free(*tree, Json_Decoded);
 
     if has_extension(*tree, name) return;
 
@@ -252,7 +251,7 @@ Gltf_Ior :: struct @json(rename_all=camelCase) {
 }
 
 // KHR_materials_transmission: how much light passes through a surface, with an optional texture. The
-// texture is allocated: release the value with `free_json`.
+// texture is allocated: release the value with `free`.
 //
 // ```jai
 // #import "Extensions/Json";
@@ -262,7 +261,7 @@ Gltf_Ior :: struct @json(rename_all=camelCase) {
 // defer gltf_free(*asset);
 // transmission, found, _ := gltf_extension(*asset.document.materials[0].extensions, "KHR_materials_transmission", Gltf_Transmission);
 // assert(found && transmission.transmission_factor == 0.25 && transmission.transmission_texture == null);
-// free_json(*transmission);
+// free(*transmission, Json_Decoded);
 // ```
 Gltf_Transmission :: struct @json(rename_all=camelCase) {
     transmission_factor: float32 = 0.0; @json(default)
@@ -271,7 +270,7 @@ Gltf_Transmission :: struct @json(rename_all=camelCase) {
 }
 
 // KHR_materials_clearcoat: a glossy layer over the base material, with its own roughness and normal
-// map. The textures are allocated: release the value with `free_json`.
+// map. The textures are allocated: release the value with `free`.
 //
 // ```jai
 // #import "Extensions/Json";
@@ -281,7 +280,7 @@ Gltf_Transmission :: struct @json(rename_all=camelCase) {
 // defer gltf_free(*asset);
 // coat, found, _ := gltf_extension(*asset.document.materials[0].extensions, "KHR_materials_clearcoat", Gltf_Clearcoat);
 // assert(found && coat.clearcoat_factor == 0.8 && coat.clearcoat_roughness_factor == 0.1);
-// free_json(*coat);
+// free(*coat, Json_Decoded);
 // ```
 Gltf_Clearcoat :: struct @json(rename_all=camelCase) {
     clearcoat_factor: float32 = 0.0; @json(default)
@@ -293,7 +292,7 @@ Gltf_Clearcoat :: struct @json(rename_all=camelCase) {
 }
 
 // KHR_materials_sheen: a fabric-like layer of fuzz on the surface. Read it from `material.extensions`.
-// The textures are allocated: release the value with `free_json`.
+// The textures are allocated: release the value with `free`.
 //
 // ```jai
 // #import "Extensions/Json";
@@ -303,7 +302,7 @@ Gltf_Clearcoat :: struct @json(rename_all=camelCase) {
 // defer gltf_free(*asset);
 // sheen, found, _ := gltf_extension(*asset.document.materials[0].extensions, "KHR_materials_sheen", Gltf_Sheen);
 // assert(found && sheen.sheen_color_factor[1] == 0.5 && sheen.sheen_roughness_factor == 0.3);
-// free_json(*sheen);
+// free(*sheen, Json_Decoded);
 // ```
 Gltf_Sheen :: struct @json(rename_all=camelCase) {
     sheen_color_factor: [3] float32 = .[0, 0, 0]; @json(default)
@@ -314,7 +313,7 @@ Gltf_Sheen :: struct @json(rename_all=camelCase) {
 }
 
 // KHR_materials_specular: the strength and tint of the specular reflection of a dielectric. Read it
-// from `material.extensions`. The textures are allocated: release the value with `free_json`.
+// from `material.extensions`. The textures are allocated: release the value with `free`.
 //
 // ```jai
 // #import "Extensions/Json";
@@ -324,7 +323,7 @@ Gltf_Sheen :: struct @json(rename_all=camelCase) {
 // defer gltf_free(*asset);
 // specular, found, _ := gltf_extension(*asset.document.materials[0].extensions, "KHR_materials_specular", Gltf_Specular);
 // assert(found && specular.specular_factor == 1 && specular.specular_color_factor[2] == 0.6);
-// free_json(*specular);
+// free(*specular, Json_Decoded);
 // ```
 Gltf_Specular :: struct @json(rename_all=camelCase) {
     specular_factor: float32 = 1.0; @json(default)
@@ -337,7 +336,7 @@ Gltf_Specular :: struct @json(rename_all=camelCase) {
 // KHR_materials_volume: the thickness of a transmissive surface and how light fades inside it. Read it
 // from `material.extensions`. `attenuation_distance` is unset when light does not fade (the glTF
 // default is infinity, which JSON cannot write). The texture is allocated: release the value with
-// `free_json`.
+// `free`.
 //
 // ```jai
 // #import "Extensions/Json";
@@ -347,7 +346,7 @@ Gltf_Specular :: struct @json(rename_all=camelCase) {
 // defer gltf_free(*asset);
 // volume, found, _ := gltf_extension(*asset.document.materials[0].extensions, "KHR_materials_volume", Gltf_Volume);
 // assert(found && volume.thickness_factor == 0.5 && volume.attenuation_distance.state == .SET && volume.attenuation_distance.value == 2);
-// free_json(*volume);
+// free(*volume, Json_Decoded);
 // ```
 Gltf_Volume :: struct @json(rename_all=camelCase) {
     thickness_factor: float32 = 0.0; @json(default)
@@ -359,7 +358,7 @@ Gltf_Volume :: struct @json(rename_all=camelCase) {
 
 // KHR_materials_iridescence: a thin film that shifts colour with the viewing angle. Read it from
 // `material.extensions`. The thickness is in nanometres. The textures are allocated: release the value
-// with `free_json`.
+// with `free`.
 //
 // ```jai
 // #import "Extensions/Json";
@@ -369,7 +368,7 @@ Gltf_Volume :: struct @json(rename_all=camelCase) {
 // defer gltf_free(*asset);
 // film, found, _ := gltf_extension(*asset.document.materials[0].extensions, "KHR_materials_iridescence", Gltf_Iridescence);
 // assert(found && film.iridescence_factor == 1 && film.iridescence_ior == 1.3 && film.iridescence_thickness_minimum == 100 && film.iridescence_thickness_maximum == 800);
-// free_json(*film);
+// free(*film, Json_Decoded);
 // ```
 Gltf_Iridescence :: struct @json(rename_all=camelCase) {
     iridescence_factor: float32 = 0.0; @json(default)
@@ -383,7 +382,7 @@ Gltf_Iridescence :: struct @json(rename_all=camelCase) {
 
 // KHR_materials_anisotropy: highlights stretched along a direction, as on brushed metal. Read it from
 // `material.extensions`. `anisotropy_rotation` is in radians. The texture is allocated: release the
-// value with `free_json`.
+// value with `free`.
 //
 // ```jai
 // #import "Extensions/Json";
@@ -393,7 +392,7 @@ Gltf_Iridescence :: struct @json(rename_all=camelCase) {
 // defer gltf_free(*asset);
 // stretch, found, _ := gltf_extension(*asset.document.materials[0].extensions, "KHR_materials_anisotropy", Gltf_Anisotropy);
 // assert(found && stretch.anisotropy_strength == 0.6 && stretch.anisotropy_rotation == 1.5);
-// free_json(*stretch);
+// free(*stretch, Json_Decoded);
 // ```
 Gltf_Anisotropy :: struct @json(rename_all=camelCase) {
     anisotropy_strength: float32 = 0.0; @json(default)
@@ -446,7 +445,7 @@ Gltf_Texture_Transform :: struct @json(rename_all=camelCase) {
 // defer gltf_free(*asset);
 // lights, found, _ := gltf_extension(*asset.document.extensions, "KHR_lights_punctual", Gltf_Lights);
 // assert(found && lights.lights[0].type == .POINT);
-// free_json(*lights);
+// free(*lights, Json_Decoded);
 // ```
 Gltf_Light_Type :: enum u8 {
     DIRECTIONAL;
@@ -478,7 +477,7 @@ Gltf_Light_Spot :: struct @json(rename_all=camelCase) {
 // assert(found);
 // light := lights.lights[0];
 // assert(light.type == .SPOT && light.intensity == 3 && light.color[0] == 1 && light.spot.outer_cone_angle == 0.5);
-// free_json(*lights);
+// free(*lights, Json_Decoded);
 // ```
 Gltf_Light :: struct @json(rename_all=camelCase) {
     name: string; @json(default,skip_serializing_if=empty)
@@ -491,7 +490,7 @@ Gltf_Light :: struct @json(rename_all=camelCase) {
 }
 
 // KHR_lights_punctual on the document: the list of lights that nodes refer to by index. Release it
-// with `free_json`.
+// with `free`.
 //
 // ```jai
 // #import "Extensions/Json";
@@ -501,7 +500,7 @@ Gltf_Light :: struct @json(rename_all=camelCase) {
 // defer gltf_free(*asset);
 // lights, found, _ := gltf_extension(*asset.document.extensions, "KHR_lights_punctual", Gltf_Lights);
 // assert(found && lights.lights.count == 2);
-// free_json(*lights);
+// free(*lights, Json_Decoded);
 // ```
 Gltf_Lights :: struct @json(rename_all=camelCase) {
     lights: [] Gltf_Light; @json(default,skip_serializing_if=empty)

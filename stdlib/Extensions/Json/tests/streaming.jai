@@ -6,6 +6,7 @@
 
 #import "Basic";
 #import "Extensions/Json";
+#load "scan.inc";
 
 Person :: struct {
     name: string;
@@ -51,18 +52,17 @@ check_person :: (person: Person, what: string) {
 main :: () {
     // Every piece size from one byte up decodes the same, scalar and vector paths.
     for pass: 0..1 {
-        json_use_simd = pass == 1;
-        json_index_min_size = 0;
+        test_scan = ifx pass == 1 then Json_Scan.INDEXED else Json_Scan.SCALAR;
 
         for step: 1..TEXT.count + 3 {
             pieces := Pieces.{ text = TEXT, step = step };
 
-            person, error := from_json(Person, source_of(*pieces));
+            person, error := scanned(Person, source_of(*pieces));
 
             assert(error.kind == .NONE, "step %: %", step, error_text(error));
 
             check_person(person, tprint("step %", step));
-            free_json(*person);
+            free(*person, Json_Decoded);
         }
     }
 
@@ -87,52 +87,43 @@ main :: () {
 
     pieces := Pieces.{ text = string.{ big.count, big.data }, step = 1000 };
 
-    numbers, numbers_error := from_json([] int, source_of(*pieces));
+    numbers, numbers_error := scanned([] int, source_of(*pieces));
 
     assert(numbers_error.kind == .NONE && numbers.count == 10_000 && numbers[9_999] == 9_999, "a long document: %", error_text(numbers_error));
 
-    free_json(*numbers);
+    free(*numbers, Json_Decoded);
 
     // Errors are the ones the text gives, with the same position.
     bad := "{\"name\": \"x\", \"age\": true}";
 
     pieces = Pieces.{ text = bad, step = 3 };
 
-    _, streamed := from_json(Person, source_of(*pieces));
-    _, direct := from_json(Person, bad);
+    _, streamed := scanned(Person, source_of(*pieces));
+    _, direct := scanned(Person, bad);
 
     assert(streamed.kind == .TYPE && streamed.kind == direct.kind && streamed.offset == direct.offset && streamed.line == direct.line && streamed.column == direct.column && streamed.path == direct.path, "same error: %", error_text(streamed));
-
-    free_json(*streamed);
-    free_json(*direct);
 
     // A source that fails half way is a .READ error carrying its text, and nothing leaks.
     pieces = Pieces.{ text = TEXT, step = 4, fail_at = 20 };
 
-    _, broken := from_json(Person, source_of(*pieces));
+    _, broken := scanned(Person, source_of(*pieces));
 
     assert(broken.kind == .READ && broken.message == "the source broke", "a failing source: % %", broken.kind, broken.message);
-
-    free_json(*broken);
 
     // The size limit stops the reading.
     pieces = Pieces.{ text = TEXT, step = 4 };
 
-    _, limited := from_json(Person, source_of(*pieces), Json_Options.{ max_size = 16 });
+    _, limited := scanned(Person, source_of(*pieces), Json_Options.{ max_size = 16 });
 
     assert(limited.kind == .LIMIT, "the size limit: %", error_text(limited));
     assert(pieces.at <= 16 + 4, "the source was read to % of % bytes after passing the limit", pieces.at, TEXT.count);
 
-    free_json(*limited);
-
     // An empty source is a syntax error.
     pieces = Pieces.{ text = "", step = 4 };
 
-    _, empty := from_json(Person, source_of(*pieces));
+    _, empty := scanned(Person, source_of(*pieces));
 
     assert(empty.kind == .SYNTAX, "an empty source: %", error_text(empty));
-
-    free_json(*empty);
 
     print("ok\n");
 }

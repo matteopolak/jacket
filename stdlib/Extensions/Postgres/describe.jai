@@ -36,7 +36,7 @@ Describe_Request :: struct {
 describe_answer :: (db: *Connection, request: Describe_Request) -> string {
     answer := describe_value(db, request);
     text := Json_Module.to_json(answer);
-    Json_Module.free_json(*answer);
+    Json_Module.free(*answer, Json_Module.Json_Decoded);
 
     return text;
 }
@@ -1259,7 +1259,7 @@ fingerprints_answer :: (db: *Connection, request: Describe_Request) -> string {
 migration_error_text :: (failure: Migration_Failure, folder: string) -> string {
     answer := migration_error_answer(failure, folder);
     text := Json_Module.to_json(answer);
-    Json_Module.free_json(*answer);
+    Json_Module.free(*answer, Json_Module.Json_Decoded);
 
     return text;
 }

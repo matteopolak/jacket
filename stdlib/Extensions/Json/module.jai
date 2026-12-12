@@ -16,7 +16,7 @@
 // text := to_json(ada); // pretty: to_json(ada, pretty = true)
 // user, error := from_json(User, text); // error.kind == .NONE on success
 // value, value_error := from_json(Json_Value, text); // when the shape is unknown
-// free_json(*user); // also for a Json_Value and a Json_Error
+// free(*user, Json_Decoded); // also for a Json_Value and a Json_Error
 // ```
 //
 // Credits: the attribute names and the encoding rules are modelled on serde and serde_json
@@ -27,10 +27,8 @@
 // ```jai
 // _, wrong_type := from_json(s64, "\"x\"");
 // assert(wrong_type.kind == .TYPE);
-// free_json(*wrong_type);
 // _, too_big := from_json(u8, "300");
 // assert(too_big.kind == .OUT_OF_RANGE);
-// free_json(*too_big);
 // ```
 Json_Error_Kind :: enum u8 {
     NONE;
@@ -47,13 +45,13 @@ Json_Error_Kind :: enum u8 {
 }
 
 // Why decoding failed and where. `path` names the value inside the document (`tags[2]`,
-// `address.zip`); `line` and `column` count from 1, the column in characters. `message` and
-// `path` are allocated with context.allocator: free_json releases them.
+// `address.zip`); `line` and `column` count from 1, the column in characters. An error owns
+// nothing: `message` and `path` live in temporary storage until it is next reset, so there is
+// nothing to free.
 //
 // ```jai
 // _, error := from_json([] s64, "[1, 2");
 // assert(error.kind == .SYNTAX && error.line == 1);
-// free_json(*error);
 // ```
 Json_Error :: struct {
     kind: Json_Error_Kind;
@@ -73,7 +71,6 @@ Json_Error :: struct {
 //
 // _, strict := from_json(Point, "{\"x\": 1, \"x\": 2}");
 // assert(strict.kind == .DUPLICATE_FIELD);
-// free_json(*strict);
 //
 // point, error := from_json(Point, "{\"x\": 1, \"x\": 2}", .{ duplicate_keys = .LAST });
 // assert(error.kind == .NONE && point.x == 2);
@@ -95,7 +92,6 @@ Json_Duplicate_Keys :: enum u8 {
 // options.deny_unknown_fields = true;
 // _, error := from_json(Point, "{\"x\": 1, \"y\": 2, \"z\": 3}", options);
 // assert(error.kind == .UNKNOWN_FIELD);
-// free_json(*error);
 // ```
 Json_Options :: struct {
     max_depth := 256; // nesting of arrays and objects
@@ -114,18 +110,21 @@ Json_Options :: struct {
 
     // Strings without escapes (and the keys and numbers of a Json_Value) are slices of the input
     // text instead of copies; strings with escapes are still allocated from context.allocator.
-    // The input must outlive the result, and the result must never be released with free_json
+    // The input must outlive the result, and the result must never be released with free
     // (nor may a failed decode free through a heap allocator): decode with context.allocator
     // set to an arena or `temp`, whose free does nothing, and reset that instead. Ignored by the
     // streaming from_json and by from_query/from_param, whose text does not outlive the call.
     borrow := false;
+
+    // The scanning paths; `.AUTO` unless a test or benchmark compares them.
+    scan := Json_Scan.AUTO;
 }
 
 // A field that distinguishes a key that is missing, a `null` and a value. As a struct member a
 // missing key leaves `.MISSING` (never a missing-field error), `null` gives `.NULL` and any other
 // value decodes into `value` and gives `.SET`. Encoding omits the key for `.MISSING`, writes
 // `null` for `.NULL` and the value for `.SET`. Outside a struct member (the document, an array
-// element) `.MISSING` encodes as `null`. free_json releases `value` when it is `.SET`.
+// element) `.MISSING` encodes as `null`. free releases `value` when it is `.SET`.
 //
 // ```jai
 // Patch :: struct {
@@ -156,29 +155,34 @@ Json_Presence :: enum u8 {
 //
 // renamed, _ := from_json(Patch, "{\"name\": \"Ada\"}");
 // assert(renamed.name.state == .SET && renamed.name.value == "Ada");
-// free_json(*renamed);
+// free(*renamed, Json_Decoded);
 // ```
 Json_Maybe :: struct(T: Type) {
     state: Json_Presence;
     value: T;
 }
 
-// Switches for the vector code paths, which give the same results as the scalar ones. Set
-// json_use_simd to false to force the scalar paths (the tests run both). A text of at least
-// json_index_min_size bytes gets a stage-1 structural index before it is parsed.
-json_use_simd := true;
-// The smallest document, in bytes, that gets a structural index.
-json_index_min_size := 256;
-
-// How the structural index fared since the program began, for tests and curiosity.
+// Which scanning paths decoding takes. All of them give the same result for every text.
 //
 // ```jai
-// text := to_json(s64.[1, 2, 3]);
-// defer free(text);
-// before := json_index_stats.parsed;
-// values, _ := from_json([] s64, text);
-// defer free_json(*values);
-// assert(json_index_stats.parsed >= before); // small texts are parsed without an index
+// numbers, error := from_json([] s64, "[1, 2, 3]", .{ scan = .SCALAR });
+// assert(error.kind == .NONE && numbers.count == 3);
+// free(*numbers, Json_Decoded);
+// ```
+Json_Scan :: enum u8 {
+    AUTO; // vector string scans, and a structural index for texts of 256 bytes and more
+    SCALAR; // byte-at-a-time scans, no index
+    VECTOR; // vector string scans, no index
+    INDEXED; // vector string scans and an index for every text, however short
+}
+
+// How the structural index fared since the program began.
+//
+// ```jai
+// before := index_stats().parsed;
+// numbers, _ := from_json([] s64, "[1, 2, 3]", .{ scan = .INDEXED });
+// defer free(*numbers, Json_Decoded);
+// assert(index_stats().parsed >= before);
 // ```
 Json_Index_Stats :: struct {
     parsed: int; // texts decoded with an index
@@ -188,7 +192,9 @@ Json_Index_Stats :: struct {
 }
 
 // How many documents were indexed and how many were not.
-json_index_stats: Json_Index_Stats;
+index_stats :: () -> Json_Index_Stats {
+    return index_counters;
+}
 
 // The error's path in jsonpath form, as `jsonb_path_query` takes it: `$` for the document itself,
 // `$.address.tags[2]`, and a key that is not a plain identifier quoted: `$."we ird"`. Allocated
@@ -201,7 +207,6 @@ json_index_stats: Json_Index_Stats;
 //
 // _, error := from_json(Item, "{\"tags\": [\"a\", 2]}");
 // assert(json_path_text(error) == "$.tags[1]");
-// free_json(*error);
 // ```
 json_path_text :: (error: Json_Error) -> string {
     builder: String_Builder;
@@ -261,7 +266,6 @@ json_path_text :: (error: Json_Error) -> string {
 // _, error := from_json(s64, "x");
 // text := error_text(error);
 // assert(text.count > 0);
-// free_json(*error);
 // ```
 error_text :: (error: Json_Error) -> string {
     if error.kind == .NONE return "no error";
@@ -269,21 +273,6 @@ error_text :: (error: Json_Error) -> string {
     if error.path.count return tprint("% at line %, column % (%)", error.message, error.line, error.column, error.path);
 
     return tprint("% at line %, column %", error.message, error.line, error.column);
-}
-
-// Releases the `message` and `path` of an error and clears it.
-//
-// ```jai
-// _, error := from_json(s64, "oops");
-// assert(error.message.count > 0);
-// free_json(*error);
-// assert(error.message.count == 0);
-// ```
-free_json :: (error: *Json_Error) {
-    if error.message.data free(error.message);
-    if error.path.data free(error.path);
-
-    error.* = .{};
 }
 
 // Encodes `value`. Output is compact unless `pretty` (two-space indent). The result comes from
@@ -356,7 +345,7 @@ Json_Fill :: #type (data: *void, buffer: [] u8) -> s64, string;
 //     source := Json_Source.{ fill = fill, data = *chunks };
 //     values, error := from_json([] s64, source);
 //     assert(error.kind == .NONE && values.count == 2);
-//     free_json(*values);
+//     free(*values, Json_Decoded);
 // }
 // ```
 Json_Source :: struct {
@@ -389,7 +378,7 @@ Json_Source :: struct {
 // chunks := Chunks.{ parts = .["[1, ", "2, 3]"] };
 // numbers, error := from_json([] s64, Json_Source.{ *chunks, fill });
 // assert(error.kind == .NONE && numbers.count == 3);
-// free_json(*numbers);
+// free(*numbers, Json_Decoded);
 // ```
 from_json :: ($T: Type, source: Json_Source, options := Json_Options.{}) -> T, Json_Error {
     empty: T;
@@ -407,7 +396,7 @@ from_json :: ($T: Type, source: Json_Source, options := Json_Options.{}) -> T, J
         count, failure := source.fill(source.data, .{ text.allocated - text.count, text.data + text.count });
 
         if failure.count {
-            return empty, Json_Error.{ kind = .READ, message = copy_string(failure), line = 1, column = 1 };
+            return empty, Json_Error.{ kind = .READ, message = copy_string(failure,, temp), line = 1, column = 1 };
         }
 
         if count == 0 break;
@@ -415,7 +404,7 @@ from_json :: ($T: Type, source: Json_Source, options := Json_Options.{}) -> T, J
         text.count += count;
 
         if text.count > copying.max_size {
-            message := copy_string(tprint("the input is larger than the limit of % bytes", copying.max_size));
+            message := tprint("the input is larger than the limit of % bytes", copying.max_size);
 
             return empty, Json_Error.{ kind = .LIMIT, message = message, offset = copying.max_size, line = 1, column = 1 };
         }
@@ -425,7 +414,7 @@ from_json :: ($T: Type, source: Json_Source, options := Json_Options.{}) -> T, J
 }
 
 // Decodes `text` into a `T`. Strings, arrays, pointers and tables in the result are allocated
-// from context.allocator; free_json releases them. After a failure everything the decoder
+// from context.allocator; free releases them. After a failure everything the decoder
 // allocated has been freed already and the returned value is a default `T`.
 //
 // - options: nesting and size limits, and whether unknown fields are an error.
@@ -433,11 +422,10 @@ from_json :: ($T: Type, source: Json_Source, options := Json_Options.{}) -> T, J
 // ```jai
 // numbers, error := from_json([] s64, "[1, 2, 3]");
 // assert(error.kind == .NONE && numbers.count == 3 && numbers[2] == 3);
-// free_json(*numbers);
+// free(*numbers, Json_Decoded);
 //
 // _, error = from_json(s64, "\"one\"");
 // assert(error.kind == .TYPE);
-// free_json(*error);
 // ```
 from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Json_Error {
     empty: T;
@@ -452,17 +440,17 @@ from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Json_Err
         return empty, finish_error(*r);
     }
 
-    if simd_enabled() && text.count >= json_index_min_size {
+    if options.scan == .INDEXED || (options.scan == .AUTO && text.count >= INDEX_MIN_SIZE) {
         // The fast attempt. If it fails for any reason the text is parsed again without the
         // index, so errors always come from the scalar reader.
         index: [..] u32;
 
         defer array_free(index);
 
-        sparse_before := json_index_stats.sparse;
+        sparse_before := index_counters.sparse;
         indexed := build_index(text, *index);
 
-        if !indexed && json_index_stats.sparse == sparse_before json_index_stats.unindexable += 1;
+        if !indexed && index_counters.sparse == sparse_before index_counters.unindexable += 1;
 
         if indexed {
             r: Json_Reader;
@@ -476,14 +464,13 @@ from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Json_Err
             result: T;
 
             if decode_document(*r, *result) {
-                json_index_stats.parsed += 1;
+                index_counters.parsed += 1;
 
                 return result, .{};
             }
 
             // The scalar pass below reports the error again; this one's message is not kept.
-            free_json(*r.error);
-            json_index_stats.reparsed += 1;
+            index_counters.reparsed += 1;
         }
     }
 
@@ -519,7 +506,7 @@ decode_document :: (r: *Json_Reader, out: *$T) -> bool {
     skip_whitespace(r);
 
     if r.pos < r.text.count {
-        free_json(out);
+        free(out, Json_Decoded);
 
         return json_fail(r, .SYNTAX, "unexpected data after the value");
     }
@@ -529,23 +516,46 @@ decode_document :: (r: *Json_Reader, out: *$T) -> bool {
 
 #scope_export
 
-// The one way to release what the decoders allocated, for a decoded value of any type, a
-// `Json_Value` or a `Json_Error`. For a typed value: its strings, arrays, pointers (and what they
-// point to), tables and nested values, all with `free`. The fields are reset, so a second call
-// does nothing. A field that still holds its declared default (a document that omitted it) is
-// not freed, so defaults such as `name := "guest"` are safe. Fields with a `with=` handler are
-// left to the handler. Do not use it on values that were not decoded, as their strings may not
-// have come from the allocator.
+// Names the decoder that built a value, so `free(*value, Json_Decoded)` can release it. A plain
+// `free(*value)` would reach `Basic`'s `free(*void)` for a struct of yours, so the marker is the
+// second argument. See [free].
+Json_Decoded :: struct {}
+
+// Releases what `from_json` allocated for a value of any type of yours: its strings, arrays,
+// pointers (and what they point to), tables and nested values, all with `free`. The fields are
+// reset, so a second call does nothing. A field that still holds its declared default (a
+// document that omitted it) is not freed, so defaults such as `name := "guest"` are safe. Fields
+// with a `with=` handler are left to the handler. Do not use it on values that were not decoded,
+// as their strings may not have come from the allocator. A [Json_Value] is released with
+// `free(*value)`; a [Json_Error] owns nothing.
 //
 // ```jai
 // names, _ := from_json([] string, "[\"a\", \"b\"]");
-// free_json(*names);
+// free(*names, Json_Decoded);
 // assert(names.count == 0);
 // ```
-free_json :: (value: *$T) {
+free :: (value: *$T, $format: Type) #modify {
+    return format == Json_Decoded;
+} {
+    #assert T != Json_Error "a Json_Error owns nothing, so there is nothing to free";
+
     defaults: T;
 
     free_json_fields(value, *defaults);
+}
+
+// The same as `free(*value)`, so a caller that releases values of several types can name the
+// decoder every time.
+//
+// ```jai
+// tree, _ := from_json(Json_Value, "[1, 2]");
+// free(*tree, Json_Decoded);
+// assert(tree.kind == .NULL);
+// ```
+free :: (value: *Json_Value, $format: Type) #modify {
+    return format == Json_Decoded;
+} {
+    free(value);
 }
 
 // Writes the JSON of the value `value` points to to the writer `w`. This and [json_decode] are
@@ -652,10 +662,13 @@ free_json_fields :: (value: *$T, defaults: *T) {
     };
 }
 
-simd_enabled :: inline () -> bool {
-    #if OS == .WASM return false;
-    else return json_use_simd;
-}
+// The smallest text, in bytes, that `.AUTO` gives a structural index.
+INDEX_MIN_SIZE :: 256;
+
+// Vector scans are on everywhere but the browser engine, which has no vector registers.
+VECTOR_SCANS :: OS != .WASM;
+
+index_counters: Json_Index_Stats;
 
 #import "Basic";
 #import "String";

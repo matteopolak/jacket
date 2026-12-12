@@ -86,11 +86,11 @@
   "Extensions/Toml": {
     "deny": {
       "parse_toml": "lifecycle hook pairs accepted documents with writer checks and destruction",
-      "free_toml": "requires an owned document, covered by lifecycle hooks",
+      "free": "requires an owned document, covered by lifecycle hooks",
       "toml_get": "requires a valid document-owned node, covered by semantic comparison",
       "toml_get_path": "requires a valid document-owned node and segment view, covered by lookup tests",
       "toml_statement_path": "requires a parsed statement and caller buffer, covered by projection tests",
-      "write_toml": "requires a valid tree, covered by constructed-value and round-trip hooks",
+      "to_toml": "requires a valid tree, covered by constructed-value and round-trip hooks",
       "new_toml_document": "owning result requires paired destruction in lifecycle hooks",
       "toml_new_value": "requires a document allocator and ownership registry",
       "toml_set_text": "requires a string node in the owning document",
@@ -493,7 +493,7 @@
   },
   "Extensions/Csv": {
     "deny": {
-      "csv_record_free": "frees a record made by csv_record_copy (its doc comment says never to pass borrowed fields), and generated fields are not owned allocations"
+      "free": "releases a record made by copy, a reader or decoded rows, and generated values are not owned allocations"
     },
     "known": {},
     "hooks": "properties/Csv.jai"

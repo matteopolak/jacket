@@ -58,6 +58,7 @@ Json_Reader :: struct {
     indexed: bool;
     deny_unknown: bool; // the options the generated decoders test
     missing_default: bool;
+    scalar: bool; // no vector scans (see Json_Scan)
     duplicate_last: bool;
     borrow: bool;
     tree: bool; // reading a parsed `Json_Value` instead of text (see `from_json` on a value)
@@ -112,6 +113,7 @@ reader_init :: (r: *Json_Reader, text: string, options: Json_Options) {
     r.missing_default = options.missing_fields_default;
     r.duplicate_last = options.duplicate_keys == .LAST;
     r.borrow = options.borrow;
+    r.scalar = options.scan == .SCALAR;
 }
 
 reader_free :: (r: *Json_Reader) {
@@ -206,7 +208,6 @@ tree_enter :: (r: *Json_Reader) -> bool {
 // assert(!ok);
 // error := json_reader_error(*r);
 // assert(error.kind == .INVALID_VALUE);
-// free_json(*error);
 // ```
 json_fail :: (r: *Json_Reader, kind: Json_Error_Kind, message: string) -> bool {
     return json_fail_at(r, kind, message, r.pos);
@@ -222,12 +223,11 @@ json_fail :: (r: *Json_Reader, kind: Json_Error_Kind, message: string) -> bool {
 // assert(!ok);
 // error := json_reader_error(*r);
 // assert(error.offset == 4 && error.column == 5);
-// free_json(*error);
 // ```
 json_fail_at :: (r: *Json_Reader, kind: Json_Error_Kind, message: string, offset: int) -> bool {
     if r.error.kind == .NONE {
         r.error.kind = kind;
-        r.error.message = copy_string(message);
+        r.error.message = copy_string(message,, temp);
         r.error.offset = offset;
     }
 
@@ -245,7 +245,6 @@ json_fail_at :: (r: *Json_Reader, kind: Json_Error_Kind, message: string, offset
 // json_fail(*r, .TYPE, "bad");
 // error := json_reader_error(*r);
 // assert(error.path == "address");
-// free_json(*error);
 // ```
 json_path_key :: (r: *Json_Reader, key: string) {
     segment: Path_Segment;
@@ -265,7 +264,6 @@ json_path_key :: (r: *Json_Reader, key: string) {
 // json_fail(*r, .TYPE, "bad");
 // error := json_reader_error(*r);
 // assert(json_path_text(error) == "$.tags[2]");
-// free_json(*error);
 // ```
 json_path_index :: (r: *Json_Reader, index: int) {
     segment: Path_Segment;
@@ -388,7 +386,6 @@ enter_nesting :: (r: *Json_Reader) -> bool {
 // json_duplicate_field(*r, "id");
 // error := json_reader_error(*r);
 // assert(error.kind == .DUPLICATE_FIELD);
-// free_json(*error);
 // ```
 json_duplicate_field :: (r: *Json_Reader, key: string) {
     json_fail_at(r, .DUPLICATE_FIELD, tprint("duplicate field `%`", key), r.key_start);
@@ -403,7 +400,6 @@ json_duplicate_field :: (r: *Json_Reader, key: string) {
 // json_unknown_field(*r, "extra");
 // error := json_reader_error(*r);
 // assert(error.kind == .UNKNOWN_FIELD);
-// free_json(*error);
 // ```
 json_unknown_field :: (r: *Json_Reader, key: string) {
     json_fail_at(r, .UNKNOWN_FIELD, tprint("unknown field `%`", key), r.key_start);
@@ -418,7 +414,6 @@ json_unknown_field :: (r: *Json_Reader, key: string) {
 // json_missing_field(*r, "id");
 // error := json_reader_error(*r);
 // assert(error.kind == .MISSING_FIELD);
-// free_json(*error);
 // ```
 json_missing_field :: (r: *Json_Reader, key: string) {
     json_fail_at(r, .MISSING_FIELD, tprint("missing field `%`", key), r.pos - 1);
@@ -525,7 +520,6 @@ json_object_next :: (r: *Json_Reader, first: *bool) -> string, Object_Status {
 // assert(!json_begin_array(*r)); // an object is not an array
 // error := json_reader_error(*r);
 // assert(error.kind == .TYPE);
-// free_json(*error);
 // ```
 json_begin_array :: (r: *Json_Reader) -> bool {
     if json_peek(r) != #char "[" return wrong_type(r, "an array");
@@ -654,7 +648,7 @@ scan_string :: (r: *Json_Reader) -> string, bool, bool #no_abc {
     scalar_until := 0;
 
     while true {
-        if simd_enabled() && i >= scalar_until && i + 16 <= text.count {
+        if !r.scalar && i >= scalar_until && i + 16 <= text.count {
             // Sixteen bytes at a time while all are plain ASCII; then the byte that needs a
             // closer look, and the next sixteen bytes one by one (text with many bytes of 0x80
             // and up does not repay the vector tests).
@@ -764,7 +758,7 @@ scan_string :: (r: *Json_Reader) -> string, bool, bool #no_abc {
 }
 
 // The first backslash at or after `from`, or raw.count.
-find_backslash :: (raw: string, from: int) -> int {
+find_backslash :: (raw: string, from: int, scalar: bool) -> int {
     i := from;
 
     // Escapes are often close together: look at the first few bytes before using vectors.
@@ -778,7 +772,7 @@ find_backslash :: (raw: string, from: int) -> int {
         i += 1;
     }
 
-    if simd_enabled() {
+    if !scalar {
         while i + 16 <= raw.count {
             found := to_bits(eq(load(u8x16, raw.data + i), #char "\\"));
 
@@ -799,12 +793,12 @@ find_backslash :: (raw: string, from: int) -> int {
 
 // Resolves the escapes of a string that scan_string accepted. The result is never longer
 // than `raw`.
-unescape_into :: (raw: string, dest: *u8) -> int {
+unescape_into :: (raw: string, dest: *u8, scalar: bool) -> int {
     out := 0;
     i := 0;
 
     while i < raw.count {
-        next := find_backslash(raw, i);
+        next := find_backslash(raw, i, scalar);
 
         if next > i {
             copy_bytes(dest + out, raw.data + i, next - i);
@@ -887,7 +881,7 @@ json_read_string :: (r: *Json_Reader) -> string, bool {
         return memory, true;
     }
 
-    memory.count = unescape_into(raw, memory.data);
+    memory.count = unescape_into(raw, memory.data, r.scalar);
 
     return memory, true;
 }
@@ -911,7 +905,7 @@ json_read_name :: (r: *Json_Reader) -> string, bool {
     if !escaped return raw, true;
 
     array_reserve(*r.scratch, raw.count);
-    r.scratch.count = unescape_into(raw, r.scratch.data);
+    r.scratch.count = unescape_into(raw, r.scratch.data, r.scalar);
 
     return string.{ r.scratch.count, r.scratch.data }, true;
 }
@@ -1324,7 +1318,7 @@ json_reader_free :: (r: *Json_Reader) {
 }
 
 // The reader's error with its line, column and path filled in; the caller owns it and frees it
-// with free_json.
+// with free.
 //
 // ```jai
 // r: Json_Reader;
@@ -1333,7 +1327,6 @@ json_reader_free :: (r: *Json_Reader) {
 // assert(!json_skip_value(*r));
 // error := json_reader_error(*r);
 // assert(error.kind == .SYNTAX && error.line == 1);
-// free_json(*error);
 // ```
 json_reader_error :: (r: *Json_Reader) -> Json_Error {
     return finish_error(r);
@@ -1437,7 +1430,7 @@ take_members :: (r: *Json_Reader, base: int) -> [..] Json_Member {
 #scope_export
 
 // Reads any value into a Json_Value. On failure `out` holds what was read so far, and
-// free_json releases it.
+// free releases it.
 //
 // ```jai
 // r: Json_Reader;
@@ -1446,7 +1439,7 @@ take_members :: (r: *Json_Reader, base: int) -> [..] Json_Member {
 // value: Json_Value;
 // assert(json_read_value(*r, *value));
 // assert(json_count(json_get(*value, "a")) == 2);
-// free_json(*value);
+// free(*value, Json_Decoded);
 // ```
 json_read_value :: (r: *Json_Reader, out: *Json_Value) -> bool {
     c := json_peek(r);
@@ -1613,6 +1606,7 @@ finish_error :: (r: *Json_Reader) -> Json_Error {
     error.column = column;
 
     builder: String_Builder;
+    builder.allocator = temp;
 
     i = r.path.count - 1;
 
@@ -1633,7 +1627,7 @@ finish_error :: (r: *Json_Reader) -> Json_Error {
         i -= 1;
     }
 
-    error.path = builder_to_string(*builder);
+    error.path = builder_to_string(*builder,, temp);
 
     return error;
 }

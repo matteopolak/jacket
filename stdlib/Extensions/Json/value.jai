@@ -6,7 +6,7 @@
 // value, _ := from_json(Json_Value, "[1]");
 // assert(value.kind == .ARRAY);
 // assert(json_at(*value, 0).kind == .NUMBER);
-// free_json(*value);
+// free(*value);
 // ```
 Json_Kind :: enum u8 {
     NULL;
@@ -23,7 +23,7 @@ Json_Kind :: enum u8 {
 //   STRING  text, the contents with escapes resolved
 //   ARRAY   items
 //   OBJECT  members, in document order (duplicate keys are kept; json_get finds the last)
-// Everything a Json_Value owns comes from context.allocator; free_json releases it.
+// Everything a Json_Value owns comes from context.allocator; free releases it.
 //
 // ```jai
 // doc := json_object();
@@ -35,7 +35,7 @@ Json_Kind :: enum u8 {
 // text := to_json(doc);
 // assert(text == "{\"name\":\"Ada\",\"tags\":[1]}");
 // free(text);
-// free_json(*doc);
+// free(*doc);
 // ```
 Json_Value :: struct {
     kind: Json_Kind;
@@ -51,7 +51,7 @@ Json_Value :: struct {
 // object, _ := from_json(Json_Value, "{\"a\": 1}");
 // member := object.members[0];
 // assert(member.key == "a" && member.value.kind == .NUMBER);
-// free_json(*object);
+// free(*object);
 // ```
 Json_Member :: struct {
     key: string;
@@ -88,7 +88,7 @@ json_bool :: (value: bool) -> Json_Value {
 // value := json_int(-7);
 // n, ok := json_as_s64(*value);
 // assert(ok && n == -7);
-// free_json(*value);
+// free(*value);
 // ```
 json_int :: (value: s64) -> Json_Value {
     result: Json_Value;
@@ -104,7 +104,7 @@ json_int :: (value: s64) -> Json_Value {
 // value := json_uint(18446744073709551615);
 // n, ok := json_as_u64(*value);
 // assert(ok && n == 18446744073709551615);
-// free_json(*value);
+// free(*value);
 // ```
 json_uint :: (value: u64) -> Json_Value {
     result: Json_Value;
@@ -145,7 +145,7 @@ json_float :: (value: float64) -> Json_Value {
 // v := json_string("hi");
 // text, ok := json_as_string(*v);
 // assert(ok && text == "hi");
-// free_json(*v);
+// free(*v);
 // ```
 json_string :: (value: string) -> Json_Value {
     result: Json_Value;
@@ -187,7 +187,7 @@ json_object :: () -> Json_Value {
 // list := json_array();
 // json_push(*list, json_bool(true));
 // assert(json_count(*list) == 1);
-// free_json(*list);
+// free(*list);
 // ```
 json_push :: (array: *Json_Value, item: Json_Value) {
     assert(array.kind == .ARRAY, "json_push needs an array");
@@ -206,7 +206,7 @@ json_push :: (array: *Json_Value, item: Json_Value) {
 // json_set(*object, "n", json_int(1));
 // json_set(*object, "n", json_int(2));
 // assert(json_count(*object) == 1);
-// free_json(*object);
+// free(*object);
 // ```
 json_set :: (object: *Json_Value, key: string, value: Json_Value) {
     assert(object.kind == .OBJECT, "json_set needs an object");
@@ -214,7 +214,7 @@ json_set :: (object: *Json_Value, key: string, value: Json_Value) {
     existing := json_get(object, key);
 
     if existing {
-        free_json(existing);
+        free(existing);
         existing.* = value;
 
         return;
@@ -237,7 +237,7 @@ json_set :: (object: *Json_Value, key: string, value: Json_Value) {
 // assert(json_remove(*object, "a"));
 // assert(!json_remove(*object, "a"));
 // assert(json_get(*object, "a") == null && json_count(*object) == 1);
-// free_json(*object);
+// free(*object);
 // ```
 json_remove :: (object: *Json_Value, key: string) -> bool {
     if object.kind != .OBJECT return false;
@@ -248,7 +248,7 @@ json_remove :: (object: *Json_Value, key: string) -> bool {
         if member.key == key {
             if member.key.count free(member.key);
 
-            free_json(*member.value);
+            free(*member.value, Json_Decoded);
 
             continue;
         }
@@ -273,7 +273,7 @@ json_remove :: (object: *Json_Value, key: string) -> bool {
 // value, ok := json_as_s64(n);
 // assert(ok && value == 5);
 // assert(json_get(*object, "missing") == null);
-// free_json(*object);
+// free(*object);
 // ```
 json_get :: (object: *Json_Value, key: string) -> *Json_Value {
     if object.kind != .OBJECT return null;
@@ -296,7 +296,7 @@ json_get :: (object: *Json_Value, key: string) -> *Json_Value {
 // second, _ := json_as_s64(json_at(*list, 1));
 // assert(second == 20);
 // assert(json_at(*list, 2) == null);
-// free_json(*list);
+// free(*list);
 // ```
 json_at :: (array: *Json_Value, index: int) -> *Json_Value {
     if array.kind != .ARRAY || index < 0 || index >= array.items.count return null;
@@ -309,7 +309,7 @@ json_at :: (array: *Json_Value, index: int) -> *Json_Value {
 // ```jai
 // list, _ := from_json(Json_Value, "[1, 2, 3]");
 // assert(json_count(*list) == 3);
-// free_json(*list);
+// free(*list);
 // ```
 json_count :: (value: *Json_Value) -> int {
     if value.kind == .ARRAY return value.items.count;
@@ -328,8 +328,8 @@ json_count :: (value: *Json_Value) -> int {
 // fraction, _ := from_json(Json_Value, "4.5");
 // _, ok = json_as_s64(*fraction);
 // assert(!ok);
-// free_json(*n);
-// free_json(*fraction);
+// free(*n);
+// free(*fraction);
 // ```
 json_as_s64 :: (value: *Json_Value) -> s64, bool {
     if value.kind != .NUMBER return 0, false;
@@ -358,8 +358,8 @@ json_as_s64 :: (value: *Json_Value) -> s64, bool {
 // negative, _ := from_json(Json_Value, "-1");
 // _, ok = json_as_u64(*negative);
 // assert(!ok);
-// free_json(*n);
-// free_json(*negative);
+// free(*n);
+// free(*negative);
 // ```
 json_as_u64 :: (value: *Json_Value) -> u64, bool {
     if value.kind != .NUMBER return 0, false;
@@ -377,7 +377,7 @@ json_as_u64 :: (value: *Json_Value) -> u64, bool {
 // n, _ := from_json(Json_Value, "4.5");
 // value, ok := json_as_float64(*n);
 // assert(ok && value == 4.5);
-// free_json(*n);
+// free(*n);
 // ```
 json_as_float64 :: (value: *Json_Value) -> float64, bool {
     if value.kind != .NUMBER return 0, false;
@@ -398,7 +398,7 @@ json_as_float64 :: (value: *Json_Value) -> float64, bool {
 // number, _ := from_json(Json_Value, "1");
 // _, ok = json_as_bool(*number);
 // assert(!ok);
-// free_json(*number);
+// free(*number);
 // ```
 json_as_bool :: (value: *Json_Value) -> bool, bool {
     if value.kind != .BOOL return false, false;
@@ -412,7 +412,7 @@ json_as_bool :: (value: *Json_Value) -> bool, bool {
 // value, _ := from_json(Json_Value, "\"hi\"");
 // text, ok := json_as_string(*value);
 // assert(ok && text == "hi");
-// free_json(*value);
+// free(*value);
 // ```
 json_as_string :: (value: *Json_Value) -> string, bool {
     if value.kind != .STRING return "", false;
@@ -424,22 +424,22 @@ json_as_string :: (value: *Json_Value) -> string, bool {
 //
 // ```jai
 // value, _ := from_json(Json_Value, "[1, 2]");
-// free_json(*value);
+// free(*value);
 // assert(value.kind == .NULL);
 // ```
-free_json :: (value: *Json_Value) {
+free :: (value: *Json_Value) {
     if value.kind == .STRING || value.kind == .NUMBER {
         if value.text.count free(value.text);
     }
 
-    for *item: value.items free_json(item);
+    for *item: value.items free(item);
 
     array_free(value.items);
 
     for *member: value.members {
         if member.key.count free(member.key);
 
-        free_json(*member.value);
+        free(*member.value, Json_Decoded);
     }
 
     array_free(value.members);

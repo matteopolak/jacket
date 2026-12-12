@@ -7,6 +7,7 @@
 #import "Hash_Table";
 #import "String";
 #import "Extensions/Json";
+#load "scan.inc";
 #import "Extensions/Variant";
 
 failures := 0;
@@ -48,7 +49,7 @@ encode :: (value: $T) -> string {
 
 // Decodes, requires success, and returns the value.
 decode :: ($T: Type, text: string) -> T {
-    value, error := from_json(T, text);
+    value, error := scanned(T, text);
 
     check(error.kind == .NONE, tprint("decoding % failed: %", text, error.message));
 
@@ -56,7 +57,7 @@ decode :: ($T: Type, text: string) -> T {
 }
 
 failure :: ($T: Type, text: string) -> Json_Error {
-    _, error := from_json(T, text);
+    _, error := scanned(T, text);
 
     check(error.kind != .NONE, tprint("decoding % should have failed", text));
 
@@ -156,7 +157,7 @@ forms :: () {
     check(back.named == holder.named, "renamed tags round trip");
     check(back.plain == holder.plain, "externally tagged round trip");
 
-    free_json(*back);
+    free(*back, Json_Decoded);
 }
 
 orders :: () {
@@ -215,7 +216,6 @@ rules :: () {
     check(error.kind == .UNKNOWN_VARIANT, "the case's own name is no longer a tag");
     check(contains(error.message, "CIRCLE, RECT, EMPTY"), "and the message lists the renamed tags");
 
-    free_json(*error);
 }
 
 untagged :: () {
@@ -231,8 +231,6 @@ untagged :: () {
     check(error.kind == .TYPE, "untagged: no case fits");
     check(contains(error.message, "Variant(Circle, Rect, Empty)") && contains(error.message, "`Circle`:") && contains(error.message, "`Rect`:") && contains(error.message, "`Empty`:"), "untagged: the message says why each case failed");
     check(error.path == "shape", "untagged: the path is the variant's");
-
-    free_json(*error);
 
     // A case that fails halfway leaves nothing behind (see variant-leaks), and the next starts fresh.
     holder := decode(Holder_Pair, "{\"value\":{\"left\":1,\"right\":2}}");
@@ -275,7 +273,7 @@ containers :: () {
     check(contains(again, "\"pointer\":{\"circle\":{\"radius\":6}}"), "the pointer encodes");
     check(contains(again, "\"fixed\":[1,\"x\"]"), "the fixed array encodes");
 
-    free_json(*many);
+    free(*many, Json_Decoded);
 
     // A Json_Maybe that is missing or null.
     Optional :: struct {
@@ -297,7 +295,7 @@ containers :: () {
     check(tagged.list.count == 2 && tagged.list[0] == variant(Shape, Circle.{ 1 }), "the tag note applies to the elements");
     check(table_find_pointer(*tagged.by_name, "x").* == variant(Shape, Rect.{ 1, 1 }), "the note applies to the table values");
 
-    free_json(*tagged);
+    free(*tagged, Json_Decoded);
 }
 
 Leaf :: struct {
@@ -328,7 +326,7 @@ nesting :: () {
     check(group.items[1].which == .S64 && group.items[1].s64_ == 5, "the second item is a count");
     check(encode(tree) == text, "the tree round trips");
 
-    free_json(*tree);
+    free(*tree, Json_Decoded);
 
     check(tree.which == .GROUP && tree.group.items.count == 0, "freeing a tree resets it");
 
@@ -337,7 +335,7 @@ nesting :: () {
 
     check(nested.which == .LEAF_OR_COUNT && nested.leaf_or_count.which == .S64 && nested.leaf_or_count.s64_ == 9, "a variant inside a variant");
 
-    free_json(*nested);
+    free(*nested, Json_Decoded);
 }
 
 errors :: () {
@@ -347,52 +345,36 @@ errors :: () {
     check(error.message == "unknown variant `Triangle`, expected one of: circle, rect, empty", "names the tag and the choices");
     check(error.offset == 1 && error.line == 1 && error.column == 2, "points at the tag");
 
-    free_json(*error);
-
     error = failure(Holder_Internal, "{\"shape\":{\"kind\":\"Oval\",\"radius\":1}}");
 
     check(error.kind == .UNKNOWN_VARIANT && error.path == "shape", "an unknown internal tag, in a path");
     check(contains(error.message, "`Oval`") && contains(error.message, "circle, rect, empty"), "an unknown internal tag, in a message");
 
-    free_json(*error);
-
     error = failure(Holder_Adjacent, "{\"shape\":{\"t\":\"Oval\",\"c\":{}}}");
 
     check(error.kind == .UNKNOWN_VARIANT && error.path == "shape", "an unknown adjacent tag");
-
-    free_json(*error);
 
     error = failure(Holder_Internal, "{\"shape\":{\"radius\":1}}");
 
     check(error.kind == .MISSING_FIELD && contains(error.message, "`kind`") && error.path == "shape", "no tag");
 
-    free_json(*error);
-
     error = failure(Holder_Internal, "{\"shape\":{\"kind\":3}}");
 
     check(error.kind == .TYPE && error.path == "shape", "a tag that is not a string");
-
-    free_json(*error);
 
     error = failure(Holder_Internal, "{\"shape\":[]}");
 
     check(error.kind == .TYPE && contains(error.message, "object"), "an internally tagged variant must be an object");
 
-    free_json(*error);
-
     error = failure(Holder_Adjacent, "{\"shape\":{\"t\":\"circle\"}}");
 
     check(error.kind == .MISSING_FIELD && contains(error.message, "`c`"), "no content");
-
-    free_json(*error);
 
     error = failure(Holder_Adjacent, "{\"shape\":{\"t\":\"circle\",\"c\":{\"radius\":1},\"c\":{\"radius\":2}}}");
 
     check(error.kind == .DUPLICATE_FIELD, "two contents");
 
-    free_json(*error);
-
-    value, duplicates := from_json(Holder_Adjacent, "{\"shape\":{\"t\":\"circle\",\"c\":{\"radius\":1},\"c\":{\"radius\":2}}}", Json_Options.{ duplicate_keys = .LAST });
+    value, duplicates := scanned(Holder_Adjacent, "{\"shape\":{\"t\":\"circle\",\"c\":{\"radius\":1},\"c\":{\"radius\":2}}}", Json_Options.{ duplicate_keys = .LAST });
 
     check(duplicates.kind == .NONE && value.shape == variant(Shape, Circle.{ 2 }), "the last content wins with duplicate_keys = .LAST");
 
@@ -400,76 +382,56 @@ errors :: () {
 
     check(error.kind == .TYPE && contains(error.message, "one key"), "an empty object for an externally tagged variant");
 
-    free_json(*error);
-
     error = failure(Shape, "{\"circle\":{\"radius\":1},\"rect\":{}}");
 
     check(error.kind == .TYPE && contains(error.message, "exactly one key"), "two keys for an externally tagged variant");
-
-    free_json(*error);
 
     error = failure(Shape, "\"circle\"");
 
     check(error.kind == .TYPE, "a string for an externally tagged variant");
 
-    free_json(*error);
-
     error = failure(Shape, "{\"rect\":{\"width\":1,\"height\":\"tall\"}}");
 
     check(error.kind == .TYPE && error.path == "rect.height", "a bad payload: the path goes through the tag");
-
-    free_json(*error);
 
     error = failure(Holder_Internal, "{\"shape\":{\"kind\":\"rect\",\"width\":1,\"height\":\"tall\"}}");
 
     check(error.kind == .TYPE && error.path == "shape.height", "a bad internally tagged payload");
 
-    free_json(*error);
-
     error = failure(Holder_Adjacent, "{\"shape\":{\"t\":\"rect\",\"c\":{\"width\":true}}}");
 
     check(error.kind == .TYPE && error.path == "shape.c.width", "a bad adjacently tagged payload");
 
-    free_json(*error);
-
     strict := Json_Options.{ deny_unknown_fields = true };
 
-    strict_value, strict_error := from_json(Holder_Internal, "{\"shape\":{\"kind\":\"circle\",\"radius\":1,\"extra\":2}}", strict);
+    strict_value, strict_error := scanned(Holder_Internal, "{\"shape\":{\"kind\":\"circle\",\"radius\":1,\"extra\":2}}", strict);
 
     check(strict_error.kind == .UNKNOWN_FIELD && strict_error.path == "shape", "deny_unknown_fields reaches an internally tagged case, but not its tag");
 
-    free_json(*strict_error);
-
-    strict_value, strict_error = from_json(Holder_Internal, "{\"shape\":{\"kind\":\"circle\",\"radius\":1}}", strict);
+    strict_value, strict_error = scanned(Holder_Internal, "{\"shape\":{\"kind\":\"circle\",\"radius\":1}}", strict);
 
     check(strict_error.kind == .NONE, "the tag is not an unknown field");
 
-    adjacent_value, adjacent_error := from_json(Holder_Adjacent, "{\"shape\":{\"t\":\"circle\",\"c\":{\"radius\":1},\"extra\":2}}", strict);
+    adjacent_value, adjacent_error := scanned(Holder_Adjacent, "{\"shape\":{\"t\":\"circle\",\"c\":{\"radius\":1},\"extra\":2}}", strict);
 
     check(adjacent_error.kind == .UNKNOWN_FIELD, "deny_unknown_fields reaches an adjacently tagged variant");
 
-    free_json(*adjacent_error);
-    free_json(*strict_value);
-    free_json(*adjacent_value);
+    free(*strict_value, Json_Decoded);
+    free(*adjacent_value, Json_Decoded);
 
     // The tag key is no unknown field, and a decoder still needs the fields it has.
     error = failure(Holder_Internal, "{\"shape\":{\"kind\":\"rect\",\"width\":1}}");
 
     check(error.kind == .MISSING_FIELD && contains(error.message, "`height`"), "a missing field of an internally tagged case");
 
-    free_json(*error);
-
     error = failure(Number_Or_Text, "[]");
 
     check(error.kind == .TYPE && contains(error.message, "`s64`") && contains(error.message, "`string`"), "untagged scalars name every case in the error");
-
-    free_json(*error);
 
     error = failure(Shape, "{\"circle\":{\"radius\":1}} 7");
 
     check(error.kind == .SYNTAX, "trailing data");
 
-    free_json(*error);
 }
 
 defaults :: () {
@@ -492,8 +454,7 @@ defaults :: () {
 
     check(error.kind == .MISSING_FIELD, "a missing variant is an error");
 
-    free_json(*error);
-    free_json(*config);
+    free(*config, Json_Decoded);
 }
 
 freeing :: () {
@@ -510,11 +471,11 @@ freeing :: () {
 
     check(owner.text.which == .STRING && owner.text.string_ == "owned" && owner.list.which == .LIST && owner.list.list.count == 2, "decoded");
 
-    free_json(*owner);
+    free(*owner, Json_Decoded);
 
-    check(owner.text.which == .S64 && owner.list.which == .EMPTY && owner.shape.which == .CIRCLE, "free_json resets the variants");
+    check(owner.text.which == .S64 && owner.list.which == .EMPTY && owner.shape.which == .CIRCLE, "free resets the variants");
 
-    free_json(*owner);
+    free(*owner, Json_Decoded);
 
     // A variant holding its declared default is not freed: it may be a literal.
     Defaulted :: struct @json(default) {
@@ -524,7 +485,7 @@ freeing :: () {
 
     defaulted := decode(Defaulted, "{\"other\":\"heap\"}");
 
-    free_json(*defaulted);
+    free(*defaulted, Json_Decoded);
 
     check(defaulted.other.which == .S64, "a decoded variant is freed");
 }
@@ -534,15 +495,14 @@ top_level_free :: () {
 
     check(text.string_ == "standalone", "a top-level variant");
 
-    free_json(*text);
+    free(*text, Json_Decoded);
 
     check(text.which == .S64 && text.s64_ == 0, "a top-level variant is freed and reset");
 }
 
 main :: () {
     for pass: 0..1 {
-        json_use_simd = pass == 1;
-        json_index_min_size = 0;
+        test_scan = ifx pass == 1 then Json_Scan.INDEXED else Json_Scan.SCALAR;
 
         top_level();
         scalars();

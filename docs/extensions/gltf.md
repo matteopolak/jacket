@@ -165,7 +165,7 @@ Typed structs exist for:
 | `KHR_texture_transform` | `Gltf_Texture_Transform` |
 | `KHR_lights_punctual` | `Gltf_Lights` on the document, `Gltf_Node_Light` on a node |
 
-Read other extensions with `json_get`. Release structs that hold pointers (texture infos, lights) with `free_json`.
+Read other extensions with `json_get`. Release structs that hold pointers (texture infos, lights) with `free`.
 
 ### Editing extensions
 
@@ -182,7 +182,7 @@ The decoded struct is a copy. To keep an edit, store it back with `gltf_set_exte
 - Image URIs stay unchanged.
 - The caller owns the output bytes.
 
-Assets you build by hand may borrow strings and arrays for validation and writing. Free such an asset with `gltf_free` only if the document holds allocated strings and arrays (`copy_string`), as `free_json` needs. The exception is `extensions_used` and `extensions_required`, which may be literals. `Gltf_Asset.owns_extension_lists` says whether they belong to the asset. `gltf_load` sets it, and `gltf_free` leaves a borrowed list alone. `gltf_use_extension` copies a borrowed list into allocated storage before changing it, so it never frees a literal.
+Assets you build by hand may borrow strings and arrays for validation and writing. Free such an asset with `gltf_free` only if the document holds allocated strings and arrays (`copy_string`), as `free` needs. The exception is `extensions_used` and `extensions_required`, which may be literals. `Gltf_Asset.owns_extension_lists` says whether they belong to the asset. `gltf_load` sets it, and `gltf_free` leaves a borrowed list alone. `gltf_use_extension` copies a borrowed list into allocated storage before changing it, so it never frees a literal.
 
 ## Limits
 

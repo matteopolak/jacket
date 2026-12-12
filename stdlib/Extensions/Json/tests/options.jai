@@ -7,6 +7,7 @@
 #import "String";
 #import "Hash_Table";
 #import "Extensions/Json";
+#load "scan.inc";
 
 failures := 0;
 
@@ -67,32 +68,29 @@ within :: (inner: string, text: string) -> bool {
 unknown_fields :: () {
     text := "{\"a\":1,\"b\":[1,2]}";
 
-    plain, error := from_json(Plain, text);
+    plain, error := scanned(Plain, text);
 
     check(error.kind == .NONE && plain.a == 1, "unknown keys are ignored by default");
 
-    _, denied := from_json(Plain, text, .{ deny_unknown_fields = true });
+    _, denied := scanned(Plain, text, .{ deny_unknown_fields = true });
 
     check(denied.kind == .UNKNOWN_FIELD, "deny_unknown_fields turns them into errors");
-    free_json(*denied);
 
-    _, own := from_json(Strict, text);
+    _, own := scanned(Strict, text);
 
     check(own.kind == .UNKNOWN_FIELD, "a struct note denies without the option");
-    free_json(*own);
 
-    ok, none := from_json(Plain, "{\"a\":2}", .{ deny_unknown_fields = true });
+    ok, none := scanned(Plain, "{\"a\":2}", .{ deny_unknown_fields = true });
 
     check(none.kind == .NONE && ok.a == 2, "no unknown keys, no error");
 }
 
 missing_fields :: () {
-    _, missing := from_json(Defaults, "{\"s\":\"x\"}");
+    _, missing := scanned(Defaults, "{\"s\":\"x\"}");
 
     check(missing.kind == .MISSING_FIELD, "a missing field is an error by default");
-    free_json(*missing);
 
-    kept, fine := from_json(Defaults, "{\"n\":9}", .{ missing_fields_default = true });
+    kept, fine := scanned(Defaults, "{\"n\":9}", .{ missing_fields_default = true });
 
     check(fine.kind == .NONE && kept.n == 9 && kept.s == "" && kept.flag, "missing fields keep their initializers");
 }
@@ -100,10 +98,9 @@ missing_fields :: () {
 duplicate_keys :: () {
     text := "{\"name\":\"first\",\"tags\":[\"a\",\"b\"],\"inner\":{\"a\":1},\"extra\":{\"k\":[1]},\"table\":{\"x\":\"1\",\"x\":\"2\"},\"link\":{\"a\":3},\"name\":\"second\",\"tags\":[\"c\"],\"inner\":{\"a\":2},\"extra\":[true],\"link\":{\"a\":4}}";
 
-    _, error := from_json(Owner, text);
+    _, error := scanned(Owner, text);
 
     check(error.kind == .DUPLICATE_FIELD, "a repeated key is an error by default");
-    free_json(*error);
 
     tally: Tally;
     name: string;
@@ -117,7 +114,7 @@ duplicate_keys :: () {
     {
         push_allocator(tally_proc, *tally);
 
-        value, failure := from_json(Owner, text, .{ duplicate_keys = .LAST });
+        value, failure := scanned(Owner, text, .{ duplicate_keys = .LAST });
 
         kind = failure.kind;
 
@@ -131,10 +128,9 @@ duplicate_keys :: () {
             check(value.name == "second", "the last name wins");
             check(value.tags.count == 1 && value.tags[0] == "c", "the last array wins");
             check(value.table.count == 1 && table_find_pointer(*value.table, "x").* == "2", "the last table entry wins");
-            free_json(*value);
+            free(*value, Json_Decoded);
         }
 
-        free_json(*failure);
     }
 
     check(kind == .NONE, "duplicate_keys = .LAST decodes");
@@ -147,10 +143,9 @@ duplicate_keys :: () {
     {
         push_allocator(tally_proc, *tally);
 
-        _, failure := from_json(Owner, "{\"name\":\"a\",\"tags\":[\"x\"],\"name\":\"b\",\"tags\":[\"y\"],\"inner\":7}", .{ duplicate_keys = .LAST });
+        _, failure := scanned(Owner, "{\"name\":\"a\",\"tags\":[\"x\"],\"name\":\"b\",\"tags\":[\"y\"],\"inner\":7}", .{ duplicate_keys = .LAST });
 
         kind = failure.kind;
-        free_json(*failure);
     }
 
     check(kind == .TYPE && tally.outstanding == 0, tprint("a failure after a repeat leaves % blocks", tally.outstanding));
@@ -161,37 +156,36 @@ duplicate_keys :: () {
     {
         push_allocator(tally_proc, *tally);
 
-        value, failure := from_json(Settings, "{\"theme\":\"a\",\"note\":\"first\",\"note\":null,\"items\":[\"p\"],\"items\":[\"q\",\"r\"],\"theme\":\"b\"}", .{ duplicate_keys = .LAST });
+        value, failure := scanned(Settings, "{\"theme\":\"a\",\"note\":\"first\",\"note\":null,\"items\":[\"p\"],\"items\":[\"q\",\"r\"],\"theme\":\"b\"}", .{ duplicate_keys = .LAST });
 
         check(failure.kind == .NONE && value.note.state == .NULL && value.items.state == .SET && value.items.value.count == 2 && value.theme == "b", "repeated Json_Maybe keeps the last");
-        free_json(*value);
-        free_json(*failure);
+        free(*value, Json_Decoded);
     }
 
     check(tally.outstanding == 0, tprint("repeated Json_Maybe left % blocks", tally.outstanding));
 
     // A Hash_Table replaces by default.
-    table, table_error := from_json(Table(string, int), "{\"k\":1,\"k\":2}");
+    table, table_error := scanned(Table(string, int), "{\"k\":1,\"k\":2}");
 
     check(table_error.kind == .NONE && table.count == 1 && table_find_pointer(*table, "k").* == 2, "a Hash_Table keeps the last value");
-    free_json(*table);
+    free(*table, Json_Decoded);
 }
 
 borrowing :: () {
     text := "{\"name\":\"plain\",\"tags\":[\"one\",\"tw\\u006f\"],\"extra\":{\"key\":\"v\",\"n\":12.50,\"es\\u0063\":\"a\\nb\"},\"table\":{\"tk\":\"tv\"}}";
 
     {
-        value, error := from_json(Owner, text);
+        value, error := scanned(Owner, text);
 
         check(error.kind == .NONE && !within(value.name, text), "strings are copied by default");
 
         copy_free := value.name;
 
         check(copy_free == "plain", "copied string");
-        free_json(*value);
+        free(*value, Json_Decoded);
     }
 
-    value, error := from_json(Owner, text, .{ borrow = true },, temp);
+    value, error := scanned(Owner, text, .{ borrow = true },, temp);
 
     check(error.kind == .NONE, tprint("borrowed decode: %", error_text(error)));
     check(value.name == "plain" && within(value.name, text), "a string without escapes points into the input");
@@ -214,17 +208,17 @@ borrowing :: () {
     for _, key: value.table check(within(key, text), "table keys are borrowed");
 
     // A failed borrowed decode must not free the input.
-    _, failure := from_json(Owner, "{\"name\":\"zzz\",\"tags\":[\"q\",5]}", .{ borrow = true },, temp);
+    _, failure := scanned(Owner, "{\"name\":\"zzz\",\"tags\":[\"q\",5]}", .{ borrow = true },, temp);
 
     check(failure.kind == .TYPE, "borrowed decode failure");
 
-    plain, plain_error := from_json(Plain, "{\"a\":1}", .{ borrow = true });
+    plain, plain_error := scanned(Plain, "{\"a\":1}", .{ borrow = true });
 
     check(plain_error.kind == .NONE && plain.a == 1, "borrow with plain structs");
 }
 
 maybe :: () {
-    value, error := from_json(Settings, "{\"theme\":\"t\",\"size\":null,\"note\":\"n\",\"items\":[\"a\",\"b\"]}");
+    value, error := scanned(Settings, "{\"theme\":\"t\",\"size\":null,\"note\":\"n\",\"items\":[\"a\",\"b\"]}");
 
     check(error.kind == .NONE, "maybe decodes");
     check(value.size.state == .NULL, "null is .NULL");
@@ -242,26 +236,25 @@ maybe :: () {
     check(find_index_from_left(pretty, "flag") < 0 && find_index_from_left(pretty, "\"size\": null") >= 0, "pretty output omits missing keys too");
     free(pretty);
 
-    free_json(*value);
-    check(value.note.state == .MISSING && value.note.value.count == 0, "free_json resets a Maybe");
+    free(*value, Json_Decoded);
+    check(value.note.state == .MISSING && value.note.value.count == 0, "free resets a Maybe");
 
-    empty, empty_error := from_json(Settings, "{\"theme\":\"x\"}");
+    empty, empty_error := scanned(Settings, "{\"theme\":\"x\"}");
 
     check(empty_error.kind == .NONE && empty.size.state == .MISSING && empty.note.state == .MISSING, "no Maybe key is not an error");
-    free_json(*empty);
+    free(*empty, Json_Decoded);
 
-    set, set_error := from_json(Settings, "{\"theme\":\"x\",\"size\":0,\"flag\":false}");
+    set, set_error := scanned(Settings, "{\"theme\":\"x\",\"size\":0,\"flag\":false}");
 
     check(set_error.kind == .NONE && set.size.state == .SET && set.size.value == 0 && set.flag.state == .SET && !set.flag.value, "falsy values are .SET");
-    free_json(*set);
+    free(*set, Json_Decoded);
 
-    _, wrong := from_json(Settings, "{\"theme\":\"x\",\"size\":\"big\"}");
+    _, wrong := scanned(Settings, "{\"theme\":\"x\",\"size\":\"big\"}");
 
     check(wrong.kind == .TYPE && wrong.path == "size", "a wrong type is an error");
-    free_json(*wrong);
 
     // In arrays and at the top level.
-    holder, holder_error := from_json(Holder, "{\"list\":[1,null,3],\"name\":\"h\"}");
+    holder, holder_error := scanned(Holder, "{\"list\":[1,null,3],\"name\":\"h\"}");
 
     check(holder_error.kind == .NONE && holder.list.count == 3, "array of Maybe");
     check(holder.list[0].state == .SET && holder.list[0].value == 1 && holder.list[1].state == .NULL && holder.list[2].value == 3, "array element states");
@@ -275,24 +268,24 @@ maybe :: () {
     holder_text = to_json(holder);
     check(holder_text == "{\"list\":[null,null,3],\"name\":\"h\"}", "a missing element encodes as null");
     free(holder_text);
-    free_json(*holder);
+    free(*holder, Json_Decoded);
 
-    top, top_error := from_json(Json_Maybe(string), "null");
+    top, top_error := scanned(Json_Maybe(string), "null");
 
     check(top_error.kind == .NONE && top.state == .NULL, "top-level null");
     check(to_json(top) == "null", "top-level null encodes");
 
-    top, top_error = from_json(Json_Maybe(string), "\"x\"");
+    top, top_error = scanned(Json_Maybe(string), "\"x\"");
     check(top_error.kind == .NONE && top.state == .SET && top.value == "x", "top-level value");
     text = to_json(top);
     check(text == "\"x\"", "top-level value encodes");
     free(text);
-    free_json(*top);
+    free(*top, Json_Decoded);
 
-    nested, nested_error := from_json([] Json_Maybe(Plain), "[{\"a\":1},null]");
+    nested, nested_error := scanned([] Json_Maybe(Plain), "[{\"a\":1},null]");
 
     check(nested_error.kind == .NONE && nested.count == 2 && nested[0].state == .SET && nested[0].value.a == 1 && nested[1].state == .NULL, "views of Maybe structs");
-    free_json(*nested);
+    free(*nested, Json_Decoded);
 
     // A failure inside a Maybe releases what was read.
     tally: Tally;
@@ -301,10 +294,9 @@ maybe :: () {
     {
         push_allocator(tally_proc, *tally);
 
-        _, failure := from_json(Settings, "{\"theme\":\"a\",\"note\":\"n\",\"items\":[\"x\",\"y\",3]}");
+        _, failure := scanned(Settings, "{\"theme\":\"a\",\"note\":\"n\",\"items\":[\"x\",\"y\",3]}");
 
         kind = failure.kind;
-        free_json(*failure);
     }
 
     check(kind == .TYPE && tally.outstanding == 0, tprint("failure in a Maybe left % blocks", tally.outstanding));
@@ -314,48 +306,42 @@ maybe :: () {
     {
         push_allocator(tally_proc, *tally);
 
-        ok, ok_error := from_json(Settings, "{\"theme\":\"a\",\"note\":\"n\",\"items\":[\"x\"]}");
+        ok, ok_error := scanned(Settings, "{\"theme\":\"a\",\"note\":\"n\",\"items\":[\"x\"]}");
 
         kind = ok_error.kind;
-        free_json(*ok);
+        free(*ok, Json_Decoded);
     }
 
-    check(kind == .NONE && tally.outstanding == 0, tprint("free_json of a Maybe left % blocks", tally.outstanding));
+    check(kind == .NONE && tally.outstanding == 0, tprint("free of a Maybe left % blocks", tally.outstanding));
 }
 
 paths :: () {
     check(json_path_text(.{}) == "$", "empty path");
 
-    _, deep := from_json(Owner, "{\"inner\":{\"a\":\"x\"}}");
+    _, deep := scanned(Owner, "{\"inner\":{\"a\":\"x\"}}");
 
     check(json_path_text(deep) == "$.inner.a", tprint("keys: %", json_path_text(deep)));
-    free_json(*deep);
 
-    _, indexed := from_json([][] int, "[[1],[2,\"x\"]]");
+    _, indexed := scanned([][] int, "[[1],[2,\"x\"]]");
 
     check(json_path_text(indexed) == "$[1][1]", tprint("indexes: %", json_path_text(indexed)));
-    free_json(*indexed);
 
-    _, mixed := from_json(Holder, "{\"list\":[1,\"x\"]}");
+    _, mixed := scanned(Holder, "{\"list\":[1,\"x\"]}");
 
     check(json_path_text(mixed) == "$.list[1]", tprint("key and index: %", json_path_text(mixed)));
-    free_json(*mixed);
 
-    _, odd := from_json(Table(string, Plain), "{\"we ird\":{\"a\":true},\"x\":1}");
+    _, odd := scanned(Table(string, Plain), "{\"we ird\":{\"a\":true},\"x\":1}");
 
     check(odd.path == "\"we ird\".a" && json_path_text(odd) == "$.\"we ird\".a", tprint("quoted key: %", json_path_text(odd)));
-    free_json(*odd);
 
-    _, dotted := from_json(Table(string, Plain), "{\"a.b[0]\":{\"a\":true}}");
+    _, dotted := scanned(Table(string, Plain), "{\"a.b[0]\":{\"a\":true}}");
 
     check(json_path_text(dotted) == "$.\"a.b[0]\".a", tprint("dots and brackets: %", json_path_text(dotted)));
-    free_json(*dotted);
 
-    _, dashed := from_json(Table(string, Plain), "{\"user-id\":{\"a\":true},\"1st\":{\"a\":1}}");
+    _, dashed := scanned(Table(string, Plain), "{\"user-id\":{\"a\":true},\"1st\":{\"a\":1}}");
 
     check(json_path_text(dashed) == "$.\"user-id\".a", tprint("hyphen: %", json_path_text(dashed)));
     check(dashed.path == "user-id.a", "plain keys stay bare in path");
-    free_json(*dashed);
 
     error := Json_Error.{ path = "\"q\\\"x\"[3].k_1" };
 
@@ -363,7 +349,7 @@ paths :: () {
 }
 
 spaced_notes :: () {
-    value, error := from_json(Spaced, "{\"full_name\":\"x\"}");
+    value, error := scanned(Spaced, "{\"full_name\":\"x\"}");
 
     check(error.kind == .NONE && value.name == "x" && value.secret == 7, tprint("spaced notes decode: %", error.message));
 
@@ -371,13 +357,12 @@ spaced_notes :: () {
 
     check(text == "{\"n\":\"y\"}", tprint("spaced notes encode: %", text));
     free(text);
-    free_json(*value);
+    free(*value, Json_Decoded);
 }
 
 main :: () {
     for pass: 0..1 {
-        json_use_simd = pass == 1;
-        json_index_min_size = 0;
+        test_scan = ifx pass == 1 then Json_Scan.INDEXED else Json_Scan.SCALAR;
 
         unknown_fields();
         missing_fields();

@@ -18,7 +18,7 @@
 // pairs := Query_Pair.[.{ "q", "jai" }, .{ "page", "2" }];
 // search, error := from_query(Search, pairs);
 // assert(error.kind == .NONE && search.q == "jai" && search.page == 2);
-// free_json(*search);
+// free(*search, Json_Decoded);
 // ```
 Query_Pair :: struct {
     key: string;
@@ -44,7 +44,7 @@ Pair_Kind :: enum u8 {
 // Decodes a `T` from `pairs`. A key that repeats gives an array for an array field, and is a
 // "duplicate field" error for any other. Keys no field has are ignored unless `T` is marked
 // `deny_unknown_fields`. Everything allocated (strings, arrays) comes from context.allocator and
-// is released by `free_json`, as for `from_json`.
+// is released by `free`, as for `from_json`.
 //
 // ```jai
 // Search :: struct @json(default) {
@@ -129,7 +129,6 @@ from_query :: ($T: Type, pairs: [] Query_Pair, options := Json_Options.{}) -> T,
 //
 // _, error = from_param(int, "forty-two");
 // assert(error.kind != .NONE);
-// free_json(*error);
 // ```
 from_param :: ($T: Type, text: string, options := Json_Options.{}) -> T, Json_Error {
     kind :: #run text_kind(type_info(T));

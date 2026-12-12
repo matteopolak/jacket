@@ -22,9 +22,9 @@ the_experimental_badge_is_beside_what_is_tagged :: () {
     moving := fixture(Module_View, "moving");
     steady := fixture(Module_View, "steady");
     defer {
-        free_json(*site);
-        free_json(*moving);
-        free_json(*steady);
+        free(*site, Json_Decoded);
+        free(*moving, Json_Decoded);
+        free(*steady, Json_Decoded);
     }
     // main.jai stamps asset URLs; the fixture has none.
     site.categories_url = copy_string("/assets/categories.css?v=00000000");
@@ -52,9 +52,9 @@ a_category_badge_marks_its_modules_and_their_items :: () {
     moving := fixture(Module_View, "moving");
     steady := fixture(Module_View, "steady");
     defer {
-        free_json(*site);
-        free_json(*moving);
-        free_json(*steady);
+        free(*site, Json_Decoded);
+        free(*moving, Json_Decoded);
+        free(*steady, Json_Decoded);
     }
     // main.jai stamps asset URLs; the fixture has none.
     site.categories_url = copy_string("/assets/categories.css?v=00000000");
@@ -83,8 +83,8 @@ lists_mark_experimental_modules_and_items :: () {
     site := fixture(Site_View, "site");
     steady := fixture(Module_View, "steady");
     defer {
-        free_json(*site);
-        free_json(*steady);
+        free(*site, Json_Decoded);
+        free(*steady, Json_Decoded);
     }
     list := render(*site, *steady.page, *steady);
     defer free(list);
@@ -99,8 +99,8 @@ foreign_declarations_follow_the_own_items_and_have_pages :: () {
     site := fixture(Site_View, "site");
     vendor := fixture(Module_View, "vendor");
     defer {
-        free_json(*site);
-        free_json(*vendor);
+        free(*site, Json_Decoded);
+        free(*vendor, Json_Decoded);
     }
     page := render(*site, *vendor.page, *vendor);
     defer free(page);
@@ -116,8 +116,8 @@ generated_items_are_tagged_on_rows_pages_and_neighbours :: () {
     site := fixture(Site_View, "site");
     made := fixture(Module_View, "generated");
     defer {
-        free_json(*site);
-        free_json(*made);
+        free(*site, Json_Decoded);
+        free(*made, Json_Decoded);
     }
     page := render(*site, *made.page, *made);
     defer free(page);
@@ -141,9 +141,9 @@ module_parameters_have_a_section_before_the_items :: () {
     steady := fixture(Module_View, "steady");
     moving := fixture(Module_View, "moving");
     defer {
-        free_json(*site);
-        free_json(*steady);
-        free_json(*moving);
+        free(*site, Json_Decoded);
+        free(*steady, Json_Decoded);
+        free(*moving, Json_Decoded);
     }
     page := render(*site, *steady.page, *steady);
     other := render(*site, *moving.page, *moving);
@@ -242,8 +242,8 @@ sidebar_windows_and_toc :: () {
     site := fixture(Site_View, "site");
     moving := fixture(Module_View, "moving");
     defer {
-        free_json(*site);
-        free_json(*moving);
+        free(*site, Json_Decoded);
+        free(*moving, Json_Decoded);
     }
     side := get_pointer(*moving.items[1].sidebar, Sidebar_Item);
     side.start = 1;
@@ -264,8 +264,8 @@ head_metadata_escapes_attributes_and_preserves_json :: () {
     site := fixture(Site_View, "site");
     view := fixture(Page_View, "head");
     defer {
-        free_json(*site);
-        free_json(*view);
+        free(*site, Json_Decoded);
+        free(*view, Json_Decoded);
     }
     out: Out;
     defer free(*out);
@@ -303,7 +303,7 @@ head_metadata_omits_unset_values :: () {
 
 icons_put_the_fragment_after_the_stamp :: () {
     site := fixture(Site_View, "site");
-    defer free_json(*site);
+    defer free(*site, Json_Decoded);
     site.icons_url = copy_string("/assets/icons.svg?v=12345678");
     site.repo = copy_string("https://example.com");
     page := render(*site, *site.index);
@@ -422,8 +422,8 @@ a_type_shows_its_declaration_on_its_row_and_page :: () {
     site := fixture(Site_View, "site");
     types := fixture(Module_View, "types");
     defer {
-        free_json(*site);
-        free_json(*types);
+        free(*site, Json_Decoded);
+        free(*types, Json_Decoded);
     }
     site.categories_url = copy_string("/assets/categories.css?v=00000000");
     list := render(*site, *types.page, *types);
@@ -450,8 +450,8 @@ a_type_the_module_does_not_export_has_a_page_with_no_neighbours :: () {
     site := fixture(Site_View, "site");
     types := fixture(Module_View, "types");
     defer {
-        free_json(*site);
-        free_json(*types);
+        free(*site, Json_Decoded);
+        free(*types, Json_Decoded);
     }
     site.categories_url = copy_string("/assets/categories.css?v=00000000");
     list := render(*site, *types.page, *types);
@@ -485,9 +485,9 @@ the_prelude_is_imported_by_every_program :: () {
     steady := fixture(Module_View, "steady");
     prelude := fixture(Module_View, "prelude");
     defer {
-        free_json(*site);
-        free_json(*steady);
-        free_json(*prelude);
+        free(*site, Json_Decoded);
+        free(*steady, Json_Decoded);
+        free(*prelude, Json_Decoded);
     }
     site.categories_url = copy_string("/assets/categories.css?v=00000000");
     other := render(*site, *steady.page, *steady);
@@ -503,7 +503,7 @@ the_prelude_is_imported_by_every_program :: () {
 
 search_has_an_explicit_accessible_name :: () {
     site := fixture(Site_View, "site");
-    defer free_json(*site);
+    defer free(*site, Json_Decoded);
     out: Out;
     defer free(*out);
     Header(*out, *site);
@@ -514,7 +514,7 @@ search_has_an_explicit_accessible_name :: () {
 
 sidebar_initializers_precede_the_body_and_finish_after_navigation :: () {
     site := fixture(Site_View, "site");
-    defer free_json(*site);
+    defer free(*site, Json_Decoded);
     site.early_js = copy_string("/*sidebar-state*/");
     page := render(*site, *site.index);
     defer free(page);
@@ -527,7 +527,7 @@ sidebar_initializers_precede_the_body_and_finish_after_navigation :: () {
 
 the_sidebar_is_one_dialog_that_the_header_button_opens :: () {
     site := fixture(Site_View, "site");
-    defer free_json(*site);
+    defer free(*site, Json_Decoded);
     page := render(*site, *site.index);
     defer free(page);
     expect(contains(page, "id=\"modules-btn\""));
@@ -540,8 +540,8 @@ the_playground_page_loads_its_own_assets_and_the_options_are_controls :: () {
     site := fixture(Site_View, "site");
     view := fixture(Page_View, "playground");
     defer {
-        free_json(*site);
-        free_json(*view);
+        free(*site, Json_Decoded);
+        free(*view, Json_Decoded);
     }
     site.playground_css_url = copy_string("/assets/playground.css?v=00000000");
     site.playground_script_url = copy_string("/assets/playground.js?v=00000000");
@@ -565,8 +565,8 @@ a_site_without_the_compiler_says_how_to_build_one :: () {
     site := fixture(Site_View, "site");
     view := fixture(Page_View, "playground");
     defer {
-        free_json(*site);
-        free_json(*view);
+        free(*site, Json_Decoded);
+        free(*view, Json_Decoded);
     }
     content := get_pointer(*view.content, Content_Playground);
     content.ready = false;
@@ -582,8 +582,8 @@ a_book_page_links_to_the_pages_beside_it :: () {
     site := fixture(Site_View, "site");
     view := fixture(Page_View, "guide");
     defer {
-        free_json(*site);
-        free_json(*view);
+        free(*site, Json_Decoded);
+        free(*view, Json_Decoded);
     }
     both := render(*site, *view);
     defer free(both);

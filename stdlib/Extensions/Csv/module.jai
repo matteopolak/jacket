@@ -198,7 +198,7 @@ csv_reader :: (source: Csv_Source, options := Csv_Options.{}) -> Csv_Reader {
 
 // Creates a reader that decodes each record into a `Row` struct, matching header names (or
 // declaration order without a header; see `@csv(name=...)` and `@csv(skip)`). It maps the columns
-// once, when the first row is read. Release it with csv_reader_free.
+// once, when the first row is read. Release it with `free`.
 //
 // ```jai
 // #import "Extensions/Csv";

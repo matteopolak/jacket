@@ -418,7 +418,7 @@ borrow_needs_slice_input :: () {
 } @test
 
 // The reader's own storage (header, column map, buffers) comes from the allocator it was made with,
-// whatever allocator a call to csv_next runs under; only the row follows the call.
+// whatever allocator a call to `next` runs under; only the row follows the call.
 reader_storage_ignores_call_allocator :: () {
     tally: Tally;
 

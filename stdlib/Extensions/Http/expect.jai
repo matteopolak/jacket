@@ -437,8 +437,6 @@ expect_json :: (response: Client_Response, $T: Type, status := 0, loc := #caller
     if failure.kind != .NONE {
         fail_response(loc, tprint("the body is not the JSON expected (a %): %", T, error_text(failure)), response);
 
-        free_json(*failure);
-
         return result;
     }
 
@@ -502,8 +500,6 @@ expect_problem :: (response: Client_Response, status: int, detail := "", loc := 
 
     if failure.kind != .NONE {
         fail_response(loc, tprint("the body is not a problem document: %", error_text(failure)), response);
-
-        free_json(*failure);
 
         return result;
     }

@@ -28,7 +28,7 @@ typed_extensions :: () {
     transmission, t_found, te := gltf_extension(ext, "KHR_materials_transmission", Gltf_Transmission);
 
     require(t_found && te.kind == .NONE);
-    defer free_json(*transmission);
+    defer free(*transmission, Json_Decoded);
     expect(transmission.transmission_factor == 0.25);
     require(transmission.transmission_texture != null);
     expect(transmission.transmission_texture.tex_coord == 1);
@@ -58,7 +58,7 @@ typed_extensions :: () {
     lights, l_found, le := gltf_extension(*d.extensions, "KHR_lights_punctual", Gltf_Lights);
 
     require(l_found && le.kind == .NONE);
-    defer free_json(*lights);
+    defer free(*lights, Json_Decoded);
     require_equal(lights.lights.count, 2);
     spot := lights.lights[0];
 
@@ -107,7 +107,7 @@ edited_extensions_are_written :: () {
     transmission.transmission_texture.tex_coord = 3;
     set = gltf_set_extension(ext, "KHR_materials_transmission", transmission);
     require(set.kind == .NONE, set.message);
-    free_json(*transmission);
+    free(*transmission, Json_Decoded);
 
     transform, _, _ := gltf_extension(*d.materials[0].emissive_texture.extensions, "KHR_texture_transform", Gltf_Texture_Transform);
 
@@ -122,7 +122,7 @@ edited_extensions_are_written :: () {
     lights.lights[0].name = copy_string("sun");
     set = gltf_set_extension(*d.extensions, "KHR_lights_punctual", lights);
     require(set.kind == .NONE, set.message);
-    free_json(*lights);
+    free(*lights, Json_Decoded);
 
     for binary: bool.[false, true] {
         bytes, write_error := gltf_write(*asset, binary);
@@ -140,7 +140,7 @@ edited_extensions_are_written :: () {
         read_ior, _, _ := gltf_extension(e, "KHR_materials_ior", Gltf_Ior);
         read_transmission, _, _ := gltf_extension(e, "KHR_materials_transmission", Gltf_Transmission);
 
-        defer free_json(*read_transmission);
+        defer free(*read_transmission, Json_Decoded);
 
         expect(read_ior.ior == 2.4);
         expect(read_transmission.transmission_factor == 0.75);
@@ -160,7 +160,7 @@ edited_extensions_are_written :: () {
 
         read_lights, _, _ := gltf_extension(*a.extensions, "KHR_lights_punctual", Gltf_Lights);
 
-        defer free_json(*read_lights);
+        defer free(*read_lights, Json_Decoded);
 
         require_equal(read_lights.lights.count, 2);
         expect(read_lights.lights[0].name == "sun" && read_lights.lights[1].intensity == 9 && read_lights.lights[0].spot.outer_cone_angle == 0.5);
@@ -210,7 +210,7 @@ new_extension_needs_declaring :: () {
 set_extension_refuses_a_non_object :: () {
     extensions := json_array();
 
-    defer free_json(*extensions);
+    defer free(*extensions, Json_Decoded);
 
     set := gltf_set_extension(*extensions, "KHR_materials_ior", Gltf_Ior.{});
 
@@ -231,7 +231,7 @@ surface_extensions :: () {
     sheen, found, e := gltf_extension(ext, "KHR_materials_sheen", Gltf_Sheen);
 
     require(found && e.kind == .NONE);
-    defer free_json(*sheen);
+    defer free(*sheen, Json_Decoded);
     expect(sheen.sheen_color_factor[0] == 0.9 && sheen.sheen_color_factor[2] == 0.1 && sheen.sheen_roughness_factor == 0.3);
     require(sheen.sheen_color_texture != null && sheen.sheen_roughness_texture != null);
     expect_equal(sheen.sheen_color_texture.tex_coord, 1);
@@ -239,14 +239,14 @@ surface_extensions :: () {
     specular, s_found, se := gltf_extension(ext, "KHR_materials_specular", Gltf_Specular);
 
     require(s_found && se.kind == .NONE);
-    defer free_json(*specular);
+    defer free(*specular, Json_Decoded);
     expect(specular.specular_factor == 0.5 && specular.specular_color_factor[1] == 0.8);
     expect(specular.specular_texture != null && specular.specular_color_texture != null);
 
     volume, v_found, ve := gltf_extension(ext, "KHR_materials_volume", Gltf_Volume);
 
     require(v_found && ve.kind == .NONE);
-    defer free_json(*volume);
+    defer free(*volume, Json_Decoded);
     expect(volume.thickness_factor == 0.5 && volume.attenuation_color[1] == 0.9);
     expect(volume.attenuation_distance.state == .SET && volume.attenuation_distance.value == 2);
     expect(volume.thickness_texture != null);
@@ -254,7 +254,7 @@ surface_extensions :: () {
     film, i_found, ie := gltf_extension(ext, "KHR_materials_iridescence", Gltf_Iridescence);
 
     require(i_found && ie.kind == .NONE);
-    defer free_json(*film);
+    defer free(*film, Json_Decoded);
     expect(film.iridescence_factor == 1 && film.iridescence_ior == 1.5);
     expect(film.iridescence_thickness_minimum == 200 && film.iridescence_thickness_maximum == 800);
     expect(film.iridescence_texture != null && film.iridescence_thickness_texture != null);
@@ -262,7 +262,7 @@ surface_extensions :: () {
     stretch, a_found, ae := gltf_extension(ext, "KHR_materials_anisotropy", Gltf_Anisotropy);
 
     require(a_found && ae.kind == .NONE);
-    defer free_json(*stretch);
+    defer free(*stretch, Json_Decoded);
     expect(stretch.anisotropy_strength == 0.6 && stretch.anisotropy_rotation == 1.5 && stretch.anisotropy_texture != null);
 
     _, unlit, ue := gltf_extension(ext, "KHR_materials_unlit", Gltf_Unlit);
@@ -303,13 +303,13 @@ surface_extensions :: () {
 
     read_stretch, _, _ := gltf_extension(e2, "KHR_materials_anisotropy", Gltf_Anisotropy);
 
-    defer free_json(*read_stretch);
+    defer free(*read_stretch, Json_Decoded);
     read_volume, _, _ := gltf_extension(e2, "KHR_materials_volume", Gltf_Volume);
 
-    defer free_json(*read_volume);
+    defer free(*read_volume, Json_Decoded);
     read_sheen, _, _ := gltf_extension(e2, "KHR_materials_sheen", Gltf_Sheen);
 
-    defer free_json(*read_sheen);
+    defer free(*read_sheen, Json_Decoded);
     _, still_unlit, _ := gltf_extension(e2, "KHR_materials_unlit", Gltf_Unlit);
 
     expect(read_stretch.anisotropy_strength == 0.9 && read_stretch.anisotropy_rotation == 1.5);

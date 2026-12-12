@@ -172,7 +172,6 @@ decode :: (bytes: [] u8, format: Format, oid: u32, out: *$T, json: *Json_Layers 
 
         if error.kind != .NONE {
             json_why := tprint("at %: %", Json_Module.json_path_text(error), error.message);
-            Json_Module.free_json(*error);
             return json_why;
         }
 

@@ -182,7 +182,7 @@ build_index :: (text: string, index: *[..] u32) -> bool {
         dense := index.count * MIN_BYTES_PER_ENTRY > at;
 
         if (at == DENSE_CHECK_AT && dense) || (at == 32768 && (dense || index.count * 2048 < at)) {
-            json_index_stats.sparse += 1;
+            index_counters.sparse += 1;
 
             return false;
         }

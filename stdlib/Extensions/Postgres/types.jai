@@ -60,7 +60,7 @@ decode_json :: ($T: Type, raw: Json_Raw, options := Json_Options.{}) -> T, Json_
     return value, error;
 }
 
-// The document as a `Json_Value` tree, which the caller releases with `free_json` (from
+// The document as a `Json_Value` tree, which the caller releases with `free` (from
 // Extensions/Json); any JSON can be read this way, whatever `T` a column would map it to.
 //
 // - raw: the document.

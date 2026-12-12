@@ -46,7 +46,7 @@ A `json` or `jsonb` column is a `Json_Raw` (its text) unless one of these names 
 - a `Sql_Json(T)` field in `query_as`
 - a `Json_Columns` entry
 
-`Pg.json_value(raw)` reads any document. Free it with `free_json` from the Json module.
+`Pg.json_value(raw)` reads any document. Free it with `free` from the Json module.
 
 Decoding strictness is `Pg.Json_Options` (`unknown_fields`, `missing_fields`, `duplicate_keys`). It has layers, and each falls through `.INHERIT` to the next:
 

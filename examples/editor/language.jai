@@ -3,7 +3,7 @@ clear_language_popup :: (ed: *Editor) {
     free(ed.hover);
     ed.hover = "";
     ed.hover_doc = null;
-    free_json(*ed.completions);
+    free(*ed.completions, Json_Decoded);
     ed.completion_doc = null;
 }
 
@@ -31,7 +31,7 @@ sync_language :: (ed: *Editor) {
         free(doc.lsp_text);
         doc.lsp_text = copy_string(text);
         doc.lsp_version = version;
-        free_json(*doc.diagnostics);
+        free(*doc.diagnostics, Json_Decoded);
         array_reset(*doc.diagnostic_marks);
         if doc == active_document(ed) clear_language_popup(ed);
     }
@@ -61,8 +61,7 @@ update_language :: (ed: *Editor) {
         if error.kind == .NONE receive_language(ed, *message);
         else client.failed = true;
 
-        free_json(*error);
-        free_json(*message);
+        free(*message, Json_Decoded);
         free(body);
     }
 
@@ -84,7 +83,7 @@ receive_language :: (ed: *Editor, message: *Json_Value) {
             diagnostics := Lsp.get(params, "diagnostics");
             if !diagnostics return;
 
-            free_json(*doc.diagnostics);
+            free(*doc.diagnostics, Json_Decoded);
             encoded := to_json(diagnostics.*);
 
             doc.diagnostic_version = doc.lsp_version;

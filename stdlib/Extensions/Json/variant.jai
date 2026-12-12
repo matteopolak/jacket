@@ -692,9 +692,6 @@ json_note_attempt :: (r: *Json_Reader, why: *String_Builder, name: string, mark:
     print(why, "`%`: %", name, error.message);
     if error.path.count print(why, " (at %)", error.path);
 
-    free(error.path);
-    free(r.error.message);
-
     r.error = .{};
     json_rewind(r, mark);
 }
