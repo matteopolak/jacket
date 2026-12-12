@@ -73,7 +73,7 @@ binding_normalize_options :: (state: *Binding_Options_Normalization) -> bool {
     for path: options.system_include_paths if path == GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH wants_defaults = true;
 
     if wants_defaults {
-        defaults := binding_probe_include_paths(triple);
+        defaults := binding_probe_include_paths(triple, options.extra_clang_arguments);
 
         defer array_free(defaults);
 
