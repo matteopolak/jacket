@@ -74,10 +74,10 @@ class PageTests(unittest.TestCase):
     def test_new_repositories_are_listed_with_the_run_date_and_capped(self):
         rows = [{"repository": f"o/r{i}", "stars": i, "pushed": "2026-12-01", "jai_files": 30, "files": 40}
                 for i in range(report.SHOWN_NEW + 3)]
-        found = report.Discovery(datetime(2026, 12, 1, tzinfo=timezone.utc), rows)
+        found = report.Discovery(datetime(2026, 12, 6, tzinfo=timezone.utc), rows)
         text = report.page([], [], [], NOW, "abc", discovery=found)
         self.assertIn("## New repositories", text)
-        self.assertIn("run of 2026-12-01: 28 public Jai repositories", text)
+        self.assertIn("run of 2026-12-06: 28 public Jai repositories", text)
         self.assertIn("| [o/r0](https://github.com/o/r0) | 0 | 2026-12-01 | 30 |", text)
         self.assertNotIn("o/r25)", text)
         self.assertIn("3 more:", text)

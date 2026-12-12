@@ -1,11 +1,11 @@
 name: discover upstreams
-# Weekly, and by hand: lists public Jai repositories the upstream corpus does not know yet
+# Daily, and by hand: lists public Jai repositories the upstream corpus does not know yet
 # (tools/corpus/discover_upstreams.py, docs/tools/upstream-corpus.md) in the job summary and saves the
 # result as the `discovered` artifact, which the scheduled report turns into the wiki's "New repositories"
 # table. It opens no issues and pushes nothing.
 on:
   schedule:
-    - cron: '23 6 * * 1'
+    - cron: '23 6 * * *'
   workflow_dispatch:
     inputs:
       days:

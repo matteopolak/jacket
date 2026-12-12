@@ -38,7 +38,7 @@ SELF = "scheduled-report.yml"
 SHOWN_JOBS = 5
 # New repositories listed before the rest are counted, and the age after which a discovery result is called old.
 SHOWN_NEW = 25
-DISCOVERY_STALE = timedelta(days=14)
+DISCOVERY_STALE = timedelta(days=3)
 ADDING_PROJECTS = "https://github.com/matteopolak/jacket/blob/main/docs/tools/upstream-corpus.md#adding-projects"
 
 
@@ -142,7 +142,7 @@ def discovery_section(found: Discovery, now: datetime) -> list[str]:
     """The "New repositories" lines: public Jai repositories the corpus does not pin, newest push first."""
     lines = ["", "## New repositories", ""]
     if found.generated is None:
-        return lines + ["No discovery result yet: the weekly `discover upstreams` run has not finished."]
+        return lines + ["No discovery result yet: the daily `discover upstreams` run has not finished."]
     age = now - found.generated
     note = f"Found by the `discover upstreams` run of {found.generated:%Y-%m-%d}"
     if age > DISCOVERY_STALE:
