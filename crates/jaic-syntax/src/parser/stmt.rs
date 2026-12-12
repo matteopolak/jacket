@@ -957,10 +957,17 @@ impl Parser<'_> {
         let mut values = Vec::new();
 
         // `return,invoker`: leaves the procedure that invoked the macro, as `` `return `` does.
+        // `return,macro_constant`: the macro's result is a compile-time constant.
+        let mut macro_constant = false;
+
         if self.at_attached_flag("invoker") {
             self.bump();
             self.bump();
             backtick = true;
+        } else if self.at_attached_flag("macro_constant") {
+            self.bump();
+            self.bump();
+            macro_constant = true;
         }
 
         // `f(#code return)`: the code ends at the argument list's `)` or `,`.
@@ -1003,6 +1010,7 @@ impl Parser<'_> {
             StmtKind::Return {
                 values,
                 backtick,
+                macro_constant,
             },
             start.to(self.prev_span()),
         ))

@@ -390,14 +390,17 @@ impl Exporter<'_> {
             S::Return {
                 values,
                 backtick,
+                macro_constant,
             } => {
                 let (unsorted, sorted) = self.args(values);
                 // Jai leaves a return's `arguments_sorted` empty (yield-jai checks).
                 let _ = sorted;
                 let mut rec = self.node(RecordTag::CodeReturn, node::RETURN, span);
 
-                rec.refs("arguments_unsorted", unsorted)
-                    .int("return_flags", *backtick as i64);
+                rec.refs("arguments_unsorted", unsorted).int(
+                    "return_flags",
+                    *backtick as i64 | (*macro_constant as i64) << 2,
+                );
                 self.add(rec)
             }
             S::Defer {

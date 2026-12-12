@@ -1095,6 +1095,8 @@ pub enum StmtKind {
     Return {
         values: Vec<Arg>,
         backtick: bool,
+        /// `return,macro_constant`: the value is a compile-time constant of the macro call.
+        macro_constant: bool,
     },
     Defer {
         body: Box<Stmt>,

@@ -168,10 +168,12 @@ impl Cx<'_> {
                 S::Return {
                     values: v1,
                     backtick: false,
+                    ..
                 },
                 S::Return {
                     values: v2,
                     backtick: false,
+                    ..
                 },
             ) if v1.len() == 1 && v2.len() == 1 && v1[0].name.is_none() && v2[0].name.is_none() => {
                 format!(

@@ -79,6 +79,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     S::Return {
                         values,
                         backtick: false,
+                        ..
                     } => {
                         if let [v] = values.as_slice()
                             && v.name.is_none()

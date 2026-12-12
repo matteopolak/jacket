@@ -181,6 +181,7 @@ fn returned(s: &Stmt) -> Option<bool> {
         S::Return {
             values,
             backtick: false,
+            ..
         } => match values.as_slice() {
             [v] if v.name.is_none() => literal(&v.value),
             _ => None,

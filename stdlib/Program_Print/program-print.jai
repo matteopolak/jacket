@@ -485,6 +485,7 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             if n.return_flags & .IS_BACKTICKED Basic.append(builder, "`");
 
             Basic.append(builder, "return");
+            if n.return_flags & .MACRO_CONSTANT Basic.append(builder, ",macro_constant");
 
             for arg, i: n.arguments_unsorted {
                 if i == 0 Basic.append(builder, " ");

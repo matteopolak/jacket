@@ -57,6 +57,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     let Some(S::Return {
                         values,
                         backtick: false,
+                        ..
                     }) = n.stmt().map(|s| &s.kind)
                     else {
                         return true;

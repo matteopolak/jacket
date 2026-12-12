@@ -1052,6 +1052,8 @@ Code_Return :: struct {
         IS_BACKTICKED :: 0x1;
         // The `return` a quick lambda's body gets.
         AUTO_INSERTED_FOR_QUICK_LAMBDA :: 0x2;
+        // Written `return,macro_constant`: the macro's result is a compile-time constant.
+        MACRO_CONSTANT :: 0x4;
     }
 }
 

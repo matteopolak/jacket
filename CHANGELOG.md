@@ -39,6 +39,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - A procedure type's parameter can default to `#caller_location`, as in `#type (text: string, loc := #caller_location) -> bool`.
 - A call through a procedure value can leave out a defaulted parameter that follows a variadic one.
 - `#this` at the top level of a file names the module, as in `This_Module :: #this;`.
+- `return,macro_constant` parses in a macro, and `Code_Return.return_flags` reports `.MACRO_CONSTANT`.
 
 #### Standard library
 
