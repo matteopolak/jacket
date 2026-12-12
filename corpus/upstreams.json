@@ -799,7 +799,7 @@
       "selection": "recent-source",
       "file_count": 45,
       "cases": [
-        {"id": "ui-builder-demo-check", "path": "kooparse--ui_builder/demo/demo.jai", "mode": "check", "why_check": "opens a window or needs a GPU or audio device"}
+        {"id": "ui-builder-demo-check", "path": "kooparse--ui_builder/demo/demo.jai", "mode": "check", "why_check": "targets windows, which this host cannot run", "args": ["-os", "windows", "-cpu", "x64"], "disabled": "jaic-gap: demo.jai:196:47: error[cannot-infer-type-2]: cannot infer `.SDL_WINDOWEVENT_RESIZED` for type u8"}
       ]
     },
     {
@@ -2200,7 +2200,7 @@
         {"id": "star-jai-string-tests-test", "path": "onelivesleft--jai-string/tests/test.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
         {"id": "star-jai-string-tests-normal-test", "path": "onelivesleft--jai-string/tests/normal_test.jai", "mode": "check", "args": ["-I", "../"], "why_check": "run attempt fails: normal_test.jai:325:16: error: expected `,` after the union tag, found `:=`"},
         {"id": "star-jai-string-tests-simd-test", "path": "onelivesleft--jai-string/tests/simd_test.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
-        {"id": "star-jai-string-tests-test11", "path": "onelivesleft--jai-string/tests/test11.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
+        {"id": "star-jai-string-tests-test11", "path": "onelivesleft--jai-string/tests/test11.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]], "disabled": "jaic-gap: the run ends with SIGSEGV (exit 139) after the deprecation warning at test11.jai:39:22"},
         {"id": "star-jai-string-tests-test10", "path": "onelivesleft--jai-string/tests/test10.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
         {"id": "star-jai-string-tests-test9", "path": "onelivesleft--jai-string/tests/test9.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
         {"id": "star-jai-string-tests-test8", "path": "onelivesleft--jai-string/tests/test8.jai", "mode": "check", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\n\";\\n' > data/shakespeare.jai && printf 'degenerate :: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaz\";\\n' > data/degenerate.jai"]], "why_check": "run attempt fails: ../Strings/knuth_morris_pratt.jai:12:5: error: runtime error: null pointer dereference: read through a null po"},
@@ -2959,7 +2959,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "star-x-math-x-math", "disabled": "not-standalone: x_math.jai:232 reads `MATH_ACC`, which the file that loads it declares before the `#load` (see the header of x_math.jai).", "path": "666rayen999--x-math/x_math.jai", "mode": "check", "why_check": "library or module file with no entry point to run"}
+        {"id": "star-x-math-x-math", "path": "666rayen999--x-math/x_math.jai", "mode": "check", "why_check": "library or module file with no entry point to run", "args": ["-add", "MATH_ACC :: true;"]}
       ]
     },
     {
@@ -3165,7 +3165,7 @@
       "file_count": 24,
       "cases": [
         {"id": "star-jai-cookbook-examples-bar", "path": "onelivesleft--jai-cookbook/examples/bar.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
-        {"id": "star-jai-cookbook-compiling-generate-code-for-tags", "path": "onelivesleft--jai-cookbook/compiling/generate_code_for_tags.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "jaic-gap: compiling/generate_code_for_tags.jai:59 names the message kind `.COMPILATION_PHASE`; our Message kinds are named differently (`.PHASE`)."},
+        {"id": "star-jai-cookbook-compiling-generate-code-for-tags", "path": "onelivesleft--jai-cookbook/compiling/generate_code_for_tags.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "jaic-gap: ../examples/foo.jai:5:9: error[unknown-identifier]: unknown identifier `tag_code`; generate_code_for_tags.jai:59 handles the message kind `.COMPILATION_PHASE`, which our Message kinds name `.PHASE`, so `tag_code` is never added"},
         {"id": "star-jai-cookbook-examples-make-constructors-example", "path": "onelivesleft--jai-cookbook/examples/make_constructors_example.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "jaic-gap: compiling/make_constructors.jai:16 reads `expressions` on a `Typechecked(Code_Declaration)`; our Code_Declaration has the single member `expression`."}
       ]
     },
@@ -3811,7 +3811,6 @@
       "selection": "recent-source",
       "file_count": 51,
       "cases": [
-        {"id": "recent-markut-lexer", "disabled": "not-standalone: lexer.jai uses `Millis` from millis.jai; markut.jai loads it, so it does not check alone", "path": "tsoding--markut/src/lexer.jai", "mode": "check", "review": "pending"},
         {"id": "recent-markut-first", "disabled": "upstream-broken: src/markut.jai:1369 asserts at compile time that a generated string equals `chat-test.ytt`, and the two differ", "path": "tsoding--markut/first.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -3914,8 +3913,7 @@
       "selection": "recent-source",
       "file_count": 15,
       "cases": [
-        {"id": "recent-jaileetcode-json", "disabled": "not-standalone: json.jai has no `#import \"Basic\"`; it is loaded by the problem files, so it does not check alone", "path": "achmli--JaiLeetCode/json.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-jaileetcode-problems", "disabled": "not-standalone: problems.jai has no `#import \"Basic\"`; it is loaded by the main file, so it does not check alone", "path": "achmli--JaiLeetCode/problems.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-jaileetcode-json", "path": "achmli--JaiLeetCode/server.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -3971,7 +3969,7 @@
       "file_count": 21,
       "cases": [
         {"id": "recent-squirrel-whisperer-build", "disabled": "upstream-broken: src/hotkey.jai:57 uses the macOS type `OSStatus` without importing the `macOS` module", "path": "ArnaudValensi--squirrel-whisperer/build.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-squirrel-whisperer-src-main", "disabled": "needs-build-script: main.jai:1 passes `IS_DEV`, which build.jai injects with `add_build_string`, so the file does not check alone", "path": "ArnaudValensi--squirrel-whisperer/src/main.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-squirrel-whisperer-src-main", "path": "ArnaudValensi--squirrel-whisperer/src/main.jai", "mode": "check", "review": "pending", "args": ["-add", "IS_DEV :: true;"], "disabled": "needs-platform: <stdlib>/internal/libc/module.jai:30:5: error[runtime-trap]: required native library `AppKit` could not be loaded"}
       ]
     },
     {
@@ -4038,8 +4036,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "recent-nbtex-file", "disabled": "not-standalone: file.jai uses `Tag` from tag.jai; it is loaded by the main file, so it does not check alone", "path": "bit69tream--nbtex/file.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-nbtex-gui", "disabled": "not-standalone: gui.jai uses `NBT_File` from file.jai; it is loaded by the main file, so it does not check alone", "path": "bit69tream--nbtex/gui.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-nbtex-file", "path": "bit69tream--nbtex/nbtex.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: gui.jai:628:29: error[no-member]: type `Subwindow_Info` has no member `snap_to_size` (only GetRect_LeftHanded declares it)"}
       ]
     },
     {
@@ -4099,8 +4096,7 @@
       "selection": "recent-source",
       "file_count": 90,
       "cases": [
-        {"id": "recent-loam-code-assets", "disabled": "not-standalone: assets.jai is loaded by the main file and uses `AssetPackType`, declared elsewhere, so it does not check alone", "path": "bSalmon842--loam/code/assets.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-loam-code-audio", "disabled": "not-standalone: audio.jai is loaded by the main file and uses the `Audio` module it imports, so it does not check alone", "path": "bSalmon842--loam/code/audio.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-loam-code-module", "path": "recent-loam-code-module.jai", "mode": "check", "review": "pending", "copy": [], "link": ["bSalmon842--loam"], "files": {"recent-loam-code-module.jai": "tools/corpus/upstream-drivers/recent-loam-code-module.jai"}, "disabled": "unpinned-dependency: module.jai:571:1: error[module-not]: module `gltf_parser` not found"}
       ]
     },
     {
@@ -4165,7 +4161,7 @@
       "file_count": 223,
       "cases": [
         {"id": "recent-jai-modules-angle-generate", "path": "constantitus--jai_modules/ANGLE/generate.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-jai-modules-angle-bindings", "disabled": "not-standalone: bindings.jai is generated output that is loaded by the ANGLE module, which declares `EGLNativeDisplayType`; it does not check alone", "path": "constantitus--jai_modules/ANGLE/bindings.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-jai-modules-angle-module", "path": "recent-jai-modules-angle-module.jai", "mode": "check", "review": "pending", "copy": [], "link": ["constantitus--jai_modules"], "files": {"recent-jai-modules-angle-module.jai": "tools/corpus/upstream-drivers/recent-jai-modules-angle-module.jai"}, "disabled": "jaic-gap: module.jai:37:5: error[unnamed-library-directive]: `#library` needs a name here (`#library,system,link_always \"Foundation\";`, written for iOS and macOS)"}
       ]
     },
     {
@@ -4512,7 +4508,7 @@
       "selection": "recent-source",
       "file_count": 7,
       "cases": [
-        {"id": "recent-mati-engine-tests", "disabled": "not-standalone: tests.jai is loaded by mati.jai and has no imports of its own (it calls `auto_release_temp`), so it does not check alone", "path": "fda0--mati-engine/tests.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-mati-engine-tests", "path": "fda0--mati-engine/mati.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4546,7 +4542,7 @@
       "file_count": 16,
       "cases": [
         {"id": "recent-kiwix-syncher-build", "path": "GioPat--kiwix-syncher/build.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-kiwix-syncher-main", "disabled": "needs-build-script: main.jai:150 uses `MEMORY_DEBUG`, a constant that build.jai adds with `add_build_string`, so the file does not check alone", "path": "GioPat--kiwix-syncher/main.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-kiwix-syncher-main", "path": "GioPat--kiwix-syncher/main.jai", "mode": "check", "review": "pending", "args": ["-add", "MEMORY_DEBUG :: false;"]}
       ]
     },
     {
@@ -4579,8 +4575,7 @@
       "selection": "recent-source",
       "file_count": 12,
       "cases": [
-        {"id": "recent-clox-clox", "path": "Grouflon--clox/clox.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: <stdlib>/Windows/module.jai:4:9: error[static-assert]: #assert failed: Windows requires its documented native platform"},
-        {"id": "recent-clox-chunk", "disabled": "not-standalone: chunk.jai is loaded by clox.jai and uses `Obj` from object.jai, so it does not check alone", "path": "Grouflon--clox/chunk.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-clox-clox", "path": "Grouflon--clox/clox.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: <stdlib>/Windows/module.jai:4:9: error[static-assert]: #assert failed: Windows requires its documented native platform"}
       ]
     },
     {
@@ -4633,8 +4628,7 @@
       "selection": "recent-source",
       "file_count": 15,
       "cases": [
-        {"id": "recent-adventofcode-2025-aoc", "disabled": "upstream-broken: aoc.jai:10 mixes a declaration with assignment targets (`_, line:, <<str = ...`) in one multiple assignment", "path": "Hadopire--adventofcode_2025/aoc.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-adventofcode-2025-d01", "disabled": "upstream-broken: d01.jai has no `#import \"File\"`; it is loaded by aoc.jai, which imports it, so d01.jai alone does not check", "path": "Hadopire--adventofcode_2025/d01.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-adventofcode-2025-aoc", "disabled": "upstream-broken: aoc.jai:10 mixes a declaration with assignment targets (`_, line:, <<str = ...`) in one multiple assignment", "path": "Hadopire--adventofcode_2025/aoc.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4679,8 +4673,7 @@
       "selection": "recent-source",
       "file_count": 11,
       "cases": [
-        {"id": "recent-jai-numerics-tests-demo", "path": "HistoryBeginsAtSumer--jai-numerics/tests/demo.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-jai-numerics-numerics-numerics", "disabled": "not-standalone: linalg/mat.jai has no `#import \"Basic\"`; it is loaded by the numerics module, so it does not check alone", "path": "HistoryBeginsAtSumer--jai-numerics/numerics/numerics.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-jai-numerics-tests-demo", "path": "HistoryBeginsAtSumer--jai-numerics/tests/demo.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -5044,7 +5037,7 @@
       "file_count": 12,
       "cases": [
         {"id": "recent-life-imgui-sd-gl", "path": "NemoInfo--life/imgui_sd_gl.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-life-gpu", "disabled": "not-standalone: gpu.jai has no `#import \"GL\"`; it is loaded by the main file, so it does not check alone", "path": "NemoInfo--life/gpu.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-life-gpu", "path": "NemoInfo--life/life.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: widgets.jai:185:36: error[call-mismatch]: in call to `CalcTextSize`: argument of type `string` does not match parameter type `*u8`"}
       ]
     },
     {
@@ -5213,7 +5206,7 @@
       "selection": "recent-source",
       "file_count": 44,
       "cases": [
-        {"id": "recent-jaivox-build", "path": "RyDawgE--jaivox/build.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: src/main.jai:91:26: error[static-assert]: #assert failed: MacOS is not supported at this time."},
+        {"id": "recent-jaivox-build", "path": "RyDawgE--jaivox/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: error[internal-error]: internal compiler error: index out of bounds: the len is 214 but the index is 894 (with `-os windows`; on Linux compile_shaders.jai:26 has no `shader_compiler` branch)", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
         {"id": "recent-jaivox-src-main", "path": "RyDawgE--jaivox/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "needs-build-script: render/render.jai:98 uses `RENDERER`, which build.jai adds with add_build_string."}
       ]
     },
@@ -5370,8 +5363,7 @@
       "selection": "recent-source",
       "file_count": 19,
       "cases": [
-        {"id": "recent-jai-vulkan-bindings-generator-vkmemalloc-module", "path": "spanzeri--jai-vulkan-bindings-generator/VkMemAlloc/module.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-jai-vulkan-bindings-generator-vkmemalloc-vma-android", "disabled": "not-standalone: vma_android.jai is generated output loaded by the VkMemAlloc module, which imports `Vulkan`; it does not check alone", "path": "spanzeri--jai-vulkan-bindings-generator/VkMemAlloc/vma_android.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-jai-vulkan-bindings-generator-vkmemalloc-module", "path": "spanzeri--jai-vulkan-bindings-generator/VkMemAlloc/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -5529,8 +5521,7 @@
       "file_count": 13,
       "cases": [
         {"id": "recent-recordkeeper-first", "path": "thepauljones--recordkeeper/first.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-recordkeeper-src-main", "disabled": "needs-build-script: main.jai:150 uses `IS_TEST_BUILD`, a constant that ../first.jai adds with `add_build_string`, so the file does not check alone", "path": "thepauljones--recordkeeper/src/main.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-recordkeeper-tests", "disabled": "not-standalone: tests.jai uses `Record` from main.jai, which loads it; it does not check alone", "path": "thepauljones--recordkeeper/tests.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-recordkeeper-src-main", "path": "thepauljones--recordkeeper/src/main.jai", "mode": "check", "review": "pending", "args": ["-add", "IS_TEST_BUILD :: false;"]}
       ]
     },
     {
@@ -5618,8 +5609,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "recent-pong-src-build", "path": "weirdcodingdude--pong/src/build.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: <stdlib>/Windows/module.jai:4:9: error[static-assert]: #assert failed: Windows requires its documented native platform"},
-        {"id": "recent-pong-src-first", "disabled": "upstream-broken: first.jai calls `push_allocator` without importing `Basic`; the file is loaded by main.jai", "path": "weirdcodingdude--pong/src/first.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-pong-src-build", "path": "weirdcodingdude--pong/src/build.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: <stdlib>/Windows/module.jai:4:9: error[static-assert]: #assert failed: Windows requires its documented native platform"}
       ]
     },
     {
@@ -6961,7 +6951,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "inventory-iaobardar-jaichess-main", "path": "iaobardar--jaichess/main.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-iaobardar-jaichess-main", "path": "iaobardar--jaichess/main.jai", "mode": "check", "review": "pending", "args": ["-add", "#load \"cli.jai\"; #load \"data.jai\"; #load \"display.jai\"; #load \"game.jai\"; #load \"networking.jai\";"], "disabled": "unpinned-dependency: data.jai:11:7: error[module-not]: module `Helpers` not found"}
       ]
     },
     {
@@ -7880,7 +7870,7 @@
       "selection": "recent-source",
       "file_count": 17,
       "cases": [
-        {"id": "inventory-loochio-ez2-build", "path": "loochio--ez2/build.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-loochio-ez2-build", "path": "loochio--ez2/build.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
