@@ -168,9 +168,9 @@ pooling :: (base: string, server: *Server) {
     check(http_statistics().idle_connections == 1, "and it is kept: % idle", http_statistics().idle_connections);
 
     // Concurrent requests need their own connections; afterwards at most max_idle_per_host stay.
-    saved := client_settings.max_idle_per_host;
+    saved := api.max_idle_per_host;
 
-    client_settings.max_idle_per_host = 2;
+    api.max_idle_per_host = 2;
 
     group: Io.Wait_Group;
 
@@ -182,7 +182,7 @@ pooling :: (base: string, server: *Server) {
 
     check(http_statistics().idle_connections == 2, "idle connections are capped at max_idle_per_host: %", http_statistics().idle_connections);
 
-    client_settings.max_idle_per_host = saved;
+    api.max_idle_per_host = saved;
 
     close_idle_connections();
     check(http_statistics().idle_connections == 0, "close_idle_connections");
@@ -194,14 +194,14 @@ pooling :: (base: string, server: *Server) {
     free(text.data);
     check(http_statistics().idle_connections == 1, "one idle again");
 
-    client_settings.idle_timeout = 60;
+    api.idle_timeout = 60;
     Io.sleep(120);
 
     text, error = fetch_text(tprint("%/text", base));
     free(text.data);
     check(http_statistics().connections_opened == opened + 2, "a connection that idled too long is not reused: % opened", http_statistics().connections_opened - opened);
 
-    client_settings.idle_timeout = 30_000;
+    api.idle_timeout = 30_000;
 }
 
 // The state and read buffer of a response are recycled per scheduler: sequential requests reuse
@@ -265,9 +265,9 @@ response_memory :: (base: string, server: *Server) {
     check(buffers_after == buffers_before + 1, "closing an unread big response returned its buffer: % to %", buffers_before, buffers_after);
 
     // The pools are capped (64 each), also when more responses than that are open at once.
-    saved := client_settings.max_open_responses;
+    saved := api.max_open_responses;
 
-    client_settings.max_open_responses = 1000;
+    api.max_open_responses = 1000;
 
     for 1..100 {
         response, failure := get(*api, tprint("%/big", base));
@@ -279,7 +279,7 @@ response_memory :: (base: string, server: *Server) {
 
     array_reset(*held);
 
-    client_settings.max_open_responses = saved;
+    api.max_open_responses = saved;
 
     statistics = http_statistics();
     kept = statistics.body_sources_free;
@@ -810,9 +810,9 @@ unread_responses :: (base: string, server: *Server) {
     // 6. Abandoned responses are bounded: past the limit the oldest is closed.
     close_idle_connections();
 
-    saved := client_settings.max_open_responses;
+    saved := api.max_open_responses;
 
-    client_settings.max_open_responses = 3;
+    api.max_open_responses = 3;
 
     abandoned: [5] Client_Response;
 
@@ -833,7 +833,7 @@ unread_responses :: (base: string, server: *Server) {
 
     check(http_statistics().open_responses == 0, "all closed: %", http_statistics().open_responses);
 
-    client_settings.max_open_responses = saved;
+    api.max_open_responses = saved;
     close_idle_connections();
 }
 

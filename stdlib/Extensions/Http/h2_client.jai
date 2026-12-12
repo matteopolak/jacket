@@ -164,7 +164,7 @@ h2_offered :: (client: *Client, url: Url) -> bool {
 
     config := tls_config_of(client, url);
 
-    if config == *default_tls return client_settings.http2;
+    if config == *default_tls return client.http2;
 
     for config.alpn if it == "h2" return true;
 
@@ -184,7 +184,7 @@ h2_connection :: (client: *Client, url: Url) -> *H2_Conn {
 
         if it.dead || it.closing || it.goaway_received || it.goaway_sent continue;
 
-        if it.open_local == 0 && now - it.idle_since > client_settings.idle_timeout {
+        if it.open_local == 0 && now - it.idle_since > client.idle_timeout {
             h2_close_connection(it);
 
             continue;
@@ -416,6 +416,8 @@ converse_h2 :: (client: *Client, conn: *H2_Conn, method: Method, method_text: st
 
     source.h2 = stream;
     source.owner = client.transport.data;
+    source.max_idle = client.max_idle_per_host;
+    source.max_open = client.max_open_responses;
     source.max_size = max_response_size;
     source.held = true;
     source.kind = ifx stream.remote_ended && stream.recv.count == 0 then Body_Kind.NONE else ifx stream.declared >= 0 then Body_Kind.LENGTH else Body_Kind.CHUNKED;
@@ -547,7 +549,7 @@ open_connection :: (client: *Client, url: Url, max_h2_connections := 0, http2_on
 
         if conn return conn, .{}, true, .{};
 
-        offer_h2 := h2_offered(client, url) && (http2_only || !h2_known_http1(pool, owner, url, tls));
+        offer_h2 := h2_offered(client, url) && (http2_only || !h2_known_http1(pool, client.idle_timeout, owner, url, tls));
         if offer_h2 {
             waiting: *H2_Connecting;
 
@@ -642,7 +644,7 @@ open_connection :: (client: *Client, url: Url, max_h2_connections := 0, http2_on
 }
 
 // Whether a recent connection to the origin ended up speaking HTTP/1.1.
-h2_known_http1 :: (pool: *Client_Pool, owner: *void, url: Url, tls: *Tls.Tls_Config) -> bool {
+h2_known_http1 :: (pool: *Client_Pool, idle_timeout: int, owner: *void, url: Url, tls: *Tls.Tls_Config) -> bool {
     now := now_ms();
     index := 0;
     found := false;
@@ -650,7 +652,7 @@ h2_known_http1 :: (pool: *Client_Pool, owner: *void, url: Url, tls: *Tls.Tls_Con
     while index < pool.http1_only.count {
         entry := pool.http1_only[index];
 
-        if now - entry.since > client_settings.idle_timeout {
+        if now - entry.since > idle_timeout {
             free(entry.host.data);
             array_unordered_remove_by_index(*pool.http1_only, index);
 

@@ -68,7 +68,7 @@ The pool belongs to a scheduler. The client reuses the newest idle connection to
 `https://` runs TLS over whatever link the transport returns.
 
 - The default config uses system roots, checks the host name and offers `h2` and `http/1.1` through ALPN. Set `client.tls = *config` to change it; a custom config offers HTTP/2 only if its `alpn` lists `h2`.
-- `client_settings.http2 = false` stops the client offering `h2` whatever the config lists.
+- `client.http2 = false` stops the client offering `h2` whatever the config lists.
 - `Client_Response.http2` says which protocol answered.
 - A peer that closes without close_notify ends a read-until-close body normally. A cut-off sized body is `.TRANSPORT`.
 
@@ -103,7 +103,7 @@ upgrade, error := client_upgrade(*api, url, headers);
 - HTTPS lives in `checkout`, `tls_config_of`, `default_tls_ready` and `tls_failure` in `client.jai`.
 - `Body_Source` touches the connection only through its `Io.Reader` and `close(link)`. `fill_pending` is the one place that reads and parses. A new reader goes over it, calls `readable(response)` first, sets `source.done` at the end, and keeps `source.reading` set while it can block.
 - A `Client_Response` is shared by value. Copies point at one `Body_Source`, and `expect.jai` relies on that.
-- `client_settings` (`max_idle_per_host`, `idle_timeout`, `user_agent`, `max_open_responses`) is a plain global. Set it before starting threads.
+- `max_idle_per_host`, `idle_timeout`, `user_agent`, `max_open_responses` and `http2` are fields of `Client`. The connection pool is shared by the clients of a scheduler; each client's limits apply to the connections it returns to it.
 - When changing buffering or source ownership, change the early handoff in `converse` and the detach logic in `client_upgrade` together.
 - Tests: `stdlib/Extensions/Http/tests/client.jai` and `https.jai`.
 - To test a transport failure phase, inject a `Transport` whose writer accepts the request and whose reader returns the intended `Io_Error`. Keep wall-clock timeout tests separate, since a deadline can expire while connecting, writing or reading.

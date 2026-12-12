@@ -426,52 +426,25 @@ Client :: struct {
     // (a config the client makes once for the whole program). A config of your own must have gone
     // through `Tls.tls_config_init` and must outlive the client's connections.
     tls: *Tls.Tls_Config;
-}
 
-// Pool settings, for the whole program. Idle connections are closed when they have waited
-// `idle_timeout` milliseconds or when more than `max_idle_per_host` pile up for one host.
-//
-// ```jai,skip_on(wasm)
-// agent :: (agent: Header("User-Agent", string)) -> string {
-//     return agent.value;
-// }
-//
-// main :: () {
-//     app: App;
-//     defer free(*app);
-//
-//     get(*app, "/agent", agent);
-//
-//     client_settings.user_agent = "my-tool/1"; // for the whole program
-//     assert(client_settings.http2 && client_settings.max_idle_per_host == 8);
-//
-//     api := test_client(*app);
-//     response, _ := get(api, "/agent");
-//     defer close(*response);
-//
-//     text, _ := read_text(*response);
-//     defer free(text);
-//
-//     assert(text == "my-tool/1");
-// }
-// ```
-Client_Settings :: struct {
-    max_idle_per_host := 8;
-    idle_timeout := 30_000;
+    // Sent for a request that does not set `User-Agent`.
     user_agent := "jaic-http";
-
-    // Responses whose body is neither read to the end nor closed may hold this many
-    // connections per scheduler; past it the oldest is closed (its body can no longer be read).
-    max_open_responses := 64;
 
     // Offer HTTP/2 (ALPN `h2`) on https connections. When the server picks it, requests to that
     // origin share one connection. Off, `h2` is never offered, even when a `tls` config of your own
     // lists it in `alpn` (the client then uses a copy of that config without it).
     http2 := true;
-}
 
-// The settings that every client starts from.
-client_settings: Client_Settings;
+    // Idle pooled connections are closed after `idle_timeout` milliseconds, and when more than
+    // `max_idle_per_host` pile up for one host. The pool is shared by the clients of a scheduler;
+    // each limit applies to the connections this client returns to it.
+    max_idle_per_host := 8;
+    idle_timeout := 30_000;
+
+    // Responses whose body is neither read to the end nor closed may hold this many connections
+    // per scheduler; past it the oldest is closed (its body can no longer be read).
+    max_open_responses := 64;
+}
 
 // A header sent with every request of `client` that does not set it: `set_header(*api,
 // "Authorization", "Bearer abc")`. Setting a name again replaces the value.
@@ -1385,7 +1358,7 @@ close_idle_connections :: () {
 }
 
 // Frees a client TLS config that connections were made with. It closes every pooled connection that uses the
-// config (HTTP/1.1 and HTTP/2, and the `h2`-less copy that `client_settings.http2 = false` makes of it), forgets
+// config (HTTP/1.1 and HTTP/2, and the `h2`-less copy that a client with `http2 = false` makes of it), forgets
 // what the pools knew about the config, then releases it like `Tls.tls_config_free`. Use this instead of
 // `Tls.tls_config_free` for a config that was a `client.tls`: a pooled connection closes through its config, and a
 // config allocated at the same address later would otherwise be given connections that were made with the old one.
@@ -1885,7 +1858,7 @@ exchange :: (client: *Client, method: Method, url_text: string, extra: [] Header
         agent: Header_Field;
 
         agent.name = "User-Agent";
-        agent.value = client_settings.user_agent;
+        agent.value = client.user_agent;
         agent.id = .USER_AGENT;
 
         array_add(*headers, agent,, temp);
@@ -1969,6 +1942,8 @@ converse :: (client: *Client, stream: Link, method: Method, method_text: string,
 
     source.stream = stream;
     source.owner = client.transport.data;
+    source.max_idle = client.max_idle_per_host;
+    source.max_open = client.max_open_responses;
     source.host = copy_string(url.host);
     source.port = url.port;
     source.tls = tls_config_of(client, url);
@@ -2148,6 +2123,8 @@ Body_Source :: struct {
     port: u16;
     tls: *Tls.Tls_Config; // null: plain http
     tls_generation: u64;
+    max_idle: int; // the owning client's max_idle_per_host
+    max_open: int; // the owning client's max_open_responses
     held := false; // the connection is checked out: this body is still on the wire
 
     // HTTP/2: the stream the body arrives on instead of a connection of its own, and the data
@@ -2329,7 +2306,7 @@ connection_done :: (source: *Body_Source) {
     source.held = false;
 
     if source.keep_alive && source.kind != .UNTIL_CLOSE && source.input.count == 0 {
-        checkin(source.owner, source.host, source.port, source.tls, source.tls_generation, source.stream);
+        checkin(source.owner, source.max_idle, source.host, source.port, source.tls, source.tls_generation, source.stream);
     } else {
         close(source.stream);
     }
@@ -2590,7 +2567,7 @@ register_source :: (source: *Body_Source) {
 
     index := 0;
 
-    while pool.open.count > client_settings.max_open_responses && index < pool.open.count - 1 {
+    while pool.open.count > source.max_open && index < pool.open.count - 1 {
         old := pool.open[index];
 
         if old.reading {
@@ -2602,7 +2579,7 @@ register_source :: (source: *Body_Source) {
         drop_connection(old);
 
         old.released = true;
-        old.why = "the connection was closed because too many responses were open at once (client_settings.max_open_responses): read bodies to the end or close responses";
+        old.why = "the connection was closed because too many responses were open at once (the client's max_open_responses): read bodies to the end or close responses";
     }
 }
 
@@ -2806,7 +2783,7 @@ checkout :: (client: *Client, url: Url) -> Link, reused: bool, Client_Error {
     while index >= 0 {
         entry := pool.idle[index];
 
-        if now - entry.since > client_settings.idle_timeout {
+        if now - entry.since > client.idle_timeout {
             drop_entry(pool, index);
         } else if entry.owner == owner && entry.port == url.port && entry.tls == tls && entry.tls_generation == generation && entry.host == url.host {
             stream := entry.stream;
@@ -2867,10 +2844,10 @@ drop_entry :: (pool: *Client_Pool, index: int) {
     close(entry.stream);
 }
 
-checkin :: (owner: *void, host: string, port: u16, tls: *Tls.Tls_Config, generation: u64, stream: Link) {
+checkin :: (owner: *void, max_idle: int, host: string, port: u16, tls: *Tls.Tls_Config, generation: u64, stream: Link) {
     pool := client_pool();
 
-    if client_settings.max_idle_per_host <= 0 {
+    if max_idle <= 0 {
         close(stream);
 
         return;
@@ -2901,7 +2878,7 @@ checkin :: (owner: *void, host: string, port: u16, tls: *Tls.Tls_Config, generat
 
     index := 0;
 
-    while count > client_settings.max_idle_per_host && index < pool.idle.count {
+    while count > max_idle && index < pool.idle.count {
         it := pool.idle[index];
 
         if it.owner == owner && it.port == port && it.tls == tls && it.tls_generation == generation && it.host == host {
@@ -2925,16 +2902,18 @@ tls_config_of :: (client: *Client, url: Url) -> *Tls.Tls_Config {
     if !url.secure return null;
 
     if client.tls {
-        if client_settings.http2 return client.tls;
+        if client.http2 return client.tls;
 
         return without_h2(client.tls);
     }
+
+    if !client.http2 && default_tls_ready().kind == .NONE return without_h2(*default_tls);
 
     return *default_tls;
 }
 
 // A config of the program's own that never offers `h2`, standing in for `source` while
-// `client_settings.http2` is off. One is made for each config the first time it is used and kept
+// the client's `http2` is off. One is made for each config the first time it is used and kept
 // for the life of the program; if it cannot be made, `source` is used as it is.
 Quiet_Tls :: struct {
     source: *Tls.Tls_Config;
@@ -3028,8 +3007,7 @@ default_tls_ready :: () -> Tls.Tls_Error {
             exchanged, _ := compare_and_swap(*default_tls_state, 0, 1);
 
             if exchanged {
-                if client_settings.http2 default_tls.alpn = ALPN_H2_FIRST;
-                else default_tls.alpn = ALPN_HTTP1_ONLY;
+                default_tls.alpn = ALPN_H2_FIRST;
 
                 default_tls_error = Tls.tls_config_init(*default_tls);
 
@@ -3070,10 +3048,10 @@ secure_link :: (client: *Client, link: Link, url: Url) -> Link, Client_Error {
     secured.peer = link.peer;
     secured.h2 = Tls.alpn_protocol(stream) == "h2";
 
-    if secured.h2 && !client_settings.http2 {
+    if secured.h2 && !client.http2 {
         Tls.close(stream, now = true);
 
-        return .{}, client_error(.TLS, .NONE, "the server chose HTTP/2, which client_settings.http2 turned off");
+        return .{}, client_error(.TLS, .NONE, "the server chose HTTP/2, which the client's http2 turned off");
     }
 
     return secured, .{};
@@ -3087,4 +3065,3 @@ tls_failure :: (error: Tls.Tls_Error, url: Url) -> Client_Error {
 }
 
 ALPN_H2_FIRST: [2] string : .["h2", "http/1.1"];
-ALPN_HTTP1_ONLY: [1] string : .["http/1.1"];
