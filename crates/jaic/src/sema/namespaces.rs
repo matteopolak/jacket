@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::body_probe::{Probed, W};
-use super::{ConstArg, EntityId, Module, ModuleId, ScopeId, Value, decls, scope};
+use super::{ConstArg, EntityId, Module, ModuleId, ProcId, ScopeId, Value, decls, scope};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::fxhash::{HashMap, HashSet};
@@ -34,6 +34,8 @@ pub struct Namespaces {
     pub runtime_support: Option<ModuleId>,
     /// `__jaic_check_failed` was looked up (`note_check_handler`).
     pub check_handler_resolved: bool,
+    /// The procedure `__jaic_check_failed` names, for the owners that use it after the first.
+    pub check_handler: Option<ProcId>,
     /// The module named `main`, which holds the program's own sources.
     pub main_module: Option<ModuleId>,
     /// `#add_context` declarations with their declaring scope, in load order.
@@ -84,6 +86,7 @@ impl Default for Namespaces {
             preload: None,
             runtime_support: None,
             check_handler_resolved: false,
+            check_handler: None,
             main_module: None,
             add_contexts: Probed::default(),
             pokes: Probed::default(),

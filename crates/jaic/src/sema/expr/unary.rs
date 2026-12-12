@@ -665,6 +665,11 @@ impl Compiler {
     /// file scopes. This transport hook is not a public library export.
     pub(crate) fn note_check_handler(&mut self, span: Span) -> Result<()> {
         if self.ns.check_handler_resolved {
+            // Each body that reports a failed check uses the reporter, not only the first.
+            if let Some(proc) = self.ns.check_handler {
+                self.ide_note_proc_use(proc);
+            }
+
             return Ok(());
         }
 
@@ -683,6 +688,8 @@ impl Compiler {
             else {
                 return Ok(());
             };
+
+            self.ns.check_handler = Some(proc);
             let signature = self.signature(proc, span)?;
             let expected = [
                 TypeId::S64,
@@ -725,6 +732,7 @@ impl Compiler {
 
         if result.is_err() {
             self.ns.check_handler_resolved = false;
+            self.ns.check_handler = None;
         }
 
         result

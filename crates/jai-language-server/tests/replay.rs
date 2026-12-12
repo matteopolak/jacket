@@ -755,9 +755,7 @@ fn body_edits_replace_the_body_in_the_kept_compile() {
             "the dead code is reported"
         );
 
-        // A body that uses nothing from a library: `add` runs at compile time, with the checks on
-        // that the body checked again does not have.
-        let earlier = dead.replace("r := p;", "first := p;\n    r := first;");
+        let earlier = dead.replace("return a + b;", "sum := a;\n    sum += b;\n    return sum;");
 
         r.set("main.jai", &earlier);
         assert_eq!(r.check_round("body in front"), 0, "body in front compiled");
