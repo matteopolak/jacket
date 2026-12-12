@@ -100,6 +100,139 @@ create_app_bundle :: (app_name: string, app_exe_path: string, icon_file_path: st
     }
 }
 
+// Starts the `Info.plist` that the next two-argument [create_app_bundle] writes, replacing any plist started
+// before. `bundle_id` becomes `CFBundleIdentifier`, `name` becomes `CFBundleName` and `CFBundleExecutable`, and
+// `version` becomes `CFBundleVersion` and `CFBundleShortVersionString`; `CFBundlePackageType` is `APPL`.
+// Add more keys with [plist_write_key_value], then finish with [plist_end].
+//
+// Example:
+//
+//     plist_start("com.example.demo", "demo", "1.2.0");
+//     plist_write_key_value("LSMinimumSystemVersion", "13.0");
+//     plist_write_key_value("LSBackgroundOnly", true);
+//     plist_end();
+plist_start :: (bundle_id: string, name: string, version: string) {
+    free_plist();
+    List.open_document(*pending_plist);
+    pending_state = .OPEN;
+
+    plist_write_key_value("CFBundleIdentifier", bundle_id);
+    plist_write_key_value("CFBundleName", name);
+    plist_write_key_value("CFBundleExecutable", name);
+    plist_write_key_value("CFBundleVersion", version);
+    plist_write_key_value("CFBundleShortVersionString", version);
+    plist_write_key_value("CFBundlePackageType", "APPL");
+}
+
+// Adds `key` to the plist started by [plist_start]. `value` may be a string, a bool, an integer or a float.
+//
+// Returns false and adds nothing if no plist is open, if `key` or a string value is not valid XML text, or if
+// the value is of any other type. Writing a key twice writes it twice; the later entry is not merged.
+plist_write_key_value :: (key: string, value: Any) -> success: bool {
+    if pending_state != .OPEN return false;
+
+    return List.write_entry(*pending_plist, key, value);
+}
+
+// Closes the plist started by [plist_start]. The next two-argument [create_app_bundle] writes it as
+// `Contents/Info.plist`.
+plist_end :: () {
+    if pending_state != .OPEN return;
+
+    List.close_document(*pending_plist);
+    pending_state = .CLOSED;
+}
+
+// Builds the bundle for the executable at `app_exe_path`, like the six-argument [create_app_bundle] with no icon
+// and no resources, and returns the bundle folder and its `Contents/Resources` folder.
+//
+// `Contents/Info.plist` is the plist finished with [plist_end]; a plist that was started but not ended is
+// discarded. Without a finished plist, the file gets `CFBundleExecutable`, `CFBundleName` and
+// `CFBundlePackageType` for the executable's file name. The pending plist is used once and then cleared.
+//
+// Example:
+//
+//     plist_start("com.example.demo", "demo", "1.2.0");
+//     plist_end();
+//     bundle, resources := create_app_bundle("demo", "../bin/demo");  // creates demo.app
+create_app_bundle :: (app_name: string, app_exe_path: string) -> app_bundle_dir: string, resources_path: string {
+    use_pending := pending_state == .CLOSED;
+
+    bundle, resources := create_app_bundle(app_name, app_exe_path, "", "", false, !use_pending);
+
+    defer free_plist();
+    if !use_pending || bundle.count == 0 return bundle, resources;
+
+    #if OS == .MACOS {
+        data := B.builder_to_string(*pending_plist);
+
+        defer B.free(data);
+        path := B.sprint("%/Contents/Info.plist", bundle);
+
+        defer B.free(path);
+
+        if !F.write_entire_file(path, data) {
+            report("bundle property-list write failed\n");
+            B.free(bundle);
+            B.free(resources);
+            return "", "";
+        }
+    }
+
+    return bundle, resources;
+}
+
+// Signs the bundle or file at `path` with the keychain identity `certificate` using `codesign`, replacing an
+// existing signature. Pass `"-"` to sign ad hoc. Returns whether `codesign` succeeded; failures are logged.
+//
+// Example:
+//
+//     codesign("demo.app", "Developer ID Application: Example (ABCDE12345)");
+codesign :: (path: string, certificate: string) -> bool {
+    #if OS == .MACOS {
+        if path.count == 0 || certificate.count == 0 {
+            report("codesign requires a path and a certificate\n");
+            return false;
+        }
+
+        target := tool_path(path);
+
+        defer B.free(target);
+
+        return execute(string.["/usr/bin/codesign", "--force", "--sign", certificate, target]);
+    } else {
+        B.assert(false, "MacOS code signing requires macOS");
+        return false;
+    }
+}
+
+// Packs the folder at `app_path` into the compressed disk image `<name>.dmg` in the current directory, using
+// `hdiutil`, and replaces an image with that name. The volume is called `name`. Returns whether `hdiutil`
+// succeeded; failures are logged.
+//
+// Example:
+//
+//     create_dmg("demo", "demo.app");  // writes demo.dmg
+create_dmg :: (name: string, app_path: string) -> bool {
+    #if OS == .MACOS {
+        if name.count == 0 || app_path.count == 0 {
+            report("disk image requires a name and a folder\n");
+            return false;
+        }
+
+        source := tool_path(app_path);
+        image := B.sprint("%.dmg", name);
+
+        defer B.free(source);
+        defer B.free(image);
+
+        return execute(string.["/usr/bin/hdiutil", "create", "-volname", name, "-srcfolder", source, "-ov", "-format", "UDZO", image]);
+    } else {
+        B.assert(false, "MacOS disk images require macOS");
+        return false;
+    }
+}
+
 #scope_module
 // Converts the image at `input_path` into an `.icns` file at `output_path` and returns whether it succeeded.
 //
@@ -137,6 +270,21 @@ make_icns :: (input_path: string, output_path: string) -> bool {
 #scope_file
 B :: #import "Basic";
 List :: #import "internal/macos-bundler/property-list";
+
+Plist_State :: enum u8 {
+    NONE;
+    OPEN;
+    CLOSED;
+}
+
+pending_plist: B.String_Builder;
+pending_state: Plist_State;
+
+free_plist :: () {
+    B.free_buffers(*pending_plist);
+    pending_plist = .{};
+    pending_state = .NONE;
+}
 
 #if OS == .MACOS {
     S :: #import "String";

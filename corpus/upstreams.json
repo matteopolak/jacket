@@ -2254,7 +2254,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "star-spaced-build", "path": "asmvik--spaced/build.jai", "mode": "check", "disabled": "jaic-gap: build.jai:85 calls `macOS_Bundler.plist_start`, which our macOS_Bundler does not declare; src/main.jai is pinned."}
+        {"id": "star-spaced-build", "path": "asmvik--spaced/build.jai", "mode": "check", "disabled": "unpinned-dependency: build.jai:68 adds src/main.jai, which the repository snapshot does not contain."}
       ]
     },
     {
