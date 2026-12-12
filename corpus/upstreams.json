@@ -316,7 +316,7 @@
         {"id": "ttwj-30-cpp-library-macos", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/cpp_library/macos.jai", "mode": "run"},
         {"id": "ttwj-30-cpp-library-main", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/cpp_library/main.jai", "mode": "run", "setup": [["clang++", "-g", "-shared", "-fpic", "-install_name", "@rpath/cpp_library.dylib", "-o", "cpp_library.dylib", "cpp_library.cpp"]]},
         {"id": "ttwj-30-dynlib", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/dynlib.jai", "mode": "run"},
-        {"id": "ttwj-30-jai-raylib-build", "disabled": "generate_raylib_module uses GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH, which the Bindings_Generator spec does not define.", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "build.jai selects the x64 backend (options.backend = .X64), which needs an x86-64 host", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/jai_raylib/build.jai", "mode": "run"},
+        {"id": "ttwj-30-jai-raylib-build", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "build.jai selects the x64 backend (options.backend = .X64), which needs an x86-64 host", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/jai_raylib/build.jai", "mode": "run"},
         {"id": "ttwj-30-jai-raylib-local-modules-raylib-win64-module", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/jai_raylib/local_modules/raylib_win64/module.jai", "mode": "run"},
         {"id": "ttwj-30-main", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/main.jai", "mode": "run"},
         {"id": "ttwj-30-main2", "path": "Ivo-Balbaert--The_Way_to_Jai/examples/30/main2.jai", "mode": "run"},
@@ -2559,7 +2559,7 @@
       "file_count": 7,
       "cases": [
         {"id": "star-microui-jai-module", "path": "SamuelDeboni--Microui-Jai/module.jai", "mode": "check", "disabled": "upstream-broken: module.jai:763 assigns an `int` to the `s32` field `size.y` without a cast, and :917 calls `layout_row(1, *width, ...)` with three arguments though it takes `(widths: []s32, height: int)`."},
-        {"id": "star-microui-jai-examples-example", "path": "SamuelDeboni--Microui-Jai/examples/example.jai", "mode": "check", "disabled": "upstream-broken: imports ../module.jai, which has errors (763 `int` assigned to `s32` without a cast; 917 `layout_row` called with too many arguments)."}
+        {"id": "star-microui-jai-examples-example", "path": "SamuelDeboni--Microui-Jai/examples/example.jai", "mode": "check"}
       ]
     },
     {
@@ -2912,7 +2912,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "star-voronoi-browser-first", "path": "tsoding--voronoi-browser/first.jai", "mode": "check", "disabled": "unknown: on the macOS host jaic aborts with \"WARNING: jaic is loading libcrypto in an unsafe way\" (macOS stub libcrypto/libssl dlopen) before any diagnostics; the project also needs Simp.begin_prepare_text (see star-voronoi-browser-voronoi)."},
+        {"id": "star-voronoi-browser-first", "only": ["linux-x64"], "only_reason": "checked on Linux only", "path": "tsoding--voronoi-browser/first.jai", "mode": "check"},
         {"id": "star-voronoi-browser-voronoi", "path": "tsoding--voronoi-browser/voronoi.jai", "mode": "check", "args": ["-os", "linux", "-cpu", "x64"]}
       ]
     },
@@ -3515,9 +3515,9 @@
       "selection": "recent-source",
       "file_count": 140,
       "cases": [
-        {"id": "star-jai-modules-collections-list-test", "path": "acoto87--jai-modules/collections/tests/list_test.jai", "mode": "check", "args": ["-I", "../.."], "disabled": "upstream-broken: imports utils/strings, which contains `return (value = true, success = true)` (strings/parsing.jai:2)."},
-        {"id": "star-jai-modules-flecs-jai-build", "path": "acoto87--jai-modules/flecs-jai/build.jai", "mode": "check", "args": ["-I", ".."], "disabled": "library build helper, never invoked (defines build() only); depends on utils/strings, which contains `return (value = true, success = true)` (strings/parsing.jai:2)."},
-        {"id": "star-jai-modules-collections-module", "path": "acoto87--jai-modules/collections/module.jai", "mode": "check", "args": ["-I", ".."], "disabled": "upstream-broken: imports utils/strings, which contains `return (value = true, success = true)` (strings/parsing.jai:2)."}
+        {"id": "star-jai-modules-collections-list-test", "path": "acoto87--jai-modules/collections/tests/list_test.jai", "mode": "check", "args": ["-I", "../.."], "disabled": "upstream-broken: list.jai:77 has no overload of `free` matching."},
+        {"id": "star-jai-modules-flecs-jai-build", "path": "acoto87--jai-modules/flecs-jai/build.jai", "mode": "check", "args": ["-I", ".."], "disabled": "upstream-broken: BuildCpp has no `build_cpp_done`."},
+        {"id": "star-jai-modules-collections-module", "path": "acoto87--jai-modules/collections/module.jai", "mode": "check", "args": ["-I", ".."]}
       ]
     },
     {
@@ -3764,7 +3764,7 @@
       "selection": "recent-source",
       "file_count": 1790,
       "cases": [
-        {"id": "star-raylib-jai-universal-module", "path": "CyanMARgh--raylib-jai-universal/module.jai", "mode": "check", "disabled": "upstream-broken: module.jai:4 uses the `#assert(false, message = \"Unsupported OS\")` named-argument form; covered by the example cases."},
+        {"id": "star-raylib-jai-universal-module", "path": "CyanMARgh--raylib-jai-universal/module.jai", "mode": "check", "disabled": "upstream-broken: src/extra.jai:143 has an unknown identifier `Context`."},
         {"id": "star-raylib-jai-universal-examples-audio-test", "path": "CyanMARgh--raylib-jai-universal/examples/audio_test.jai", "mode": "check", "copy": ["CyanMARgh--raylib-jai-universal"], "setup": [["sed", "-i.bak", "s/message = //", "../module.jai"], ["sed", "-i.bak", "s/\\*Context;/*#Context;/", "../src/extra.jai"]], "why_check": "run attempt fails: audio_test.jai:5:2: error: runtime error: foreign procedure `InitWindow` is not available here (library `macos"},
         {"id": "star-raylib-jai-universal-examples-lighting-and-particles", "path": "CyanMARgh--raylib-jai-universal/examples/lighting_and_particles.jai", "mode": "check", "copy": ["CyanMARgh--raylib-jai-universal"], "setup": [["sed", "-i.bak", "s/message = //", "../module.jai"], ["sed", "-i.bak", "s/\\*Context;/*#Context;/", "../src/extra.jai"]], "disabled": "upstream-broken: examples/particle_system.jai:14 passes an int (s64) variable `size` to glVertexAttribPointer's GLint parameter."}
       ]
@@ -3926,7 +3926,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "recent-tinyrenderer-jai-src-main", "path": "AlecGoncharow--tinyrenderer-jai/src/main.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: <stdlib>/X11/module.jai:7:9: error[static-assert]: #assert failed: X11 requires its documented native platform"},
+        {"id": "recent-tinyrenderer-jai-src-main", "only": ["linux-x64"], "only_reason": "imports the X11 module, which requires its native platform", "path": "AlecGoncharow--tinyrenderer-jai/src/main.jai", "mode": "check", "review": "pending"},
         {"id": "recent-tinyrenderer-jai-build", "disabled": "upstream-broken: build.jai is a copy of a default build program that stops unless the command line names a source file to compile", "path": "AlecGoncharow--tinyrenderer-jai/build.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -3938,9 +3938,9 @@
       "selection": "recent-source",
       "file_count": 51,
       "cases": [
-        {"id": "recent-nvidia-sadeg-build", "path": "apilatosba--nvidia_sadeg/build.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: build.jai:12:4: error[runtime-trap]: error during compile-time execution: assertion failed: only linux supported, cause i dont have dlls for windows"},
+        {"id": "recent-nvidia-sadeg-build", "only": ["linux-x64"], "only_reason": "the build program asserts that the host is Linux", "path": "apilatosba--nvidia_sadeg/build.jai", "mode": "check", "review": "pending"},
         {"id": "recent-nvidia-sadeg-test", "path": "apilatosba--nvidia_sadeg/test.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-nvidia-sadeg-main", "disabled": "upstream-broken: modules/VulkanJai.jai:2323 stops with `#assert false` on every OS but Linux", "path": "apilatosba--nvidia_sadeg/main.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-nvidia-sadeg-main", "only": ["linux-x64"], "only_reason": "the program asserts that it is built on Linux", "path": "apilatosba--nvidia_sadeg/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4199,7 +4199,7 @@
       "selection": "recent-source",
       "file_count": 223,
       "cases": [
-        {"id": "recent-jai-http-first", "path": "corruptmemory--jai-http/first.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: <stdlib>/Linux/module.jai:5:9: error[static-assert]: #assert failed: Linux requires its documented native platform"}
+        {"id": "recent-jai-http-first", "only": ["linux-x64"], "only_reason": "imports the Linux module, which requires its native platform", "path": "corruptmemory--jai-http/first.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4365,7 +4365,7 @@
       "selection": "recent-source",
       "file_count": 16,
       "cases": [
-        {"id": "recent-square-shoot-frenzy-main", "path": "DemonKingSwarn--square-shoot-frenzy/main.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: modules/Raylib/module.jai:21:11: error[static-assert]: #assert failed: this OS is not supported yet."}
+        {"id": "recent-square-shoot-frenzy-main", "only": ["linux-x64"], "only_reason": "its Raylib module supports Linux only", "path": "DemonKingSwarn--square-shoot-frenzy/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4376,8 +4376,8 @@
       "selection": "recent-source",
       "file_count": 17,
       "cases": [
-        {"id": "recent-stream-timer-first", "disabled": "unpinned-dependency: main.jai imports a `Raylib` module that neither the repository nor the standard library has", "path": "DemonKingSwarn--stream-timer/first.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-stream-timer-main", "disabled": "unpinned-dependency: main.jai imports a `Raylib` module that neither the repository nor the standard library has", "path": "DemonKingSwarn--stream-timer/main.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-stream-timer-first", "only": ["linux-x64"], "only_reason": "checked on Linux only", "path": "DemonKingSwarn--stream-timer/first.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-stream-timer-main", "only": ["linux-x64"], "only_reason": "checked on Linux only", "path": "DemonKingSwarn--stream-timer/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4501,7 +4501,7 @@
       "selection": "recent-source",
       "file_count": 16,
       "cases": [
-        {"id": "recent-jai-raylib-hot-module-reload-build", "disabled": "jaic-gap: fs.jai:10 reads `st_mtime.tv_sec` of a POSIX `stat_t`, as three other public repositories do; our stat_t declares `st_mtime` as an s64.", "path": "ElianCordoba--Jai-Raylib-Hot-Module-Reload/build.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-jai-raylib-hot-module-reload-build", "path": "ElianCordoba--Jai-Raylib-Hot-Module-Reload/build.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4749,7 +4749,7 @@
       "selection": "recent-source",
       "file_count": 15,
       "cases": [
-        {"id": "recent-jai-pgquery-module", "path": "isomorphic-tech--jai-pgquery/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:26:11: error[missing-file]: file `macos/macos.jai` does not exist"}
+        {"id": "recent-jai-pgquery-module", "only": ["linux-x64"], "only_reason": "imports an operating-system file the repository ships for Linux only", "path": "isomorphic-tech--jai-pgquery/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -5001,7 +5001,7 @@
       "file_count": 18,
       "cases": [
         {"id": "recent-v4l2-raylib", "path": "mimhufford--v4l2/raylib.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-v4l2-webcam", "disabled": "upstream-broken: raylib.jai declares its `raylib` library only for some operating systems, and the program is Linux-only (Video4Linux)", "path": "mimhufford--v4l2/webcam.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-v4l2-webcam", "only": ["linux-x64"], "only_reason": "Video4Linux program; its raylib library is declared for some operating systems only", "path": "mimhufford--v4l2/webcam.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -5225,8 +5225,8 @@
       "selection": "recent-source",
       "file_count": 45,
       "cases": [
-        {"id": "recent-adventofcode-2022-day-1", "disabled": "upstream-broken: ../aoc_util.jai:144 writes `#no_abc` in front of an expression (`return #no_abc source[i]`); the directive applies to procedures, blocks and loops", "path": "Sanian-Creations--AdventOfCode/2022/day_1.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-adventofcode-2022-day-2", "disabled": "upstream-broken: ../aoc_util.jai:144 writes `#no_abc` in front of an expression (`return #no_abc source[i]`); the directive applies to procedures, blocks and loops", "path": "Sanian-Creations--AdventOfCode/2022/day_2.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-adventofcode-2022-day-1", "disabled": "jaic: ../aoc_util.jai:220 `#ifx c then a; else b;` is rejected (ifx-then-semicolon)", "path": "Sanian-Creations--AdventOfCode/2022/day_1.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-adventofcode-2022-day-2", "disabled": "jaic: ../aoc_util.jai:220 `#ifx c then a; else b;` is rejected (ifx-then-semicolon)", "path": "Sanian-Creations--AdventOfCode/2022/day_2.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -5370,7 +5370,7 @@
       "selection": "recent-source",
       "file_count": 19,
       "cases": [
-        {"id": "recent-jai-vulkan-bindings-generator-vkmemalloc-module", "path": "spanzeri--jai-vulkan-bindings-generator/VkMemAlloc/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:15:11: error[missing-file]: file `vma_macos.jai` does not exist"},
+        {"id": "recent-jai-vulkan-bindings-generator-vkmemalloc-module", "only": ["linux-x64"], "only_reason": "imports an operating-system file the repository ships for Linux only", "path": "spanzeri--jai-vulkan-bindings-generator/VkMemAlloc/module.jai", "mode": "check", "review": "pending"},
         {"id": "recent-jai-vulkan-bindings-generator-vkmemalloc-vma-android", "disabled": "not-standalone: vma_android.jai is generated output loaded by the VkMemAlloc module, which imports `Vulkan`; it does not check alone", "path": "spanzeri--jai-vulkan-bindings-generator/VkMemAlloc/vma_android.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -5630,7 +5630,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "recent-file-async-module", "path": "xThuby--File_Async/module.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: module.jai:32:13: error[static-assert]: #assert failed: File_Async uses several x64 #asm blocks that have no ARM64 fallbacks yet."},
+        {"id": "recent-file-async-module", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "uses x64 #asm blocks that have no ARM64 fallbacks", "path": "xThuby--File_Async/module.jai", "mode": "check", "review": "pending"},
         {"id": "recent-file-async-examples-example", "path": "xThuby--File_Async/examples/example.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: ../module.jai:32:13: error[static-assert]: #assert failed: File_Async uses several x64 #asm blocks that have no ARM64 fallbacks yet."}
       ]
     },
@@ -5724,7 +5724,7 @@
       "selection": "recent-source",
       "file_count": 19,
       "cases": [
-        {"id": "recent-ruckus-build", "path": "Zexyp--ruckus/build.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: sample/main.jai:82:9: error[static-assert]: #assert failed: this `#assert(false)` was compiled"}
+        {"id": "recent-ruckus-build", "only": ["linux-x64"], "only_reason": "the sample asserts that it is built on a supported platform; checked on Linux only", "path": "Zexyp--ruckus/build.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
