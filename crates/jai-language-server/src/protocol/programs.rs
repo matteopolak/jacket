@@ -60,6 +60,14 @@ impl JsonSession {
             }
         }
 
+        let stdlib = jaic::default_stdlib_dir();
+
+        if stdlib.is_dir()
+            && let Some(uri) = self.session.client_uri(&stdlib)
+        {
+            now["stdlib"] = json!(uri.as_str());
+        }
+
         let mut last_other = last.clone();
 
         if let Some(last) = last_other.as_object_mut() {
@@ -76,14 +84,6 @@ impl JsonSession {
             now["memory"] = json!(memory);
         } else if let Some(memory) = last.get("memory") {
             now["memory"] = memory.clone();
-        }
-
-        let stdlib = jaic::default_stdlib_dir();
-
-        if stdlib.is_dir()
-            && let Some(uri) = self.session.client_uri(&stdlib)
-        {
-            now["stdlib"] = json!(uri.as_str());
         }
 
         if let Some(limit) = jaic::memory_limit::limit() {
