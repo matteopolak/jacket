@@ -3,7 +3,8 @@ r"""An editor session on a generated program, timed request by request.
 
 It opens a file, types in a procedure body, changes a procedure's result type, saves, and uses hover, inlay hints,
 completion, definition, references, rename and the rest as an editor asks for them, then prints each action's
-median, 95th percentile and slowest answer against a target. It checks that typing in a body starts no compile of
+median, 95th and 99th percentile and slowest answer against a target, and how long after an edit the errors, lints and
+hints it changed are all current. It checks that typing in a body starts no compile of
 the program and that peak memory stays within a budget per thousand lines; with --enforce, also that the named
 actions answer within the target at the 95th percentile.
 
@@ -31,6 +32,11 @@ BODY_LINE = '    local_acc := 0;'
 PROBE = 'editor_result :: () -> s64 { return 1; }'
 CALL = '    editor_call := editor_result();'
 LOCAL = '    editor_local := 1;'
+# A line the `self_assignment` lint reports, and a name no scope has: a body edit that adds a lint, and one that adds an
+# error.
+SELF = '\n    editor_local = editor_local;'
+MISSING = 'editor_missing'
+HALF = '\n    editor_local = ;'
 
 ACTIONS = {
     'open': 'didOpen until inlay hints show types',
@@ -43,8 +49,13 @@ ACTIONS = {
     'keystroke hover': 'hover in the visible lines, after a keystroke',
     'keystroke definition': 'go to definition in the visible lines, after a keystroke',
     'body edit': "a local's type changed in a body, until its inlay hint shows the new type",
+    'body edit lints': 'the same edit adding or removing a lint, until the published diagnostics show it',
+    'body edit, all current': 'the same edit, until its hint and its lint both show',
+    'body edit errors': 'a name no scope has written into a body or taken out, until the published errors show it',
+    'body syntax error': 'a half-written statement typed into a body or taken out, until the published errors show it',
     'signature edit': "a result type changed, until the inlay hint of a call in the same file shows it",
     'signature edit, other file': 'the same, for a call in another open file',
+    'signature edit, all current': 'the same, until the hints of both calls show it',
     'save hover': 'hover just after didSave',
     'hover': 'hover',
     'definition': 'go to definition',
@@ -100,6 +111,23 @@ class Editor:
             'range': {'start': {'line': line, 'character': 0}, 'end': {'line': line + 1, 'character': 0}}})
         return ' '.join(h['label'] if isinstance(h['label'], str) else ''.join(p['value'] for p in h['label'])
                         for h in result or [])
+
+    def until_diagnostics(self, path: Path, shows, start: float, since: int) -> float:
+        """Milliseconds from `start` until diagnostics of `path` published after notification `since` satisfy `shows`."""
+        client, uri = self.client, file_uri(path)
+        deadline = time.perf_counter() + self.timeout
+        with client.condition:
+            while True:
+                for stamp, message in client.notifications[since:]:
+                    params = message.get('params') or {}
+                    if message.get('method') == 'textDocument/publishDiagnostics' and params.get('uri') == uri \
+                            and shows(params.get('diagnostics') or []):
+                        return (stamp - start) * 1000
+                since = len(client.notifications)
+                left = deadline - time.perf_counter()
+                if left <= 0:
+                    raise RuntimeError(f'diagnostics of {path.name} not current within {self.timeout:g} s')
+                client.condition.wait(min(left, 0.5))
 
     def until_hint(self, path: Path, needle: str, want: str, start: float) -> float:
         """Milliseconds from `start` until the inlay hints of the line holding `needle` show `want`."""
@@ -168,21 +196,24 @@ def run(server: str, spec: str, keys: int, rounds: int, timeout: float) -> dict:
                 editor.open(other)
                 editor.until_hint(other, CALL, 's64', time.perf_counter())
             before = settle(editor)
+            idle = editor.client.rss_mib() or 0.0
 
-            during = typing(editor, doc, keys, times) - before
+            count, typed = typing(editor, doc, keys, times)
+            during = count - before
             edits(editor, doc, other, rounds, times)
             settle(editor)
             navigation(editor, doc, rounds, times)
         finally:
             peak = client.finish(True)
 
-    return {'lines': program.lines, 'compiles': during, 'peak': peak or 0.0, 'times': times}
+    return {'lines': program.lines, 'compiles': during, 'idle': idle, 'typing': typed, 'peak': peak or 0.0,
+            'times': times}
 
 
 def typing(editor: Editor, doc: Path, keys: int, times: dict) -> int:
-    """Types `keys` digits into a body, asking after each what an editor asks; the compile count after."""
-    text = editor.texts[doc]
-    lines = text.split('\n')
+    """Types a digit into a body and takes it out again, `keys` keystrokes in all, asking after each what an editor
+    asks; the compile count after, and the most memory the server held while typing (MiB)."""
+    lines = editor.texts[doc].split('\n')
     row = next(i for i in range(len(lines) // 2, len(lines)) if lines[i] == BODY_LINE)
     cursor = {'line': row, 'character': BODY_LINE.index('0')}
     uri = {'uri': file_uri(doc)}
@@ -199,27 +230,74 @@ def typing(editor: Editor, doc: Path, keys: int, times: dict) -> int:
         'keystroke hover': ('textDocument/hover', {'textDocument': uri, 'position': name}),
         'keystroke definition': ('textDocument/definition', {'textDocument': uri, 'position': name}),
     }
-    for _ in range(keys):
-        at = position(text, len('\n'.join(lines[:row])) + 1 + cursor['character'])
-        lines[row] = lines[row][:cursor['character']] + '1' + lines[row][cursor['character']:]
-        text = '\n'.join(lines)
-        editor.change(doc, insert_edit(*at, '1'), text)
+    most = 0.0
+    column = cursor['character']
+    for key in range(keys):
+        typed = key % 2 == 0
+        lines[row] = lines[row][:column] + ('1' if typed else '') + lines[row][column + (0 if typed else 1):]
+        edit = insert_edit(row, column, '1') if typed else replace_edit(row, column, row, column + 1, '')
+        editor.change(doc, edit, '\n'.join(lines))
         for action, (method, params) in asks.items():
             times[action].append(editor.request(method, params)[0])
-    return compiles(editor)
+        most = max(most, editor.client.rss_mib() or 0.0)
+    return compiles(editor), most
+
+
+def has(code: str | None, name: str):
+    """Whether published diagnostics hold one with `code` (any, for `None`) whose message names `name`."""
+    return lambda diagnostics: any(code in (None, d.get('code')) and f'`{name}`' in d.get('message', '')
+                                   for d in diagnostics)
+
+
+def gone(lint):
+    """Whether published diagnostics hold lints, but none `lint` finds: a report of the edited text's lints, not one
+    published before they were found again."""
+    return lambda diagnostics: not lint(diagnostics) and any(d.get('source') == 'jailint' for d in diagnostics)
 
 
 def edits(editor: Editor, doc: Path, other: Path | None, rounds: int, times: dict) -> None:
-    """Changes a local's type in a body and the probe's result type, each until the hints show it, and saves."""
+    """Changes a local's type in a body (adding or removing a lint), writes an unknown name and then a half-written
+    statement into the body and takes each out, and changes the probe's result type, each until what the editor shows is current, and saves."""
     for r in range(rounds):
         (old, value), (new, changed) = (('s64', '1'), ('float', '1.5'))[::1 if r % 2 == 0 else -1]
-        start = editor.replace(doc, LOCAL.replace(' 1;', f' {value};'), LOCAL.replace(' 1;', f' {changed};'))
-        times['body edit'].append(editor.until_hint(doc, 'editor_local :=', new, start))
+        lint = has('self_assignment', 'editor_local')
+        before, after = (('', SELF), (SELF, ''))[r % 2]
+        since = len(editor.client.notifications)
+        start = editor.replace(doc, LOCAL.replace(' 1;', f' {value};') + before,
+                               LOCAL.replace(' 1;', f' {changed};') + after)
+        shown = editor.until_hint(doc, 'editor_local :=', new, start)
+        linted = editor.until_diagnostics(doc, lint if after else gone(lint), start, since)
+        times['body edit'].append(shown)
+        times['body edit lints'].append(linted)
+        times['body edit, all current'].append(max(shown, linted))
+
+        local = LOCAL.replace(' 1;', f' {changed};')
+        for written in (True, False):
+            since = len(editor.client.notifications)
+            if written:
+                start = editor.replace(doc, local, local.replace(f' {changed};', f' {MISSING};'))
+            else:
+                start = editor.replace(doc, local.replace(f' {changed};', f' {MISSING};'), local)
+            error = has(None, MISSING)
+            times['body edit errors'].append(
+                editor.until_diagnostics(doc, error if written else lambda d: not error(d), start, since))
+
+        text = editor.texts[doc]
+        line = text[:text.index(local)].count('\n') + 1
+        broken = lambda d: any(e.get('severity') == 1 and e['range']['start']['line'] == line for e in d)
+        for written in (True, False):
+            since = len(editor.client.notifications)
+            start = editor.replace(doc, *((local, local + HALF) if written else (local + HALF, local)))
+            times['body syntax error'].append(
+                editor.until_diagnostics(doc, broken if written else lambda d: not broken(d), start, since))
 
         start = editor.replace(doc, f'-> {old} {{ return {value}; }}', f'-> {new} {{ return {changed}; }}')
-        times['signature edit'].append(editor.until_hint(doc, 'editor_call :=', new, start))
+        same = editor.until_hint(doc, 'editor_call :=', new, start)
+        times['signature edit'].append(same)
         if other:
-            times['signature edit, other file'].append(editor.until_hint(other, 'editor_call :=', new, start))
+            elsewhere = editor.until_hint(other, 'editor_call :=', new, start)
+            times['signature edit, other file'].append(elsewhere)
+            times['signature edit, all current'].append(max(same, elsewhere))
 
         doc.write_text(editor.texts[doc], encoding='utf-8')
         editor.client.notify('textDocument/didSave', {'textDocument': {'uri': file_uri(doc)}})
@@ -304,15 +382,17 @@ def main() -> int:
     for spec in args.workspaces:
         result = run(str(Path(args.server).resolve()), spec, args.keys, args.rounds, args.timeout)
         first = len(report)
-        report += [f'### {spec} lines: {result["compiles"]} compiles while typing, peak {result["peak"]:.0f} MiB', '',
-                   f'| action | p50 ms | p95 ms | max ms | within {args.target_ms:g} ms |', '|---|---:|---:|---:|---|']
+        report += [f'### {spec} lines: {result["compiles"]} compiles while typing; {result["idle"]:.0f} MiB idle, '
+                   f'{result["typing"]:.0f} MiB while typing, peak {result["peak"]:.0f} MiB', '',
+                   f'| action | p50 ms | p95 ms | p99 ms | max ms | within {args.target_ms:g} ms |',
+                   '|---|---:|---:|---:|---:|---|']
         for action, samples in result['times'].items():
             if not samples:
                 continue
             p95 = percentile(samples, 0.95)
             met = p95 <= args.target_ms
-            report.append(f'| {action} | {statistics.median(samples):.1f} | {p95:.1f} | {max(samples):.1f} | '
-                          f'{"yes" if met else "no"} |')
+            report.append(f'| {action} | {statistics.median(samples):.1f} | {p95:.1f} | '
+                          f'{percentile(samples, 0.99):.1f} | {max(samples):.1f} | {"yes" if met else "no"} |')
             if action in enforced and not met:
                 failed.append(f'{spec}: {action} took {p95:.1f} ms at the 95th percentile, over {args.target_ms:g} ms')
         report.append('')
