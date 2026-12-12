@@ -114,6 +114,24 @@ fn reports_the_programs_and_when_checking_ends() {
     assert!(json.program_status().unwrap().is_empty());
 }
 
+#[cfg(any(target_os = "linux", target_vendor = "apple"))]
+#[test]
+fn reports_the_resident_memory_without_resending_for_it_alone() {
+    let dir = project("memory", FILES);
+    let mut json = start(dir.path());
+    let out = settle(&mut json);
+    let shown = statuses(&out);
+
+    assert!(
+        shown
+            .iter()
+            .all(|s| s["memory"].as_u64().unwrap() > 1 << 20),
+        "{shown:?}"
+    );
+    // The memory moved since, but nothing else did.
+    assert!(json.program_status().unwrap().is_empty());
+}
+
 #[test]
 fn unloading_a_program_stops_its_checks_until_it_is_reloaded() {
     let dir = project("unload", FILES);

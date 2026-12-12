@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type ProgramStatus, type ServerState, menu, popover, statusBar } from "../../src/programs";
+import { type ProgramStatus, type ServerState, formatMemory, menu, popover, statusBar } from "../../src/programs";
 
 const running = (status: ProgramStatus): ServerState => ({ kind: "running", status });
 const relative = (uri: string) => uri.replace("file:///w/", "");
@@ -25,6 +25,24 @@ describe("status bar", () => {
   it("counts the programs, and the unloaded ones apart", () => {
     assert.equal(statusBar(running(status)).tooltip, "jacket: up to date (1 program, 1 unloaded)");
     assert.equal(statusBar(running({ checking: true, programs: [] })).tooltip, "jacket: checking");
+  });
+});
+
+describe("memory", () => {
+  it("is MiB below a GiB and GiB with one decimal above", () => {
+    assert.equal(formatMemory(212 * 2 ** 20), "212 MiB");
+    assert.equal(formatMemory(1023.4 * 2 ** 20), "1023 MiB");
+    assert.equal(formatMemory(1.5 * 2 ** 30), "1.5 GiB");
+    assert.equal(formatMemory(4 * 2 ** 30), "4.0 GiB");
+  });
+
+  it("follows the status bar text after a bullet, and the limit is in the tooltip only", () => {
+    const sized = { ...status, memory: 212 * 2 ** 20, memoryLimit: 2 ** 32 };
+
+    assert.equal(statusBar(running(sized)).text, "$(check) jacket • 212 MiB");
+    assert.equal(statusBar(running({ ...sized, checking: true })).text, "$(sync~spin) jacket • 212 MiB");
+    assert.equal(statusBar(running(sized)).tooltip, "jacket: up to date (1 program, 1 unloaded) · 212 MiB of 4.0 GiB");
+    assert.equal(statusBar(running({ ...status, memory: 2 ** 20 })).tooltip, "jacket: up to date (1 program, 1 unloaded) · 1 MiB");
   });
 });
 

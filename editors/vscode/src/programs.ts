@@ -23,6 +23,16 @@ export interface ProgramStatus {
   checking: boolean;
   programs: Program[];
   indexing?: Indexing;
+  /** The server's resident bytes; missing from an older jailsp or where the system does not say. */
+  memory?: number;
+  /** The most bytes the server may use, when it has a limit. */
+  memoryLimit?: number;
+}
+
+/** Bytes as `212 MiB`, or `1.5 GiB` from 1 GiB up. */
+export function formatMemory(bytes: number): string {
+  const mib = bytes / 2 ** 20;
+  return mib >= 1024 ? `${(mib / 1024).toFixed(1)} GiB` : `${Math.round(mib)} MiB`;
 }
 
 /** The language server as the status bar shows it. */
@@ -60,12 +70,13 @@ export function statusBar(state: ServerState): { text: string; tooltip: string }
     case "stopped":
       return { text: "$(circle-slash) jacket", tooltip: "jacket: the language server is not running" };
     case "running": {
-      const { checking, programs } = state.status;
+      const { checking, programs, memory, memoryLimit } = state.status;
       const unloaded = programs.filter((p) => p.unloaded).length;
       const loaded = programs.length - unloaded;
       let tooltip = `jacket: ${checking ? "checking" : "up to date"}`;
       if (programs.length > 0) tooltip += ` (${loaded} ${loaded === 1 ? "program" : "programs"}${unloaded > 0 ? `, ${unloaded} unloaded` : ""})`;
-      return { text: checking ? "$(sync~spin) jacket" : "$(check) jacket", tooltip };
+      if (memory !== undefined) tooltip += ` · ${formatMemory(memory)}${memoryLimit ? ` of ${formatMemory(memoryLimit)}` : ""}`;
+      return { text: `${checking ? "$(sync~spin)" : "$(check)"} jacket${memory !== undefined ? ` • ${formatMemory(memory)}` : ""}`, tooltip };
     }
   }
 }

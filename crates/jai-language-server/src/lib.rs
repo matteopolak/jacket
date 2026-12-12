@@ -34,6 +34,7 @@ mod position;
 mod project;
 mod protocol;
 mod refactor;
+mod resident;
 mod selection;
 mod semantic;
 #[cfg(not(target_arch = "wasm32"))]

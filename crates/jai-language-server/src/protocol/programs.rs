@@ -1,14 +1,21 @@
 //! The `jai/programs` notification: whether the server is checking, the workspace's programs
 //! and which are checked while nobody asks (`indexing`), for a client to show (the VS Code
 //! status bar).
+use std::time::{Duration, Instant};
+
 use serde_json::{Value, json};
 
 use super::{JsonSession, ProtocolError};
 
+/// How long a change of `memory` alone waits before it is sent again.
+const MEMORY_INTERVAL: Duration = Duration::from_secs(3);
+
 impl JsonSession {
     /// A `jai/programs` notification when what it says changed since the last, for a client
-    /// that asked for them: `{ checking, programs: [{ uri, unloaded }], indexing }`. While the programs
-    /// are being worked out the last list stands.
+    /// that asked for them: `{ checking, programs: [{ uri, unloaded }], indexing, memory,
+    /// memoryLimit }`; `memory` is the server's resident bytes and `memoryLimit` its cap, each
+    /// left out when unknown. A change of `memory` alone is sent at most every three seconds.
+    /// While the programs are being worked out the last list stands.
     pub fn program_status(&mut self) -> Result<Vec<String>, ProtocolError> {
         let Some(last) = &self.program_status else {
             return Ok(Vec::new());
@@ -31,16 +38,38 @@ impl JsonSession {
             ),
             None => last.get("programs").cloned().unwrap_or_else(|| json!([])),
         };
-        let now = json!({
+        let mut now = json!({
             "checking": checking,
             "programs": programs,
             "indexing": self.session.indexing().name(),
         });
+        let mut last_other = last.clone();
+
+        if let Some(last) = last_other.as_object_mut() {
+            last.remove("memory");
+            last.remove("memoryLimit");
+        }
+
+        let memory_due = self
+            .program_status_at
+            .is_none_or(|at| at.elapsed() >= MEMORY_INTERVAL);
+        let memory = crate::resident::resident_bytes();
+
+        if let Some(memory) = memory.filter(|_| memory_due || last_other != now) {
+            now["memory"] = json!(memory);
+        } else if let Some(memory) = last.get("memory") {
+            now["memory"] = memory.clone();
+        }
+
+        if let Some(limit) = jaic::memory_limit::limit() {
+            now["memoryLimit"] = json!(limit);
+        }
 
         if *last == now {
             return Ok(Vec::new());
         }
 
+        self.program_status_at = Some(Instant::now());
         self.program_status = Some(now.clone());
         self.encode_unprompted([json!({
             "jsonrpc": "2.0",
