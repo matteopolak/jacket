@@ -117,8 +117,11 @@ pub(crate) struct Cache {
     /// A request is being answered (`set_answering`): an analysis it needs that is lent for
     /// lints comes back for it, and the lints go on later.
     answering: bool,
-    /// The keys of analyses whose lints a request stopped once: they are not stopped again, or
-    /// requests that keep coming would starve them (`recall_lend`).
+    /// The request being answered asks for diagnostics, which need the lints anyway
+    /// (`set_patient`): lints already stopped once for another request run on for it.
+    patient: bool,
+    /// The keys of analyses whose lints a request stopped once: a request for diagnostics does
+    /// not stop them again, or ones that keep coming would starve them (`recall_lend`).
     lints_stopped: Vec<u64>,
     /// Which closed files every compile makes the syntax diagnostics of (`set_syntax`).
     syntax: Option<SyntaxOf>,
@@ -184,6 +187,7 @@ impl Default for Cache {
             workers: None,
             priority: Priority::Urgent,
             answering: false,
+            patient: false,
             lints_stopped: Vec::new(),
             syntax: None,
             handed: 0,
@@ -280,6 +284,12 @@ impl Cache {
     /// Whether a request is being answered from now on; returns what it was before.
     pub(crate) fn set_answering(&mut self, answering: bool) -> bool {
         std::mem::replace(&mut self.answering, answering)
+    }
+
+    /// Whether the request being answered waits for lints rather than stopping those a request
+    /// already stopped once; returns what it was before.
+    pub(crate) fn set_patient(&mut self, patient: bool) -> bool {
+        std::mem::replace(&mut self.patient, patient)
     }
 
     /// Moves each time a compile is asked of the workers, so a caller can tell that what it

@@ -504,14 +504,18 @@ impl Cache {
         };
 
         // The lints go on later from where they stopped, but what they share is made again: a
-        // request that asks every few moments would stop them each time and they would never
-        // end. Stopped once, they run on, and the request waits for them.
-        if !self.lints_stopped.contains(key) {
-            if self.lints_stopped.len() >= 16 {
-                self.lints_stopped.remove(0);
+        // request for diagnostics that comes every few moments would stop them each time and
+        // they would never end. Stopped once, they run on for it, and it waits for them. Any
+        // other request never waits for lints.
+        if !(self.patient && self.lints_stopped.contains(key)) {
+            if !self.lints_stopped.contains(key) {
+                if self.lints_stopped.len() >= 16 {
+                    self.lints_stopped.remove(0);
+                }
+
+                self.lints_stopped.push(*key);
             }
 
-            self.lints_stopped.push(*key);
             pending.stop.request(true);
         }
 
