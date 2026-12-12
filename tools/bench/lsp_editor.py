@@ -284,7 +284,10 @@ def edits(editor: Editor, doc: Path, other: Path | None, rounds: int, times: dic
 
         text = editor.texts[doc]
         line = text[:text.index(local)].count('\n') + 1
-        broken = lambda d: any(e.get('severity') == 1 and e['range']['start']['line'] == line for e in d)
+
+        def broken(d):
+            return any(e.get('severity') == 1 and e['range']['start']['line'] == line for e in d)
+
         for written in (True, False):
             since = len(editor.client.notifications)
             start = editor.replace(doc, *((local, local + HALF) if written else (local + HALF, local)))
