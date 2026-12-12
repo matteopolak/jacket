@@ -19,3 +19,20 @@ fn a_baked_procedure_and_a_procedure_share_a_name() {
 
     assert_eq!(result, Ok(()));
 }
+
+#[test]
+fn constants_baked_into_one_procedure_twice_make_two_overloads() {
+    let result = outcome(
+        "A :: struct { v: s32; }
+        B :: struct { v: s32; w: s32; }
+        first_of :: inline (item: $T) -> $R { return item.v; }
+        pick :: #bake_constants first_of(T = A, R = s32);
+        pick :: #bake_constants first_of(T = B, R = s32);
+        a := A.{ 3 };
+        b := B.{ 4, 5 };
+        total :: #run pick(a) + pick(b);
+        #assert(total == 7);",
+    );
+
+    assert_eq!(result, Ok(()));
+}
