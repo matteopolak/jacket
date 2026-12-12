@@ -188,17 +188,47 @@ impl<T: Located> OwnedLog<T> {
         }
     }
 
-    /// Rewrites every fact with `rewrite`; the owners stay. Its place may change.
-    pub(crate) fn rewrite(&mut self, mut rewrite: impl FnMut(&mut T)) {
-        self.items.iter_mut().for_each(&mut rewrite);
+    /// Rewrites the facts of the stretches whose file `take` takes (`None`: a stretch with no
+    /// place) with `rewrite`; the other stretches' facts are not read. The owners stay; a
+    /// rewritten stretch's facts may move together to another place, in one file.
+    pub(crate) fn rewrite<C: ?Sized>(
+        &mut self,
+        cx: &mut C,
+        take: impl Fn(&C, Option<FileId>) -> bool,
+        mut rewrite: impl FnMut(&mut C, &mut T),
+    ) {
+        for i in 0..self.runs.len() {
+            if !take(cx, self.runs[i].place.map(|p| p.file)) {
+                continue;
+            }
 
-        let runs = std::mem::take(&mut self.runs);
+            let end = self
+                .runs
+                .get(i + 1)
+                .map_or(self.items.len(), |next| next.start);
+            let mut moved: Option<Run> = None;
 
-        for (i, run) in runs.iter().enumerate() {
-            let end = runs.get(i + 1).map_or(self.items.len(), |next| next.start);
+            for at in self.runs[i].start..end {
+                rewrite(cx, &mut self.items[at]);
 
-            for at in run.start..end {
-                self.extend(run.owner, self.items[at].location(), at);
+                let at = self.items[at].location();
+
+                match &mut moved {
+                    Some(run) => {
+                        debug_assert!(run.takes(run.owner, at), "a stretch split by a rewrite");
+                        run.widen(place(at));
+                    }
+                    None => {
+                        moved = Some(Run {
+                            place: place(at),
+                            ..self.runs[i]
+                        });
+                    }
+                }
+            }
+
+            if let Some(run) = moved {
+                self.runs[i] = run;
             }
         }
     }
@@ -368,13 +398,75 @@ impl<T> OwnedLog<T> {
     }
 }
 
+/// A key of facts, and the file it is in: each file's facts are kept apart, so what reads or
+/// moves one file's (`Compiler::ide_rebase_file`) does not read the others'.
+pub trait Keyed: Hash + Eq + Copy {
+    /// `None` for a key in no file.
+    fn file(&self) -> Option<FileId>;
+
+    /// Another file the key holds a span of, where its facts are found from too.
+    fn also(&self) -> Option<FileId> {
+        None
+    }
+}
+
+impl Keyed for Span {
+    fn file(&self) -> Option<FileId> {
+        Some(self.file)
+    }
+}
+
+impl Keyed for (Span, super::meta::IdeExpansionKind) {
+    fn file(&self) -> Option<FileId> {
+        Some(self.0.file)
+    }
+}
+
+/// A use and what it names, which can be in another file.
+impl Keyed for (Span, Span) {
+    fn file(&self) -> Option<FileId> {
+        Some(self.0.file)
+    }
+
+    fn also(&self) -> Option<FileId> {
+        (self.1.file != self.0.file).then_some(self.1.file)
+    }
+}
+
+macro_rules! in_no_file {
+    ($($t:ty),* $(,)?) => {
+        $(impl Keyed for $t {
+            fn file(&self) -> Option<FileId> {
+                None
+            }
+        })*
+    };
+}
+
+in_no_file!(
+    u32,
+    EntityId,
+    ProcId,
+    crate::types::TypeId,
+    (crate::types::TypeId, crate::intern::Sym),
+    (crate::sema::scope::ScopeId, usize),
+);
+
+/// The keys of one file, each with its contributions.
+type Keys<K, V> = HashMap<K, Few<(Owner, V)>>;
+
 /// One fact per key and owner, merged by the caller as the owner records the key again. A key
 /// recorded by several owners (a polymorphic body checked once per instance) has one
 /// contribution from each; `contributions` yields them in the order the owners first recorded
 /// the key, which is the order the facts arrived in.
 #[derive(Debug)]
 pub struct Contributions<K, V> {
-    by_key: HashMap<K, Few<(Owner, V)>>,
+    /// By the file of the key (see `Keyed`).
+    by_file: HashMap<Option<FileId>, Keys<K, V>>,
+    /// How many keys there are in `by_file`.
+    len: usize,
+    /// The keys that hold a span of another file too (`Keyed::also`), by that file.
+    also: HashMap<FileId, HashSet<K>>,
     /// The keys each owner has a contribution to, to take them back.
     by_owner: HashMap<Owner, Vec<K>>,
 }
@@ -382,19 +474,26 @@ pub struct Contributions<K, V> {
 impl<K, V> Default for Contributions<K, V> {
     fn default() -> Self {
         Self {
-            by_key: HashMap::default(),
+            by_file: HashMap::default(),
+            len: 0,
+            also: HashMap::default(),
             by_owner: HashMap::default(),
         }
     }
 }
 
-impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
+impl<K: Keyed, V> Contributions<K, V> {
     /// `owner` records `new` for `key`: its first contribution to it, or `merge(old, new)` of
     /// the one it made before.
     pub fn record(&mut self, owner: Owner, key: K, new: V, merge: impl FnOnce(&mut V, V)) {
-        match self.by_key.entry(key) {
+        match self.by_file.entry(key.file()).or_default().entry(key) {
             Entry::Vacant(at) => {
                 at.insert(Few::One((owner, new)));
+                self.len += 1;
+
+                if let Some(file) = key.also() {
+                    self.also.entry(file).or_default().insert(key);
+                }
             }
             Entry::Occupied(mut at) => {
                 let list = at.get_mut();
@@ -413,37 +512,50 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
 
     /// What each owner that recorded `key` contributed, in the order they began to.
     pub fn contributions<'a>(&'a self, key: &K) -> impl Iterator<Item = &'a V> + use<'a, K, V> {
-        self.by_key
-            .get(key)
+        self.by_file
+            .get(&key.file())
+            .and_then(|keys| keys.get(key))
             .into_iter()
             .flat_map(|list| list.as_slice().iter().map(|(_, v)| v))
     }
 
     /// Every contribution, for a change that applies to all of them.
     pub fn values_mut(&mut self) -> impl Iterator<Item = &mut V> {
-        self.by_key
+        self.by_file
             .values_mut()
+            .flat_map(HashMap::values_mut)
             .flat_map(|list| list.as_mut_slice().iter_mut().map(|(_, v)| v))
     }
 
     /// Every key with a contribution.
     pub fn keys(&self) -> impl Iterator<Item = &K> {
-        self.by_key.keys()
+        self.by_file.values().flat_map(HashMap::keys)
+    }
+
+    /// The keys with a contribution in `file`, without reading the other files'.
+    pub fn keys_in(&self, file: FileId) -> impl Iterator<Item = &K> {
+        self.by_file
+            .get(&Some(file))
+            .into_iter()
+            .flat_map(HashMap::keys)
     }
 
     /// How many keys have a contribution.
     pub fn len(&self) -> usize {
-        self.by_key.len()
+        self.len
     }
 
     pub fn is_empty(&self) -> bool {
-        self.by_key.is_empty()
+        self.len == 0
     }
 
     /// Removes the contributions `owner` made.
     pub fn retract(&mut self, owner: Owner) {
         for key in self.by_owner.remove(&owner).unwrap_or_default() {
-            let gone = match self.by_key.get_mut(&key) {
+            let Some(keys) = self.by_file.get_mut(&key.file()) else {
+                continue;
+            };
+            let gone = match keys.get_mut(&key) {
                 None => false,
                 Some(Few::One((o, _))) => *o == owner,
                 Some(Few::Many(list)) => {
@@ -453,7 +565,14 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
             };
 
             if gone {
-                self.by_key.remove(&key);
+                keys.remove(&key);
+                self.len -= 1;
+
+                if keys.is_empty() {
+                    self.by_file.remove(&key.file());
+                }
+
+                self.forget_also(key);
             }
         }
     }
@@ -463,70 +582,127 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
         self.by_owner.contains_key(&owner)
     }
 
-    /// Rewrite every contribution with `value`, and every key `key` changes (it returns whether
-    /// it did, `None` to drop the key with every owner's contribution); both get `cx`. The
-    /// owners and their order stay. Two keys must not become one.
+    /// Takes `key` out of `also`.
+    fn forget_also(&mut self, key: K) {
+        if let Some(file) = key.also()
+            && let Some(keys) = self.also.get_mut(&file)
+        {
+            keys.remove(&key);
+
+            if keys.is_empty() {
+                self.also.remove(&file);
+            }
+        }
+    }
+
+    /// Rewrite the keys that hold a span of a file `take` takes (in it, or in `also`), and
+    /// their contributions with `value`; the other files' are not read. `key` returns whether
+    /// it changed the key, `None` to drop the key with every owner's contribution; all three
+    /// get `cx`. The owners and their order stay. Two keys must not become one.
     pub(crate) fn respan<C: ?Sized>(
         &mut self,
         cx: &mut C,
+        take: impl Fn(&C, Option<FileId>) -> bool,
         key: impl Fn(&mut C, &mut K) -> Option<bool>,
         value: impl Fn(&mut C, &mut V),
     ) {
-        let mut dropped = HashSet::default();
-        let mut moved: HashMap<K, K> = HashMap::default();
+        // Each key that changed: where it goes, `None` when it is dropped.
+        let mut moved: HashMap<K, Option<K>> = HashMap::default();
+        let mut each = |cx: &mut C, old: &K, list: &mut Few<(Owner, V)>| {
+            let mut new = *old;
+            let changed = key(cx, &mut new);
 
-        for k in self.by_key.keys() {
-            let mut new = *k;
+            if changed != Some(false) {
+                moved.insert(*old, changed.map(|_| new));
+            }
 
-            match key(cx, &mut new) {
-                None => {
-                    dropped.insert(*k);
+            if changed.is_some() {
+                for (_, v) in list.as_mut_slice() {
+                    value(cx, v);
                 }
-                Some(true) => {
-                    moved.insert(*k, new);
-                }
-                Some(false) => {}
             }
-        }
-
-        for k in &dropped {
-            self.by_key.remove(k);
-        }
-
-        if !dropped.is_empty() {
-            for keys in self.by_owner.values_mut() {
-                keys.retain(|k| !dropped.contains(k));
-            }
-
-            self.by_owner.retain(|_, keys| !keys.is_empty());
-        }
-
-        for list in self.by_key.values_mut() {
-            for (_, v) in list.as_mut_slice() {
-                value(cx, v);
-            }
-        }
-
-        if moved.is_empty() {
-            return;
-        }
-
-        let lists: Vec<(K, Few<(Owner, V)>)> = moved
+        };
+        // The keys of files not taken that hold a span of one that is.
+        let also: Vec<K> = self
+            .also
             .iter()
-            .filter_map(|(old, new)| Some((*new, self.by_key.remove(old)?)))
+            .filter(|(file, _)| take(cx, Some(**file)))
+            .flat_map(|(_, keys)| keys)
+            .filter(|k| !take(cx, k.file()))
+            .copied()
             .collect();
 
-        for (new, list) in lists {
-            let clash = self.by_key.insert(new, list);
-
-            debug_assert!(clash.is_none(), "two keys became one");
+        for (&file, keys) in &mut self.by_file {
+            if take(cx, file) {
+                for (old, list) in keys {
+                    each(cx, old, list);
+                }
+            }
         }
 
-        for keys in self.by_owner.values_mut() {
-            for k in keys {
-                if let Some(new) = moved.get(k) {
+        for old in also {
+            let list = self
+                .by_file
+                .get_mut(&old.file())
+                .and_then(|keys| keys.get_mut(&old))
+                .expect("invariant: `also` holds keys that are recorded");
+
+            each(cx, &old, list);
+        }
+
+        let mut owners: HashSet<Owner> = HashSet::default();
+        let mut lists = Vec::new();
+
+        for (old, new) in &moved {
+            let keys = self
+                .by_file
+                .get_mut(&old.file())
+                .expect("invariant: read above");
+            let list = keys.remove(old).expect("invariant: read above");
+
+            if keys.is_empty() {
+                self.by_file.remove(&old.file());
+            }
+
+            self.forget_also(*old);
+            owners.extend(list.as_slice().iter().map(|(o, _)| *o));
+
+            match new {
+                Some(new) => lists.push((*new, list)),
+                None => self.len -= 1,
+            }
+        }
+
+        for (new, list) in lists {
+            let clash = self
+                .by_file
+                .entry(new.file())
+                .or_default()
+                .insert(new, list);
+
+            debug_assert!(clash.is_none(), "two keys became one");
+
+            if let Some(file) = new.also() {
+                self.also.entry(file).or_default().insert(new);
+            }
+        }
+
+        for owner in owners {
+            let Some(keys) = self.by_owner.get_mut(&owner) else {
+                continue;
+            };
+
+            keys.retain_mut(|k| match moved.get(k) {
+                None => true,
+                Some(None) => false,
+                Some(Some(new)) => {
                     *k = *new;
+                    true
                 }
+            });
+
+            if keys.is_empty() {
+                self.by_owner.remove(&owner);
             }
         }
     }
@@ -535,7 +711,7 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
 /// The contributions to one key: nearly always one owner's, kept in place rather than in a
 /// list of its own, which would cost an allocation for each key.
 #[derive(Debug)]
-pub enum Few<T> {
+enum Few<T> {
     One(T),
     Many(Vec<T>),
 }
@@ -583,7 +759,7 @@ impl<T> Default for OwnedSet<T> {
     }
 }
 
-impl<T: Hash + Eq + Copy> OwnedSet<T> {
+impl<T: Keyed> OwnedSet<T> {
     /// `owner` notes `item`.
     pub fn insert(&mut self, owner: Owner, item: T) {
         self.notes.record(owner, item, (), |(), ()| {});
@@ -606,7 +782,16 @@ impl<T: Hash + Eq + Copy> OwnedSet<T> {
 
     /// Whether any owner noted `item`.
     pub fn contains(&self, item: &T) -> bool {
-        self.notes.by_key.contains_key(item)
+        self.notes.contributions(item).next().is_some()
+    }
+
+    /// Whether `owner` noted `item`.
+    pub fn noted_by(&self, owner: Owner, item: &T) -> bool {
+        self.notes
+            .by_file
+            .get(&item.file())
+            .and_then(|keys| keys.get(item))
+            .is_some_and(|list| list.as_slice().iter().any(|(o, ())| *o == owner))
     }
 
     /// How many distinct things are noted.
@@ -628,27 +813,24 @@ impl<T: Hash + Eq + Copy> OwnedSet<T> {
         self.notes.retract(owner);
     }
 
-    /// Rewrite the members `item` changes (it returns whether it did).
+    /// The members in `file`, without reading the other files'.
+    pub fn iter_in(&self, file: FileId) -> impl Iterator<Item = &T> {
+        self.notes.keys_in(file)
+    }
+
+    /// Rewrite the members of the files `take` takes (see `Contributions::respan`).
     pub(crate) fn respan<C: ?Sized>(
         &mut self,
         cx: &mut C,
+        take: impl Fn(&C, Option<FileId>) -> bool,
         item: impl Fn(&mut C, &mut T) -> Option<bool>,
     ) {
-        self.notes.respan(cx, item, |_, ()| {});
+        self.notes.respan(cx, take, item, |_, ()| {});
     }
 
     /// Whether `owner` noted anything.
     pub fn has(&self, owner: Owner) -> bool {
         self.notes.has(owner)
-    }
-}
-
-impl<'a, T: Hash + Eq + Copy> IntoIterator for &'a OwnedSet<T> {
-    type IntoIter = std::collections::hash_map::Keys<'a, T, Few<(Owner, ())>>;
-    type Item = &'a T;
-
-    fn into_iter(self) -> Self::IntoIter {
-        self.notes.by_key.keys()
     }
 }
 
@@ -704,14 +886,19 @@ mod tests {
         assert_eq!(near(&log, 0, 0..100), [10, 20, 12]);
         assert_eq!(near(&log, 1, 0..100), [15]);
 
-        // A rewrite that moves the facts moves the stretches with them.
-        log.rewrite(|s| {
-            s.file = FileId(1);
-            s.start += 100;
-            s.end += 100;
-        });
+        // A rewrite of one file's stretches moves them, and leaves the other file's facts be.
+        log.rewrite(
+            &mut (),
+            |(), file| file == Some(FileId(0)),
+            |(), s| {
+                s.file = FileId(1);
+                s.start += 100;
+                s.end += 100;
+            },
+        );
         assert_eq!(near(&log, 0, 0..1000), Vec::<u32>::new());
-        assert_eq!(near(&log, 1, 100..120), [110, 120, 115, 112]);
+        assert_eq!(near(&log, 1, 0..1000), [110, 120, 15, 112]);
+        assert_eq!(near(&log, 1, 100..120), [110, 120, 112]);
     }
 
     #[test]

@@ -417,10 +417,17 @@ impl Compiler {
 
             if let E::Ident(name) = &root.kind
                 && let Ok(ids) = self.lookup(scope, *name)
-                && let Some(ide) = self.ed.facts_mut()
             {
-                for id in ids {
-                    ide.note_assigned(id, span);
+                // Only a local is narrowed, and only its own body writes it.
+                let locals: Vec<EntityId> = ids
+                    .into_iter()
+                    .filter(|id| matches!(self.entity(*id).kind, EntityKind::Local { .. }))
+                    .collect();
+
+                if let Some(ide) = self.ed.facts_mut() {
+                    for id in locals {
+                        ide.note_assigned(id, span);
+                    }
                 }
             }
         }

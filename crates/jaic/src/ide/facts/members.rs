@@ -21,7 +21,7 @@ impl IdeFacts {
         if index.built != self.member_uses.len() {
             let mut files: HashMap<FileId, (Vec<(Span, Span)>, u32)> = HashMap::default();
 
-            for &(u, d) in &self.member_uses {
+            for &(u, d) in self.member_uses.iter() {
                 let (uses, longest) = files.entry(u.file).or_default();
 
                 uses.push((u, d));

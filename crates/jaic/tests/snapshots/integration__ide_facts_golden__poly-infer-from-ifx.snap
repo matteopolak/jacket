@@ -305,7 +305,6 @@ tests/compiler/regressions/poly-infer-from-ifx.jai:993..1030 Some(P(assert@stdli
 ## macro_returners (0)
 ## selected_polymorphs (1)
 P(combine@tests/compiler/regressions/poly-infer-from-ifx.jai:142)
-## assigned (0)
 ## type_names (12)
 tests/compiler/regressions/poly-infer-from-ifx.jai:1014..1017 E(u64@-)
 tests/compiler/regressions/poly-infer-from-ifx.jai:153..154 E(T@tests/compiler/regressions/poly-infer-from-ifx.jai:147)

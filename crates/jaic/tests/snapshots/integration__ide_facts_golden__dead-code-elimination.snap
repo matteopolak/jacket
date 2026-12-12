@@ -244,8 +244,6 @@ tests/compiler/regressions/dead-code-elimination.jai:2117..2130 Some(P(print@std
 ## expanded_macros (0)
 ## macro_returners (0)
 ## selected_polymorphs (0)
-## assigned (1)
-E(ok@tests/compiler/regressions/dead-code-elimination.jai:1614) tests/compiler/regressions/dead-code-elimination.jai:1744..1802
 ## type_names (8)
 tests/compiler/regressions/dead-code-elimination.jai:1169..1182 E(Build_Options@stdlib/Compiler/contract-records.jai)
 tests/compiler/regressions/dead-code-elimination.jai:1319..1325 E(string@-)

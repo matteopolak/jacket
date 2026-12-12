@@ -249,11 +249,6 @@ P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192)
 ## macro_returners (0)
 ## selected_polymorphs (1)
 P(for_expansion@tests/compiler/regressions/macro-body-constants.jai:192)
-## assigned (4)
-E(it@tests/compiler/regressions/macro-body-constants.jai:353) tests/compiler/regressions/macro-body-constants.jai:516..542
-E(it@tests/compiler/regressions/macro-body-constants.jai:383) tests/compiler/regressions/macro-body-constants.jai:573..598
-E(it_index@tests/compiler/regressions/macro-body-constants.jai:307) tests/compiler/regressions/macro-body-constants.jai:401..414,tests/compiler/regressions/macro-body-constants.jai:463..476
-E(sum@tests/compiler/regressions/macro-body-constants.jai:740) tests/compiler/regressions/macro-body-constants.jai:760..769,tests/compiler/regressions/macro-body-constants.jai:803..812
 ## type_names (11)
 tests/compiler/regressions/macro-body-constants.jai:134..138 E(Type@-)
 tests/compiler/regressions/macro-body-constants.jai:153..154 E(T@tests/compiler/regressions/macro-body-constants.jai:131)

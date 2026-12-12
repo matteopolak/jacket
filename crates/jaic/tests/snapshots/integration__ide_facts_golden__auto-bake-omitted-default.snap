@@ -261,7 +261,6 @@ tests/compiler/regressions/auto-bake-omitted-default.jai:730..743 Some(P(print@s
 ## selected_polymorphs (2)
 P(skip@tests/compiler/regressions/auto-bake-omitted-default.jai:230)
 P(step@tests/compiler/regressions/auto-bake-omitted-default.jai:330)
-## assigned (0)
 ## type_names (6)
 tests/compiler/regressions/auto-bake-omitted-default.jai:207..210 E(int@-)
 tests/compiler/regressions/auto-bake-omitted-default.jai:238..244 E(Parser@tests/compiler/regressions/auto-bake-omitted-default.jai:179)

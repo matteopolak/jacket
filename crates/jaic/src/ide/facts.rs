@@ -6,7 +6,7 @@ mod members;
 
 use members::MemberIndex;
 
-use super::owned::{Contributions, Located, OwnedLog, OwnedSet, Owner};
+use super::owned::{Contributions, Keyed, Located, OwnedLog, OwnedSet, Owner};
 use crate::ast;
 use crate::diagnostics::Diagnostic;
 use crate::fxhash::HashMap;
@@ -73,6 +73,8 @@ pub struct IdeFacts {
     /// The tree of each open document, parsed for this compile alone: what
     /// `Compiler::ide_rebase_file` moves when the document's text changed.
     pub(crate) trees: HashMap<FileId, Arc<crate::parser::SharedParse>>,
+    /// Which file each item of the compiler's tables holds the syntax of, for a rebase.
+    pub(crate) rebase_runs: super::rebase::runs::RebaseRuns,
     pub(super) wanted: HashMap<FileId, bool>,
     /// The exact body associated with an IDE-final lenient failure. Replacing a
     /// procedure's AST invalidates that failure even without another source load.
@@ -101,10 +103,9 @@ pub struct IdeFacts {
     /// call is recorded once per owner (a polymorphic body's calls once per instance), and
     /// `calls()` lists the first of each span.
     calls: OwnedLog<crate::ide::meta::IdeCall>,
-    /// The (owner, call span) pairs in `calls`, so an owner records a call once.
-    call_owned: HashSet<(Owner, Span)>,
-    /// How many entries of `calls` are at each span; its length is how many spans have one.
-    call_counts: HashMap<Span, u32>,
+    /// The spans of `calls`, each with the owners that recorded a call there, so an owner
+    /// records a call once.
+    call_spans: OwnedSet<Span>,
     /// The indices in `calls` of the first call at each span, up to `MAX_CALLS` of them; worked
     /// out on first use after `calls` changes.
     visible_calls: std::cell::OnceCell<Vec<u32>>,
@@ -182,7 +183,7 @@ pub struct IdeFacts {
     pub(crate) ainfo_notes: Contributions<Span, (u64, Option<super::AInfo>)>,
     /// Counts the notes in `ainfo_notes`, so the latest one is known whoever made it.
     ainfo_clock: u64,
-    /// Where each local was assigned.
+    /// Where each local of a body being checked was assigned (see `forget_values`).
     pub(crate) assigned: Contributions<EntityId, Vec<Span>>,
     /// Locals whose address was taken, or that a macro may write.
     pub(crate) addr_taken: OwnedSet<EntityId>,
@@ -201,6 +202,8 @@ pub struct IdeFacts {
     /// What compile-time code reaches, kept before the lowered bodies it is read from are
     /// released.
     pub lifetime_reach: Option<CompileTimeReach>,
+    /// The lifetime bodies holding spans of each file (`LifetimeBody::files`): the file's own,
+    /// and those whose call contracts name a procedure of it.
     pub(crate) lifetime_files: HashMap<FileId, Vec<ProcId>>,
     /// Workspace trust is withheld: no compile-time code runs (`call_thunk` refuses with
     /// `DiagnosticKind::Untrusted`), so `#run` results, computed `#insert`s and build
@@ -581,11 +584,13 @@ impl IdeFacts {
             });
     }
 
-    /// Drops what `owner` noted of the values of its expressions: only its own check reads
-    /// them (the children of an expression being noted, and `Compiler::warn_unreachable` at
-    /// the end of a body), so a body's are kept only while it is checked.
+    /// Drops what `owner` noted of the values of its expressions and where it assigned its
+    /// locals: only its own check reads them (the children of an expression being noted, and
+    /// `Compiler::warn_unreachable` at the end of a body), so a body's are kept only while it
+    /// is checked.
     pub(crate) fn forget_values(&mut self, owner: Owner) {
         self.ainfo_notes.retract(owner);
+        self.assigned.retract(owner);
     }
 
     /// Where `local` was assigned, over every owner.
@@ -593,13 +598,6 @@ impl IdeFacts {
         self.assigned
             .contributions(&local)
             .flat_map(|spans| spans.iter().copied())
-    }
-
-    /// Every local assigned somewhere, with where.
-    pub(crate) fn assigned_sites(&self) -> impl Iterator<Item = (EntityId, Vec<Span>)> + '_ {
-        self.assigned
-            .keys()
-            .map(|&id| (id, self.assigned_writes(id).collect()))
     }
 
     /// Records that the running owner assigned `local` at `span`.
@@ -839,14 +837,13 @@ impl IdeFacts {
     pub(crate) fn record_call(&mut self, call: crate::ide::meta::IdeCall) {
         let span = call.span;
 
-        if self.call_counts.len() >= crate::ide::meta::MAX_CALLS
-            && !self.call_counts.contains_key(&span)
-            || !self.call_owned.insert((self.owner, span))
+        if self.call_spans.len() >= crate::ide::meta::MAX_CALLS && !self.call_spans.contains(&span)
+            || self.call_spans.noted_by(self.owner, &span)
         {
             return;
         }
 
-        *self.call_counts.entry(span).or_default() += 1;
+        self.call_spans.insert(self.owner, span);
         self.calls.push(self.owner, call);
         self.visible_calls.take();
     }
@@ -894,11 +891,7 @@ impl IdeFacts {
 
         if let Owner::Body(id) = owner {
             self.provisional_errors.remove(&id);
-            self.lifetime_bodies.remove(&id);
-
-            for ids in self.lifetime_files.values_mut() {
-                ids.retain(|p| *p != id);
-            }
+            self.forget_lifetime_body(id);
         }
 
         if self.member_uses.has(owner) {
@@ -923,39 +916,35 @@ impl IdeFacts {
             self.refs.retract(owner);
         }
 
-        for call in self.calls.retract(owner) {
-            self.call_owned.remove(&(owner, call.span));
-
-            if let Some(n) = self.call_counts.get_mut(&call.span) {
-                *n -= 1;
-
-                if *n == 0 {
-                    self.call_counts.remove(&call.span);
-                }
-            }
-
+        if self.calls.has(owner) {
+            self.calls.retract(owner);
+            self.call_spans.retract(owner);
             self.visible_calls.take();
         }
     }
 
     /// Move every span of the file `r` rebases to the file's text now (see
-    /// `Compiler::ide_rebase_file`); the indexes built from spans start over.
+    /// `Compiler::ide_rebase_file`); the indexes built from spans start over. The facts of the
+    /// other files are not read, but for the diagnostics, whose notes can name any file, and
+    /// the readers of notes, which have no place (`log_all`). `assigned` holds nothing here:
+    /// it is kept only while a body is checked (`forget_values`).
     pub(crate) fn rebase(&mut self, r: &mut super::rebase::Rebase<'_>) {
         use super::rebase::{Rebase, Respan, rekey_fact, rekey_map, rekey_set};
 
         fn log<T: Respan + Located>(log: &mut OwnedLog<T>, r: &mut Rebase<'_>) {
-            log.rewrite(|item| item.respan(r));
+            log.rewrite(r, Rebase::takes, |r, item| item.respan(r));
         }
 
-        fn by_span<K: Respan + Copy + Eq + std::hash::Hash, V: Respan>(
-            c: &mut Contributions<K, V>,
-            r: &mut Rebase<'_>,
-        ) {
-            c.respan(r, |r, k| rekey_fact(r, k), |r, v| v.respan(r));
+        fn log_all<T: Respan + Located>(log: &mut OwnedLog<T>, r: &mut Rebase<'_>) {
+            log.rewrite(r, |_, _| true, |r, item| item.respan(r));
         }
 
-        fn set<T: Respan + Copy + Eq + std::hash::Hash>(s: &mut OwnedSet<T>, r: &mut Rebase<'_>) {
-            s.respan(r, |r, k| rekey_fact(r, k));
+        fn by_span<K: Respan + Keyed, V: Respan>(c: &mut Contributions<K, V>, r: &mut Rebase<'_>) {
+            c.respan(r, Rebase::takes, rekey_fact, |r, v| v.respan(r));
+        }
+
+        fn set<T: Respan + Keyed>(s: &mut OwnedSet<T>, r: &mut Rebase<'_>) {
+            s.respan(r, Rebase::takes, rekey_fact);
         }
 
         rekey_map(&mut self.missing_modules, r, |m, r| m.error.respan(r));
@@ -965,11 +954,10 @@ impl IdeFacts {
         by_span(&mut self.expansion_notes, r);
         by_span(&mut self.insert_sources, r);
         log(&mut self.calls, r);
-        rekey_set(&mut self.call_owned, r);
-        rekey_map(&mut self.call_counts, r, |_, _| {});
+        set(&mut self.call_spans, r);
         self.visible_calls.take();
         log(&mut self.interpolation_notes, r);
-        log(&mut self.note_reader_notes, r);
+        log_all(&mut self.note_reader_notes, r);
         by_span(&mut self.callees, r);
         by_span(&mut self.passed, r);
         self.polymorph_summaries.respan(r);
@@ -985,23 +973,30 @@ impl IdeFacts {
         log(&mut self.skipped, r);
         by_span(&mut self.static_branches, r);
         by_span(&mut self.ainfo_notes, r);
-        by_span(&mut self.assigned, r);
         by_span(&mut self.body_evals, r);
         by_span(&mut self.dead_runs, r);
 
-        for body in self.lifetime_bodies.values_mut() {
-            body.respan(r);
+        for id in self.lifetime_bodies_holding(|f| r.takes(Some(f))) {
+            if let Some(body) = self.lifetime_bodies.get_mut(&id) {
+                body.respan(r);
+            }
         }
 
         let file = r.file();
         let moved: Vec<ProcId> = self
             .lifetime_files
-            .extract_if(|f, _| *f != file && r.is_of(*f))
+            .extract_if(|f, _| *f != file && r.is_of(*f) && !r.probing())
             .flat_map(|(_, ids)| ids)
             .collect();
 
         if !moved.is_empty() {
-            self.lifetime_files.entry(file).or_default().extend(moved);
+            let ids = self.lifetime_files.entry(file).or_default();
+
+            for id in moved {
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
         }
 
         log(&mut self.refused, r);
@@ -1014,7 +1009,7 @@ impl IdeFacts {
         by_span(&mut self.fields, r);
         set(&mut self.member_uses, r);
         *self.members_by_position.get_mut() = MemberIndex::default();
-        log(&mut self.errors, r);
+        log_all(&mut self.errors, r);
 
         for errors in self.provisional_errors.values_mut() {
             errors.respan(r);
@@ -1039,6 +1034,45 @@ impl IdeFacts {
             .into_iter()
             .flatten()
             .filter_map(|id| self.lifetime_bodies.get(id))
+            .filter(move |body| body.syntax.header.span.file == file)
+    }
+
+    /// The lifetime bodies holding spans of a file `take` takes, each once.
+    pub(crate) fn lifetime_bodies_holding(&self, take: impl Fn(FileId) -> bool) -> Vec<ProcId> {
+        let mut ids: Vec<ProcId> = self
+            .lifetime_files
+            .iter()
+            .filter(|(file, _)| take(**file))
+            .flat_map(|(_, ids)| ids.iter().copied())
+            .collect();
+
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
+    /// Records `body`, in place of any the procedure had.
+    pub(crate) fn keep_lifetime_body(&mut self, body: super::lifetimes::LifetimeBody) {
+        let id = body.procedure;
+
+        self.forget_lifetime_body(id);
+
+        for &file in &body.files {
+            self.lifetime_files.entry(file).or_default().push(id);
+        }
+
+        self.lifetime_bodies.insert(id, body);
+    }
+
+    /// Forgets the lifetime body of `id`.
+    pub(crate) fn forget_lifetime_body(&mut self, id: ProcId) {
+        if let Some(body) = self.lifetime_bodies.remove(&id) {
+            for file in &body.files {
+                if let Some(ids) = self.lifetime_files.get_mut(file) {
+                    ids.retain(|p| *p != id);
+                }
+            }
+        }
     }
 
     /// Whether `r` (one of `refs`) was recorded by a sketch, with stand-in types.

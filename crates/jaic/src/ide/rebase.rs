@@ -26,6 +26,8 @@ use crate::sema::scope::{EntityKind, UsingEntry};
 use crate::sema::{ProcTypeParams, procs::Signature};
 use crate::source::{FileId, Span};
 
+pub(crate) mod runs;
+
 /// Why a file's spans could not be moved; the caller checks the program again instead.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RebaseRefused {
@@ -62,6 +64,11 @@ pub(crate) struct Rebase<'a> {
     stale: Rc<Cell<bool>>,
     /// Set when a stale span became `Span::NONE`, for a table to drop what it was the key of.
     dropped: bool,
+    /// Walk everything and change nothing, only counting in `changed`: what a debug build
+    /// compares a rebase that reads only the items of the file with.
+    probe: bool,
+    /// How many spans moved, or would have.
+    changed: usize,
 }
 
 impl Rebase<'_> {
@@ -75,6 +82,17 @@ impl Rebase<'_> {
         self.of.contains(&file)
     }
 
+    /// Whether the items of `file` (`None`: of no one file) are read: those of the edited file
+    /// and its segments, or every one in a probe.
+    pub(crate) fn takes(&self, file: Option<FileId>) -> bool {
+        self.probe || file.is_some_and(|file| self.of.contains(&file))
+    }
+
+    /// Whether this walk only counts (see `probe`).
+    pub(crate) fn probing(&self) -> bool {
+        self.probe
+    }
+
     /// Move `span` to the text now; other files' spans stay. See `stale` for a span in text
     /// replaced since.
     pub(crate) fn span(&mut self, span: &mut Span) {
@@ -82,25 +100,35 @@ impl Rebase<'_> {
             return;
         }
 
-        match (
+        let new = match (
             (self.to_doc)(span.file, span.start),
             (self.to_doc)(span.file, span.end),
         ) {
-            (Some(start), Some(end)) => {
-                *span = Span {
-                    file: self.file,
-                    start,
-                    end,
-                };
-            }
-            _ if self.stale.get() => {
-                *span = Span::NONE;
-                self.dropped = true;
-            }
+            (Some(start), Some(end)) => Span {
+                file: self.file,
+                start,
+                end,
+            },
+            _ if self.stale.get() => Span::NONE,
             _ => {
-                self.lost += 1;
-                self.first_lost.get_or_insert(*span);
+                if !self.probe {
+                    self.lost += 1;
+                    self.first_lost.get_or_insert(*span);
+                }
+
+                return;
             }
+        };
+
+        if new == *span {
+            return;
+        }
+
+        self.changed += 1;
+
+        if !self.probe {
+            self.dropped |= new == Span::NONE;
+            *span = new;
         }
     }
 
@@ -260,15 +288,18 @@ impl Respan for super::polymorphs::IdePolymorph {
 
 impl Respan for super::note_readers::NoteReader {
     fn respan(&mut self, r: &mut Rebase<'_>) {
-        if let Some(file) = r.text_file(&self.text) {
+        if let Some(file) = r.text_file(&self.text)
+            && !r.probing()
+        {
             self.offset = r.offset(file, self.offset);
             self.text = r.text.clone();
         }
     }
 }
 
-impl Respan for super::lifetimes::LifetimeBody {
-    fn respan(&mut self, r: &mut Rebase<'_>) {
+impl super::lifetimes::LifetimeBody {
+    /// Every span the events and source ranges hold.
+    fn spans_mut(&mut self, f: &mut dyn FnMut(&mut Span)) {
         use super::lifetimes::LifetimeEvent as E;
 
         for block in &mut self.blocks {
@@ -339,7 +370,7 @@ impl Respan for super::lifetimes::LifetimeBody {
                     }
                     | E::Field {
                         span, ..
-                    } => r.span(span),
+                    } => f(span),
                     E::Call {
                         span,
                         args,
@@ -350,10 +381,10 @@ impl Respan for super::lifetimes::LifetimeBody {
                         args,
                         ..
                     } => {
-                        r.span(span);
+                        f(span);
 
                         for arg in args {
-                            r.span(&mut arg.span);
+                            f(&mut arg.span);
                         }
                     }
                     E::Expansion {
@@ -361,15 +392,18 @@ impl Respan for super::lifetimes::LifetimeBody {
                         output,
                         ..
                     } => {
-                        r.span(site);
-                        output.respan(r);
+                        f(site);
+                        output.iter_mut().for_each(&mut *f);
                     }
                     E::Cleanup {
                         exit,
                         deferred,
                     } => {
-                        r.span(exit);
-                        deferred.respan(r);
+                        f(exit);
+
+                        if let Some(deferred) = deferred {
+                            f(deferred);
+                        }
                     }
                     _ => {}
                 }
@@ -377,7 +411,48 @@ impl Respan for super::lifetimes::LifetimeBody {
         }
 
         for range in &mut self.source_ranges {
-            r.span(&mut range.site);
+            f(&mut range.site);
+        }
+    }
+
+    /// The files whose spans it holds, its syntax's and those of the declarations its calls
+    /// name included: what a rebase of another file need not read it for.
+    pub(crate) fn held_files(&mut self) -> Box<[FileId]> {
+        use super::lifetimes::LifetimeEvent as E;
+
+        let mut files = vec![self.syntax.header.span.file];
+
+        for event in self.blocks.iter().flat_map(|b| &b.events) {
+            if let E::CallContract {
+                declaration, ..
+            } = event
+            {
+                files.push(declaration.span.file);
+            }
+        }
+
+        self.spans_mut(&mut |span| files.push(span.file));
+        files.sort_unstable();
+        files.dedup();
+        files.into()
+    }
+}
+
+impl Respan for super::lifetimes::LifetimeBody {
+    fn respan(&mut self, r: &mut Rebase<'_>) {
+        self.spans_mut(&mut |span| r.span(span));
+
+        if !r.probing() && self.files.iter().any(|&f| r.is_of(f)) {
+            let mut files: Vec<FileId> = self
+                .files
+                .iter()
+                .copied()
+                .filter(|&f| !r.is_of(f))
+                .collect();
+
+            files.push(r.file());
+            files.sort_unstable();
+            self.files = files.into();
         }
     }
 }
@@ -441,15 +516,27 @@ impl Compiler {
             first_lost: None,
             stale: Rc::default(),
             dropped: false,
+            probe: false,
+            changed: 0,
         };
 
-        self.rebase_syntax(&mut tree, &mut rebase);
-        self.rebase_tables(&mut rebase);
-        rebase.stale.set(false);
+        // What walking every item would move, to check that reading the file's alone finds all
+        // of it.
+        #[cfg(debug_assertions)]
+        let everything = {
+            rebase.probe = true;
+            self.rebase_walk(&mut tree, &mut rebase);
+            rebase.probe = false;
+            std::mem::take(&mut rebase.changed)
+        };
 
-        if let Some(facts) = self.ed.facts_mut() {
-            facts.rebase(&mut rebase);
-        }
+        self.rebase_walk(&mut tree, &mut rebase);
+
+        #[cfg(debug_assertions)]
+        assert_eq!(
+            rebase.changed, everything,
+            "a rebase of {file:?} missed spans of the file that items of other files hold"
+        );
 
         debug_assert_eq!(
             rebase.lost, 0,
@@ -460,6 +547,8 @@ impl Compiler {
         if rebase.lost != 0 {
             return Err(RebaseRefused::Lost);
         }
+
+        self.relabel_rebase_runs(&|f| rebase.is_of(f), file);
 
         self.src.sources.replace_text(file, text);
 
@@ -478,16 +567,37 @@ impl Compiler {
         Ok(())
     }
 
+    /// Moves the file's spans in its tree, the compiler's tables and the facts, reading the
+    /// items the file's runs name (every item in a probe).
+    fn rebase_walk(&mut self, tree: &mut Arc<crate::parser::SharedParse>, rebase: &mut Rebase) {
+        let ids = self.rebase_ids(&|f| rebase.takes(Some(f)));
+
+        rebase.stale.set(false);
+        self.rebase_syntax(tree, rebase, &ids);
+        self.rebase_tables(rebase, &ids);
+        rebase.stale.set(false);
+
+        if let Some(facts) = self.ed.facts_mut() {
+            facts.rebase(rebase);
+        }
+    }
+
     /// The file's tree, and every syntax node and copy of one the compiler holds of the file.
-    fn rebase_syntax(&mut self, tree: &mut Arc<crate::parser::SharedParse>, rebase: &mut Rebase) {
+    fn rebase_syntax(
+        &mut self,
+        tree: &mut Arc<crate::parser::SharedParse>,
+        rebase: &mut Rebase,
+        ids: &runs::RebaseIds,
+    ) {
         let file = rebase.file;
+        let probe = rebase.probe;
         let of = rebase.of.clone();
         let ours = |span: Span| of.contains(&span.file);
         // The procedures whose bodies were replaced: their literals are new, the tree's old.
-        let current = self
-            .pr
+        let current = ids
             .procs
             .iter()
+            .map(|&id| &self.pr.procs[id])
             .filter(|p| {
                 p.lit
                     .body_span()
@@ -515,7 +625,9 @@ impl Compiler {
             diagnostic.spans_mut(&mut |span| r.span(span));
         }
 
-        for info in &mut self.pr.procs {
+        for &id in &ids.procs {
+            let info = &mut self.pr.procs[id];
+
             if ours(info.lit.header.span) {
                 r.proc_lit(&info.lit);
             }
@@ -536,7 +648,13 @@ impl Compiler {
         // What replaced bodies made stays in the compiler's tables.
         stale.set(true);
 
-        namespace_syntax(&mut self.ns, &mut r, &ours, file, &of);
+        namespace_syntax(
+            &mut self.ns,
+            &mut r,
+            &ours,
+            ids,
+            (!probe).then_some((file, &of)),
+        );
 
         for (expr, _) in &mut self.ct.top_level_runs {
             if ours(expr.span) {
@@ -550,7 +668,7 @@ impl Compiler {
             }
         }
 
-        type_syntax(&mut self.ty, &mut r, &ours);
+        type_syntax(&mut self.ty, &mut r, &ours, ids);
         self.ty.rebase_private(&mut r, &ours);
         self.pr.rebase_private(&mut r, &ours);
 
@@ -568,14 +686,16 @@ impl Compiler {
     }
 
     /// Tables keyed or valued by spans, outside the syntax.
-    fn rebase_tables(&mut self, r: &mut Rebase) {
+    fn rebase_tables(&mut self, r: &mut Rebase, ids: &runs::RebaseIds) {
         r.stale.set(true);
 
-        for entity in &mut self.ns.entities {
-            r.span(&mut entity.span);
+        for &id in &ids.entities {
+            r.span(&mut self.ns.entities[id].span);
         }
 
-        for scope in &mut self.ns.scopes {
+        for &id in &ids.scopes {
+            let scope = &mut self.ns.scopes[id];
+
             if let Some(site) = &mut scope.order_site {
                 r.span(site);
             }
@@ -679,16 +799,17 @@ fn using_entry(entry: &mut UsingEntry, r: &mut Relocator, ours: &dyn Fn(Span) ->
 /// The declared names and defaults of a procedure type's parameters.
 /// The syntax the namespaces hold of the file: declarations and imports of entities, what
 /// scopes and modules import, use and have pending, `#add_context`, pokes and program
-/// parameter settings. A segment's scopes become the file's.
+/// parameter settings. With `segments`, the edited file and it with its segments, a segment's
+/// scopes become the file's.
 fn namespace_syntax(
     ns: &mut crate::sema::Namespaces,
     r: &mut Relocator,
     ours: &dyn Fn(Span) -> bool,
-    file: FileId,
-    of: &HashSet<FileId>,
+    ids: &runs::RebaseIds,
+    segments: Option<(FileId, &HashSet<FileId>)>,
 ) {
-    for entity in &ns.entities {
-        match &entity.kind {
+    for &id in &ids.entities {
+        match &ns.entities[id].kind {
             EntityKind::Decl {
                 decl, ..
             } if ours(decl.span) => r.decl(decl),
@@ -697,8 +818,12 @@ fn namespace_syntax(
         }
     }
 
-    for scope in &mut ns.scopes {
-        if scope.file.is_some_and(|f| f != file && of.contains(&f)) {
+    for &id in &ids.scopes {
+        let scope = &mut ns.scopes[id];
+
+        if let Some((file, of)) = segments
+            && scope.file.is_some_and(|f| f != file && of.contains(&f))
+        {
             scope.file = Some(file);
         }
 
@@ -764,7 +889,12 @@ fn namespace_syntax(
 
 /// The syntax the type tables hold of the file: struct sources and polymorphic structs,
 /// member aliases, struct and enum spans, field spans and notes, and nominal origins.
-fn type_syntax(ty: &mut crate::sema::TypeState, r: &mut Relocator, ours: &dyn Fn(Span) -> bool) {
+fn type_syntax(
+    ty: &mut crate::sema::TypeState,
+    r: &mut Relocator,
+    ours: &dyn Fn(Span) -> bool,
+    ids: &runs::RebaseIds,
+) {
     for source in ty.struct_asts.values_mut() {
         if ours(source.lit.span) {
             r.struct_lit(&source.lit);
@@ -807,7 +937,9 @@ fn type_syntax(ty: &mut crate::sema::TypeState, r: &mut Relocator, ours: &dyn Fn
 
     let types = &mut *ty.types;
 
-    for info in &mut types.structs {
+    for &id in &ids.structs {
+        let info = &mut types.structs[id];
+
         r.span(&mut info.span);
 
         if info.fields.iter().any(|f| ours(f.span)) {
@@ -822,8 +954,8 @@ fn type_syntax(ty: &mut crate::sema::TypeState, r: &mut Relocator, ours: &dyn Fn
         }
     }
 
-    for info in &mut types.enums {
-        r.span(&mut info.span);
+    for &id in &ids.enums {
+        r.span(&mut types.enums[id].span);
     }
 
     for (span, _) in ty.nominal_origins.values_mut() {
@@ -878,7 +1010,17 @@ fn facts_syntax(
         }
     }
 
-    for body in facts.lifetime_bodies.values() {
+    let holding = facts.lifetime_bodies_holding(|file| {
+        ours(Span {
+            file,
+            ..Span::NONE
+        })
+    });
+
+    for body in holding
+        .iter()
+        .filter_map(|id| facts.lifetime_bodies.get(id))
+    {
         if ours(body.syntax.header.span) {
             r.proc_lit(&body.syntax);
         }

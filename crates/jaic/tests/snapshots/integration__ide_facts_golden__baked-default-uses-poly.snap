@@ -224,7 +224,6 @@ tests/compiler/regressions/baked-default-uses-poly.jai:197..197 Some(LoopHint { 
 P(find_first@tests/compiler/regressions/baked-default-uses-poly.jai:113)
 P(lambda@tests/compiler/regressions/baked-default-uses-poly.jai:324)
 P(push_unique@tests/compiler/regressions/baked-default-uses-poly.jai:272)
-## assigned (0)
 ## type_names (13)
 tests/compiler/regressions/baked-default-uses-poly.jai:132..133 E(T@tests/compiler/regressions/baked-default-uses-poly.jai:123)
 tests/compiler/regressions/baked-default-uses-poly.jai:146..147 E(T@tests/compiler/regressions/baked-default-uses-poly.jai:544)
