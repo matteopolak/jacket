@@ -33,6 +33,16 @@ free :: (memory: *void) {
     allocator_call(context.allocator, .FREE, 0, 0, memory);
 }
 
+// Gives `memory` back to `allocator`, which must be the one it came from.
+//
+// ```jai
+// memory := alloc(16, context.allocator);
+// free(memory, context.allocator);
+// ```
+free :: (memory: *void, allocator: Allocator) {
+    allocator_call(allocator, .FREE, 0, 0, memory);
+}
+
 // Resizes a block from `alloc` to `size` bytes and returns the block, which may have moved. `old_size` is the size it has
 // now. The first `min(size, old_size)` bytes are kept.
 //
@@ -47,6 +57,18 @@ free :: (memory: *void) {
 realloc :: (memory: *void, size: s64, old_size: s64) -> *void {
     assert(size >= 0 && old_size >= 0);
     return allocator_call(context.allocator, .RESIZE, size, old_size, memory);
+}
+
+// Resizes a block that belongs to `allocator`, as the version without one does for the context allocator.
+//
+// ```jai
+// memory := alloc(4, context.allocator);
+// memory = realloc(memory, 64, 4, context.allocator);
+// free(memory, context.allocator);
+// ```
+realloc :: (memory: *void, size: s64, old_size: s64, allocator: Allocator) -> *void {
+    assert(size >= 0 && old_size >= 0);
+    return allocator_call(allocator, .RESIZE, size, old_size, memory);
 }
 
 // Frees the memory a string points to. The string must have been allocated with the context allocator in effect now, for
