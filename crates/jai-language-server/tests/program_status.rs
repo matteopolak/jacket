@@ -254,3 +254,77 @@ fn an_unloaded_program_no_longer_checks_an_open_file_it_shares() {
 
     assert_eq!(errors_of(&out, "shared.jai"), Some(0), "{out:?}");
 }
+
+/// With no `jacket.toml`, a `main.jai` in a subfolder is a program of its own unless another
+/// entry loads it; a nested `jacket.toml` governs its own tree, so a `main.jai` it does not
+/// name is not one.
+#[test]
+fn subfolder_entries_are_programs_unless_loaded_or_configured() {
+    let dir = project(
+        "subfolder-programs",
+        &[
+            ("gen/main.jai", "#load \"part.jai\";\nmain :: () {}\n"),
+            ("gen/part.jai", "part :: () {}\n"),
+            ("examples/basics/main.jai", "main :: () {}\n"),
+            ("examples/loaded/main.jai", "loaded :: () {}\n"),
+            (
+                "examples/loader/first.jai",
+                "#load \"../loaded/main.jai\";\n",
+            ),
+            ("helper.jai", "helper :: () {}\n"),
+            ("owned/jacket.toml", "[project]\nentry = [\"app.jai\"]\n"),
+            ("owned/app.jai", "app :: () {}\n"),
+            ("owned/main.jai", "main :: () {}\n"),
+        ],
+    );
+    let mut json = start(dir.path());
+    let out = settle(&mut json);
+    let last = statuses(&out).last().copied().expect("a status was sent");
+    let mut names: Vec<String> = last["programs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            let uri = p["uri"].as_str().unwrap();
+
+            uri.split("/subfolder-programs").last().unwrap().to_string()
+        })
+        .collect();
+
+    names.sort();
+    let tails: Vec<&str> = names
+        .iter()
+        .map(|n| n.rsplit_once("jailsp-").map_or(n.as_str(), |(_, t)| t))
+        .collect();
+
+    assert!(
+        tails.iter().any(|t| t.ends_with("/gen/main.jai")),
+        "{names:?}"
+    );
+    assert!(
+        tails
+            .iter()
+            .any(|t| t.ends_with("/examples/basics/main.jai")),
+        "{names:?}"
+    );
+    assert!(
+        tails
+            .iter()
+            .any(|t| t.ends_with("/examples/loader/first.jai")),
+        "{names:?}"
+    );
+    assert!(
+        !tails
+            .iter()
+            .any(|t| t.ends_with("/examples/loaded/main.jai")),
+        "{names:?}"
+    );
+    assert!(
+        !tails.iter().any(|t| t.ends_with("/owned/main.jai")),
+        "{names:?}"
+    );
+    assert!(
+        !tails.iter().any(|t| t.ends_with("/helper.jai")),
+        "{names:?}"
+    );
+}

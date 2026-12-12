@@ -95,7 +95,7 @@ entry = ["first.jai", "src/main.jai"]   # what jaic is given
 import-path = ["vendor/modules"]        # extra module folders
 ```
 
-Without `entry`, the server infers `build.jai`, `first.jai`, `main.jai` or `src/main.jai`.
+Without `entry`, the server infers `build.jai`, `first.jai`, `main.jai` or `src/main.jai` in the project folder. In a workspace folder without a `jacket.toml`, a `build.jai`, `first.jai` or `main.jai` in any subfolder is the entry of its own program, unless another entry loads it. A subfolder under a `jacket.toml` belongs to that project, and folders such as `.git`, `target` and `node_modules` are not searched.
 
 ## Changing the server
 
