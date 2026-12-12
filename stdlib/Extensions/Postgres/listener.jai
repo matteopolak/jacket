@@ -156,8 +156,6 @@ read_notifications :: (listener: *Listener) {
 
         canceled := error.kind == .CANCELED;
 
-        free(*error);
-
         if canceled || listener.closing || !reconnect(listener) return;
     }
 }
@@ -173,7 +171,6 @@ give_back :: (listener: *Listener) {
         Io.with_grace(c.cancel_timeout, #code {
             error := unlisten_all(c);
             if error.kind != .NONE c.broken = true;
-            free(*error);
         });
     }
 
@@ -205,8 +202,6 @@ reconnect :: (listener: *Listener) -> bool {
         }
 
         canceled := error.kind == .CANCELED;
-
-        free(*error);
 
         if canceled return false;
         if Io.sleep(delay) != .NONE return false;

@@ -59,7 +59,6 @@ test_free_overloads :: () {
 
     error: Pg.Pg_Error;
 
-    Pg.free(*error);
     assert(error.kind == .NONE);
 
     config: Pg.Config;
@@ -202,7 +201,6 @@ test_urls :: () {
             assert(false);
         }
 
-        Pg.free(*error);
     }
 }
 
@@ -309,7 +307,6 @@ test_conninfo :: () {
             assert(false);
         }
 
-        Pg.free(*error);
     }
 
     info, _ := Pg.parse_conninfo_options("postgres://h?options=-c%20x%3D1&host=chosen");
@@ -345,7 +342,6 @@ test_require_auth :: () {
     for 0..bad.count / 2 - 1 {
         policy, error = Pg.parse_require_auth(bad[it * 2]);
         assert(error.kind == .CONFIG && error.message == bad[it * 2 + 1]);
-        Pg.free(*error);
     }
 }
 
@@ -460,13 +456,11 @@ test_ssl_options :: () {
 
     config, error = Pg.parse_config("host=h sslcert=ssl-options.crt sslkey=missing.key");
     assert(error.kind == .CONFIG && contains(error.message, "certificate present, but not private key file \"missing.key\""));
-    Pg.free(*error);
 
     #if OS != .WINDOWS {
         chmod_open("ssl-options.key");
         config, error = Pg.parse_config("host=h sslcert=ssl-options.crt sslkey=ssl-options.key");
         assert(error.kind == .CONFIG && contains(error.message, "has group or world access"));
-        Pg.free(*error);
     }
 
     chmod_private("ssl-options.key");

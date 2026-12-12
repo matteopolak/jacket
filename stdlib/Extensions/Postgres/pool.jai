@@ -109,7 +109,6 @@ release :: (pool: *Pool, c: *Connection) {
         error := pipeline_exit(*c.pipeline);
         if error.kind != .NONE c.broken = true;
 
-        free(*error);
     }
 
     drop_notifications(c);
@@ -119,7 +118,6 @@ release :: (pool: *Pool, c: *Connection) {
         Io.with_grace(c.cancel_timeout, #code {
             error := execute_script(c, "rollback");
             if error.kind != .NONE c.broken = true;
-            free(*error);
         });
     }
 
@@ -281,7 +279,6 @@ take_connection :: (pool: *Pool) -> *Connection, Pg_Error {
                 }
 
                 if error.kind != .NONE {
-                    free(*error);
                     drop(pool, c);
                     continue;
                 }
@@ -383,7 +380,6 @@ maintain :: (pool: *Pool) {
             c, error := connect(pool.config);
 
             if error.kind != .NONE {
-                free(*error);
                 slot_freed(pool);
                 break; // try again later
             }
@@ -441,7 +437,6 @@ finish_transaction :: (c: *Connection, failure: *Pg_Error, can_retry: bool) -> P
         Io.with_grace(c.cancel_timeout, #code {
             error := execute_script(c, "rollback");
             if error.kind != .NONE c.broken = true;
-            free(*error);
         });
     }
 
@@ -451,7 +446,6 @@ finish_transaction :: (c: *Connection, failure: *Pg_Error, can_retry: bool) -> P
     }
 
     if can_retry && !c.broken && (failure.code == .SERIALIZATION_FAILURE || failure.code == .DEADLOCK_DETECTED) {
-        free(failure);
         failure.* = .{};
         return .{}, true;
     }

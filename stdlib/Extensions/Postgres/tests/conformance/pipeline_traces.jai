@@ -68,9 +68,7 @@ run :: (name: string, scenario: (db: *Pg.Connection)) {
     // libpq_pipeline sets these before it starts the trace.
     check(Pg.execute_script(db, "SET lc_messages TO \"C\""), "SET lc_messages");
 
-    ignored := Pg.execute_script(db, "SET debug_parallel_query = off");
-
-    Pg.free(*ignored);
+    Pg.execute_script(db, "SET debug_parallel_query = off");
 
     // The scenarios drop their tables first, and the trace holds the notice only if they are gone.
     check(Pg.execute_script(db, "DROP TABLE IF EXISTS pq_pipeline_demo, pq_pipeline_tst"), "drop tables");
@@ -412,7 +410,6 @@ test_prepared :: (db: *Pg.Connection) {
     info, error := Pg.describe_prepared(db, "select_one");
 
     expect(error.kind == .SERVER && Pg.sqlstate_text(error.code) == "26000", "describing a missing statement");
-    Pg.free(*error);
     Pg.free(*info);
     check(Pg.close_prepared(db, "select_one"), "close_prepared");
 
@@ -436,7 +433,6 @@ test_prepared :: (db: *Pg.Connection) {
 
     info, error = Pg.describe_portal(db, "cursor_one");
     expect(error.kind == .SERVER && Pg.sqlstate_text(error.code) == "34000", "describing a missing portal");
-    Pg.free(*error);
     Pg.free(*info);
     check(Pg.close_portal(db, "cursor_one"), "close_portal");
 }

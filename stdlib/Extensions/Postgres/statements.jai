@@ -241,7 +241,6 @@ prepare_checked :: (c: *Connection, entry: *Cached_Statement, expected: string) 
                 return .{};
 
             case;
-                free(*failure);
                 free(*description);
 
                 return protocol_error(c, tprint("unexpected message % while preparing a statement", cast(string) u8.[type]));

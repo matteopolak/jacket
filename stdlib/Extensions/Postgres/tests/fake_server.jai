@@ -94,7 +94,6 @@ main :: () {
         }
 
         assert(get_error.kind != .NONE, "an array of 2^31 - 1 elements in 20 bytes was read");
-        Pg.free(*get_error);
         Pg.free(*result);
 
         Io.close(listener);

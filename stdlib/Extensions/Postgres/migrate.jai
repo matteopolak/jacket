@@ -138,8 +138,7 @@ migrate_reporting :: (c: *Connection, migrations: [] Migration, failure: *Migrat
     if error.kind != .NONE return 0, error;
 
     defer {
-        unlock := execute_script(c, "select pg_advisory_unlock(hashtext('jacket_migrations'))");
-        free(*unlock);
+        execute_script(c, "select pg_advisory_unlock(hashtext('jacket_migrations'))");
     }
 
     status:, error = migration_status(c, migrations);
@@ -356,7 +355,6 @@ apply_migration :: (c: *Connection, migration: Migration, index: s64, failure: *
         if error.kind != .NONE {
             rollback := execute_script(c, "rollback");
 
-            free(*rollback);
             failure.* = migration_failure(migration.name, index, migration.sql, migration.sql, error);
 
             // Most errors in a utility statement (`alter table nope ...`) carry no position: run
@@ -365,10 +363,7 @@ apply_migration :: (c: *Connection, migration: Migration, index: s64, failure: *
                 begun := execute_script(c, "begin");
                 if begun.kind == .NONE failure.* = locate_failing_statement(c, migration.name, index, migration.sql, error.message, failure.*);
 
-                free(*begun);
-
                 rollback = execute_script(c, "rollback");
-                free(*rollback);
             }
 
             return failed_migration(migration, error);
@@ -403,7 +398,6 @@ failed_migration :: (migration: Migration, error: Pg_Error) -> Pg_Error {
     named := make_error(.SERVER, "migration % failed: %", migration.name, error.message);
     named.code = error.code;
     named.owner.position = error_fields(error).position;
-    free(*error);
 
     return named;
 }
@@ -564,7 +558,6 @@ locate_failing_statement :: (c: *Connection, name: string, index: s64, whole: st
     marked := execute_script(c, "savepoint locate_failing_statement");
 
     if marked.kind != .NONE {
-        free(*marked);
         return failure;
     }
 
@@ -588,13 +581,10 @@ locate_failing_statement :: (c: *Connection, name: string, index: s64, whole: st
             }
         }
 
-        free(*attempt);
         break;
     }
 
-    undone := execute_script(c, "rollback to savepoint locate_failing_statement");
-
-    free(*undone);
+    execute_script(c, "rollback to savepoint locate_failing_statement");
 
     return located;
 }

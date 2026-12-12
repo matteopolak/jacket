@@ -373,11 +373,9 @@ test_diff_server :: (config: Pg.Config, generated: string) {
 
     error = Pg.execute_script(admin, "create database jacket_diff_check");
     assert(error.kind == .NONE, "%", Pg.error_text(error));
-    Pg.free(*error);
 
     defer {
-        dropped := Pg.execute_script(admin, "drop database if exists jacket_diff_check");
-        Pg.free(*dropped);
+        Pg.execute_script(admin, "drop database if exists jacket_diff_check");
     }
 
     target := config;
@@ -397,7 +395,6 @@ test_diff_server :: (config: Pg.Config, generated: string) {
 
     error = Pg.execute_script(db, proposal.sql);
     assert(error.kind == .NONE, "the proposal does not run: %", Pg.error_text(error));
-    Pg.free(*error);
 }
 
 query_one_row :: (db: *Pg.Connection, sql: string, args: ..Any) -> Pg.Result {
@@ -415,8 +412,7 @@ test_enums :: (db: *Pg.Connection) {
     assert(error.kind == .NONE, "%", Pg.error_text(error));
 
     defer {
-        dropped := Pg.execute_script(db, "drop type if exists schema_test_mood cascade");
-        Pg.free(*dropped);
+        Pg.execute_script(db, "drop type if exists schema_test_mood cascade");
     }
 
     result := query_one_row(db, "select $1::schema_test_mood, $2::schema_test_mood[], null::schema_test_mood", Mood.__in_20progress, Mood.[.__if, .sad]);

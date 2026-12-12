@@ -117,11 +117,9 @@ connect :: (config: Config) -> *Connection, Pg_Error {
             c, error := connect_host(config, host, wanted);
 
             if error.kind == .NONE {
-                free(*last);
                 return c, .{};
             }
 
-            free(*last);
             last = error;
         }
     }
@@ -209,7 +207,6 @@ connect_host :: (config: Config, host: Host_Port, wanted: Target_Session_Attrs) 
         if error.kind != .SERVER || unix_socket return c, error;
 
         // Refused without TLS: ask again with it.
-        free(*error);
         attempt.ssl_mode = .REQUIRE;
 
         c, error, _ = connect_once(attempt, wanted);
@@ -220,7 +217,6 @@ connect_host :: (config: Config, host: Host_Port, wanted: Target_Session_Attrs) 
     c, error, tls_used := connect_once(attempt, wanted);
 
     if config.ssl_mode == .PREFER && error.kind == .SERVER && tls_used && !unix_socket {
-        free(*error);
         attempt.ssl_mode = .DISABLE;
 
         c, error, _ = connect_once(attempt, wanted);
@@ -413,8 +409,6 @@ handle_async :: (c: *Connection, type: u8, body: [] u8) -> bool {
         case #char "N";
             notice := parse_server_error(body);
             if c.on_notice c.on_notice(c, *notice);
-
-            free(*notice);
 
             return true;
         case #char "A";

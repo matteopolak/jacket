@@ -221,7 +221,6 @@ test_tls :: () {
         Pg.close(direct);
     } else {
         // Servers before 17 do not speak it.
-        Pg.free(*error);
     }
 
     // sslkeylogfile: each handshake appends its secrets to a file only the owner can read.
@@ -319,7 +318,6 @@ test_values :: (format: Pg.Format) {
     _, error := Pg.get(*result, 0, 2, s8);
 
     assert(error.kind == .DECODE);
-    Pg.free(*error);
 
     result2 := run(#string SQL
         select '2024-02-29 13:45:10.123456+00'::timestamptz, '1999-12-31 23:59:59'::timestamp,
@@ -351,7 +349,6 @@ test_values :: (format: Pg.Format) {
     assert(get(*result2, 10, Pg.Nullable(s32)).null);
     _, error = Pg.get(*result2, 0, 10, s32);
     assert(error.kind == .DECODE);
-    Pg.free(*error);
     assert(get(*result2, 11, Pg.Timestamp).microseconds == Pg.timestamp_from_civil(2024, 2, 29, 8, 15, 10).microseconds);
     assert(get(*result2, 12, Pg.Numeric).text == "0");
     assert(get(*result2, 13, Pg.Numeric).text == "0.00010");
@@ -450,11 +447,9 @@ SQL;
     _, error := Pg.get(*result, 0, 1, [] Pg.Sql_Json(Settings));
 
     assert(error.kind == .DECODE);
-    Pg.free(*error);
 
     _, error = Pg.get(*result, 0, 5, Pg.Sql_Json(Settings));
     assert(error.kind == .DECODE && contains(error.message, "column \"jsonb\""), error.message);
-    Pg.free(*error);
 
     // Unknown fields are ignored unless the result's options deny them.
     only := get(*result, 0, Pg.Sql_Json(Theme_Only));
@@ -464,7 +459,6 @@ SQL;
     result.json_options.unknown_fields = .DENY;
     _, error = Pg.get(*result, 0, 3, [] Pg.Sql_Json(Theme_Only));
     assert(error.kind == .DECODE && contains(error.message, "element 2: at $"), error.message);
-    Pg.free(*error);
     result.json_options = .{};
 
     // Strictness has three layers: the connection's, a `Json_Columns` entry's (the `OPTIONS` of
@@ -474,7 +468,6 @@ SQL;
 
     _, error = Pg.get(*result, 0, 0, Strict);
     assert(error.kind == .DECODE && contains(error.message, "at $"), error.message);
-    Pg.free(*error);
 
     result.json_query.unknown_fields = .IGNORE;
     strict := get(*result, 0, Strict);
@@ -495,7 +488,6 @@ SQL;
 
     _, error = Pg.get(*empty, 0, 0, Pg.Sql_Json(Theme_Only));
     assert(error.kind == .DECODE, "a missing field decoded");
-    Pg.free(*error);
 
     defaulted := get(*empty, 0, Pg.Sql_Json(Theme_Only, Pg.pack_json_options(.{ missing_fields = .DEFAULT })));
 
@@ -514,7 +506,6 @@ SQL;
     duplicate.json_options.duplicate_keys = .ERROR;
     _, error = Pg.get(*duplicate, 0, 0, Pg.Sql_Json(Settings));
     assert(error.kind == .DECODE && contains(error.message, "theme"), error.message);
-    Pg.free(*error);
 
     // Parameters: json(value) is sent as text for json or jsonb; arrays go as jsonb[].
     settings: Settings;
@@ -570,7 +561,6 @@ test_arrays :: () {
         assert(uuids.count == 1 && uuids[0].bytes[15] == 1);
         _, error = Pg.get(*result, 0, 0, [] s32);
         assert(error.kind == .DECODE); // holds a NULL
-        Pg.free(*error);
     }
 }
 
@@ -626,7 +616,6 @@ test_parameters :: () {
 
     _, error = Pg.query_dynamic(db, "select $1::text", "zero\0byte");
     assert(error.kind == .USAGE);
-    Pg.free(*error);
 }
 
 test_errors :: () {
@@ -651,7 +640,6 @@ test_errors :: () {
 
             assert(error.kind == .SERVER && error.code == .ADMIN_SHUTDOWN && Pg.error_fields(error).severity == "FATAL", "%", Pg.error_text(error));
             assert(doomed.broken);
-            Pg.free(*error);
             if it_index == 0 Pg.close(doomed);
         }
     }
@@ -668,16 +656,13 @@ test_errors :: () {
 
     assert(fields.table == "people" && fields.constraint == "people_pkey" && fields.severity == "ERROR");
     assert(Pg.sqlstate_class(error.code) == .INTEGRITY_CONSTRAINT_VIOLATION);
-    Pg.free(*error);
     assert(db.status == .IDLE && !db.broken);
 
     result, error = Pg.query_dynamic(db, "selec 1");
     assert(error.code == .SYNTAX_ERROR && Pg.error_fields(error).position == 1);
-    Pg.free(*error);
 
     result, error = Pg.query_dynamic(db, "insert into people values (1, null)");
     assert(error.code == .NOT_NULL_VIOLATION && Pg.error_fields(error).column == "name");
-    Pg.free(*error);
 
     // The connection is still usable after errors.
     result, error = Pg.query_dynamic(db, "insert into people values (1, 'a'), (2, 'b') returning id");
@@ -727,19 +712,16 @@ test_scripts_and_status :: () {
     error := Pg.execute_script(db, "select 1/0");
 
     assert(error.code == .DIVISION_BY_ZERO);
-    Pg.free(*error);
     assert(db.status == .FAILED);
     _, error2 := Pg.query_dynamic(db, "select 1");
 
     assert(error2.code == .IN_FAILED_SQL_TRANSACTION);
-    Pg.free(*error2);
     assert_ok(Pg.execute_script(db, "rollback"), "rollback");
     assert(db.status == .IDLE);
 
     // A script runs as one implicit transaction: an error undoes the statements before it.
     error = Pg.execute_script(db, "insert into t values (3); select 1/0; insert into t values (4)");
     assert(error.code == .DIVISION_BY_ZERO);
-    Pg.free(*error);
     assert(scalar(db, "select count(*) from t", s64) == 2);
 }
 
@@ -836,7 +818,6 @@ SQL;
     error := Pg.run_script(db, "select 7; select 1/0; select 8", *log);
 
     assert(error.code == .DIVISION_BY_ZERO);
-    Pg.free(*error);
     assert(log.lines.count == 1 && log.lines[0] == "SELECT 1 returns_rows=true columns=1 rows=1 7");
 
     // A copy_in failure aborts the COPY, and the connection stays usable.
@@ -845,7 +826,6 @@ SQL;
     error = Pg.run_script(db, "copy s from stdin", *log);
     assert(error.code == .QUERY_CANCELED, Pg.error_text(error));
     assert(contains(error.message, "stopped by the test"));
-    Pg.free(*error);
     assert(scalar(db, "select count(*) from s", s64) == 3);
 
     // A bad row fails the COPY; the rows after it are ignored.
@@ -853,7 +833,6 @@ SQL;
     log.copy_sent = 0;
     error = Pg.run_script(db, "copy s from stdin", *log);
     assert(error.code == .INVALID_TEXT_REPRESENTATION, Pg.error_text(error));
-    Pg.free(*error);
     assert(scalar(db, "select count(*) from s", s64) == 3);
 
     // chunk_rows hands rows over in pieces as they arrive; the last call has the tag.
@@ -874,7 +853,6 @@ SQL;
     // Without hooks COPY FROM STDIN fails cleanly.
     error = Pg.execute_script(db, "copy s from stdin");
     assert(error.code == .QUERY_CANCELED);
-    Pg.free(*error);
     assert(scalar(db, "select 5", s64) == 5);
 }
 
@@ -960,7 +938,6 @@ test_notices_and_describe :: () {
     // Describing runs nothing, and a bad statement leaves the connection usable.
     info, error = Pg.describe_statement(db, "select * from no_such_table");
     assert(error.code == .UNDEFINED_TABLE, Pg.error_text(error));
-    Pg.free(*error);
     assert(db.status == .IDLE);
     assert(scalar(db, "select count(*) from pg_class where relname = 'd' and relpersistence = 't'", s64) == 0);
 }
@@ -985,7 +962,6 @@ test_deadline :: () {
         db, error := Pg.connect(it);
         if error.kind != .NONE {
             assert(it.ssl_direct, "connect failed: %", Pg.error_text(error)); // before PostgreSQL 17
-            Pg.free(*error);
             continue;
         }
 
@@ -1023,7 +999,6 @@ cancel_worker :: () {
     error := Pg.execute_script(canceled_db, "select pg_sleep(5); select pg_sleep(5)");
     worker_error = error.kind;
     worker_done = true;
-    Pg.free(*error);
 }
 
 expect_timeout_recovers :: (db: *Pg.Connection, status := Pg.Transaction_Status.IDLE) {
@@ -1039,7 +1014,6 @@ expect_timeout_recovers :: (db: *Pg.Connection, status := Pg.Transaction_Status.
     elapsed := to_milliseconds(current_time_monotonic() - started);
 
     assert(error.kind == .TIMED_OUT, "got %", Pg.error_text(error));
-    Pg.free(*error);
     assert(!db.broken, "the connection broke");
     assert(elapsed < 3000, "the cancel took % ms", elapsed);
     assert(db.status == status, "status %", db.status);
@@ -1065,7 +1039,6 @@ test_pool :: () {
     c: *Pg.Connection;
     c, error = Pg.acquire(pool);
     assert(!c && error.kind == .TIMED_OUT, "got %", Pg.error_text(error));
-    Pg.free(*error);
 
     // A waiting borrower gets the connection that comes back.
     waiting_pool = pool;
@@ -1127,7 +1100,6 @@ test_pool :: () {
     Pg.free(pool);
     _, error = Pg.acquire(pool);
     assert(error.kind == .USAGE);
-    Pg.free(*error);
     Pg.release(pool, c);
 
     // min_idle connections open in the background.
@@ -1205,17 +1177,14 @@ test_transactions :: () {
         return Pg.make_error(.USAGE, "changed my mind");
     });
     assert(error.kind == .USAGE);
-    Pg.free(*error);
 
     // An ignored failed statement rolls back too.
     error = Pg.transaction(pool, (tx: *Pg.Connection) -> Pg.Pg_Error {
         _, failure := Pg.query_dynamic(tx, "insert into tx_check values (3)");
         _, failure = Pg.query_dynamic(tx, "select 1/0");
-        Pg.free(*failure);
         return .{};
     }, .{ isolation = .REPEATABLE_READ });
     assert(error.kind == .SERVER && error.code == .IN_FAILED_SQL_TRANSACTION, "got %", Pg.error_text(error));
-    Pg.free(*error);
 
     // A serialization failure runs the body again.
     attempts = 0;
@@ -1237,7 +1206,6 @@ test_transactions :: () {
         return failure;
     }, .{ read_only = true });
     assert(error.code == .SERIALIZATION_FAILURE);
-    Pg.free(*error);
 
     // On a plain connection.
     db := connect_ok(config_for("postgres"));
@@ -1415,7 +1383,6 @@ test_pipeline_deadline :: () {
     });
 
     assert(error.kind == .TIMED_OUT, "got %", Pg.error_text(error));
-    Pg.free(*error);
     assert(!db.broken);
 
     item = next_item(p, .RESULT);
@@ -1445,7 +1412,6 @@ test_pipeline_deadline :: () {
     });
 
     assert(error.kind == .TIMED_OUT, "got %", Pg.error_text(error));
-    Pg.free(*error);
 
     Pg.pipeline_abandon(p);
 
@@ -1487,7 +1453,6 @@ test_notifications :: () {
     });
 
     assert(error.kind == .TIMED_OUT, "got %", Pg.error_text(error));
-    Pg.free(*error);
     assert(!listener.broken && !listener.busy);
 
     // One that arrives while a query runs is queued.
@@ -1570,7 +1535,6 @@ wait_forever :: () {
     waiter_error = error.kind;
     waiter_done = true;
     Pg.free(*n);
-    Pg.free(*error);
 }
 
 // Protocol 3.0 by default; 3.2 when asked for and the server speaks it, and a clear failure when
@@ -1618,13 +1582,11 @@ test_protocol_versions :: () {
     } else {
         error := connect_fails(config, .PROTOCOL);
         assert(contains(error.message, "protocol version 3.0"), "got %", error.message);
-        Pg.free(*error);
     }
 
     config.max_protocol_version = .V3_0;
     error := connect_fails(config, .CONFIG);
 
-    Pg.free(*error);
 }
 
 parses_sent: s64;
@@ -1698,7 +1660,6 @@ test_statement_cache :: () {
     result, error := Pg.query_cached(db, "selec 1");
 
     assert(error.kind == .SERVER && error.code == .SYNTAX_ERROR);
-    Pg.free(*error);
     Pg.free(*result);
     assert(Pg.statement_cache_count(db) == 1);
     assert(cached_scalar(db, sql, 9) == 10);
@@ -1758,7 +1719,6 @@ test_statement_cache :: () {
     assert_ok(Pg.execute_script(db, "deallocate all"), "deallocate in a transaction");
     result, error = Pg.query_cached(db, "select * from shaped");
     assert(error.kind == .SERVER && error.code == .INVALID_SQL_STATEMENT_NAME, "got %", Pg.error_text(error));
-    Pg.free(*error);
     Pg.free(*result);
     assert_ok(Pg.execute_script(db, "rollback"), "rollback");
     third, third_error := Pg.query_cached(db, "select * from shaped");
@@ -1830,8 +1790,6 @@ test_multiple_hosts :: () {
     config.hosts = Pg.Host_Port.[.{ "127.0.0.1", "", 1 }, .{ "127.0.0.1", "", 2 }];
     error := connect_fails(config, .IO);
 
-    Pg.free(*error);
-
     // In the listed order unless asked otherwise; shuffled with load_balance_hosts=random. The
     // TCP host and the socket directory are told apart by whether the session has a server address.
     if socket_dir && OS != .WINDOWS {
@@ -1873,7 +1831,6 @@ test_multiple_hosts :: () {
         config.target_session_attrs = attrs;
         error = connect_fails(config, .HOST_REJECTED);
         assert(contains(error.message, "session is read-only") || contains(error.message, "not in hot standby"), "got %", error.message);
-        Pg.free(*error);
     }
 
     config = config_for("postgres");
@@ -1887,7 +1844,6 @@ test_multiple_hosts :: () {
     for attrs: Pg.Target_Session_Attrs.[.READ_ONLY, .STANDBY] {
         config.target_session_attrs = attrs;
         error = connect_fails(config, .HOST_REJECTED);
-        Pg.free(*error);
     }
 
     // The next host is tried when one has the wrong role.
@@ -1905,11 +1861,9 @@ test_multiple_hosts :: () {
 
     _, parse_error = Pg.parse_config("target_session_attrs=bogus");
     assert(parse_error.kind == .CONFIG && contains(parse_error.message, "invalid target_session_attrs value: \"bogus\""), "got %", Pg.error_text(parse_error));
-    Pg.free(*parse_error);
 
     _, parse_error = Pg.parse_config("load_balance_hosts=sometimes");
     assert(parse_error.kind == .CONFIG && contains(parse_error.message, "invalid load_balance_hosts value"), "got %", Pg.error_text(parse_error));
-    Pg.free(*parse_error);
 
     // sslmode=allow: plain first, TLS when the server refuses that.
     config = config_for("postgres");
@@ -1927,7 +1881,6 @@ test_multiple_hosts :: () {
     // A wrong password is the server's answer on both attempts.
     config.password = "wrong";
     error = connect_fails(config, .SERVER);
-    Pg.free(*error);
 }
 
 receive_within :: (listener: *Pg.Listener, milliseconds: s64) -> Pg.Notification, Pg.Pg_Error {
@@ -1976,7 +1929,6 @@ test_listener :: () {
     // Nothing else is waiting.
     n, receive_error = receive_within(listener, 100);
     assert(receive_error.kind == .TIMED_OUT, "got %", Pg.error_text(receive_error));
-    Pg.free(*receive_error);
 
     killed := listener.connection.backend_pid;
 
@@ -2101,11 +2053,9 @@ SQL
     // Statements that are not COPY TO STDOUT are refused.
     _, error = Pg.copy_out(db, "select 1", gather_copy, *binary);
     assert(error.kind == .USAGE, "got %", Pg.error_text(error));
-    Pg.free(*error);
 
     _, error = Pg.copy_out(db, "copy copied from stdin", gather_copy, *binary);
     assert(error.kind == .SERVER || error.kind == .USAGE);
-    Pg.free(*error);
     assert(scalar(db, "select 1", s64) == 1);
 
     // Rows.
@@ -2169,7 +2119,6 @@ SQL
     _, wrong_error := Pg.copy_out(db, "copy (select id, name from copied) to stdout (format binary)", Wrong);
 
     assert(wrong_error.kind == .DECODE, "got %", Pg.error_text(wrong_error));
-    Pg.free(*wrong_error);
 
     Narrow :: struct {
         id: s64;
@@ -2179,17 +2128,14 @@ SQL
     _, null_error := Pg.copy_out(db, "copy (select id, score from copied) to stdout (format binary)", Narrow);
 
     assert(null_error.kind == .DECODE && contains(null_error.message, "NULL"), "got %", Pg.error_text(null_error));
-    Pg.free(*null_error);
 
     _, text_error := Pg.copy_out(db, "copy (select id, name from copied) to stdout", Small);
 
     assert(text_error.kind == .USAGE, "got %", Pg.error_text(text_error));
-    Pg.free(*text_error);
 
     _, count_error := Pg.copy_out(db, "copy (select id from copied) to stdout (format binary)", Small);
 
     assert(count_error.kind == .USAGE, "got %", Pg.error_text(count_error));
-    Pg.free(*count_error);
     assert(scalar(db, "select 1", s64) == 1);
 
     // One column of each scalar kind: each is written by the encoder made for its type.
@@ -2227,7 +2173,6 @@ SQL
     _, label_error := Pg.get(*text, 0, 15, Copy_Mood);
 
     assert(label_error.kind == .DECODE && contains(label_error.message, "is not a label of"), "got %", Pg.error_text(label_error));
-    Pg.free(*label_error);
 
     // A value that is not an enum member fails the COPY with the member named.
     bad_mood: [1] Copy_Kinds;
@@ -2236,7 +2181,6 @@ SQL
     _, bad_error := Pg.copy_in(db, "copy kinds from stdin (format binary)", bad_mood);
 
     assert(contains(bad_error.message, "member o: Copy_Mood holds a value that is none of its members"), "got %", Pg.error_text(bad_error));
-    Pg.free(*bad_error);
     assert(scalar(db, "select 1", s64) == 1);
 
     // A pool lends a connection for the call.
@@ -2266,7 +2210,6 @@ test_statement_timeout :: () {
     result, error := Pg.query_dynamic(db, "select pg_sleep(2)");
 
     assert(error.kind == .SERVER && error.code == .QUERY_CANCELED, "got %", Pg.error_text(error));
-    Pg.free(*error);
     Pg.free(*result);
     assert(scalar(db, "select 1", s64) == 1);
 

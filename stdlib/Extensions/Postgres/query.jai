@@ -155,7 +155,6 @@ describe_statement :: (c: *Connection, sql: string) -> Statement_Info, Pg_Error 
                 return info, .{};
 
             case;
-                free(*failure);
                 free(*rows);
                 free(*info);
 
@@ -268,7 +267,6 @@ run_script :: (c: *Connection, sql: string, hooks: *Script_Hooks) -> Pg_Error {
 
                 error = read_columns(c, *result, body);
                 if error.kind != .NONE {
-                    free(*failure);
                     return error;
                 }
 
@@ -277,7 +275,6 @@ run_script :: (c: *Connection, sql: string, hooks: *Script_Hooks) -> Pg_Error {
 
                 error = read_row(c, *result, body);
                 if error.kind != .NONE {
-                    free(*failure);
                     return error;
                 }
 
@@ -309,7 +306,6 @@ run_script :: (c: *Connection, sql: string, hooks: *Script_Hooks) -> Pg_Error {
             case #char "H";
                 error = read_copy_info(c, *copy, body);
                 if error.kind != .NONE {
-                    free(*failure);
                     return error;
                 }
 
@@ -319,7 +315,6 @@ run_script :: (c: *Connection, sql: string, hooks: *Script_Hooks) -> Pg_Error {
                 if type == #char "G" {
                     error = send_copy_data(c, hooks, *copy);
                     if error.kind != .NONE {
-                        free(*failure);
                         return error;
                     }
                 }
@@ -337,7 +332,6 @@ run_script :: (c: *Connection, sql: string, hooks: *Script_Hooks) -> Pg_Error {
                 return failure;
 
             case;
-                free(*failure);
                 return protocol_error(c, tprint("unexpected message % during a simple query", cast(string) u8.[type]));
         }
     }
@@ -622,7 +616,6 @@ exchange :: (c: *Connection, sql: string, params: [] Param, types: [] u32, resul
                     free(*result);
 
                     if again {
-                        free(*failure);
                         return .{}, .{}, true;
                     }
 
@@ -632,7 +625,6 @@ exchange :: (c: *Connection, sql: string, params: [] Param, types: [] u32, resul
                 return result, .{}, false;
 
             case;
-                free(*failure);
                 free(*result);
                 return .{}, protocol_error(c, tprint("unexpected message % during a query", cast(string) u8.[type])), false;
         }
@@ -668,8 +660,6 @@ error_before_close :: (failure: *Pg_Error, read_error: Pg_Error) -> Pg_Error {
         failure.* = .{};
         return error;
     }
-
-    free(failure);
 
     return read_error;
 }

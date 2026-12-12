@@ -164,7 +164,6 @@ build_schema_database :: (db: *Connection, config: Config, migrations: [] Migrat
 
             if renamed.kind == .NONE return describe_failure(failure), failure, prefix;
 
-            free(*renamed);
             existing, list_error := schema_database_names(db);
 
             if list_error.kind == .NONE && array_find(existing, prefix) {
@@ -184,7 +183,6 @@ build_schema_database :: (db: *Connection, config: Config, migrations: [] Migrat
 
     // Another worker may have built the same one meanwhile.
     if error.kind != .NONE {
-        free(*error);
         drop_built(db, building);
     }
 
@@ -192,8 +190,7 @@ build_schema_database :: (db: *Connection, config: Config, migrations: [] Migrat
 }
 
 drop_built :: (db: *Connection, name: string) {
-    error := execute_script(db, tprint("drop database if exists \"%\"", name));
-    free(*error);
+    execute_script(db, tprint("drop database if exists \"%\"", name));
 }
 
 #scope_module
@@ -249,15 +246,13 @@ prune_schema_databases :: (db: *Connection) {
     names, error := schema_database_names(db);
 
     if error.kind != .NONE {
-        free(*error);
         return;
     }
 
     for names {
         if it_index < SCHEMA_DATABASES_KEPT continue;
 
-        dropped := execute_script(db, tprint("drop database if exists \"%\"", it));
-        free(*dropped);
+        execute_script(db, tprint("drop database if exists \"%\"", it));
     }
 }
 

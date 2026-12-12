@@ -351,7 +351,6 @@ run :: (args: [] string) -> s64 {
 
         if transaction_error.kind != .NONE {
             print_error_raw(build_error_message(transaction_error, "", true));
-            Pg.free(*transaction_error);
             return EXIT_FAILURE;
         }
     }
@@ -396,7 +395,6 @@ run :: (args: [] string) -> s64 {
 
         if transaction_error.kind != .NONE {
             print_error_raw(build_error_message(transaction_error, "", true));
-            Pg.free(*transaction_error);
             return EXIT_FAILURE;
         }
     }
@@ -567,7 +565,6 @@ connect_to :: (connection_string: string, dbname: string, user: string, host: st
 
         if error.kind != .NONE {
             print_error_raw(tprint("psql: error: %\n", error.message));
-            Pg.free(*error);
             return true;
         }
 
@@ -593,7 +590,6 @@ connect_to :: (connection_string: string, dbname: string, user: string, host: st
 
     if config_error.kind != .NONE {
         print_error_raw(tprint("psql: error: %\n", config_error.message));
-        Pg.free(*config_error);
         return true;
     }
 
@@ -649,8 +645,6 @@ connect_to :: (connection_string: string, dbname: string, user: string, host: st
         } else {
             print_error_raw(tprint("psql: error: %\n", message));
         }
-
-        Pg.free(*error);
 
         return true;
     }
@@ -1296,7 +1290,6 @@ send_query :: (sql: string, copies_expected: s64) -> bool {
         error := Pg.execute_script(psql.db, "BEGIN");
         if error.kind != .NONE {
             print_error_raw(build_error_message(error, "BEGIN", true));
-            Pg.free(*error);
             reset_query_flags();
             return false;
         }
@@ -1306,7 +1299,6 @@ send_query :: (sql: string, copies_expected: s64) -> bool {
         error := Pg.execute_script(psql.db, "SAVEPOINT pg_psql_temporary_savepoint");
         if error.kind != .NONE {
             print_error_raw(build_error_message(error, "", true));
-            Pg.free(*error);
             reset_query_flags();
             return false;
         }
@@ -1338,7 +1330,6 @@ send_query :: (sql: string, copies_expected: s64) -> bool {
             error := Pg.execute_script(psql.db, command);
             if error.kind != .NONE {
                 print_error_raw(build_error_message(error, "", true));
-                Pg.free(*error);
                 ok = false;
             }
         }
@@ -1435,7 +1426,6 @@ execute_and_show :: (sql: string, copies_expected: s64, savepoint_gone: *bool) -
         print_error_raw(build_error_message(error, sql, true));
         set_result_variables_failed(error);
 
-        Pg.free(*psql.last_error);
         psql.last_error = error;
         psql.last_error_query = sql;
         hooks.success = false;
@@ -1710,7 +1700,6 @@ password_command :: (s: *Scanner) -> Command_Status {
 
     if error.kind != .NONE {
         print_error_raw(build_error_message(error, "", true));
-        Pg.free(*error);
         return .ERROR;
     }
 
@@ -1763,7 +1752,6 @@ run_extended_alone :: (sql: string, hooks: *Query_Hooks) -> Pg.Pg_Error {
 
         if read_error.kind != .NONE {
             Pg.pipeline_abandon(p);
-            Pg.free(*failure);
 
             return read_error;
         }
@@ -1840,7 +1828,6 @@ pipeline_send :: (sql: string) -> bool {
 
     if error.kind != .NONE {
         print_error_raw(build_error_message(error, sql, true));
-        Pg.free(*error);
 
         return false;
     }
@@ -1917,7 +1904,6 @@ pipeline_command :: (l: *Loop, name: string) -> Command_Status {
 
         if error.kind != .NONE {
             print_error_raw(build_error_message(error, "", true));
-            Pg.free(*error);
 
             return .ERROR;
         }
@@ -1966,7 +1952,6 @@ pipeline_command :: (l: *Loop, name: string) -> Command_Status {
 
     if error.kind != .NONE {
         print_error_raw(build_error_message(error, "", true));
-        Pg.free(*error);
 
         return .ERROR;
     }
@@ -1981,7 +1966,6 @@ pipeline_command :: (l: *Loop, name: string) -> Command_Status {
         exit_error := Pg.pipeline_exit(psql.pipe);
 
         if exit_error.kind != .NONE {
-            Pg.free(*exit_error);
             Pg.pipeline_abandon(psql.pipe);
         }
 
@@ -2028,7 +2012,6 @@ read_pipeline_results :: (requested: s64, everything := false) -> bool {
 
         if error.kind != .NONE {
             print_error_raw(build_error_message(error, "", true));
-            Pg.free(*error);
             Pg.pipeline_abandon(p);
             leave_pipeline();
 
@@ -2068,7 +2051,6 @@ read_pipeline_results :: (requested: s64, everything := false) -> bool {
                 print_error_raw(build_error_message(item.error, sql, true));
                 set_result_variables_failed(item.error);
 
-                Pg.free(*psql.last_error);
                 psql.last_error = item.error;
                 psql.last_error_query = copy_string(sql);
                 item.error = .{};
@@ -2113,7 +2095,6 @@ describe_query :: (sql: string) -> bool {
     if error.kind != .NONE {
         print_error_raw(build_error_message(error, sql, true));
         set_result_variables_failed(error);
-        Pg.free(*psql.last_error);
         psql.last_error = error;
         psql.last_error_query = sql;
 
@@ -2154,7 +2135,6 @@ describe_query :: (sql: string) -> bool {
     if error.kind != .NONE {
         print_error_raw(build_error_message(error, query, true));
         set_result_variables_failed(error);
-        Pg.free(*error);
         return false;
     }
 
@@ -2337,7 +2317,6 @@ large_object_command :: (s: *Scanner, name: string) -> Command_Status {
 
         if error.kind != .NONE {
             print_error_raw(build_error_message(error, "", true));
-            Pg.free(*error);
             return .ERROR;
         }
 
@@ -2357,7 +2336,6 @@ large_object_command :: (s: *Scanner, name: string) -> Command_Status {
         result, error := Pg.query_binary(psql.db, "select lo_get($1::oid)", first);
         if error.kind != .NONE {
             print_error_raw(build_error_message(error, "", true));
-            Pg.free(*error);
             return .ERROR;
         }
 
@@ -2376,7 +2354,6 @@ large_object_command :: (s: *Scanner, name: string) -> Command_Status {
         result, error := Pg.query_dynamic(psql.db, "select lo_unlink($1::oid)", first);
         if error.kind != .NONE {
             print_error_raw(build_error_message(error, "", true));
-            Pg.free(*error);
             return .ERROR;
         }
 
@@ -3732,7 +3709,6 @@ run_command :: (l: *Loop, name: string) -> Command_Status {
 
             if error.kind != .NONE {
                 print_error(tprint("%: invalid encoding name or conversion procedure not found", value));
-                Pg.free(*error);
                 return .ERROR;
             }
 
@@ -3941,7 +3917,6 @@ psql_exec :: (sql: string) -> *Pg.Result {
     error := Pg.run_script(psql.db, sql, *hooks);
     if error.kind != .NONE {
         print_error_raw(build_error_message(error, sql, true));
-        Pg.free(*error);
         if hooks.result free_query_result(hooks.result);
         return null;
     }

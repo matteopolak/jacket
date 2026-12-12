@@ -1976,7 +1976,6 @@ run_minimal :: (sql: string) -> *Pg.Result {
         message := ifx error.message.count then error.message else "(not available)";
 
         print_error(tprint("%:  %", severity, message));
-        Pg.free(*error);
         if hooks.result free_query_result(hooks.result);
 
         return null;

@@ -123,7 +123,8 @@ Pg_Error :: struct {
     code: Sqlstate; // SERVER
     message: string; // the primary message; for client errors, what happened
 
-    // Owns `message` and the strings of the fields: release it with `free`. Null when the
+    // Holds `message` and the strings of the fields. It lives in temporary storage, so an error
+    // is valid until the next `reset_temporary_storage`: copy `message` to keep it. Null when the
     // error holds nothing (no error).
     owner: *Error_Fields;
 }
@@ -163,14 +164,6 @@ error_text :: (error: Pg_Error) -> string {
     }
 
     return builder_to_string(*builder,, temp);
-}
-
-// Frees what the error owns.
-//
-// - error: the error to free. It is empty afterwards.
-free :: (error: *Pg_Error) {
-    if error.owner free(error.owner);
-    error.* = .{};
 }
 
 // The five characters of a code, in temporary storage.
@@ -224,7 +217,7 @@ kind_text :: (kind: Error_Kind) -> string {
 
 // One block: the fields, then `size` bytes of storage after them.
 new_fields :: (size: int) -> *Error_Fields {
-    fields := cast(*Error_Fields) alloc(size_of(Error_Fields) + size);
+    fields := cast(*Error_Fields) alloc(size_of(Error_Fields) + size,, temp);
 
     fields.* = .{};
     fields.storage = .{ size, cast(*u8) fields + size_of(Error_Fields) };

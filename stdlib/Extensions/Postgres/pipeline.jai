@@ -395,7 +395,6 @@ pipeline_next_result :: (p: *Pipeline) -> Pipeline_Result, Pg_Error {
 free :: (item: *Pipeline_Result) {
     free(*item.result);
     array_free(item.parameter_types);
-    free(*item.error);
     item.* = .{};
 }
 

@@ -226,7 +226,6 @@ refuse :: (db: *Pg.Connection, sql: string, fragment: string, args: ..Any) {
 
     Pg.free(*result);
     assert(error.kind == .USAGE && contains(error.message, fragment), "% gave % instead of a usage error naming %", sql, Pg.error_text(error), fragment);
-    Pg.free(*error);
 }
 
 test_copy :: (db: *Pg.Connection) {

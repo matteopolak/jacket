@@ -269,7 +269,6 @@ run_query_case :: (q: *Query_Case) {
         Target.free(*result);
     }
 
-    Target.free(*q.error);
 }
 
 piece_size :: (r: *Rng) -> s64 {
@@ -490,11 +489,9 @@ round_trip :: (value: $T, binary_result := false) -> T, sent: bool, Target.Pg_Er
 
         // A value the client refuses to send (a string with a zero byte, say) is an error.
         if error.kind == .USAGE {
-            Target.free(*error);
             return;
         }
 
-        Target.free(*error);
         assert(ok && params.count == 1, "the client sent one parameter");
 
         s.sent = true;
@@ -726,7 +723,6 @@ fuzz_pg_copy_out_random :: (r: *Rng) {
     q := Copy_Case.{ reply = out };
 
     on_fiber(run_copy_out_case, *q);
-    Target.free(*q.error);
 }
 
 // The same with the signature and header in place, so the fields are reached.
@@ -765,7 +761,6 @@ fuzz_pg_copy_out_fields :: (r: *Rng) {
     q := Copy_Case.{ reply = out };
 
     on_fiber(run_copy_out_case, *q);
-    Target.free(*q.error);
 }
 
 // Rows written with copy_in come back the same through copy_out.
@@ -836,7 +831,6 @@ fuzz_pg_copy_round_trip :: (r: *Rng) {
 
     // A string with a zero byte cannot be sent as text: the client refuses it.
     if s.error.kind == .USAGE {
-        Target.free(*s.error);
         return;
     }
 

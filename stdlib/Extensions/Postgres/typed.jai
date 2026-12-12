@@ -219,7 +219,6 @@ copy_into_code :: (T: Type) -> string {
 // - rows: the rows to release; they are reset.
 free :: (rows: *Rows) {
     free(*rows.result);
-    free(*rows.error);
     rows.* = .{};
 }
 

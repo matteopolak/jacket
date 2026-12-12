@@ -213,7 +213,6 @@ check_column :: (db: *Pg.Connection, schema: string, table: string, column: stri
     if error.kind != .NONE {
         print("cannot read %: %\n", check.label, Pg.error_text(error));
         total_failures += 1;
-        Pg.free(*error);
         return;
     }
 
@@ -368,9 +367,6 @@ check_value :: (check: *Check, text_result: *Pg.Result, binary_result: *Pg.Resul
             fail(check, row, original, tprint("decode failed: text: % / binary: %", Pg.error_text(text_error), Pg.error_text(binary_error)));
         }
 
-        Pg.free(*text_error);
-        Pg.free(*binary_error);
-
         return;
     }
 
@@ -394,7 +390,6 @@ check_value :: (check: *Check, text_result: *Pg.Result, binary_result: *Pg.Resul
 
     if error.kind != .NONE {
         fail(check, row, original, tprint("the server refused the value sent back (%): %", from_binary, Pg.error_text(error)));
-        Pg.free(*error);
         return;
     }
 
@@ -414,7 +409,6 @@ get_or :: (result: *Pg.Result, column: s64, $T: Type, default: T) -> T {
     value, error := Pg.get(result, 0, column, T);
 
     if error.kind != .NONE {
-        Pg.free(*error);
         return default;
     }
 
@@ -502,7 +496,6 @@ check_json_text :: (db: *Pg.Connection, kind: string, text: string, label: strin
     defer Pg.free(*text_result);
 
     if error.kind == .SERVER {
-        Pg.free(*error);
         return .REJECTED;
     }
 
@@ -544,8 +537,6 @@ check_json_text :: (db: *Pg.Connection, kind: string, text: string, label: strin
         // can hold: such a document is read as Json_Raw.
         if contains(text_error.message, "unpaired surrogate") && contains(from_binary_error.message, "unpaired surrogate") {
             unpaired_surrogates += 1;
-            Pg.free(*text_error);
-            Pg.free(*from_binary_error);
             return .CHECKED;
         }
 
@@ -585,7 +576,6 @@ check_json_text :: (db: *Pg.Connection, kind: string, text: string, label: strin
 
     if compare_error.kind == .SERVER && kind == "json" {
         json_without_jsonb += 1;
-        Pg.free(*compare_error);
         return .CHECKED;
     }
 
