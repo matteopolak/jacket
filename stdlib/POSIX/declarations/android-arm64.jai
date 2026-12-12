@@ -8527,7 +8527,7 @@ stat_t :: struct {
     #overlay (st_ctim.tv_nsec) st_ctime_nsec: s64;
 }
 
-stat64 :: struct {
+stat64_t :: struct {
     st_dev: dev_t #align 8;
     st_ino: ino_t;
     st_mode: mode_t;
@@ -8560,13 +8560,13 @@ chmod :: (__path: *u8, __mode: mode_t) -> s32 #c_call #foreign libc;
 fchmod :: (__fd: s32, __mode: mode_t) -> s32 #c_call #foreign libc;
 mkdir :: (__path: *u8, __mode: mode_t) -> s32 #c_call #foreign libc;
 fstat :: (__fd: s32, __buf: *stat_t) -> s32 #c_call #foreign libc;
-fstat64 :: (__fd: s32, __buf: *stat64) -> s32 #c_call #foreign libc;
+fstat64 :: (__fd: s32, __buf: *stat64_t) -> s32 #c_call #foreign libc;
 fstatat :: (__dir_fd: s32, __path: *u8, __buf: *stat_t, __flags: s32) -> s32 #c_call #foreign libc;
-fstatat64 :: (__dir_fd: s32, __path: *u8, __buf: *stat64, __flags: s32) -> s32 #c_call #foreign libc;
+fstatat64 :: (__dir_fd: s32, __path: *u8, __buf: *stat64_t, __flags: s32) -> s32 #c_call #foreign libc;
 lstat :: (__path: *u8, __buf: *stat_t) -> s32 #c_call #foreign libc;
-lstat64 :: (__path: *u8, __buf: *stat64) -> s32 #c_call #foreign libc;
+lstat64 :: (__path: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc;
 stat :: (__path: *u8, __buf: *stat_t) -> s32 #c_call #foreign libc;
-stat64_ :: (__path: *u8, __buf: *stat64) -> s32 #c_call #foreign libc "stat64";
+stat64 :: (__path: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc;
 mknod :: (__path: *u8, __mode: mode_t, __dev: dev_t) -> s32 #c_call #foreign libc;
 umask :: (__mask: mode_t) -> mode_t #c_call #foreign libc;
 mkfifo :: (__path: *u8, __mode: mode_t) -> s32 #c_call #foreign libc;
@@ -12083,8 +12083,8 @@ FTW :: struct {
 
 ftw :: (__dir_path: *u8, __callback: (unknown0: *u8, unknown1: *stat_t, unknown2: s32) -> s32 #c_call, __max_fd_count: s32) -> s32 #c_call #foreign libc;
 nftw :: (__dir_path: *u8, __callback: (unknown0: *u8, unknown1: *stat_t, unknown2: s32, unknown3: *FTW) -> s32 #c_call, __max_fd_count: s32, __flags: s32) -> s32 #c_call #foreign libc;
-ftw64 :: (__dir_path: *u8, __callback: (unknown0: *u8, unknown1: *stat64, unknown2: s32) -> s32 #c_call, __max_fd_count: s32) -> s32 #c_call #foreign libc;
-nftw64 :: (__dir_path: *u8, __callback: (unknown0: *u8, unknown1: *stat64, unknown2: s32, unknown3: *FTW) -> s32 #c_call, __max_fd_count: s32, __flags: s32) -> s32 #c_call #foreign libc;
+ftw64 :: (__dir_path: *u8, __callback: (unknown0: *u8, unknown1: *stat64_t, unknown2: s32) -> s32 #c_call, __max_fd_count: s32) -> s32 #c_call #foreign libc;
+nftw64 :: (__dir_path: *u8, __callback: (unknown0: *u8, unknown1: *stat64_t, unknown2: s32, unknown3: *FTW) -> s32 #c_call, __max_fd_count: s32, __flags: s32) -> s32 #c_call #foreign libc;
 
 epoll_data :: union {
     ptr: *void #align 8;
@@ -17449,34 +17449,34 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(stat_t, "st_atime_nsec") == 80);
 #assert(offset_of(stat_t, "st_mtime_nsec") == 96);
 #assert(offset_of(stat_t, "st_ctime_nsec") == 112);
-#assert(size_of(stat64) == 128);
-#assert(align_of(stat64) == 8);
-#assert(offset_of(stat64, "st_dev") == 0);
-#assert(offset_of(stat64, "st_ino") == 8);
-#assert(offset_of(stat64, "st_mode") == 16);
-#assert(offset_of(stat64, "st_nlink") == 20);
-#assert(offset_of(stat64, "st_uid") == 24);
-#assert(offset_of(stat64, "st_gid") == 28);
-#assert(offset_of(stat64, "st_rdev") == 32);
-#assert(offset_of(stat64, "__pad1") == 40);
-#assert(offset_of(stat64, "st_size") == 48);
-#assert(offset_of(stat64, "st_blksize") == 56);
-#assert(offset_of(stat64, "__pad2") == 60);
-#assert(offset_of(stat64, "st_blocks") == 64);
-#assert(offset_of(stat64, "st_atim") == 72);
-#assert(offset_of(stat64, "st_mtim") == 88);
-#assert(offset_of(stat64, "st_ctim") == 104);
-#assert(offset_of(stat64, "__unused4") == 120);
-#assert(offset_of(stat64, "__unused5") == 124);
-#assert(offset_of(stat64, "st_atime") == 72);
-#assert(offset_of(stat64, "st_mtime") == 88);
-#assert(offset_of(stat64, "st_ctime") == 104);
-#assert(offset_of(stat64, "st_atimensec") == 80);
-#assert(offset_of(stat64, "st_mtimensec") == 96);
-#assert(offset_of(stat64, "st_ctimensec") == 112);
-#assert(offset_of(stat64, "st_atime_nsec") == 80);
-#assert(offset_of(stat64, "st_mtime_nsec") == 96);
-#assert(offset_of(stat64, "st_ctime_nsec") == 112);
+#assert(size_of(stat64_t) == 128);
+#assert(align_of(stat64_t) == 8);
+#assert(offset_of(stat64_t, "st_dev") == 0);
+#assert(offset_of(stat64_t, "st_ino") == 8);
+#assert(offset_of(stat64_t, "st_mode") == 16);
+#assert(offset_of(stat64_t, "st_nlink") == 20);
+#assert(offset_of(stat64_t, "st_uid") == 24);
+#assert(offset_of(stat64_t, "st_gid") == 28);
+#assert(offset_of(stat64_t, "st_rdev") == 32);
+#assert(offset_of(stat64_t, "__pad1") == 40);
+#assert(offset_of(stat64_t, "st_size") == 48);
+#assert(offset_of(stat64_t, "st_blksize") == 56);
+#assert(offset_of(stat64_t, "__pad2") == 60);
+#assert(offset_of(stat64_t, "st_blocks") == 64);
+#assert(offset_of(stat64_t, "st_atim") == 72);
+#assert(offset_of(stat64_t, "st_mtim") == 88);
+#assert(offset_of(stat64_t, "st_ctim") == 104);
+#assert(offset_of(stat64_t, "__unused4") == 120);
+#assert(offset_of(stat64_t, "__unused5") == 124);
+#assert(offset_of(stat64_t, "st_atime") == 72);
+#assert(offset_of(stat64_t, "st_mtime") == 88);
+#assert(offset_of(stat64_t, "st_ctime") == 104);
+#assert(offset_of(stat64_t, "st_atimensec") == 80);
+#assert(offset_of(stat64_t, "st_mtimensec") == 96);
+#assert(offset_of(stat64_t, "st_ctimensec") == 112);
+#assert(offset_of(stat64_t, "st_atime_nsec") == 80);
+#assert(offset_of(stat64_t, "st_mtime_nsec") == 96);
+#assert(offset_of(stat64_t, "st_ctime_nsec") == 112);
 #assert(size_of(cachestat_range) == 16);
 #assert(align_of(cachestat_range) == 8);
 #assert(offset_of(cachestat_range, "off") == 0);

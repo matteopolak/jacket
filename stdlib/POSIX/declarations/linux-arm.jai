@@ -10909,7 +10909,7 @@ stat_t :: struct {
     #overlay (st_ctim) st_ctime: timespec;
 }
 
-stat64 :: struct {
+stat64_t :: struct {
     st_dev: u64 #align 8;
     st_ino: u64;
     st_mode: u32;
@@ -10940,11 +10940,11 @@ posix_fadvise :: (__fd: s32, __offset: s64, __len: s64, __advise: s32) -> s32 #c
 posix_fadvise64 :: (__fd: s32, __offset: s64, __len: s64, __advise: s32) -> s32 #c_call #foreign libc;
 posix_fallocate :: (__fd: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc "posix_fallocate64";
 posix_fallocate64 :: (__fd: s32, __offset: s64, __len: s64) -> s32 #c_call #foreign libc;
-stat64_ :: (__file: *u8, __buf: *stat64) -> s32 #c_call #foreign libc "__stat64_time64";
-fstat64 :: (__fd: s32, __buf: *stat64) -> s32 #c_call #foreign libc "__fstat64_time64";
+stat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc "__stat64_time64";
+fstat64 :: (__fd: s32, __buf: *stat64_t) -> s32 #c_call #foreign libc "__fstat64_time64";
 fstatat :: (__fd: s32, __file: *u8, __buf: *stat_t, __flag: s32) -> s32 #c_call #foreign libc "__fstatat64_time64";
-fstatat64 :: (__fd: s32, __file: *u8, __buf: *stat64, __flag: s32) -> s32 #c_call #foreign libc "__fstatat64_time64";
-lstat64 :: (__file: *u8, __buf: *stat64) -> s32 #c_call #foreign libc "__lstat64_time64";
+fstatat64 :: (__fd: s32, __file: *u8, __buf: *stat64_t, __flag: s32) -> s32 #c_call #foreign libc "__fstatat64_time64";
+lstat64 :: (__file: *u8, __buf: *stat64_t) -> s32 #c_call #foreign libc "__lstat64_time64";
 // Set file access permissions for FILE to MODE. If FILE is a symbolic link, this affects its target
 // instead.
 chmod :: (__file: *u8, __mode: u32) -> s32 #c_call #foreign libc;
@@ -14047,8 +14047,8 @@ glob64_t :: struct {
     gl_closedir: (unknown0: *void) -> void #c_call;
     gl_readdir: (unknown0: *void) -> *dirent64 #c_call;
     gl_opendir: (unknown0: *u8) -> *void #c_call;
-    gl_lstat: (unknown0: *u8, unknown1: *stat64) -> s32 #c_call;
-    gl_stat: (unknown0: *u8, unknown1: *stat64) -> s32 #c_call;
+    gl_lstat: (unknown0: *u8, unknown1: *stat64_t) -> s32 #c_call;
+    gl_stat: (unknown0: *u8, unknown1: *stat64_t) -> s32 #c_call;
 }
 
 glob :: (__pattern: *u8, __flags: s32, __errfunc: (unknown0: *u8, unknown1: s32) -> s32 #c_call, __pglob: *glob_t) -> s32 #c_call #foreign libc "__glob64_time64";
@@ -14687,7 +14687,7 @@ _ftsent64 :: struct {
     fts_info: u16; // user flags for FTSENT structure
     fts_flags: u16; // private flags for FTSENT structure
     fts_instr: u16; // fts_set() instructions
-    fts_statp: *stat64; // stat(2) information
+    fts_statp: *stat64_t; // stat(2) information
     fts_name: [1] u8; // file name
 }
 
@@ -18207,9 +18207,9 @@ FTW_3 :: struct {
 
 // Convenient types for callback functions.
 __ftw_func_t :: #type (__filename: *u8, __status: *stat_t, __flag: s32) -> s32 #c_call;
-__ftw64_func_t :: #type (__filename: *u8, __status: *stat64, __flag: s32) -> s32 #c_call;
+__ftw64_func_t :: #type (__filename: *u8, __status: *stat64_t, __flag: s32) -> s32 #c_call;
 __nftw_func_t :: #type (__filename: *u8, __status: *stat_t, __flag: s32, __info: *FTW_3) -> s32 #c_call;
-__nftw64_func_t :: #type (__filename: *u8, __status: *stat64, __flag: s32, __info: *FTW_3) -> s32 #c_call;
+__nftw64_func_t :: #type (__filename: *u8, __status: *stat64_t, __flag: s32, __info: *FTW_3) -> s32 #c_call;
 ftw :: (__dir: *u8, __func: __ftw_func_t, __descriptors: s32) -> s32 #c_call #foreign libc "__ftw64_time64";
 ftw64 :: (__dir: *u8, __func: __ftw64_func_t, __descriptors: s32) -> s32 #c_call #foreign libc "__ftw64_time64";
 nftw :: (__dir: *u8, __func: __nftw_func_t, __descriptors: s32, __flag: s32) -> s32 #c_call #foreign libc "__nftw64_time64";
@@ -23277,24 +23277,24 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(stat_t, "st_atime") == 64);
 #assert(offset_of(stat_t, "st_mtime") == 80);
 #assert(offset_of(stat_t, "st_ctime") == 96);
-#assert(size_of(stat64) == 112);
-#assert(align_of(stat64) == 8);
-#assert(offset_of(stat64, "st_dev") == 0);
-#assert(offset_of(stat64, "st_ino") == 8);
-#assert(offset_of(stat64, "st_mode") == 16);
-#assert(offset_of(stat64, "st_nlink") == 20);
-#assert(offset_of(stat64, "st_uid") == 24);
-#assert(offset_of(stat64, "st_gid") == 28);
-#assert(offset_of(stat64, "st_rdev") == 32);
-#assert(offset_of(stat64, "st_size") == 40);
-#assert(offset_of(stat64, "st_blksize") == 48);
-#assert(offset_of(stat64, "st_blocks") == 56);
-#assert(offset_of(stat64, "st_atim") == 64);
-#assert(offset_of(stat64, "st_mtim") == 80);
-#assert(offset_of(stat64, "st_ctim") == 96);
-#assert(offset_of(stat64, "st_atime") == 64);
-#assert(offset_of(stat64, "st_mtime") == 80);
-#assert(offset_of(stat64, "st_ctime") == 96);
+#assert(size_of(stat64_t) == 112);
+#assert(align_of(stat64_t) == 8);
+#assert(offset_of(stat64_t, "st_dev") == 0);
+#assert(offset_of(stat64_t, "st_ino") == 8);
+#assert(offset_of(stat64_t, "st_mode") == 16);
+#assert(offset_of(stat64_t, "st_nlink") == 20);
+#assert(offset_of(stat64_t, "st_uid") == 24);
+#assert(offset_of(stat64_t, "st_gid") == 28);
+#assert(offset_of(stat64_t, "st_rdev") == 32);
+#assert(offset_of(stat64_t, "st_size") == 40);
+#assert(offset_of(stat64_t, "st_blksize") == 48);
+#assert(offset_of(stat64_t, "st_blocks") == 56);
+#assert(offset_of(stat64_t, "st_atim") == 64);
+#assert(offset_of(stat64_t, "st_mtim") == 80);
+#assert(offset_of(stat64_t, "st_ctim") == 96);
+#assert(offset_of(stat64_t, "st_atime") == 64);
+#assert(offset_of(stat64_t, "st_mtime") == 80);
+#assert(offset_of(stat64_t, "st_ctime") == 96);
 #assert(size_of(__kernel_fd_set) == 128);
 #assert(align_of(__kernel_fd_set) == 4);
 #assert(offset_of(__kernel_fd_set, "fds_bits") == 0);
