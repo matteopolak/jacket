@@ -348,6 +348,13 @@ impl Cache {
         };
         let analysis = self.entries.remove(at);
         let id = workers.next;
+        // Lints a request already stopped once no longer give way to jobs that come: asked for
+        // every few moments, they would be stopped each time and never end.
+        let priority = if self.priority == Priority::Spare && self.lints_stopped.contains(&key) {
+            Priority::Idle
+        } else {
+            self.priority
+        };
 
         self.handed += 1;
         let stop = Arc::new(Stop::default());
@@ -356,7 +363,7 @@ impl Cache {
             root: analysis.root.clone(),
             dirs: analysis.dirs.clone(),
             os: analysis.os,
-            spare: self.priority == Priority::Spare,
+            spare: priority == Priority::Spare,
             recalled: false,
         };
 
@@ -365,7 +372,7 @@ impl Cache {
             id,
             Work::Lint(Box::new(analysis), groups.to_vec()),
             Arc::clone(&stop),
-            self.priority,
+            priority,
         );
         workers.pending.push(Pending {
             id,
@@ -487,16 +494,28 @@ impl Cache {
         }
 
         let pending = &mut workers.pending[at];
-
-        pending.stop.request(true);
-
-        if let Out::Lent {
-            recalled, ..
+        let Out::Lent {
+            key,
+            recalled,
+            ..
         } = &mut pending.out
-        {
-            *recalled = true;
+        else {
+            return false;
+        };
+
+        // The lints go on later from where they stopped, but what they share is made again: a
+        // request that asks every few moments would stop them each time and they would never
+        // end. Stopped once, they run on, and the request waits for them.
+        if !self.lints_stopped.contains(key) {
+            if self.lints_stopped.len() >= 16 {
+                self.lints_stopped.remove(0);
+            }
+
+            self.lints_stopped.push(*key);
+            pending.stop.request(true);
         }
 
+        *recalled = true;
         true
     }
 

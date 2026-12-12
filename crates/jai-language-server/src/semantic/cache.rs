@@ -117,6 +117,9 @@ pub(crate) struct Cache {
     /// A request is being answered (`set_answering`): an analysis it needs that is lent for
     /// lints comes back for it, and the lints go on later.
     answering: bool,
+    /// The keys of analyses whose lints a request stopped once: they are not stopped again, or
+    /// requests that keep coming would starve them (`recall_lend`).
+    lints_stopped: Vec<u64>,
     /// Which closed files every compile makes the syntax diagnostics of (`set_syntax`).
     syntax: Option<SyntaxOf>,
     /// Compiles handed to the workers (or found already there) so far: a caller that sees it
@@ -181,6 +184,7 @@ impl Default for Cache {
             workers: None,
             priority: Priority::Urgent,
             answering: false,
+            lints_stopped: Vec::new(),
             syntax: None,
             handed: 0,
             checking: 0,
