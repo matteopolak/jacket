@@ -431,6 +431,10 @@ pub(super) fn inlay_wire(hint: &InlayHint) -> Value {
         value["tooltip"] = json!(tooltip);
     }
 
+    if let Some(edit) = &hint.text_edit {
+        value["textEdits"] = json!([{ "range": edit.range, "newText": edit.new_text }]);
+    }
+
     value
 }
 

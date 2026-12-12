@@ -29,6 +29,75 @@ impl Compiler {
         self.declared_types(file, within, Types::label)
     }
 
+    /// The types of the value constants `NAME :: value` that touch `within`: (name span, type),
+    /// spelled to label the code and in full. Procedures, types, modules, `#code` and constants written with
+    /// a type (`X : float : 1.0`) have none.
+    pub fn ide_constant_type_labels(
+        &self,
+        file: FileId,
+        within: Range<u32>,
+    ) -> Vec<(Span, String, String)> {
+        let Some(ide) = self.ed.facts() else {
+            return Vec::new();
+        };
+        let mut out: Vec<(Span, String, String)> = Vec::new();
+        let mut seen: HashMap<Span, Option<usize>> = HashMap::default();
+
+        for r in ide
+            .refs
+            .within(file, within.clone())
+            .filter(|r| r.decl && r.span.file == file && touches(r.span, &within))
+        {
+            let IdeWhat::Entity(e) = r.what else {
+                continue;
+            };
+            let entity = self.entity(e);
+            let EntityKind::Decl {
+                decl, ..
+            } = &entity.kind
+            else {
+                continue;
+            };
+            let EntityState::Done(Resolved::Const {
+                value,
+                ty,
+            }) = &entity.state
+            else {
+                continue;
+            };
+
+            if decl.kind != ast::DeclKind::Const
+                || decl.ty.is_some()
+                || matches!(
+                    value,
+                    Value::Type(_)
+                        | Value::Proc(_)
+                        | Value::Code(_)
+                        | Value::Scope(_)
+                        | Value::Void
+                )
+            {
+                continue;
+            }
+
+            let name = self.ty.types.label(*ty);
+
+            match seen.get(&r.span) {
+                Some(Some(i)) if out[*i].1 != name => {
+                    seen.insert(r.span, None);
+                }
+                Some(_) => {}
+                None => {
+                    seen.insert(r.span, Some(out.len()));
+                    out.push((r.span, name, self.ty.types.full_name(*ty)));
+                }
+            }
+        }
+
+        out.retain(|(s, ..)| seen[s].is_some());
+        out
+    }
+
     fn declared_types(
         &self,
         file: FileId,

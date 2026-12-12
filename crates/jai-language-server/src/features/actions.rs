@@ -167,10 +167,10 @@ impl Session {
         let text = &doc.text;
         let first = doc.index.byte(text, range.start);
         let last = doc.index.byte(text, range.end);
-        let Some((types, calls, expansions, loop_names, placement)) =
+        let Some((types, consts, calls, expansions, loop_names, placement)) =
             self.checked(uri, |a, placement| {
-                let (mut types, mut calls, mut expansions, mut loops) =
-                    (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+                let (mut types, mut consts, mut calls, mut expansions, mut loops) =
+                    (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
 
                 for (f, within) in placement.parts(first..last) {
                     expansions.extend(
@@ -186,10 +186,11 @@ impl Session {
                             .map(|(at, label, before)| (f, at, label, before)),
                     );
                     types.extend(a.compiler.ide_declared_type_labels(f, within.clone()));
+                    consts.extend(a.compiler.ide_constant_type_labels(f, within.clone()));
                     calls.extend(a.compiler.ide_calls(f, within));
                 }
 
-                (types, calls, expansions, loops, placement.clone())
+                (types, consts, calls, expansions, loops, placement.clone())
             })
         else {
             return Ok(Vec::new());
@@ -211,6 +212,7 @@ impl Session {
                         padding_left: left,
                         padding_right: right,
                         tooltip,
+                        text_edit: None,
                     },
                 ));
             }
@@ -246,6 +248,55 @@ impl Session {
                 false,
                 None,
             );
+        }
+
+        // `NAME :: value` reads `NAME : T : value`: the type goes between the colons.
+        let tokens = &doc.ide_syntax().lexed.tokens;
+        let mut constant_hints: Vec<(usize, InlayHint)> = Vec::new();
+
+        for (span, ty, full) in consts {
+            let Some((_, end)) = placement.to_doc_range(span) else {
+                continue;
+            };
+            let Some(colons) = tokens.iter().find(|t| t.span.start as usize >= end) else {
+                continue;
+            };
+
+            if ty.as_str() == "?"
+                || colons.tok != jaic::lexer::Tok::Punct(jaic::lexer::P::ColonColon)
+                || colons.span.end != colons.span.start + 2
+            {
+                continue;
+            }
+
+            let at = colons.span.start as usize + 1;
+
+            if at < first || at > last || !text.is_char_boundary(at) {
+                continue;
+            }
+
+            let Ok(position) = doc.index.position(text, at) else {
+                continue;
+            };
+
+            constant_hints.push((
+                at,
+                InlayHint {
+                    position,
+                    label: clip(&ty, HINT_CHARS),
+                    kind: Some(InlayHintKind::Type),
+                    padding_left: true,
+                    padding_right: true,
+                    tooltip: None,
+                    text_edit: Some(TextEdit {
+                        range: Range {
+                            start: position,
+                            end: position,
+                        },
+                        new_text: format!(" {full} "),
+                    }),
+                },
+            ));
         }
 
         // The names and types of a `for` loop, placed so it reads `for v: T, i: s64: xs`.
@@ -337,6 +388,7 @@ impl Session {
             );
         }
 
+        hints.extend(constant_hints);
         hints.sort_by_key(|(at, _)| *at);
         Ok(hints.into_iter().map(|(_, h)| h).collect())
     }

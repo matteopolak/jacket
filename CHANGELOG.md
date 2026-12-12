@@ -72,6 +72,7 @@ The language server checks on worker threads and stays responsive. Linux release
 
 #### Tools
 
+- `jailsp` shows a value constant's type between its colons: `CUBE_SECONDS : float64 : 60.0`.
 - `jailsp` keeps semantic colors steady while a file is rechecked, such as after moving its tab to a new window. (#98, @zhylmzr)
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
 - `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests.
