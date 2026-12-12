@@ -314,7 +314,46 @@ impl Session {
         self.inputs_changed(path, created_or_deleted, false);
     }
 
+    /// Whether a change of `path` on disk alters nothing the compiles hold: an open document's
+    /// buffer is what they read, and a file whose text is the one every finished compile read
+    /// (the hash its build recorded) is the same file.
+    fn disk_change_is_invisible(&self, path: &Path) -> bool {
+        if self.open_file_uri(path).is_some() {
+            return true;
+        }
+
+        let Some(env) = self.environment.as_ref() else {
+            return false;
+        };
+
+        if self.semantic.borrow().compiles_waiting() {
+            return false;
+        }
+
+        let Some(bytes) = env.fs.read(path) else {
+            return false;
+        };
+        let key = self.key(env, path);
+        let hash = crate::semantic::text_hash(&bytes);
+        let index = self.index.borrow();
+        let mut seen = false;
+
+        for facts in index.builds.values() {
+            match facts.sources.get(&key) {
+                Some(&was) if was == hash => seen = true,
+                Some(_) => return false,
+                None => {}
+            }
+        }
+
+        seen
+    }
+
     fn inputs_changed(&mut self, path: &Path, created_or_deleted: bool, disk: bool) {
+        if disk && !created_or_deleted && self.disk_change_is_invisible(path) {
+            return;
+        }
+
         self.touch();
 
         if created_or_deleted {

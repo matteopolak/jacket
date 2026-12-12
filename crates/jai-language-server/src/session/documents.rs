@@ -234,7 +234,7 @@ impl Session {
     }
 
     /// Watch notifications describe disk state, never the unfinished editor buffer.
-    pub(crate) fn saved_file_changed(&mut self, path: &Path, created_or_deleted: bool) {
+    pub fn saved_file_changed(&mut self, path: &Path, created_or_deleted: bool) {
         if let Some(uri) = self.open_file_uri(path)
             && self.saved_configs.contains_key(&uri)
         {

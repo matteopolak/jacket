@@ -204,6 +204,8 @@ mod refactor;
 mod refresh_after_check;
 #[path = "refresh_coalescing.rs"]
 mod refresh_coalescing;
+#[path = "reindex_scope.rs"]
+mod reindex_scope;
 #[path = "rename.rs"]
 mod rename;
 #[path = "replay.rs"]
