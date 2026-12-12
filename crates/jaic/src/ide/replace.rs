@@ -135,9 +135,6 @@ impl Compiler {
         let closed_before = self.ed.facts().map_or(0, |facts| facts.closed_calls);
         let _ = self.ide_recheck_body(id);
 
-        // The record changed without its counts changing, which is what the lookups key on.
-        *self.ed.index.get_mut() = super::span_index::SpanIndex::default();
-
         // The body and the instances it made: other bodies checked meanwhile (a library body
         // the lints asked for) keep what they recorded.
         let ours: Vec<crate::ide::Owner> = std::iter::once(id)

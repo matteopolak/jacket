@@ -396,6 +396,7 @@ impl Compiler {
         text: Arc<str>,
         to_doc: &dyn Fn(FileId, u32) -> Option<u32>,
     ) -> Result<(), RebaseRefused> {
+        let mark = self.ide_index_mark(None);
         let Some(mut tree) = self
             .ed
             .facts_mut()
@@ -464,7 +465,7 @@ impl Compiler {
 
         // A span a walk missed, left in a segment, now reads an empty text, so a test that
         // compares answers finds it.
-        for segment in segments {
+        for &segment in &segments {
             self.src.sources.retire_segment(segment);
         }
 
@@ -472,7 +473,8 @@ impl Compiler {
             facts.trees.insert(file, tree);
         }
 
-        *self.ed.index.get_mut() = super::span_index::SpanIndex::default();
+        // A retired segment is a document of its own: what the index held of it is out of date.
+        self.ide_index_follow(mark, std::iter::once(file).chain(segments));
         Ok(())
     }
 

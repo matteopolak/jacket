@@ -29,6 +29,7 @@ impl Compiler {
     /// back first, so the facts end as a fresh compile would leave them. Needs the body to have
     /// been checked before (it keeps its function and signature).
     pub fn ide_recheck_body(&mut self, id: ProcId) -> Result<()> {
+        let index = self.ide_index_mark(Some(Owner::Body(id)));
         let Some(ide) = self.ed.facts_mut() else {
             return Ok(());
         };
@@ -42,6 +43,10 @@ impl Compiler {
             self.ed.errors([(id, &**error)]);
         }
 
+        let lit = self.proc(id).lit.clone();
+        let files = std::iter::once(lit.header.span.file).chain(lit.body_span().map(|s| s.file));
+
+        self.ide_index_follow(index, files);
         result
     }
 

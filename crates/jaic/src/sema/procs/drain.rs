@@ -301,6 +301,8 @@ impl Compiler {
     /// Check every body left unchecked and what they reach: the lints read the bodies of what
     /// the code they check calls. Failures are the library's, which no answer shows.
     pub fn lower_deferred_bodies(&mut self) {
+        // Lowering only adds to what the editor recorded.
+        let index = self.ide_index_mark(None);
         let was = std::mem::replace(&mut self.options.defer_library_bodies, false);
         let pending: Vec<ProcId> = self
             .pr
@@ -318,6 +320,7 @@ impl Compiler {
         let _ = self.drain_bodies_lenient();
 
         self.options.defer_library_bodies = was;
+        self.ide_index_follow(index, []);
     }
 
     /// Lower the queued bodies reachable from IR function `root` (calls, procedure addresses,

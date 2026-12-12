@@ -225,6 +225,23 @@ impl<T: Located> OwnedLog<T> {
                 self.items[run.start..end].iter()
             })
     }
+
+    /// The facts placed in a file `wanted` takes, with their indices, in the order they were
+    /// recorded: the facts of other files are not read.
+    pub fn in_files(&self, wanted: impl Fn(FileId) -> bool) -> impl Iterator<Item = (usize, &T)> {
+        self.runs
+            .iter()
+            .enumerate()
+            .filter(move |(_, run)| run.place.is_some_and(|place| wanted(place.file)))
+            .flat_map(|(i, run)| {
+                let end = self
+                    .runs
+                    .get(i + 1)
+                    .map_or(self.items.len(), |next| next.start);
+
+                (run.start..end).zip(&self.items[run.start..end])
+            })
+    }
 }
 
 impl<T> OwnedLog<T> {
