@@ -263,6 +263,19 @@ find_index_from_right :: (s: string, substring: string) -> s64 {
     return -1;
 } @UseResult
 
+// The index where `substring` last appears in `s`, and whether it was found. When it is not found the index is -1.
+// An empty `substring` is never found.
+//
+// ```jai
+// index, found := last_index_of_string("jai/bin/jai/x", "jai/");
+// assert(found && index == 8);
+// ```
+last_index_of_string :: (s: string, substring: string) -> int, found: bool {
+    index := find_index_from_right(s, substring);
+
+    return index, index >= 0;
+}
+
 // The index where `substring` first appears in `s` when ASCII letters are matched in either case, and
 // whether it was found. When it is not found the index is -1. An empty `substring`, or one longer than `s`,
 // is never found.
