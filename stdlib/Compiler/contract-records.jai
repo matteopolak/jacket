@@ -126,6 +126,8 @@ Message_Typechecked :: struct {
 Typechecked :: struct(T: Type) {
     using expression: *T;
     subexpressions: [] *Code_Node;
+    // The older name of `subexpressions`.
+    expressions: [] *Code_Node;
 }
 
 // The compiler's own text of a debug dump, sent when a `DEBUG_DUMP` message is requested.
@@ -573,6 +575,9 @@ Metaprogram_Plugin :: struct {
 
     // Reads the plugin's options. Return false to stop the build.
     init: (plugin: *Metaprogram_Plugin, options: [] string) -> bool;
+    // Reads the option at `cursor` in `options` and returns the position after the options it took. Returning `cursor`
+    // means the option is not the plugin's. A plugin without `init` can set this instead.
+    handle_one_option: (plugin: *Metaprogram_Plugin, options: [] string, cursor: s64) -> s64;
     // Runs before `compiler_begin_intercept`; it may change the intercept flags.
     before_intercept: (plugin: *Metaprogram_Plugin, flags: *Intercept_Flags);
     // Runs after interception has begun, to add source text.
@@ -932,11 +937,20 @@ Code_Block :: struct {
     block_flags: Block_Flags;
     members: [] *Code_Scope_Entry;
     statements: [] *Code_Node;
+    // The struct whose body this block is; null for any other block.
+    belongs_to_struct: *Code_Struct;
 
     Block_Type :: enum u32 {
-        UNKNOWN :: 0;
-        IMPERATIVE_BLOCK :: 1;
-        DECLARATION_BLOCK :: 2;
+        UNINITIALIZED :: 0;
+        // The statements of a procedure body or a nested block.
+        IMPERATIVE :: 1;
+        // The declarations of a struct, enum or module body.
+        DATA_DECLARATIONS :: 2;
+        ARGUMENTS :: 3;
+        RETURNS :: 4;
+        // The parameters of a polymorphic struct.
+        STRUCT_ARGUMENTS :: 5;
+        CONSTANTS :: 6;
     }
 
     Block_Flags :: enum_flags u32 {
@@ -1118,6 +1132,8 @@ Code_Compound_Declaration :: struct {
     comma_separated_assignment: *Code_Comma_Separated_Arguments;
     declaration_properties: *Code_Declaration;
     alignment_expression: *Code_Node;
+    // The notes on the declaration, the same ones `declaration_properties` holds.
+    notes: [] *Code_Note;
 }
 
 // A comma separated list, such as the left side of `a, b := f();`. Each item is a node with a

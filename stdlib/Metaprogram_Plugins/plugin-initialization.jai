@@ -70,6 +70,7 @@ create_initializer_body :: (requests: [] Plugin_To_Create) -> string {
         append(*builder, "if !plugin { success = false; } else {\n");
         append(*builder, "plugin.workspace = w; array_add(results, plugin);\n");
         print_to_builder(*builder, "if plugin.init { if !plugin.init(plugin, requests[%].options) success = false; }\n", index);
+        print_to_builder(*builder, "else if plugin.handle_one_option { cursor := 0; while cursor < requests[%].options.count { next := plugin.handle_one_option(plugin, requests[%].options, cursor); if next <= cursor { success = false; break; } cursor = next; } }\n", index, index);
         print_to_builder(*builder, "else if requests[%].options.count != 0 success = false; }}\n", index);
     }
 

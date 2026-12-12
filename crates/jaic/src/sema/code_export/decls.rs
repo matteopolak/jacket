@@ -132,8 +132,21 @@ impl Exporter<'_> {
             d.span,
         );
 
+        // The notes are the properties' own, which the compound declaration shares.
+        let notes: Vec<i64> = match self.r.field(properties, "notes") {
+            Some(FieldRef::List(list)) => list
+                .iter()
+                .filter_map(|item| match item {
+                    Item::Ref(id) => Some(id),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+
         rec.ptr("comma_separated_assignment", names)
             .ptr("declaration_properties", properties)
+            .refs("notes", notes)
             .int("node_flags", 0x4);
         self.add(rec)
     }
@@ -552,6 +565,10 @@ impl Exporter<'_> {
             .int("textual_flags", flags);
         let id = self.add(rec);
         let sub = self.sub[start..].to_vec();
+
+        if let Some(block) = self.r.get_mut(block) {
+            block.ptr("belongs_to_struct", id);
+        }
 
         self.out.structs.push((id, sub));
         (self.scope, self.procedure) = previous;
