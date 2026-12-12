@@ -413,6 +413,7 @@ MODULES :: Module.[
         host_sdk = true,
         bit_enums_are_flags = true,
         omit_bitfield_helpers = true,
+        enum_constants = true,
         bound_paths = .["/linux/input", "/linux/io_uring.h", "/linux/time_types.h", "/linux/eventpoll.h"],
         // `linux/eventpoll.h` is read for `EPOLLNVAL`, which glibc's `sys/epoll.h` lacks; POSIX declares the rest of it.
         omit = .["epoll_event", "EPOLL_CLOEXEC", "EPOLL_CTL_ADD", "EPOLL_CTL_DEL", "EPOLL_CTL_MOD", "EPOLLIN", "EPOLLPRI", "EPOLLOUT", "EPOLLERR", "EPOLLHUP", "EPOLLRDNORM", "EPOLLRDBAND", "EPOLLWRNORM", "EPOLLWRBAND", "EPOLLMSG", "EPOLLRDHUP", "EPOLLEXCLUSIVE", "EPOLLWAKEUP", "EPOLLONESHOT", "EPOLLET"],
