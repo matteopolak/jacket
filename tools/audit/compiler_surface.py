@@ -19,6 +19,9 @@ import re
 import sys
 from collections import defaultdict
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from sources.exclusions import load_owners  # noqa: E402
+
 REPO = os.getcwd()
 SOURCES = os.environ.get("JACKET_SOURCES")
 if not SOURCES:
@@ -28,12 +31,8 @@ if not SOURCES:
 CLAIMS = os.path.join(SOURCES, "claims")
 CORPUS = json.load(open(sys.argv[1]))
 OUT = sys.argv[2]
-EXCLUDED_OWNERS = {
-    o.lower()
-    for o in """AregevDev ElectronPie Hkmori15 KremSeb Parranoh PowerUser64
-Sorrow-Scarlet ctzcs fenginsc jthinkthereforejam karriszou leiserfg max3a3 puchura spytheman
-xingxingtie zhylmzr""".split()
-}
+# Owners of issues and pull requests on the project (docs/sources/excluded-owners.tsv, tools/sources/exclusions.py).
+EXCLUDED_OWNERS = set(load_owners())
 
 
 def read(path):
