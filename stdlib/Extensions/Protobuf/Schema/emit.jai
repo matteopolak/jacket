@@ -279,7 +279,7 @@ proto_emit_free :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
             proto_emit_map_entry(s, b, f, "v");
             proto_emit(b, "%.proto_free(*entry);\n}\n", proto_entry_type(f));
             if s.options.map == .ARRAY proto_emit(b, "proto_b.array_free(v.%);\n", f.jai);
-            else if s.options.map == .HASH_MAP proto_emit(b, "proto_m.deinit(*v.%);\n", f.jai);
+            else if s.options.map == .HASH_MAP proto_emit(b, "proto_m.free(*v.%);\n", f.jai);
             else if s.options.map == .TABLE proto_emit(b, "proto_m.table_reset(*v.%);\n", f.jai);
             else proto_emit(b, "proto_m.%(*v.%);\n", s.options.map_deinit, f.jai);
         } else if f.repeated {

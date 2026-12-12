@@ -389,7 +389,7 @@ free_map :: (map: *$T, $E: Type, $mode: Map_Storage) {
             E.proto_free(*entry);
         }
 
-        #if mode == .HASH_MAP proto_maps.deinit(map);
+        #if mode == .HASH_MAP proto_maps.free(map);
         else proto_tables.table_reset(map);
     }
 }

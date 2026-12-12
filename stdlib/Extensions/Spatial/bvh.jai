@@ -122,7 +122,7 @@ deinit :: (bvh: *$B/Bvh) {
     array_reset(*bvh.nodes);
     array_reset(*bvh.items);
     array_reset(*bvh.leaves);
-    Hash_Map.deinit(*bvh.slots);
+    Hash_Map.free(*bvh.slots);
     bvh.root = -1;
     bvh.free = -1;
 }

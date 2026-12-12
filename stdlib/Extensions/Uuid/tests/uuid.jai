@@ -138,7 +138,7 @@ uuid_conformance :: () {
 
         Map.insert(*map, a, 42);
         assert(Map.get(*map, a) == 42 && uuid_hash(a) == uuid_hash(a));
-        Map.deinit(*map);
+        Map.free(*map);
         encoded := J.to_json(Record.{ a });
 
         assert(encoded == "{\"id\":\"5df41881-3aed-3515-88a7-2f4a814cf09e\"}");

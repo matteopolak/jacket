@@ -120,7 +120,7 @@ destroy :: (table: *Linear.Table($K, $V)) {
 }
 
 destroy :: (table: *Fast.Map($K, $V)) {
-    Fast.deinit(table);
+    Fast.free(table);
     free(table);
 }
 
