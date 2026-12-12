@@ -10,3 +10,5 @@ mod interrupted_check;
 mod pull_cancelled;
 #[path = "staged_diagnostics.rs"]
 mod staged_diagnostics;
+#[path = "undo_clears_error.rs"]
+mod undo_clears_error;

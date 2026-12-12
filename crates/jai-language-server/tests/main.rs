@@ -234,6 +234,8 @@ mod source;
 mod stdio;
 #[path = "stdio_pull_after_edit.rs"]
 mod stdio_pull_after_edit;
+#[path = "stdio_undo_clears_error.rs"]
+mod stdio_undo_clears_error;
 #[path = "suggestion_actions.rs"]
 mod suggestion_actions;
 #[path = "test_lenses.rs"]
