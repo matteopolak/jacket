@@ -22,7 +22,7 @@ use jaic::sema::scope::{EntityKind, Found};
 use jaic::sema::{Compiler, ModuleId, ScopeId};
 use jaic::source::{FileId, Span};
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// An import found unused, before the rule decides whether to report it.
 pub(crate) struct Unused {
@@ -32,11 +32,129 @@ pub(crate) struct Unused {
     named: bool,
 }
 
-/// What is learned about a module once and reused for each of its files.
+/// What is learned about a module once in a pass and reused for each of its files.
 #[derive(Default)]
 pub(crate) struct ModuleFacts {
-    identifiers: HashMap<ModuleId, Rc<HashMap<Sym, usize>>>,
+    identifiers: HashMap<ModuleId, Arc<HashMap<Sym, usize>>>,
     entry_points: HashMap<ModuleId, bool>,
+    pub(crate) kept: Kept,
+}
+
+impl ModuleFacts {
+    /// For a pass that starts from what the last one `kept`.
+    pub(crate) fn new(kept: Kept) -> Self {
+        Self {
+            kept,
+            ..Self::default()
+        }
+    }
+}
+
+/// What passes over a compile keep for the next: what each file writes, and how often each
+/// module's files write each identifier. A pass lexes only the files whose text changed, and
+/// counts again only theirs.
+#[derive(Default)]
+pub(crate) struct Kept {
+    /// Each file's facts and the text they are of: `None` when it does not lex.
+    files: HashMap<FileId, (Arc<str>, Option<Arc<FileFacts>>)>,
+    counted: HashMap<ModuleId, Counted>,
+}
+
+/// How often the files of a module write each identifier, and the facts counted.
+struct Counted {
+    files: HashMap<FileId, Option<Arc<FileFacts>>>,
+    counts: Arc<HashMap<Sym, usize>>,
+}
+
+impl Kept {
+    /// The facts of `file`, whose text is `text`: from `tokens`, when given, or lexed, unless
+    /// kept for that text.
+    fn facts(&mut self, file: FileId, text: &Arc<str>, tokens: Option<&[Token]>) -> Option<Arc<FileFacts>> {
+        if let Some((was, facts)) = self.files.get(&file)
+            && Arc::ptr_eq(was, text)
+        {
+            return facts.clone();
+        }
+
+        let facts = match tokens {
+            Some(tokens) => Some(Arc::new(FileFacts::of(tokens))),
+            None => file_facts(text),
+        };
+
+        self.files.insert(file, (text.clone(), facts.clone()));
+        facts
+    }
+
+    /// How often `files`, those of `module`, write each identifier: what was counted, with
+    /// the files whose facts changed since counted again.
+    fn counts(
+        &mut self,
+        module: ModuleId,
+        files: &[(FileId, Option<Arc<FileFacts>>)],
+    ) -> Arc<HashMap<Sym, usize>> {
+        let same_files = |counted: &Counted| {
+            counted.files.len() == files.len()
+                && files.iter().all(|(id, _)| counted.files.contains_key(id))
+        };
+        let counted = match self.counted.get_mut(&module) {
+            Some(counted) if same_files(counted) => counted,
+            _ => {
+                let counted = Counted {
+                    files: HashMap::default(),
+                    counts: Arc::default(),
+                };
+
+                self.counted.entry(module).insert_entry(counted).into_mut()
+            }
+        };
+
+        for (id, now) in files {
+            let was = counted.files.insert(*id, now.clone()).flatten();
+
+            if same_facts(was.as_ref(), now.as_ref()) {
+                continue;
+            }
+
+            let counts = Arc::make_mut(&mut counted.counts);
+
+            for (n, count) in was.iter().flat_map(|f| &f.identifiers) {
+                if let Some(c) = counts.get_mut(n) {
+                    *c -= count;
+
+                    if *c == 0 {
+                        counts.remove(n);
+                    }
+                }
+            }
+
+            for (n, count) in now.iter().flat_map(|f| &f.identifiers) {
+                *counts.entry(*n).or_insert(0) += count;
+            }
+        }
+
+        // As counting every file again would.
+        #[cfg(debug_assertions)]
+        {
+            let mut all = HashMap::<Sym, usize>::default();
+
+            for (n, count) in files.iter().flat_map(|(_, f)| f.iter()).flat_map(|f| &f.identifiers) {
+                *all.entry(*n).or_insert(0) += count;
+            }
+
+            assert!(*counted.counts == all, "kept identifier counts differ from counting again");
+        }
+
+        counted.counts.clone()
+    }
+}
+
+/// Whether two files' facts are the same ones.
+fn same_facts(a: Option<&Arc<FileFacts>>, b: Option<&Arc<FileFacts>>) -> bool {
+    match (a, b) {
+        (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+        (None, None) => true,
+        _ => false,
+    }
 }
 
 /// Find the unused imports of `file` (needs the compiler mutably: module lookups may load).
@@ -53,7 +171,7 @@ pub(crate) fn prepare(
     };
     let (file_scope, module) = (info.scope, info.module);
     let module_scope = compiler.ns.modules[module.0 as usize].scope;
-    let mut names: Option<Rc<HashMap<Sym, usize>>> = None;
+    let mut names: Option<Arc<HashMap<Sym, usize>>> = None;
 
     for s in &ast.stmts {
         let S::Import(imp) = &s.kind else {
@@ -176,74 +294,89 @@ fn entry(
 
 /// The module adds program entry points (`#program_export`): importing it has an effect.
 fn exports_entry_points(compiler: &Compiler, cache: &mut ModuleFacts, m: ModuleId) -> bool {
-    *cache.entry_points.entry(m).or_insert_with(|| {
-        compiler
-            .src
-            .files
-            .iter()
-            .filter(|f| f.module == m)
-            // A file that does not lex is assumed to export: importing it may have an effect.
-            .any(|f| {
-                file_facts(&compiler.src.sources.get(f.id).text).is_none_or(|k| k.program_export)
-            })
-    })
+    if let Some(&exports) = cache.entry_points.get(&m) {
+        return exports;
+    }
+
+    let exports = compiler
+        .src
+        .files
+        .iter()
+        .filter(|f| f.module == m)
+        // A file that does not lex is assumed to export: importing it may have an effect.
+        .any(|f| {
+            let text = &compiler.src.sources.get(f.id).text;
+
+            cache
+                .kept
+                .facts(f.id, text, None)
+                .is_none_or(|k| k.program_export)
+        });
+
+    cache.entry_points.insert(m, exports);
+    exports
 }
 
 /// How often each identifier is written in the files of `module`, including files they
 /// `#load` that the compiler left out (an `#if` for another platform). `file`'s own tokens
 /// are `tokens`, so that file is not lexed again. The same for every file of the module, so
-/// it is worked out once, for whichever file asks first.
+/// it is worked out once a pass, for whichever file asks first.
 fn module_identifiers(
     compiler: &Compiler,
     cache: &mut ModuleFacts,
     module: ModuleId,
     file: FileId,
     tokens: &[Token],
-) -> Rc<HashMap<Sym, usize>> {
+) -> Arc<HashMap<Sym, usize>> {
     if let Some(found) = cache.identifiers.get(&module) {
         return found.clone();
     }
 
-    let mut out = HashMap::default();
-    let mut seen: HashSet<PathBuf> = HashSet::default();
-    let mut queue: Vec<(PathBuf, String)> = Vec::new();
-    let mut own: Option<PathBuf> = None;
+    let members: Vec<(FileId, &std::path::Path, Option<Arc<FileFacts>>)> = compiler
+        .src
+        .files
+        .iter()
+        .filter(|f| f.module == module)
+        .filter_map(|f| {
+            let src = compiler.src.sources.get(f.id);
+            let path = src.path.as_file()?;
+            let tokens = (f.id == file).then_some(tokens);
 
-    for f in compiler.src.files.iter().filter(|f| f.module == module) {
-        let src = compiler.src.sources.get(f.id);
-        let Some(path) = src.path.as_file().map(std::path::Path::to_path_buf) else {
-            continue;
-        };
+            Some((f.id, path, cache.kept.facts(f.id, &src.text, tokens)))
+        })
+        .collect();
+    let facts: Vec<_> = members.iter().map(|(id, _, f)| (*id, f.clone())).collect();
+    let mut out = cache.kept.counts(module, &facts);
 
-        // Every file of the module counts once, however it is reached.
-        seen.insert(jaic::canonicalize(&path).unwrap_or(path.clone()));
+    // The files the module's files `#load` that it does not hold: every file of the module
+    // counts once, however it is reached.
+    if members.iter().flat_map(|(_, _, f)| f).any(|f| !f.links.is_empty()) {
+        let mut seen: HashSet<PathBuf> = members
+            .iter()
+            .map(|(_, path, _)| jaic::canonicalize(path).unwrap_or(path.to_path_buf()))
+            .collect();
+        let mut queue = Vec::new();
 
-        if f.id == file {
-            own = Some(path);
-        } else {
-            queue.push((path, src.text.to_string()));
+        for (_, path, facts) in &members {
+            if let Some(facts) = facts {
+                follow(facts, path, &mut seen, &mut queue);
+            }
+        }
+
+        while let Some((path, text)) = queue.pop() {
+            let Some(facts) = file_facts(&text) else {
+                continue;
+            };
+
+            let counts = Arc::make_mut(&mut out);
+
+            for (n, count) in &facts.identifiers {
+                *counts.entry(*n).or_insert(0) += count;
+            }
+
+            follow(&facts, &path, &mut seen, &mut queue);
         }
     }
-
-    if let Some(path) = own {
-        apply(
-            &FileFacts::of(tokens),
-            &path,
-            &mut out,
-            &mut seen,
-            &mut queue,
-        );
-    }
-
-    while let Some((path, text)) = queue.pop() {
-        let Some(facts) = file_facts(&text) else {
-            continue;
-        };
-
-        apply(&facts, &path, &mut out, &mut seen, &mut queue);
-    }
-
-    let out = Rc::new(out);
 
     cache.identifiers.insert(module, out.clone());
     out
@@ -285,10 +418,9 @@ impl FileFacts {
 }
 
 thread_local! {
-    /// What the files lexed lately held, by hash of their text. A lint run on every edit looks
-    /// at the other files of the module, which do not change between edits; lexing them was a
-    /// third of a lint of a large program.
-    static FILES: std::cell::RefCell<HashMap<(u64, usize), Rc<FileFacts>>> =
+    /// What the files lexed lately held, by hash of their text: the files a module `#load`s
+    /// that the compiler left out, which a pass reads from disk again.
+    static FILES: std::cell::RefCell<HashMap<(u64, usize), Arc<FileFacts>>> =
         std::cell::RefCell::new(HashMap::default());
 }
 
@@ -296,7 +428,7 @@ thread_local! {
 const FILES_KEPT: usize = 256;
 
 /// `FileFacts` of `text`, which must lex.
-fn file_facts(text: &str) -> Option<Rc<FileFacts>> {
+fn file_facts(text: &str) -> Option<Arc<FileFacts>> {
     use std::hash::{Hash, Hasher};
     let mut h = jaic::fxhash::FxHasher::default();
 
@@ -308,7 +440,7 @@ fn file_facts(text: &str) -> Option<Rc<FileFacts>> {
     }
 
     let tokens = jaic::lexer::lex(FileId(0), text).ok()?;
-    let facts = Rc::new(FileFacts::of(&tokens));
+    let facts = Arc::new(FileFacts::of(&tokens));
 
     FILES.with(|f| {
         let mut f = f.borrow_mut();
@@ -322,19 +454,13 @@ fn file_facts(text: &str) -> Option<Rc<FileFacts>> {
     Some(facts)
 }
 
-/// Add the identifiers of a file (at `path`) to `out`, and queue the files it `#load`s that
-/// are not `seen` yet.
-fn apply(
+/// Queue the files a file (at `path`) `#load`s that are not `seen` yet.
+fn follow(
     facts: &FileFacts,
     path: &std::path::Path,
-    out: &mut HashMap<Sym, usize>,
     seen: &mut HashSet<PathBuf>,
     queue: &mut Vec<(PathBuf, String)>,
 ) {
-    for (n, count) in &facts.identifiers {
-        *out.entry(*n).or_insert(0) += count;
-    }
-
     let mut links = facts.links.clone();
 
     project::resolve_targets(

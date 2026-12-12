@@ -209,7 +209,7 @@ pub fn lint_each(
     } = pass;
 
     let mut state = FileState {
-        module_facts: rules::unused_import::ModuleFacts::default(),
+        module_facts: rules::unused_import::ModuleFacts::new(summaries.take_imports()),
         branches: rules::broken_doc_link::Branches::new(compiler.options.stdlib_root()),
         run: rules::RunState::new(
             summaries.clone(),
@@ -238,22 +238,27 @@ pub fn lint_each(
             sink(file, Vec::new());
         }
 
+        summaries.keep_imports(state.module_facts.kept);
+
         return true;
     }
 
-    for &file in files.iter().filter(|&&f| pending(f)) {
-        if jaic::interrupt::should_stop() {
-            return false;
-        }
+    let mut done = true;
 
-        let Some(out) = lint_file(compiler, &mut state, file, configs, true) else {
-            return false;
+    for &file in files.iter().filter(|&&f| pending(f)) {
+        let out = (!jaic::interrupt::should_stop())
+            .then(|| lint_file(compiler, &mut state, file, configs, true))
+            .flatten();
+        let Some(out) = out else {
+            done = false;
+            break;
         };
 
         sink(file, out);
     }
 
-    true
+    summaries.keep_imports(state.module_facts.kept);
+    done
 }
 
 /// What the passes over the files of one [`lint_each`] share.

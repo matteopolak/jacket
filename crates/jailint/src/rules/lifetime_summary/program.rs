@@ -286,6 +286,8 @@ struct Shared {
     moved: Lock<HashSet<jaic::source::FileId>>,
     /// What the last pass over each file kept for the next (whole program only).
     findings: Lock<HashMap<jaic::source::FileId, crate::reuse::Kept>>,
+    /// What `unused_import` learned of the program's files.
+    imports: Lock<super::super::unused_import::Kept>,
 }
 
 /// What the summaries held were built from.
@@ -303,6 +305,7 @@ impl ProgramSummaries {
             held: Lock::default(),
             moved: Lock::default(),
             findings: Lock::default(),
+            imports: Lock::default(),
         }))
     }
 
@@ -313,6 +316,7 @@ impl ProgramSummaries {
             held: Lock::default(),
             moved: Lock::default(),
             findings: Lock::default(),
+            imports: Lock::default(),
         }))
     }
 
@@ -412,6 +416,18 @@ impl ProgramSummaries {
     pub(crate) fn keep_findings(&self, file: jaic::source::FileId, kept: crate::reuse::Kept) {
         if self.0.whole {
             self.0.findings.borrow_mut().insert(file, kept);
+        }
+    }
+
+    /// What `unused_import` learned of the program's files, taken.
+    pub(crate) fn take_imports(&self) -> super::super::unused_import::Kept {
+        std::mem::take(&mut *self.0.imports.borrow_mut())
+    }
+
+    /// Keep what `unused_import` learned of the program's files for the next pass.
+    pub(crate) fn keep_imports(&self, kept: super::super::unused_import::Kept) {
+        if self.0.whole {
+            *self.0.imports.borrow_mut() = kept;
         }
     }
 
