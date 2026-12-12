@@ -22,7 +22,18 @@ developer_debug :: (x: *void) #compiler;
 get_name :: (w: Workspace = -1) -> string #compiler;
 
 // Returns a copy of the options of workspace `w`; the default is the workspace running the code. Change the copy and hand it back with [set_build_options].
-get_build_options :: (w: Workspace = -1) -> Build_Options #compiler;
+get_build_options :: (w: Workspace = -1) -> Build_Options {
+    options := get_build_options_unowned(w);
+
+    // The compiler lists the folders in memory it owns; the copy gets its own array to grow.
+    folders: [] string = options.import_path;
+    owned: [..] string;
+
+    options.import_path = owned;
+    Basic.array_add(*options.import_path, ..folders);
+
+    return options;
+}
 
 // The arguments of the command line after the `-` that ends the compiler's own arguments, as the
 // older Compiler module gave them.
@@ -195,3 +206,8 @@ get_runtime_info :: (w: Workspace = -1) -> Runtime_Info #compiler {
 
 #scope_file
 __runtime_info: Runtime_Info #elsewhere;
+
+// The options as the compiler reports them: `import_path` points at storage the compiler owns.
+get_build_options_unowned :: (w: Workspace = -1) -> Build_Options #compiler;
+
+Basic :: #import "Basic";

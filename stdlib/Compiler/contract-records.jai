@@ -458,7 +458,7 @@ Build_Options :: struct {
         debug_for_expansions := false;
 
         // The folders `#import` searches for modules.
-        import_path: [] string;
+        import_path: [..] string;
     }
 
     // Folders added to `import_path` when the options are set. It reads as empty: `import_path` lists every folder.

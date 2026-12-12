@@ -137,7 +137,7 @@ pub(super) fn fields(operation: Operation) -> Vec<(&'static str, Need)> {
                 ("llvm_options.command_line", Need::Texts),
                 ("minimum_os_version.major", Need::Scalar),
                 ("minimum_os_version.minor", Need::Scalar),
-                ("import_path", Need::Texts),
+                ("import_path", Need::TextList),
                 ("additional_linker_arguments", Need::Texts),
             ])
             .collect(),
