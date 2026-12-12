@@ -250,6 +250,8 @@ mod typing_session;
 mod unanswered_progress_token;
 #[path = "unreachable.rs"]
 mod unreachable;
+#[path = "unsaved_dependency_revert.rs"]
+mod unsaved_dependency_revert;
 #[path = "update_notice.rs"]
 mod update_notice;
 #[path = "using_filters.rs"]

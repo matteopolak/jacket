@@ -249,3 +249,111 @@ fn a_program_with_errors_is_not_checked_again_by_an_edit_elsewhere() {
     assert!(steps <= 2, "{steps} steps for one stale program of five");
     assert!(s.compile_counts().0 <= compiles + 1, "only d's program");
 }
+
+fn say(
+    json: &mut jai_language_server::JsonSession,
+    message: &serde_json::Value,
+) -> Vec<serde_json::Value> {
+    json.handle_json(&message.to_string())
+        .unwrap()
+        .iter()
+        .map(|m| serde_json::from_str(m).unwrap())
+        .collect()
+}
+
+/// The errors `workspace/diagnostic` reports for `uri`, after the background work is done.
+fn reported_errors(json: &mut jai_language_server::JsonSession, id: u64, uri: &str) -> usize {
+    for _ in 0..200 {
+        if !json.has_background_work() {
+            break;
+        }
+
+        json.background_work().unwrap();
+    }
+
+    let answers = say(
+        json,
+        &serde_json::json!({"jsonrpc": "2.0", "id": id, "method": "workspace/diagnostic",
+            "params": {"identifier": "jai", "previousResultIds": []}}),
+    );
+    let report = answers.iter().find(|m| m["id"] == id).expect("an answer");
+
+    report["result"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["uri"] == uri)
+        .flat_map(|item| item["items"].as_array().cloned().unwrap_or_default())
+        .filter(|d| d["severity"] == 1)
+        .count()
+}
+
+#[test]
+fn the_workspace_report_of_a_file_follows_an_unsaved_change_to_what_it_loads() {
+    const LIB: &str = "value :: () -> int {\n    return 1;\n}\n";
+    const LIB_STRING: &str = "value :: () -> string {\n    return \"a\";\n}\n";
+    const MAIN: &str = "#load \"lib.jai\";\n\nmain :: () {\n    n: int = value();\n}\n";
+    let project = TempDir::new("jailsp-report-follows");
+
+    project.write_all(&[
+        ("jacket.toml", "[project]\nentry = [\"main.jai\"]\n"),
+        ("lib.jai", LIB),
+        ("main.jai", MAIN),
+    ]);
+    let (root, lib, main) = (
+        uri_of(project.path()),
+        uri_of(&project.path().join("lib.jai")),
+        uri_of(&project.path().join("main.jai")),
+    );
+    let mut json = jai_language_server::JsonSession::with_environment(
+        jai_language_server::Limits::default(),
+        test_support::lsp::environment(),
+    );
+
+    say(
+        &mut json,
+        &serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "workspaceFolders": [{"uri": root.as_str(), "name": "w"}],
+            "capabilities": {"textDocument": {"diagnostic": {}}}}}),
+    );
+    say(
+        &mut json,
+        &serde_json::json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+    // Only the open files' programs are checked.
+    say(
+        &mut json,
+        &serde_json::json!({"jsonrpc": "2.0", "method": "jai/setIndexing", "params": {"indexing": "open"}}),
+    );
+
+    for (uri, text) in [(&lib, LIB), (&main, MAIN)] {
+        say(
+            &mut json,
+            &serde_json::json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+                "textDocument": {"uri": uri.as_str(), "languageId": "jai", "version": 1, "text": text}}}),
+        );
+    }
+
+    let change = |json: &mut jai_language_server::JsonSession, version: u32, text: &str| {
+        say(
+            json,
+            &serde_json::json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+                "textDocument": {"uri": lib.as_str(), "version": version},
+                "contentChanges": [{"text": text}]}}),
+        );
+    };
+
+    assert_eq!(reported_errors(&mut json, 10, main.as_str()), 0);
+    change(&mut json, 2, LIB_STRING);
+    assert_eq!(
+        reported_errors(&mut json, 11, main.as_str()),
+        1,
+        "the type error"
+    );
+    change(&mut json, 3, LIB);
+    assert_eq!(
+        reported_errors(&mut json, 12, main.as_str()),
+        0,
+        "and not any more"
+    );
+}
