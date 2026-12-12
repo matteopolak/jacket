@@ -821,7 +821,7 @@
       "selection": "recent-source",
       "file_count": 175,
       "cases": [
-        {"id": "kodajai-module", "disabled": "not-standalone: module.jai starts with `#module_parameters`, which a program file cannot have; it is checked only through an importing program.", "path": "kujukuju--KodaJai/module.jai", "mode": "check", "args": ["-I", "../_modules"]},
+        {"id": "kodajai-module", "path": "kodajai-module.jai", "mode": "check", "args": ["-I", "_modules"], "copy": [], "link": ["kujukuju--KodaJai", "_modules"], "files": {"kodajai-module.jai": "tools/corpus/upstream-drivers/kodajai-module.jai"}, "disabled": "jaic-gap: kujukuju--KodaJai/src/deferred/SSAOPass.jai:5:55: error[unknown-identifier]: unknown identifier `depth`"},
         {"id": "kodajai-tests-main", "path": "kujukuju--KodaJai/tests/main.jai", "mode": "check", "args": ["-I", "../../_modules"], "why_check": "run attempt fails: ../src/Window.jai:19:5: error: runtime error: foreign procedure `glfwSetErrorCallback` is not available here ("},
         {"id": "kodajai-tests-input-poll", "path": "kujukuju--KodaJai/input_poll_tests.jai", "mode": "check", "args": ["-I", "../_modules"], "why_check": "build program: its job is to drive a compile, not to print a result"},
         {"id": "kodajai-example-deferred", "disabled": "Deferred.jai passes bool values for the FrameBufferDepthType enum parameter of FramebufferPass, and true does not convert to an enum value.", "path": "kujukuju--KodaJai/examples/deferred/example.jai", "mode": "check", "args": ["-I", "../../../_modules"]}
@@ -835,7 +835,7 @@
       "selection": "recent-source",
       "file_count": 79,
       "cases": [
-        {"id": "no-api-module-windows-check", "path": "UnNabbo--no_api/module.jai", "mode": "check", "args": ["-os", "windows"], "why_check": "targets windows, which this host cannot run"},
+        {"id": "no-api-module-windows-check", "path": "no-api-module-windows-check.jai", "mode": "check", "args": ["-os", "windows"], "copy": [], "link": ["UnNabbo--no_api"], "files": {"no-api-module-windows-check.jai": "tools/corpus/upstream-drivers/no-api-module-windows-check.jai"}, "why_check": "targets windows, which this host cannot run"},
         {"id": "recent-no-api-first", "disabled": "upstream-broken: first.jai:113 adds `examples/sponza/sponza.jai`, which is not in the repository", "path": "UnNabbo--no_api/first.jai", "mode": "check", "copy": ["UnNabbo--no_api"]}
       ]
     },
@@ -1714,7 +1714,7 @@
       "selection": "recent-source",
       "file_count": 16,
       "cases": [
-        {"id": "jai-postgres-module", "path": "rluba--jai-postgres/first.jai", "mode": "run", "args": ["-I", "../_modules"], "disabled": "first.jai adds module.jai as a program file, where #module_parameters is not allowed (it is only valid in an imported module)."},
+        {"id": "jai-postgres-module", "path": "jai-postgres-module.jai", "mode": "check", "args": ["-I", "_modules"], "copy": [], "link": ["rluba--jai-postgres", "_modules"], "files": {"jai-postgres-module.jai": "tools/corpus/upstream-drivers/jai-postgres-module.jai"}},
         {"id": "jai-postgres-pgvector", "path": "rluba--jai-postgres/examples/Jaipgvector.jai", "mode": "check", "args": ["-I", "../../_modules"], "why_check": "library or module file with no entry point to run"}
       ]
     },
@@ -5914,7 +5914,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "inventory-52hells-d3d12-jai-module", "path": "52Hells--D3D12-Jai/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-52hells-d3d12-jai-module", "path": "inventory-52hells-d3d12-jai-module.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "copy": [], "link": ["52Hells--D3D12-Jai"], "files": {"inventory-52hells-d3d12-jai-module.jai": "tools/corpus/upstream-drivers/inventory-52hells-d3d12-jai-module.jai"}, "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -5925,7 +5925,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "inventory-52hells-d3d12-preview-jai-module", "path": "52Hells--D3D12-preview-Jai/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-52hells-d3d12-preview-jai-module", "path": "inventory-52hells-d3d12-preview-jai-module.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "copy": [], "link": ["52Hells--D3D12-preview-Jai"], "files": {"inventory-52hells-d3d12-preview-jai-module.jai": "tools/corpus/upstream-drivers/inventory-52hells-d3d12-preview-jai-module.jai"}, "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -5936,7 +5936,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "inventory-52hells-d3d12-dxc-preview-jai-module", "path": "52Hells--D3D12.DXC-Preview-Jai/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-52hells-d3d12-dxc-preview-jai-module", "path": "inventory-52hells-d3d12-dxc-preview-jai-module.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "copy": [], "link": ["52Hells--D3D12.DXC-Preview-Jai"], "files": {"inventory-52hells-d3d12-dxc-preview-jai-module.jai": "tools/corpus/upstream-drivers/inventory-52hells-d3d12-dxc-preview-jai-module.jai"}, "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -5947,7 +5947,7 @@
       "selection": "recent-source",
       "file_count": 7,
       "cases": [
-        {"id": "inventory-52hells-d3d12ma-jai-module", "path": "52Hells--D3D12MA-Jai/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-52hells-d3d12ma-jai-module", "path": "inventory-52hells-d3d12ma-jai-module.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "copy": [], "link": ["52Hells--D3D12MA-Jai"], "files": {"inventory-52hells-d3d12ma-jai-module.jai": "tools/corpus/upstream-drivers/inventory-52hells-d3d12ma-jai-module.jai"}, "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -5991,7 +5991,7 @@
       "selection": "recent-source",
       "file_count": 7,
       "cases": [
-        {"id": "inventory-52hells-streamline-jai-module", "path": "52Hells--Streamline-Jai/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-52hells-streamline-jai-module", "path": "inventory-52hells-streamline-jai-module.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "copy": [], "link": ["52Hells--Streamline-Jai"], "files": {"inventory-52hells-streamline-jai-module.jai": "tools/corpus/upstream-drivers/inventory-52hells-streamline-jai-module.jai"}, "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -6024,7 +6024,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-52hells-vulkan-jai-module", "path": "52Hells--Vulkan-Jai/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-52hells-vulkan-jai-module", "path": "inventory-52hells-vulkan-jai-module.jai", "mode": "check", "copy": [], "link": ["52Hells--Vulkan-Jai"], "files": {"inventory-52hells-vulkan-jai-module.jai": "tools/corpus/upstream-drivers/inventory-52hells-vulkan-jai-module.jai"}, "review": "pending"}
       ]
     },
     {
@@ -6043,7 +6043,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "inventory-52hells-winpixruntime-jai-module", "path": "52Hells--WinPixRuntime-Jai/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-52hells-winpixruntime-jai-module", "path": "inventory-52hells-winpixruntime-jai-module.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "copy": [], "link": ["52Hells--WinPixRuntime-Jai"], "files": {"inventory-52hells-winpixruntime-jai-module.jai": "tools/corpus/upstream-drivers/inventory-52hells-winpixruntime-jai-module.jai"}, "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -6188,7 +6188,7 @@
       "selection": "recent-source",
       "file_count": 4,
       "cases": [
-        {"id": "inventory-apilatosba-jai-spirv-headers-bindings-module", "path": "apilatosba--jai_spirv_headers_bindings/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-apilatosba-jai-spirv-headers-bindings-module", "path": "inventory-apilatosba-jai-spirv-headers-bindings-module.jai", "mode": "check", "copy": [], "link": ["apilatosba--jai_spirv_headers_bindings"], "files": {"inventory-apilatosba-jai-spirv-headers-bindings-module.jai": "tools/corpus/upstream-drivers/inventory-apilatosba-jai-spirv-headers-bindings-module.jai"}, "review": "pending"}
       ]
     },
     {
@@ -6270,7 +6270,7 @@
       "selection": "recent-source",
       "file_count": 14,
       "cases": [
-        {"id": "inventory-berdal84-serialijai-module", "path": "berdal84--serialijai/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-berdal84-serialijai-module", "path": "inventory-berdal84-serialijai-module.jai", "mode": "check", "copy": [], "link": ["berdal84--serialijai"], "files": {"inventory-berdal84-serialijai-module.jai": "tools/corpus/upstream-drivers/inventory-berdal84-serialijai-module.jai"}, "review": "pending", "disabled": "jaic-gap: berdal84--serialijai/src/common.jai:28:95: error[caller-location-outside-default]: `#caller_location` is only allowed as the default value of a parameter"}
       ]
     },
     {
@@ -6489,7 +6489,7 @@
       "selection": "recent-source",
       "file_count": 11,
       "cases": [
-        {"id": "inventory-de-senk-overlay-realtime-darkener-module", "path": "de-senk--Overlay_Realtime_Darkener/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-de-senk-overlay-realtime-darkener-module", "path": "inventory-de-senk-overlay-realtime-darkener-module.jai", "mode": "check", "copy": [], "link": ["de-senk--Overlay_Realtime_Darkener"], "files": {"inventory-de-senk-overlay-realtime-darkener-module.jai": "tools/corpus/upstream-drivers/inventory-de-senk-overlay-realtime-darkener-module.jai"}, "review": "pending", "disabled": "unpinned-dependency: de-senk--Overlay_Realtime_Darkener/module.jai:5 imports module `SIMD`, which no pinned repository provides."}
       ]
     },
     {
@@ -6500,7 +6500,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "inventory-de-senk-simd-math-module", "path": "de-senk--SIMD_Math/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-de-senk-simd-math-module", "path": "inventory-de-senk-simd-math-module.jai", "mode": "check", "copy": [], "link": ["de-senk--SIMD_Math"], "files": {"inventory-de-senk-simd-math-module.jai": "tools/corpus/upstream-drivers/inventory-de-senk-simd-math-module.jai"}, "review": "pending", "disabled": "unpinned-dependency: de-senk--SIMD_Math/module.jai:5 imports module `SIMD`, which no pinned repository provides."}
       ]
     },
     {
@@ -6574,7 +6574,7 @@
       "selection": "recent-source",
       "file_count": 11,
       "cases": [
-        {"id": "inventory-drshapeless-json-parser-module", "path": "drshapeless--json-parser/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-drshapeless-json-parser-module", "path": "inventory-drshapeless-json-parser-module.jai", "mode": "check", "copy": [], "link": ["drshapeless--json-parser"], "files": {"inventory-drshapeless-json-parser-module.jai": "tools/corpus/upstream-drivers/inventory-drshapeless-json-parser-module.jai"}, "review": "pending"}
       ]
     },
     {
@@ -6596,7 +6596,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-dstasio-rect-repack-module", "path": "dstasio--Rect_Repack/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-dstasio-rect-repack-module", "path": "inventory-dstasio-rect-repack-module.jai", "mode": "check", "copy": [], "link": ["dstasio--Rect_Repack"], "files": {"inventory-dstasio-rect-repack-module.jai": "tools/corpus/upstream-drivers/inventory-dstasio-rect-repack-module.jai"}, "review": "pending"}
       ]
     },
     {
@@ -6786,7 +6786,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-gorevojd-my-jai-batcher-module", "path": "gorevojd--my-jai-batcher/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-gorevojd-my-jai-batcher-module", "path": "inventory-gorevojd-my-jai-batcher-module.jai", "mode": "check", "review": "pending", "args": ["-I", "_modules"], "copy": [], "link": ["gorevojd--my-jai-batcher", "_modules"], "files": {"inventory-gorevojd-my-jai-batcher-module.jai": "tools/corpus/upstream-drivers/inventory-gorevojd-my-jai-batcher-module.jai"}, "disabled": "jaic-gap: gorevojd--my-jai-math/rectangle.jai:14:1: error[already-declared-scope]: `rect_min` is already declared in this scope"}
       ]
     },
     {
@@ -6907,7 +6907,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-gufnz-jaimodules-bucket-allocator-module", "path": "GufNZ--JaiModules-Bucket_Allocator/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-gufnz-jaimodules-bucket-allocator-module", "path": "inventory-gufnz-jaimodules-bucket-allocator-module.jai", "mode": "check", "copy": [], "link": ["GufNZ--JaiModules-Bucket_Allocator"], "files": {"inventory-gufnz-jaimodules-bucket-allocator-module.jai": "tools/corpus/upstream-drivers/inventory-gufnz-jaimodules-bucket-allocator-module.jai"}, "review": "pending"}
       ]
     },
     {
@@ -7535,7 +7535,7 @@
       "selection": "recent-source",
       "file_count": 2,
       "cases": [
-        {"id": "inventory-jai-toolbox-section-logger-module", "path": "jai-toolbox--section_logger/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-jai-toolbox-section-logger-module", "path": "inventory-jai-toolbox-section-logger-module.jai", "mode": "check", "copy": [], "link": ["jai-toolbox--section_logger", "_modules"], "files": {"inventory-jai-toolbox-section-logger-module.jai": "tools/corpus/upstream-drivers/inventory-jai-toolbox-section-logger-module.jai"}, "review": "pending", "args": ["-I", "_modules"]}
       ]
     },
     {
@@ -7806,7 +7806,7 @@
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
-        {"id": "inventory-kujukuju-arenaallocator-module", "path": "kujukuju--ArenaAllocator/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-kujukuju-arenaallocator-module", "path": "inventory-kujukuju-arenaallocator-module.jai", "mode": "check", "copy": [], "link": ["kujukuju--ArenaAllocator"], "files": {"inventory-kujukuju-arenaallocator-module.jai": "tools/corpus/upstream-drivers/inventory-kujukuju-arenaallocator-module.jai"}, "review": "pending"}
       ]
     },
     {
@@ -8426,7 +8426,7 @@
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
-        {"id": "inventory-sir-pinecone-mc-basic-module", "path": "sir-pinecone--MC_Basic/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-sir-pinecone-mc-basic-module", "path": "inventory-sir-pinecone-mc-basic-module.jai", "mode": "check", "copy": [], "link": ["sir-pinecone--MC_Basic"], "files": {"inventory-sir-pinecone-mc-basic-module.jai": "tools/corpus/upstream-drivers/inventory-sir-pinecone-mc-basic-module.jai"}, "review": "pending"}
       ]
     },
     {
@@ -8456,7 +8456,7 @@
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
-        {"id": "inventory-spvky-entities-module", "path": "spvky--entities/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-spvky-entities-module", "path": "inventory-spvky-entities-module.jai", "mode": "check", "copy": [], "link": ["spvky--entities"], "files": {"inventory-spvky-entities-module.jai": "tools/corpus/upstream-drivers/inventory-spvky-entities-module.jai"}, "review": "pending", "disabled": "jaic-gap: <#insert at spvky--entities/module.jai>:1:1: error[already-declared-scope]: `Entity` is already declared in this scope"}
       ]
     },
     {
@@ -8467,7 +8467,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "inventory-spvky-input-module", "path": "spvky--input/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-spvky-input-module", "path": "inventory-spvky-input-module.jai", "mode": "check", "copy": [], "link": ["spvky--input"], "files": {"inventory-spvky-input-module.jai": "tools/corpus/upstream-drivers/inventory-spvky-input-module.jai"}, "review": "pending", "disabled": "jaic-gap: spvky--input/module.jai:22:29: error[struct-contains-itself-use]: struct `Context` contains itself (use a pointer)"}
       ]
     },
     {
@@ -8478,7 +8478,7 @@
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
-        {"id": "inventory-spvky-simpe-extended-module", "path": "spvky--simpe_extended/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-spvky-simpe-extended-module", "path": "inventory-spvky-simpe-extended-module.jai", "mode": "check", "copy": [], "link": ["spvky--simpe_extended"], "files": {"inventory-spvky-simpe-extended-module.jai": "tools/corpus/upstream-drivers/inventory-spvky-simpe-extended-module.jai"}, "review": "pending"}
       ]
     },
     {
@@ -8626,7 +8626,7 @@
       "selection": "recent-source",
       "file_count": 32,
       "cases": [
-        {"id": "inventory-weirdbirds-jay-render-module", "path": "WeirdBirds--Jay_Render/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-weirdbirds-jay-render-module", "path": "inventory-weirdbirds-jay-render-module.jai", "mode": "check", "review": "pending", "args": ["-I", "_modules"], "copy": [], "link": ["WeirdBirds--Jay_Render", "_modules"], "files": {"inventory-weirdbirds-jay-render-module.jai": "tools/corpus/upstream-drivers/inventory-weirdbirds-jay-render-module.jai"}, "disabled": "unpinned-dependency: WeirdBirds--Jay_Render/module.jai:38 imports module `Jay_Package`, which is a submodule whose repository is not public."}
       ]
     },
     {
@@ -8911,7 +8911,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "inventory-pursche-hyperserve-module", "path": "Pursche--hyperserve/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-pursche-hyperserve-module", "path": "inventory-pursche-hyperserve-module.jai", "mode": "check", "review": "pending", "args": ["-I", "_modules"], "copy": [], "link": ["Pursche--hyperserve", "_modules"], "files": {"inventory-pursche-hyperserve-module.jai": "tools/corpus/upstream-drivers/inventory-pursche-hyperserve-module.jai"}, "disabled": "jaic-gap: Pursche--hyperserve/module.jai:797:32: error[unknown-identifier]: unknown identifier `_s32_to_socket`"}
       ]
     },
     {
@@ -8944,7 +8944,7 @@
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
-        {"id": "inventory-reshen-jai-wavefront-module", "path": "reshen--jai-wavefront/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-reshen-jai-wavefront-module", "path": "inventory-reshen-jai-wavefront-module.jai", "mode": "check", "copy": [], "link": ["reshen--jai-wavefront"], "files": {"inventory-reshen-jai-wavefront-module.jai": "tools/corpus/upstream-drivers/inventory-reshen-jai-wavefront-module.jai"}, "review": "pending"}
       ]
     },
     {
