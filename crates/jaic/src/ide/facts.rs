@@ -29,19 +29,6 @@ pub struct SketchMark {
     pub procs: usize,
 }
 
-#[derive(Default)]
-struct RefIndex {
-    /// How many of `refs` are in the index. References are only pushed, or truncated away by
-    /// a sketch, so the index grows with them and starts over when they shrink.
-    built: usize,
-    /// Per file: indices into `refs` of spans up to `SHORT_REF` long, sorted by start, and of
-    /// the longer ones, which are few and checked one by one.
-    files: HashMap<FileId, (Vec<u32>, Vec<u32>)>,
-}
-
-/// Spans up to this many bytes are found by binary search; a lookup walks back at most this far.
-const SHORT_REF: u32 = 64;
-
 /// Which sources an analysis records facts for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum IdeRoot {
@@ -203,9 +190,6 @@ pub struct IdeFacts {
     /// each run of dead code (body, run) how many of those found it dead.
     pub(crate) body_evals: Contributions<Span, u32>,
     pub(crate) dead_runs: Contributions<(Span, Span), u32>,
-    /// `refs` by file, sorted by start, for position lookups (`refs_at`). Built on first use
-    /// and again whenever `refs` has changed since (its length and buffer are the key).
-    by_position: std::cell::RefCell<RefIndex>,
     /// Lint mode (`jailint`): also record the facts below.
     pub lint: bool,
     /// Successful per-instantiation semantic CFGs; absent unless lint recording is on.
@@ -937,7 +921,6 @@ impl IdeFacts {
             }
 
             self.refs.retract(owner);
-            *self.by_position.get_mut() = RefIndex::default();
         }
 
         for call in self.calls.retract(owner) {
@@ -1005,7 +988,6 @@ impl IdeFacts {
         by_span(&mut self.assigned, r);
         by_span(&mut self.body_evals, r);
         by_span(&mut self.dead_runs, r);
-        *self.by_position.get_mut() = RefIndex::default();
 
         for body in self.lifetime_bodies.values_mut() {
             body.respan(r);
@@ -1072,73 +1054,10 @@ impl IdeFacts {
 
     /// The references whose span holds `offset` in `file`, in the order they were recorded.
     pub fn refs_at(&self, file: FileId, offset: u32) -> Vec<&IdeRef> {
-        let mut index = self.by_position.borrow_mut();
-
-        if self.refs.len() < index.built {
-            *index = RefIndex::default();
-        }
-
-        if self.refs.len() > index.built {
-            let from = index.built;
-            let mut unsorted: Vec<FileId> = Vec::new();
-
-            for (i, r) in self.refs.iter().enumerate().skip(from) {
-                let (short, long) = index.files.entry(r.span.file).or_default();
-
-                if r.span.end.saturating_sub(r.span.start) > SHORT_REF {
-                    long.push(i as u32);
-                    continue;
-                }
-
-                if short
-                    .last()
-                    .is_some_and(|&j| self.refs[j as usize].span.start > r.span.start)
-                    && !unsorted.contains(&r.span.file)
-                {
-                    unsorted.push(r.span.file);
-                }
-
-                short.push(i as u32);
-            }
-
-            // Stable, so equal starts keep the order recorded; the list is two sorted runs.
-            for file in unsorted {
-                if let Some((short, _)) = index.files.get_mut(&file) {
-                    short.sort_by_key(|&i| self.refs[i as usize].span.start);
-                }
-            }
-
-            index.built = self.refs.len();
-        }
-
-        let Some((list, long)) = index.files.get(&file) else {
-            return Vec::new();
-        };
-        let holds = |i: u32| {
-            let span = self.refs[i as usize].span;
-            span.start <= offset && offset <= span.end
-        };
-        let past = list.partition_point(|&i| self.refs[i as usize].span.start <= offset);
-        let earliest = offset.saturating_sub(SHORT_REF);
-        let mut found: Vec<u32> = list[..past]
-            .iter()
-            .rev()
-            .take_while(|&&i| self.refs[i as usize].span.start >= earliest)
-            .copied()
-            .filter(|&i| holds(i))
-            .chain(long.iter().copied().filter(|&i| holds(i)))
-            .collect();
-
-        // In the order recorded, which breaks ties as a scan of `refs` would.
-        found.sort_unstable();
-        found.into_iter().map(|i| &self.refs[i as usize]).collect()
-    }
-
-    /// Drop the references recorded after the first `len`; use this, not `refs.truncate`,
-    /// so `refs_at`'s index does not keep the dropped ones.
-    pub fn truncate_refs(&mut self, len: usize) {
-        self.refs.truncate(len);
-        *self.by_position.get_mut() = RefIndex::default();
+        self.refs
+            .within(file, offset..offset)
+            .filter(|r| r.span.file == file && r.span.start <= offset && offset <= r.span.end)
+            .collect()
     }
 
     /// Also record `files` (open documents), whichever folder they are in.
