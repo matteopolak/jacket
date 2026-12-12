@@ -108,9 +108,9 @@ page_links_resolve_to_their_file :: () {
 
     defer free(*out);
     html(*out, "<a href=\"/d/api/A\">A</a><a href=\"/d/\">home</a>");
-    expect(write_page(*w, "", *out));
+    write_page(*w, "", *out);
     reset(*out);
-    expect(write_page(*w, "api/A", *out));
+    write_page(*w, "api/A", *out);
     problems := check_links(*w);
 
     expect_equal(problems.count, 0);
@@ -126,7 +126,7 @@ html_and_dangling_links_are_reported :: () {
 
     defer free(*out);
     html(*out, "<a href=\"/d/api/A.html\">A</a><a href=\"/d/api/B\">B</a><a href=\"https://x.test/a.html\">x</a><a href=\"/d/api/B\">duplicate</a><a href=\"/d/api/C/\">C</a>");
-    expect(write_page(*w, "", *out));
+    write_page(*w, "", *out);
     problems := check_links(*w);
 
     expect_equal(problems.count, 3);
@@ -148,18 +148,18 @@ link_rules_and_assets :: () {
 
     defer free(*out);
     html(*out, "<a href=\"#here\"></a><a href=\"\"></a><a href=\"/other/\"></a><a href=\"https://x/a.html\"></a><a href=\"/d/a.css?v=1#x\"></a><a href=\"a.css\"></a><a href=\"/d/?x=1\"></a>");
-    expect(write_page(*w, "", *out));
-    expect(write_file(*w, "a.css", "x"));
+    write_page(*w, "", *out);
+    write_file(*w, "a.css", "x");
     problems := check_links(*w);
 
     expect_equal(problems.count, 0);
-    expect(!write_file(*w, "../escape", ""));
+    write_file(*w, "../escape", "");
     expect_equal(w.errors.count, 1);
 } @test
 
 render_page :: (out: *Out, n: *int, w: *Site_Writer) {
     html(out, "<p>{n.*}</p><a href=\"/d/\">home</a>");
-    assert(write_page(w, tprint("%", n.*), out));
+    write_page(w, tprint("%", n.*), out);
 }
 
 parallel_matches_serial :: () {
@@ -246,7 +246,7 @@ large_page_storage_is_reused :: () {
 
     html(*out, "<a href=\"{text}\">{text}</a>");
     first := out.data.allocated;
-    link_capacity := out.link.allocated;
+    link_capacity := out.recorder.bytes.allocated;
 
     reset(*out);
 
@@ -254,7 +254,7 @@ large_page_storage_is_reused :: () {
         html(*out, "<a href=\"{text}\">{text}</a>");
         expect_equal(out.links[0], text);
         expect_equal(out.data.allocated, first);
-        expect_equal(out.link.allocated, link_capacity);
+        expect_equal(out.recorder.bytes.allocated, link_capacity);
         reset(*out);
     }
 } @test
@@ -271,8 +271,8 @@ writer_errors_and_dry_run :: () {
     out: Out;
 
     defer free(*out);
-    expect(write_page(*w, "", *out));
-    expect(write_file(*w, "a/b.txt", "bytes"));
+    write_page(*w, "", *out);
+    write_file(*w, "a/b.txt", "bytes");
     expect(!FU.file_exists(directory));
     blocking := "web-blocking-file";
 
@@ -283,7 +283,7 @@ writer_errors_and_dry_run :: () {
     init(*bad, blocking, "/");
 
     defer free(*bad);
-    expect(!write_file(*bad, "a/b.txt", "x"));
+    write_file(*bad, "a/b.txt", "x");
     expect_equal(bad.errors.count, 1);
     expect_equal(bad.files.count, 0);
 } @test
@@ -320,7 +320,7 @@ trusted_fragment_links_are_checked :: () {
     init(*w, "unused", "/", true);
 
     defer free(*w);
-    expect(write_page(*w, "", *out));
+    write_page(*w, "", *out);
     problems := check_links(*w);
 
     expect_equal(problems.count, 1);
@@ -336,8 +336,8 @@ trusted_attributes_are_case_insensitive :: () {
     init(*w, "unused", "/", true);
 
     defer free(*w);
-    expect(write_page(*w, "", *out));
-    expect(write_file(*w, "pic.png", ""));
+    write_page(*w, "", *out);
+    write_file(*w, "pic.png", "");
     problems := check_links(*w);
 
     expect_equal(problems.count, 0);
@@ -354,7 +354,7 @@ free_overloads_zero_the_value :: () {
     w: Site_Writer;
 
     init(*w, "unused", "/", true);
-    expect(write_file(*w, "a.txt", "a"));
+    write_file(*w, "a.txt", "a");
     free(*w);
     expect_equal(w.out_dir.count, 0);
 } @test

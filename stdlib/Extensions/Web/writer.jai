@@ -4,7 +4,7 @@
 // w: Site_Writer;
 // init(*w, "unused", "/docs/", dry_run = true);
 // defer free(*w);
-// assert(write_file(*w, "site.css", "body {}"));
+// write_file(*w, "site.css", "body {}");
 // assert(w.errors.count == 0);
 // ```
 Site_Writer :: struct {
@@ -63,10 +63,14 @@ free :: (w: *Site_Writer) {
 // out: Out;
 // defer free(*out);
 // html(*out, "<p>Hi</p>");
-// assert(write_page(*w, "api", *out));
+// write_page(*w, "api", *out);
+// assert(w.errors.count == 0);
 // ```
-write_page :: (w: *Site_Writer, path: string, out: *Out) -> bool {
-    if ends_with(path, "/") || ends_with(path, ".html") return writer_error(w, "page path must have no trailing / or .html", path);
+write_page :: (w: *Site_Writer, path: string, out: *Out) {
+    if ends_with(path, "/") || ends_with(path, ".html") {
+        writer_error(w, "page path must have no trailing / or .html", path);
+        return;
+    }
 
     file := ifx path.count then tprint("%.html", path) else "index.html";
     // Trusted Html fragments may contain links too. Scan the complete page so a dry run
@@ -78,18 +82,19 @@ write_page :: (w: *Site_Writer, path: string, out: *Out) -> bool {
 
     data := ifx w.dry_run then "" else text;
 
-    return write_output(w, file, data, links);
+    write_output(w, file, data, links);
 }
 
-// Writes an asset, which also counts as a link target. Returns false and collects any error.
+// Writes an asset, which also counts as a link target. A failure is added to `w.errors`.
 // ```jai
 // w: Site_Writer;
 // init(*w, "unused", "/", true);
 // defer free(*w);
-// assert(write_file(*w, "assets/a.js", "let a = 1;"));
+// write_file(*w, "assets/a.js", "let a = 1;");
+// assert(w.errors.count == 0);
 // ```
-write_file :: (w: *Site_Writer, path: string, data: string) -> bool {
-    return write_output(w, path, data, .[]);
+write_file :: (w: *Site_Writer, path: string, data: string) {
+    write_output(w, path, data, .[]);
 }
 
 // Writes a byte slice as an asset.
@@ -98,10 +103,11 @@ write_file :: (w: *Site_Writer, path: string, data: string) -> bool {
 // init(*w, "unused", "/", true);
 // defer free(*w);
 // data := u8.[1, 2, 3];
-// assert(write_file(*w, "data.bin", data));
+// write_file(*w, "data.bin", data);
+// assert(w.errors.count == 0);
 // ```
-write_file :: (w: *Site_Writer, path: string, data: [] u8) -> bool {
-    return write_file(w, path, cast(string) data);
+write_file :: (w: *Site_Writer, path: string, data: [] u8) {
+    write_file(w, path, cast(string) data);
 }
 
 // How far [check_links] checks each internal link.

@@ -1,68 +1,34 @@
 // All generator state expires within the same compile-time invocation.
 // jailint: allow-file(temp_storage_escape)
 
-// Implementation entry points used by generated templates.
-// ```jai
-// out: Out;
-// defer free(*out);
-// Template.value(*out, 12, false, false, false, "12");
-// assert(as_string(*out) == "12");
-// ```
+#scope_module
+
+// Entry points the generated template code calls.
 Template :: struct {
     // Starts recording one link; used by generated templates.
-    // ```jai
-    // out: Out;
-    // defer free(*out);
-    // Template.begin(*out);
-    // Template.piece(*out, "/");
-    // Template.finish(*out);
-    // assert(out.links[0] == "/");
-    // ```
     begin :: (out: *Out) {
-        out.link_start = out.link.count;
+        out.recorder.start = out.recorder.bytes.count;
     }
     // Records unescaped link bytes when recording is enabled.
-    // ```jai
-    // out: Out;
-    // defer free(*out);
-    // Template.begin(*out);
-    // Template.piece(*out, "/");
-    // Template.finish(*out);
-    // assert(out.links[0] == "/");
-    // ```
     piece :: (out: *Out, s: string) {
         if !out.record_links return;
 
-        before := out.link.data;
+        before := out.recorder.bytes.data;
 
-        array_add(*out.link, ..(cast([] u8) s));
+        array_add(*out.recorder.bytes, ..(cast([] u8) s));
 
-        if before != out.link.data {
-            for offset, i: out.offsets out.links[i] = string.{ offset.count, out.link.data + offset.start };
+        if before != out.recorder.bytes.data {
+            for offset, i: out.recorder.offsets out.links[i] = string.{ offset.count, out.recorder.bytes.data + offset.start };
         }
     }
     // Saves an offset into the page's link bytes; earlier links survive growth.
-    // ```jai
-    // out: Out;
-    // defer free(*out);
-    // Template.begin(*out);
-    // Template.piece(*out, "/");
-    // Template.finish(*out);
-    // assert(out.links[0] == "/");
-    // ```
     finish :: (out: *Out) {
         if !out.record_links return;
-        count := out.link.count - out.link_start;
-        array_add(*out.offsets, .{ out.link_start, count });
-        array_add(*out.links, string.{ count, out.link.data + out.link_start });
+        count := out.recorder.bytes.count - out.recorder.start;
+        array_add(*out.recorder.offsets, .{ out.recorder.start, count });
+        array_add(*out.links, string.{ count, out.recorder.bytes.data + out.recorder.start });
     }
     // Appends a typed template hole; unsupported types report at location.
-    // ```jai
-    // out: Out;
-    // defer free(*out);
-    // Template.value(*out, "<&", false, false, false, "text");
-    // assert(as_string(*out) == "&lt;&amp;");
-    // ```
     value :: (out: *Out, v: $T, $attribute: bool, $raw: bool, $link: bool, $hole: string, $location: Source_Code_Location = #caller_location) {
         #if T == Html {
             append_html(out, v);
@@ -82,8 +48,6 @@ Template :: struct {
         }
     }
 }
-
-#scope_module
 
 Mode :: enum {
     TEXT;

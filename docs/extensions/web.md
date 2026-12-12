@@ -46,7 +46,7 @@ The module depends on `Basic`, `Pool`, `Thread`, `File`, `Sort`, `Extensions/Has
 
 `Out` is a growable byte buffer. `as_string(*out)` and `bytes(*out)` borrow its contents till the next append, and `free(*out)` releases it. Each `href` and `src` value is recorded as a link while the page is written, unless `record_links = false`. `reset` keeps the capacity, so one `Out` per thread serves every page.
 
-`write_page(w, "api/x", out)` writes `api/x.html` and keeps its links; the empty path writes `index.html`. `write_file` writes any other file. Both are thread safe.
+`write_page(w, "api/x", out)` writes `api/x.html` and keeps its links; the empty path writes `index.html`. `write_file` writes any other file. Both are thread safe and report failures only by adding to `w.errors`.
 
 `init(*w, dir, base, dry_run = true)` writes nothing but still records paths and links, which is how `jacket doc --check` works.
 

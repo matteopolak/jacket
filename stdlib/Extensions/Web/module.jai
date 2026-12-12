@@ -33,9 +33,7 @@ Out :: struct {
     data: [..] u8;
     links: [..] string;
     record_links := true;
-    link: [..] u8;
-    link_start: int;
-    offsets: [..] Link_Offset;
+    recorder: Link_Recorder; // link bookkeeping; use `links`, not this
 }
 
 // Clears a page while retaining array capacity for the next page.
@@ -50,9 +48,9 @@ Out :: struct {
 reset :: (out: *Out) {
     out.data.count = 0;
     out.links.count = 0;
-    out.offsets.count = 0;
-    out.link.count = 0;
-    out.link_start = 0;
+    out.recorder.offsets.count = 0;
+    out.recorder.bytes.count = 0;
+    out.recorder.start = 0;
 }
 
 // Releases the page's storage and zeroes the page.
@@ -65,8 +63,8 @@ reset :: (out: *Out) {
 free :: (out: *Out) {
     array_free(out.data);
     array_free(out.links);
-    array_free(out.offsets);
-    array_free(out.link);
+    array_free(out.recorder.offsets);
+    array_free(out.recorder.bytes);
 
     out.* = .{};
 }
@@ -204,6 +202,13 @@ save :: (pool: *Arena.Pool, s: string) -> string {
     result := string.{ s.count, cast(*u8) Arena.get(pool, s.count) };
     memcpy(result.data, s.data, s.count);
     return result;
+}
+
+// Where the link strings of one page live; offsets stay valid when the byte array grows.
+Link_Recorder :: struct {
+    bytes: [..] u8;
+    start: int;
+    offsets: [..] Link_Offset;
 }
 
 // Offsets remain valid when the owning byte array grows; links are rebased after growth.
