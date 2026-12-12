@@ -38,6 +38,31 @@ async function retrying<T>(name: string, ...args: unknown[]): Promise<T> {
   }
 }
 
+/** Polls `read` until `accept` takes its result, or fails after `timeout` saying what it waited for. */
+async function eventually<T>(what: string, read: () => Promise<T> | T, accept: (value: T) => boolean, timeout = 5_000): Promise<T> {
+  const deadline = Date.now() + timeout;
+  for (;;) {
+    const value = await read();
+    if (accept(value)) return value;
+    if (Date.now() > deadline) assert.fail(`timed out waiting for ${what}; last saw ${JSON.stringify(value)}`);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+const errorsOf = (document: vscode.TextDocument) => vscode.languages.getDiagnostics(document.uri).filter((d) => d.severity === vscode.DiagnosticSeverity.Error);
+
+async function replaceText(document: vscode.TextDocument, from: string, to: string): Promise<void> {
+  const start = document.positionAt(document.getText().indexOf(from));
+  const edit = new vscode.WorkspaceEdit();
+  edit.replace(document.uri, new vscode.Range(start, start.translate(0, from.length)), to);
+  assert.ok(await vscode.workspace.applyEdit(edit));
+}
+
+async function hintLabels(document: vscode.TextDocument): Promise<string[]> {
+  const hints = await retrying<vscode.InlayHint[]>("vscode.executeInlayHintProvider", document.uri, new vscode.Range(0, 0, document.lineCount, 0));
+  return (hints ?? []).map((h) => (typeof h.label === "string" ? h.label : h.label.map((p) => p.value).join("")));
+}
+
 const labelOf = (item: vscode.CompletionItem) => (typeof item.label === "string" ? item.label : item.label.label);
 
 describe("Jai extension", () => {
@@ -291,6 +316,44 @@ describe("Jai extension", () => {
     } finally {
       await config.update("stdlib.prelude", previous, vscode.ConfigurationTarget.Workspace);
       await vscode.commands.executeCommand("jacket.restartServer");
+    }
+  });
+
+  it("clears a diagnostic when an unsaved edit is undone", async () => {
+    const document = await open("live_lib.jai");
+    await eventually("a clean file", () => errorsOf(document), (e) => e.length === 0, 60_000);
+    // One character at a time, as typing does; the second round puts the letter back before the
+    // first check can have finished.
+    for (const pause of [2_000, 50]) {
+      const letter = new vscode.Position(3, "    return value".length - 1);
+      const editor = vscode.window.activeTextEditor!;
+      assert.ok(await editor.edit((b) => b.delete(new vscode.Range(letter, letter.translate(0, 1)))));
+      assert.ok(document.isDirty);
+      if (pause > 100) await diagnostics(document, (d) => d.some((x) => x.severity === vscode.DiagnosticSeverity.Error));
+      else await new Promise((resolve) => setTimeout(resolve, pause));
+      assert.ok(await editor.edit((b) => b.insert(letter, "e")));
+      assert.equal(document.lineAt(3).text, "    return value;");
+      await eventually("the error to clear", () => errorsOf(document).map((d) => d.message), (m) => m.length === 0);
+    }
+    await vscode.commands.executeCommand("workbench.action.files.revert");
+  });
+
+  it("updates another open file's hints and diagnostics after an unsaved edit", async () => {
+    const lib = await open("live_lib.jai");
+    const main = await open("live_main.jai");
+    await eventually("an s64 hint in the entry file", () => hintLabels(main), (l) => l.some((x) => x.includes("s64")), 60_000);
+    await eventually("a clean entry file", () => errorsOf(main), (e) => e.length === 0, 60_000);
+    await vscode.window.showTextDocument(lib);
+    try {
+      await replaceText(lib, "-> int", "-> string");
+      await eventually("a string hint in the other file", () => hintLabels(main), (l) => l.some((x) => x.includes("string")));
+      await eventually("an error in the other file", () => errorsOf(main).length, (n) => n > 0);
+      await replaceText(lib, "-> string", "-> int");
+      await eventually("an s64 hint in the other file again", () => hintLabels(main), (l) => l.some((x) => x.includes("s64")) && !l.some((x) => x.includes("string")));
+      await eventually("the other file's error to clear", () => errorsOf(main).length, (n) => n === 0);
+    } finally {
+      await vscode.window.showTextDocument(lib);
+      await vscode.commands.executeCommand("workbench.action.files.revert");
     }
   });
 
