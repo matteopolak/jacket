@@ -2,7 +2,7 @@
 use super::facts::{IdeFieldSite, IdeReceiver, IdeRef, IdeWhat};
 use crate::ast;
 use crate::intern::Sym;
-use crate::sema::scope::{self, EntityId, EntityKind, Found, Resolved, ScopeId, ScopeKind};
+use crate::sema::scope::{self, EntityId, EntityKind, Found, Resolved, ScopeId};
 use crate::sema::{Compiler, ModuleId};
 use crate::source::FileId;
 use crate::source::Span;
@@ -642,13 +642,7 @@ impl Compiler {
     pub(super) fn struct_scope_entities(&self, t: TypeId, name: Sym) -> Vec<EntityId> {
         let mut out: Vec<EntityId> = Vec::new();
 
-        for i in 0..self.ns.scopes.len() {
-            let s = ScopeId(i as u32);
-
-            if self.scope(s).kind != ScopeKind::Struct(t) {
-                continue;
-            }
-
+        for s in self.struct_scopes_of(t) {
             if let Some(ids) = self.scope(s).names.get(&name) {
                 out.extend(ids.iter().copied().filter(|&id| {
                     matches!(

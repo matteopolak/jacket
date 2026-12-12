@@ -56,6 +56,8 @@ pub struct NameCaches {
     /// The standard library's index of declared names for this compile, once asked for (`None`
     /// inside when there is no standard library folder).
     pub(in crate::sema) stdlib_view: RefCell<Option<Option<Arc<StdlibView>>>>,
+    /// The scopes of each struct type among the first so many scopes (`Compiler::struct_scopes_of`).
+    pub(crate) struct_scopes: RefCell<(usize, HashMap<crate::types::TypeId, Vec<ScopeId>>)>,
     /// The errors made now are shown to no one (`Compiler::lower_deferred_bodies`): no imports
     /// are looked up to help with them.
     pub(in crate::sema) unseen: std::cell::Cell<bool>,

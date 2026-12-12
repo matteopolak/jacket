@@ -755,12 +755,34 @@ impl Compiler {
         out
     }
 
+    /// The scopes of the struct `t`: a polymorphic struct has one per instance. The scopes made
+    /// since the last ask are looked through, not all of them: a question about a program's
+    /// struct comes with every completion, and a trial check of a member leaves scopes behind.
+    /// Scopes are only ever added once the program is compiled; one that is fewer than last time
+    /// starts the search again.
+    pub(super) fn struct_scopes_of(&self, t: TypeId) -> Vec<ScopeId> {
+        let mut index = self.caches.struct_scopes.borrow_mut();
+        let len = self.ns.scopes.len();
+
+        if len < index.0 {
+            *index = (0, crate::fxhash::HashMap::default());
+        }
+
+        for i in index.0..len {
+            let s = ScopeId(i as u32);
+
+            if let ScopeKind::Struct(of) = self.scope(s).kind {
+                index.1.entry(of).or_default().push(s);
+            }
+        }
+
+        index.0 = len;
+        index.1.get(&t).cloned().unwrap_or_default()
+    }
+
     /// The constants, nested types and parameters declared in the struct `t`'s scope.
     fn ide_struct_constants(&self, t: TypeId) -> Vec<IdeName> {
-        let scopes: Vec<ScopeId> = (0..self.ns.scopes.len())
-            .map(|i| ScopeId(i as u32))
-            .filter(|&s| self.scope(s).kind == ScopeKind::Struct(t))
-            .collect();
+        let scopes = self.struct_scopes_of(t);
         let mut out = Vec::new();
 
         for s in scopes {
