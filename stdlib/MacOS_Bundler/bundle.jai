@@ -157,7 +157,7 @@ plist_end :: () {
 //
 // Example:
 //
-// ```jai
+// ```jai,no_run,only(macos)
 // plist_start("com.example.demo", "demo", "1.2.0");
 // plist_end();
 // bundle, resources := create_app_bundle("demo", "../bin/demo"); // creates demo.app
@@ -195,7 +195,7 @@ create_app_bundle :: (app_name: string, app_exe_path: string) -> app_bundle_dir:
 //
 // Example:
 //
-// ```jai
+// ```jai,no_run,only(macos)
 // codesign("demo.app", "Developer ID Application: Example (ABCDE12345)");
 // ```
 // Sources: [@asmvik/spaced, build.jai:93]
@@ -223,7 +223,7 @@ codesign :: (path: string, certificate: string) -> bool {
 //
 // Example:
 //
-// ```jai
+// ```jai,no_run,only(macos)
 // create_dmg("demo", "demo.app"); // writes demo.dmg
 // ```
 // Sources: [@asmvik/spaced, build.jai:95]
