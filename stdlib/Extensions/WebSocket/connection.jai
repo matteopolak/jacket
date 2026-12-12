@@ -421,9 +421,7 @@ abort :: (connection: *Ws_Connection) {
 // Releases the connection's buffers. The connection must be closed first, with [close] or
 // [abort]; freeing one whose link is still open asserts. Calling it again does nothing.
 //
-// ```jai
-// #import "Extensions/WebSocket";
-//
+// ```jai,skip_on(wasm)
 // connection: Ws_Connection;
 // free(*connection);
 // free(*connection);
