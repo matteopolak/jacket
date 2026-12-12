@@ -19,6 +19,9 @@ Message :: struct {
         IMPORT :: 2;
         FAILED_IMPORT :: 3;
         PHASE :: 4;
+        // The older name of `PHASE`.
+        // Sources: [@onelivesleft/jai-cookbook, compiling/make_constructors.jai:24], [@onelivesleft/jai-cookbook, tools/Locate/Locate.jai:250]
+        COMPILATION_PHASE :: 4;
         TYPECHECKED :: 5;
         COMPLETE :: 6;
         DEBUG_DUMP :: 7;
