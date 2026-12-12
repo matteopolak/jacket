@@ -36,7 +36,7 @@ FormatFloat :: struct {
 
 // Print settings for one struct: the brackets, the separators, when to switch to the long form. Build one with
 // `formatStruct`.
-// Sources: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 2:20:32], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 0:01:47], [@weirdbirds/jay_ecs, archetype.jai:199], [@gufnz/jaimodules-ast_utils, examples/build.jai:50]
+// Sources: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 2:20:32], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 0:01:47], [@weirdbirds/jay_ecs, archetype.jai:199]
 FormatStruct :: struct {
     #as using formatter: Formatter;
     draw_type_name := false;

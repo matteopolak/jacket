@@ -39,6 +39,7 @@ free :: (memory: *void) {
 // memory := alloc(16, context.allocator);
 // free(memory, context.allocator);
 // ```
+// Sources: [@jblow-stream-2019-09-04-game-pro-gramming, 1:55:50], [@valigo-2025-10-26-native-desktop-programming-immediate-mode-ui, 1:26:45], [@valigo-2025-01-19-jai-game-tools-programming-windows-taskbar, 3:04:49]
 free :: (memory: *void, allocator: Allocator) {
     allocator_call(allocator, .FREE, 0, 0, memory);
 }
@@ -66,6 +67,7 @@ realloc :: (memory: *void, size: s64, old_size: s64) -> *void {
 // memory = realloc(memory, 64, 4, context.allocator);
 // free(memory, context.allocator);
 // ```
+// Sources: [@sogocze/jai_yyjson, wrapper.jai:812], [@weirdbirds/jay_ecs, archetype.jai:46], [@isomorphic-tech/jai-tree-sitter, tests/test.jai:23]
 realloc :: (memory: *void, size: s64, old_size: s64, allocator: Allocator) -> *void {
     assert(size >= 0 && old_size >= 0);
     return allocator_call(allocator, .RESIZE, size, old_size, memory);
