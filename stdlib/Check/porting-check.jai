@@ -43,8 +43,10 @@ check_c_porting :: (tc: Typechecked(Code_Procedure_Body), options: Porting_Check
             if options.small_integer_sums && binary.operator_type == cast(Operator_Type) #char "+" {
                 // Inspect operand types: an explicit intermediate cast widens an
                 // operand before addition. The result node need not be typed to
-                // recognize an addition that still has two small operands.
+                // recognize an addition that still has two small operands. A literal
+                // operand has a known value, so `x + 1` is not a sum of two unknowns.
                 if porting_small_integer(binary.left) && porting_small_integer(binary.right)
+                    && binary.left.kind != .LITERAL && binary.right.kind != .LITERAL
                     porting_error(node, "small integer addition requires an explicit intermediate integer cast for C promotion semantics");
             }
         }

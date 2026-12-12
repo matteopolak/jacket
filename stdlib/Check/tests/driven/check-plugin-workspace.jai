@@ -10,7 +10,7 @@ C :: #import "Check";
     plugin := C.get_plugin();
     plugin.workspace = workspace;
     compiler_begin_intercept(workspace);
-    add_build_string("promoted :: (a: u8, b: u8) -> u32 { return cast(u32) a + b; }\nmain :: () {}\n", workspace);
+    add_build_string("promoted :: (a: u8, b: u8) -> u32 { return cast(u32) a + b; }\nbumped :: (a: u8) -> u8 { return a + 1; }\nmain :: () {}\n", workspace);
     messages: s64;
 
     while true {
