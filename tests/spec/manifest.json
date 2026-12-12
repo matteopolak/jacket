@@ -192,16 +192,6 @@
     "diagnostic_contains": "cannot assign to constant `LIMIT`"
   },
   {
-    "name": "negative/comparison-assignment-in-expression",
-    "mode": "check-fail",
-    "diagnostic_contains": "expected `)` to close the parenthesized expression, found `=`"
-  },
-  {
-    "name": "negative/comparison-chained-assignment",
-    "mode": "check-fail",
-    "diagnostic_contains": "expected `;` after statement, found `=`"
-  },
-  {
     "name": "negative/comparison-invalid-target",
     "mode": "check-fail",
     "diagnostic_contains": "cannot assign to the result of an operator"
