@@ -35,6 +35,7 @@ impl JsonSession {
             hover_kind: MarkupKind::PlainText,
             signature_kind: MarkupKind::PlainText,
             pull_diagnostics: false,
+            related_documents: false,
             defer_publications: false,
             publications_pending: false,
             lints_pending: false,
