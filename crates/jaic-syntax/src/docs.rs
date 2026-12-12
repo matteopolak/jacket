@@ -1063,9 +1063,10 @@ fn fenced_in(t: &Trivia, run: &[&Comment], out: &mut Vec<(usize, usize)>) {
         let Event::Start(Tag::CodeBlock(CodeBlockKind::Fenced(info))) = event else {
             continue;
         };
-        let info = info.trim();
+        // Like `rustdoc`, the language is the first comma-separated word: `jai,ignore`.
+        let language = info.split(',').next().unwrap_or("").trim();
 
-        if !(info.is_empty() || info == "jai") {
+        if !(language.is_empty() || language == "jai") {
             continue;
         }
 
