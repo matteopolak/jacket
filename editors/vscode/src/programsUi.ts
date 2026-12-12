@@ -23,6 +23,7 @@ export class ProgramsStatusBar implements vscode.Disposable {
 
   constructor(private readonly client: () => LanguageClient | undefined) {
     this.item.name = "jacket";
+    this.item.command = "jai.showPrograms";
     this.render();
     this.item.show();
   }

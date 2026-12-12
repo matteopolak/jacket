@@ -446,12 +446,12 @@
           ],
           "enumDescriptions": [
             "Ask the first time a project is opened, and keep the answer",
-            "Every program, tests included",
-            "Programs, not tests",
-            "Only open files: most closed files show no errors or lints"
+            "All programs and tests",
+            "Programs only, without tests",
+            "Open files only: files you have not opened show no errors or lints"
           ],
           "default": "",
-          "markdownDescription": "Which of a project's programs Jai checks in the background. Empty asks the first time a project is opened; the status bar menu changes the answer."
+          "markdownDescription": "Which of a project's programs jacket checks in the background. Empty asks the first time a project is opened; the status bar changes the answer."
         },
         "jai.tests.codeLens": {
           "type": "boolean",
@@ -474,7 +474,7 @@
             "verbose"
           ],
           "default": "off",
-          "description": "Log the messages between VS Code and jailsp to the Jai Language Server output channel."
+          "description": "Log the messages between VS Code and jailsp to the jacket Language Server output channel."
         }
       }
     },

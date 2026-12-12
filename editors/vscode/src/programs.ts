@@ -13,9 +13,9 @@ export type Indexing = "all" | "programs" | "open";
 
 /** The choices of `jai/setIndexing`, as the server's own question words them. */
 export const INDEXING: { indexing: Indexing; label: string }[] = [
-  { indexing: "all", label: "Everything, tests included" },
-  { indexing: "programs", label: "Programs, not tests" },
-  { indexing: "open", label: "Only open files" },
+  { indexing: "all", label: "All programs and tests" },
+  { indexing: "programs", label: "Programs only" },
+  { indexing: "open", label: "Open files only" },
 ];
 
 /** The params of `jai/programs`; `indexing` is missing from an older jailsp. */

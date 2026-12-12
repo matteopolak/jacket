@@ -14,9 +14,9 @@ const QUESTION: &str = "jai-indexing";
 
 /// What the question offers, by its titles.
 const CHOICES: [(&str, Indexing); 3] = [
-    ("Everything, tests included", Indexing::All),
-    ("Programs, not tests", Indexing::Programs),
-    ("Only open files", Indexing::Open),
+    ("All programs and tests", Indexing::All),
+    ("Programs only", Indexing::Programs),
+    ("Open files only", Indexing::Open),
 ];
 
 impl JsonSession {
@@ -58,9 +58,9 @@ impl JsonSession {
             "method": "window/showMessageRequest",
             "params": {
                 "type": 3,
-                "message": "Which of this project's programs should Jai check in the background? \
-                    With only open files, most closed files show no errors or lints. The \
-                    `indexing` setting changes it later.",
+                "message": "What should jacket check in the background? With open files only, files you \
+                    have not opened show no errors or lints. Change it later with the `indexing` \
+                    setting or the status bar.",
                 "actions": actions,
             },
         })]

@@ -88,8 +88,8 @@ function locate<T>(find: () => T): T | undefined {
 
 export async function activate(context: vscode.ExtensionContext): Promise<{ client: () => LanguageClient | undefined }> {
   extensionContext = context;
-  log = vscode.window.createOutputChannel("Jai", { log: true });
-  serverOutput = vscode.window.createOutputChannel("Jai Language Server", { log: true });
+  log = vscode.window.createOutputChannel("jacket", { log: true });
+  serverOutput = vscode.window.createOutputChannel("jacket Language Server", { log: true });
   toolchain = new ToolchainManager(context, log);
   const expansions = new ExpansionDocuments(() => client);
   const tests = new JacketTests({ log, jacket: findJacketTool });
@@ -286,7 +286,7 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
       executeCommand: async (command, args, next) => expansions.handle(command, await next(command, args)),
     },
   };
-  const next = new LanguageClient("jai", "Jai Language Server", serverOptions, clientOptions);
+  const next = new LanguageClient("jai", "jacket", serverOptions, clientOptions);
   next.onNotification("jai/compileTimeLimit", (notice: LimitNotice) => void limitPopups.notice(notice));
   next.onNotification("jai/updateAvailable", (update: UpdateAvailable) => void offerUpdate(update, server.source));
   next.onNotification("jai/programs", (status: ProgramStatus) => programs.running(status));

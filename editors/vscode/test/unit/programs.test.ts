@@ -59,7 +59,7 @@ describe("menu", () => {
       ["Load"],
     );
     assert.deepEqual(items[4].action, { kind: "reload" });
-    assert.equal(items[5].description, "Programs, not tests");
+    assert.equal(items[5].description, "Programs only");
     assert.deepEqual(items[5].action, { kind: "indexing" });
   });
 
@@ -84,7 +84,7 @@ describe("popover", () => {
     assert.ok(text.includes(`[$(file-code) main.jai](command:jai.programAction?${args({ kind: "open", uri: "file:///w/main.jai" })} "main.jai")`));
     assert.ok(text.includes(`[$(close)](command:jai.programAction?${args({ kind: "unload", uri: "file:///w/main.jai" })} "Unload")`));
     assert.ok(text.includes(`[$(refresh) Check All Programs Again](command:jai.programAction?${args({ kind: "reload" })})`));
-    assert.ok(text.includes("— Programs, not tests"));
+    assert.ok(text.includes("— Programs only"));
   });
 
   it("offers a restart and the output when the server is not running", () => {
