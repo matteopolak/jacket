@@ -113,7 +113,7 @@ PYTHONPATH=tools python3 tools/corpus/corpus_updates.py pull --all-changed --job
 - `status` lists each repository that moved with its commits behind, the number of changed pinned files (the files `fetch_upstreams.py` would pin: a binary or vendored base module does not count), the date of its newest commit and a compare link. Deleted or private repositories are marked `missing`. Dependencies held at a consumer's submodule commit (`SUBMODULE_SOURCES` in `fetch_upstreams.py`, each naming its consumer and the submodule's path) are not listed. After a consumer's pin moves, `fetch_upstreams.py --only OWNER/REPO --update` pins the dependency at the commit the consumer's new tree records, with no commit to edit by hand.
 - `diff` shows only the pinned files between the pin and the head, from the fetcher's bare cache; `corpus/upstream` is not touched.
 - `pull` runs `fetch_upstreams.py --only ... --update`, then lists the cases of `corpus/upstreams.json` that read those repositories and the sandboxed sweep command for them. `--jobs` fetches that many repositories at once (default 4). With `--sweep` it runs those cases before and after the move and prints the cases that newly fail and newly pass. Commit `corpus/upstreams.json` when the result is acceptable.
-- `status` covers pinned repositories only; new ones are found by the searches under "Adding projects".
+- `status` covers the repositories that follow their default branch; those held at a consumer's submodule commit are counted separately in the summary, and new ones are found by the searches under "Adding projects".
 
 ## Adding projects
 

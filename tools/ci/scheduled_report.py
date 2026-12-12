@@ -99,7 +99,7 @@ def corpus_section(rows: list[corpus_updates.Row]) -> list[str]:
     """The "Corpus updates" lines: pinned upstream repositories whose pinned files changed, newest first."""
     changed = corpus_updates.changed(rows)
     lines = ["", "## Corpus updates", "",
-             f"{corpus_updates.summary(rows)} "
+             f"{corpus_updates.summary(rows, corpus_updates.held_count())} "
              "([how to look at and pull them](https://github.com/matteopolak/jacket/blob/main/docs/tools/upstream-corpus.md"
              "#keeping-pins-current))."]
     if changed:

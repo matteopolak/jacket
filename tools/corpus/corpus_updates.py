@@ -237,19 +237,30 @@ def table(rows: list[Row]) -> str:
         lines.append(f"{r.repository:42} {r.behind:>6} {files:>12}  {r.newest_commit[:10]:10}  {r.state}"
                      + (f" ({r.note})" if r.note else ""))
     lines.append("")
-    lines.append(summary(rows))
+    lines.append(summary(rows, held_count()))
     return "\n".join(lines)
 
 
-def summary(rows: list[Row]) -> str:
-    """One line: how many pins there are, how many moved, how many changed pinned files.
+def held_count(manifest: Path = MANIFEST) -> int:
+    """How many manifest repositories are held at a consumer's submodule commit instead of following their default branch."""
+    projects = json.loads(manifest.read_text())["projects"]
+    return sum(p.get("selection") != "stale-excluded" and p["repository"] in SUBMODULE_SOURCES for p in projects)
 
-    >>> summary([Row("a/b", "1", "current"), Row("c/d", "2", "moved", changed_files=3), Row("e/f", "3", "missing")])
-    '3 pinned repositories: 1 moved, 1 with changed pinned files, 1 missing'
+
+def summary(rows: list[Row], held: int = 0) -> str:
+    """One line: how many pins follow their default branch, how many moved, how many changed pinned files.
+    `held` repositories (see `held_count`) are pinned at a submodule commit and are not in `rows`.
+
+    >>> rows = [Row("a/b", "1", "current"), Row("c/d", "2", "moved", changed_files=3), Row("e/f", "3", "missing")]
+    >>> summary(rows)
+    '3 followed repositories: 1 moved, 1 with changed pinned files, 1 missing'
+    >>> summary(rows, held=6)
+    "3 followed repositories (6 more held at a consumer's submodule commit): 1 moved, 1 with changed pinned files, 1 missing"
     """
     moved = sum(r.state in ("moved", "unknown") for r in rows)
     missing = sum(r.state == "missing" for r in rows)
-    return (f"{len(rows)} pinned repositories: {moved} moved, {len(changed(rows))} with changed pinned files, "
+    extra = f" ({held} more held at a consumer's submodule commit)" if held else ""
+    return (f"{len(rows)} followed repositories{extra}: {moved} moved, {len(changed(rows))} with changed pinned files, "
             f"{missing} missing")
 
 

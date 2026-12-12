@@ -106,12 +106,19 @@ class StatusTests(unittest.TestCase):
 
         rows = cu.status(repos, ask, lambda p: {"ahead_by": 1, "files": [{"filename": "a.jai"}]})
         self.assertEqual([r.repository for r in rows], ["o/new", "o/old", "o/same", "o/gone"])
-        self.assertEqual(cu.summary(rows), "4 pinned repositories: 2 moved, 2 with changed pinned files, 1 missing")
+        self.assertEqual(cu.summary(rows), "4 followed repositories: 2 moved, 2 with changed pinned files, 1 missing")
+        self.assertEqual(cu.summary(rows, held=6)[:70], "4 followed repositories (6 more held at a consumer's submodule commit)")
         self.assertIn("o/new", cu.table(rows))
         json.dumps([r.__dict__ for r in rows])
 
 
 class PinTests(unittest.TestCase):
+    def test_followed_and_held_repositories_add_up_to_the_manifest(self):
+        projects = json.loads(cu.MANIFEST.read_text())["projects"]
+        live = [p for p in projects if p.get("selection") != "stale-excluded"]
+        self.assertEqual(len(cu.pinned_revisions()) + cu.held_count(), len(live))
+        self.assertTrue(cu.held_count())
+
     def test_the_real_manifest_is_readable(self):
         pins = cu.pinned_revisions()
         self.assertTrue(pins)
