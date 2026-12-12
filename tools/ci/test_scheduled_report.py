@@ -85,6 +85,15 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("out of date", text)
         self.assertNotIn("## New repositories", report.page([], [], [], NOW, "abc"))
 
+    def test_a_partial_discovery_is_said_on_the_page(self):
+        partial = report.Discovery(datetime(2026, 12, 6, tzinfo=timezone.utc), [], True)
+        self.assertIn("(partial: GitHub's rate limit ended the code search early)",
+                      report.page([], [], [], NOW, "abc", discovery=partial))
+        with tempfile.TemporaryDirectory() as d:
+            saved = Path(d, "found.json")
+            saved.write_text('{"generated": "2026-12-06T00:00:00Z", "partial": true, "repositories": []}')
+            self.assertTrue(report.load_discovery(saved).partial)
+
     def test_old_or_missing_discovery_is_said_on_the_page(self):
         old = report.Discovery(datetime(2026, 11, 1, tzinfo=timezone.utc), [])
         self.assertIn("(36 days ago, out of date)", report.page([], [], [], NOW, "abc", discovery=old))

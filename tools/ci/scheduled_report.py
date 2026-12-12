@@ -127,13 +127,15 @@ class Discovery:
     """The saved result of discover_upstreams.py: when it ran and the candidates it listed (None: no result)."""
     generated: datetime | None
     repositories: list[dict]
+    partial: bool = False
 
 
 def load_discovery(path: Path | None) -> Discovery:
     """Read `{"generated": ISO time, "repositories": [...]}` from `path`; a missing or unreadable file is no result."""
     try:
         data = json.loads(path.read_text()) if path else None
-        return Discovery(datetime.fromisoformat(data["generated"].replace("Z", "+00:00")), list(data["repositories"]))
+        return Discovery(datetime.fromisoformat(data["generated"].replace("Z", "+00:00")), list(data["repositories"]),
+                         data.get("partial") is True)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return Discovery(None, [])
 
@@ -148,6 +150,8 @@ def discovery_section(found: Discovery, now: datetime) -> list[str]:
     if age > DISCOVERY_STALE:
         note += f" ({age.days} days ago, out of date)"
     rows = found.repositories
+    if found.partial:
+        note += " (partial: GitHub's rate limit ended the code search early)"
     lines.append(f"{note}: {len(rows)} public Jai repositories the corpus does not pin "
                  f"([how to add them]({ADDING_PROJECTS})).")
     if rows:

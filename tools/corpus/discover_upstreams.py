@@ -6,7 +6,8 @@ cutoff), repositories with `.jai` files under any label (code search by file siz
 Jai-Community/awesome-jai. It drops every repository that `tools/fetch_upstreams.py` lists, excludes or
 pins as a dependency, then keeps those where Jai is the substance of the repository: a fifth of the
 files, or 20 or more `.jai` files, and fewer than 1500 files in all. It prints each candidate with its
-stars, push date and `.jai` count and never pins anything.
+stars, push date and `.jai` count and never pins anything. When GitHub rate-limits the code search for
+more than 20 minutes in all, it stops there and marks the result partial (`--json`: `"partial": true`).
 Docs: docs/tools/upstream-corpus.md.
 
 Usage: PYTHONPATH=tools python3 tools/corpus/discover_upstreams.py [--days 30 | --since YYYY-MM-DD] [--json]
@@ -31,6 +32,8 @@ SEARCH_LIMIT = 1000
 # `gh search code` returns at most 1000 hits per query, so `.jai` files are searched in size buckets.
 # Code search allows 10 requests a minute, so its pages are fetched one at a time, this far apart.
 CODE_SEARCH_INTERVAL = 6.5
+# The longest the code search waits in all for rate limits that GitHub states, in seconds.
+RATE_LIMIT_BUDGET = 1200
 CODE_SIZE_BUCKETS = ("<300", "300..800", "800..2000", "2000..5000", "5000..12000", "12000..40000", ">40000")
 AWESOME_LIST = "Jai-Community/awesome-jai"
 MIN_JAI_FILES = 20
@@ -89,20 +92,50 @@ def search_labelled(cutoff: str) -> dict[str, dict]:
     return found
 
 
-def search_code(pause=None) -> set[str]:
-    """Repositories with `.jai` files under any label. Pages are fetched one at a time, `CODE_SEARCH_INTERVAL`
-    seconds apart, to stay under the code search rate limit."""
+def rate_limit_wait(error: str) -> float | None:
+    """The seconds GitHub asks a client to wait in `error` (`try again in 717s`, `retry-after: 30`), 60 when a rate
+    limit names no time, and None when `error` is not a rate limit."""
+    text = error.lower()
+    if not any(mark in text for mark in ("http 429", "rate limit", "abuse detection", "retry-after")):
+        return None
+    found = re.search(r"(?:try again|retry(?:-after)?)[: ]+(?:in |after )?(\d+(?:\.\d+)?)", text)
+    return float(found.group(1)) if found else 60.0
+
+
+def search_code(pause=None, budget: float = RATE_LIMIT_BUDGET) -> tuple[set[str], bool]:
+    """Repositories with `.jai` files under any label, and whether the search finished. Pages are fetched one at a time,
+    `CODE_SEARCH_INTERVAL` seconds apart. When GitHub answers with a rate limit the search waits as long as it states,
+    for `budget` seconds in all; a wait that would pass the budget ends the search with what it has found so far.
+    A bucket ends at its first page that lists no new repository."""
     names: set[str] = set()
+    pause = pause or time.sleep
+    waited = 0.0
     for bucket in CODE_SIZE_BUCKETS:
         query = quote(f"extension:jai size:{bucket}")
         for page in range(1, SEARCH_LIMIT // 100 + 1):
-            rows = gh_json("api", f"search/code?q={query}&per_page=100&page={page}")
-            (pause or time.sleep)(CODE_SEARCH_INTERVAL)
+            rows = None
+            # Each retry spends at least one second of the budget, so this ends.
+            for _attempt in range(int(budget) + 1):
+                try:
+                    rows = gh_json("api", f"search/code?q={query}&per_page=100&page={page}")
+                    break
+                except GhError as error:
+                    wait = rate_limit_wait(str(error))
+                    if wait is None:
+                        raise
+                    if waited + wait > budget:
+                        print(f"discover_upstreams: code search stopped at {bucket} page {page}: GitHub asks to wait "
+                              f"{wait:.0f}s and the budget is {budget:.0f}s; the result is partial", file=sys.stderr)
+                        return names, False
+                    waited += max(wait, 1.0)
+                    pause(wait)
+            pause(CODE_SEARCH_INTERVAL)
             items = (rows or {}).get("items", [])
+            before = len(names)
             names.update(item["repository"]["full_name"] for item in items)
-            if len(items) < 100:
+            if len(items) < 100 or len(names) == before:
                 break
-    return names
+    return names, True
 
 
 def awesome_links() -> set[str]:
@@ -137,12 +170,14 @@ def has_substance(jai: int, total: int) -> bool:
     return total < MAX_FILES and jai > 0 and (jai * 5 >= total or jai >= MIN_JAI_FILES)
 
 
-def discover(since: datetime) -> list[dict]:
-    """The new candidates, newest push first."""
+def discover(since: datetime) -> tuple[list[dict], bool]:
+    """The new candidates, newest push first, and whether the result is partial (GitHub's rate limit ended the code
+    search early)."""
     cutoff = since.strftime("%Y-%m-%d")
     known = known_repositories()
     names: dict[str, dict | None] = dict(search_labelled(cutoff))
-    for name in sorted(search_code() | awesome_links()):
+    code, complete = search_code()
+    for name in sorted(code | awesome_links()):
         names.setdefault(name, None)
     candidates = []
     for name in sorted(names):
@@ -158,7 +193,7 @@ def discover(since: datetime) -> list[dict]:
         if counts is None or not has_substance(*counts):
             continue
         candidates.append({"repository": name, "stars": info["stars"], "pushed": info["pushed"][:10], "jai_files": counts[0], "files": counts[1]})
-    return sorted(candidates, key=lambda row: (row["pushed"], row["repository"]), reverse=True)
+    return sorted(candidates, key=lambda row: (row["pushed"], row["repository"]), reverse=True), not complete
 
 
 def render(candidates: list[dict]) -> str:
@@ -183,8 +218,11 @@ def main(argv: list[str] | None = None) -> int:
         since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
     else:
         since = datetime.now(timezone.utc) - timedelta(days=args.days)
-    candidates = discover(since)
-    sys.stdout.write(json.dumps(candidates, indent=2) + "\n" if args.json else render(candidates))
+    candidates, partial = discover(since)
+    if args.json:
+        sys.stdout.write(json.dumps({"partial": partial, "repositories": candidates}, indent=2) + "\n")
+    else:
+        sys.stdout.write(render(candidates) + ("The code search stopped early (GitHub rate limit): the list is partial.\n" if partial else ""))
     return 0
 
 
