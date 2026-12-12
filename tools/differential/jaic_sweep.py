@@ -273,6 +273,25 @@ def use_native_libs():
         os.environ["JAIC_NATIVE_LIBS"] = os.pathsep.join([str(providers), os.environ["JAIC_NATIVE_LIBS"]])
 
 
+def status_path(platform):
+    """The committed record of what compiles on `platform`: tools/corpus/sweep-status-<platform>.json."""
+    return ROOT / "tools/corpus" / f"sweep-status-{platform}.json"
+
+
+def status_text(path, outcomes):
+    """The status file at `path` with `outcomes` (case id -> outcome) merged in, one sorted case per line.
+
+    Cases the run did not include keep their recorded outcome, so a filtered or sharded run updates only its own.
+
+    >>> status_text(Path("missing.json"), {"b": "pass", "a": "fail"})
+    '{\\n"a": "fail",\\n"b": "pass"\\n}\\n'
+    """
+    merged = json.loads(path.read_text()) if path.exists() else {}
+    merged.update(outcomes)
+    lines = [f"{json.dumps(i)}: {json.dumps(merged[i])}" for i in sorted(merged)]
+    return "{\n" + ",\n".join(lines) + "\n}\n"
+
+
 def physical_memory_gib():
     try:
         return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
@@ -533,6 +552,16 @@ def main():
         help="upstream: only the cases of this mode (`--native --mode run` builds each run case once)",
     )
     ap.add_argument(
+        "--include-disabled",
+        action="store_true",
+        help="upstream: run the cases marked `disabled` too, to find out whether their reasons still hold",
+    )
+    ap.add_argument(
+        "--status",
+        action="store_true",
+        help="upstream, interpreted: record each case's outcome in tools/corpus/sweep-status-<platform>.json",
+    )
+    ap.add_argument(
         "--results",
         type=Path,
         metavar="FILE",
@@ -607,6 +636,8 @@ def main():
     a = ap.parse_args()
     # Cases run in their own directory, so a relative path would not resolve there.
     a.jaic = str(Path(a.jaic).resolve())
+    if a.status and (a.native or "upstream" not in a.sets):
+        ap.error("--status records the interpreted upstream sweep: pass `upstream` and not --native")
     if a.sanitize or a.opt or a.coverage or a.backend:
         a.native = True
     if a.backend:
@@ -712,7 +743,7 @@ def main():
 
     def run_case(case):
         cid, path, mode, expect, extra = case
-        if cid in DISABLED_REASONS:
+        if cid in DISABLED_REASONS and not a.include_disabled:
             return cid, None, "", DISABLED_REASONS[cid], DISABLED
         if cid in UPSTREAM_PENDING and not SANDBOX:
             # Even `--no-sandbox` and CI runners do not excuse this: nobody has read the code.
@@ -892,6 +923,11 @@ def main():
             outcomes.append((cid, "fail", first))
             if a.verbose:
                 print(f"--- {cid}\n{err[:1500]}{out[:500]}")
+    if a.status:
+        from stdlib.stdlib_runtime import host_platform
+
+        target = status_path(host_platform())
+        target.write_text(status_text(target, {i: o for i, o, _ in outcomes if i in UPSTREAM_IDS}))
     if a.results:
         a.results.write_text(
             json.dumps(
