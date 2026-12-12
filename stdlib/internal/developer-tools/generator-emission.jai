@@ -373,7 +373,9 @@ ge_comment_width :: () -> int {
         return GE_File.read_entire_file(path);
     }
 
-    config, _, ok, error := GE_Format.format_find_config(directory, reader);
+    config, _, failure_ok := GE_Format.find_config(directory, reader);
+    ok := failure_ok.kind == .NONE;
+    error := GE_Format.error_text(failure_ok);
 
     if !ok {
         GE_Basic.log_error("Bindings_Generator: formatter config: %\n", error);

@@ -21,7 +21,9 @@ main :: () {
     assert(valid && iterations > 0);
 
     if args.count == 4 && args[3] == "verify" {
-        config, ok := J.parse_config(input);
+        config, failure_ok := J.parse_config(input);
+        ok := failure_ok.kind == .NONE;
+
         if !ok exit(1);
 
         value := project_settings(config);
@@ -46,7 +48,9 @@ main :: () {
         }
 
         push_allocator(flat_pool_allocator_proc, *pool);
-        config, ok, error := J.parse_config(black_box(input));
+        config, failure_ok := J.parse_config(black_box(input));
+        ok := failure_ok.kind == .NONE;
+        error := J.error_text(failure_ok);
 
         assert(ok, error);
         black_box(config);

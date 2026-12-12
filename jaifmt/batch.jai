@@ -74,7 +74,10 @@ format_one :: (outcome: *Outcome) {
 
     defer free(source);
 
-    output, formatted, error := format_source(source, outcome.config.*);
+    output, failure_formatted := format_source(source, outcome.config.*);
+    formatted := failure_formatted.kind == .NONE;
+    error := error_text(failure_formatted);
+
     if !formatted {
         outcome.status = .FORMAT_FAILED;
         outcome.error = copy_string(error);
@@ -83,7 +86,7 @@ format_one :: (outcome: *Outcome) {
 
     defer free(output);
 
-    outcome.long_lines = format_count_long_lines(output, outcome.config.max_width);
+    outcome.long_lines = count_long_lines(output, outcome.config.max_width);
 
     if output == source {
         outcome.status = .UNCHANGED;

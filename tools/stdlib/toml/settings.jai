@@ -36,7 +36,8 @@ main :: () {
     }
 
     text := string.{ bytes.count, bytes.data };
-    config, ok := Fmt.parse_config(text);
+    config, failure_ok := Fmt.parse_config(text);
+    ok := failure_ok.kind == .NONE;
 
     if !ok exit(1);
 

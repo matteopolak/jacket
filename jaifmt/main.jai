@@ -77,7 +77,9 @@ main :: () {
         if !explicit_config explicit_config = New(Format_Config);
 
         for options.set {
-            ok, message := format_apply_setting(explicit_config, it);
+            failure_ok := apply_setting(explicit_config, it);
+            ok := failure_ok.kind == .NONE;
+            message := error_text(failure_ok);
             if !ok fatal_usage(tprint("--set %: %", it, message));
         }
     }
@@ -118,7 +120,7 @@ main :: () {
             config := config_for(path, explicit_config, *totals);
             if !config continue;
 
-            if format_is_ignored(config.*, path) {
+            if is_ignored(config.*, path) {
                 totals.ignored += 1;
                 continue;
             }
@@ -245,7 +247,7 @@ trim_trailing_slashes :: (path: string) -> string {
 config_for :: (path: string, explicit_config: *Format_Config, totals: *Totals) -> *Format_Config {
     if explicit_config return explicit_config;
 
-    config, ok, message := config_for_directory(format_parent_directory(path));
+    config, ok, message := config_for_directory(parent_directory(path));
     if !ok {
         report_error(message);
         totals.errors += 1;
@@ -280,7 +282,7 @@ collect_files :: (directory: string, explicit_config: *Format_Config, files: *[.
             return;
         }
 
-        if format_is_ignored(config.*, info.full_name) {
+        if is_ignored(config.*, info.full_name) {
             info.descend_into_directory = false;
             if !info.is_directory walk.totals.ignored += 1;
             return;
@@ -343,7 +345,7 @@ check_ignored :: (file: string, explicit_config: *Format_Config) -> int {
 
     if !config return 2;
 
-    return ifx format_is_ignored(config.*, path) then 0 else 1;
+    return ifx is_ignored(config.*, path) then 0 else 1;
 }
 
 format_stdin :: (explicit_config: *Format_Config, range := "") -> int {
@@ -449,7 +451,9 @@ config_for_directory :: (directory: string) -> *Format_Config, ok: bool, error: 
             entry.owner = copy_string(owner);
             entry.config = New(Format_Config);
 
-            config, file, ok, error := format_find_config(owner, read_config_file, owner);
+            config, file, failure_ok := find_config(owner, read_config_file, owner);
+            ok := failure_ok.kind == .NONE;
+            error := error_text(failure_ok);
 
             // Only `file` is temporary; the settings are heap copies.
             entry.config.* = config;
@@ -473,7 +477,7 @@ nearest_config_directory :: (directory: string) -> string, bool {
     while true {
         if file_exists(tprint("%/%", ifx current == "/" then "" else current, JACKET_CONFIG_FILE_NAME)) return current, true;
 
-        parent := format_parent_directory(current);
+        parent := parent_directory(current);
         if !parent.count || parent == current break;
 
         current = parent;
@@ -494,11 +498,14 @@ load_config :: (path: string) -> *Format_Config, ok: bool, error: string {
 
     if !read_ok return config, false, sprint("could not read config `%`", shown(path));
 
-    parsed, ok, message := parse_config(text);
+    parsed, failure_ok := parse_config(text);
+    ok := failure_ok.kind == .NONE;
+    message := error_text(failure_ok);
+
     if !ok return config, false, sprint("in `%`, %", shown(path), message);
 
     config.* = parsed;
-    config.root = copy_string(format_parent_directory(path));
+    config.root = copy_string(parent_directory(path));
 
     return config, true, "";
 }

@@ -13,12 +13,17 @@ main :: () {
 
     if !read_ok fail("%: cannot read the file", TARGET);
 
-    directory := format_parent_directory(path);
-    config, file, config_ok, config_error := format_find_config(directory, read_config_file, WORKSPACE);
+    directory := parent_directory(path);
+    config, file, failure_config_ok := find_config(directory, read_config_file, WORKSPACE);
+    config_ok := failure_config_ok.kind == .NONE;
+    config_error := error_text(failure_config_ok);
 
     if !config_ok fail("%: %", file, config_error);
 
-    formatted, ok, error := format_source(source, config);
+    formatted, failure_ok := format_source(source, config);
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
+
     if !ok fail("%:%", TARGET, error);
 
     write_string(formatted);

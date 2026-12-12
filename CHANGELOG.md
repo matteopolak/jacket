@@ -70,6 +70,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - Hash_Map: redesigned API: `free` replaces `deinit`, and `GROUP_SIZE` is private.
 - Deflate: redesigned API: `inflate` and `deflate` take options and return `Deflate_Error`; `.MESSAGE` replaces the `_sync` forms.
 - Regex: redesigned API: `compile` returns `Regex_Error`, `free` and `copy` replace `free_regex` and `clone`, `replace` takes a limit.
+- Jai_Format: redesigned API: `format_source` and `parse_config` return `Format_Error`, and the `format_` prefix is gone from `find_config`, `is_ignored` and `apply_setting`.
 
 #### Bindings
 

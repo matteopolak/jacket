@@ -26,10 +26,13 @@ main :: () {
 
     assert((cast,force(u64) get(other, "negative").real) == 0x8000000000000000);
     assert((cast,force(u64) get(other, "minimum").real) == 1);
-    config, config_ok, config_error := F.parse_config(output);
+    config, failure_config_ok := F.parse_config(output);
+    config_ok := failure_config_ok.kind == .NONE;
+    config_error := F.error_text(failure_config_ok);
 
     assert(config_ok && config.indent_width == 2, config_error);
-    _, bad_config, _ := F.parse_config("[other]\nbroken = [\n");
+    _, failure_bad_config := F.parse_config("[other]\nbroken = [\n");
+    bad_config := failure_bad_config.kind == .NONE;
 
     assert(!bad_config);
     _, duplicate := parse_toml("[a.b]\nx=1\n[a]\nb.y=2\n[a.b]\nz=3\n");

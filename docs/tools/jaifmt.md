@@ -96,11 +96,11 @@ The formatter is the extension module `Extensions/Jai_Format`. It takes text in 
 
 ```jai
 #import "Extensions/Jai_Format";
-config, ok, error := parse_config(toml_text);
-formatted, ok, error := format_source(source, config);   // free `formatted`; on failure it is ""
+config, config_error := parse_config(toml_text);
+formatted, error := format_source(source, config);   // free `formatted`; on failure it is ""
 ```
 
-`format_range(source, from, to, config)` formats only the statements a byte range touches. The module also has `format_find_config`, `format_is_ignored` (set `config.root` first), `format_tokens_equivalent` and `format_glob_match`. `Format_Config` fields mirror the TOML keys.
+`format_range(source, from, to, config)` formats only the statements a byte range touches. Errors are a `Format_Error` with a `kind` (`.NONE` on success), a message and, where the input has one, a line and column; `error_text` renders them. The module also has `find_config`, `is_ignored` (set `config.root` first), `tokens_equivalent` and `glob_match`. `Format_Config` fields mirror the TOML keys.
 
 ## Browser
 

@@ -13,7 +13,7 @@
 Format_Result :: struct {
     output: string;
     ok: bool;
-    error: string;
+    error: Format_Error;
     long_lines: int; // lines over config.max_width in the output
 }
 
@@ -25,7 +25,7 @@ format_text :: (src: string, config: Format_Config) -> Format_Result {
 
     if lexed.error.count {
         line, column := line_and_column(src, lexed.error_offset);
-        result.error = tprint("%:%: %", line, column, lexed.error);
+        result.error = .{ kind = .SYNTAX, message = lexed.error, line = line, column = column };
         return result;
     }
 
@@ -41,7 +41,7 @@ format_text :: (src: string, config: Format_Config) -> Format_Result {
 
     if too_deep >= 0 {
         line, column := line_and_column(src, too_deep);
-        result.error = tprint("%:%: code is nested too deeply (more than % levels)", line, column, MAX_NESTING);
+        result.error = .{ kind = .TOO_DEEP, message = tprint("code is nested too deeply (more than % levels)", MAX_NESTING), line = line, column = column };
         return result;
     }
 
@@ -50,7 +50,7 @@ format_text :: (src: string, config: Format_Config) -> Format_Result {
 
     ok, message := run(*f);
     if !ok {
-        result.error = message;
+        result.error = .{ kind = .SYNTAX, message = message, line = f.error_line, column = f.error_column };
         return result;
     }
 
@@ -58,7 +58,7 @@ format_text :: (src: string, config: Format_Config) -> Format_Result {
 
     equivalent, why := check_equivalent(src, result.output);
     if !equivalent {
-        result.error = tprint("internal error: formatting would change the token stream (%); file left unchanged", why);
+        result.error = .{ kind = .INTERNAL, message = tprint("internal error: formatting would change the token stream (%); file left unchanged", why) };
         free(result.output);
         result.output = "";
         return result;
@@ -75,7 +75,7 @@ format_text :: (src: string, config: Format_Config) -> Format_Result {
         }
     }
 
-    result.long_lines = count_long_lines(result.output, config.max_width);
+    result.long_lines = long_line_count(result.output, config.max_width);
     result.ok = true;
 
     return result;
@@ -347,6 +347,7 @@ here_string_text :: (src: string, tok: Tok) -> string {
 
 Frame :: struct {
     open: string; // "{", "(", "[", ".{", ".["; "" for the file itself
+    open_offset: int; // byte offset of the opener in the source
     block: bool; // a `{` that ends its line: its lines are indented one level
     switch_block: bool; // `if x == {`: `case` lines and their statements
     seen_case: bool;
@@ -376,6 +377,8 @@ Formatter :: struct {
     case_indent: int;
     case_body_indent: int;
     newline: string;
+    error_line: int; // where `run` stopped, for an error that has a place
+    error_column: int;
     out: String_Builder;
 
     frames: [..] Frame;
@@ -498,7 +501,7 @@ is_blank :: inline (c: u8) -> bool {
     return c == #char " " || c == #char "\t" || c == #char "\n" || c == #char "\r";
 }
 
-count_long_lines :: (text: string, max_width: int) -> int {
+long_line_count :: (text: string, max_width: int) -> int {
     count := 0;
     width := 0;
 
@@ -1316,6 +1319,7 @@ run :: (f: *Formatter) -> bool, string {
 
     if f.frames.count > 1 {
         top := f.frames[f.frames.count - 1];
+        f.error_line, f.error_column = line_and_column(f.src, top.open_offset);
         return false, tprint("unclosed `%`", top.open);
     }
 
@@ -1412,8 +1416,8 @@ line_indent :: (f: *Formatter, i: int) -> indent: int, ok: bool, message: string
         text := text_of(f, i);
         if text == "}" || text == ")" || text == "]" {
             if f.frames.count <= 1 || !closes(top.open, text) {
-                line, column := line_and_column(f.src, tok.start);
-                return 0, false, tprint("%:%: unbalanced `%`", line, column, text);
+                f.error_line, f.error_column = line_and_column(f.src, tok.start);
+                return 0, false, tprint("unbalanced `%`", text);
             }
 
             if top.block return top.base, true, "";
@@ -1509,6 +1513,7 @@ track :: (f: *Formatter, i: int) -> bool, string {
 
     if is_opener(text) {
         frame: Frame;
+        frame.open_offset = tok.start;
         frame.open = ifx text == "{" && i < f.literal_brace.count && f.literal_brace[i] then ".{" else text;
         frame.line_new = f.line_new;
         frame.line_orig = f.line_orig;
@@ -1541,8 +1546,8 @@ track :: (f: *Formatter, i: int) -> bool, string {
 
     if text == "}" || text == ")" || text == "]" {
         if f.frames.count <= 1 || !closes(f.frames[f.frames.count - 1].open, text) {
-            line, column := line_and_column(f.src, tok.start);
-            return false, tprint("%:%: unbalanced `%`", line, column, text);
+            f.error_line, f.error_column = line_and_column(f.src, tok.start);
+            return false, tprint("unbalanced `%`", text);
         }
 
         frame := pop(*f.frames);

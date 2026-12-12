@@ -45,7 +45,10 @@ main :: () {
         toml, has_config := read_entire_file(tprint("%.toml", base), log_errors = false);
 
         if has_config {
-            parsed, ok, message := parse_config(toml);
+            parsed, failure_ok := parse_config(toml);
+            ok := failure_ok.kind == .NONE;
+            message := error_text(failure_ok);
+
             if !ok {
                 fail("%.toml: %", base, message);
                 continue;
@@ -60,13 +63,18 @@ main :: () {
             continue;
         }
 
-        output, ok, error := format_source(input, config);
+        output, failure_ok := format_source(input, config);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
+
         if !ok {
             fail("%.in.jai: %", base, error);
             continue;
         }
 
-        again, again_ok := format_source(output, config);
+        again, failure_again_ok := format_source(output, config);
+        again_ok := failure_again_ok.kind == .NONE;
+
         if !again_ok || again != output fail("%: formatting is not idempotent", base);
 
         expected_path := tprint("%.out.jai", base);
@@ -152,11 +160,18 @@ check_rules_page :: () {
 
         for word: split(info, " ") {
             if word == "jai" || word == "after" || word == "" continue;
-            set, message := format_apply_setting(*config, word);
+
+            failure_set := apply_setting(*config, word);
+            set := failure_set.kind == .NONE;
+            message := error_text(failure_set);
+
             if !set fail("%: %: %", RULES_PAGE, word, message);
         }
 
-        output, formatted, error := format_source(input, config);
+        output, failure_formatted := format_source(input, config);
+        formatted := failure_formatted.kind == .NONE;
+        error := error_text(failure_formatted);
+
         if !formatted fail("%: %", RULES_PAGE, error);
         else if output != code report_difference(tprint("% (%)", RULES_PAGE, info), code, output);
 
@@ -185,7 +200,8 @@ check_refusals :: () {
         "x := 1 \x01 2;\n", // a byte the lexer does not know
     ];
     for bad {
-        _, ok := format_source(it);
+        _, failure_ok := format_source(it);
+        ok := failure_ok.kind == .NONE;
         if ok fail("malformed input was formatted: %", it);
     }
 }
@@ -202,7 +218,10 @@ check_unparsed_tokens :: () {
     i := 0;
 
     while i < cases.count {
-        output, ok, error := format_source(cases[i]);
+        output, failure_ok := format_source(cases[i]);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
+
         if !ok fail("% was refused: %", cases[i], error);
         else if output != cases[i + 1] report_difference(cases[i], cases[i + 1], output);
 
@@ -212,8 +231,7 @@ check_unparsed_tokens :: () {
 
 // The guard itself: different token streams, line breaks or comments are reported.
 check_equivalence_guard :: () {
-    same, why := format_tokens_equivalent("a := b+c; // x\n", "a := b + c;  // x\n");
-    if !same fail("equivalent sources rejected: %", why);
+    if !tokens_equivalent("a := b+c; // x\n", "a := b + c;  // x\n") fail("equivalent sources rejected");
 
     pairs :: string.[
         "x := a & &b;\n", "x := a &&b;\n",
@@ -232,14 +250,17 @@ check_equivalence_guard :: () {
     i := 0;
 
     while i < pairs.count {
-        equivalent := format_tokens_equivalent(pairs[i], pairs[i + 1]);
-        if equivalent fail("format_tokens_equivalent accepted % -> %", pairs[i], pairs[i + 1]);
+        equivalent := tokens_equivalent(pairs[i], pairs[i + 1]);
+        if equivalent fail("tokens_equivalent accepted % -> %", pairs[i], pairs[i + 1]);
         i += 2;
     }
 }
 
 check_config_parsing :: () {
-    config, ok, message := parse_config("[format]\nindent-width = 2 # two\nmax-width = 120\nbrace-style = \"preserve\"\nignore = [\"a/**\", \"b.jai\"]\n");
+    config, failure_ok := parse_config("[format]\nindent-width = 2 # two\nmax-width = 120\nbrace-style = \"preserve\"\nignore = [\"a/**\", \"b.jai\"]\n");
+    ok := failure_ok.kind == .NONE;
+    message := error_text(failure_ok);
+
     if !ok fail("config rejected: %", message);
 
     if config.indent_width != 2 || config.max_width != 120 || config.brace_style != .PRESERVE || config.ignore.count != 2 {
@@ -248,79 +269,105 @@ check_config_parsing :: () {
 
     if !config.blank_lines_between_items fail("blank_lines_between_items should default to true");
 
-    off, off_ok := parse_config("[format]\nblank-lines-between-items = false\n");
+    off, failure_off_ok := parse_config("[format]\nblank-lines-between-items = false\n");
+    off_ok := failure_off_ok.kind == .NONE;
+
     if !off_ok || off.blank_lines_between_items fail("blank-lines-between-items = false not parsed");
 
     if config.blank_line_after_declarations || config.blank_lines_around_blocks || config.blank_line_between_cases || config.blank_line_before_comments || config.blank_line_after_guards || config.blank_line_before_return {
         fail("the code block blank line options should default to false");
     }
 
-    on, on_ok := parse_config("[format]\nblank-line-after-declarations = true\nblank-lines-around-blocks = true\nblank-line-between-cases = true\nblank-line-before-comments = true\nblank-line-after-guards = true\nblank-line-before-return = true\n");
+    on, failure_on_ok := parse_config("[format]\nblank-line-after-declarations = true\nblank-lines-around-blocks = true\nblank-line-between-cases = true\nblank-line-before-comments = true\nblank-line-after-guards = true\nblank-line-before-return = true\n");
+    on_ok := failure_on_ok.kind == .NONE;
+
     if !on_ok || !on.blank_line_after_declarations || !on.blank_lines_around_blocks || !on.blank_line_between_cases || !on.blank_line_before_comments || !on.blank_line_after_guards || !on.blank_line_before_return {
         fail("the code block blank line options were not parsed");
     }
 
     if !config.format_doc_examples fail("format_doc_examples should default to true");
 
-    docs_off, docs_off_ok := parse_config("[format]\nformat-doc-examples = false\n");
+    docs_off, failure_docs_off_ok := parse_config("[format]\nformat-doc-examples = false\n");
+    docs_off_ok := failure_docs_off_ok.kind == .NONE;
+
     if !docs_off_ok || docs_off.format_doc_examples fail("format-doc-examples = false not parsed");
 
     for string.["[format]\nindent-width = x\n", "[format]\nbrace-style = \"weird\"\n", "[format]\nignore = \"a\"\n", "[format]\nblank-lines-between-items = 1\n", "[format]\nblank-lines-around-blocks = yes\n", "[format]\nformat-doc-examples = 1\n"] {
-        _, accepted := parse_config(it);
+        _, failure_accepted := parse_config(it);
+        accepted := failure_accepted.kind == .NONE;
         if accepted fail("bad config accepted: %", it);
     }
 
-    jacket, jacket_ok, jacket_message := parse_config("[project]\nentry = [\n  \"a.jai\", # the program\n]\n\n[format]\nindent-width = 2 # two\nignore = [\n  \"a/**\", # first\n  \"b.jai\",\n]\nbrace-style = \"preserve\"\n\n[lint.rules]\nindent-width = \"deny\"\n");
+    jacket, failure_jacket_ok := parse_config("[project]\nentry = [\n  \"a.jai\", # the program\n]\n\n[format]\nindent-width = 2 # two\nignore = [\n  \"a/**\", # first\n  \"b.jai\",\n]\nbrace-style = \"preserve\"\n\n[lint.rules]\nindent-width = \"deny\"\n");
+    jacket_ok := failure_jacket_ok.kind == .NONE;
+    jacket_message := error_text(failure_jacket_ok);
+
     if !jacket_ok fail("jacket.toml rejected: %", jacket_message);
 
     if jacket.indent_width != 2 || jacket.brace_style != .PRESERVE || jacket.ignore.count != 2 || jacket.ignore[1] != "b.jai" {
         fail("jacket.toml [format] parsed wrong: %", jacket);
     }
 
-    none, none_ok := parse_config("[lint]\nmax-nesting = 3\n");
+    none, failure_none_ok := parse_config("[lint]\nmax-nesting = 3\n");
+    none_ok := failure_none_ok.kind == .NONE;
+
     if !none_ok || none.indent_width != 4 fail("a jacket.toml without [format] should give the defaults");
 
     for string.["[format]\nindent-width = x\n", "[format]\nignore = [\"a\"\n", "[format]\nindent-width\n"] {
-        _, accepted := parse_config(it);
+        _, failure_accepted := parse_config(it);
+        accepted := failure_accepted.kind == .NONE;
         if accepted fail("bad jacket.toml accepted: %", it);
     }
 
     for string.["[format]\nindent-widht = 2\n", "[format]\ncolour = 1\n", "[format.extra]\nx = 1\n", "[doc.format]\ncolour = 1\n"] {
-        _, accepted := parse_config(it);
+        _, failure_accepted := parse_config(it);
+        accepted := failure_accepted.kind == .NONE;
         if accepted fail("unknown key accepted: %", it);
     }
 
-    _, _, near := parse_config("[format]\nindent-widht = 2\n");
+    _, failure_near := parse_config("[format]\nindent-widht = 2\n");
+    near := error_text(failure_near);
+
     if near != "line 2: unknown setting `format.indent-widht`; did you mean `format.indent-width`?" fail("unknown key error: %", near);
 
-    _, _, far := parse_config("[format]\ncolour = 1\n");
+    _, failure_far := parse_config("[format]\ncolour = 1\n");
+    far := error_text(failure_far);
+
     if far != "line 2: unknown setting `format.colour`" fail("unknown key error: %", far);
 
     if config.doc_format.count fail("a config without [doc.format] should have no doc overrides");
 
-    docs_format, docs_format_ok, docs_format_message := parse_config("[format]\nindent-width = 2\n[doc]\nurl = \"x\"\n[doc.format]\nindent-width = 3\nblank-line-after-declarations = false\nbrace-style = 'preserve'\n");
+    docs_format, failure_docs_format_ok := parse_config("[format]\nindent-width = 2\n[doc]\nurl = \"x\"\n[doc.format]\nindent-width = 3\nblank-line-after-declarations = false\nbrace-style = 'preserve'\n");
+    docs_format_ok := failure_docs_format_ok.kind == .NONE;
+    docs_format_message := error_text(failure_docs_format_ok);
+
     if !docs_format_ok fail("[doc.format] rejected: %", docs_format_message);
 
     if docs_format.indent_width != 2 || !docs_format.format_doc_examples || docs_format.ignore.count fail("[doc.format] must not change the file's own settings");
     if docs_format.doc_format.count != 3 fail("[doc.format] overrides: %", docs_format.doc_format);
 
-    _, _, doc_near := parse_config("[doc.format]\nindent-widht = 2\n");
+    _, failure_doc_near := parse_config("[doc.format]\nindent-widht = 2\n");
+    doc_near := error_text(failure_doc_near);
+
     if doc_near != "line 2: unknown setting `doc.format.indent-widht`; did you mean `doc.format.indent-width`?" fail("doc unknown key error: %", doc_near);
 
-    docs_inline, docs_inline_ok := parse_config("doc.format.max-width = 60\ndoc.format.blank-lines-around-blocks = true\n");
+    docs_inline, failure_docs_inline_ok := parse_config("doc.format.max-width = 60\ndoc.format.blank-lines-around-blocks = true\n");
+    docs_inline_ok := failure_docs_inline_ok.kind == .NONE;
+
     if !docs_inline_ok || docs_inline.doc_format.count != 2 fail("inline and dotted [doc.format] forms not parsed");
 
     for string.["[doc.format]\nindent-width = x\n", "[doc.format]\nbrace-style = \"weird\"\n", "[doc.format]\nblank-line-before-return = 1\n", "[doc]\nformat = 3\n"] {
-        _, accepted := parse_config(it);
+        _, failure_accepted := parse_config(it);
+        accepted := failure_accepted.kind == .NONE;
         if accepted fail("bad [doc.format] accepted: %", it);
     }
 
     config.root = "/repo";
-    if !format_is_ignored(config, "/repo/a/x/y.jai") fail("`a/**` should ignore /repo/a/x/y.jai");
-    if !format_is_ignored(config, "/repo/b.jai") fail("`b.jai` should ignore /repo/b.jai");
-    if format_is_ignored(config, "/repo/c/b.jai") fail("`b.jai` should not ignore /repo/c/b.jai");
-    if !format_glob_match("**/gen_*.jai", "x/y/gen_a.jai") || !format_glob_match("**/gen_*.jai", "gen_b.jai") fail("`**/` glob");
-    if format_glob_match("*.jai", "dir/a.jai") fail("`*` must not cross directories");
+    if !is_ignored(config, "/repo/a/x/y.jai") fail("`a/**` should ignore /repo/a/x/y.jai");
+    if !is_ignored(config, "/repo/b.jai") fail("`b.jai` should ignore /repo/b.jai");
+    if is_ignored(config, "/repo/c/b.jai") fail("`b.jai` should not ignore /repo/c/b.jai");
+    if !glob_match("**/gen_*.jai", "x/y/gen_a.jai") || !glob_match("**/gen_*.jai", "gen_b.jai") fail("`**/` glob");
+    if glob_match("*.jai", "dir/a.jai") fail("`*` must not cross directories");
 
     check_shared_globs();
     check_applied_settings();
@@ -331,25 +378,38 @@ check_applied_settings :: () {
     applied: Format_Config;
 
     for string.["indent-width=2", "brace-style=\"preserve\"", "blank-line-before-return = true", "max-width=80"] {
-        ok, message := format_apply_setting(*applied, it);
+        failure_ok := apply_setting(*applied, it);
+        ok := failure_ok.kind == .NONE;
+        message := error_text(failure_ok);
         if !ok fail("--set %: %", it, message);
     }
 
-    doc_ok, doc_message := format_apply_setting(*applied, "doc.format.blank-line-before-return=false");
+    failure_doc_ok := apply_setting(*applied, "doc.format.blank-line-before-return=false");
+    doc_ok := failure_doc_ok.kind == .NONE;
+    doc_message := error_text(failure_doc_ok);
+
     if !doc_ok || applied.doc_format.count != 1 fail("--set doc.format.key: %", doc_message);
 
-    doc_ok, doc_message = format_apply_setting(*applied, "doc.format.ignore=[]");
+    failure_doc_ok = apply_setting(*applied, "doc.format.ignore=[]");
+    doc_ok = failure_doc_ok.kind == .NONE;
+    doc_message = error_text(failure_doc_ok);
     if doc_ok fail("--set doc.format.ignore should be refused");
 
     if applied.indent_width != 2 || applied.brace_style != .PRESERVE || !applied.blank_line_before_return || applied.max_width != 80 fail("applied settings wrong: %", applied);
 
     for string.["indent-width=0", "indent-width=x", "colour=1", "indent-width", "brace-style=same_line", "blank-lines-between-items=1"] {
-        ok, message := format_apply_setting(*applied, it);
+        failure_ok := apply_setting(*applied, it);
+        ok := failure_ok.kind == .NONE;
+        message := error_text(failure_ok);
+
         if ok fail("--set % should be refused", it);
         if !message.count fail("--set % needs a message", it);
     }
 
-    ok, message := format_apply_setting(*applied, "indent-width=17");
+    failure_ok := apply_setting(*applied, "indent-width=17");
+    ok := failure_ok.kind == .NONE;
+    message := error_text(failure_ok);
+
     if ok || message != "indent-width must be an integer from 1 to 16" fail("range message: %", message);
 }
 
@@ -372,7 +432,7 @@ check_shared_globs :: () {
             continue;
         }
 
-        got := format_glob_match(parts[0], parts[1]);
+        got := glob_match(parts[0], parts[1]);
         if got != (parts[2] == "match") fail("glob(%, %) = %, want %", parts[0], parts[1], got, parts[2]);
 
         count += 1;
@@ -383,42 +443,61 @@ check_shared_globs :: () {
 
 // The TOML forms a config may use besides `key = value` under `[format]`.
 check_toml_forms :: () {
-    literal, literal_ok, literal_message := parse_config("[format]\nbrace-style = 'preserve'\nignore = ['a#b/**', \"c\\\"d\"] # 'x'\n");
+    literal, failure_literal_ok := parse_config("[format]\nbrace-style = 'preserve'\nignore = ['a#b/**', \"c\\\"d\"] # 'x'\n");
+    literal_ok := failure_literal_ok.kind == .NONE;
+    literal_message := error_text(failure_literal_ok);
+
     if !literal_ok fail("literal strings rejected: %", literal_message);
 
     if literal.brace_style != .PRESERVE || literal.ignore.count != 2 || literal.ignore[0] != "a#b/**" || literal.ignore[1] != "c\"d" {
         fail("strings parsed wrong: %", literal);
     }
 
-    quoted, quoted_ok, quoted_message := parse_config("[format]\n\"indent-width\" = 3\n'max-width' = 90\n");
+    quoted, failure_quoted_ok := parse_config("[format]\n\"indent-width\" = 3\n'max-width' = 90\n");
+    quoted_ok := failure_quoted_ok.kind == .NONE;
+    quoted_message := error_text(failure_quoted_ok);
+
     if !quoted_ok || quoted.indent_width != 3 || quoted.max_width != 90 fail("quoted keys: % %", quoted_message, quoted);
 
     // Every way of writing `[format] indent_width = 2` in a jacket.toml.
     for string.["[format]\nindent-width = 2\n", "[ \"format\" ]\n\"indent-width\" = 2\n", "format.indent-width = 2\n", "format . 'indent-width' = 2\n", "[format]\nindent-width = 2\n\n[lint]\nmax-nesting = 3\n", "format = { indent-width = 2 }\n", "format = {\n  max-width = 80, # wide\n  indent-width = 2,\n}\n", "[project]\nentry = \"a.jai\"\n\n[sub]\nx = 1\n\n[other]\nformat.indent-width = 9\n[format]\nindent-width = 2\n"] {
-        parsed, ok, message := parse_config(it);
+        parsed, failure_ok := parse_config(it);
+        ok := failure_ok.kind == .NONE;
+        message := error_text(failure_ok);
+
         if !ok fail("jacket.toml rejected: % in %", message, it);
         if ok && parsed.indent_width != 2 fail("jacket.toml form not read: %", it);
     }
 
-    table_form, table_ok, table_message := parse_config("format = { ignore = ['a/**', \"b.jai\"], brace-style = 'preserve' }\n");
+    table_form, failure_table_ok := parse_config("format = { ignore = ['a/**', \"b.jai\"], brace-style = 'preserve' }\n");
+    table_ok := failure_table_ok.kind == .NONE;
+    table_message := error_text(failure_table_ok);
+
     if !table_ok fail("inline table rejected: %", table_message);
 
     if table_form.brace_style != .PRESERVE || table_form.ignore.count != 2 {
         fail("inline table parsed wrong: %", table_form);
     }
 
-    _, _, inline_unknown := parse_config("format = { brace-style = 'preserve', colour = 1, extra.deep = { x = 1 } }\n");
+    _, failure_inline_unknown := parse_config("format = { brace-style = 'preserve', colour = 1, extra.deep = { x = 1 } }\n");
+    inline_unknown := error_text(failure_inline_unknown);
+
     if inline_unknown != "line 1: unknown setting `format.colour`" fail("inline unknown key: %", inline_unknown);
 
-    _, _, dotted_unknown := parse_config("format.extra.deep = 1\nother.format = 1\n");
+    _, failure_dotted_unknown := parse_config("format.extra.deep = 1\nother.format = 1\n");
+    dotted_unknown := error_text(failure_dotted_unknown);
+
     if dotted_unknown != "line 1: unknown setting `format.extra.deep`" fail("dotted unknown key: %", dotted_unknown);
 
     // Other tables are skipped, whatever they hold.
-    others, others_ok := parse_config("[project]\nname = 'a = b'\n[lint]\nexclude = [\"x\"]\nrules = { format = 1 }\n");
+    others, failure_others_ok := parse_config("[project]\nname = 'a = b'\n[lint]\nexclude = [\"x\"]\nrules = { format = 1 }\n");
+    others_ok := failure_others_ok.kind == .NONE;
+
     if !others_ok || others.indent_width != 4 fail("other tables should be skipped");
 
     for string.["format = 3\n", "format = { indent-width = x }\n", "format = { indent-width = 2\n", "format.indent-width = 'two'\n", "[format\nindent-width = 2\n", "[format]\nindent-width = 2 3\n", "[format]\nbrace-style = 'weird'\n", "[format]\nignore = [ 'a\n"] {
-        _, accepted := parse_config(it);
+        _, failure_accepted := parse_config(it);
+        accepted := failure_accepted.kind == .NONE;
         if accepted fail("bad jacket.toml accepted: %", it);
     }
 
@@ -440,7 +519,9 @@ check_ranges :: (bless: bool) {
         from := string_to_int(parts[0]);
         to := string_to_int(parts[1]);
 
-        output, ok, error := format_range(input, from, to);
+        output, failure_ok := format_range(input, from, to);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
 
         if !ok {
             fail("range %: %", base, error);
@@ -449,7 +530,9 @@ check_ranges :: (bless: bool) {
 
         cases += 1;
 
-        again, again_ok := format_range(output, from, to);
+        again, failure_again_ok := format_range(output, from, to);
+        again_ok := failure_again_ok.kind == .NONE;
+
         if !again_ok || again != output fail("range %: formatting the range again changed it", base);
 
         expected_path := tprint("%.out.jai", base);
@@ -466,10 +549,14 @@ check_ranges :: (bless: bool) {
 
     if cases < 4 fail("expected the range cases in range-fixtures, found %", cases);
 
-    _, bad_ok := format_range("a :: 1;\n", 5, 2);
+    _, failure_bad_ok := format_range("a :: 1;\n", 5, 2);
+    bad_ok := failure_bad_ok.kind == .NONE;
+
     if bad_ok fail("a reversed range was accepted");
 
-    _, past_ok := format_range("a :: 1;\n", 0, 99);
+    _, failure_past_ok := format_range("a :: 1;\n", 0, 99);
+    past_ok := failure_past_ok.kind == .NONE;
+
     if past_ok fail("a range past the end was accepted");
 }
 
@@ -486,14 +573,20 @@ check_range_edges :: () {
     expect_range(source, off.count, off.count + 1, tprint("%y := 2;\n", off));
 
     for string.["s := \"unterminated;\n", "main :: () {\nx:=1;\n"] {
-        output, ok, error := format_range(it, 0, 1);
+        output, failure_ok := format_range(it, 0, 1);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
+
         defer free(output);
         if ok || !error.count fail("malformed range was accepted: %", it);
     }
 }
 
 expect_range :: (source: string, from: s64, to: s64, expected: string) {
-    output, ok, error := format_range(source, from, to);
+    output, failure_ok := format_range(source, from, to);
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
+
     defer free(output);
     if !ok fail("range %:% failed: %", from, to, error);
     else if output != expected fail("range %:% changed the wrong bytes\nexpected: %\nactual: %", from, to, expected, output);
@@ -508,7 +601,10 @@ check_self_formatted :: () {
             continue;
         }
 
-        output, formatted, error := format_source(source);
+        output, failure_formatted := format_source(source);
+        formatted := failure_formatted.kind == .NONE;
+        error := error_text(failure_formatted);
+
         if !formatted {
             fail("%: %", path, error);
             continue;
