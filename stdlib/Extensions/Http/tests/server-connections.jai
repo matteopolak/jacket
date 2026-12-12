@@ -485,7 +485,7 @@ burst_client :: (burst: Burst) {
         if error.kind == .NONE && response.status == 200 && text == "/echo/x" burst.ok.* += 1;
         else check(false, "burst request failed: %", error_text(error));
 
-        free(*response);
+        close(*response);
     }
 }
 

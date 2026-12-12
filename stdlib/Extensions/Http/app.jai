@@ -113,7 +113,7 @@ Error_Handler :: #type (error: Http_Error, request: *Request) -> Response;
 //
 //     api := test_client(*app); // the app, driven in memory: no socket
 //     response, error := get(api, "/hello");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(error.kind == .NONE && response.status == 200);
 //
@@ -206,7 +206,7 @@ free :: (app: *App) {
 //     api := test_client(*app);
 //
 //     response, _ := get(api, "/hello");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     value, found := header(*response, "X-Served-By");
 //     assert(found && value == "jacket");
@@ -276,12 +276,12 @@ Group :: struct(PREFIX: string) {
 //
 //     refused, _ := get(api, "/admin/stats");
 //     assert(refused.status == 401);
-//     free(*refused);
+//     close(*refused);
 //
 //     token := Header_Field.[.{ name = "Authorization", value = "secret" }];
 //     allowed, _ := send(api, .{ method = .GET, url = "/admin/stats", headers = token });
 //     assert(allowed.status == 200);
-//     free(*allowed);
+//     close(*allowed);
 // }
 // ```
 group :: (app: *App, $prefix: string, middleware: ..Middleware) -> *Group(prefix) {
@@ -314,7 +314,7 @@ group :: (app: *App, $prefix: string, middleware: ..Middleware) -> *Group(prefix
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/v1/users/4");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -357,7 +357,7 @@ group :: (parent: *Group($P), $prefix: string, middleware: ..Middleware) -> *Gro
 //     api := test_client(*app);
 //
 //     response, _ := get(api, "/admin/hello");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     value, found := header(*response, "X-Area");
 //     assert(found && value == "admin");
@@ -397,11 +397,11 @@ use :: (group: *Group($P), middleware: Middleware) {
 //
 //     found, _ := get(api, "/users/1");
 //     assert(found.status == 200);
-//     free(*found);
+//     close(*found);
 //
 //     missing, _ := get(api, "/users/2");
 //     assert(missing.status == 404);
-//     free(*missing);
+//     close(*missing);
 // }
 // ```
 get :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #caller_location) {
@@ -424,7 +424,7 @@ get :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #call
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/admin/thing");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -453,7 +453,7 @@ get :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $loc 
 //
 //     api := test_client(*app);
 //     response, _ := post(api, "/items", Item.{ name = "pen" }); // a struct is sent as JSON
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -481,7 +481,7 @@ post :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #cal
 //
 //     api := test_client(*app);
 //     response, _ := post(api, "/admin/thing");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -506,7 +506,7 @@ post :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $loc
 //     api := test_client(*app);
 //
 //     response, _ := put(api, "/items/3", "new value");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -533,7 +533,7 @@ put :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #call
 //
 //     api := test_client(*app);
 //     response, _ := put(api, "/admin/thing", "value");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -558,7 +558,7 @@ put :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $loc 
 //     api := test_client(*app);
 //
 //     response, _ := patch(api, "/items/3", "changed");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 204);
 // }
@@ -583,7 +583,7 @@ patch :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #ca
 //
 //     api := test_client(*app);
 //     response, _ := patch(api, "/admin/thing", "value");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -608,7 +608,7 @@ patch :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $lo
 //
 //     api := test_client(*app);
 //     response, _ := delete(api, "/items/7");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 204);
 // }
@@ -633,7 +633,7 @@ delete :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #c
 //
 //     api := test_client(*app);
 //     response, _ := delete(api, "/admin/thing");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -662,7 +662,7 @@ delete :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $l
 //     api := test_client(*app);
 //
 //     response, _ := head(api, "/file");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -687,7 +687,7 @@ head :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #cal
 //
 //     api := test_client(*app);
 //     response, _ := head(api, "/admin/thing");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -712,7 +712,7 @@ head :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $loc
 //
 //     api := test_client(*app);
 //     response, _ := options(api, "/things");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 204);
 //     allow, found := find_header(response.headers, "allow");
@@ -739,7 +739,7 @@ options :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #
 //
 //     api := test_client(*app);
 //     response, _ := options(api, "/admin/thing");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 200);
 // }

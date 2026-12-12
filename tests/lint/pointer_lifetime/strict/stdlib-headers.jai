@@ -50,6 +50,6 @@ safe_http_parser_header :: (parser: *H.Parser) -> bool {
 }
 
 safe_http_response_header :: (response: *H.Client_Response) -> int {
-    H.free(response);
+    H.close(response);
     return response.status;
 }

@@ -10,7 +10,7 @@
 // ...
 // stop(server);
 // wait(server);
-// free(*server);
+// close(*server);
 // ```
 
 // Why a server did not start (`Serve_Error.kind`), with `.NONE` for success. The comments say what each kind points at. Routes are
@@ -134,7 +134,7 @@ error_text :: (error: Serve_Error) -> string {
 //
 //         stop(server);
 //         wait(server);
-//         free(*server);
+//         close(*server);
 //     });
 //
 //     free(*app);
@@ -205,11 +205,11 @@ Connection :: struct {
 //         response, _ := get(*client, tprint("%/hello", server_url(server)));
 //         text, _ := read_text(*response);
 //         assert(text == "hello");
-//         free(*response);
+//         close(*response);
 //
 //         stop(server);
 //         wait(server);
-//         free(*server);
+//         close(*server);
 //     });
 // }
 // ```
@@ -291,7 +291,7 @@ start_listening :: (app: *App, reuse_port: bool) -> *Server, Serve_Error {
 //
 //         stop(server);
 //         wait(server);
-//         free(*server);
+//         close(*server);
 //     });
 //
 //     free(*app);
@@ -334,7 +334,7 @@ server_url :: (server: *Server) -> string {
 //         stop(server); // stopping twice is fine
 //
 //         wait(server);
-//         free(*server);
+//         close(*server);
 //     });
 //
 //     free(*app);
@@ -351,7 +351,7 @@ stop :: (server: *Server) {
 }
 
 // Blocks the calling fiber until the server has stopped and its connections are gone. The
-// `Server` handle stays valid for diagnostics. `free` releases it after
+// `Server` handle stays valid for diagnostics. `close` releases it after
 // every internal fiber and HTTP/2 connection has released its reference.
 //
 // ```jai,skip_on(wasm)
@@ -375,7 +375,7 @@ stop :: (server: *Server) {
 //         wait(server); // returns when the connections are gone
 //         assert(server.count == 0);
 //
-//         free(*server);
+//         close(*server);
 //     });
 //
 //     free(*app);
@@ -399,9 +399,9 @@ wait :: (server: *Server) {
 // ```jai,ignore
 // server, error := start(*app);
 // // Serve requests on this scheduler, then:
-// free(*server);
+// close(*server);
 // ```
-free :: (server: **Server) {
+close :: (server: **Server) {
     owned := server.*;
     if !owned return;
 
@@ -1283,7 +1283,7 @@ serve_thread :: (state: *Serve_State) {
     Io.spawn(watch, server);
 
     wait(server);
-    free(*server);
+    close(*server);
 }
 
 // Polls for a reason to stop.

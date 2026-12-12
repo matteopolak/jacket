@@ -395,7 +395,7 @@ idle_holds_no_buffer :: (base: string, server: *Server) {
         check(error.kind == .NONE && text == "pong", "body %: %", it_index, text);
 
         free(text.data);
-        free(it);
+        close(it);
     }
 
     Io.sleep(200);
@@ -442,7 +442,7 @@ crowd_client :: (crowd: *Crowd) {
         if read_error.kind != .NONE || text != "/echo/crowd" crowd.failures += 1;
 
         free(text.data);
-        free(*response);
+        close(*response);
     }
 
     crowd.finished += 1;
@@ -672,7 +672,7 @@ ragged_eof :: (base: string, server: *Server) {
 
     check(error.kind == .NONE && total == RAGGED_SIZE, "read until close, streamed: % bytes, %", total, error_text(error));
 
-    free(*response);
+    close(*response);
     stop_ragged(*state);
 
     // A body with a Content-Length that is cut short is still an error.
@@ -689,7 +689,7 @@ ragged_eof :: (base: string, server: *Server) {
 
         failed = error.kind != .NONE;
 
-        free(*response);
+        close(*response);
     }
 
     check(failed, "a cut Content-Length body is an error");
@@ -875,7 +875,7 @@ cross_release_entry :: (shared: *Cross_Release) {
 
         stop(server);
         wait(server);
-        free(*server);
+        close(*server);
     } else if role == 1 {
         wait_for(*shared.base_ready);
 

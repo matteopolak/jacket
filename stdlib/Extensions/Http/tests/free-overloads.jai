@@ -37,15 +37,15 @@ main :: () {
     response, error := get(api, "/hello");
 
     assert(error.kind == .NONE && response.status == 200);
-    free(*response);
+    close(*response);
     assert(response.status == 0);
-    free(*response);
+    close(*response);
     free(api);
 
     upgrade: Client_Upgrade;
 
-    free(*upgrade);
-    free(*upgrade);
+    close(*upgrade);
+    close(*upgrade);
 
     text, text_error := get_text("/hello", test_client(*served));
 

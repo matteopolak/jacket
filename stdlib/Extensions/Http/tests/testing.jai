@@ -73,7 +73,7 @@ through_channel :: () -> string {
 through_backend :: (state: *State(World)) -> string, Http_Error {
     response, error := get(state.other, "/hello");
 
-    defer free(*response);
+    defer close(*response);
 
     if error.kind != .NONE return "", internal_error("the backend said: %", error_text(error));
 

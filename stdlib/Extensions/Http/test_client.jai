@@ -46,12 +46,12 @@
 //     plain := test_client(*app);
 //     first, _ := get(plain, "/");
 //     assert(first.status == 302); // the default hands the redirect back
-//     free(*first);
+//     close(*first);
 //
 //     following := test_client(*app, .{ follow_redirects = true });
 //     second, _ := get(following, "/");
 //     assert(second.status == 200);
-//     free(*second);
+//     close(*second);
 // }
 // ```
 Test_Options :: struct {
@@ -87,7 +87,7 @@ Test_Options :: struct {
 //
 //     response, error := get(api, "/hello");
 //     assert(error.kind == .NONE);
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -136,7 +136,7 @@ test_client :: (app: *App, options := Test_Options.{}) -> *Client {
 //
 //     response, _ := get(api, "/hello");
 //     assert(response.status == 200);
-//     free(*response); // responses first: they must not be used after the client is freed
+//     close(*response); // responses first: they must not be used after the client is freed
 //
 //     free(api);
 // }

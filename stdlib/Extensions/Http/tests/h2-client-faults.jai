@@ -288,7 +288,7 @@ fetch_one :: (job: Job) {
 
     response, error := get(*api, job.path);
 
-    defer free(*response);
+    defer close(*response);
 
     if job.path == "/head-name" || job.path == "/head-value" {
         check(error.kind == .TRANSPORT && response.status == 0, "malformed initial fields fail the head: %", job.path);
@@ -310,7 +310,7 @@ fetch_one :: (job: Job) {
         _, complete := response_trailers(*response);
 
         check(!complete, "malformed trailers do not establish completion");
-        free(*response);
+        close(*response);
 
         return;
     }
@@ -331,7 +331,7 @@ fetch_one :: (job: Job) {
         check(fields[1].value == "first" && fields[2].value == "second", "repeated trailer order");
     }
 
-    free(*response);
+    close(*response);
 }
 
 // Starts the fake server for `script` and returns the base URL clients reach it at.

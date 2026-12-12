@@ -43,7 +43,7 @@ main :: () {
         server, failure := Http.start(*app);
 
         assert(failure.kind == .NONE);
-        defer Http.free(*server);
+        defer Http.close(*server);
         api: Http.Client;
         api.tls = *roots;
         connection, error := ws_connect(tprint("wss://%/", Io.address_to_string(server.address)), .{ handshake_timeout = 500, client = *api });

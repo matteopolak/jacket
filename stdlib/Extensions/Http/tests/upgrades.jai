@@ -30,7 +30,7 @@ main :: () {
         ]);
 
         assert(failure.kind != .NONE && !invalid.link.reader.read_proc && invalid.pending.count == 0);
-        free(*invalid);
+        close(*invalid);
         app: App;
 
         get(*app, "/", route);
@@ -40,7 +40,7 @@ main :: () {
         ]);
 
         assert(error.kind == .NONE && upgrade.response.status == 101, "%", error_text(error));
-        defer free(*upgrade);
+        defer close(*upgrade);
         Io.write(upgrade.link.writer, "echo");
         builder: String_Builder;
 

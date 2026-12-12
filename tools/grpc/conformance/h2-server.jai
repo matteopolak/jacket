@@ -35,7 +35,7 @@ serve :: (control: *Control) {
 
     Http.stop(server);
     Http.wait(server);
-    Http.free(*server);
+    Http.close(*server);
 }
 
 main :: () {

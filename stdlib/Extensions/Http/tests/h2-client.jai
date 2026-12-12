@@ -107,7 +107,7 @@ fan_out :: (fan: Fan) {
     status := response.status;
     text, read_error := read_text(*response);
 
-    free(*response);
+    close(*response);
 
     if status != 200 || read_error.kind != .NONE || text != path fan.bad.* += 1;
 }

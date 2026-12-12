@@ -257,7 +257,7 @@ ws_connect :: (url: string, options := Ws_Options.{}) -> Ws_Connection, Ws_Error
     Io.with_deadline(budget(config.handshake_timeout), #code {
         upgrade, failure = Http.client_upgrade(client, http_url, headers);
     });
-    defer Http.free(*upgrade);
+    defer Http.close(*upgrade);
     if failure.kind != .NONE return .{}, .{ ifx failure.kind == .TIMED_OUT then .TIMED_OUT else .HANDSHAKE, "HTTP upgrade failed", 0 };
 
     response := upgrade.response;
@@ -372,8 +372,9 @@ close :: (connection: *Ws_Connection, code: u16 = 1000, reason: string = "") -> 
     return result;
 }
 
-// Drops the connection without a close handshake and releases its buffers. Calling it again does
-// nothing; later reads and writes fail with `.CLOSED`.
+// Releases the connection's buffers. A link still open is closed first, without a handshake; use
+// `close` to end a connection politely. Calling it again does nothing; later reads and writes fail
+// with `.CLOSED`.
 //
 // ```jai,skip_on(wasm)
 // #import "Basic";

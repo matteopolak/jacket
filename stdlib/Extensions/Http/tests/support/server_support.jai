@@ -54,7 +54,7 @@ run_server :: (app: *App, body: Server_Test) {
 
         stop(server);
         wait(server);
-        free(*server);
+        close(*server);
     }
 
     data := Run_Data.{ app, body };
@@ -120,7 +120,7 @@ into_reply :: (response: *Client_Response) -> Reply {
         free(text.data);
     }
 
-    free(response);
+    close(response);
 
     return reply;
 }

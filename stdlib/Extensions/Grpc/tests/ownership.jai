@@ -102,8 +102,8 @@ main :: () {
         G.close_channel(*channel);
         H.stop(server);
         H.wait(server);
-        H.free(*server);
-        H.free(*server);
+        H.close(*server);
+        H.close(*server);
     }
 
     Io.io_run(entry, null);

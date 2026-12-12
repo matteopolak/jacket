@@ -42,7 +42,7 @@
 //
 //     api := test_client(*app);
 //     response, _ := send(api, .{ method = .POST, url = "/size", body = bytes_of("abcd") });
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -85,7 +85,7 @@ Body :: struct {
 //
 //     api := test_client(*app);
 //     response, _ := send(api, .{ method = .POST, url = "/count", body = bytes_of("0123456789") });
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -137,7 +137,7 @@ read :: (body: *Body, buffer: [] u8) -> int, Http_Error {
 //
 //     api := test_client(*app);
 //     response, _ := send(api, .{ method = .POST, url = "/shout", body = bytes_of("hey") });
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -225,7 +225,7 @@ read_all :: (body: *Body) -> [] u8, Http_Error {
 //
 //     api := test_client(*app);
 //     response, _ := post(api, "/sum", Point.{ x = 3, y = 4 });
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);

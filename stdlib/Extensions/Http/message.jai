@@ -25,7 +25,7 @@
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/search?q=ada");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     seen, found := header(*response, "X-Seen");
 //     assert(found && seen == "GET /search q=ada");
@@ -81,7 +81,7 @@ Middleware :: #type (request: *Request, next: Next) -> Response;
 //
 //     api := test_client(*app);
 //     response, _ := send(api, .{ method = .GET, url = "/greet", headers = Header_Field.[.{ name = "X-Name", value = "Ada" }] });
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -110,7 +110,7 @@ header :: (request: *Request, name: string) -> string, bool {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/list?page=a%20b"); // decoded: `a b`
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -156,7 +156,7 @@ query_param :: (request: *Request, name: string) -> string, bool {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/");
-//     free(*response);
+//     close(*response);
 //
 //     assert(counter.hits == 1);
 // }
@@ -180,7 +180,7 @@ app_state :: (request: *Request, $T: Type) -> *T {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/me");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -213,7 +213,7 @@ peer_text :: (request: *Request) -> string {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/pot");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     pot, found := header(*response, "X-Pot");
 //     assert(response.status == 418 && found && pot == "tea");
@@ -657,7 +657,7 @@ error_text :: (error: Http_Error) -> string {
 //     api := test_client(*app);
 //
 //     refused, _ := get(api, "/");
-//     defer free(*refused);
+//     defer close(*refused);
 //
 //     type, _ := header(*refused, "Content-Type");
 //     assert(refused.status == 401 && type == "application/problem+json");
@@ -689,7 +689,7 @@ error_response :: (request: *Request, error: Http_Error) -> Response {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/old");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);

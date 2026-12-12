@@ -143,7 +143,7 @@ main :: () {
         server, error := Http.start(*app);
 
         assert(error.kind == .NONE);
-        defer Http.free(*server);
+        defer Http.close(*server);
         url := Http.server_url(server);
 
         assert(write_entire_file(path, slice(url, 8, url.count - 8)));

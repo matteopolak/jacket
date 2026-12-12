@@ -37,7 +37,7 @@ main :: () {
             server, error := Http.start(*app);
 
             assert(error.kind == .NONE);
-            defer Http.free(*server);
+            defer Http.close(*server);
             assert(write_entire_file(peer_args[2], Io.address_to_string(server.address)));
             while true Io.sleep(1000);
         } else {

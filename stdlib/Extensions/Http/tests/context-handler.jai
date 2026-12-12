@@ -33,7 +33,7 @@ main :: () {
     body, read_error := read_text(*response);
 
     assert(read_error.kind == .NONE && body == "/first.Service/Method 11");
-    free(*response);
+    close(*response);
     response, error = get(api, "/second.Service/Method");
     assert(error.kind == .NONE);
     body, read_error = read_text(*response);
@@ -41,7 +41,7 @@ main :: () {
     value, found := header(*response, "x-context");
 
     assert(found && value == "through middleware" && middleware_calls == 2);
-    free(*response);
+    close(*response);
     assert(first == 11 && second == 21);
     invalid: App;
 

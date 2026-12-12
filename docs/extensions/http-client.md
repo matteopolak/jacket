@@ -21,7 +21,7 @@ api.base_url = "http://localhost:8080";
 
 response, error := get(*api, "/users/1");
 if error.kind != .NONE { print("%\n", error_text(error)); return; }
-defer free(*response);
+defer close(*response);
 
 if response.status != 200 return;              // a 404 is a response, not an error
 user, error2 := read_json(*response, User);    // the body, once
@@ -55,7 +55,7 @@ Read the body once through the response:
 - `error_for_status` turns a status into an error.
 - A second read is a `.BODY` error.
 
-A response holds its connection until the body is read or `free(*response)` runs. Small answers are buffered and release the connection at once. At most `max_open_responses` unread large responses are kept; the oldest is closed.
+A response holds its connection until the body is read or `close(*response)` runs. Small answers are buffered and release the connection at once. At most `max_open_responses` unread large responses are kept; the oldest is closed.
 
 `Client_Error.kind` is one of `.TRANSPORT`, `.TIMED_OUT`, `.INVALID_URL`, `.INVALID_METHOD`, `.TLS`, `.REDIRECTS`, `.DECODE`, `.BODY`, `.TOO_LARGE` or `.STATUS`.
 
@@ -95,7 +95,7 @@ upgrade, error := client_upgrade(*api, url, headers);
 ```
 
 - The caller supplies the `Upgrade` and `Connection` headers. A successful response must select an offered protocol and contain `Connection: upgrade`.
-- The connection leaves HTTP ownership at once, including bytes received with the head, and never enters the idle pool. `free(*upgrade)` releases the reply, closes the link and frees `pending`; zero a field you took out. On failure no link is returned and `upgrade.response` holds the reply.
+- The connection leaves HTTP ownership at once, including bytes received with the head, and never enters the idle pool. `close(*upgrade)` releases the reply, closes the link and frees `pending`; zero a field you took out. On failure no link is returned and `upgrade.response` holds the reply.
 - Wrap the call in `Io.with_deadline` to bound the handshake. Higher protocols validate their own response headers, as [WebSocket](websocket.md) does.
 
 ## Changing it

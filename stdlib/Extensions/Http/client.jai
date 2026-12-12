@@ -19,7 +19,7 @@
 //
 // response, error := get(*api, "/users/1");
 // if error.kind != .NONE print("%\n", error_text(error));
-// defer free(*response);
+// defer close(*response);
 //
 // if response.status == 200 user, error2 := read_json(*response, User);
 //
@@ -33,7 +33,7 @@
 // `read_text`, `read_bytes`, `read_json` or, for a body too large to hold, `read_some`.
 //
 // A connection goes back to the pool when its body has been read to the end. A response whose body
-// is not wanted is released with `free(*response)`, which is safe to call at any time and more
+// is not wanted is released with `close(*response)`, which is safe to call at any time and more
 // than once.
 //
 // Every call takes the `Client` it goes through. A zeroed `Client` is a working one (no base URL,
@@ -72,7 +72,7 @@
 //     assert(request.method == .GET); // the default
 //
 //     response, _ := send(api, request);
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -106,7 +106,7 @@ Client_Request :: struct {
 
 // Performs an HTTP/1.1 upgrade without redirects or replay, on the current Io fiber. On success the
 // caller owns the connection: `upgrade.link`, the bytes the server sent right behind its head in
-// `upgrade.pending`, and the reply. Free the result with `free`, which closes the link too; take
+// `upgrade.pending`, and the reply. Close the result with `close`, which closes the link too; take
 // the link or the pending bytes out and zero those fields to keep them. A rejected switch returns
 // its response in `upgrade.response` and a `.STATUS` error; no connection is handed out.
 //
@@ -132,7 +132,7 @@ Client_Request :: struct {
 //         headers := Header_Field.[.{ name = "Connection", value = "Upgrade" }, .{ name = "Upgrade", value = "example" }];
 //         upgrade, error := client_upgrade(api, "http://localhost/", headers);
 //         assert(error.kind == .NONE && upgrade.response.status == 101);
-//         defer free(*upgrade);
+//         defer close(*upgrade);
 //
 //         // Bytes the server sent right behind its head come in `pending`; the rest is read from the link.
 //         builder: String_Builder;
@@ -211,16 +211,16 @@ Client_Upgrade :: struct {
     pending: [] u8;
 }
 
-// Releases an upgrade: the reply, the link (closed at once) and the pending bytes. A zero value is
-// safe to free, and a second call does nothing.
+// Closes an upgrade: releases the reply, closes the link at once and frees the pending bytes. A zero value is
+// safe to close, and a second call does nothing.
 //
 // ```jai,skip_on(wasm)
 // upgrade: Client_Upgrade;
-// free(*upgrade);
+// close(*upgrade);
 // assert(upgrade.pending.count == 0);
 // ```
-free :: (upgrade: *Client_Upgrade) {
-    free(*upgrade.response);
+close :: (upgrade: *Client_Upgrade) {
+    close(*upgrade.response);
 
     if upgrade.link.reader.read_proc close(upgrade.link, now = true);
     if upgrade.pending.data free(upgrade.pending.data);
@@ -228,8 +228,8 @@ free :: (upgrade: *Client_Upgrade) {
     upgrade.* = .{};
 }
 
-// A response: the status and headers, and the body still waiting on its connection. `free`
-// releases it.
+// A response: the status and headers, and the body still waiting on its connection. `close`
+// gives the connection up and releases the response.
 //
 // A call that got no response at all (the connection failed, a timeout) still returns one beside
 // its error: `status` is 0, `reason` says what went wrong and there is no body, so code that only
@@ -250,7 +250,7 @@ free :: (upgrade: *Client_Upgrade) {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/hello");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 200 && response.reason == "OK");
 //     assert(response.method == .GET && response.url == "/hello");
@@ -399,7 +399,7 @@ Transport :: struct {
 //     set_header(api, "Authorization", "Bearer abc"); // sent with every request
 //
 //     response, _ := get(api, "/who");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -447,7 +447,7 @@ Client :: struct {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/agent");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -544,7 +544,7 @@ remove_header :: (client: *Client, name: string) {
 //     api := test_client(*app);
 //
 //     response, _ := get(api, "/hello");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     type, found := header(*response, "content-type");
 //     assert(found && type == "text/plain; charset=utf-8");
@@ -568,7 +568,7 @@ bytes_of :: (text: string) -> [] u8 {
 // connection is already back in the pool. Otherwise a short rest of the body is read and thrown
 // away so the connection can serve the next request, and a connection with more left, or one that
 // fails while draining, is closed. Safe to call at any time and more than once (it leaves
-// `response` empty), so `defer free(*response)` is always right. After it the body cannot be read.
+// `response` empty), so `defer close(*response)` is always right. After it the body cannot be read.
 //
 // ```jai,skip_on(wasm)
 // hello :: () -> string {
@@ -584,12 +584,12 @@ bytes_of :: (text: string) -> [] u8 {
 //     api := test_client(*app);
 //     response, _ := get(api, "/hello");
 //
-//     free(*response);
-//     free(*response); // safe again: the response is empty now
+//     close(*response);
+//     close(*response); // safe again: the response is empty now
 //     assert(response.status == 0);
 // }
 // ```
-free :: (response: *Client_Response) {
+close :: (response: *Client_Response) {
     if response.source {
         release_source(response.source);
         discard_source(response.source);
@@ -639,7 +639,7 @@ response_trailers :: (response: *Client_Response) -> fields: [] Header_Field, co
 //
 //     response, error := send(api, .{ method = .POST, url = "/echo", body = bytes_of("ping") });
 //     assert(error.kind == .NONE);
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -677,7 +677,7 @@ send :: (client: *Client, request: Client_Request) -> Client_Response, Client_Er
 //     api := test_client(*app);
 //     response, error := send(api, .{ method = .GET, url = "/hello", headers = Header_Field.[.{ name = "Accept", value = "text/plain" }] });
 //     assert(error.kind == .NONE);
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -721,7 +721,7 @@ get_text :: (url: string, client: *Client = null) -> string, Client_Error {
 
     if error.kind != .NONE return "", error;
 
-    defer free(*response);
+    defer close(*response);
 
     failure := error_for_status(*response);
 
@@ -766,7 +766,7 @@ get_json :: (url: string, $T: Type, client: *Client = null) -> T, Client_Error {
 
     if error.kind != .NONE return .{}, error;
 
-    defer free(*response);
+    defer close(*response);
 
     failure := error_for_status(*response);
 
@@ -791,7 +791,7 @@ get_json :: (url: string, $T: Type, client: *Client = null) -> T, Client_Error {
 //     api := test_client(*app);
 //
 //     response, _ := head(api, "/hello");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -816,7 +816,7 @@ head :: (client: *Client, url: string, headers: [] Header_Field = .[]) -> Client
 //     api := test_client(*app);
 //
 //     response, _ := options(api, "/hello");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     allow, found := header(*response, "Allow");
 //     assert(found && allow.count > 0);
@@ -841,7 +841,7 @@ options :: (client: *Client, url: string, headers: [] Header_Field = .[]) -> Cli
 //
 //     api := test_client(*app);
 //     response, _ := delete(api, "/items/7");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 204);
 // }
@@ -872,7 +872,7 @@ delete :: (client: *Client, url: string, headers: [] Header_Field = .[]) -> Clie
 //
 //     api := test_client(*app);
 //     response, _ := post(api, "/kind", Item.{ name = "pen" });
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -900,7 +900,7 @@ post :: (client: *Client, url: string, value: $V, headers: [] Header_Field = .[]
 //     api := test_client(*app);
 //
 //     response, _ := post(api, "/ping");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -931,7 +931,7 @@ post :: (client: *Client, url: string, headers: [] Header_Field = .[]) -> Client
 //     api := test_client(*app);
 //
 //     response, _ := put(api, "/item", Item.{ name = "pen" });
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 204);
 // }
@@ -960,7 +960,7 @@ put :: (client: *Client, url: string, value: $V, headers: [] Header_Field = .[])
 //     api := test_client(*app);
 //
 //     response, _ := patch(api, "/item", Change.{ name = "pencil" });
-//     defer free(*response);
+//     defer close(*response);
 //
 //     assert(response.status == 204);
 // }
@@ -990,7 +990,7 @@ patch :: (client: *Client, url: string, value: $V, headers: [] Header_Field = .[
 //     api := test_client(*app);
 //
 //     response, _ := get(api, "/hello");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, error := read_text(*response);
 //     defer free(text);
@@ -1019,7 +1019,7 @@ read_text :: (response: *Client_Response) -> string, Client_Error {
 //     api := test_client(*app);
 //
 //     response, _ := get(api, "/hello");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     bytes, error := read_bytes(*response);
 //     defer free(bytes.data);
@@ -1078,7 +1078,7 @@ read_bytes :: (response: *Client_Response) -> [] u8, Client_Error {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/user");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     user, error := read_json(*response, User);
 //     assert(error.kind == .NONE);
@@ -1144,7 +1144,7 @@ read_json :: (response: *Client_Response, $T: Type) -> T, Client_Error {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/hello");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     reader := Body_Reader.{ response = *response, source = response.source };
 //     buffer: [16] u8;
@@ -1177,7 +1177,7 @@ Body_Reader :: struct {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/hello");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     reader := Body_Reader.{ response = *response, source = response.source };
 //     buffer: [16] u8;
@@ -1231,7 +1231,7 @@ body_read_proc :: (data: *void, buffer: [] u8) -> s64, Io.Io_Error {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     buffer: [4] u8;
 //     total := 0;
@@ -1321,7 +1321,7 @@ read_some :: (response: *Client_Response, buffer: [] u8) -> int, Client_Error {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/missing");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     error := error_for_status(*response);
 //
@@ -1730,7 +1730,7 @@ send_following :: (client: *Client, request: Client_Request, note: Request_Note)
         if redirects >= limit {
             detail := tprint("more than % redirects, the last to %", limit, location);
 
-            free(*response);
+            close(*response);
 
             return .{}, client_error(.REDIRECTS, .NONE, detail);
         }
@@ -1748,7 +1748,7 @@ send_following :: (client: *Client, request: Client_Request, note: Request_Note)
         if !same_origin(url_text, next) headers = without_credentials(headers);
 
         // An answer we are not going to read: drain it if it is short, so its connection is reused.
-        free(*response);
+        close(*response);
 
         url_text = next;
     }

@@ -30,7 +30,7 @@
 //     defer free(api);
 //     response, error := get(api, "/hello");
 //     assert(error.kind == .NONE);
-//     defer free(*response);
+//     defer close(*response);
 //     assert(response.status == 200);
 // }
 // ```

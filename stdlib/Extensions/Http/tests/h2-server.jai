@@ -956,7 +956,7 @@ negotiation :: (base: string, server: *Server) {
     text, _ := read_text(*response);
 
     check(text == "pong", "with the same answer");
-    free(*response);
+    close(*response);
 
     // No ALPN at all is HTTP/1.1 too.
     none: Tls.Tls_Config;
@@ -972,7 +972,7 @@ negotiation :: (base: string, server: *Server) {
     response, error = get(*api, "/ping");
 
     check(error.kind == .NONE && response.status == 200, "a client with no ALPN is served: %", error_text(error));
-    free(*response);
+    close(*response);
 
     // A client that prefers h2 and also offers http/1.1 gets h2.
     peer := connect_peer(server, string.["h2", "http/1.1"]);

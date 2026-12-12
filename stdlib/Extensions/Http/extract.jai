@@ -30,14 +30,14 @@
 //     api := test_client(*app);
 //
 //     found, _ := get(api, "/users/7");
-//     defer free(*found);
+//     defer close(*found);
 //
 //     text, _ := read_text(*found);
 //     defer free(text);
 //     assert(text == "user 7");
 //
 //     invalid, _ := get(api, "/users/seven"); // not an int: 400
-//     defer free(*invalid);
+//     defer close(*invalid);
 //     assert(invalid.status == 400);
 // }
 // ```
@@ -66,7 +66,7 @@ Path :: struct(NAME: string, T: Type) {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/users/7/posts/intro");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -93,7 +93,7 @@ Params :: struct(T: Type) {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/files/css/site.css");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -128,14 +128,14 @@ Rest :: struct(NAME: string) {
 //     api := test_client(*app);
 //
 //     response, _ := get(api, "/search?term=ada&page=2");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
 //     assert(text == "ada on page 2");
 //
 //     missing, _ := get(api, "/search"); // `term` is required: 400
-//     defer free(*missing);
+//     defer close(*missing);
 //     assert(missing.status == 400);
 // }
 // ```
@@ -171,7 +171,7 @@ Query :: struct(T: Type) {
 //
 //     api := test_client(*app);
 //     response, _ := post(api, "/users", New_User.{ name = "ada" });
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -211,7 +211,7 @@ Json :: struct(T: Type) {
 //     };
 //
 //     response, _ := send(api, request);
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -239,14 +239,14 @@ Form :: struct(T: Type) {
 //     api := test_client(*app);
 //
 //     response, _ := send(api, .{ method = .GET, url = "/next", headers = Header_Field.[.{ name = "X-Count", value = "41" }] });
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
 //     assert(text == "42");
 //
 //     missing, _ := get(api, "/next"); // a missing header is a 400
-//     defer free(*missing);
+//     defer close(*missing);
 //     assert(missing.status == 400);
 // }
 // ```
@@ -272,14 +272,14 @@ Header :: struct(NAME: string, T: Type) {
 //     api := test_client(*app);
 //
 //     without, _ := get(api, "/trace");
-//     defer free(*without);
+//     defer close(*without);
 //
 //     text, _ := read_text(*without);
 //     defer free(text);
 //     assert(text == "none");
 //
 //     with, _ := send(api, .{ method = .GET, url = "/trace", headers = Header_Field.[.{ name = "X-Trace", value = "abc" }] });
-//     defer free(*with);
+//     defer close(*with);
 //
 //     text2, _ := read_text(*with);
 //     defer free(text2);
@@ -316,9 +316,9 @@ Header_Optional :: struct(NAME: string, T: Type) {
 //     api := test_client(*app);
 //
 //     first, _ := get(api, "/bump");
-//     free(*first);
+//     close(*first);
 //     second, _ := get(api, "/bump");
-//     free(*second);
+//     close(*second);
 //
 //     assert(counter.hits == 2);
 // }

@@ -46,7 +46,7 @@ Stream_Producer :: #type (stream: *Stream, data: *void);
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/events");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -89,7 +89,7 @@ Stream :: struct {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/greeting");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -138,7 +138,7 @@ stream_response :: (produce: Stream_Producer, data: *void, content_type: string,
 //
 //     api := test_client(*app);
 //     missing, _ := get(api, "/");
-//     defer free(*missing);
+//     defer close(*missing);
 //
 //     assert(missing.status == 404); // a file that cannot be opened
 // }
@@ -178,7 +178,7 @@ file_response :: (path: string, content_type := "", status := 200) -> Response {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/hi");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -248,7 +248,7 @@ send_chunk :: (stream: *Stream, data: [] u8) -> bool {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/ticks");
-//     defer free(*response);
+//     defer close(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
