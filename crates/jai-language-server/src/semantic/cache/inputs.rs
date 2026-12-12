@@ -50,11 +50,41 @@ pub(super) fn unaffected(
     })
 }
 
+/// The hashes of texts already hashed, by the address of the text: a text that is handed out
+/// again is not read through again. Each entry holds its text, so its address is not reused
+/// by another text as long as it is kept.
+#[derive(Default)]
+pub(super) struct TextHashes(jaic::fxhash::HashMap<usize, (Arc<[u8]>, u64)>);
+
+impl TextHashes {
+    /// Most texts kept.
+    const LIMIT: usize = 256;
+
+    fn of(&mut self, text: &Arc<[u8]>) -> u64 {
+        let at = Arc::as_ptr(text).cast::<u8>() as usize;
+
+        if let Some((_, hash)) = self.0.get(&at) {
+            return *hash;
+        }
+
+        if self.0.len() >= Self::LIMIT {
+            self.0.clear();
+        }
+
+        let hash = crate::semantic::text_hash(text);
+
+        self.0.insert(at, (Arc::clone(text), hash));
+        hash
+    }
+}
+
+/// The key of a compile's inputs: its program, folders and target, and the hash of each text.
 pub(super) fn hash(
     root: &Path,
     dirs: &[PathBuf],
     files: &BTreeMap<PathBuf, Arc<[u8]>>,
     os: Option<TargetOs>,
+    hashes: &mut TextHashes,
 ) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = jaic::fxhash::FxHasher::default();
@@ -62,7 +92,13 @@ pub(super) fn hash(
     format!("{os:?}").hash(&mut h);
     root.hash(&mut h);
     dirs.hash(&mut h);
-    files.hash(&mut h);
+
+    for (path, text) in files {
+        path.hash(&mut h);
+        text.len().hash(&mut h);
+        hashes.of(text).hash(&mut h);
+    }
+
     h.finish()
 }
 

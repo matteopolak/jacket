@@ -9,7 +9,7 @@ use jaic::source::{FileId, Span};
 use jaic::target::TargetOs;
 
 use self::body_edit::{BodyEdit, body_edit};
-use self::inputs::{Inputs, hash, quick_key, unaffected};
+use self::inputs::{Inputs, TextHashes, hash, quick_key, unaffected};
 use self::workers::Workers;
 use super::compile::{Compiled, Mode};
 use super::jobs::{Job, Priority};
@@ -81,6 +81,8 @@ pub(crate) struct Cache {
     /// Canonical forms of the paths asked about, by requests and by every compile (their file
     /// systems share it), so the file system is not asked again; `forget_paths` empties it.
     canonical: Arc<jaic::paths::CanonCache>,
+    /// The hashes of the texts the inputs were keyed by (`TextHashes`).
+    text_hashes: TextHashes,
     /// Tells the compiles' file systems when the standard library changed (`StdlibWatch`).
     pub(crate) stdlib: Arc<super::overlay::StdlibWatch>,
     /// Programs compiled so far.
@@ -173,6 +175,7 @@ impl Default for Cache {
             entries: Vec::new(),
             retired: Vec::new(),
             canonical: Arc::default(),
+            text_hashes: TextHashes::default(),
             stdlib: Arc::default(),
             compiles: 0,
             work: CompileWork::default(),
@@ -888,7 +891,7 @@ impl Cache {
 
         Inputs {
             quick: quick_key(root, dirs, given, os),
-            key: hash(root, dirs, &files, os),
+            key: hash(root, dirs, &files, os, &mut self.text_hashes),
             files,
         }
     }
