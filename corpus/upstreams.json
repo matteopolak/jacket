@@ -2936,7 +2936,7 @@
       "selection": "recent-source",
       "file_count": 38,
       "cases": [
-        {"id": "star-war1-jai-main", "path": "acoto87--war1-jai/main.jai", "mode": "check", "disabled": "jaic-gap: main.jai:34 sets `Build_Options.optimization_level`, which our Build_Options lacks (seven other public repositories use it); the program also imports unpinned modules (glfw, nano)."}
+        {"id": "star-war1-jai-main", "path": "acoto87--war1-jai/main.jai", "mode": "check", "disabled": "needs-platform: main.jai:4 defines OUTPUT_FOLDER_PATH only for Windows and Linux, so main.jai:31 does not compile on macOS; it also imports unpinned modules (glfw, nano)."}
       ]
     },
     {
