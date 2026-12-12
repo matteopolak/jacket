@@ -147,6 +147,10 @@ impl Session {
     pub fn typed_hints(&self, uri: &DocumentUri, range: Range) -> Result<Vec<InlayHint>, Error> {
         self.document(uri)?;
 
+        if let Some(good) = self.hints_of_last_parse(uri, range) {
+            return Ok(good);
+        }
+
         if let Some(kept) = self.kept_hints(uri, range) {
             return Ok(kept);
         }
@@ -154,6 +158,7 @@ impl Session {
         let hints = self.checked_hints(uri, range)?;
 
         self.keep_hints(uri, range, &hints);
+        self.remember_hints_of_parse(uri, range, &hints);
         Ok(hints)
     }
 

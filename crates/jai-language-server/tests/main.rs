@@ -90,6 +90,8 @@ mod generated_code;
 mod generated_fields;
 #[path = "hierarchy.rs"]
 mod hierarchy;
+#[path = "hints_through_edits.rs"]
+mod hints_through_edits;
 #[path = "hover_baked_parameters.rs"]
 mod hover_baked_parameters;
 #[path = "hover_generic_fields.rs"]
