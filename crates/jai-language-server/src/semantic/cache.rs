@@ -5,14 +5,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use jaic::ide::lint_compile::CheckLimits;
-use jaic::sema::ProcId;
 use jaic::source::{FileId, Span};
 use jaic::target::TargetOs;
 
+use self::body_edit::{BodyEdit, body_edit};
 use self::inputs::{Inputs, hash, quick_key, unaffected};
 use self::workers::Workers;
 use super::compile::{Compiled, Mode};
-use super::doc_map::Place;
 use super::jobs::{Job, Priority};
 use super::parses::parses;
 use super::{
@@ -20,11 +19,9 @@ use super::{
     SyntaxOf,
 };
 
+mod body_edit;
 mod inputs;
 mod workers;
-
-/// Bodies of one file replaced in a compile before the next edit checks the program again.
-const MAX_REPLACED: usize = 64;
 
 /// What a session's compiles cost (`Cache::work`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -1168,73 +1165,6 @@ impl Cache {
             idle,
         })
     }
-}
-
-/// The one body of a kept compile that an edit to `inputs` lies in, and where it is now.
-struct BodyEdit {
-    id: ProcId,
-    /// The body's block as the compile has it.
-    block: Span,
-    /// The block's byte range in the text now.
-    block_now: (usize, usize),
-    growth: isize,
-    new_text: Arc<str>,
-    /// The analysis' replaced bodies, before this one.
-    edits: super::edited::Edits,
-}
-
-/// The body edit (see `Cache::replace_body`) that makes `entry` answer for `inputs`: when a
-/// single open file differs from what it read, inside one body it checked.
-fn body_edit(entry: &Analysis, inputs: &Inputs) -> Option<BodyEdit> {
-    if !entry.files.keys().eq(inputs.files.keys()) {
-        return None;
-    }
-
-    let mut differing = inputs.files.iter().filter(|(path, new)| {
-        let old = &entry.files[*path];
-
-        !(Arc::ptr_eq(old, new) || old == *new)
-    });
-    let (path, new) = differing.next()?;
-
-    if differing.next().is_some() {
-        return None;
-    }
-
-    let old = &entry.files[path];
-    let file = entry.file(path)?;
-    let (prefix, suffix) = super::shift::common_ends(old, new);
-    let (start, old_end) = (prefix, old.len() - suffix);
-    let growth = new.len() as isize - old.len() as isize;
-    let edits = entry.edits.clone().unwrap_or_else(|| super::edited::Edits {
-        file,
-        map: super::doc_map::DocMap::default(),
-        text: Arc::from(""),
-    });
-
-    // Many bodies replaced already: a check of the program starts the map over.
-    if edits.map.len() >= MAX_REPLACED {
-        return None;
-    }
-
-    let (target, from, to) = match (edits.map.to_compile(start), edits.map.to_compile(old_end)) {
-        (Place::Checked(from), Place::Checked(to)) => (file, from, to),
-        (Place::Replaced(a, from), Place::Replaced(b, to)) if a == b => (a, from, to),
-        _ => return None,
-    };
-    let (id, block) = entry
-        .compiler
-        .ide_body_containing(target, from as u32, to as u32)?;
-    let (block_start, block_end) = edits.place(block)?;
-
-    Some(BodyEdit {
-        id,
-        block,
-        block_now: (block_start, block_end.wrapping_add_signed(growth)),
-        growth,
-        new_text: Arc::from(std::str::from_utf8(new).ok()?),
-        edits,
-    })
 }
 
 /// What became of a kept analysis made ready for a query (`Cache::settled`).

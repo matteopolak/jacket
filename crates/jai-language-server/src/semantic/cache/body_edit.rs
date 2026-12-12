@@ -1,0 +1,81 @@
+//! The body edit of a kept analysis: the one body an edit to its inputs lies in.
+use std::sync::Arc;
+
+use jaic::sema::ProcId;
+use jaic::source::Span;
+
+use super::Inputs;
+use crate::semantic::Analysis;
+use crate::semantic::doc_map::{DocMap, Place};
+use crate::semantic::edited::Edits;
+use crate::semantic::shift::common_ends;
+
+/// Bodies of one file replaced in a compile before the next edit checks the program again.
+const MAX_REPLACED: usize = 64;
+
+/// The one body of a kept compile that an edit to `inputs` lies in, and where it is now.
+pub(super) struct BodyEdit {
+    pub(super) id: ProcId,
+    /// The body's block as the compile has it.
+    pub(super) block: Span,
+    /// The block's byte range in the text now.
+    pub(super) block_now: (usize, usize),
+    pub(super) growth: isize,
+    pub(super) new_text: Arc<str>,
+    /// The analysis' replaced bodies, before this one.
+    pub(super) edits: Edits,
+}
+
+/// The body edit (see `Cache::replace_body`) that makes `entry` answer for `inputs`: when a
+/// single open file differs from what it read, inside one body it checked.
+pub(super) fn body_edit(entry: &Analysis, inputs: &Inputs) -> Option<BodyEdit> {
+    if !entry.files.keys().eq(inputs.files.keys()) {
+        return None;
+    }
+
+    let mut differing = inputs.files.iter().filter(|(path, new)| {
+        let old = &entry.files[*path];
+
+        !(Arc::ptr_eq(old, new) || old == *new)
+    });
+    let (path, new) = differing.next()?;
+
+    if differing.next().is_some() {
+        return None;
+    }
+
+    let old = &entry.files[path];
+    let file = entry.file(path)?;
+    let (prefix, suffix) = common_ends(old, new);
+    let (start, old_end) = (prefix, old.len() - suffix);
+    let growth = new.len() as isize - old.len() as isize;
+    let edits = entry.edits.clone().unwrap_or_else(|| Edits {
+        file,
+        map: DocMap::default(),
+        text: Arc::from(""),
+    });
+
+    // Many bodies replaced already: a check of the program starts the map over.
+    if edits.map.len() >= MAX_REPLACED {
+        return None;
+    }
+
+    let (target, from, to) = match (edits.map.to_compile(start), edits.map.to_compile(old_end)) {
+        (Place::Checked(from), Place::Checked(to)) => (file, from, to),
+        (Place::Replaced(a, from), Place::Replaced(b, to)) if a == b => (a, from, to),
+        _ => return None,
+    };
+    let (id, block) = entry
+        .compiler
+        .ide_body_containing(target, from as u32, to as u32)?;
+    let (block_start, block_end) = edits.place(block)?;
+
+    Some(BodyEdit {
+        id,
+        block,
+        block_now: (block_start, block_end.wrapping_add_signed(growth)),
+        growth,
+        new_text: Arc::from(std::str::from_utf8(new).ok()?),
+        edits,
+    })
+}
