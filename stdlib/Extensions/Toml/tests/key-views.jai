@@ -49,13 +49,13 @@ main :: () {
 
     assert(toml_insert(*doc, doc.root, beta, value).kind == .NONE);
     assert(doc.root.members[doc.root.members.count - 1].key.data != beta.data);
-    free_toml(*doc); // captured allocator after the ambient allocator changed
-    free_toml(*doc);
+    free(*doc); // captured allocator after the ambient allocator changed
+    free(*doc);
     assert(tally.outstanding == 0);
 
     for limit: 1..2 {
         unicode, error := parse_toml("\"é\"=1", .{ max_string_bytes = limit });
         assert((error.kind == .NONE) == (limit == 2));
-        free_toml(*unicode);
+        free(*unicode);
     }
 }

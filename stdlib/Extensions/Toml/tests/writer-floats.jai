@@ -19,23 +19,23 @@ check_bits :: (bits: u64) {
     value.real = cast,force(float64) bits;
     array_add(*root.members, Toml_Member.{ key = "x", value = *value });
     defer array_free(root.members);
-    text, error := write_toml(*root);
+    text, error := to_toml(*root);
 
     assert(error.kind == .NONE, error.message);
     defer free(text);
     doc, read_error := parse_toml(text);
 
     assert(read_error.kind == .NONE, text);
-    defer free_toml(*doc);
+    defer free(*doc);
     assert((cast,force(u64) toml_get(doc.root, "x").real) == bits, text);
-    exact, exact_error := write_toml(*root, .{ max_output_bytes = text.count });
+    exact, exact_error := to_toml(*root, .{ max_output_bytes = text.count });
 
     assert(exact_error.kind == .NONE && exact == text);
     free(exact);
-    _, short_error := write_toml(*root, .{ max_output_bytes = text.count - 1 });
+    _, short_error := to_toml(*root, .{ max_output_bytes = text.count - 1 });
 
     assert(short_error.kind == .LIMIT);
-    limited, inside_error := write_toml(*root, .{ max_output_bytes = text.count - 2 });
+    limited, inside_error := to_toml(*root, .{ max_output_bytes = text.count - 2 });
 
     assert(limited.count == 0 && inside_error.kind == .LIMIT);
     assert(toml_error_path(*inside_error) == "$[\"x\"]");
@@ -57,7 +57,7 @@ writer_allocations :: (floating: bool) -> int {
 
     {
         push_allocator(count_float, *stats);
-        text, error := write_toml(*root);
+        text, error := to_toml(*root);
         assert(error.kind == .NONE);
         free(text);
     }
@@ -120,11 +120,11 @@ main :: () {
     doc, error := parse_toml("x=1.25");
 
     assert(error.kind == .NONE);
-    text, write_error := write_toml(doc.root);
+    text, write_error := to_toml(doc.root);
 
     assert(write_error.kind == .NONE && text == "x = 1.25\n", text);
     free(text);
-    free_toml(*doc);
+    free(*doc);
 
     // Shortest spelling: plain decimals while the exponent is small, always a float.
     spellings := string.["1.0", "-0.0", "100.0", "0.1", "0.05", "0.00012", "123456.789", "1.5e-7", "1e+21", "5e-324", "1.7976931348623157e+308", "123456789012345680.0", "0.0001"];
@@ -134,12 +134,12 @@ main :: () {
         parsed, parse_error := parse_toml(source);
 
         assert(parse_error.kind == .NONE, it);
-        written, written_error := write_toml(parsed.root);
+        written, written_error := to_toml(parsed.root);
 
         assert(written_error.kind == .NONE);
         assert(written == source || (it == "1.5e-7" && written == "x = 1.5e-07\n"), tprint("% -> %", it, written));
         free(written);
-        free_toml(*parsed);
+        free(*parsed);
     }
 
     print("ok\n");

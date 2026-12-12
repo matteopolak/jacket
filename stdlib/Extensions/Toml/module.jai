@@ -1,11 +1,11 @@
 // General TOML 1.1 values, parsing and semantic writing. The core only consumes memory.
-// Documents own their source, nodes and decoded strings; free_toml releases them together.
+// Documents own their source, nodes and decoded strings; `free(*doc)` releases them together.
 //
 // ```jai
 // doc, error := parse_toml("name = 'tool'\n");
 // assert(error.kind == .NONE);
 // assert(toml_get(doc.root, "name").text == "tool");
-// free_toml(*doc);
+// free(*doc);
 // ```
 
 // The value stored in a TOML node; temporal spellings retain their distinct kinds.
@@ -148,7 +148,7 @@ Toml_Unknown :: struct {
     header: bool;
 }
 
-// Owns the source, nodes and decoded strings; release with free_toml.
+// Owns the source, nodes and decoded strings; release with free.
 // Node pointers and statement records remain valid until that release.
 Toml_Document :: struct {
     root: *Toml_Value;
@@ -166,7 +166,7 @@ Toml_Document :: struct {
 //
 // ```jai
 // doc, error := parse_toml("format.indent = 4\n");
-// defer free_toml(*doc);
+// defer free(*doc);
 // format := toml_get(doc.root, "format");
 // assert(format.kind == .TABLE && toml_get(format, "indent").integer == 4);
 // assert(toml_get(doc.root, "format.indent") == null);
@@ -184,7 +184,7 @@ toml_get :: (table: *Toml_Value, key: string) -> *Toml_Value {
 //
 // ```jai
 // doc, error := parse_toml("[format]\nindent_width = 4\n");
-// defer free_toml(*doc);
+// defer free(*doc);
 // value, lookup := toml_get_path(doc.root, string.["format", "indent_width"]);
 // assert(lookup.kind == .NONE && value.integer == 4);
 // value, lookup = toml_get_path(doc.root, string.["format", "indent_width", "x"]);
@@ -227,11 +227,11 @@ toml_get_path :: (table: *Toml_Value, keys: [] string) -> *Toml_Value, Toml_Erro
 //
 // ```jai
 // doc, error := parse_toml("a = 1\n");
-// free_toml(*doc);
-// free_toml(*doc);
+// free(*doc);
+// free(*doc);
 // assert(doc.root == null);
 // ```
-free_toml :: (doc: *Toml_Document) {
+free :: (doc: *Toml_Document) {
     if !doc.nodes.data && !doc.source.data {
         doc.* = .{};
         return;
@@ -246,12 +246,12 @@ free_toml :: (doc: *Toml_Document) {
 }
 
 // Parses a complete TOML 1.1 document. The document copies `text`, so the input can be freed at
-// once; release the document with [free_toml]. On an error nothing is kept: the document is
+// once; release the document with [free]. On an error nothing is kept: the document is
 // empty and the error has the kind, line, column and key path.
 //
 // ```jai
 // doc, error := parse_toml("enabled = true\n");
-// defer free_toml(*doc);
+// defer free(*doc);
 // assert(error.kind == .NONE && toml_get(doc.root, "enabled").boolean);
 //
 // _, bad := parse_toml("enabled = yes\n");
@@ -292,7 +292,7 @@ parse_toml :: (text: string, options := Toml_Options.{}) -> Toml_Document, Toml_
     }
 
     toml_free_scratch(*reader);
-    free_toml(*reader.doc);
+    free(*reader.doc);
 
     return .{}, reader.error;
 }
@@ -300,8 +300,8 @@ parse_toml :: (text: string, options := Toml_Options.{}) -> Toml_Document, Toml_
 #scope_export
 
 // Decodes `text` into a `T`, which must be a struct, without building a document. The result
-// takes its strings, arrays and pointers from context.allocator; free_toml_value releases
-// them. After a failure everything was freed already and the value is a default `T`.
+// takes its strings, arrays and pointers from context.allocator; `free(*value, Toml_Decoded)`
+// releases them. After a failure everything was freed already and the value is a default `T`.
 //
 // Fields are matched by name (after `@toml(rename=...)` and `rename_all=`), and TOML's rules
 // are enforced as `parse_toml` does: duplicate keys, redefined tables, syntax, UTF-8 and the
@@ -327,18 +327,13 @@ parse_toml :: (text: string, options := Toml_Options.{}) -> Toml_Document, Toml_
 //
 // server, error := from_toml(Server, "host = 'a'\nport = 80\n");
 // assert(error.kind == .NONE && server.host == "a" && server.port == 80);
-// free_toml_value(*server);
+// free(*server, Toml_Decoded);
 // ```
 from_toml :: ($T: Type, text: string, options := Toml_Options.{}) -> T, Toml_Error {
     result: T;
-    error := toml_decode(text, *result, options);
+    error := toml_decode_text(text, *result, options);
 
     return result, error;
-}
-
-// Decodes `text` into `out`, which must hold a default `T`; see [from_toml].
-toml_decode :: (text: string, out: *$T, options := Toml_Options.{}) -> Toml_Error {
-    return toml_decode_text(text, out, options);
 }
 
 // Writes a struct as a TOML document: key/value lines first, then `[table]` and
@@ -358,30 +353,18 @@ toml_decode :: (text: string, out: *$T, options := Toml_Options.{}) -> Toml_Erro
 to_toml :: (value: $T, options := Toml_Options.{}) -> string, Toml_Error {
     copy := value;
 
-    return toml_encode(*copy, options);
+    return toml_encode_text(*copy, options);
 }
 
-// Encodes the value `value` points to as TOML, like [to_toml] without copying it first. Returns
-// owned text to `free`, or an empty string and the error.
-//
-// ```jai
-// Point :: struct {
-//     x: float64;
-//     y: float64;
-// }
-//
-// p := Point.{ 1, 2.5 };
-// text, error := toml_encode(*p);
-// assert(error.kind == .NONE && text == "x = 1.0\ny = 2.5\n");
-// free(text);
-// ```
-toml_encode :: (value: *$T, options := Toml_Options.{}) -> string, Toml_Error {
-    return toml_encode_text(value, options);
-}
+// Names the decoder that built a value, so `free(*value, Toml_Decoded)` can release it. A plain
+// `free(*value)` would reach `Basic`'s `free(*void)` for a struct of yours, so the marker is the
+// second argument.
+Toml_Decoded :: struct {}
 
-// Releases what a decode allocated, for a decoded struct: strings, arrays, pointers (and what
-// they point to) and nested structs. Fields still holding their declared default are left
-// alone, so `name := "guest"` is safe. The fields are reset; a second call does nothing.
+// Releases what `from_toml` allocated for a struct of yours: strings, arrays, pointers (and what
+// they point to) and nested structs. Fields still holding their declared default are left alone,
+// so `name := "guest"` is safe. The fields are reset; a second call does nothing. A
+// [Toml_Document] is released with `free(*doc)`.
 //
 // ```jai
 // Host :: struct {
@@ -389,13 +372,29 @@ toml_encode :: (value: *$T, options := Toml_Options.{}) -> string, Toml_Error {
 // }
 //
 // host, _ := from_toml(Host, "name = 'a'\n");
-// free_toml_value(*host);
+// free(*host, Toml_Decoded);
 // assert(host.name.count == 0);
 // ```
-free_toml_value :: (value: *$T) {
+free :: (value: *$T, $format: Type) #modify {
+    return format == Toml_Decoded;
+} {
     defaults: T;
 
     toml_free_fields(value, *defaults);
+}
+
+// The error as one line: `message at line 3, column 5`, and the key path when it has one.
+//
+// ```jai
+// _, error := parse_toml("enabled = yes\n");
+// assert(error.kind == .SYNTAX && error_text(error).count > 0);
+// ```
+error_text :: (error: Toml_Error) -> string {
+    if error.kind == .NONE return "no error";
+
+    if error.path_count return tprint("% at line %, column % (%)", error.message, error.line, error.column, toml_error_path(*error));
+
+    return tprint("% at line %, column %", error.message, error.line, error.column);
 }
 
 #scope_module

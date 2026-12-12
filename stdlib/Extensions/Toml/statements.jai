@@ -24,7 +24,7 @@ Toml_Statement :: struct {
 //
 // ```jai
 // doc, _ := parse_toml("[a]\nb.c = 1\n", .{ record_statements = true });
-// defer free_toml(*doc);
+// defer free(*doc);
 // buffer: [8] string;
 // path, error := toml_statement_path(*doc, doc.statements[1], buffer);
 // assert(error.kind == .NONE && path.count == 3 && path[0] == "a" && path[2] == "c");

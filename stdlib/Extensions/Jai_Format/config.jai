@@ -38,12 +38,11 @@ Config_Doc_Section :: struct {
 // keep their source text (a later pass applies them to code blocks), so they are checked here
 // but stored raw.
 parse_config_into :: (text: string, config: *Format_Config) -> bool, string {
-    file: Config_File;
-    error := Toml.toml_decode(text, *file);
+    file, error := Toml.from_toml(Config_File, text);
 
     if error.kind != .NONE return false, tprint("line %: %", error.line, error.message);
 
-    defer Toml.free_toml_value(*file);
+    defer Toml.free(*file, Toml.Toml_Decoded);
 
     // Both tables are read in file order; the first unknown key is an error.
     format := file.format.unknown;
@@ -98,8 +97,7 @@ config_line :: (text: string, offset: int) -> int {
 // Decodes `key = text` as a `[format]` table. The key is one of the settings, so what
 // comes back is that setting alone, validated by the schema.
 decode_setting :: (key: string, text: string, line: int) -> Config_Section, bool, string {
-    section: Config_Section;
-    error := Toml.toml_decode(tprint("% = %\n", key, text), *section);
+    section, error := Toml.from_toml(Config_Section, tprint("% = %\n", key, text));
 
     if error.kind != .NONE return section, false, tprint("line %: %", line, error.message);
 
@@ -109,7 +107,7 @@ decode_setting :: (key: string, text: string, line: int) -> Config_Section, bool
 check_setting_text :: (key: string, text: string, line: int) -> bool, string {
     section, ok, message := decode_setting(key, text, line);
 
-    defer Toml.free_toml_value(*section);
+    defer Toml.free(*section, Toml.Toml_Decoded);
 
     return ok, message;
 }
@@ -119,7 +117,7 @@ check_setting_text :: (key: string, text: string, line: int) -> bool, string {
 apply_setting_text :: (config: *Format_Config, key: string, text: string, line: int) -> bool, string {
     section, ok, message := decode_setting(key, text, line);
 
-    defer Toml.free_toml_value(*section);
+    defer Toml.free(*section, Toml.Toml_Decoded);
 
     if !ok return false, message;
 

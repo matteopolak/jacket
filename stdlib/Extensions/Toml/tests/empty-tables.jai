@@ -16,9 +16,9 @@ main :: () {
     doc, error := parse_toml("name = 'x'\ninner = {}\nlist = [{}, 1]\n");
 
     assert(error.kind == .NONE, error.message);
-    defer free_toml(*doc);
+    defer free(*doc);
 
-    dom_text, dom_error := write_toml(doc.root);
+    dom_text, dom_error := to_toml(doc.root);
 
     assert(dom_error.kind == .NONE, dom_error.message);
     defer free(dom_text);
@@ -37,9 +37,9 @@ main :: () {
     again, again_error := parse_toml(dom_text);
 
     assert(again_error.kind == .NONE, again_error.message);
-    defer free_toml(*again);
+    defer free(*again);
 
-    second, second_error := write_toml(again.root);
+    second, second_error := to_toml(again.root);
 
     assert(second_error.kind == .NONE);
     defer free(second);

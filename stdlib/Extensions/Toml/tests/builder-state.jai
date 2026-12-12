@@ -25,7 +25,7 @@ main :: () {
 setters :: () {
     doc, _ := new_toml_document(.{ max_retained_bytes = 1024 });
 
-    defer free_toml(*doc);
+    defer free(*doc);
     value, _ := toml_new_value(*doc, .STRING);
 
     assert(toml_set_text(*doc, value, "a").kind == .NONE);
@@ -56,10 +56,10 @@ admission :: () {
 
     budget := probe.retained_bytes + size_of(Toml_Value);
 
-    free_toml(*probe);
+    free(*probe);
     doc, _ := new_toml_document(.{ max_retained_bytes = budget });
 
-    defer free_toml(*doc);
+    defer free(*doc);
     first: *Toml_Value;
 
     for 1..count - 1 {
@@ -79,8 +79,8 @@ attachment :: () {
     doc, _ := new_toml_document();
     other, _ := new_toml_document();
 
-    defer free_toml(*doc);
-    defer free_toml(*other);
+    defer free(*doc);
+    defer free(*other);
     alien, _ := toml_new_value(*other, .BOOL);
 
     check(toml_insert(*doc, doc.root, "alien", alien).kind == .OUTPUT, "reject cross-document ownership");
@@ -107,7 +107,7 @@ attachment :: () {
 depth_and_strings :: () {
     doc, _ := new_toml_document(.{ max_depth = 1, max_string_bytes = 3 });
 
-    defer free_toml(*doc);
+    defer free(*doc);
     table, _ := toml_new_value(*doc, .TABLE);
     scalar, _ := toml_new_value(*doc, .INTEGER);
 
@@ -122,15 +122,15 @@ depth_and_strings :: () {
     parsed, parsed_error := parse_toml("a='abc'\nb='xyz'\n", .{ max_string_bytes = 3 });
 
     check(parsed_error.kind == .NONE, "string limit is per decoded key/string/fraction; total is bounded by retained bytes");
-    output, output_error := write_toml(parsed.root, .{ max_string_bytes = 3 });
+    output, output_error := to_toml(parsed.root, .{ max_string_bytes = 3 });
 
     check(output_error.kind == .NONE, "writer string limit is per key/string/fraction too");
     if output.data free(output);
 
-    free_toml(*parsed);
+    free(*parsed);
     tree, _ := new_toml_document(.{ max_depth = 1 });
 
-    defer free_toml(*tree);
+    defer free(*tree);
     a, _ := toml_new_value(*tree, .TABLE);
     b, _ := toml_new_value(*tree, .INTEGER);
 
@@ -151,6 +151,6 @@ changed_allocator :: () {
 
     assert(toml_set_text(*doc, value, "owned").kind == .NONE);
     assert(toml_insert(*doc, doc.root, "key", value).kind == .NONE);
-    free_toml(*doc);
+    free(*doc);
     check(tally.outstanding == 0, "setters and inserts use the captured allocator");
 }

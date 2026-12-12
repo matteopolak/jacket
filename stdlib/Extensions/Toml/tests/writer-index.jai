@@ -20,7 +20,7 @@ counted_write :: (root: *Toml_Value) -> string, Toml_Error, int {
 
     {
         push_allocator(count_write, *stats);
-        text, error = write_toml(root);
+        text, error = to_toml(root);
     }
 
     return text, error, stats.bytes;
@@ -57,11 +57,11 @@ main :: () {
     assert(indexed == plain);
     free(indexed);
     free(plain);
-    free_toml(*doc);
+    free(*doc);
 
     for count: int.[16, 17, 64] {
         doc = make_wide(count);
-        expected, expected_error := write_toml(doc.root);
+        expected, expected_error := to_toml(doc.root);
 
         assert(expected_error.kind == .NONE);
         index := doc.root.internal_lookup;
@@ -78,7 +78,7 @@ main :: () {
             else if variant == 4 index.root = count;
             else index.nodes.count = count - 1;
 
-            text, error := write_toml(doc.root);
+            text, error := to_toml(doc.root);
 
             assert(error.kind == .NONE && text == expected);
             free(text);
@@ -90,23 +90,23 @@ main :: () {
         saved_key := doc.root.members[0].key;
 
         doc.root.members[0].key = "renamed";
-        renamed, renamed_error := write_toml(doc.root);
+        renamed, renamed_error := to_toml(doc.root);
 
         assert(renamed_error.kind == .NONE && contains(renamed, "renamed = 0"));
         free(renamed);
         doc.root.members[0].key = doc.root.members[1].key;
-        _, duplicate := write_toml(doc.root);
+        _, duplicate := to_toml(doc.root);
 
         assert(duplicate.kind == .OUTPUT);
         doc.root.members[0].key = saved_key;
-        _, limited := write_toml(doc.root, .{ max_nodes = 3 });
+        _, limited := to_toml(doc.root, .{ max_nodes = 3 });
 
         assert(limited.kind == .LIMIT && toml_error_path(*limited) == "$[\"key_2\"]");
-        _, output_limited := write_toml(doc.root, .{ max_output_bytes = 1 });
+        _, output_limited := to_toml(doc.root, .{ max_output_bytes = 1 });
 
         assert(output_limited.kind == .LIMIT);
         free(expected);
-        free_toml(*doc);
+        free(*doc);
     }
 
     check_tiny_key_equality();
@@ -132,15 +132,15 @@ check_string_spans :: () {
 
     assert(toml_set_text(*doc, value, input).kind == .NONE);
     assert(toml_insert(*doc, doc.root, "spans", value).kind == .NONE);
-    output, error := write_toml(doc.root);
+    output, error := to_toml(doc.root);
 
     assert(error.kind == .NONE);
     parsed, parse_error := parse_toml(output);
 
     assert(parse_error.kind == .NONE && toml_get(parsed.root, "spans").text == input);
     free(output);
-    free_toml(*parsed);
-    free_toml(*doc);
+    free(*parsed);
+    free(*doc);
 
     bad: Toml_Value;
     bad.kind = .STRING;
@@ -149,7 +149,7 @@ check_string_spans :: () {
     raw: Toml_Value;
 
     array_add(*raw.members, Toml_Member.{ key = "bad", value = *bad });
-    _, encoding := write_toml(*raw);
+    _, encoding := to_toml(*raw);
 
     assert(encoding.kind == .OUTPUT && toml_error_path(*encoding) == "$[\"bad\"]");
     array_free(raw.members);
@@ -168,14 +168,14 @@ check_tiny_key_equality :: () {
     }
 
     defer array_free(root.members);
-    text, error := write_toml(*root);
+    text, error := to_toml(*root);
 
     assert(error.kind == .NONE);
     defer free(text);
     parsed, parse_error := parse_toml(text);
 
     assert(parse_error.kind == .NONE);
-    defer free_toml(*parsed);
+    defer free(*parsed);
     for names assert(toml_get(parsed.root, it).integer == it_index);
 
     // A different address must not let an equal key through the raw validation.
@@ -186,10 +186,10 @@ check_tiny_key_equality :: () {
         root.members[6].key = copied;
 
         if it_index < 6 {
-            failed, duplicate := write_toml(*root);
+            failed, duplicate := to_toml(*root);
             assert(failed.count == 0 && duplicate.kind == .OUTPUT);
         } else {
-            valid, valid_error := write_toml(*root);
+            valid, valid_error := to_toml(*root);
             assert(valid_error.kind == .NONE && valid == text);
             free(valid);
         }

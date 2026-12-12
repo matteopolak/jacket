@@ -143,5 +143,5 @@ check_quota_reuse :: () {
     assert(failure.kind == .LIMIT && doc.retained_bytes == retained && next.internal_parent == null);
     assert(toml_insert(*doc, doc.root, "after-limit", next).kind == .NONE);
     assert(toml_get(doc.root, "after-limit") == next);
-    free_toml(*doc);
+    free(*doc);
 }

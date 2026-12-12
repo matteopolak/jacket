@@ -39,7 +39,7 @@ main :: () {
 
         assert(doc.root.members[0].value.integer == ifx reverse then 1023 else 0);
         assert(toml_get(doc.root, "missing") == null);
-        free_toml(*doc);
+        free(*doc);
     }
 
     check_parse_insertions();
@@ -98,7 +98,7 @@ check_parse_insertions :: () {
             nested := toml_get(toml_get(doc.root, "inserted"), "nested");
 
             assert(toml_get(nested, "field79").items[1].integer == 80);
-            free_toml(*doc);
+            free(*doc);
             duplicate, duplicate_error := parse_toml(tprint("%inserted = [broken", text));
 
             assert(duplicate_error.kind == .DUPLICATE && duplicate.root == null);

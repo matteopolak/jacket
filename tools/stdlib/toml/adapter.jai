@@ -60,11 +60,11 @@ main :: () {
         tagged, json_error := J.from_json(J.Json_Value, text);
         if json_error.kind != .NONE exit(1);
 
-        defer J.free_json(*tagged);
+        defer J.free(*tagged, J.Json_Decoded);
         doc, document_error := T.new_toml_document();
         if document_error.kind != .NONE exit(1);
 
-        defer T.free_toml(*doc);
+        defer T.free(*doc);
         if tagged.kind != .OBJECT exit(1);
 
         for *tagged.members {
@@ -74,7 +74,7 @@ main :: () {
             if error.kind != .NONE exit(1);
         }
 
-        output, output_error := T.write_toml(doc.root);
+        output, output_error := T.to_toml(doc.root);
         if output_error.kind != .NONE exit(1);
 
         defer free(output);
@@ -83,10 +83,10 @@ main :: () {
         doc, error := T.parse_toml(text, .{ record_statements = Env.environment_variable("TOML_CONFORMANCE_STATEMENTS") == "1" });
         if error.kind != .NONE exit(1);
 
-        defer T.free_toml(*doc);
+        defer T.free(*doc);
         value := tag(doc.root);
 
-        defer J.free_json(*value);
+        defer J.free(*value, J.Json_Decoded);
         output := J.to_json(value);
 
         defer free(output);
@@ -131,7 +131,7 @@ tag :: (node: *T.Toml_Value) -> J.Json_Value {
         root: T.Toml_Value;
         root.kind = .TABLE;
         array_add(*root.members, member);
-        output, error := T.write_toml(*root);
+        output, error := T.to_toml(*root);
 
         defer free(output);
         array_free(root.members);
@@ -222,7 +222,7 @@ untag :: (doc: *T.Toml_Document, value: *J.Json_Value) -> *T.Toml_Value, bool {
             parsed, parse_error := T.parse_toml(tprint("value = %", scalar.text));
             if parse_error.kind != .NONE return null, false;
 
-            defer T.free_toml(*parsed);
+            defer T.free(*parsed);
             temporal := T.toml_get(parsed.root, "value");
             if !temporal || temporal.kind != node_kind return null, false;
 

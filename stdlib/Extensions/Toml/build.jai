@@ -1,11 +1,11 @@
 #scope_export
 // Creates an empty document to build with [toml_new_value], [toml_insert] and [toml_push]. It
-// uses the current allocator, and its nodes belong to it until [free_toml]. Fails with `.LIMIT`
+// uses the current allocator, and its nodes belong to it until [free]. Fails with `.LIMIT`
 // when a limit in `options` is negative.
 //
 // ```jai
 // doc, error := new_toml_document();
-// defer free_toml(*doc);
+// defer free(*doc);
 // assert(error.kind == .NONE && doc.root.kind == .TABLE && doc.root.members.count == 0);
 // ```
 new_toml_document :: (options := Toml_Options.{}) -> Toml_Document, Toml_Error {
@@ -16,7 +16,7 @@ new_toml_document :: (options := Toml_Options.{}) -> Toml_Document, Toml_Error {
     doc.allocator = context.allocator;
     root, error := toml_new_value(*doc, .TABLE);
     if error.kind != .NONE {
-        free_toml(*doc);
+        free(*doc);
         return .{}, error;
     }
 
@@ -31,11 +31,11 @@ new_toml_document :: (options := Toml_Options.{}) -> Toml_Document, Toml_Error {
 //
 // ```jai
 // doc, _ := new_toml_document();
-// defer free_toml(*doc);
+// defer free(*doc);
 // value, error := toml_new_value(*doc, .INTEGER);
 // value.integer = 7;
 // assert(toml_insert(*doc, doc.root, "count", value).kind == .NONE);
-// text, _ := write_toml(doc.root);
+// text, _ := to_toml(doc.root);
 // defer free(text);
 // assert(text == "count = 7\n");
 // ```
@@ -66,7 +66,7 @@ toml_new_value :: (doc: *Toml_Document, kind: Toml_Kind) -> *Toml_Value, Toml_Er
 //
 // ```jai
 // doc, _ := new_toml_document();
-// defer free_toml(*doc);
+// defer free(*doc);
 // value, _ := toml_new_value(*doc, .STRING);
 // assert(toml_set_text(*doc, value, "tool").kind == .NONE && value.text == "tool");
 // number, _ := toml_new_value(*doc, .INTEGER);
@@ -104,7 +104,7 @@ toml_set_text :: (doc: *Toml_Document, value: *Toml_Value, text: string) -> Toml
 //
 // ```jai
 // doc, _ := new_toml_document();
-// defer free_toml(*doc);
+// defer free(*doc);
 // value, _ := toml_new_value(*doc, .LOCAL_TIME);
 // assert(toml_set_fraction(*doc, value, "123456789012").kind == .NONE);
 // assert(value.temporal.fraction == "123456789012");
@@ -135,7 +135,7 @@ toml_set_fraction :: (doc: *Toml_Document, value: *Toml_Value, digits: string) -
 //
 // ```jai
 // doc, _ := new_toml_document();
-// defer free_toml(*doc);
+// defer free(*doc);
 // value, _ := toml_new_value(*doc, .BOOL);
 // assert(toml_insert(*doc, doc.root, "on", value).kind == .NONE);
 // again, _ := toml_new_value(*doc, .BOOL);
@@ -186,7 +186,7 @@ toml_insert :: (doc: *Toml_Document, table: *Toml_Value, key: string, value: *To
 //
 // ```jai
 // doc, _ := new_toml_document();
-// defer free_toml(*doc);
+// defer free(*doc);
 // list, _ := toml_new_value(*doc, .ARRAY);
 // value, _ := toml_new_value(*doc, .INTEGER);
 // value.integer = 1;

@@ -285,7 +285,7 @@ def main():
     journal = scratch / (mode + '.jsonl')
     if output.exists() or journal.exists():
         raise RuntimeError('report already exists; retain it and use a fresh scratch/report set')
-    report = dict(previous=previous, clocks=clock_facts(), machine=machine_info(), checkout=checkout_info(), build=receipt, rust_build=rust_receipt, community_pin=json.loads((ROOT / 'tools/stdlib/toml/community-pin.json').read_text()), python=platform.python_version(), rust_binary_sha256=digest(args.rust), batch_plan_sha256=digest(args.batch_plan) if plan else None, task='preloaded UTF8 bytes; general materialization; Jai common pool; ours calls free_toml before reset, community reset only; Rust/Python normal owned teardown', samples=[], cold_samples=[], validation=[], unavailable=[], summaries={}, cold_summaries={})
+    report = dict(previous=previous, clocks=clock_facts(), machine=machine_info(), checkout=checkout_info(), build=receipt, rust_build=rust_receipt, community_pin=json.loads((ROOT / 'tools/stdlib/toml/community-pin.json').read_text()), python=platform.python_version(), rust_binary_sha256=digest(args.rust), batch_plan_sha256=digest(args.batch_plan) if plan else None, task='preloaded UTF8 bytes; general materialization; Jai common pool; ours calls free before reset, community reset only; Rust/Python normal owned teardown', samples=[], cold_samples=[], validation=[], unavailable=[], summaries={}, cold_summaries={})
     for path in inputs:
         data = path.read_bytes()
         input_hash = hashlib.sha256(data).hexdigest()

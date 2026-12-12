@@ -38,16 +38,16 @@ toml_semantic_equal :: (a: *Target.Toml_Value, b: *Target.Toml_Value) -> bool {
 
 // Not a fuzz_* name: this helper has document preconditions and is not a standalone fuzz case.
 toml_round_trip :: (doc: Target.Toml_Document) {
-    text, error := Target.write_toml(doc.root);
+    text, error := Target.to_toml(doc.root);
 
     assert(error.kind == .NONE, error.message);
     defer free(text);
     again, parse_error := Target.parse_toml(text);
 
     assert(parse_error.kind == .NONE, parse_error.message);
-    defer Target.free_toml(*again);
+    defer Target.free(*again);
     assert(toml_semantic_equal(doc.root, again.root), "TOML semantic round trip");
-    text2, error2 := Target.write_toml(again.root);
+    text2, error2 := Target.to_toml(again.root);
 
     assert(error2.kind == .NONE && text2 == text, "TOML writer determinism");
     free(text2);
@@ -57,7 +57,7 @@ fuzz_toml_random_bytes :: (r: *Rng) {
     input := gen(r, string);
     doc, error := Target.parse_toml(input);
 
-    defer Target.free_toml(*doc);
+    defer Target.free(*doc);
     if error.kind == .NONE toml_round_trip(doc);
     else assert(doc.root == null, "parse failure is atomic");
 }
@@ -80,7 +80,7 @@ fuzz_toml_mutated_documents :: (r: *Rng) {
     input.count = cast(int) (gen(r, u32) % cast(u32) (input.count + 1));
     doc, error := Target.parse_toml(input);
 
-    defer Target.free_toml(*doc);
+    defer Target.free(*doc);
     if error.kind == .NONE toml_round_trip(doc);
     else assert(doc.root == null, "mutated parse failure is atomic");
 }
@@ -89,7 +89,7 @@ fuzz_toml_constructed_values :: (r: *Rng) {
     doc, error := Target.new_toml_document();
 
     assert(error.kind == .NONE);
-    defer Target.free_toml(*doc);
+    defer Target.free(*doc);
     integer, integer_error := Target.toml_new_value(*doc, .INTEGER);
 
     assert(integer_error.kind == .NONE);

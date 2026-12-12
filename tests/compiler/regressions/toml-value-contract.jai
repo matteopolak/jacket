@@ -7,20 +7,20 @@ main :: () {
     doc, error := parse_toml("[format]\nindent-width = 0x2\n[other]\nnegative = -0.0\nminimum = 5e-324\nat = 2024-02-29T12:34:56.123456789012-00:00\n", .{ record_statements = true });
 
     assert(error.kind == .NONE, error.message);
-    defer free_toml(*doc);
+    defer free(*doc);
     assert(doc.statements.count == 6);
     selected, path_error := toml_get_path(doc.root, string.["other", "at"]);
 
     assert(path_error.kind == .NONE && selected.temporal.fraction == "123456789012");
     assert(selected.temporal.negative_zero_offset);
-    output, write_error := write_toml(doc.root);
+    output, write_error := to_toml(doc.root);
 
     assert(write_error.kind == .NONE, write_error.message);
     defer free(output);
     again, again_error := parse_toml(output);
 
     assert(again_error.kind == .NONE);
-    defer free_toml(*again);
+    defer free(*again);
     assert(toml_get(toml_get(again.root, "other"), "at").temporal.fraction == "123456789012");
     other := toml_get(again.root, "other");
 
@@ -57,7 +57,7 @@ main :: () {
     child := toml_get(toml_get(wide.root, "nested"), "child");
 
     assert(toml_get(child, "field79").items[0].integer == 79);
-    free_toml(*wide);
+    free(*wide);
     free(wide_text);
     print("ok\n");
 }

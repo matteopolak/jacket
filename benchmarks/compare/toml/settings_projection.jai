@@ -1,5 +1,5 @@
 // Full public formatter schema projection for the independent Rust parser and the actual benchmark.
-// Example: value := project_settings(config); defer Json.free_json(*value);
+// Example: value := project_settings(config); defer Json.free(*value, Json.Json_Decoded);
 Json :: #import "Extensions/Json";
 
 project_settings :: (config: $T) -> Json.Json_Value {

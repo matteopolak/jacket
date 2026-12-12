@@ -951,7 +951,7 @@ generate_finish :: (T: Type) -> string {
 
 // ---- freeing ----
 //
-// What a failed decode releases, and what free_toml_value releases: strings, arrays, pointers
+// What a failed decode releases, and what `free` with `Toml_Decoded` releases: strings, arrays, pointers
 // and nested structs, each compared with the type's default first so a field that kept its
 // declared default (`name := "guest"`) is left alone.
 

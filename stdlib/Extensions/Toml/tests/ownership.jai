@@ -12,7 +12,7 @@ main :: () {
         {
             push_allocator(tally_proc, *tally);
             doc := parse_toml(slice(DOCUMENT, 0, it));
-            free_toml(*doc);
+            free(*doc);
         }
 
         assert(tally.outstanding == 0, tprint("leak at cut %", it));
@@ -24,7 +24,7 @@ main :: () {
         {
             push_allocator(tally_proc, *tally);
             limited := parse_toml("", .{ max_retained_bytes = limit });
-            free_toml(*limited);
+            free(*limited);
         }
 
         assert(tally.outstanding == 0, tprint("budget rollback leak at %", limit));
@@ -43,7 +43,7 @@ main :: () {
     }
 
     assert(toml_get(doc.root, "title").text == "tool");
-    free_toml(*doc); // uses captured allocator after context has changed
+    free(*doc); // uses captured allocator after context has changed
     assert(tally.outstanding == 0);
     print("ok\n");
 }

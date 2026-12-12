@@ -33,7 +33,7 @@ main :: () {
     _, too_small := toml_statement_path(*doc, doc.statements[2], small);
 
     assert(too_small.kind == .LIMIT);
-    free_toml(*doc);
+    free(*doc);
 
     arrays, array_error := parse_toml("[[items]]\nvalue={a=1}\n[[items]]\nvalue={b=2}\n", .{ record_statements = true });
 
@@ -44,6 +44,6 @@ main :: () {
     path, path_error := toml_statement_path(*arrays, arrays.statements[5], buffer);
 
     assert(path_error.kind == .NONE && path.count == 3 && path[0] == "items" && path[1] == "value" && path[2] == "b");
-    free_toml(*arrays);
+    free(*arrays);
     print("ok\n");
 }

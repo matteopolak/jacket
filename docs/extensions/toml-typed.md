@@ -13,7 +13,7 @@ server, error := from_toml(Server, "host = 'a'\nport = 80\n");
 assert(error.kind == .NONE && server.port == 80);
 text, _ := to_toml(server);   // host = "a"\nport = 80\ntags = []\n
 free(text);
-free_toml_value(*server);
+free(*server, Toml_Decoded);
 ```
 
 ## Supported types
@@ -37,7 +37,7 @@ The field options `as_number`, `range=`, `message=` and `rename_all=` apply to e
 
 ### Untyped values
 
-`Toml_Value` takes any value of any shape, as the document parser would build it: `extra = { a = 1, b = [1, 'x'] }`, or a table made of `[extra.sub]` and `[[extra.list]]` headers. It is an untyped tree that the target owns, and nothing points into the input. `toml_get`, `toml_get_path` and `write_toml` work on it, and `free_toml_value` releases it.
+`Toml_Value` takes any value of any shape, as the document parser would build it: `extra = { a = 1, b = [1, 'x'] }`, or a table made of `[extra.sub]` and `[[extra.list]]` headers. It is an untyped tree that the target owns, and nothing points into the input. `toml_get`, `toml_get_path` and `to_toml` work on it, and `free(*value, Toml_Decoded)` releases it.
 
 - `from_toml(Toml_Value, text)` and `from_toml(Table(string, V), text)` also work as a whole document.
 - `[..] Toml_Value` also takes `[[x]]` headers, each element a table. The encoder writes it as an inline array.
@@ -73,7 +73,7 @@ Keys the type has no field for are validated and ignored, so unknown data still 
 
 ## Ownership
 
-`from_toml` allocates strings, arrays and pointers from `context.allocator`. `free_toml_value(*value)` releases them, leaving fields that still hold their declared default alone. It also frees `Toml_Unknown.path`. A failed decode frees everything it allocated and returns a default value.
+`from_toml` allocates strings, arrays and pointers from `context.allocator`. `free(*value, Toml_Decoded)` releases them, leaving fields that still hold their declared default alone. It also frees `Toml_Unknown.path`. A failed decode frees everything it allocated and returns a default value.
 
 ## Options and dependencies
 
@@ -88,7 +88,7 @@ Encoding writes key and value lines first, then `[table]` and `[[array of tables
 - Null pointers are omitted.
 - Floats use the shortest round-trip spelling. A `float32` is written with its own shortest digits (`0.1`, not `0.10000000149011612`).
 
-Writing counts the root, every value and every array against `max_nodes`, and the depth of every value against `max_depth`, exactly as `write_toml` does. The root table is depth zero, each value is one deeper than its table or array, and an array of tables adds a level for the array and one for its elements.
+Writing counts the root, every value and every array against `max_nodes`, and the depth of every value against `max_depth`, exactly as `to_toml` does. The root table is depth zero, each value is one deeper than its table or array, and an array of tables adds a level for the array and one for its elements.
 
 ## How decoding works
 

@@ -67,7 +67,7 @@ main :: () {
                 doc, error := T.parse_toml(black_box(input), .{ max_retained_bytes = 1 << 30 });
                 rejected = error.kind != .NONE;
                 black_box(error);
-                T.free_toml(*doc);
+                T.free(*doc);
             } else {
                 ok, value := C.string_to_type(black_box(input), C.Value);
                 rejected = !ok;
@@ -93,7 +93,7 @@ main :: () {
 
             if mode == "own-write" || mode == "own-write-verify" {
                 error: T.Toml_Error;
-                output, error = T.write_toml(prepared.root);
+                output, error = T.to_toml(prepared.root);
                 assert(error.kind == .NONE, error.message);
             } else {
                 ok: bool;
@@ -118,7 +118,7 @@ main :: () {
             black_box(doc.root);
 
             if mode == "own-read-write" || mode == "own-verify" {
-                output, output_error := T.write_toml(doc.root);
+                output, output_error := T.to_toml(doc.root);
 
                 assert(output_error.kind == .NONE, output_error.message);
 
@@ -133,7 +133,7 @@ main :: () {
                 free(output);
             }
 
-            T.free_toml(*doc);
+            T.free(*doc);
         } else {
             assert(mode == "community-read" || mode == "community-read-write" || mode == "community-verify");
             ok, value := C.string_to_type(black_box(input), C.Value);

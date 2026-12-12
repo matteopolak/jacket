@@ -6,14 +6,14 @@ main :: () {
     doc, error := parse_toml("utc = 2016-12-31T23:59:60.123456789012Z\nshifted = 2017-01-01T00:59:60+01:00\nlocal = 23:59:60\nlocal_date = 2016-12-31T23:59:60\nstructural = 2024-02-29T12:00:60Z\n");
 
     assert(error.kind == .NONE, error.message);
-    defer free_toml(*doc);
+    defer free(*doc);
     assert(toml_get(doc.root, "utc").temporal.second == 60);
     assert(toml_get(doc.root, "shifted").temporal.offset_minutes == 60);
     assert(toml_get(doc.root, "local").kind == .LOCAL_TIME);
     assert(toml_get(doc.root, "local_date").kind == .LOCAL_DATETIME);
     assert(toml_get(doc.root, "structural").temporal.second == 60);
     temporary_before := get_temporary_storage_mark();
-    output, write_error := write_toml(doc.root);
+    output, write_error := to_toml(doc.root);
     temporary_after := get_temporary_storage_mark();
 
     assert(temporary_before.total_bytes_occupied == temporary_after.total_bytes_occupied, "temporal writer consumed temporary storage");
@@ -23,7 +23,7 @@ main :: () {
     again, again_error := parse_toml(output);
 
     assert(again_error.kind == .NONE, again_error.message);
-    defer free_toml(*again);
+    defer free(*again);
 
     for doc.root.members {
         value := toml_get(again.root, it.key);
@@ -63,13 +63,13 @@ check_fixed_fields :: () {
 
         assert(error.kind == .NONE, error.message);
         expected := tprint("x = %\n", it.expected);
-        text, write_error := write_toml(doc.root, .{ max_output_bytes = expected.count });
+        text, write_error := to_toml(doc.root, .{ max_output_bytes = expected.count });
 
         assert(write_error.kind == .NONE && text == expected, text);
         free(text);
-        _, short_error := write_toml(doc.root, .{ max_output_bytes = expected.count - 1 });
+        _, short_error := to_toml(doc.root, .{ max_output_bytes = expected.count - 1 });
 
         assert(short_error.kind == .LIMIT);
-        free_toml(*doc);
+        free(*doc);
     }
 }

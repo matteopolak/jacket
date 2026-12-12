@@ -729,7 +729,7 @@ toml_missing_key :: (r: *Toml_Reader, key: string, at: int) -> bool {
 //
 // A `Toml_Value` in a typed struct (or a `Hash_Table` value) is an untyped tree the target owns:
 // every node, string and key is its own allocation, so nothing borrows the input and
-// `free_toml_value` releases it. Assigned values (`x = ...`) are read by the document parser
+// ``free` with `Toml_Decoded`` releases it. Assigned values (`x = ...`) are read by the document parser
 // into a scratch document and copied out; tables made by headers and dotted keys are built here
 // under the same declaration rules as every other typed table.
 

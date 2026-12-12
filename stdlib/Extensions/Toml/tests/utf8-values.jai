@@ -22,7 +22,7 @@ main :: () {
 
         assert(error.kind == .ENCODING && error.span.start == it.offset && error.message == it.message);
         assert(error.line == 2 && error.column == it.offset - 3);
-        free_toml(*parsed);
+        free(*parsed);
 
         doc, _ := parse_toml("x='kept'");
         value := toml_get(doc.root, "x");
@@ -36,14 +36,14 @@ main :: () {
         insert_error := toml_insert(*doc, doc.root, bad, detached);
 
         assert(insert_error.kind == .ENCODING && insert_error.span.start == it.offset && insert_error.message == it.message);
-        free_toml(*doc);
+        free(*doc);
 
         root: Toml_Value;
         raw: Toml_Value;
         raw.kind = .STRING;
         raw.text = bad;
         array_add(*root.members, Toml_Member.{ key = "x", value = *raw });
-        _, write_error := write_toml(*root);
+        _, write_error := to_toml(*root);
 
         assert(write_error.kind == .OUTPUT && write_error.message == "string is not valid UTF-8");
         assert(toml_error_path(*write_error) == "$[\"x\"]");

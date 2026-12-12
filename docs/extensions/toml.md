@@ -15,18 +15,18 @@
 doc, error := parse_toml("name = 'tool'\n");
 assert(error.kind == .NONE);
 assert(toml_get(doc.root, "name").text == "tool");
-text, output_error := write_toml(doc.root);
+text, output_error := to_toml(doc.root);
 assert(output_error.kind == .NONE);
 free(text);
-free_toml(*doc);
+free(*doc);
 ```
 
 ## Ownership
 
-`parse_toml` returns an owning `Toml_Document` and a structured error. The document keeps its own source copy, decoded strings and stable value nodes, so a node pointer stays valid until `free_toml`.
+`parse_toml` returns an owning `Toml_Document` and a structured error. The document keeps its own source copy, decoded strings and stable value nodes, so a node pointer stays valid until `free`.
 
 - On failure, all partial storage is released and the document is empty.
-- `free_toml` uses the allocator captured at parse time and is safe to call twice. That allocator and its state must outlive the document.
+- `free` uses the allocator captured at parse time and is safe to call twice. That allocator and its state must outlive the document.
 - Do not shallow-copy a document.
 
 ## Reading and changing nodes
@@ -37,7 +37,7 @@ Treat a node's kind, container arrays and internal fields as read-only. Change t
 
 ## Writing
 
-`write_toml` returns text allocated from the caller's current allocator. Free it with that same allocator.
+`to_toml` returns text allocated from the caller's current allocator. Free it with that same allocator.
 
 - Keys of letters, digits, `_` and `-` are bare. Others are quoted.
 - Plain values go first, then `[header]` tables and `[[header]]` arrays of tables. An empty table is a bare `[header]`. A table inside a mixed array stays inline.
@@ -63,7 +63,7 @@ Errors have static messages and numeric half-open byte spans, so they outlive th
 
 `Toml_Options` bounds input bytes, depth, nodes, each decoded key, string and fraction, numeric token size, retained allocation and output bytes. Exceeding one returns `.LIMIT`, separate from syntax and range errors.
 
-Retained limits count requested payload, not allocator metadata, and rejected operations spend no budget. `write_toml` applies the depth, node, per-field and output limits.
+Retained limits count requested payload, not allocator metadata, and rejected operations spend no budget. `to_toml` applies the depth, node, per-field and output limits.
 
 | Option | Default |
 | --- | ---: |

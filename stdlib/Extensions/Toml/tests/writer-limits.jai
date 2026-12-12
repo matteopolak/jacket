@@ -28,22 +28,22 @@ check_limit :: (text: string, value: *$T, nodes: int) {
     doc, error := parse_toml(text);
 
     assert(error.kind == .NONE, error.message);
-    defer free_toml(*doc);
+    defer free(*doc);
 
     // One node fewer than the document has is refused by both writers, the exact count is enough.
-    dom, dom_error := write_toml(doc.root, .{ max_nodes = nodes });
+    dom, dom_error := to_toml(doc.root, .{ max_nodes = nodes });
 
     assert(dom_error.kind == .NONE, dom_error.message);
     free(dom);
-    _, dom_limit := write_toml(doc.root, .{ max_nodes = nodes - 1 });
+    _, dom_limit := to_toml(doc.root, .{ max_nodes = nodes - 1 });
 
     assert(dom_limit.kind == .LIMIT, text);
 
-    typed, typed_error := toml_encode(value, .{ max_nodes = nodes });
+    typed, typed_error := to_toml(value.*, .{ max_nodes = nodes });
 
     assert(typed_error.kind == .NONE, tprint("% nodes: %", nodes, typed_error.message));
     free(typed);
-    _, typed_limit := toml_encode(value, .{ max_nodes = nodes - 1 });
+    _, typed_limit := to_toml(value.*, .{ max_nodes = nodes - 1 });
 
     assert(typed_limit.kind == .LIMIT, tprint("% nodes should not fit %", nodes - 1, text));
 }
@@ -58,7 +58,7 @@ main :: () {
     array_add(*table.rows, Rows.{ 1 });
     array_add(*table.rows, Rows.{ 2 });
     check_limit("[[rows]]\nn = 1\n[[rows]]\nn = 2\n", *table, 6);
-    free_toml_value(*table);
+    free(*table, Toml_Decoded);
 
     values: [3] float32 = .[0.5, 0.25, 8.0];
     max_bits: u32 = 0x7f7fffff;

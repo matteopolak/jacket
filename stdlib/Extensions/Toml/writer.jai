@@ -7,12 +7,12 @@
 //
 // ```jai
 // doc, _ := parse_toml("b = 1\n[t]\nx = 'y'\n");
-// defer free_toml(*doc);
-// text, error := write_toml(doc.root);
+// defer free(*doc);
+// text, error := to_toml(doc.root);
 // defer free(text);
 // assert(error.kind == .NONE && text == "b = 1\n\n[t]\nx = \"y\"\n");
 // ```
-write_toml :: (root: *Toml_Value, options := Toml_Options.{}) -> string, Toml_Error {
+to_toml :: (root: *Toml_Value, options := Toml_Options.{}) -> string, Toml_Error {
     writer: Toml_Writer;
     writer.options = options;
     nanoseconds, _ := to_nanoseconds(current_time_monotonic());
@@ -818,7 +818,7 @@ toml_encode_text :: (value: *$T, options: Toml_Options) -> string, Toml_Error {
 }
 
 // Counts one table or array against the node and depth limits; pair with toml_end_value. The
-// root table is at depth zero and what it holds one deeper, as in `write_toml`; `w.depth` is the
+// root table is at depth zero and what it holds one deeper, as in `to_toml`; `w.depth` is the
 // depth of the values inside the one just begun.
 toml_begin_value :: (w: *Toml_Writer) -> bool {
     if w.error.kind != .NONE return false;
