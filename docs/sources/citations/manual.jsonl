@@ -38,6 +38,8 @@
 {"declaration": "Toolchains/iOS.get_ios_target_triple", "key": "constantitus/jai_modules", "locator": "fadec/generate.jai:159", "tier": "code", "date": "2025-12-06"}
 {"declaration": "Toolchains/macOS.get_macos_sdk_path", "key": "focus-editor/focus", "locator": "modules/Objective_C/generate.jai:105", "tier": "code", "date": "2026-11-29"}
 {"declaration": "Toolchains/macOS.get_macos_target_triple", "key": "focus-editor/focus", "locator": "modules/Objective_C/generate.jai:107", "tier": "code", "date": "2026-11-29"}
+{"declaration": "Windows_Utf8.wide_to_utf8_new", "key": "luisthiamnye/butterytaskbar2", "locator": "main.jai:242", "tier": "code", "date": "2026-10-26"}
+{"declaration": "Windows_Utf8.wide_to_utf8_new", "key": "onelivesleft/magispell", "locator": "modules/Windows_Spell_Checker/module.jai:53", "tier": "code", "date": "2025-11-07"}
 {"declaration": "dxc_compiler.DXC_Compile", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:140", "tier": "code", "date": "2026-01-13"}
 {"declaration": "dxc_compiler.Dxc_Shader_Compiler_Args", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:116", "tier": "code", "date": "2026-01-13"}
 {"declaration": "dxc_compiler.Shader_Type", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:116", "tier": "code", "date": "2026-01-13"}
