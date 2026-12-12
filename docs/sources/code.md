@@ -1118,6 +1118,12 @@ https://github.com/ixilminiussi/hush
 
 Commit: f54e5e195ce9806df3409679f97d63292f1d0820
 
+## jai-ports/libwebm
+
+https://github.com/jai-ports/libwebm
+
+Commit: f6c898860355b691e4c9e1e3d1b15c7ce33de55b
+
 ## jai-toolbox/arena
 
 https://github.com/jai-toolbox/arena

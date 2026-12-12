@@ -5,6 +5,7 @@
 {"declaration": "Basic.__temporary_allocator", "key": "rluba/jai-date", "locator": "example.jai:8", "tier": "code", "date": "2026-01-27"}
 {"declaration": "Basic.get_time", "key": "cakez77/terraria_clone", "locator": "terraria_clone.jai:53", "tier": "code", "date": "2024-01-05"}
 {"declaration": "Basic.operator!", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:251", "tier": "code", "date": "2026-01-13"}
+{"declaration": "Basic.operator/", "key": "jai-ports/libwebm", "locator": "src/cpp_transpiler_runtime.jai:222", "tier": "code", "date": "2026-09-27"}
 {"declaration": "Check.get_plugin", "key": "irvingwash/mechjet", "locator": "build.jai:11", "tier": "code", "date": "2026-10-15"}
 {"declaration": "Check.get_plugin", "key": "okmatija/prizm", "locator": "first.jai:137", "tier": "code", "date": "2025-09-06"}
 {"declaration": "Compiler.Build_Options", "key": "acoto87/war1-jai", "locator": "main.jai:34", "tier": "code", "date": "2021-06-04"}
@@ -40,3 +41,6 @@
 {"declaration": "dxc_compiler.DXC_Compile", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:140", "tier": "code", "date": "2026-01-13"}
 {"declaration": "dxc_compiler.Dxc_Shader_Compiler_Args", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:116", "tier": "code", "date": "2026-01-13"}
 {"declaration": "dxc_compiler.Shader_Type", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:116", "tier": "code", "date": "2026-01-13"}
+{"declaration": "xxHash.native_XXH64", "key": "irvingwash/mechjet", "locator": "modules/GLTF/test.jai:120", "tier": "code", "date": "2026-10-15"}
+{"declaration": "xxHash.native_XXH64", "key": "lucasmeijer/once-campfire-jai", "locator": "src/framework/kit/front_cache.jai:51", "tier": "code", "date": "2026-10-21"}
+{"declaration": "xxHash.native_XXH64", "key": "tracemyers/big-mango", "locator": "build.jai:365", "tier": "code", "date": "2026-01-25"}

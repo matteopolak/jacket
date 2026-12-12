@@ -150,6 +150,7 @@ signed_divide_with_remainder :: inline (dividend: S128, divisor: S128) -> quotie
 // ```jai
 // assert(to_s128(-7) / to_s128(2) == to_s128(-3));
 // ```
+// Sources: [@jai-ports/libwebm, src/cpp_transpiler_runtime.jai:222]
 operator / :: (a: S128, b: S128) -> S128 #no_aoc {
     if b.low == 0 && b.high == 0 divide_by_zero();
     if is_minimum_over_minus_one(a, b) return a;
@@ -178,6 +179,7 @@ operator % :: (a: S128, b: S128) -> S128 #no_aoc {
 // q := U128.{ 0, 1 } / U128.{ 2, 0 };
 // assert(q.low == 0x8000000000000000 && q.high == 0);
 // ```
+// Sources: [@jai-ports/libwebm, src/cpp_transpiler_runtime.jai:222]
 operator / :: (a: U128, b: U128) -> U128 #no_aoc {
     if b.low == 0 && b.high == 0 divide_by_zero();
 
