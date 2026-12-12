@@ -41,6 +41,12 @@ fn code_declares(code: &[u8], name: &str) -> bool {
 /// no entity to resolve the call to: this reads the tokens for the name `add_build_string`, the
 /// documented way a metaprogram adds source.
 fn adds_declaration(text: &str, name: &str) -> bool {
+    // Only a file that names both is lexed: the neighbours of a program are mostly its own
+    // files, which call no `add_build_string`.
+    if !(text.contains("add_build_string") && text.contains(name)) {
+        return false;
+    }
+
     let Ok(tokens) = crate::lexer::lex(FileId(u32::MAX), text) else {
         return false;
     };
