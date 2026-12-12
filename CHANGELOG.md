@@ -45,6 +45,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - `Code_Procedure_Call.overloads` lists the headers of every candidate when a call names an overload set.
 - `Code_Procedure_Header.polymorph_source_header` points an instance of a polymorphic procedure to the header it was made from.
 - `using` a module inside a struct body makes the module's names visible to the struct, including with `,only(...)`.
+- `FormatStruct.recursive_long_form_depth` applies a struct's print settings to the structs nested in it.
 
 #### Standard library
 

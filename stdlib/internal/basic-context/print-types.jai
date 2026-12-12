@@ -36,7 +36,7 @@ FormatFloat :: struct {
 
 // Print settings for one struct: the brackets, the separators, when to switch to the long form. Build one with
 // `formatStruct`.
-// Sources: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 2:20:32], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 0:01:47], [@weirdbirds/jay_ecs, archetype.jai:199]
+// Sources: [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one, 2:20:32], [@jblow-stream-2021-03-22-finest-worksong-exhuming-mccarthy-strange-one-m5ghhq8wlec, 0:01:47], [@weirdbirds/jay_ecs, archetype.jai:199], [@gufnz/jaimodules-ast_utils, examples/build.jai:50]
 FormatStruct :: struct {
     #as using formatter: Formatter;
     draw_type_name := false;
@@ -48,6 +48,8 @@ FormatStruct :: struct {
     end_string := "}";
     indentation_width: s32 = 4;
     use_newlines_if_long_form := false;
+    // How many levels of nested structs print with these same settings: 0 for none, -1 for all of them.
+    recursive_long_form_depth: s32 = 0;
 }
 
 // Print settings for one array: the separator and brackets, and how many elements to show before the output is cut with
