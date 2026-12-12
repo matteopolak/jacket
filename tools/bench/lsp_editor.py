@@ -225,12 +225,15 @@ def edits(editor: Editor, doc: Path, other: Path | None, rounds: int, times: dic
         editor.client.notify('textDocument/didSave', {'textDocument': {'uri': file_uri(doc)}})
         text = editor.texts[doc]
         line, column = position(text, text.index('editor_result()'))
-        times['save hover'].append(editor.request('textDocument/hover', {
-            'textDocument': {'uri': file_uri(doc)}, 'position': {'line': line, 'character': column + 2}})[0])
+        ms, result = editor.request('textDocument/hover', {
+            'textDocument': {'uri': file_uri(doc)}, 'position': {'line': line, 'character': column + 2}})
+        if not result:
+            raise RuntimeError('save hover: no answer')
+        times['save hover'].append(ms)
 
 
 def navigation(editor: Editor, doc: Path, rounds: int, times: dict) -> None:
-    """What a reader of the code asks for, each `rounds` times."""
+    """What a reader of the code asks for, each `rounds` times; each must answer."""
     picks = pick_positions(editor.texts[doc])
     uri = {'uri': file_uri(doc)}
     declaration = picks['declaration']
@@ -254,7 +257,11 @@ def navigation(editor: Editor, doc: Path, rounds: int, times: dict) -> None:
 
     for _ in range(rounds):
         for action, (method, params) in asks.items():
-            times[action].append(editor.request(method, params)[0])
+            ms, result = editor.request(method, params)
+            # A fast empty answer is not an answer.
+            if not result:
+                raise RuntimeError(f'{action}: no answer')
+            times[action].append(ms)
 
         # A name typed in a body, then taken out again.
         line, indent, prefix = picks['insert_line'], picks['indent'], picks['hover']['name'][:3]
