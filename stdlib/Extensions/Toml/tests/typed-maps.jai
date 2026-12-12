@@ -102,26 +102,26 @@ values :: () {
     value, error := from_toml(Config, source);
 
     assert(error.kind == .NONE, error.message);
-    assert(value.extra.kind == .TABLE && toml_get(*value.extra, "a").integer == 1);
+    assert(value.extra.kind == .TABLE && get(*value.extra, "a").integer == 1);
 
-    list := toml_get(*value.extra, "list");
+    list := get(*value.extra, "list");
 
     assert(list.kind == .ARRAY && list.items.count == 3 && list.items[1].text == "two" && list.items[2].real == 3.5);
-    assert(toml_get(toml_get(*value.extra, "nested"), "ok").boolean);
+    assert(get(get(*value.extra, "nested"), "ok").boolean);
     free(*value, Toml_Decoded);
 
     headers := "[extra]\nname = 'n'\ndotted.k = 1\n\n[extra.sub]\nv = 'x'\n\n[[extra.rows]]\nid = 1\n[[extra.rows]]\nid = 2\n[extra.rows.deep]\nz = 3\n\n[servers.s]\nhost = 'h'\n";
     other, other_error := from_toml(Config, headers);
 
     assert(other_error.kind == .NONE, tprint("%: %", other_error.line, other_error.message));
-    assert(toml_get(*other.extra, "name").text == "n");
-    assert(toml_get(toml_get(*other.extra, "dotted"), "k").integer == 1);
-    assert(toml_get(toml_get(*other.extra, "sub"), "v").text == "x");
+    assert(get(*other.extra, "name").text == "n");
+    assert(get(get(*other.extra, "dotted"), "k").integer == 1);
+    assert(get(get(*other.extra, "sub"), "v").text == "x");
 
-    rows := toml_get(*other.extra, "rows");
+    rows := get(*other.extra, "rows");
 
-    assert(rows.items.count == 2 && toml_get(rows.items[1], "id").integer == 2);
-    assert(toml_get(toml_get(rows.items[1], "deep"), "z").integer == 3);
+    assert(rows.items.count == 2 && get(rows.items[1], "id").integer == 2);
+    assert(get(get(rows.items[1], "deep"), "z").integer == 3);
 
     // The decoded tree is the one the document parser builds, and the writer takes it.
     text, write_error := to_toml(*other.extra);
@@ -132,7 +132,7 @@ values :: () {
     doc, doc_error := parse_toml(text);
 
     assert(doc_error.kind == .NONE, text);
-    assert(toml_get(toml_get(doc.root, "sub"), "v").text == "x");
+    assert(get(get(doc.root, "sub"), "v").text == "x");
     free(*doc);
 
     // As a field it is written as the table it is, scalars in place.
@@ -144,8 +144,8 @@ values :: () {
     round, round_error := from_toml(Config, field_text);
 
     assert(round_error.kind == .NONE, tprint("%: %", round_error.message, field_text));
-    assert(toml_get(toml_get(*round.extra, "sub"), "v").text == "x");
-    assert(toml_get(*round.extra, "rows").items.count == 2);
+    assert(get(get(*round.extra, "sub"), "v").text == "x");
+    assert(get(*round.extra, "rows").items.count == 2);
     free(*round, Toml_Decoded);
     free(*other, Toml_Decoded);
 
@@ -197,13 +197,13 @@ value_arrays :: () {
     assert(error.kind == .NONE, tprint("%: %", error.line, error.message));
     assert(value.rows.count == 2 && value.rows[0].kind == .TABLE && value.rows[1].kind == .TABLE);
 
-    id := toml_get(*value.rows[1], "id");
+    id := get(*value.rows[1], "id");
 
     assert(id && id.integer == 2);
 
-    deep := toml_get(*value.rows[0], "deep");
+    deep := get(*value.rows[0], "deep");
 
-    assert(deep && toml_get(deep, "z").integer == 3);
+    assert(deep && get(deep, "z").integer == 3);
 
     text, write_error := to_toml(value);
 
@@ -213,7 +213,7 @@ value_arrays :: () {
     again, again_error := from_toml(Config, text);
 
     assert(again_error.kind == .NONE, tprint("%: %", again_error.message, text));
-    assert(again.rows.count == 2 && toml_get(*again.rows[1], "id").integer == 2);
+    assert(again.rows.count == 2 && get(*again.rows[1], "id").integer == 2);
     free(*again, Toml_Decoded);
     free(*value, Toml_Decoded);
 

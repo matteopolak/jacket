@@ -470,7 +470,7 @@ toml_header :: (r: *Toml_Reader) -> *Toml_Value {
     return current;
 }
 
-toml_document :: (r: *Toml_Reader) -> bool {
+toml_read_document :: (r: *Toml_Reader) -> bool {
     current := r.doc.root;
 
     while toml_gap(r) && r.pos < r.text.count {
@@ -623,7 +623,7 @@ toml_header_path :: (r: *Toml_Reader, keys: [] string, array_table: bool) -> boo
         toml_reserve(r, *r.path);
         array_add(*r.path, Toml_Path_Part.{ name = copy_string(it), owned = true });
         r.doc.retained_bytes += it.count;
-        node := toml_get(table, it);
+        node := get(table, it);
         if node && r.declarations[node.internal_index].kind == .ARRAY_TABLE {
             if !toml_reserve(r, *r.path) return false;
             last := array_table && it_index == keys.count - 1;

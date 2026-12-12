@@ -27,7 +27,7 @@ check_bits :: (bits: u64) {
 
     assert(read_error.kind == .NONE, text);
     defer free(*doc);
-    assert((cast,force(u64) toml_get(doc.root, "x").real) == bits, text);
+    assert((cast,force(u64) get(doc.root, "x").real) == bits, text);
     exact, exact_error := to_toml(*root, .{ max_output_bytes = text.count });
 
     assert(exact_error.kind == .NONE && exact == text);

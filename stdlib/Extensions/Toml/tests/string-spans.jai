@@ -6,7 +6,7 @@ check :: (input: string, expected: string) {
     doc, error := parse_toml(input);
 
     assert(error.kind == .NONE, error.message);
-    value := toml_get(doc.root, "x");
+    value := get(doc.root, "x");
 
     assert(value && value.kind == .STRING && value.text == expected, input);
     written, write_error := to_toml(doc.root);
@@ -14,7 +14,7 @@ check :: (input: string, expected: string) {
     assert(write_error.kind == .NONE);
     again, again_error := parse_toml(written);
 
-    assert(again_error.kind == .NONE && toml_get(again.root, "x").text == expected);
+    assert(again_error.kind == .NONE && get(again.root, "x").text == expected);
     free(written);
     free(*again);
     free(*doc);
@@ -76,7 +76,7 @@ check_decoded_limits :: () {
         free(*failed);
         exact, exact_error := parse_toml(tprint("\"\" = \"%\"", it.spelling), .{ max_string_bytes = width });
 
-        assert(exact_error.kind == .NONE && toml_get(exact.root, "").text == it.decoded);
+        assert(exact_error.kind == .NONE && get(exact.root, "").text == it.decoded);
         free(*exact);
         followed, followed_error := parse_toml(input, .{ max_string_bytes = width });
 
@@ -108,7 +108,7 @@ parse_allocations :: (input: string, expected: string) -> int {
     {
         push_allocator(count_parse, *stats);
         doc, error := parse_toml(input);
-        assert(error.kind == .NONE && toml_get(doc.root, "x").text == expected);
+        assert(error.kind == .NONE && get(doc.root, "x").text == expected);
         free(*doc);
     }
 

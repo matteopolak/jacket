@@ -25,29 +25,29 @@ main :: () {
     assert(doc.root.members[0].key.data == doc.source.data);
     assert(doc.root.members[1].key.data == doc.source.data + 11);
     assert(doc.root.members[2].key.data == doc.source.data + 24);
-    assert(toml_get(doc.root, "escaped").integer == 4);
-    assert(toml_get(doc.root, "").integer == 5);
-    assert(toml_get(doc.root, "nul\0key").integer == 6);
-    assert(toml_get(doc.root, "value").text == "payload");
-    assert(!toml_key_uses_source(doc.source, toml_get(doc.root, "value").text));
+    assert(get(doc.root, "escaped").integer == 4);
+    assert(get(doc.root, "").integer == 5);
+    assert(get(doc.root, "nul\0key").integer == 6);
+    assert(get(doc.root, "value").text == "payload");
+    assert(!toml_key_uses_source(doc.source, get(doc.root, "value").text));
     for i: 3..5 assert(!toml_key_uses_source(doc.source, doc.root.members[i].key));
 
     saved := doc.root.members[0].key;
 
     for 0..31 {
-        value, error := toml_new_value(*doc, .INTEGER);
+        value, error := create(*doc, .INTEGER);
         assert(error.kind == .NONE);
         value.integer = it;
-        assert(toml_insert(*doc, doc.root, tprint("added_%", it), value).kind == .NONE);
+        assert(insert(*doc, doc.root, tprint("added_%", it), value).kind == .NONE);
     }
 
     assert(doc.root.members[0].key.data == saved.data && saved == "alpha");
     beta := string.{ 4, doc.source.data + doc.source.count - 5 };
 
     assert(beta == "beta");
-    value, _ := toml_new_value(*doc, .INTEGER);
+    value, _ := create(*doc, .INTEGER);
 
-    assert(toml_insert(*doc, doc.root, beta, value).kind == .NONE);
+    assert(insert(*doc, doc.root, beta, value).kind == .NONE);
     assert(doc.root.members[doc.root.members.count - 1].key.data != beta.data);
     free(*doc); // captured allocator after the ambient allocator changed
     free(*doc);

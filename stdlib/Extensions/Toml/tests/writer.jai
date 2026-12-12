@@ -3,14 +3,14 @@
 #import "Extensions/Toml";
 
 main :: () {
-    doc, error := new_toml_document();
+    doc, error := toml_document();
 
     assert(error.kind == .NONE);
-    value, value_error := toml_new_value(*doc, .FLOAT);
+    value, value_error := create(*doc, .FLOAT);
 
     assert(value_error.kind == .NONE);
     value.real = cast,force(float64) cast(u64) 0x8000000000000000;
-    assert(toml_insert(*doc, doc.root, "negative-zero", value).kind == .NONE);
+    assert(insert(*doc, doc.root, "negative-zero", value).kind == .NONE);
     text, write_error := to_toml(doc.root);
 
     assert(write_error.kind == .NONE && contains(text, "-0.0"), text);
@@ -18,15 +18,15 @@ main :: () {
     again, parse_error := parse_toml(text = "value = -0.0\n");
 
     assert(parse_error.kind == .NONE);
-    assert((cast,force(u64) toml_get(again.root, "value").real) == 0x8000000000000000);
+    assert((cast,force(u64) get(again.root, "value").real) == 0x8000000000000000);
     free(*again);
-    assert(toml_insert(*doc, doc.root, "again", value).kind == .OUTPUT);
+    assert(insert(*doc, doc.root, "again", value).kind == .OUTPUT);
 
-    temporal, temporal_error := toml_new_value(*doc, .LOCAL_DATE);
+    temporal, temporal_error := create(*doc, .LOCAL_DATE);
 
     assert(temporal_error.kind == .NONE);
     temporal.temporal = .{ year = 2024, month = 2, day = 30 };
-    assert(toml_insert(*doc, doc.root, "invalid-date", temporal).kind == .NONE);
+    assert(insert(*doc, doc.root, "invalid-date", temporal).kind == .NONE);
     _, invalid_date := to_toml(doc.root);
 
     assert(invalid_date.kind == .OUTPUT);
@@ -59,15 +59,15 @@ check_print_style :: () {
     defer context.print_style = style;
     context.print_style.default_format_int.base = 16;
     context.print_style.default_format_float.decimal_separator_character = #char ",";
-    doc, _ := new_toml_document();
+    doc, _ := toml_document();
 
     defer free(*doc);
-    value, _ := toml_new_value(*doc, .INTEGER);
+    value, _ := create(*doc, .INTEGER);
     value.integer = 255;
-    assert(toml_insert(*doc, doc.root, "integer", value).kind == .NONE);
-    date, _ := toml_new_value(*doc, .LOCAL_DATE);
+    assert(insert(*doc, doc.root, "integer", value).kind == .NONE);
+    date, _ := create(*doc, .LOCAL_DATE);
     date.temporal = .{ year = 2024, month = 2, day = 29 };
-    assert(toml_insert(*doc, doc.root, "date", date).kind == .NONE);
+    assert(insert(*doc, doc.root, "date", date).kind == .NONE);
     text, error := to_toml(doc.root);
 
     assert(error.kind == .NONE);
@@ -76,6 +76,6 @@ check_print_style :: () {
 
     assert(parse_error.kind == .NONE, "writer ignores ambient display formatting");
     defer free(*again);
-    assert(toml_get(again.root, "integer").integer == 255);
-    assert(toml_get(again.root, "date").temporal.year == 2024);
+    assert(get(again.root, "integer").integer == 255);
+    assert(get(again.root, "date").temporal.year == 2024);
 }

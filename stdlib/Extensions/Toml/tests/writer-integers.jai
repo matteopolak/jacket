@@ -2,7 +2,7 @@
 #import "Extensions/Toml";
 
 check_integer :: (doc: *Toml_Document, value: s64) {
-    node := toml_get(doc.root, "x");
+    node := get(doc.root, "x");
     node.integer = value;
     expected := tprint("x = %\n", formatInt(value));
     before := get_temporary_storage_mark();
@@ -14,7 +14,7 @@ check_integer :: (doc: *Toml_Document, value: s64) {
     assert(before.total_bytes_occupied == after.total_bytes_occupied, "integer writer consumed temporary storage");
     again, parse_error := parse_toml(text);
 
-    assert(parse_error.kind == .NONE && toml_get(again.root, "x").integer == value);
+    assert(parse_error.kind == .NONE && get(again.root, "x").integer == value);
     free(*again);
     exact, exact_error := to_toml(doc.root, .{ max_output_bytes = text.count });
 

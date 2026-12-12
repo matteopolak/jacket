@@ -42,7 +42,7 @@ main :: () {
         free(input);
     }
 
-    assert(toml_get(doc.root, "title").text == "tool");
+    assert(get(doc.root, "title").text == "tool");
     free(*doc); // uses captured allocator after context has changed
     assert(tally.outstanding == 0);
     print("ok\n");

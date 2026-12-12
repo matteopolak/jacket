@@ -6,17 +6,17 @@
 // Public iteration order remains source/insertion order rather than index order.
 main :: () {
     for reverse: 0..1 {
-        doc, error := new_toml_document();
+        doc, error := toml_document();
 
         assert(error.kind == .NONE);
 
         for 0..1023 {
             number := ifx reverse then 1023 - it else it;
-            value, value_error := toml_new_value(*doc, .INTEGER);
+            value, value_error := create(*doc, .INTEGER);
 
             assert(value_error.kind == .NONE);
             value.integer = number;
-            assert(toml_insert(*doc, doc.root, index_key(number), value).kind == .NONE);
+            assert(insert(*doc, doc.root, index_key(number), value).kind == .NONE);
         }
 
         index := doc.root.internal_lookup;
@@ -33,12 +33,12 @@ main :: () {
         assert(index.nodes[index.root].height < 20);
 
         for 0..1023 {
-            node := toml_get(doc.root, index_key(it));
+            node := get(doc.root, index_key(it));
             assert(node && node.integer == it);
         }
 
         assert(doc.root.members[0].value.integer == ifx reverse then 1023 else 0);
-        assert(toml_get(doc.root, "missing") == null);
+        assert(get(doc.root, "missing") == null);
         free(*doc);
     }
 
@@ -93,11 +93,11 @@ check_parse_insertions :: () {
                 assert(it.height == max(left, right) + 1);
             }
 
-            for 0..count - 1 assert(toml_get(doc.root, index_key(it)).integer == it);
+            for 0..count - 1 assert(get(doc.root, index_key(it)).integer == it);
 
-            nested := toml_get(toml_get(doc.root, "inserted"), "nested");
+            nested := get(get(doc.root, "inserted"), "nested");
 
-            assert(toml_get(nested, "field79").items[1].integer == 80);
+            assert(get(nested, "field79").items[1].integer == 80);
             free(*doc);
             duplicate, duplicate_error := parse_toml(tprint("%inserted = [broken", text));
 

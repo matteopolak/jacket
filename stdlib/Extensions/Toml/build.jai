@@ -1,20 +1,20 @@
 #scope_export
-// Creates an empty document to build with [toml_new_value], [toml_insert] and [toml_push]. It
+// Creates an empty document to build with [create], [insert] and [push]. It
 // uses the current allocator, and its nodes belong to it until [free]. Fails with `.LIMIT`
 // when a limit in `options` is negative.
 //
 // ```jai
-// doc, error := new_toml_document();
+// doc, error := toml_document();
 // defer free(*doc);
 // assert(error.kind == .NONE && doc.root.kind == .TABLE && doc.root.members.count == 0);
 // ```
-new_toml_document :: (options := Toml_Options.{}) -> Toml_Document, Toml_Error {
+toml_document :: (options := Toml_Options.{}) -> Toml_Document, Toml_Error {
     if !toml_options_valid(options) return .{}, .{ kind = .LIMIT, message = "limits must be nonnegative" };
 
     doc: Toml_Document;
     doc.options = options;
     doc.allocator = context.allocator;
-    root, error := toml_new_value(*doc, .TABLE);
+    root, error := create(*doc, .TABLE);
     if error.kind != .NONE {
         free(*doc);
         return .{}, error;
@@ -26,20 +26,20 @@ new_toml_document :: (options := Toml_Options.{}) -> Toml_Document, Toml_Error {
 }
 
 // Allocates a detached node. Its kind stays fixed; assign only scalar fields matching that kind.
-// Use [toml_set_text] or [toml_set_fraction] for text, and [toml_insert] or [toml_push] to attach
+// Use [set_text] or [toml_set_fraction] for text, and [insert] or [push] to attach
 // it. Fails with `.LIMIT` past `max_nodes` or `max_retained_bytes`.
 //
 // ```jai
-// doc, _ := new_toml_document();
+// doc, _ := toml_document();
 // defer free(*doc);
-// value, error := toml_new_value(*doc, .INTEGER);
+// value, error := create(*doc, .INTEGER);
 // value.integer = 7;
-// assert(toml_insert(*doc, doc.root, "count", value).kind == .NONE);
+// assert(insert(*doc, doc.root, "count", value).kind == .NONE);
 // text, _ := to_toml(doc.root);
 // defer free(text);
 // assert(text == "count = 7\n");
 // ```
-toml_new_value :: (doc: *Toml_Document, kind: Toml_Kind) -> *Toml_Value, Toml_Error {
+create :: (doc: *Toml_Document, kind: Toml_Kind) -> *Toml_Value, Toml_Error {
     if !doc.allocator.proc return null, .{ kind = .OUTPUT, message = "document is not initialized" };
 
     push_allocator(doc.allocator);
@@ -65,14 +65,14 @@ toml_new_value :: (doc: *Toml_Document, kind: Toml_Kind) -> *Toml_Value, Toml_Er
 // UTF-8.
 //
 // ```jai
-// doc, _ := new_toml_document();
+// doc, _ := toml_document();
 // defer free(*doc);
-// value, _ := toml_new_value(*doc, .STRING);
-// assert(toml_set_text(*doc, value, "tool").kind == .NONE && value.text == "tool");
-// number, _ := toml_new_value(*doc, .INTEGER);
-// assert(toml_set_text(*doc, number, "x").kind == .OUTPUT);
+// value, _ := create(*doc, .STRING);
+// assert(set_text(*doc, value, "tool").kind == .NONE && value.text == "tool");
+// number, _ := create(*doc, .INTEGER);
+// assert(set_text(*doc, number, "x").kind == .OUTPUT);
 // ```
-toml_set_text :: (doc: *Toml_Document, value: *Toml_Value, text: string) -> Toml_Error {
+set_text :: (doc: *Toml_Document, value: *Toml_Value, text: string) -> Toml_Error {
     if !toml_belongs(doc, value) || value.kind != .STRING return .{ kind = .OUTPUT, message = "expected a string node in this document" };
     if text.count > doc.options.max_string_bytes return .{ kind = .LIMIT, message = "string byte limit exceeded" };
 
@@ -103,9 +103,9 @@ toml_set_text :: (doc: *Toml_Document, value: *Toml_Value, text: string) -> Toml
 // Fails with `.OUTPUT` when `value` is not a time node of `doc` or `digits` has a non-digit.
 //
 // ```jai
-// doc, _ := new_toml_document();
+// doc, _ := toml_document();
 // defer free(*doc);
-// value, _ := toml_new_value(*doc, .LOCAL_TIME);
+// value, _ := create(*doc, .LOCAL_TIME);
 // assert(toml_set_fraction(*doc, value, "123456789012").kind == .NONE);
 // assert(value.temporal.fraction == "123456789012");
 // ```
@@ -134,14 +134,14 @@ toml_set_fraction :: (doc: *Toml_Document, value: *Toml_Value, digits: string) -
 // `value` is already attached, and `.LIMIT` past the depth or retained-byte limits.
 //
 // ```jai
-// doc, _ := new_toml_document();
+// doc, _ := toml_document();
 // defer free(*doc);
-// value, _ := toml_new_value(*doc, .BOOL);
-// assert(toml_insert(*doc, doc.root, "on", value).kind == .NONE);
-// again, _ := toml_new_value(*doc, .BOOL);
-// assert(toml_insert(*doc, doc.root, "on", again).kind == .DUPLICATE);
+// value, _ := create(*doc, .BOOL);
+// assert(insert(*doc, doc.root, "on", value).kind == .NONE);
+// again, _ := create(*doc, .BOOL);
+// assert(insert(*doc, doc.root, "on", again).kind == .DUPLICATE);
 // ```
-toml_insert :: (doc: *Toml_Document, table: *Toml_Value, key: string, value: *Toml_Value) -> Toml_Error {
+insert :: (doc: *Toml_Document, table: *Toml_Value, key: string, value: *Toml_Value) -> Toml_Error {
     if !toml_can_attach(doc, table, value) || table.kind != .TABLE return .{ kind = .OUTPUT, message = "invalid table attachment" };
     if !toml_attachment_fits(doc, table, value) return .{ kind = .LIMIT, message = "document depth limit exceeded" };
 
@@ -185,16 +185,16 @@ toml_insert :: (doc: *Toml_Document, table: *Toml_Value, key: string, value: *To
 // Appends a detached same-document node. Shared children, cycles and excessive depth are errors.
 //
 // ```jai
-// doc, _ := new_toml_document();
+// doc, _ := toml_document();
 // defer free(*doc);
-// list, _ := toml_new_value(*doc, .ARRAY);
-// value, _ := toml_new_value(*doc, .INTEGER);
+// list, _ := create(*doc, .ARRAY);
+// value, _ := create(*doc, .INTEGER);
 // value.integer = 1;
-// assert(toml_push(*doc, list, value).kind == .NONE);
-// assert(toml_push(*doc, list, value).kind == .OUTPUT);
+// assert(push(*doc, list, value).kind == .NONE);
+// assert(push(*doc, list, value).kind == .OUTPUT);
 // assert(list.items.count == 1);
 // ```
-toml_push :: (doc: *Toml_Document, array: *Toml_Value, value: *Toml_Value) -> Toml_Error {
+push :: (doc: *Toml_Document, array: *Toml_Value, value: *Toml_Value) -> Toml_Error {
     if !toml_can_attach(doc, array, value) || array.kind != .ARRAY return .{ kind = .OUTPUT, message = "invalid array attachment" };
     if !toml_attachment_fits(doc, array, value) return .{ kind = .LIMIT, message = "document depth limit exceeded" };
 

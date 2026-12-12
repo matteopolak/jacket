@@ -5,17 +5,17 @@ main :: () {
     doc, error := parse_toml("title = 'settings'\n[format]\nindent_width = 2\n");
 
     assert(error.kind == .NONE, error.message);
-    format := toml_get(doc.root, "format");
+    format := get(doc.root, "format");
 
-    assert(format && toml_get(format, "indent_width").integer == 2);
-    assert(toml_get(doc.root, "title").text == "settings");
-    selected, path_error := toml_get_path(doc.root, string.["format", "indent_width"]);
+    assert(format && get(format, "indent_width").integer == 2);
+    assert(get(doc.root, "title").text == "settings");
+    selected, path_error := get(doc.root, string.["format", "indent_width"]);
 
     assert(path_error.kind == .NONE && selected.integer == 2);
-    missing, missing_error := toml_get_path(doc.root, string.["format", "missing"]);
+    missing, missing_error := get(doc.root, string.["format", "missing"]);
 
     assert(missing == null && missing_error.kind == .NONE);
-    _, scalar_path := toml_get_path(doc.root, string.["title", "child"]);
+    _, scalar_path := get(doc.root, string.["title", "child"]);
 
     assert(scalar_path.kind == .TYPE);
     text, write_error := to_toml(doc.root);
@@ -24,7 +24,7 @@ main :: () {
     again, again_error := parse_toml(text);
 
     assert(again_error.kind == .NONE, again_error.message);
-    assert(toml_get(toml_get(again.root, "format"), "indent_width").integer == 2);
+    assert(get(get(again.root, "format"), "indent_width").integer == 2);
     free(*again);
     free(text);
     free(*doc);
@@ -58,17 +58,17 @@ main :: () {
     temporal, temporal_error := parse_toml("at = 1979-05-27T07:32:00.123456789012-00:00\ntime = 07:32\n");
 
     assert(temporal_error.kind == .NONE, temporal_error.message);
-    assert(toml_get(temporal.root, "at").temporal.fraction == "123456789012");
-    assert(toml_get(temporal.root, "at").temporal.negative_zero_offset);
-    assert(toml_get(temporal.root, "time").kind == .LOCAL_TIME);
+    assert(get(temporal.root, "at").temporal.fraction == "123456789012");
+    assert(get(temporal.root, "at").temporal.negative_zero_offset);
+    assert(get(temporal.root, "time").kind == .LOCAL_TIME);
     temporal_text, temporal_write := to_toml(temporal.root);
 
     assert(temporal_write.kind == .NONE);
     temporal_again, temporal_again_error := parse_toml(temporal_text);
 
     assert(temporal_again_error.kind == .NONE);
-    assert(toml_get(temporal_again.root, "at").temporal.fraction == "123456789012");
-    assert(toml_get(temporal_again.root, "at").temporal.negative_zero_offset);
+    assert(get(temporal_again.root, "at").temporal.fraction == "123456789012");
+    assert(get(temporal_again.root, "at").temporal.negative_zero_offset);
     free(*temporal_again);
     free(temporal_text);
     free(*temporal);

@@ -61,7 +61,7 @@ main :: () {
         if json_error.kind != .NONE exit(1);
 
         defer J.free(*tagged, J.Json_Decoded);
-        doc, document_error := T.new_toml_document();
+        doc, document_error := T.toml_document();
         if document_error.kind != .NONE exit(1);
 
         defer T.free(*doc);
@@ -70,7 +70,7 @@ main :: () {
         for *tagged.members {
             node, ok := untag(*doc, *it.value);
             if !ok exit(1);
-            error := T.toml_insert(*doc, doc.root, it.key, node);
+            error := T.insert(*doc, doc.root, it.key, node);
             if error.kind != .NONE exit(1);
         }
 
@@ -97,13 +97,13 @@ main :: () {
 tag :: (node: *T.Toml_Value) -> J.Json_Value {
     if node.kind == .TABLE {
         out := J.json_object();
-        for node.members J.json_set(*out, it.key, tag(it.value));
+        for node.members J.set(*out, it.key, tag(it.value));
         return out;
     }
 
     if node.kind == .ARRAY {
         out := J.json_array();
-        for node.items J.json_push(*out, tag(it));
+        for node.items J.push(*out, tag(it));
         return out;
     }
 
@@ -139,14 +139,14 @@ tag :: (node: *T.Toml_Value) -> J.Json_Value {
         equal := find_index_from_left(output, #char "=");
 
         value = trim(slice(output, equal + 1, output.count - equal - 1));
-        J.json_set(*out, "type", J.json_string(kind));
-        J.json_set(*out, "value", J.json_string(value));
+        J.set(*out, "type", J.json_string(kind));
+        J.set(*out, "value", J.json_string(value));
 
         return out;
     }
 
-    J.json_set(*out, "type", J.json_string(kind));
-    J.json_set(*out, "value", J.json_string(value));
+    J.set(*out, "type", J.json_string(kind));
+    J.set(*out, "value", J.json_string(value));
 
     return out;
 }
@@ -155,13 +155,13 @@ tag :: (node: *T.Toml_Value) -> J.Json_Value {
 // the tagged JSON spells an integral value without a decimal point.
 untag :: (doc: *T.Toml_Document, value: *J.Json_Value) -> *T.Toml_Value, bool {
     if value.kind == .ARRAY {
-        node, error := T.toml_new_value(doc, .ARRAY);
+        node, error := T.create(doc, .ARRAY);
         if error.kind != .NONE return null, false;
 
         for *value.items {
             child, ok := untag(doc, it);
             if !ok return null, false;
-            error = T.toml_push(doc, node, child);
+            error = T.push(doc, node, child);
             if error.kind != .NONE return null, false;
         }
 
@@ -170,8 +170,8 @@ untag :: (doc: *T.Toml_Document, value: *J.Json_Value) -> *T.Toml_Value, bool {
 
     if value.kind != .OBJECT return null, false;
 
-    kind := J.json_get(value, "type");
-    scalar := J.json_get(value, "value");
+    kind := J.get(value, "type");
+    scalar := J.get(value, "value");
 
     if kind && scalar && kind.kind == .STRING && scalar.kind == .STRING && value.members.count == 2 {
         node_kind: T.Toml_Kind;
@@ -185,17 +185,17 @@ untag :: (doc: *T.Toml_Document, value: *J.Json_Value) -> *T.Toml_Value, bool {
         else if kind.text == "time-local" node_kind = .LOCAL_TIME;
         else return null, false;
 
-        node, error := T.toml_new_value(doc, node_kind);
+        node, error := T.create(doc, node_kind);
         if error.kind != .NONE return null, false;
 
         if node_kind == .STRING {
-            error = T.toml_set_text(doc, node, scalar.text);
+            error = T.set_text(doc, node, scalar.text);
             if error.kind != .NONE return null, false;
         } else if node_kind == .INTEGER {
             number: J.Json_Value;
             number.kind = .NUMBER;
             number.text = scalar.text;
-            integer, ok := J.json_as_s64(*number);
+            integer, ok := J.as_s64(*number);
             if !ok return null, false;
 
             node.integer = integer;
@@ -223,7 +223,7 @@ untag :: (doc: *T.Toml_Document, value: *J.Json_Value) -> *T.Toml_Value, bool {
             if parse_error.kind != .NONE return null, false;
 
             defer T.free(*parsed);
-            temporal := T.toml_get(parsed.root, "value");
+            temporal := T.get(parsed.root, "value");
             if !temporal || temporal.kind != node_kind return null, false;
 
             node.temporal = temporal.temporal;
@@ -235,13 +235,13 @@ untag :: (doc: *T.Toml_Document, value: *J.Json_Value) -> *T.Toml_Value, bool {
         return node, true;
     }
 
-    table, error := T.toml_new_value(doc, .TABLE);
+    table, error := T.create(doc, .TABLE);
     if error.kind != .NONE return null, false;
 
     for *value.members {
         child, ok := untag(doc, *it.value);
         if !ok return null, false;
-        error = T.toml_insert(doc, table, it.key, child);
+        error = T.insert(doc, table, it.key, child);
         if error.kind != .NONE return null, false;
     }
 

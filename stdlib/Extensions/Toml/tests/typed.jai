@@ -175,7 +175,7 @@ TOML;
     doc, doc_error := parse_toml(text);
 
     assert(doc_error.kind == .NONE);
-    assert(toml_get(toml_get(doc.root, "server"), "port").integer == 8080);
+    assert(get(get(doc.root, "server"), "port").integer == 8080);
     free(*doc);
     free(text);
     free(*again, Toml_Decoded);

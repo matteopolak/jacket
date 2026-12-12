@@ -6,7 +6,7 @@ toml_semantic_equal :: (a: *Target.Toml_Value, b: *Target.Toml_Value) -> bool {
         if a.members.count != b.members.count return false;
 
         for a.members {
-            other := Target.toml_get(b, it.key);
+            other := Target.get(b, it.key);
             if !other || !toml_semantic_equal(it.value, other) return false;
         }
 
@@ -86,29 +86,29 @@ fuzz_toml_mutated_documents :: (r: *Rng) {
 }
 
 fuzz_toml_constructed_values :: (r: *Rng) {
-    doc, error := Target.new_toml_document();
+    doc, error := Target.toml_document();
 
     assert(error.kind == .NONE);
     defer Target.free(*doc);
-    integer, integer_error := Target.toml_new_value(*doc, .INTEGER);
+    integer, integer_error := Target.create(*doc, .INTEGER);
 
     assert(integer_error.kind == .NONE);
     integer.integer = gen(r, s64);
-    assert(Target.toml_insert(*doc, doc.root, "integer", integer).kind == .NONE);
-    real, real_error := Target.toml_new_value(*doc, .FLOAT);
+    assert(Target.insert(*doc, doc.root, "integer", integer).kind == .NONE);
+    real, real_error := Target.create(*doc, .FLOAT);
 
     assert(real_error.kind == .NONE);
     bits := gen(r, u64);
 
     real.real = cast,force(float64) bits;
-    assert(Target.toml_insert(*doc, doc.root, "float", real).kind == .NONE);
-    text, text_error := Target.toml_new_value(*doc, .STRING);
+    assert(Target.insert(*doc, doc.root, "float", real).kind == .NONE);
+    text, text_error := Target.create(*doc, .STRING);
 
     assert(text_error.kind == .NONE);
-    text_error = Target.toml_set_text(*doc, text, gen(r, string));
+    text_error = Target.set_text(*doc, text, gen(r, string));
     if text_error.kind == .ENCODING return;
 
     assert(text_error.kind == .NONE);
-    assert(Target.toml_insert(*doc, doc.root, "string", text).kind == .NONE);
+    assert(Target.insert(*doc, doc.root, "string", text).kind == .NONE);
     toml_round_trip(doc);
 }

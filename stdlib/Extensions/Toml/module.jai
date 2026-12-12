@@ -4,7 +4,7 @@
 // ```jai
 // doc, error := parse_toml("name = 'tool'\n");
 // assert(error.kind == .NONE);
-// assert(toml_get(doc.root, "name").text == "tool");
+// assert(get(doc.root, "name").text == "tool");
 // free(*doc);
 // ```
 
@@ -161,36 +161,36 @@ Toml_Document :: struct {
 }
 
 // Returns the value of `key` in `table`, or null when the key is absent or `table` is null or not
-// a table. The key is matched exactly, so a dot is part of the key; use [toml_get_path] for
+// a table. The key is matched exactly, so a dot is part of the key; use [get] for
 // nested keys.
 //
 // ```jai
 // doc, error := parse_toml("format.indent = 4\n");
 // defer free(*doc);
-// format := toml_get(doc.root, "format");
-// assert(format.kind == .TABLE && toml_get(format, "indent").integer == 4);
-// assert(toml_get(doc.root, "format.indent") == null);
+// format := get(doc.root, "format");
+// assert(format.kind == .TABLE && get(format, "indent").integer == 4);
+// assert(get(doc.root, "format.indent") == null);
 // ```
-toml_get :: (table: *Toml_Value, key: string) -> *Toml_Value {
+get :: (table: *Toml_Value, key: string) -> *Toml_Value {
     if !table || table.kind != .TABLE return null;
     member := toml_member(table, key);
     if member return member.value;
     return null;
 }
 
-// Follows `keys` from `table` one table at a time, as [toml_get] does for each. A missing key
+// Follows `keys` from `table` one table at a time, as [get] does for each. A missing key
 // gives null and `.NONE`; a key below a value that is not a table gives `.TYPE`, with that
 // value's span and the path so far, but no line or column. The result belongs to the document.
 //
 // ```jai
 // doc, error := parse_toml("[format]\nindent_width = 4\n");
 // defer free(*doc);
-// value, lookup := toml_get_path(doc.root, string.["format", "indent_width"]);
+// value, lookup := get(doc.root, string.["format", "indent_width"]);
 // assert(lookup.kind == .NONE && value.integer == 4);
-// value, lookup = toml_get_path(doc.root, string.["format", "indent_width", "x"]);
+// value, lookup = get(doc.root, string.["format", "indent_width", "x"]);
 // assert(value == null && lookup.kind == .TYPE);
 // ```
-toml_get_path :: (table: *Toml_Value, keys: [] string) -> *Toml_Value, Toml_Error {
+get :: (table: *Toml_Value, keys: [] string) -> *Toml_Value, Toml_Error {
     value := table;
 
     for keys {
@@ -214,7 +214,7 @@ toml_get_path :: (table: *Toml_Value, keys: [] string) -> *Toml_Value, Toml_Erro
             return null, error;
         }
 
-        value = toml_get(value, it);
+        value = get(value, it);
         if !value return null, .{};
     }
 
@@ -252,7 +252,7 @@ free :: (doc: *Toml_Document) {
 // ```jai
 // doc, error := parse_toml("enabled = true\n");
 // defer free(*doc);
-// assert(error.kind == .NONE && toml_get(doc.root, "enabled").boolean);
+// assert(error.kind == .NONE && get(doc.root, "enabled").boolean);
 //
 // _, bad := parse_toml("enabled = yes\n");
 // assert(bad.kind == .SYNTAX && bad.line == 1);
@@ -286,7 +286,7 @@ parse_toml :: (text: string, options := Toml_Options.{}) -> Toml_Document, Toml_
     reader.doc.retained_bytes += text.count;
     reader.text = reader.doc.source;
     reader.doc.root = toml_node(*reader, .TABLE);
-    if reader.doc.root && toml_document(*reader) {
+    if reader.doc.root && toml_read_document(*reader) {
         toml_free_scratch(*reader);
         return reader.doc, .{};
     }

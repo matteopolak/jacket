@@ -83,7 +83,7 @@ main :: () {
             checksum += 1;
         } else if mode == "own-lookup" {
             for prepared.root.members {
-                value := T.toml_get(prepared.root, black_box(it.key));
+                value := T.get(prepared.root, black_box(it.key));
                 assert(value == it.value);
                 black_box(value);
                 checksum += 1;

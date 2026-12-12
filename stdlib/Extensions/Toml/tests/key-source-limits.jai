@@ -53,7 +53,7 @@ check_ledger :: (text: string, budget: int, expect_success: bool = false) {
 
         if error.kind == .NONE {
             assert(doc.retained_bytes == ledger.live && ledger.live <= budget);
-            for doc.root.members assert(toml_get(doc.root, it.key) == it.value);
+            for doc.root.members assert(get(doc.root, it.key) == it.value);
         }
     }
 

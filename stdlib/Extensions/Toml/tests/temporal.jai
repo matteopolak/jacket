@@ -7,11 +7,11 @@ main :: () {
 
     assert(error.kind == .NONE, error.message);
     defer free(*doc);
-    assert(toml_get(doc.root, "utc").temporal.second == 60);
-    assert(toml_get(doc.root, "shifted").temporal.offset_minutes == 60);
-    assert(toml_get(doc.root, "local").kind == .LOCAL_TIME);
-    assert(toml_get(doc.root, "local_date").kind == .LOCAL_DATETIME);
-    assert(toml_get(doc.root, "structural").temporal.second == 60);
+    assert(get(doc.root, "utc").temporal.second == 60);
+    assert(get(doc.root, "shifted").temporal.offset_minutes == 60);
+    assert(get(doc.root, "local").kind == .LOCAL_TIME);
+    assert(get(doc.root, "local_date").kind == .LOCAL_DATETIME);
+    assert(get(doc.root, "structural").temporal.second == 60);
     temporary_before := get_temporary_storage_mark();
     output, write_error := to_toml(doc.root);
     temporary_after := get_temporary_storage_mark();
@@ -26,7 +26,7 @@ main :: () {
     defer free(*again);
 
     for doc.root.members {
-        value := toml_get(again.root, it.key);
+        value := get(again.root, it.key);
         assert(value.kind == it.value.kind && value.temporal.second == 60);
         assert(value.temporal.fraction == it.value.temporal.fraction);
         assert(value.temporal.offset_minutes == it.value.temporal.offset_minutes);

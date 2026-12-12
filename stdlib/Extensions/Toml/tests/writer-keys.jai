@@ -15,8 +15,8 @@ main :: () {
 
     assert(again_error.kind == .NONE);
     defer free(*again);
-    assert(toml_get(again.root, "AZaz09_-").text == "value");
-    assert(toml_get(again.root, "a\0b").integer == 6);
+    assert(get(again.root, "AZaz09_-").text == "value");
+    assert(get(again.root, "a\0b").integer == 6);
 
     // Bare-key emission must admit its complete bytes before copying any output.
     single, _ := parse_toml("abcd = 1");

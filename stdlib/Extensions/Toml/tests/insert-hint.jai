@@ -121,27 +121,27 @@ main :: () {
 }
 
 check_quota_reuse :: () {
-    doc, error := new_toml_document(.{ max_retained_bytes = 32768 });
+    doc, error := toml_document(.{ max_retained_bytes = 32768 });
 
     assert(error.kind == .NONE);
 
     for 0..31 {
-        value, value_error := toml_new_value(*doc, .INTEGER);
+        value, value_error := create(*doc, .INTEGER);
         assert(value_error.kind == .NONE);
-        assert(toml_insert(*doc, doc.root, tprint("key%", it), value).kind == .NONE);
+        assert(insert(*doc, doc.root, tprint("key%", it), value).kind == .NONE);
     }
 
-    next, next_error := toml_new_value(*doc, .INTEGER);
+    next, next_error := create(*doc, .INTEGER);
 
     assert(next_error.kind == .NONE);
     bytes: [65536] u8;
     for *bytes it.* = 113;
 
     retained := doc.retained_bytes;
-    failure := toml_insert(*doc, doc.root, string.{ bytes.count, bytes.data }, next);
+    failure := insert(*doc, doc.root, string.{ bytes.count, bytes.data }, next);
 
     assert(failure.kind == .LIMIT && doc.retained_bytes == retained && next.internal_parent == null);
-    assert(toml_insert(*doc, doc.root, "after-limit", next).kind == .NONE);
-    assert(toml_get(doc.root, "after-limit") == next);
+    assert(insert(*doc, doc.root, "after-limit", next).kind == .NONE);
+    assert(get(doc.root, "after-limit") == next);
     free(*doc);
 }

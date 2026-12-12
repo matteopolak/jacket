@@ -37,7 +37,7 @@ The field options `as_number`, `range=`, `message=` and `rename_all=` apply to e
 
 ### Untyped values
 
-`Toml_Value` takes any value of any shape, as the document parser would build it: `extra = { a = 1, b = [1, 'x'] }`, or a table made of `[extra.sub]` and `[[extra.list]]` headers. It is an untyped tree that the target owns, and nothing points into the input. `toml_get`, `toml_get_path` and `to_toml` work on it, and `free(*value, Toml_Decoded)` releases it.
+`Toml_Value` takes any value of any shape, as the document parser would build it: `extra = { a = 1, b = [1, 'x'] }`, or a table made of `[extra.sub]` and `[[extra.list]]` headers. It is an untyped tree that the target owns, and nothing points into the input. `get`, `get` and `to_toml` work on it, and `free(*value, Toml_Decoded)` releases it.
 
 - `from_toml(Toml_Value, text)` and `from_toml(Table(string, V), text)` also work as a whole document.
 - `[..] Toml_Value` also takes `[[x]]` headers, each element a table. The encoder writes it as an inline array.

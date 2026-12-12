@@ -14,7 +14,7 @@
 
 doc, error := parse_toml("name = 'tool'\n");
 assert(error.kind == .NONE);
-assert(toml_get(doc.root, "name").text == "tool");
+assert(get(doc.root, "name").text == "tool");
 text, output_error := to_toml(doc.root);
 assert(output_error.kind == .NONE);
 free(text);
@@ -33,7 +33,7 @@ free(*doc);
 
 Treat a node's kind, container arrays and internal fields as read-only. Change text, fractions and attachments through the builder procedures. Nodes belong to one document: builder insertion rejects cross-document nodes, shared children, roots and cycles, and nodes cannot be removed or reparented.
 
-`toml_get(table, key)` treats dots literally and returns null for an absent key or a non-table. Wide tables use an index tree and small ones a linear scan; both keep insertion order.
+`get(table, key)` treats dots literally and returns null for an absent key or a non-table. Wide tables use an index tree and small ones a linear scan; both keep insertion order.
 
 ## Writing
 
@@ -113,7 +113,7 @@ Method:
 - Inputs come from `tools/stdlib/toml/workloads.py`: valid files from 155 B to 10 MiB, including the repository `jacket.toml`. Every result is first checked for the same semantic output.
 - Each task and input gets three unscored warm-up rounds, then twelve scored rounds. Report medians of paired samples, not ratios of medians.
 - Do not time anything while a build runs. On a shared machine, alternate old and new runs and report medians with the load average.
-- Writing a hand-built table with no lookup index checks duplicate keys with a per-write hash set. Tables built with `toml_insert`, or parsed, carry an index and skip it.
+- Writing a hand-built table with no lookup index checks duplicate keys with a per-write hash set. Tables built with `insert`, or parsed, carry an index and skip it.
 
 ```sh
 python3 tools/stdlib/toml/prepare_community.py --archive /tmp/toml-jai.tar.gz --output /tmp/toml-imports

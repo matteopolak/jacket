@@ -27,18 +27,18 @@ counted_write :: (root: *Toml_Value) -> string, Toml_Error, int {
 }
 
 make_wide :: (count: int) -> Toml_Document {
-    doc, error := new_toml_document();
+    doc, error := toml_document();
 
     assert(error.kind == .NONE);
 
     for 0..count - 1 {
-        value, value_error := toml_new_value(*doc, .INTEGER);
+        value, value_error := create(*doc, .INTEGER);
 
         assert(value_error.kind == .NONE);
         value.integer = it;
         key := tprint("key_%", it);
 
-        assert(toml_insert(*doc, doc.root, key, value).kind == .NONE);
+        assert(insert(*doc, doc.root, key, value).kind == .NONE);
     }
 
     return doc;
@@ -127,17 +127,17 @@ check_string_spans :: () {
     bytes[192] = 0xa3;
     bytes[255] = 9;
     input := string.{ bytes.count, bytes.data };
-    doc, _ := new_toml_document();
-    value, _ := toml_new_value(*doc, .STRING);
+    doc, _ := toml_document();
+    value, _ := create(*doc, .STRING);
 
-    assert(toml_set_text(*doc, value, input).kind == .NONE);
-    assert(toml_insert(*doc, doc.root, "spans", value).kind == .NONE);
+    assert(set_text(*doc, value, input).kind == .NONE);
+    assert(insert(*doc, doc.root, "spans", value).kind == .NONE);
     output, error := to_toml(doc.root);
 
     assert(error.kind == .NONE);
     parsed, parse_error := parse_toml(output);
 
-    assert(parse_error.kind == .NONE && toml_get(parsed.root, "spans").text == input);
+    assert(parse_error.kind == .NONE && get(parsed.root, "spans").text == input);
     free(output);
     free(*parsed);
     free(*doc);
@@ -176,7 +176,7 @@ check_tiny_key_equality :: () {
 
     assert(parse_error.kind == .NONE);
     defer free(*parsed);
-    for names assert(toml_get(parsed.root, it).integer == it_index);
+    for names assert(get(parsed.root, it).integer == it_index);
 
     // A different address must not let an equal key through the raw validation.
     for names {
