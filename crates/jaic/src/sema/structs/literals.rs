@@ -22,7 +22,7 @@ impl Compiler {
                 fields
                     .iter()
                     .zip(inits)
-                    .filter(|(field, _)| !field.overlay)
+                    .filter(|(field, _)| !field.overlay && !field.placed)
                     .enumerate()
                     .filter(|(_, (_, (init, _)))| init.is_none())
                     .map(|(i, _)| i + 1)
@@ -43,7 +43,7 @@ impl Compiler {
                 .fields
                 .iter()
                 .zip(&self.ty.struct_asts[&st].inits)
-                .filter(|(field, _)| !field.overlay)
+                .filter(|(field, _)| !field.overlay && !field.placed)
                 .map(|(_, (init, _))| init.is_some())
                 .collect(),
             None => Vec::new(),
@@ -65,7 +65,7 @@ impl Compiler {
                     .struct_info(s)
                     .fields
                     .iter()
-                    .filter(|f| !f.overlay)
+                    .filter(|f| !f.overlay && !f.placed)
                     .map(|f| (f.name, f.ty, f.offset))
                     .collect(),
                 None => self

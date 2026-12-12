@@ -178,6 +178,8 @@ mod overload_defaults;
 mod overload_literal_fit;
 #[path = "parser_hints.rs"]
 mod parser_hints;
+#[path = "placed_literal_members.rs"]
+mod placed_literal_members;
 #[path = "placeholder_dependencies.rs"]
 mod placeholder_dependencies;
 #[path = "pointer_subscript.rs"]

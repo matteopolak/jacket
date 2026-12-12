@@ -47,6 +47,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - `using` a module inside a struct body makes the module's names visible to the struct, including with `,only(...)`.
 - `FormatStruct.recursive_long_form_depth` applies a struct's print settings to the structs nested in it.
 - `Windows_Utf8` has `wide_to_utf8_new`, which returns the converted string alone.
+- A positional struct literal gives no value to a member written after `#place`.
 
 #### Standard library
 

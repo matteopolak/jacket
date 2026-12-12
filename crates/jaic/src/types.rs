@@ -119,6 +119,8 @@ pub struct Field {
     pub as_: bool,
     /// Declared after `#overlay(f)`: shares another field's storage.
     pub overlay: bool,
+    /// Declared after `#place`: stored over another field, so a positional literal gives it no value.
+    pub placed: bool,
     /// The member's notes with where each is written (a note's place lets an editor compile
     /// watch which compile-time code reads it through type info).
     pub notes: Vec<crate::ast::Note>,
