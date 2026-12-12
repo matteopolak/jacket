@@ -18,14 +18,14 @@
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     use(*app, describe);
 //     get(*app, "/search", hello);
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/search?q=ada");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     seen, found := header(*response, "X-Seen");
 //     assert(found && seen == "GET /search q=ada");
@@ -75,13 +75,13 @@ Middleware :: #type (request: *Request, next: Next) -> Response;
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/greet", greet);
 //
 //     api := test_client(*app);
 //     response, _ := send(api, .{ method = .GET, url = "/greet", headers = Header_Field.[.{ name = "X-Name", value = "Ada" }] });
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -104,13 +104,13 @@ header :: (request: *Request, name: string) -> string, bool {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/list", page);
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/list?page=a%20b"); // decoded: `a b`
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -147,7 +147,7 @@ query_param :: (request: *Request, name: string) -> string, bool {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     counter: Counter;
 //     app.state = *counter;
@@ -156,7 +156,7 @@ query_param :: (request: *Request, name: string) -> string, bool {
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/");
-//     close(*response);
+//     free(*response);
 //
 //     assert(counter.hits == 1);
 // }
@@ -174,13 +174,13 @@ app_state :: (request: *Request, $T: Type) -> *T {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/me", whoami);
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/me");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -207,13 +207,13 @@ peer_text :: (request: *Request) -> string {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/pot", teapot);
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/pot");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     pot, found := header(*response, "X-Pot");
 //     assert(response.status == 418 && found && pot == "tea");
@@ -649,7 +649,7 @@ error_text :: (error: Http_Error) -> string {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     use(*app, require_token);
 //     get(*app, "/", hello);
@@ -657,7 +657,7 @@ error_text :: (error: Http_Error) -> string {
 //     api := test_client(*app);
 //
 //     refused, _ := get(api, "/");
-//     defer close(*refused);
+//     defer free(*refused);
 //
 //     type, _ := header(*refused, "Content-Type");
 //     assert(refused.status == 401 && type == "application/problem+json");
@@ -683,13 +683,13 @@ error_response :: (request: *Request, error: Http_Error) -> Response {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     use(*app, gone_away);
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/old");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);

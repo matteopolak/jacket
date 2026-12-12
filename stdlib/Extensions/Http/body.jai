@@ -36,13 +36,13 @@
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/size", declared);
 //
 //     api := test_client(*app);
 //     response, _ := send(api, .{ method = .POST, url = "/size", body = bytes_of("abcd") });
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -79,13 +79,13 @@ Body :: struct {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/count", count_bytes);
 //
 //     api := test_client(*app);
 //     response, _ := send(api, .{ method = .POST, url = "/count", body = bytes_of("0123456789") });
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -131,13 +131,13 @@ read :: (body: *Body, buffer: [] u8) -> int, Http_Error {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/shout", shout);
 //
 //     api := test_client(*app);
 //     response, _ := send(api, .{ method = .POST, url = "/shout", body = bytes_of("hey") });
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -219,13 +219,13 @@ read_all :: (body: *Body) -> [] u8, Http_Error {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/sum", sum);
 //
 //     api := test_client(*app);
 //     response, _ := post(api, "/sum", Point.{ x = 3, y = 4 });
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);

@@ -25,34 +25,31 @@ main :: () {
     Io.io_run(() {
         bogus: Client;
         bogus.transport.open = fake_open;
-        invalid, invalid_link, extra, failure := client_upgrade(*bogus, "http://localhost/", .[
+        invalid, failure := client_upgrade(*bogus, "http://localhost/", .[
             .{ name = "Connection", value = "Upgrade" }, .{ name = "Upgrade", value = "example" }
         ]);
 
-        assert(failure.kind != .NONE && !invalid_link.reader.read_proc && extra.count == 0);
-        close(*invalid);
-        free_error(*failure);
+        assert(failure.kind != .NONE && !invalid.link.reader.read_proc && invalid.pending.count == 0);
+        free(*invalid);
         app: App;
 
         get(*app, "/", route);
         api := test_client(*app);
-        response, link, pending, error := client_upgrade(api, "http://localhost/", .[
+        upgrade, error := client_upgrade(api, "http://localhost/", .[
             .{ name = "Connection", value = "Upgrade" }, .{ name = "Upgrade", value = "example" }
         ]);
 
-        assert(error.kind == .NONE && response.status == 101, "%", error_text(error));
-        defer close(*response);
-        defer close(link);
-        defer free(pending.data);
-        Io.write(link.writer, "echo");
+        assert(error.kind == .NONE && upgrade.response.status == 101, "%", error_text(error));
+        defer free(*upgrade);
+        Io.write(upgrade.link.writer, "echo");
         builder: String_Builder;
 
-        append(*builder, cast(string) pending);
+        append(*builder, cast(string) upgrade.pending);
         buffer: [32] u8;
-        total := pending.count;
+        total := upgrade.pending.count;
 
         while total < 9 {
-            count, err := Io.read(link.reader, buffer);
+            count, err := Io.read(upgrade.link.reader, buffer);
             assert(err == .NONE && count > 0);
             append(*builder, string.{ count, buffer.data });
             total += count;

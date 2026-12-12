@@ -49,7 +49,7 @@ main :: () {
     app.config.address = "127.0.0.1:0";
     app.config.handle_signals = false;
     H.post(*app, METHOD.path, route);
-    defer H.free_app(*app);
+    defer H.free(*app);
     allocations_before_this_call_will_not_be_considered_leaks();
 
     entry :: (_data: *void) {
@@ -102,8 +102,8 @@ main :: () {
         G.close_channel(*channel);
         H.stop(server);
         H.wait(server);
-        H.close_server(*server);
-        H.close_server(*server);
+        H.free(*server);
+        H.free(*server);
     }
 
     Io.io_run(entry, null);

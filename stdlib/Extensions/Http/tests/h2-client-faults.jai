@@ -288,8 +288,7 @@ fetch_one :: (job: Job) {
 
     response, error := get(*api, job.path);
 
-    defer close(*response);
-    defer free_error(*error);
+    defer free(*response);
 
     if job.path == "/head-name" || job.path == "/head-value" {
         check(error.kind == .TRANSPORT && response.status == 0, "malformed initial fields fail the head: %", job.path);
@@ -311,7 +310,7 @@ fetch_one :: (job: Job) {
         _, complete := response_trailers(*response);
 
         check(!complete, "malformed trailers do not establish completion");
-        close(*response);
+        free(*response);
 
         return;
     }
@@ -332,7 +331,7 @@ fetch_one :: (job: Job) {
         check(fields[1].value == "first" && fields[2].value == "second", "repeated trailer order");
     }
 
-    close(*response);
+    free(*response);
 }
 
 // Starts the fake server for `script` and returns the base URL clients reach it at.
@@ -413,7 +412,6 @@ exchange_not_replayed :: () {
     check(terminal.kind == .RESET && terminal.code == cast(u32) H2_Error.REFUSED_STREAM && terminal.not_processed, "the refusal is reported, not hidden");
 
     close_exchange(*exchange);
-    free_error(*head_error);
     close_http2_channel(*channel);
 
     total := 0;

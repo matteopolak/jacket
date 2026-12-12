@@ -38,7 +38,7 @@ demo :: (run: *Run) {
         return;
     }
 
-    defer close(*response);
+    defer free(*response);
 
     created, decode_error := read_json(*response, Note);
 
@@ -52,7 +52,7 @@ demo :: (run: *Run) {
     note_response, _ := get(*api, tprint("/notes/%", created.id));
     note, _ := read_json(*note_response, Note);
 
-    close(*note_response);
+    free(*note_response);
 
     print("read it back: % (done: %)\n", note.title, note.done);
 
@@ -62,9 +62,9 @@ demo :: (run: *Run) {
 
     missing_error := error_for_status(*missing);
 
-    close(*missing);
+    free(*missing);
 
-    print("asking for a missing note: % (%)\n", missing_error.status, missing_error.detail);
+    print("asking for a missing note: % (%)\n", missing_error.status, missing_error.message);
 
     // `send` for everything else: a method, headers and a raw body.
     updated, send_error := send(*api, .{ method = .PUT, url = tprint("/notes/%", created.id), headers = .[.{ name = "Content-Type", value = "application/json" }], body = to_bytes(tprint("{\"title\":\"%\",\"done\":true}", created.title)) });
@@ -75,13 +75,13 @@ demo :: (run: *Run) {
         print("PUT answered % with %\n", updated.status, text);
     }
 
-    close(*updated);
+    free(*updated);
 
     deleted, delete_error := delete(*api, tprint("/notes/%", created.id));
 
     delete_status := deleted.status;
 
-    close(*deleted);
+    free(*deleted);
 
     print("deleted: %\n", ifx delete_error.kind == .NONE && delete_status == 204 then "yes" else error_text(delete_error));
 }

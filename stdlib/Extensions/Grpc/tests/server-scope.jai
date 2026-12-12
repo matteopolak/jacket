@@ -181,7 +181,7 @@ main :: () {
     app.config.write_timeout = 0;
     app.config.shutdown_timeout = 1;
     app.config.h2_window = 16384;
-    defer free_app(*app);
+    defer free(*app);
     post(*app, METHOD.path, route);
     run_server(*app, exercise);
     print("ok\n");

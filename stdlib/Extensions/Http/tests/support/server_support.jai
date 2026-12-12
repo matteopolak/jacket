@@ -54,7 +54,7 @@ run_server :: (app: *App, body: Server_Test) {
 
         stop(server);
         wait(server);
-        close_server(*server);
+        free(*server);
     }
 
     data := Run_Data.{ app, body };
@@ -120,7 +120,7 @@ into_reply :: (response: *Client_Response) -> Reply {
         free(text.data);
     }
 
-    close(response);
+    free(response);
 
     return reply;
 }
@@ -224,10 +224,10 @@ collect_responses :: (stream: Io.Tcp_Stream, count: int, method: Method) -> [..]
 
     parser: Parser;
 
-    parser_init(*parser, .RESPONSE);
+    init(*parser, .RESPONSE);
     parser.response_to = method;
 
-    defer parser_free(*parser);
+    defer free(*parser);
 
     buffer: [4096] u8;
     current: Raw_Response;

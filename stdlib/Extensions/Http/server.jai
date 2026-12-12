@@ -10,7 +10,7 @@
 // ...
 // stop(server);
 // wait(server);
-// close_server(*server);
+// free(*server);
 // ```
 
 // Why a server did not start (`Serve_Error.kind`), with `.NONE` for success. The comments say what each kind points at. Routes are
@@ -36,7 +36,7 @@
 //         assert(error.kind == .INVALID_ROUTES);
 //     });
 //
-//     free_app(*app);
+//     free(*app);
 // }
 // ```
 Serve_Error_Kind :: enum u8 {
@@ -69,7 +69,7 @@ Serve_Error_Kind :: enum u8 {
 //         assert(error.io_error == .NONE); // only `.CANNOT_LISTEN` has one
 //     });
 //
-//     free_app(*app);
+//     free(*app);
 // }
 // ```
 Serve_Error :: struct {
@@ -100,7 +100,7 @@ Serve_Error :: struct {
 //         assert(error_text(Serve_Error.{}) == "no error");
 //     });
 //
-//     free_app(*app);
+//     free(*app);
 // }
 // ```
 error_text :: (error: Serve_Error) -> string {
@@ -134,10 +134,10 @@ error_text :: (error: Serve_Error) -> string {
 //
 //         stop(server);
 //         wait(server);
-//         close_server(*server);
+//         free(*server);
 //     });
 //
-//     free_app(*app);
+//     free(*app);
 // }
 // ```
 Server :: struct {
@@ -205,15 +205,22 @@ Connection :: struct {
 //         response, _ := get(*client, tprint("%/hello", server_url(server)));
 //         text, _ := read_text(*response);
 //         assert(text == "hello");
-//         close(*response);
+//         free(*response);
 //
 //         stop(server);
 //         wait(server);
-//         close_server(*server);
+//         free(*server);
 //     });
 // }
 // ```
-start :: (app: *App, reuse_port := false) -> *Server, Serve_Error {
+start :: (app: *App) -> *Server, Serve_Error {
+    return start_listening(app, false);
+}
+
+#scope_module
+
+// `start`, with a listener that shares its port with those of the other threads of `serve`.
+start_listening :: (app: *App, reuse_port: bool) -> *Server, Serve_Error {
     invalid := check_app(app);
 
     if invalid.kind != .NONE return null, invalid;
@@ -255,6 +262,8 @@ start :: (app: *App, reuse_port := false) -> *Server, Serve_Error {
     return server, .{};
 }
 
+#scope_export
+
 // The `http://host:port` (`https://` with `config.tls`) the server is reachable at (a wildcard
 // address shows as 127.0.0.1).
 //
@@ -282,10 +291,10 @@ start :: (app: *App, reuse_port := false) -> *Server, Serve_Error {
 //
 //         stop(server);
 //         wait(server);
-//         close_server(*server);
+//         free(*server);
 //     });
 //
-//     free_app(*app);
+//     free(*app);
 // }
 // ```
 server_url :: (server: *Server) -> string {
@@ -325,10 +334,10 @@ server_url :: (server: *Server) -> string {
 //         stop(server); // stopping twice is fine
 //
 //         wait(server);
-//         close_server(*server);
+//         free(*server);
 //     });
 //
-//     free_app(*app);
+//     free(*app);
 // }
 // ```
 stop :: (server: *Server) {
@@ -342,7 +351,7 @@ stop :: (server: *Server) {
 }
 
 // Blocks the calling fiber until the server has stopped and its connections are gone. The
-// `Server` handle stays valid for diagnostics. close_server releases it after
+// `Server` handle stays valid for diagnostics. `free` releases it after
 // every internal fiber and HTTP/2 connection has released its reference.
 //
 // ```jai,skip_on(wasm)
@@ -366,10 +375,10 @@ stop :: (server: *Server) {
 //         wait(server); // returns when the connections are gone
 //         assert(server.count == 0);
 //
-//         close_server(*server);
+//         free(*server);
 //     });
 //
-//     free_app(*app);
+//     free(*app);
 // }
 // ```
 wait :: (server: *Server) {
@@ -390,9 +399,9 @@ wait :: (server: *Server) {
 // ```jai,ignore
 // server, error := start(*app);
 // // Serve requests on this scheduler, then:
-// close_server(*server);
+// free(*server);
 // ```
-close_server :: (server: **Server) {
+free :: (server: **Server) {
     owned := server.*;
     if !owned return;
 
@@ -676,9 +685,9 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
     // resident for as long as it is, and every 16 KiB page of it counts per connection.
     parser := *connection.parser;
 
-    parser_init(parser, .REQUEST, limits);
+    init(parser, .REQUEST, limits);
 
-    defer parser_free(parser);
+    defer free(parser);
 
     // The read buffer comes from the scheduler's pool. A connection whose reader can wait for
     // readability (a TCP stream) holds none while it is idle or waiting for more of a head, and
@@ -725,7 +734,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
                     trim(*out, RETAIN_OUTPUT);
                 }
 
-                idle := parser_idle(parser);
+                idle := idle(parser);
 
                 connection.idle = idle;
 
@@ -762,7 +771,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
                 if can_wait && !hot {
                     trim(*out, 0);
                     trim(*body_buffer, 0);
-                    parser_trim(parser, 0);
+                    trim(parser, 0);
 
                     // And none of the stack pages the last handler reached into.
                     if last_started != 0 Io.release_unused_stack();
@@ -949,7 +958,7 @@ serve_connection :: (connection: *Connection) { // jailint: allow(cognitive_comp
 
         // One big request must not make the connection heavy for the rest of its life.
         trim(*body_buffer, RETAIN_OUTPUT);
-        parser_trim(parser, RETAIN_HEAD);
+        trim(parser, RETAIN_HEAD);
 
         if !keep_alive {
             Io.with_deadline(within(config.write_timeout), #code {
@@ -1222,7 +1231,7 @@ Serve_State :: struct {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/hello", hello);
 //
@@ -1258,7 +1267,7 @@ serve :: (app: *App) -> Serve_Error {
 #scope_module
 
 serve_thread :: (state: *Serve_State) {
-    server, error := start(state.app, reuse_port = state.threads > 1);
+    server, error := start_listening(state.app, state.threads > 1);
 
     if error.kind != .NONE {
         if compare_and_swap(*state.ok, 1, 0) state.error = error.io_error;
@@ -1274,7 +1283,7 @@ serve_thread :: (state: *Serve_State) {
     Io.spawn(watch, server);
 
     wait(server);
-    close_server(*server);
+    free(*server);
 }
 
 // Polls for a reason to stop.

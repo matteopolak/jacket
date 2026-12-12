@@ -44,7 +44,7 @@ main :: () {
         H.get(first, "/items/{other}", by_other);
         assert(app.setup_errors.count == 1);
         assert(app.router.routes.count == 7);
-        H.free_app(*app);
+        H.free(*app);
         assert(app.router.routes.count == 0 && app.groups.count == 0);
         assert(app.router.root.param == null && app.router.root.rest == null);
     }

@@ -18,7 +18,6 @@ finish_blocked :: (state: *Trailer_Test_State) {
     if state.head_send {
         error := exchange_write(*state.exchange, u8.[1]);
         state.result = error.kind == .NONE;
-        free_error(*error);
     } else if state.data_send state.result = h2_send_data(*state.stream, u8.[1], false);
     else state.result = finish_stream(*state.frame.stream, Header_Field.[.{ name = "grpc-status", value = "0" }]);
 

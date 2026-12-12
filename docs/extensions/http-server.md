@@ -264,7 +264,7 @@ register_handler(*app, .POST, "/example.Service/Method", dispatch, *service);
 
 - `stop` begins shutdown.
 - `wait` waits for connections and internal fibers to release their server references. It keeps the handle available for diagnostics.
-- `close_server(*server)` performs stop and wait, frees the handle and clears the pointer. Repeating close on the cleared pointer is safe. Other aliases must not be used afterwards.
+- `free(*server)` performs stop and wait, frees the handle and clears the pointer. Repeating `free` on the cleared pointer is safe. Other aliases must not be used afterwards.
 - Keep the caller-owned App, route state and TLS configurations alive until close returns.
 - Cooperative handlers must observe cancellation. Close cannot preempt CPU work that does not yield.
 - The ordinary `serve` convenience owns and closes its handles.

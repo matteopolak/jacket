@@ -19,7 +19,7 @@ main :: () {
         if peer_args[1] == "server" {
             app: Http.App;
 
-            defer Http.free_app(*app);
+            defer Http.free(*app);
             app.config.address = "127.0.0.1:0";
             app.config.handle_signals = false;
             tls: Tls.Tls_Config;
@@ -37,7 +37,7 @@ main :: () {
             server, error := Http.start(*app);
 
             assert(error.kind == .NONE);
-            defer Http.close_server(*server);
+            defer Http.free(*server);
             assert(write_entire_file(peer_args[2], Io.address_to_string(server.address)));
             while true Io.sleep(1000);
         } else {

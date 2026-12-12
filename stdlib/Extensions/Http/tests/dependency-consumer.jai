@@ -11,7 +11,7 @@ main :: () {
     app: Http.App;
 
     Http.get(*app, "/", handler);
-    defer Http.free_app(*app);
+    defer Http.free(*app);
     client: Http.Client;
 
     Http.set_header(*client, "Accept", "application/json");

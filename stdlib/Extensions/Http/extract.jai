@@ -23,21 +23,21 @@
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/users/{id}", find_user);
 //
 //     api := test_client(*app);
 //
 //     found, _ := get(api, "/users/7");
-//     defer close(*found);
+//     defer free(*found);
 //
 //     text, _ := read_text(*found);
 //     defer free(text);
 //     assert(text == "user 7");
 //
 //     invalid, _ := get(api, "/users/seven"); // not an int: 400
-//     defer close(*invalid);
+//     defer free(*invalid);
 //     assert(invalid.status == 400);
 // }
 // ```
@@ -60,13 +60,13 @@ Path :: struct(NAME: string, T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/users/{user}/posts/{post}", get_post);
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/users/7/posts/intro");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -87,13 +87,13 @@ Params :: struct(T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/files/{path...}", file);
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/files/css/site.css");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -121,21 +121,21 @@ Rest :: struct(NAME: string) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/search", search);
 //
 //     api := test_client(*app);
 //
 //     response, _ := get(api, "/search?term=ada&page=2");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
 //     assert(text == "ada on page 2");
 //
 //     missing, _ := get(api, "/search"); // `term` is required: 400
-//     defer close(*missing);
+//     defer free(*missing);
 //     assert(missing.status == 400);
 // }
 // ```
@@ -165,13 +165,13 @@ Query :: struct(T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/users", create);
 //
 //     api := test_client(*app);
 //     response, _ := post(api, "/users", New_User.{ name = "ada" });
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -198,7 +198,7 @@ Json :: struct(T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/signup", signup);
 //
@@ -211,7 +211,7 @@ Json :: struct(T: Type) {
 //     };
 //
 //     response, _ := send(api, request);
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -232,21 +232,21 @@ Form :: struct(T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/next", count);
 //
 //     api := test_client(*app);
 //
 //     response, _ := send(api, .{ method = .GET, url = "/next", headers = Header_Field.[.{ name = "X-Count", value = "41" }] });
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
 //     assert(text == "42");
 //
 //     missing, _ := get(api, "/next"); // a missing header is a 400
-//     defer close(*missing);
+//     defer free(*missing);
 //     assert(missing.status == 400);
 // }
 // ```
@@ -265,21 +265,21 @@ Header :: struct(NAME: string, T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/trace", trace);
 //
 //     api := test_client(*app);
 //
 //     without, _ := get(api, "/trace");
-//     defer close(*without);
+//     defer free(*without);
 //
 //     text, _ := read_text(*without);
 //     defer free(text);
 //     assert(text == "none");
 //
 //     with, _ := send(api, .{ method = .GET, url = "/trace", headers = Header_Field.[.{ name = "X-Trace", value = "abc" }] });
-//     defer close(*with);
+//     defer free(*with);
 //
 //     text2, _ := read_text(*with);
 //     defer free(text2);
@@ -307,7 +307,7 @@ Header_Optional :: struct(NAME: string, T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     counter: Counter;
 //     app.state = *counter;
@@ -316,9 +316,9 @@ Header_Optional :: struct(NAME: string, T: Type) {
 //     api := test_client(*app);
 //
 //     first, _ := get(api, "/bump");
-//     close(*first);
+//     free(*first);
 //     second, _ := get(api, "/bump");
-//     close(*second);
+//     free(*second);
 //
 //     assert(counter.hits == 2);
 // }

@@ -17,7 +17,7 @@ websocket_case :: (b: *Bench, compression: bool, secure: bool, input: int) {
         config.limits.max_frame_size = 4096;
         app: Http.App;
 
-        defer Http.free_app(*app);
+        defer Http.free(*app);
         app.config.address = "127.0.0.1:0";
         app.config.handle_signals = false;
         tls: Tls.Tls_Config;

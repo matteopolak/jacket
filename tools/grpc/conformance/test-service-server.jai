@@ -170,7 +170,7 @@ serve :: (control: *Control) {
 
     Http.stop(server);
     Http.wait(server);
-    Http.close_server(*server);
+    Http.free(*server);
 }
 
 main :: () {
@@ -180,7 +180,7 @@ main :: () {
     assert(args.count == 4, "supply raw/typed, ready-file and stop-file");
     app: Http.App;
 
-    defer Http.free_app(*app);
+    defer Http.free(*app);
     handlers := Api.grpc.testing.TestService.Handlers.{ options = .{ compression = .GZIP }, EmptyCall = Empty, UnaryCall = Unary, StreamingInputCall = Input, StreamingOutputCall = Output, FullDuplexCall = Bidi };
     routes := Raw_Route.[.{ Api.grpc.testing.TestService.EmptyCall, 0 }, .{ Api.grpc.testing.TestService.UnaryCall, 1 }, .{ Api.grpc.testing.TestService.StreamingInputCall, 2 }, .{ Api.grpc.testing.TestService.StreamingOutputCall, 3 }, .{ Api.grpc.testing.TestService.FullDuplexCall, 4 }];
 

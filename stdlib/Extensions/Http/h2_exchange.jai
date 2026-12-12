@@ -185,7 +185,7 @@ exchange_response_headers :: (exchange: *Http2_Exchange, headers: [] Header_Fiel
 // status, fields, failure := exchange_head(*exchange);
 //
 // assert(status == 0 && fields.count == 0);
-// assert(failure.kind == .TRANSPORT && failure.detail == "exchange is closed");
+// assert(failure.kind == .TRANSPORT && failure.message == "exchange is closed");
 // ```
 exchange_head :: (exchange: *Http2_Exchange) -> status: int, fields: [] Header_Field, failure: Client_Error {
     state := cast(*H2_Exchange_State) exchange.state;
@@ -237,7 +237,7 @@ exchange_response_ended :: (exchange: *Http2_Exchange) -> bool {
 // exchange: Http2_Exchange;
 // failure := exchange_write(*exchange, bytes_of("ping"));
 //
-// assert(failure.kind == .TRANSPORT && failure.detail == "exchange is closed");
+// assert(failure.kind == .TRANSPORT && failure.message == "exchange is closed");
 // ```
 exchange_write :: (exchange: *Http2_Exchange, bytes: [] u8, end_stream := false) -> Client_Error {
     state := cast(*H2_Exchange_State) exchange.state;
@@ -262,7 +262,7 @@ exchange_write :: (exchange: *Http2_Exchange, bytes: [] u8, end_stream := false)
 // count, failure := exchange_read(*exchange, buffer);
 //
 // assert(count == 0);
-// assert(failure.kind == .TRANSPORT && failure.detail == "exchange is closed");
+// assert(failure.kind == .TRANSPORT && failure.message == "exchange is closed");
 // ```
 exchange_read :: (exchange: *Http2_Exchange, buffer: [] u8) -> count: int, failure: Client_Error {
     state := cast(*H2_Exchange_State) exchange.state;

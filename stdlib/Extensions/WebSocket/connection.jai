@@ -200,25 +200,19 @@ ws_connect :: (url: string, config := Ws_Config.{}, client: *Http.Client = null)
     local: Http.Client;
     if !client client = *local;
 
-    response: Http.Client_Response;
-    link: Http.Link;
-    pending: [] u8;
+    upgrade: Http.Client_Upgrade;
     failure: Http.Client_Error;
 
     Io.with_deadline(budget(config.handshake_timeout), #code {
-        response, link, pending, failure = Http.client_upgrade(client, http_url, headers);
+        upgrade, failure = Http.client_upgrade(client, http_url, headers);
     });
-    defer Http.close(*response);
-    defer Http.free_error(*failure);
+    defer Http.free(*upgrade);
     if failure.kind != .NONE return .{}, .{ ifx failure.kind == .TIMED_OUT then .TIMED_OUT else .HANDSHAKE, "HTTP upgrade failed", 0 };
 
-    success := false;
-    defer if !success {
-        Http.close(link);
-        free(pending.data);
-    }
+    response := upgrade.response;
 
     accept, accept_ok, _ := unique_header(response.headers, "Sec-WebSocket-Accept");
+
     if !accept_ok || accept != expected || !header_token(response.headers, "Upgrade", "websocket") || !header_token(response.headers, "Connection", "upgrade") return .{}, .{ .HANDSHAKE, "invalid switching response", 0 };
 
     protocol, protocol_ok, protocol_present := unique_header(response.headers, "Sec-WebSocket-Protocol");
@@ -242,11 +236,14 @@ ws_connect :: (url: string, config := Ws_Config.{}, client: *Http.Client = null)
     connection.codec.compression = compression;
     connection.config = config;
     connection.protocol = copy_string(protocol);
-    connection.link = link;
-    connection.initial = pending;
-    connection.pending = pending;
+    connection.link = upgrade.link;
+    connection.initial = upgrade.pending;
+    connection.pending = upgrade.pending;
     connection.owned = true;
-    success = true;
+
+    // The connection owns the link and the pending bytes now.
+    upgrade.link = .{};
+    upgrade.pending = .[];
 
     return connection, .{};
 }

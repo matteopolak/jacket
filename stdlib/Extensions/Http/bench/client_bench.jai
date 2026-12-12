@@ -50,7 +50,7 @@ worker :: (load: *Load) {
         if text != "Hello, World!" load.bad += 1;
 
         free(text.data);
-        close(*response);
+        free(*response);
 
         load.done += 1;
     }
@@ -141,7 +141,7 @@ run :: (duration: *int) {
 
     if before >= 0 print("% responses held open: % KiB resident, % bytes each (client and server together)\n", held.count, after - before, (after - before) * 1024 / max(held.count, 1));
 
-    for *held close(it);
+    for *held free(it);
 
     array_reset(*held);
 

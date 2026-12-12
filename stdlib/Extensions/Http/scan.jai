@@ -1,12 +1,12 @@
 // Byte scanning for the parser: the character classes of RFC 9110 and the vector loops that
 // find bytes a field must not hold. Each vector loop has a scalar twin that gives the same
-// answer; `http_use_simd` selects (wasm always takes the scalar one).
+// answer; `Limits.scalar_scan` selects (wasm always takes the scalar one).
 
 #scope_module
 
-simd_enabled :: inline () -> bool {
+simd_enabled :: inline (vector: bool) -> bool {
     #if OS == .WASM return false;
-    else return http_use_simd;
+    else return vector;
 }
 
 // Character classes, one bit per class in a 256-entry table.
@@ -60,10 +60,10 @@ lower :: inline (c: u8) -> u8 {
 }
 
 // The index of the first `byte` in data[start, end), or -1.
-find_byte :: (data: *u8, start: int, end: int, byte: u8) -> int {
+find_byte :: (data: *u8, start: int, end: int, byte: u8, vector := true) -> int {
     i := start;
 
-    if simd_enabled() {
+    if simd_enabled(vector) {
         while i + 16 <= end {
             found := to_bits(eq(load(u8x16, data + i), byte));
 
@@ -85,10 +85,10 @@ find_byte :: (data: *u8, start: int, end: int, byte: u8) -> int {
 // The index of the first byte in data[start, end) that a field value may not hold, or -1. A
 // value holds visible characters, SP, HTAB and obs-text (0x80 and up); NUL, other controls and
 // DEL are refused.
-find_bad_value_byte :: (data: *u8, start: int, end: int) -> int {
+find_bad_value_byte :: (data: *u8, start: int, end: int, vector := true) -> int {
     i := start;
 
-    if simd_enabled() {
+    if simd_enabled(vector) {
         while i + 16 <= end {
             chunk := load(u8x16, data + i);
             bad := to_bits((lt(chunk, 0x20) & ne(chunk, 9)) | eq(chunk, 0x7f));
@@ -112,10 +112,10 @@ find_bad_value_byte :: (data: *u8, start: int, end: int) -> int {
 
 // The index of the first byte in data[start, end) that a request target may not hold (SP,
 // controls, DEL and everything from 0x80 up), or -1.
-find_bad_target_byte :: (data: *u8, start: int, end: int) -> int {
+find_bad_target_byte :: (data: *u8, start: int, end: int, vector := true) -> int {
     i := start;
 
-    if simd_enabled() {
+    if simd_enabled(vector) {
         while i + 16 <= end {
             chunk := load(u8x16, data + i);
             bad := to_bits(le(chunk, 0x20) | ge(chunk, 0x7f));
@@ -141,7 +141,7 @@ find_bad_target_byte :: (data: *u8, start: int, end: int) -> int {
 // so far was a CR when `after_cr`. Returns the index of the LF that ends it (-1 if the data ends
 // first) and whether a CR or LF stands alone, which no line may hold. When one does, the index is
 // where the valid part of the line ends: the offending LF, or the byte after a CR that no LF follows.
-find_line_end :: (data: [] u8, start: int, after_cr: bool) -> int, bool {
+find_line_end :: (data: [] u8, start: int, after_cr: bool, vector := true) -> int, bool {
     i := start;
 
     if after_cr && i < data.count {
@@ -156,7 +156,7 @@ find_line_end :: (data: [] u8, start: int, after_cr: bool) -> int, bool {
         // The next CR or LF.
         hit := -1;
 
-        if simd_enabled() {
+        if simd_enabled(vector) {
             while i + 16 <= data.count {
                 chunk := load(u8x16, base + i);
                 found := to_bits(eq(chunk, #char "\n") | eq(chunk, #char "\r"));

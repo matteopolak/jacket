@@ -4,13 +4,24 @@ An HTTP/1.1 client for fibers, with a per-scheduler connection pool, timeouts, r
 
 The client shares `#import "Extensions/Http"` with the [server](http-server.md) and [codec](http-codec.md) and is not available on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json). `examples/http/client.jai` is a full program.
 
+For one request, `get_text` and `get_json` need no client and no response to free. A status outside 2xx is a `.STATUS` error:
+
+```jai
+text, error := get_text("https://example.com/hello");
+defer free(text);
+
+user, error2 := get_json("https://example.com/users/1", User);
+```
+
+A `Client` holds what requests share:
+
 ```jai
 api: Client;                                   // zeroed works: TCP, 30 s, no base URL
 api.base_url = "http://localhost:8080";
 
 response, error := get(*api, "/users/1");
 if error.kind != .NONE { print("%\n", error_text(error)); return; }
-defer close(*response);
+defer free(*response);
 
 if response.status != 200 return;              // a 404 is a response, not an error
 user, error2 := read_json(*response, User);    // the body, once
@@ -44,7 +55,7 @@ Read the body once through the response:
 - `error_for_status` turns a status into an error.
 - A second read is a `.BODY` error.
 
-A response holds its connection until the body is read or `close(*response)` runs. Small answers are buffered and release the connection at once. At most `max_open_responses` unread large responses are kept; the oldest is closed.
+A response holds its connection until the body is read or `free(*response)` runs. Small answers are buffered and release the connection at once. At most `max_open_responses` unread large responses are kept; the oldest is closed.
 
 `Client_Error.kind` is one of `.TRANSPORT`, `.TIMED_OUT`, `.INVALID_URL`, `.INVALID_METHOD`, `.TLS`, `.REDIRECTS`, `.DECODE`, `.BODY`, `.TOO_LARGE` or `.STATUS`.
 
@@ -80,11 +91,11 @@ Free a custom `client.tls` config with `release_tls_config(*config)`, not `Tls.t
 `client_upgrade(*client, absolute_http_url, headers)` performs one GET switch on the calling Io fiber, with HTTP/1.1-only ALPN, no redirect and no replay:
 
 ```jai,ignore
-reply, link, pending, error := client_upgrade(*api, url, headers);
+upgrade, error := client_upgrade(*api, url, headers);
 ```
 
 - The caller supplies the `Upgrade` and `Connection` headers. A successful response must select an offered protocol and contain `Connection: upgrade`.
-- The connection leaves HTTP ownership at once, including bytes received with the head, and never enters the idle pool. Free `pending`, close the returned link once and close `reply`. On failure no link is returned; close the reply and free the error as usual.
+- The connection leaves HTTP ownership at once, including bytes received with the head, and never enters the idle pool. `free(*upgrade)` releases the reply, closes the link and frees `pending`; zero a field you took out. On failure no link is returned and `upgrade.response` holds the reply.
 - Wrap the call in `Io.with_deadline` to bound the handshake. Higher protocols validate their own response headers, as [WebSocket](websocket.md) does.
 
 ## Changing it

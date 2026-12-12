@@ -19,7 +19,7 @@
 // app.config.address = "127.0.0.1:3000";
 // app.config.log_requests = true;
 // app.config.max_body_size = 5 * 1024 * 1024;
-// free_app(*app);
+// free(*app);
 // ```
 Server_Config :: struct {
     // Where to listen: `":8080"`, `"127.0.0.1:3000"`, `"[::1]:8080"`. Port 0 picks a free one.
@@ -97,7 +97,7 @@ Error_Handler :: #type (error: Http_Error, request: *Request) -> Response;
 // A web application: its routes, middleware, settings and shared state. A zeroed `App` is a working one. Add routes with
 // `get`, `post` and the other verbs, then serve it with `serve` or `start`, or drive it in memory with `test_client`. Routes
 // are added before serving and not changed while the app serves; the handlers run on the scheduler threads. The app owns
-// the router, groups and setup errors it builds: release them with `free_app` after the servers have stopped. Strings you
+// the router, groups and setup errors it builds: release them with `free` after the servers have stopped. Strings you
 // store in its fields (`config.address`, ...) are yours and are not copied.
 //
 // ```jai,skip_on(wasm)
@@ -107,13 +107,13 @@ Error_Handler :: #type (error: Http_Error, request: *Request) -> Response;
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/hello", hello);
 //
 //     api := test_client(*app); // the app, driven in memory: no socket
 //     response, error := get(api, "/hello");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(error.kind == .NONE && response.status == 200);
 //
@@ -164,11 +164,11 @@ App :: struct {
 //     group(*app, "/admin");
 //     assert(app.groups.count == 1);
 //
-//     free_app(*app);
+//     free(*app);
 //     assert(app.groups.count == 0 && app.setup_errors.count == 0);
 // }
 // ```
-free_app :: (app: *App) {
+free :: (app: *App) {
     router_free(*app.router);
 
     for app.groups {
@@ -198,7 +198,7 @@ free_app :: (app: *App) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/hello", hello);
 //     use(*app, add_header);
@@ -206,7 +206,7 @@ free_app :: (app: *App) {
 //     api := test_client(*app);
 //
 //     response, _ := get(api, "/hello");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     value, found := header(*response, "X-Served-By");
 //     assert(found && value == "jacket");
@@ -236,7 +236,7 @@ shutdown :: (app: *App) {
 // ```jai,skip_on(wasm)
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     v1 := group(*app, "/v1");
 //     assert(v1.app == *app);
@@ -267,7 +267,7 @@ Group :: struct(PREFIX: string) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin", guard);
 //     get(admin, "/stats", stats); // GET /admin/stats
@@ -276,12 +276,12 @@ Group :: struct(PREFIX: string) {
 //
 //     refused, _ := get(api, "/admin/stats");
 //     assert(refused.status == 401);
-//     close(*refused);
+//     free(*refused);
 //
 //     token := Header_Field.[.{ name = "Authorization", value = "secret" }];
 //     allowed, _ := send(api, .{ method = .GET, url = "/admin/stats", headers = token });
 //     assert(allowed.status == 200);
-//     close(*allowed);
+//     free(*allowed);
 // }
 // ```
 group :: (app: *App, $prefix: string, middleware: ..Middleware) -> *Group(prefix) {
@@ -306,7 +306,7 @@ group :: (app: *App, $prefix: string, middleware: ..Middleware) -> *Group(prefix
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     v1 := group(*app, "/v1");
 //     users := group(v1, "/users");
@@ -314,7 +314,7 @@ group :: (app: *App, $prefix: string, middleware: ..Middleware) -> *Group(prefix
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/v1/users/4");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -348,7 +348,7 @@ group :: (parent: *Group($P), $prefix: string, middleware: ..Middleware) -> *Gro
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     use(admin, add_header);
@@ -357,7 +357,7 @@ group :: (parent: *Group($P), $prefix: string, middleware: ..Middleware) -> *Gro
 //     api := test_client(*app);
 //
 //     response, _ := get(api, "/admin/hello");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     value, found := header(*response, "X-Area");
 //     assert(found && value == "admin");
@@ -389,7 +389,7 @@ use :: (group: *Group($P), middleware: Middleware) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/users/{id}", find_user);
 //
@@ -397,11 +397,11 @@ use :: (group: *Group($P), middleware: Middleware) {
 //
 //     found, _ := get(api, "/users/1");
 //     assert(found.status == 200);
-//     close(*found);
+//     free(*found);
 //
 //     missing, _ := get(api, "/users/2");
 //     assert(missing.status == 404);
-//     close(*missing);
+//     free(*missing);
 // }
 // ```
 get :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #caller_location) {
@@ -417,14 +417,14 @@ get :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #call
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     get(admin, "/thing", ok); // GET /admin/thing
 //
 //     api := test_client(*app);
 //     response, _ := get(api, "/admin/thing");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -447,13 +447,13 @@ get :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $loc 
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/items", add);
 //
 //     api := test_client(*app);
 //     response, _ := post(api, "/items", Item.{ name = "pen" }); // a struct is sent as JSON
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -474,14 +474,14 @@ post :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #cal
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     post(admin, "/thing", ok); // POST /admin/thing
 //
 //     api := test_client(*app);
 //     response, _ := post(api, "/admin/thing");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -499,14 +499,14 @@ post :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $loc
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     put(*app, "/items/{id}", replace);
 //
 //     api := test_client(*app);
 //
 //     response, _ := put(api, "/items/3", "new value");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     text, _ := read_text(*response);
 //     defer free(text);
@@ -526,14 +526,14 @@ put :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #call
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     put(admin, "/thing", ok); // PUT /admin/thing
 //
 //     api := test_client(*app);
 //     response, _ := put(api, "/admin/thing", "value");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -551,14 +551,14 @@ put :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $loc 
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     patch(*app, "/items/{id}", touch);
 //
 //     api := test_client(*app);
 //
 //     response, _ := patch(api, "/items/3", "changed");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(response.status == 204);
 // }
@@ -576,14 +576,14 @@ patch :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #ca
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     patch(admin, "/thing", ok); // PATCH /admin/thing
 //
 //     api := test_client(*app);
 //     response, _ := patch(api, "/admin/thing", "value");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -602,13 +602,13 @@ patch :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $lo
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     delete(*app, "/items/{id}", discard);
 //
 //     api := test_client(*app);
 //     response, _ := delete(api, "/items/7");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(response.status == 204);
 // }
@@ -626,14 +626,14 @@ delete :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #c
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     delete(admin, "/thing", ok); // DELETE /admin/thing
 //
 //     api := test_client(*app);
 //     response, _ := delete(api, "/admin/thing");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -655,14 +655,14 @@ delete :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $l
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     head(*app, "/file", probe);
 //
 //     api := test_client(*app);
 //
 //     response, _ := head(api, "/file");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -680,14 +680,14 @@ head :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #cal
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     head(admin, "/thing", ok); // HEAD /admin/thing
 //
 //     api := test_client(*app);
 //     response, _ := head(api, "/admin/thing");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -706,13 +706,13 @@ head :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $loc
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     options(*app, "/things", choices);
 //
 //     api := test_client(*app);
 //     response, _ := options(api, "/things");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(response.status == 204);
 //     allow, found := find_header(response.headers, "allow");
@@ -732,14 +732,14 @@ options :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     options(admin, "/thing", ok); // OPTIONS /admin/thing
 //
 //     api := test_client(*app);
 //     response, _ := options(api, "/admin/thing");
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(response.status == 200);
 // }

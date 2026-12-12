@@ -10,8 +10,8 @@ mock_server :: (pipe: *Io.Pipe_Stream) {
     defer Io.close(pipe);
     parser: Http.Parser;
 
-    Http.parser_init(*parser, .REQUEST);
-    defer Http.parser_free(*parser);
+    Http.init(*parser, .REQUEST);
+    defer Http.free(*parser);
     buffer: [4096] u8;
 
     while true {

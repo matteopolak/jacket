@@ -4,7 +4,7 @@ A sans-IO HTTP/1.0 and 1.1 codec: an incremental, strict parser for requests and
 
 ```jai
 parser: Parser;
-parser_init(*parser, .REQUEST);
+init(*parser, .REQUEST);
 
 while true {
     bytes := read_from_socket();                    // any size, down to one byte
@@ -27,9 +27,9 @@ while true {
 - Framing follows RFC 9112 6.3. Set `parser.response_to` to the request method when parsing the answer to a HEAD or CONNECT request.
 - After a `keep_alive = false` message, the parser takes no more bytes.
 - Each refusal has a `Parse_Error_Kind`. `error_status(kind)` gives the status to send: 400, 413, 414, 431, 417, 501 or 505.
-- `Limits`, passed to `parser_init`, cap line, head, header count, trailer, chunk extension and body sizes. The body default is 16 MiB.
+- `Limits`, passed to `init`, cap line, head, header count, trailer, chunk extension and body sizes. The body default is 16 MiB.
 - Known headers are a `Header_Name` enum: `find_header(head.headers, .CONTENT_TYPE)`.
-- Lines are found with a vector scan for CR and LF (`scan.jai`, with scalar twins; `http_use_simd` switches between them), so one-byte feeds cost the same as whole feeds.
+- Lines are found with a vector scan for CR and LF (`scan.jai`, with scalar twins; `Limits.scalar_scan` switches between them), so one-byte feeds cost the same as whole feeds.
 
 ## Writing
 

@@ -38,7 +38,7 @@
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/", go_home);
 //     get(*app, "/home", home);
@@ -46,12 +46,12 @@
 //     plain := test_client(*app);
 //     first, _ := get(plain, "/");
 //     assert(first.status == 302); // the default hands the redirect back
-//     close(*first);
+//     free(*first);
 //
 //     following := test_client(*app, .{ follow_redirects = true });
 //     second, _ := get(following, "/");
 //     assert(second.status == 200);
-//     close(*second);
+//     free(*second);
 // }
 // ```
 Test_Options :: struct {
@@ -69,7 +69,7 @@ Test_Options :: struct {
 
 // A client for `app`. The app must stay alive and unchanged in its routes while the client is
 // used; its `state` pointer is yours to inspect between requests. The client belongs to the test
-// run (`run_tests` frees it afterwards); `free_test_client` releases one sooner.
+// run (`run_tests` frees it afterwards); `free` releases one sooner.
 //
 // ```jai,skip_on(wasm)
 // hello :: () -> string {
@@ -78,16 +78,16 @@ Test_Options :: struct {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/hello", hello);
 //
 //     api := test_client(*app); // in memory: no socket
-//     defer free_test_client(api);
+//     defer free(api);
 //
 //     response, error := get(api, "/hello");
 //     assert(error.kind == .NONE);
-//     defer close(*response);
+//     defer free(*response);
 //
 //     assert(response.status == 200);
 // }
@@ -116,8 +116,10 @@ test_client :: (app: *App, options := Test_Options.{}) -> *Client {
     return client;
 }
 
-// Releases a client made by `test_client` before the test ends. `run_tests` frees the clients of a test by itself, so call this
-// only for a client that should not live until then. The client and its responses must not be used afterwards.
+// Releases a client: the default headers it holds and, for one made by `test_client`, the client
+// itself. `run_tests` frees the clients of a test by itself, so free a test client only when it
+// should not live to the end of the test. Free responses first. A test client must not be used
+// afterwards; a `Client` you declared yourself is reset and may be used again.
 //
 // ```jai,skip_on(wasm)
 // hello :: () -> string {
@@ -126,7 +128,7 @@ test_client :: (app: *App, options := Test_Options.{}) -> *Client {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/hello", hello);
 //
@@ -134,21 +136,25 @@ test_client :: (app: *App, options := Test_Options.{}) -> *Client {
 //
 //     response, _ := get(api, "/hello");
 //     assert(response.status == 200);
-//     close(*response); // responses first: they must not be used after the client is freed
+//     free(*response); // responses first: they must not be used after the client is freed
 //
-//     free_test_client(api);
+//     free(api);
 // }
 // ```
-free_test_client :: (client: *Client) {
+free :: (client: *Client) {
+    made_by_test_client := false;
+
     for test_clients {
         if it == client {
             remove it;
+
+            made_by_test_client = true;
 
             break;
         }
     }
 
-    free(client.transport.data);
+    if made_by_test_client free(client.transport.data);
 
     for client.headers {
         free(it.name.data);
@@ -156,7 +162,9 @@ free_test_client :: (client: *Client) {
     }
 
     array_reset(*client.headers);
-    free(client);
+
+    if made_by_test_client free(cast(*void) client);
+    else client.* = .{};
 }
 
 #scope_module
@@ -183,7 +191,7 @@ test_hosts_key: s32;
 test_clients: [..] *Client;
 
 free_test_clients :: () {
-    while test_clients.count > 0 free_test_client(test_clients[test_clients.count - 1]);
+    while test_clients.count > 0 free(test_clients[test_clients.count - 1]);
 }
 
 test_host :: (target: *Test_Target) -> *Test_Host, Io.Io_Error {

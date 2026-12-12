@@ -35,7 +35,7 @@ serve :: (control: *Control) {
 
     Http.stop(server);
     Http.wait(server);
-    Http.close_server(*server);
+    Http.free(*server);
 }
 
 main :: () {
@@ -51,7 +51,7 @@ main :: () {
     defer Tls.tls_config_free(*config);
     app: Http.App;
 
-    defer Http.free_app(*app);
+    defer Http.free(*app);
     app.config.address = "127.0.0.1:0";
     app.config.handle_signals = false;
     app.config.tls = *config;

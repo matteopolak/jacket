@@ -73,7 +73,7 @@ main :: () {
     for piece: int.[1, 2, 3, 7, 64, 100000] {
         parser: Parser;
 
-        parser_init(*parser, .REQUEST);
+        init(*parser, .REQUEST);
         seen: Seen;
 
         feed(*parser, *seen, text, piece);
@@ -83,7 +83,7 @@ main :: () {
         check(cast(string) .{ seen.body.count, seen.body.data } == "hellochunk one, chunk two", tprint("body with pieces of %", piece));
         check(parser.trailers.count == 0, "the last request has no trailers");
 
-        parser_free(*parser);
+        free(*parser);
         array_reset(*seen.body);
     }
 
@@ -104,13 +104,13 @@ main :: () {
 
     parser: Parser;
 
-    parser_init(*parser, .RESPONSE);
+    init(*parser, .RESPONSE);
     seen: Seen;
 
     feed(*parser, *seen, answer_text, 1);
     check(seen.error == .NONE && seen.heads == 3 && seen.ends == 3, "three responses");
     check(cast(string) .{ seen.body.count, seen.body.data } == "okstreamed", "response bodies");
-    parser_free(*parser);
+    free(*parser);
 
     // Strictness and limits.
     bad := string.[
@@ -124,33 +124,33 @@ main :: () {
     for bad {
         p: Parser;
 
-        parser_init(*p, .REQUEST);
+        init(*p, .REQUEST);
         s: Seen;
 
         feed(*p, *s, it, 1000);
         check(s.error != .NONE && s.heads == 0, tprint("refused: %", it));
-        parser_free(*p);
+        free(*p);
     }
 
     limits: Limits;
     limits.max_body_size = 4;
     p: Parser;
 
-    parser_init(*p, .REQUEST, limits);
+    init(*p, .REQUEST, limits);
     s: Seen;
 
     feed(*p, *s, "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\n\r\n", 1000);
     check(s.error == .BODY_TOO_LARGE && error_status(s.error) == 413, "a body over the limit is a 413");
-    parser_free(*p);
+    free(*p);
 
     p2: Parser;
 
-    parser_init(*p2, .REQUEST);
+    init(*p2, .REQUEST);
     s2: Seen;
 
     feed(*p2, *s2, "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffffff\r\n", 1000);
     check(s2.heads == 1 && s2.error == .CHUNK_SIZE_OVERFLOW, "a chunk size over 63 bits");
-    parser_free(*p2);
+    free(*p2);
 
     check(lookup_header_name("content-TYPE") == .CONTENT_TYPE, "header names");
 

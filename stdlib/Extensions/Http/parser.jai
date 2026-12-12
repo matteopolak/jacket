@@ -2,7 +2,7 @@
 //
 // ```jai,ignore
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
+// init(*parser, .REQUEST);
 //
 // data := bytes_from_the_socket;
 //
@@ -44,8 +44,8 @@ Span :: struct {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
-// defer parser_free(*parser);
+// init(*parser, .REQUEST);
+// defer free(*parser);
 //
 // // The size line `5;name=` stops right after the `=`.
 // text := "POST / HTTP/1.1\r\nHost: a\r\nTransfer-Encoding: chunked\r\n\r\n5;name=";
@@ -77,8 +77,8 @@ Ext_State :: enum u8 {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .RESPONSE);
-// defer parser_free(*parser);
+// init(*parser, .RESPONSE);
+// defer free(*parser);
 // assert(parser.state == .START);
 //
 // text := "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
@@ -111,8 +111,8 @@ Parser_State :: enum u8 {
     FAILED;
 }
 
-// An incremental HTTP/1.x parser for one direction of a connection. Start it with `parser_init`, feed it with `parse` in
-// pieces of any size, and release it with `parser_free`. The result does not depend on how the bytes were split.
+// An incremental HTTP/1.x parser for one direction of a connection. Start it with `init`, feed it with `parse` in
+// pieces of any size, and release it with `free`. The result does not depend on how the bytes were split.
 //
 // The head (`head`), the trailers and the error are valid as the events say, and the strings in them point into the
 // parser's own buffers, so copy what must outlive the next message. One parser handles the messages of one connection one
@@ -121,8 +121,8 @@ Parser_State :: enum u8 {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
-// defer parser_free(*parser);
+// init(*parser, .REQUEST);
+// defer free(*parser);
 //
 // text := "POST /items HTTP/1.1\r\nHost: example.com\r\nContent-Length: 2\r\n\r\nhi";
 // data: [] u8 = .{ text.count, text.data };
@@ -217,8 +217,8 @@ Parser :: struct {
 // limits := Limits.{ max_body_size = 4 };
 //
 // parser: Parser;
-// parser_init(*parser, .REQUEST, limits);
-// defer parser_free(*parser);
+// init(*parser, .REQUEST, limits);
+// defer free(*parser);
 //
 // text := "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 10\r\n\r\n0123456789";
 // data: [] u8 = .{ text.count, text.data };
@@ -239,8 +239,8 @@ Parser :: struct {
 // - p: the parser to set up. Whatever it held before is freed.
 // - kind: whether it reads requests or responses.
 // - limits: size limits for lines, heads, headers and bodies, and a few strictness switches.
-parser_init :: (p: *Parser, kind: Parser_Kind, limits := Limits.{}) {
-    parser_free(p);
+init :: (p: *Parser, kind: Parser_Kind, limits := Limits.{}) {
+    free(p);
     p.* = .{};
     p.kind = kind;
     p.limits = limits;
@@ -250,21 +250,21 @@ parser_init :: (p: *Parser, kind: Parser_Kind, limits := Limits.{}) {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
-// defer parser_free(*parser);
+// init(*parser, .REQUEST);
+// defer free(*parser);
 //
 // first := "GET /a HTTP/1.1\r\nHost: x\r\n\r\n";
 // _, event := parse(*parser, .{ first.count, first.data });
 // assert(event.kind == .HEAD && parser.head.target == "/a");
 //
-// parser_reset(*parser); // a new connection: starts over and keeps the buffers
+// reset(*parser); // a new connection: starts over and keeps the buffers
 // assert(parser.state == .START && parser.kind == .REQUEST);
 //
 // second := "GET /b HTTP/1.1\r\nHost: x\r\n\r\n";
 // _, event = parse(*parser, .{ second.count, second.data });
 // assert(event.kind == .HEAD && parser.head.target == "/b");
 // ```
-parser_reset :: (p: *Parser) {
+reset :: (p: *Parser) {
     kind := p.kind;
     limits := p.limits;
 
@@ -292,24 +292,24 @@ parser_reset :: (p: *Parser) {
     p.tlist.count = 0;
 }
 
-// Releases the parser's buffers. The parser must not be used afterwards, except to start again with `parser_init`. Strings taken
+// Releases the parser's buffers. The parser must not be used afterwards, except to start again with `init`. Strings taken
 // from its head, trailers or events are invalid after this.
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
+// init(*parser, .REQUEST);
 //
 // text := "GET /a HTTP/1.1\r\nHost: x\r\n\r\n";
 // parse(*parser, .{ text.count, text.data });
 // assert(parser.bytes.count > 0);
 //
-// parser_free(*parser);
+// free(*parser);
 // assert(parser.bytes.data == null);
 //
-// parser_init(*parser, .RESPONSE); // a freed parser may start again
-// parser_free(*parser);
+// init(*parser, .RESPONSE); // a freed parser may start again
+// free(*parser);
 // ```
-parser_free :: (p: *Parser) {
+free :: (p: *Parser) {
     array_reset(*p.bytes);
     array_reset(*p.spans);
     array_reset(*p.list);
@@ -325,8 +325,8 @@ parser_free :: (p: *Parser) {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
-// defer parser_free(*parser);
+// init(*parser, .REQUEST);
+// defer free(*parser);
 //
 // text := tprint("GET /a HTTP/1.1\r\nHost: x\r\nX-Pad: %\r\n\r\n", "0123456789012345678901234567890123456789");
 // data: [] u8 = .{ text.count, text.data };
@@ -340,10 +340,10 @@ parser_free :: (p: *Parser) {
 //
 // assert(parser.bytes.allocated > 16);
 //
-// parser_trim(*parser, 16); // between messages: gives the big buffer back
+// trim(*parser, 16); // between messages: gives the big buffer back
 // assert(parser.bytes.allocated == 0);
 // ```
-parser_trim :: (p: *Parser, limit: int) {
+trim :: (p: *Parser, limit: int) {
     if p.started return;
 
     freed := false;
@@ -388,15 +388,15 @@ parser_trim :: (p: *Parser, limit: int) {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
-// defer parser_free(*parser);
-// assert(parser_idle(*parser)); // nothing has begun
+// init(*parser, .REQUEST);
+// defer free(*parser);
+// assert(idle(*parser)); // nothing has begun
 //
 // text := "GET / HT";
 // parse(*parser, .{ text.count, text.data });
-// assert(!parser_idle(*parser)); // inside a request line
+// assert(!idle(*parser)); // inside a request line
 // ```
-parser_idle :: (p: *Parser) -> bool {
+idle :: (p: *Parser) -> bool {
     if p.state != .START return false;
 
     return !p.started || (!p.in_headers && p.bytes.count == 0);
@@ -426,8 +426,8 @@ advance :: inline (data: [] u8, count: int) -> [] u8 {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
-// defer parser_free(*parser);
+// init(*parser, .REQUEST);
+// defer free(*parser);
 //
 // text := "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 5\r\n\r\nhello";
 // body: [..] u8;
@@ -531,8 +531,8 @@ parse :: (p: *Parser, data: [] u8) -> consumed: int, event: Event {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .RESPONSE);
-// defer parser_free(*parser);
+// init(*parser, .RESPONSE);
+// defer free(*parser);
 //
 // // No length and no chunking: the body runs until the connection closes.
 // text := "HTTP/1.1 200 OK\r\n\r\nhello";
@@ -549,8 +549,8 @@ parse :: (p: *Parser, data: [] u8) -> consumed: int, event: Event {
 //
 // // A connection that closes inside a message is an error.
 // cut: Parser;
-// parser_init(*cut, .REQUEST);
-// defer parser_free(*cut);
+// init(*cut, .REQUEST);
+// defer free(*cut);
 //
 // partial := "GET / HT";
 // parse(*cut, .{ partial.count, partial.data });
@@ -584,7 +584,7 @@ parse_eof :: (p: *Parser) -> Event {
             return finish_message(p);
 
         case .START;
-            if parser_idle(p) {
+            if idle(p) {
                 event.kind = .CLOSED;
 
                 return event;
@@ -672,7 +672,7 @@ begin_message :: (p: *Parser) {
 // line over max_line_size.
 collect_line :: (p: *Parser, data: [] u8, pos: *int, bytes: *[..] u8, line_start: int, too_large: Parse_Error_Kind, total_limit: int) -> int {
     i := pos.*;
-    newline, bad := find_line_end(data, i, bytes.count > line_start && bytes.data[bytes.count - 1] == #char "\r");
+    newline, bad := find_line_end(data, i, bytes.count > line_start && bytes.data[bytes.count - 1] == #char "\r", !p.limits.scalar_scan);
 
     // The limits apply to the part of the line before a stray CR or LF, so which error comes first
     // does not depend on how the input was split.
@@ -878,7 +878,7 @@ parse_field_line :: (p: *Parser, base: *u8, start: int, end: int, span: *Span, t
 
     while e > v && is_ows(base[e - 1]) e -= 1;
 
-    if find_bad_value_byte(base, v, e) >= 0 {
+    if find_bad_value_byte(base, v, e, !p.limits.scalar_scan) >= 0 {
         if trailer fail(p, .BAD_TRAILER, "a trailer value holds a control byte");
         else fail(p, .BAD_HEADER_VALUE, "a header value holds a control byte");
 
@@ -913,7 +913,7 @@ parse_version :: (p: *Parser, text: string) -> bool {
 parse_request_line :: (p: *Parser, start: int, end: int) -> bool {
     base := p.bytes.data;
 
-    first := find_byte(base, start, end, #char " ");
+    first := find_byte(base, start, end, #char " ", !p.limits.scalar_scan);
 
     if first < 0 {
         fail(p, .BAD_START_LINE, "the request line needs a method, a target and a version");
@@ -935,7 +935,7 @@ parse_request_line :: (p: *Parser, start: int, end: int) -> bool {
         }
     }
 
-    second := find_byte(base, first + 1, end, #char " ");
+    second := find_byte(base, first + 1, end, #char " ", !p.limits.scalar_scan);
 
     if second < 0 {
         fail(p, .BAD_START_LINE, "the request line needs a method, a target and a version");
@@ -949,7 +949,7 @@ parse_request_line :: (p: *Parser, start: int, end: int) -> bool {
         return false;
     }
 
-    if find_bad_target_byte(base, first + 1, second) >= 0 {
+    if find_bad_target_byte(base, first + 1, second, !p.limits.scalar_scan) >= 0 {
         fail(p, .BAD_TARGET, "the request target holds a space, a control byte or a byte over 0x7e");
 
         return false;
@@ -971,7 +971,7 @@ parse_request_line :: (p: *Parser, start: int, end: int) -> bool {
 check_target_form :: (p: *Parser) -> bool {
     target := view(p.bytes.data, p.target_start, p.target_end);
 
-    if find_byte(target.data, 0, target.count, #char "#") >= 0 {
+    if find_byte(target.data, 0, target.count, #char "#", !p.limits.scalar_scan) >= 0 {
         fail(p, .BAD_TARGET, "the request target holds a fragment");
 
         return false;
@@ -1090,7 +1090,7 @@ parse_status_line :: (p: *Parser, start: int, end: int) -> bool {
 
         reason_start = start + STATUS_LINE_MIN_SIZE + 1;
 
-        if find_bad_value_byte(base, reason_start, reason_end) >= 0 {
+        if find_bad_value_byte(base, reason_start, reason_end, !p.limits.scalar_scan) >= 0 {
             fail(p, .BAD_STATUS, "the reason phrase holds a control byte");
 
             return false;

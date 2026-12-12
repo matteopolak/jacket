@@ -75,7 +75,6 @@ random_cuts :: (count: int, pieces: int) -> [..] int {
 }
 
 compare_all_cuts :: (run: Run, input: string, name: string) {
-    http_use_simd = true;
     whole := observe(run, input, .{});
 
     defer free(whole);
@@ -94,12 +93,11 @@ compare_all_cuts :: (run: Run, input: string, name: string) {
         }
     }
 
-    http_use_simd = false;
-    scalar := observe(run, input, .{});
+    scalar_run := run;
+    scalar_run.limits.scalar_scan = true;
+    scalar := observe(scalar_run, input, .{});
 
     defer free(scalar);
-
-    http_use_simd = true;
 
     check(scalar == whole, tprint("% differs between the vector and scalar scans", name));
 }

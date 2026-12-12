@@ -19,7 +19,7 @@ route :: (request: *Http.Request) -> Http.Response {
 }
 main :: () {
     app: Http.App;
-    defer Http.free_app(*app);
+    defer Http.free(*app);
     Http.get(*app, "/echo", route);
     Http.serve(*app);
 }

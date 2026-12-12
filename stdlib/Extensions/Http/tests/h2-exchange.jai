@@ -127,7 +127,6 @@ reject_fallback :: (base: string, _server: *Server) {
 
     for 0..2 {
         exchange, error := open_http2_exchange(*channel, "/echo", .[]);
-        defer free_error(*error);
         assert(!exchange.state && error.kind == .TLS && channel.active_exchanges == 0);
     }
 
@@ -156,7 +155,7 @@ main :: () {
     defer Tls.tls_config_free(*fallback_config);
     fallback_app: App;
 
-    defer free_app(*fallback_app);
+    defer free(*fallback_app);
     fallback_app.config.tls = *fallback_config;
     post(*fallback_app, "/echo", fallback_handler);
     run_server(*fallback_app, reject_fallback);

@@ -155,8 +155,6 @@ open_call :: (channel: *Channel, method: Method, options := Call_Options.{}) -> 
         result := rpc_transport_status(failure);
         if rpc_remaining(options.deadline_ms) == 0 result = .{ code = .DEADLINE_EXCEEDED, cause = .DEADLINE };
 
-        Http.free_error(*failure);
-
         return .{}, result;
     }
 
@@ -212,9 +210,7 @@ send_bytes :: (call: *Call, message: [] u8, options := Send_Options.{}) -> Statu
     });
 
     if error.kind != .NONE {
-        result := rpc_write_error(state, error);
-        Http.free_error(*error);
-        return result;
+        return rpc_write_error(state, error);
     }
 
     state.sent += 1;
@@ -285,9 +281,7 @@ close_send :: (call: *Call) -> Status {
     });
 
     if error.kind != .NONE {
-        result := rpc_write_error(state, error);
-        Http.free_error(*error);
-        return result;
+        return rpc_write_error(state, error);
     }
 
     state.send_closed = true;
@@ -734,7 +728,6 @@ rpc_exchange_status :: (state: *Call_State, error: Http.Client_Error) -> Status 
 
 rpc_record_transport :: (state: *Call_State, error: *Http.Client_Error) {
     status := rpc_exchange_status(state, error.*);
-    Http.free_error(error);
     discard := rpc_terminal(state, status);
     free_status(*discard);
 }

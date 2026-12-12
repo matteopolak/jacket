@@ -42,15 +42,13 @@ http_random_message :: (r: *Rng, kind: Target.Parser_Kind) -> string {
 
 // Every event the parser raises for the bytes, fed `piece` at a time (0: all at once), body bytes joined.
 http_summary :: (input: string, kind: Target.Parser_Kind, limits: Target.Limits, piece: int, simd: bool) -> string {
-    saved := Target.http_use_simd;
-
-    defer Target.http_use_simd = saved;
-    Target.http_use_simd = simd;
-
     parser: Target.Parser;
 
-    Target.parser_init(*parser, kind, limits);
-    defer Target.parser_free(*parser);
+    scan_limits := limits;
+    scan_limits.scalar_scan = !simd;
+
+    Target.init(*parser, kind, scan_limits);
+    defer Target.free(*parser);
     if kind == .RESPONSE parser.response_to = cast(Target.Method) below_pick(input.count);
 
     builder: String_Builder;

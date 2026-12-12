@@ -76,8 +76,8 @@ parse_method :: (text: string) -> Method {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
-// defer parser_free(*parser);
+// init(*parser, .REQUEST);
+// defer free(*parser);
 //
 // text := "GET / HTTP/1.0\r\n\r\n";
 // _, event := parse(*parser, .{ text.count, text.data });
@@ -109,8 +109,8 @@ version_name :: (version: Version) -> string {
 // ```jai
 // form_of :: (text: string, kind: Parser_Kind = .REQUEST) -> Target_Form {
 //     parser: Parser;
-//     parser_init(*parser, kind);
-//     defer parser_free(*parser);
+//     init(*parser, kind);
+//     defer free(*parser);
 //
 //     parse(*parser, .{ text.count, text.data });
 //
@@ -138,8 +138,8 @@ Target_Form :: enum u8 {
 // ```jai
 // body_of :: (text: string, kind: Parser_Kind = .REQUEST) -> Body_Kind {
 //     parser: Parser;
-//     parser_init(*parser, kind);
-//     defer parser_free(*parser);
+//     init(*parser, kind);
+//     defer free(*parser);
 //
 //     parse(*parser, .{ text.count, text.data });
 //
@@ -165,8 +165,8 @@ Body_Kind :: enum u8 {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
-// defer parser_free(*parser);
+// init(*parser, .REQUEST);
+// defer free(*parser);
 //
 // text := "GET / HTTP/1.1\r\nHost: example.com\r\nX-Mine: 1\r\n\r\n";
 // parse(*parser, .{ text.count, text.data });
@@ -539,8 +539,8 @@ has_token :: (value: string, token: string) -> bool {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
-// defer parser_free(*parser);
+// init(*parser, .REQUEST);
+// defer free(*parser);
 //
 // // An HTTP/1.1 request without a Host header.
 // text := "GET / HTTP/1.1\r\n\r\n";
@@ -586,8 +586,8 @@ Parse_Error_Kind :: enum u8 {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
-// defer parser_free(*parser);
+// init(*parser, .REQUEST);
+// defer free(*parser);
 //
 // text := "GET / HTTP/1.1\r\nHost: a\r\nHost: b\r\n\r\n";
 // _, event := parse(*parser, .{ text.count, text.data });
@@ -634,8 +634,8 @@ error_status :: (kind: Parse_Error_Kind) -> int {
 // assert(limits.max_line_size == 8192);
 //
 // parser: Parser;
-// parser_init(*parser, .REQUEST, limits);
-// defer parser_free(*parser);
+// init(*parser, .REQUEST, limits);
+// defer free(*parser);
 //
 // text := "GET / HTTP/1.1\r\nHost: a\r\nAccept: */*\r\n\r\n";
 // _, event := parse(*parser, .{ text.count, text.data });
@@ -652,18 +652,19 @@ Limits :: struct {
     max_body_size: s64 = 16 * 1024 * 1024; // decoded body bytes; -1 for no limit (413)
     require_host := true; // an HTTP/1.1 request needs exactly one Host (RFC 9112 3.2)
     skip_leading_empty_lines := true; // ignore CRLFs before the start line (RFC 9112 2.2 asks it of servers; clients benefit too)
+    scalar_scan: bool; // use the byte-at-a-time scans, not the vector ones; the results are the same
 }
 
-// Whether a `Parser` reads requests (as a server does) or responses (as a client does). Set once by `parser_init`.
+// Whether a `Parser` reads requests (as a server does) or responses (as a client does). Set once by `init`.
 //
 // ```jai
 // requests: Parser;
-// parser_init(*requests, .REQUEST);
-// defer parser_free(*requests);
+// init(*requests, .REQUEST);
+// defer free(*requests);
 //
 // responses: Parser;
-// parser_init(*responses, .RESPONSE);
-// defer parser_free(*responses);
+// init(*responses, .RESPONSE);
+// defer free(*responses);
 //
 // assert(requests.kind == .REQUEST && responses.kind == .RESPONSE);
 // ```
@@ -677,8 +678,8 @@ Parser_Kind :: enum u8 {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .RESPONSE);
-// defer parser_free(*parser);
+// init(*parser, .RESPONSE);
+// defer free(*parser);
 //
 // text := "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nX-Mine: 1\r\n\r\n";
 // _, event := parse(*parser, .{ text.count, text.data });
@@ -720,8 +721,8 @@ Head :: struct {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .RESPONSE);
-// defer parser_free(*parser);
+// init(*parser, .RESPONSE);
+// defer free(*parser);
 //
 // text := "HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello";
 // data: [] u8 = .{ text.count, text.data };
@@ -760,8 +761,8 @@ Event_Kind :: enum u8 {
 //
 // ```jai
 // parser: Parser;
-// parser_init(*parser, .REQUEST);
-// defer parser_free(*parser);
+// init(*parser, .REQUEST);
+// defer free(*parser);
 //
 // text := "POST / HTTP/1.1\r\nHost: a\r\nContent-Length: 2\r\n\r\nhi";
 // data: [] u8 = .{ text.count, text.data };

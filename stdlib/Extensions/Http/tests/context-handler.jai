@@ -17,7 +17,7 @@ mark :: (request: *Request, next: Next) -> Response {
 main :: () {
     app: App;
 
-    defer free_app(*app);
+    defer free(*app);
     use(*app, mark);
     first := 10;
     second := 20;
@@ -33,7 +33,7 @@ main :: () {
     body, read_error := read_text(*response);
 
     assert(read_error.kind == .NONE && body == "/first.Service/Method 11");
-    close(*response);
+    free(*response);
     response, error = get(api, "/second.Service/Method");
     assert(error.kind == .NONE);
     body, read_error = read_text(*response);
@@ -41,11 +41,11 @@ main :: () {
     value, found := header(*response, "x-context");
 
     assert(found && value == "through middleware" && middleware_calls == 2);
-    close(*response);
+    free(*response);
     assert(first == 11 && second == 21);
     invalid: App;
 
-    defer free_app(*invalid);
+    defer free(*invalid);
     register_handler(*invalid, .GET, "/first", answer, *first);
     register_handler(*invalid, .GET, "/first", answer, *second);
     register_handler(*invalid, .GET, "invalid path", answer, *second);

@@ -133,7 +133,6 @@ saturated_admission :: () {
         }
 
         assert(Io.wait(*job.done) == .NONE);
-        defer free_error(*job.error);
         assert(job.returned && dial_attempts == 0);
         if canceled assert(job.error.transport == .CANCELED);
         else assert(job.error.kind == .NONE);
@@ -265,7 +264,6 @@ main :: () {
             dial_attempts = 0;
             _, _, _, capacity := open_connection(*client, url, 1);
 
-            defer free_error(*capacity);
             assert(capacity.kind == .TOO_LARGE && dial_attempts == 0, "a dead connection retains its resource admission until TLS teardown completes");
             Io.add(*probe.done, 1);
             Io.spawn(close_scope, *probe);
@@ -277,7 +275,6 @@ main :: () {
             assert(probe.returned && probe.link_closed && conn.link_closed);
             _, _, _, available := open_connection(*client, url, 1);
 
-            defer free_error(*available);
             assert(available.kind != .TOO_LARGE && dial_attempts == 1, "closed TLS resources release connection admission");
             h2_conn_release(conn);
         }
@@ -304,7 +301,6 @@ main :: () {
         dial_attempts = 0;
         _, _, _, limit := open_connection(*job.client, job.url, 1);
 
-        defer free_error(*limit);
         assert(limit.kind == .TOO_LARGE && dial_attempts == 0, "an in-progress connection consumes owner resource admission");
         pending.host = job.url.host;
         channel.base_url = "https://held.invalid";
@@ -322,7 +318,6 @@ main :: () {
         Io.with_deadline(1000, #code {
             assert(Io.wait(*job.done) == .NONE);
         });
-        defer free_error(*job.error);
         assert(job.returned && job.error.kind != .TOO_LARGE && dial_attempts == 1);
     });
     print("ok\n");

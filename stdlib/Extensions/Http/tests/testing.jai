@@ -73,7 +73,7 @@ through_channel :: () -> string {
 through_backend :: (state: *State(World)) -> string, Http_Error {
     response, error := get(state.other, "/hello");
 
-    defer close(*response);
+    defer free(*response);
 
     if error.kind != .NONE return "", internal_error("the backend said: %", error_text(error));
 
@@ -259,7 +259,7 @@ basics :: () {
 
     expect_equal(status_error.kind, Client_Error_Kind.STATUS);
     expect_equal(status_error.status, 404);
-    expect_equal(status_error.detail, "No user with id 9");
+    expect_equal(status_error.message, "No user with id 9");
 
     hello_response := get(api, "/hello");
     text, text_error := read_text(*hello_response);

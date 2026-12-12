@@ -60,6 +60,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - Extracting an archive refuses an entry whose name ends in a slash.
 - `Text_Buffer` steps back over a stray byte as a character of its own.
 - `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset when Visual Studio's install records are unreadable.
+- Http: redesigned API: `get_text`, `get_json`, `free` for every owner (`free_app`, `close(*response)`), `Client_Error.message`.
 
 #### Bindings
 

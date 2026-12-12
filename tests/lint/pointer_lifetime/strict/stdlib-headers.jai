@@ -44,12 +44,12 @@ safe_builder_reuse :: (owner: *Builder_Owner) -> int {
 
 H :: #import "Extensions/Http";
 
-safe_http_error_header :: (error: *H.Client_Error) -> bool {
-    H.free_error(error);
-    return error.kind == .NONE;
+safe_http_parser_header :: (parser: *H.Parser) -> bool {
+    H.free(parser);
+    return parser.error.kind == .NONE;
 }
 
 safe_http_response_header :: (response: *H.Client_Response) -> int {
-    H.close(response);
+    H.free(response);
     return response.status;
 }

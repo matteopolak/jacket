@@ -52,7 +52,7 @@ api_health :: (api: *Api) -> Health, string {
 
     if error.kind != .NONE return .{}, error_text(error);
 
-    defer close(*response);
+    defer free(*response);
 
     return api_read(*response, Health);
 }
@@ -62,7 +62,7 @@ api_create_account :: (api: *Api, name: string) -> Account, string {
 
     if error.kind != .NONE return .{}, error_text(error);
 
-    defer close(*response);
+    defer free(*response);
 
     account, failure := api_read(*response, Account);
 
@@ -84,7 +84,7 @@ api_submit_match :: (api: *Api, match: New_Match) -> Match, string {
 
     if error.kind != .NONE return .{}, error_text(error);
 
-    defer close(*response);
+    defer free(*response);
 
     return api_read(*response, Match);
 }
@@ -94,7 +94,7 @@ api_leaderboard :: (api: *Api, limit: s64) -> [] Leaderboard_Entry, string {
 
     if error.kind != .NONE return .[], error_text(error);
 
-    defer close(*response);
+    defer free(*response);
 
     return api_read(*response, [] Leaderboard_Entry);
 }

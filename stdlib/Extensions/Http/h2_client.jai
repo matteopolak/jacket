@@ -412,7 +412,7 @@ converse_h2 :: (client: *Client, conn: *H2_Conn, method: Method, method_text: st
 
     release_buffer(source);
 
-    parser_init(*source.parser, .RESPONSE);
+    init(*source.parser, .RESPONSE);
 
     source.h2 = stream;
     source.owner = client.transport.data;
@@ -432,7 +432,7 @@ converse_h2 :: (client: *Client, conn: *H2_Conn, method: Method, method_text: st
         failure := read_all(source, *source.stored);
 
         if failure.kind != .NONE {
-            source.deferred = failure;
+            source.deferred = retain_error(failure);
             source.failed = true;
         } else {
             source.has_stored = true;
