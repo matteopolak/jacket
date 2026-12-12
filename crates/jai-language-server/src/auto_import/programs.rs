@@ -40,13 +40,19 @@ impl ProjectFs for Listing<'_, '_> {
 impl Sources<'_> {
     /// Validate compiler-observed ownership only for sources whose buffers or disk state changed.
     fn refresh_source_graphs(&self, index: &mut Index) {
+        let topology = std::mem::take(&mut index.source_graphs_topology);
+
         for path in std::mem::take(&mut index.source_graphs_dirty) {
             let stamp = self
                 .read(&path)
                 .map(|text| crate::semantic::text_hash(text.as_bytes()));
 
             for (root, facts) in &index.builds {
-                if facts.dependencies.concerns(&path) {
+                // A file the build never read changes nothing by its text, only by its
+                // coming or going in a folder the build listed.
+                if facts.dependencies.concerns(&path)
+                    && (facts.sources.contains_key(&path) || topology.contains(&path))
+                {
                     let stale = index.stale_source_graphs.entry(root.clone()).or_default();
 
                     if stamp.is_some() && stamp == facts.sources.get(&path).copied() {
