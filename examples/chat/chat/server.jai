@@ -229,7 +229,7 @@ read_peer :: (peer: *Peer) {
             free(remaining);
         }
 
-        Io.free_channel(peer.output);
+        Io.free(peer.output);
         link_close(*peer.link);
         Io.done(*server.group);
         free(peer);

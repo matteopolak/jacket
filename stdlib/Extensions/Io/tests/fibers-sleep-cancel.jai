@@ -214,8 +214,8 @@ test_cancel :: () {
 
     assert(reached[7] && results[7] == .CANCELED);
 
-    Io.free_channel(unbuffered);
-    Io.free_channel(full);
+    Io.free(unbuffered);
+    Io.free(full);
 }
 
 // A fiber cancels itself, and a fiber can see that it was canceled.

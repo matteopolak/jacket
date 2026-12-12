@@ -13,7 +13,7 @@
 // main :: () {
 //     Io.io_run(() { // the scheduler runs on this thread
 //         results = Io.make_channel(int, 4);
-//         defer Io.free_channel(results);
+//         defer Io.free(results);
 //
 //         for 1..4 Io.spawn((n: int) {
 //             Io.sleep(10 * n);

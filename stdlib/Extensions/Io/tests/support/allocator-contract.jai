@@ -81,7 +81,7 @@ root :: () {
 
     {
         push_allocator(Allocator.{ tracked, *second });
-        Io.free_channel(channel);
+        Io.free(channel);
         assert(context.allocator.data == *second, "free must restore the caller allocator");
 
         payload: [3] u8 = .[11, 22, 33];

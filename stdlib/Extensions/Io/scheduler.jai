@@ -55,6 +55,45 @@ Io_Error :: enum u8 {
     OTHER;
 }
 
+// One line describing `error`.
+//
+// ```jai
+// Io :: #import "Extensions/Io";
+//
+// assert(Io.error_text(.TIMED_OUT) == "the deadline passed");
+// assert(Io.error_text(.NONE) == "no error");
+// ```
+error_text :: (error: Io_Error) -> string {
+    if error == {
+        case .NONE; return "no error";
+        case .CANCELED; return "the fiber was canceled";
+        case .CLOSED; return "the channel or handle was closed";
+        case .TIMED_OUT; return "the deadline passed";
+        case .END_OF_FILE; return "the stream ended";
+        case .CONNECTION_RESET; return "the connection was reset by the peer";
+        case .CONNECTION_REFUSED; return "the connection was refused";
+        case .CONNECTION_ABORTED; return "the connection was aborted";
+        case .BROKEN_PIPE; return "the other end of the pipe is closed";
+        case .NOT_CONNECTED; return "the socket is not connected";
+        case .ADDRESS_IN_USE; return "the address is already in use";
+        case .ADDRESS_UNAVAILABLE; return "the address is not available";
+        case .NETWORK_UNREACHABLE; return "the network is unreachable";
+        case .HOST_UNREACHABLE; return "the host is unreachable";
+        case .NOT_FOUND; return "not found";
+        case .ALREADY_EXISTS; return "already exists";
+        case .PERMISSION_DENIED; return "permission denied";
+        case .INVALID; return "invalid argument";
+        case .NO_SPACE; return "no space left";
+        case .TOO_MANY_OPEN_FILES; return "too many open files";
+        case .IS_A_DIRECTORY; return "is a directory";
+        case .UNSUPPORTED; return "not supported on this system";
+        case .RESOLVE_FAILED; return "the name could not be resolved";
+        case .OTHER; return "an operating system error";
+    }
+
+    return "unknown error";
+}
+
 // The procedure a spawned fiber starts with. It gets the `data` that was passed to the spawn.
 Spawn_Entry :: #type (data: *void);
 
@@ -227,7 +266,7 @@ io_run :: (proc: $P, data: $T) {
 // main :: () {
 //     Io.io_run(() {
 //         results := Io.make_channel(int, 1);
-//         defer Io.free_channel(results);
+//         defer Io.free(results);
 //
 //         Io.spawn((out: *Io.Channel(int)) {
 //             Io.send(out, 42);

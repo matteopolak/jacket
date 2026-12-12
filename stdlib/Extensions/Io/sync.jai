@@ -4,14 +4,14 @@
 
 // A bounded queue of `T` between fibers, from [make_channel]. [send] blocks while it is full,
 // [recv] while it is empty. With capacity 0 a send and a receive meet: each waits for the other.
-// Free it with [free_channel].
+// Free it with [free].
 //
 // ```jai
 // Io :: #import "Extensions/Io";
 //
 // Io.io_run(() {
 //     queue := Io.make_channel(string, 2);
-//     defer Io.free_channel(queue);
+//     defer Io.free(queue);
 //     Io.send(queue, "first"); // fits, so it does not block
 //     value, _ := Io.recv(queue);
 //     assert(value == "first");
@@ -35,7 +35,7 @@ Channel :: struct(T: Type) {
 //
 // Io.io_run(() {
 //     channel := Io.make_channel(int, 2);
-//     defer Io.free_channel(channel);
+//     defer Io.free(channel);
 //
 //     Io.send(channel, 1);
 //     value, error := Io.recv(channel);
@@ -55,7 +55,7 @@ make_channel :: ($T: Type, capacity := 0) -> *Channel(T) {
 }
 
 // Frees a channel from [make_channel]. No fiber may be waiting on it. See [Channel].
-free_channel :: (channel: *Channel($T)) {
+free :: (channel: *Channel) {
     assert(waiters_empty(*channel.senders) && waiters_empty(*channel.receivers), "Io: a channel was freed while fibers wait on it");
 
     if channel.buffer release_owned(channel.buffer, channel.allocator);
@@ -70,7 +70,7 @@ free_channel :: (channel: *Channel($T)) {
 //
 // Io.io_run(() {
 //     channel := Io.make_channel(string, 1);
-//     defer Io.free_channel(channel);
+//     defer Io.free(channel);
 //
 //     assert(Io.send(channel, "first") == .NONE);
 //
@@ -109,7 +109,7 @@ send :: (channel: *Channel($T), value: T) -> Io_Error {
 //
 // Io.io_run(() {
 //     channel := Io.make_channel(int, 1);
-//     defer Io.free_channel(channel);
+//     defer Io.free(channel);
 //
 //     assert(Io.try_send(channel, 1));
 //     assert(!Io.try_send(channel, 2)); // full
@@ -134,7 +134,7 @@ try_send :: (channel: *Channel($T), value: T) -> bool {
 //
 // Io.io_run(() {
 //     channel := Io.make_channel(int, 1);
-//     defer Io.free_channel(channel);
+//     defer Io.free(channel);
 //
 //     Io.spawn((c: *Io.Channel(int)) {
 //         Io.send(c, 7);
@@ -170,7 +170,7 @@ recv :: (channel: *Channel($T)) -> T, Io_Error {
 //
 // Io.io_run(() {
 //     channel := Io.make_channel(int, 1);
-//     defer Io.free_channel(channel);
+//     defer Io.free(channel);
 //
 //     _, found := Io.try_recv(channel);
 //     assert(!found);
@@ -195,7 +195,7 @@ try_recv :: (channel: *Channel($T)) -> T, bool {
 //
 // Io.io_run(() {
 //     channel := Io.make_channel(int, 2);
-//     defer Io.free_channel(channel);
+//     defer Io.free(channel);
 //
 //     Io.send(channel, 1);
 //     Io.close(channel);

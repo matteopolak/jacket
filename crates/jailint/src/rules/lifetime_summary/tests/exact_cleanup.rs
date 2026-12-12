@@ -13,7 +13,7 @@ const CARRIERS: &[(&str, &str)] = &[
     ("Extensions/Tls/stream.jai", "release_stream"),
     ("Extensions/Io/resolver.jai", "free_address_info"),
     ("Extensions/Image/jpeg.jai", "jpeg_release"),
-    ("Extensions/Io/sync.jai", "free_channel"),
+    ("Extensions/Io/sync.jai", "free"),
     ("Extensions/Postgres/pool.jai", "free_pool"),
 ];
 
@@ -52,7 +52,7 @@ fn whole_pointer_cleanup_contracts_match_checked_bodies_on_host_and_windows() {
             main :: () {
                 Io.io_run(() {
                     channel := Io.make_channel(int, 1);
-                    Io.free_channel(channel);
+                    Io.free(channel);
                 });
             }
         "#

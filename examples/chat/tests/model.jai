@@ -154,9 +154,9 @@ room_commands_route_events_and_enforce_nicks :: (t: *Test) {
             free(peer_events(*a));
             free(peer_events(*b));
             free(peer_events(*c));
-            Io.free_channel(a.output);
-            Io.free_channel(b.output);
-            Io.free_channel(c.output);
+            Io.free(a.output);
+            Io.free(b.output);
+            Io.free(c.output);
 
             for server.users {
                 free(it.nick);

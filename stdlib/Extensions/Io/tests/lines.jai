@@ -32,7 +32,7 @@ collect :: (text: string, piece: s64, limit: s64, failure := Io.Io_Error.NONE) -
     chunks := Chunks.{ text = text, piece = piece, failure = failure };
     lines := Io.make_line_reader(Io.Reader.{ data = *chunks, read_proc = next_chunk }, limit);
 
-    defer Io.free_line_reader(*lines);
+    defer Io.free(*lines);
 
     joined: String_Builder;
     first := true;
@@ -104,7 +104,7 @@ main :: () {
     chunks := Chunks.{ text = big, piece = 4096 };
     lines := Io.make_line_reader(Io.Reader.{ data = *chunks, read_proc = next_chunk }, 400000);
 
-    defer Io.free_line_reader(*lines);
+    defer Io.free(*lines);
 
     line, big_error := Io.read_line(*lines);
 
@@ -122,7 +122,7 @@ main :: () {
 
         piped := Io.make_line_reader(Io.reader_of(near));
 
-        defer Io.free_line_reader(*piped);
+        defer Io.free(*piped);
 
         // Each line is checked before the next call: it is only valid until then.
         first, e1 := Io.read_line(*piped);

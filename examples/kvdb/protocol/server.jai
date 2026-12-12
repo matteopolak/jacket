@@ -54,7 +54,7 @@ connection_loop :: (connection: Connection) {
     reader := line_reader(connection.stream);
     reply: String_Builder;
 
-    defer Io.free_line_reader(*reader);
+    defer Io.free(*reader);
     defer free_buffers(*reply);
     defer Io.close(connection.stream);
 

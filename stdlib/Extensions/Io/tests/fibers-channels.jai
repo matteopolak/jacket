@@ -59,8 +59,8 @@ test_ping_pong :: () {
 
     assert(error == .CLOSED);
 
-    Io.free_channel(to_b);
-    Io.free_channel(to_a);
+    Io.free(to_b);
+    Io.free(to_a);
 }
 
 // A buffered channel decouples a producer from a consumer and keeps the order of values.
@@ -124,8 +124,8 @@ test_buffered :: () {
     _, error = Io.recv(full);
     assert(error == .CLOSED);
 
-    Io.free_channel(full);
-    Io.free_channel(channel);
+    Io.free(full);
+    Io.free(channel);
 }
 
 // Many senders block on a small buffer; one receiver takes everything exactly once.
@@ -156,7 +156,7 @@ test_fan_in :: () {
 
     assert(Io.try_recv(channel) == 0, "nothing is left");
 
-    Io.free_channel(channel);
+    Io.free(channel);
 }
 
 Fan_In :: struct {

@@ -83,7 +83,7 @@ terminal_input :: (terminal: *Terminal) {
     defer terminal.input_finished = true;
     input := Io.make_line_reader(Io.reader_of(*terminal.input), 1024);
 
-    defer Io.free_line_reader(*input);
+    defer Io.free(*input);
 
     while true {
         line, error := Io.read_line(*input);
