@@ -849,9 +849,9 @@ proto_emit_service :: (_s: *proto_Schema, b: *String_Builder, service: *proto_Se
 
     for method: service.methods {
         name := method.jai;
-        proto_emit(b, "%_serve :: (request: *proto_h.Request, data: *void) -> proto_h.Response {\n", name);
+        proto_emit(b, "%_serve :: (request: *proto_h.Request, handlers: *Handlers) -> proto_h.Response {\n", name);
         proto_emit(b, "invoke :: (raw: *proto_g.Call, data: *void) -> proto_g.Status { handlers := cast(*Handlers) data; if !handlers.% return .{ code = .UNIMPLEMENTED }; typed := %_Server.{ raw }; return handlers.%(*typed, handlers.state); }\n", name, name, name);
-        proto_emit(b, "handlers := cast(*Handlers) data; return proto_g.serve_call(request, %, invoke, data, handlers.options); }\n", name);
+        proto_emit(b, "return proto_g.serve_call(request, %, invoke, handlers, handlers.options); }\n", name);
     }
 
     append(b, "register :: (app: *proto_h.App, handlers: *Handlers) {\n");

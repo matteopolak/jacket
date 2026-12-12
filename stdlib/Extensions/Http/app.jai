@@ -752,16 +752,37 @@ options :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $
 // each route. The state must outlive serving; middleware and normal route matching
 // still apply. Invalid/conflicting paths are reported by start like other routes.
 //
-// ```jai,ignore
-// register_handler(*app, .POST, "/example.Service/Method", callback, *service);
+// ```jai,skip_on(wasm)
+// Counter :: struct {
+//     calls: int;
+// }
+//
+// count :: (request: *Request, counter: *Counter) -> Response {
+//     counter.calls += 1;
+//     return text(tprint("%", counter.calls));
+// }
+//
+// main :: () {
+//     app: App;
+//     defer free(*app);
+//     counter: Counter;
+//
+//     register_handler(*app, .GET, "/count", count, *counter);
+//
+//     api := test_client(*app);
+//     response, _ := get(api, "/count");
+//     defer close(*response);
+//
+//     assert(response.status == 200 && counter.calls == 1);
+// }
 // ```
-register_handler :: (app: *App, method: Method, path: string, handler: Context_Handler, data: *void, max_body: s64 = 0) {
+register_handler :: (app: *App, method: Method, path: string, handler: (request: *Request, data: *$T) -> Response, data: *T, max_body: s64 = 0) {
     if !handler {
         array_add(*app.setup_errors, copy_string("route callback is null"));
         return;
     }
 
-    register_route(app, method, path, null, .[], max_body, handler, data);
+    register_route(app, method, path, null, .[], max_body, cast(Context_Handler) handler, data);
 }
 
 #scope_module

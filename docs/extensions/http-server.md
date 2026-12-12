@@ -245,7 +245,7 @@ The app also has `app.state`, `app.on_error` and `app.json_options`.
 
 ## Route callbacks with independent state
 
-`register_handler(app, method, path, callback, data)` registers a callback taking `(*Request, *void) -> Response`, without extractors. It uses the same router and app middleware as typed routes. The route stores a borrowed `data` pointer. This lets several generated services carry independent state without replacing `App.state`.
+`register_handler(app, method, path, callback, data)` registers a callback taking `(*Request, *T) -> Response`, with the `*T` you pass, without extractors. It uses the same router and app middleware as typed routes. The route stores a borrowed `data` pointer. This lets several generated services carry independent state without replacing `App.state`.
 
 ```jai,ignore
 register_handler(*app, .POST, "/example.Service/Method", dispatch, *service);

@@ -150,8 +150,7 @@ Raw_Route :: struct {
     mode: int;
 }
 
-raw_route :: (request: *Http.Request, data: *void) -> Http.Response {
-    route := cast(*Raw_Route) data;
+raw_route :: (request: *Http.Request, route: *Raw_Route) -> Http.Response {
     return G.serve_call(request, route.method, raw_handler, *route.mode, .{ compression = .GZIP });
 }
 

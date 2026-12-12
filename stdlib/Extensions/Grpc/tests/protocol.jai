@@ -91,13 +91,14 @@ exercise :: (base: string, _server: *Server) {
 }
 
 app: App;
+unused: int;
 
 main :: () {
     if !supported() return;
 
-    register_handler(*app, .POST, "/{path...}", (request: *Request, _data: *void) -> Response {
+    register_handler(*app, .POST, "/{path...}", (request: *Request, _unused: *int) -> Response {
         return bad_peer(request);
-    }, null);
+    }, *unused);
     config: Tls.Tls_Config;
     config.certificate_chain_pem = SERVER_PEM;
     config.private_key_pem = SERVER_KEY;

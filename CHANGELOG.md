@@ -64,7 +64,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - Extracting an archive refuses an entry whose name ends in a slash.
 - `Text_Buffer` steps back over a stray byte as a character of its own.
 - `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset when Visual Studio's install records are unreadable.
-- Http: redesigned API: `get_text`, `get_json`, `free` for memory, `close` for responses and servers, settings as `Client` fields.
+- Http: redesigned API: `get_text`, `get_json`, `free` for memory, `close` for responses and servers, typed `register_handler`.
 - WebSocket: redesigned API: `read`, `write`, `close`, `free` and `parse` replace the `ws_` forms; options hold the client; `Ws_Frame_Options`.
 - Web: redesigned API: `free` replaces `deinit`, `Site_Writer` with `init`, `as_string` for `to_string`, `check_links` takes a `Link_Check`.
 
