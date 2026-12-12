@@ -66,7 +66,7 @@ create_account :: (body: Json(New_Account), server: *State(Game_Server)) -> Resp
     token := make_token(*server.tokens);
     result, pg_error := Pg.query_dynamic(connection, "insert into accounts (name, token) values ($1, $2) returning id", name, token);
 
-    defer Pg.free_result(*result);
+    defer Pg.free(*result);
 
     if pg_error.code == .UNIQUE_VIOLATION return .{}, conflict("the name % is taken", name);
     if pg_error.kind != .NONE return .{}, database_failed(pg_error);
@@ -90,7 +90,7 @@ get_account :: (id: Path("id", s64), server: *State(Game_Server)) -> Account_Pub
     sql :: "select a.name, count(m.id), coalesce(max(m.score), 0) from accounts a left join matches m on m.account_id = a.id where a.id = $1 group by a.id";
     result, pg_error := Pg.query_dynamic(connection, sql, id.value);
 
-    defer Pg.free_result(*result);
+    defer Pg.free(*result);
 
     if pg_error.kind != .NONE return .{}, database_failed(pg_error);
     if result.row_count == 0 return .{}, not_found("no account %", id.value);
@@ -120,7 +120,7 @@ submit_match :: (body: Json(New_Match), authorization: Header_Optional("authoriz
 
     account, pg_error := Pg.query_dynamic(connection, "select id, name from accounts where token = $1", token);
 
-    defer Pg.free_result(*account);
+    defer Pg.free(*account);
 
     if pg_error.kind != .NONE return .{}, database_failed(pg_error);
     if account.row_count == 0 return .{}, unauthorized("unknown token");
@@ -135,7 +135,7 @@ submit_match :: (body: Json(New_Match), authorization: Header_Optional("authoriz
     sql :: "insert into matches (account_id, seed, score, kills, duration_ms) values ($1, $2, $3, $4, $5) returning id";
     inserted, insert_error := Pg.query_dynamic(connection, sql, account_id, submitted.seed, submitted.score, submitted.kills, submitted.duration_ms);
 
-    defer Pg.free_result(*inserted);
+    defer Pg.free(*inserted);
 
     if insert_error.kind != .NONE return .{}, database_failed(insert_error);
 
@@ -159,7 +159,7 @@ get_match :: (id: Path("id", s64), server: *State(Game_Server)) -> Match, Http_E
     sql :: "select m.id, m.account_id, a.name, m.seed, m.score, m.kills, m.duration_ms from matches m join accounts a on a.id = m.account_id where m.id = $1";
     result, pg_error := Pg.query_dynamic(connection, sql, id.value);
 
-    defer Pg.free_result(*result);
+    defer Pg.free(*result);
 
     if pg_error.kind != .NONE return .{}, database_failed(pg_error);
     if result.row_count == 0 return .{}, not_found("no match %", id.value);
@@ -204,7 +204,7 @@ leaderboard :: (query: Query(Leaderboard_Query), server: *State(Game_Server)) ->
     sql :: "select a.name, max(m.score) as best, count(*) from matches m join accounts a on a.id = m.account_id group by a.id order by best desc, min(m.id) limit $1";
     result, pg_error := Pg.query_dynamic(connection, sql, limit);
 
-    defer Pg.free_result(*result);
+    defer Pg.free(*result);
 
     if pg_error.kind != .NONE return .[], database_failed(pg_error);
 

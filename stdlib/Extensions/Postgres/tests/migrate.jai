@@ -117,7 +117,7 @@ test_migrate :: (port: u16) {
     indexes, _ := Pg.get(*result, 0, 2, s64);
 
     assert(count == 1 && name == "it's; fine" && indexes == 1, "% % %", count, name, indexes);
-    Pg.free_result(*result);
+    Pg.free(*result);
 
     // Nothing pending: a second run applies nothing.
     applied, error = Pg.migrate(db, MIGRATIONS);
@@ -153,7 +153,7 @@ test_migrate :: (port: u16) {
     rows, _ := Pg.get(*result, 0, 1, s64);
 
     assert(gone && rows == 3, "% %", gone, rows);
-    Pg.free_result(*result);
+    Pg.free(*result);
 
     // The failure says where in the file: the line the server's position falls on. An error
     // without a position (a utility statement) is traced to its statement.

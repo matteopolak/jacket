@@ -19,7 +19,7 @@ check :: (ok: bool, what: string, loc := #caller_location) {
 
 main :: () {
     Io.io_run(() {
-        config, error := Pg.parse_url(environment_variable("DATABASE_URL"));
+        config, error := Pg.parse_config(environment_variable("DATABASE_URL"));
 
         assert(error.kind == .NONE);
         db:, error = Pg.connect(config);
@@ -50,7 +50,7 @@ test_select :: (db: *Pg.Connection) {
     all := Pg.fetch_all(*users);
 
     check(error.kind == .NONE && all.count == 2 && all[0].email == "a@example.com" && all[1].display_name.null, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     // Columns, literals and parameters (an s64 against an int4 column).
     min_score := 0;
@@ -65,7 +65,7 @@ test_select :: (db: *Pg.Connection) {
     }
 
     check(error.kind == .NONE && count == 1, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     // Chosen columns: the rows are Partial(User, "id, email"), which has only those fields.
     contacts, contacts_error := Pg.select(db, User, order_by = #code it.id, fields = "id, email");
@@ -74,13 +74,13 @@ test_select :: (db: *Pg.Connection) {
     #assert type_of(picked[0]) == Pg.Partial(User, "id, email");
     #assert type_info(type_of(picked[0])).members.count == 2;
     check(contacts_error.kind == .NONE && picked.count == 2 && picked[1].email == "b@example.com" && picked[0].id == 1, Pg.error_text(contacts_error));
-    Pg.free_rows(*contacts);
+    Pg.free(*contacts);
 
     // Descending, limit and offset.
     users, error = Pg.select(db, User, order_by = #code it.id, desc = true, limit = 1);
     all = Pg.fetch_all(*users);
     check(error.kind == .NONE && all.count == 1 && all[0].email == "b@example.com", Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     // Pg.in, Pg.lower, negation and arithmetic.
     ids := s64.[1, 2, 3];
@@ -88,13 +88,13 @@ test_select :: (db: *Pg.Connection) {
     users, error = Pg.select(db, User, where = #code Pg.in(it.id, ids) && !(Pg.lower(it.email) == "b@example.com") && it.id * 2 < 10);
     all = Pg.fetch_all(*users);
     check(error.kind == .NONE && all.count == 1 && all[0].id == 1, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     // A json field, by its document key.
     users, error = Pg.select(db, User, where = #code it.settings.theme == "dark" && it.settings.font_size > 10);
     all = Pg.fetch_all(*users);
     check(error.kind == .NONE && all.count == 1 && all[0].id == 1, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     // An optional filter: no value matches everything.
     wanted := Pg.Nullable(s64).{ null = true };
@@ -102,13 +102,13 @@ test_select :: (db: *Pg.Connection) {
     users, error = Pg.select(db, User, where = #code Pg.if_some(wanted, #code it.id == wanted));
     all = Pg.fetch_all(*users);
     check(error.kind == .NONE && all.count == 2, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     wanted = .{ value = 2 };
     users, error = Pg.select(db, User, where = #code Pg.if_some(wanted, #code it.id == wanted));
     all = Pg.fetch_all(*users);
     check(error.kind == .NONE && all.count == 1 && all[0].id == 2, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 }
 
 Theme_Only :: struct {
@@ -132,12 +132,12 @@ test_json_and_sql :: (db: *Pg.Connection) {
     all := Pg.fetch_all(*users);
 
     check(error.kind == .NONE && all.count == 1 && all[0].id == 1, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     users, error = Pg.select(db, User, where = #code Pg.has_key(it.settings, "font_size") || Pg.json_path(it.settings, "$.theme ? (@ == \"light\")"));
     all = Pg.fetch_all(*users);
     check(error.kind == .NONE && all.count == 1 && all[0].id == 1, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     // A fragment with a column, a named parameter and an expression.
     email := "A@EXAMPLE.COM";
@@ -145,7 +145,7 @@ test_json_and_sql :: (db: *Pg.Connection) {
     users, error = Pg.select(db, User, where = #code it.id > 0 && Pg.sql("lower(%(it.email)) = lower(%email) and %(it.settings.font_size) > %(10 + 2)"));
     all = Pg.fetch_all(*users);
     check(error.kind == .NONE && all.count == 1 && all[0].id == 1, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     // A raw source returning the table's columns.
     first := 2;
@@ -155,7 +155,7 @@ test_json_and_sql :: (db: *Pg.Connection) {
     ids := ids_of(all);
 
     check(error.kind == .NONE && ids.count == 1 && ids[0] == 2, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 }
 
 // Filters through a to-one relation, and loading both directions in one query each.
@@ -172,19 +172,19 @@ test_relations :: (db: *Pg.Connection) {
     happy:, error = Pg.select(db, Post, where = #code it.author.mood == .happy && .sad != it.author.mood);
 
     check(error.kind == .NONE && happy.result.row_count == 2, Pg.error_text(error));
-    Pg.free_rows(*happy);
+    Pg.free(*happy);
 
     calm:, error = Pg.select(db, User, where = #code it.mood == .ok);
     all_calm := Pg.fetch_all(*calm);
 
     check(error.kind == .NONE && all_calm.count == 1 && all_calm[0].email == "b@example.com", Pg.error_text(error));
-    Pg.free_rows(*calm);
+    Pg.free(*calm);
 
     authors:, error = Pg.load_one(db, all_posts, "author");
 
     check(error.kind == .NONE && authors.items.count == 2 && !authors.items[0].null && authors.items[1].value.email == "a@example.com", Pg.error_text(error));
-    Pg.free_loaded(*authors);
-    Pg.free_rows(*posts);
+    Pg.free(*authors);
+    Pg.free(*posts);
 
     users:, error = Pg.select(db, User, order_by = #code it.id);
     all_users := Pg.fetch_all(*users);
@@ -196,8 +196,8 @@ test_relations :: (db: *Pg.Connection) {
     check(error.kind == .NONE && written.items.count == 3, Pg.error_text(error));
     check(written.items[0].count == 2 && written.items[1].count == 0 && written.items[2].count == 2, "post counts");
     check(written.items[0][0].author_id == all_users[0].id && written.items[0][1].title != "", "post rows");
-    Pg.free_loaded(*written);
-    Pg.free_rows(*users);
+    Pg.free(*written);
+    Pg.free(*users);
 
     // A key on two columns: (org, team_code) to (org, code); a null part matches nothing.
     members:, error = Pg.select(db, Member, order_by = #code it.id);
@@ -206,7 +206,7 @@ test_relations :: (db: *Pg.Connection) {
 
     check(error.kind == .NONE && teams.items.count == 4, Pg.error_text(error));
     check(teams.items[0].value.name == "red" && teams.items[1].value.name == "green" && teams.items[2].value.name == "red" && teams.items[3].null, "teams by two columns");
-    Pg.free_loaded(*teams);
+    Pg.free(*teams);
 
     team_rows:, error = Pg.select(db, Team, order_by = #code it.name);
     all_teams := Pg.fetch_all(*team_rows); // blue, green, red
@@ -214,9 +214,9 @@ test_relations :: (db: *Pg.Connection) {
 
     check(error.kind == .NONE && on_team.items.count == 3, Pg.error_text(error));
     check(on_team.items[0].count == 0 && on_team.items[1].count == 1 && on_team.items[1][0].name == "bob" && on_team.items[2].count == 2, "members by two columns");
-    Pg.free_loaded(*on_team);
-    Pg.free_rows(*team_rows);
-    Pg.free_rows(*members);
+    Pg.free(*on_team);
+    Pg.free(*team_rows);
+    Pg.free(*members);
 }
 
 test_writes :: (db: *Pg.Connection) {
@@ -243,7 +243,7 @@ test_writes :: (db: *Pg.Connection) {
     all := Pg.fetch_all(*users);
 
     check(error.kind == .NONE && all.count == 1 && all[0].score == 6 && all[0].display_name.null, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     gone:, error = Pg.delete(db, User, where = #code it.id == inserted.id);
 
@@ -256,7 +256,7 @@ test_json_maybe :: (db: *Pg.Connection) {
     all := Pg.fetch_all(*users);
 
     check(error.kind == .NONE && all.count == 1 && all[0].id == 1 && all[0].settings.value.value.beta.state == .MISSING, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     user := User.{ email = "maybe@example.com" };
     user.settings = .{ value = .{ value = .{ theme = "x", beta = .{ state = .NULL } } } };
@@ -267,7 +267,7 @@ test_json_maybe :: (db: *Pg.Connection) {
     users, error = Pg.select(db, User, where = #code it.settings.beta.state == .NULL);
     all = Pg.fetch_all(*users);
     check(error.kind == .NONE && all.count == 1 && all[0].id == with_null.id && all[0].settings.value.value.beta.state == .NULL, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     user.email = "set@example.com";
     user.settings.value.value.beta = .{ state = .SET, value = true };
@@ -279,7 +279,7 @@ test_json_maybe :: (db: *Pg.Connection) {
     users, error = Pg.select(db, User, where = #code it.settings.beta.state == .SET && it.settings.beta.value == true);
     all = Pg.fetch_all(*users);
     check(error.kind == .NONE && all.count == 1 && all[0].id == with_value.id, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     // User 2 (no settings) has no state, so it matches every `!=`.
     users, error = Pg.select(db, User, where = #code it.settings.beta.state != .SET, order_by = #code it.id);
@@ -287,7 +287,7 @@ test_json_maybe :: (db: *Pg.Connection) {
     ids := ids_of(all);
 
     check(error.kind == .NONE && ids.count == 3 && ids[0] == 1 && ids[1] == 2 && ids[2] == with_null.id, Pg.error_text(error));
-    Pg.free_rows(*users);
+    Pg.free(*users);
 
     gone:, error = Pg.delete(db, User, where = #code it.id == with_null.id || it.id == with_value.id);
 
@@ -327,7 +327,7 @@ test_copy :: (db: *Pg.Connection) {
     all := Pg.fetch_all(*copied);
 
     check(error.kind == .NONE && all.count == 3 && all[1].display_name.value == "Copied" && all[0].display_name.null && all[2].mood == .ok, Pg.error_text(error));
-    Pg.free_rows(*copied);
+    Pg.free(*copied);
 
     gone:, error = Pg.delete(db, User, where = #code Pg.like(it.email, "copy%@example.com"));
 
@@ -350,7 +350,7 @@ test_copy :: (db: *Pg.Connection) {
 
     // copy_kinds.i: a bare `i` would sort by the i::text column, in the server's collation.
     text, error = := Pg.query_dynamic(db, "select n::text, j::text, jb->>'theme', encode(b, 'hex'), (at at time zone 'UTC')::date::text, a::text, m::text, f::text, i::text, t from copy_kinds order by copy_kinds.i");
-    defer Pg.free_result(*text);
+    defer Pg.free(*text);
     check(error.kind == .NONE && text.row_count == 2, Pg.error_text(error));
 
     before := failures;

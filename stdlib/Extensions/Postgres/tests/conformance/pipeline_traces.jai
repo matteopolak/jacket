@@ -70,7 +70,7 @@ run :: (name: string, scenario: (db: *Pg.Connection)) {
 
     ignored := Pg.execute_script(db, "SET debug_parallel_query = off");
 
-    Pg.free_error(*ignored);
+    Pg.free(*ignored);
 
     // The scenarios drop their tables first, and the trace holds the notice only if they are gone.
     check(Pg.execute_script(db, "DROP TABLE IF EXISTS pq_pipeline_demo, pq_pipeline_tst"), "drop tables");
@@ -172,14 +172,14 @@ next :: (p: *Pg.Pipeline, kind: Pg.Pipeline_Kind, location := #caller_location) 
 
 skip :: (p: *Pg.Pipeline, kind: Pg.Pipeline_Kind, location := #caller_location) {
     item := next(p, kind, location);
-    Pg.free_pipeline_result(*item);
+    Pg.free(*item);
 }
 
 // A failed statement with this SQLSTATE.
 skip_error :: (p: *Pg.Pipeline, state: string, location := #caller_location) {
     item := next(p, .ERROR, location);
     expect(Pg.sqlstate_text(item.error.code) == state, tprint("expected error %, got %", state, Pg.error_text(item.error)), location);
-    Pg.free_pipeline_result(*item);
+    Pg.free(*item);
 }
 
 only_value :: (item: *Pg.Pipeline_Result) -> string {
@@ -232,7 +232,7 @@ test_simple_pipeline :: (db: *Pg.Connection) {
     item := next(p, .RESULT);
 
     expect(only_value(*item) == "1", "the first result");
-    Pg.free_pipeline_result(*item);
+    Pg.free(*item);
 
     // The sync point is still to come.
     check_refused(Pg.pipeline_exit(p), "cannot exit pipeline mode", #location());
@@ -283,7 +283,7 @@ test_nosync :: (db: *Pg.Connection) {
     for 1..QUERIES {
         item := next(p, .RESULT);
         expect(only_value(*item) == "xyzxzxyzxzxyzxzxyzxzxyzxzxyzxzxyzxzxyzxzxyzxzxyzxzxyzxzxyzxz", "a repeat() result");
-        Pg.free_pipeline_result(*item);
+        Pg.free(*item);
     }
 
     // Nothing was synced, and nothing is waiting.
@@ -336,7 +336,7 @@ test_pipeline_abort :: (db: *Pg.Connection) {
         item, error := Pg.pipeline_next_result(p);
 
         check(error, "next");
-        defer Pg.free_pipeline_result(*item);
+        defer Pg.free(*item);
 
         if item.kind == .ROWS {
             rows += 1;
@@ -399,7 +399,7 @@ test_prepared :: (db: *Pg.Connection) {
     expect(item.result.columns.count == types.count, "four columns");
     for types expect(item.result.columns[it_index].type_oid == it, "a column type");
 
-    Pg.free_pipeline_result(*item);
+    Pg.free(*item);
     skip(p, .SYNC);
 
     check(Pg.pipeline_close_statement(p, "select_one"), "close");
@@ -412,8 +412,8 @@ test_prepared :: (db: *Pg.Connection) {
     info, error := Pg.describe_prepared(db, "select_one");
 
     expect(error.kind == .SERVER && Pg.sqlstate_text(error.code) == "26000", "describing a missing statement");
-    Pg.free_error(*error);
-    Pg.free_statement_info(*info);
+    Pg.free(*error);
+    Pg.free(*info);
     check(Pg.close_prepared(db, "select_one"), "close_prepared");
 
     script(db, "BEGIN");
@@ -425,7 +425,7 @@ test_prepared :: (db: *Pg.Connection) {
 
     item = next(p, .RESULT);
     expect(item.result.columns.count == 1 && item.result.columns[0].type_oid == INT4, "the portal's column");
-    Pg.free_pipeline_result(*item);
+    Pg.free(*item);
     skip(p, .SYNC);
 
     check(Pg.pipeline_close_portal(p, "cursor_one"), "close portal");
@@ -436,8 +436,8 @@ test_prepared :: (db: *Pg.Connection) {
 
     info, error = Pg.describe_portal(db, "cursor_one");
     expect(error.kind == .SERVER && Pg.sqlstate_text(error.code) == "34000", "describing a missing portal");
-    Pg.free_error(*error);
-    Pg.free_statement_info(*info);
+    Pg.free(*error);
+    Pg.free(*info);
     check(Pg.close_portal(db, "cursor_one"), "close_portal");
 }
 
@@ -455,7 +455,7 @@ test_singlerow :: (db: *Pg.Connection) {
         if it >= 2 {
             item := next(p, .RESULT);
             expect(item.result.row_count == 5, "five rows in one result");
-            Pg.free_pipeline_result(*item);
+            Pg.free(*item);
             continue;
         }
 
@@ -466,14 +466,14 @@ test_singlerow :: (db: *Pg.Connection) {
         for 1..3 + statement {
             item := next(p, .ROWS);
             expect(item.result.row_count == 1, "one row");
-            Pg.free_pipeline_result(*item);
+            Pg.free(*item);
         }
 
         // The statement ends with a result that holds no rows.
         last := next(p, .RESULT);
 
         expect(last.result.row_count == 0 && last.result.command == tprint("SELECT %", 3 + statement), "the end of a single row statement");
-        Pg.free_pipeline_result(*last);
+        Pg.free(*last);
     }
 
     skip(p, .SYNC);
@@ -497,15 +497,15 @@ test_singlerow :: (db: *Pg.Connection) {
     item := next(p, .ROWS);
 
     expect(item.result.row_count == 3 && item.result.partial, "a chunk of three");
-    Pg.free_pipeline_result(*item);
+    Pg.free(*item);
 
     item = next(p, .ROWS);
     expect(item.result.row_count == 2, "the last two rows");
-    Pg.free_pipeline_result(*item);
+    Pg.free(*item);
 
     item = next(p, .RESULT);
     expect(item.result.row_count == 0 && item.result.command == "SELECT 5", "the tag");
-    Pg.free_pipeline_result(*item);
+    Pg.free(*item);
 
     check(Pg.pipeline_exit(p), "exit");
 }
@@ -564,7 +564,7 @@ test_disallowed_in_pipeline :: (db: *Pg.Connection) {
     // Requests that wait for their own answer do not mix with a pipeline.
     result, error := Pg.query_dynamic(db, "SELECT 1");
 
-    Pg.free_result(*result);
+    Pg.free(*result);
     check_refused(error, "synchronous command execution functions are not allowed in pipeline mode", #location());
 
     check_refused(Pg.execute_script(db, "SELECT 1"), "synchronous command execution", #location());

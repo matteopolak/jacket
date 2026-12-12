@@ -332,7 +332,7 @@ test_server :: (port: u16) {
     count, _ := Pg.get(*leftovers, 0, 0, s64);
 
     assert(error.kind == .NONE && count == 0, "% half-built schema databases were left behind", count);
-    Pg.free_result(*leftovers);
+    Pg.free(*leftovers);
 
     test_enums(db);
     test_json_raw(db);
@@ -373,11 +373,11 @@ test_diff_server :: (config: Pg.Config, generated: string) {
 
     error = Pg.execute_script(admin, "create database jacket_diff_check");
     assert(error.kind == .NONE, "%", Pg.error_text(error));
-    Pg.free_error(*error);
+    Pg.free(*error);
 
     defer {
         dropped := Pg.execute_script(admin, "drop database if exists jacket_diff_check");
-        Pg.free_error(*dropped);
+        Pg.free(*dropped);
     }
 
     target := config;
@@ -397,7 +397,7 @@ test_diff_server :: (config: Pg.Config, generated: string) {
 
     error = Pg.execute_script(db, proposal.sql);
     assert(error.kind == .NONE, "the proposal does not run: %", Pg.error_text(error));
-    Pg.free_error(*error);
+    Pg.free(*error);
 }
 
 query_one_row :: (db: *Pg.Connection, sql: string, args: ..Any) -> Pg.Result {
@@ -416,7 +416,7 @@ test_enums :: (db: *Pg.Connection) {
 
     defer {
         dropped := Pg.execute_script(db, "drop type if exists schema_test_mood cascade");
-        Pg.free_error(*dropped);
+        Pg.free(*dropped);
     }
 
     result := query_one_row(db, "select $1::schema_test_mood, $2::schema_test_mood[], null::schema_test_mood", Mood.__in_20progress, Mood.[.__if, .sad]);
@@ -427,7 +427,7 @@ test_enums :: (db: *Pg.Connection) {
     assert(e1.kind == .NONE && mood == .__in_20progress, "%", Pg.error_text(e1));
     assert(e2.kind == .NONE && moods.count == 2 && moods[0] == .__if && moods[1] == .sad, "%", Pg.error_text(e2));
     assert(e3.kind == .NONE && none.null);
-    Pg.free_result(*result);
+    Pg.free(*result);
 
     // Binary results carry the label too.
     binary, binary_error := Pg.query_binary(db, "select 'if'::schema_test_mood, array['sad', 'in progress']::schema_test_mood[]");
@@ -438,13 +438,13 @@ test_enums :: (db: *Pg.Connection) {
 
     assert(e1.kind == .NONE && mood == .__if, "%", Pg.error_text(e1));
     assert(e2.kind == .NONE && moods.count == 2 && moods[1] == .__in_20progress, "%", Pg.error_text(e2));
-    Pg.free_result(*binary);
+    Pg.free(*binary);
 
     // A label the Jai enum does not have is a decode error naming it.
     result = query_one_row(db, "select 'if'::schema_test_mood");
     _, e1 = Pg.get(*result, 0, 0, Small);
     assert(e1.kind == .DECODE && contains(e1.message, "\"if\" is not a label"), "%", Pg.error_text(e1));
-    Pg.free_result(*result);
+    Pg.free(*result);
 }
 
 // A json column nobody mapped is `Pg.Json(Pg.Json_Raw)`: the document's text, both ways.
@@ -455,5 +455,5 @@ test_json_raw :: (db: *Pg.Connection) {
     second, e2 := Pg.get(*result, 0, 1, string);
 
     assert(e1.kind == .NONE && contains(document.value.text, "\"a\"") && e2.kind == .NONE && second == "2", "%", Pg.error_text(e1));
-    Pg.free_result(*result);
+    Pg.free(*result);
 }

@@ -5,7 +5,7 @@
 ```jai
 rows, error := Pg.query(db, "select id, email from users where id = %", user_id);
 for rows print("% %\n", it.id, it.email);
-Pg.free_rows(*rows);
+Pg.free(*rows);
 ```
 
 `query_one` and `query_scalar` return `.NOT_FOUND` for no row and `.USAGE` for more than one.
@@ -117,7 +117,7 @@ The wire client, `Json`, `Service` and `Io`, and SHA-256. Tests are `tests/typed
 
 Gotchas:
 
-- `Rows` buffers the whole result. `fetch_all` copies rows and everything they point to into one block that outlives `free_rows`.
+- `Rows` buffers the whole result. `fetch_all` copies rows and everything they point to into one block that outlives `free`.
 - `query_one`, `query_opt` and `query_scalar` return values in temporary storage.
 - Alias type overrides resolve in the module's scope, so user types in `Json(T)` overrides need `query_as`.
 - Unreachable databases are silent in the editor and errors in builds.

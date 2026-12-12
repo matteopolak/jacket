@@ -46,7 +46,7 @@ fake_connection :: (server: *Fake_Server) -> Target.Connection {
 
 // The parts of a connection a call may have filled in.
 free_fake_connection :: (c: *Target.Connection, server: *Fake_Server) {
-    for c.notifications Target.free_notification(*it);
+    for c.notifications Target.free(*it);
 
     array_free(c.notifications);
 
@@ -266,10 +266,10 @@ run_query_case :: (q: *Query_Case) {
 
     if q.error.kind == .NONE {
         for row: 0..result.row_count - 1 for column : 0..result.columns.count - 1 get_every_way(*result, row, column);
-        Target.free_result(*result);
+        Target.free(*result);
     }
 
-    Target.free_error(*q.error);
+    Target.free(*q.error);
 }
 
 piece_size :: (r: *Rng) -> s64 {
@@ -483,18 +483,18 @@ round_trip :: (value: $T, binary_result := false) -> T, sent: bool, Target.Pg_Er
         c := fake_connection(*probe);
         result, error := Target.query_dynamic(*c, "select $1", s.value);
 
-        Target.free_result(*result);
+        Target.free(*result);
         params, ok := sent_params(probe.sent);
 
         free_fake_connection(*c, *probe);
 
         // A value the client refuses to send (a string with a zero byte, say) is an error.
         if error.kind == .USAGE {
-            Target.free_error(*error);
+            Target.free(*error);
             return;
         }
 
-        Target.free_error(*error);
+        Target.free(*error);
         assert(ok && params.count == 1, "the client sent one parameter");
 
         s.sent = true;
@@ -520,7 +520,7 @@ round_trip :: (value: $T, binary_result := false) -> T, sent: bool, Target.Pg_Er
             });
         }
 
-        Target.free_result(*result);
+        Target.free(*result);
     }
 
     s: State;
@@ -713,7 +713,7 @@ run_copy_out_case :: (q: *Copy_Case) {
 
         q.rows = rows;
     });
-    if q.error.kind == .NONE Target.free_copy_rows(*copied);
+    if q.error.kind == .NONE Target.free(*copied);
 }
 
 // Any COPY data: an error or rows, never a crash.
@@ -726,7 +726,7 @@ fuzz_pg_copy_out_random :: (r: *Rng) {
     q := Copy_Case.{ reply = out };
 
     on_fiber(run_copy_out_case, *q);
-    Target.free_error(*q.error);
+    Target.free(*q.error);
 }
 
 // The same with the signature and header in place, so the fields are reached.
@@ -765,7 +765,7 @@ fuzz_pg_copy_out_fields :: (r: *Rng) {
     q := Copy_Case.{ reply = out };
 
     on_fiber(run_copy_out_case, *q);
-    Target.free_error(*q.error);
+    Target.free(*q.error);
 }
 
 // Rows written with copy_in come back the same through copy_out.
@@ -836,7 +836,7 @@ fuzz_pg_copy_round_trip :: (r: *Rng) {
 
     // A string with a zero byte cannot be sent as text: the client refuses it.
     if s.error.kind == .USAGE {
-        Target.free_error(*s.error);
+        Target.free(*s.error);
         return;
     }
 

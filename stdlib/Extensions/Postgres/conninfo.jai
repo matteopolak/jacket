@@ -1,5 +1,5 @@
 // libpq's connection strings: a `key=value` list or a `postgresql://` URI, parsed into the
-// options it sets. The error texts are libpq's. `parse_conninfo` (config.jai) turns the options
+// options it sets. The error texts are libpq's. `parse_config` (config.jai) turns the options
 // into a `Config`.
 
 // Every keyword libpq accepts, in the order it lists them.
@@ -25,7 +25,7 @@ Conninfo :: struct {
 }
 
 // Parses a URI (`postgresql://` or `postgres://`) or a `key=value` list. The strings in the
-// result belong to it: `free_conninfo`.
+// result belong to it: `free`.
 //
 // - text: a URI or a `key=value` list.
 parse_conninfo_options :: (text: string) -> Conninfo, Pg_Error {
@@ -39,7 +39,7 @@ parse_conninfo_options :: (text: string) -> Conninfo, Pg_Error {
     else error = parse_keyword_options(*info, text);
 
     if error.kind != .NONE {
-        free_conninfo(*info);
+        free(*info);
         return .{}, error;
     }
 
@@ -49,7 +49,7 @@ parse_conninfo_options :: (text: string) -> Conninfo, Pg_Error {
 // Frees the strings of the options.
 //
 // - info: the options to free. They are empty afterwards.
-free_conninfo :: (info: *Conninfo) {
+free :: (info: *Conninfo) {
     for info.values free(it);
 
     array_free(info.values);
@@ -57,7 +57,7 @@ free_conninfo :: (info: *Conninfo) {
     info.* = .{};
 }
 
-// Whether `text` is something a program should hand to `parse_conninfo`: a URI or a list with
+// Whether `text` is something a program should hand to `parse_config`: a URI or a list with
 // an `=` in it. psql and libpq use this to tell a connection string from a database name.
 //
 // - text: the argument to classify.

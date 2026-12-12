@@ -43,7 +43,7 @@ check :: (ok: bool, what: string) {
 
 main :: () {
     Io.io_run(() {
-        config, error := Pg.parse_url(environment_variable("DATABASE_URL"));
+        config, error := Pg.parse_config(environment_variable("DATABASE_URL"));
 
         assert(error.kind == .NONE);
         db:, error = Pg.connect(config);
@@ -76,7 +76,7 @@ test_query :: (db: *Pg.Connection) {
     user_id: s64 = 1;
     rows, error := Pg.query(db, "select u.id, u.email, u.display_name, count(p.id) as posts from users u left join posts p on p.author_id = u.id where u.id = % group by u.id", user_id);
 
-    defer Pg.free_rows(*rows);
+    defer Pg.free(*rows);
     check(error.kind == .NONE, "query");
 
     seen := 0;
@@ -92,7 +92,7 @@ test_query :: (db: *Pg.Connection) {
 
     all, all_error := Pg.query(db, "select id, email from users order by id");
 
-    defer Pg.free_rows(*all);
+    defer Pg.free(*all);
     check(all_error.kind == .NONE, "query without arguments");
 
     items := Pg.fetch_all(*all);
@@ -107,7 +107,7 @@ test_query :: (db: *Pg.Connection) {
 
     copied := Pg.fetch_all(*kept);
 
-    Pg.free_rows(*kept);
+    Pg.free(*kept);
 
     defer array_free(copied);
     check(copied.count == 2 && copied[0].email == "a@example.com" && copied[0].tags.count == 2 && copied[0].tags[1] == "y", "fetch_all copies");
@@ -164,7 +164,7 @@ test_nullability :: (db: *Pg.Connection) {
     // The nullable side of an outer join, though the column is NOT NULL in its table.
     rows, error := Pg.query(db, "select u.email, p.title, count(p.id) as n from users u left join posts p on p.author_id = u.id group by u.email, p.title order by u.email, p.title");
 
-    defer Pg.free_rows(*rows);
+    defer Pg.free(*rows);
     check(error.kind == .NONE, "left join");
 
     for rows {
@@ -262,7 +262,7 @@ test_argument_mix :: (db: *Pg.Connection) {
 test_query_as :: (db: *Pg.Connection) {
     rows, error := Pg.query_as(User_Summary, db, "select id, email, display_name, settings, tags from users order by id");
 
-    defer Pg.free_rows(*rows);
+    defer Pg.free(*rows);
     check(error.kind == .NONE, "query_as");
 
     index := 0;
@@ -383,7 +383,7 @@ test_pipeline :: (db: *Pg.Connection) {
     check(take_c.kind == .NONE && rows_two.result.row_count == 1, "take the last one first");
     for rows_two check(it.email == "b@example.com", "the last one's row");
 
-    Pg.free_rows(*rows_two);
+    Pg.free(*rows_two);
 
     count, take_b := Pg.take(p, touched);
 
@@ -394,7 +394,7 @@ test_pipeline :: (db: *Pg.Connection) {
     check(take_a.kind == .NONE && rows_one.result.row_count == 1, "take the first one last");
     for rows_one check(it.id == 1 && it.email == "a@example.com", "the first one's row");
 
-    Pg.free_rows(*rows_one);
+    Pg.free(*rows_one);
 
     _, again := Pg.take(p, first);
 

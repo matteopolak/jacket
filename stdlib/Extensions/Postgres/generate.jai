@@ -200,7 +200,7 @@ load_enums :: (db: *Connection) -> [] Catalog_Enum, Pg_Error {
 
     if error.kind != .NONE return .[], error;
 
-    defer free_result(*result);
+    defer free(*result);
 
     enums: [..] Catalog_Enum;
     row := 0;
@@ -233,7 +233,7 @@ load_relations :: (db: *Connection) -> [] Catalog_Relation, Pg_Error {
 
     if error.kind != .NONE return .[], error;
 
-    defer free_result(*result);
+    defer free(*result);
 
     // The base type of every column, resolved the way typed queries do it.
     columns: [..] Column;
@@ -317,7 +317,7 @@ load_constraints :: (db: *Connection, relations: [] Catalog_Relation) -> [] Cata
 
     if error.kind != .NONE return .[], error;
 
-    defer free_result(*result);
+    defer free(*result);
 
     keys: [..] Catalog_Foreign_Key;
 

@@ -14,7 +14,7 @@ Column :: struct {
 }
 
 // The rows of one statement. Strings and byte slices that `get` returns point into the result,
-// and arrays and numerics it builds belong to it: all stay valid until `free_result`.
+// and arrays and numerics it builds belong to it: all stay valid until `free`.
 Result :: struct {
     columns: [] Column;
     row_count: s64;
@@ -70,7 +70,7 @@ Statement_Info :: struct {
 }
 
 // Parses `sql` as the unnamed prepared statement and describes it (Parse, Describe, Sync). Free
-// the result with `free_statement_info`.
+// the result with `free`.
 //
 // - c: the connection.
 // - sql: one statement; it may use `$1`, `$2`, ... without values.
@@ -104,8 +104,8 @@ describe_statement :: (c: *Connection, sql: string) -> Statement_Info, Pg_Error 
     while true {
         type, body, read_error := read_message(c);
         if read_error.kind != .NONE {
-            free_result(*rows);
-            free_statement_info(*info);
+            free(*rows);
+            free(*info);
             recover_interrupted(c, read_error);
 
             return .{}, error_before_close(*failure, read_error);
@@ -126,15 +126,15 @@ describe_statement :: (c: *Connection, sql: string) -> Statement_Info, Pg_Error 
                 for *info.parameter_types it.* = get_u32(*r);
 
                 if r.bad {
-                    free_statement_info(*info);
+                    free(*info);
                     return .{}, protocol_error(c, "a malformed ParameterDescription");
                 }
 
             case #char "T";
                 error = read_columns(c, *rows, body);
                 if error.kind != .NONE {
-                    free_result(*rows);
-                    free_statement_info(*info);
+                    free(*rows);
+                    free(*info);
                     return .{}, error;
                 }
 
@@ -145,19 +145,19 @@ describe_statement :: (c: *Connection, sql: string) -> Statement_Info, Pg_Error 
                 c.status = transaction_status(ifx body.count then body[0] else 0);
                 info.columns = rows.columns;
                 rows.columns = .[];
-                free_result(*rows);
+                free(*rows);
 
                 if failure.kind != .NONE {
-                    free_statement_info(*info);
+                    free(*info);
                     return .{}, failure;
                 }
 
                 return info, .{};
 
             case;
-                free_error(*failure);
-                free_result(*rows);
-                free_statement_info(*info);
+                free(*failure);
+                free(*rows);
+                free(*info);
 
                 return .{}, protocol_error(c, tprint("unexpected message % while describing a statement", cast(string) u8.[type]));
         }
@@ -169,7 +169,7 @@ describe_statement :: (c: *Connection, sql: string) -> Statement_Info, Pg_Error 
 // Frees what `describe_statement` returned.
 //
 // - info: the info to free. It is zeroed.
-free_statement_info :: (info: *Statement_Info) {
+free :: (info: *Statement_Info) {
     for info.columns free(it.name);
     array_free(info.columns);
     array_free(info.parameter_types);
@@ -248,7 +248,7 @@ run_script :: (c: *Connection, sql: string, hooks: *Script_Hooks) -> Pg_Error {
     copy: Copy_Info;
 
     defer {
-        free_result(*result);
+        free(*result);
         array_free(copy.column_formats);
     }
 
@@ -268,7 +268,7 @@ run_script :: (c: *Connection, sql: string, hooks: *Script_Hooks) -> Pg_Error {
 
                 error = read_columns(c, *result, body);
                 if error.kind != .NONE {
-                    free_error(*failure);
+                    free(*failure);
                     return error;
                 }
 
@@ -277,7 +277,7 @@ run_script :: (c: *Connection, sql: string, hooks: *Script_Hooks) -> Pg_Error {
 
                 error = read_row(c, *result, body);
                 if error.kind != .NONE {
-                    free_error(*failure);
+                    free(*failure);
                     return error;
                 }
 
@@ -298,7 +298,7 @@ run_script :: (c: *Connection, sql: string, hooks: *Script_Hooks) -> Pg_Error {
 
                 if keep_rows hooks.on_result(hooks, *result);
 
-                free_result(*result);
+                free(*result);
                 result.allocator = context.allocator;
                 result.json_options = c.json_options;
 
@@ -309,7 +309,7 @@ run_script :: (c: *Connection, sql: string, hooks: *Script_Hooks) -> Pg_Error {
             case #char "H";
                 error = read_copy_info(c, *copy, body);
                 if error.kind != .NONE {
-                    free_error(*failure);
+                    free(*failure);
                     return error;
                 }
 
@@ -319,7 +319,7 @@ run_script :: (c: *Connection, sql: string, hooks: *Script_Hooks) -> Pg_Error {
                 if type == #char "G" {
                     error = send_copy_data(c, hooks, *copy);
                     if error.kind != .NONE {
-                        free_error(*failure);
+                        free(*failure);
                         return error;
                     }
                 }
@@ -337,7 +337,7 @@ run_script :: (c: *Connection, sql: string, hooks: *Script_Hooks) -> Pg_Error {
                 return failure;
 
             case;
-                free_error(*failure);
+                free(*failure);
                 return protocol_error(c, tprint("unexpected message % during a simple query", cast(string) u8.[type]));
         }
     }
@@ -456,7 +456,7 @@ raw_value :: (r: *Result, row: s64, column: s64) -> bytes: [] u8, is_null: bool 
 // Frees a result and everything decoded from it. It is zeroed.
 //
 // - r: the result.
-free_result :: (r: *Result) {
+free :: (r: *Result) {
     for r.columns free(it.name);
 
     array_free(r.columns);
@@ -559,7 +559,7 @@ exchange :: (c: *Connection, sql: string, params: [] Param, types: [] u32, resul
     while true {
         type, body, read_error := read_message(c);
         if read_error.kind != .NONE {
-            free_result(*result);
+            free(*result);
             recover_interrupted(c, read_error);
             return .{}, error_before_close(*failure, read_error), false;
         }
@@ -582,7 +582,7 @@ exchange :: (c: *Connection, sql: string, params: [] Param, types: [] u32, resul
             case #char "T";
                 error = read_columns(c, *result, body);
                 if error.kind != .NONE {
-                    free_result(*result);
+                    free(*result);
                     return .{}, error, false;
                 }
 
@@ -597,7 +597,7 @@ exchange :: (c: *Connection, sql: string, params: [] Param, types: [] u32, resul
             case #char "D";
                 error = read_row(c, *result, body);
                 if error.kind != .NONE {
-                    free_result(*result);
+                    free(*result);
                     return .{}, error, false;
                 }
 
@@ -619,10 +619,10 @@ exchange :: (c: *Connection, sql: string, params: [] Param, types: [] u32, resul
                 if use.active again = finish_cached(c, *use, *result, failure, may_retry);
 
                 if failure.kind != .NONE {
-                    free_result(*result);
+                    free(*result);
 
                     if again {
-                        free_error(*failure);
+                        free(*failure);
                         return .{}, .{}, true;
                     }
 
@@ -632,8 +632,8 @@ exchange :: (c: *Connection, sql: string, params: [] Param, types: [] u32, resul
                 return result, .{}, false;
 
             case;
-                free_error(*failure);
-                free_result(*result);
+                free(*failure);
+                free(*result);
                 return .{}, protocol_error(c, tprint("unexpected message % during a query", cast(string) u8.[type])), false;
         }
     }
@@ -669,7 +669,7 @@ error_before_close :: (failure: *Pg_Error, read_error: Pg_Error) -> Pg_Error {
         return error;
     }
 
-    free_error(failure);
+    free(failure);
 
     return read_error;
 }

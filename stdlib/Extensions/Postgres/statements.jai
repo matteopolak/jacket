@@ -189,7 +189,7 @@ prepare_checked :: (c: *Connection, entry: *Cached_Statement, expected: string) 
     while true {
         type, body, read_error := read_message(c);
         if read_error.kind != .NONE {
-            free_result(*description);
+            free(*description);
             recover_interrupted(c, read_error);
             return error_before_close(*failure, read_error);
         }
@@ -209,7 +209,7 @@ prepare_checked :: (c: *Connection, entry: *Cached_Statement, expected: string) 
             case #char "T";
                 error = read_columns(c, *description, body);
                 if error.kind != .NONE {
-                    free_result(*description);
+                    free(*description);
                     return error;
                 }
 
@@ -223,7 +223,7 @@ prepare_checked :: (c: *Connection, entry: *Cached_Statement, expected: string) 
                 c.status = transaction_status(ifx body.count then body[0] else 0);
 
                 if failure.kind != .NONE || !parsed || !described {
-                    free_result(*description);
+                    free(*description);
                     if !parsed forget_statement(*c.statements, entry);
 
                     return failure;
@@ -232,7 +232,7 @@ prepare_checked :: (c: *Connection, entry: *Cached_Statement, expected: string) 
                 problem := compare_columns(description.columns, expected);
 
                 if problem {
-                    free_result(*description);
+                    free(*description);
                     return make_error(.USAGE, "statement % was compiled against a different schema: %", entry.name, problem);
                 }
 
@@ -241,8 +241,8 @@ prepare_checked :: (c: *Connection, entry: *Cached_Statement, expected: string) 
                 return .{};
 
             case;
-                free_error(*failure);
-                free_result(*description);
+                free(*failure);
+                free(*description);
 
                 return protocol_error(c, tprint("unexpected message % while preparing a statement", cast(string) u8.[type]));
         }
@@ -290,7 +290,7 @@ keep_description :: (entry: *Cached_Statement, description: *Result) {
     entry.ready = true;
     description.columns = .[];
 
-    free_result(description);
+    free(description);
 }
 
 // The columns a hit knows without asking the server, in the format of this request.

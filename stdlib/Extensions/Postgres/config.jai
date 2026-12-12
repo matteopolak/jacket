@@ -11,7 +11,7 @@ Target_Session_Attrs :: enum u8 {
 }
 
 // Everything `connect` needs: servers, login, TLS and session settings. The defaults
-// suit a local server; `parse_url` fills one from a connection string.
+// suit a local server; `parse_config` fills one from a connection string.
 Config :: struct {
     // A host name or address, or a directory holding the server's Unix socket (starts with `/`).
     host := "localhost";
@@ -121,7 +121,7 @@ Config :: struct {
     // a `!` in front to forbid them. Empty: any.
     require_auth: string;
 
-    owned: bool; // set by `parse_url`: the strings belong to the config (`free_config`)
+    owned: bool; // set by `parse_config`: the strings belong to the config (`free`)
 }
 
 // One run-time setting sent in the startup message (`work_mem`, `search_path`, ...).
@@ -137,20 +137,7 @@ Host_Port :: struct {
     port: u16 = 5432;
 }
 
-// `postgres://user:password@host:port/database?sslmode=verify-full&application_name=api`.
-// `postgresql://` works too. A Unix socket directory goes in `host`, percent-encoded or as a
-// parameter: `postgres:///app?host=/var/run/postgresql`. It is `parse_conninfo` for a URI.
-//
-// - url: a `postgres://` or `postgresql://` URL.
-parse_url :: (url: string) -> Config, Pg_Error {
-    if conninfo_uri_prefix(url) == 0 {
-        return .{}, make_error(.CONFIG, "a URL must start with postgres:// or postgresql://, not %", url);
-    }
-
-    return parse_conninfo(url);
-}
-
-// libpq's connection strings: a URI (see `parse_url`) or `host=localhost port=5432 dbname=app`,
+// libpq's connection strings: a URI (`postgres://user:password@host:port/database?sslmode=verify-full&application_name=api`, or `postgresql://`; a Unix socket directory goes in `host`, percent-encoded or as a parameter: `postgres:///app?host=/var/run/postgresql`) or `host=localhost port=5432 dbname=app`,
 // where a value with spaces is quoted, `'a value'`, and `\` escapes the next character
 // (`\'` and `\\` inside quotes). Parameters (keywords): host, hostaddr, port, user, password, passfile, dbname,
 // sslmode, sslnegotiation (`direct`), sslrootcert (a PEM file, or `system`), sslcert, sslkey,
@@ -162,20 +149,20 @@ parse_url :: (url: string) -> Config, Pg_Error {
 //
 // With `use_environment` the keywords that were not given come from `PGHOST`, `PGPORT`,
 // `PGUSER`, `PGPASSWORD`, `PGDATABASE` and the other variables libpq reads; otherwise only the
-// text counts. The config owns its strings: `free_config`.
+// text counts. The config owns its strings: `free`.
 //
 // - text: a URI or a `key=value` list.
 // - use_environment: fill the keywords left unset from the `PG*` environment variables.
-parse_conninfo :: (text: string, use_environment := false) -> Config, Pg_Error {
+parse_config :: (text: string, use_environment := false) -> Config, Pg_Error {
     info, error := parse_conninfo_options(text);
     if error.kind != .NONE return .{}, error;
 
-    defer free_conninfo(*info);
+    defer free(*info);
 
     return config_from_conninfo(info, use_environment);
 }
 
-// The `Config` for the options of a connection string, as `parse_conninfo` makes it. Programs
+// The `Config` for the options of a connection string, as `parse_config` makes it. Programs
 // that combine several sources (a command line and a connection string) set the options
 // themselves with `conninfo_set` first.
 //
@@ -188,7 +175,7 @@ config_from_conninfo :: (info: Conninfo, use_environment := false) -> Config, Pg
     config.application_name = "";
 
     failed :: (config: *Config, format: string, args: ..Any) -> Config, Pg_Error #expand {
-        free_config(config);
+        free(config);
         return .{}, make_error(.CONFIG, format, ..args);
     }
 
@@ -411,11 +398,11 @@ config_from_conninfo :: (info: Conninfo, use_environment := false) -> Config, Pg
     return config, .{};
 }
 
-// Frees the strings of a config from `parse_conninfo`, `parse_url` or `copy_config`; does nothing
+// Frees the strings of a config from `parse_config` or `copy_config`; does nothing
 // for one the program built.
 //
 // - config: the config to free. A config that does not own its strings is left alone.
-free_config :: (config: *Config) {
+free :: (config: *Config) {
     if !config.owned return;
 
     free(config.host);
@@ -769,7 +756,7 @@ Ssl_Protocol_Version :: enum u8 {
     TLS_1_3;
 }
 
-// A config that owns copies of its strings, for keeping beyond the original (`free_config`).
+// A config that owns copies of its strings, for keeping beyond the original (`free`).
 //
 // - config: the config to copy.
 copy_config :: (config: Config) -> Config {

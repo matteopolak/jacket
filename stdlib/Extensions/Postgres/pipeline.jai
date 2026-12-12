@@ -8,7 +8,7 @@
 // Pg.pipeline_sync(p); // sends everything and ends the batch
 // while true {
 //     item, error := Pg.pipeline_next_result(p);
-//     defer Pg.free_pipeline_result(*item);
+//     defer Pg.free(*item);
 //     if item.kind == .SYNC break;
 //     // .RESULT: item.result holds the rows; .ERROR: item.error; .ABORTED: it was skipped
 // }
@@ -97,7 +97,7 @@ take :: (p: *Pipeline, pending: Pending($R)) -> R, Pg_Error {
 
     #if R == s64 {
         out = item.result.rows_affected;
-        free_result(*item.result);
+        free(*item.result);
     } else {
         out.result = item.result;
     }
@@ -322,7 +322,7 @@ pipeline_single_row :: (p: *Pipeline) -> bool {
 // first. Blocks the fiber until the answer is in, within any `Io.with_deadline`: after a deadline
 // the pipeline keeps what it had read, and the call can be repeated. The result's kind is NONE
 // when nothing is queued. The returned error is for failures of the connection; the server's
-// errors come as `.ERROR` results. Free the result with `free_pipeline_result`.
+// errors come as `.ERROR` results. Free the result with `free`.
 //
 // - p: the pipeline from `pipeline_enter`.
 pipeline_next_result :: (p: *Pipeline) -> Pipeline_Result, Pg_Error {
@@ -392,10 +392,10 @@ pipeline_next_result :: (p: *Pipeline) -> Pipeline_Result, Pg_Error {
 // Frees a result from `pipeline_next_result`.
 //
 // - item: the result. It is zeroed.
-free_pipeline_result :: (item: *Pipeline_Result) {
-    free_result(*item.result);
+free :: (item: *Pipeline_Result) {
+    free(*item.result);
     array_free(item.parameter_types);
-    free_error(*item.error);
+    free(*item.error);
     item.* = .{};
 }
 
@@ -450,7 +450,7 @@ describe_prepared :: (c: *Connection, name: string) -> Statement_Info, Pg_Error 
     // The info owns these now.
     item.parameter_types = .[];
     item.result.columns = .[];
-    free_pipeline_result(*item);
+    free(*item);
 
     return info, .{};
 }
@@ -466,7 +466,7 @@ describe_portal :: (c: *Connection, name: string) -> Statement_Info, Pg_Error {
     info := Statement_Info.{ columns = item.result.columns };
 
     item.result.columns = .[];
-    free_pipeline_result(*item);
+    free(*item);
 
     return info, .{};
 }
@@ -477,7 +477,7 @@ describe_portal :: (c: *Connection, name: string) -> Statement_Info, Pg_Error {
 // - name: the prepared statement's name.
 close_prepared :: (c: *Connection, name: string) -> Pg_Error {
     item, error := run_named(c, .CLOSE, name, #char "S");
-    free_pipeline_result(*item);
+    free(*item);
 
     return error;
 }
@@ -488,7 +488,7 @@ close_prepared :: (c: *Connection, name: string) -> Pg_Error {
 // - name: the portal's name.
 close_portal :: (c: *Connection, name: string) -> Pg_Error {
     item, error := run_named(c, .CLOSE, name, #char "P");
-    free_pipeline_result(*item);
+    free(*item);
 
     return error;
 }
@@ -528,7 +528,7 @@ read_trailing_syncs :: (p: *Pipeline) -> Pg_Error {
 
     while p.head < p.steps.count && p.steps[p.head] == .SYNC {
         item, error := pipeline_next_result(p);
-        free_pipeline_result(*item);
+        free(*item);
         if error.kind != .NONE return error;
     }
 
@@ -551,7 +551,7 @@ take_result :: (p: *Pipeline, serial: s64) -> Pipeline_Result, Pg_Error {
 
         error := read_trailing_syncs(p);
         if error.kind != .NONE {
-            free_pipeline_result(*item);
+            free(*item);
             return .{}, error;
         }
 
@@ -569,7 +569,7 @@ take_result :: (p: *Pipeline, serial: s64) -> Pipeline_Result, Pg_Error {
         item, error := pipeline_next_result(p);
 
         if error.kind != .NONE {
-            free_pipeline_result(*item);
+            free(*item);
             return .{}, error;
         }
 
@@ -577,14 +577,14 @@ take_result :: (p: *Pipeline, serial: s64) -> Pipeline_Result, Pg_Error {
         if item.kind == .NONE return .{}, make_error(.USAGE, "the pipeline has no result left for that statement");
 
         if item.kind == .ROWS {
-            free_pipeline_result(*item);
+            free(*item);
             return .{}, make_error(.USAGE, "a typed statement cannot be read in chunked rows mode");
         }
 
         if p.read - 1 == serial {
             error = read_trailing_syncs(p);
             if error.kind != .NONE {
-                free_pipeline_result(*item);
+                free(*item);
                 return .{}, error;
             }
 
@@ -604,7 +604,7 @@ result_or_error :: (item: Pipeline_Result) -> Pipeline_Result, Pg_Error {
     error := copy.error;
 
     copy.error = .{};
-    free_pipeline_result(*copy);
+    free(*copy);
 
     if item.kind == .ABORTED return .{}, make_error(.ABORTED, "skipped: an earlier statement of its pipeline batch failed");
 
@@ -622,8 +622,8 @@ next_step :: (p: *Pipeline) {
 }
 
 free_pipeline :: (p: *Pipeline) {
-    free_pipeline_result(*p.current);
-    for *p.early free_pipeline_result(*it.item);
+    free(*p.current);
+    for *p.early free(*it.item);
 
     array_free(p.early);
     array_free(p.steps);
@@ -715,7 +715,7 @@ consume :: (p: *Pipeline, step: Pipeline_Step, type: u8, body: [] u8) -> Outcome
     out := *p.current;
 
     if type == #char "E" {
-        free_result(*out.result);
+        free(*out.result);
         out.kind = .ERROR;
         out.error = parse_server_error(body);
         p.aborted = true;
@@ -872,11 +872,11 @@ run_named :: (c: *Connection, step: Pipeline_Step, name: string, kind := #char "
     if error.kind == .NONE {
         sync: Pipeline_Result;
         sync, error = pipeline_next_result(p);
-        free_pipeline_result(*sync);
+        free(*sync);
     }
 
     if error.kind != .NONE {
-        free_pipeline_result(*item);
+        free(*item);
         pipeline_abandon(p);
 
         return .{}, error;
@@ -888,7 +888,7 @@ run_named :: (c: *Connection, step: Pipeline_Step, name: string, kind := #char "
         failure := item.error;
 
         item.error = .{};
-        free_pipeline_result(*item);
+        free(*item);
 
         return .{}, failure;
     }

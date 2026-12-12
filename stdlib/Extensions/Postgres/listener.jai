@@ -11,10 +11,10 @@
 // while true {
 //     n, error := Pg.receive(listener);
 //     if error.kind != .NONE break;
-//     defer Pg.free_notification(*n);
+//     defer Pg.free(*n);
 //     print("% on %\n", n.payload, n.channel);
 // }
-// Pg.close_listener(listener);
+// Pg.free(listener);
 // ```
 //
 // Not run: it needs a PostgreSQL server.
@@ -71,7 +71,7 @@ listen :: (pool: *Pool, channels: ..string) -> *Listener, Pg_Error {
 
 // The next notification, in order. Blocks the fiber until one arrives, within any `Io.with_deadline`
 // or `Io.cancel` (`.TIMED_OUT` or `.CANCELED`); `.CLOSED` once the listener is closed and what it
-// held is taken. Free the notification with `free_notification`.
+// held is taken. Free the notification with `free`.
 //
 // - listener: the listener to read from.
 receive :: (listener: *Listener) -> Notification, Pg_Error {
@@ -94,7 +94,7 @@ receive :: (listener: *Listener) -> Notification, Pg_Error {
 // listener is freed. Notifications not taken yet are dropped.
 //
 // - listener: the listener to close. Null does nothing.
-close_listener :: (listener: *Listener) {
+free :: (listener: *Listener) {
     if !listener return;
 
     listener.closing = true;
@@ -105,7 +105,7 @@ close_listener :: (listener: *Listener) {
         if Io.wait(*listener.ended) != .NONE break;
     }
 
-    for *listener.queue free_notification(it);
+    for *listener.queue free(it);
 
     array_free(listener.queue);
     for listener.channels free(it);
@@ -144,7 +144,7 @@ read_notifications :: (listener: *Listener) {
             }
 
             if listener.closing {
-                free_notification(*n);
+                free(*n);
                 return;
             }
 
@@ -156,7 +156,7 @@ read_notifications :: (listener: *Listener) {
 
         canceled := error.kind == .CANCELED;
 
-        free_error(*error);
+        free(*error);
 
         if canceled || listener.closing || !reconnect(listener) return;
     }
@@ -173,7 +173,7 @@ give_back :: (listener: *Listener) {
         Io.with_grace(c.cancel_timeout, #code {
             error := unlisten_all(c);
             if error.kind != .NONE c.broken = true;
-            free_error(*error);
+            free(*error);
         });
     }
 
@@ -206,7 +206,7 @@ reconnect :: (listener: *Listener) -> bool {
 
         canceled := error.kind == .CANCELED;
 
-        free_error(*error);
+        free(*error);
 
         if canceled return false;
         if Io.sleep(delay) != .NONE return false;

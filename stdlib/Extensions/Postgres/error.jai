@@ -123,7 +123,7 @@ Pg_Error :: struct {
     code: Sqlstate; // SERVER
     message: string; // the primary message; for client errors, what happened
 
-    // Owns `message` and the strings of the fields: release it with `free_error`. Null when the
+    // Owns `message` and the strings of the fields: release it with `free`. Null when the
     // error holds nothing (no error).
     owner: *Error_Fields;
 }
@@ -168,7 +168,7 @@ error_text :: (error: Pg_Error) -> string {
 // Frees what the error owns.
 //
 // - error: the error to free. It is empty afterwards.
-free_error :: (error: *Pg_Error) {
+free :: (error: *Pg_Error) {
     if error.owner free(error.owner);
     error.* = .{};
 }

@@ -35,7 +35,7 @@ main :: () {
 
         assert(query_error.kind == .NONE, Pg.error_text(query_error));
         check_values(*result);
-        Pg.free_result(*result);
+        Pg.free(*result);
 
         // Unsolicited messages between the others change nothing.
         noisy: [..] u8;
@@ -47,14 +47,14 @@ main :: () {
         assert(query_error.kind == .NONE, Pg.error_text(query_error));
         assert(notices == 1, "the notice should reach on_notice");
         check_values(*result);
-        Pg.free_result(*result);
+        Pg.free(*result);
 
         // Cut short at every byte, then the connection closes: an error each time.
         for cut: 0..valid.count - 1 {
             set_reply(array_view(valid, 0, cut));
             result, query_error = run_query();
             assert(query_error.kind != .NONE, tprint("a reply cut at % of % bytes was accepted", cut, valid.count));
-            Pg.free_result(*result);
+            Pg.free(*result);
         }
 
         // Mutated replies: any outcome but a crash or a hang.
@@ -72,7 +72,7 @@ main :: () {
             if query_error.kind != .NONE failed += 1;
             else decode_all(*result);
 
-            Pg.free_result(*result);
+            Pg.free(*result);
             reset_temporary_storage();
         }
 
@@ -94,8 +94,8 @@ main :: () {
         }
 
         assert(get_error.kind != .NONE, "an array of 2^31 - 1 elements in 20 bytes was read");
-        Pg.free_error(*get_error);
-        Pg.free_result(*result);
+        Pg.free(*get_error);
+        Pg.free(*result);
 
         Io.close(listener);
         print("ok\n");
@@ -108,10 +108,10 @@ set_reply :: (bytes: [] u8) {
 }
 
 run_query :: () -> Pg.Result, Pg.Pg_Error {
-    config, config_error := Pg.parse_url(tprint("postgres://fake@127.0.0.1:%/fake?sslmode=disable&connect_timeout=5", port));
+    config, config_error := Pg.parse_config(tprint("postgres://fake@127.0.0.1:%/fake?sslmode=disable&connect_timeout=5", port));
 
     assert(config_error.kind == .NONE, Pg.error_text(config_error));
-    defer Pg.free_config(*config);
+    defer Pg.free(*config);
 
     config.on_notice = (c: *Pg.Connection, notice: *Pg.Pg_Error) {
         notices += 1;

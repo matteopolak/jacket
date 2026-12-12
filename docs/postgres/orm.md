@@ -76,11 +76,11 @@ The query runs when the loop starts. A failure goes to `error` and the body neve
 
   ```jai
   posts, error := Pg.load_many(db, users, "posts");         // posts.items[i] belongs to users[i]
-  defer Pg.free_loaded(*posts);
+  defer Pg.free(*posts);
   authors, error := Pg.load_one(db, posts_list, "author");  // authors.items[i]: Nullable(User)
   ```
 
-  Keys go in as one array parameter, rows come back once, and a hash table hands them out. Everything lives until `free_loaded`. Multi-column keys match pairs through `unnest`. A null key gives an empty list or a null item.
+  Keys go in as one array parameter, rows come back once, and a hash table hands them out. Everything lives until `free`. Multi-column keys match pairs through `unnest`. A null key gives an empty list or a null item.
 
 ## Bulk loading (COPY)
 
@@ -93,7 +93,7 @@ stored, error := Pg.copy_many(db, users);
 count, error := Pg.copy_out(db, "copy (select email from users) to stdout (format csv)", write_piece, user_data);
 copied, error := Pg.copy_out(db, "copy users (email, score) to stdout (format binary)", User_Row, .["email", "score"]);
 for copied.rows print("% %\n", it.email, it.score);
-Pg.free_copy_rows(*copied);
+Pg.free(*copied);
 ```
 
 The callback form of `copy_out` hands each piece to you as it arrives, in any format. The row form decodes a binary COPY into `Copy_Rows(Row)`. All of them also take a `*Pool`.

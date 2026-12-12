@@ -39,10 +39,49 @@ main :: () {
     test_dotenv();
     test_json_options();
     test_error_size();
+    test_free_overloads();
     print("ok\n");
 }
 
 // The hot calls return the error by value: it stays small, and its extra fields are always readable.
+// `free` must bind to each Postgres overload, not Basic's `free(*void)`: a zero value of every
+// owning type is released and stays zero.
+test_free_overloads :: () {
+    result: Pg.Result;
+
+    Pg.free(*result);
+    assert(result.row_count == 0);
+
+    rows: Pg.Rows(s64);
+
+    Pg.free(*rows);
+    assert(rows.result.row_count == 0);
+
+    error: Pg.Pg_Error;
+
+    Pg.free(*error);
+    assert(error.kind == .NONE);
+
+    config: Pg.Config;
+
+    Pg.free(*config);
+
+    info: Pg.Statement_Info;
+
+    Pg.free(*info);
+
+    copied: Pg.Copy_Rows(s64);
+
+    Pg.free(*copied);
+    assert(copied.rows.count == 0);
+
+    parsed, parse_error := Pg.parse_config("host=db");
+
+    assert(parse_error.kind == .NONE && parsed.host == "db");
+    Pg.free(*parsed);
+    assert(!parsed.owned);
+}
+
 test_error_size :: () {
     assert(size_of(Pg.Pg_Error) <= 48, "Pg_Error grew to % bytes", size_of(Pg.Pg_Error));
 
@@ -116,34 +155,34 @@ test_dotenv :: () {
 }
 
 test_urls :: () {
-    config, error := Pg.parse_url("postgres://app:p%40ss@db.example.com:6543/app_dev?sslmode=verify-full&application_name=api&connect_timeout=3");
+    config, error := Pg.parse_config("postgres://app:p%40ss@db.example.com:6543/app_dev?sslmode=verify-full&application_name=api&connect_timeout=3");
 
     assert(error.kind == .NONE);
     assert(config.user == "app" && config.password == "p@ss");
     assert(config.host == "db.example.com" && config.port == 6543 && config.database == "app_dev");
     assert(config.ssl_mode == .VERIFY_FULL && config.application_name == "api" && config.connect_timeout == 3000);
-    Pg.free_config(*config);
+    Pg.free(*config);
 
-    config, error = Pg.parse_url("postgresql://[::1]/x?channel_binding=require&sslnegotiation=direct&sslmode=require");
+    config, error = Pg.parse_config("postgresql://[::1]/x?channel_binding=require&sslnegotiation=direct&sslmode=require");
     assert(error.kind == .NONE);
     assert(config.host == "::1" && config.port == 5432 && config.channel_binding == .REQUIRE && config.ssl_direct);
     assert(config.application_name == "jai" && config.user == "");
-    Pg.free_config(*config);
+    Pg.free(*config);
 
-    config, error = Pg.parse_url("postgres:///app?host=%2Fvar%2Frun%2Fpostgresql&user=me");
+    config, error = Pg.parse_config("postgres:///app?host=%2Fvar%2Frun%2Fpostgresql&user=me");
     assert(error.kind == .NONE);
     assert(config.host == "/var/run/postgresql" && config.user == "me" && config.database == "app");
-    Pg.free_config(*config);
+    Pg.free(*config);
 
     // The query parameters win over the authority, as in libpq.
-    config, error = Pg.parse_url("postgres://u@localhost:1/app?host=/tmp/sock&port=54329");
+    config, error = Pg.parse_config("postgres://u@localhost:1/app?host=/tmp/sock&port=54329");
     assert(error.kind == .NONE);
     assert(config.host == "/tmp/sock" && config.port == 54329 && config.user == "u", tprint("%:%", config.host, config.port));
-    Pg.free_config(*config);
+    Pg.free(*config);
 
-    config, error = Pg.parse_url("postgres://localhost");
+    config, error = Pg.parse_config("postgres://localhost");
     assert(error.kind == .NONE && config.host == "localhost" && config.database == "");
-    Pg.free_config(*config);
+    Pg.free(*config);
 
     bad :: string.[
         "mysql://localhost", "postgres://h:0/d", "postgres://h:70000/d", "postgres://h:x/d",
@@ -157,13 +196,13 @@ test_urls :: () {
         "postgres://h/d?ssl_min_protocol_version=TLSv1.3&ssl_max_protocol_version=TLSv1.2",
     ];
     for bad {
-        config, error = Pg.parse_url(it);
+        config, error = Pg.parse_config(it);
         if error.kind != .CONFIG {
             print("% parsed\n", it);
             assert(false);
         }
 
-        Pg.free_error(*error);
+        Pg.free(*error);
     }
 }
 
@@ -175,12 +214,12 @@ test_conninfo_empty :: () {
     assert(value == "" && !set);
 
     config, error := Pg.config_from_conninfo(empty);
-    blank, blank_error := Pg.parse_conninfo("");
+    blank, blank_error := Pg.parse_config("");
 
     assert(error.kind == .NONE && blank_error.kind == .NONE);
     assert(config.host == blank.host && config.port == blank.port && config.user == blank.user && config.hosts.count == blank.hosts.count);
-    Pg.free_config(*config);
-    Pg.free_config(*blank);
+    Pg.free(*config);
+    Pg.free(*blank);
 
     info: Pg.Conninfo;
 
@@ -194,8 +233,8 @@ test_conninfo_empty :: () {
     config, error = Pg.config_from_conninfo(info);
 
     assert(error.kind == .NONE && config.host == "db" && config.port == 5433);
-    Pg.free_config(*config);
-    Pg.free_conninfo(*info);
+    Pg.free(*config);
+    Pg.free(*info);
 
     // Short arrays: the slots past their ends are unset, and setting one keeps what was there.
     short: Pg.Conninfo;
@@ -216,32 +255,32 @@ test_conninfo_empty :: () {
     assert(value == "svc" && set);
     _, set = Pg.conninfo_get(short, "user");
     assert(!set);
-    Pg.free_conninfo(*short);
+    Pg.free(*short);
 }
 
 test_conninfo :: () {
-    config, error := Pg.parse_conninfo("host=db1,db2 port=5433,5434 user='a b' dbname=app password=a\\ b require_auth=scram-sha-256 sslmode=require application_name=x");
+    config, error := Pg.parse_config("host=db1,db2 port=5433,5434 user='a b' dbname=app password=a\\ b require_auth=scram-sha-256 sslmode=require application_name=x");
 
     assert(error.kind == .NONE);
     assert(config.host == "db1" && config.port == 5433 && config.hosts.count == 2);
     assert(config.hosts[1].host == "db2" && config.hosts[1].port == 5434);
     assert(config.user == "a b" && config.password == "a b" && config.database == "app");
     assert(config.require_auth == "scram-sha-256" && config.ssl_mode == .REQUIRE && config.application_name == "x");
-    Pg.free_config(*config);
+    Pg.free(*config);
 
-    config, error = Pg.parse_conninfo("postgresql://u:p%40ss@h1:1,[::1]:2/db?hostaddr=1.2.3.4,5.6.7.8&sslmode=disable");
+    config, error = Pg.parse_config("postgresql://u:p%40ss@h1:1,[::1]:2/db?hostaddr=1.2.3.4,5.6.7.8&sslmode=disable");
     assert(error.kind == .NONE);
     assert(config.hosts.count == 2 && config.hosts[1].host == "::1" && config.hosts[1].port == 2);
     assert(config.hostaddr == "1.2.3.4" && config.password == "p@ss" && config.ssl_mode == .DISABLE);
-    Pg.free_config(*config);
+    Pg.free(*config);
 
-    config, error = Pg.parse_conninfo("postgres://h/d?min_protocol_version=3.0&max_protocol_version=latest");
+    config, error = Pg.parse_config("postgres://h/d?min_protocol_version=3.0&max_protocol_version=latest");
     assert(error.kind == .NONE && config.min_protocol_version == .V3_0 && config.max_protocol_version == .LATEST);
-    Pg.free_config(*config);
+    Pg.free(*config);
 
-    config, error = Pg.parse_conninfo("sslrootcert=system");
+    config, error = Pg.parse_config("sslrootcert=system");
     assert(error.kind == .NONE && config.ssl_mode == .VERIFY_FULL && config.ssl_root_cert_pem == "");
-    Pg.free_config(*config);
+    Pg.free(*config);
 
     // libpq's error texts.
     errors :: string.[
@@ -263,14 +302,14 @@ test_conninfo :: () {
     ];
 
     for 0..errors.count / 2 - 1 {
-        config, error = Pg.parse_conninfo(errors[it * 2]);
+        config, error = Pg.parse_config(errors[it * 2]);
 
         if error.kind != .CONFIG || error.message != errors[it * 2 + 1] {
             print("% gave %\n", errors[it * 2], Pg.error_text(error));
             assert(false);
         }
 
-        Pg.free_error(*error);
+        Pg.free(*error);
     }
 
     info, _ := Pg.parse_conninfo_options("postgres://h?options=-c%20x%3D1&host=chosen");
@@ -281,7 +320,7 @@ test_conninfo :: () {
     assert(found && value == "chosen");
     _, found = Pg.conninfo_get(info, "port");
     assert(!found);
-    Pg.free_conninfo(*info);
+    Pg.free(*info);
 }
 
 test_require_auth :: () {
@@ -306,7 +345,7 @@ test_require_auth :: () {
     for 0..bad.count / 2 - 1 {
         policy, error = Pg.parse_require_auth(bad[it * 2]);
         assert(error.kind == .CONFIG && error.message == bad[it * 2 + 1]);
-        Pg.free_error(*error);
+        Pg.free(*error);
     }
 }
 
@@ -404,40 +443,40 @@ test_passfile :: () {
 
 test_ssl_options :: () {
     // A root certificate that is missing matters only when the server is to be verified.
-    config, error := Pg.parse_conninfo("host=h sslmode=require sslrootcert=/no/such/file.pem sslcert=/no/such.crt");
+    config, error := Pg.parse_config("host=h sslmode=require sslrootcert=/no/such/file.pem sslcert=/no/such.crt");
 
     assert(error.kind == .NONE && config.ssl_root_cert_pem == "" && config.ssl_cert_pem == "");
     assert(config.ssl_cert_mode == .ALLOW && config.ssl_sni);
-    Pg.free_config(*config);
+    Pg.free(*config);
 
-    config, error = Pg.parse_conninfo("host=h sslsni=0 sslcertmode=require ssl_min_protocol_version=TLSv1.3 sslpassword=pw");
+    config, error = Pg.parse_config("host=h sslsni=0 sslcertmode=require ssl_min_protocol_version=TLSv1.3 sslpassword=pw");
     assert(error.kind == .NONE && !config.ssl_sni && config.ssl_cert_mode == .REQUIRE);
     assert(config.ssl_min_protocol_version == .TLS_1_3 && config.ssl_max_protocol_version == .TLS_1_3 && config.ssl_key_password == "pw");
-    Pg.free_config(*config);
+    Pg.free(*config);
 
     // A certificate needs its key, and a key only its owner may read.
     assert(write_entire_file("ssl-options.crt", "certificate\n"));
     assert(write_entire_file("ssl-options.key", "key\n"));
 
-    config, error = Pg.parse_conninfo("host=h sslcert=ssl-options.crt sslkey=missing.key");
+    config, error = Pg.parse_config("host=h sslcert=ssl-options.crt sslkey=missing.key");
     assert(error.kind == .CONFIG && contains(error.message, "certificate present, but not private key file \"missing.key\""));
-    Pg.free_error(*error);
+    Pg.free(*error);
 
     #if OS != .WINDOWS {
         chmod_open("ssl-options.key");
-        config, error = Pg.parse_conninfo("host=h sslcert=ssl-options.crt sslkey=ssl-options.key");
+        config, error = Pg.parse_config("host=h sslcert=ssl-options.crt sslkey=ssl-options.key");
         assert(error.kind == .CONFIG && contains(error.message, "has group or world access"));
-        Pg.free_error(*error);
+        Pg.free(*error);
     }
 
     chmod_private("ssl-options.key");
-    config, error = Pg.parse_conninfo("host=h sslcert=ssl-options.crt sslkey=ssl-options.key sslcertmode=disable");
+    config, error = Pg.parse_config("host=h sslcert=ssl-options.crt sslkey=ssl-options.key sslcertmode=disable");
     assert(error.kind == .NONE && config.ssl_cert_pem == "");
-    Pg.free_config(*config);
+    Pg.free(*config);
 
-    config, error = Pg.parse_conninfo("host=h sslcert=ssl-options.crt sslkey=ssl-options.key");
+    config, error = Pg.parse_config("host=h sslcert=ssl-options.crt sslkey=ssl-options.key");
     assert(error.kind == .NONE && config.ssl_cert_pem == "certificate\n" && config.ssl_key == "key\n");
-    Pg.free_config(*config);
+    Pg.free(*config);
 
     file_delete("ssl-options.crt");
     file_delete("ssl-options.key");

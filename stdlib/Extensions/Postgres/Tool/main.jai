@@ -151,7 +151,7 @@ database_config :: () -> Pg.Config, bool {
         return .{}, false;
     }
 
-    config, error := Pg.parse_url(url);
+    config, error := Pg.parse_config(url);
 
     if error.kind != .NONE {
         problem(tprint("bad database URL: %", Pg.error_text(error)));

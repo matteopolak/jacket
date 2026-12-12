@@ -85,7 +85,7 @@ port: u16;
 text_of :: (db: *Pg.Connection, sql: string, args: [] Any) -> string {
     result, error := Pg.query_dynamic(db, sql, ..args);
 
-    defer Pg.free_result(*result);
+    defer Pg.free(*result);
     assert(error.kind == .NONE, "%: %", sql, Pg.error_text(error));
 
     got, decode_error := Pg.get(*result, 0, 0, string);
@@ -224,9 +224,9 @@ test_refused :: (db: *Pg.Connection) {
 refuse :: (db: *Pg.Connection, sql: string, fragment: string, args: ..Any) {
     result, error := Pg.query_dynamic(db, sql, ..args);
 
-    Pg.free_result(*result);
+    Pg.free(*result);
     assert(error.kind == .USAGE && contains(error.message, fragment), "% gave % instead of a usage error naming %", sql, Pg.error_text(error), fragment);
-    Pg.free_error(*error);
+    Pg.free(*error);
 }
 
 test_copy :: (db: *Pg.Connection) {

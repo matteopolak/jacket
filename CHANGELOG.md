@@ -52,6 +52,7 @@ The language server checks on worker threads and stays responsive. Linux release
 
 #### Standard library
 
+- Postgres: redesigned API. `free` replaces `free_result`, `free_rows`, `free_error`, `close_pool` and the other release names; `parse_config` replaces `parse_url`; `transaction` takes `Transaction_Options`.
 - `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
 - `String_Builder.flags` reports `.INITIALIZED`, and `Type_Info_Tag` has `SCOPE`.
 - `Thread` makes `atomic_swap` and `atomic_read` available, and `quick_sort` takes a caller-supplied value for the comparison.

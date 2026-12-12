@@ -62,7 +62,7 @@ add_value :: (result: *Fetch_Pg.Result, text: string) {
 fetch_all_rows :: (b: *Bench) {
     rows: Fetch_Pg.Rows(Bench_Row);
     rows.result = make_result();
-    defer Fetch_Pg.free_rows(*rows);
+    defer Fetch_Pg.free(*rows);
 
     set_items(b, ROWS);
 

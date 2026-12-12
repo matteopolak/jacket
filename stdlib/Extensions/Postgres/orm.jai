@@ -167,20 +167,20 @@ load_one :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) -
 // Frees what `load_many` returned.
 //
 // - loaded: the loaded rows. They are zeroed.
-free_loaded :: (loaded: *Loaded_Many($Item)) {
+free :: (loaded: *Loaded_Many) {
     array_free(loaded.items);
     array_free(loaded.rows);
-    free_result(*loaded.result);
+    free(*loaded.result);
     loaded.* = .{};
 }
 
 // Frees what `load_one` returned.
 //
 // - loaded: the loaded rows. They are zeroed.
-free_loaded :: (loaded: *Loaded_One($Item)) {
+free :: (loaded: *Loaded_One) {
     array_free(loaded.items);
     array_free(loaded.rows);
-    free_result(*loaded.result);
+    free(*loaded.result);
     loaded.* = .{};
 }
 
@@ -653,7 +653,7 @@ orm_load_code :: (T: Type, name: string, kind: Orm_Relation_Kind, target: string
 
     append(*builder, #string DONE
 if orm_error.kind != .NONE {
-    free_rows(*orm_rows);
+    free(*orm_rows);
     return orm_loaded, orm_error;
 }
 orm_found := NewArray(orm_rows.result.row_count, Orm_Target);
@@ -661,7 +661,7 @@ for * orm_found {
     orm_read_error := read_row(*orm_rows, it_index, it);
     if orm_read_error.kind != .NONE {
         array_free(orm_found);
-        free_rows(*orm_rows);
+        free(*orm_rows);
         return orm_loaded, orm_read_error;
     }
 }
@@ -2016,7 +2016,7 @@ orm_each_code :: (T: Type, where: Code, order_by: Code, desc: bool, limit: s64, 
 if orm_error.kind != .NONE {
     if q.error q.error.* = orm_error;
 } else {
-    defer free_rows(*orm_rows);
+    defer free(*orm_rows);
     orm_failed := false;
 JAI);
 
@@ -2030,7 +2030,7 @@ JAI);
 
         for preload {
             name := orm_read_entry(entries[it]).name;
-            print_to_builder(*builder, "    orm_many_%1: Loaded_Many(Orm_M%2);\n    defer free_loaded(*orm_many_%1);\n", it, it);
+            print_to_builder(*builder, "    orm_many_%1: Loaded_Many(Orm_M%2);\n    defer free(*orm_many_%1);\n", it, it);
             print_to_builder(*builder, "    if !orm_failed {\n        orm_load_error: Pg_Error;\n        orm_many_%1, orm_load_error = orm_load_many_as(q.db, orm_parents, %2, Orm_M%1, %3);\n", it, jai_string(name,, temp), jai_string(orm_project_file(call),, temp));
             append(*builder, "        if orm_load_error.kind != .NONE {\n            if q.error q.error.* = orm_load_error;\n            orm_failed = true;\n        }\n    }\n");
         }
@@ -2498,7 +2498,7 @@ orm_insert_code :: (T: Type, call: Code) -> string {
 EVERY_ROW :: #code true;
 
 // The rows `parents` have through the has-many relation `relation` (a `@pg_has_many` note of
-// `T`), in one query: `items[i]` belongs to `parents[i]`. Free it with `free_loaded`; the items
+// `T`), in one query: `items[i]` belongs to `parents[i]`. Free it with `free`; the items
 // read from its result.
 //
 // ```jai,ignore

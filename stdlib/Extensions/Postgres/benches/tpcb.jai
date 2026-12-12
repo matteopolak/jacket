@@ -32,7 +32,7 @@ run_tpcb :: (b: *Bench, prepared: bool) {
         error: Pg.Pg_Error;
         pool, error = Pg.create_pool(server.config, .{ max_size = settings.clients });
         assert(error.kind == .NONE, "%", Pg.error_text(error));
-        defer Pg.close_pool(pool);
+        defer Pg.free(pool);
         load_tables();
         group: Io.Wait_Group;
 
@@ -132,13 +132,13 @@ run_transaction :: (aid: s64, bid: s64, tid: s64, delta: s64) -> Pg.Pg_Error {
             result, error = Pg.query_binary(c, it.sql, ..it.args);
         }
 
-        Pg.free_result(*result);
+        Pg.free(*result);
 
         if error.kind != .NONE {
             if it_index > 0 {
                 rollback: Pg.Result;
                 rollback = Pg.query_binary(c, "rollback");
-                Pg.free_result(*rollback);
+                Pg.free(*rollback);
             }
 
             return error;

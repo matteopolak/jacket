@@ -5,7 +5,7 @@
 // while true {
 //     n, error := Pg.wait_for_notification(db);
 //     if error.kind != .NONE break;
-//     defer Pg.free_notification(*n);
+//     defer Pg.free(*n);
 //     print("% sent % on %\n", n.backend_pid, n.payload, n.channel);
 // }
 // ```
@@ -25,14 +25,14 @@ Notification :: struct {
 // Frees a notification's strings. It is zeroed.
 //
 // - n: the notification.
-free_notification :: (n: *Notification) {
+free :: (n: *Notification) {
     free(n.channel);
     free(n.payload);
     n.* = .{};
 }
 
 // The oldest queued notification, without waiting. `found` is false when none is queued. Free it
-// with `free_notification`.
+// with `free`.
 //
 // - c: the connection.
 next_notification :: (c: *Connection) -> n: Notification, found: bool {
@@ -46,7 +46,7 @@ next_notification :: (c: *Connection) -> n: Notification, found: bool {
 
 // The oldest queued notification, or the next one to arrive: blocks the fiber until then, within
 // any `Io.with_deadline` or `Io.cancel` (the error is `.TIMED_OUT` or `.CANCELED`, and the
-// connection stays usable). Free the notification with `free_notification`. Nothing else may use
+// connection stays usable). Free the notification with `free`. Nothing else may use
 // the connection while a fiber waits on it. With `on_notification` set, notifications never queue,
 // so there is nothing to wait for.
 //
@@ -119,7 +119,7 @@ unlisten_all :: (c: *Connection) -> Pg_Error {
 // - payload: the text sent along. Empty for none.
 notify :: (c: *Connection, channel: string, payload := "") -> Pg_Error {
     result, error := query_dynamic(c, "SELECT pg_notify($1, $2)", channel, payload);
-    free_result(*result);
+    free(*result);
 
     return error;
 }
@@ -149,7 +149,7 @@ quote_identifier :: (name: string) -> string {
 //
 // - c: the connection.
 drop_notifications :: (c: *Connection) {
-    for *c.notifications free_notification(it);
+    for *c.notifications free(it);
 
     c.notifications.count = 0;
 }

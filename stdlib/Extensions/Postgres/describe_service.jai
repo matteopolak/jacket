@@ -69,7 +69,7 @@ answer :: (request_text: string) -> Service.Status, string {
         }
 
         // It parsed when the connection was made.
-        config, config_error := Pg.parse_url(request.url);
+        config, config_error := Pg.parse_config(request.url);
         if config_error.kind != .NONE return .UNAVAILABLE, Pg.error_text(config_error);
 
         target, problem := Pg.schema_target(*schemas, db, config, request.migrations);
@@ -188,7 +188,7 @@ connection_for :: (url: string, database: string) -> *Pg.Connection, string {
     // Do not try again before the backoff is over: the editor asks on every keystroke.
     if now_milliseconds() < slot.failed_until return null, slot.failure;
 
-    config, config_error := Pg.parse_url(url);
+    config, config_error := Pg.parse_config(url);
 
     if config_error.kind != .NONE {
         slot.failure = copy_string(tprint("the database URL is not usable: %", config_error.message));

@@ -109,7 +109,7 @@ check_server :: (server: Pg.Managed_Server) {
     result, query_error := Pg.query_dynamic(db, "select version(), current_setting('fsync')");
 
     assert(query_error.kind == .NONE, "query: %", Pg.error_text(query_error));
-    defer Pg.free_result(*result);
+    defer Pg.free(*result);
 
     version := Pg.get(*result, 0, 0, string);
 

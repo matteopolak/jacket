@@ -117,11 +117,11 @@ connect :: (config: Config) -> *Connection, Pg_Error {
             c, error := connect_host(config, host, wanted);
 
             if error.kind == .NONE {
-                free_error(*last);
+                free(*last);
                 return c, .{};
             }
 
-            free_error(*last);
+            free(*last);
             last = error;
         }
     }
@@ -153,7 +153,7 @@ close :: (c: *Connection, now := false) {
 
     free_pipeline(*c.pipeline);
     free_statement_cache(*c.statements);
-    for *c.notifications free_notification(it);
+    for *c.notifications free(it);
 
     array_free(c.notifications);
 
@@ -209,7 +209,7 @@ connect_host :: (config: Config, host: Host_Port, wanted: Target_Session_Attrs) 
         if error.kind != .SERVER || unix_socket return c, error;
 
         // Refused without TLS: ask again with it.
-        free_error(*error);
+        free(*error);
         attempt.ssl_mode = .REQUIRE;
 
         c, error, _ = connect_once(attempt, wanted);
@@ -220,7 +220,7 @@ connect_host :: (config: Config, host: Host_Port, wanted: Target_Session_Attrs) 
     c, error, tls_used := connect_once(attempt, wanted);
 
     if config.ssl_mode == .PREFER && error.kind == .SERVER && tls_used && !unix_socket {
-        free_error(*error);
+        free(*error);
         attempt.ssl_mode = .DISABLE;
 
         c, error, _ = connect_once(attempt, wanted);
@@ -277,7 +277,7 @@ session_mismatch :: (c: *Connection, wanted: Target_Session_Attrs) -> string {
         value, _ := get(*result, 0, 0, string);
 
         in_standby = ifx value == "t" then "on" else "off";
-        free_result(*result);
+        free(*result);
     }
 
     if wanted == .PRIMARY return ifx in_standby == "on" then "server is in hot standby mode" else "";
@@ -289,7 +289,7 @@ session_mismatch :: (c: *Connection, wanted: Target_Session_Attrs) -> string {
     value, _ := get(*result, 0, 0, string);
     read_only := value == "on";
 
-    free_result(*result);
+    free(*result);
 
     if wanted == .READ_WRITE return ifx read_only || in_standby == "on" then "session is read-only" else "";
     if wanted == .READ_ONLY return ifx read_only || in_standby == "on" then "" else "session is not read-only";
@@ -414,7 +414,7 @@ handle_async :: (c: *Connection, type: u8, body: [] u8) -> bool {
             notice := parse_server_error(body);
             if c.on_notice c.on_notice(c, *notice);
 
-            free_error(*notice);
+            free(*notice);
 
             return true;
         case #char "A";
@@ -426,13 +426,13 @@ handle_async :: (c: *Connection, type: u8, body: [] u8) -> bool {
             notification.payload = copy_string(get_cstring(*r));
 
             if r.bad {
-                free_notification(*notification);
+                free(*notification);
                 return true; // a malformed one is dropped, like an unknown notice field
             }
 
             if c.on_notification {
                 c.on_notification(c, *notification);
-                free_notification(*notification);
+                free(*notification);
             } else {
                 array_add(*c.notifications, notification);
             }

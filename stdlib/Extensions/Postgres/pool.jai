@@ -58,7 +58,7 @@ create_pool :: (config: Config, settings := Pool_Config.{}) -> *Pool, Pg_Error {
 // Closes the idle connections and frees the pool once every borrowed one is back.
 //
 // - pool: the pool.
-close_pool :: (pool: *Pool) {
+free :: (pool: *Pool) {
     if !pool || pool.closed return;
 
     pool.closed = true;
@@ -109,7 +109,7 @@ release :: (pool: *Pool, c: *Connection) {
         error := pipeline_exit(*c.pipeline);
         if error.kind != .NONE c.broken = true;
 
-        free_error(*error);
+        free(*error);
     }
 
     drop_notifications(c);
@@ -119,7 +119,7 @@ release :: (pool: *Pool, c: *Connection) {
         Io.with_grace(c.cancel_timeout, #code {
             error := execute_script(c, "rollback");
             if error.kind != .NONE c.broken = true;
-            free_error(*error);
+            free(*error);
         });
     }
 
@@ -165,18 +165,34 @@ ping :: (c: *Connection) -> Pg_Error {
     return .{};
 }
 
+// Transaction isolation level for `transaction`.
+Isolation :: enum u8 {
+    DEFAULT; // the server's default_transaction_isolation
+    READ_COMMITTED;
+    REPEATABLE_READ;
+    SERIALIZABLE;
+}
+
+// How `transaction` runs its body; `.{}` is a read-write transaction at the server's isolation
+// level that runs the body once.
+Transaction_Options :: struct {
+    isolation := Isolation.DEFAULT;
+    // How many more times to run the body after a serialization failure or deadlock.
+    retries := 0;
+    // Start the transaction READ ONLY.
+    read_only := false;
+}
+
 // Runs `body` in a transaction on a connection from the pool. The transaction commits when `body`
 // returns no error, and rolls back when it returns one (which comes out of `transaction`) or a
 // statement in it failed. A serialization failure or deadlock (40001, 40P01) runs `body` again, up
-// to `retries` more times, so `body` must be safe to repeat. `data` is passed through, as Jai
+// to `options.retries` more times, so `body` must be safe to repeat. `data` is passed through, as Jai
 // procedures capture nothing.
 //
 // - pool: the pool to borrow a connection from.
 // - data: passed to `body`.
 // - body: the work, run on the transaction's connection.
-// - isolation: the transaction's isolation level.
-// - retries: how many more times to run `body` after a serialization failure or deadlock.
-// - read_only: start the transaction READ ONLY.
+// - options: isolation level, retries and READ ONLY; the default is the server's isolation level, no retry, read-write.
 //
 // ```jai,ignore
 // Transfer :: struct { from: s64; to: s64; amount: s64; }
@@ -185,30 +201,28 @@ ping :: (c: *Connection) -> Pg_Error {
 //     if error.kind != .NONE return error;
 //     _, error = Pg.query_dynamic(tx, "update accounts set balance = balance + $1 where id = $2", t.amount, t.to);
 //     return error;
-// }, .SERIALIZABLE, retries = 3);
+// }, .{ isolation = .SERIALIZABLE, retries = 3 });
 // ```
 //
 // Not run: it needs a PostgreSQL server.
-transaction :: (pool: *Pool, data: $T, body: (tx: *Connection, data: T) -> Pg_Error, isolation := Isolation.DEFAULT, retries := 0, read_only := false) -> Pg_Error {
+transaction :: (pool: *Pool, data: $T, body: (tx: *Connection, data: T) -> Pg_Error, options := Transaction_Options.{}) -> Pg_Error {
     c, error := acquire(pool);
     if error.kind != .NONE return error;
 
     defer release(pool, c);
 
-    return transaction(c, data, body, isolation, retries, read_only);
+    return transaction(c, data, body, options);
 }
 
 // `transaction` for a `body` that needs no `data`.
 //
 // - pool: the pool to borrow a connection from.
 // - body: the work, run on the transaction's connection.
-// - isolation: the transaction's isolation level.
-// - retries: how many more times to run `body` after a serialization failure or deadlock.
-// - read_only: start the transaction READ ONLY.
-transaction :: (pool: *Pool, body: (tx: *Connection) -> Pg_Error, isolation := Isolation.DEFAULT, retries := 0, read_only := false) -> Pg_Error {
+// - options: isolation level, retries and READ ONLY; the default is the server's isolation level, no retry, read-write.
+transaction :: (pool: *Pool, body: (tx: *Connection) -> Pg_Error, options := Transaction_Options.{}) -> Pg_Error {
     return transaction(pool, body, (tx: *Connection, body: (tx: *Connection) -> Pg_Error) -> Pg_Error {
         return body(tx);
-    }, isolation, retries, read_only);
+    }, options);
 }
 
 // The same on a connection of your own.
@@ -216,17 +230,15 @@ transaction :: (pool: *Pool, body: (tx: *Connection) -> Pg_Error, isolation := I
 // - c: the connection. It must not be in a transaction.
 // - data: passed to `body`.
 // - body: the work, run on `c`.
-// - isolation: the transaction's isolation level.
-// - retries: how many more times to run `body` after a serialization failure or deadlock.
-// - read_only: start the transaction READ ONLY.
-transaction :: (c: *Connection, data: $T, body: (tx: *Connection, data: T) -> Pg_Error, isolation := Isolation.DEFAULT, retries := 0, read_only := false) -> Pg_Error {
-    for attempt: 0..retries {
-        error := begin_transaction(c, isolation, read_only);
+// - options: isolation level, retries and READ ONLY; the default is the server's isolation level, no retry, read-write.
+transaction :: (c: *Connection, data: $T, body: (tx: *Connection, data: T) -> Pg_Error, options := Transaction_Options.{}) -> Pg_Error {
+    for attempt: 0..options.retries {
+        error := begin_transaction(c, options.isolation, options.read_only);
         if error.kind != .NONE return error;
 
         error = body(c, data);
 
-        result, retry := finish_transaction(c, *error, attempt < retries);
+        result, retry := finish_transaction(c, *error, attempt < options.retries);
         if !retry return result;
     }
 
@@ -237,13 +249,11 @@ transaction :: (c: *Connection, data: $T, body: (tx: *Connection, data: T) -> Pg
 //
 // - c: the connection. It must not be in a transaction.
 // - body: the work, run on `c`.
-// - isolation: the transaction's isolation level.
-// - retries: how many more times to run `body` after a serialization failure or deadlock.
-// - read_only: start the transaction READ ONLY.
-transaction :: (c: *Connection, body: (tx: *Connection) -> Pg_Error, isolation := Isolation.DEFAULT, retries := 0, read_only := false) -> Pg_Error {
+// - options: isolation level, retries and READ ONLY; the default is the server's isolation level, no retry, read-write.
+transaction :: (c: *Connection, body: (tx: *Connection) -> Pg_Error, options := Transaction_Options.{}) -> Pg_Error {
     return transaction(c, body, (tx: *Connection, body: (tx: *Connection) -> Pg_Error) -> Pg_Error {
         return body(tx);
-    }, isolation, retries, read_only);
+    }, options);
 }
 
 #scope_module
@@ -271,7 +281,7 @@ take_connection :: (pool: *Pool) -> *Connection, Pg_Error {
                 }
 
                 if error.kind != .NONE {
-                    free_error(*error);
+                    free(*error);
                     drop(pool, c);
                     continue;
                 }
@@ -322,7 +332,7 @@ slot_freed :: (pool: *Pool) {
 
 free_pool :: (pool: *Pool) {
     array_free(pool.idle);
-    free_config(*pool.config);
+    free(*pool.config);
     free(pool);
 }
 
@@ -373,7 +383,7 @@ maintain :: (pool: *Pool) {
             c, error := connect(pool.config);
 
             if error.kind != .NONE {
-                free_error(*error);
+                free(*error);
                 slot_freed(pool);
                 break; // try again later
             }
@@ -391,7 +401,7 @@ maintain :: (pool: *Pool) {
             Io.notify_one(*pool.changed);
         }
 
-        if Io.sleep(MAINTAIN_INTERVAL) != .NONE return; // canceled by close_pool
+        if Io.sleep(MAINTAIN_INTERVAL) != .NONE return; // canceled by free
     }
 }
 
@@ -431,7 +441,7 @@ finish_transaction :: (c: *Connection, failure: *Pg_Error, can_retry: bool) -> P
         Io.with_grace(c.cancel_timeout, #code {
             error := execute_script(c, "rollback");
             if error.kind != .NONE c.broken = true;
-            free_error(*error);
+            free(*error);
         });
     }
 
@@ -441,7 +451,7 @@ finish_transaction :: (c: *Connection, failure: *Pg_Error, can_retry: bool) -> P
     }
 
     if can_retry && !c.broken && (failure.code == .SERIALIZATION_FAILURE || failure.code == .DEADLOCK_DETECTED) {
-        free_error(failure);
+        free(failure);
         failure.* = .{};
         return .{}, true;
     }
@@ -459,14 +469,6 @@ finish_transaction :: (c: *Connection, failure: *Pg_Error, can_retry: bool) -> P
 Idle_Connection :: struct {
     connection: *Connection;
     since: s64; // milliseconds, monotonic
-}
-
-// Transaction isolation level for `transaction`.
-Isolation :: enum u8 {
-    DEFAULT; // the server's default_transaction_isolation
-    READ_COMMITTED;
-    REPEATABLE_READ;
-    SERIALIZABLE;
 }
 
 now_milliseconds :: () -> s64 {
