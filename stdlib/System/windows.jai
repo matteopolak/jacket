@@ -10,7 +10,7 @@ Processors :: #import "internal/system-info/processors";
 // name, ok := get_username();
 // assert(!ok || name.count > 0);
 // ```
-// Sources: [@vasiltop/arabic, src/development.jai:55], [@sogocze/jails, build.jai:81], [@farzher/clipman, src/main.jai:320]
+// Sources: [@sogocze/jails, build.jai:81], [@farzher/clipman, src/main.jai:320]
 get_username :: () -> string, success: bool {
     capacity: u32 = 256;
 

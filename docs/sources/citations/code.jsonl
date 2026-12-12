@@ -1738,7 +1738,6 @@
 {"declaration": "Input.mouse_delta_y", "key": "irvingwash/pcompa", "locator": "main.jai:289", "tier": "code", "date": "2026-11-14"}
 {"declaration": "Input.osx_externally_generated_events", "key": "kevinw/jai-shooter", "locator": "src/macosx.jai:471", "tier": "code", "date": "2020-11-05"}
 {"declaration": "Input.osx_externally_generated_events", "key": "kevinw/jaitro", "locator": "src/macosx.jai:471", "tier": "code", "date": "2025-03-12"}
-{"declaration": "Input.osx_externally_generated_events", "key": "max3a3/jai-shooter", "locator": "src/macosx.jai:471", "tier": "code", "date": "2026-11-12"}
 {"declaration": "Input.set_custom_cursor_handling", "key": "52gearsent-svg/focus", "locator": "src/pointer_image.jai:136", "tier": "code", "date": "2026-07-02"}
 {"declaration": "Input.set_custom_cursor_handling", "key": "qiekn/mewlife", "locator": "modules/imgui_sgpu/input.jai:129", "tier": "code", "date": "2026-09-24"}
 {"declaration": "Input.set_custom_cursor_handling", "key": "valignatev/hitboxer", "locator": "ui.jai:733", "tier": "code", "date": "2026-10-16"}
@@ -2981,7 +2980,6 @@
 {"declaration": "System.get_path_of_running_executable", "key": "qiekn/enigmash", "locator": "src/core/package.jai:20", "tier": "code", "date": "2026-10-10"}
 {"declaration": "System.get_username", "key": "farzher/clipman", "locator": "src/main.jai:320", "tier": "code", "date": "2026-08-04"}
 {"declaration": "System.get_username", "key": "sogocze/jails", "locator": "build.jai:81", "tier": "code", "date": "2026-09-09"}
-{"declaration": "System.get_username", "key": "vasiltop/arabic", "locator": "src/development.jai:55", "tier": "code", "date": "2026-11-22"}
 {"declaration": "System.read_cpu_counter", "key": "yanchith/editor", "locator": "modules/Profiler/runtime.jai:51", "tier": "code", "date": "2026-12-03"}
 {"declaration": "System.read_cpu_counter", "key": "yanchith/jai-profiler", "locator": "Profiler/runtime.jai:51", "tier": "code", "date": "2026-09-02"}
 {"declaration": "Text_File_Handler.Text_File_Handler", "key": "davidcolson/photon", "locator": "source/project.jai:128", "tier": "code", "date": "2026-11-19"}

@@ -2936,12 +2936,6 @@
    "path": "module.jai",
    "line": 283,
    "via": "compiler"
-  },
-  {
-   "key": "ctzcs/jailib",
-   "path": "core/localization/localization.jai",
-   "line": 280,
-   "via": "token"
   }
  ],
  "Basic:print_integer": [
@@ -3650,12 +3644,6 @@
    "path": "modules/id/module.jai",
    "line": 20,
    "via": "compiler"
-  },
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/sdl-examples/copy_and_readback.jai",
-   "line": 28,
-   "via": "compiler"
   }
  ],
  "Basic:to_calendar": [
@@ -4131,12 +4119,6 @@
    "key": "irvingwash/metal",
    "path": "modules/Mini_Audio/generate.jai",
    "line": 45,
-   "via": "token"
-  },
-  {
-   "key": "hkmori15/stb_image_jai",
-   "path": "generate.jai",
-   "line": 21,
    "via": "token"
   }
  ],
@@ -7214,12 +7196,6 @@
  ],
  "Default_Allocator:allocator_proc": [
   {
-   "key": "ctzcs/jailib",
-   "path": "kit/app/cli_console.jai",
-   "line": 105,
-   "via": "token"
-  },
-  {
    "key": "gmoshkin/log_viewer",
    "path": "main.jai",
    "line": 5380,
@@ -7278,12 +7254,6 @@
  ],
  "File:File": [
   {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 65,
-   "via": "compiler"
-  },
-  {
    "key": "gmoshkin/dotfiles",
    "path": "jai/clipboard.jai",
    "line": 57,
@@ -7317,12 +7287,6 @@
   }
  ],
  "File:file_close": [
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 34,
-   "via": "compiler"
-  },
   {
    "key": "demonkingswarn/stream-timer",
    "path": "modules/Qrencode/module.jai",
@@ -7440,12 +7404,6 @@
  ],
  "File:file_open": [
   {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 32,
-   "via": "compiler"
-  },
-  {
    "key": "chowdhury-dsp/wdf_compiler",
    "path": "compiler/netlist_converter_standalone.jai",
    "line": 67,
@@ -7519,12 +7477,6 @@
   }
  ],
  "File:file_write": [
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 49,
-   "via": "compiler"
-  },
   {
    "key": "chowdhury-dsp/wdf_compiler",
    "path": "compiler/netlist_converter_standalone.jai",
@@ -7678,12 +7630,6 @@
    "path": "tests/tests.jai",
    "line": 33,
    "via": "compiler"
-  },
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "build-asset.jai",
-   "line": 12,
-   "via": "compiler"
   }
  ],
  "File_Utilities:Path": [
@@ -7792,12 +7738,6 @@
    "path": "modules/task/module.jai",
    "line": 125,
    "via": "compiler"
-  },
-  {
-   "key": "ctzcs/jailib",
-   "path": "tests/core/devbuild/devbuild_test.jai",
-   "line": 95,
-   "via": "token"
   }
  ],
  "File_Utilities:file_exists": [
@@ -7849,12 +7789,6 @@
   }
  ],
  "File_Utilities:file_modtime_and_size": [
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 20,
-   "via": "compiler"
-  },
   {
    "key": "qiekn/enigmash",
    "path": "src/game/session.jai",
@@ -8001,12 +7935,6 @@
    "key": "orangelightning219/jai-format",
    "path": "tests/tests.jai",
    "line": 41,
-   "via": "compiler"
-  },
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "build-asset.jai",
-   "line": 16,
    "via": "compiler"
   }
  ],
@@ -10864,12 +10792,6 @@
    "via": "compiler"
   },
   {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 345,
-   "via": "compiler"
-  },
-  {
    "key": "dbechrd/jai-trivial",
    "path": "module.jai",
    "line": 35,
@@ -10963,12 +10885,6 @@
    "key": "mimhufford/adventofcode",
    "path": "2017/04.jai",
    "line": 14,
-   "via": "compiler"
-  },
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 259,
    "via": "compiler"
   },
   {
@@ -12640,12 +12556,6 @@
    "path": "module.jai",
    "line": 879,
    "via": "compiler"
-  },
-  {
-   "key": "max3a3/jai-shooter",
-   "path": "test-polymorphism.jai",
-   "line": 14,
-   "via": "compiler"
   }
  ],
  "Math:Matrix4x3": [
@@ -12689,12 +12599,6 @@
   }
  ],
  "Math:PI64": [
-  {
-   "key": "ctzcs/jailib",
-   "path": "kit/world/camera3d.jai",
-   "line": 44,
-   "via": "token"
-  },
   {
    "key": "michaelsmiller/jai-chem",
    "path": "test/test_suite/math.jai",
@@ -13062,12 +12966,6 @@
    "path": "module.jai",
    "line": 236,
    "via": "compiler"
-  },
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 184,
-   "via": "compiler"
   }
  ],
  "Math:Vector3": [
@@ -13095,12 +12993,6 @@
    "key": "jai-toolbox/math",
    "path": "module.jai",
    "line": 352,
-   "via": "compiler"
-  },
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/model.jai",
-   "line": 48,
    "via": "compiler"
   },
   {
@@ -15184,12 +15076,6 @@
    "path": "build.jai",
    "line": 481,
    "via": "compiler"
-  },
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 286,
-   "via": "compiler"
   }
  ],
  "Process:Process_Result_Type": [
@@ -15253,12 +15139,6 @@
   }
  ],
  "Process:deinit": [
-  {
-   "key": "ctzcs/jailibsample",
-   "path": "src/tween_preview/reload.jai",
-   "line": 44,
-   "via": "token"
-  },
   {
    "key": "rubenbala/uppies",
    "path": "src/platform/platform_linux.jai",
@@ -15403,12 +15283,6 @@
    "key": "gabrielmfern/forbear",
    "path": "build.jai",
    "line": 480,
-   "via": "compiler"
-  },
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 283,
    "via": "compiler"
   }
  ],
@@ -18866,12 +18740,6 @@
    "path": "tests/tests.jai",
    "line": 35,
    "via": "compiler"
-  },
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "build-asset.jai",
-   "line": 13,
-   "via": "compiler"
   }
  ],
  "String:ends_with_nocase": [
@@ -19132,12 +19000,6 @@
  ],
  "String:parse_float": [
   {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 197,
-   "via": "compiler"
-  },
-  {
    "key": "giopat/kiwix-syncher",
    "path": "modules/config_parser/ast.jai",
    "line": 50,
@@ -19151,12 +19013,6 @@
   }
  ],
  "String:parse_int": [
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 220,
-   "via": "compiler"
-  },
   {
    "key": "weirdbirds/jay_ecs",
    "path": "system.jai",
@@ -19232,12 +19088,6 @@
  ],
  "String:path_extension": [
   {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 5,
-   "via": "compiler"
-  },
-  {
    "key": "lunatoid/rematch",
    "path": "src/main.jai",
    "line": 60,
@@ -19258,12 +19108,6 @@
    "via": "compiler"
   },
   {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 16,
-   "via": "compiler"
-  },
-  {
    "key": "rubenbala/uppies",
    "path": "build.jai",
    "line": 326,
@@ -19271,12 +19115,6 @@
   }
  ],
  "String:path_join": [
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "build-asset.jai",
-   "line": 7,
-   "via": "compiler"
-  },
   {
    "key": "exercism/jai",
    "path": "exercises/shared/generator/canonical_data.jai",
@@ -19312,12 +19150,6 @@
  ],
  "String:path_strip_extension": [
   {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 16,
-   "via": "compiler"
-  },
-  {
    "key": "gmoshkin/dotfiles",
    "path": "jai/aliases.jai",
    "line": 41,
@@ -19341,12 +19173,6 @@
    "key": "orangelightning219/jai-format",
    "path": "tests/tests.jai",
    "line": 10,
-   "via": "compiler"
-  },
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/sdl-examples/example_common.jai",
-   "line": 484,
    "via": "compiler"
   }
  ],
@@ -19561,12 +19387,6 @@
    "key": "tsoding/markut",
    "path": "jai/modules/jaison/typed.jai",
    "line": 401,
-   "via": "compiler"
-  },
-  {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/engine/asset_baker.jai",
-   "line": 194,
    "via": "compiler"
   }
  ],
@@ -19852,12 +19672,6 @@
  ],
  "System:get_path_of_running_executable": [
   {
-   "key": "max3a3/sdl3_jacket_jai",
-   "path": "src/sdl-examples/example_common.jai",
-   "line": 484,
-   "via": "compiler"
-  },
-  {
    "key": "konnortimmons1297/code_searcher",
    "path": "code_search.jai",
    "line": 465,
@@ -19878,12 +19692,6 @@
    "via": "compiler"
   },
   {
-   "key": "vasiltop/arabic",
-   "path": "src/development.jai",
-   "line": 55,
-   "via": "token"
-  },
-  {
    "key": "farzher/clipman",
    "path": "src/main.jai",
    "line": 320,
@@ -19895,12 +19703,6 @@
    "key": "yanchith/editor",
    "path": "modules/Profiler/runtime.jai",
    "line": 51,
-   "via": "token"
-  },
-  {
-   "key": "ctzcs/jailib",
-   "path": "core/devbuild/test_workspace.jai",
-   "line": 1045,
    "via": "token"
   },
   {

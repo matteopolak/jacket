@@ -61,7 +61,7 @@ mouse_delta_z: int;
     // Sources: [@focus-editor/focus, src/draw.jai:15], [@qiekn/mewlife, modules/imgui_sgpu/input.jai:51], [@goldhorizon/focal, src/draw.jai:15]
     window_minimized := false;
     // Events that the program or a library made up, to be handed out with the real ones.
-    // Sources: [@max3a3/jai-shooter, src/macosx.jai:471], [@kevinw/jaitro, src/macosx.jai:471], [@kevinw/jai-shooter, src/macosx.jai:471]
+    // Sources: [@kevinw/jaitro, src/macosx.jai:471], [@kevinw/jai-shooter, src/macosx.jai:471]
     osx_externally_generated_events: [..] Event;
 
     #load "cocoa-events.jai";
