@@ -114,7 +114,7 @@ fn reports_the_programs_and_when_checking_ends() {
     assert!(json.program_status().unwrap().is_empty());
 }
 
-#[cfg(any(target_os = "linux", target_vendor = "apple"))]
+#[cfg(any(target_os = "linux", target_vendor = "apple", windows))]
 #[test]
 fn reports_the_resident_memory_without_resending_for_it_alone() {
     let dir = project("memory", FILES);

@@ -404,6 +404,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
+ "windows-sys",
 ]
 
 [[package]]
