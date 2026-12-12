@@ -69,6 +69,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - Web: redesigned API: `free` replaces `deinit`, `Site_Writer` with `init`, `as_string` for `to_string`, `check_links` takes a `Link_Check`.
 - Hash_Map: redesigned API: `free` replaces `deinit`, and `GROUP_SIZE` is private.
 - Deflate: redesigned API: `inflate` and `deflate` take options and return `Deflate_Error`; `.MESSAGE` replaces the `_sync` forms.
+- Regex: redesigned API: `compile` returns `Regex_Error`, `free` and `copy` replace `free_regex` and `clone`, `replace` takes a limit.
 
 #### Bindings
 

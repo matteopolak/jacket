@@ -1,4 +1,4 @@
-// A compiled regex gives everything it allocated back to `free_regex`, and a pattern that does not compile
+// A compiled regex gives everything it allocated back to `free`, and a pattern that does not compile
 // leaves nothing behind.
 #import "Basic";
 Regex :: #import "Extensions/Regex";
@@ -29,7 +29,8 @@ main :: () {
 
     push_context scoped {
         for PATTERNS {
-            re, ok := Regex.compile(it);
+            re, error_ok := Regex.compile(it);
+            ok := error_ok.kind == .NONE;
 
             assert(ok);
             assert(Regex.is_match(*re, "xaab 2026-10 hello ac y"));
@@ -37,21 +38,23 @@ main :: () {
             matches := Regex.find_all(*re, "2026-10 hello aab");
 
             array_free(matches);
-            Regex.free_regex(*re);
+            Regex.free(*re);
         }
 
         {
-            re, ok := Regex.compile("(?<a>[a-z])([0-9])");
+            re, error_ok := Regex.compile("(?<a>[a-z])([0-9])");
+            ok := error_ok.kind == .NONE;
 
             assert(ok);
             replaced := Regex.replace_all(*re, "a1 b2 c3", "$2$a");
 
             assert(replaced == "1a 2b 3c");
             free(replaced.data);
-            Regex.free_regex(*re);
+            Regex.free(*re);
         }
 
-        _, ok := Regex.compile("(unclosed");
+        _, error_ok := Regex.compile("(unclosed");
+        ok := error_ok.kind == .NONE;
 
         assert(!ok);
     }

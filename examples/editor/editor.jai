@@ -456,14 +456,15 @@ update_search :: (ed: *Editor, doc: *Document) {
     mark_color := with_alpha(current_ui().theme.warning, 0.35);
 
     if ed.search_regex {
-        re, ok := Re.compile(query);
+        re, error_ok := Re.compile(query);
+        ok := error_ok.kind == .NONE;
 
         if !ok {
             ed.search_error = copy_string("invalid regex");
             return;
         }
 
-        defer Re.free_regex(*re);
+        defer Re.free(*re);
         found := Re.find_all(*re, text);
 
         defer array_free(found);

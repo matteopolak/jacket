@@ -13,8 +13,9 @@ check :: (condition: bool, what: string, loc := #caller_location) {
     failures += 1;
 }
 
-compiled :: (pattern: string, options := Regex.Options.{}) -> Regex.Regex {
-    re, ok, error := Regex.compile(pattern, options);
+compiled :: (pattern: string, options := Regex.Regex_Options.{}) -> Regex.Regex {
+    re, error := Regex.compile(pattern, options);
+    ok := error.kind == .NONE;
     check(ok, tprint("% compiles (%)", pattern, error.message));
     return re;
 }
@@ -32,7 +33,9 @@ errors :: () {
     ];
 
     for BAD {
-        _, ok, error := Regex.compile(it.pattern);
+        _, error := Regex.compile(it.pattern);
+        ok := error.kind == .NONE;
+
         check(!ok, tprint("% does not compile", it.pattern));
         check(error.message.count > 0, tprint("% has a message", it.pattern));
         check(error.offset == it.offset, tprint("% fails at % (said %: %)", it.pattern, it.offset, error.offset, error.message));
@@ -45,9 +48,19 @@ errors :: () {
     append(*deep, "a");
     for 1..300 append(*deep, ")");
 
-    _, ok := Regex.compile(builder_to_string(*deep));
+    _, error_ok := Regex.compile(builder_to_string(*deep));
+    ok := error_ok.kind == .NONE;
 
     check(!ok, "300 nested groups");
+    check(error_ok.kind == .TOO_LARGE, "deep nesting is .TOO_LARGE");
+
+    _, lookaround := Regex.compile("(?=a)");
+
+    check(lookaround.kind == .UNSUPPORTED && Regex.error_text(lookaround).count > 0, "look-around is .UNSUPPORTED");
+
+    _, syntax := Regex.compile("a)");
+
+    check(syntax.kind == .SYNTAX, "an unopened group is .SYNTAX");
 }
 
 searching :: () {
@@ -144,7 +157,8 @@ replacing :: () {
     check(Regex.replace_all(*re, "a b", "$3|$nope|",, temp) == "||", "missing groups give nothing");
     digits := compiled("\\d");
 
-    check(Regex.replace_n(*digits, "1a2b3", "#", 2,, temp) == "#a#b3", "replace_n");
+    check(Regex.replace(*digits, "1a2b3", "#", 2,, temp) == "#a#b3", "replace with a limit");
+    check(Regex.replace(*digits, "1a2b3", "#", 0,, temp) == "1a2b3", "replace with limit 0 changes nothing");
     check(Regex.replace_all(*digits, "none", "#",, temp) == "none", "no matches");
     empty := compiled("");
 
@@ -228,13 +242,13 @@ one_pass :: () {
     for YES {
         re := compiled(it);
         check(Regex.is_one_pass(*re), tprint("% is one-pass", it));
-        Regex.free_regex(*re);
+        Regex.free(*re);
     }
 
     for NO {
         re := compiled(it);
         check(!Regex.is_one_pass(*re), tprint("% is not one-pass", it));
-        Regex.free_regex(*re);
+        Regex.free(*re);
     }
 
     re := compiled("(?<k>[a-z]+)=(?<v>\\d+)?;");
@@ -246,7 +260,7 @@ one_pass :: () {
     all := Regex.captures_all(*re, "a=1;b=;c=3;");
 
     check(all.count == 3 && all[1].slots[4] == -1 && Regex.group(all[2], 2) == "3", "one-pass optional group");
-    Regex.free_regex(*re);
+    Regex.free(*re);
 
     // A group in a loop keeps its last pass; a look is checked against the text around the match.
     loop := compiled("(?:(a)|(b))*c");
@@ -254,12 +268,12 @@ one_pass :: () {
     check(Regex.is_one_pass(*loop), "(?:(a)|(b))*c is one-pass");
     caps, found = Regex.captures(*loop, "abac");
     check(found && Regex.group(caps, 1) == "a" && Regex.group(caps, 2) == "b", "loop groups");
-    Regex.free_regex(*loop);
+    Regex.free(*loop);
     word := compiled("\\b(\\w+)\\b");
 
     caps, found = Regex.captures(*word, "  naïve ");
     check(found && Regex.group(caps, 1) == "naïve", "Unicode \\b with a one-pass table");
-    Regex.free_regex(*word);
+    Regex.free(*word);
 
     // Static patterns carry their table in the program.
     check(Regex.is_one_pass(Regex.Static("(\\d+)-(\\d+)")), "a Static pattern is one-pass");
@@ -284,7 +298,7 @@ group_indexes_out_of_range :: () {
     }
 
     array_free(caps.slots);
-    Regex.free_regex(*re);
+    Regex.free(*re);
 }
 
 main :: () {

@@ -12,9 +12,9 @@
 //
 // // Compiled at run time, for a pattern only known then.
 // user_pattern := "[a-z]+";
-// re, compiled, error := Regex.compile(user_pattern);
-// assert(compiled);
-// defer Regex.free_regex(*re);
+// re, error := Regex.compile(user_pattern);
+// assert(error.kind == .NONE);
+// defer Regex.free(*re);
 // words := Regex.find_all(*re, "one two");
 // defer array_free(words);
 // assert(words.count == 2 && words[1].text == "two");
@@ -33,13 +33,13 @@
 // ```jai
 // Regex :: #import "Extensions/Regex";
 //
-// options: Regex.Options;
+// options: Regex.Regex_Options;
 // options.case_insensitive = true;
-// re, ok := Regex.compile("hello", options);
-// assert(ok && Regex.is_match(*re, "Say HELLO"));
-// Regex.free_regex(*re);
+// re, error := Regex.compile("hello", options);
+// assert(error.kind == .NONE && Regex.is_match(*re, "Say HELLO"));
+// Regex.free(*re);
 // ```
-Options :: struct {
+Regex_Options :: struct {
     case_insensitive: bool; // i: letters match either case (Unicode simple case folding)
     multi_line: bool; // m: ^ and $ match at line breaks, not just the ends of the text
     dot_all: bool; // s: . also matches \n
@@ -49,16 +49,16 @@ Options :: struct {
     unicode := true; // u: classes and \b are Unicode-aware; off, they are ASCII and match bytes
 }
 
-// A compiled pattern from [compile]. Free it with [free_regex].
+// A compiled pattern from [compile]. Free it with [free].
 //
 // Plain copies of the struct share the compiled program and the search cache, which is not safe to
-// use from two threads at once: give each thread its own [clone].
+// use from two threads at once: give each thread its own [copy].
 //
 // ```jai
 // Regex :: #import "Extensions/Regex";
 //
 // re, _ := Regex.compile("(?<word>[a-z]+)-([0-9]+)");
-// defer Regex.free_regex(*re);
+// defer Regex.free(*re);
 // assert(re.group_count == 2 && re.names[1] == "word" && re.names[2] == "");
 // ```
 Regex :: struct {
@@ -68,17 +68,41 @@ Regex :: struct {
     engine: *Engine;
 }
 
-// Why a pattern did not compile, from [compile].
+// What was wrong with a pattern.
+Regex_Error_Kind :: enum u8 {
+    NONE;
+    SYNTAX; // the pattern is not valid
+    UNSUPPORTED; // valid in other engines but not here: look-around and backreferences
+    TOO_LARGE; // the pattern nests too deeply, repeats too many times or compiles to too large a program
+}
+
+// Why a pattern did not compile, from [compile]. `kind` is `.NONE` on success. It owns nothing:
+// `message` lives in temporary storage until the next reset.
 //
 // ```jai
 // Regex :: #import "Extensions/Regex";
 //
-// _, ok, error := Regex.compile("ab(c");
-// assert(!ok && error.offset == 2);
+// _, error := Regex.compile("ab(c");
+// assert(error.kind == .SYNTAX && error.offset == 2);
 // ```
-Error :: struct {
-    message: string; // `unclosed group: expected `)``, in temporary storage
+Regex_Error :: struct {
+    kind: Regex_Error_Kind;
+    message: string; // `unclosed group: expected `)``
     offset: int; // byte offset in the pattern where the problem is
+}
+
+// One line describing `error`.
+//
+// ```jai
+// Regex :: #import "Extensions/Regex";
+//
+// _, error := Regex.compile("ab(c");
+// assert(Regex.error_text(error).count > 0);
+// ```
+error_text :: (error: Regex_Error) -> string {
+    if error.kind == .NONE return "no error";
+
+    return tprint("% at byte %", error.message, error.offset);
 }
 
 // One match: its byte range and a view of the matched text, from [find] or [find_all].
@@ -87,11 +111,11 @@ Error :: struct {
 // Regex :: #import "Extensions/Regex";
 //
 // re, _ := Regex.compile("o+");
-// defer Regex.free_regex(*re);
+// defer Regex.free(*re);
 // match, _ := Regex.find(*re, "foo");
 // assert(match.start == 1 && match.end == 3 && match.text == "oo");
 // ```
-Match :: struct {
+Regex_Match :: struct {
     start: int;
     end: int;
     text: string; // the matched text, a view into the searched string
@@ -107,48 +131,50 @@ Match :: struct {
 // Regex :: #import "Extensions/Regex";
 //
 // re, _ := Regex.compile("(a)|(b)");
-// defer Regex.free_regex(*re);
+// defer Regex.free(*re);
 // caps, _ := Regex.captures(*re, "b");
 // defer array_free(caps.slots);
 // assert(caps.slots.count == 6 && caps.slots[2] == -1); // group 1 did not take part
 // ```
-Captures :: struct {
+Regex_Captures :: struct {
     text: string; // the whole searched string
     slots: [] int; // start and end of each group, in pairs
     names: [] string;
 }
 
-// Compiles `pattern`. The result says whether it was valid and, if not, the error says where it
-// went wrong. Free the regex with [free_regex].
+// Compiles `pattern`. If it is not valid, the regex is empty and the error says where it went
+// wrong; there is nothing to free. Free a valid regex with [free].
 //
 // ```jai
 // Regex :: #import "Extensions/Regex";
 //
-// re, ok, error := Regex.compile("[a-z]+[0-9]");
-// assert(ok);
-// Regex.free_regex(*re);
+// re, error := Regex.compile("[a-z]+[0-9]");
+// assert(error.kind == .NONE);
+// Regex.free(*re);
 //
-// _, ok, error = Regex.compile("(unclosed");
-// assert(!ok && error.message.count > 0);
+// _, error = Regex.compile("(unclosed");
+// assert(error.kind == .SYNTAX && error.message.count > 0);
 // ```
 //
 // - pattern: the regular expression.
 // - options: flags such as case-insensitive matching.
-compile :: (pattern: string, options := Options.{}) -> Regex, ok: bool, Error {
+compile :: (pattern: string, options := Regex_Options.{}) -> Regex, Regex_Error {
     re: Regex;
-    re.pattern = pattern;
     engine, ok, error := build_engine(pattern, options);
-    if !ok return re, false, error;
+
+    if !ok return .{}, error;
+
+    re.pattern = pattern;
 
     re.engine = engine;
     re.group_count = engine.program.slot_count / 2 - 1;
     re.names = engine.program.names;
 
-    return re, true, .{};
+    return re, .{};
 }
 
-// A regex for another thread: it shares the compiled pattern (parse, programs and one-pass table) with `re` and has a search
-// cache of its own, so it costs far less than a second [compile]. Free it with [free_regex], like any other regex.
+// A copy for another thread: it shares the compiled pattern (parse, programs and one-pass table) with `re` and has a search
+// cache of its own, so it costs far less than a second [compile]. Free it with [free], like any other regex.
 //
 // Clone before the threads start, or from the thread that owns `re`: `re` must not be freed while `clone` runs. After that,
 // the regexes can be freed in any order and on any thread; the shared part goes with the last one. Memory for the clone and its
@@ -158,19 +184,19 @@ compile :: (pattern: string, options := Options.{}) -> Regex, ok: bool, Error {
 // Regex :: #import "Extensions/Regex";
 //
 // re, _ := Regex.compile("[0-9]+");
-// copy := Regex.clone(*re);
-// Regex.free_regex(*re); // the clone keeps the pattern alive
-// assert(Regex.is_match(*copy, "room 101"));
-// Regex.free_regex(*copy);
+// other := Regex.copy(*re);
+// Regex.free(*re); // the copy keeps the pattern alive
+// assert(Regex.is_match(*other, "room 101"));
+// Regex.free(*other);
 // ```
-clone :: (re: *Regex) -> Regex {
+copy :: (re: *Regex) -> Regex {
     result := re.*;
     if !re.engine return result;
 
     origin := re.engine;
     if origin.origin origin = origin.origin;
 
-    assert(origin.refs > 0 && !origin.frozen, "Regex.clone: the regex was freed or is not from compile");
+    assert(origin.refs > 0 && !origin.frozen, "Regex.copy: the regex was freed or is not from compile");
     atomic_increment(*origin.refs);
 
     engine := New(Engine);
@@ -190,17 +216,17 @@ clone :: (re: *Regex) -> Regex {
 }
 
 // Releases everything [compile] allocated for the regex: the parsed pattern, both programs and the search tables. For a regex
-// made by [clone], that is its own search cache, and the pattern goes when the last regex sharing it is freed.
+// made by [copy], that is its own search cache, and the pattern goes when the last regex sharing it is freed.
 //
 // ```jai
 // Regex :: #import "Extensions/Regex";
 //
-// re, ok := Regex.compile("a+b");
-// assert(ok && Regex.is_match(*re, "caab"));
-// Regex.free_regex(*re);
+// re, error := Regex.compile("a+b");
+// assert(error.kind == .NONE && Regex.is_match(*re, "caab"));
+// Regex.free(*re);
 // assert(re.engine == null);
 // ```
-free_regex :: (re: *Regex) {
+free :: (re: *Regex) {
     if !re.engine return;
 
     engine := re.engine;
@@ -237,7 +263,7 @@ free_regex :: (re: *Regex) {
 //
 // re, _ := Regex.compile("(a)(b)");
 // assert(Regex.is_one_pass(*re));
-// Regex.free_regex(*re);
+// Regex.free(*re);
 // ```
 is_one_pass :: (re: *Regex) -> bool {
     return re.engine.onepass.ok;
@@ -265,7 +291,7 @@ is_one_pass :: ($R: Type) -> bool #modify {
 // re, _ := Regex.compile("[0-9]+");
 // assert(Regex.is_match(*re, "room 101"));
 // assert(!Regex.is_match(*re, "no digits"));
-// Regex.free_regex(*re);
+// Regex.free(*re);
 // ```
 is_match :: (re: *Regex, text: string, start := 0) -> bool {
     _, end := find_span(re.engine, text, start, earliest = true);
@@ -282,9 +308,9 @@ is_match :: (re: *Regex, text: string, start := 0) -> bool {
 // re, _ := Regex.compile("[0-9]+");
 // match, found := Regex.find(*re, "room 101, floor 3");
 // assert(found && match.text == "101" && match.start == 5);
-// Regex.free_regex(*re);
+// Regex.free(*re);
 // ```
-find :: (re: *Regex, text: string, start := 0) -> Match, bool {
+find :: (re: *Regex, text: string, start := 0) -> Regex_Match, bool {
     s, e := find_span(re.engine, text, start);
     if e < 0 return .{}, false;
     return .{ s, e, slice(text, s, e - s) }, true;
@@ -300,10 +326,10 @@ find :: (re: *Regex, text: string, start := 0) -> Match, bool {
 // matches := Regex.find_all(*re, "room 101, floor 3");
 // assert(matches.count == 2 && matches[1].text == "3");
 // array_free(matches);
-// Regex.free_regex(*re);
+// Regex.free(*re);
 // ```
-find_all :: (re: *Regex, text: string) -> [..] Match {
-    out: [..] Match;
+find_all :: (re: *Regex, text: string) -> [..] Regex_Match {
+    out: [..] Regex_Match;
     for_matches(re.engine, text, #code array_add(*out, .{ s, e, slice(text, s, e - s) }));
     return out;
 }
@@ -320,9 +346,9 @@ find_all :: (re: *Regex, text: string) -> [..] Match {
 // assert(found);
 // key, _ := Regex.group(caps, "key");
 // assert(key == "retries");
-// Regex.free_regex(*re);
+// Regex.free(*re);
 // ```
-captures :: (re: *Regex, text: string, start := 0) -> Captures, bool {
+captures :: (re: *Regex, text: string, start := 0) -> Regex_Captures, bool {
     s, e := find_span(re.engine, text, start);
     if e < 0 return .{}, false;
     return captures_of(re.engine, text, s, e), true;
@@ -341,10 +367,10 @@ captures :: (re: *Regex, text: string, start := 0) -> Captures, bool {
 // assert(value == "2");
 // for all array_free(it.slots);
 // array_free(all);
-// Regex.free_regex(*re);
+// Regex.free(*re);
 // ```
-captures_all :: (re: *Regex, text: string) -> [..] Captures {
-    out: [..] Captures;
+captures_all :: (re: *Regex, text: string) -> [..] Regex_Captures {
+    out: [..] Regex_Captures;
     for_matches(re.engine, text, #code array_add(*out, captures_of(engine, text, s, e)));
     return out;
 }
@@ -361,9 +387,9 @@ captures_all :: (re: *Regex, text: string) -> [..] Captures {
 // assert(took_part && first == "a");
 // _, took_part = Regex.group(caps, 2);
 // assert(!took_part);
-// Regex.free_regex(*re);
+// Regex.free(*re);
 // ```
-group :: (caps: Captures, index: int) -> string, bool {
+group :: (caps: Regex_Captures, index: int) -> string, bool {
     if index < 0 || index >= caps.slots.count / 2 return "", false;
 
     s := caps.slots[2 * index];
@@ -381,7 +407,7 @@ group :: (caps: Captures, index: int) -> string, bool {
 // Regex :: #import "Extensions/Regex";
 //
 // re, _ := Regex.compile("(?<user>[a-z]+)@");
-// defer Regex.free_regex(*re);
+// defer Regex.free(*re);
 // caps, _ := Regex.captures(*re, "ada@example");
 // defer array_free(caps.slots);
 // user, found := Regex.group(caps, "user");
@@ -389,7 +415,7 @@ group :: (caps: Captures, index: int) -> string, bool {
 // _, found = Regex.group(caps, "host");
 // assert(!found);
 // ```
-group :: (caps: Captures, name: string) -> string, bool {
+group :: (caps: Regex_Captures, name: string) -> string, bool {
     for caps.names if it.count && it == name return group(caps, it_index);
     return "", false;
 }
@@ -404,28 +430,31 @@ group :: (caps: Captures, name: string) -> string, bool {
 // defer array_free(caps.slots);
 // start, end := Regex.span(caps, 0);
 // assert(start == 1 && end == 3);
-// Regex.free_regex(*re);
+// Regex.free(*re);
 // ```
-span :: (caps: Captures, index: int) -> start: int, end: int {
+span :: (caps: Regex_Captures, index: int) -> start: int, end: int {
     if index < 0 || index >= caps.slots.count / 2 return -1, -1;
     return caps.slots[2 * index], caps.slots[2 * index + 1];
 }
 
-// Returns a copy of `text` with the first match replaced, allocated with the context allocator for
-// the caller to free. Text with no match is copied unchanged. In `replacement`, `$1` / `${1}` is a group's text, `$name` /
-// `${name}` a named group's, and `$$` a dollar sign; a group that did not match (or does not
-// exist) gives "". `$name` takes the longest run of letters, digits and `_`, so write
-// `${1}st` rather than `$1st`.
+// Returns a copy of `text` with the first `limit` matches replaced (one by default), allocated with
+// the context allocator for the caller to free. Text with no match is copied unchanged. In
+// `replacement`, `$1` / `${1}` is a group's text, `$name` / `${name}` a named group's, and `$$` a
+// dollar sign; a group that did not match (or does not exist) gives "". `$name` takes the longest
+// run of letters, digits and `_`, so write `${1}st` rather than `$1st`. See [replace_all].
 //
 // ```jai
 // Regex :: #import "Extensions/Regex";
 //
 // re, _ := Regex.compile("(\\w+)@(\\w+)");
 // assert(Regex.replace(*re, "ada@home, bob@work", "$2:$1") == "home:ada, bob@work");
-// Regex.free_regex(*re);
+// assert(Regex.replace(*re, "ada@home, bob@work", "$2:$1", 2) == "home:ada, work:bob");
+// Regex.free(*re);
 // ```
-replace :: (re: *Regex, text: string, replacement: string) -> string {
-    return replace_n(re, text, replacement, 1);
+replace :: (re: *Regex, text: string, replacement: string, limit := 1) -> string {
+    assert(limit >= 0, "Regex.replace: limit must not be negative");
+
+    return replace_matches(re, text, replacement, limit);
 }
 
 // Returns a copy of `text` with every match replaced; `replacement` and the result work as in
@@ -436,51 +465,10 @@ replace :: (re: *Regex, text: string, replacement: string) -> string {
 //
 // re, _ := Regex.compile("[0-9]+");
 // assert(Regex.replace_all(*re, "a1 b22", "#") == "a# b#");
-// Regex.free_regex(*re);
+// Regex.free(*re);
 // ```
 replace_all :: (re: *Regex, text: string, replacement: string) -> string {
-    return replace_n(re, text, replacement, -1);
-}
-
-// Returns a copy of `text` with the first `limit` matches replaced (all of them when limit < 0), as
-// [replace] does.
-//
-// - replacement: the new text; `$1` or `${1}` stands for a group and `$name` or `${name}` for a named
-//   one.
-// - limit: how many matches to replace. Negative replaces all of them.
-//
-// ```jai
-// Regex :: #import "Extensions/Regex";
-//
-// re, _ := Regex.compile("[0-9]+");
-// assert(Regex.replace_n(*re, "1 2 3", "#", 2) == "# # 3");
-// Regex.free_regex(*re);
-// ```
-replace_n :: (re: *Regex, text: string, replacement: string, limit: int) -> string {
-    builder: String_Builder;
-    last := 0;
-    count := 0;
-    literal := find_index_from_left(replacement, #char "$") < 0;
-
-    for_matches(re.engine, text, #code {
-        if limit >= 0 && count >= limit break;
-
-        append(*builder, slice(text, last, s - last));
-
-        if literal {
-            append(*builder, replacement);
-        } else {
-            caps := captures_of(engine, text, s, e);
-            expand_replacement(*builder, caps, replacement);
-            array_free(caps.slots);
-        }
-
-        last = e;
-        count += 1;
-    });
-    append(*builder, slice(text, last, text.count - last));
-
-    return builder_to_string(*builder);
+    return replace_matches(re, text, replacement, -1);
 }
 
 // The pieces of `text` between matches, as views into `text`, in a new array the caller frees. A
@@ -493,7 +481,7 @@ replace_n :: (re: *Regex, text: string, replacement: string, limit: int) -> stri
 // parts := Regex.split(*re, "a , b,c");
 // assert(parts.count == 3 && parts[1] == "b");
 // array_free(parts);
-// Regex.free_regex(*re);
+// Regex.free(*re);
 // ```
 split :: (re: *Regex, text: string) -> [..] string {
     out: [..] string;
@@ -548,7 +536,7 @@ Static :: struct(pattern: string) {
     // float64, `cat|dog` an enum (Groups.Kind for a group named kind) with members CAT and DOG,
     // and anything else a string. Groups that might not take part in a match get a flag in `has`.
     Groups :: struct {
-        match: Match;
+        match: Regex_Match;
         #insert -> string {
             return groups_members(pattern);
         }
@@ -583,7 +571,7 @@ is_match :: ($R: Type, text: string, start := 0) -> bool #modify {
 // match, found := Regex.find(Digits, "room 101");
 // assert(found && match.text == "101");
 // ```
-find :: ($R: Type, text: string, start := 0) -> Match, bool #modify {
+find :: ($R: Type, text: string, start := 0) -> Regex_Match, bool #modify {
     return is_static(R);
 } {
     re := static_regex(R.pattern);
@@ -599,7 +587,7 @@ find :: ($R: Type, text: string, start := 0) -> Match, bool #modify {
 //
 // assert(Regex.find_all(Digits, "1 22 333").count == 3);
 // ```
-find_all :: ($R: Type, text: string) -> [..] Match #modify {
+find_all :: ($R: Type, text: string) -> [..] Regex_Match #modify {
     return is_static(R);
 } {
     re := static_regex(R.pattern);
@@ -728,19 +716,20 @@ captures_into :: ($R: Type, text: string, out: *$T, start := 0) -> bool #modify 
     return fill_struct(R.pattern, engine, text, s, e, out);
 }
 
-// Replaces the first match of the static pattern; `replacement` works as for a [Regex].
+// Replaces the first `limit` matches of the static pattern; `replacement` works as for a [Regex].
 //
 // ```jai
 // Regex :: #import "Extensions/Regex";
 // Digits :: Regex.Static("[0-9]+");
 //
 // assert(Regex.replace(Digits, "1 2", "#") == "# 2");
+// assert(Regex.replace(Digits, "1 2 3", "#", 2) == "# # 3");
 // ```
-replace :: ($R: Type, text: string, replacement: string) -> string #modify {
+replace :: ($R: Type, text: string, replacement: string, limit := 1) -> string #modify {
     return is_static(R);
 } {
     re := static_regex(R.pattern);
-    return replace_n(*re, text, replacement, 1);
+    return replace(*re, text, replacement, limit);
 }
 
 // Replaces every match of the static pattern.
@@ -755,22 +744,7 @@ replace_all :: ($R: Type, text: string, replacement: string) -> string #modify {
     return is_static(R);
 } {
     re := static_regex(R.pattern);
-    return replace_n(*re, text, replacement, -1);
-}
-
-// Replaces the first `limit` matches of the static pattern; negative replaces all.
-//
-// ```jai
-// Regex :: #import "Extensions/Regex";
-// Digits :: Regex.Static("[0-9]+");
-//
-// assert(Regex.replace_n(Digits, "1 2 3", "#", 2) == "# # 3");
-// ```
-replace_n :: ($R: Type, text: string, replacement: string, limit: int) -> string #modify {
-    return is_static(R);
-} {
-    re := static_regex(R.pattern);
-    return replace_n(*re, text, replacement, limit);
+    return replace_all(*re, text, replacement);
 }
 
 // The pieces of `text` between matches of the static pattern.
@@ -789,6 +763,34 @@ split :: ($R: Type, text: string) -> [..] string #modify {
 }
 
 #scope_module
+
+// Replaces the first `limit` matches, or all of them when `limit` is negative.
+replace_matches :: (re: *Regex, text: string, replacement: string, limit: int) -> string {
+    builder: String_Builder;
+    last := 0;
+    count := 0;
+    literal := find_index_from_left(replacement, #char "$") < 0;
+
+    for_matches(re.engine, text, #code {
+        if limit >= 0 && count >= limit break;
+
+        append(*builder, slice(text, last, s - last));
+
+        if literal {
+            append(*builder, replacement);
+        } else {
+            caps := captures_of(engine, text, s, e);
+            expand_replacement(*builder, caps, replacement);
+            array_free(caps.slots);
+        }
+
+        last = e;
+        count += 1;
+    });
+    append(*builder, slice(text, last, text.count - last));
+
+    return builder_to_string(*builder);
+}
 
 // The engine built at compile time, in the program's constant data.
 static_engine_of :: ($pattern: string, $full: bool) -> *Engine {

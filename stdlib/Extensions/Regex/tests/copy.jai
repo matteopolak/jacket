@@ -62,22 +62,23 @@ search_thread :: (thread: *T.Thread) -> s64 {
 }
 
 free_in_order :: (order: [] int) {
-    original, ok := Regex.compile(PATTERN);
+    original, error_ok := Regex.compile(PATTERN);
+    ok := error_ok.kind == .NONE;
 
     assert(ok);
 
     regexes: [4] Regex.Regex;
 
     regexes[0] = original;
-    regexes[1] = Regex.clone(*original);
-    regexes[2] = Regex.clone(*original);
-    regexes[3] = Regex.clone(*regexes[1]); // a clone of a clone
+    regexes[1] = Regex.copy(*original);
+    regexes[2] = Regex.copy(*original);
+    regexes[3] = Regex.copy(*regexes[1]); // a clone of a clone
 
     expected := count_matches(*original, 1);
 
     for index: order {
         assert(count_matches(*regexes[index], 1) == expected);
-        Regex.free_regex(*regexes[index]);
+        Regex.free(*regexes[index]);
         assert(regexes[index].engine == null);
     }
 }
@@ -99,7 +100,8 @@ main :: () {
 
     // Threads, each with its own clone, searching at the same time.
     THREADS :: 8;
-    original, ok := Regex.compile(PATTERN);
+    original, error_ok := Regex.compile(PATTERN);
+    ok := error_ok.kind == .NONE;
 
     assert(ok);
 
@@ -108,7 +110,7 @@ main :: () {
     threads: [THREADS] T.Thread;
 
     for *job, i: jobs {
-        job.re = Regex.clone(*original);
+        job.re = Regex.copy(*original);
         job.rounds = 200;
         assert(T.thread_init(*threads[i], search_thread));
         threads[i].data = job;
@@ -120,9 +122,9 @@ main :: () {
         assert(T.thread_is_done(*threads[i], -1));
         T.thread_deinit(*threads[i]);
         assert(job.total == expected, "thread % found % matches, expected %", i, job.total, expected);
-        Regex.free_regex(*job.re);
+        Regex.free(*job.re);
     }
 
-    Regex.free_regex(*original);
+    Regex.free(*original);
     print("ok\n");
 }

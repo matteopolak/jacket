@@ -49,7 +49,7 @@ types :: () {
     check(type_of(pet.weight) == float64, "a decimal is a float64");
     check(type_of(pet.name) == string, "anything else is a string");
     check(type_of(pet.kind) == Pet_Regex.Groups.Kind, "a few words make an enum");
-    check(type_of(pet.match) == Regex.Match, "the whole match");
+    check(type_of(pet.match) == Regex.Regex_Match, "the whole match");
     check(type_of(pet.has.weight) == bool && type_of(pet.has.name) == bool, "optional groups get flags");
 }
 

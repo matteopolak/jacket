@@ -43,14 +43,14 @@ Pet  :: Regex.Static("(?<kind>cat|dog) (?<age>\\d+)");
 date, ok := Regex.parse(Date, "2026-10-11");     // Date.Groups; date.year is u16
 pet := Regex.captures(Pet, "my dog 7");           // pet.kind == .DOG
 
-re, compiled, error := Regex.compile("\\p{Greek}+");       // run time
+re, error := Regex.compile("\\p{Greek}+");       // run time; error.kind is .NONE on success
 for Regex.find_all(*re, "abc αβγ δ") print("[%] ", it.text);
-Regex.free_regex(*re);
+Regex.free(*re);
 ```
 
-Both kinds support `is_match`, `find`, `find_all`, `captures`, `replace` (`$1`, `${name}`, `$$`), `split` and `escape`. `Static` adds `parse` and `parse_into`; `parse` requires the whole text to match.
+Both kinds support `is_match`, `find`, `find_all`, `captures`, `replace` (`$1`, `${name}`, `$$`; `limit` defaults to 1), `replace_all`, `split` and `escape`. `Static` adds `parse` and `parse_into`; `parse` requires the whole text to match.
 
-Results are views into the text. Arrays and replaced strings use `context.allocator`. Matching is leftmost-first, like Rust and Perl, and a group inside a repetition keeps its last iteration. A bad pattern gives an error with a byte offset.
+Results are views into the text. Arrays and replaced strings use `context.allocator`. Matching is leftmost-first, like Rust and Perl, and a group inside a repetition keeps its last iteration. A bad pattern gives a `Regex_Error` with a `kind` (`.SYNTAX`, `.UNSUPPORTED` for look-around and backreferences, `.TOO_LARGE`), a message and a byte offset; it owns nothing, and `error_text` renders it.
 
 ## Typed groups
 
@@ -65,7 +65,7 @@ A number that does not fit makes the call return `false`. Optional groups set a 
 
 ## Options and limits
 
-`Options` apply to run-time patterns: `case_insensitive`, `multi_line`, `dot_all`, `swap_greed`, `ignore_space`, `crlf` and `unicode` (on by default). Inline flags `(?imsxRU-u)` also work.
+`Regex_Options` apply to run-time patterns: `case_insensitive`, `multi_line`, `dot_all`, `swap_greed`, `ignore_space`, `crlf` and `unicode` (on by default). Inline flags `(?imsxRU-u)` also work.
 
 The limits are `DEFAULT_STATE_LIMIT`, `STATIC_STATE_LIMIT` (256), `ONEPASS_STATE_LIMIT` and `MAX_NESTING` (250).
 
@@ -75,7 +75,7 @@ The module depends on [Byte_Search](byte-search.md) and Atomics.
 
 ## Threads
 
-Run-time `Regex` values share a mutable DFA cache, so give each thread its own `Regex.clone`. A clone shares the programs and the one-pass table by reference count, but not the DFAs. Tables built on first use (word characters, case folding) are guarded by `begin_once` and shared. Lazily built `Static` engines share a global cache.
+Run-time `Regex` values share a mutable DFA cache, so give each thread its own `Regex.copy`. A copy shares the programs and the one-pass table by reference count, but not the DFAs. Tables built on first use (word characters, case folding) are guarded by `begin_once` and shared. Lazily built `Static` engines share a global cache.
 
 ## How matching works
 

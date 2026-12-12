@@ -23,8 +23,8 @@ regex_random_text :: (r: *Rng) -> string {
     return builder_to_string(*builder,, temp);
 }
 
-regex_random_options :: (r: *Rng) -> Target.Options {
-    options: Target.Options;
+regex_random_options :: (r: *Rng) -> Target.Regex_Options {
+    options: Target.Regex_Options;
     options.case_insensitive = chance(r, 3);
     options.multi_line = chance(r, 3);
     options.dot_all = chance(r, 3);
@@ -40,14 +40,15 @@ regex_random_options :: (r: *Rng) -> Target.Options {
 // matches are ordered, disjoint and inside the text, captures agree with find, and split and replace rebuild the text.
 fuzz_regex_consistent :: (r: *Rng) {
     pattern := regex_random_pattern(r);
-    re, ok, error := Target.compile(pattern, regex_random_options(r));
+    re, error := Target.compile(pattern, regex_random_options(r));
+    ok := error.kind == .NONE;
 
     if !ok {
         assert(error.offset >= 0 && error.offset <= pattern.count, "error offset lies in the pattern");
         return;
     }
 
-    defer Target.free_regex(*re);
+    defer Target.free(*re);
     text := regex_random_text(r);
 
     matches := Target.find_all(*re, text);
@@ -120,10 +121,11 @@ fuzz_regex_escape :: (r: *Rng) {
 
     defer free(pattern);
 
-    re, ok, error := Target.compile(pattern);
+    re, error := Target.compile(pattern);
+    ok := error.kind == .NONE;
 
     assert(ok, "an escaped literal compiles");
-    defer Target.free_regex(*re);
+    defer Target.free(*re);
 
     found, has := Target.find(*re, literal);
 
@@ -152,10 +154,11 @@ fuzz_regex_linear :: (r: *Rng) {
 
     append(*pattern, "$");
 
-    re, ok := Target.compile(builder_to_string(*pattern,, temp));
+    re, error_ok := Target.compile(builder_to_string(*pattern,, temp));
+    ok := error_ok.kind == .NONE;
 
     assert(ok, "nested repetition compiles");
-    defer Target.free_regex(*re);
+    defer Target.free(*re);
 
     text: [..] u8;
     text.allocator = temp;
