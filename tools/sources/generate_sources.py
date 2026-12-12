@@ -27,7 +27,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from sources import citations as cs
-from sources import declarations
+from sources import declarations, exclusions
 from sources.media import locator_problem
 from toolkit.repo import ROOT
 
@@ -138,10 +138,16 @@ def unknown_declarations(rows: list[dict], cites: list[cs.Cite]) -> list[str]:
     return sorted({c.declaration for c in cites} - public)
 
 
+def exclusion_problems(cites: list[cs.Cite]) -> list[str]:
+    """The citations of a repository whose owner used jacket or that holds a `jacket.toml`."""
+    return exclusions.citation_problems(cites, exclusions.Exclusions(exclusions.load_owners()))
+
+
 def manifest_problems(rows: list[dict], cites: list[cs.Cite], known_keys: set[str]) -> list[str]:
     """What is wrong with the rows of the manifests: a declaration that is not public, a key without a heading in the
-    catalogue, a locator that does not fit its key."""
+    catalogue, a locator that does not fit its key, a repository that is not a source (`exclusions.py`)."""
     problems = [f"{name}: not a public declaration" for name in unknown_declarations(rows, cites)]
+    problems += exclusion_problems(cites)
     for cite in sorted(set(cites)):
         if cite.key not in known_keys:
             problems.append(f"{cite.declaration}: `{cite.key}` has no heading in docs/sources")
@@ -163,6 +169,9 @@ def main() -> int:
     ap.add_argument("--citations", type=Path, default=cs.DIRECTORY, help="the folder of manifests")
     args = ap.parse_args()
     cites = cs.load(args.citations)
+    if problems := exclusion_problems(cites):
+        print("\n".join(problems), file=sys.stderr)
+        return 1
     totals = run(declarations.public_declarations(), cites, ROOT, write=not args.check, files=stdlib_files())
     print(f"{totals['added']} lines added, {totals['updated']} updated, {totals['removed']} removed, {totals['same']} unchanged "
           f"({totals['skipped']} skipped); {totals['files']} files", file=sys.stderr)

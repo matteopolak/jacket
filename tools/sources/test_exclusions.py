@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 from sources import exclusions, merge
+from sources.citations import Cite
 
 DECLARATIONS = {("Math", "sqrt")}
 
@@ -21,6 +22,27 @@ class ExclusionTests(unittest.TestCase):
         self.assertIn("https://github.com/CtzCS/JaiLib", self.excluded)
         self.assertIn("https://github.com/ctzcs/other.git", self.excluded)
         self.assertNotIn("https://github.com/someone/JaiLib", self.excluded)
+
+    def test_a_listed_repository_is_excluded_without_its_owner(self):
+        listed = exclusions.Exclusions({"o/r": "holds a jacket.toml"})
+        self.assertIn("https://github.com/O/R", listed)
+        self.assertNotIn("https://github.com/o/other", listed)
+
+    def test_a_citation_of_an_excluded_repository_is_reported(self):
+        cites = [
+            Cite("Math.sqrt", "ctzcs/jailib", "a.jai:2", "code", ""),
+            Cite("Math.sqrt", "o/with-toml", "a.jai:2", "code", ""),
+            Cite("Math.sqrt", "someone/ok", "a.jai:2", "code", ""),
+            Cite("Math.sqrt", "jblow-2015-05-08-talk", "1:00", "spoken", ""),
+        ]
+        problems = exclusions.citation_problems(cites, self.excluded)
+        self.assertEqual(2, len(problems))
+        self.assertIn("ctzcs/jailib", problems[0])
+        self.assertIn("o/with-toml", problems[1])
+
+    def test_refresh_keeps_repository_lines_after_the_logins(self):
+        text = exclusions.render(["b", "A"], {"o/r": "holds a jacket.toml"}, ["o/r"])
+        self.assertEqual(["A", "b", "o/r"], [line.split("\t")[0] for line in text.splitlines()])
 
     def test_an_excluded_repository_yields_no_citations(self):
         compiler = [

@@ -150,6 +150,12 @@ class GenerateTests(TempRoot):
     def test_a_declaration_that_is_not_public_is_reported(self):
         self.assertEqual(gen.unknown_declarations(rows(), CITES), ["Other.gone"])
 
+    def test_a_citation_of_an_excluded_owner_is_a_problem(self):
+        owner = next(iter(gen.exclusions.load_owners()))
+        problems = gen.manifest_problems(rows(), [Cite("M.inc", f"{owner}/repo", "a.jai:1", "code", "")], {f"{owner}/repo"})
+        self.assertEqual(1, len(problems))
+        self.assertIn("is not a source", problems[0])
+
     def test_the_summary_counts_the_changes(self):
         totals = self.generate()
         self.assertEqual((totals["added"], totals["updated"], totals["removed"], totals["files"]), (1, 1, 1, 1))
