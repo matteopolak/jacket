@@ -235,12 +235,12 @@ zip_write :: (w: *Archive_Output, items: [] Archive_Item, zip64_from: s64) -> Ar
         }
 
         if w.error.kind != .NONE {
-            w.error.entry = copy_string(it.name);
+            w.error.entry = copy_string(it.name,, temp);
             return w.error;
         }
 
         if c.error.kind != .NONE {
-            c.error.entry = copy_string(it.name);
+            c.error.entry = copy_string(it.name,, temp);
             return c.error;
         }
     }
@@ -360,7 +360,7 @@ tar_write :: (w: *Archive_Output, items: [] Archive_Item) -> Archive_Error {
         emit(w, slice(zero, 0, (512 - it.data.count % 512) % 512));
 
         if w.error.kind != .NONE {
-            w.error.entry = copy_string(it.name);
+            w.error.entry = copy_string(it.name,, temp);
             return w.error;
         }
     }

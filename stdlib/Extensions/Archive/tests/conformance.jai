@@ -140,7 +140,6 @@
                 }
 
                 expect(error.kind == it.expected, tprint("%: expected %, got % (% at %)", it.name, it.expected, error.kind, error.message, error.offset));
-                free(*error);
                 free(*a);
                 free(bytes);
             }

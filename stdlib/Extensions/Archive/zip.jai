@@ -313,7 +313,7 @@ zip_central_entry :: (a: *Archive, d: [] u8, at: s64, start: u64, base: s64) -> 
     }
 
     if error.kind != .NONE {
-        if !error.entry.count error.entry = copy_string(name);
+        if !error.entry.count error.entry = copy_string(name,, temp);
         free(name);
         return .{}, 0, error;
     }

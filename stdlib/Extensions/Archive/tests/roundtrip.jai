@@ -165,6 +165,39 @@ by_name :: (t: *Test) {
     _, missing := read_entry(*archive, "missing");
 
     assert(missing.kind == .INVALID && missing.entry == "missing" && error_text(missing) == "missing: no entry with that name");
-    free(*missing);
+    print("ok\n");
+} @test
+
+detect_and_iterate :: (t: *Test) {
+    items := Archive_Item.[.{ name = "a.txt", data = cast([] u8) "one" }, .{ name = "b.txt", data = cast([] u8) "three" }];
+
+    for format: Archive_Format.[.ZIP, .TAR, .TAR_GZIP] {
+        bytes, error := encode_archive(items, format);
+
+        assert(error.kind == .NONE);
+        defer free(bytes.data);
+
+        archive, failure := read_archive(bytes);
+
+        assert(failure.kind == .NONE && archive.format == format, tprint("%", format));
+        defer free(*archive);
+
+        total: s64;
+        last: s64;
+
+        for entry, index: archive {
+            total += entry.size;
+            last = index;
+        }
+
+        assert(total == 8 && last == 1);
+        for *entry: archive entry.size = 0;
+
+        assert(archive.entries[0].size == 0);
+    }
+
+    _, unknown := read_archive(cast([] u8) "short");
+
+    assert(unknown.kind != .NONE);
     print("ok\n");
 } @test

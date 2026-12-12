@@ -197,6 +197,5 @@ orphan_deletion :: (t: *Test) {
     a, error := read_archive(out, .TAR);
 
     expect(error.kind == .INVALID);
-    free(*error);
     free(*a);
 } @test

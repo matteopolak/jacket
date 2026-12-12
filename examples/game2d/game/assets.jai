@@ -33,7 +33,6 @@ assets_open_pack :: (assets: *Assets, path: string) -> bool {
     archive, error := Zip.read_archive(cast([] u8) bytes, .ZIP);
 
     if error.kind != .NONE {
-        Zip.free(*error);
         free(bytes);
 
         return false;
@@ -80,7 +79,6 @@ read_pack_entry :: (pack: *Zip.Archive, name: string) -> [] u8, bool {
 
         if error.kind != .NONE {
             print("pack: % is damaged (%)\n", name, error.message);
-            Zip.free(*error);
 
             return .[], false;
         }

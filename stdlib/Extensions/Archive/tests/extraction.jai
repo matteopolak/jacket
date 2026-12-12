@@ -24,7 +24,6 @@
 
             expect(error.kind == .PATH);
             expect(error.entry == name);
-            free(*error);
         }
 
         for kind: Archive_Kind.[.SYMLINK, .HARDLINK] {
@@ -40,7 +39,6 @@
             error := extract(*a, temp_dir(t));
 
             expect(error.kind == .PATH && error.entry == "link");
-            free(*error);
         }
     } @test
 
@@ -57,7 +55,6 @@
             defer free(*a);
             error = extract(*a, temp_dir(t));
             expect(error.kind == .DUPLICATE || error.kind == .PATH);
-            free(*error);
         }
     } @test
 
@@ -84,7 +81,6 @@
             extracted := extract(*nested, temp_dir(t));
 
             expect(extracted.kind == .NONE);
-            free(*extracted);
             file, ok := read_entire_file(tprint("%/nested.zip", temp_dir(t)));
 
             expect(ok && file.count == nested.entries[0].size);
@@ -110,7 +106,6 @@
             again := extract(*a, temp_dir(t));
 
             expect(again.kind == .IO);
-            free(*again);
         } @test
     } else {
         extract_unsupported :: (t: *Test) {
@@ -125,7 +120,6 @@
             failure := extract(*a, temp_dir(t));
 
             expect(failure.kind == .UNSUPPORTED);
-            free(*failure);
             _, written := read_entire_file(tprint("%/a", temp_dir(t)));
 
             expect(!written);
@@ -152,7 +146,6 @@
             failure := extract(*a, dest);
 
             expect(failure.kind == .IO);
-            free(*failure);
             _, ok := read_entire_file(tprint("%/escape", outside));
 
             expect(!ok);

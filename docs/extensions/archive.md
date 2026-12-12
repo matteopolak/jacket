@@ -26,7 +26,8 @@ defer free(*entry);
 - `read_entry` and `copy_entry` take an entry index or a name; `find_entry` returns the index of a name, or -1. `read_entry` verifies the ZIP CRC and the exact decoded size.
 - Stored entries read from a byte view borrow the input. Entries read from a seekable source allocate only their payload.
 - `copy_entry` sends stored data to an `Archive_Writer` in 64 KiB pieces.
-- `free` releases indexes, entry results and error entry names (owned copies). Error messages are static, and `error_text` renders an error with its entry name.
+- `free` releases indexes and entry results. An `Archive_Error` owns nothing: its message is static and its entry name is in temporary storage. `error_text` renders both.
+- `read_archive` finds the format from the first bytes (ZIP, gzip or TAR) unless you pass one. `for entry, index: archive` visits every entry.
 
 Decoding is bounded but not incremental. A DEFLATE entry buffers its compressed and decoded bytes, because Deflate has no incremental public codec. Gzip TAR buffers the decoded container.
 

@@ -20,13 +20,11 @@ ownership :: (t: *Test) {
 
                 if e.kind == .NONE {
                     for a.entries {
-                        data, failure := read_entry(*a, it_index);
+                        data, _ := read_entry(*a, it_index);
                         free(*data);
-                        free(*failure);
                     }
                 }
 
-                free(*e);
                 free(*a);
             }
 
@@ -34,9 +32,8 @@ ownership :: (t: *Test) {
                 old := it.*;
 
                 it.* = 255;
-                a, e := read_archive(bytes, format);
+                a, _ := read_archive(bytes, format);
 
-                free(*e);
                 free(*a);
                 it.* = old;
             }
