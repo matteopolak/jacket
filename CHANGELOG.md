@@ -68,6 +68,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - WebSocket: redesigned API: `read`, `write`, `close`, `free` and `parse` replace the `ws_` forms; options hold the client; `Ws_Frame_Options`.
 - Web: redesigned API: `free` replaces `deinit`, `Site_Writer` with `init`, `as_string` for `to_string`, `check_links` takes a `Link_Check`.
 - Hash_Map: redesigned API: `free` replaces `deinit`, and `GROUP_SIZE` is private.
+- Deflate: redesigned API: `inflate` and `deflate` take options and return `Deflate_Error`; `.MESSAGE` replaces the `_sync` forms.
 
 #### Bindings
 

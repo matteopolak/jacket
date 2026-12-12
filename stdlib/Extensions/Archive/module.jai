@@ -328,9 +328,9 @@ read_entry :: (a: *Archive, index: s64) -> Archive_Data, Archive_Error {
     }
 
     if e.method == .DEFLATE {
-        output, ok, message := Deflate.inflate_complete(input.bytes, .RAW, e.size);
+        output, failure := Deflate.inflate(input.bytes, .RAW, .{ max_output = e.size });
         free_archive(*input);
-        if !ok return .{}, problem(.INVALID, message, e.offset, e.name);
+        if failure.kind != .NONE return .{}, problem(.INVALID, failure.message, e.offset, e.name);
         input = .{ output, true };
     }
 
@@ -506,10 +506,10 @@ open_index :: (initial: Archive) -> Archive, Archive_Error {
         cap := min(a.limits.max_total, a.limits.max_archive);
         if a.source.size <= cap / a.limits.max_ratio cap = a.source.size * a.limits.max_ratio;
 
-        data, ok, message := Deflate.inflate_complete(input.bytes, .GZIP, cap);
+        data, inflated := Deflate.inflate(input.bytes, .GZIP, .{ max_output = cap });
 
         free_archive(*input);
-        if !ok return .{}, problem(.INVALID, message);
+        if inflated.kind != .NONE return .{}, problem(.INVALID, inflated.message);
 
         a.owned = data;
         a.bytes = data;

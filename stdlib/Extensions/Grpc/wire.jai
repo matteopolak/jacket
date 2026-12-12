@@ -132,10 +132,10 @@ feed_envelope :: (decoder: *Envelope_Decoder, bytes: [] u8) -> used: int, failur
     decoder.ready = decoder.payload.count == length;
     decoder.compressed = flag == 1;
     if decoder.ready && decoder.compressed {
-        decoded, ok, error := Deflate.inflate_complete(decoder.payload, .GZIP, decoder.max_message);
-        if !ok {
+        decoded, error := Deflate.inflate(decoder.payload, .GZIP, .{ max_output = decoder.max_message });
+        if error.kind != .NONE {
             decoder.ready = false;
-            decoder.failure = ifx error == "output exceeds the limit" then Wire_Error.TOO_LARGE else Wire_Error.INVALID_COMPRESSION;
+            decoder.failure = ifx error.kind == .TOO_LARGE then Wire_Error.TOO_LARGE else Wire_Error.INVALID_COMPRESSION;
             return at, decoder.failure;
         }
 

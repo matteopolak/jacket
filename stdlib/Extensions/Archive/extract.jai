@@ -32,7 +32,7 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}) -> Archi
 
     seen: Map.Map(string, Archive_Kind);
 
-    defer Map.deinit(*seen);
+    defer Map.free(*seen);
     total: s64;
 
     for a.entries {

@@ -44,7 +44,8 @@ main :: () {
 
     // Empty input: ZLIB has the same 2-byte header and trailer for zero bytes of data.
     empty_zlib := D.deflate(.[], .ZLIB);
-    output, ok, error := D.inflate(empty_zlib, .ZLIB);
+    output, error := D.inflate(empty_zlib, .ZLIB);
+    ok := error.kind == .NONE;
 
     expect(ok && output.count == 0, tprint("empty zlib round trip: %", error));
 

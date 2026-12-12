@@ -49,7 +49,7 @@ simple_png :: (width: s32, height: s32, corrupt: s64 = -1) -> [] u8 {
         for x: 0..width - 1 put8(*raw, x + y);
     }
 
-    packed := deflate(raw.bytes, .ZLIB, 6);
+    packed := deflate(raw.bytes, .ZLIB, .{ level = 6 });
 
     chunk(*b, "IDAT", packed);
     chunk(*b, "IEND", .[]);
@@ -159,7 +159,8 @@ main :: () {
             idat_length: s64;
             for 33..36 idat_length = idat_length * 256 + packed[it];
 
-            raw, raw_ok := inflate(byte_range(packed, 41, idat_length));
+            raw, error_raw_ok := inflate(byte_range(packed, 41, idat_length));
+            raw_ok := error_raw_ok.kind == .NONE;
             used: [5] bool;
 
             check(raw_ok, "the image data inflates");

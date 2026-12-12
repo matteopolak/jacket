@@ -96,7 +96,7 @@ write_zip :: (path: string, files: [] Pack_File) -> bool {
     for file: files {
         offset := builder_string_length(*out);
         crc := crc32(file.bytes);
-        packed := deflate(file.bytes, .RAW, 9);
+        packed := deflate(file.bytes, .RAW, .{ level = 9 });
 
         array_add(*offsets, offset);
         array_add(*crcs, crc);

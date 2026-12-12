@@ -21,8 +21,9 @@ same_bytes :: (a: [] u8, b: [] u8) -> bool {
 round_trip :: (name: string, data: [] u8) {
     for container: D.Deflate_Container.[.RAW, .ZLIB, .GZIP] {
         for level: s32.[0, 1, 6, 9] {
-            packed := D.deflate(data, container, level);
-            output, ok, error := D.inflate(packed, container);
+            packed := D.deflate(data, container, .{ level = level });
+            output, error := D.inflate(packed, container);
+            ok := error.kind == .NONE;
 
             expect(ok, tprint("% % level %: inflate failed: %", name, container, level, error));
             expect(same_bytes(output, data), tprint("% % level %: output differs", name, container, level));
@@ -64,7 +65,7 @@ main :: () {
     round_trip("70 KB text", text);
 
     // The text repeats every 44 bytes, so LZ77 matches cover almost all of it.
-    packed := D.deflate(text, .ZLIB, 6);
+    packed := D.deflate(text, .ZLIB, .{ level = 6 });
 
     expect(packed.count < text.count / 20, tprint("70 KB text compressed to % bytes", packed.count));
 
@@ -73,7 +74,7 @@ main :: () {
     round_trip("70 KB noise", random);
 
     // Stored blocks add 5 bytes per 64 KB block plus the container framing.
-    stored := D.deflate(random, .RAW, 6);
+    stored := D.deflate(random, .RAW, .{ level = 6 });
 
     expect(stored.count <= random.count + random.count / 100 + 64, tprint("noise grew to % bytes", stored.count));
 

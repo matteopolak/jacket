@@ -10,8 +10,8 @@
 inflate_exactly :: (compressed: string, expected_size: u32) -> bool, string {
     if compressed.count > 0xffffffff || expected_size == 0 return false, "";
 
-    output, ok := Deflate.inflate_complete(cast([] u8) compressed, .RAW, expected_size);
-    if !ok return false, "";
+    output, error := Deflate.inflate(cast([] u8) compressed, .RAW, .{ max_output = expected_size });
+    if error.kind != .NONE return false, "";
 
     if output.count != expected_size {
         free(output.data);

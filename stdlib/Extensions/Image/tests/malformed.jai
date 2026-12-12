@@ -163,7 +163,7 @@ main :: () {
         be32(*header, 8000);
         put_all(*header, 8, 0, 0, 0, 0);
         chunk(*b, "IHDR", header.bytes);
-        stream := deflate(bytes_of("not much data"), .ZLIB, 6);
+        stream := deflate(bytes_of("not much data"), .ZLIB, .{ level = 6 });
 
         chunk(*b, "IDAT", stream);
         chunk(*b, "IEND", .[]);

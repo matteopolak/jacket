@@ -13,7 +13,8 @@ into_buffer :: (stream: [] u8, container: Deflate_Container, size: int, expected
     window.data = guard.data + 32;
     window.count = size;
 
-    written, ok, error := inflate_into(stream, window, container);
+    written, error := inflate_into(stream, window, container);
+    ok := error.kind == .NONE;
 
     if size >= expected.count {
         check(ok && written == expected.count, tprint("%: size % should fit (%)", label, size, error));
@@ -28,7 +29,7 @@ into_buffer :: (stream: [] u8, container: Deflate_Container, size: int, expected
         }
     } else {
         check(!ok, tprint("%: size % is too small but was accepted", label, size));
-        check(error == "output is too small", tprint("%: size %: error was \"%\"", label, size, error));
+        check(error.message == "output is too small", tprint("%: size %: error was \"%\"", label, size, error));
         check(written == 0, tprint("%: size %: written should be 0", label, size));
     }
 
@@ -48,7 +49,7 @@ inflate_into_sizes :: () {
     for data: inputs {
         for container: Deflate_Container.[.RAW, .ZLIB, .GZIP] {
             for level: s32.[0, 1, 6] {
-                stream := deflate(data, container, level);
+                stream := deflate(data, container, .{ level = level });
                 label := tprint("% bytes % level %", data.count, container, level);
 
                 sizes := int.[0, 1, 2, 17, data.count / 2, data.count - 1, data.count, data.count + 1, data.count + 300];
@@ -71,22 +72,26 @@ limit_checks :: () {
 
     for container: Deflate_Container.[.RAW, .ZLIB, .GZIP] {
         for level: s32.[0, 6] {
-            stream := deflate(data, container, level);
+            stream := deflate(data, container, .{ level = level });
 
-            output, ok := inflate(stream, container, data.count);
+            output, error_ok := inflate(stream, container, .{ max_output = data.count });
+            ok := error_ok.kind == .NONE;
 
             check(ok && output.count == data.count, tprint("limit equal to the size (% level %)", container, level));
             if ok free(output.data);
 
-            _, ok2, error2 := inflate(stream, container, data.count - 1);
+            _, error2 := inflate(stream, container, .{ max_output = data.count - 1 });
+            ok2 := error2.kind == .NONE;
 
-            check(!ok2 && error2 == "output exceeds the limit", tprint("limit one below the size (% level %): %", container, level, error2));
+            check(!ok2 && error2.message == "output exceeds the limit", tprint("limit one below the size (% level %): %", container, level, error2));
 
-            _, ok3, error3 := inflate(stream, container, 0);
+            _, error3 := inflate(stream, container, .{ max_output = 0 });
+            ok3 := error3.kind == .NONE;
 
-            check(!ok3 && error3 == "output exceeds the limit", tprint("limit 0 (% level %)", container, level));
+            check(!ok3 && error3.message == "output exceeds the limit", tprint("limit 0 (% level %)", container, level));
 
-            _, ok4 := inflate(stream, container, -1);
+            _, error_ok4 := inflate(stream, container, .{ max_output = -1 });
+            ok4 := error_ok4.kind == .NONE;
 
             check(!ok4, "negative limit");
 
@@ -96,15 +101,17 @@ limit_checks :: () {
 
     // A small stream that expands a great deal stops at the limit.
     zeros := NewArray(3_000_000, u8);
-    bomb := deflate(zeros, .ZLIB, 1);
+    bomb := deflate(zeros, .ZLIB, .{ level = 1 });
 
     check(bomb.count < 10000, "zeros compress well");
 
-    _, ok5, error5 := inflate(bomb, .ZLIB, 100_000);
+    _, error5 := inflate(bomb, .ZLIB, .{ max_output = 100_000 });
+    ok5 := error5.kind == .NONE;
 
-    check(!ok5 && error5 == "output exceeds the limit", "expansion stops at max_output");
+    check(!ok5 && error5.message == "output exceeds the limit", "expansion stops at max_output");
 
-    output, ok6 := inflate(bomb, .ZLIB);
+    output, error_ok6 := inflate(bomb, .ZLIB);
+    ok6 := error_ok6.kind == .NONE;
 
     check(ok6 && output.count == zeros.count, "the default limit allows it");
     if ok6 free(output.data);
@@ -113,9 +120,10 @@ limit_checks :: () {
     small.data = alloc(1000);
     small.count = 1000;
 
-    _, ok7, error7 := inflate_into(bomb, small, .ZLIB);
+    _, error7 := inflate_into(bomb, small, .ZLIB);
+    ok7 := error7.kind == .NONE;
 
-    check(!ok7 && error7 == "output is too small", "inflate_into stops at its buffer");
+    check(!ok7 && error7.message == "output is too small", "inflate_into stops at its buffer");
 }
 
 main :: () {

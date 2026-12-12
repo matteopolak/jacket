@@ -48,7 +48,9 @@ decode_png :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Imag
     defer if gathered array_free(stream);
 
     raw := NewArray(raw_size, u8, false); // inflate fills it
-    written, inflated, message := inflate_into(stream, raw, .ZLIB);
+    written, failure := inflate_into(stream, raw, .ZLIB, .{ ignore_trailing = true });
+    inflated := failure.kind == .NONE;
+    message := failure.message;
 
     if !inflated || written != raw_size {
         array_free(raw);
@@ -115,7 +117,7 @@ encode_png :: (image: Image, level: s32 = 6) -> [] u8 {
         png_filter_image(source, filtered, bpp, level >= PNG_THOROUGH_LEVEL);
     }
 
-    packed := deflate(filtered, .ZLIB, level);
+    packed := deflate(filtered, .ZLIB, .{ level = level });
 
     defer array_free(packed);
     if packed.count > 0x7fffffff return empty_bytes();
