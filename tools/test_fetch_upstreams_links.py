@@ -194,7 +194,7 @@ class PinnedBlobsTests(unittest.TestCase):
 
         with (
             mock.patch.object(fetch_upstreams, "git", side_effect=fake_git),
-            mock.patch.object(fetch_upstreams.subprocess, "run") as run,
+            mock.patch.object(fetch_upstreams, "git_network") as run,
         ):
             pinned = fetch_upstreams.pinned_blobs(Path("cache.git"), "owner/repo", "f" * 40)
         return pinned, calls, run

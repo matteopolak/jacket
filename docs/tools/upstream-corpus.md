@@ -6,7 +6,7 @@ Files live in the gitignored `corpus/upstream/`. The committed `corpus/upstreams
 
 ## Fetching
 
-`tools/fetch_upstreams.py` downloads every file of each pinned repository into `corpus/upstream/<owner>--<repo>/`. It never builds or runs a project.
+`tools/fetch_upstreams.py` downloads every file of each pinned repository into `corpus/upstream/<owner>--<repo>/`. It never builds or runs a project. Files are read from the blobless git cache in `target/cache/upstream`, so only git talks to GitHub. A rate limit or transient server error pauses every worker (the server's `Retry-After`, else a doubling delay, up to 15 minutes in all). A repository that still cannot be fetched is listed at the end and the exit status is 1; `--keep-going` fetches the rest first.
 
 - Existing pins are kept; `--update` moves each selected pin to the latest commit of its default branch (`--only owner/repo --update` for one). `--since YYYY-MM-DD` is the recency cutoff for new repositories.
 - `JAIC_UPSTREAM_ROOT=<folder>` writes the repository directories to another folder than `corpus/upstream/` (the path must be absolute or relative to the working directory). Module links are not made under another folder. `scan_upstream.py`, `upstream_smoke.py`, `jaic_sweep.py` and the benchmarks read the same folder.

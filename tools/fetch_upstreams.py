@@ -14,11 +14,11 @@ import stat
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
-import urllib.parse
+import threading
+import time
 
 from corpus import upstream_manifest
 from repo_output import main_checkout, shared_output_dir, upstream_root
-from toolkit.download import fetch as fetch_url
 from toolkit.repo import ROOT
 
 REPOSITORIES = (
@@ -916,19 +916,96 @@ def safe_path(path: str) -> PurePosixPath:
     return p
 
 
-def download(repo: str, revision: str, path: str) -> bytes:
-    safe_path(path)
-    url = f"https://raw.githubusercontent.com/{repo}/{revision}/{urllib.parse.quote(path)}"
-    limit = MAX_FILE_BYTES.get(repo, DEFAULT_MAX_FILE_BYTES)
-    try:
-        return fetch_url(
-            url,
-            timeout=60,
-            headers={"User-Agent": "jai-rust-compatibility-research"},
-            max_bytes=limit,
-        )
-    except ValueError:
-        raise ValueError(f"oversize source: {repo}/{path}") from None
+def read_blobs(cache: Path, oids: list[str]):
+    """Yields the content of each Git object in `oids`, in order, read from `cache` (which holds them
+    after `fetch_missing_blobs`). Nothing is requested from GitHub per file."""
+    if not oids:
+        return
+    with subprocess.Popen(
+        ["git", "--git-dir", str(cache), "cat-file", "--batch"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    ) as proc:
+
+        def feed() -> None:
+            proc.stdin.write(b"".join(o.encode() + b"\n" for o in oids))
+            proc.stdin.close()
+
+        feeder = threading.Thread(target=feed, daemon=True)
+        feeder.start()
+        for oid in oids:
+            header = proc.stdout.readline().split()
+            if len(header) != 3 or header[1] != b"blob":
+                raise ValueError(f"object missing from the cache: {oid}")
+            data = proc.stdout.read(int(header[2]))
+            proc.stdout.read(1)
+            yield data
+        feeder.join()
+
+
+# Rate limits and transient server errors in a git client's message.
+TRANSIENT_GIT_ERRORS = re.compile(
+    r"\b(429|500|502|503|504)\b|rate limit|too many requests|timed out|could not resolve host|"
+    r"connection (reset|refused)|early eof|unexpected disconnect|remote end hung up",
+    re.IGNORECASE,
+)
+RETRY_FIRST_WAIT = 5.0
+RETRY_MAX_WAIT = 120.0
+RETRY_TOTAL_WAIT = 900.0
+
+
+class Backoff:
+    """One pause shared by every worker: when any git call is rate limited, all of them wait."""
+
+    def __init__(self, clock=time.monotonic, sleep=time.sleep):
+        self.clock, self.sleep = clock, sleep
+        self.lock = threading.Lock()
+        self.resume_at = 0.0
+
+    def wait(self) -> None:
+        delay = self.resume_at - self.clock()
+        while delay > 0:
+            self.sleep(delay)
+            delay = self.resume_at - self.clock()
+
+    def slow_down(self, seconds: float) -> None:
+        with self.lock:
+            self.resume_at = max(self.resume_at, self.clock() + seconds)
+
+
+BACKOFF = Backoff()
+
+
+def retry_after(message: str) -> float | None:
+    """The delay in seconds a git error message asks for ("Retry-After: 30"), if it names one."""
+    found = re.search(r"retry-after:?\s*(\d+)", message, re.IGNORECASE)
+    return float(found.group(1)) if found else None
+
+
+def git_network(args: list[str], backoff: Backoff | None = None, run=None, **options) -> subprocess.CompletedProcess:
+    """Runs a git command that talks to GitHub and returns it with its output captured. A rate limit
+    or transient server error is a wait (the delay GitHub names, else doubling from RETRY_FIRST_WAIT,
+    shared by all workers), not a failure. The command fails once the waits total RETRY_TOTAL_WAIT
+    seconds, or at once for any other error.
+
+    Example: `git_network(["git", "ls-remote", url, "HEAD"], text=True).stdout`."""
+    backoff = backoff or BACKOFF
+    run = run or subprocess.run
+    waited = 0.0
+    delay = RETRY_FIRST_WAIT
+    while True:
+        backoff.wait()
+        result = run(args, capture_output=True, **options)
+        if result.returncode == 0:
+            return result
+        err = result.stderr.decode(errors="replace") if isinstance(result.stderr, bytes) else (result.stderr or "")
+        if not TRANSIENT_GIT_ERRORS.search(err) or waited >= RETRY_TOTAL_WAIT:
+            raise subprocess.CalledProcessError(result.returncode, args, result.stdout, err)
+        pause = min(retry_after(err) or delay, RETRY_MAX_WAIT)
+        print(f"git is rate limited or unreachable; waiting {pause:.0f}s", flush=True)
+        backoff.slow_down(pause)
+        waited += pause
+        delay = min(delay * 2, RETRY_MAX_WAIT)
 
 
 # C-family sources a project builds its own helper libraries from (never prebuilt binaries).
@@ -1072,7 +1149,7 @@ def fetch_missing_blobs(cache: Path, revision: str) -> None:
     ]
     needed = [oid for oid in missing if oid in wanted]
     if needed:
-        subprocess.run(
+        git_network(
             [
                 # Without the noop negotiation the client advertises the commit it holds, and the
                 # server leaves out the blobs it takes the client to have through that commit.
@@ -1081,7 +1158,6 @@ def fetch_missing_blobs(cache: Path, revision: str) -> None:
             ],
             # Bytes, so Windows does not turn each newline into CRLF and git read the CR as part of the id.
             input=("\n".join(needed) + "\n").encode(),
-            check=True,
         )
 
 
@@ -1122,17 +1198,8 @@ def clone_bare(repo: str, cache: Path) -> None:
     CLONE_TIMEOUT seconds, and a partial clone never takes the place of the cache."""
     partial = cache.with_suffix(".partial")
     remove_tree(partial)
-    subprocess.run(
-        [
-            "git",
-            "clone",
-            "--bare",
-            "--filter=blob:none",
-            "--depth=128",
-            f"https://github.com/{repo}.git",
-            str(partial),
-        ],
-        check=True,
+    git_network(
+        ["git", "clone", "--bare", "--filter=blob:none", "--depth=128", f"https://github.com/{repo}.git", str(partial)],
         timeout=CLONE_TIMEOUT,
     )
     partial.rename(cache)
@@ -1140,12 +1207,8 @@ def clone_bare(repo: str, cache: Path) -> None:
 
 def remote_head(repo: str) -> str:
     """The commit `repo`'s default branch points at on GitHub now."""
-    out = subprocess.run(
-        ["git", "ls-remote", f"https://github.com/{repo}.git", "HEAD"],
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=CLONE_TIMEOUT,
+    out = git_network(
+        ["git", "ls-remote", f"https://github.com/{repo}.git", "HEAD"], text=True, timeout=CLONE_TIMEOUT
     ).stdout
     return out.split()[0]
 
@@ -1159,10 +1222,7 @@ def ensure_commit(repo: str, revision: str) -> Path:
         ["git", "--git-dir", str(cache), "cat-file", "-e", revision + "^{commit}"],
         capture_output=True,
     ).returncode:
-        subprocess.run(
-            ["git", "--git-dir", str(cache), "fetch", "--filter=blob:none", "--depth=128", "origin", revision],
-            check=True,
-        )
+        git_network(["git", "--git-dir", str(cache), "fetch", "--filter=blob:none", "--depth=128", "origin", revision])
     return cache
 
 
@@ -1235,23 +1295,22 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool =
     destination = upstream_root() / key
 
     refused: list[str] = []
-
-    def one(path: str) -> None:
+    stale = []
+    for path in sorted(blobs):
         target = destination.joinpath(*safe_path(path).parts)
-        if target.is_file() and blob_id(target.read_bytes()) == blobs[path]:
-            return
-        data = download(repo, revision, path)
+        if not (target.is_file() and blob_id(target.read_bytes()) == blobs[path]):
+            stale.append(path)
+    # The files come from the cache, which already holds the pinned commit's blobs.
+    for path, data in zip(stale, read_blobs(cache, [blobs[p] for p in stale])):
         if is_forbidden_file(path, data):
             # A binary under a plain name (an executable without a suffix): never written.
             refused.append(path)
-            return
+            continue
         if blob_id(data) != blobs[path]:
-            raise ValueError(f"download differs from the Git object (truncated?): {repo}/{path}")
+            raise ValueError(f"cache object differs from its id: {repo}/{path}")
+        target = destination.joinpath(*safe_path(path).parts)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        list(pool.map(one, sorted(blobs)))
     remove_unpinned(destination, set(blobs) - set(refused))
     for path in sorted(refused):
         print(f"{repo}: binary content left out: {path}", flush=True)
