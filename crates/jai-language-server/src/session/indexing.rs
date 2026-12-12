@@ -249,6 +249,22 @@ impl Session {
             };
         }
 
+        // The programs the edit left as they were are not visited: with many programs most
+        // of their compiles are gone from the cache, so each visit would compile one again.
+        {
+            let index = self.index.borrow();
+            let mut state = self.workspace_index.borrow_mut();
+            let skipped = state.entries[state.next..]
+                .iter()
+                .take_while(|entry| {
+                    index.builds.contains_key(*entry)
+                        && !index.stale_source_graphs.contains_key(*entry)
+                })
+                .count();
+
+            state.next += skipped;
+        }
+
         let root = self
             .workspace_index
             .borrow()

@@ -8,7 +8,7 @@ use test_support::lsp::{session_over, uri_of};
 use test_support::tmp::TempDir;
 
 const MODULE: &str = "shared :: () -> int { return 1; }\n";
-const PROGRAMS: [&str; 4] = ["a.jai", "b.jai", "c.jai", "d.jai"];
+const PROGRAMS: [&str; 4] = ["a/main.jai", "b/main.jai", "c/main.jai", "d/main.jai"];
 
 fn program(name: &str) -> String {
     format!("#import \"Shared\";\nmain :: () {{ x := shared(); }}\n// {name}\n")
@@ -69,7 +69,7 @@ fn saved(s: &mut Session, path: &Path, text: &str) {
 fn saving_an_open_stdlib_file_compiles_nothing_again() {
     let (project, stdlib, mut s) = workspace("stdlib-save-open");
     let module = stdlib.path().join("Shared/module.jai");
-    let (a, shared) = (uri_of(&project.path().join("a.jai")), uri_of(&module));
+    let (a, shared) = (uri_of(&project.path().join("a/main.jai")), uri_of(&module));
 
     s.open(a.clone(), 1, program("a.jai")).unwrap();
     s.open(shared.clone(), 1, MODULE.into()).unwrap();
@@ -91,8 +91,12 @@ fn rewriting_a_closed_stdlib_file_with_its_text_compiles_nothing_again() {
     let (project, stdlib, mut s) = workspace("stdlib-save-same");
     let module = stdlib.path().join("Shared/module.jai");
 
-    s.open(uri_of(&project.path().join("a.jai")), 1, program("a.jai"))
-        .unwrap();
+    s.open(
+        uri_of(&project.path().join("a/main.jai")),
+        1,
+        program("a.jai"),
+    )
+    .unwrap();
     index(&s);
     let (compiles, _) = s.compile_counts();
 
@@ -104,7 +108,7 @@ fn rewriting_a_closed_stdlib_file_with_its_text_compiles_nothing_again() {
 #[test]
 fn an_edit_in_one_program_compiles_only_that_program_again() {
     let (project, _stdlib, mut s) = workspace("edit-one-program");
-    let a = uri_of(&project.path().join("a.jai"));
+    let a = uri_of(&project.path().join("a/main.jai"));
 
     s.open(a.clone(), 1, program("a.jai")).unwrap();
     index(&s);
@@ -126,12 +130,46 @@ fn rewriting_a_closed_stdlib_file_with_new_text_compiles_its_programs_again() {
     let (project, stdlib, mut s) = workspace("stdlib-save-new");
     let module = stdlib.path().join("Shared/module.jai");
 
-    s.open(uri_of(&project.path().join("a.jai")), 1, program("a.jai"))
-        .unwrap();
+    s.open(
+        uri_of(&project.path().join("a/main.jai")),
+        1,
+        program("a.jai"),
+    )
+    .unwrap();
     index(&s);
     let (compiles, _) = s.compile_counts();
 
     saved(&mut s, &module, "shared :: () -> int { return 3; }\n");
     index(&s);
     assert!(s.compile_counts().0 > compiles);
+}
+
+#[test]
+fn indexing_after_an_edit_skips_the_programs_it_did_not_touch() {
+    let (project, _stdlib, mut s) = workspace("edit-skips");
+    let last = uri_of(&project.path().join("d/main.jai"));
+
+    s.open(last.clone(), 1, program("d.jai")).unwrap();
+    index(&s);
+    assert_eq!(s.indexing_counts().1, 4, "four programs");
+    // A change outside any body, so that the program's graph is stale.
+    replace(
+        &mut s,
+        &last,
+        2,
+        "#import \"Shared\";\nT :: struct { n: int; }\nmain :: () {}\n",
+    );
+    let mut steps = 0;
+
+    for _ in 0..50 {
+        if !s.indexing_pending() {
+            break;
+        }
+
+        s.index_workspace();
+
+        steps += 1;
+    }
+
+    assert!(steps <= 2, "{steps} steps for one stale program of four");
 }
