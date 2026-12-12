@@ -99,6 +99,12 @@ impl Call<'_> {
         Ok((at, ty))
     }
 
+    /// Whether `record` has the field `path`, which a program's own copy of a compiler record
+    /// lacks when it was written for a compiler that did not have the field yet.
+    pub(super) fn has_field(&self, record: TypeId, path: &str) -> bool {
+        self.field(record, 0, path).is_ok()
+    }
+
     pub(super) fn number(
         &self,
         interp: &Interp,

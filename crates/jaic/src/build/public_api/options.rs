@@ -138,7 +138,6 @@ pub(super) fn fields(operation: Operation) -> Vec<(&'static str, Need)> {
                 ("minimum_os_version.major", Need::Scalar),
                 ("minimum_os_version.minor", Need::Scalar),
                 ("import_path", Need::Texts),
-                ("modules_search_path_array", Need::GrowingTexts),
                 ("additional_linker_arguments", Need::Texts),
             ])
             .collect(),
@@ -411,20 +410,25 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap>
 
     let bitcode = cx.number(interp, ty, at, "llvm_options.bitcode_optimization_setting")?;
 
-    cx.set_number(
-        interp,
-        ty,
-        at,
-        "optimization_level",
-        u64::from(optimizes(bitcode)),
-    )?;
+    // Records written for an older compiler lack the two fields below; they are left out.
+    if cx.has_field(ty, "optimization_level") {
+        cx.set_number(
+            interp,
+            ty,
+            at,
+            "optimization_level",
+            u64::from(optimizes(bitcode)),
+        )?;
+    }
 
     // `modules_search_path_array` only carries folders into the next `set_build_options`.
-    let (list, list_ty) = cx.field(ty, at, "modules_search_path_array")?;
-    let size = cx.schema().get(list_ty)?.size as usize;
+    if cx.has_field(ty, "modules_search_path_array") {
+        let (list, list_ty) = cx.field(ty, at, "modules_search_path_array")?;
+        let size = cx.schema().get(list_ty)?.size as usize;
 
-    if !interp.write(list, &vec![0; size]) {
-        return Err(Trap::new("unwritable build options"));
+        if !interp.write(list, &vec![0; size]) {
+            return Err(Trap::new("unwritable build options"));
+        }
     }
 
     Ok(ty)
@@ -444,6 +448,10 @@ fn level_change(
     at: u64,
     ty: TypeId,
 ) -> Result<Option<(BitcodeOptimization, MachineCodeOptimization)>, Trap> {
+    if !cx.has_field(ty, "optimization_level") {
+        return Ok(None);
+    }
+
     let released = cx.number(interp, ty, at, "optimization_level")? != 0;
     let before = cx
         .registry()
@@ -589,7 +597,7 @@ fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(
         let mut values = read_strings(interp, cx.field(ty, at, name)?.0)?;
         let listed = values.len();
 
-        if list == List::ImportPath {
+        if list == List::ImportPath && cx.has_field(ty, "modules_search_path_array") {
             values.extend(read_strings(
                 interp,
                 cx.field(ty, at, "modules_search_path_array")?.0,
