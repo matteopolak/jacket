@@ -107,10 +107,12 @@ create_app_bundle :: (app_name: string, app_exe_path: string, icon_file_path: st
 //
 // Example:
 //
-//     plist_start("com.example.demo", "demo", "1.2.0");
-//     plist_write_key_value("LSMinimumSystemVersion", "13.0");
-//     plist_write_key_value("LSBackgroundOnly", true);
-//     plist_end();
+// ```jai
+// plist_start("com.example.demo", "demo", "1.2.0");
+// plist_write_key_value("LSMinimumSystemVersion", "13.0");
+// plist_write_key_value("LSBackgroundOnly", true);
+// plist_end();
+// ```
 // Sources: [@asmvik/spaced, build.jai:85]
 plist_start :: (bundle_id: string, name: string, version: string) {
     free_plist();
@@ -155,9 +157,11 @@ plist_end :: () {
 //
 // Example:
 //
-//     plist_start("com.example.demo", "demo", "1.2.0");
-//     plist_end();
-//     bundle, resources := create_app_bundle("demo", "../bin/demo");  // creates demo.app
+// ```jai
+// plist_start("com.example.demo", "demo", "1.2.0");
+// plist_end();
+// bundle, resources := create_app_bundle("demo", "../bin/demo"); // creates demo.app
+// ```
 // Sources: [@yanchith/editor, build.jai:289], [@asmvik/spaced, build.jai:92], [@colinbellino/chess-jai, first.jai:81]
 create_app_bundle :: (app_name: string, app_exe_path: string) -> app_bundle_dir: string, resources_path: string {
     use_pending := pending_state == .CLOSED;
@@ -191,7 +195,9 @@ create_app_bundle :: (app_name: string, app_exe_path: string) -> app_bundle_dir:
 //
 // Example:
 //
-//     codesign("demo.app", "Developer ID Application: Example (ABCDE12345)");
+// ```jai
+// codesign("demo.app", "Developer ID Application: Example (ABCDE12345)");
+// ```
 // Sources: [@asmvik/spaced, build.jai:93]
 codesign :: (path: string, certificate: string) -> bool {
     #if OS == .MACOS {
@@ -217,7 +223,9 @@ codesign :: (path: string, certificate: string) -> bool {
 //
 // Example:
 //
-//     create_dmg("demo", "demo.app");  // writes demo.dmg
+// ```jai
+// create_dmg("demo", "demo.app"); // writes demo.dmg
+// ```
 // Sources: [@asmvik/spaced, build.jai:95]
 create_dmg :: (name: string, app_path: string) -> bool {
     #if OS == .MACOS {
