@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "needs Extensions/Io fibers, which wasm cannot run (no stack switching)")
 // Every Io_Error has its own one-line text, and the teardown for a channel and a line reader is the unqualified `free`.
 #import "Basic";
 #import "Extensions/Io";
