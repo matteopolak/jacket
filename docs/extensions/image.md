@@ -5,9 +5,9 @@
 ```jai
 #import "Extensions/Image";
 
-image, ok, error := decode_image_as(bytes, .RGBA8);   // any supported file, converted
+image, error := decode_image_as(bytes, .RGBA8);   // any supported file, converted; error.kind is .NONE on success
 if !ok { print("%\n", error); return; }
-defer deinit(*image);
+defer free(*image);
 
 small := resize(image, 64, 64, .BOX);
 png := encode_png(small);                             // [] u8, free with array_free
@@ -21,7 +21,7 @@ An `Image` is `width`, `height`, `format` and `pixels`, with rows packed top to 
 
 ## Decoding
 
-`decode_image` picks the decoder from the file signature (`detect_image_format`) and returns the file's own format. `decode_image_as` then calls `convert`.
+`decode_image` picks the decoder from the file signature (`detect_image_format`) and returns the file's own format. Failures are an `Image_Error` with a `kind`; `error_text` renders one. `Decode_Options.max_pixels` bounds the size. `decode_image_as` then calls `convert`.
 
 `read_image_info` reports format, size and channel count from a PNG or JPEG header without decoding or allocating, and applies the decoders' `max_pixels` check. Other formats return not-ok.
 
@@ -50,7 +50,7 @@ An `Image` is `width`, `height`, `format` and `pixels`, with rows packed top to 
 - **QOI:** 3 or 4 channels. The API requires one fully framed file: an exact end marker, no excess chunks and no run past the declared pixel count.
 - **BMP:** OS/2 and V3-V5 headers, palettes, RLE, bitfields, bottom-up and top-down.
 - **PNM:** `P2`, `P3`, `P5` and `P6`.
-- **ICO:** `decode_ico(data, entry = -1)` (in `ico.jai`) decodes one icon entry, PNG-compressed or 32 or 24-bit truecolor BMP, and picks the largest when `entry` is `-1`. `decode_image` does not detect ICO files, so call `decode_ico` directly. AND bits become transparency; background-dependent legacy XOR and invert effects are not represented by the RGBA result.
+- **ICO:** `decode_ico(data)` (in `ico.jai`) decodes the largest icon entry and `decode_ico_entry(data, index)` a chosen one, PNG-compressed or 32 or 24-bit truecolor BMP. `decode_image` does not detect ICO files, so call `decode_ico` directly. AND bits become transparency; background-dependent legacy XOR and invert effects are not represented by the RGBA result.
 
 ## Encoding
 
@@ -62,8 +62,8 @@ An `Image` is `width`, `height`, `format` and `pixels`, with rows packed top to 
 
 - **`convert`** has one loop per format pair, from a single template. Gray from colour is Rec. 709 luma in fixed point. Alpha is added as 255 and dropped without compositing.
 - **`resize`** takes `NEAREST`, `BILINEAR` or `BOX`. `BOX` averages the exact area and is best for big shrinks. The filtered modes are separable, with weights that sum to exactly one. Alpha is not premultiplied, so call `premultiply_alpha` first if transparent colours must not bleed.
-- **`crop`** returns `ok = false` for an empty or outside rectangle.
-- **`flip_*`** work in place. **`rotate_90`** returns a new image.
+- **`crop`** fails with `.INVALID_IMAGE` for an empty or outside rectangle.
+- **`flip_*`** work in place. **`rotate_90(image, .CLOCKWISE)`** returns a new image.
 
 ## Related modules and coverage
 
@@ -94,7 +94,7 @@ The benchmark compares against `stb_image`, `stb_image_write` and `stb_image_res
 
 ## Changing it
 
-- **New file format.** Give it its own file with `decode_<name>` returning `Image, bool, string`. Add an entry in `Image_File_Format`, `detect_image_format` and `decode_image` in `module.jai`, and a `#load`. Keep helpers in `#scope_file` with a format prefix (`png_`, `qoi_`), because all files share one module scope.
+- **New file format.** Give it its own file with a private `decode_<name>` returning `Image, bool, string`; `decode_image` turns the message into an `Image_Error`. Add an entry in `Image_File_Format`, `detect_image_format` and `decode_image` in `module.jai`, and a `#load`. Keep helpers in `#scope_file` with a format prefix (`png_`, `qoi_`), because all files share one module scope.
   Check sizes with `image_size_ok` and the data length before allocating, and call `image_is_valid` at the top of anything that takes an `Image`.
 - **New pixel format.** Add it to `Pixel_Format`, `bytes_per_pixel`, `has_alpha` and every pair in `convert`. The `#complete` switches fail to compile until you do.
 - **PNG unfilter kernels** are `png_unfilter_bpp` (`$BPP` is compile-time) and `png_paeth`. `png_filter_rows` is the encoder's mirror and must pick the same predictors.

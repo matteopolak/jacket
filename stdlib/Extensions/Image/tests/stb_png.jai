@@ -58,12 +58,14 @@ main :: () {
 
             check(Write.stbi_write_png_to_func(collect, *sink, size, size + 5, n, source.pixels.data, size * n) != 0, "stb encodes");
 
-            decoded, ok, error := decode_png(sink.bytes);
+            decoded, failure_ok := decode_image(sink.bytes);
+            ok := failure_ok.kind == .NONE;
+            error := error_text(failure_ok);
 
             check(ok, error);
             check(decoded.format == format && same_bytes(decoded.pixels, source.pixels), tprint("we read stb's % %", format, size));
             array_free(sink.bytes);
-            deinit(*decoded);
+            free(*decoded);
 
             // we write, stb reads.
             for level: s32.[0, 1, 6, 9] {
@@ -76,7 +78,7 @@ main :: () {
                 array_free(ours);
             }
 
-            deinit(*source);
+            free(*source);
         }
     }
 
@@ -84,7 +86,9 @@ main :: () {
     for PNG_CASES {
         data := bytes_of(it.png);
         theirs, w, h, channels := stb_decode(data, 0);
-        ours, ok, error := decode_png(data);
+        ours, failure_ok := decode_image(data);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
 
         if !ok {
             check(false, tprint("% failed: %", it.name, error));
@@ -94,7 +98,7 @@ main :: () {
         check(w == ours.width && h == ours.height && channels == channels_of(ours.format), tprint("% shape differs", it.name));
         check(same_bytes(theirs, ours.pixels), tprint("% pixels differ from stb_image", it.name));
         array_free(theirs);
-        deinit(*ours);
+        free(*ours);
     }
 
     finish();

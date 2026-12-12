@@ -58,10 +58,10 @@ thumbnails_keep_aspect_and_alpha :: (t: *Test) {
     expect(w == 0 && h == 0);
     picture := make_fixture_picture();
 
-    defer Image.deinit(*picture);
+    defer Image.free(*picture);
     small := thumbnail(picture, 16);
 
-    defer Image.deinit(*small);
+    defer Image.free(*small);
     expect(small.width == 16 && small.height == 8);
     expect(small.pixels[3] == 255);
     expect(small.pixels[(small.width - 1) * 4 + 3] == 128);
@@ -87,7 +87,7 @@ cache_evicts_least_recent_and_replaces :: (t: *Test) {
     expect(cache.used == 20);
     oversized := Image.make_image(3, 3, .RGBA8);
 
-    defer Image.deinit(*oversized);
+    defer Image.free(*oversized);
     expect(!admit(*cache, 1, oversized));
     expect(cache.used == 20);
 } @test
@@ -129,7 +129,7 @@ worker_batches_respect_cap :: (t: *Test) {
 exports_round_trip :: (t: *Test) {
     image := make_fixture_picture();
 
-    defer Image.deinit(*image);
+    defer Image.free(*image);
 
     for string.["out.png", "out.jpg"] {
         path := tprint("%/%", temp_dir(t), it);

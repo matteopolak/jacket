@@ -91,7 +91,7 @@ main :: () {
     wgpuAdapterInfoFreeMembers(info);
     source := Image.make_image(2, 2, .RGBA8);
 
-    defer Image.deinit(*source);
+    defer Image.free(*source);
     colors: [16] u8 = .[230, 20, 40, 255, 10, 210, 60, 255, 30, 50, 190, 255, 170, 90, 15, 255];
     for colors source.pixels[it_index] = it;
 
@@ -134,7 +134,7 @@ main :: () {
         reset_draw_list(*ui.draw);
         other := Image.make_image(1, 1, .RGBA8);
 
-        defer Image.deinit(*other);
+        defer Image.free(*other);
         other.pixels[0] = 20;
         other.pixels[1] = 180;
         other.pixels[2] = 240;

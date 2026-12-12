@@ -7,7 +7,8 @@ smallest :: (width: s32, height: s32, comp: s32, source: *u8) -> Image.Image {
     bytes := Icons.create_ico_file(width, height, comp, source);
 
     defer free(bytes);
-    image, ok := Image.decode_ico(cast([] u8) bytes, 4);
+    image, failure_ok := Image.decode_ico_entry(cast([] u8) bytes, 4);
+    ok := failure_ok.kind == .NONE;
 
     assert(ok && image.width == 16 && image.height == 16);
 
@@ -25,7 +26,7 @@ main :: () {
 
     image := smallest(32, 32, 3, checker.data);
 
-    defer Image.deinit(*image);
+    defer Image.free(*image);
 
     for y: 4..11 for x : 4..11 {
         value := cast(s64) image.pixels[(y * 16 + x) * 4];
@@ -49,7 +50,7 @@ main :: () {
 
     wide := smallest(32, 8, 4, halves.data);
 
-    defer Image.deinit(*wide);
+    defer Image.free(*wide);
 
     for y: 0..15 {
         left := (y * 16 + 1) * 4;
@@ -62,7 +63,7 @@ main :: () {
     flat := u8.[40, 120, 200, 255];
     image2 := smallest(1, 1, 4, flat.data);
 
-    defer Image.deinit(*image2);
+    defer Image.free(*image2);
 
     for 0..255 {
         assert(image2.pixels[it * 4] == 200 && image2.pixels[it * 4 + 1] == 120 && image2.pixels[it * 4 + 2] == 40);

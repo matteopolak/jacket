@@ -108,23 +108,28 @@ make_stream :: (kind: Kind, fill: bool) -> Stream {
 }
 
 accepted :: (bytes: [] u8, label: string, constant: bool) {
-    image, ok := decode_jpeg(bytes, DEFAULT_MAX_PIXELS);
+    image, failure_ok := decode_image(bytes, .{ max_pixels = DEFAULT_MAX_PIXELS });
+    ok := failure_ok.kind == .NONE;
 
-    defer deinit(*image);
-    detected, detected_ok := decode_image(bytes);
+    defer free(*image);
+    detected, failure_detected_ok := decode_image(bytes);
+    detected_ok := failure_detected_ok.kind == .NONE;
 
-    defer deinit(*detected);
+    defer free(*detected);
     check(ok && detected_ok && image.pixels.count > 0 && image.pixels.count == detected.pixels.count, label);
     if constant && ok for image.pixels check(it == 128, "constant zero-coefficient pixels");
 }
 
 rejected :: (bytes: [] u8, label: string) {
-    image, ok, error := decode_jpeg(bytes, DEFAULT_MAX_PIXELS);
+    image, failure_ok := decode_image(bytes, .{ max_pixels = DEFAULT_MAX_PIXELS });
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
 
-    defer deinit(*image);
-    detected, detected_ok := decode_image(bytes);
+    defer free(*image);
+    detected, failure_detected_ok := decode_image(bytes);
+    detected_ok := failure_detected_ok.kind == .NONE;
 
-    defer deinit(*detected);
+    defer free(*detected);
     check(!ok && !detected_ok && error.count > 0 && image.pixels.count == 0 && detected.pixels.count == 0, label);
 }
 

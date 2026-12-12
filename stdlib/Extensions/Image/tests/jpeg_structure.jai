@@ -44,8 +44,11 @@ with_marker :: (source: [] u8, marker: [] u8) -> [] u8 {
 }
 
 rejected :: (source: [] u8, label: string) {
-    image, ok, error := decode_image(source);
-    defer deinit(*image);
+    image, failure_ok := decode_image(source);
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
+
+    defer free(*image);
     check(!ok && error.count > 0 && image.pixels.count == 0, label);
 }
 
@@ -84,9 +87,10 @@ main :: () {
             copy[sos + 5 + it_index * 2] = it;
         }
 
-        image, ok := decode_image(copy);
+        image, failure_ok := decode_image(copy);
+        ok := failure_ok.kind == .NONE;
 
-        defer deinit(*image);
+        defer free(*image);
         check(ok && image.pixels.count == 3, "component identifiers need not be numerically ordered");
         if ok for image.pixels check(it == 64, "arbitrary component identifiers preserve pixels");
     }

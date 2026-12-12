@@ -30,37 +30,44 @@ main :: () {
     defer free(bytes);
     sizes := s32.[256, 128, 48, 32, 16];
     for sizes {
-        image, ok := Image.decode_ico(cast([] u8) bytes, it_index);
+        image, failure_ok := Image.decode_ico_entry(cast([] u8) bytes, it_index);
+        ok := failure_ok.kind == .NONE;
+
         assert(ok && image.width == it && image.height == it);
         assert(image.pixels[0] == 30 && image.pixels[2] == 10 && image.pixels[3] == 255);
-        Image.deinit(*image);
+        Image.free(*image);
     }
 
-    _, ok := Image.decode_ico(cast([] u8) "junk");
+    _, failure_ok := Image.decode_ico(cast([] u8) "junk");
+    ok := failure_ok.kind == .NONE;
 
     assert(!ok);
-    _, ok = Image.decode_ico(cast([] u8) bytes, 5);
+    _, failure_ok = Image.decode_ico_entry(cast([] u8) bytes, 5);
+    ok = failure_ok.kind == .NONE;
     assert(!ok);
 
     for n: 0..85 {
-        _, ok = Image.decode_ico([] u8.{ n, bytes.data });
+        _, failure_ok = Image.decode_ico([] u8.{ n, bytes.data });
+        ok = failure_ok.kind == .NONE;
         assert(!ok);
     }
 
     // AND-mask rows are bottom-up and take precedence over 32-bit alpha.
     bytes[86 + 40 + 256 * 256 * 4 + 255 * 32] = 128;
-    masked, mask_ok := Image.decode_ico(cast([] u8) bytes, 0);
+    masked, failure_mask_ok := Image.decode_ico_entry(cast([] u8) bytes, 0);
+    mask_ok := failure_mask_ok.kind == .NONE;
 
     assert(mask_ok && masked.pixels[3] == 0 && masked.pixels[7] == 255);
-    Image.deinit(*masked);
+    Image.free(*masked);
     rgb := u8.[10, 20, 30];
     rgb_bytes := Icons.create_ico_file(1, 1, 3, rgb.data);
 
     defer free(rgb_bytes);
-    rgb_image, rgb_ok := Image.decode_ico(cast([] u8) rgb_bytes, 4);
+    rgb_image, failure_rgb_ok := Image.decode_ico_entry(cast([] u8) rgb_bytes, 4);
+    rgb_ok := failure_rgb_ok.kind == .NONE;
 
     assert(rgb_ok && rgb_image.width == 16 && rgb_image.pixels[0] == 30 && rgb_image.pixels[3] == 255);
-    Image.deinit(*rgb_image);
+    Image.free(*rgb_image);
     // An all-zero alpha plane is legacy 0RGB on Windows: the AND mask must retain transparency.
     clear_pixel := u8.[10, 20, 30, 0];
     clear_bytes := Icons.create_ico_file(1, 1, 4, clear_pixel.data);
@@ -68,8 +75,10 @@ main :: () {
     defer free(clear_bytes);
 
     for sizes {
-        clear_image, clear_ok := Image.decode_ico(cast([] u8) clear_bytes, it_index);
-        defer Image.deinit(*clear_image);
+        clear_image, failure_clear_ok := Image.decode_ico_entry(cast([] u8) clear_bytes, it_index);
+        clear_ok := failure_clear_ok.kind == .NONE;
+
+        defer Image.free(*clear_image);
         assert(clear_ok && clear_image.width == it && clear_image.height == it);
         for pixel: 0..it * it - 1 assert(clear_image.pixels[pixel * 4 + 3] == 0);
     }
@@ -107,7 +116,7 @@ main :: () {
     // An ICO may hold a PNG instead of a DIB.
     tiny := Image.make_image(2, 1, .RGBA8);
 
-    defer Image.deinit(*tiny);
+    defer Image.free(*tiny);
     tiny.pixels[0] = 220;
     tiny.pixels[3] = 128;
     png := Image.encode_png(tiny);
@@ -124,15 +133,17 @@ main :: () {
 
     container[18] = 22;
     memcpy(container.data + 22, png.data, png.count);
-    png_image, png_ok := Image.decode_ico(container);
+    png_image, failure_png_ok := Image.decode_ico(container);
+    png_ok := failure_png_ok.kind == .NONE;
 
     assert(png_ok && png_image.width == 2 && png_image.pixels[0] == 220 && png_image.pixels[3] == 128);
-    Image.deinit(*png_image);
+    Image.free(*png_image);
     bytes[18] = 255;
     bytes[19] = 255;
     bytes[20] = 255;
     bytes[21] = 255;
-    _, ok = Image.decode_ico(cast([] u8) bytes, 0);
+    _, failure_ok = Image.decode_ico_entry(cast([] u8) bytes, 0);
+    ok = failure_ok.kind == .NONE;
     assert(!ok);
     print("ok\n");
 }

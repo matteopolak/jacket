@@ -1,6 +1,8 @@
 // PNG: signature, then chunks of length, type, data and CRC-32. The image data is the zlib stream
 // formed by the IDAT chunks, holding filtered scanlines (each a filter-type byte and the row).
 
+#scope_module
+
 // Decodes a PNG to `GRAY8`, `GRAY_ALPHA8`, `RGB8` or `RGBA8`. Palettes are expanded, transparency is
 // kept as alpha, and 16-bit samples keep their high byte. Interlaced files work; gamma and colour
 // profiles are ignored; of an animated PNG only the first image is read.
@@ -9,8 +11,10 @@
 // png := encode_png(make_image(5, 3, .GRAY_ALPHA8));
 // defer free(png.data);
 //
-// image, ok, error := decode_png(png);
-// defer deinit(*image);
+// image, failure_ok := decode_image(png);
+// ok := failure_ok.kind == .NONE;
+// error := error_text(failure_ok);
+// defer free(*image);
 // assert(ok && image.format == .GRAY_ALPHA8 && image.height == 3);
 // ```
 decode_png :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Image, ok: bool, error: string {
@@ -63,12 +67,14 @@ decode_png :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Imag
     return image, ok, error;
 }
 
+#scope_export
+
 // Encodes an 8-bit PNG: gray, gray with alpha, RGB or RGBA (BGRA is written as RGBA). `level` is the
 // deflate level from 0 (stored) to 9 (smallest, slowest).
 //
 // ```jai
 // image := make_image(64, 64, .RGB8);
-// defer deinit(*image);
+// defer free(*image);
 //
 // fast := encode_png(image, 1);
 // small := encode_png(image, 9);
@@ -87,7 +93,7 @@ encode_png :: (image: Image, level: s32 = 6) -> [] u8 {
         converted = true;
     }
 
-    defer if converted deinit(*source);
+    defer if converted free(*source);
 
     bpp := bytes_per_pixel(source.format);
     width := cast(s64) source.width;
@@ -152,6 +158,8 @@ encode_png :: (image: Image, level: s32 = 6) -> [] u8 {
 
     return out;
 }
+
+#scope_module
 
 // Checks the signature and the first chunk, which must be a whole IHDR with a valid checksum, and
 // reports its size. Nothing after IHDR is read.
@@ -388,7 +396,7 @@ png_unpack :: (file: *Png_File, raw: [] u8) -> image: Image, ok: bool, error: st
     ok, message := png_unpack_rows(*ctx, raw, *image, zero.data);
 
     if !ok {
-        deinit(*image);
+        free(*image);
         return .{}, false, message, false;
     }
 

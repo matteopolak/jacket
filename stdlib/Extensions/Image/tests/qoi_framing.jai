@@ -12,20 +12,23 @@ check :: (ok: bool, name: string) {
 }
 
 rejected :: (data: [] u8, name: string) {
-    image, ok := decode_qoi(data);
+    image, failure_ok := decode_image(data);
+    ok := failure_ok.kind == .NONE;
 
-    defer deinit(*image);
-    detected, detected_ok := decode_image(data);
+    defer free(*image);
+    detected, failure_detected_ok := decode_image(data);
+    detected_ok := failure_detected_ok.kind == .NONE;
 
-    defer deinit(*detected);
+    defer free(*detected);
     check(!ok && !detected_ok && image.pixels.count == 0 && detected.pixels.count == 0, name);
 }
 
 main :: () {
     valid := u8.[#char "q", #char "o", #char "i", #char "f", 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 0xFF, 10, 20, 30, 40, 0, 0, 0, 0, 0, 0, 0, 1];
-    image, ok := decode_qoi(valid);
+    image, failure_ok := decode_image(valid);
+    ok := failure_ok.kind == .NONE;
 
-    defer deinit(*image);
+    defer free(*image);
     check(ok && image.width == 1 && image.height == 1 && image.pixels.count == 4, "independent complete QOI");
 
     for byte: 0..7 {

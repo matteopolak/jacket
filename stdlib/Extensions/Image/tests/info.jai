@@ -29,7 +29,10 @@ probe :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> Image_Info, bool
 
     {
         push_allocator(tally_proc, *tally);
-        info, ok, error = read_image_info(data, max_pixels);
+        failure: Image_Error;
+        info, failure = read_image_info(data, .{ max_pixels = max_pixels });
+        ok = failure.kind == .NONE;
+        error = error_text(failure);
     }
 
     check(tally.allocations == 0, "read_image_info allocates nothing");
@@ -142,7 +145,8 @@ main :: () {
     // JPEG: size and components match the decoder for every fixture it accepts.
     for fixture: jpeg_fixtures {
         data := jpeg_bytes(fixture.jpeg);
-        image, decoded, _ := decode_image(data);
+        image, failure_decoded := decode_image(data);
+        decoded := failure_decoded.kind == .NONE;
 
         info, ok, error = probe(data);
 
@@ -151,7 +155,7 @@ main :: () {
             check(ok && (info.channels == 1) == (image.format == .GRAY8), tprint("jpeg channels of %", fixture.name));
         }
 
-        deinit(*image);
+        free(*image);
     }
 
     for name: string.["arithmetic", "twelve_bit", "lossless"] {

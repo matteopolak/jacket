@@ -1,13 +1,16 @@
 // QOI ("Quite OK Image"): 14-byte header, a stream of one-to-five byte ops, 8-byte end marker.
 
+#scope_module
+
 // Decodes a QOI file to `RGB8` (3 channels) or `RGBA8` (4 channels).
 //
 // ```jai
 // qoi := encode_qoi(make_image(8, 8, .RGBA8));
 // defer free(qoi.data);
 //
-// image, ok := decode_qoi(qoi);
-// defer deinit(*image);
+// image, failure_ok := decode_image(qoi);
+// ok := failure_ok.kind == .NONE;
+// defer free(*image);
 // assert(ok && image.format == .RGBA8);
 // ```
 decode_qoi :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Image, ok: bool, error: string {
@@ -46,7 +49,7 @@ decode_qoi :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Imag
             run -= 1;
         } else {
             if pos >= end {
-                deinit(*image);
+                free(*image);
                 return .{}, false, "truncated QOI data";
             }
 
@@ -56,7 +59,7 @@ decode_qoi :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Imag
 
             if op == 0xfe {
                 if pos + 3 > end {
-                    deinit(*image);
+                    free(*image);
                     return .{}, false, "truncated QOI data";
                 }
 
@@ -66,7 +69,7 @@ decode_qoi :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Imag
                 pos += 3;
             } else if op == 0xff {
                 if pos + 4 > end {
-                    deinit(*image);
+                    free(*image);
                     return .{}, false, "truncated QOI data";
                 }
 
@@ -88,7 +91,7 @@ decode_qoi :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Imag
                 b += cast,trunc(u8) ((op & 3) - 2);
             } else if (op >> 6) == 2 {
                 if pos >= end {
-                    deinit(*image);
+                    free(*image);
                     return .{}, false, "truncated QOI data";
                 }
 
@@ -124,12 +127,14 @@ decode_qoi :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Imag
     }
 
     if run != 0 || pos != end {
-        deinit(*image);
+        free(*image);
         return .{}, false, "QOI data does not match the declared pixel count";
     }
 
     return image, true, "";
 }
+
+#scope_export
 
 // Encodes a QOI file, with 4 channels when the image has alpha and 3 otherwise. Gray is written as colour.
 // QOI is far quicker to write and read than PNG, at a larger size.
@@ -150,7 +155,7 @@ encode_qoi :: (image: Image) -> [] u8 {
         converted = true;
     }
 
-    defer if converted deinit(*source);
+    defer if converted free(*source);
 
     channels := bytes_per_pixel(source.format);
     total := cast(s64) source.width * source.height;

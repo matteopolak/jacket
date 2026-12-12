@@ -171,10 +171,12 @@ jpeg_case :: (b: *Bench, width: s32, height: s32, variant: int, stb: bool) {
             black_box(pixels);
             Load.stbi_image_free(pixels);
         } else {
-            image, ok := decode_image(input);
+            image, failure_ok := decode_image(input);
+            ok := failure_ok.kind == .NONE;
+
             assert(ok && image.width == width && image.height == height);
             black_box(image);
-            deinit(*image);
+            free(*image);
         }
     }
 }

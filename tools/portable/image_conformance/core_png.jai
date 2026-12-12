@@ -72,12 +72,16 @@ run_case :: (test: Case, source: string, output: string, expected_dir: string) {
     check(read_ok, test.name, "read input");
     if !read_ok return;
 
-    image, ok, error := Image.decode_image(cast([] u8) data, Image.DEFAULT_MAX_PIXELS);
+    image, failure_ok := Image.decode_image(cast([] u8) data, .{ max_pixels = Image.DEFAULT_MAX_PIXELS });
+    ok := failure_ok.kind == .NONE;
+    error := Image.error_text(failure_ok);
 
-    defer Image.deinit(*image);
-    direct, direct_ok, direct_error := Image.decode_png(cast([] u8) data, Image.DEFAULT_MAX_PIXELS);
+    defer Image.free(*image);
+    direct, failure_direct_ok := Image.decode_image(cast([] u8) data, .{ max_pixels = Image.DEFAULT_MAX_PIXELS });
+    direct_ok := failure_direct_ok.kind == .NONE;
+    direct_error := Image.error_text(failure_direct_ok);
 
-    defer Image.deinit(*direct);
+    defer Image.free(*direct);
     print("RESULT % % % % % %\n", test.name, ok, direct_ok, image.width, image.height, error);
     check(ok == test.valid && direct_ok == test.valid, test.name, "full core PNG acceptance");
 
@@ -98,25 +102,29 @@ run_case :: (test: Case, source: string, output: string, expected_dir: string) {
 
     check(same_pixels(image, expected), test.name, "decode_image vs independent RGBA");
     check(same_pixels(direct, expected), test.name, "decode_png vs independent RGBA");
-    limited, limited_ok := Image.decode_png(cast([] u8) data, cast(s64) test.width * test.height - 1);
+    limited, failure_limited_ok := Image.decode_image(cast([] u8) data, .{ max_pixels = cast(s64) test.width * test.height - 1 });
+    limited_ok := failure_limited_ok.kind == .NONE;
 
-    defer Image.deinit(*limited);
+    defer Image.free(*limited);
     check(!limited_ok, test.name, "pixel limit");
-    detected_limited, detected_limited_ok := Image.decode_image(cast([] u8) data, cast(s64) test.width * test.height - 1);
+    detected_limited, failure_detected_limited_ok := Image.decode_image(cast([] u8) data, .{ max_pixels = cast(s64) test.width * test.height - 1 });
+    detected_limited_ok := failure_detected_limited_ok.kind == .NONE;
 
-    defer Image.deinit(*detected_limited);
+    defer Image.free(*detected_limited);
     check(!detected_limited_ok && detected_limited.pixels.count == 0 && limited.pixels.count == 0, test.name, "direct and detected cap rejection is empty");
-    exact, exact_ok := Image.decode_png(cast([] u8) data, cast(s64) test.width * test.height);
+    exact, failure_exact_ok := Image.decode_image(cast([] u8) data, .{ max_pixels = cast(s64) test.width * test.height });
+    exact_ok := failure_exact_ok.kind == .NONE;
 
-    defer Image.deinit(*exact);
-    detected_exact, detected_exact_ok := Image.decode_image(cast([] u8) data, cast(s64) test.width * test.height);
+    defer Image.free(*exact);
+    detected_exact, failure_detected_exact_ok := Image.decode_image(cast([] u8) data, .{ max_pixels = cast(s64) test.width * test.height });
+    detected_exact_ok := failure_detected_exact_ok.kind == .NONE;
 
-    defer Image.deinit(*detected_exact);
+    defer Image.free(*detected_exact);
     check(exact_ok && detected_exact_ok && same_pixels(exact, expected) && same_pixels(detected_exact, expected), test.name, "direct and detected exact-cap pixels");
     encode_variant(image, output, test.name, "direct");
     bgra := Image.convert(image, .BGRA8);
 
-    defer Image.deinit(*bgra);
+    defer Image.free(*bgra);
     encode_variant(bgra, output, test.name, "bgra");
     print("CORE % accepted\n", test.name);
 }

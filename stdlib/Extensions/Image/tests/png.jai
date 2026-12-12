@@ -61,7 +61,10 @@ simple_png :: (width: s32, height: s32, corrupt: s64 = -1) -> [] u8 {
 main :: () {
     // Fixtures.
     for PNG_CASES {
-        image, ok, error := decode_png(bytes_of(it.png));
+        image, failure_ok := decode_image(bytes_of(it.png));
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
+
         if !ok {
             check(false, tprint("% failed: %", it.name, error));
             continue;
@@ -70,18 +73,21 @@ main :: () {
         check(image.width == it.width && image.height == it.height && image.format == it.format, tprint("% has the wrong shape", it.name));
         check(same_bytes(image.pixels, bytes_of(it.expected)), tprint("% decodes to the wrong pixels", it.name));
 
-        via, via_ok := decode_image(bytes_of(it.png));
+        via, failure_via_ok := decode_image(bytes_of(it.png));
+        via_ok := failure_via_ok.kind == .NONE;
 
         check(via_ok && same_bytes(via.pixels, image.pixels), "decode_image finds the PNG");
-        deinit(*via);
-        deinit(*image);
+        free(*via);
+        free(*image);
     }
 
     // Round trips of the encoder at several levels.
     for format: ALL_FORMATS for size : s32.[1, 2, 5, 33] for level : s32.[0, 1, 6, 9] {
         source := random_image(size, size + 3, format, cast(u64) size);
         data := encode_png(source, level);
-        decoded, ok, error := decode_png(data);
+        decoded, failure_ok := decode_image(data);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
 
         check(ok, error);
 
@@ -90,14 +96,15 @@ main :: () {
         check(decoded.format == reference.format && same_bytes(decoded.pixels, reference.pixels), tprint("round trip % % %", format, size, level));
 
         array_free(data);
-        deinit(*decoded);
-        deinit(*source);
+        free(*decoded);
+        free(*source);
     }
 
     // A wide image with long rows exercises every filter on real data.
     wide := random_image(300, 20, .RGBA8, 4);
     data := encode_png(wide);
-    decoded, ok := decode_png(data);
+    decoded, failure_ok := decode_image(data);
+    ok := failure_ok.kind == .NONE;
 
     check(ok && same_bytes(decoded.pixels, wide.pixels), "wide round trip");
     array_free(data);
@@ -115,13 +122,14 @@ main :: () {
         }
 
         packed := encode_png(ramp, level);
-        back, back_ok := decode_png(packed);
+        back, failure_back_ok := decode_image(packed);
+        back_ok := failure_back_ok.kind == .NONE;
         reference := ifx format == .BGRA8 then convert(ramp, .RGBA8) else ramp;
 
         check(back_ok && same_bytes(back.pixels, reference.pixels), tprint("ramp round trip % % %", format, width, level));
         array_free(packed);
-        deinit(*back);
-        deinit(*ramp);
+        free(*back);
+        free(*ramp);
     }
 
     // Every filter the default levels can pick has to be chosen somewhere, or its loop is untested:
@@ -151,7 +159,8 @@ main :: () {
 
         for level: s32.[1, 6] {
             packed := encode_png(mixed, level);
-            back, back_ok := decode_png(packed);
+            back, failure_back_ok := decode_image(packed);
+            back_ok := failure_back_ok.kind == .NONE;
 
             check(back_ok && same_bytes(back.pixels, mixed.pixels), tprint("mixed round trip % %", mixed.format, level));
 
@@ -170,15 +179,16 @@ main :: () {
             check(used[1] && used[2] && used[3] && used[4], tprint("every filter is chosen % %: % % % %", mixed.format, level, used[1], used[2], used[3], used[4]));
             array_free(raw);
             array_free(packed);
-            deinit(*back);
+            free(*back);
         }
 
-        deinit(*mixed);
+        free(*mixed);
     }
 
     // Rules.
     good := simple_png(4, 3);
-    image, ok2, _ := decode_png(good);
+    image, failure_ok2 := decode_image(good);
+    ok2 := failure_ok2.kind == .NONE;
 
     check(ok2 && image.pixels[0] == 0 && image.pixels[11] == 5, "the simple file decodes");
 
@@ -188,7 +198,9 @@ main :: () {
 
         memcpy(copy.data, good.data, good.count);
         copy[it] ^= 0x01;
-        _, changed_ok, _ := decode_png(copy);
+        _, failure_changed_ok := decode_image(copy);
+        changed_ok := failure_changed_ok.kind == .NONE;
+
         if it >= 8 && it < 33 check(!changed_ok, tprint("flip in the header at %", it));
     }
 
@@ -205,32 +217,40 @@ main :: () {
 
     // IHDR ends at byte 33.
     with_ancillary := insert_chunk(good, 33, "tEXt");
-    _, accepted, _ := decode_png(with_ancillary);
+    _, failure_accepted := decode_image(with_ancillary);
+    accepted := failure_accepted.kind == .NONE;
 
     check(accepted, "unknown ancillary chunk is ignored");
     with_critical := insert_chunk(good, 33, "XYZW");
 
-    _, accepted, _ = decode_png(with_critical);
+    _, failure_accepted = decode_image(with_critical);
+    accepted = failure_accepted.kind == .NONE;
     check(!accepted, "unknown critical chunk is rejected");
     without_end := byte_range(good, 0, good.count - 12);
 
-    _, accepted, _ = decode_png(without_end);
+    _, failure_accepted = decode_image(without_end);
+    accepted = failure_accepted.kind == .NONE;
     check(!accepted, "missing IEND is rejected");
-    _, accepted, _ = decode_png(byte_range(good, 0, 20));
+    _, failure_accepted = decode_image(byte_range(good, 0, 20));
+    accepted = failure_accepted.kind == .NONE;
     check(!accepted, "truncated header");
 
     // Sizes: zero, too big, and a size the data cannot fill.
     zero := simple_png(4, 3);
     zero[19] = 0;
-    _, accepted, _ = decode_png(zero);
+    _, failure_accepted = decode_image(zero);
+    accepted = failure_accepted.kind == .NONE;
     check(!accepted, "zero width");
     lie := simple_png(4, 3);
     lie[23] = 4; // 4 x 4 instead of 4 x 3 (the checksum is now wrong too)
-    _, accepted, _ = decode_png(lie);
+    _, failure_accepted = decode_image(lie);
+    accepted = failure_accepted.kind == .NONE;
     check(!accepted, "wrong height");
-    _, accepted, _ = decode_png(good, 11);
+    _, failure_accepted = decode_image(good, .{ max_pixels = 11 });
+    accepted = failure_accepted.kind == .NONE;
     check(!accepted, "max_pixels");
-    _, accepted, _ = decode_png(good, 12);
+    _, failure_accepted = decode_image(good, .{ max_pixels = 12 });
+    accepted = failure_accepted.kind == .NONE;
     check(accepted, "max_pixels exactly");
 
     finish();

@@ -24,7 +24,9 @@ check :: (condition: bool, what: string) {
 
 // Decodes damaged bytes; returns whether they were accepted.
 try_decode :: (bytes: [] u8, expected_width: s32, expected_height: s32, name: string, detail: int) -> bool {
-    image, ok, error := decode_image(bytes);
+    image, failure_ok := decode_image(bytes);
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
 
     decodes += 1;
 
@@ -38,7 +40,7 @@ try_decode :: (bytes: [] u8, expected_width: s32, expected_height: s32, name: st
     if !consistent check(false, tprint("% (%) decodes to a consistent image", name, detail));
     if expected_width > 0 && (image.width != expected_width || image.height != expected_height) check(false, tprint("% (%) keeps its size", name, detail));
 
-    deinit(*image);
+    free(*image);
 
     return true;
 }

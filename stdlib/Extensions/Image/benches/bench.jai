@@ -107,9 +107,9 @@ stb_decode_png :: () {
 }
 
 our_decode_png :: () {
-    image, _, _ := decode_png(black_box(file));
+    image, _ := decode_image(black_box(file));
     black_box(image);
-    deinit(*image);
+    free(*image);
 }
 
 stb_decode_interlaced :: () {
@@ -120,9 +120,9 @@ stb_decode_interlaced :: () {
 }
 
 our_decode_interlaced :: () {
-    image, _, _ := decode_png(black_box(interlaced_file));
+    image, _ := decode_image(black_box(interlaced_file));
     black_box(image);
-    deinit(*image);
+    free(*image);
 }
 
 our_encode_qoi :: () {
@@ -132,21 +132,21 @@ our_encode_qoi :: () {
 }
 
 our_decode_qoi :: () {
-    image, _, _ := decode_qoi(black_box(qoi_file));
+    image, _ := decode_image(black_box(qoi_file));
     black_box(image);
-    deinit(*image);
+    free(*image);
 }
 
 our_convert :: () {
     image := convert(black_box(source), convert_to);
     black_box(image);
-    deinit(*image);
+    free(*image);
 }
 
 our_resize :: () {
     image := resize(black_box(source), resize_to_w, resize_to_h, resize_filter);
     black_box(image);
-    deinit(*image);
+    free(*image);
 }
 
 stb_resize_filter: Resize.stbir_filter;
@@ -236,13 +236,13 @@ append_chunk :: (out: *[..] u8, kind: string, body: [] u8) {
 #import "Extensions/Deflate";
 
 deflate_for_bench :: (data: [] u8) -> [] u8 {
-    return deflate(data, .ZLIB, 6);
+    return deflate(data, .ZLIB, .{ level = 6 });
 }
 
 image_case :: (b: *Bench, width: s32, height: s32, content: int, format: Pixel_Format, operation: int, option: int = 0) {
     noise_state = 12345;
     source = ifx content == 0 then photo(width, height, format) else ui(width, height, format);
-    defer deinit(*source);
+    defer free(*source);
     defer array_reset(*sink_bytes);
     channels = cast(s32) bytes_per_pixel(format);
     set_items(b, cast(s64) width * height);

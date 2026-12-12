@@ -16,9 +16,11 @@ create_ico_file_from_bitmap_filename :: (bitmap_filename: string) -> string {
     }
 
     #if OS == .WASM {
-        image, ok, error := Image.decode_image(cast([] u8) bytes, Image.DEFAULT_MAX_PIXELS);
+        image, failure_ok := Image.decode_image(cast([] u8) bytes, .{ max_pixels = Image.DEFAULT_MAX_PIXELS });
+        ok := failure_ok.kind == .NONE;
+        error := Image.error_text(failure_ok);
 
-        defer Image.deinit(*image);
+        defer Image.free(*image);
 
         if !ok {
             B.log_error("Unable to decode bitmap '%': %", bitmap_filename, error);
@@ -35,7 +37,7 @@ create_ico_file_from_bitmap_filename :: (bitmap_filename: string) -> string {
 
         rgba := Image.convert(image, .RGBA8);
 
-        defer Image.deinit(*rgba);
+        defer Image.free(*rgba);
         if rgba.pixels.count == 0 return "";
 
         return encode_rgba(rgba.pixels.data, rgba.width, rgba.height);

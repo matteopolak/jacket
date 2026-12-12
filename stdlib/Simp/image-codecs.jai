@@ -2,13 +2,13 @@
 //
 // The bitmap comes out as `R8`, `RG8`, `RGB8` or `RGBA8`, whichever matches the channels in the file.
 //
-// - bitmap: receives the pixels. Free them with `deinit`.
+// - bitmap: receives the pixels. Free them with `free`.
 // - filepath: an image file in a format `stb_image` reads, such as PNG or JPEG.
 //
 // ```jai,no_run,skip_on(wasm)
 // bitmap: Bitmap;
 // if !bitmap_load(*bitmap, "sprite.png") return;
-// defer deinit(*bitmap);
+// defer free(*bitmap);
 // ```
 // Sources: [@jdswebb/jai-ml, src/rendering.jai:654], [@james-oswald/jai-simp-and-embed, main1.jai:13]
 bitmap_load :: (bitmap: *Bitmap, filepath: string) -> bool {
@@ -28,7 +28,7 @@ bitmap_load :: (bitmap: *Bitmap, filepath: string) -> bool {
 
 // Like `bitmap_load`, for an image that is already in memory.
 //
-// - bitmap: receives the pixels. Free them with `deinit`.
+// - bitmap: receives the pixels. Free them with `free`.
 // - memory: the bytes of an image file.
 //
 // ```jai
@@ -39,7 +39,7 @@ bitmap_load :: (bitmap: *Bitmap, filepath: string) -> bool {
 //
 // bitmap: Bitmap;
 // assert(bitmap_load_from_memory(*bitmap, png));
-// defer deinit(*bitmap);
+// defer free(*bitmap);
 // assert(bitmap.width == 2 && bitmap.format == .RGB8);
 // ```
 // Sources: [@bhattaraiashish/pixl, modules/Raddbg/example.jai:58], [@dirthutgames/emberborn-voxel, modules/raddbg_markup/example.jai:58], [@charlesastaylor/jai-raddebugger, example.jai:58]
@@ -66,7 +66,7 @@ bitmap_load_from_memory :: (bitmap: *Bitmap, memory: [] u8) -> bool {
 // ```jai,no_run,skip_on(wasm)
 // bitmap: Bitmap;
 // bitmap_alloc(*bitmap, 16, 16, .RGB8);
-// defer deinit(*bitmap);
+// defer free(*bitmap);
 // bitmap_save(*bitmap, "out.png");
 // ```
 // Sources: [@bhattaraiashish/pixl, source/main.jai:343]

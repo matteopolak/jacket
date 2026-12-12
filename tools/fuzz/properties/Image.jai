@@ -41,20 +41,34 @@ image_random :: (r: *Rng) -> Target.Image {
 
 // Runs every decoder; a success must hold a consistent image.
 image_decode_all :: (data: [] u8, max_pixels: s64) {
-    image, ok, message := Target.decode_png(data, max_pixels);
+    image, failure_ok := Target.decode_image(data, .{ max_pixels = max_pixels });
+    ok := failure_ok.kind == .NONE;
+    message := Target.error_text(failure_ok);
 
     image_check(image, ok, message, max_pixels);
 
-    image, ok, message = Target.decode_qoi(data, max_pixels);
+    image, failure_ok := Target.decode_image(data, .{ max_pixels = max_pixels });
+
+    ok = failure_ok.kind == .NONE;
+    message = Target.error_text(failure_ok);
     image_check(image, ok, message, max_pixels);
 
-    image, ok, message = Target.decode_bmp(data, max_pixels);
+    image, failure_ok := Target.decode_image(data, .{ max_pixels = max_pixels });
+
+    ok = failure_ok.kind == .NONE;
+    message = Target.error_text(failure_ok);
     image_check(image, ok, message, max_pixels);
 
-    image, ok, message = Target.decode_pnm(data, max_pixels);
+    image, failure_ok := Target.decode_image(data, .{ max_pixels = max_pixels });
+
+    ok = failure_ok.kind == .NONE;
+    message = Target.error_text(failure_ok);
     image_check(image, ok, message, max_pixels);
 
-    image, ok, message = Target.decode_image(data, max_pixels);
+    image, failure_ok := Target.decode_image(data, .{ max_pixels = max_pixels });
+
+    ok = failure_ok.kind == .NONE;
+    message = Target.error_text(failure_ok);
     image_check(image, ok, message, max_pixels);
 }
 
@@ -63,7 +77,7 @@ image_check :: (image: Target.Image, ok: bool, message: string, max_pixels: s64)
         assert(image_valid(image), "a decoded image is consistent");
         assert(cast(s64) image.width * image.height <= max_pixels, "a decoded image is within max_pixels");
         copy := image;
-        Target.deinit(*copy);
+        Target.free(*copy);
     } else {
         assert(image.pixels.count == 0 && message.count > 0, "a failure gives an empty image and a message");
     }
@@ -124,7 +138,7 @@ fuzz_image_decode_headers :: (r: *Rng) {
 fuzz_image_decode_mutated :: (r: *Rng) {
     source := image_random(r);
 
-    defer Target.deinit(*source);
+    defer Target.free(*source);
 
     which := below(r, 4);
     file: [] u8;
@@ -174,7 +188,7 @@ fuzz_image_decode_mutated :: (r: *Rng) {
 fuzz_image_round_trip :: (r: *Rng) {
     source := image_random(r);
 
-    defer Target.deinit(*source);
+    defer Target.free(*source);
 
     exact := source;
     converted_exact := false;
@@ -184,51 +198,62 @@ fuzz_image_round_trip :: (r: *Rng) {
         converted_exact = true;
     }
 
-    defer if converted_exact Target.deinit(*exact);
+    defer if converted_exact Target.free(*exact);
 
     png := Target.encode_png(source, cast(s32) below(r, 10));
 
     defer array_free(png);
-    image, ok, message := Target.decode_png(png);
+    image, failure_ok := Target.decode_image(png);
+    ok := failure_ok.kind == .NONE;
+    message := Target.error_text(failure_ok);
 
     assert(ok, "png round trip decodes");
     assert(image_same(image, exact), "png round trip");
-    Target.deinit(*image);
+    Target.free(*image);
 
     qoi := Target.encode_qoi(source);
 
     defer array_free(qoi);
-    image, ok, message = Target.decode_qoi(qoi);
+    image, failure_ok := Target.decode_image(qoi);
+
+    ok = failure_ok.kind == .NONE;
+    message = Target.error_text(failure_ok);
     assert(ok, "qoi round trip decodes");
     wanted := ifx Target.has_alpha(source.format) then Target.Pixel_Format.RGBA8 else .RGB8;
     reference := Target.convert(source, wanted);
 
     assert(image_same(image, reference), "qoi round trip");
-    Target.deinit(*image);
+    Target.free(*image);
 
     bmp := Target.encode_bmp(source);
 
     defer array_free(bmp);
-    image, ok, message = Target.decode_bmp(bmp);
+    image, failure_ok := Target.decode_image(bmp);
+
+    ok = failure_ok.kind == .NONE;
+    message = Target.error_text(failure_ok);
     assert(ok, "bmp round trip decodes");
     assert(image_same(image, reference), "bmp round trip");
-    Target.deinit(*image);
-    Target.deinit(*reference);
+    Target.free(*image);
+    Target.free(*reference);
 
     ppm := Target.encode_ppm(source);
 
     defer array_free(ppm);
-    image, ok, message = Target.decode_pnm(ppm);
+    image, failure_ok := Target.decode_image(ppm);
+
+    ok = failure_ok.kind == .NONE;
+    message = Target.error_text(failure_ok);
     assert(ok, "ppm round trip decodes");
     assert(image.pixels.count == cast(s64) source.width * source.height * (ifx image.format == .GRAY8 then 1 else 3), "ppm size");
-    Target.deinit(*image);
+    Target.free(*image);
 }
 
 // Conversions that lose nothing return the original.
 fuzz_image_convert_round_trip :: (r: *Rng) {
     source := image_random(r);
 
-    defer Target.deinit(*source);
+    defer Target.free(*source);
 
     for via: Target.Pixel_Format.[.GRAY8, .GRAY_ALPHA8, .RGB8, .RGBA8, .BGRA8] {
         // Gray survives any format; colour survives formats that keep colour; alpha survives
@@ -244,8 +269,8 @@ fuzz_image_convert_round_trip :: (r: *Rng) {
         back := Target.convert(there, source.format);
 
         assert(image_same(back, source), "lossless conversion round trip");
-        Target.deinit(*there);
-        Target.deinit(*back);
+        Target.free(*there);
+        Target.free(*back);
     }
 }
 
@@ -253,7 +278,7 @@ fuzz_image_convert_round_trip :: (r: *Rng) {
 fuzz_image_transforms :: (r: *Rng) {
     source := image_random(r);
 
-    defer Target.deinit(*source);
+    defer Target.free(*source);
 
     flipped := Target.convert(source, source.format);
 
@@ -262,26 +287,28 @@ fuzz_image_transforms :: (r: *Rng) {
     Target.flip_vertical(*flipped);
     Target.flip_vertical(*flipped);
     assert(image_same(flipped, source), "flips are involutions");
-    Target.deinit(*flipped);
+    Target.free(*flipped);
 
-    turned := Target.rotate_90(source, true);
+    turned := Target.rotate_90(source, .CLOCKWISE);
 
     assert(turned.width == source.height && turned.height == source.width, "rotation swaps the sides");
-    back := Target.rotate_90(turned, false);
+    back := Target.rotate_90(turned, .COUNTER_CLOCKWISE);
 
     assert(image_same(back, source), "a quarter turn each way");
-    Target.deinit(*turned);
-    Target.deinit(*back);
+    Target.free(*turned);
+    Target.free(*back);
 
     x := cast(s32) below(r, source.width);
     y := cast(s32) below(r, source.height);
     w := cast(s32) below(r, source.width - x) + 1;
     h := cast(s32) below(r, source.height - y) + 1;
-    part, ok := Target.crop(source, x, y, w, h);
+    part, failure_ok := Target.crop(source, x, y, w, h);
+    ok := failure_ok.kind == .NONE;
 
     assert(ok && part.width == w && part.height == h && image_valid(part), "crop inside");
-    Target.deinit(*part);
-    _, ok = Target.crop(source, x, y, source.width - x + 1, h);
+    Target.free(*part);
+    _, failure_ok = Target.crop(source, x, y, source.width - x + 1, h);
+    ok = failure_ok.kind == .NONE;
     assert(!ok, "crop outside");
 
     width := cast(s32) below(r, 40) + 1;
@@ -290,7 +317,7 @@ fuzz_image_transforms :: (r: *Rng) {
     for filter: Target.Resize_Filter.[.NEAREST, .BILINEAR, .BOX] {
         scaled := Target.resize(source, width, height, filter);
         assert(scaled.width == width && scaled.height == height && scaled.format == source.format && image_valid(scaled), "resize shape");
-        Target.deinit(*scaled);
+        Target.free(*scaled);
     }
 
     copy := Target.convert(source, source.format);
@@ -299,5 +326,5 @@ fuzz_image_transforms :: (r: *Rng) {
     assert(image_valid(copy), "premultiply");
     if !Target.has_alpha(source.format) assert(image_same(copy, source), "premultiply without alpha");
 
-    Target.deinit(*copy);
+    Target.free(*copy);
 }

@@ -27,7 +27,7 @@ Picture :: struct {
 }
 
 release_picture :: (picture: *Picture) {
-    Image.deinit(*picture.image);
+    Image.free(*picture.image);
     array_free(picture.frames);
     array_free(picture.delays);
     free(picture.format);
@@ -50,15 +50,21 @@ decode_picture :: (path: string, animation: bool = false) -> Picture {
 
     result.format = copy_string(format_name(data, path));
     if result.format == "ICO" {
-        image, ok, error := Image.decode_ico(data);
+        image, failure_ok := Image.decode_ico(data);
+        ok := failure_ok.kind == .NONE;
+        error := Image.error_text(failure_ok);
+
         result.image = image;
         if !ok result.error = copy_string(error);
+
         return result;
     }
 
     // Plain-Jai codecs cover PNG/JPEG/BMP/PNM/QOI, the native fallback adds TGA/GIF.
     if Image.detect_image_format(data) != .UNKNOWN {
-        image, ok, error := Image.decode_image_as(data, .RGBA8);
+        image, failure_ok := Image.decode_image_as(data, .RGBA8);
+        ok := failure_ok.kind == .NONE;
+        error := Image.error_text(failure_ok);
 
         result.image = image;
         if !ok result.error = copy_string(error);
@@ -119,7 +125,7 @@ thumbnail :: (image: Image.Image, edge: s32 = 112) -> Image.Image {
     if w == 0 return .{};
 
     result := Image.make_image(w, h, .RGBA8);
-    if Scale.stbir_resize_uint8_srgb(image.pixels.data, image.width, image.height, image.width * 4, result.pixels.data, w, h, w * 4, 4, 3, 0) == 0 Image.deinit(*result);
+    if Scale.stbir_resize_uint8_srgb(image.pixels.data, image.width, image.height, image.width * 4, result.pixels.data, w, h, w * 4, 4, 3, 0) == 0 Image.free(*result);
 
     return result;
 }

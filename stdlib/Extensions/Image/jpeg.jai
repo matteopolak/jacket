@@ -15,6 +15,8 @@
 #load "jpeg_scan.jai";
 #load "jpeg_output.jai";
 
+#scope_module
+
 // Decodes a baseline, extended sequential or progressive JPEG with 8-bit samples. Grayscale, YCbCr,
 // RGB, CMYK and YCCK images work. Arithmetic coding and 12-bit samples are refused. Damaged data never
 // reads out of bounds; a file cut off inside the pixel data still decodes, with the missing blocks grey.
@@ -23,7 +25,9 @@
 // #import "File";
 //
 // file, found := read_entire_file("photo.jpg");
-// image, ok, error := decode_jpeg(cast([] u8) file, DEFAULT_MAX_PIXELS);
+// image, failure_ok := decode_image(cast([] u8) file, .{ max_pixels = DEFAULT_MAX_PIXELS });
+// ok := failure_ok.kind == .NONE;
+// error := error_text(failure_ok);
 // ```
 decode_jpeg :: (data: [] u8, max_pixels: s64) -> image: Image, ok: bool, error: string {
     if data.count < 4 || data[0] != 0xFF || data[1] != 0xD8 return .{}, false, "not a JPEG image";

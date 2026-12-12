@@ -35,16 +35,19 @@ as_rgba :: (image: Image.Image) -> string {
 
 decode_direct :: (codec: Codec, data: [] u8, cap: s64) -> Image.Image, bool {
     if codec == .BMP {
-        image, ok := Image.decode_bmp(data, cap);
+        image, failure_ok := Image.decode_image(data, .{ max_pixels = cap });
+        ok := failure_ok.kind == .NONE;
         return image, ok;
     }
 
     if codec == .PNM {
-        image, ok := Image.decode_pnm(data, cap);
+        image, failure_ok := Image.decode_image(data, .{ max_pixels = cap });
+        ok := failure_ok.kind == .NONE;
         return image, ok;
     }
 
-    image, ok := Image.decode_qoi(data, cap);
+    image, failure_ok := Image.decode_image(data, .{ max_pixels = cap });
+    ok := failure_ok.kind == .NONE;
 
     return image, ok;
 }
@@ -60,12 +63,14 @@ run_case :: (test: File_Case, source: string, output: string, expected_dir: stri
     check(read_ok, test.name, "read input");
     if !read_ok return;
 
-    image, ok, error := Image.decode_image(cast([] u8) data, Image.DEFAULT_MAX_PIXELS);
+    image, failure_ok := Image.decode_image(cast([] u8) data, .{ max_pixels = Image.DEFAULT_MAX_PIXELS });
+    ok := failure_ok.kind == .NONE;
+    error := Image.error_text(failure_ok);
 
-    defer Image.deinit(*image);
+    defer Image.free(*image);
     direct, direct_ok := decode_direct(test.codec, cast([] u8) data, Image.DEFAULT_MAX_PIXELS);
 
-    defer Image.deinit(*direct);
+    defer Image.free(*direct);
     check(direct_ok == ok, test.name, "direct and detected entry points");
     status := ifx ok then 1 else 0;
 
@@ -107,21 +112,23 @@ run_case :: (test: File_Case, source: string, output: string, expected_dir: stri
 
     defer free(destination);
     check(F.write_entire_file(destination, raw), test.name, "write raw independent comparison output");
-    limited, limited_ok := Image.decode_image(cast([] u8) data, cast(s64) image.width * image.height - 1);
+    limited, failure_limited_ok := Image.decode_image(cast([] u8) data, .{ max_pixels = cast(s64) image.width * image.height - 1 });
+    limited_ok := failure_limited_ok.kind == .NONE;
 
-    defer Image.deinit(*limited);
+    defer Image.free(*limited);
     check(!limited_ok, test.name, "pixel limit rejection");
     direct_limited, direct_limited_ok := decode_direct(test.codec, cast([] u8) data, cast(s64) image.width * image.height - 1);
 
-    defer Image.deinit(*direct_limited);
+    defer Image.free(*direct_limited);
     check(!direct_limited_ok, test.name, "direct pixel limit rejection");
     exact_cap := cast(s64) image.width * image.height;
-    exact, exact_ok := Image.decode_image(cast([] u8) data, exact_cap);
+    exact, failure_exact_ok := Image.decode_image(cast([] u8) data, .{ max_pixels = exact_cap });
+    exact_ok := failure_exact_ok.kind == .NONE;
 
-    defer Image.deinit(*exact);
+    defer Image.free(*exact);
     direct_exact, direct_exact_ok := decode_direct(test.codec, cast([] u8) data, exact_cap);
 
-    defer Image.deinit(*direct_exact);
+    defer Image.free(*direct_exact);
     check(exact_ok && direct_exact_ok, test.name, "direct and detected exact-cap acceptance");
 
     if exact_ok && direct_exact_ok {

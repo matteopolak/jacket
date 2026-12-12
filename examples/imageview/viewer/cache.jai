@@ -15,7 +15,7 @@ Cache :: struct {
 free_cache :: (cache: *Cache) {
     for *cache.entries {
         free(it.path);
-        Image.deinit(*it.thumb);
+        Image.free(*it.thumb);
     }
 
     array_free(cache.entries);
@@ -28,7 +28,7 @@ admit :: (cache: *Cache, index: s64, image: Image.Image) -> bool {
     if bytes > cache.cap return false;
 
     cache.used -= cache.entries[index].thumb.pixels.count;
-    Image.deinit(*cache.entries[index].thumb);
+    Image.free(*cache.entries[index].thumb);
 
     // This entry is empty when worker batches call admit.
     while cache.used + bytes > cache.cap {
@@ -37,7 +37,7 @@ admit :: (cache: *Cache, index: s64, image: Image.Image) -> bool {
         if oldest < 0 break;
 
         cache.used -= cache.entries[oldest].thumb.pixels.count;
-        Image.deinit(*cache.entries[oldest].thumb);
+        Image.free(*cache.entries[oldest].thumb);
     }
 
     cache.clock += 1;
@@ -99,7 +99,7 @@ load_thumbnails :: (cache: *Cache, first: s64, count: s64) {
 
     for *jobs {
         cache.entries[indices[it_index]].failed = it.failed;
-        if !admit(cache, indices[it_index], it.image) Image.deinit(*it.image);
+        if !admit(cache, indices[it_index], it.image) Image.free(*it.image);
     }
 }
 

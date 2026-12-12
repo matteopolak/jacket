@@ -267,9 +267,13 @@ load_texture :: (device: WGPUDevice, queue: WGPUQueue) -> WGPUTextureView {
     bytes, found := load_asset(TEXTURE_PATH);
 
     if found {
-        decoded, ok, error := decode_image_as(bytes, .RGBA8);
+        decoded, failure_ok := decode_image_as(bytes, .RGBA8);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
+
         if ok image = decoded;
         else print("Could not decode %: %\n", TEXTURE_PATH, error);
+
         array_free(bytes);
     } else {
         print("Could not load %; the faces are left plain.\n", TEXTURE_PATH);
@@ -280,7 +284,7 @@ load_texture :: (device: WGPUDevice, queue: WGPUQueue) -> WGPUTextureView {
         memset(image.pixels.data, 0, 4); // fully transparent: the corner colours show alone
     }
 
-    defer deinit(*image);
+    defer free(*image);
 
     size := WGPUExtent3D.{ cast(u32) image.width, cast(u32) image.height, 1 };
     desc: WGPUTextureDescriptor;

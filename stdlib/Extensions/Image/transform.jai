@@ -7,10 +7,10 @@
 //
 // ```jai
 // image := make_image(100, 100, .RGB8);
-// defer deinit(*image);
+// defer free(*image);
 //
 // thumb := resize(image, 25, 25, .BOX);
-// defer deinit(*thumb);
+// defer free(*thumb);
 // assert(thumb.width == 25 && thumb.height == 25);
 // ```
 resize :: (image: Image, width: s32, height: s32, filter := Resize_Filter.BILINEAR) -> Image {
@@ -58,18 +58,18 @@ resize :: (image: Image, width: s32, height: s32, filter := Resize_Filter.BILINE
 //
 // ```jai
 // image := make_image(10, 10, .RGBA8);
-// defer deinit(*image);
+// defer free(*image);
 //
-// part, ok := crop(image, 2, 2, 4, 4);
-// defer deinit(*part);
-// assert(ok && part.width == 4);
+// part, error := crop(image, 2, 2, 4, 4);
+// defer free(*part);
+// assert(error.kind == .NONE && part.width == 4);
 //
-// _, ok = crop(image, 8, 8, 4, 4);
-// assert(!ok);
+// _, outside := crop(image, 8, 8, 4, 4);
+// assert(outside.kind == .INVALID_IMAGE);
 // ```
-crop :: (image: Image, x: s32, y: s32, width: s32, height: s32) -> Image, ok: bool {
-    if !image_is_valid(image) || width <= 0 || height <= 0 || x < 0 || y < 0 return .{}, false;
-    if cast(s64) x + width > image.width || cast(s64) y + height > image.height return .{}, false;
+crop :: (image: Image, x: s32, y: s32, width: s32, height: s32) -> Image, Image_Error {
+    if !image_is_valid(image) return .{}, .{ .INVALID_IMAGE, "the image is empty or inconsistent" };
+    if width <= 0 || height <= 0 || x < 0 || y < 0 || cast(s64) x + width > image.width || cast(s64) y + height > image.height return .{}, .{ .INVALID_IMAGE, "the crop rectangle is outside the image" };
 
     result := make_image(width, height, image.format);
     bpp := bytes_per_pixel(image.format);
@@ -80,14 +80,14 @@ crop :: (image: Image, x: s32, y: s32, width: s32, height: s32) -> Image, ok: bo
         memcpy(result.pixels.data + cast(s64) row * row_bytes, image.pixels.data + from, row_bytes);
     }
 
-    return result, true;
+    return result, .{};
 }
 
 // Mirrors the image top to bottom, in place.
 //
 // ```jai
 // image := make_image(1, 2, .GRAY8);
-// defer deinit(*image);
+// defer free(*image);
 // image.pixels[0] = 10;
 // image.pixels[1] = 20;
 // flip_vertical(*image);
@@ -120,7 +120,7 @@ flip_vertical :: (image: *Image) {
 //
 // ```jai
 // image := make_image(2, 1, .GRAY8);
-// defer deinit(*image);
+// defer free(*image);
 // image.pixels[0] = 10;
 // image.pixels[1] = 20;
 // flip_horizontal(*image);
@@ -153,17 +153,23 @@ flip_horizontal :: (image: *Image) {
     }
 }
 
+// Which way [rotate_90] turns the image.
+Turn :: enum u8 {
+    CLOCKWISE;
+    COUNTER_CLOCKWISE;
+}
+
 // A new image turned a quarter turn, clockwise or counter-clockwise. Its width is the old height.
 //
 // ```jai
 // image := make_image(4, 2, .RGB8);
-// defer deinit(*image);
+// defer free(*image);
 //
-// turned := rotate_90(image, true);
-// defer deinit(*turned);
+// turned := rotate_90(image, .CLOCKWISE);
+// defer free(*turned);
 // assert(turned.width == 2 && turned.height == 4);
 // ```
-rotate_90 :: (image: Image, clockwise := true) -> Image {
+rotate_90 :: (image: Image, direction := Turn.CLOCKWISE) -> Image {
     if !image_is_valid(image) return .{};
 
     result := make_image(image.height, image.width, image.format);
@@ -176,7 +182,7 @@ rotate_90 :: (image: Image, clockwise := true) -> Image {
             // Clockwise: (x, y) lands at (h - 1 - y, x); counter-clockwise at (y, w - 1 - x).
             nx, ny: s64;
 
-            if clockwise {
+            if direction == .CLOCKWISE {
                 nx = h - 1 - y;
                 ny = x;
             } else {
@@ -195,7 +201,7 @@ rotate_90 :: (image: Image, clockwise := true) -> Image {
 //
 // ```jai
 // image := make_image(1, 1, .RGBA8);
-// defer deinit(*image);
+// defer free(*image);
 // image.pixels[0], image.pixels[3] = 200, 128;
 // premultiply_alpha(*image);
 // assert(image.pixels[0] == 100);

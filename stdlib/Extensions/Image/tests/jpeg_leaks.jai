@@ -31,11 +31,12 @@ decode_and_release :: (bytes: [] u8, label: string) {
     {
         push_allocator(tally_proc, *tally);
 
-        image, decoded, _ := decode_image(bytes);
+        image, failure_decoded := decode_image(bytes);
+        decoded := failure_decoded.kind == .NONE;
 
         ok = decoded;
         pixels = image.pixels.count;
-        if decoded deinit(*image);
+        if decoded free(*image);
     }
 
     tracked += tally.allocations;

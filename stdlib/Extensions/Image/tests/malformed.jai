@@ -22,12 +22,13 @@ attempt :: (data: [] u8, max_pixels: s64, tally: *Tally) -> bool {
 
     {
         push_allocator(tally_proc, tally);
-        image, decoded := decode_image(data, max_pixels);
+        image, failure_decoded := decode_image(data, .{ max_pixels = max_pixels });
+        decoded := failure_decoded.kind == .NONE;
 
         ok = decoded;
 
         if decoded {
-            deinit(*image);
+            free(*image);
         } else if image.pixels.count != 0 || image.width != 0 {
             ok = true; // reported below: a failure must return an empty image
             tally.outstanding += 1000000;
@@ -94,7 +95,7 @@ main :: () {
         array_free(qoi);
         array_free(bmp);
         array_free(ppm);
-        deinit(*source);
+        free(*source);
     }
 
     // Text PNM, which has no fixed length.

@@ -25,8 +25,11 @@ insert :: (data: [] u8, at: int, addition: [] u8) -> [] u8 {
 }
 
 rejected :: (data: [] u8, label: string) {
-    image, ok, error := decode_jpeg(data, DEFAULT_MAX_PIXELS);
-    defer deinit(*image);
+    image, failure_ok := decode_image(data, .{ max_pixels = DEFAULT_MAX_PIXELS });
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
+
+    defer free(*image);
     check(!ok && error.count > 0 && image.pixels.count == 0, label);
 }
 
@@ -49,12 +52,15 @@ main :: () {
         defer array_free(deferred);
         deferred[frame + 5] = 0;
         deferred[frame + 6] = 0;
-        original, original_ok := decode_jpeg(source, DEFAULT_MAX_PIXELS);
+        original, failure_original_ok := decode_image(source, .{ max_pixels = DEFAULT_MAX_PIXELS });
+        original_ok := failure_original_ok.kind == .NONE;
 
-        defer deinit(*original);
-        image, ok, error := decode_jpeg(deferred, DEFAULT_MAX_PIXELS);
+        defer free(*original);
+        image, failure_ok := decode_image(deferred, .{ max_pixels = DEFAULT_MAX_PIXELS });
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
 
-        defer deinit(*image);
+        defer free(*image);
         check(original_ok && ok, tprint("deferred height %: %", fixture.name, error));
 
         if original_ok && ok {
@@ -62,9 +68,10 @@ main :: () {
             if same for byte, index: original.pixels if byte != image.pixels[index] same = false;
 
             check(same, "DNL preserves the independently checked scan pixels");
-            limited, limited_ok := decode_jpeg(deferred, cast(s64) image.width * image.height - 1);
+            limited, failure_limited_ok := decode_image(deferred, .{ max_pixels = cast(s64) image.width * image.height - 1 });
+            limited_ok := failure_limited_ok.kind == .NONE;
 
-            defer deinit(*limited);
+            defer free(*limited);
             check(!limited_ok, "deferred height obeys the pixel cap before allocation");
         }
 
@@ -74,9 +81,10 @@ main :: () {
         defer array_free(extended);
         extended[frame + 5] = 0;
         extended[frame + 6] = 0;
-        extended_image, extended_ok := decode_jpeg(extended, DEFAULT_MAX_PIXELS);
+        extended_image, failure_extended_ok := decode_image(extended, .{ max_pixels = DEFAULT_MAX_PIXELS });
+        extended_ok := failure_extended_ok.kind == .NONE;
 
-        defer deinit(*extended_image);
+        defer free(*extended_image);
         check(extended_ok, "DNL permits the segment length range in Table B.10");
         redefined := insert(source, end, marker);
 

@@ -249,7 +249,7 @@ paint_node :: (ui: *UI_State, node: *Node) {
 // ```jai
 // Raster :: #import "Extensions/Image";
 // image := Raster.make_image(2, 2, .RGBA8);
-// defer Raster.deinit(*image);
+// defer Raster.free(*image);
 // ui := headless();
 // defer free_ui(*ui);
 // draw_image(*ui, .{ 0, 0, 20, 20 }, image);

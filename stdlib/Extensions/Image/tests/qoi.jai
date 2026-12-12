@@ -17,7 +17,9 @@ main :: () {
     put_all(*b, 0xc2);
     put_all(*b, 0, 0, 0, 0, 0, 0, 0, 1);
 
-    image, ok, error := decode_qoi(b.bytes);
+    image, failure_ok := decode_image(b.bytes);
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
 
     check(ok, error);
     check(image.width == 8 && image.height == 1 && image.format == .RGBA8, "header");
@@ -27,14 +29,16 @@ main :: () {
     ];
 
     check(same_bytes(image.pixels, expected), "every op decodes");
-    deinit(*image);
+    free(*image);
 
     // Round trips.
     sizes := s32.[1, 2, 7, 33, 64];
     for format: ALL_FORMATS for w : sizes for h : sizes {
         source := random_image(w, h, format, cast(u64) (w * 31 + h));
         data := encode_qoi(source);
-        decoded, decoded_ok, decoded_error := decode_qoi(data);
+        decoded, failure_decoded_ok := decode_image(data);
+        decoded_ok := failure_decoded_ok.kind == .NONE;
+        decoded_error := error_text(failure_decoded_ok);
 
         check(decoded_ok, decoded_error);
 
@@ -45,15 +49,16 @@ main :: () {
 
         check(same_bytes(decoded.pixels, reference.pixels), "qoi round trip");
 
-        via_detect, detect_ok, _ := decode_image(data);
+        via_detect, failure_detect_ok := decode_image(data);
+        detect_ok := failure_detect_ok.kind == .NONE;
 
         check(detect_ok && same_bytes(via_detect.pixels, reference.pixels), "decode_image finds qoi");
 
         array_free(data);
-        deinit(*source);
-        deinit(*decoded);
-        deinit(*reference);
-        deinit(*via_detect);
+        free(*source);
+        free(*decoded);
+        free(*reference);
+        free(*via_detect);
     }
 
     // A long run of one colour uses RUN ops only.
@@ -61,18 +66,21 @@ main :: () {
     data := encode_qoi(flat);
 
     check(data.count < 14 + 8 + 20, "flat image compresses");
-    decoded, decoded_ok := decode_qoi(data);
+    decoded, failure_decoded_ok := decode_image(data);
+    decoded_ok := failure_decoded_ok.kind == .NONE;
 
     check(decoded_ok && same_bytes(decoded.pixels, flat.pixels), "flat round trip");
     array_free(data);
-    deinit(*decoded);
-    deinit(*flat);
+    free(*decoded);
+    free(*flat);
 
     // Refusals.
-    _, refused := decode_qoi(b.bytes, 7);
+    _, failure_refused := decode_image(b.bytes, .{ max_pixels = 7 });
+    refused := failure_refused.kind == .NONE;
 
     check(!refused, "max_pixels is enforced");
-    _, refused = decode_qoi(slice_of(b.bytes, 13));
+    _, failure_refused = decode_image(slice_of(b.bytes, 13));
+    refused = failure_refused.kind == .NONE;
     check(!refused, "truncated header");
 
     finish();

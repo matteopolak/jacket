@@ -23,7 +23,7 @@ generate_fixtures :: (root: string) {
     assert(make_directory_if_it_does_not_exist(root));
     image := make_fixture_picture();
 
-    defer Image.deinit(*image);
+    defer Image.free(*image);
     assert(export_picture(image, tprint("%/gradient.png", root)));
     assert(export_picture(image, tprint("%/gradient.jpg", root)));
     assert(Write.stbi_write_bmp(temp_c_string(tprint("%/checker.bmp", root)), 64, 32, 4, image.pixels.data) != 0);

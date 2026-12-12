@@ -17,8 +17,8 @@ main :: () {
 
     check(image.width == 3 && image.height == 2 && image.pixels.count == 24, "make_image");
     check(same_bytes(image.pixels, NewArray(24, u8)), "make_image is zeroed");
-    deinit(*image);
-    check(image.pixels.count == 0 && image.width == 0, "deinit resets");
+    free(*image);
+    check(image.pixels.count == 0 && image.width == 0, "free resets");
     check(make_image(0, 4, .RGB8).pixels.count == 0, "zero width");
     check(make_image(4, -1, .RGB8).pixels.count == 0, "negative height");
     check(make_image(4, 4, cast,no_check(Pixel_Format) 99).pixels.count == 0, "unknown format");
@@ -53,33 +53,41 @@ main :: () {
     array_add(*files, ppm);
 
     for file: files {
-        decoded, ok := decode_image(file);
+        decoded, failure_ok := decode_image(file);
+        ok := failure_ok.kind == .NONE;
 
         check(ok && decoded.format == .RGB8 && same_bytes(decoded.pixels, source.pixels), tprint("decode_image of file %", it_index));
-        deinit(*decoded);
+        free(*decoded);
 
         for format: ALL_FORMATS {
-            converted, converted_ok := decode_image_as(file, format);
+            converted, failure_converted_ok := decode_image_as(file, format);
+            converted_ok := failure_converted_ok.kind == .NONE;
             reference := convert(source, format);
 
             check(converted_ok && converted.format == format && same_bytes(converted.pixels, reference.pixels), tprint("decode_image_as % of file %", format, it_index));
-            deinit(*converted);
-            deinit(*reference);
+            free(*converted);
+            free(*reference);
         }
 
-        _, bad_ok, _ := decode_image_as(file, cast,no_check(Pixel_Format) 77);
+        _, failure_bad_ok := decode_image_as(file, cast(Pixel_Format) 77);
+        bad_ok := failure_bad_ok.kind == .NONE;
 
         check(!bad_ok, "decode_image_as with an unknown format");
     }
 
     // Failures say why, and return an empty image.
-    nothing, nothing_ok, nothing_error := decode_image(bytes_of("not an image at all"));
+    nothing, failure_nothing_ok := decode_image(bytes_of("not an image at all"));
+    nothing_ok := failure_nothing_ok.kind == .NONE;
+    nothing_error := error_text(failure_nothing_ok);
 
     check(!nothing_ok && nothing.pixels.count == 0 && nothing_error.count > 0, "unknown data");
-    _, jpeg_ok, jpeg_error := decode_image(bytes_of("\xff\xd8\xff"));
+    _, failure_jpeg_ok := decode_image(bytes_of("\xff\xd8\xff"));
+    jpeg_ok := failure_jpeg_ok.kind == .NONE;
+    jpeg_error := error_text(failure_jpeg_ok);
 
     check(!jpeg_ok && jpeg_error.count > 0, "a truncated JPEG fails");
-    _, limited, _ := decode_image(png, 5);
+    _, failure_limited := decode_image(png, .{ max_pixels = 5 });
+    limited := failure_limited.kind == .NONE;
 
     check(!limited, "max_pixels reaches the decoders");
 

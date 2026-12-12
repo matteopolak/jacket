@@ -99,7 +99,7 @@ rotate_image :: (app: *Viewer) {
 
     turned := Image.rotate_90(app.picture.image);
 
-    Image.deinit(*app.picture.image);
+    Image.free(*app.picture.image);
     app.picture.image = turned;
     // Rotation turns this into a still so animation cannot restore an unrotated frame.
     array_free(app.picture.frames);

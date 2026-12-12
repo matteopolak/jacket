@@ -386,7 +386,9 @@ validate_images :: (asset: *Gltf_Asset, resolver: Gltf_Resolver, options: Gltf_O
         if !mime.count || (image.mime_type.count && image.mime_type != mime) || (begins_with(image.uri, "data:") && !begins_with(image.uri, tprint("data:%;", mime))) return failure(.INVALID, "image format and MIME type must agree", p);
 
         // Only the header is read, as the Khronos validator does; callers decode the pixels they use.
-        _, ok, message := Raster.read_image_info(cast([] u8) data, min(Raster.DEFAULT_MAX_PIXELS, (options.max_buffer_bytes - total) / 4));
+        _, failure_ok := Raster.read_image_info(cast([] u8) data, .{ max_pixels = min(Raster.DEFAULT_MAX_PIXELS, (options.max_buffer_bytes - total) / 4) });
+        ok := failure_ok.kind == .NONE;
+        message := Raster.error_text(failure_ok);
 
         if !ok return failure(.INVALID, message, p);
     }

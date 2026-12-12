@@ -5,7 +5,8 @@
 #load "helpers/common.jai";
 
 decode :: (text: string, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> Image, bool {
-    image, ok := decode_pnm(bytes_of(text), max_pixels);
+    image, failure_ok := decode_image(bytes_of(text), .{ max_pixels = max_pixels });
+    ok := failure_ok.kind == .NONE;
     return image, ok;
 }
 
@@ -15,27 +16,27 @@ main :: () {
 
     check(ok && image.format == .GRAY8 && image.width == 3 && image.height == 2, "P2 header");
     check(same_bytes(image.pixels, u8.[0, 85, 170, 255, 17, 238]), "P2 samples scaled");
-    deinit(*image);
+    free(*image);
 
     // P3.
     image, ok = decode("P3 2 1 255 1 2 3\n  4 5 6");
     check(ok && image.format == .RGB8 && same_bytes(image.pixels, u8.[1, 2, 3, 4, 5, 6]), "P3");
-    deinit(*image);
+    free(*image);
 
     // P5: one whitespace byte after maxval, then raw samples (which may look like whitespace).
     image, ok = decode("P5\n2 2\n255\n\x00\x0a\x20\xff");
     check(ok && same_bytes(image.pixels, u8.[0, 10, 32, 255]), "P5");
-    deinit(*image);
+    free(*image);
 
     // P6 with 16-bit big-endian samples: maxval 65535 keeps the high byte, rounded.
     image, ok = decode("P6\n1 1\n65535\n\xff\xff\x80\x00\x00\x00");
     check(ok && same_bytes(image.pixels, u8.[255, 128, 0]), "P6 16-bit");
-    deinit(*image);
+    free(*image);
 
     // maxval 1.
     image, ok = decode("P5 4 1 1\n\x00\x01\x01\x00");
     check(ok && same_bytes(image.pixels, u8.[0, 255, 255, 0]), "P5 maxval 1");
-    deinit(*image);
+    free(*image);
 
     // Refusals.
     bad := string.[
@@ -59,7 +60,9 @@ main :: () {
     for format: ALL_FORMATS {
         source := random_image(5, 3, format, 3);
         data := encode_ppm(source);
-        decoded, decoded_ok, error := decode_pnm(data);
+        decoded, failure_decoded_ok := decode_image(data);
+        decoded_ok := failure_decoded_ok.kind == .NONE;
+        error := error_text(failure_decoded_ok);
 
         check(decoded_ok, error);
 
@@ -72,9 +75,9 @@ main :: () {
         check(data[1] == ifx gray then #char "5" else #char "6", "magic");
 
         array_free(data);
-        deinit(*source);
-        deinit(*decoded);
-        deinit(*reference);
+        free(*source);
+        free(*decoded);
+        free(*reference);
     }
 
     finish();

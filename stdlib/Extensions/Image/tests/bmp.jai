@@ -25,7 +25,8 @@ start :: (b: *Builder, width: s64, height: s64, bits: s64, compression: s64, col
 }
 
 decode :: (b: Builder, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> Image, bool {
-    image, ok := decode_bmp(b.bytes, max_pixels);
+    image, failure_ok := decode_image(b.bytes, .{ max_pixels = max_pixels });
+    ok := failure_ok.kind == .NONE;
     return image, ok;
 }
 
@@ -43,7 +44,7 @@ main :: () {
 
     check(ok && image.format == .RGB8, "24-bit decodes");
     check(same_bytes(image.pixels, u8.[9, 8, 7, 12, 11, 10, 3, 2, 1, 6, 5, 4]), "24-bit bottom-up");
-    deinit(*image);
+    free(*image);
 
     // The same with a negative height: rows are top-down.
     b2: Builder;
@@ -53,7 +54,7 @@ main :: () {
 
     image, ok = decode(b2);
     check(ok && same_bytes(image.pixels, u8.[3, 2, 1, 6, 5, 4, 9, 8, 7, 12, 11, 10]), "24-bit top-down");
-    deinit(*image);
+    free(*image);
 
     // 8-bit palette, 3x2, row stride 4.
     b3: Builder;
@@ -63,7 +64,7 @@ main :: () {
     image, ok = decode(b3);
     check(ok && image.format == .RGB8, "8-bit decodes");
     check(same_bytes(image.pixels, u8.[30, 20, 10, 30, 20, 10, 0, 0, 255, 0, 0, 255, 0, 255, 0, 255, 0, 0]), "8-bit palette");
-    deinit(*image);
+    free(*image);
 
     // 4-bit: two pixels per byte, high nibble first; 3 pixels in a 4-byte row.
     b4: Builder;
@@ -72,7 +73,7 @@ main :: () {
     put_all(*b4, 0x01, 0x20, 0, 0);
     image, ok = decode(b4);
     check(ok && same_bytes(image.pixels, u8.[0, 0, 255, 0, 255, 0, 255, 0, 0]), "4-bit palette");
-    deinit(*image);
+    free(*image);
 
     // 1-bit, 10 pixels: 1010101010.
     b5: Builder;
@@ -82,7 +83,7 @@ main :: () {
     image, ok = decode(b5);
     check(ok && image.pixels.count == 30, "1-bit decodes");
     check(image.pixels[0] == 255 && image.pixels[3] == 0 && image.pixels[27] == 0 && image.pixels[24] == 255, "1-bit pixels");
-    deinit(*image);
+    free(*image);
 
     // 16-bit default 5-5-5: 0x7c00 is red, 0x03e0 green, 0x001f blue.
     b6: Builder;
@@ -91,7 +92,7 @@ main :: () {
     put_all(*b6, 0x00, 0x7c, 0xe0, 0x03, 0x1f, 0x00, 0, 0);
     image, ok = decode(b6);
     check(ok && same_bytes(image.pixels, u8.[255, 0, 0, 0, 255, 0, 0, 0, 255]), "16-bit 5-5-5");
-    deinit(*image);
+    free(*image);
 
     // 16-bit 5-6-5 through BI_BITFIELDS.
     masks565: Builder;
@@ -105,7 +106,7 @@ main :: () {
     put_all(*b7, 0xe0, 0x07, 0xff, 0xff);
     image, ok = decode(b7);
     check(ok && same_bytes(image.pixels, u8.[0, 255, 0, 255, 255, 255]), "16-bit 5-6-5");
-    deinit(*image);
+    free(*image);
 
     // 32-bit without masks: an all-zero fourth byte is padding, anything else is alpha.
     b8: Builder;
@@ -114,7 +115,7 @@ main :: () {
     put_all(*b8, 3, 2, 1, 0, 6, 5, 4, 0);
     image, ok = decode(b8);
     check(ok && image.format == .RGB8 && same_bytes(image.pixels, u8.[1, 2, 3, 4, 5, 6]), "32-bit without alpha");
-    deinit(*image);
+    free(*image);
 
     b9: Builder;
 
@@ -122,7 +123,7 @@ main :: () {
     put_all(*b9, 3, 2, 1, 200, 6, 5, 4, 0);
     image, ok = decode(b9);
     check(ok && image.format == .RGBA8 && same_bytes(image.pixels, u8.[1, 2, 3, 200, 4, 5, 6, 0]), "32-bit with alpha");
-    deinit(*image);
+    free(*image);
 
     // 32-bit BI_BITFIELDS with an alpha mask in the top byte (masks follow the info header).
     mask_rgba: Builder;
@@ -138,7 +139,7 @@ main :: () {
     put_all(*b10, 3, 2, 1, 77);
     image, ok = decode(b10);
     check(ok && image.format == .RGBA8 && same_bytes(image.pixels, u8.[1, 2, 3, 77]), "32-bit alpha bit fields");
-    deinit(*image);
+    free(*image);
 
     // RLE8: run of 3 x index 1, escape (end of line), literal run of 3 (padded), end of bitmap.
     b11: Builder;
@@ -147,7 +148,7 @@ main :: () {
     put_all(*b11, 3, 1, 0, 0, 0, 3, 2, 0, 3, 0, 0, 1); // the bottom row first
     image, ok = decode(b11);
     check(ok && same_bytes(image.pixels, u8.[255, 0, 0, 0, 0, 255, 30, 20, 10, 0, 255, 0, 0, 255, 0, 0, 255, 0]), "RLE8");
-    deinit(*image);
+    free(*image);
 
     // RLE4: a run of 4 alternating indices 1 and 2 ("0x12" repeated), then end of bitmap.
     b12: Builder;
@@ -156,7 +157,7 @@ main :: () {
     put_all(*b12, 4, 0x12, 0, 1);
     image, ok = decode(b12);
     check(ok && same_bytes(image.pixels, u8.[0, 255, 0, 255, 0, 0, 0, 255, 0, 255, 0, 0]), "RLE4");
-    deinit(*image);
+    free(*image);
 
     // OS/2 core header: 12 bytes, 16-bit sizes, 3-byte palette entries.
     b13: Builder;
@@ -174,7 +175,7 @@ main :: () {
     put_all(*b13, 1, 0, 0, 0);
     image, ok = decode(b13);
     check(ok && same_bytes(image.pixels, u8.[6, 5, 4, 3, 2, 1]), "OS/2 header");
-    deinit(*image);
+    free(*image);
 
     // Malformed.
     for 0..b.bytes.count - 1 {
@@ -201,7 +202,9 @@ main :: () {
     for format: ALL_FORMATS for size : s32.[1, 2, 3, 5, 17] {
         source := random_image(size, size + 1, format, cast(u64) size);
         data := encode_bmp(source);
-        decoded, decoded_ok, error := decode_bmp(data);
+        decoded, failure_decoded_ok := decode_image(data);
+        decoded_ok := failure_decoded_ok.kind == .NONE;
+        error := error_text(failure_decoded_ok);
 
         check(decoded_ok, error);
 
@@ -213,9 +216,9 @@ main :: () {
         check(same_bytes(decoded.pixels, reference.pixels), "bmp round trip");
 
         array_free(data);
-        deinit(*source);
-        deinit(*decoded);
-        deinit(*reference);
+        free(*source);
+        free(*decoded);
+        free(*reference);
     }
 
     finish();

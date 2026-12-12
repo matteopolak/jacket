@@ -38,12 +38,14 @@ expect_error :: (bytes: [] u8, at: int, value: u8, message: string, label: strin
     defer array_free(copy);
     copy[at] = value;
 
-    image, ok, error := decode_image(copy);
+    image, failure_ok := decode_image(copy);
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
 
     check(!ok, tprint("% is refused", label));
     check(error == message, tprint("% says \"%\" (got \"%\")", label, message, error));
     check(image.pixels.count == 0, tprint("% returns no pixels", label));
-    if ok deinit(*image);
+    if ok free(*image);
 }
 
 same_pixels :: (a: Image, b: Image, count: int) -> bool {
@@ -55,12 +57,13 @@ same_pixels :: (a: Image, b: Image, count: int) -> bool {
 // Damage inside one interval must stay inside that MCU.
 restart_resynchronisation :: () {
     original := find_fixture("restart_each");
-    reference, ok, _ := decode_image(original);
+    reference, failure_ok := decode_image(original);
+    ok := failure_ok.kind == .NONE;
 
     check(ok, "restart_each decodes");
     if !ok return;
 
-    defer deinit(*reference);
+    defer free(*reference);
 
     markers: [..] int;
 
@@ -79,13 +82,14 @@ restart_resynchronisation :: () {
         defer array_free(copy);
         for markers[2] + 2..markers[3] - 1 copy[it] = 0x55;
 
-        image, decoded, _ := decode_image(copy);
+        image, failure_decoded := decode_image(copy);
+        decoded := failure_decoded.kind == .NONE;
 
         check(decoded, "a damaged interval still decodes");
 
         if decoded {
             check(only_differs_in_mcu(image, reference, 3), "damage stays inside its MCU");
-            deinit(*image);
+            free(*image);
         }
     }
 
@@ -100,7 +104,8 @@ restart_resynchronisation :: () {
             array_add(*copy, it);
         }
 
-        image, decoded, _ := decode_image(copy);
+        image, failure_decoded := decode_image(copy);
+        decoded := failure_decoded.kind == .NONE;
 
         check(decoded, "a missing restart marker still decodes");
 
@@ -114,7 +119,7 @@ restart_resynchronisation :: () {
             }
 
             check(grey, "the lost MCU is mid-grey");
-            deinit(*image);
+            free(*image);
         }
     }
 }
@@ -151,20 +156,26 @@ main :: () {
         defer array_free(copy);
         copy[sof + 7] = 0;
         copy[sof + 8] = 0;
-        _, ok, error := decode_image(copy);
+        _, failure_ok := decode_image(copy);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
 
         check(!ok && error == "JPEG has a zero dimension", "zero width");
 
         copy[sof + 8] = 37;
         copy[sof + 5] = 0;
         copy[sof + 6] = 0;
-        _, ok2, error2 := decode_image(copy);
+        _, failure_ok2 := decode_image(copy);
+        ok2 := failure_ok2.kind == .NONE;
+        error2 := error_text(failure_ok2);
 
         check(!ok2 && error2 == "JPEG deferred height has no DNL", "zero height requires DNL");
 
         for 5..8 copy[sof + it] = 0xFF;
 
-        _, ok3, error3 := decode_image(copy);
+        _, failure_ok3 := decode_image(copy);
+        ok3 := failure_ok3.kind == .NONE;
+        error3 := error_text(failure_ok3);
 
         check(!ok3 && error3 == "image is larger than the pixel limit", "65535 x 65535 against the default limit");
     }
@@ -188,13 +199,15 @@ main :: () {
 
         defer array_free(copy);
         copy[sof + 1] = 0xC1;
-        image, ok, _ := decode_image(copy);
-        reference, ok2, _ := decode_image(base);
+        image, failure_ok := decode_image(copy);
+        ok := failure_ok.kind == .NONE;
+        reference, failure_ok2 := decode_image(base);
+        ok2 := failure_ok2.kind == .NONE;
 
         check(ok && ok2 && image.pixels.count == reference.pixels.count, "SOF1 decodes");
         if ok && ok2 check(same_pixels(image, reference, image.pixels.count), "SOF1 gives the baseline pixels");
-        if ok deinit(*image);
-        if ok2 deinit(*reference);
+        if ok free(*image);
+        if ok2 free(*reference);
     }
 
     // Scan header.
@@ -219,7 +232,9 @@ main :: () {
             copy[at + 1] = 0xFE;
         }
 
-        _, ok, error := decode_image(copy);
+        _, failure_ok := decode_image(copy);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
 
         check(!ok && error == "JPEG scan uses an undefined quantization table", "no quantization tables");
     }
@@ -235,7 +250,9 @@ main :: () {
             copy[at + 1] = 0xFE;
         }
 
-        _, ok, error := decode_image(copy);
+        _, failure_ok := decode_image(copy);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
 
         check(!ok && error == "JPEG scan uses an undefined Huffman table", "no Huffman tables");
     }
@@ -253,7 +270,9 @@ main :: () {
         defer array_free(copy);
         for 5..20 copy[dht + it] = 255;
 
-        _, ok, error := decode_image(copy);
+        _, failure_ok := decode_image(copy);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
 
         check(!ok && error == "bad Huffman table", "more than 256 symbols");
     }
@@ -275,7 +294,9 @@ main :: () {
         assert(at >= 0 && wide[at + 4] >> 4 == 1);
         wide[at + 5] = 0;
         wide[at + 6] = 0;
-        _, accepted, error := decode_image(wide);
+        _, failure_accepted := decode_image(wide);
+        accepted := failure_accepted.kind == .NONE;
+        error := error_text(failure_accepted);
 
         check(!accepted && error == "bad quantization table", "zero 16-bit quantizer");
     }
@@ -284,10 +305,11 @@ main :: () {
     for length: 0..sof + 10 {
         cut := base;
         cut.count = length;
-        image, ok, _ := decode_image(cut);
+        image, failure_ok := decode_image(cut);
+        ok := failure_ok.kind == .NONE;
 
         check(!ok, tprint("the first % bytes are not an image", length));
-        if ok deinit(*image);
+        if ok free(*image);
     }
 
     // A frame taller than its data: the missing rows stay mid-grey.
@@ -297,8 +319,10 @@ main :: () {
         defer array_free(copy);
         copy[sof + 5] = 0x07;
         copy[sof + 6] = 0xD0; // 2000 rows
-        image, ok, _ := decode_image(copy);
-        reference, ok2, _ := decode_image(base);
+        image, failure_ok := decode_image(copy);
+        ok := failure_ok.kind == .NONE;
+        reference, failure_ok2 := decode_image(base);
+        ok2 := failure_ok2.kind == .NONE;
 
         check(ok && ok2 && image.width == 37 && image.height == 2000, "a taller frame decodes");
 
@@ -309,8 +333,8 @@ main :: () {
             check(grey, "the last row is mid-grey");
         }
 
-        if ok deinit(*image);
-        if ok2 deinit(*reference);
+        if ok free(*image);
+        if ok2 free(*reference);
     }
 
     // Many blocks per MCU.
@@ -320,7 +344,9 @@ main :: () {
         defer array_free(copy);
         for 0..2 copy[sof + 11 + it * 3] = 0x44;
 
-        _, ok, error := decode_image(copy);
+        _, failure_ok := decode_image(copy);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
 
         check(!ok && error == "too many blocks in a JPEG MCU", "three 4x4 components");
     }
