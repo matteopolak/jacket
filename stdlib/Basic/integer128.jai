@@ -159,20 +159,6 @@ operator / :: (a: S128, b: S128) -> S128 #no_aoc {
     return q;
 }
 
-// The remainder of `a` divided by `b`, which has the sign of `a`. A zero divisor stops the program. The remainder of
-// the smallest value divided by -1 is zero.
-//
-// ```jai
-// assert(to_s128(-7) % to_s128(2) == to_s128(-1));
-// ```
-operator % :: (a: S128, b: S128) -> S128 #no_aoc {
-    if b.low == 0 && b.high == 0 divide_by_zero();
-    if is_minimum_over_minus_one(a, b) return .{ 0, 0 };
-
-    _, r, _ := signed_divide_with_remainder(a, b);
-    return r;
-}
-
 // Divides `a` by `b`. A zero divisor stops the program as it does for every other integer type.
 //
 // ```jai
@@ -185,19 +171,6 @@ operator / :: (a: U128, b: U128) -> U128 #no_aoc {
 
     q := divide_magnitudes(a, b);
     return q;
-}
-
-// The remainder of `a` divided by `b`. A zero divisor stops the program.
-//
-// ```jai
-// r := U128.{ 7, 1 } % U128.{ 2, 0 };
-// assert(r.low == 1 && r.high == 0);
-// ```
-operator % :: (a: U128, b: U128) -> U128 #no_aoc {
-    if b.low == 0 && b.high == 0 divide_by_zero();
-
-    _, r := divide_magnitudes(a, b);
-    return r;
 }
 
 #if CPU == .X64 {}
