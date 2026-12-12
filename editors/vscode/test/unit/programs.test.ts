@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { type ProgramStatus, type ServerState, formatMemory, menu, statusBar } from "../../src/programs";
+import { indexingButtons, type ProgramStatus, type ServerState, formatMemory, menu, statusBar } from "../../src/programs";
 
 const running = (status: ProgramStatus): ServerState => ({ kind: "running", status });
 const relative = (uri: string) => uri.replace("file:///w/", "");
@@ -14,11 +14,11 @@ const status: ProgramStatus = {
 };
 
 describe("status item", () => {
-  it("is plain text, spinning while the server starts or checks", () => {
-    assert.deepEqual(statusBar({ kind: "starting" }), { text: "jacket", detail: "starting the language server", busy: true, error: false });
-    assert.equal(statusBar(running({ ...status, checking: true })).busy, true);
-    assert.equal(statusBar(running(status)).busy, false);
-    assert.deepEqual(statusBar({ kind: "stopped" }), { text: "jacket", detail: "the language server is not running", busy: false, error: true });
+  it("has an icon for the state: spinning while the server starts or checks, a check when idle, a slash when stopped", () => {
+    assert.deepEqual(statusBar({ kind: "starting" }), { text: "$(sync~spin) jacket", detail: "starting the language server" });
+    assert.equal(statusBar(running({ ...status, checking: true })).text, "$(sync~spin) jacket");
+    assert.equal(statusBar(running(status)).text, "$(check) jacket");
+    assert.deepEqual(statusBar({ kind: "stopped" }), { text: "$(circle-slash) jacket", detail: "the language server is not running" });
   });
 
   it("counts the programs, and the unloaded ones apart", () => {
@@ -30,9 +30,8 @@ describe("status item", () => {
     const indexing = { ...status, checking: true, memory: 100 * 2 ** 20, progress: { finished: 5, total: 12, percentage: 42 } };
     const shown = statusBar(running(indexing));
 
-    assert.equal(shown.text, "jacket • indexing 42% • 100 MiB");
+    assert.equal(shown.text, "$(sync~spin) jacket • indexing 42% • 100 MiB");
     assert.equal(shown.detail, "2 programs, 1 unloaded • indexing 42% (5/12) • 100 MiB");
-    assert.equal(shown.busy, true);
   });
 });
 
@@ -47,7 +46,7 @@ describe("memory", () => {
   it("follows the text after a bullet, and the limit is in the detail only", () => {
     const sized = { ...status, memory: 212 * 2 ** 20, memoryLimit: 2 ** 32 };
 
-    assert.equal(statusBar(running(sized)).text, "jacket • 212 MiB");
+    assert.equal(statusBar(running(sized)).text, "$(check) jacket • 212 MiB");
     assert.equal(statusBar(running(sized)).detail, "2 programs, 1 unloaded • up to date • 212 MiB of 4.0 GiB");
   });
 });
@@ -64,7 +63,7 @@ describe("menu", () => {
         "$(file-code) my build.jai",
         "",
         "$(refresh) Check All Programs Again",
-        "$(list-filter) Checked in the Background",
+        "$(list-filter) Change Background Checking…",
         "$(debug-restart) Restart Language Server",
         "$(output) Show Output",
       ],
@@ -96,5 +95,12 @@ describe("menu", () => {
       menu({ kind: "stopped" }, relative).map((i) => i.action?.kind),
       ["restart", "log"],
     );
+  });
+});
+
+describe("indexing question", () => {
+  it("offers the three choices and marks the current one", () => {
+    assert.deepEqual(indexingButtons("programs").map((b) => b.label), ["All programs and tests", "Programs only (current)", "Open files only"]);
+    assert.deepEqual(indexingButtons(undefined).map((b) => b.indexing), ["all", "programs", "open"]);
   });
 });

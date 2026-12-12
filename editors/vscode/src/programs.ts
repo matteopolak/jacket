@@ -18,6 +18,15 @@ export const INDEXING: { indexing: Indexing; label: string }[] = [
   { indexing: "open", label: "Open files only" },
 ];
 
+/** The question the first-run notification and Change Background Checking ask. */
+export const INDEXING_QUESTION =
+  "What should jacket check in the background? With open files only, files you have not opened show no errors or lints. Change it later with the `indexing` setting or the status bar.";
+
+/** The buttons of that question, in order, with the current choice marked. */
+export function indexingButtons(current: Indexing | undefined): { indexing: Indexing; label: string }[] {
+  return INDEXING.map((i) => ({ indexing: i.indexing, label: i.indexing === current ? `${i.label} (current)` : i.label }));
+}
+
 /** The params of `jai/programs`; `indexing` is missing from an older jailsp. */
 export interface ProgramStatus {
   checking: boolean;
@@ -64,21 +73,22 @@ export interface MenuItem {
   buttons?: Button[];
 }
 
-/** What the language status item shows: its text, the popover's detail line, and whether it spins or marks an error. */
-export function statusBar(state: ServerState): { text: string; detail: string; busy: boolean; error: boolean } {
+/** What the status bar item shows: its text (with the icon for the state) and the one-line summary its tooltip starts with. */
+export function statusBar(state: ServerState): { text: string; detail: string } {
   switch (state.kind) {
     case "starting":
-      return { text: "jacket", detail: "starting the language server", busy: true, error: false };
+      return { text: "$(sync~spin) jacket", detail: "starting the language server" };
     case "stopped":
-      return { text: "jacket", detail: "the language server is not running", busy: false, error: true };
+      return { text: "$(circle-slash) jacket", detail: "the language server is not running" };
     case "running": {
       const { checking, programs, memory, memoryLimit, progress } = state.status;
       const unloaded = programs.filter((p) => p.unloaded).length;
       const parts = [programs.length === 0 ? "no programs" : `${programs.length} ${programs.length === 1 ? "program" : "programs"}${unloaded > 0 ? `, ${unloaded} unloaded` : ""}`];
       parts.push(progress ? `indexing ${progress.percentage}% (${progress.finished}/${progress.total})` : checking ? "checking" : "up to date");
       if (memory !== undefined) parts.push(`${formatMemory(memory)}${memoryLimit ? ` of ${formatMemory(memoryLimit)}` : ""}`);
-      const text = ["jacket", ...(progress ? [`indexing ${progress.percentage}%`] : []), ...(memory !== undefined ? [formatMemory(memory)] : [])].join(" • ");
-      return { text, detail: parts.join(" • "), busy: checking || progress !== undefined, error: false };
+      const busy = checking || progress !== undefined;
+      const text = [`${busy ? "$(sync~spin) " : "$(check) "}jacket`, ...(progress ? [`indexing ${progress.percentage}%`] : []), ...(memory !== undefined ? [formatMemory(memory)] : [])].join(" • ");
+      return { text, detail: parts.join(" • ") };
     }
   }
 }
@@ -104,7 +114,7 @@ export function menu(state: ServerState, relative: (uri: string) => string): Men
   if (state.kind === "running") {
     items.push({ label: "$(refresh) Check All Programs Again", action: { kind: "reload" } });
     const indexing = INDEXING.find((i) => i.indexing === state.status.indexing);
-    if (indexing) items.push({ label: "$(list-filter) Checked in the Background", description: indexing.label, action: { kind: "indexing" } });
+    if (indexing) items.push({ label: "$(list-filter) Change Background Checking…", description: indexing.label, action: { kind: "indexing" } });
   }
   items.push({ label: "$(debug-restart) Restart Language Server", action: { kind: "restart" } });
   items.push({ label: "$(output) Show Output", action: { kind: "log" } });

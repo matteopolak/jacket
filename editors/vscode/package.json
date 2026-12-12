@@ -308,6 +308,11 @@
         "category": "Jacket"
       },
       {
+        "command": "jacket.changeIndexing",
+        "title": "Change Background Checking",
+        "category": "Jacket"
+      },
+      {
         "command": "jacket.moveSettings",
         "title": "Move Settings to jacket.*",
         "category": "Jacket"

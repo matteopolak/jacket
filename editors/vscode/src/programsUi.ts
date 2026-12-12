@@ -1,7 +1,7 @@
-// The VS Code side of `programs.ts`: the language status item (a popover in the status bar, once pinned) and the Show Programs menu.
+// The VS Code side of `programs.ts`: the status bar item and the Show Programs menu.
 import * as vscode from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
-import { type Action, type Button, INDEXING, type MenuItem, type ProgramStatus, type ServerState, menu, statusBar } from "./programs";
+import { type Action, type Button, INDEXING_QUESTION, type MenuItem, type ProgramStatus, type ServerState, indexingButtons, menu, statusBar } from "./programs";
 
 type ActionButton = vscode.QuickInputButton & { action: Action };
 type PickItem = vscode.QuickPickItem & { action?: Action; buttons?: ActionButton[] };
@@ -16,14 +16,25 @@ function relativePath(uri: string): string {
   return vscode.workspace.asRelativePath(vscode.Uri.parse(uri));
 }
 
+const LINK_COMMANDS = ["jacket.showPrograms", "jacket.checkAllAgain", "jacket.changeIndexing", "jacket.restartServer", "jacket.showOutput"];
+/** One line of command links under the tooltip's summary. */
+const LINKS = [
+  "[Show programs…](command:jacket.showPrograms)",
+  "[Check all again](command:jacket.checkAllAgain)",
+  "[Change background checking…](command:jacket.changeIndexing)",
+  "[Restart](command:jacket.restartServer)",
+  "[Show output](command:jacket.showOutput)",
+].join(" • ");
+
 export class ProgramsStatusBar implements vscode.Disposable {
-  private readonly item = vscode.languages.createLanguageStatusItem("jai.programs", { language: "jai" });
+  private readonly item = vscode.window.createStatusBarItem("jacket.programs", vscode.StatusBarAlignment.Left);
   private state: ServerState = { kind: "starting" };
   private picker: vscode.QuickPick<PickItem> | undefined;
 
   constructor(private readonly client: () => LanguageClient | undefined) {
     this.item.name = "jacket";
-    this.item.command = { title: "Show programs…", command: "jacket.showPrograms" };
+    this.item.command = "jacket.showPrograms";
+    this.item.show();
     this.render();
   }
 
@@ -79,11 +90,11 @@ export class ProgramsStatusBar implements vscode.Disposable {
   }
 
   private render(): void {
-    const { text, detail, busy, error } = statusBar(this.state);
+    const { text, detail } = statusBar(this.state);
+    const tooltip = new vscode.MarkdownString(`${detail}\n\n${LINKS}`);
+    tooltip.isTrusted = { enabledCommands: LINK_COMMANDS };
     this.item.text = text;
-    this.item.detail = detail;
-    this.item.busy = busy;
-    this.item.severity = error ? vscode.LanguageStatusSeverity.Error : vscode.LanguageStatusSeverity.Information;
+    this.item.tooltip = tooltip;
   }
 
   private items(): PickItem[] {
@@ -112,10 +123,9 @@ export class ProgramsStatusBar implements vscode.Disposable {
         return;
       case "indexing": {
         const current = this.state.kind === "running" ? this.state.status.indexing : undefined;
-        const picked = await vscode.window.showQuickPick(
-          INDEXING.map((i) => ({ label: i.label, description: i.indexing === current ? "current" : undefined, indexing: i.indexing })),
-          { title: "jacket: programs checked in the background" },
-        );
+        const buttons = indexingButtons(current);
+        const answer = await vscode.window.showInformationMessage(INDEXING_QUESTION, ...buttons.map((button) => button.label));
+        const picked = buttons.find((button) => button.label === answer);
         if (picked) await this.client()?.sendNotification("jai/setIndexing", { indexing: picked.indexing });
         return;
       }

@@ -122,6 +122,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     vscode.commands.registerCommand("jacket.restartServer", () => restart(expansions)),
     vscode.commands.registerCommand("jacket.showOutput", () => log.show()),
     programs,
+    vscode.commands.registerCommand("jacket.changeIndexing", () => programs.run({ kind: "indexing" })),
+    vscode.commands.registerCommand("jacket.checkAllAgain", () => programs.run({ kind: "reload" })),
     vscode.commands.registerCommand("jacket.showPrograms", () => programs.show()),
     vscode.commands.registerCommand("jacket.moveSettings", async () => {
       const moved = await moveSettings();
