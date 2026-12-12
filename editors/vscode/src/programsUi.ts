@@ -23,7 +23,7 @@ export class ProgramsStatusBar implements vscode.Disposable {
 
   constructor(private readonly client: () => LanguageClient | undefined) {
     this.item.name = "jacket";
-    this.item.command = { title: "Show programs…", command: "jai.showPrograms" };
+    this.item.command = { title: "Show programs…", command: "jacket.showPrograms" };
     this.render();
   }
 
@@ -120,10 +120,10 @@ export class ProgramsStatusBar implements vscode.Disposable {
         return;
       }
       case "restart":
-        await vscode.commands.executeCommand("jai.restartServer");
+        await vscode.commands.executeCommand("jacket.restartServer");
         return;
       case "log":
-        await vscode.commands.executeCommand("jai.showOutput");
+        await vscode.commands.executeCommand("jacket.showOutput");
         return;
     }
   }

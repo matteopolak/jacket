@@ -77,6 +77,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests.
 - Unoptimized builds with `s128`, `u128` or x86 `#asm` instructions use Cranelift instead of falling back to LLVM.
 - The Neovim plugin indents as `jaifmt` does. (#102, @gamesh411)
+- VS Code settings and commands are now `jacket.*`; the old `jai.*` settings still work but are deprecated.
 
 ## [0.45.0] - 2026-12-07
 

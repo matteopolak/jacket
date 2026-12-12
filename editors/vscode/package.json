@@ -51,6 +51,16 @@
       "supported": "limited",
       "description": "In an untrusted workspace the language server runs without compile-time execution (no #run, build metaprograms or computed #insert), the Run, Build and Check File commands and the test explorer are off, and workspace settings that name a program, a library directory or compiler arguments are ignored.",
       "restrictedConfigurations": [
+        "jacket.server.path",
+        "jacket.compiler.path",
+        "jacket.formatter.path",
+        "jacket.jacket.path",
+        "jacket.stdlib.path",
+        "jacket.stdlib.prelude",
+        "jacket.toolchain.autoDownload",
+        "jacket.toolchain.preferDownloaded",
+        "jacket.run.arguments",
+        "jacket.tests.arguments",
         "jai.server.path",
         "jai.compiler.path",
         "jai.formatter.path",
@@ -262,104 +272,109 @@
     ],
     "commands": [
       {
-        "command": "jai.restartServer",
+        "command": "jacket.restartServer",
         "title": "Restart Language Server",
-        "category": "Jai"
+        "category": "Jacket"
       },
       {
-        "command": "jai.runFile",
+        "command": "jacket.runFile",
         "title": "Run File",
-        "category": "Jai",
+        "category": "Jacket",
         "icon": "$(play)"
       },
       {
-        "command": "jai.buildFile",
+        "command": "jacket.buildFile",
         "title": "Build File",
-        "category": "Jai"
+        "category": "Jacket"
       },
       {
-        "command": "jai.checkFile",
+        "command": "jacket.checkFile",
         "title": "Check File",
-        "category": "Jai"
+        "category": "Jacket"
       },
       {
-        "command": "jai.downloadToolchain",
+        "command": "jacket.downloadToolchain",
         "title": "Download Toolchain",
-        "category": "Jai"
+        "category": "Jacket"
       },
       {
-        "command": "jai.showOutput",
+        "command": "jacket.showOutput",
         "title": "Show Output",
-        "category": "Jai"
+        "category": "Jacket"
       },
       {
-        "command": "jai.showPrograms",
+        "command": "jacket.showPrograms",
         "title": "Show Programs",
-        "category": "Jai"
+        "category": "Jacket"
+      },
+      {
+        "command": "jacket.moveSettings",
+        "title": "Move Settings to jacket.*",
+        "category": "Jacket"
       }
     ],
     "menus": {
       "commandPalette": [
         {
-          "command": "jai.runFile",
+          "command": "jacket.runFile",
           "when": "editorLangId == jai"
         },
         {
-          "command": "jai.buildFile",
+          "command": "jacket.buildFile",
           "when": "editorLangId == jai"
         },
         {
-          "command": "jai.checkFile",
+          "command": "jacket.checkFile",
           "when": "editorLangId == jai"
         }
       ],
       "editor/title/run": [
         {
-          "command": "jai.runFile",
+          "command": "jacket.runFile",
           "when": "resourceLangId == jai"
         }
       ]
     },
     "configuration": {
-      "title": "Jai",
+      "title": "Jacket",
       "properties": {
-        "jai.server.path": {
+        "jacket.server.path": {
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
-          "markdownDescription": "Path to `jailsp`. Empty: `jailsp` on `PATH`, then next to `#jai.compiler.path#` or the `jaic` on `PATH`, then the downloaded toolchain."
+          "markdownDescription": "Path to `jailsp`. Empty: `jailsp` on `PATH`, then next to `#jacket.compiler.path#` or the `jaic` on `PATH`, then the downloaded toolchain."
         },
-        "jai.compiler.path": {
+        "jacket.compiler.path": {
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
           "markdownDescription": "Path to `jaic`, used by the Run/Build/Check commands. `jailsp`, `jaifmt` and `jailint` are also looked for next to it. Empty: `jaic` on `PATH`, then the downloaded toolchain."
         },
-        "jai.formatter.path": {
+        "jacket.formatter.path": {
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
           "markdownDescription": "Path to `jaifmt`, which the language server runs for Format Document and Format Selection. Empty: `jaifmt` on `PATH`, then next to `jaic`, then the downloaded toolchain."
         },
-        "jai.jacket.path": {
+        "jacket.jacket.path": {
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
           "markdownDescription": "Path to `jacket`, which runs the tests of the test explorer. Empty: `jacket` on `PATH`, then next to `jaic`, then the downloaded toolchain."
         },
-        "jai.stdlib.path": {
+        "jacket.stdlib.path": {
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
           "markdownDescription": "Standard library directory, passed to `jailsp` and `jaic` as `JAIC_STDLIB`. Empty: the `stdlib` folder next to the executable."
         },
-        "jai.stdlib.prelude": {
+        "jacket.stdlib.prelude": {
           "type": "string",
           "default": "",
           "scope": "machine-overridable",
           "markdownDescription": "Prelude file, passed to `jailsp` and `jaic` as `JAIC_PRELUDE`. Relative paths are relative to the standard library directory; `~` expands to your home directory. Empty: inherit `JAIC_PRELUDE` or detect the prelude."
         },
-        "jai.toolchain.autoDownload": {
+        "jacket.toolchain.autoDownload": {
           "type": "string",
           "enum": [
             "prompt",
@@ -375,18 +390,18 @@
           "scope": "machine",
           "markdownDescription": "What to do when no `jailsp` is configured or on `PATH`: download the toolchain release whose version matches this extension from github.com/matteopolak/jacket, verified against pinned SHA-256 checksums."
         },
-        "jai.toolchain.preferDownloaded": {
+        "jacket.toolchain.preferDownloaded": {
           "type": "boolean",
           "default": false,
           "scope": "machine",
-          "markdownDescription": "Use the toolchain the extension downloaded ahead of `PATH` when `jai.server.path` and `jai.compiler.path` are empty. Set by the warning shown when `PATH` has an older toolchain than this extension expects."
+          "markdownDescription": "Use the toolchain the extension downloaded ahead of `PATH` when `jacket.server.path` and `jacket.compiler.path` are empty. Set by the warning shown when `PATH` has an older toolchain than this extension expects."
         },
-        "jai.completion.autoImport": {
+        "jacket.completion.autoImport": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Offer names the file cannot see yet in completion, from standard-library modules, the project's modules and its other files, and add the `#import` or `#load` they need when one is accepted. Project entry files and module folders come from `jacket.toml` (or are inferred)."
         },
-        "jai.completion.callSnippets": {
+        "jacket.completion.callSnippets": {
           "type": "string",
           "enum": [
             "addParentheses",
@@ -401,38 +416,38 @@
           "default": "addParentheses",
           "markdownDescription": "What accepting a procedure in completion inserts. Parentheses are left out where the procedure is used as a value: before an existing `(`, after `*`, in `type_of(...)`, or in a `::` or global `:=` initialiser. Parameter hints open when the cursor lands inside the parentheses."
         },
-        "jai.diagnostics.underlineRelated": {
+        "jacket.diagnostics.underlineRelated": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Underline each place a diagnostic's note points to (such as the call that instantiated a procedure with an error) with a wavy line in the `jai.relatedDiagnostic` colour. Off, those places show as hint dots."
         },
-        "jai.inlayHints.closingBraceMinLines": {
+        "jacket.inlayHints.closingBraceMinLines": {
           "type": "integer",
           "minimum": 0,
           "default": 25,
           "markdownDescription": "Show `// name` as an inlay hint after the closing brace of a procedure, struct or enum at least this many lines long. `0` turns it off. Needs `editor.inlayHints.enabled`."
         },
-        "jai.compileTime.evaluationBudget": {
+        "jacket.compileTime.evaluationBudget": {
           "type": "integer",
           "minimum": 0,
           "default": 100000000,
           "scope": "machine",
           "markdownDescription": "Steps one compile-time evaluation (a `#run`, a constant, an `#if` condition...) may run in the editor before it fails at its place and the rest of the program is checked without it. `0` for no limit. Only your user settings count: a workspace cannot raise it."
         },
-        "jai.compileTime.checkTimeLimit": {
+        "jacket.compileTime.checkTimeLimit": {
           "type": "number",
           "minimum": 0,
           "default": 10,
           "scope": "machine",
           "markdownDescription": "Seconds a whole check of a program may spend running compile-time code before it stops with partial results and one notice. `0` for no limit. Only your user settings count: a workspace cannot raise it."
         },
-        "jai.compileTime.costLensSteps": {
+        "jacket.compileTime.costLensSteps": {
           "type": "integer",
           "minimum": 0,
           "default": 1000000,
           "markdownDescription": "Show what a compile-time evaluation costs above it when it ran at least this many steps. `Jai: Show Compile-Time Costs` lists them all."
         },
-        "jai.run.arguments": {
+        "jacket.run.arguments": {
           "type": "array",
           "items": {
             "type": "string"
@@ -440,7 +455,7 @@
           "default": [],
           "markdownDescription": "Extra arguments for the Run, Build and Check File commands, placed after the file and the mode option, such as `-O2`."
         },
-        "jai.indexing": {
+        "jacket.indexing": {
           "type": "string",
           "enum": [
             "",
@@ -457,18 +472,168 @@
           "default": "",
           "markdownDescription": "Which of a project's programs jacket checks in the background. Empty asks the first time a project is opened; the status bar changes the answer."
         },
-        "jai.tests.codeLens": {
+        "jacket.tests.codeLens": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "Show Run Test and Debug Test above each `@test` procedure."
         },
-        "jai.tests.arguments": {
+        "jacket.tests.arguments": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "default": [],
           "markdownDescription": "Extra arguments for `jacket test` when the test explorer lists and runs tests, such as `--interp`, or `--`, `-O2` for the compiler."
+        },
+        "jacket.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Log the messages between VS Code and jailsp to the jacket Language Server output channel."
+        },
+        "jai.server.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "deprecationMessage": "Deprecated: use jacket.server.path instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.server.path` instead."
+        },
+        "jai.compiler.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "deprecationMessage": "Deprecated: use jacket.compiler.path instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.compiler.path` instead."
+        },
+        "jai.formatter.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "deprecationMessage": "Deprecated: use jacket.formatter.path instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.formatter.path` instead."
+        },
+        "jai.jacket.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "deprecationMessage": "Deprecated: use jacket.jacket.path instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.jacket.path` instead."
+        },
+        "jai.stdlib.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "deprecationMessage": "Deprecated: use jacket.stdlib.path instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.stdlib.path` instead."
+        },
+        "jai.stdlib.prelude": {
+          "type": "string",
+          "default": "",
+          "scope": "machine-overridable",
+          "deprecationMessage": "Deprecated: use jacket.stdlib.prelude instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.stdlib.prelude` instead."
+        },
+        "jai.toolchain.autoDownload": {
+          "type": "string",
+          "enum": [
+            "prompt",
+            "always",
+            "never"
+          ],
+          "default": "prompt",
+          "scope": "machine",
+          "deprecationMessage": "Deprecated: use jacket.toolchain.autoDownload instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.toolchain.autoDownload` instead."
+        },
+        "jai.toolchain.preferDownloaded": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "deprecationMessage": "Deprecated: use jacket.toolchain.preferDownloaded instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.toolchain.preferDownloaded` instead."
+        },
+        "jai.completion.autoImport": {
+          "type": "boolean",
+          "default": true,
+          "deprecationMessage": "Deprecated: use jacket.completion.autoImport instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.completion.autoImport` instead."
+        },
+        "jai.completion.callSnippets": {
+          "type": "string",
+          "enum": [
+            "addParentheses",
+            "fillArguments",
+            "none"
+          ],
+          "default": "addParentheses",
+          "deprecationMessage": "Deprecated: use jacket.completion.callSnippets instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.completion.callSnippets` instead."
+        },
+        "jai.diagnostics.underlineRelated": {
+          "type": "boolean",
+          "default": true,
+          "deprecationMessage": "Deprecated: use jacket.diagnostics.underlineRelated instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.diagnostics.underlineRelated` instead."
+        },
+        "jai.inlayHints.closingBraceMinLines": {
+          "type": "integer",
+          "default": 25,
+          "deprecationMessage": "Deprecated: use jacket.inlayHints.closingBraceMinLines instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.inlayHints.closingBraceMinLines` instead."
+        },
+        "jai.compileTime.evaluationBudget": {
+          "type": "integer",
+          "default": 100000000,
+          "scope": "machine",
+          "deprecationMessage": "Deprecated: use jacket.compileTime.evaluationBudget instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.compileTime.evaluationBudget` instead."
+        },
+        "jai.compileTime.checkTimeLimit": {
+          "type": "number",
+          "default": 10,
+          "scope": "machine",
+          "deprecationMessage": "Deprecated: use jacket.compileTime.checkTimeLimit instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.compileTime.checkTimeLimit` instead."
+        },
+        "jai.compileTime.costLensSteps": {
+          "type": "integer",
+          "default": 1000000,
+          "deprecationMessage": "Deprecated: use jacket.compileTime.costLensSteps instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.compileTime.costLensSteps` instead."
+        },
+        "jai.run.arguments": {
+          "type": "array",
+          "default": [],
+          "deprecationMessage": "Deprecated: use jacket.run.arguments instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.run.arguments` instead."
+        },
+        "jai.indexing": {
+          "type": "string",
+          "enum": [
+            "",
+            "all",
+            "programs",
+            "open"
+          ],
+          "default": "",
+          "deprecationMessage": "Deprecated: use jacket.indexing instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.indexing` instead."
+        },
+        "jai.tests.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "deprecationMessage": "Deprecated: use jacket.tests.codeLens instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.tests.codeLens` instead."
+        },
+        "jai.tests.arguments": {
+          "type": "array",
+          "default": [],
+          "deprecationMessage": "Deprecated: use jacket.tests.arguments instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.tests.arguments` instead."
         },
         "jai.trace.server": {
           "type": "string",
@@ -478,7 +643,8 @@
             "verbose"
           ],
           "default": "off",
-          "description": "Log the messages between VS Code and jailsp to the jacket Language Server output channel."
+          "deprecationMessage": "Deprecated: use jacket.trace.server instead.",
+          "markdownDeprecationMessage": "Deprecated: use `jacket.trace.server` instead."
         }
       }
     },

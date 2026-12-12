@@ -14,7 +14,7 @@
 
 **VS Code.** In an untrusted workspace:
 
-- The settings that name a program or what it runs are ignored when the workspace sets them: `jai.server.path`, `jai.compiler.path`, `jai.formatter.path`, `jai.stdlib.path`, `jai.toolchain.autoDownload` and `jai.run.arguments`.
+- The settings that name a program or what it runs are ignored when the workspace sets them: `jacket.server.path`, `jacket.compiler.path`, `jacket.formatter.path`, `jacket.stdlib.path`, `jacket.toolchain.autoDownload` and `jacket.run.arguments`.
 - Run, Build and Check File refuse.
 - The test explorer does nothing.
 - `autoDownload: always` acts as `prompt`.

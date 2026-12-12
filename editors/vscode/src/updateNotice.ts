@@ -33,10 +33,10 @@ export interface Offer {
 export function offerFor(update: UpdateAvailable, source: ServerSource): Offer {
   if (source === "toolchain") {
     return {
-      text: `Jai: Jacket ${update.latest} is available (the downloaded toolchain is ${update.current}). Update the Jai extension to get it.`,
+      text: `Jacket: Jacket ${update.latest} is available (the downloaded toolchain is ${update.current}). Update the Jai extension to get it.`,
     };
   }
-  return { text: `Jai: ${update.message}`, command: UPGRADE_COMMAND };
+  return { text: `Jacket: ${update.message}`, command: UPGRADE_COMMAND };
 }
 
 /** Remembers the versions already offered, so restarting the server does not offer one again. */

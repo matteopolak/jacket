@@ -33,7 +33,7 @@ export function assetFor(platform: NodeJS.Platform, arch: string): string | unde
 export function unsupportedMessage(platform: NodeJS.Platform, arch: string): string {
   return (
     `There is no prebuilt Jacket toolchain for ${platformName(platform, arch)}. Build jaic, jailsp and jailint from source ` +
-    `(https://github.com/${REPOSITORY}#install) and put them on PATH, or set jai.server.path and jai.compiler.path.`
+    `(https://github.com/${REPOSITORY}#install) and put them on PATH, or set jacket.server.path and jacket.compiler.path.`
   );
 }
 

@@ -42,9 +42,9 @@ The sandbox answers POSIX `sysconf` queries using the checked program's ABI: mac
 
 | Where | Setting | Default |
 | --- | --- | --- |
-| VS Code | `jai.compileTime.evaluationBudget` | 100000000 steps; `0` for none |
-| VS Code | `jai.compileTime.checkTimeLimit` | 10 seconds; `0` for none |
-| VS Code | `jai.compileTime.costLensSteps` | 1000000 |
+| VS Code | `jacket.compileTime.evaluationBudget` | 100000000 steps; `0` for none |
+| VS Code | `jacket.compileTime.checkTimeLimit` | 10 seconds; `0` for none |
+| VS Code | `jacket.compileTime.costLensSteps` | 1000000 |
 | Neovim | `compile_time.evaluation_budget`, `check_time_limit`, `cost_lens_steps` | same |
 | `jailint` | `--compile-time-budget <steps>`, `--check-time-limit <seconds>` | 100000000 steps; no time limit, so a lint run does not depend on the load (a flag or `JACKET_CHECK_TIME_LIMIT` sets one, per program) |
 | environment | `JACKET_CHECK_TIME_LIMIT` | 10; `0` for none (CI sets `0`) |

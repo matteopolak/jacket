@@ -11,11 +11,11 @@ Language support for Jai from [Jacket](https://github.com/matteopolak/jacket), t
 
 - **Errors as you type** from the real compiler, with hover (types, values, memory layout), completion, go to definition, references, rename, inlay hints, signature help, code lenses, `#insert`/`#run`/macro expansions and *Add `#import`* fixes.
 
-  The places an error's notes point to, such as the call that instantiated a procedure with the error, get a green wavy underline, and hovering one shows the whole error (`jai.diagnostics.underlineRelated`; the colour is `jai.relatedDiagnostic`).
+  The places an error's notes point to, such as the call that instantiated a procedure with the error, get a green wavy underline, and hovering one shows the whole error (`jacket.diagnostics.underlineRelated`; the colour is `jai.relatedDiagnostic`).
 
   ![A type mismatch reported inline](https://raw.githubusercontent.com/matteopolak/jacket/main/editors/vscode/images/error.png)
 
-- **Completion** of members, procedures, modules and directives, with auto-import: `prin` offers `print` and adds `#import "Basic";` when accepted (likewise for your own modules, and `#load` for your project's other files; `jai.completion.autoImport`). A `jacket.toml` at the project root can name its entry files and module folders (`[project]`).
+- **Completion** of members, procedures, modules and directives, with auto-import: `prin` offers `print` and adds `#import "Basic";` when accepted (likewise for your own modules, and `#load` for your project's other files; `jacket.completion.autoImport`). A `jacket.toml` at the project root can name its entry files and module folders (`[project]`).
 
   ![Completing the fields of a struct](https://raw.githubusercontent.com/matteopolak/jacket/main/editors/vscode/images/completion.png)
 
@@ -37,31 +37,31 @@ Language support for Jai from [Jacket](https://github.com/matteopolak/jacket), t
 - **Doc comments**: the comment above a declaration is shown as Markdown in hover, completion and signature help, with per-parameter docs (`- name: text` in the comment) and `[print]` / `[Type.field]` / `[text](print)` links you can click or go to the definition of. The Markdown in comments is highlighted, and fenced code in them as Jai.
 - **Highlighting**: a TextMate grammar for keywords, directives, here-strings, numbers (`0x`, `0b`, `0h`, `_`), nested comments, declarations and `$T`/`$$x` polymorph variables, refined by the server's semantic tokens.
 - **Embedded languages**: a here-string whose terminator names a language is highlighted as that language: `#string WGSL`, `GLSL`, `HLSL`, `SQL`, `JSON`, `HTML`, `CSS`, `JS`, `TS`, `PY`, `SH`, `C`, `CPP`, `RUST`, `YAML`, `TOML`, `JAI` and more (ignoring case). A WGSL grammar is bundled; GLSL and Metal need an extension that provides their grammar. Other terminators (`END`) stay plain strings.
-- **Commands**: *Jai: Run File*, *Build File* and *Check File* (`jaic file.jai [-interp|-check]` in a terminal), *Restart Language Server*, *Download Toolchain*.
-- **Language status**: *jacket* is a language status item, shown in the status bar for Jai files once you pin it (open the language status popover next to the language mode and click the pin). It shows the memory the language server uses (`jacket • 212 MiB`), the indexing progress while it indexes (`jacket • indexing 42% • 212 MiB`) and spins while it checks. Its popover summarises the programs, the state and the memory limit when there is one, with **Show programs…**, which opens the list: open a program's entry file, check it again, or unload it (it is no longer checked in the background until you load it again; its open files still are). The list also checks every program again, changes what is checked in the background, restarts the server or shows its output. **Jai: Show Programs** opens the same list.
+- **Commands**: *Jacket: Run File*, *Build File* and *Check File* (`jaic file.jai [-interp|-check]` in a terminal), *Restart Language Server*, *Download Toolchain*, *Move Settings to jacket.** (copies `jai.*` settings you set to their `jacket.*` names; the old names are deprecated but still work).
+- **Language status**: *jacket* is a language status item, shown in the status bar for Jai files once you pin it (open the language status popover next to the language mode and click the pin). It shows the memory the language server uses (`jacket • 212 MiB`), the indexing progress while it indexes (`jacket • indexing 42% • 212 MiB`) and spins while it checks. Its popover summarises the programs, the state and the memory limit when there is one, with **Show programs…**, which opens the list: open a program's entry file, check it again, or unload it (it is no longer checked in the background until you load it again; its open files still are). The list also checks every program again, changes what is checked in the background, restarts the server or shows its output. **Jacket: Show Programs** opens the same list.
 - **Debugging** a file with [CodeLLDB](https://marketplace.visualstudio.com/items?itemName=vadimcn.vscode-lldb) installed: a `jai` launch configuration (`{ "type": "jai", "request": "launch", "file": "${file}" }`) builds the file with `jaic -O0`, then CodeLLDB runs it with breakpoints, stepping and Jai-typed variables. `program`, `args` and `cwd` are optional. Debugging tests is not available yet.
 - **`jacket.toml` completion, hover docs and validation** with [Even Better TOML](https://marketplace.visualstudio.com/items?itemName=tamasfe.even-better-toml) installed: this extension ships a schema for `jacket.toml`, and Even Better TOML picks them up automatically.
 - Snippets, bracket and comment configuration, and a file icon.
 
 ## Getting the toolchain
 
-The extension looks for `jailsp` in `jai.server.path`, then on `PATH`, then next to `jai.compiler.path` or the `jaic` on `PATH`. If none is found it **asks** before downloading the compiler release pinned into this extension (`jaic`, `jailsp`, `jailint`, `jaifmt` and the standard library) from [github.com/matteopolak/jacket/releases](https://github.com/matteopolak/jacket/releases), and checks it against SHA-256 checksums pinned into the extension. Set `jai.toolchain.autoDownload` to `never` to turn this off, or `always` to skip the question. Prebuilt toolchains exist for macOS, Linux and Windows, each on x86-64 and arm64; elsewhere, build from source and set the paths.
+The extension looks for `jailsp` in `jacket.server.path`, then on `PATH`, then next to `jacket.compiler.path` or the `jaic` on `PATH`. If none is found it **asks** before downloading the compiler release pinned into this extension (`jaic`, `jailsp`, `jailint`, `jaifmt` and the standard library) from [github.com/matteopolak/jacket/releases](https://github.com/matteopolak/jacket/releases), and checks it against SHA-256 checksums pinned into the extension. Set `jacket.toolchain.autoDownload` to `never` to turn this off, or `always` to skip the question. Prebuilt toolchains exist for macOS, Linux and Windows, each on x86-64 and arm64; elsewhere, build from source and set the paths.
 
 ## Settings
 
 ```jsonc
 {
-  "jai.server.path": "",            // jailsp
-  "jai.compiler.path": "",          // jaic (Run/Build/Check)
-  "jai.formatter.path": "",         // jaifmt
-  "jai.stdlib.path": "",            // passed as JAIC_STDLIB
-  "jai.stdlib.prelude": "",         // JAIC_PRELUDE; relative to stdlib, or absolute
-  "jai.toolchain.autoDownload": "prompt",
-  "jai.run.arguments": [],          // extra jaic arguments, such as "-O2"
-  "jai.completion.autoImport": true, // offer names from modules and files not imported yet
-  "jai.completion.callSnippets": "addParentheses", // or "fillArguments" / "none"
-  "jai.indexing": "",               // "all", "programs" (no tests) or "open"; empty asks once per project
-  "jai.inlayHints.closingBraceMinLines": 25, // "// name" after a long procedure's "}"; 0 turns it off
+  "jacket.server.path": "",            // jailsp
+  "jacket.compiler.path": "",          // jaic (Run/Build/Check)
+  "jacket.formatter.path": "",         // jaifmt
+  "jacket.stdlib.path": "",            // passed as JAIC_STDLIB
+  "jacket.stdlib.prelude": "",         // JAIC_PRELUDE; relative to stdlib, or absolute
+  "jacket.toolchain.autoDownload": "prompt",
+  "jacket.run.arguments": [],          // extra jaic arguments, such as "-O2"
+  "jacket.completion.autoImport": true, // offer names from modules and files not imported yet
+  "jacket.completion.callSnippets": "addParentheses", // or "fillArguments" / "none"
+  "jacket.indexing": "",               // "all", "programs" (no tests) or "open"; empty asks once per project
+  "jacket.inlayHints.closingBraceMinLines": 25, // "// name" after a long procedure's "}"; 0 turns it off
   "[jai]": {
     "editor.formatOnSave": true,
     "editor.codeActionsOnSave": { "source.fixAll.jailint": "explicit" }
@@ -71,4 +71,4 @@ The extension looks for `jailsp` in `jai.server.path`, then on `PATH`, then next
 
 See [the extension's documentation](https://github.com/matteopolak/jacket/blob/main/docs/tools/vscode-extension.md) for how it works and how to change it.
 
-The prelude initializes built-in types and context before each program. `jai.stdlib.prelude` overrides detection (`prelude/module.jai` by default); `~` expands to the home folder. Empty settings inherit `JAIC_PRELUDE`. See [prelude selection](../../docs/compiler/prelude-selection.md).
+The prelude initializes built-in types and context before each program. `jacket.stdlib.prelude` overrides detection (`prelude/module.jai` by default); `~` expands to the home folder. Empty settings inherit `JAIC_PRELUDE`. See [prelude selection](../../docs/compiler/prelude-selection.md).

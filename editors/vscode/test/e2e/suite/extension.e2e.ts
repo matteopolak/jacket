@@ -57,7 +57,7 @@ describe("Jai extension", () => {
 
   it("registers the commands", async () => {
     const commands = await vscode.commands.getCommands(true);
-    for (const command of ["jai.restartServer", "jai.runFile", "jai.buildFile", "jai.checkFile", "jai.downloadToolchain"]) {
+    for (const command of ["jacket.restartServer", "jacket.runFile", "jacket.buildFile", "jacket.checkFile", "jacket.downloadToolchain"]) {
       assert.ok(commands.includes(command), command);
     }
   });
@@ -290,12 +290,12 @@ describe("Jai extension", () => {
       await diagnostics(document, (d) => d.length > 0);
     } finally {
       await config.update("stdlib.prelude", previous, vscode.ConfigurationTarget.Workspace);
-      await vscode.commands.executeCommand("jai.restartServer");
+      await vscode.commands.executeCommand("jacket.restartServer");
     }
   });
 
   it("serializes overlapping language server restarts", async () => {
-    await Promise.all(Array.from({ length: 3 }, () => vscode.commands.executeCommand("jai.restartServer")));
+    await Promise.all(Array.from({ length: 3 }, () => vscode.commands.executeCommand("jacket.restartServer")));
     assert.ok(api.client()?.isRunning());
     const document = await open("broken.jai");
     await diagnostics(document, (d) => d.length > 0);

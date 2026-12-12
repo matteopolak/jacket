@@ -3,6 +3,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { setting, updateSetting } from "./settings";
 import {
   type ToolchainManifest,
   MANIFEST_FILE,
@@ -44,7 +45,7 @@ export class ToolchainManager {
   }
 
   get autoDownload(): AutoDownload {
-    const mode = vscode.workspace.getConfiguration("jai").get<AutoDownload>("toolchain.autoDownload", "prompt");
+    const mode = setting<AutoDownload>("toolchain.autoDownload", "prompt");
     // Never download without asking for a workspace nobody has trusted.
     return mode === "always" && !vscode.workspace.isTrusted ? "prompt" : mode;
   }
@@ -84,7 +85,7 @@ export class ToolchainManager {
 
   /**
    * Called when no usable jailsp was found (`installed` undefined) or only an older downloaded
-   * one. Follows `jai.toolchain.autoDownload`: asks first unless it is `always`, never downloads
+   * one. Follows `jacket.toolchain.autoDownload`: asks first unless it is `always`, never downloads
    * when it is `never`. Returns the new installation, or undefined when nothing was downloaded.
    */
   async offer(current: Installed | undefined): Promise<Installed | undefined> {
@@ -104,10 +105,10 @@ export class ToolchainManager {
       }
       const question = current
         ? `Download Jacket ${this.version} from github.com/${REPOSITORY} to replace the downloaded ${current.version}?`
-        : `Jai: no jailsp was found on PATH or in the settings. Download Jacket ${this.version} (jaic, jailsp, jailint, jaifmt, jacket and the stdlib) from github.com/${REPOSITORY}?`;
+        : `Jacket: no jailsp was found on PATH or in the settings. Download Jacket ${this.version} (jaic, jailsp, jailint, jaifmt, jacket and the stdlib) from github.com/${REPOSITORY}?`;
       const choice = await vscode.window.showInformationMessage(question, "Download", "Cancel", "Don't Ask Again");
       if (choice === "Don't Ask Again") {
-        await vscode.workspace.getConfiguration("jai").update("toolchain.autoDownload", "never", vscode.ConfigurationTarget.Global);
+        await updateSetting("toolchain.autoDownload", "never", vscode.ConfigurationTarget.Global);
         return undefined;
       }
       if (choice !== "Download") {
@@ -181,9 +182,9 @@ export class ToolchainManager {
     const retry = "Retry";
     const releases = "Open Releases";
     void vscode.window
-      .showErrorMessage(`Jai: could not install the toolchain: ${message}`, retry, releases)
+      .showErrorMessage(`Jacket: could not install the toolchain: ${message}`, retry, releases)
       .then((choice) => {
-        if (choice === retry) void vscode.commands.executeCommand("jai.downloadToolchain");
+        if (choice === retry) void vscode.commands.executeCommand("jacket.downloadToolchain");
         if (choice === releases) void vscode.env.openExternal(vscode.Uri.parse(RELEASES_URL));
       });
   }
@@ -191,19 +192,19 @@ export class ToolchainManager {
   showUnsupported(): void {
     const message = unsupportedMessage(process.platform, process.arch);
     this.log.warn(message);
-    void vscode.window.showWarningMessage(`Jai: ${message}`, "Open Settings").then((choice) => {
-      if (choice) void vscode.commands.executeCommand("workbench.action.openSettings", "jai.server.path");
+    void vscode.window.showWarningMessage(`Jacket: ${message}`, "Open Settings").then((choice) => {
+      if (choice) void vscode.commands.executeCommand("workbench.action.openSettings", "jacket.server.path");
     });
   }
 
   async showNotFound(offerDownload: boolean): Promise<void> {
     const actions = offerDownload ? ["Download Toolchain", "Open Releases", "Open Settings"] : ["Open Releases", "Open Settings"];
     const choice = await vscode.window.showWarningMessage(
-      "Jai: jailsp (the Jai language server) was not found, so there is no checking, completion or linting. " +
-        `Install the toolchain from ${RELEASES_URL} and put it on PATH, or set jai.server.path.`,
+      "Jacket: jailsp (the Jai language server) was not found, so there is no checking, completion or linting. " +
+        `Install the toolchain from ${RELEASES_URL} and put it on PATH, or set jacket.server.path.`,
       ...actions,
     );
-    if (choice === "Download Toolchain") await vscode.commands.executeCommand("jai.downloadToolchain");
+    if (choice === "Download Toolchain") await vscode.commands.executeCommand("jacket.downloadToolchain");
     if (choice === "Open Releases") await vscode.env.openExternal(vscode.Uri.parse(RELEASES_URL));
     if (choice === "Open Settings") await vscode.commands.executeCommand("workbench.action.openSettings", "@ext:matteopolak.jacket");
   }

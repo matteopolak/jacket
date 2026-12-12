@@ -10,26 +10,26 @@ The Visual Studio Code extension (ID `matteopolak.jacket`) gives VS Code Jai sup
   - Code in a comment's ```` ```jai ```` block is highlighted as Jai by both the grammar (`jai-doc-comments.tmLanguage.json`) and `jailsp`, which marks those tokens with the `documentation` modifier. The extension's default settings draw those tokens in the theme's comment colour, not italic, so they do not read as live code. Your own `editor.semanticTokenColorCustomizations` replaces the defaults.
 - **Schemas.** `schemas/jacket.schema.json` is contributed through `tomlValidation`. Completion and validation need Even Better TOML (`tamasfe.even-better-toml`).
 - **Language client.** The extension starts `jailsp` over stdio.
-  - `JAIC_STDLIB` comes from `jai.stdlib.path` and `JAIC_PRELUDE` from `jai.stdlib.prelude`.
+  - `JAIC_STDLIB` comes from `jacket.stdlib.path` and `JAIC_PRELUDE` from `jacket.stdlib.prelude`.
   - Entry files, module folders and lint levels come from the nearest `jacket.toml`. Its edits apply on save.
   - The document selector includes `**/jacket.toml`, so the client sends it and `jailsp` answers with its [problems, completion, hover and dependency hints](jacket-toml-in-the-editor.md).
   - Changing a tool-path or prelude setting restarts the server. Other settings update it in place.
 - **Formatting.** Format Document, Format Selection and format on save all go to `jailsp`'s formatting providers, which run `jaifmt` (see [the language server](../compiler/language-server.md)). The extension only finds `jaifmt` and sends the path as the server's `formatter.path` setting. A format that fails is logged in the *jacket Language Server* output, not shown as a popup.
 - **Test explorer.** It lists tests with `jacket test --list --format json` (files, tests, `@cases` cases) and relists on save. It runs tests with `jacket test --format json --exact NAME...` and maps events as they stream. A failed check becomes a message at its file and line. It needs a trusted workspace. `jailsp` also puts *Run test* and *Debug test* lenses over each `@test`. *Debug* only shows a message, since there is no Jai debug configuration.
-- **Notes' places.** `jailsp` publishes each place a diagnostic's note points to as a hint with `data.related` ([the language server](../compiler/language-server.md#diagnostics-notes)). VS Code draws hints as faint dots, so `relatedNotesUi.ts` underlines those hints with a wavy line in the `jai.relatedDiagnostic` theme colour (green by default; `workbench.colorCustomizations` changes it). `jai.diagnostics.underlineRelated` turns it off. Hovering a note's place shows the note, then the whole diagnostic, with links to its place and its other notes; hovering the diagnostic links to each note.
-- **Commands.** *Run/Build/Check File* run `jaic <file> [-interp|-check] <jai.run.arguments>` as a task. `source.fixAll.jailint` works with `editor.codeActionsOnSave`.
+- **Notes' places.** `jailsp` publishes each place a diagnostic's note points to as a hint with `data.related` ([the language server](../compiler/language-server.md#diagnostics-notes)). VS Code draws hints as faint dots, so `relatedNotesUi.ts` underlines those hints with a wavy line in the `jai.relatedDiagnostic` theme colour (green by default; `workbench.colorCustomizations` changes it). `jacket.diagnostics.underlineRelated` turns it off. Hovering a note's place shows the note, then the whole diagnostic, with links to its place and its other notes; hovering the diagnostic links to each note.
+- **Commands.** *Run/Build/Check File* run `jaic <file> [-interp|-check] <jacket.run.arguments>` as a task. `source.fixAll.jailint` works with `editor.codeActionsOnSave`.
 
 ### Finding the tools
 
-The extension looks for `jailsp` in this order: `jai.server.path`, `PATH`, next to `jaic`, then the downloaded toolchain. `jaic` and `jaifmt` are found the same way, with `jai.compiler.path` and `jai.formatter.path`.
+The extension looks for `jailsp` in this order: `jacket.server.path`, `PATH`, next to `jaic`, then the downloaded toolchain. `jaic` and `jaifmt` are found the same way, with `jacket.compiler.path` and `jacket.formatter.path`.
 
 - A configured path that doesn't exist is an error that names the setting.
-- With `jai.toolchain.preferDownloaded`, the download comes before `PATH`.
+- With `jacket.toolchain.preferDownloaded`, the download comes before `PATH`.
 - If the `jailsp` on `PATH` is older than the extension's, the extension warns once per `path@version`.
 
 ### Downloading the toolchain
 
-When the extension finds nothing, `jai.toolchain.autoDownload` decides what happens. The extension checks the archive (`RELEASE_ASSETS`) against `toolchain-manifest.json` ([releases](releases.md#toolchain-manifest)) and unpacks it with system `tar`. It installs it under `<globalStorage>/toolchain/<version>/` and deletes old versions after the new one lands.
+When the extension finds nothing, `jacket.toolchain.autoDownload` decides what happens. The extension checks the archive (`RELEASE_ASSETS`) against `toolchain-manifest.json` ([releases](releases.md#toolchain-manifest)) and unpacks it with system `tar`. It installs it under `<globalStorage>/toolchain/<version>/` and deletes old versions after the new one lands.
 
 ### Update notices
 
@@ -42,24 +42,26 @@ This is separate from the stale-`PATH` warning above, which is about the toolcha
 
 ## Settings
 
+The settings are `jacket.*`. The older `jai.*` names still work when only they are set, and show as deprecated; *Jacket: Move Settings to jacket.** copies the values you set (user, workspace and workspace folder) to the new names and removes the old ones.
+
 | Setting | Default | Effect |
 | --- | --- | --- |
-| `jai.server.path`, `jai.compiler.path`, `jai.formatter.path`, `jai.jacket.path` | `""` | tool locations (accept `~`, `${env:NAME}`) |
-| `jai.stdlib.path`, `jai.stdlib.prelude` | `""` | `JAIC_STDLIB`, `JAIC_PRELUDE` |
-| `jai.toolchain.autoDownload` | `prompt` | `prompt`, `always`, `never` |
-| `jai.toolchain.preferDownloaded` | `false` | use the download before `PATH` |
-| `jai.completion.autoImport` | `true` | complete unimported names and add the import |
-| `jai.completion.callSnippets` | `addParentheses` | `addParentheses`, `fillArguments`, `none` |
-| `jai.diagnostics.underlineRelated` | `true` | wavy underline under each place a diagnostic's note points to |
-| `jai.indexing` | `""` | programs checked in the background: `all`, `programs` (no tests), `open`; empty asks once per project, and the status bar popover changes it |
-| `jai.inlayHints.closingBraceMinLines` | `25` | name closing braces of blocks this long (`0` off) |
-| `jai.compileTime.evaluationBudget` | `100000000` | steps one compile-time evaluation may run (`0` no limit); machine-scoped |
-| `jai.compileTime.checkTimeLimit` | `10` | seconds a check may run compile-time code (`0` no limit); machine-scoped |
-| `jai.compileTime.costLensSteps` | `1000000` | evaluations this costly show their cost |
-| `jai.run.arguments` | `[]` | extra arguments for Run/Build/Check File |
-| `jai.tests.codeLens` | `true` | Run/Debug Test lenses |
-| `jai.tests.arguments` | `[]` | extra `jacket test` arguments (`--interp`, `--`, `-O2`) |
-| `jai.trace.server` | `off` | `messages`/`verbose` log LSP traffic |
+| `jacket.server.path`, `jacket.compiler.path`, `jacket.formatter.path`, `jacket.jacket.path` | `""` | tool locations (accept `~`, `${env:NAME}`) |
+| `jacket.stdlib.path`, `jacket.stdlib.prelude` | `""` | `JAIC_STDLIB`, `JAIC_PRELUDE` |
+| `jacket.toolchain.autoDownload` | `prompt` | `prompt`, `always`, `never` |
+| `jacket.toolchain.preferDownloaded` | `false` | use the download before `PATH` |
+| `jacket.completion.autoImport` | `true` | complete unimported names and add the import |
+| `jacket.completion.callSnippets` | `addParentheses` | `addParentheses`, `fillArguments`, `none` |
+| `jacket.diagnostics.underlineRelated` | `true` | wavy underline under each place a diagnostic's note points to |
+| `jacket.indexing` | `""` | programs checked in the background: `all`, `programs` (no tests), `open`; empty asks once per project, and the status bar popover changes it |
+| `jacket.inlayHints.closingBraceMinLines` | `25` | name closing braces of blocks this long (`0` off) |
+| `jacket.compileTime.evaluationBudget` | `100000000` | steps one compile-time evaluation may run (`0` no limit); machine-scoped |
+| `jacket.compileTime.checkTimeLimit` | `10` | seconds a check may run compile-time code (`0` no limit); machine-scoped |
+| `jacket.compileTime.costLensSteps` | `1000000` | evaluations this costly show their cost |
+| `jacket.run.arguments` | `[]` | extra arguments for Run/Build/Check File |
+| `jacket.tests.codeLens` | `true` | Run/Debug Test lenses |
+| `jacket.tests.arguments` | `[]` | extra `jacket test` arguments (`--interp`, `--`, `-O2`) |
+| `jacket.trace.server` | `off` | `messages`/`verbose` log LSP traffic |
 
 In an untrusted workspace:
 

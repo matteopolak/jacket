@@ -53,11 +53,11 @@ export class ExpansionDocuments implements vscode.TextDocumentContentProvider {
       if (document.languageId !== "jai") await vscode.languages.setTextDocumentLanguage(document, "jai");
       await vscode.window.showTextDocument(document, { preview: true, viewColumn: vscode.ViewColumn.Beside });
     } else if (command === "jai.showExpansion") {
-      void vscode.window.showInformationMessage("Jai: there is no expansion here.");
+      void vscode.window.showInformationMessage("Jacket: there is no expansion here.");
     } else if (command === "jai.showPolymorphs" && Array.isArray(result)) {
       const instances = result.map(String);
       if (instances.length === 0) {
-        void vscode.window.showInformationMessage("Jai: nothing has instantiated this procedure yet.");
+        void vscode.window.showInformationMessage("Jacket: nothing has instantiated this procedure yet.");
       } else {
         await vscode.window.showQuickPick(instances, {
           title: `${instances.length} polymorph instance${instances.length === 1 ? "" : "s"}`,
@@ -74,7 +74,7 @@ export class ExpansionDocuments implements vscode.TextDocumentContentProvider {
 /** Pick one of the program's compile-time evaluations, costliest first, to go to it. */
 async function showCompileTimeCosts(costs: CompileTimeCost[]): Promise<void> {
   if (costs.length === 0) {
-    void vscode.window.showInformationMessage("Jai: no compile-time code has run in this program.");
+    void vscode.window.showInformationMessage("Jacket: no compile-time code has run in this program.");
     return;
   }
   const items = costs.map((cost) => {

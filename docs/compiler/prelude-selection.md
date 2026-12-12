@@ -19,4 +19,4 @@ JAIC_STDLIB=/path/to/stdlib JAIC_PRELUDE=Base.jai jaic hello.jai
 - Front ends call `Options::set_stdlib`, which sets both `preload` and `preload_stdlib`; keep them together. `stdlib_root_from_preload` is only for detected layouts and older callers.
 - The selected file is excluded from import suggestions and language-server auto-import by path.
 
-Editors: VS Code `jai.stdlib.prelude` and Neovim `stdlib = { prelude = 'Base.jai' }` pass `JAIC_PRELUDE` to `jailsp` and `jaic`. The browser has no environment and detects on its virtual filesystem.
+Editors: VS Code `jacket.stdlib.prelude` and Neovim `stdlib = { prelude = 'Base.jai' }` pass `JAIC_PRELUDE` to `jailsp` and `jaic`. The browser has no environment and detects on its virtual filesystem.

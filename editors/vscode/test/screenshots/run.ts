@@ -21,9 +21,9 @@ async function main(): Promise<void> {
     path.join(workspace, ".vscode", "settings.json"),
     JSON.stringify(
       {
-        "jai.server.path": JAILSP,
-        "jai.formatter.path": JAIFMT,
-        "jai.toolchain.autoDownload": "never",
+        "jacket.server.path": JAILSP,
+        "jacket.formatter.path": JAIFMT,
+        "jacket.toolchain.autoDownload": "never",
         "workbench.colorTheme": "Default Dark Modern",
         "workbench.startupEditor": "none",
         "workbench.activityBar.location": "hidden",
