@@ -40,6 +40,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - A call through a procedure value can leave out a defaulted parameter that follows a variadic one.
 - `#this` at the top level of a file names the module, as in `This_Module :: #this;`.
 - `return,macro_constant` parses in a macro, and `Code_Return.return_flags` reports `.MACRO_CONSTANT`.
+- `#import "math"` finds `Math` when no module has that exact spelling, so projects written on a case-insensitive filesystem build.
 
 #### Standard library
 

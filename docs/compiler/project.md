@@ -32,6 +32,8 @@ The tools agree whenever one loader chain exists and differ only when several un
 
 Root 2 is only searched by files below a dependency's folder, and the innermost dependency counts. `-package_import_dir <package>=<folder>` adds a folder for the files under `<package>`; `jacket` passes one for each folder in a dependency's `[package] import_path` (else its `[project] import_path`; see [dependencies](../tools/dependencies.md)). A dependency can therefore find the modules it vendors, but it cannot replace `Basic` or any other module for the program or for another dependency. Paths are compared as spelled, so the package folder must be spelled the way the compiler reaches the dependency's files (under `<main_dir>/modules`, or the folder `jacket.toml` gives).
 
+When no root has the name as written, the first root with exactly one module whose name differs only in case supplies it, so `#import "Posix"` finds `POSIX` as it does on a case-insensitive file system (macOS, Windows). An exact match in any root wins first, and two modules in one folder that differ only in case match nothing.
+
 If no root has `Preload`, the prelude is looked up in the same roots (`JAIC_PRELUDE` overrides). There are no special cases: no `Basic` rule, and a file's own location doesn't count.
 
 So a project folder holding a module named like a library one (`Windows`, `Thread`) replaces it for the whole program, library modules included. For that reason `stdlib/internal` reaches platform bindings through private modules (`internal/bindings/windows-api`, `posix-api`, ...). `X11` is the exception: its globals are public API, so the window code shares the program's module.
