@@ -527,3 +527,31 @@ fn an_assignment_is_the_value_of_another() {
     // A named argument is not an assignment value.
     assert!(matches!(&stmts[2].kind, StmtKind::Expr(_)));
 }
+
+#[test]
+fn return_takes_named_values_in_parentheses() {
+    let stmts = body_of("return (value = a, success = b);");
+
+    assert!(matches!(
+        &stmts[0].kind,
+        StmtKind::Return { values, .. }
+            if values.len() == 2 && values.iter().all(|v| v.name.is_some())
+    ));
+}
+
+#[test]
+fn check_flags_prefix_any_expression() {
+    for src in [
+        "return #no_abc source[i];",
+        "buffer[r] = #no_abc source[r * n + c];",
+        "f(#no_abc a[i], #no_aoc b + 1);",
+    ] {
+        let stmts = body_of(src);
+        let found = format!("{:?}", stmts[0].kind);
+
+        assert!(
+            found.matches("CheckBits(0)").count() < found.matches("CheckBits(").count(),
+            "{src}: {found}"
+        );
+    }
+}

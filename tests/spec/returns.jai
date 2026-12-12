@@ -61,6 +61,11 @@ named :: (x: int) -> (doubled: int, flag: bool) {
     return doubled, flag;
 }
 
+// Named values may be returned in parentheses, selecting the slots by name.
+named_in_parentheses :: (x: int) -> (value: int, success: bool) {
+    return (success = x > 0, value = x * 3);
+}
+
 bare :: (x: int) -> (sum: int, difference: int) {
     sum = x + 1;
     difference = x - 1;
@@ -194,6 +199,9 @@ main :: () {
     dd, ff := named(4);
 
     assert(dd == 8 && ff, "named values");
+    pv, ps := named_in_parentheses(4);
+
+    assert(pv == 12 && ps, "named values returned in parentheses");
     s, df := bare(5);
 
     assert(s == 6 && df == 4, "a bare return with named values");

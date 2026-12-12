@@ -926,7 +926,7 @@ impl Parser<'_> {
     }
 
     /// `#no_abc` / `#no_aoc` after a loop or `if` header (array-bounds / arithmetic-overflow checks).
-    fn skip_check_flags(&mut self, flags: &mut Vec<Ident>) {
+    pub(super) fn skip_check_flags(&mut self, flags: &mut Vec<Ident>) {
         while matches!(self.directive(), Some("no_abc" | "no_aoc")) {
             if let Tok::Directive(name) = self.tok() {
                 flags.push(Ident {
@@ -969,6 +969,22 @@ impl Parser<'_> {
                 && matches!(parser.tok(), Tok::Punct(P::RParen | P::RBracket | P::Comma))
         };
 
+        // `return (value = x, success = y);` returns the named values as `return value = x,
+        // success = y;` does.
+        let parenthesized = self.at(P::LParen)
+            && self.matching_paren(0).is_some_and(|close| {
+                let after = close + 1 - self.pos;
+
+                self.has_top_level_comma(self.pos + 1, close)
+                    && matches!(self.tok_at(after), Tok::Punct(P::Semi | P::RBrace))
+                    && matches!(self.tok_at(1), Tok::Ident(_))
+                    && self.at_n(2, P::Eq)
+            });
+
+        if parenthesized {
+            self.bump();
+        }
+
         while !matches!(self.tok(), Tok::Punct(P::Semi | P::RBrace)) && !ends_code(self) {
             values.push(self.parse_arg()?);
 
@@ -977,7 +993,12 @@ impl Parser<'_> {
             }
         }
 
+        if parenthesized {
+            self.expect(P::RParen, "to close the returned values")?;
+        }
+
         self.end_stmt("after `return`")?;
+
         Ok(stmt(
             StmtKind::Return {
                 values,

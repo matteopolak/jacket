@@ -2,6 +2,7 @@
 use std::sync::Arc;
 
 use super::expr::mk;
+use super::stmt::stmt;
 use super::{PResult, Parser};
 use crate::ast::{
     BakeKind, Block, CodeBody, DirectiveKind, Expr, ExprKind, Ident, InsertExpr, Notes, RunBody,
@@ -73,6 +74,11 @@ impl Parser<'_> {
             return self.parse_import_expr(start);
         }
 
+        // `#no_abc expr`, `#no_aoc expr`: the checks are off while `expr` is evaluated.
+        if matches!(name, "no_abc" | "no_aoc") {
+            return self.parse_check_flags_expr(start);
+        }
+
         let Some(directive) = Directive::from_name(name) else {
             return self.parse_unknown_directive();
         };
@@ -113,6 +119,25 @@ impl Parser<'_> {
             // The lexer reads `#string` text itself; a stray `#string` token is unknown here.
             Directive::String => self.parse_unknown_directive(),
         }
+    }
+
+    /// `#no_abc source[i]`: the expression as a block value with those checks off.
+    fn parse_check_flags_expr(&mut self, start: crate::source::Span) -> PResult<Expr> {
+        let mut flags = Vec::new();
+
+        self.skip_check_flags(&mut flags);
+
+        let inner = self.parse_expr()?;
+        let span = start.to(inner.span);
+
+        Ok(mk(
+            ExprKind::Block(Box::new(Block {
+                stmts: vec![stmt(StmtKind::Expr(inner), span)],
+                span,
+                checks_off: super::stmt::check_bits(&flags),
+            })),
+            span,
+        ))
     }
 
     /// `(#import "Basic").print(...)`: the import is declared under a hidden name just before

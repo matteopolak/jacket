@@ -48,6 +48,15 @@ read_past :: (view: [] int) -> int #no_abc {
     return view[view.count];
 }
 
+// `#no_abc` may also prefix any expression: a returned value, an assigned value or an argument.
+read_past_in_return :: (view: [] int) -> int {
+    return #no_abc view[view.count];
+}
+
+identity :: (x: int) -> int {
+    return x;
+}
+
 CountingState :: struct {
     allocations: int;
 }
@@ -186,6 +195,10 @@ main :: () {
     view: [] int = backing;
     view.count = 2;
     assert(read_past(view) == 3);
+    assert(read_past_in_return(view) == 3);
+    assigned := #no_abc view[view.count];
+
+    assert(assigned == 3 && identity(#no_abc view[view.count]) == 3);
     sum := 0;
     for 0..2 #no_abc sum += view[it];
 

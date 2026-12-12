@@ -77,9 +77,16 @@ impl Compiler {
         };
         let inner = self.new_block_scope(scope, span);
         let depth = f.mark_defers(Some(inner));
+        let saved_checks = f.checks_off;
 
-        self.check_block_stmts(f, inner, rest)?;
-        let mut op = self.check_expr(f, inner, last, expected)?;
+        // `#no_abc expr` is a block of that expression with the checks off.
+        f.checks_off = saved_checks.with(block.checks_off);
+        let checked = self
+            .check_block_stmts(f, inner, rest)
+            .and_then(|()| self.check_expr(f, inner, last, expected));
+
+        f.checks_off = saved_checks;
+        let mut op = checked?;
 
         if f.defers.len() > depth.position() {
             // Deferred code runs after the value is computed.
