@@ -97,6 +97,8 @@ pub struct ProcInfo {
     /// For instances: how many instances of the same procedure were made before this one, which
     /// names the instance independently of procedure numbering.
     pub instance_number: u32,
+    /// For instances: the polymorphic procedure they were made from.
+    pub generic: Option<ProcId>,
     /// The symbol of a `#program_export` procedure: the name given, or the procedure's own.
     pub export: Option<String>,
     /// A record nothing refers to, made only under `JAIC_PROC_SCRAMBLE` to move the ids of the
@@ -136,6 +138,7 @@ impl ProcInfo {
             bindings: None,
             instantiated_at: Span::NONE,
             instance_number: 0,
+            generic: None,
             export: None,
             placeholder: false,
         }

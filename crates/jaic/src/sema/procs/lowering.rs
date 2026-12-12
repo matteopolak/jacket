@@ -748,6 +748,7 @@ impl Compiler {
                 bindings: Some(scope),
                 instantiated_at: span,
                 instance_number,
+                generic: Some(id),
                 ..ProcInfo::new(name, lit, parent, pspan)
             },
         );

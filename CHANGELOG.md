@@ -43,6 +43,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - `#import "math"` finds `Math` when no module has that exact spelling, so projects written on a case-insensitive filesystem build.
 - `xxHash` has `native_XXH32` and `native_XXH64`.
 - `Code_Procedure_Call.overloads` lists the headers of every candidate when a call names an overload set.
+- `Code_Procedure_Header.polymorph_source_header` points an instance of a polymorphic procedure to the header it was made from.
 
 #### Standard library
 

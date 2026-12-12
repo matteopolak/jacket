@@ -200,7 +200,13 @@ impl Exporter<'_> {
 
         c.meta.export.resolved_headers.insert((p, own), id);
         let info = c.proc(p);
-        let (name, lit, span, is_poly) = (info.name, info.lit.clone(), info.span, info.is_poly);
+        let (name, lit, span, is_poly, generic) = (
+            info.name,
+            info.lit.clone(),
+            info.span,
+            info.is_poly,
+            info.generic,
+        );
 
         // Called ordinary procedures and polymorph instances both need a body
         // event once lowered, regardless of where their declarations live.
@@ -255,7 +261,13 @@ impl Exporter<'_> {
         }
 
         let notes = self.notes(&notes);
+        let source = generic.map(|g| self.resolved_header(g));
         let mut rec = self.node(RecordTag::CodeProcedureHeader, node::PROCEDURE_HEADER, span);
+
+        if let Some(source) = source {
+            rec.ptr("polymorph_source_header", source);
+        }
+
 
         rec.refs("arguments", arguments)
             .refs("returns", returns)

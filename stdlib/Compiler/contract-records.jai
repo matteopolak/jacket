@@ -1211,6 +1211,8 @@ Code_Procedure_Header :: struct {
     library_identifier: *Code_Ident;
     modify_directives: [] *Code_Directive_Modify;
     deprecation_string: string;
+    // For an instance of a polymorphic procedure: the header it was made from. Null otherwise.
+    polymorph_source_header: *Code_Procedure_Header;
     body_or_null: *Code_Procedure_Body;
     procedure_flags: Procedure_Flags;
     notes: [] *Code_Note;
