@@ -4,3 +4,7 @@
 // test: skip_on(.WASM, reason = "links a native C library that has no wasm build")
 
 #load "declarations.jai";
+
+// The hash of `length` bytes at `input`; `seed` alters the result predictably.
+native_XXH32 :: XXH32;
+native_XXH64 :: XXH64;
