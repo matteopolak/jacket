@@ -48,6 +48,42 @@ set_optimization :: (build_options: *C.Build_Options, type: C.Optimization_Type,
     if !preserve_debug_info build_options.emit_debug_info = .NONE;
 }
 
+// Sets the LLVM optimization from a numeric level, 0 to 3, and a size level: 0 for speed, 1 for small code, 2 or more for the smallest code.
+//
+// ```jai
+// options: Build_Options;
+// set_optimization_level(*options, 3, 0);
+// assert(options.llvm_options.bitcode_optimization_setting == .O3);
+// ```
+// Sources: [@kevinw/jai-shooter, first.jai:42], [@kujukuju/contiguousjsonjai, example/run.jai:18]
+set_optimization_level :: (build_options: *C.Build_Options, level: s32, size_level: s32) {
+    if size_level >= 2 {
+        build_options.llvm_options.bitcode_optimization_setting = .OZ;
+    } else if size_level == 1 {
+        build_options.llvm_options.bitcode_optimization_setting = .OS;
+    } else if level <= 0 {
+        build_options.llvm_options.bitcode_optimization_setting = .O0;
+    } else if level == 1 {
+        build_options.llvm_options.bitcode_optimization_setting = .O1;
+    } else if level == 2 {
+        build_options.llvm_options.bitcode_optimization_setting = .O2;
+    } else {
+        build_options.llvm_options.bitcode_optimization_setting = .O3;
+    }
+
+    if level <= 0 {
+        build_options.llvm_options.machine_code_optimization_setting = .NONE;
+    } else if level == 1 {
+        build_options.llvm_options.machine_code_optimization_setting = .LESS;
+    } else if level == 2 {
+        build_options.llvm_options.machine_code_optimization_setting = .DEFAULT;
+    } else {
+        build_options.llvm_options.machine_code_optimization_setting = .AGGRESSIVE;
+    }
+
+    build_options.optimization_level = ifx level > 0 then .RELEASE else .DEBUG;
+}
+
 // Copies the options that a workspace passes on to the workspaces it creates (`Build_Options.Commonly_Propagated`) from `a` to `b`.
 // Sources: [@evocn/graphics, modules/ctags/module.jai:136], [@rubenbala/uppies, build.jai:98], [@corruptmemory/understanding-graphics-apis, first.jai:184]
 copy_commonly_propagated_fields :: (a: C.Build_Options, b: *C.Build_Options) {

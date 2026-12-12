@@ -5,8 +5,9 @@ use super::{Kind, Operation};
 use crate::{
     build::{Snapshot, engine},
     builtin_keys::{
-        BitcodeOptimization, DeadCodeSetting, DebugInfoSetting, WorkspaceFlag as Flag,
-        WorkspaceList as List, WorkspaceNumber as Number, WorkspaceText as Text,
+        BitcodeOptimization, DeadCodeSetting, DebugInfoSetting, MachineCodeOptimization,
+        WorkspaceFlag as Flag, WorkspaceList as List, WorkspaceNumber as Number,
+        WorkspaceText as Text,
     },
     interp::{Interp, Rets, Trap},
     ir,
@@ -137,6 +138,7 @@ pub(super) fn fields(operation: Operation) -> Vec<(&'static str, Need)> {
                 ("minimum_os_version.major", Need::Scalar),
                 ("minimum_os_version.minor", Need::Scalar),
                 ("import_path", Need::Texts),
+                ("modules_search_path_array", Need::GrowingTexts),
                 ("additional_linker_arguments", Need::Texts),
             ])
             .collect(),
@@ -406,7 +408,56 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap>
         )?;
     }
 
+    let bitcode = cx.number(interp, ty, at, "llvm_options.bitcode_optimization_setting")?;
+
+    cx.set_number(
+        interp,
+        ty,
+        at,
+        "optimization_level",
+        u64::from(optimizes(bitcode)),
+    )?;
+
+    // `modules_search_path_array` only carries folders into the next `set_build_options`.
+    let (list, list_ty) = cx.field(ty, at, "modules_search_path_array")?;
+    let size = cx.schema().get(list_ty)?.size as usize;
+
+    if !interp.write(list, &vec![0; size]) {
+        return Err(Trap::new("unwritable build options"));
+    }
+
     Ok(ty)
+}
+
+/// Whether a bitcode optimization setting optimizes, which is what `optimization_level` reports.
+fn optimizes(bitcode: u64) -> bool {
+    bitcode > BitcodeOptimization::O0 as u64
+}
+
+/// The LLVM settings that `optimization_level` asks for when a program changes the level and not the
+/// LLVM settings themselves.
+fn level_change(
+    cx: &Call,
+    interp: &Interp,
+    ws: i64,
+    at: u64,
+    ty: TypeId,
+) -> Result<Option<(BitcodeOptimization, MachineCodeOptimization)>, Trap> {
+    let released = cx.number(interp, ty, at, "optimization_level")? != 0;
+    let before = cx
+        .registry()
+        .workspace_settings(ws)
+        .map_err(Trap::new)?
+        .optimization as u64;
+    let recorded = cx.number(interp, ty, at, "llvm_options.bitcode_optimization_setting")?;
+
+    Ok(if released == optimizes(before) || recorded != before {
+        None
+    } else if released {
+        Some((BitcodeOptimization::O2, MachineCodeOptimization::Default))
+    } else {
+        Some((BitcodeOptimization::O0, MachineCodeOptimization::None))
+    })
 }
 
 fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(), Trap> {
@@ -428,8 +479,30 @@ fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(
         ));
     }
 
+    let level_change = level_change(cx, interp, ws, at, ty)?;
+
+    if let Some((bitcode, machine)) = level_change {
+        for (name, value) in [
+            ("llvm_options.bitcode_optimization_setting", bitcode as u64),
+            (
+                "llvm_options.machine_code_optimization_setting",
+                machine as u64,
+            ),
+        ] {
+            cx.set_number(interp, ty, at, name, value)?;
+        }
+    }
+
     for &(option, name) in NUMBERS {
         let mut value = cx.number(interp, ty, at, name)?;
+
+        if let Some((bitcode, machine)) = level_change {
+            match option {
+                Number::BitcodeOptimization => value = bitcode as u64,
+                Number::MachineCodeOptimization => value = machine as u64,
+                _ => {}
+            }
+        }
 
         if matches!(option, Number::OsTarget | Number::CpuTarget) {
             let field = cx.field(ty, at, name)?.1;
@@ -500,14 +573,27 @@ fn set(cx: &Call, interp: &mut Interp, ws: i64, at: u64, ty: TypeId) -> Result<(
     ] {
         cx.registry().clear_list(ws, list).map_err(Trap::new)?;
 
-        for value in read_strings(interp, cx.field(ty, at, name)?.0)? {
-            let value = if list == List::ImportPath {
-                cx.location_path(interp, 2, value)?
-            } else {
-                value
-            };
+        let mut values = read_strings(interp, cx.field(ty, at, name)?.0)?;
+        let listed = values.len();
 
-            append(cx, interp, ws, list, value)?;
+        if list == List::ImportPath {
+            values.extend(read_strings(
+                interp,
+                cx.field(ty, at, "modules_search_path_array")?.0,
+            )?);
+        }
+
+        for value in &mut values {
+            if list == List::ImportPath {
+                *value = cx.location_path(interp, 2, std::mem::take(value))?;
+            }
+
+            append(cx, interp, ws, list, value.clone())?;
+        }
+
+        // The folders from `modules_search_path_array` join `import_path` in the record.
+        if list == List::ImportPath && listed < values.len() {
+            put_strings(interp, cx.field(ty, at, name)?.0, &values)?;
         }
     }
 
@@ -579,6 +665,12 @@ fn snapshot(
                 count: None,
                 resizable: false,
             } if matches!(cx.schema().get(*element)?.kind, Kind::String) => arrays.push(base),
+            // Lists a metaprogram grows itself (`modules_search_path_array`) are not kept.
+            Kind::Array {
+                count: None,
+                resizable: true,
+                ..
+            } => {}
             Kind::Array {
                 count: None, ..
             } => return Err(Trap::new("unsupported build option view schema")),

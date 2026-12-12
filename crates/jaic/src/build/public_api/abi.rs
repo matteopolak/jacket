@@ -47,6 +47,8 @@ pub(crate) enum Need {
     Text,
     /// A view of strings.
     Texts,
+    /// A resizable array of strings.
+    GrowingTexts,
     /// A view of anything.
     View,
 }
@@ -98,6 +100,14 @@ impl Schema {
                 },
             ) => matches!(self.get(*element)?.kind, Kind::String),
             (
+                Need::GrowingTexts,
+                Kind::Array {
+                    element,
+                    count: None,
+                    resizable: true,
+                },
+            ) => matches!(self.get(*element)?.kind, Kind::String),
+            (
                 Need::View,
                 Kind::Array {
                     count: None,
@@ -116,6 +126,7 @@ impl Schema {
             Need::Scalar => "a number",
             Need::Text => "a string",
             Need::Texts => "a [] string",
+            Need::GrowingTexts => "a [..] string",
             Need::View => "an array view",
         };
 
