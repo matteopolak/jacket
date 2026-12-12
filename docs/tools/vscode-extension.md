@@ -7,7 +7,7 @@ The Visual Studio Code extension (ID `matteopolak.jacket`) gives VS Code Jai sup
 - **Highlighting.** The TextMate grammar is refined by `jailsp` semantic tokens.
   - A here-string whose terminator names a language (`#string WGSL ... WGSL`, also GLSL, SQL, JSON, HTML, ...) is highlighted as that language if its grammar is installed.
   - A here-string's name may sit on a later line, after comments. TextMate reads one line at a time and cannot see it, so only `#string` and its flags are scoped there, and the body shows as code. Neovim's syntax file follows the later line.
-  - Code in a comment's ```` ```jai ```` block is highlighted as Jai by both the grammar (`jai-doc-comments.tmLanguage.json`) and `jailsp`, which marks those tokens with the `documentation` modifier. The extension's default settings show them in italics so they read as part of the comment. Your own `editor.tokenColorCustomizations` or `editor.semanticTokenColorCustomizations` replaces those defaults.
+  - Code in a comment's ```` ```jai ```` block is highlighted as Jai by both the grammar (`jai-doc-comments.tmLanguage.json`) and `jailsp`, which marks those tokens with the `documentation` modifier. The extension's default settings draw those tokens in the theme's comment colour, not italic, so they do not read as live code. Your own `editor.semanticTokenColorCustomizations` replaces the defaults.
 - **Schemas.** `schemas/jacket.schema.json` is contributed through `tomlValidation`. Completion and validation need Even Better TOML (`tamasfe.even-better-toml`).
 - **Language client.** The extension starts `jailsp` over stdio.
   - `JAIC_STDLIB` comes from `jai.stdlib.path` and `JAIC_PRELUDE` from `jai.stdlib.prelude`.
