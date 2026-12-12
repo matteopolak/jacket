@@ -194,6 +194,8 @@ impl Compiler {
     ) -> Result<Operand> {
         match self.check_name(f, scope, scope, name, span)? {
             Some(op) => Ok(op),
+            // The older spelling of `#Context`. A `Context` declared in scope was found above.
+            None if name.as_str() == "Context" => Ok(Operand::Type(self.context_type(span)?)),
             None => Err(Box::new(
                 Diagnostic::new(
                     Code::UnknownIdentifier,

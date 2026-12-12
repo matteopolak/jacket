@@ -158,6 +158,8 @@ mod native_check_hook;
 mod never_returns;
 #[path = "nominal_comparisons.rs"]
 mod nominal_comparisons;
+#[path = "older_spellings.rs"]
+mod older_spellings;
 #[path = "operator_filters.rs"]
 mod operator_filters;
 #[path = "operator_home_module.rs"]

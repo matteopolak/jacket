@@ -2876,7 +2876,7 @@
       "file_count": 15,
       "cases": [
         {"id": "star-jai-wasm-first", "path": "tsoding--jai-wasm/first.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: main.jai:20:21: error[unknown-identifier]: unknown identifier `Context`", "copy": ["tsoding--jai-wasm"]},
-        {"id": "star-jai-wasm-main", "path": "tsoding--jai-wasm/main.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: main.jai:20 `set_context :: (c: *Context)`; also bakes img/WebAssembly_Logo.png at compile time, which is not pinned."}
+        {"id": "star-jai-wasm-main", "path": "tsoding--jai-wasm/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
