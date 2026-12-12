@@ -88,7 +88,7 @@ fn allocator_mode_guards_distinguish_allocate_resize_and_free() {
             .iter()
             .enumerate()
             .filter(|(_, p)| p.name.as_str() == "table_add" && !p.is_poly)
-            .filter_map(|(i, _)| summaries.procs.get(&ProcId(i as u32)))
+            .filter_map(|(i, _)| summaries.procs.get(ProcId(i as u32)))
             .collect();
 
     assert!(
@@ -110,7 +110,7 @@ fn allocator_mode_guards_distinguish_allocate_resize_and_free() {
                     && !p.is_poly
                     && !c.proc_has_note(ProcId(*i as u32), "GrowsArray")
             })
-            .filter_map(|(i, _)| summaries.procs.get(&ProcId(i as u32)))
+            .filter_map(|(i, _)| summaries.procs.get(ProcId(i as u32)))
             .collect();
 
     assert!(!reserves.is_empty());
@@ -965,7 +965,7 @@ fn descriptor_fields_are_defined_before_their_uses_not_unrelated_error_returns()
     c.release_lowered_code();
     let after = Summaries::build(&c);
 
-    for (id, summary) in &before.procs {
+    for (id, summary) in before.procs.iter() {
         assert_eq!(
             Some(summary),
             after.procs.get(id),
@@ -1025,7 +1025,7 @@ fn direct_temporary_provider_calls_preserve_allocate_mode_without_tainting_caps_
     c.release_lowered_code();
     let after = Summaries::build(&c);
 
-    for (id, summary) in &before.procs {
+    for (id, summary) in before.procs.iter() {
         assert_eq!(
             Some(summary),
             after.procs.get(id),
@@ -1117,7 +1117,7 @@ fn aligned_allocations_keep_their_origin_after_integer_round_up_and_ir_release()
     c.release_lowered_code();
     let after = Summaries::build(&c);
 
-    for (id, s) in &before.procs {
+    for (id, s) in before.procs.iter() {
         assert_eq!(
             Some(s),
             after.procs.get(id),

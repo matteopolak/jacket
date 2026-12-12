@@ -38,6 +38,7 @@ mod ordering;
 mod origins;
 mod possible;
 mod prepared;
+mod procs;
 mod program;
 mod reads;
 mod releases;
@@ -55,6 +56,7 @@ mod writes;
 use flow::{acyclic, guaranteed, returning_blocks, sccs};
 pub(super) use ordering::Ordering;
 pub(super) use prepared::Prepared;
+use procs::Procs;
 pub use program::ProgramSummaries;
 use program::{Calls, Kept, Previous, Wanted, next_version, valid_bodies};
 pub(super) use reads::address_query;
@@ -62,9 +64,6 @@ pub(super) use reads::address_query;
 const MAX_PATH: usize = 8;
 const MAX_CHAIN: usize = 7;
 
-/// Each procedure's summary, shared: a pass that leaves one as it was, and an update that keeps
-/// it, copy the pointer.
-type Procs = HashMap<ProcId, Arc<Summary>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(super) enum Step {
@@ -290,16 +289,19 @@ pub(super) struct Summary {
 }
 
 impl Summary {
-    /// Whether a chain names code of one of `files` by its span: `Site::At`, which a move of
-    /// the file leaves behind.
-    fn names_code_in(&self, files: &HashSet<jaic::source::FileId>) -> bool {
-        !files.is_empty()
-            && self
-                .may
-                .values()
-                .chain(self.guaranteed.values())
-                .flatten()
-                .any(|site| matches!(site, Site::At { span, .. } if files.contains(&span.file)))
+    /// The files whose code a chain names by its span: `Site::At`, which a move of the file
+    /// leaves behind.
+    fn files_named(&self) -> impl Iterator<Item = jaic::source::FileId> {
+        self.may
+            .values()
+            .chain(self.guaranteed.values())
+            .flatten()
+            .filter_map(|site| match site {
+                Site::At {
+                    span, ..
+                } => Some(span.file),
+                _ => None,
+            })
     }
 
     pub(super) fn preserves_address(&self, formal: usize) -> bool {
@@ -736,7 +738,7 @@ impl Resolver<'_> {
             return Vec::new();
         }
 
-        let Some(summary) = all.get(&callee) else {
+        let Some(summary) = all.get(callee) else {
             return Vec::new();
         };
         self.summary_effects(summary, args, all, guaranteed)
@@ -1107,14 +1109,16 @@ impl Summaries {
         let started = jaic::platform::Stopwatch::start();
         // Records made after this are compared at the next `unchanged`.
         let made = jaic::ide::lifetimes::records_made();
-        let graph = &calls.graph;
-        let components = &calls.components;
+        let graph: &HashMap<_, _> = &calls.graph;
+        let components: &[Vec<ProcId>] = &calls.components;
         let mut cache = prepared::Cache::default();
         let dirty = previous.as_ref().map(|p| p.dirty);
         let wanted =
             |component: &[ProcId]| dirty.is_none_or(|d| component.iter().any(|p| d.contains(p)));
         let mut stages: Vec<Procs> = Vec::new();
         let finish = |all: &mut Self, stage: usize, stages: &mut Vec<Procs>| {
+            all.procs.settle();
+
             if keep {
                 stages.push(all.procs.clone());
             }
@@ -1123,14 +1127,15 @@ impl Summaries {
             if let Some(previous) = &previous
                 && let Some(next) = previous.kept.stages.get(stage + 1)
             {
-                all.restore(valid, previous.dirty, next);
+                all.restore(valid, previous, previous.dirty, next);
             }
         };
 
         self.sccs = components.len();
+        self.procs.settle();
 
         if let Some(previous) = &previous {
-            self.restore(valid, previous.dirty, &previous.kept.stages[0]);
+            self.restore(valid, previous, previous.dirty, &previous.kept.stages[0]);
         }
 
         for component in components.iter().filter(|c| wanted(c)) {
@@ -1168,6 +1173,8 @@ impl Summaries {
             &mut cache, compiler, valid, graph, self, components, &wanted,
         );
 
+        self.procs.settle();
+
         if keep {
             stages.push(self.procs.clone());
         }
@@ -1188,16 +1195,15 @@ impl Summaries {
 
             read_dirty.extend(needed.difference(&previous.kept.needed));
 
-            for &id in valid.keys().filter(|id| !read_dirty.contains(id)) {
-                let last = if needed.contains(&id) {
-                    &previous.last[&id]
-                } else {
-                    &previous.kept.stages[3][&id]
-                };
+            // Those with read summaries take them from the last update, the others are as
+            // the queries left them.
+            let reads = needed
+                .iter()
+                .filter(|id| valid.contains_key(id) && !read_dirty.contains(id))
+                .copied();
+            let stage = previous.kept.stages[3].with(previous.last, reads);
 
-                self.procs.insert(id, last.clone());
-            }
-
+            self.restore(valid, previous, &read_dirty, &stage);
             read_dirty
         });
         let wanted_reads = |component: &[ProcId]| {
@@ -1215,9 +1221,25 @@ impl Summaries {
             &wanted_reads,
         );
 
+        self.procs.settle();
+
         if keep && !jaic::interrupt::fired() {
+            let named = program::named(
+                &stages,
+                &self.procs,
+                previous
+                    .as_ref()
+                    .zip(read_dirty.as_ref())
+                    .map(|(previous, read_dirty)| {
+                        let left = previous.kept.needed.symmetric_difference(&needed);
+
+                        (previous, read_dirty.iter().chain(left).copied().collect())
+                    }),
+            );
+
             self.kept = Some(Box::new(Kept {
                 checked: std::sync::atomic::AtomicU64::new(made),
+                named,
                 generations: valid
                     .iter()
                     .map(|(&id, body)| (id, body.generation))
@@ -1243,18 +1265,6 @@ impl Summaries {
                 read_summaries,
                 started.elapsed().as_secs_f64() * 1000.0
             );
-        }
-    }
-
-    /// The procedures of `valid` outside `dirty` take their summaries from `stage`.
-    fn restore(
-        &mut self,
-        valid: &HashMap<ProcId, &LifetimeBody>,
-        dirty: &HashSet<ProcId>,
-        stage: &Procs,
-    ) {
-        for &id in valid.keys().filter(|id| !dirty.contains(id)) {
-            self.procs.insert(id, stage[&id].clone());
         }
     }
 

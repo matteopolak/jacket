@@ -222,7 +222,7 @@ impl Resolver<'_> {
         let mut selected: Option<HashSet<Effect>> = None;
 
         for callee in targets.ordered() {
-            let Some(summary) = all.get(&callee) else {
+            let Some(summary) = all.get(callee) else {
                 return Vec::new();
             };
             let map = if guaranteed {

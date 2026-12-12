@@ -1016,7 +1016,7 @@ pub(super) fn stored_loads(
                     callee,
                     expands: false,
                     ..
-                } if calls.get(&callee).is_some_and(|c| c.writes_no_memory) => {}
+                } if calls.get(callee).is_some_and(|c| c.writes_no_memory) => {}
                 _ => stored.clear(),
             }
         }
@@ -1125,7 +1125,7 @@ pub(super) fn writes_no_memory(
                 callee,
                 expands: false,
                 ..
-            } => calls.get(&callee).is_some_and(|c| c.writes_no_memory),
+            } => calls.get(callee).is_some_and(|c| c.writes_no_memory),
             _ => leaves_memory(event),
         })
 }

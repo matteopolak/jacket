@@ -145,7 +145,7 @@ fn every_target(
     };
     let summaries = cx.run.summaries(cx.compiler);
     let matches = |proc: ProcId| {
-        if let Some(summary) = summaries.procs.get(&proc) {
+        if let Some(summary) = summaries.procs.get(proc) {
             return matches(proc, summary);
         }
 

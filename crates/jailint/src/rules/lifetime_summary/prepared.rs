@@ -348,12 +348,12 @@ impl<'a> Resolver<'a> {
             may_field_origins: std::cell::RefCell::new(HashMap::default()),
             field_origins: std::cell::RefCell::new(HashMap::default()),
             observable_calls: observable::Calls::build(compiler, body, all),
-            ordering_base: all.get(&body.procedure).and_then(|s| s.ordering),
+            ordering_base: all.get(body.procedure).and_then(|s| s.ordering),
             rounded_address_base: None,
             comparisons: std::cell::OnceCell::new(),
             return_cuts: std::cell::RefCell::new(HashMap::default()),
             return_contracts: all
-                .get(&body.procedure)
+                .get(body.procedure)
                 .map(|s| s.returns.clone())
                 .unwrap_or_default(),
             core: Rc::clone(&prepared.core),

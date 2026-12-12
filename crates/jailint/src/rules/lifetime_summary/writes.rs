@@ -240,7 +240,7 @@ impl Resolver<'_> {
                     ..
                 } => {
                     for callee in self.call_targets(event).procedures {
-                        if let Some(called) = all.get(&callee) {
+                        if let Some(called) = all.get(callee) {
                             let query = super::reads::address_query(self.compiler, callee, args);
                             let queried;
                             let accessed = if query {

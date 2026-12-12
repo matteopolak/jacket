@@ -231,7 +231,7 @@ impl Resolver<'_> {
         for (index, p) in targets.ordered().into_iter().enumerate() {
             let mut current = HashSet::default();
 
-            if let Some(s) = all.get(&p) {
+            if let Some(s) = all.get(p) {
                 let effects = if guaranteed {
                     &s.guaranteed
                 } else {
@@ -306,7 +306,7 @@ impl Resolver<'_> {
         let mut result = None;
 
         for p in targets.ordered() {
-            let (path, guard) = all.get(&p)?.returns.get(&index)?;
+            let (path, guard) = all.get(p)?.returns.get(&index)?;
 
             if let Some((formal, expected)) = guard {
                 let actual = args.iter().find(|a| a.formal == *formal)?;
@@ -350,7 +350,7 @@ impl Resolver<'_> {
         let mut selected = None;
 
         for p in targets.procedures {
-            let s = all.get(&p)?;
+            let s = all.get(p)?;
             let (path, guard) = s.returns.get(&index)?;
             let super::Root::Parameter(formal) = path.root else {
                 return None;

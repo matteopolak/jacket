@@ -163,7 +163,7 @@ impl<'a> Calls<'a> {
         let mut out = Observable::default();
 
         for &(callee, args) in &self.sites {
-            let through = all.get(&callee).map(|s| s.observable).unwrap_or_default();
+            let through = all.get(callee).map(|s| s.observable).unwrap_or_default();
 
             for formal in output_formal(self.compiler, callee)
                 .into_iter()
