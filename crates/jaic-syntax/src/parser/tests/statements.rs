@@ -555,3 +555,10 @@ fn check_flags_prefix_any_expression() {
         );
     }
 }
+
+#[test]
+fn assert_takes_a_named_message() {
+    let stmts = parse("#assert(A == 1, message = \"msg\");");
+
+    assert!(matches!(&stmts[0].kind, StmtKind::Assert(a) if a.message.is_some()));
+}
