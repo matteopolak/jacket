@@ -232,6 +232,8 @@ mod storage_aliases;
 mod struct_arguments;
 #[path = "struct_default_overrides.rs"]
 mod struct_default_overrides;
+#[path = "struct_using_module.rs"]
+mod struct_using_module;
 #[path = "symmetric_procedures.rs"]
 mod symmetric_procedures;
 #[path = "target_architecture.rs"]
