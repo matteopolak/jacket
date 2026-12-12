@@ -112,20 +112,27 @@ impl Session {
         let group = [(config, together)];
 
         // The lints are made where the compile was (on a worker when there are workers), then
-        // read from the kept compile.
-        let Some(key) = known(self.run_semantic(uri, &doc.text, |a, _| Some(a.key())))? else {
-            return Some(Vec::new());
-        };
+        // read from the kept compile. What asks waits for them: it does not take the compile
+        // back from its lints, as a request would (`semantic::Cache::set_answering`).
+        let answering = self.set_answering(false);
+        let lints = (|| {
+            let Some(key) = known(self.run_semantic(uri, &doc.text, |a, _| Some(a.key())))? else {
+                return Some(Vec::new());
+            };
 
-        if !self.semantic.borrow_mut().warm_lints(key, &group) {
-            return None;
-        }
+            if !self.semantic.borrow_mut().warm_lints(key, &group) {
+                return None;
+            }
 
-        let lints = self.run_semantic(uri, &doc.text, |analysis, path| {
-            analysis.lints(path, &group[0].0)
-        });
+            let lints = self.run_semantic(uri, &doc.text, |analysis, path| {
+                analysis.lints(path, &group[0].0)
+            });
 
-        known(lints).map(Option::unwrap_or_default)
+            known(lints).map(Option::unwrap_or_default)
+        })();
+
+        self.set_answering(answering);
+        lints
     }
 
     fn lint_diagnostic(&self, uri: &DocumentUri, l: &Lint) -> Option<Diagnostic> {
@@ -196,6 +203,14 @@ impl Session {
     /// The lints last published for `uri`, moved to where they are in its text now. A lint an
     /// edit touched since is left out: the lints of the text now will say whether it stays.
     pub(crate) fn carried_lints(&self, uri: &DocumentUri) -> Vec<Diagnostic> {
+        self.carried(uri)
+            .iter()
+            .filter_map(|l| self.lint_diagnostic(uri, l))
+            .collect()
+    }
+
+    /// [`Session::carried_lints`] as lints. A fix an edit touched since is left out.
+    fn carried(&self, uri: &DocumentUri) -> Vec<jailint::Lint> {
         let Ok((key, doc)) = self.document_entry(uri) else {
             return Vec::new();
         };
@@ -226,7 +241,14 @@ impl Session {
                     moved(label)?;
                 }
 
-                self.lint_diagnostic(uri, &l)
+                l.fix = l.fix.take().and_then(|mut fix| {
+                    for edit in &mut fix.edits {
+                        (edit.start, edit.end) = shift.to_new_range(edit.start, edit.end)?;
+                    }
+
+                    Some(fix)
+                });
+                Some(l)
             })
             .collect()
     }
@@ -253,12 +275,18 @@ impl Session {
         context: &ActionContext,
     ) -> Vec<CodeAction> {
         // A request for the source action by name (actions on save, the command) is the one
-        // that may compile: with no kept compile of this text the lints would be empty, and the
-        // action would be missing although the client shows the findings it fixes. The compile
-        // is kept for the next request. The lightbulb (no `only`) never compiles.
-        let _background =
-            (context.only.is_some() && context.wants(FIX_ALL_KIND)).then(|| self.background());
-        let lints = self.lints(uri).unwrap_or_default();
+        // that waits for the lints and may compile: with no kept compile of this text the lints
+        // would be empty, and the action would be missing although the client shows the
+        // findings it fixes. The compile is kept for the next request. The lightbulb (no
+        // `only`) answers at once from the lints the client shows, moved to the text now; it is
+        // asked again when they change.
+        let lints = if context.only.is_some() && context.wants(FIX_ALL_KIND) {
+            let _background = self.background();
+
+            self.lints(uri).unwrap_or_default()
+        } else {
+            self.carried(uri)
+        };
         let mut actions = Vec::new();
 
         if context.wants("quickfix") {

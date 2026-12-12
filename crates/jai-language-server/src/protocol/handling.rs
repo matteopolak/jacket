@@ -52,6 +52,7 @@ impl JsonSession {
             refresh_inlay_hints: false,
             refresh_semantic_tokens: false,
             lenses_changed: false,
+            refresh_when_landed: false,
             token_results: std::collections::BTreeMap::new(),
             token_result_ids: 0,
             steps: super::steps::Steps::default(),
@@ -171,6 +172,14 @@ impl JsonSession {
 
         for (id, method, params) in std::mem::take(&mut self.parked) {
             out.extend(self.handle_request(id, &method, params)?);
+        }
+
+        if collected && self.refresh_when_landed && !self.session.compiles_waiting() {
+            self.refresh_when_landed = false;
+            let mut refreshes = self.compile_refreshes();
+
+            refreshes.extend(self.code_lens_refresh());
+            out.extend(self.encode_unprompted(refreshes)?);
         }
 
         self.unpin_unless_waited_on();
@@ -297,6 +306,21 @@ impl JsonSession {
         };
 
         self.encode_unprompted(messages)
+    }
+
+    /// Whether the client can be asked to fetch the answers to `method` again. Only then is a
+    /// decoration answered from an older compile: it would stay as it is.
+    fn asks_again(&self, method: &str) -> bool {
+        match Request::parse(method) {
+            Some(Request::InlayHint) => self.refresh_inlay_hints,
+            Some(
+                Request::SemanticTokens
+                | Request::SemanticTokensRange
+                | Request::SemanticTokensDelta,
+            ) => self.refresh_semantic_tokens,
+            Some(Request::CodeLens) => self.refresh_code_lenses,
+            _ => true,
+        }
     }
 
     /// The request to fetch the code lenses again, when the client supports being asked.
@@ -608,13 +632,21 @@ impl JsonSession {
 
         let kept = params.clone();
         let handed = self.session.handed_over();
-        let result = self.guarded(method, |this| {
-            debug_panic(method);
-            this.request(method, params)
-        });
+        let mut result = self.answer(method, params);
 
+        // The analysis it needed was lent for lints and came back for it at once: answered
+        // again from it.
+        if self.session.handed_over() != handed && !self.session.compiles_waiting() {
+            self.session.take_answered_older();
+            result = self.answer(method, kept.clone());
+        }
+
+        // An older compile answered: the client fetches again once the new one is in.
+        if self.session.take_answered_older() && self.asks_again(method) {
+            self.refresh_when_landed = true;
+        }
         // It needed a compile a worker now has: answered again once that is done.
-        if self.session.handed_over() != handed && self.session.compiles_waiting() {
+        else if self.session.handed_over() != handed && self.session.compiles_waiting() {
             self.parked.push((id, method.to_owned(), kept));
             return Ok(Vec::new());
         }
@@ -706,6 +738,18 @@ impl JsonSession {
             Err(ProtocolError::OutputLimit) => self.encode(vec![log_error(OUTPUT_LIMIT)], None),
             other => other,
         }
+    }
+
+    /// The answer to the request `method`, as a request is answered (see `set_answering`).
+    fn answer(&mut self, method: &str, params: Value) -> Result<Reply, Failure> {
+        let was = self.session.set_answering(true);
+        let result = self.guarded(method, |this| {
+            debug_panic(method);
+            this.request(method, params)
+        });
+
+        self.session.set_answering(was);
+        result
     }
 
     /// Run `handler`. A panic in it is that message's error; the server and its documents live on.

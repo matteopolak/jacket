@@ -380,6 +380,18 @@ impl Session {
         kept
     }
 
+    /// Whether a request is being answered (see `semantic::Cache::set_answering`); returns what
+    /// it was before.
+    pub(crate) fn set_answering(&self, answering: bool) -> bool {
+        self.semantic.borrow_mut().set_answering(answering)
+    }
+
+    /// Whether a request was answered from an older compile since the last call (see
+    /// `checked`).
+    pub(crate) fn take_answered_older(&self) -> bool {
+        self.answered_older.take()
+    }
+
     /// Moves each time a compile is asked of the workers (see `semantic::Cache::handed_over`).
     pub(crate) fn handed_over(&self) -> u64 {
         self.semantic.borrow().handed_over()

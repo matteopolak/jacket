@@ -92,6 +92,9 @@ pub struct JsonSession {
     token_result_ids: u64,
     /// Background work changed polymorph summaries since lenses were last refreshed.
     lenses_changed: bool,
+    /// A request was answered from an older compile while the new one was on a worker: the
+    /// client is asked to fetch its decorations again once it lands.
+    refresh_when_landed: bool,
     /// Diagnostics are pushed by `flush_publications`, not with the answer to each edit.
     defer_publications: bool,
     /// An edit since the last flush has diagnostics to publish.

@@ -322,7 +322,8 @@ impl Cache {
 
     /// Makes the lints of `groups` in the kept analysis keyed `key`: whether they are all there
     /// now. With workers the analysis is lent to one while they are made (false now, and
-    /// `collect` keeps it again); a request for it meanwhile waits for it, as for a compile.
+    /// `collect` keeps it again); a request for it meanwhile takes it back (`hand_over`), and
+    /// the lints go on later.
     pub(crate) fn warm_lints(
         &mut self,
         key: u64,
@@ -407,11 +408,11 @@ impl Cache {
         std::mem::take(&mut self.linted)
     }
 
-    /// A request has no analysis of `root` here to answer from: when it is lent for lints, those
-    /// nobody waits for give way (`recall_spare`), and the request waits for it to come back,
-    /// as for a compile (counted in `handed_over`). Whether it waits.
+    /// A request has no analysis of `root` here to answer from: when it is lent for lints, they
+    /// give way (and go on later), and the request waits for it to come back, as for a compile
+    /// (counted in `handed_over`). Whether it waits.
     pub(crate) fn wait_for_lent(&mut self, root: &Path, dirs: &[PathBuf]) -> bool {
-        self.recall_spare(root, dirs, None);
+        self.recall_lend(root, dirs, None, !self.answering);
 
         let lent = self.workers.iter().flat_map(|w| &w.pending).any(|p| {
             !p.dropped && matches!(p.out, Out::Lent { .. }) && p.of_program(root, dirs, None)
@@ -433,8 +434,8 @@ impl Cache {
     /// An edit of the program `root` while its analysis is lent for lints: it comes back (as
     /// in `recall_spare`), for the edited body to be replaced in it rather than the program
     /// compiled anew. Whether it is still out: the ask then counts as handed over, to wait for
-    /// it. An analysis lent with the texts keyed `key` is not edited: the ask waits for its
-    /// lints instead (`hand_over` finds it out).
+    /// it. An analysis lent with the texts keyed `key` is not edited: `hand_over` takes it back
+    /// for the ask.
     pub(super) fn recall_for_edit(&mut self, root: &Path, dirs: &[PathBuf], key: u64) -> bool {
         if self.workers.as_ref().is_some_and(|w| {
             w.pending
@@ -493,9 +494,9 @@ impl Cache {
         true
     }
 
-    /// Hands the compile to the workers, unless they already have one of the same texts. A
-    /// compile they have of the same program from other texts stops: it answers for texts
-    /// that are gone.
+    /// Hands the compile to the workers, unless they already have one of the same texts (an
+    /// analysis of them lent for its lints is taken back for a request). A compile they have
+    /// of the same program from other texts stops: it answers for texts that are gone.
     pub(super) fn hand_over(&mut self, job: Job, started: Started) {
         let workers = self
             .workers
@@ -504,14 +505,27 @@ impl Cache {
 
         self.handed += 1;
 
-        if workers
+        if let Some(found) = workers
             .pending
             .iter()
-            .any(|p| p.answers(started.inputs.key, started.defers))
+            .find(|p| p.answers(started.inputs.key, started.defers))
         {
+            let lent = matches!(found.out, Out::Lent { .. });
+
             self.compiles -= 1;
+
+            // A request waits for the analysis, not for its lints: they give way, and are made
+            // on from where they stopped.
+            if lent && self.answering {
+                self.recall_lend(&started.root, &started.dirs, started.os, false);
+            } else if !lent {
+                self.checking += 1;
+            }
+
             return;
         }
+
+        self.checking += 1;
 
         for pending in workers
             .pending

@@ -85,11 +85,9 @@ impl Session {
     /// soon as that body is checked again.
     ///
     /// Where requests may not compile, an older compile answers through the `Shift` to the
-    /// text now. With workers the check of the text as it is now is asked of them even then: it
-    /// costs this thread nothing, and the request is answered again once it lands (see
-    /// `handle_request`). The client shows its decorations until then and swaps them for the
-    /// new ones, rather than being sent the last check's, whose types may be wrong now and which
-    /// has none where the edit was.
+    /// text now: the request never waits for a check. With workers the check of the text as it
+    /// is now is asked of them even then, at no cost to this thread, and the client is asked to
+    /// fetch its answers again once it lands (see `compiles_landed`).
     pub(crate) fn checked<T>(
         &self,
         uri: &DocumentUri,
@@ -97,28 +95,38 @@ impl Session {
     ) -> Option<T> {
         let text = self.document(uri).ok()?.text.clone();
         let mut query = Some(query);
+        let mut checking_anew = false;
 
-        if self.may_compile() || self.semantic.borrow().on_workers() {
-            let handed = self.handed_over();
-            let _compile = (!self.may_compile()).then(|| self.background());
+        let may_compile = self.may_compile();
+
+        if may_compile || self.semantic.borrow().on_workers() {
+            let checking = self.semantic.borrow().checking();
+            let _compile = (!may_compile).then(|| self.background());
             let found = self.with_semantic(uri, &text, |a, path| {
                 let placement = a.placement(a.file(path)?);
 
                 Some(query.take()?(a, &placement))
             });
 
-            // Asked of the workers: the request is answered again once the check lands.
-            if found.is_some() || self.handed_over() != handed || self.may_compile() {
+            if found.is_some() || may_compile {
                 return found;
             }
+
+            checking_anew = self.semantic.borrow().checking() != checking;
         }
 
-        self.on_older_compile(uri, &text, |a, path, shift| {
+        let found = self.on_older_compile(uri, &text, |a, path, shift| {
             let mut placement = a.placement(a.file(path)?);
 
             placement.shift = shift.clone();
             Some(query.take()?(a, &placement))
-        })
+        });
+
+        if checking_anew && found.is_some() {
+            self.answered_older.set(true);
+        }
+
+        found
     }
 
     /// `span` of an open document as a range, if it lies on character boundaries.

@@ -244,6 +244,9 @@ pub struct Session {
     /// Depth of the work that is allowed to compile while `defer_compiles` is on: the
     /// diagnostics check and the compiles made while input is quiet.
     background: std::cell::Cell<u32>,
+    /// A request was answered from an older compile while the one for the text now was on a
+    /// worker (`checked`): the client fetches its answers again once that one is in.
+    pub(crate) answered_older: std::cell::Cell<bool>,
     /// The text a request wanted compiled but had no compile for: compiled by `warm_pending`
     /// once input is quiet, so the next request finds it. `None` for the document's own text,
     /// as it is by then.
@@ -329,6 +332,7 @@ impl Session {
             unreached: RefCell::default(),
             defer_compiles: std::cell::Cell::new(false),
             background: std::cell::Cell::new(0),
+            answered_older: std::cell::Cell::new(false),
             compile_pending: RefCell::default(),
             stale_used: std::cell::Cell::new(false),
             builds_skipped: std::cell::Cell::new(false),

@@ -77,11 +77,17 @@ pub(crate) struct Cache {
     workers: Option<Workers>,
     /// How soon the compiles asked for now are wanted (`set_priority`).
     priority: Priority,
+    /// A request is being answered (`set_answering`): an analysis it needs that is lent for
+    /// lints comes back for it, and the lints go on later.
+    answering: bool,
     /// Which closed files every compile makes the syntax diagnostics of (`set_syntax`).
     syntax: Option<SyntaxOf>,
     /// Compiles handed to the workers (or found already there) so far: a caller that sees it
     /// move knows what it asked for is on its way (`handed_over`).
     handed: u64,
+    /// Of those, the ones that check the program: not an analysis lent for its lints, which
+    /// comes back at once (`checking`).
+    checking: u64,
     /// Compiles made on a worker for `compile_detached`, by inputs key and whether library
     /// bodies were checked, newest last, until the caller that asked takes them.
     aside: Vec<(u64, bool, Analysis)>,
@@ -135,8 +141,10 @@ impl Default for Cache {
             limit_hits: Vec::new(),
             workers: None,
             priority: Priority::Urgent,
+            answering: false,
             syntax: None,
             handed: 0,
+            checking: 0,
             aside: Vec::new(),
             linted: Vec::new(),
         }
@@ -221,10 +229,20 @@ impl Cache {
         std::mem::replace(&mut self.priority, priority)
     }
 
+    /// Whether a request is being answered from now on; returns what it was before.
+    pub(crate) fn set_answering(&mut self, answering: bool) -> bool {
+        std::mem::replace(&mut self.answering, answering)
+    }
+
     /// Moves each time a compile is asked of the workers, so a caller can tell that what it
     /// asked for was handed over rather than not wanted.
     pub(crate) fn handed_over(&self) -> u64 {
         self.handed
+    }
+
+    /// Moves each time a check of a program is asked of the workers (see `checking`).
+    pub(crate) fn checking(&self) -> u64 {
+        self.checking
     }
 
     /// Room may be made by dropping any compile again (see `Analysis::pinned`).
