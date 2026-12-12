@@ -7122,9 +7122,9 @@
     },
     {
       "repository": "jai-toolbox/camera",
-      "revision": "8fb1ed7c9e6ab7433774f85e27f08eed85f1a2a3",
-      "latest_jai_change": "2026-11-27T01:08:12-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/camera/tree/8fb1ed7c9e6ab7433774f85e27f08eed85f1a2a3",
+      "revision": "9a1952b6a15935a1f5ac874c895071cea0f9d051",
+      "latest_jai_change": "2026-11-17T03:38:33-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/camera/tree/9a1952b6a15935a1f5ac874c895071cea0f9d051",
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
@@ -7166,9 +7166,9 @@
     },
     {
       "repository": "jai-toolbox/engine",
-      "revision": "92f1e0336c1c10c8deb00b8dafd91ed61c15be88",
-      "latest_jai_change": "2026-12-10T22:52:49-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/engine/tree/92f1e0336c1c10c8deb00b8dafd91ed61c15be88",
+      "revision": "8f00f63bf392e64d3d4d62862ffcd8755383f45b",
+      "latest_jai_change": "2026-11-25T00:13:15-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/engine/tree/8f00f63bf392e64d3d4d62862ffcd8755383f45b",
       "selection": "recent-source",
       "file_count": 38,
       "cases": [
@@ -7298,22 +7298,22 @@
     },
     {
       "repository": "jai-toolbox/math",
-      "revision": "7b077047583e891aaeb3c2a876354af71988d22e",
-      "latest_jai_change": "2026-12-09T03:06:32-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/math/tree/7b077047583e891aaeb3c2a876354af71988d22e",
+      "revision": "efd52c217919be439a63e76241c4be50b5e7ab2d",
+      "latest_jai_change": "2026-11-25T19:46:50-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/math/tree/efd52c217919be439a63e76241c4be50b5e7ab2d",
       "selection": "recent-source",
-      "file_count": 7,
+      "file_count": 6,
       "cases": [
         {"id": "inventory-jai-toolbox-math-module", "path": "jai-toolbox--math/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
       "repository": "jai-toolbox/model_loading",
-      "revision": "4955b1520e478b72ae51e28e538f4005dcc9edf2",
-      "latest_jai_change": "2026-12-10T22:54:24-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/model_loading/tree/4955b1520e478b72ae51e28e538f4005dcc9edf2",
+      "revision": "9779cc6b59204d5fd74936cec91eec706e9bd4ec",
+      "latest_jai_change": "2026-11-25T19:54:14-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/model_loading/tree/9779cc6b59204d5fd74936cec91eec706e9bd4ec",
       "selection": "recent-source",
-      "file_count": 9,
+      "file_count": 8,
       "cases": [
         {"id": "inventory-jai-toolbox-model-loading-module", "path": "jai-toolbox--model_loading/module.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: module.jai:5:1: error[module-not]: module `tbx/assets` not found"}
       ]
@@ -7691,9 +7691,9 @@
     },
     {
       "repository": "jai-toolbox/turns",
-      "revision": "3040e7b98296d3a3f838111289b6f736a9ec8d6c",
-      "latest_jai_change": "2026-12-09T03:15:53-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/turns/tree/3040e7b98296d3a3f838111289b6f736a9ec8d6c",
+      "revision": "f40c07e6ee8ad9e183f18644cca760ca40c8570c",
+      "latest_jai_change": "2026-09-25T17:25:11-04:00",
+      "source_of_truth": "https://github.com/jai-toolbox/turns/tree/f40c07e6ee8ad9e183f18644cca760ca40c8570c",
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
@@ -9076,11 +9076,11 @@
     },
     {
       "repository": "jai-toolbox/opengl",
-      "revision": "81b56204a039968beeaff78da04d68d7e5be4628",
-      "latest_jai_change": "2026-12-11T00:11:31-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/opengl/tree/81b56204a039968beeaff78da04d68d7e5be4628",
+      "revision": "29b89c0d89831e321b9feded6fb25438dc37ede1",
+      "latest_jai_change": "2026-11-24T22:59:17-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/opengl/tree/29b89c0d89831e321b9feded6fb25438dc37ede1",
       "selection": "recent-source",
-      "file_count": 287
+      "file_count": 252
     },
     {
       "repository": "loochio/wheel",
@@ -9244,6 +9244,110 @@
       "cases": [
         {"id": "recent-pcg32-example", "path": "DemonKingSwarn--pcg32/example.jai", "mode": "check", "review": "pending"}
       ]
+    },
+    {
+      "repository": "tonadr1022/jai-sdl3",
+      "revision": "3aa3be1bb97cdb877ad69789bca30d679a92d7f3",
+      "latest_jai_change": "2026-05-23T20:01:33-05:00",
+      "source_of_truth": "https://github.com/tonadr1022/jai-sdl3/tree/3aa3be1bb97cdb877ad69789bca30d679a92d7f3",
+      "selection": "recent-source",
+      "file_count": 221
+    },
+    {
+      "repository": "tonadr1022/jai-box2d",
+      "revision": "b389645a14fbb4452254ef1f867ae49fd5648755",
+      "latest_jai_change": "2026-06-07T13:49:49-05:00",
+      "source_of_truth": "https://github.com/tonadr1022/jai-box2d/tree/b389645a14fbb4452254ef1f867ae49fd5648755",
+      "selection": "recent-source",
+      "file_count": 4
+    },
+    {
+      "repository": "4iwen/jassimp",
+      "revision": "4a73a5186bd1a95e19d0ab09613c3ed3ea7bf78c",
+      "latest_jai_change": "2026-05-07T18:18:45+02:00",
+      "source_of_truth": "https://github.com/4iwen/jassimp/tree/4a73a5186bd1a95e19d0ab09613c3ed3ea7bf78c",
+      "selection": "recent-source",
+      "file_count": 108
+    },
+    {
+      "repository": "4iwen/jai-imgui",
+      "revision": "732c68280a068fe4dd59300d610c623a929ebcab",
+      "latest_jai_change": "2026-02-13T12:46:12+01:00",
+      "source_of_truth": "https://github.com/4iwen/jai-imgui/tree/732c68280a068fe4dd59300d610c623a929ebcab",
+      "selection": "recent-source",
+      "file_count": 106
+    },
+    {
+      "repository": "4iwen/toml-jai",
+      "revision": "88450d1bd789151f5ddd2692db0aa7f96277cb59",
+      "latest_jai_change": "2026-02-22T15:47:23+01:00",
+      "source_of_truth": "https://github.com/4iwen/toml-jai/tree/88450d1bd789151f5ddd2692db0aa7f96277cb59",
+      "selection": "recent-source",
+      "file_count": 35
+    },
+    {
+      "repository": "kevinw/sgpu",
+      "revision": "c01791b51fff6d7bdab65927f440cec5f871ed0d",
+      "latest_jai_change": "2026-12-04T16:02:19+00:00",
+      "source_of_truth": "https://github.com/kevinw/sgpu/tree/c01791b51fff6d7bdab65927f440cec5f871ed0d",
+      "selection": "recent-source",
+      "file_count": 125
+    },
+    {
+      "repository": "kevinw/Jai-Shader-Transpiler",
+      "revision": "c946c8030449f62adf74638873a2da30dad0e5a4",
+      "latest_jai_change": "2026-12-04T16:00:35+00:00",
+      "source_of_truth": "https://github.com/kevinw/Jai-Shader-Transpiler/tree/c946c8030449f62adf74638873a2da30dad0e5a4",
+      "selection": "recent-source",
+      "file_count": 84
+    },
+    {
+      "repository": "kevinw/jai-tracy",
+      "revision": "30c63112d58fe6153773755b7de717527d789b6c",
+      "latest_jai_change": "2026-03-12T07:01:13+01:00",
+      "source_of_truth": "https://github.com/kevinw/jai-tracy/tree/30c63112d58fe6153773755b7de717527d789b6c",
+      "selection": "recent-source",
+      "file_count": 11
+    },
+    {
+      "repository": "tsoding/twitch_irc",
+      "revision": "8b97c275cead30879a2c2d8b6620c4fcbbec823c",
+      "latest_jai_change": "2023-04-16T21:28:09+07:00",
+      "source_of_truth": "https://github.com/tsoding/twitch_irc/tree/8b97c275cead30879a2c2d8b6620c4fcbbec823c",
+      "selection": "recent-source",
+      "file_count": 4
+    },
+    {
+      "repository": "uncrumpled2/jai-toml-c",
+      "revision": "0d7d262379fd99340f07dc8eb564c6f3db9d2834",
+      "latest_jai_change": "2025-12-04T18:14:49+10:00",
+      "source_of_truth": "https://github.com/uncrumpled2/jai-toml-c/tree/0d7d262379fd99340f07dc8eb564c6f3db9d2834",
+      "selection": "recent-source",
+      "file_count": 3
+    },
+    {
+      "repository": "WeirdBirds/tracy",
+      "revision": "ebfb3ff21d93b009af7e92ce897627d4ac9c8b93",
+      "latest_jai_change": "2026-02-09T19:38:44+03:00",
+      "source_of_truth": "https://github.com/WeirdBirds/tracy/tree/ebfb3ff21d93b009af7e92ce897627d4ac9c8b93",
+      "selection": "recent-source",
+      "file_count": 11
+    },
+    {
+      "repository": "WeirdBirds/sgpu",
+      "revision": "0d7a9941b6bb4bb7fc770f1af225b7475a280aea",
+      "latest_jai_change": "2026-09-14T22:15:10+03:00",
+      "source_of_truth": "https://github.com/WeirdBirds/sgpu/tree/0d7a9941b6bb4bb7fc770f1af225b7475a280aea",
+      "selection": "recent-source",
+      "file_count": 155
+    },
+    {
+      "repository": "overlord-systems/jai-sdl3",
+      "revision": "448bd76939e0f8d2c1a5405887753ded634adb9b",
+      "latest_jai_change": "2025-05-25T03:03:27+04:00",
+      "source_of_truth": "https://github.com/overlord-systems/jai-sdl3/tree/448bd76939e0f8d2c1a5405887753ded634adb9b",
+      "selection": "recent-source",
+      "file_count": 94
     }
   ]
 }
