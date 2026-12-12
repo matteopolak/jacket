@@ -3,349 +3,349 @@
   "platforms": {
     "linux-x86_64": {
       "666rayen999--hash_map/check": {
-        "alloc_blocks": 167958,
-        "alloc_bytes": 90615902,
-        "instructions": 268474249
+        "alloc_blocks": 168333,
+        "alloc_bytes": 90724911,
+        "instructions": 268972424
       },
       "666rayen999--rjyv/check": {
-        "alloc_blocks": 178594,
-        "alloc_bytes": 93254684,
-        "instructions": 280463654
+        "alloc_blocks": 179176,
+        "alloc_bytes": 93458817,
+        "instructions": 281145733
       },
       "Breush--lava-jai-bindings/check": {
-        "alloc_blocks": 216166,
-        "alloc_bytes": 100580934,
-        "instructions": 320224961
+        "alloc_blocks": 216540,
+        "alloc_bytes": 100706095,
+        "instructions": 320462204
       },
       "Chowdhury-DSP--wdf_compiler/check": {
-        "alloc_blocks": 305153,
-        "alloc_bytes": 112979431,
-        "instructions": 408876380
+        "alloc_blocks": 305573,
+        "alloc_bytes": 113107018,
+        "instructions": 409301683
       },
       "FinochioM--Makis_ECS/check": {
-        "alloc_blocks": 508819,
-        "alloc_bytes": 204170146,
-        "instructions": 770857164
+        "alloc_blocks": 513222,
+        "alloc_bytes": 204899097,
+        "instructions": 775787344
       },
       "GufNZ--JaiModules-AST_Utils/check": {
-        "alloc_blocks": 172009,
-        "alloc_bytes": 90903683,
-        "instructions": 271701973
+        "alloc_blocks": 172384,
+        "alloc_bytes": 91013316,
+        "instructions": 272276672
       },
       "Ivo-Balbaert--The_Way_to_Jai/check": {
-        "alloc_blocks": 389602,
-        "alloc_bytes": 161001545,
-        "instructions": 641177316
+        "alloc_blocks": 390206,
+        "alloc_bytes": 161163118,
+        "instructions": 641565536
       },
       "Lunatoid--Rematch/check": {
-        "alloc_blocks": 572228,
-        "alloc_bytes": 221753179,
-        "instructions": 920266174
+        "alloc_blocks": 581638,
+        "alloc_bytes": 223020396,
+        "instructions": 927973380
       },
       "PAYLHORSE-Software--Jodot/check": {
-        "alloc_blocks": 168075,
-        "alloc_bytes": 90551834,
-        "instructions": 268314695
+        "alloc_blocks": 168448,
+        "alloc_bytes": 90660769,
+        "instructions": 268934361
       },
       "SogoCZE--Jails/check": {
-        "alloc_blocks": 743946,
-        "alloc_bytes": 171264048,
-        "instructions": 803903158
+        "alloc_blocks": 745514,
+        "alloc_bytes": 171571143,
+        "instructions": 805134122
       },
       "SogoCZE--jai_wasm/check": {
-        "alloc_blocks": 183303,
-        "alloc_bytes": 93621584,
-        "instructions": 283691534
+        "alloc_blocks": 183893,
+        "alloc_bytes": 93826843,
+        "instructions": 284388293
       },
       "SogoCZE--jai_wgpu_native/check": {
-        "alloc_blocks": 185129,
-        "alloc_bytes": 94617274,
-        "instructions": 289161063
+        "alloc_blocks": 185503,
+        "alloc_bytes": 94734291,
+        "instructions": 289618072
       },
       "TheGag96--raspberry-jai/check": {
-        "alloc_blocks": 440502,
-        "alloc_bytes": 166560270,
-        "instructions": 689791905
+        "alloc_blocks": 441233,
+        "alloc_bytes": 166726785,
+        "instructions": 690672875
       },
       "asbott--One-Std/check": {
-        "alloc_blocks": 328291,
-        "alloc_bytes": 124114723,
-        "instructions": 580756929
+        "alloc_blocks": 328665,
+        "alloc_bytes": 124224620,
+        "instructions": 581158336
       },
       "asmvik--assimp-jai/check": {
-        "alloc_blocks": 175079,
-        "alloc_bytes": 92093440,
-        "instructions": 277139502
+        "alloc_blocks": 175453,
+        "alloc_bytes": 92205993,
+        "instructions": 277470439
       },
       "bugulo--jai-glfw/check": {
-        "alloc_blocks": 299955,
-        "alloc_bytes": 138993032,
-        "instructions": 510593283
+        "alloc_blocks": 300330,
+        "alloc_bytes": 139126465,
+        "instructions": 510901803
       },
       "colinbellino--jai-code-hot-reloading-example/check": {
-        "alloc_blocks": 256340,
-        "alloc_bytes": 103483502,
-        "instructions": 359725915
+        "alloc_blocks": 256872,
+        "alloc_bytes": 103617283,
+        "instructions": 360108373
       },
       "colinbellino--sokol-jai/check": {
-        "alloc_blocks": 173075,
-        "alloc_bytes": 90898522,
-        "instructions": 273002197
+        "alloc_blocks": 173449,
+        "alloc_bytes": 91007987,
+        "instructions": 273438857
       },
       "contextfreecode--jai-comparisons/check": {
-        "alloc_blocks": 216537,
-        "alloc_bytes": 100775552,
-        "instructions": 333036780
+        "alloc_blocks": 217157,
+        "alloc_bytes": 100993536,
+        "instructions": 333894483
       },
       "dbechrd--jai-assertive/check": {
-        "alloc_blocks": 256181,
-        "alloc_bytes": 107862699,
-        "instructions": 375530558
+        "alloc_blocks": 257286,
+        "alloc_bytes": 108124222,
+        "instructions": 376617462
       },
       "editor/check": {
-        "alloc_blocks": 1360308,
-        "alloc_bytes": 309619707,
-        "instructions": 1765506091
+        "alloc_blocks": 1381135,
+        "alloc_bytes": 310418151,
+        "instructions": 1780104057
       },
       "game2d/game/check": {
-        "alloc_blocks": 1547593,
-        "alloc_bytes": 355783810,
-        "instructions": 1861564723
+        "alloc_blocks": 1562282,
+        "alloc_bytes": 357522620,
+        "instructions": 1872777514
       },
       "gen-10k/build": {
-        "alloc_blocks": 722377,
-        "alloc_bytes": 228657249,
-        "instructions": 1488009897
+        "alloc_blocks": 722928,
+        "alloc_bytes": 229212912,
+        "instructions": 1490980270
       },
       "gen-10k/check": {
-        "alloc_blocks": 409896,
-        "alloc_bytes": 126208755,
-        "instructions": 558821552
+        "alloc_blocks": 410293,
+        "alloc_bytes": 126351351,
+        "instructions": 559968219
       },
       "gen-2k/build": {
-        "alloc_blocks": 424940,
-        "alloc_bytes": 155267184,
-        "instructions": 834403055
+        "alloc_blocks": 425473,
+        "alloc_bytes": 155458405,
+        "instructions": 835894782
       },
       "gen-2k/check": {
-        "alloc_blocks": 278500,
-        "alloc_bytes": 105988706,
-        "instructions": 391327880
+        "alloc_blocks": 278888,
+        "alloc_bytes": 106113902,
+        "instructions": 391899742
       },
       "gen-2k/meta": {
-        "alloc_blocks": 802529,
-        "alloc_bytes": 264528273,
-        "instructions": 1234111451
+        "alloc_blocks": 820145,
+        "alloc_bytes": 268669766,
+        "instructions": 1280215031
       },
       "gen-60k-8files/check": {
-        "alloc_blocks": 1199463,
-        "alloc_bytes": 249134269,
-        "instructions": 1607362003
+        "alloc_blocks": 1199856,
+        "alloc_bytes": 249336409,
+        "instructions": 1612057797
       },
       "gen-60k/check": {
-        "alloc_blocks": 1196465,
-        "alloc_bytes": 248525748,
-        "instructions": 1604354220
+        "alloc_blocks": 1196859,
+        "alloc_bytes": 248728168,
+        "instructions": 1608538847
       },
       "hello/build": {
-        "alloc_blocks": 257713,
-        "alloc_bytes": 120181129,
-        "instructions": 524181987
+        "alloc_blocks": 258215,
+        "alloc_bytes": 120342524,
+        "instructions": 525727625
       },
       "hello/check": {
-        "alloc_blocks": 171582,
-        "alloc_bytes": 90831827,
-        "instructions": 271482110
+        "alloc_blocks": 171944,
+        "alloc_bytes": 90940858,
+        "instructions": 271985672
       },
       "isomorphic-tech--jai-imgui/check": {
-        "alloc_blocks": 238703,
-        "alloc_bytes": 123936321,
-        "instructions": 366107300
+        "alloc_blocks": 239077,
+        "alloc_bytes": 124079626,
+        "instructions": 366694006
       },
       "isomorphic-tech--jai-sdl3/check": {
-        "alloc_blocks": 207433,
-        "alloc_bytes": 122529643,
-        "instructions": 342451837
+        "alloc_blocks": 207808,
+        "alloc_bytes": 122640124,
+        "instructions": 342976926
       },
       "isomorphic-tech--jai-sodium/check": {
-        "alloc_blocks": 192952,
-        "alloc_bytes": 95472343,
-        "instructions": 293837147
+        "alloc_blocks": 193326,
+        "alloc_bytes": 95597616,
+        "instructions": 294594805
       },
       "isomorphic-tech--jai-sqlite/check": {
-        "alloc_blocks": 191720,
-        "alloc_bytes": 99737869,
-        "instructions": 299599013
+        "alloc_blocks": 192094,
+        "alloc_bytes": 99856630,
+        "instructions": 299859875
       },
       "kujukuju--JaiBullet/check": {
-        "alloc_blocks": 179380,
-        "alloc_bytes": 92494533,
-        "instructions": 280025406
+        "alloc_blocks": 179755,
+        "alloc_bytes": 92609926,
+        "instructions": 280592378
       },
       "kujukuju--JaiPhysX/check": {
-        "alloc_blocks": 262908,
-        "alloc_bytes": 113633506,
-        "instructions": 370756379
+        "alloc_blocks": 263282,
+        "alloc_bytes": 113804043,
+        "instructions": 371181076
       },
       "kujukuju--JaiSteamworks/check": {
-        "alloc_blocks": 719469,
-        "alloc_bytes": 266008229,
-        "instructions": 4068999641
+        "alloc_blocks": 719843,
+        "alloc_bytes": 266156366,
+        "instructions": 4066686581
       },
       "kvdb/check": {
-        "alloc_blocks": 563614,
-        "alloc_bytes": 158902729,
-        "instructions": 702409756
+        "alloc_blocks": 565061,
+        "alloc_bytes": 159218079,
+        "instructions": 703348723
       },
       "mimhufford--AdventOfCode/check": {
-        "alloc_blocks": 395262,
-        "alloc_bytes": 122003158,
-        "instructions": 489844761
+        "alloc_blocks": 395705,
+        "alloc_bytes": 122143326,
+        "instructions": 490098063
       },
       "mimhufford--jaidoku/check": {
-        "alloc_blocks": 276914,
-        "alloc_bytes": 130328678,
-        "instructions": 452614187
+        "alloc_blocks": 277297,
+        "alloc_bytes": 130452123,
+        "instructions": 453205242
       },
       "nick-celestin-zizic--clay-jai/check": {
-        "alloc_blocks": 297242,
-        "alloc_bytes": 116749913,
-        "instructions": 491675749
+        "alloc_blocks": 297616,
+        "alloc_bytes": 116863506,
+        "instructions": 491440330
       },
       "onelivesleft--the-language/check": {
-        "alloc_blocks": 250951,
-        "alloc_bytes": 101733361,
-        "instructions": 351803776
+        "alloc_blocks": 251375,
+        "alloc_bytes": 101859732,
+        "instructions": 352173450
       },
       "rexim--aoc-2022/check": {
-        "alloc_blocks": 260145,
-        "alloc_bytes": 102911797,
-        "instructions": 361163611
+        "alloc_blocks": 260571,
+        "alloc_bytes": 103039688,
+        "instructions": 361472863
       },
       "rexim--aoc-2023/check": {
-        "alloc_blocks": 251010,
-        "alloc_bytes": 101721646,
-        "instructions": 352008083
+        "alloc_blocks": 251438,
+        "alloc_bytes": 101889929,
+        "instructions": 352562236
       },
       "rluba--bureaucrat/check": {
-        "alloc_blocks": 493733,
-        "alloc_bytes": 214697705,
-        "instructions": 743646300
+        "alloc_blocks": 502683,
+        "alloc_bytes": 215909024,
+        "instructions": 750867230
       },
       "rluba--cluster/check": {
-        "alloc_blocks": 172065,
-        "alloc_bytes": 90915589,
-        "instructions": 271902968
+        "alloc_blocks": 172439,
+        "alloc_bytes": 91025022,
+        "instructions": 272529727
       },
       "rluba--jai-csv/check": {
-        "alloc_blocks": 204765,
-        "alloc_bytes": 99030789,
-        "instructions": 329479302
+        "alloc_blocks": 205167,
+        "alloc_bytes": 99154771,
+        "instructions": 329993890
       },
       "rluba--jai-ctags/check": {
-        "alloc_blocks": 236025,
-        "alloc_bytes": 103845913,
-        "instructions": 350197166
+        "alloc_blocks": 238587,
+        "alloc_bytes": 104290752,
+        "instructions": 352506337
       },
       "rluba--jai-postgres/check": {
-        "alloc_blocks": 233278,
-        "alloc_bytes": 103702850,
-        "instructions": 355670796
+        "alloc_blocks": 233876,
+        "alloc_bytes": 103922505,
+        "instructions": 356513301
       },
       "rluba--jai-redis/check": {
-        "alloc_blocks": 272207,
-        "alloc_bytes": 108422767,
-        "instructions": 382594841
+        "alloc_blocks": 272743,
+        "alloc_bytes": 108552179,
+        "instructions": 383161373
       },
       "rluba--jai-unicode/check": {
-        "alloc_blocks": 168979,
-        "alloc_bytes": 90622954,
-        "instructions": 269452181
+        "alloc_blocks": 169353,
+        "alloc_bytes": 90731779,
+        "instructions": 270067119
       },
       "rluba--jaison/check": {
-        "alloc_blocks": 387199,
-        "alloc_bytes": 125136449,
-        "instructions": 491276874
+        "alloc_blocks": 388510,
+        "alloc_bytes": 125388829,
+        "instructions": 491968392
       },
       "rluba--stubborn/check": {
-        "alloc_blocks": 228303,
-        "alloc_bytes": 101085316,
-        "instructions": 339972193
+        "alloc_blocks": 228889,
+        "alloc_bytes": 101304095,
+        "instructions": 340711425
       },
       "rluba--twitch_irc/check": {
-        "alloc_blocks": 253894,
-        "alloc_bytes": 106789522,
-        "instructions": 363231849
+        "alloc_blocks": 254339,
+        "alloc_bytes": 106913571,
+        "instructions": 363752117
       },
       "ryanneph--Jai-Code-Interop/check": {
-        "alloc_blocks": 172006,
-        "alloc_bytes": 90927054,
-        "instructions": 271912715
+        "alloc_blocks": 172379,
+        "alloc_bytes": 91036159,
+        "instructions": 272488472
       },
       "segcore--jai-protobuf/check": {
-        "alloc_blocks": 304785,
-        "alloc_bytes": 109648553,
-        "instructions": 401512649
+        "alloc_blocks": 305207,
+        "alloc_bytes": 112135980,
+        "instructions": 402037090
       },
       "sitegen/check": {
-        "alloc_blocks": 435318,
-        "alloc_bytes": 130213710,
-        "instructions": 528044706
+        "alloc_blocks": 436134,
+        "alloc_bytes": 130453425,
+        "instructions": 528733517
       },
       "sivertjoe--Advent-of-Code/check": {
-        "alloc_blocks": 267245,
-        "alloc_bytes": 103953767,
-        "instructions": 367682931
+        "alloc_blocks": 267685,
+        "alloc_bytes": 104083023,
+        "instructions": 368253827
       },
       "sjorsdonkers--match-jai/check": {
-        "alloc_blocks": 366067,
-        "alloc_bytes": 118609764,
-        "instructions": 585497654
+        "alloc_blocks": 367703,
+        "alloc_bytes": 118895695,
+        "instructions": 588198658
       },
       "sjorsdonkers--toml-jai/check": {
-        "alloc_blocks": 380193,
-        "alloc_bytes": 121717975,
-        "instructions": 483617272
+        "alloc_blocks": 380574,
+        "alloc_bytes": 121851597,
+        "instructions": 484126231
       },
       "sjorsdonkers--yield-jai/check": {
-        "alloc_blocks": 602319,
-        "alloc_bytes": 154570426,
-        "instructions": 1696968375
+        "alloc_blocks": 603810,
+        "alloc_bytes": 154851764,
+        "instructions": 1705797881
       },
       "smari--jai-crypto/check": {
-        "alloc_blocks": 174992,
-        "alloc_bytes": 91439845,
-        "instructions": 276872153
+        "alloc_blocks": 175399,
+        "alloc_bytes": 91550254,
+        "instructions": 277385263
       },
       "smari--jai-xml/check": {
-        "alloc_blocks": 248501,
-        "alloc_bytes": 102923922,
-        "instructions": 357959518
+        "alloc_blocks": 249023,
+        "alloc_bytes": 103053802,
+        "instructions": 358451484
       },
       "superjustin5000--tools_jai/check": {
-        "alloc_blocks": 241964,
-        "alloc_bytes": 101914737,
-        "instructions": 351953718
+        "alloc_blocks": 242396,
+        "alloc_bytes": 102042680,
+        "instructions": 352294349
       },
       "tsoding--infinite-pong-jai-wasm64/check": {
-        "alloc_blocks": 285909,
-        "alloc_bytes": 152868968,
-        "instructions": 408958813
+        "alloc_blocks": 289817,
+        "alloc_bytes": 153528297,
+        "instructions": 412381374
       },
       "wijiler--Quartzz/check": {
-        "alloc_blocks": 448149,
-        "alloc_bytes": 194401352,
-        "instructions": 647781041
+        "alloc_blocks": 449466,
+        "alloc_bytes": 194768808,
+        "instructions": 649174805
       },
       "withlang-dev--open-jai/check": {
-        "alloc_blocks": 172075,
-        "alloc_bytes": 90945910,
-        "instructions": 271876224
+        "alloc_blocks": 172449,
+        "alloc_bytes": 91055455,
+        "instructions": 272578035
       },
       "wrapperup--mew/check": {
-        "alloc_blocks": 273656,
-        "alloc_bytes": 108361514,
-        "instructions": 378095020
+        "alloc_blocks": 274604,
+        "alloc_bytes": 108618051,
+        "instructions": 379166443
       }
     }
   }
