@@ -36,6 +36,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - A `#code` argument picks the `Code` overload, and a `Code` parameter's default runs when the call leaves it out.
 - A braced literal argument picks the struct overload over a `Code` one.
 - Threads get an 8 MiB stack on every system, so deep recursion on a macOS worker thread no longer crashes.
+- A procedure type's parameter can default to `#caller_location`, as in `#type (text: string, loc := #caller_location) -> bool`.
 
 #### Standard library
 

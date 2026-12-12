@@ -537,6 +537,22 @@ impl Compiler {
         self.finish_signature(id, scope, &header, params)
     }
 
+    /// The type of a parameter whose default is `#caller_code`, `#scope_caller` or
+    /// `#caller_location`: what the caller supplies has a fixed type, so the parameter needs none.
+    pub(in crate::sema) fn caller_default_type(
+        &mut self,
+        default: &ast::Expr,
+    ) -> Result<Option<TypeId>> {
+        Ok(Some(match &default.kind {
+            ast::ExprKind::CallerCode => TypeId::CODE,
+            ast::ExprKind::ScopeValue(ast::ScopeValue::Caller) => TypeId::SCOPE,
+            ast::ExprKind::CallerLocation => {
+                self.preload_type(PreludeType::SourceCodeLocation, default.span)?
+            }
+            _ => return Ok(None),
+        }))
+    }
+
     fn param_info(
         &mut self,
         scope: ScopeId,
@@ -552,15 +568,7 @@ impl Compiler {
                     self.type_from_params(scope, t, params)?
                 }
                 (Some(t), _) => self.eval_type(scope, t)?,
-                (None, Some(d)) if matches!(d.kind, ast::ExprKind::CallerCode) => TypeId::CODE,
-                (None, Some(d))
-                    if matches!(d.kind, ast::ExprKind::ScopeValue(ast::ScopeValue::Caller)) =>
-                {
-                    TypeId::SCOPE
-                }
-                (None, Some(d)) if matches!(d.kind, ast::ExprKind::CallerLocation) => {
-                    self.preload_type(PreludeType::SourceCodeLocation, d.span)?
-                }
+                (None, Some(d)) if let Some(ty) = self.caller_default_type(d)? => ty,
                 (None, Some(d)) if let Some(ty) = self.base_context_member_type(d)? => ty,
                 (None, Some(d)) => {
                     // Only the type matters; defaults like `context.allocator` are runtime values.

@@ -900,6 +900,7 @@ impl Compiler {
             // `(s: string, start := 0) -> s64`: a parameter may take its default's type.
             let ty = match (&p.ty, &p.default) {
                 (Some(t), _) => self.eval_type_in(f, scope, t)?,
+                (None, Some(d)) if let Some(ty) = self.caller_default_type(d)? => ty,
                 (None, Some(d)) => {
                     let op = self.check_expr_no_emit(scope, d)?;
                     self.settle_untyped(op, None).ty()
