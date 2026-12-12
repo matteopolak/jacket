@@ -30,12 +30,12 @@ main :: () {
             sink.codec.compression.enabled = true;
             defer free(*sink.codec);
             connection: Ws_Connection;
-            connection.codec.role = .CLIENT;
-            connection.codec.compression.enabled = true;
-            connection.link.writer = .{ data = *sink, write_proc = consume };
+            connection.state.codec.role = .CLIENT;
+            connection.state.codec.compression.enabled = true;
+            connection.state.link.writer = .{ data = *sink, write_proc = consume };
             for 0..9 assert(write(*connection, cast([] u8) "hello hello hello").kind == .NONE);
 
-            assert(sink.messages == 10 && connection.dictionary.count > 0);
+            assert(sink.messages == 10 && connection.state.dictionary.count > 0);
             free(*connection);
             free(*connection);
         }

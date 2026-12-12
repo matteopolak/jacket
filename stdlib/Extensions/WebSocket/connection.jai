@@ -22,18 +22,9 @@ Ws_Options :: struct {
 
 // Connection values must not be copied after first use. One reader and one writer may run concurrently.
 Ws_Connection :: struct {
-    codec: Ws_Codec;
     options: Ws_Options;
     protocol: string;
-    link: Http.Link;
-    pending: [] u8;
-    initial: [] u8;
-    buffer: [16384] u8;
-    write_lock: Io.Fiber_Mutex;
-    dictionary: [..] u8;
-    close_sent: bool;
-    owned: bool;
-    disposed: bool;
+    state: Connection_State; // the transport and buffers; leave it alone
 }
 
 // Runs a server connection after a successful [ws_upgrade]. The connection is borrowed until the
@@ -110,6 +101,19 @@ ws_upgrade :: (request: *Http.Request, handler: (connection: *Ws_Connection, dat
 }
 
 #scope_module
+
+Connection_State :: struct {
+    codec: Ws_Codec;
+    link: Http.Link;
+    pending: [] u8;
+    initial: [] u8;
+    buffer: [16384] u8;
+    write_lock: Io.Fiber_Mutex;
+    dictionary: [..] u8;
+    close_sent: bool;
+    owned: bool;
+    disposed: bool;
+}
 
 upgrade_request :: (request: *Http.Request, plain: Ws_Handler, typed: Data_Handler, data: *void, config: Ws_Options) -> Http.Response {
     key, key_ok, _ := unique_header(request.headers, "Sec-WebSocket-Key");
@@ -282,15 +286,15 @@ ws_connect :: (url: string, options := Ws_Options.{}) -> Ws_Connection, Ws_Error
     if compression.enabled && !config.compression return .{}, .{ .HANDSHAKE, "unsolicited compression", 0 };
 
     connection: Ws_Connection;
-    connection.codec.role = .CLIENT;
-    connection.codec.limits = config.limits;
-    connection.codec.compression = compression;
+    connection.state.codec.role = .CLIENT;
+    connection.state.codec.limits = config.limits;
+    connection.state.codec.compression = compression;
     connection.options = config;
     connection.protocol = copy_string(protocol);
-    connection.link = upgrade.link;
-    connection.initial = upgrade.pending;
-    connection.pending = upgrade.pending;
-    connection.owned = true;
+    connection.state.link = upgrade.link;
+    connection.state.initial = upgrade.pending;
+    connection.state.pending = upgrade.pending;
+    connection.state.owned = true;
 
     // The connection owns the link and the pending bytes now.
     upgrade.link = .{};
@@ -305,7 +309,7 @@ ws_connect :: (url: string, options := Ws_Options.{}) -> Ws_Connection, Ws_Error
 read :: (connection: *Ws_Connection) -> Ws_Event {
     event: Ws_Event;
 
-    if connection.disposed return .{ kind = .ERROR, error = .{ .CLOSED, "connection disposed", 0 } };
+    if connection.state.disposed return .{ kind = .ERROR, error = .{ .CLOSED, "connection disposed", 0 } };
 
     Io.with_deadline(budget(connection.options.read_timeout), #code {
         event = read_event(connection);
@@ -320,14 +324,14 @@ read :: (connection: *Ws_Connection) -> Ws_Event {
 // refused: use [close]. A transport error or `write_timeout` disposes the connection. See
 // [ws_connect] for an example.
 write :: (connection: *Ws_Connection, data: [] u8, opcode := Ws_Opcode.TEXT) -> Ws_Error {
-    if connection.disposed || connection.close_sent || connection.codec.closed return .{ .CLOSED, "connection is closing", 0 };
+    if connection.state.disposed || connection.state.close_sent || connection.state.codec.state.closed return .{ .CLOSED, "connection is closing", 0 };
     if opcode != .TEXT && opcode != .BINARY && opcode != .PING && opcode != .PONG return .{ .PROTOCOL, "use close for close frames", 0 };
     if data.count > connection.options.limits.max_message_size return .{ .LIMIT, "message exceeds limit", 0 };
 
     if opcode == .TEXT {
         utf: Ws_Codec;
         for data if !utf_byte(*utf, it) return .{ .UTF8, "invalid outgoing text", it_index };
-        if utf.utf_remaining return .{ .UTF8, "incomplete outgoing text", data.count };
+        if utf.state.utf_remaining return .{ .UTF8, "incomplete outgoing text", data.count };
     }
 
     result: Ws_Error;
@@ -344,7 +348,7 @@ write :: (connection: *Ws_Connection, data: [] u8, opcode := Ws_Opcode.TEXT) -> 
 // Do not call it while another fiber reads the connection. A reason over 123 bytes fails with
 // `.PROTOCOL`. See [ws_connect] for an example.
 close :: (connection: *Ws_Connection, code: u16 = 1000, reason: string = "") -> Ws_Error {
-    if connection.disposed return .{};
+    if connection.state.disposed return .{};
     if reason.count > 123 return .{ .PROTOCOL, "close reason too long", 0 };
 
     payload: [125] u8;
@@ -360,9 +364,9 @@ close :: (connection: *Ws_Connection, code: u16 = 1000, reason: string = "") -> 
     result: Ws_Error;
 
     Io.with_grace(budget(connection.options.close_timeout), #code {
-        if !connection.close_sent result = send_message(connection, data, .CLOSE);
+        if !connection.state.close_sent result = send_message(connection, data, .CLOSE);
 
-        while result.kind == .NONE && !connection.codec.closed {
+        while result.kind == .NONE && !connection.state.codec.state.closed {
             event := read_event(connection);
             if event.kind == .ERROR result = event.error;
         }
@@ -404,17 +408,17 @@ close :: (connection: *Ws_Connection, code: u16 = 1000, reason: string = "") -> 
 // }
 // ```
 free :: (connection: *Ws_Connection) {
-    if connection.disposed return;
+    if connection.state.disposed return;
 
-    connection.disposed = true;
-    if connection.owned Http.close(connection.link);
+    connection.state.disposed = true;
+    if connection.state.owned Http.close(connection.state.link);
 
-    free(*connection.codec);
-    array_free(connection.dictionary);
-    free(connection.initial.data);
+    free(*connection.state.codec);
+    array_free(connection.state.dictionary);
+    free(connection.state.initial.data);
     free(connection.protocol);
-    connection.initial = .[];
-    connection.pending = .[];
+    connection.state.initial = .[];
+    connection.state.pending = .[];
     connection.protocol = "";
 }
 
@@ -437,16 +441,16 @@ Upgrade_State :: struct {
 serve_websocket :: (link: Http.Link, pending: [] u8, data: *void) {
     state := cast(*Upgrade_State) data;
     connection: Ws_Connection;
-    connection.link = link;
-    connection.pending = pending;
+    connection.state.link = link;
+    connection.state.pending = pending;
     connection.options = state.config;
     connection.protocol = copy_string(state.protocol);
-    connection.codec.limits = state.config.limits;
-    connection.codec.compression = state.compression;
+    connection.state.codec.limits = state.config.limits;
+    connection.state.codec.compression = state.compression;
     defer free(*connection);
     if state.typed state.typed(*connection, state.data);
     else state.plain(*connection);
-    if !connection.disposed close(*connection);
+    if !connection.state.disposed close(*connection);
 }
 
 budget :: (ms: s64) -> s64 {
@@ -501,9 +505,9 @@ transport_error :: (error: Io.Io_Error) -> Ws_Error {
 
 read_event :: (connection: *Ws_Connection) -> Ws_Event {
     while true {
-        used, event := parse(*connection.codec, connection.pending);
+        used, event := parse(*connection.state.codec, connection.state.pending);
 
-        connection.pending = .{ connection.pending.count - used, connection.pending.data + used };
+        connection.state.pending = .{ connection.state.pending.count - used, connection.state.pending.data + used };
 
         if event.kind == .ERROR {
             code: u16 = 1002;
@@ -512,7 +516,7 @@ read_event :: (connection: *Ws_Connection) -> Ws_Event {
 
             payload := u8.[cast(u8) (code >> 8), cast,trunc(u8) code];
 
-            if !connection.close_sent {
+            if !connection.state.close_sent {
                 Io.with_grace(budget(connection.options.close_timeout), #code {
                     send_message(connection, payload, .CLOSE);
                 });
@@ -524,7 +528,7 @@ read_event :: (connection: *Ws_Connection) -> Ws_Event {
         if event.kind == .MESSAGE return event;
 
         if event.kind == .CLOSE {
-            if !connection.close_sent {
+            if !connection.state.close_sent {
                 failure := send_message(connection, event.data, .CLOSE);
                 if failure.kind != .NONE return .{ kind = .ERROR, error = failure };
             }
@@ -539,11 +543,11 @@ read_event :: (connection: *Ws_Connection) -> Ws_Event {
 
         if event.kind != .NEED_MORE continue;
 
-        count, error := Io.read(connection.link.reader, connection.buffer);
+        count, error := Io.read(connection.state.link.reader, connection.state.buffer);
         if error != .NONE return .{ kind = .ERROR, error = transport_error(error) };
-        if count == 0 return .{ kind = .ERROR, error = .{ .TRANSPORT, "EOF without close frame", connection.codec.offset } };
+        if count == 0 return .{ kind = .ERROR, error = .{ .TRANSPORT, "EOF without close frame", connection.state.codec.state.offset } };
 
-        connection.pending = .{ count, connection.buffer.data };
+        connection.state.pending = .{ count, connection.state.buffer.data };
     }
 
     return .{};
@@ -560,19 +564,19 @@ send_message :: (connection: *Ws_Connection, data: [] u8, opcode: Ws_Opcode) -> 
 }
 
 send_frames :: (connection: *Ws_Connection, data: [] u8, opcode: Ws_Opcode) -> Ws_Error {
-    error := Io.lock(*connection.write_lock);
+    error := Io.lock(*connection.state.write_lock);
     if error != .NONE return transport_error(error);
 
-    defer Io.unlock(*connection.write_lock);
-    if connection.close_sent return .{ .CLOSED, "close already sent", 0 };
+    defer Io.unlock(*connection.state.write_lock);
+    if connection.state.close_sent return .{ .CLOSED, "close already sent", 0 };
 
     control := cast(u8) opcode >= 8;
     packed: [] u8;
     payload := data;
-    compressed := connection.codec.compression.enabled && !control;
+    compressed := connection.state.codec.compression.enabled && !control;
 
     if compressed {
-        packed = ws_deflate(connection.codec.role, connection.codec.compression, data, connection.dictionary);
+        packed = ws_deflate(connection.state.codec.role, connection.state.codec.compression, data, connection.state.dictionary);
         payload = packed;
     }
 
@@ -589,14 +593,14 @@ send_frames :: (connection: *Ws_Connection, data: [] u8, opcode: Ws_Opcode) -> W
         count := ifx control then payload.count else min(limit, payload.count - at);
         final := at + count == payload.count;
         key: [4] u8;
-        masked := connection.codec.role == .CLIENT;
+        masked := connection.state.codec.role == .CLIENT;
 
         if masked && !Crypto.random_bytes(key) return .{ .TRANSPORT, "secure randomness unavailable", 0 };
 
         frame_error := ws_frame(*out, ifx at == 0 then opcode else .CONTINUATION, .{ count, payload.data + at }, .{ final = final, compressed = compressed && at == 0, masked = masked, key = key, limits = connection.options.limits });
         if frame_error.kind != .NONE return frame_error;
 
-        _, failure := Io.write(connection.link.writer, out);
+        _, failure := Io.write(connection.state.link.writer, out);
         if failure != .NONE return transport_error(failure);
 
         out.count = 0;
@@ -605,13 +609,13 @@ send_frames :: (connection: *Ws_Connection, data: [] u8, opcode: Ws_Opcode) -> W
     }
 
     if compressed {
-        settings := connection.codec.compression;
-        no_context := ifx connection.codec.role == .CLIENT then settings.client_no_context_takeover else settings.server_no_context_takeover;
-        bits := ifx connection.codec.role == .CLIENT then settings.client_max_window_bits else settings.server_max_window_bits;
-        if !no_context retain_history(*connection.dictionary, data, bits);
+        settings := connection.state.codec.compression;
+        no_context := ifx connection.state.codec.role == .CLIENT then settings.client_no_context_takeover else settings.server_no_context_takeover;
+        bits := ifx connection.state.codec.role == .CLIENT then settings.client_max_window_bits else settings.server_max_window_bits;
+        if !no_context retain_history(*connection.state.dictionary, data, bits);
     }
 
-    if opcode == .CLOSE connection.close_sent = true;
+    if opcode == .CLOSE connection.state.close_sent = true;
 
     return .{};
 }
