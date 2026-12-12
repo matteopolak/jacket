@@ -299,15 +299,21 @@ def covering_cases(repos: list[str], cases: list[dict]) -> list[dict]:
     return [c for c in cases if "disabled" not in c and wanted & set(select_upstream_cases.repositories([c]))]
 
 
-def sweep_args(jaic: str, results: Path | None = None) -> list[str]:
+def sweep_args(jaic: str, results: Path | None = None, status: bool = False) -> list[str]:
     """The arguments that run the sweep over the upstream cases (the case file comes from the environment).
+
+    `status` also records the outcomes in this platform's tools/corpus/sweep-status file.
 
     >>> sweep_args("target/release/jaic", Path("r.json"))[-4:]
     ['target/release/jaic', '--results', 'r.json', 'upstream']
+    >>> sweep_args("jaic", status=True)[-2:]
+    ['--status', 'upstream']
     """
     parts = ["python3", "tools/differential/jaic_sweep.py", "--jaic", jaic]
     if results:
         parts += ["--results", str(results)]
+    if status:
+        parts.append("--status")
     return parts + ["upstream"]
 
 
@@ -321,13 +327,16 @@ def sweep_command(jaic: str, cases_file: Path, results: Path | None = None) -> s
 
 
 def run_sweep(jaic: str, cases: list[dict], label: str) -> dict[str, str]:
-    """case id -> outcome of running `cases` through the sandboxed sweep."""
+    """case id -> outcome of running `cases` through the sandboxed sweep.
+
+    The run labelled "after" also refreshes this platform's committed sweep status.
+    """
     folder = output_dir("corpus-updates")
     folder.mkdir(parents=True, exist_ok=True)
     cases_file, results = folder / "cases.json", folder / f"{label}.json"
     cases_file.write_text(json.dumps(cases, indent=1))
     results.unlink(missing_ok=True)
-    subprocess.run(sweep_args(jaic, results), cwd=ROOT, check=False,
+    subprocess.run(sweep_args(jaic, results, status=label == "after"), cwd=ROOT, check=False,
                    env={**os.environ, "JAIC_UPSTREAM_CASES": str(cases_file)})
     if not results.exists():
         raise SystemExit(f"the sweep wrote no results ({results})")

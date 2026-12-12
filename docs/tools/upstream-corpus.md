@@ -30,10 +30,19 @@ Working entry points are cases in `tools/upstream-cases.json`, run by the sweep 
 - `expect` values must come from the project (docs, tests, golden outputs), never from jaic's output, which only freezes current behaviour.
 - `only` (platform names) and `only_reason`: reported as unavailable elsewhere instead of failing. `tools/corpus/select_upstream_cases.py --platform linux-x64|windows-x64` selects them for CI, so a new platform-only case needs no workflow edit.
 - `setup` runs once in the case's scratch copy before the sweep. `{jacket}` is the `jacket` built beside `--jaic`, run with the user's git configuration ignored: `["{jacket}", "migrate", "--apply", "--allow-no-vcs", "."]` rewrites a project written for an older Jai ([migrate](jacket-migrate.md)), so the case tests the migrated code.
-- `disabled` with a reason: the case's own source has a genuine error. It is skipped and counted separately.
+- `disabled` with a reason: the case is skipped and counted separately. The reason names what blocks it today.
 - `why_check`: one line on why a `check` case isn't promoted to `run`.
+- `jaic_sweep.py --include-disabled` runs the disabled cases too, to check that their reasons still hold. Reason prefixes: `unpinned-dependency` (a module no pinned repository or stdlib provides), `needs-platform`, `needs-native-lib`, `needs-data`, `needs-build-script`, `not-standalone` (a file only an importing program can check), `jaic-gap` (a construct other public code uses that `jaic` does not accept yet) and `upstream-broken` (no other public code uses the construct).
 - `JAIC_UPSTREAM_CASES=<file>` reads cases from another file, for triage.
 - A case that uses `#target_features` passes with a warning.
+
+## Sweep status
+
+`tools/corpus/sweep-status-<platform>.json` records what compiles on each host: one line per case, `"case-id": "pass|fail|disabled|unavailable|built-only"`, sorted. A sweep run with `--status` (interpreted, over `upstream`) rewrites the entries of the cases it ran and keeps the others, and `corpus_updates.py pull --sweep` refreshes it for the cases it touches.
+
+```sh
+python3 tools/differential/jaic_sweep.py --jaic target/release/jaic --status upstream
+```
 
 ## Nightly sweep
 
