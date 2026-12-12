@@ -12,7 +12,6 @@ pub static MIGRATIONS: &[Migration] = &[
     FOREIGN_LIBRARY_DIRECTIVE,
     VECTOR_COMPONENT_CONSTRUCTOR,
     RENAMED_IDENTIFIERS,
-    RENAMED_MEMBERS,
     ALLOCATOR_CONTEXT_ARGUMENT,
     RENAMED_ARGUMENTS,
     ASSERT_MESSAGE_POSITIONAL,
@@ -184,34 +183,6 @@ fn renamed_identifier(e: &CompileError, source: &Source) -> Option<Answer> {
     Some(Answer::Edit {
         start: e.start,
         end: close.span.end as usize,
-        text: (*new).into(),
-    })
-}
-
-/// Enum members that were renamed: the old name, then the new one.
-const RENAMED_MEMBER_TABLE: &[(&str, &str)] = &[("COMPILATION_PHASE", "PHASE")];
-
-/// Enum members that were renamed (`.COMPILATION_PHASE` is `.PHASE`).
-const RENAMED_MEMBERS: Migration = Migration {
-    name: "renamed-members",
-    summary: "the message kind `.COMPILATION_PHASE` is `.PHASE`",
-    ambiguous: false,
-    detect: Detect::Error {
-        codes: &["no-member"],
-        answer: renamed_member,
-    },
-};
-
-/// The error points at the member's name; a leading `.` stays.
-fn renamed_member(e: &CompileError, source: &Source) -> Option<Answer> {
-    let at = source.slice(e.start, e.end);
-    let name = at.strip_prefix('.').unwrap_or(at);
-    let (_, new) = RENAMED_MEMBER_TABLE.iter().find(|(o, _)| *o == name)?;
-    let start = e.end - name.len();
-
-    Some(Answer::Edit {
-        start,
-        end: e.end,
         text: (*new).into(),
     })
 }
