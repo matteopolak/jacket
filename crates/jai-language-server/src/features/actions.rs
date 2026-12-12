@@ -162,35 +162,33 @@ impl Session {
         let text = &doc.text;
         let first = doc.index.byte(text, range.start);
         let last = doc.index.byte(text, range.end);
-        let Some((parts, placement)) = self.checked_parts(uri, first..last, |a, f, within| {
-            let expansions = a
-                .compiler
-                .ide_expansions(f)
-                .into_iter()
-                .filter(|e| e.span.start <= within.end && within.start <= e.span.end)
-                .collect::<Vec<_>>();
-            let loops = a.compiler.ide_loop_hints(f, within.clone());
+        let Some((types, calls, expansions, loop_names, placement)) =
+            self.checked(uri, |a, placement| {
+                let (mut types, mut calls, mut expansions, mut loops) =
+                    (Vec::new(), Vec::new(), Vec::new(), Vec::new());
 
-            (
-                a.compiler.ide_declared_type_labels(f, within.clone()),
-                a.compiler.ide_calls(f, within),
-                expansions,
-                loops
-                    .into_iter()
-                    .map(move |(at, label, before)| (f, at, label, before)),
-            )
-        }) else {
+                for (f, within) in placement.parts(first..last) {
+                    expansions.extend(
+                        a.compiler
+                            .ide_expansions(f)
+                            .into_iter()
+                            .filter(|e| e.span.start <= within.end && within.start <= e.span.end),
+                    );
+                    loops.extend(
+                        a.compiler
+                            .ide_loop_hints(f, within.clone())
+                            .into_iter()
+                            .map(|(at, label, before)| (f, at, label, before)),
+                    );
+                    types.extend(a.compiler.ide_declared_type_labels(f, within.clone()));
+                    calls.extend(a.compiler.ide_calls(f, within));
+                }
+
+                (types, calls, expansions, loops, placement.clone())
+            })
+        else {
             return Ok(Vec::new());
         };
-        let (mut types, mut calls, mut expansions, mut loop_names) =
-            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-
-        for (t, c, e, l) in parts {
-            types.extend(t);
-            calls.extend(c);
-            expansions.extend(e);
-            loop_names.extend(l);
-        }
 
         let mut hints: Vec<(usize, InlayHint)> = Vec::new();
         let mut hint = |at: usize, label: String, kind, left, right, tooltip| {

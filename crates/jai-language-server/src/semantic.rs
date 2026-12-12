@@ -240,9 +240,8 @@ pub(crate) struct Analysis {
     /// The programs the metaprogram built (`compiler_create_workspace`, as a `first.jai` does):
     /// the files they compiled are answered from them (see `focus`).
     others: Vec<Program>,
-    /// Set when bodies of one file were replaced and the compile's spans not moved to the text
-    /// since (see `cache::settle`): its facts are then in the compile's own offsets, and only
-    /// `Cache::analyze_edited` hands it out.
+    /// Set when bodies of one file were replaced since the check: its facts stay in the
+    /// compile's own offsets, and queries read them through `at` and `doc_span`.
     edits: Option<edited::Edits>,
     /// Made on a worker for something that waits for it: room is not made by dropping it
     /// until `Cache::unpin`, so a request that needs several programs does not lose the first

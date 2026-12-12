@@ -49,17 +49,18 @@ pub(super) fn body_edit(entry: &Analysis, inputs: &Inputs) -> Option<BodyEdit> {
     let (prefix, suffix) = common_ends(old, new);
     let (start, old_end) = (prefix, old.len() - suffix);
     let growth = new.len() as isize - old.len() as isize;
+
+    // Bodies replaced in another file, or many in this one: a check of the program starts the
+    // map over.
+    if (entry.edits.as_ref()).is_some_and(|e| e.file != file || e.map.len() >= MAX_REPLACED) {
+        return None;
+    }
+
     let edits = entry.edits.clone().unwrap_or_else(|| Edits {
         file,
         map: DocMap::default(),
         text: Arc::from(""),
     });
-
-    // Many bodies replaced already: a check of the program starts the map over.
-    if edits.map.len() >= MAX_REPLACED {
-        return None;
-    }
-
     let (target, from, to) = match (edits.map.to_compile(start), edits.map.to_compile(old_end)) {
         (Place::Checked(from), Place::Checked(to)) => (file, from, to),
         (Place::Replaced(a, from), Place::Replaced(b, to)) if a == b => (a, from, to),

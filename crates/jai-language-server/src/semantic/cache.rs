@@ -154,15 +154,6 @@ fn shared_parses() -> jaic::parser::SharedParseReuse {
     PARSES.with(Clone::clone)
 }
 
-/// What `Cache::lookup` is asked for.
-#[derive(Clone, Copy)]
-struct Ask {
-    /// The analysis found takes the inputs as its own.
-    remember: bool,
-    /// An analysis with replaced bodies may answer.
-    edited: bool,
-}
-
 impl Cache {
     /// Whether compiles leave unobservable library bodies unchecked. A change drops every
     /// compile kept, which were made under the other setting.
@@ -515,11 +506,6 @@ impl Cache {
                     None => false,
                 })
         })?;
-
-        if self.settled(at) != Settled::Ready {
-            return None;
-        }
-
         let analysis = &mut self.entries[at];
 
         analysis.focus(&path);
@@ -547,54 +533,16 @@ impl Cache {
         files: Buffers,
         os: Option<TargetOs>,
     ) -> Option<&mut Analysis> {
-        self.analyze_with(env, root, dirs, files, os, false)
-    }
-
-    /// Like `analyze`, for a caller that places what it finds through `Analysis::edits` (the
-    /// check findings): the analysis may hold replaced bodies whose spans have not moved yet
-    /// (see `Cache::replace_body` and `settle`).
-    pub(crate) fn analyze_edited(
-        &mut self,
-        env: &Environment,
-        root: &Path,
-        dirs: &[PathBuf],
-        files: Buffers,
-    ) -> Option<&mut Analysis> {
-        self.analyze_with(env, root, dirs, files, None, true)
-    }
-
-    fn analyze_with(
-        &mut self,
-        env: &Environment,
-        root: &Path,
-        dirs: &[PathBuf],
-        files: Buffers,
-        os: Option<TargetOs>,
-        edited: bool,
-    ) -> Option<&mut Analysis> {
         self.recall_spare(root, dirs, os);
 
-        let at = match self.lookup(
-            env,
-            root,
-            dirs,
-            &files,
-            os,
-            Ask {
-                remember: true,
-                edited,
-            },
-        ) {
+        let at = match self.lookup(env, root, dirs, &files, os, true) {
             Ok(at) => at,
-            // One body edited: replaced in the kept compile, whose spans then move to the text
-            // now unless the caller places them itself.
+            // One body edited: replaced in the kept compile, which answers through
+            // `Analysis::at` and `Analysis::doc_span` from then on.
             Err(inputs) => {
-                // The program's last compile is out on a worker, moving the spans of the last
-                // body edit or making its lints: this edit is made in it once it is back.
-                if os.is_none()
-                    && (self.waiting_to_settle(root, dirs)
-                        || self.recall_for_edit(root, dirs, inputs.key))
-                {
+                // The program's last compile is out on a worker making its lints: this edit is
+                // made in it once it is back.
+                if os.is_none() && self.recall_for_edit(root, dirs, inputs.key) {
                     return None;
                 }
 
@@ -603,17 +551,13 @@ impl Cache {
                     .then(|| self.replace_body(root, dirs, &files, &inputs))
                     .flatten();
 
-                match replaced.map(|at| (at, edited || self.settled(at) == Settled::Ready)) {
-                    Some((at, true)) => at,
-                    // Being settled on a worker: this ask waits for it.
-                    Some(_) if self.waiting_to_settle(root, dirs) => return None,
-                    // Replaced but not moved (dropped): the compile answers for no text.
-                    _ => {
-                        let analysis = self.compile_new(env, root, dirs, files, inputs, os)?;
+                if let Some(at) = replaced {
+                    at
+                } else {
+                    let analysis = self.compile_new(env, root, dirs, files, inputs, os)?;
 
-                        self.entries.push(analysis);
-                        self.entries.len() - 1
-                    }
+                    self.entries.push(analysis);
+                    self.entries.len() - 1
                 }
             }
         };
@@ -678,38 +622,19 @@ impl Cache {
         dirs: &[PathBuf],
         files: &Buffers,
     ) -> Option<&mut Analysis> {
-        let at = self
-            .lookup(
-                env,
-                root,
-                dirs,
-                files,
-                None,
-                Ask {
-                    remember: false,
-                    edited: false,
-                },
-            )
-            .ok()?;
+        let at = self.lookup(env, root, dirs, files, None, false).ok()?;
         Some(&mut self.entries[at])
     }
 
-    /// Whether a kept analysis answers for `files`, without compiling and without settling
-    /// it: `Some(true)` when bodies replaced in it since its check are not settled yet.
+    /// Whether a kept analysis answers for `files`, without compiling.
     pub(crate) fn holds(
         &mut self,
         env: &Environment,
         root: &Path,
         dirs: &[PathBuf],
         files: &Buffers,
-    ) -> Option<bool> {
-        let ask = Ask {
-            remember: false,
-            edited: true,
-        };
-        let at = self.lookup(env, root, dirs, files, None, ask).ok()?;
-
-        Some(self.entries[at].edits.is_some())
+    ) -> bool {
+        self.lookup(env, root, dirs, files, None, false).is_ok()
     }
 
     /// The kept analysis of `root` that was used last, whatever text it compiled: an answer
@@ -726,10 +651,6 @@ impl Cache {
             .entries
             .iter()
             .rposition(|a| a.usable && a.os.is_none() && a.root == root && a.dirs == dirs)?;
-
-        if self.settled(at) != Settled::Ready {
-            return None;
-        }
 
         Some(&mut self.entries[at])
     }
@@ -853,12 +774,8 @@ impl Cache {
         dirs: &[PathBuf],
         given: &Buffers,
         os: Option<TargetOs>,
-        ask: Ask,
+        remember: bool,
     ) -> Result<usize, Inputs> {
-        let Ask {
-            remember,
-            edited,
-        } = ask;
         // The same buffers as last time (the session hands out its inputs again until a
         // document changes): no need to hash megabytes of text to know it is the same program.
         let quick = quick_key(root, dirs, given, os);
@@ -867,7 +784,6 @@ impl Cache {
             .entries
             .iter()
             .position(|a| a.quick.as_ref().is_some_and(|(k, _)| *k == quick))
-            && (edited || self.settled(at) == Settled::Ready)
         {
             return Ok(at);
         }
@@ -891,10 +807,6 @@ impl Cache {
             return Err(inputs);
         };
 
-        if !edited && self.settled(at) != Settled::Ready {
-            return Err(inputs);
-        }
-
         if remember {
             let entry = &mut self.entries[at];
 
@@ -907,23 +819,6 @@ impl Cache {
         }
 
         Ok(at)
-    }
-
-    /// Readies the kept analysis at `at` for a query that reads its spans as they are, by
-    /// settling the bodies replaced in it (see `settle`). With workers that is done on one: a
-    /// large file's spans take tens of milliseconds to move.
-    fn settled(&mut self, at: usize) -> Settled {
-        if self.entries[at].edits.is_none() {
-            Settled::Ready
-        } else if self.workers.is_some() {
-            self.settle_on_worker(at);
-            Settled::Away
-        } else if settle(&mut self.entries[at]) {
-            Settled::Ready
-        } else {
-            self.entries.remove(at);
-            Settled::Dropped
-        }
     }
 
     /// Make a kept compile of `root` answer for `inputs` by replacing the one procedure body
@@ -1167,22 +1062,12 @@ impl Cache {
     }
 }
 
-/// What became of a kept analysis made ready for a query (`Cache::settled`).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Settled {
-    /// Its spans are those of the text now.
-    Ready,
-    /// Handed to a worker to settle: out of the cache until `collect` keeps it again.
-    Away,
-    /// It could not be settled, and is dropped.
-    Dropped,
-}
-
 /// Make an analysis whose bodies were replaced (see `Cache::replace_body`) read as a fresh
 /// compile of the text now: the compile's spans of the edited file move to the text
-/// (`Compiler::ide_rebase_file`), so every query answers from it as from any other. Done on
-/// the first query that does not place what it finds through `Analysis::edits`; `false` when
-/// the compile cannot be moved, and the caller drops it.
+/// (`Compiler::ide_rebase_file`). Queries read an edited analysis through `Analysis::at` and
+/// `Analysis::doc_span` and need none of this; the lints do, since they read the file's tree
+/// and text whole, so it is done before them. `false` when the compile cannot be moved, and
+/// the caller drops it.
 pub(super) fn settle(analysis: &mut Analysis) -> bool {
     let Some(edits) = analysis.edits.take() else {
         return true;

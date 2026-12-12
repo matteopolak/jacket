@@ -16,7 +16,6 @@ use std::sync::Arc;
 use jaic::fxhash::HashSet;
 use jaic::ide::meta::{IdeCallInfo, IdeExpansion, IdeExpansionKind};
 use jaic::parser::ide_facts;
-use jaic::source::FileId;
 
 use crate::analysis::Span;
 use crate::semantic;
@@ -36,6 +35,18 @@ fn kind_name(kind: IdeExpansionKind) -> &'static str {
         IdeExpansionKind::If => "if",
         IdeExpansionKind::Macro => "macro",
     }
+}
+
+/// `span`, one of the compile's spans of the document `placement` is about, at its place in the
+/// document's text now.
+fn to_doc(placement: &semantic::Placement, span: jaic::source::Span) -> Option<jaic::source::Span> {
+    let (start, end) = placement.to_doc_range(span)?;
+
+    Some(jaic::source::Span {
+        file: placement.file,
+        start: u32::try_from(start).ok()?,
+        end: u32::try_from(end).ok()?,
+    })
 }
 
 fn span_of(e: &IdeExpansion) -> Span {
@@ -67,92 +78,34 @@ fn clip(text: &str, chars: usize) -> String {
 pub(crate) type RenameEdits = Vec<(String, Vec<TextEdit>)>;
 
 impl Session {
-    /// Run `query` on the type-checked program, the document's text.
+    /// `query` on the type-checked program of the document `uri`, with where the compile's
+    /// spans of the document are in its text now (`semantic::Placement`): every offset the
+    /// query asks about and every span it answers with goes through it. The compile may have
+    /// replaced procedure bodies since its check, so an edit inside one body is answered as
+    /// soon as that body is checked again.
+    ///
+    /// Where requests may not compile, an older compile answers through the `Shift` to the
+    /// text now. With workers the check of the text as it is now is asked of them even then: it
+    /// costs this thread nothing, and the request is answered again once it lands (see
+    /// `handle_request`). The client shows its decorations until then and swaps them for the
+    /// new ones, rather than being sent the last check's, whose types may be wrong now and which
+    /// has none where the edit was.
     pub(crate) fn checked<T>(
         &self,
         uri: &DocumentUri,
-        query: impl FnOnce(&mut semantic::Analysis, FileId) -> T,
+        query: impl FnOnce(&mut semantic::Analysis, &semantic::Placement) -> T,
     ) -> Option<T> {
-        let doc = self.document(uri).ok()?;
-
-        self.with_semantic(uri, &doc.text, |a, path| {
-            let file = a.file(path)?;
-            Some(query(a, file))
-        })
-    }
-
-    /// Decorations may retain checked facts outside an edit while a fresh check is pending.
-    /// The query must move every source span through `shift` before returning it to the editor.
-    ///
-    /// With workers the check of the text as it is now is asked of them even where requests
-    /// may not compile: it costs this thread nothing, and the request is answered again once it
-    /// lands (see `handle_request`). The client shows its decorations until then and swaps
-    /// them for the new ones, rather than being sent the last check's, whose types may be
-    /// wrong now and which has none where the edit was.
-    pub(crate) fn checked_decorations<T>(
-        &self,
-        uri: &DocumentUri,
-        query: impl FnOnce(&mut semantic::Analysis, FileId, &semantic::Shift) -> T,
-    ) -> Option<T> {
-        if !self.may_compile() && self.semantic.borrow().on_workers() {
-            let doc = self.document(uri).ok()?;
-            let handed = self.handed_over();
-            let _compile = self.background();
-            let _ = self.run_semantic(uri, &doc.text, |_, _| Some(()));
-
-            if self.handed_over() != handed {
-                return None;
-            }
-        }
-
-        if self.may_compile() {
-            self.checked(uri, |analysis, file| {
-                query(analysis, file, &semantic::Shift::none())
-            })
-        } else {
-            let doc = self.document(uri).ok()?;
-
-            self.on_older_compile(uri, &doc.text, |analysis, path, shift| {
-                let file = analysis.file(path)?;
-                Some(query(analysis, file, shift))
-            })
-        }
-    }
-
-    /// `query` on each part of the type-checked program that holds bytes `doc` of the document
-    /// (its file, and the procedure bodies replaced in it since the check, as `ide_replace_body`
-    /// left them), with that part's byte range, and where the parts' spans are in the document.
-    /// Unlike `checked_decorations`, an edit inside one body is answered as soon as that body
-    /// is checked again: the compile's spans need not move to the text first (see `settle`).
-    pub(crate) fn checked_parts<T>(
-        &self,
-        uri: &DocumentUri,
-        doc: std::ops::Range<usize>,
-        mut query: impl FnMut(&mut semantic::Analysis, FileId, std::ops::Range<u32>) -> T,
-    ) -> Option<(Vec<T>, semantic::Placement)> {
-        let mut ask = |a: &mut semantic::Analysis, file: FileId, placement: semantic::Placement| {
-            let answers = placement
-                .parts(file, doc.clone())
-                .into_iter()
-                .map(|(part, within)| query(a, part, within))
-                .collect();
-
-            Some((answers, placement))
-        };
+        let text = self.document(uri).ok()?.text.clone();
+        let mut query = Some(query);
 
         if self.may_compile() || self.semantic.borrow().on_workers() {
-            let text = self.document(uri).ok()?.text.clone();
             let handed = self.handed_over();
             let _compile = (!self.may_compile()).then(|| self.background());
-            let found = self
-                .run_semantic_edited(uri, &text, |a, path| {
-                    let file = a.file(path)?;
-                    let placement = a.placement(file);
+            let found = self.with_semantic(uri, &text, |a, path| {
+                let placement = a.placement(a.file(path)?);
 
-                    ask(a, file, placement)
-                })
-                .ok()
-                .flatten();
+                Some(query.take()?(a, &placement))
+            });
 
             // Asked of the workers: the request is answered again once the check lands.
             if found.is_some() || self.handed_over() != handed || self.may_compile() {
@@ -160,12 +113,11 @@ impl Session {
             }
         }
 
-        let doc_text = self.document(uri).ok()?.text.clone();
+        self.on_older_compile(uri, &text, |a, path, shift| {
+            let mut placement = a.placement(a.file(path)?);
 
-        self.on_older_compile(uri, &doc_text, |a, path, shift| {
-            let file = a.file(path)?;
-
-            ask(a, file, semantic::Placement::Shifted(shift.clone()))
+            placement.shift = shift.clone();
+            Some(query.take()?(a, &placement))
         })
     }
 
@@ -214,14 +166,51 @@ impl Session {
         })
     }
 
+    /// The expansions the check recorded in the document, at their spans in its text now.
     fn expansions(&self, uri: &DocumentUri) -> Vec<IdeExpansion> {
-        self.checked(uri, |a, f| a.compiler.ide_expansions(f))
-            .unwrap_or_default()
+        self.checked(uri, |a, placement| {
+            placement
+                .parts(0..usize::MAX)
+                .into_iter()
+                .flat_map(|(part, _)| a.compiler.ide_expansions(part))
+                .filter_map(|mut e| {
+                    e.span = to_doc(placement, e.span)?;
+                    Some(e)
+                })
+                .collect()
+        })
+        .unwrap_or_default()
     }
 
+    /// The calls the check recorded in the document, at their spans in its text now.
     fn calls(&self, uri: &DocumentUri) -> Vec<IdeCallInfo> {
-        self.checked(uri, |a, f| a.compiler.ide_calls(f, 0..u32::MAX))
-            .unwrap_or_default()
+        self.checked(uri, |a, placement| {
+            let calls: Vec<IdeCallInfo> = placement
+                .parts(0..usize::MAX)
+                .into_iter()
+                .flat_map(|(part, range)| a.compiler.ide_calls(part, range))
+                .collect();
+
+            calls
+                .into_iter()
+                .filter_map(|mut call| {
+                    call.span = to_doc(placement, call.span)?;
+
+                    for arg in &mut call.args {
+                        arg.span = to_doc(placement, arg.span)?;
+                    }
+
+                    for signature in &mut call.signatures {
+                        signature.span = a
+                            .doc_span(signature.span)
+                            .unwrap_or(jaic::source::Span::NONE);
+                    }
+
+                    Some(call)
+                })
+                .collect()
+        })
+        .unwrap_or_default()
     }
 
     /// The expansion a cursor at `byte` is on: the smallest one containing it.
@@ -480,7 +469,7 @@ mod tests {
     #[test]
     fn inferred_declarations() {
         let text = "f :: () {\n    x := 1;\n    a, b := g(\",\");\n    y : int = 1;\n    x = 2;\n}\nS :: struct { z := 3; }\n";
-        let tokens = jaic::lexer::lex_ide(FileId(0), text).0;
+        let tokens = jaic::lexer::lex_ide(jaic::source::FileId(0), text).0;
         let ends = inferred_name_ends(&tokens, 0..text.len());
         let end =
             |name: &str, n: usize| (text.match_indices(name).nth(n).unwrap().0 + name.len()) as u32;

@@ -291,33 +291,13 @@ impl Session {
         self.run_semantic(uri, text, query).ok().flatten()
     }
 
-    /// `with_semantic`, saying why there was no check when there was none.
+    /// `with_semantic`, saying why there was no check when there was none. An edit inside one
+    /// procedure body costs that body, not the program: the analysis then answers through
+    /// `Analysis::at` and `Analysis::doc_span`.
     pub(crate) fn run_semantic<T>(
         &self,
         uri: &DocumentUri,
         text: &str,
-        query: impl FnOnce(&mut semantic::Analysis, &Path) -> Option<T>,
-    ) -> Result<Option<T>, Unchecked> {
-        self.run_semantic_in(uri, text, false, query)
-    }
-
-    /// `run_semantic` for a query that also answers from an analysis whose procedure bodies
-    /// were replaced since its check: what it returns is already in the text of `text` (see
-    /// `semantic::Edits`). An edit inside one body then costs that body, not the program.
-    pub(crate) fn run_semantic_edited<T>(
-        &self,
-        uri: &DocumentUri,
-        text: &str,
-        query: impl FnOnce(&mut semantic::Analysis, &Path) -> Option<T>,
-    ) -> Result<Option<T>, Unchecked> {
-        self.run_semantic_in(uri, text, true, query)
-    }
-
-    fn run_semantic_in<T>(
-        &self,
-        uri: &DocumentUri,
-        text: &str,
-        edited: bool,
         query: impl FnOnce(&mut semantic::Analysis, &Path) -> Option<T>,
     ) -> Result<Option<T>, Unchecked> {
         let environment = self.environment.as_ref().ok_or(Unchecked::NoEnvironment)?;
@@ -331,12 +311,9 @@ impl Session {
 
         let (files, root, dirs) = self.compile_inputs(uri, text).ok_or(Unchecked::Failed)?;
         let mut cache = self.semantic.borrow_mut();
-        let analysis = if edited {
-            cache.analyze_edited(environment, &root, &dirs, files)
-        } else {
-            cache.analyze(environment, &root, &dirs, files)
-        }
-        .ok_or(Unchecked::Failed)?;
+        let analysis = cache
+            .analyze(environment, &root, &dirs, files)
+            .ok_or(Unchecked::Failed)?;
         let path = Path::new(uri.path());
 
         analysis.focus(path);
@@ -528,7 +505,8 @@ impl Session {
     /// Runs `query` on the compile of `uri`'s program that answers for `text` exactly, else on
     /// the last one made, with the `Shift` from its text to `text`; none is compiled and the
     /// text is queued for `warm_pending`. Answers made from an older compile mark themselves
-    /// with `take_stale`.
+    /// with `take_stale`. While the program's only compile is out for its lints, nothing: the
+    /// request is answered again once it is back.
     pub(crate) fn on_older_compile<T>(
         &self,
         uri: &DocumentUri,
@@ -546,8 +524,11 @@ impl Session {
         }
 
         self.want_compile(uri, text);
-        let analysis = cache.latest(&root, &dirs)?;
-        let old = analysis.compiled_text(path)?;
+        let Some(analysis) = cache.latest(&root, &dirs) else {
+            cache.wait_for_lent(&root, &dirs);
+            return None;
+        };
+        let old = analysis.text(path)?;
         let shift = semantic::Shift::between(old.as_bytes(), text.as_bytes());
 
         analysis.focus(path);
@@ -555,12 +536,17 @@ impl Session {
     }
 
     /// Whether the cache holds a compile of `uri`'s program as it stands now (all open
-    /// documents as they are), without compiling or settling it: `Some(true)` when bodies
-    /// replaced in it since its check are not settled yet, so its spans have yet to move.
-    pub(crate) fn holds_compile(&self, uri: &DocumentUri) -> Option<bool> {
-        let environment = self.environment.as_ref()?;
-        let doc = self.document(uri).ok()?;
-        let (files, root, dirs) = self.compile_inputs(uri, &doc.text)?;
+    /// documents as they are), without compiling it.
+    pub(crate) fn holds_compile(&self, uri: &DocumentUri) -> bool {
+        let Some(environment) = self.environment.as_ref() else {
+            return false;
+        };
+        let Ok(doc) = self.document(uri) else {
+            return false;
+        };
+        let Some((files, root, dirs)) = self.compile_inputs(uri, &doc.text) else {
+            return false;
+        };
 
         self.semantic
             .borrow_mut()

@@ -223,13 +223,13 @@ impl Session {
         uri: &DocumentUri,
         within: std::ops::Range<usize>,
     ) -> Vec<(Span, IdeClass)> {
-        self.checked_decorations(uri, |a, f, shift| {
-            a.compiler
-                .ide_classes(f, shift.to_old_bytes(within))
+        self.checked(uri, |a, placement| {
+            placement
+                .parts(within)
                 .into_iter()
+                .flat_map(|(part, range)| a.compiler.ide_classes(part, range))
                 .filter_map(|(span, class)| {
-                    let (start, end) =
-                        shift.to_new_range(span.start as usize, span.end as usize)?;
+                    let (start, end) = placement.to_doc_range(span)?;
                     Some((Span::new(start, end), class))
                 })
                 .collect()
@@ -239,11 +239,11 @@ impl Session {
 
     /// Where the document uses something noted `@deprecated`, by span.
     pub(crate) fn deprecated_uses(&self, uri: &DocumentUri) -> Vec<(Span, Span)> {
-        self.checked_decorations(uri, |a, f, shift| {
-            a.deprecated_uses(f)
+        self.checked(uri, |a, placement| {
+            a.deprecated_uses(placement.file)
                 .into_iter()
                 .filter_map(|(start, end)| {
-                    let (start, end) = shift.to_new_range(start, end)?;
+                    let (start, end) = placement.shift.to_new_range(start, end)?;
                     let span = Span::new(start, end);
 
                     Some((span, span))
@@ -287,26 +287,35 @@ impl Session {
             return classes;
         }
 
-        let found = self.checked_decorations(uri, |a, f, shift| {
-            let callees: Vec<_> = callees
-                .iter()
-                .filter_map(|&(span, open)| {
-                    shift.to_old_range(span.start, span.end)?;
-                    Some((span, shift.to_old(open as usize)? as u32))
-                })
-                .collect();
-            let opens: Vec<u32> = callees.iter().map(|&(_, open)| open).collect();
-            let classes = a.compiler.ide_callee_classes(f, &opens);
-            // Both lists are in source order, and `classes` is a subsequence of `callees`.
-            let mut classes = classes.into_iter().peekable();
+        let found = self.checked(uri, |a, placement| {
             let mut found = Vec::new();
 
-            for &(span, open) in &callees {
-                if let Some(&(at, class)) = classes.peek()
-                    && at == open
-                {
-                    found.push((span, class));
-                    classes.next();
+            // The callees of each part of the compile (the file, a replaced body), in source
+            // order: the classes of a part are a subsequence of its callees.
+            for (part, _) in placement.parts(within.clone()) {
+                let callees: Vec<_> = callees
+                    .iter()
+                    .filter_map(|&(span, open)| {
+                        placement.shift.to_old_range(span.start, span.end)?;
+                        let (at_part, at) = placement.at(open as usize)?;
+
+                        (at_part == part).then_some((span, at))
+                    })
+                    .collect();
+                let opens: Vec<u32> = callees.iter().map(|&(_, open)| open).collect();
+                let mut classes = a
+                    .compiler
+                    .ide_callee_classes(part, &opens)
+                    .into_iter()
+                    .peekable();
+
+                for &(span, open) in &callees {
+                    if let Some(&(at, class)) = classes.peek()
+                        && at == open
+                    {
+                        found.push((span, class));
+                        classes.next();
+                    }
                 }
             }
 

@@ -6,9 +6,10 @@ use std::sync::Arc;
 use jaic::fxhash::HashSet;
 use jaic::ide::IdeName;
 use jaic::intern::Sym;
-use jaic::source::{FileId, Suggestion};
+use jaic::source::{FileId, Span, Suggestion};
 
 use super::compile::find_file;
+use super::doc_map::Place;
 use super::{Analysis, Decl, HoverFacts, SemanticAnalysisContext, SemanticCoverage, SemanticPath};
 
 /// How many of a program's first errors get their render-time help (see
@@ -250,24 +251,37 @@ impl Analysis {
     pub(crate) fn evaluation_costs(&self) -> Vec<EvalCost> {
         let mut sums: BTreeMap<(String, usize, usize), EvalCost> = BTreeMap::new();
 
-        for (compiler, _) in self.polymorph_compilers() {
+        for (i, (compiler, _)) in self.polymorph_compilers().enumerate() {
             for run in &compiler.meta.perf.runs {
                 let (Some(steps), true) = (run.steps, run.outermost) else {
                     continue;
                 };
-                let Some(file) = compiler.src.sources.try_get(run.span.file) else {
+                // Only the answering program's compile may have replaced bodies since.
+                let located = if i == 0 {
+                    self.location(run.span)
+                } else {
+                    compiler.src.sources.try_get(run.span.file).map(|file| {
+                        (
+                            file.path.to_string(),
+                            file.text.clone(),
+                            run.span.start as usize,
+                            run.span.end as usize,
+                        )
+                    })
+                };
+                let Some((path, text, start, end)) = located else {
                     continue;
                 };
-                let path = file.path.to_string();
-                let key = (path.clone(), run.span.start as usize, run.span.end as usize);
-                let entry = sums.entry(key).or_insert_with(|| EvalCost {
-                    path,
-                    text: file.text.clone(),
-                    start: run.span.start as usize,
-                    end: run.span.end as usize,
-                    steps: 0,
-                    elapsed: std::time::Duration::ZERO,
-                });
+                let entry = sums
+                    .entry((path.clone(), start, end))
+                    .or_insert_with(|| EvalCost {
+                        path,
+                        text,
+                        start,
+                        end,
+                        steps: 0,
+                        elapsed: std::time::Duration::ZERO,
+                    });
 
                 entry.steps += steps;
                 entry.elapsed += run.elapsed;
@@ -345,6 +359,12 @@ impl Analysis {
             return Some(found.clone());
         }
 
+        // The lints read the file's tree and text whole: they wait for the replaced bodies to
+        // be settled (`warm_lints` does that first).
+        if self.edits.is_some() {
+            return None;
+        }
+
         // The lints read the bodies of what the code calls.
         self.compiler.lower_deferred_bodies();
 
@@ -380,12 +400,14 @@ impl Analysis {
 
         self.errors
             .iter()
-            .filter(|e| e.code == code && e.span.file == file)
-            .map(|e| (e.span.start as usize, e.span.end as usize))
+            .filter(|e| e.code == code)
+            .filter_map(|e| self.doc_span(e.span).filter(|s| s.file == file))
+            .map(|s| (s.start as usize, s.end as usize))
             .collect()
     }
 
-    /// Where `file` uses something noted `@deprecated` (a name, a member, or a passed argument).
+    /// Where `file` uses something noted `@deprecated` (a name, a member, or a passed argument),
+    /// in its text now.
     pub(crate) fn deprecated_uses(&mut self, file: FileId) -> Vec<(usize, usize)> {
         self.check_findings_in(file)
             .into_iter()
@@ -496,22 +518,11 @@ impl Analysis {
         d: &jaic::diagnostics::Diagnostic,
         warning: bool,
     ) -> Option<CheckFinding> {
-        let files = &self.compiler.src.sources;
-        // Where a span is in the file's text now: as compiled, unless bodies of it were
-        // replaced since.
-        let edits = self.edits.as_ref().filter(|e| e.file == file);
-        let at = |span: jaic::source::Span| match edits {
-            Some(edits) => edits.place(span),
-            None => (span.file == file).then_some((span.start as usize, span.end as usize)),
-        };
-        // A span of the file whose text moved on: it is not shown from the compile's source.
-        let of_file = |span: jaic::source::Span| {
-            edits.is_some()
-                && (span.file == file
-                    || files
-                        .try_get(span.file)
-                        .and_then(jaic::source::SourceFile::segment_of)
-                        .is_some_and(|s| s.of == file))
+        // Where a span is in the file's text now.
+        let at = |span: Span| {
+            let span = self.doc_span(span).filter(|s| s.file == file)?;
+
+            Some((span.start as usize, span.end as usize))
         };
         let here = at(d.span).is_some();
         // A diagnostic elsewhere shows at its first note in this file, with that note's text.
@@ -537,30 +548,12 @@ impl Analysis {
                 continue;
             }
 
-            if let Some(edits) = edits
-                && let Some((start, end)) = at(*span)
-            {
-                related.push(Related {
-                    path: files.get(file).path.to_string(),
-                    text: edits.text.clone(),
+            match self.location(*span) {
+                Some((path, text, start, end)) => related.push(Related {
+                    path,
+                    text,
                     start,
                     end,
-                    message: note.clone(),
-                });
-                continue;
-            }
-
-            if of_file(*span) {
-                display.push_str(&format!("\nnote: {note}"));
-                continue;
-            }
-
-            match files.try_get(span.file) {
-                Some(found) => related.push(Related {
-                    path: found.path.to_string(),
-                    text: found.text.clone(),
-                    start: span.start as usize,
-                    end: span.end as usize,
                     message: note.clone(),
                 }),
                 None => display.push_str(&format!("\nnote: {note}")),
@@ -591,7 +584,7 @@ impl Analysis {
                     {
                         let (start, end) = at(*span)?;
 
-                        *span = jaic::source::Span {
+                        *span = Span {
                             file,
                             start: start as u32,
                             end: end as u32,
@@ -624,31 +617,30 @@ impl Analysis {
     /// The byte range around `offset` of `path` this compile did not check: an `#if` branch on
     /// `OS` or `CPU` it did not take, or the whole file when the compile did not reach it.
     pub(crate) fn skipped_span(&self, path: &Path, offset: usize) -> Option<(usize, usize)> {
-        let Some(file) = self.file(path) else {
+        let Some((file, at)) = self.at(path, offset) else {
             return Some((0, usize::MAX));
         };
-
-        self.compiler.ed.facts().and_then(|ide| {
+        let skipped = self.compiler.ed.facts().and_then(|ide| {
             ide.skipped
                 .iter()
-                .find(|s| s.file == file && s.start as usize <= offset && offset <= s.end as usize)
-                .map(|s| (s.start as usize, s.end as usize))
-        })
+                .find(|s| s.file == file && s.start <= at && at <= s.end)
+                .copied()
+        })?;
+        let span = self.doc_span(skipped)?;
+
+        Some((span.start as usize, span.end as usize))
     }
 
     /// `offset` of `path` is in an `#if` arm or `ifx` branch no evaluation of this compile ran,
     /// or in a file it did not reach: another program that includes the file may run it.
     pub(crate) fn in_unrun_branch(&self, path: &Path, offset: usize) -> bool {
-        let Some(file) = self.file(path) else {
+        let Some((file, at)) = self.at(path, offset) else {
             return true;
         };
 
         self.compiler.ed.facts().is_some_and(|ide| {
-            ide.branch_sites().any(|(span, ran)| {
-                !ran && span.file == file
-                    && span.start as usize <= offset
-                    && offset <= span.end as usize
-            })
+            ide.branch_sites()
+                .any(|(span, ran)| !ran && span.file == file && span.start <= at && at <= span.end)
         })
     }
 
@@ -675,14 +667,11 @@ impl Analysis {
                     .iter()
                     .any(|b| b.file == s.file && b.start <= s.start && s.end <= b.end)
             });
-        let edits = self.edits.as_ref().filter(|e| e.file == file);
         let mut found: Vec<(usize, usize)> = dead
             .chain(inactive)
             .filter(|s| s.start < s.end)
-            .filter_map(|s| match edits {
-                Some(edits) => edits.place(s),
-                None => (s.file == file).then_some((s.start as usize, s.end as usize)),
-            })
+            .filter_map(|s| self.doc_span(s).filter(|s| s.file == file))
+            .map(|s| (s.start as usize, s.end as usize))
             .collect();
 
         found.sort_unstable_by_key(|&(start, end)| (start, std::cmp::Reverse(end)));
@@ -698,9 +687,7 @@ impl Analysis {
         kept
     }
 
-    /// Bodies were replaced and the spans not moved since: only the queries that place what
-    /// they find through `edits` (the check findings and the unreachable ranges) may answer
-    /// from it, which `Cache::analyze_edited` is the one way to ask for.
+    /// Bodies were replaced since the check (see `at`).
     pub(crate) fn is_edited(&self) -> bool {
         self.edits.is_some()
     }
@@ -708,9 +695,65 @@ impl Analysis {
     /// Where this compile's spans of `file` are in its text now: through the bodies replaced
     /// in it since the check, else where they are.
     pub(crate) fn placement(&self, file: FileId) -> super::Placement {
-        match self.edits.as_ref().filter(|e| e.file == file) {
-            Some(edits) => super::Placement::Edited(edits.clone()),
-            None => super::Placement::Shifted(super::Shift::none()),
+        super::Placement {
+            file,
+            edits: self.edits.clone().filter(|e| e.file == file),
+            shift: super::Shift::none(),
+        }
+    }
+
+    /// Where byte `offset` of the file at `path`, as it is now (`text`), is in the compile:
+    /// in the file, or in the segment of a body replaced in it since the check.
+    pub(crate) fn at(&self, path: &Path, offset: usize) -> Option<(FileId, u32)> {
+        let file = self.file(path)?;
+        let (file, offset) = match self.edits.as_ref().filter(|e| e.file == file) {
+            Some(edits) => match edits.map.to_compile(offset) {
+                Place::Checked(at) => (file, at),
+                Place::Replaced(segment, at) => (segment, at),
+            },
+            None => (file, offset),
+        };
+
+        Some((file, u32::try_from(offset).ok()?))
+    }
+
+    /// `span` in the text of its file now: a span of the file whose bodies were replaced, or of
+    /// a replaced body's segment, moves to the file's text now (`None` where that text was
+    /// replaced since); any other stays.
+    pub(crate) fn doc_span(&self, span: Span) -> Option<Span> {
+        let Some(edits) = self
+            .edits
+            .as_ref()
+            .filter(|e| self.is_of(span.file, e.file))
+        else {
+            return Some(span);
+        };
+        let (start, end) = edits.place(span)?;
+
+        Some(Span {
+            file: edits.file,
+            start: start as u32,
+            end: end as u32,
+        })
+    }
+
+    /// Whether `part` is `file` or the segment of a body replaced in it.
+    fn is_of(&self, part: FileId, file: FileId) -> bool {
+        part == file
+            || self
+                .compiler
+                .src
+                .sources
+                .try_get(part)
+                .and_then(jaic::source::SourceFile::segment_of)
+                .is_some_and(|s| s.of == file)
+    }
+
+    /// `doc_span` of the spans of `names`; a doc comment with no place now is dropped.
+    pub(crate) fn names_to_doc(&self, names: &mut [IdeName]) {
+        for name in names {
+            name.decl = self.doc_span(name.decl).unwrap_or(name.decl);
+            name.docs = name.docs.and_then(|d| self.doc_span(d));
         }
     }
 
@@ -763,14 +806,20 @@ impl Analysis {
         }
     }
 
-    /// A span of any compiled file as (path, text, start, end); `None` for a span in no file
-    /// (`Span::NONE`, which builtins carry).
-    pub(crate) fn location(&self, span: jaic::source::Span) -> Option<Decl> {
+    /// A span of any compiled file as (path, text, start, end) in that file's text now (see
+    /// `doc_span`); `None` for a span in no file (`Span::NONE`, which builtins carry) or in text
+    /// replaced since.
+    pub(crate) fn location(&self, span: Span) -> Option<Decl> {
+        let span = self.doc_span(span)?;
         let source = self.compiler.src.sources.try_get(span.file)?;
+        let text = match self.edits.as_ref().filter(|e| e.file == span.file) {
+            Some(edits) => edits.text.clone(),
+            None => source.text.clone(),
+        };
 
         Some((
             source.path.to_string(),
-            source.text.clone(),
+            text,
             span.start as usize,
             span.end as usize,
         ))
@@ -779,9 +828,10 @@ impl Analysis {
     /// Hover at `offset`: what it covers, its description and memory layout, and where what
     /// it describes is declared (one per line of the description for overloads).
     pub(crate) fn hover(&mut self, path: &Path, offset: usize) -> Option<HoverFacts> {
-        let file = self.file(path)?;
-        let hover = self.compiler.ide_hover(file, offset as u32)?;
-        let spans = self.compiler.ide_hover_decls(file, offset as u32);
+        let (file, at) = self.at(path, offset)?;
+        let hover = self.compiler.ide_hover(file, at)?;
+        let spans = self.compiler.ide_hover_decls(file, at);
+        let span = self.doc_span(hover.span)?;
         let decls = spans
             .into_iter()
             .map(|span| self.compiler.ide_doc_site(span))
@@ -791,8 +841,8 @@ impl Analysis {
             .collect();
 
         Some(HoverFacts {
-            start: hover.span.start as usize,
-            end: hover.span.end as usize,
+            start: span.start as usize,
+            end: span.end as usize,
             text: hover.text,
             layout: hover.layout,
             decls,
@@ -808,10 +858,10 @@ impl Analysis {
         offset: usize,
         names: &[String],
     ) -> Vec<Decl> {
-        let Some(file) = self.file(path) else {
+        let Some((file, at)) = self.at(path, offset) else {
             return Vec::new();
         };
-        let Some(scope) = self.compiler.ide_scope_at(file, offset as u32) else {
+        let Some(scope) = self.compiler.ide_scope_at(file, at) else {
             return Vec::new();
         };
         let names: Vec<Sym> = names.iter().map(|n| Sym::intern(n)).collect();
@@ -823,21 +873,24 @@ impl Analysis {
             .collect()
     }
 
-    /// The text this analysis compiled for the file at `path`.
-    pub(crate) fn compiled_text(&self, path: &Path) -> Option<&str> {
+    /// The text of the file at `path` this analysis answers for: the one it compiled, with the
+    /// bodies replaced since.
+    pub(crate) fn text(&self, path: &Path) -> Option<&str> {
         let file = self.file(path)?;
-        let source = self.compiler.src.sources.try_get(file)?;
 
-        Some(&*source.text)
+        match self.edits.as_ref().filter(|e| e.file == file) {
+            Some(edits) => Some(&*edits.text),
+            None => Some(&*self.compiler.src.sources.try_get(file)?.text),
+        }
     }
 
     /// Moves the declarations of `names` in the file at `path` from the text this analysis
-    /// compiled to where they are in `text`, the document as it is now.
+    /// answers for to where they are in `text`, the document as it is now.
     pub(crate) fn shift_to(&self, path: &Path, text: &str, names: &mut [IdeName]) {
         let Some(file) = self.file(path) else {
             return;
         };
-        let Some(old) = self.compiled_text(path) else {
+        let Some(old) = self.text(path) else {
             return;
         };
         let shift = super::Shift::between(old.as_bytes(), text.as_bytes());
@@ -891,13 +944,13 @@ impl Analysis {
         offset: usize,
         through_aliases: bool,
     ) -> Vec<Decl> {
-        let Some(file) = self.file(path) else {
+        let Some((file, at)) = self.at(path, offset) else {
             return Vec::new();
         };
         let spans = if through_aliases {
-            self.compiler.ide_procedure_definition(file, offset as u32)
+            self.compiler.ide_procedure_definition(file, at)
         } else {
-            self.compiler.ide_definition(file, offset as u32)
+            self.compiler.ide_definition(file, at)
         };
         let mut found: Vec<Decl> = spans
             .into_iter()
@@ -907,7 +960,7 @@ impl Analysis {
         // A note leads to the compile-time code that read it, in whichever program that ran.
         found.extend(
             self.compiler
-                .ide_note_readers_at(file, offset as u32)
+                .ide_note_readers_at(file, at)
                 .into_iter()
                 .map(|r| (r.path, r.text, r.offset as usize, r.offset as usize)),
         );
@@ -920,8 +973,8 @@ impl Analysis {
     /// resolved to a declaration (a member, a module's name, a built-in, a qualified name).
     /// Empty when the name is not a procedure.
     pub(crate) fn scope_procedures(&mut self, path: &Path, offset: usize) -> Option<Vec<Decl>> {
-        let file = self.file(path)?;
-        let text = self.compiler.src.sources.try_get(file)?.text.clone();
+        let (file, at) = self.at(path, offset)?;
+        let text = self.text(path)?.to_string();
         let bytes = text.as_bytes();
         let word = |b: u8| b == b'_' || b.is_ascii_alphanumeric();
 
@@ -944,7 +997,7 @@ impl Analysis {
         }
 
         let facts = self.compiler.ed.facts()?;
-        let recorded = facts.refs_at(file, offset as u32);
+        let recorded = facts.refs_at(file, at);
         let declared = !recorded.is_empty()
             && recorded.iter().all(|r| {
                 !r.decl
@@ -956,11 +1009,11 @@ impl Analysis {
                     )
             });
 
-        if !declared || self.compiler.ide_builtin_reference(file, offset as u32) {
+        if !declared || self.compiler.ide_builtin_reference(file, at) {
             return None;
         }
 
-        let scope = self.compiler.ide_scope_at(file, offset as u32)?;
+        let scope = self.compiler.ide_scope_at(file, at)?;
         let name = jaic::intern::Sym::intern(&text[start..end]);
         let spans = self.compiler.ide_scope_procs(scope, name);
 
@@ -974,8 +1027,11 @@ impl Analysis {
 
     /// The members of the enum an inferred `.NAME` at `offset` is expected to be.
     pub(crate) fn complete_inferred(&mut self, path: &Path, offset: usize) -> Option<Vec<IdeName>> {
-        let file = self.file(path)?;
-        Some(self.compiler.ide_inferred_members(file, offset as u32))
+        let (file, at) = self.at(path, offset)?;
+        let mut names = self.compiler.ide_inferred_members(file, at);
+
+        self.names_to_doc(&mut names);
+        Some(names)
     }
 
     /// The fields of the struct literal whose field name starts at `offset`.
@@ -984,8 +1040,11 @@ impl Analysis {
         path: &Path,
         offset: usize,
     ) -> Option<Vec<IdeName>> {
-        let file = self.file(path)?;
-        Some(self.compiler.ide_literal_fields(file, offset as u32))
+        let (file, at) = self.at(path, offset)?;
+        let mut names = self.compiler.ide_literal_fields(file, at);
+
+        self.names_to_doc(&mut names);
+        Some(names)
     }
 
     /// Of the first `cap` names visible at `offset` that `keep` accepts, those whose type fits
@@ -998,11 +1057,11 @@ impl Analysis {
         keep: &dyn Fn(&str) -> bool,
         cap: usize,
     ) -> Option<BTreeSet<String>> {
-        let file = self.file(path)?;
-        let scope = self.compiler.ide_scope_at(file, offset as u32)?;
+        let (file, at) = self.at(path, offset)?;
+        let scope = self.compiler.ide_scope_at(file, at)?;
         let fitting = self
             .compiler
-            .ide_fitting_names(scope, file, offset as u32, keep, cap)?;
+            .ide_fitting_names(scope, file, at, keep, cap)?;
 
         Some(fitting.into_iter().collect())
     }
@@ -1010,8 +1069,11 @@ impl Analysis {
     /// The members of the value whose member name starts at `offset`, by the type the compile
     /// recorded for it.
     pub(crate) fn complete_recorded(&mut self, path: &Path, offset: usize) -> Option<Vec<IdeName>> {
-        let file = self.file(path)?;
-        self.compiler.ide_recorded_members(file, offset as u32)
+        let (file, at) = self.at(path, offset)?;
+        let mut names = self.compiler.ide_recorded_members(file, at)?;
+
+        self.names_to_doc(&mut names);
+        Some(names)
     }
 
     /// The first `cap` names visible at `offset` that `keep` accepts.
@@ -1022,13 +1084,14 @@ impl Analysis {
         keep: &dyn Fn(&str) -> bool,
         cap: usize,
     ) -> Option<Vec<IdeName>> {
-        let file = self.file(path)?;
-        let scope = self.compiler.ide_scope_at(file, offset as u32)?;
+        let (file, at) = self.at(path, offset)?;
+        let scope = self.compiler.ide_scope_at(file, at)?;
+        let mut names = self
+            .compiler
+            .ide_visible_matching(scope, file, at, keep, cap);
 
-        Some(
-            self.compiler
-                .ide_visible_matching(scope, file, offset as u32, keep, cap),
-        )
+        self.names_to_doc(&mut names);
+        Some(names)
     }
 
     /// Completion candidates at `offset`, members of `chain` when it is not empty.
@@ -1038,18 +1101,22 @@ impl Analysis {
         offset: usize,
         chain: &[&str],
     ) -> Option<Vec<IdeName>> {
-        let file = self.file(path)?;
-        let scope = self.compiler.ide_scope_at(file, offset as u32)?;
+        let (file, at) = self.at(path, offset)?;
+        let scope = self.compiler.ide_scope_at(file, at)?;
 
         if chain.is_empty() {
-            return Some(self.compiler.ide_visible(scope, file, offset as u32));
+            let mut names = self.compiler.ide_visible(scope, file, at);
+
+            self.names_to_doc(&mut names);
+
+            return Some(names);
         }
 
         let names: Vec<Sym> = chain.iter().map(|n| Sym::intern(n)).collect();
         // A polymorphic body is checked once per instance, and the receiver is a different type
         // in each (`a.text` where `T` is `Numeric`, `a.count` where it is a string): offer the
         // members of all of them.
-        let mut scopes = self.compiler.ide_innermost_scopes_at(file, offset as u32);
+        let mut scopes = self.compiler.ide_innermost_scopes_at(file, at);
 
         if !scopes.contains(&scope) {
             scopes.insert(0, scope);
@@ -1058,9 +1125,9 @@ impl Analysis {
         let mut members: Option<Vec<IdeName>> = None;
 
         for scope in scopes {
-            let Some(receiver) =
-                self.compiler
-                    .ide_receiver_at(scope, Some((file, offset as u32)), &names)
+            let Some(receiver) = self
+                .compiler
+                .ide_receiver_at(scope, Some((file, at)), &names)
             else {
                 continue;
             };
@@ -1072,6 +1139,10 @@ impl Analysis {
                     all.push(name);
                 }
             }
+        }
+
+        if let Some(members) = &mut members {
+            self.names_to_doc(members);
         }
 
         members

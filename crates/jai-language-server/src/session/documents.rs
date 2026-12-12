@@ -429,30 +429,10 @@ impl Session {
     /// `check_findings`, or `Error::CheckUnavailable` when the check was stopped, failed or
     /// deferred. A session with nothing to check against has no findings, not an error.
     pub(crate) fn try_check_findings(&self, uri: &DocumentUri) -> Result<Vec<Finding>, Error> {
-        self.try_check_findings_in(uri, false)
-    }
-
-    /// `try_check_findings`, answering from a compile that replaced bodies since its check
-    /// when `edited` (its fixes are left out: they are in the compile's offsets).
-    fn try_check_findings_in(
-        &self,
-        uri: &DocumentUri,
-        edited: bool,
-    ) -> Result<Vec<Finding>, Error> {
         let Ok(doc) = self.document(uri) else {
             return Ok(Vec::new());
         };
-        let run = |query: &mut dyn FnMut(
-            &mut crate::semantic::Analysis,
-            &Path,
-        ) -> Option<Vec<crate::semantic::CheckFinding>>| {
-            if edited {
-                self.run_semantic_edited(uri, &doc.text, |a, p| query(a, p))
-            } else {
-                self.run_semantic(uri, &doc.text, |a, p| query(a, p))
-            }
-        };
-        let found = match run(&mut |analysis, path| {
+        let found = match self.run_semantic(uri, &doc.text, |analysis, path| {
             let findings = analysis.check_findings(path);
 
             if !analysis.is_edited() {
@@ -529,25 +509,15 @@ impl Session {
     }
 
     /// Hints that fade the code of `uri` the compile found can never run.
-    pub(crate) fn unreachable_diagnostics(
-        &self,
-        uri: &DocumentUri,
-        edited: bool,
-    ) -> Vec<Diagnostic> {
+    pub(crate) fn unreachable_diagnostics(&self, uri: &DocumentUri) -> Vec<Diagnostic> {
         let Ok(doc) = self.document(uri) else {
             return Vec::new();
         };
-        let query = |analysis: &mut crate::semantic::Analysis, path: &Path| {
-            Some(analysis.unreachable(path))
-        };
-        let found = if edited {
-            self.run_semantic_edited(uri, &doc.text, query)
-                .ok()
-                .flatten()
-        } else {
-            self.with_semantic(uri, &doc.text, query)
-        }
-        .unwrap_or_default();
+        let found = self
+            .with_semantic(uri, &doc.text, |analysis, path| {
+                Some(analysis.unreachable(path))
+            })
+            .unwrap_or_default();
 
         found
             .into_iter()
@@ -607,12 +577,12 @@ impl Session {
         }
 
         let mut found: Vec<Diagnostic> = self
-            .try_check_findings_in(uri, stage == Stage::Compile)?
+            .try_check_findings(uri)?
             .into_iter()
             .map(|f| f.diagnostic)
             .collect();
 
-        found.extend(self.unreachable_diagnostics(uri, stage == Stage::Compile));
+        found.extend(self.unreachable_diagnostics(uri));
 
         if stage == Stage::Full {
             // Lints still being made leave the publication incomplete: it is made again

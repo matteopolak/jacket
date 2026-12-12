@@ -192,13 +192,13 @@ impl Session {
             return Vec::new();
         };
         let facts = self
-            .checked_decorations(uri, |a, f, shift| {
-                a.compiler
-                    .ide_interpolations(f)
+            .checked(uri, |a, placement| {
+                placement
+                    .parts(0..usize::MAX)
                     .into_iter()
+                    .flat_map(|(part, _)| a.compiler.ide_interpolations(part))
                     .filter_map(|fact| {
-                        let (start, end) = shift
-                            .to_new_range(fact.string.start as usize, fact.string.end as usize)?;
+                        let (start, end) = placement.to_doc_range(fact.string)?;
                         Some((Span::new(start, end), fact.mode))
                     })
                     .collect::<Vec<_>>()

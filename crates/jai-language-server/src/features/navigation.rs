@@ -17,14 +17,19 @@ impl Session {
         let doc = self.document(uri)?;
         let byte = doc.index.byte(&doc.text, position);
         let found = self
-            .checked(uri, |a, f| {
-                a.compiler
-                    .ide_references(f, byte as u32)
-                    .into_iter()
-                    .filter(|(_, decl)| declaration || !decl)
-                    .filter_map(|(span, _)| a.location(span))
-                    .collect::<Vec<_>>()
+            .checked(uri, |a, placement| {
+                let (f, at) = placement.at(byte)?;
+
+                Some(
+                    a.compiler
+                        .ide_references(f, at)
+                        .into_iter()
+                        .filter(|(_, decl)| declaration || !decl)
+                        .filter_map(|(span, _)| a.location(span))
+                        .collect::<Vec<_>>(),
+                )
             })
+            .flatten()
             .unwrap_or_default();
 
         Ok(found
@@ -104,7 +109,11 @@ impl Session {
         let range = doc.index.range(&doc.text, token.span)?;
         let byte = doc.index.byte(&doc.text, position);
         let outside = self
-            .checked(uri, |a, f| a.compiler.ide_member_declared(f, byte as u32))
+            .checked(uri, |a, placement| {
+                let (f, at) = placement.at(byte)?;
+
+                a.compiler.ide_member_declared(f, at)
+            })
             .flatten()
             == Some(false);
 
@@ -122,9 +131,13 @@ impl Session {
             doc.text[start..end].to_string()
         };
         let declared = self
-            .checked(uri, |a, f| {
+            .checked(uri, |a, placement| {
+                let Some((f, at)) = placement.at(byte) else {
+                    return false;
+                };
+
                 a.compiler
-                    .ide_references(f, byte as u32)
+                    .ide_references(f, at)
                     .into_iter()
                     .filter(|&(_, decl)| decl)
                     .filter_map(|(span, _)| a.location(span))
@@ -220,13 +233,18 @@ impl Session {
         let doc = self.document(uri)?;
         let byte = doc.index.byte(&doc.text, position);
         let found = self
-            .checked(uri, |a, f| {
-                a.compiler
-                    .ide_type_definition(f, byte as u32)
-                    .into_iter()
-                    .filter_map(|span| a.location(span))
-                    .collect::<Vec<_>>()
+            .checked(uri, |a, placement| {
+                let (f, at) = placement.at(byte)?;
+
+                Some(
+                    a.compiler
+                        .ide_type_definition(f, at)
+                        .into_iter()
+                        .filter_map(|span| a.location(span))
+                        .collect::<Vec<_>>(),
+                )
             })
+            .flatten()
             .unwrap_or_default();
 
         Ok(found

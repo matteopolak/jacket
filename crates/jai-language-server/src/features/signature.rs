@@ -43,19 +43,20 @@ impl Session {
         // A call the check recorded at this position: its overloads, the chosen one active.
         let names: Vec<Sym> = chain.iter().map(|n| Sym::intern(n)).collect();
         let lookup = |a: &mut semantic::Analysis, path: &Path, start: usize, open: usize| {
-            let file = a.file(path)?;
+            let (file, start) = a.at(path, start)?;
+            let open = a.at(path, open).filter(|&(f, _)| f == file);
 
             if let Some(call) = a
                 .compiler
-                .ide_calls(file, start as u32..start as u32)
+                .ide_calls(file, start..start)
                 .into_iter()
-                .find(|c| c.span.start as usize == start && open < c.span.end as usize)
+                .find(|c| c.span.start == start && open.is_some_and(|(_, o)| o < c.span.end))
             {
                 return Some((call.signatures, call.active));
             }
 
             // The callee is looked up in the scope.
-            let scope = a.compiler.ide_scope_at(file, start as u32)?;
+            let scope = a.compiler.ide_scope_at(file, start)?;
             let procs = a.compiler.ide_callee(scope, &names);
             let found: Vec<_> = if procs.is_empty() {
                 // A variable or member of procedure type.

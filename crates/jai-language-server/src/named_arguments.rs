@@ -190,6 +190,44 @@ fn callback(
     Some(callable)
 }
 
+/// `ctx` moved into the compiled text that holds the call, `None` when any of it lies in another
+/// part of an edited file.
+fn compiled(
+    a: &crate::semantic::Analysis,
+    path: &std::path::Path,
+    ctx: &CallSite,
+) -> Option<(FileId, CallSite)> {
+    let (file, open) = a.at(path, ctx.open as usize)?;
+    let to = |o: u32| o.wrapping_sub(ctx.open).wrapping_add(open);
+    let values = ctx.args.iter().filter_map(|arg| arg.value);
+    let spans = [ctx.callee, ctx.word].into_iter().chain(values);
+    let ends = spans.flat_map(|s| [s.start, s.end]).chain([ctx.end]);
+
+    for o in ends {
+        if a.at(path, o as usize) != Some((file, to(o))) {
+            return None;
+        }
+    }
+
+    let span = |s: jaic::source::Span| jaic::source::Span {
+        file,
+        start: to(s.start),
+        end: to(s.end),
+    };
+    let mut moved = ctx.clone();
+
+    moved.callee = span(ctx.callee);
+    moved.word = span(ctx.word);
+    moved.open = open;
+    moved.end = to(ctx.end);
+
+    for arg in &mut moved.args {
+        arg.value = arg.value.map(span);
+    }
+
+    Some((file, moved))
+}
+
 fn resolved(
     compiler: &mut jaic::sema::Compiler,
     file: FileId,
@@ -336,7 +374,7 @@ impl Session {
         let prefix = doc.text[start..byte].to_lowercase();
         let callables = self
             .with_semantic(uri, &doc.text, |a, path| {
-                let file = a.file(path)?;
+                let (file, ctx) = compiled(a, path, &ctx)?;
                 resolved(&mut a.compiler, file, &ctx)
             })
             .unwrap_or_default();

@@ -98,12 +98,6 @@ enum Out {
         /// A request took it back, and waits for it.
         recalled: bool,
     },
-    /// A kept analysis whose replaced bodies' spans are moved to the text now (`settle`).
-    Settle {
-        key: u64,
-        root: PathBuf,
-        dirs: Vec<PathBuf>,
-    },
 }
 
 impl Out {
@@ -111,9 +105,6 @@ impl Out {
         match self {
             Out::Compile(started) => &started.root,
             Out::Lent {
-                root, ..
-            }
-            | Out::Settle {
                 root, ..
             } => root,
         }
@@ -133,9 +124,6 @@ impl Pending {
             && match &self.out {
                 Out::Compile(started) => started.inputs.key == key && started.defers == defers,
                 Out::Lent {
-                    key: lent, ..
-                }
-                | Out::Settle {
                     key: lent, ..
                 } => *lent == key,
             }
@@ -168,11 +156,6 @@ impl Pending {
                 os: o,
                 ..
             } => r == root && d == dirs && *o == os,
-            Out::Settle {
-                root: r,
-                dirs: d,
-                ..
-            } => r == root && d == dirs && os.is_none(),
         }
     }
 }
@@ -257,30 +240,20 @@ impl Cache {
                         root,
                         ..
                     },
-                    Output::Linted(analysis),
+                    Output::Linted(analysis, settled),
                 ) => {
                     self.work.lint_seconds += seconds;
 
-                    if self.take_back(&pending, *analysis) {
+                    if !settled {
+                        // It answers for no text: what waits for it compiles anew.
+                        self.retired.push(*analysis);
+                        kept = true;
+                    } else if self.take_back(&pending, *analysis) {
                         kept = true;
 
                         if *spare {
                             self.linted.push(root.clone());
                         }
-                    }
-                }
-                (
-                    Out::Settle {
-                        ..
-                    },
-                    Output::Settled(analysis, settled),
-                ) => {
-                    if settled {
-                        kept |= self.take_back(&pending, *analysis);
-                    } else {
-                        // It answers for no text: what waited for it compiles anew.
-                        self.retired.push(*analysis);
-                        kept = true;
                     }
                 }
                 _ => unreachable!("a worker answers the work it was given"),
@@ -332,6 +305,21 @@ impl Cache {
         true
     }
 
+    /// Settles (see `cache::settle`) the kept analysis keyed `key` where it is, dropping it when
+    /// it cannot be: whether it is kept, settled.
+    pub(crate) fn settle(&mut self, key: u64) -> bool {
+        let Some(at) = self.entries.iter().rposition(|a| a.key == key) else {
+            return false;
+        };
+
+        if super::settle(&mut self.entries[at]) {
+            return true;
+        }
+
+        self.entries.remove(at);
+        false
+    }
+
     /// Makes the lints of `groups` in the kept analysis keyed `key`: whether they are all there
     /// now. With workers the analysis is lent to one while they are made (false now, and
     /// `collect` keeps it again); a request for it meanwhile waits for it, as for a compile.
@@ -349,7 +337,7 @@ impl Cache {
         }
 
         let Some(workers) = &mut self.workers else {
-            return self.entries[at].warm_lints(groups);
+            return self.settle(key) && self.entries[at].warm_lints(groups);
         };
         let analysis = self.entries.remove(at);
         let id = workers.next;
@@ -397,52 +385,6 @@ impl Cache {
         true
     }
 
-    /// Moves the spans of the kept analysis at `at`, whose bodies were replaced, to the text
-    /// now, on a worker; `collect` keeps it again. What asks for it meanwhile waits for it, as
-    /// for a compile.
-    pub(super) fn settle_on_worker(&mut self, at: usize) {
-        let Some(workers) = &mut self.workers else {
-            return;
-        };
-        let analysis = self.entries.remove(at);
-        let id = workers.next;
-        let out = Out::Settle {
-            key: analysis.key,
-            root: analysis.root.clone(),
-            dirs: analysis.dirs.clone(),
-        };
-
-        let stop = Arc::new(Stop::default());
-
-        self.handed += 1;
-        workers.next += 1;
-        workers.jobs.submit(
-            id,
-            Work::Settle(Box::new(analysis)),
-            Arc::clone(&stop),
-            Priority::Urgent,
-        );
-        workers.pending.push(Pending {
-            id,
-            stop,
-            dropped: false,
-            out,
-            changed: Vec::new(),
-            topology: false,
-        });
-    }
-
-    /// Whether an analysis of the program is being settled (`settle_on_worker`): if so, the
-    /// ask counts as handed over, to wait for it.
-    pub(super) fn waiting_to_settle(&mut self, root: &Path, dirs: &[PathBuf]) -> bool {
-        let settling = self.workers.iter().flat_map(|w| &w.pending).any(|p| {
-            !p.dropped && matches!(p.out, Out::Settle { .. }) && p.of_program(root, dirs, None)
-        });
-
-        self.handed += u64::from(settling);
-        settling
-    }
-
     /// Whether an analysis is lent for lints nobody waits for.
     pub(crate) fn spare_lent(&self) -> bool {
         self.spare_lends().next().is_some()
@@ -463,6 +405,20 @@ impl Cache {
     /// The programs whose analysis came back from lints nobody waits for since the last call.
     pub(crate) fn take_linted(&mut self) -> Vec<PathBuf> {
         std::mem::take(&mut self.linted)
+    }
+
+    /// A request has no analysis of `root` here to answer from: when it is lent for lints, those
+    /// nobody waits for give way (`recall_spare`), and the request waits for it to come back,
+    /// as for a compile (counted in `handed_over`). Whether it waits.
+    pub(crate) fn wait_for_lent(&mut self, root: &Path, dirs: &[PathBuf]) -> bool {
+        self.recall_spare(root, dirs, None);
+
+        let lent = self.workers.iter().flat_map(|w| &w.pending).any(|p| {
+            !p.dropped && matches!(p.out, Out::Lent { .. }) && p.of_program(root, dirs, None)
+        });
+
+        self.handed += u64::from(lent);
+        lent
     }
 
     /// A request needs the program `root` while its analysis is lent for lints nobody waits
