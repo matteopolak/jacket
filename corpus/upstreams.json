@@ -3926,7 +3926,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "recent-tinyrenderer-jai-src-main", "only": ["linux-x64"], "only_reason": "imports the X11 module, which requires its native platform", "path": "AlecGoncharow--tinyrenderer-jai/src/main.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-tinyrenderer-jai-src-main", "path": "AlecGoncharow--tinyrenderer-jai/src/main.jai", "mode": "check", "review": "pending"},
         {"id": "recent-tinyrenderer-jai-build", "path": "AlecGoncharow--tinyrenderer-jai/build.jai", "mode": "check", "review": "pending", "args": ["-", "src/main.jai"]}
       ]
     },
@@ -3938,9 +3938,9 @@
       "selection": "recent-source",
       "file_count": 51,
       "cases": [
-        {"id": "recent-nvidia-sadeg-build", "only": ["linux-x64"], "only_reason": "the build program asserts that the host is Linux", "path": "apilatosba--nvidia_sadeg/build.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-nvidia-sadeg-build", "path": "apilatosba--nvidia_sadeg/build.jai", "mode": "check", "review": "pending"},
         {"id": "recent-nvidia-sadeg-test", "path": "apilatosba--nvidia_sadeg/test.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-nvidia-sadeg-main", "only": ["linux-x64"], "only_reason": "the program asserts that it is built on Linux", "path": "apilatosba--nvidia_sadeg/main.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-nvidia-sadeg-main", "path": "apilatosba--nvidia_sadeg/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4199,7 +4199,7 @@
       "selection": "recent-source",
       "file_count": 223,
       "cases": [
-        {"id": "recent-jai-http-first", "only": ["linux-x64"], "only_reason": "imports the Linux module, which requires its native platform", "path": "corruptmemory--jai-http/first.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-jai-http-first", "path": "corruptmemory--jai-http/first.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4365,7 +4365,7 @@
       "selection": "recent-source",
       "file_count": 16,
       "cases": [
-        {"id": "recent-square-shoot-frenzy-main", "only": ["linux-x64"], "only_reason": "its Raylib module supports Linux only", "path": "DemonKingSwarn--square-shoot-frenzy/main.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-square-shoot-frenzy-main", "path": "DemonKingSwarn--square-shoot-frenzy/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4376,8 +4376,8 @@
       "selection": "recent-source",
       "file_count": 17,
       "cases": [
-        {"id": "recent-stream-timer-first", "only": ["linux-x64"], "only_reason": "checked on Linux only", "path": "DemonKingSwarn--stream-timer/first.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-stream-timer-main", "only": ["linux-x64"], "only_reason": "checked on Linux only", "path": "DemonKingSwarn--stream-timer/main.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-stream-timer-first", "path": "DemonKingSwarn--stream-timer/first.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-stream-timer-main", "path": "DemonKingSwarn--stream-timer/main.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4749,7 +4749,7 @@
       "selection": "recent-source",
       "file_count": 15,
       "cases": [
-        {"id": "recent-jai-pgquery-module", "only": ["linux-x64"], "only_reason": "imports an operating-system file the repository ships for Linux only", "path": "isomorphic-tech--jai-pgquery/module.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-jai-pgquery-module", "path": "isomorphic-tech--jai-pgquery/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -5001,7 +5001,7 @@
       "file_count": 18,
       "cases": [
         {"id": "recent-v4l2-raylib", "path": "mimhufford--v4l2/raylib.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-v4l2-webcam", "only": ["linux-x64"], "only_reason": "Video4Linux program; its raylib library is declared for some operating systems only", "path": "mimhufford--v4l2/webcam.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-v4l2-webcam", "path": "mimhufford--v4l2/webcam.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -5370,7 +5370,7 @@
       "selection": "recent-source",
       "file_count": 19,
       "cases": [
-        {"id": "recent-jai-vulkan-bindings-generator-vkmemalloc-module", "only": ["linux-x64"], "only_reason": "imports an operating-system file the repository ships for Linux only", "path": "spanzeri--jai-vulkan-bindings-generator/VkMemAlloc/module.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-jai-vulkan-bindings-generator-vkmemalloc-module", "path": "spanzeri--jai-vulkan-bindings-generator/VkMemAlloc/module.jai", "mode": "check", "review": "pending"},
         {"id": "recent-jai-vulkan-bindings-generator-vkmemalloc-vma-android", "disabled": "not-standalone: vma_android.jai is generated output loaded by the VkMemAlloc module, which imports `Vulkan`; it does not check alone", "path": "spanzeri--jai-vulkan-bindings-generator/VkMemAlloc/vma_android.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -5630,7 +5630,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "recent-file-async-module", "only": ["macos-x64", "linux-x64", "windows-x64"], "only_reason": "uses x64 #asm blocks that have no ARM64 fallbacks", "path": "xThuby--File_Async/module.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-file-async-module", "path": "xThuby--File_Async/module.jai", "mode": "check", "review": "pending"},
         {"id": "recent-file-async-examples-example", "path": "xThuby--File_Async/examples/example.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: ../module.jai:32:13: error[static-assert]: #assert failed: File_Async uses several x64 #asm blocks that have no ARM64 fallbacks yet."}
       ]
     },
@@ -5724,7 +5724,7 @@
       "selection": "recent-source",
       "file_count": 19,
       "cases": [
-        {"id": "recent-ruckus-build", "only": ["linux-x64"], "only_reason": "the sample asserts that it is built on a supported platform; checked on Linux only", "path": "Zexyp--ruckus/build.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-ruckus-build", "path": "Zexyp--ruckus/build.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
