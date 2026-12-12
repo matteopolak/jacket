@@ -367,7 +367,7 @@ test_stream :: (db: *Pg.Connection) {
 }
 
 test_pipeline :: (db: *Pg.Connection) {
-    p, enter_error := Pg.pipeline_enter(db);
+    p, enter_error := Pg.begin_pipeline(db);
 
     check(enter_error.kind == .NONE, "enter pipeline");
 
@@ -412,7 +412,7 @@ test_pipeline :: (db: *Pg.Connection) {
 
     check(after_error.kind == .ABORTED, "the rest of the batch is skipped");
 
-    check(Pg.pipeline_exit(p).kind == .NONE, "exit after taking everything");
+    check(Pg.end_pipeline(p).kind == .NONE, "exit after taking everything");
 }
 
 test_statement_cache :: (db: *Pg.Connection, config: Pg.Config) {

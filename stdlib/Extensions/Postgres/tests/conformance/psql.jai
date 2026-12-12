@@ -1726,32 +1726,32 @@ shell_command :: (line: string) -> Command_Status {
 
 // \parse, \bind_named and \close_prepared outside a pipeline: one message, then a sync.
 run_extended_alone :: (sql: string, hooks: *Query_Hooks) -> Pg.Pg_Error {
-    p, error := Pg.pipeline_enter(psql.db);
+    p, error := Pg.begin_pipeline(psql.db);
     if error.kind != .NONE return error;
 
     params: [] string = psql.bind_params;
 
     if psql.send_mode == {
-        case .PARSE; error = Pg.pipeline_prepare(p, psql.stmt_name, sql);
-        case .CLOSE; error = Pg.pipeline_close_statement(p, psql.stmt_name);
-        case .BIND_NAMED; error = Pg.pipeline_execute_prepared_text(p, psql.stmt_name, params);
+        case .PARSE; error = Pg.prepare(p, psql.stmt_name, sql);
+        case .CLOSE; error = Pg.close_prepared(p, psql.stmt_name);
+        case .BIND_NAMED; error = Pg.execute_prepared(p, psql.stmt_name, .{ values = params });
         case; // Other members deliberately do nothing.
     }
 
-    if error.kind == .NONE error = Pg.pipeline_sync(p);
+    if error.kind == .NONE error = Pg.sync(p);
 
     if error.kind != .NONE {
-        Pg.pipeline_abandon(p);
+        Pg.free(p);
         return error;
     }
 
     failure: Pg.Pg_Error;
 
     while true {
-        item, read_error := Pg.pipeline_next_result(p);
+        item, read_error := Pg.next_result(p);
 
         if read_error.kind != .NONE {
-            Pg.pipeline_abandon(p);
+            Pg.free(p);
 
             return read_error;
         }
@@ -1771,8 +1771,8 @@ run_extended_alone :: (sql: string, hooks: *Query_Hooks) -> Pg.Pg_Error {
         Pg.free(*item);
     }
 
-    exit_error := Pg.pipeline_exit(p);
-    if exit_error.kind != .NONE Pg.pipeline_abandon(p);
+    exit_error := Pg.end_pipeline(p);
+    if exit_error.kind != .NONE Pg.free(p);
 
     return failure;
 }
@@ -1818,10 +1818,10 @@ pipeline_send :: (sql: string) -> bool {
     error: Pg.Pg_Error;
 
     if psql.send_mode == {
-        case .PARSE; error = Pg.pipeline_prepare(p, psql.stmt_name, sql);
-        case .CLOSE; error = Pg.pipeline_close_statement(p, psql.stmt_name);
-        case .BIND_NAMED; error = Pg.pipeline_execute_prepared_text(p, psql.stmt_name, params);
-        case; error = Pg.pipeline_query_text(p, sql, .[], params);
+        case .PARSE; error = Pg.prepare(p, psql.stmt_name, sql);
+        case .CLOSE; error = Pg.close_prepared(p, psql.stmt_name);
+        case .BIND_NAMED; error = Pg.execute_prepared(p, psql.stmt_name, .{ values = params });
+        case; error = Pg.query_dynamic(p, sql, .{ values = params });
     }
 
     reset_query_flags();
@@ -1900,7 +1900,7 @@ pipeline_command :: (l: *Loop, name: string) -> Command_Status {
             return .ERROR;
         }
 
-        p, error := Pg.pipeline_enter(psql.db);
+        p, error := Pg.begin_pipeline(psql.db);
 
         if error.kind != .NONE {
             print_error_raw(build_error_message(error, "", true));
@@ -1935,14 +1935,14 @@ pipeline_command :: (l: *Loop, name: string) -> Command_Status {
     error: Pg.Pg_Error;
 
     if name == "flush" {
-        error = Pg.pipeline_flush(psql.pipe);
+        error = Pg.flush(psql.pipe);
     } else if name == "flushrequest" {
-        error = Pg.pipeline_flush_request(psql.pipe);
+        error = Pg.flush(psql.pipe, .SEND_AND_REQUEST);
 
         psql.pipe_available += psql.pipe_commands;
         psql.pipe_commands = 0;
     } else {
-        error = Pg.pipeline_sync(psql.pipe);
+        error = Pg.sync(psql.pipe);
 
         psql.pipe_syncs += 1;
         psql.pipe_available += psql.pipe_commands;
@@ -1963,10 +1963,10 @@ pipeline_command :: (l: *Loop, name: string) -> Command_Status {
     ok := read_pipeline_results(psql.pipe_available + psql.pipe_syncs, everything = true);
 
     if psql.pipe {
-        exit_error := Pg.pipeline_exit(psql.pipe);
+        exit_error := Pg.end_pipeline(psql.pipe);
 
         if exit_error.kind != .NONE {
-            Pg.pipeline_abandon(psql.pipe);
+            Pg.free(psql.pipe);
         }
 
         leave_pipeline();
@@ -2005,14 +2005,14 @@ read_pipeline_results :: (requested: s64, everything := false) -> bool {
 
         if step == .QUERY && psql.fetch_count > 0 && !discard && !hooks.chunk_started {
             if p.aborted print_warning("fetching results in chunked mode failed");
-            else Pg.pipeline_chunked_rows(p, psql.fetch_count);
+            else Pg.chunk_rows(p, psql.fetch_count);
         }
 
-        item, error := Pg.pipeline_next_result(p);
+        item, error := Pg.next_result(p);
 
         if error.kind != .NONE {
             print_error_raw(build_error_message(error, "", true));
-            Pg.pipeline_abandon(p);
+            Pg.free(p);
             leave_pipeline();
 
             return false;

@@ -106,7 +106,7 @@ release :: (pool: *Pool, c: *Connection) {
 
     if c.pipeline.active {
         // Statements or results left unread leave the session out of step.
-        error := pipeline_exit(*c.pipeline);
+        error := end_pipeline(*c.pipeline);
         if error.kind != .NONE c.broken = true;
 
     }

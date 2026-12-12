@@ -119,10 +119,10 @@ error := Pg.transaction(pool, user_id, (tx: *Pg.Connection, id: s64) -> Pg.Pg_Er
 
 `pipeline.jai` follows libpq's pipeline mode.
 
-1. `pipeline_enter`.
-2. Queue statements with `pipeline_query` and friends.
-3. `pipeline_sync`.
-4. Read with `pipeline_next_result`, which returns `.RESULT`, `.ERROR`, `.ABORTED` or `.SYNC`.
+1. `begin_pipeline`.
+2. Queue statements with `query_dynamic` and friends.
+3. `sync`.
+4. Read with `next_result`, which returns `.RESULT`, `.ERROR`, `.ABORTED` or `.SYNC`.
 
 After an error, the server skips to the next sync point. A pipeline writes before it reads, so read results every few hundred KB of queued statements, or both sides can block. Synchronous calls fail with `USAGE` while a pipeline is active.
 

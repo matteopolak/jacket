@@ -2,21 +2,21 @@
 // order. The semantics are libpq's pipeline mode.
 //
 // ```jai,ignore
-// p, error := Pg.pipeline_enter(db);
-// Pg.pipeline_query(p, "INSERT INTO log(line) VALUES ($1)", "one");
-// Pg.pipeline_query(p, "SELECT count(*) FROM log");
-// Pg.pipeline_sync(p); // sends everything and ends the batch
+// p, error := Pg.begin_pipeline(db);
+// Pg.query_dynamic(p, "INSERT INTO log(line) VALUES ($1)", "one");
+// Pg.query_dynamic(p, "SELECT count(*) FROM log");
+// Pg.sync(p); // sends everything and ends the batch
 // while true {
-//     item, error := Pg.pipeline_next_result(p);
+//     item, error := Pg.next_result(p);
 //     defer Pg.free(*item);
 //     if item.kind == .SYNC break;
 //     // .RESULT: item.result holds the rows; .ERROR: item.error; .ABORTED: it was skipped
 // }
-// Pg.pipeline_exit(p);
+// Pg.end_pipeline(p);
 // ```
 //
-// Statements queue into the connection's output buffer. They leave on `pipeline_sync`,
-// `pipeline_flush` or `pipeline_flush_request`, or when a result is read. The server runs the
+// Statements queue into the connection's output buffer. They leave on `sync`,
+// `flush`, or when a result is read. The server runs the
 // statements between two sync points as one implicit transaction (unless the pipeline opens its
 // own), so the first error ends the batch: its statement reports the error, the rest of the batch
 // reports `.ABORTED`, and the sync point reports `.SYNC`, after which the pipeline is usable again.
@@ -40,7 +40,7 @@ Pipeline_Result :: struct {
     kind: Pipeline_Kind;
     // For RESULT and ROW: the columns, rows and command tag. After a describe, only the columns.
     result: Result;
-    // After `pipeline_describe_statement`: the types the server inferred for `$1`, `$2`, ...
+    // After `describe_prepared`: the types the server inferred for `$1`, `$2`, ...
     parameter_types: [] u32;
     error: Pg_Error; // for ERROR
 }
@@ -55,7 +55,7 @@ Pipeline_Step :: enum u8 {
     SYNC;
 }
 
-// The pipeline of a connection (`pipeline_enter`). While it is active, the connection answers no
+// The pipeline of a connection (`begin_pipeline`). While it is active, the connection answers no
 // other request.
 Pipeline :: struct {
     connection: *Connection;
@@ -71,7 +71,7 @@ Pipeline :: struct {
     tag_ready: bool; // the statement's last rows were delivered, and its command tag is in `current`
     current: Pipeline_Result; // the result being assembled: a deadline in the middle loses nothing
 
-    queued: s64; // statements queued since `pipeline_enter`, sync points not counted
+    queued: s64; // statements queued since `begin_pipeline`, sync points not counted
     read: s64; // of those, how many have their result read
     early: [..] Early_Result; // read on the way to a later typed result (`take`), not taken yet
 }
@@ -110,7 +110,7 @@ take :: (p: *Pipeline, pending: Pending($R)) -> R, Pg_Error {
 // Starts pipeline mode on a connection. Entering again returns the same pipeline.
 //
 // - c: the connection.
-pipeline_enter :: (c: *Connection) -> *Pipeline, Pg_Error {
+begin_pipeline :: (c: *Connection) -> *Pipeline, Pg_Error {
     if !c return null, make_error(.USAGE, "no connection");
     if c.pipeline.active return *c.pipeline, .{};
     if c.broken return null, make_error(.CLOSED, "the connection was broken by an earlier failure");
@@ -126,8 +126,8 @@ pipeline_enter :: (c: *Connection) -> *Pipeline, Pg_Error {
 
 // Ends pipeline mode. It fails, and the pipeline stays, while results are unread.
 //
-// - p: the pipeline from `pipeline_enter`.
-pipeline_exit :: (p: *Pipeline) -> Pg_Error {
+// - p: the pipeline from `begin_pipeline`.
+end_pipeline :: (p: *Pipeline) -> Pg_Error {
     if !p.active return .{};
 
     if p.head < p.steps.count || p.early.count return make_error(.USAGE, "cannot exit pipeline mode with uncollected results");
@@ -140,51 +140,56 @@ pipeline_exit :: (p: *Pipeline) -> Pg_Error {
 
 // Statements waiting for their results, sync points included.
 //
-// - p: the pipeline from `pipeline_enter`.
-pipeline_pending :: (p: *Pipeline) -> s64 {
+// - p: the pipeline from `begin_pipeline`.
+unread :: (p: *Pipeline) -> s64 {
     return p.steps.count - p.head;
 }
 
 // Queues a statement with parameters `$1`, `$2`, ... from `args` (see `query_dynamic` for the types),
 // results in text format.
 //
-// - p: the pipeline from `pipeline_enter`.
+// - p: the pipeline from `begin_pipeline`.
 // - sql: one statement.
 // - args: the parameter values, `$1` first.
-pipeline_query :: (p: *Pipeline, sql: string, args: ..Any) -> Pg_Error {
+query_dynamic :: (p: *Pipeline, sql: string, args: ..Any) -> Pg_Error {
     values := args; // `sql` is not a print format: keep it and `args` out of one call
     return queue_typed(p, sql, "", values, .TEXT);
 }
 
-// `pipeline_query` with results in binary format.
+// `query_dynamic` with results in binary format.
 //
-// - p: the pipeline from `pipeline_enter`.
+// - p: the pipeline from `begin_pipeline`.
 // - sql: one statement.
 // - args: the parameter values, `$1` first.
-pipeline_query_binary :: (p: *Pipeline, sql: string, args: ..Any) -> Pg_Error {
+query_binary :: (p: *Pipeline, sql: string, args: ..Any) -> Pg_Error {
     values := args;
     return queue_typed(p, sql, "", values, .BINARY);
 }
 
-// Queues a statement whose parameters are already text. `types` are the parameter OIDs to declare
-// (0, or fewer than `values`, leaves the rest to the server).
+// Parameters that are already text: `values` in text format, `$1` first, and the OIDs to declare
+// for them in `types` (0, or fewer than `values`, leaves the rest to the server).
+Text_Params :: struct {
+    types: [] u32;
+    values: [] string;
+}
+
+// Queues a statement whose parameters are already text.
 //
-// - p: the pipeline from `pipeline_enter`.
+// - p: the pipeline from `begin_pipeline`.
 // - sql: one statement.
-// - types: the parameter type OIDs.
-// - values: the parameters in text format, `$1` first.
+// - params: the parameters in text format.
 // - result_format: the format of the returned rows.
-pipeline_query_text :: (p: *Pipeline, sql: string, types: [] u32, values: [] string, result_format := Format.TEXT) -> Pg_Error {
-    return queue_text(p, sql, "", types, values, result_format);
+query_dynamic :: (p: *Pipeline, sql: string, params: Text_Params, result_format := Format.TEXT) -> Pg_Error {
+    return queue_text(p, sql, "", params.types, params.values, result_format);
 }
 
 // Prepares a named statement. `types` are the parameter OIDs to declare.
 //
-// - p: the pipeline from `pipeline_enter`.
+// - p: the pipeline from `begin_pipeline`.
 // - name: the statement's name.
 // - sql: one statement.
 // - types: the parameter type OIDs.
-pipeline_prepare :: (p: *Pipeline, name: string, sql: string, types: [] u32 = .[]) -> Pg_Error {
+prepare :: (p: *Pipeline, name: string, sql: string, types: [] u32 = .[]) -> Pg_Error {
     error := check_queue(p);
     if error.kind != .NONE return error;
     if contains_zero(name) || contains_zero(sql) return make_error(.USAGE, "the name or SQL holds a zero byte");
@@ -195,73 +200,77 @@ pipeline_prepare :: (p: *Pipeline, name: string, sql: string, types: [] u32 = .[
     return .{};
 }
 
-// Runs a prepared statement with `args` (see `pipeline_query`), results in text format.
+// Runs a prepared statement with `args` (see `query_dynamic`), results in text format.
 //
-// - p: the pipeline from `pipeline_enter`.
+// - p: the pipeline from `begin_pipeline`.
 // - name: the prepared statement's name.
 // - args: the parameter values, `$1` first.
-pipeline_execute_prepared :: (p: *Pipeline, name: string, args: ..Any) -> Pg_Error {
+execute_prepared :: (p: *Pipeline, name: string, args: ..Any) -> Pg_Error {
     values := args;
     return queue_typed(p, "", name, values, .TEXT);
 }
 
 // Runs a prepared statement with parameters that are already text.
 //
-// - p: the pipeline from `pipeline_enter`.
+// - p: the pipeline from `begin_pipeline`.
 // - name: the prepared statement's name.
-// - values: the parameters in text format, `$1` first.
+// - params: the parameters in text format; only `values` count.
 // - result_format: the format of the returned rows.
-pipeline_execute_prepared_text :: (p: *Pipeline, name: string, values: [] string, result_format := Format.TEXT) -> Pg_Error {
-    return queue_text(p, "", name, .[], values, result_format);
+execute_prepared :: (p: *Pipeline, name: string, params: Text_Params, result_format := Format.TEXT) -> Pg_Error {
+    return queue_text(p, "", name, .[], params.values, result_format);
 }
 
 // The result of these four is `.RESULT`; a describe also fills `result.columns`, and a statement
 // describe `parameter_types`.
 //
-// - p: the pipeline from `pipeline_enter`.
+// - p: the pipeline from `begin_pipeline`.
 // - name: the prepared statement's name.
-pipeline_describe_statement :: (p: *Pipeline, name: string) -> Pg_Error {
+describe_prepared :: (p: *Pipeline, name: string) -> Pg_Error {
     return queue_named(p, .DESCRIBE_STATEMENT, name);
 }
 
 // Queues a describe of a portal.
 //
-// - p: the pipeline from `pipeline_enter`.
+// - p: the pipeline from `begin_pipeline`.
 // - name: the portal's name.
-pipeline_describe_portal :: (p: *Pipeline, name: string) -> Pg_Error {
+describe_portal :: (p: *Pipeline, name: string) -> Pg_Error {
     return queue_named(p, .DESCRIBE_PORTAL, name);
 }
 
 // Closing a statement or portal that does not exist is not an error.
 //
-// - p: the pipeline from `pipeline_enter`.
+// - p: the pipeline from `begin_pipeline`.
 // - name: the prepared statement's name.
-pipeline_close_statement :: (p: *Pipeline, name: string) -> Pg_Error {
+close_prepared :: (p: *Pipeline, name: string) -> Pg_Error {
     return queue_named(p, .CLOSE, name, #char "S");
 }
 
 // Queues a close of a portal.
 //
-// - p: the pipeline from `pipeline_enter`.
+// - p: the pipeline from `begin_pipeline`.
 // - name: the portal's name.
-pipeline_close_portal :: (p: *Pipeline, name: string) -> Pg_Error {
+close_portal :: (p: *Pipeline, name: string) -> Pg_Error {
     return queue_named(p, .CLOSE, name, #char "P");
 }
 
-// Queues a sync point and sends everything queued.
-//
-// - p: the pipeline from `pipeline_enter`.
-pipeline_sync :: (p: *Pipeline) -> Pg_Error {
-    error := pipeline_queue_sync(p);
-    if error.kind != .NONE return error;
-
-    return send(p.connection);
+// Whether `sync` also sends what is queued.
+Sync_Mode :: enum u8 {
+    SEND; // queue the sync point and send everything queued
+    QUEUE_ONLY; // queue the sync point; `flush` or the next read sends it
 }
 
-// Queues a sync point without sending.
+// What `flush` asks of the server.
+Flush_Mode :: enum u8 {
+    SEND; // send what is queued
+    SEND_AND_REQUEST; // also ask the server to send the answers so far, without ending the batch
+}
+
+// Queues a sync point: the batch since the last one ends, and the server runs it as one implicit
+// transaction.
 //
-// - p: the pipeline from `pipeline_enter`.
-pipeline_queue_sync :: (p: *Pipeline) -> Pg_Error {
+// - p: the pipeline from `begin_pipeline`.
+// - mode: `.QUEUE_ONLY` leaves the sync point unsent; the default sends everything queued.
+sync :: (p: *Pipeline, mode := Sync_Mode.SEND) -> Pg_Error {
     error := check_queue(p);
     if error.kind != .NONE return error;
 
@@ -269,40 +278,34 @@ pipeline_queue_sync :: (p: *Pipeline) -> Pg_Error {
     array_add(*p.steps, .SYNC);
     p.unsynced = 0;
 
-    return .{};
-}
-
-// Asks the server to send the answers so far without ending the batch, and sends everything
-// queued. Without a sync point, a batch that fails is not rolled back until the next one.
-//
-// - p: the pipeline from `pipeline_enter`.
-pipeline_flush_request :: (p: *Pipeline) -> Pg_Error {
-    error := check_queue(p);
-    if error.kind != .NONE return error;
-
-    put_flush(p.connection);
+    if mode == .QUEUE_ONLY return .{};
 
     return send(p.connection);
 }
 
-// Sends everything queued.
+// Sends everything queued. With `.SEND_AND_REQUEST` the server is also asked to send the answers
+// so far without ending the batch; without a sync point, a batch that fails is not rolled back
+// before the next one.
 //
-// - p: the pipeline from `pipeline_enter`.
-pipeline_flush :: (p: *Pipeline) -> Pg_Error {
+// - p: the pipeline from `begin_pipeline`.
+// - mode: what to ask of the server; the default only sends.
+flush :: (p: *Pipeline, mode := Flush_Mode.SEND) -> Pg_Error {
     error := check_queue(p);
     if error.kind != .NONE return error;
+
+    if mode == .SEND_AND_REQUEST put_flush(p.connection);
 
     return send(p.connection);
 }
 
 // Makes the next statement to be read deliver its rows `count` at a time (`.ROWS`; the last piece
 // may have fewer), then end with a `.RESULT` that has no rows but the command tag, so a large
-// result never has to fit in memory. It only works before the statement's first result is read.
-// Reverts at the statement's end.
+// result never has to fit in memory. It only works before the statement's first result is read,
+// and returns false when it could not be set. Reverts at the statement's end.
 //
-// - p: the pipeline from `pipeline_enter`.
-// - count: rows per result.
-pipeline_chunked_rows :: (p: *Pipeline, count: s64) -> bool {
+// - p: the pipeline from `begin_pipeline`.
+// - count: rows per result; one by default.
+chunk_rows :: (p: *Pipeline, count := 1) -> bool {
     if !p.active || p.head >= p.steps.count || count < 1 return false;
     if p.steps[p.head] != .QUERY || p.current.result.row_count > 0 return false;
 
@@ -311,21 +314,14 @@ pipeline_chunked_rows :: (p: *Pipeline, count: s64) -> bool {
     return true;
 }
 
-// `pipeline_chunked_rows` with one row per result.
-//
-// - p: the pipeline from `pipeline_enter`.
-pipeline_single_row :: (p: *Pipeline) -> bool {
-    return pipeline_chunked_rows(p, 1);
-}
-
 // Reads the result of the oldest queued statement or sync point, sending what is still unsent
 // first. Blocks the fiber until the answer is in, within any `Io.with_deadline`: after a deadline
 // the pipeline keeps what it had read, and the call can be repeated. The result's kind is NONE
 // when nothing is queued. The returned error is for failures of the connection; the server's
 // errors come as `.ERROR` results. Free the result with `free`.
 //
-// - p: the pipeline from `pipeline_enter`.
-pipeline_next_result :: (p: *Pipeline) -> Pipeline_Result, Pg_Error {
+// - p: the pipeline from `begin_pipeline`.
+next_result :: (p: *Pipeline) -> Pipeline_Result, Pg_Error {
     error := check_queue(p);
     if error.kind != .NONE return .{}, error;
 
@@ -389,7 +385,7 @@ pipeline_next_result :: (p: *Pipeline) -> Pipeline_Result, Pg_Error {
     return .{}, .{};
 }
 
-// Frees a result from `pipeline_next_result`.
+// Frees a result from `next_result`.
 //
 // - item: the result. It is zeroed.
 free :: (item: *Pipeline_Result) {
@@ -398,18 +394,18 @@ free :: (item: *Pipeline_Result) {
     item.* = .{};
 }
 
-// Gives up on everything queued: asks the server to cancel what runs, reads and drops all answers
+// Abandons the pipeline: `end_pipeline` for a pipeline that still has work, whatever its state. It asks the server to cancel what runs, reads and drops all answers
 // up to the last sync point (queuing one if needed), and leaves pipeline mode. The connection
 // breaks if the server does not finish within `cancel_timeout`.
 //
-// - p: the pipeline from `pipeline_enter`.
-pipeline_abandon :: (p: *Pipeline) {
+// - p: the pipeline from `begin_pipeline`.
+free :: (p: *Pipeline) {
     if !p.active return;
 
     c := p.connection;
 
     if !c.broken {
-        if p.unsynced > 0 || c.out.count > 0 pipeline_queue_sync(p);
+        if p.unsynced > 0 || c.out.count > 0 sync(p, .QUEUE_ONLY);
 
         syncs := 0;
         for p.head..p.steps.count - 1 if p.steps[it] == .SYNC syncs += 1;
@@ -526,7 +522,7 @@ read_trailing_syncs :: (p: *Pipeline) -> Pg_Error {
     if p.read < p.queued || p.early.count return .{};
 
     while p.head < p.steps.count && p.steps[p.head] == .SYNC {
-        item, error := pipeline_next_result(p);
+        item, error := next_result(p);
         free(*item);
         if error.kind != .NONE return error;
     }
@@ -560,12 +556,12 @@ take_result :: (p: *Pipeline, serial: s64) -> Pipeline_Result, Pg_Error {
     if serial < p.read || serial >= p.queued return .{}, make_error(.USAGE, "that statement's result was already taken, or it belongs to another pipeline");
 
     if p.unsynced {
-        error := pipeline_queue_sync(p);
+        error := sync(p, .QUEUE_ONLY);
         if error.kind != .NONE return .{}, error;
     }
 
     while true {
-        item, error := pipeline_next_result(p);
+        item, error := next_result(p);
 
         if error.kind != .NONE {
             free(*item);
@@ -858,30 +854,30 @@ unexpected :: (c: *Connection, type: u8, what: string) -> Pg_Error {
 run_named :: (c: *Connection, step: Pipeline_Step, name: string, kind := #char "S") -> Pipeline_Result, Pg_Error {
     if c && c.pipeline.active return .{}, make_error(.USAGE, "synchronous command execution functions are not allowed in pipeline mode");
 
-    p, error := pipeline_enter(c);
+    p, error := begin_pipeline(c);
     if error.kind != .NONE return .{}, error;
 
     error = queue_named(p, step, name, kind);
-    if error.kind == .NONE error = pipeline_sync(p);
+    if error.kind == .NONE error = sync(p);
 
     item: Pipeline_Result;
 
-    if error.kind == .NONE item, error = pipeline_next_result(p);
+    if error.kind == .NONE item, error = next_result(p);
 
     if error.kind == .NONE {
         sync: Pipeline_Result;
-        sync, error = pipeline_next_result(p);
+        sync, error = next_result(p);
         free(*sync);
     }
 
     if error.kind != .NONE {
         free(*item);
-        pipeline_abandon(p);
+        free(p);
 
         return .{}, error;
     }
 
-    pipeline_exit(p);
+    end_pipeline(p);
 
     if item.kind == .ERROR {
         failure := item.error;

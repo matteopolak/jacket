@@ -1231,17 +1231,17 @@ test_pipeline :: () {
     defer Pg.close(db);
     assert_ok(Pg.execute_script(db, "create temp table pipe_t(a int, b text)"), "create");
 
-    p, error := Pg.pipeline_enter(db);
+    p, error := Pg.begin_pipeline(db);
 
     assert_ok(error, "enter");
 
     // Statements go out together, and the answers come back in order.
-    assert_ok(Pg.pipeline_query(p, "insert into pipe_t values ($1, $2)", 1, "one"), "queue");
-    assert_ok(Pg.pipeline_query(p, "insert into pipe_t values ($1, $2)", 2, "two"), "queue");
-    assert_ok(Pg.pipeline_query(p, "select a, b from pipe_t order by a"), "queue");
-    assert_ok(Pg.pipeline_query_binary(p, "select a from pipe_t order by a desc"), "queue");
-    assert_ok(Pg.pipeline_sync(p), "sync");
-    assert(Pg.pipeline_pending(p) == 5);
+    assert_ok(Pg.query_dynamic(p, "insert into pipe_t values ($1, $2)", 1, "one"), "queue");
+    assert_ok(Pg.query_dynamic(p, "insert into pipe_t values ($1, $2)", 2, "two"), "queue");
+    assert_ok(Pg.query_dynamic(p, "select a, b from pipe_t order by a"), "queue");
+    assert_ok(Pg.query_binary(p, "select a from pipe_t order by a desc"), "queue");
+    assert_ok(Pg.sync(p), "sync");
+    assert(Pg.unread(p) == 5);
 
     item := next_item(p, .RESULT);
 
@@ -1272,12 +1272,12 @@ test_pipeline :: () {
     assert(db.status == .IDLE);
 
     // A prepared statement, run twice with different arguments, and one that fails.
-    assert_ok(Pg.pipeline_prepare(p, "pipe_get", "select b from pipe_t where a = $1", u32.[23]), "prepare");
-    assert_ok(Pg.pipeline_execute_prepared(p, "pipe_get", 1), "execute");
-    assert_ok(Pg.pipeline_execute_prepared(p, "pipe_get", 2), "execute");
-    assert_ok(Pg.pipeline_query(p, "select 1/$1::int", 0), "queue");
-    assert_ok(Pg.pipeline_query(p, "select 2"), "queue");
-    assert_ok(Pg.pipeline_sync(p), "sync");
+    assert_ok(Pg.prepare(p, "pipe_get", "select b from pipe_t where a = $1", u32.[23]), "prepare");
+    assert_ok(Pg.execute_prepared(p, "pipe_get", 1), "execute");
+    assert_ok(Pg.execute_prepared(p, "pipe_get", 2), "execute");
+    assert_ok(Pg.query_dynamic(p, "select 1/$1::int", 0), "queue");
+    assert_ok(Pg.query_dynamic(p, "select 2"), "queue");
+    assert_ok(Pg.sync(p), "sync");
 
     item = next_item(p, .RESULT);
     Pg.free(*item);
@@ -1301,15 +1301,15 @@ test_pipeline :: () {
     Pg.free(*item);
 
     // Back to normal after the exit.
-    assert_ok(Pg.pipeline_exit(p), "exit");
+    assert_ok(Pg.end_pipeline(p), "exit");
     assert(scalar(db, "select 5", s64) == 5);
 
     // A pipeline inside a transaction sees the transaction's state at each sync.
     assert_ok(Pg.execute_script(db, "begin"), "begin");
-    p, error = Pg.pipeline_enter(db);
+    p, error = Pg.begin_pipeline(db);
     assert_ok(error, "enter");
-    assert_ok(Pg.pipeline_query(p, "select 1/0"), "queue");
-    assert_ok(Pg.pipeline_sync(p), "sync");
+    assert_ok(Pg.query_dynamic(p, "select 1/0"), "queue");
+    assert_ok(Pg.sync(p), "sync");
 
     item = next_item(p, .ERROR);
     Pg.free(*item);
@@ -1317,20 +1317,20 @@ test_pipeline :: () {
     Pg.free(*item);
 
     assert(db.status == .FAILED);
-    assert_ok(Pg.pipeline_exit(p), "exit");
+    assert_ok(Pg.end_pipeline(p), "exit");
     assert_ok(Pg.execute_script(db, "rollback"), "rollback");
 
     // An exit refused for unread results reads nothing: each sync point is still there to read.
-    p, error = Pg.pipeline_enter(db);
+    p, error = Pg.begin_pipeline(db);
     assert_ok(error, "enter");
-    assert_ok(Pg.pipeline_query(p, "select 1"), "queue");
-    assert_ok(Pg.pipeline_sync(p), "sync");
-    assert_ok(Pg.pipeline_query(p, "select 2"), "queue");
-    assert_ok(Pg.pipeline_sync(p), "sync");
+    assert_ok(Pg.query_dynamic(p, "select 1"), "queue");
+    assert_ok(Pg.sync(p), "sync");
+    assert_ok(Pg.query_dynamic(p, "select 2"), "queue");
+    assert_ok(Pg.sync(p), "sync");
 
     item = next_item(p, .RESULT);
     Pg.free(*item);
-    assert(Pg.pipeline_exit(p).kind == .USAGE, "exit with a result unread");
+    assert(Pg.end_pipeline(p).kind == .USAGE, "exit with a result unread");
 
     item = next_item(p, .SYNC);
     Pg.free(*item);
@@ -1338,7 +1338,7 @@ test_pipeline :: () {
     Pg.free(*item);
     item = next_item(p, .SYNC);
     Pg.free(*item);
-    assert_ok(Pg.pipeline_exit(p), "exit");
+    assert_ok(Pg.end_pipeline(p), "exit");
 
     // Prepared statements outlive the transaction; describe and close them without a pipeline.
     info, describe_error := Pg.describe_prepared(db, "pipe_get");
@@ -1350,7 +1350,7 @@ test_pipeline :: () {
 }
 
 next_item :: (p: *Pg.Pipeline, kind: Pg.Pipeline_Kind, location := #caller_location) -> Pg.Pipeline_Result {
-    item, error := Pg.pipeline_next_result(p);
+    item, error := Pg.next_result(p);
 
     assert_ok(error, "next result", location);
 
@@ -1368,18 +1368,18 @@ test_pipeline_deadline :: () {
 
     defer Pg.close(db);
 
-    p, error := Pg.pipeline_enter(db);
+    p, error := Pg.begin_pipeline(db);
 
     assert_ok(error, "enter");
-    assert_ok(Pg.pipeline_query(p, "select pg_sleep(0.4), 7"), "queue");
-    assert_ok(Pg.pipeline_query(p, "select 8"), "queue");
-    assert_ok(Pg.pipeline_sync(p), "sync");
+    assert_ok(Pg.query_dynamic(p, "select pg_sleep(0.4), 7"), "queue");
+    assert_ok(Pg.query_dynamic(p, "select 8"), "queue");
+    assert_ok(Pg.sync(p), "sync");
 
     // The first wait times out; asking again gets the same statement's result.
     item: Pg.Pipeline_Result;
 
     Io.with_deadline(100, #code {
-        item, error = Pg.pipeline_next_result(p);
+        item, error = Pg.next_result(p);
     });
 
     assert(error.kind == .TIMED_OUT, "got %", Pg.error_text(error));
@@ -1396,24 +1396,24 @@ test_pipeline_deadline :: () {
     Pg.free(*item);
     item = next_item(p, .SYNC);
     Pg.free(*item);
-    assert_ok(Pg.pipeline_exit(p), "exit");
+    assert_ok(Pg.end_pipeline(p), "exit");
 
     // Abandoned in the middle of a long statement: the cancel ends it, the connection stays.
-    p, error = Pg.pipeline_enter(db);
+    p, error = Pg.begin_pipeline(db);
     assert_ok(error, "enter");
-    assert_ok(Pg.pipeline_query(p, "select pg_sleep(5)"), "queue");
-    assert_ok(Pg.pipeline_query(p, "select 1"), "queue");
-    assert_ok(Pg.pipeline_flush(p), "flush");
+    assert_ok(Pg.query_dynamic(p, "select pg_sleep(5)"), "queue");
+    assert_ok(Pg.query_dynamic(p, "select 1"), "queue");
+    assert_ok(Pg.flush(p), "flush");
 
     started := current_time_monotonic();
 
     Io.with_deadline(100, #code {
-        item, error = Pg.pipeline_next_result(p);
+        item, error = Pg.next_result(p);
     });
 
     assert(error.kind == .TIMED_OUT, "got %", Pg.error_text(error));
 
-    Pg.pipeline_abandon(p);
+    Pg.free(p);
 
     assert(!db.broken, "the connection broke");
     assert(!p.active);

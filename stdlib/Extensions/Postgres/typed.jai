@@ -361,12 +361,12 @@ execute :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json_O
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
 //
 // ```jai,ignore
-// p := Pg.pipeline_enter(c);
+// p := Pg.begin_pipeline(c);
 // users := Pg.queue(p, "select id, name from users where id = $1", id);
 // count := Pg.queue_execute(p, "update users set seen = now() where id = $1", id);
 // rows, error := Pg.take(p, users);
 // changed, error = Pg.take(p, count);
-// Pg.pipeline_exit(p);
+// Pg.end_pipeline(p);
 // ```
 //
 // Not run: it needs a PostgreSQL server.
@@ -597,15 +597,15 @@ start_stream :: (c: *Connection, pipeline: **Pipeline, sql: string, params: [] P
     if batch < 1 return make_error(.USAGE, "batch must be at least 1, not %", batch);
     if c && c.pipeline.active return make_error(.USAGE, "the connection is already in pipeline mode");
 
-    p, error := pipeline_enter(c);
+    p, error := begin_pipeline(c);
     if error.kind != .NONE return error;
 
     error = queue_encoded(p, sql, "", params, argument_error, result_format);
-    if error.kind == .NONE error = pipeline_sync(p);
-    if error.kind == .NONE && !pipeline_chunked_rows(p, batch) error = make_error(.USAGE, "the statement's rows could not be asked for in batches");
+    if error.kind == .NONE error = sync(p);
+    if error.kind == .NONE && !chunk_rows(p, batch) error = make_error(.USAGE, "the statement's rows could not be asked for in batches");
 
     if error.kind != .NONE {
-        pipeline_abandon(p);
+        free(p);
         return error;
     }
 
@@ -617,7 +617,7 @@ start_stream :: (c: *Connection, pipeline: **Pipeline, sql: string, params: [] P
 // The next rows of a stream into `out`; false once the statement is over (`out` may still hold its
 // last rows).
 next_batch :: (p: *Pipeline, out: *Result) -> bool, Pg_Error {
-    item, error := pipeline_next_result(p);
+    item, error := next_result(p);
     if error.kind != .NONE return false, error;
 
     if item.kind == .ROWS || item.kind == .RESULT {
@@ -646,14 +646,14 @@ end_stream :: (p: *Pipeline, error: *Pg_Error) {
     if !p return;
 
     if p.head < p.steps.count && p.steps[p.head] == .SYNC && !p.chunk_rows {
-        item, failure := pipeline_next_result(p);
+        item, failure := next_result(p);
         free(*item);
 
-        if failure.kind == .NONE && pipeline_exit(p).kind == .NONE return;
+        if failure.kind == .NONE && end_pipeline(p).kind == .NONE return;
         if error.kind == .NONE error.* = failure;
     }
 
-    pipeline_abandon(p);
+    free(p);
 }
 
 // A result moved into temporary storage, so a value read from it outlives the result's owner.

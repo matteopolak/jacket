@@ -26,12 +26,12 @@ for Pg.stream(c, *error, "select id, body from events where day = %", day) total
 `queue` and `queue_execute` add checked statements to a `*Pipeline` and return a `Pending`. `take` collects one. The batch runs as one implicit transaction, so after an error the rest fail with `.ABORTED`.
 
 ```jai
-p := Pg.pipeline_enter(c);
+p := Pg.begin_pipeline(c);
 user := Pg.queue(p, "select id, email from users where id = %", id);
 seen := Pg.queue_execute(p, "update users set seen_at = now() where id = %", id);
 rows, error := Pg.take(p, user);   // one round trip for both
 count, error = Pg.take(p, seen);
-Pg.pipeline_exit(p);
+Pg.end_pipeline(p);
 ```
 
 ## Time arithmetic
