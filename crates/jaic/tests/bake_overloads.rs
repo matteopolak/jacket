@@ -36,3 +36,18 @@ fn constants_baked_into_one_procedure_twice_make_two_overloads() {
 
     assert_eq!(result, Ok(()));
 }
+
+#[test]
+fn arguments_baked_into_different_procedures_make_overloads_of_one_name() {
+    let result = outcome(
+        "add_to :: (value: s32, mode: s32) -> s32 { return value + mode; }
+        join_with :: (text: string, extra: s32) -> s32 { return cast(s32) text.count + extra; }
+        save :: #bake_arguments add_to(mode = 10);
+        save :: #bake_arguments join_with(extra = 100);
+        save :: (flag: bool) -> s32 { if flag return 1; return 0; }
+        total :: #run save(3) + save(\"four\") + save(true);
+        #assert(total == 13 + 104 + 1);",
+    );
+
+    assert_eq!(result, Ok(()));
+}
