@@ -87,11 +87,11 @@ ItemNavList :: (out: *Out, side: *Sidebar_Item, module: *Module_View, nav_stamps
 
 // One file per module/group, shared by every item page in that group.
 // Returned stamps own their storage and outlive the temporary render buffer.
-WriteItemNav :: (out: *Out, module: *Module_View, writer: *Writer) -> [] string {
+WriteItemNav :: (out: *Out, module: *Module_View, writer: *Site_Writer) -> [] string {
     stamps := NewArray(module.nav.count, string);
     for links, group: module.nav {
         for link: links NavLink(out, *link);
-        data := to_string(out);
+        data := as_string(out);
         stamps[group] = copy_string(content_stamp(data));
         write_file(writer, ItemNavPath(module, group), data);
         reset(out);

@@ -4,10 +4,10 @@
 //
 // ```jai
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // title := "A & B";
 // html(*out, "<h1>{title}</h1>");
-// assert(to_string(*out) == "<h1>A &amp; B</h1>");
+// assert(as_string(*out) == "<h1>A &amp; B</h1>");
 // ```
 
 // test: skip_on(.WASM, reason = "Web uses OS threads and files")
@@ -24,7 +24,7 @@ Html :: #type,distinct string;
 // Disable `record_links` to skip recording.
 // ```jai
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // append(*out, "hello");
 // reset(*out);
 // assert(bytes(*out).count == 0);
@@ -41,11 +41,11 @@ Out :: struct {
 // Clears a page while retaining array capacity for the next page.
 // ```jai
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // append(*out, "old");
 // reset(*out);
 // append(*out, "new");
-// assert(to_string(*out) == "new");
+// assert(as_string(*out) == "new");
 // ```
 reset :: (out: *Out) {
     out.data.count = 0;
@@ -55,71 +55,51 @@ reset :: (out: *Out) {
     out.link_start = 0;
 }
 
-// Releases the page's storage.
+// Releases the page's storage and zeroes the page.
 // ```jai
 // out: Out;
 // append(*out, "page");
-// deinit(*out);
+// free(*out);
+// assert(bytes(*out).count == 0);
 // ```
-deinit :: (out: *Out) {
+free :: (out: *Out) {
     array_free(out.data);
     array_free(out.links);
     array_free(out.offsets);
     array_free(out.link);
+
+    out.* = .{};
 }
 
 // Appends bytes verbatim; use html or the escaping helpers for untrusted text.
 // ```jai
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // append(*out, "<br>");
-// assert(to_string(*out) == "<br>");
+// assert(as_string(*out) == "<br>");
 // ```
 append :: (out: *Out, s: string) {
     array_add(*out.data, ..(cast([] u8) s));
 }
 
-// Appends a byte range verbatim.
-// ```jai
-// out: Out;
-// defer deinit(*out);
-// s := "ok";
-// append(*out, s.data, s.count);
-// assert(to_string(*out) == s);
-// ```
-append :: (out: *Out, data: *u8, count: int) {
-    append(out, string.{ count, data });
-}
-
 // Appends a byte slice verbatim.
 // ```jai
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // data := u8.[65, 66];
 // append(*out, data);
-// assert(to_string(*out) == "AB");
+// assert(as_string(*out) == "AB");
 // ```
 append :: (out: *Out, data: [] u8) {
     append(out, cast(string) data);
 }
 
-// Appends one byte verbatim.
-// ```jai
-// out: Out;
-// defer deinit(*out);
-// append(*out, #char "x");
-// assert(to_string(*out) == "x");
-// ```
-append :: (out: *Out, byte: u8) {
-    append(out, *byte, 1);
-}
-
 // Appends checked markup.
 // ```jai
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // append_html(*out, cast(Html) ("<br>"));
-// assert(to_string(*out) == "<br>");
+// assert(as_string(*out) == "<br>");
 // ```
 append_html :: (out: *Out, s: Html) {
     append(out, cast(string) s);
@@ -128,7 +108,7 @@ append_html :: (out: *Out, s: Html) {
 // A borrowed contiguous view, valid until the next append, reset or deinit.
 // ```jai
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // append(*out, "abc");
 // assert(bytes(*out).count == 3);
 // ```
@@ -136,23 +116,23 @@ bytes :: (out: *Out) -> [] u8 {
     return out.data;
 }
 
-// A borrowed string with the same lifetime as bytes.
+// A borrowed string with the same lifetime as `bytes`; nothing is copied.
 // ```jai
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // append(*out, "abc");
-// assert(to_string(*out) == "abc");
+// assert(as_string(*out) == "abc");
 // ```
-to_string :: (out: *Out) -> string {
+as_string :: (out: *Out) -> string {
     return cast(string) bytes(out);
 }
 
 // Escapes ampersands and angle brackets, copying safe runs together.
 // ```jai
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // escape_text(*out, "<&>");
-// assert(to_string(*out) == "&lt;&amp;&gt;");
+// assert(as_string(*out) == "&lt;&amp;&gt;");
 // ```
 escape_text :: (out: *Out, s: string) {
     escape(out, s, false);
@@ -161,9 +141,9 @@ escape_text :: (out: *Out, s: string) {
 // Escapes quoted attributes, including both quote styles.
 // ```jai
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // escape_attribute(*out, "\"'");
-// assert(to_string(*out) == "&quot;&#39;");
+// assert(as_string(*out) == "&quot;&#39;");
 // ```
 escape_attribute :: (out: *Out, s: string) {
     escape(out, s, true);
@@ -177,9 +157,9 @@ escape_attribute :: (out: *Out, s: string) {
 //     html(dest, "<p>{title}</p>");
 // }
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // html(*out, "<main>{Card(\"Hi\")}</main>");
-// assert(to_string(*out) == "<main><p>Hi</p></main>");
+// assert(as_string(*out) == "<main><p>Hi</p></main>");
 // ```
 html :: (destination: *Out, $t: string, loc := #caller_code) #expand {
     #insert,scope(loc) #run compile_template(t, loc);

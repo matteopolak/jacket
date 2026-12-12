@@ -4,15 +4,15 @@
 // Implementation entry points used by generated templates.
 // ```jai
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // Template.value(*out, 12, false, false, false, "12");
-// assert(to_string(*out) == "12");
+// assert(as_string(*out) == "12");
 // ```
 Template :: struct {
     // Starts recording one link; used by generated templates.
     // ```jai
     // out: Out;
-    // defer deinit(*out);
+    // defer free(*out);
     // Template.begin(*out);
     // Template.piece(*out, "/");
     // Template.finish(*out);
@@ -24,7 +24,7 @@ Template :: struct {
     // Records unescaped link bytes when recording is enabled.
     // ```jai
     // out: Out;
-    // defer deinit(*out);
+    // defer free(*out);
     // Template.begin(*out);
     // Template.piece(*out, "/");
     // Template.finish(*out);
@@ -44,7 +44,7 @@ Template :: struct {
     // Saves an offset into the page's link bytes; earlier links survive growth.
     // ```jai
     // out: Out;
-    // defer deinit(*out);
+    // defer free(*out);
     // Template.begin(*out);
     // Template.piece(*out, "/");
     // Template.finish(*out);
@@ -59,9 +59,9 @@ Template :: struct {
     // Appends a typed template hole; unsupported types report at location.
     // ```jai
     // out: Out;
-    // defer deinit(*out);
+    // defer free(*out);
     // Template.value(*out, "<&", false, false, false, "text");
-    // assert(to_string(*out) == "&lt;&amp;");
+    // assert(as_string(*out) == "&lt;&amp;");
     // ```
     value :: (out: *Out, v: $T, $attribute: bool, $raw: bool, $link: bool, $hole: string, $location: Source_Code_Location = #caller_location) {
         #if T == Html {

@@ -1,5 +1,5 @@
 // Renders jobs on a Thread_Group. Each worker reuses one Out and resets temporary storage
-// after each job. Shared results belong in data behind a mutex (Writer already does this).
+// after each job. Shared results belong in data behind a mutex (Site_Writer already does this).
 // Zero threads chooses CPU count minus one, with a minimum of one.
 // ```jai
 // render :: (out: *Out, job: *int, count: *int) {
@@ -39,8 +39,8 @@ render_parallel :: (jobs: [] $T, render: (out: *Out, job: *T, data: *$D), data: 
     outputs := NewArray(workers, Out);
 
     defer {
-        for *outputs deinit(it);
-        free(outputs.data);
+        for *outputs free(it);
+        free(cast(*void) outputs.data);
     }
 
     state := State.{ outputs, render, data };

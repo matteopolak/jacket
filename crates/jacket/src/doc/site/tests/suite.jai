@@ -12,9 +12,9 @@ fixture :: ($T: Type, name: string) -> T {
 
 render :: (site: *Site_View, view: *Page_View, module: *Module_View = null) -> string {
     out: Out;
-    defer deinit(*out);
+    defer free(*out);
     Render(*out, site, view, module);
-    return copy_string(to_string(*out));
+    return copy_string(as_string(*out));
 }
 
 the_experimental_badge_is_beside_what_is_tagged :: () {
@@ -74,9 +74,9 @@ a_category_badge_marks_its_modules_and_their_items :: () {
     expect(!contains(b, badge));
     expect(contains(home, "<link rel=\"stylesheet\" href=\"/assets/categories.css?v=00000000\">"));
     colors: Out;
-    defer deinit(*colors);
+    defer free(*colors);
     CategoryStyle(*colors, *site);
-    expect(contains(to_string(*colors), ".cat-1{--c:#1f7a8c}"));
+    expect(contains(as_string(*colors), ".cat-1{--c:#1f7a8c}"));
 } @test
 
 lists_mark_experimental_modules_and_items :: () {
@@ -161,46 +161,46 @@ module_parameters_have_a_section_before_the_items :: () {
 
 examples_and_legacy_escaping :: () {
     out: Out;
-    defer deinit(*out);
+    defer free(*out);
     note := "Can't run \"x\" & y";
     e := Example.{ code_html = "<b>x</b>", note = *note };
     ExampleBlock(*out, *e);
-    expect(contains(to_string(*out), "disabled title=\"Can't run &quot;x&quot; &amp; y\""));
-    expect(!contains(to_string(*out), "ex-note"));
-    expect(!contains(to_string(*out), "class=\"ed\""));
+    expect(contains(as_string(*out), "disabled title=\"Can't run &quot;x&quot; &amp; y\""));
+    expect(!contains(as_string(*out), "ex-note"));
+    expect(!contains(as_string(*out), "class=\"ed\""));
     reset(*out);
     id := "abc";
     e.id = *id;
     e.compact = true;
     ExampleBlock(*out, *e);
-    expect(contains(to_string(*out), "ex compact"));
-    expect(contains(to_string(*out), "data-act=\"reset\""));
-    expect(contains(to_string(*out), "<div class=\"ex-tools\">"));
-    expect(contains(to_string(*out), "data-program=\"abc\""));
-    expect(contains(to_string(*out), "<div class=\"ed\"><pre class=\"code\"><code><b>x</b></code></pre></div>"));
+    expect(contains(as_string(*out), "ex compact"));
+    expect(contains(as_string(*out), "data-act=\"reset\""));
+    expect(contains(as_string(*out), "<div class=\"ex-tools\">"));
+    expect(contains(as_string(*out), "data-program=\"abc\""));
+    expect(contains(as_string(*out), "<div class=\"ed\"><pre class=\"code\"><code><b>x</b></code></pre></div>"));
     reset(*out);
     e.compact = false;
     ExampleBlock(*out, *e);
-    expect(contains(to_string(*out), "<div class=\"ed\"><pre class=\"code\"><code><b>x</b></code></pre></div>"));
+    expect(contains(as_string(*out), "<div class=\"ed\"><pre class=\"code\"><code><b>x</b></code></pre></div>"));
     reset(*out);
     e.gutter = "1\n2";
     e.marks = "[[0,1,0,2,1,\"x\"]]";
     ExampleBlock(*out, *e);
-    expect(contains(to_string(*out), "<figure class=\"ex\" data-marks=\"[[0,1,0,2,1,&quot;x&quot;]]\">"));
-    expect(contains(to_string(*out), "<div class=\"ed num\"><div class=\"gut\" aria-hidden=\"true\">1\n2</div><pre class=\"code col\">"));
+    expect(contains(as_string(*out), "<figure class=\"ex\" data-marks=\"[[0,1,0,2,1,&quot;x&quot;]]\">"));
+    expect(contains(as_string(*out), "<div class=\"ed num\"><div class=\"gut\" aria-hidden=\"true\">1\n2</div><pre class=\"code col\">"));
     reset(*out);
     e.plain = true;
     ExampleBlock(*out, *e);
-    expect_equal(to_string(*out), "<figure class=\"ex plain\"><pre class=\"code\"><code><b>x</b></code></pre></figure>");
+    expect_equal(as_string(*out), "<figure class=\"ex plain\"><pre class=\"code\"><code><b>x</b></code></pre></figure>");
 } @test
 
 a_range_of_a_program_shows_where_it_starts_and_how_much_more_there_is :: () {
     out: Out;
-    defer deinit(*out);
+    defer free(*out);
     id := "abc";
     e := Example.{ code_html = "x", id = *id, gutter = "74", first = 74, above = 73, below = 20 };
     ExampleBlock(*out, *e);
-    html := to_string(*out);
+    html := as_string(*out);
     expect(contains(html, "<figure class=\"ex\" data-first=\"74\">"));
     expect(contains(html, "<button type=\"button\" class=\"ex-more js-only\" data-act=\"more-up\" aria-label=\"Show more of the program above\">73 more above</button><div class=\"ed num\">"));
     expect(contains(html, "</pre></div><button type=\"button\" class=\"ex-more js-only\" data-act=\"more-down\" aria-label=\"Show more of the program below\">20 more below</button>"));
@@ -208,34 +208,34 @@ a_range_of_a_program_shows_where_it_starts_and_how_much_more_there_is :: () {
     // At the end of the program there is nothing below to show.
     e.below = 0;
     ExampleBlock(*out, *e);
-    expect(!contains(to_string(*out), "more-down"));
+    expect(!contains(as_string(*out), "more-down"));
 } @test
 
 an_example_shows_what_the_build_printed_until_the_reader_runs_it :: () {
     out: Out;
-    defer deinit(*out);
+    defer free(*out);
     id := "abc";
     e := Example.{ code_html = "x", id = *id };
     ExampleBlock(*out, *e);
-    expect(contains(to_string(*out), "<div class=\"ex-out\" role=\"status\" hidden></div>"));
+    expect(contains(as_string(*out), "<div class=\"ex-out\" role=\"status\" hidden></div>"));
     reset(*out);
     e.output_label = "Ran";
     e.output_html = "1 &lt; 2";
     ExampleBlock(*out, *e);
-    expect(contains(to_string(*out), "<div class=\"ex-out\" role=\"status\"><span class=\"ex-st\" role=\"img\" aria-label=\"Ran\" title=\"Ran\"></span><pre>1 &lt; 2</pre></div>"));
+    expect(contains(as_string(*out), "<div class=\"ex-out\" role=\"status\"><span class=\"ex-st\" role=\"img\" aria-label=\"Ran\" title=\"Ran\"></span><pre>1 &lt; 2</pre></div>"));
     reset(*out);
     e.output_label = "Ran";
     e.output_html = "";
     ExampleBlock(*out, *e);
-    expect(contains(to_string(*out), "<span class=\"ex-st\" role=\"img\" aria-label=\"Ran\" title=\"Ran\"></span><span class=\"ex-none\">No output</span></div>"));
-    expect(!contains(to_string(*out), "<pre></pre>"));
+    expect(contains(as_string(*out), "<span class=\"ex-st\" role=\"img\" aria-label=\"Ran\" title=\"Ran\"></span><span class=\"ex-none\">No output</span></div>"));
+    expect(!contains(as_string(*out), "<pre></pre>"));
     reset(*out);
     e.output_label = "Failed";
     e.output_html = "<span class=\"de\">error</span>";
     e.output_failed = true;
     ExampleBlock(*out, *e);
-    expect(contains(to_string(*out), "<div class=\"ex-out bad\" role=\"status\"><span class=\"ex-st\" role=\"img\" aria-label=\"Failed\" title=\"Failed\"></span><pre><span class=\"de\">error</span></pre></div>"));
-    expect(!contains(to_string(*out), "ex-title"));
+    expect(contains(as_string(*out), "<div class=\"ex-out bad\" role=\"status\"><span class=\"ex-st\" role=\"img\" aria-label=\"Failed\" title=\"Failed\"></span><pre><span class=\"de\">error</span></pre></div>"));
+    expect(!contains(as_string(*out), "ex-title"));
 } @test
 
 sidebar_windows_and_toc :: () {
@@ -252,12 +252,12 @@ sidebar_windows_and_toc :: () {
     expect(!contains(page, "href=\"/api/Extensions/Moving/moving\""));
     expect(contains(page, "href=\"/api/Extensions/Moving/steady\" aria-current=\"page\""));
     out: Out;
-    defer deinit(*out);
+    defer free(*out);
     items := Outline_Item.[.{ id = "a", label = "A" }, .{ id = "b", label = "B" }];
     entry := variant(Outline, Outline_Items.{ items });
     OutlineEntry(*out, *entry);
-    expect(contains(to_string(*out), "<li class=\"items\"><ul>"));
-    expect(contains(to_string(*out), "<li><a href=\"#b\">B</a></li>"));
+    expect(contains(as_string(*out), "<li class=\"items\"><ul>"));
+    expect(contains(as_string(*out), "<li><a href=\"#b\">B</a></li>"));
 } @test
 
 head_metadata_escapes_attributes_and_preserves_json :: () {
@@ -268,9 +268,9 @@ head_metadata_escapes_attributes_and_preserves_json :: () {
         free_json(*view);
     }
     out: Out;
-    defer deinit(*out);
+    defer free(*out);
     HeadMeta(*out, *site, *view);
-    text := to_string(*out);
+    text := as_string(*out);
     expect(contains(text, "<meta name=\"description\" content=\"A &lt;description&gt; &amp; &quot;quote&quot;\">"));
     expect(contains(text, "<meta property=\"og:title\" content=\"&lt;/script&gt;&quot;&amp;\">"));
     expect(contains(text, "<meta property=\"og:description\" content=\"A &lt;description&gt; &amp; &quot;quote&quot;\">"));
@@ -293,12 +293,12 @@ head_metadata_omits_unset_values :: () {
     site: Site_View;
     view: Page_View;
     out: Out;
-    defer deinit(*out);
+    defer free(*out);
     HeadMeta(*out, *site, *view);
-    expect_equal(to_string(*out), "");
+    expect_equal(as_string(*out), "");
     view.head.twitter_card = "summary";
     HeadMeta(*out, *site, *view);
-    expect_equal(to_string(*out), "<meta name=\"twitter:card\" content=\"summary\">");
+    expect_equal(as_string(*out), "<meta name=\"twitter:card\" content=\"summary\">");
 } @test
 
 icons_put_the_fragment_after_the_stamp :: () {
@@ -324,10 +324,11 @@ shared_item_navigation_keeps_a_focused_fallback_window :: () {
     module: Module_View;
     module.page.path = "api/Test.html";
     module.nav = groups;
-    writer := writer_init("unused", "/", dry_run = true);
-    defer deinit(*writer);
+    writer: Site_Writer;
+    init(*writer, "unused", "/", dry_run = true);
+    defer free(*writer);
     nav_out: Out;
-    defer deinit(*nav_out);
+    defer free(*nav_out);
     stamps := WriteItemNav(*nav_out, *module, *writer);
     defer {
         for stamp: stamps free(stamp);
@@ -335,13 +336,13 @@ shared_item_navigation_keeps_a_focused_fallback_window :: () {
     }
     side := Sidebar_Item.{ start = 0, end = 12, current = 6 };
     out: Out;
-    defer deinit(*out);
+    defer free(*out);
     ItemNavList(*out, *side, *module, stamps);
-    expect(contains(to_string(*out), tprint("data-source=\"assets/nav/api/Test/0.html?v=%\"", stamps[0])));
-    expect(contains(to_string(*out), "data-start=\"0\" data-end=\"12\" data-first=\"4\""));
+    expect(contains(as_string(*out), tprint("data-source=\"assets/nav/api/Test/0.html?v=%\"", stamps[0])));
+    expect(contains(as_string(*out), "data-start=\"0\" data-end=\"12\" data-first=\"4\""));
     reset(*out);
     ItemNav(*out, *side, *module);
-    text := to_string(*out);
+    text := as_string(*out);
     expect(!contains(text, ">item3<"));
     expect(contains(text, ">item4<"));
     expect(contains(text, "href=\"/api/Test/item6\" aria-current=\"page\""));
@@ -350,16 +351,16 @@ shared_item_navigation_keeps_a_focused_fallback_window :: () {
     reset(*out);
     side.current = 0;
     ItemNav(*out, *side, *module);
-    expect(contains(to_string(*out), ">item2<"));
-    expect(!contains(to_string(*out), ">item3<"));
+    expect(contains(as_string(*out), ">item2<"));
+    expect(!contains(as_string(*out), ">item3<"));
     reset(*out);
     side.start = 9;
     side.current = 11;
     ItemNavList(*out, *side, *module, stamps);
-    expect(!contains(to_string(*out), "data-source"));
+    expect(!contains(as_string(*out), "data-source"));
     ItemNav(*out, *side, *module);
-    expect(contains(to_string(*out), ">item9<"));
-    expect(contains(to_string(*out), "aria-current=\"page\">item11<"));
+    expect(contains(as_string(*out), ">item9<"));
+    expect(contains(as_string(*out), "aria-current=\"page\">item11<"));
 } @test
 
 shared_navigation_urls_track_the_written_bytes :: () {
@@ -374,14 +375,16 @@ shared_navigation_urls_track_the_written_bytes :: () {
     module.page.path = "api/Test.html";
     module.nav = groups;
     side := Sidebar_Item.{ start = 0, end = 8, current = 4 };
-    writer := writer_init("unused", "/", dry_run = true);
-    changed_writer := writer_init("unused", "/", dry_run = true);
+    writer: Site_Writer;
+    init(*writer, "unused", "/", dry_run = true);
+    changed_writer: Site_Writer;
+    init(*changed_writer, "unused", "/", dry_run = true);
     defer {
-        deinit(*writer);
-        deinit(*changed_writer);
+        free(*writer);
+        free(*changed_writer);
     }
     out: Out;
-    defer deinit(*out);
+    defer free(*out);
     stamps := WriteItemNav(*out, *module, *writer);
     defer {
         for stamp: stamps free(stamp);
@@ -389,10 +392,10 @@ shared_navigation_urls_track_the_written_bytes :: () {
     }
     // Independently render the complete shared file, not just the inline window.
     for link: links NavLink(*out, *link);
-    expect_equal(stamps[0], content_stamp(to_string(*out)));
+    expect_equal(stamps[0], content_stamp(as_string(*out)));
     reset(*out);
     ItemNavList(*out, *side, *module, stamps);
-    before := copy_string(to_string(*out));
+    before := copy_string(as_string(*out));
     defer free(before);
     expect(contains(before, tprint("data-source=\"assets/nav/api/Test/0.html?v=%\"", stamps[0])));
     reset(*out);
@@ -409,7 +412,7 @@ shared_navigation_urls_track_the_written_bytes :: () {
     expect(stamps[0] != changed[0]);
     expect_equal(stamps[1], changed[1]);
     ItemNavList(*out, *side, *module, changed);
-    after := to_string(*out);
+    after := as_string(*out);
     expect(contains(after, tprint("data-source=\"assets/nav/api/Test/0.html?v=%\"", changed[0])));
     expect(before != after);
     expect(writer.errors.count == 0 && changed_writer.errors.count == 0);
@@ -464,10 +467,11 @@ a_type_the_module_does_not_export_has_a_page_with_no_neighbours :: () {
     expect(contains(page, "<section id=\"declaration\">"));
     expect(!contains(page, "nav-list mono"));
     expect(!contains(page, "<div class=\"nav-h\">Types</div>"));
-    writer := writer_init("unused", "/", dry_run = true);
-    defer deinit(*writer);
+    writer: Site_Writer;
+    init(*writer, "unused", "/", dry_run = true);
+    defer free(*writer);
     nav_out: Out;
-    defer deinit(*nav_out);
+    defer free(*nav_out);
     stamps := WriteItemNav(*nav_out, *types, *writer);
     defer {
         for stamp: stamps free(stamp);
@@ -501,9 +505,9 @@ search_has_an_explicit_accessible_name :: () {
     site := fixture(Site_View, "site");
     defer free_json(*site);
     out: Out;
-    defer deinit(*out);
+    defer free(*out);
     Header(*out, *site);
-    text := to_string(*out);
+    text := as_string(*out);
     expect(contains(text, "<label class=\"sr\" for=\"search-q\">Search the docs</label>"));
     expect(contains(text, "<input id=\"search-q\" type=\"search\""));
 } @test

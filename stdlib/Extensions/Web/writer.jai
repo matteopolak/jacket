@@ -1,12 +1,13 @@
-// Concurrent output-tree metadata and collected errors. Use writer_init, then deinit after
-// all render threads join. Read errors and check_links only after the writes finish.
+// Concurrent output-tree metadata and collected errors. Use `init`, then `free` after all render
+// threads join. Read errors and check_links only after the writes finish.
 // ```jai
-// w := writer_init("unused", "/docs/", dry_run = true);
-// defer deinit(*w);
+// w: Site_Writer;
+// init(*w, "unused", "/docs/", dry_run = true);
+// defer free(*w);
 // assert(write_file(*w, "site.css", "body {}"));
 // assert(w.errors.count == 0);
 // ```
-Writer :: struct {
+Site_Writer :: struct {
     out_dir: string;
     base_url: string;
     dry_run: bool;
@@ -17,28 +18,30 @@ Writer :: struct {
     pool: Arena.Pool;
 }
 
-// Initializes a writer. Dry runs retain paths and links, without retaining page bodies.
+// Prepares a writer for `out_dir`, where links resolve against `base_url`. A dry run retains paths
+// and links, without retaining page bodies or touching the disk. The writer must not be copied
+// after this.
 // ```jai
-// w := writer_init("unused", "/", true);
-// defer deinit(*w);
+// w: Site_Writer;
+// init(*w, "unused", "/", true);
+// defer free(*w);
 // assert(w.dry_run);
 // ```
-writer_init :: (out_dir: string, base_url: string, dry_run := false) -> Writer {
-    w: Writer;
+init :: (w: *Site_Writer, out_dir: string, base_url: string, dry_run := false) {
+    w.* = .{};
     w.out_dir = copy_string(out_dir);
     w.base_url = copy_string(base_url);
     w.dry_run = dry_run;
     Threads.init(*w.mutex);
-
-    return w;
 }
 
 // Releases metadata once all workers are finished.
 // ```jai
-// w := writer_init("unused", "/", true);
-// deinit(*w);
+// w: Site_Writer;
+// init(*w, "unused", "/", true);
+// free(*w);
 // ```
-deinit :: (w: *Writer) {
+free :: (w: *Site_Writer) {
     Maps.deinit(*w.files);
     Maps.deinit(*w.folders);
     array_free(w.errors);
@@ -46,26 +49,29 @@ deinit :: (w: *Writer) {
     free(w.out_dir);
     free(w.base_url);
     Threads.destroy(*w.mutex);
+
+    w.* = .{};
 }
 
 // Writes a page as `<path>.html` (the root page, with an empty path, as `index.html`) and copies
 // its unescaped links into writer-owned storage. Paths are relative and have no trailing `/` or
 // `.html`, so a page is served at its path without an extension; each page path has one producer.
 // ```jai
-// w := writer_init("unused", "/", true);
-// defer deinit(*w);
+// w: Site_Writer;
+// init(*w, "unused", "/", true);
+// defer free(*w);
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // html(*out, "<p>Hi</p>");
 // assert(write_page(*w, "api", *out));
 // ```
-write_page :: (w: *Writer, path: string, out: *Out) -> bool {
+write_page :: (w: *Site_Writer, path: string, out: *Out) -> bool {
     if ends_with(path, "/") || ends_with(path, ".html") return writer_error(w, "page path must have no trailing / or .html", path);
 
     file := ifx path.count then tprint("%.html", path) else "index.html";
     // Trusted Html fragments may contain links too. Scan the complete page so a dry run
     // checks exactly the same attributes a written page contains.
-    text := to_string(out);
+    text := as_string(out);
     links: [..] string;
     links.allocator = temp;
     if out.record_links collect_page_links(text, *links);
@@ -77,40 +83,53 @@ write_page :: (w: *Writer, path: string, out: *Out) -> bool {
 
 // Writes an asset, which also counts as a link target. Returns false and collects any error.
 // ```jai
-// w := writer_init("unused", "/", true);
-// defer deinit(*w);
+// w: Site_Writer;
+// init(*w, "unused", "/", true);
+// defer free(*w);
 // assert(write_file(*w, "assets/a.js", "let a = 1;"));
 // ```
-write_file :: (w: *Writer, path: string, data: string) -> bool {
+write_file :: (w: *Site_Writer, path: string, data: string) -> bool {
     return write_output(w, path, data, .[]);
 }
 
 // Writes a byte slice as an asset.
 // ```jai
-// w := writer_init("unused", "/", true);
-// defer deinit(*w);
+// w: Site_Writer;
+// init(*w, "unused", "/", true);
+// defer free(*w);
 // data := u8.[1, 2, 3];
 // assert(write_file(*w, "data.bin", data));
 // ```
-write_file :: (w: *Writer, path: string, data: [] u8) -> bool {
+write_file :: (w: *Site_Writer, path: string, data: [] u8) -> bool {
     return write_file(w, path, cast(string) data);
 }
 
-// Reports sorted, unique internal-link problems with the API site's resolution rules.
-// The returned array and its strings belong to the caller; free both when done.
+// How far [check_links] checks each internal link.
+Link_Check :: enum u8 {
+    RESOLVE; // a link must not end in `.html` or `/`, and must lead to a written page or file
+    SHAPE; // only the shape of the link: it must not end in `.html` or `/`
+}
+
+// Reports sorted, unique internal-link problems with the API site's resolution rules. The list
+// and its strings are in temporary storage: print or copy them before the next reset.
 // ```jai
-// w := writer_init("unused", "/d/", true);
-// defer deinit(*w);
+// w: Site_Writer;
+// init(*w, "unused", "/d/", true);
+// defer free(*w);
 // out: Out;
-// defer deinit(*out);
+// defer free(*out);
 // html(*out, "<a href=\"/d/\">home</a>");
 // write_page(*w, "", *out);
-// problems := check_links(*w);
-// assert(problems.count == 0);
-// array_free(problems);
+// assert(check_links(*w).count == 0);
+//
+// html(*out, "<a href=\"/d/missing\">gone</a>");
+// write_page(*w, "next", *out);
+// assert(check_links(*w).count == 1);
+// assert(check_links(*w, .SHAPE).count == 0);
 // ```
-check_links :: (w: *Writer, resolve := true) -> [..] string {
+check_links :: (w: *Site_Writer, check := Link_Check.RESOLVE) -> [] string {
     problems: [..] string;
+    problems.allocator = temp;
     unique: Maps.Map(string, bool);
 
     defer Maps.deinit(*unique);
@@ -137,7 +156,7 @@ check_links :: (w: *Writer, resolve := true) -> [..] string {
 
             if ends_with(target, ".html") message = tprint("%: link `%` ends in .html", path, link);
             else if ends_with(target, "/") message = tprint("%: link `%` ends in /", path, link);
-            else if resolve {
+            else if check == .RESOLVE {
                 file := target;
                 if target.count == 0 file = "index.html";
                 else if !Maps.find(*w.files, file) file = tprint("%.html", target);
@@ -145,9 +164,8 @@ check_links :: (w: *Writer, resolve := true) -> [..] string {
             }
 
             if message.count && !Maps.find(*unique, message) {
-                owned := copy_string(message);
-                Maps.insert(*unique, owned, true);
-                array_add(*problems, owned);
+                Maps.insert(*unique, message, true);
+                array_add(*problems, message);
             }
         }
     }
@@ -163,7 +181,7 @@ Threads :: #import "Thread";
 Files :: #import "File";
 Sorting :: #import "Sort";
 
-writer_error :: (w: *Writer, what: string, path: string) -> bool {
+writer_error :: (w: *Site_Writer, what: string, path: string) -> bool {
     Threads.lock(*w.mutex);
     defer Threads.unlock(*w.mutex);
     array_add(*w.errors, save(*w.pool, tprint("%: %", path, what)));
@@ -181,7 +199,7 @@ safe_path :: (path: string) -> bool {
     return true;
 }
 
-write_output :: (w: *Writer, path: string, data: string, links: [] string) -> bool {
+write_output :: (w: *Site_Writer, path: string, data: string, links: [] string) -> bool {
     if !safe_path(path) return writer_error(w, "invalid relative path", path);
 
     full := tprint("%/%", w.out_dir, path);
@@ -215,7 +233,7 @@ write_output :: (w: *Writer, path: string, data: string, links: [] string) -> bo
 }
 
 // Called with the writer lock: sibling paths share cached ancestors.
-ensure_folder :: (w: *Writer, directory: string) -> bool {
+ensure_folder :: (w: *Site_Writer, directory: string) -> bool {
     if Maps.find(*w.folders, directory) return true;
 
     if directory != w.out_dir {

@@ -62,6 +62,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset when Visual Studio's install records are unreadable.
 - Http: redesigned API: `get_text`, `get_json`, `free` for every owner (`free_app`, `close(*response)`), `Client_Error.message`.
 - WebSocket: redesigned API: `read`, `write`, `close`, `free` and `parse` replace the `ws_` forms; options hold the client; `Ws_Frame_Options`.
+- Web: redesigned API: `free` replaces `deinit`, `Site_Writer` with `init`, `as_string` for `to_string`, `check_links` takes a `Link_Check`.
 
 #### Bindings
 

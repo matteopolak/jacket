@@ -19,7 +19,9 @@ HTML
     );
 }
 
-w := writer_init("site", "/");
+w: Site_Writer;
+
+init(*w, "site", "/");
 out: Out;
 Page(*out, .["A & B"]);
 write_page(*w, "", *out);           // site/index.html
@@ -42,17 +44,17 @@ The module depends on `Basic`, `Pool`, `Thread`, `File`, `Sort`, `Extensions/Has
 
 ## Writing pages
 
-`Out` is a growable byte buffer. Each `href` and `src` value is recorded as a link while the page is written, unless `record_links = false`. `reset` keeps the capacity, so one `Out` per thread serves every page.
+`Out` is a growable byte buffer. `as_string(*out)` and `bytes(*out)` borrow its contents till the next append, and `free(*out)` releases it. Each `href` and `src` value is recorded as a link while the page is written, unless `record_links = false`. `reset` keeps the capacity, so one `Out` per thread serves every page.
 
 `write_page(w, "api/x", out)` writes `api/x.html` and keeps its links; the empty path writes `index.html`. `write_file` writes any other file. Both are thread safe.
 
-`writer_init(dir, base, dry_run = true)` writes nothing but still records paths and links, which is how `jacket doc --check` works.
+`init(*w, dir, base, dry_run = true)` writes nothing but still records paths and links, which is how `jacket doc --check` works.
 
 `render_parallel(jobs, render, data)` runs `render(out, *job, data)` on a `Thread_Group`. Each worker reuses one `Out`, and temporary storage is reset after each job.
 
 ## Checking links
 
-`check_links` reports internal links that point at nothing written, and links ending in `.html` or `/`. A link resolves to the file, or to the file plus `.html`; `#fragment` and `?query` parts are ignored. Links inside `Html` holes count too, because the whole page is scanned when it is written.
+`check_links(*w)` reports internal links that point at nothing written, and links ending in `.html` or `/`; the list is in temporary storage. `check_links(*w, .SHAPE)` skips the existence check. A link resolves to the file, or to the file plus `.html`; `#fragment` and `?query` parts are ignored. Links inside `Html` holes count too, because the whole page is scanned when it is written.
 
 ## Assets
 

@@ -44,7 +44,7 @@ Job :: struct {
 
 Run :: struct {
     site: *Site_View;
-    writer: *Writer;
+    writer: *Site_Writer;
 }
 
 load_job :: (out: *Out, job: *Load_Job, run: *Run) {
@@ -65,7 +65,7 @@ write_view :: (out: *Out, view: *Page_View, module: *Module_View, run: *Run, nav
     if view.not_found {
         // The root 404 is also served for missing paths at any depth; its links are
         // absolute from the base URL, so they work there too.
-        write_file(run.writer, "404.html", to_string(out));
+        write_file(run.writer, "404.html", as_string(out));
         reset(out);
         return;
     }
@@ -103,8 +103,9 @@ main :: () {
     for site.guide_files if !relative_file(it) bad_input("invalid guide input path");
     for site.written_files if !relative_file(it) bad_input("invalid written file path");
     for site.assets if !begins_with(it, "assets/") || !relative_file(it) bad_input("invalid asset path");
-    w := writer_init(args[2], site.base, true);
-    defer deinit(*w);
+    w: Site_Writer;
+    init(*w, args[2], site.base, true);
+    defer free(*w);
     // Rust writes these files. Register their paths without overwriting their contents.
     for site.written_files write_file(*w, it, "");
     w.dry_run = args.count == 4;
@@ -132,10 +133,10 @@ main :: () {
     }
     category_out: Out;
     CategoryStyle(*category_out, *site);
-    categories := to_string(*category_out);
+    categories := as_string(*category_out);
     site.categories_url = copy_string(tprint("%assets/categories.css?v=%", site.base, content_stamp(categories)));
     write_file(*w, "assets/categories.css", categories);
-    deinit(*category_out);
+    free(*category_out);
     run := Run.{ *site, *w };
     modules := NewArray(site.module_files.count, Module_Data);
     guides := NewArray(site.guide_files.count, Guide_Data);
@@ -157,7 +158,7 @@ main :: () {
     render_parallel(loads, load_job, *run, threads = 3);
     nav_out: Out;
     for *bundle: modules bundle.nav_stamps = WriteItemNav(*nav_out, *bundle.view, *w);
-    deinit(*nav_out);
+    free(*nav_out);
     jobs: [..] Job;
     defer array_free(jobs);
     array_add(*jobs, .{ page = *site.index });
@@ -176,11 +177,7 @@ main :: () {
         }
     }
     render_parallel(jobs, render_job, *run, threads = 3);
-    problems := check_links(*w, site.resolve_links);
-    defer {
-        for problems free(it);
-        array_free(problems);
-    }
+    problems := check_links(*w, ifx site.resolve_links then Link_Check.RESOLVE else .SHAPE);
     for problem: problems print("error: %\n", problem);
     for error: w.errors print("error: %\n", error);
     if problems.count || w.errors.count exit(1);

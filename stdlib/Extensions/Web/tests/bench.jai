@@ -3,7 +3,7 @@
     #import "Basic";
     #import "Extensions/Web";
 
-    render_large :: (out: *Out, job: *int, w: *Writer) {
+    render_large :: (out: *Out, job: *int, w: *Site_Writer) {
         // One 10 KB constant append, with a value and recorded internal link.
         html(out, "<!doctype html><html><body><h1>Page {job.*}</h1><a href=\"/\">home</a><pre>{PAYLOAD}</pre></body></html>");
         assert(write_page(w, tprint("pages/%", job.*), out));
@@ -16,9 +16,11 @@
     };
 
     render_30000_pages :: () {
-        w := writer_init("unused", "/", true);
+        w: Site_Writer;
 
-        defer deinit(*w);
+        init(*w, "unused", "/", true);
+
+        defer free(*w);
         jobs := NewArray(30_000, int);
 
         defer free(jobs.data);
