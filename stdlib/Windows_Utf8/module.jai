@@ -80,6 +80,16 @@
 
         return .{ logical_count, output }, true;
     }
+
+    // Like `wide_to_utf8`, but returns the string alone: empty when the input is null, empty or
+    // invalid.
+    // Sources: [@luisthiamnye/butterytaskbar2, main.jai:242], [@onelivesleft/magispell, modules/Windows_Spell_Checker/module.jai:53], [@charlesastaylor/performance_monitoring_counters, Windows_Event_Tracing/module.jai:299]
+    wide_to_utf8_new :: (data: *u16, length: s32 = -1) -> string {
+        result, success := wide_to_utf8(data, length);
+        if !success return "";
+
+        return result;
+    }
 }
 
 #scope_file
