@@ -1,5 +1,5 @@
 //! Build project analyses from their entries before individual documents need them.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 
@@ -68,6 +68,17 @@ pub(super) struct WorkspaceIndex {
     generation: Option<u64>,
     entries: Vec<PathBuf>,
     next: usize,
+}
+
+/// Whether the last check of `entry` still stands: its build facts are current, or it left none
+/// (a compile with errors) and what it read has not changed (`unbuilt`).
+fn checked(
+    index: &crate::auto_import::Index,
+    unbuilt: &BTreeMap<PathBuf, crate::semantic::Reads>,
+    entry: &PathBuf,
+) -> bool {
+    unbuilt.contains_key(entry)
+        || (index.builds.contains_key(entry) && !index.stale_source_graphs.contains_key(entry))
 }
 
 impl Session {
@@ -217,11 +228,9 @@ impl Session {
         let entries = self.checked_entries(env);
         let index = self.index.borrow();
         let unbuilt = self.checked_unbuilt.borrow();
-        let pending = entries.iter().any(|entry| {
-            !done.contains(entry)
-                && (!index.builds.contains_key(entry) && !unbuilt.contains_key(entry)
-                    || index.stale_source_graphs.contains_key(entry))
-        });
+        let pending = entries
+            .iter()
+            .any(|entry| !done.contains(entry) && !checked(&index, &unbuilt, entry));
 
         if !pending {
             *self.workspace_index.borrow_mut() = WorkspaceIndex {
@@ -274,10 +283,7 @@ impl Session {
             let mut state = self.workspace_index.borrow_mut();
             let skipped = state.entries[state.next..]
                 .iter()
-                .take_while(|entry| {
-                    (index.builds.contains_key(*entry) || unbuilt.contains_key(*entry))
-                        && !index.stale_source_graphs.contains_key(*entry)
-                })
+                .take_while(|entry| checked(&index, &unbuilt, entry))
                 .count();
 
             state.next += skipped;
@@ -317,7 +323,7 @@ impl Session {
                     // another check.
                     if compiled
                         && !jaic::interrupt::fired()
-                        && !self.index.borrow().builds.contains_key(&root)
+                        && !checked(&self.index.borrow(), &BTreeMap::new(), &root)
                         && let Some(reads) = cache.reads_of(&root)
                     {
                         self.checked_unbuilt

@@ -452,3 +452,39 @@ fn starting_up_compiles_each_program_once_for_its_check_and_its_lints() {
     assert!(!json.has_background_work(), "background work never ended");
     assert_eq!(json.compile_counts().0, COUNT);
 }
+
+#[test]
+fn a_program_that_stopped_compiling_is_not_checked_again_by_an_edit_elsewhere() {
+    let (project, stdlib, mut s) = workspace("stopped-stays");
+    let d = uri_of(&project.path().join("d/main.jai"));
+
+    s.open(d.clone(), 1, program("d/main.jai")).unwrap();
+    index(&s);
+    saved(
+        &mut s,
+        &stdlib.path().join("Shared/module.jai"),
+        "shared :: () -> int { return \"a\"; }\n",
+    );
+    index(&s);
+    let (compiles, _) = s.compile_counts();
+
+    replace(
+        &mut s,
+        &d,
+        2,
+        "#import \"Shared\";\nT :: struct { n: int; }\nmain :: () {}\n",
+    );
+    let mut steps = 0;
+
+    for _ in 0..50 {
+        if !s.indexing_pending() {
+            break;
+        }
+
+        s.index_workspace();
+        steps += 1;
+    }
+
+    assert!(steps <= 2, "{steps} steps for one edited program of four");
+    assert!(s.compile_counts().0 <= compiles + 1, "only d's program");
+}
