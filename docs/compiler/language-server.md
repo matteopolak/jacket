@@ -140,7 +140,15 @@ cargo nextest run -p jai-language-server --test scale
 
 `tools/bench/lsp_editor.py` works in generated programs as an editor does: it opens a file, types in a procedure body and asks after each keystroke for what an editor asks (inlay hints, semantic tokens, folding, symbols, code actions, highlights, hover, definition), changes a local's type (adding or removing a lint) and a procedure's result type, writes an unknown name and then a half-written statement into a body and takes each out, saves, and uses hover, definition, references, highlights, rename, signature help, completion and workspace symbols. For each edit it times how long until what the editor shows is current: the inlay hints, the published lints and errors, and all of them together. It prints the server's memory idle, while typing and at its peak, and each action's median, 95th and 99th percentile and slowest answer against `--target-ms` (10 ms). It fails when any compile of the program starts while typing, since an edit inside one body rechecks only that body, when a navigation request answers nothing, when the server's peak memory passes `--base-mib` plus `--mib-per-kloc` for each thousand lines, or when an action named in `--enforce` misses the target at the 95th percentile.
 
-CI runs it on the debug `jailsp` for counts and memory over 3,000 lines, 25,000 lines and 60,000 lines in 12 files. The performance gate's editor job runs it on the release `jailsp` over 25,000 lines in 6 files and 150,000 lines in 36, writes the tables to the job summary and enforces the actions that already meet the target:
+CI runs it on the debug `jailsp` for counts and memory over 3,000 lines, 25,000 lines and 60,000 lines in 12 files. The performance gate's editor job runs it on the release `jailsp` over 25,000 lines in 6 files and 150,000 lines in 36, and writes the tables to the job summary. It enforces nothing, because shared runners vary too much for a 10 ms limit. Before a release, run it on a Mac with the actions that meet the target enforced:
+
+```sh
+cargo build --release -p jai-language-server --bin jailsp
+PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_editor.py --server target/release/jailsp \
+  --enforce 'save hover,signature help,completion member' 25000x6 150000x36
+```
+
+CI's debug run:
 
 ```sh
 cargo build -p jai-language-server --bin jailsp
