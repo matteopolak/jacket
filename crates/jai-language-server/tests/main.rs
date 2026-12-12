@@ -22,6 +22,8 @@ mod build_metaprograms;
 mod call_snippets;
 #[path = "callback_arguments.rs"]
 mod callback_arguments;
+#[path = "client_replays.rs"]
+mod client_replays;
 #[path = "compile_reuse.rs"]
 mod compile_reuse;
 #[path = "compile_time_budget.rs"]
