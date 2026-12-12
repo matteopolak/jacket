@@ -232,3 +232,18 @@ fn a_top_level_insert_run_runs_once_in_a_cross_build() {
 
     assert_eq!(runs.count(), 1);
 }
+
+#[test]
+fn a_plain_run_in_a_cross_build_ignores_libraries_only_the_target_has() {
+    // The twin loads every import of the program, including a framework of the target's OS.
+    let source = "\
+        framework :: #library,system,link_always \"absent_target_framework_64\";\n\
+        libc :: #library,system \"c\";\n\
+        malloc :: (size: u64) -> *void #foreign libc;\n\
+        #run malloc(8);\n\
+        main :: () {}";
+
+    if let Err(error) = compile(source, true) {
+        panic!("{error}");
+    }
+}
