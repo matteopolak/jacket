@@ -1013,6 +1013,16 @@ impl<C: Choices> Rig<'_, C> {
             Expect::AtMost(n, what) => {
                 self.check_readers(step, file, cost);
 
+                // A program that failed to compile since the edit may read the file now (a failing
+                // program looks through its folder for a metaprogram), and undoing the edit checks
+                // it too, so the bound is at least every program that reads the file.
+                let readers = self.programs_with(file).len();
+                let n = if cost.programs() > n {
+                    n.max(readers)
+                } else {
+                    n
+                };
+
                 if cost.programs() > n {
                     self.fail(
                         "W2",
