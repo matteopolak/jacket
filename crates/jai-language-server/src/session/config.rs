@@ -417,9 +417,13 @@ impl Session {
         self.semantic.borrow().stdlib.touched(path);
 
         // A program that left no facts is checked again when what it read changed.
-        self.checked_unbuilt
-            .borrow_mut()
-            .retain(|_, reads| !created_or_deleted && !reads.reads_content(path));
+        self.checked_unbuilt.borrow_mut().retain(|_, reads| {
+            if created_or_deleted {
+                !reads.concerns(path)
+            } else {
+                !reads.reads_content(path)
+            }
+        });
 
         // The reads it checks are recorded under canonical keys.
         self.workspace_diagnostics
