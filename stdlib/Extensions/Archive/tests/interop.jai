@@ -22,7 +22,7 @@ main :: () {
             a, error := read_archive(cast([] u8) text, format);
 
             assert(error.kind == .NONE, tprint("%: %", suffix, error.message));
-            defer free_archive(*a);
+            defer free(*a);
             assert(a.entries.count == 3);
             assert(a.entries[0].name == "dir/");
             assert(a.entries[1].name == "dir/世界.txt");
@@ -35,7 +35,7 @@ main :: () {
                 if it_index == 1 assert(cast(string) d.bytes == "hello world\n");
                 if it_index == 2 assert(cast(string) d.bytes == "long path\n");
 
-                free_archive(*d);
+                free(*d);
             }
 
             if format != .ZIP {

@@ -6,7 +6,7 @@ zip_index :: (a: *Archive) -> Archive_Error {
 
     if error.kind != .NONE return error;
 
-    defer free_archive(*tail);
+    defer free(*tail);
     b := tail.bytes;
     end := b.count - 22;
 
@@ -64,7 +64,7 @@ zip_index :: (a: *Archive) -> Archive_Error {
     directory, failure := region(a, cast(s64) start, cast(s64) size);
     if failure.kind != .NONE return failure;
 
-    defer free_archive(*directory);
+    defer free(*directory);
     d := directory.bytes;
     at: s64;
 
@@ -121,7 +121,7 @@ zip_local :: (a: *Archive, e: *Archive_Entry, flags: u16, name: [] u8, central: 
 
     equal := cast(string) text.bytes == cast(string) name;
 
-    free_archive(*text);
+    free(*text);
     if !equal return problem(.INVALID, "local/central name mismatch", e.record_start, e.name);
 
     e.offset = e.record_start + 30 + n + x;
@@ -325,7 +325,7 @@ zip_local_sizes :: (a: *Archive, e: *Archive_Entry, h: [] u8, n: s64, x: s64, fl
     extra, error := region(a, e.record_start + 30 + n, x);
     if error.kind != .NONE return error;
 
-    defer free_archive(*extra);
+    defer free(*extra);
     at: s64;
     found := false;
     packed := cast(u64) u32le(h, 18);

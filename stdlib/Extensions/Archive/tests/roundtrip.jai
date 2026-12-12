@@ -15,8 +15,8 @@ roundtrip :: (t: *Test) {
         value, err := read_entry(*archive, 0);
 
         assert(err.kind == .NONE && cast(string) value.bytes == "hello hello hello");
-        free_archive(*value);
-        free_archive(*archive);
+        free(*value);
+        free(*archive);
         free(bytes.data);
     }
 
@@ -40,7 +40,7 @@ zip64_count :: (t: *Test) {
 
     require(e.kind == .NONE);
     expect(a.entries.count == items.count);
-    free_archive(*a);
+    free(*a);
 } @test @timeout(60)
 
 // Entry sizes and offsets past `zip64_from` take the ZIP64 records; a small cut-off exercises the
@@ -66,14 +66,14 @@ zip64_entries :: (t: *Test) {
     a, e := read_archive(wide, .ZIP);
 
     require(e.kind == .NONE && a.entries.count == items.count, tprint("% % at %", e.kind, e.message, e.offset));
-    defer free_archive(*a);
+    defer free(*a);
 
     for items {
         entry, error := read_entry(*a, it_index);
 
         require(error.kind == .NONE);
         expect(cast(string) entry.bytes == cast(string) it.data, tprint("%: %", it.name, cast(string) entry.bytes));
-        free_archive(*entry);
+        free(*entry);
     }
 
     _, low := encode_archive(items, .ZIP, .{ zip64_from = 0 });
@@ -137,8 +137,34 @@ custom_sink :: (t: *Test) {
         error = copy_entry(*archive, 0, Archive_Writer.{ data = *copied, write_proc = collect_bytes });
 
         expect(error.kind == .NONE && cast(string) (cast([] u8) copied) == "streamed");
-        free_archive(*archive);
+        free(*archive);
         array_free(copied);
         array_free(out);
     }
+} @test
+
+by_name :: (t: *Test) {
+    items := Archive_Item.[.{ name = "a.txt", data = cast([] u8) "one" }, .{ name = "b.txt", data = cast([] u8) "two" }];
+    bytes, error := encode_archive(items, .TAR);
+
+    assert(error.kind == .NONE);
+    defer free(bytes.data);
+
+    archive, failure := read_archive(bytes, .TAR);
+
+    assert(failure.kind == .NONE);
+    defer free(*archive);
+
+    assert(find_entry(*archive, "b.txt") == 1 && find_entry(*archive, "missing") == -1);
+
+    value, read_error := read_entry(*archive, "b.txt");
+
+    assert(read_error.kind == .NONE && cast(string) value.bytes == "two");
+    free(*value);
+
+    _, missing := read_entry(*archive, "missing");
+
+    assert(missing.kind == .INVALID && missing.entry == "missing" && error_text(missing) == "missing: no entry with that name");
+    free(*missing);
+    print("ok\n");
 } @test

@@ -30,22 +30,22 @@ seekable_and_borrowed :: (t: *Test) {
         a, error := read_archive(bytes, format);
 
         require(error.kind == .NONE);
-        defer free_archive(*a);
+        defer free(*a);
         d, e := read_entry(*a, 0);
 
         require(e.kind == .NONE);
         expect(!d.owned && d.bytes.data == bytes.data + a.entries[0].offset);
-        free_archive(*d);
+        free(*d);
         source := Archive_Source.{ data = *bytes, size = bytes.count, read_at = seek_read };
         b, failure := read_archive(source, format);
 
         require(failure.kind == .NONE);
-        defer free_archive(*b);
+        defer free(*b);
         count: s64;
         copied := copy_entry(*b, 0, Archive_Writer.{ data = *count, write_proc = sink_write });
 
         expect(copied.kind == .NONE && count == data.count);
-        free_archive(*copied);
+        free(*copied);
     }
 } @test
 
@@ -61,17 +61,17 @@ crc_and_truncation :: (t: *Test) {
     d, failure := read_entry(*a, 0);
 
     expect(failure.kind == .CHECKSUM && failure.entry == "x");
-    free_archive(*d);
-    free_archive(*failure);
-    free_archive(*a);
+    free(*d);
+    free(*failure);
+    free(*a);
 
     for n: 0..bytes.count - 1 {
         part: [] u8 = .{ n, bytes.data };
         b, e := read_archive(part, .ZIP);
 
         expect(e.kind != .NONE);
-        free_archive(*e);
-        free_archive(*b);
+        free(*e);
+        free(*b);
     }
 } @test
 
@@ -87,8 +87,8 @@ bombs_and_overlap :: (t: *Test) {
     a, failure := read_archive(bytes, .ZIP, Archive_Limits.{ max_ratio = 10 });
 
     expect(failure.kind == .LIMIT && failure.entry == "bomb");
-    free_archive(*failure);
-    free_archive(*a);
+    free(*failure);
+    free(*a);
     // Every directory entry points at the same local record: declared totals alone cannot catch it.
     pair, pe := encode_archive(Archive_Item.[.{ name = "same", data = cast([] u8) "a" }, .{ name = "same", data = cast([] u8) "a" }], .ZIP);
 
@@ -103,8 +103,8 @@ bombs_and_overlap :: (t: *Test) {
     overlapped, oe := read_archive(pair, .ZIP);
 
     expect(oe.kind == .INVALID && oe.entry == "same");
-    free_archive(*oe);
-    free_archive(*overlapped);
+    free(*oe);
+    free(*overlapped);
 } @test
 
 names_and_limits :: (t: *Test) {
@@ -120,21 +120,21 @@ names_and_limits :: (t: *Test) {
     invalid, e := read_archive(bytes, .ZIP);
 
     expect(e.kind == .INVALID);
-    free_archive(*e);
-    free_archive(*invalid);
+    free(*e);
+    free(*invalid);
     bytes[7] &= 0xf7;
     bytes[central + 9] &= 0xf7;
     cp437, ce := read_archive(bytes, .ZIP);
 
     require(ce.kind == .NONE);
     expect(cp437.entries[0].name == "é");
-    free_archive(*cp437);
+    free(*cp437);
 
     for limits: Archive_Limits.[.{ max_entries = 0 }, .{ max_metadata = 0 }, .{ max_archive = 1 }, .{ max_entry = -1 }, .{ max_ratio = 0 }] {
         a, failure := read_archive(bytes, .ZIP, limits);
         expect(failure.kind == .LIMIT);
-        free_archive(*failure);
-        free_archive(*a);
+        free(*failure);
+        free(*a);
     }
 } @test
 
@@ -172,13 +172,13 @@ local_zip64_sizes :: (t: *Test) {
     a, e := read_archive(expanded, .ZIP);
 
     require(e.kind == .NONE);
-    free_archive(*a);
+    free(*a);
     expanded[35] = 2;
     bad, failure := read_archive(expanded, .ZIP);
 
     expect(failure.kind == .INVALID);
-    free_archive(*failure);
-    free_archive(*bad);
+    free(*failure);
+    free(*bad);
 } @test
 
 put_le :: (out: *[..] u8, value: s64, width: s64) {
@@ -249,7 +249,7 @@ duplicate_central_zip64 :: (t: *Test) {
     a, ok := read_archive(one, .ZIP);
 
     require(ok.kind == .NONE);
-    free_archive(*a);
+    free(*a);
 
     two := zip_with_zip64_records(2);
 
@@ -257,8 +257,8 @@ duplicate_central_zip64 :: (t: *Test) {
     bad, failure := read_archive(two, .ZIP);
 
     expect(failure.kind == .INVALID);
-    free_archive(*failure);
-    free_archive(*bad);
+    free(*failure);
+    free(*bad);
 } @test
 
 failed_source :: (data: *void, offset: s64, buffer: [] u8) -> s64, string {
@@ -287,14 +287,14 @@ non_directory_names_ending_in_a_slash :: (t: *Test) {
             bytes, error := encode_archive(.[item], format);
 
             expect(error.kind == .INVALID && error.entry == "docs/", tprint("% %: %", format, kind, error.kind));
-            free_archive(*error);
+            free(*error);
             free(bytes.data);
         }
 
         bytes, error := encode_archive(.[Archive_Item.{ name = "docs/", kind = .DIRECTORY }], format);
 
         expect(error.kind == .NONE, tprint("% directory: %", format, error.kind));
-        free_archive(*error);
+        free(*error);
         free(bytes.data);
     }
 } @test
@@ -308,24 +308,24 @@ source_failure_names_entry :: (t: *Test) {
     a, e := read_archive(Archive_Source.{ data = *source_bytes, size = bytes.count, read_at = failed_source }, .ZIP);
 
     require(e.kind == .NONE);
-    defer free_archive(*a);
+    defer free(*a);
     source_bytes.count = 0;
     d, failure := read_entry(*a, 0);
 
     expect(failure.kind == .IO && failure.entry == "file");
-    free_archive(*failure);
-    free_archive(*d);
+    free(*failure);
+    free(*d);
     count: s64;
     copy_failure := copy_entry(*a, 0, Archive_Writer.{ data = *count, write_proc = sink_write });
 
     expect(copy_failure.kind == .IO && copy_failure.entry == "file");
-    free_archive(*copy_failure);
+    free(*copy_failure);
 } @test
 
 write_failure_names_entry :: (t: *Test) {
     for format: Archive_Format.[.ZIP, .TAR] {
         bytes, error := encode_archive(Archive_Item.[.{ name = "file", data = cast([] u8) "content" }], format, Archive_Limits.{ max_archive = 12 });
         expect(bytes.count == 0 && error.kind == .LIMIT && error.entry == "file");
-        free_archive(*error);
+        free(*error);
     }
 } @test

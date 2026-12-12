@@ -14,7 +14,7 @@
 // bytes, _ := encode_archive(items, .ZIP);
 // defer free(bytes.data);
 // archive, _ := read_archive(bytes, .ZIP);
-// defer free_archive(*archive);
+// defer free(*archive);
 //
 // make_directory_if_it_does_not_exist("unpacked");
 // error := extract(*archive, "unpacked");

@@ -88,7 +88,7 @@ local_deletion_hides_global_path :: (t: *Test) {
 
     require(error.kind == .NONE);
 
-    defer free_archive(*a);
+    defer free(*a);
     require(a.entries.count == 2);
     expect(a.entries[0].name == "plain");
     expect(a.entries[1].name == "global/name");
@@ -110,7 +110,7 @@ global_deletion_forgets_global_path :: (t: *Test) {
 
     require(error.kind == .NONE);
 
-    defer free_archive(*a);
+    defer free(*a);
     require(a.entries.count == 2);
     expect(a.entries[0].name == "global/name");
     expect(a.entries[1].name == "two");
@@ -133,7 +133,7 @@ local_records_in_order :: (t: *Test) {
 
     require(error.kind == .NONE);
 
-    defer free_archive(*a);
+    defer free(*a);
     require(a.entries.count == 2);
     expect(a.entries[0].name == "plain");
     expect(a.entries[1].name == "set/later");
@@ -155,7 +155,7 @@ local_value_overrides_global :: (t: *Test) {
 
     require(error.kind == .NONE);
 
-    defer free_archive(*a);
+    defer free(*a);
     require(a.entries.count == 2);
     expect(a.entries[0].name == "local/name");
     expect(a.entries[1].name == "global/name");
@@ -178,7 +178,7 @@ local_deletion_of_size_and_mtime :: (t: *Test) {
 
     require(error.kind == .NONE);
 
-    defer free_archive(*a);
+    defer free(*a);
     require(a.entries.count == 2);
     expect(a.entries[0].size == 0);
     expect(a.entries[0].mtime == 7);
@@ -197,6 +197,6 @@ orphan_deletion :: (t: *Test) {
     a, error := read_archive(out, .TAR);
 
     expect(error.kind == .INVALID);
-    free_archive(*error);
-    free_archive(*a);
+    free(*error);
+    free(*a);
 } @test

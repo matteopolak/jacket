@@ -71,6 +71,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - Deflate: redesigned API: `inflate` and `deflate` take options and return `Deflate_Error`; `.MESSAGE` replaces the `_sync` forms.
 - Regex: redesigned API: `compile` returns `Regex_Error`, `free` and `copy` replace `free_regex` and `clone`, `replace` takes a limit.
 - Jai_Format: redesigned API: `format_source` and `parse_config` return `Format_Error`, and the `format_` prefix is gone from `find_config`, `is_ignored` and `apply_setting`.
+- Archive: `free` replaces `free_archive`; entries are read by name or index with `find_entry`; `error_text` added.
 
 #### Bindings
 

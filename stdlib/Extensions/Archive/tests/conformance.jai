@@ -128,7 +128,7 @@
                         d, failure := read_entry(*a, i);
 
                         crc = Deflate.crc32(d.bytes, crc);
-                        free_archive(*d);
+                        free(*d);
 
                         if failure.kind != .NONE {
                             error = failure;
@@ -140,8 +140,8 @@
                 }
 
                 expect(error.kind == it.expected, tprint("%: expected %, got % (% at %)", it.name, it.expected, error.kind, error.message, error.offset));
-                free_archive(*error);
-                free_archive(*a);
+                free(*error);
+                free(*a);
                 free(bytes);
             }
         }

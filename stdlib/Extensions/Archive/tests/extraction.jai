@@ -19,12 +19,12 @@
             a, failure := read_archive(bytes, .TAR);
 
             require(failure.kind == .NONE);
-            defer free_archive(*a);
+            defer free(*a);
             error := extract(*a, temp_dir(t));
 
             expect(error.kind == .PATH);
             expect(error.entry == name);
-            free_archive(*error);
+            free(*error);
         }
 
         for kind: Archive_Kind.[.SYMLINK, .HARDLINK] {
@@ -36,11 +36,11 @@
             a, failure := read_archive(bytes, .TAR);
 
             require(failure.kind == .NONE);
-            defer free_archive(*a);
+            defer free(*a);
             error := extract(*a, temp_dir(t));
 
             expect(error.kind == .PATH && error.entry == "link");
-            free_archive(*error);
+            free(*error);
         }
     } @test
 
@@ -54,10 +54,10 @@
             a, failure := read_archive(bytes, .ZIP);
 
             require(failure.kind == .NONE);
-            defer free_archive(*a);
+            defer free(*a);
             error = extract(*a, temp_dir(t));
             expect(error.kind == .DUPLICATE || error.kind == .PATH);
-            free_archive(*error);
+            free(*error);
         }
     } @test
 
@@ -80,11 +80,11 @@
             nested, ne := read_archive(current, .ZIP);
 
             require(ne.kind == .NONE);
-            defer free_archive(*nested);
+            defer free(*nested);
             extracted := extract(*nested, temp_dir(t));
 
             expect(extracted.kind == .NONE);
-            free_archive(*extracted);
+            free(*extracted);
             file, ok := read_entire_file(tprint("%/nested.zip", temp_dir(t)));
 
             expect(ok && file.count == nested.entries[0].size);
@@ -99,7 +99,7 @@
             a, e := read_archive(bytes, .ZIP);
 
             require(e.kind == .NONE);
-            defer free_archive(*a);
+            defer free(*a);
             failure := extract(*a, temp_dir(t));
 
             require(failure.kind == .NONE);
@@ -110,7 +110,7 @@
             again := extract(*a, temp_dir(t));
 
             expect(again.kind == .IO);
-            free_archive(*again);
+            free(*again);
         } @test
     } else {
         extract_unsupported :: (t: *Test) {
@@ -121,11 +121,11 @@
             a, e := read_archive(bytes, .ZIP);
 
             require(e.kind == .NONE);
-            defer free_archive(*a);
+            defer free(*a);
             failure := extract(*a, temp_dir(t));
 
             expect(failure.kind == .UNSUPPORTED);
-            free_archive(*failure);
+            free(*failure);
             _, written := read_entire_file(tprint("%/a", temp_dir(t)));
 
             expect(!written);
@@ -148,11 +148,11 @@
             a, e := read_archive(bytes, .TAR);
 
             require(e.kind == .NONE);
-            defer free_archive(*a);
+            defer free(*a);
             failure := extract(*a, dest);
 
             expect(failure.kind == .IO);
-            free_archive(*failure);
+            free(*failure);
             _, ok := read_entire_file(tprint("%/escape", outside));
 
             expect(!ok);

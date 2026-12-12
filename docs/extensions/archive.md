@@ -11,10 +11,10 @@ assert(error.kind == .NONE);
 defer free(bytes.data);
 archive, failure := read_archive(bytes, .ZIP);
 assert(failure.kind == .NONE);
-defer free_archive(*archive);
+defer free(*archive);
 entry, entry_error := read_entry(*archive, 0);
 assert(entry_error.kind == .NONE);
-defer free_archive(*entry);
+defer free(*entry);
 ```
 
 ## Reading an archive
@@ -23,10 +23,10 @@ defer free_archive(*entry);
 
 - The source must stay unchanged and alive until you release the index and every borrowed entry view.
 - An index owns its names and link targets. Entries and internal fields are read-only.
-- `read_entry` verifies the ZIP CRC and the exact decoded size.
+- `read_entry` and `copy_entry` take an entry index or a name; `find_entry` returns the index of a name, or -1. `read_entry` verifies the ZIP CRC and the exact decoded size.
 - Stored entries read from a byte view borrow the input. Entries read from a seekable source allocate only their payload.
 - `copy_entry` sends stored data to an `Archive_Writer` in 64 KiB pieces.
-- `free_archive` releases indexes, entry results and error entry names (owned copies). Error messages are static.
+- `free` releases indexes, entry results and error entry names (owned copies). Error messages are static, and `error_text` renders an error with its entry name.
 
 Decoding is bounded but not incremental. A DEFLATE entry buffers its compressed and decoded bytes, because Deflate has no incremental public codec. Gzip TAR buffers the decoded container.
 

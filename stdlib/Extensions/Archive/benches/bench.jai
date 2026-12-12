@@ -16,7 +16,7 @@ archive_case :: (b: *Bench, name: string, format: Archive_Format, extracting: bo
     a, error := read_archive(cast([] u8) bytes, format);
 
     assert(error.kind == .NONE, "%", error.message);
-    defer free_archive(*a);
+    defer free(*a);
     destinations: [..] string;
 
     if extracting {
@@ -47,7 +47,7 @@ archive_case :: (b: *Bench, name: string, format: Archive_Format, extracting: bo
             indexed, failure := read_archive(cast([] u8) black_box(bytes), format);
             assert(failure.kind == .NONE, "%", failure.message);
             black_box(indexed);
-            free_archive(*indexed);
+            free(*indexed);
         }
     }
 }
