@@ -16,6 +16,7 @@ main :: () {
     normalized, ok := B.normalize_options(options);
 
     assert(ok, "the options normalize");
+
     for path: normalized.system_include_paths {
         print("%\n", path);
         assert(!ends_with(path, "/usr/include") && !ends_with(path, "/usr/local/include") && !begins_with(path, "/usr/include/"), "a host header directory is not searched");

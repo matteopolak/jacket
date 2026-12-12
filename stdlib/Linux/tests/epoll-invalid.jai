@@ -8,6 +8,7 @@ main :: () {
     assert(EPOLLNVAL == POLLNVAL, "the bit is the poll one");
 
     events := EPOLLIN | EPOLLNVAL;
+
     assert(events & EPOLLNVAL != 0, "the bit is tested in an event mask");
     assert(EPOLLIN & EPOLLNVAL == 0, "it is its own bit");
     print("ok\n");
