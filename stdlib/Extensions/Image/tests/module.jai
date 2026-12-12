@@ -24,26 +24,26 @@ main :: () {
     check(make_image(4, 4, cast,no_check(Pixel_Format) 99).pixels.count == 0, "unknown format");
 
     // Detection by signature, whatever the rest holds.
-    check(detect_image_format(bytes_of("\x89PNG\r\n\x1a\nrest")) == .PNG, "png");
-    check(detect_image_format(bytes_of("\xff\xd8\xff\xe0")) == .JPEG, "jpeg");
-    check(detect_image_format(bytes_of("qoif....")) == .QOI, "qoi");
-    check(detect_image_format(bytes_of("BM......")) == .BMP, "bmp");
+    check(read_image_info(bytes_of("\x89PNG\r\n\x1a\nrest")).format == .PNG, "png");
+    check(read_image_info(bytes_of("\xff\xd8\xff\xe0")).format == .JPEG, "jpeg");
+    check(read_image_info(bytes_of("qoif....")).format == .QOI, "qoi");
+    check(read_image_info(bytes_of("BM......")).format == .BMP, "bmp");
 
     for kind: u8.["2"[0], "3"[0], "5"[0], "6"[0]] {
         text := tprint("P%\n", string.{ 1, *kind });
-        check(detect_image_format(bytes_of(text)) == .PNM, "pnm");
+        check(read_image_info(bytes_of(text)).format == .PNM, "pnm");
     }
 
-    check(detect_image_format(bytes_of("P4\n")) == .UNKNOWN && detect_image_format(bytes_of("P1\n")) == .UNKNOWN, "bitmap PBM is not supported");
-    check(detect_image_format(bytes_of("")) == .UNKNOWN && detect_image_format(bytes_of("P")) == .UNKNOWN, "short input");
-    check(detect_image_format(bytes_of("GIF89a")) == .UNKNOWN, "gif");
+    check(read_image_info(bytes_of("P4\n")).format == .UNKNOWN && read_image_info(bytes_of("P1\n")).format == .UNKNOWN, "bitmap PBM is not supported");
+    check(read_image_info(bytes_of("")).format == .UNKNOWN && read_image_info(bytes_of("P")).format == .UNKNOWN, "short input");
+    check(read_image_info(bytes_of("GIF89a")).format == .UNKNOWN, "gif");
 
     // decode_image gives the stored format; decode_image_as converts.
     source := random_image(6, 4, .RGB8, 2);
-    png := encode_png(source);
-    qoi := encode_qoi(source);
-    bmp := encode_bmp(source);
-    ppm := encode_ppm(source);
+    png := encode_image(source, .PNG);
+    qoi := encode_image(source, .QOI);
+    bmp := encode_image(source, .BMP);
+    ppm := encode_image(source, .PNM);
 
     files: [..][] u8;
 

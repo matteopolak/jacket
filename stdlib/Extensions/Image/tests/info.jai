@@ -63,8 +63,8 @@ main :: () {
         check(ok && info.format == .PNG && info.width == it.width && info.height == it.height, tprint("png header of %: %", it.name, error));
     }
 
-    rgba := encode_png(make_image(5, 3, .RGBA8));
-    gray := encode_png(make_image(2, 2, .GRAY8));
+    rgba := encode_image(make_image(5, 3, .RGBA8), .PNG);
+    gray := encode_image(make_image(2, 2, .GRAY8), .PNG);
 
     defer array_free(rgba);
     defer array_free(gray);
@@ -236,8 +236,17 @@ main :: () {
     // Anything else.
     _, ok, error = probe(bytes_of("not an image"));
     check(!ok && error.count > 0, "unknown data");
-    _, ok, error = probe(encode_qoi(make_image(2, 2, .RGB8)));
-    check(!ok && error.count > 0, "qoi is not read");
+
+    // Every format reports its size from the header alone.
+    for format: Image_File_Format.[.QOI, .BMP, .PNM] {
+        info, ok, error = probe(encode_image(make_image(3, 2, .RGB8), format));
+        check(ok && info.format == format && info.width == 3 && info.height == 2 && info.channels == 3, tprint("% header: %", format, error));
+    }
+
+    info, ok, error = probe(encode_image(make_image(3, 2, .GRAY8), .PNM));
+    check(ok && info.channels == 1, "pnm gray");
+    _, ok, _ = probe(encode_image(make_image(3, 2, .RGB8), .QOI), 5);
+    check(!ok, "qoi over the limit");
     _, ok, _ = probe(bytes_of(""));
     check(!ok, "empty input");
     _, ok, _ = probe(bytes_of("\xff\xd8\xff"));

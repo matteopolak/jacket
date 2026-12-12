@@ -73,14 +73,12 @@ decode_pnm :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Imag
     return image, true, "";
 }
 
-#scope_export
-
 // Encodes a binary PPM (P6), or a PGM (P5) for gray images. Alpha is dropped.
 //
 // ```jai
 // image := make_image(2, 2, .RGB8);
 // defer free(*image);
-// ppm := encode_ppm(image);
+// ppm := encode_image(image, .PNM);
 // defer free(ppm.data);
 // assert(ppm[0] == #char "P" && ppm[1] == #char "6");
 // ```
@@ -120,6 +118,25 @@ encode_ppm :: (image: Image) -> [] u8 {
     }
 
     return out;
+}
+
+// Reads the size and channel count from the PNM header.
+pnm_read_info :: (data: [] u8, max_pixels: s64) -> info: Image_Info, ok: bool, error: string {
+    if data.count < 2 || data[0] != #char "P" return .{}, false, "not a PNM image";
+
+    kind := cast(s64) data[1] - #char "0";
+    if kind != 2 && kind != 3 && kind != 5 && kind != 6 return .{}, false, "unsupported PNM type";
+
+    pos := 2;
+    width := pnm_number(data, *pos);
+    height := pnm_number(data, *pos);
+    maxval := pnm_number(data, *pos);
+
+    if width < 0 || height < 0 || maxval < 0 return .{}, false, "malformed PNM header";
+    if maxval < 1 || maxval > 65535 return .{}, false, "invalid PNM maximum value";
+    if !image_size_ok(width, height, max_pixels) return .{}, false, "invalid or too large PNM image size";
+
+    return .{ .PNM, cast(s32) width, cast(s32) height, cast(s32) ifx kind == 3 || kind == 6 then 3 else 1 }, true, "";
 }
 
 #scope_file

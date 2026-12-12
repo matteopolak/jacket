@@ -23,21 +23,21 @@ encode_variant :: (image: Image.Image, folder: string, name: string, variant: st
     for level: 0..9 {
         suffix := sprint("%.%.png", variant, level);
         defer free(suffix);
-        write_bytes(Image.encode_png(image, cast(s32) level), folder, name, suffix);
+        write_bytes(Image.encode_image(image, .PNG, .{ level = cast(s32) level }), folder, name, suffix);
     }
 
     suffix := sprint("%.bmp", variant);
 
     defer free(suffix);
-    write_bytes(Image.encode_bmp(image), folder, name, suffix);
+    write_bytes(Image.encode_image(image, .BMP), folder, name, suffix);
     qoi_suffix := sprint("%.qoi", variant);
 
     defer free(qoi_suffix);
-    write_bytes(Image.encode_qoi(image), folder, name, qoi_suffix);
+    write_bytes(Image.encode_image(image, .QOI), folder, name, qoi_suffix);
     pnm_suffix := sprint("%.pnm", variant);
 
     defer free(pnm_suffix);
-    write_bytes(Image.encode_ppm(image), folder, name, pnm_suffix);
+    write_bytes(Image.encode_image(image, .PNM), folder, name, pnm_suffix);
 }
 
 same_pixels :: (image: Image.Image, expected: string) -> bool {
@@ -77,7 +77,7 @@ run_case :: (test: Case, source: string, output: string, expected_dir: string) {
     error := Image.error_text(failure_ok);
 
     defer Image.free(*image);
-    direct, failure_direct_ok := Image.decode_image(cast([] u8) data, .{ max_pixels = Image.DEFAULT_MAX_PIXELS });
+    direct, failure_direct_ok := Image.decode_image(cast([] u8) data, .{ format = .PNG, max_pixels = Image.DEFAULT_MAX_PIXELS });
     direct_ok := failure_direct_ok.kind == .NONE;
     direct_error := Image.error_text(failure_direct_ok);
 
@@ -102,7 +102,7 @@ run_case :: (test: Case, source: string, output: string, expected_dir: string) {
 
     check(same_pixels(image, expected), test.name, "decode_image vs independent RGBA");
     check(same_pixels(direct, expected), test.name, "decode_png vs independent RGBA");
-    limited, failure_limited_ok := Image.decode_image(cast([] u8) data, .{ max_pixels = cast(s64) test.width * test.height - 1 });
+    limited, failure_limited_ok := Image.decode_image(cast([] u8) data, .{ format = .PNG, max_pixels = cast(s64) test.width * test.height - 1 });
     limited_ok := failure_limited_ok.kind == .NONE;
 
     defer Image.free(*limited);
@@ -112,7 +112,7 @@ run_case :: (test: Case, source: string, output: string, expected_dir: string) {
 
     defer Image.free(*detected_limited);
     check(!detected_limited_ok && detected_limited.pixels.count == 0 && limited.pixels.count == 0, test.name, "direct and detected cap rejection is empty");
-    exact, failure_exact_ok := Image.decode_image(cast([] u8) data, .{ max_pixels = cast(s64) test.width * test.height });
+    exact, failure_exact_ok := Image.decode_image(cast([] u8) data, .{ format = .PNG, max_pixels = cast(s64) test.width * test.height });
     exact_ok := failure_exact_ok.kind == .NONE;
 
     defer Image.free(*exact);

@@ -22,7 +22,7 @@ main :: () {
     defer free(data);
     assert(found);
     print("LIMIT %\n", I.DEFAULT_MAX_PIXELS);
-    image, failure_ok := I.decode_image(cast([] u8) data, .{ max_pixels = I.DEFAULT_MAX_PIXELS });
+    image, failure_ok := I.decode_image(cast([] u8) data, .{ format = .JPEG, max_pixels = I.DEFAULT_MAX_PIXELS });
     ok := failure_ok.kind == .NONE;
     error := I.error_text(failure_ok);
 
@@ -50,7 +50,7 @@ main :: () {
     if !valid return;
 
     assert(F.write_entire_file(args[2], cast(string) image.pixels));
-    limited, failure_limited_ok := I.decode_image(cast([] u8) data, .{ max_pixels = count - 1 });
+    limited, failure_limited_ok := I.decode_image(cast([] u8) data, .{ format = .JPEG, max_pixels = count - 1 });
     limited_ok := failure_limited_ok.kind == .NONE;
 
     defer I.free(*limited);
@@ -59,7 +59,7 @@ main :: () {
 
     defer I.free(*detected_limited);
     print("CAP_MINUS_ONE %\n", !limited_ok && !detected_limited_ok && jpeg_empty_image(limited) && jpeg_empty_image(detected_limited));
-    exact, failure_exact_ok := I.decode_image(cast([] u8) data, .{ max_pixels = count });
+    exact, failure_exact_ok := I.decode_image(cast([] u8) data, .{ format = .JPEG, max_pixels = count });
     exact_ok := failure_exact_ok.kind == .NONE;
 
     defer I.free(*exact);

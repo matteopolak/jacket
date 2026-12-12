@@ -119,7 +119,7 @@ main :: () {
     defer Image.free(*tiny);
     tiny.pixels[0] = 220;
     tiny.pixels[3] = 128;
-    png := Image.encode_png(tiny);
+    png := Image.encode_image(tiny, .PNG);
 
     defer array_free(png);
     container := NewArray(22 + png.count, u8);

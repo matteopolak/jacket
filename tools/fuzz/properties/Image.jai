@@ -41,25 +41,25 @@ image_random :: (r: *Rng) -> Target.Image {
 
 // Runs every decoder; a success must hold a consistent image.
 image_decode_all :: (data: [] u8, max_pixels: s64) {
-    image, failure_ok := Target.decode_image(data, .{ max_pixels = max_pixels });
+    image, failure_ok := Target.decode_image(data, .{ format = .PNG, max_pixels = max_pixels });
     ok := failure_ok.kind == .NONE;
     message := Target.error_text(failure_ok);
 
     image_check(image, ok, message, max_pixels);
 
-    image, failure_ok := Target.decode_image(data, .{ max_pixels = max_pixels });
+    image, failure_ok := Target.decode_image(data, .{ format = .QOI, max_pixels = max_pixels });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);
     image_check(image, ok, message, max_pixels);
 
-    image, failure_ok := Target.decode_image(data, .{ max_pixels = max_pixels });
+    image, failure_ok := Target.decode_image(data, .{ format = .BMP, max_pixels = max_pixels });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);
     image_check(image, ok, message, max_pixels);
 
-    image, failure_ok := Target.decode_image(data, .{ max_pixels = max_pixels });
+    image, failure_ok := Target.decode_image(data, .{ format = .PNM, max_pixels = max_pixels });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);
@@ -144,13 +144,13 @@ fuzz_image_decode_mutated :: (r: *Rng) {
     file: [] u8;
 
     if which == 0 {
-        file = Target.encode_png(source, cast(s32) below(r, 10));
+        file = Target.encode_image(source, .PNG, .{ level = cast(s32) below(r, 10) });
     } else if which == 1 {
-        file = Target.encode_qoi(source);
+        file = Target.encode_image(source, .QOI);
     } else if which == 2 {
-        file = Target.encode_bmp(source);
+        file = Target.encode_image(source, .BMP);
     } else {
-        file = Target.encode_ppm(source);
+        file = Target.encode_image(source, .PNM);
     }
 
     defer array_free(file);
@@ -200,10 +200,10 @@ fuzz_image_round_trip :: (r: *Rng) {
 
     defer if converted_exact Target.free(*exact);
 
-    png := Target.encode_png(source, cast(s32) below(r, 10));
+    png := Target.encode_image(source, .PNG, .{ level = cast(s32) below(r, 10) });
 
     defer array_free(png);
-    image, failure_ok := Target.decode_image(png);
+    image, failure_ok := Target.decode_image(png, .{ format = .PNG });
     ok := failure_ok.kind == .NONE;
     message := Target.error_text(failure_ok);
 
@@ -211,10 +211,10 @@ fuzz_image_round_trip :: (r: *Rng) {
     assert(image_same(image, exact), "png round trip");
     Target.free(*image);
 
-    qoi := Target.encode_qoi(source);
+    qoi := Target.encode_image(source, .QOI);
 
     defer array_free(qoi);
-    image, failure_ok := Target.decode_image(qoi);
+    image, failure_ok := Target.decode_image(qoi, .{ format = .QOI });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);
@@ -225,10 +225,10 @@ fuzz_image_round_trip :: (r: *Rng) {
     assert(image_same(image, reference), "qoi round trip");
     Target.free(*image);
 
-    bmp := Target.encode_bmp(source);
+    bmp := Target.encode_image(source, .BMP);
 
     defer array_free(bmp);
-    image, failure_ok := Target.decode_image(bmp);
+    image, failure_ok := Target.decode_image(bmp, .{ format = .BMP });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);
@@ -237,10 +237,10 @@ fuzz_image_round_trip :: (r: *Rng) {
     Target.free(*image);
     Target.free(*reference);
 
-    ppm := Target.encode_ppm(source);
+    ppm := Target.encode_image(source, .PNM);
 
     defer array_free(ppm);
-    image, failure_ok := Target.decode_image(ppm);
+    image, failure_ok := Target.decode_image(ppm, .{ format = .PNM });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);

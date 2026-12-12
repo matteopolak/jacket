@@ -12,7 +12,7 @@ check :: (ok: bool, name: string) {
 }
 
 rejected :: (data: [] u8, name: string) {
-    image, failure_ok := decode_image(data);
+    image, failure_ok := decode_image(data, .{ format = .QOI });
     ok := failure_ok.kind == .NONE;
 
     defer free(*image);
@@ -25,7 +25,7 @@ rejected :: (data: [] u8, name: string) {
 
 main :: () {
     valid := u8.[#char "q", #char "o", #char "i", #char "f", 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 0xFF, 10, 20, 30, 40, 0, 0, 0, 0, 0, 0, 0, 1];
-    image, failure_ok := decode_image(valid);
+    image, failure_ok := decode_image(valid, .{ format = .QOI });
     ok := failure_ok.kind == .NONE;
 
     defer free(*image);

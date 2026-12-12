@@ -380,7 +380,7 @@ validate_images :: (asset: *Gltf_Asset, resolver: Gltf_Resolver, options: Gltf_O
             data = slice(asset.buffers[view.buffer], view.byte_offset, view.byte_length);
         } else continue; // Extension-only image sources remain opaque.
 
-        format := Raster.detect_image_format(cast([] u8) data);
+        format := Raster.read_image_info(cast([] u8) data).format;
         mime := ifx format == .PNG then "image/png" else ifx format == .JPEG then "image/jpeg" else "";
 
         if !mime.count || (image.mime_type.count && image.mime_type != mime) || (begins_with(image.uri, "data:") && !begins_with(image.uri, tprint("data:%;", mime))) return failure(.INVALID, "image format and MIME type must agree", p);

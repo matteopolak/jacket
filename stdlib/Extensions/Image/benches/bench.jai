@@ -94,7 +94,7 @@ stb_encode_png :: () {
 our_level: s32 = 6;
 
 our_encode_png :: () {
-    data := encode_png(black_box(source), our_level);
+    data := encode_image(black_box(source), .PNG, .{ level = our_level });
     black_box(data);
     array_free(data);
 }
@@ -107,7 +107,7 @@ stb_decode_png :: () {
 }
 
 our_decode_png :: () {
-    image, _ := decode_image(black_box(file));
+    image, _ := decode_image(black_box(file), .{ format = .PNG });
     black_box(image);
     free(*image);
 }
@@ -120,19 +120,19 @@ stb_decode_interlaced :: () {
 }
 
 our_decode_interlaced :: () {
-    image, _ := decode_image(black_box(interlaced_file));
+    image, _ := decode_image(black_box(interlaced_file), .{ format = .PNG });
     black_box(image);
     free(*image);
 }
 
 our_encode_qoi :: () {
-    data := encode_qoi(black_box(source));
+    data := encode_image(black_box(source), .QOI);
     black_box(data);
     array_free(data);
 }
 
 our_decode_qoi :: () {
-    image, _ := decode_image(black_box(qoi_file));
+    image, _ := decode_image(black_box(qoi_file), .{ format = .QOI });
     black_box(image);
     free(*image);
 }
@@ -258,7 +258,7 @@ image_case :: (b: *Bench, width: s32, height: s32, content: int, format: Pixel_F
     if operation == 4 || operation == 5 interlaced_file = make_interlaced(source);
 
     defer if operation == 4 || operation == 5 array_free(interlaced_file);
-    if operation == 7 qoi_file = encode_qoi(source);
+    if operation == 7 qoi_file = encode_image(source, .QOI);
 
     defer if operation == 7 array_free(qoi_file);
     if operation == 8 convert_to = cast(Pixel_Format) option;

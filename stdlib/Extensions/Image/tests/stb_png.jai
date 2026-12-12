@@ -58,7 +58,7 @@ main :: () {
 
             check(Write.stbi_write_png_to_func(collect, *sink, size, size + 5, n, source.pixels.data, size * n) != 0, "stb encodes");
 
-            decoded, failure_ok := decode_image(sink.bytes);
+            decoded, failure_ok := decode_image(sink.bytes, .{ format = .PNG });
             ok := failure_ok.kind == .NONE;
             error := error_text(failure_ok);
 
@@ -69,7 +69,7 @@ main :: () {
 
             // we write, stb reads.
             for level: s32.[0, 1, 6, 9] {
-                ours := encode_png(source, level);
+                ours := encode_image(source, .PNG, .{ level = level });
                 pixels, w, h, channels := stb_decode(ours, 0);
 
                 check(w == size && h == size + 5 && channels == n, tprint("stb reads our header (% %)", format, size));
@@ -86,7 +86,7 @@ main :: () {
     for PNG_CASES {
         data := bytes_of(it.png);
         theirs, w, h, channels := stb_decode(data, 0);
-        ours, failure_ok := decode_image(data);
+        ours, failure_ok := decode_image(data, .{ format = .PNG });
         ok := failure_ok.kind == .NONE;
         error := error_text(failure_ok);
 

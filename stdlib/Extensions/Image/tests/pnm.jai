@@ -5,7 +5,7 @@
 #load "helpers/common.jai";
 
 decode :: (text: string, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> Image, bool {
-    image, failure_ok := decode_image(bytes_of(text), .{ max_pixels = max_pixels });
+    image, failure_ok := decode_image(bytes_of(text), .{ format = .PNM, max_pixels = max_pixels });
     ok := failure_ok.kind == .NONE;
     return image, ok;
 }
@@ -59,8 +59,8 @@ main :: () {
     // Encoding.
     for format: ALL_FORMATS {
         source := random_image(5, 3, format, 3);
-        data := encode_ppm(source);
-        decoded, failure_decoded_ok := decode_image(data);
+        data := encode_image(source, .PNM);
+        decoded, failure_decoded_ok := decode_image(data, .{ format = .PNM });
         decoded_ok := failure_decoded_ok.kind == .NONE;
         error := error_text(failure_decoded_ok);
 

@@ -10,7 +10,7 @@ if !ok { print("%\n", error); return; }
 defer free(*image);
 
 small := resize(image, 64, 64, .BOX);
-png := encode_png(small);                             // [] u8, free with array_free
+png, _ := encode_image(small, .PNG);                         // [] u8, free with array_free
 ```
 
 An `Image` is `width`, `height`, `format` and `pixels`, with rows packed top to bottom. Formats are `GRAY8`, `GRAY_ALPHA8`, `RGB8`, `RGBA8` and `BGRA8`.
@@ -21,9 +21,9 @@ An `Image` is `width`, `height`, `format` and `pixels`, with rows packed top to 
 
 ## Decoding
 
-`decode_image` picks the decoder from the file signature (`detect_image_format`) and returns the file's own format. Failures are an `Image_Error` with a `kind`; `error_text` renders one. `Decode_Options.max_pixels` bounds the size. `decode_image_as` then calls `convert`.
+`decode_image` picks the decoder from the file signature, or from `Decode_Options.format` when you set it and returns the file's own format. Failures are an `Image_Error` with a `kind`; `error_text` renders one. `Decode_Options.max_pixels` bounds the size. `decode_image_as` then calls `convert`.
 
-`read_image_info` reports format, size and channel count from a PNG or JPEG header without decoding or allocating, and applies the decoders' `max_pixels` check. Other formats return not-ok.
+`read_image_info` reports format, size and channel count from the header of any supported format without decoding or allocating, and applies the same `max_pixels` check. `info.format` names the format even when the header is damaged.
 
 - **PNG:** the signature, then IHDR must be whole with a valid checksum, a non-zero size and a valid bit depth and colour type pair. Nothing after IHDR is read.
 - **JPEG:** markers are walked to the first frame header (SOF0-2), which is checked as the decoder checks it, and a deferred height is resolved from DNL. Tables, scans and pixel data are not checked, so use `decode_image` to know that a file decodes.
@@ -54,9 +54,11 @@ An `Image` is `width`, `height`, `format` and `pixels`, with rows packed top to 
 
 ## Encoding
 
-- **`encode_png`:** levels 1-8 pick one filter per row by a sampled sum-of-absolute-values heuristic. Level 9 tries all five filters over the whole row. Level 0 stores. There is no palette reduction.
-- **`encode_bmp`** writes 24-bit, or 32-bit with alpha.
-- **`encode_ppm`** writes `P6` or `P5`.
+`encode_image(image, format, options)` writes `.PNG`, `.QOI`, `.BMP` or `.PNM`; JPEG fails with `.UNSUPPORTED`.
+
+- **PNG:** `Encode_Options.level` 1-8 picks one filter per row by a sampled sum-of-absolute-values heuristic. Level 9 tries all five filters over the whole row. Level 0 stores. There is no palette reduction.
+- **BMP** writes 24-bit, or 32-bit with alpha.
+- **PNM** writes `P6` or `P5`.
 
 ## Converting and transforming
 

@@ -8,7 +8,7 @@
 // profiles are ignored; of an animated PNG only the first image is read.
 //
 // ```jai
-// png := encode_png(make_image(5, 3, .GRAY_ALPHA8));
+// png := encode_image(make_image(5, 3, .GRAY_ALPHA8), .PNG);
 // defer free(png.data);
 //
 // image, failure_ok := decode_image(png);
@@ -67,8 +67,6 @@ decode_png :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Imag
     return image, ok, error;
 }
 
-#scope_export
-
 // Encodes an 8-bit PNG: gray, gray with alpha, RGB or RGBA (BGRA is written as RGBA). `level` is the
 // deflate level from 0 (stored) to 9 (smallest, slowest).
 //
@@ -76,8 +74,8 @@ decode_png :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Imag
 // image := make_image(64, 64, .RGB8);
 // defer free(*image);
 //
-// fast := encode_png(image, 1);
-// small := encode_png(image, 9);
+// fast := encode_image(image, .PNG, .{ level = 1 });
+// small := encode_image(image, .PNG, .{ level = 9 });
 // defer free(fast.data);
 // defer free(small.data);
 // assert(small.count <= fast.count);

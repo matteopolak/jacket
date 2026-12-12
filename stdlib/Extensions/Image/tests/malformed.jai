@@ -81,10 +81,10 @@ main :: () {
     // Our own output in each format.
     for format: ALL_FORMATS {
         source := random_image(11, 6, format, 8);
-        png := encode_png(source, 6);
-        qoi := encode_qoi(source);
-        bmp := encode_bmp(source);
-        ppm := encode_ppm(source);
+        png := encode_image(source, .PNG, .{ level = 6 });
+        qoi := encode_image(source, .QOI);
+        bmp := encode_image(source, .BMP);
+        ppm := encode_image(source, .PNM);
 
         sweep(png, tprint("png %", format), true);
         sweep(qoi, tprint("qoi %", format), true);
@@ -105,10 +105,10 @@ main :: () {
 
     // max_pixels is checked before anything is allocated.
     source := random_image(10, 10, .RGB8, 1);
-    png := encode_png(source);
-    qoi := encode_qoi(source);
-    bmp := encode_bmp(source);
-    ppm := encode_ppm(source);
+    png := encode_image(source, .PNG);
+    qoi := encode_image(source, .QOI);
+    bmp := encode_image(source, .BMP);
+    ppm := encode_image(source, .PNM);
     files: [..][] u8;
 
     array_add(*files, png);

@@ -58,7 +58,7 @@ smoke :: (app: *App, output: string) -> bool {
         }
 
         picture := Images.Image.{ cast(s32) image.width, cast(s32) image.height, .RGBA8, image.pixels };
-        png := Images.encode_png(picture);
+        png := Images.encode_image(picture, .PNG);
 
         defer array_free(png);
         if !write_entire_file(output, png.data, png.count) return false;

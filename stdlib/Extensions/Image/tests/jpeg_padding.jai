@@ -108,7 +108,7 @@ make_stream :: (kind: Kind, fill: bool) -> Stream {
 }
 
 accepted :: (bytes: [] u8, label: string, constant: bool) {
-    image, failure_ok := decode_image(bytes, .{ max_pixels = DEFAULT_MAX_PIXELS });
+    image, failure_ok := decode_image(bytes, .{ format = .JPEG, max_pixels = DEFAULT_MAX_PIXELS });
     ok := failure_ok.kind == .NONE;
 
     defer free(*image);
@@ -121,7 +121,7 @@ accepted :: (bytes: [] u8, label: string, constant: bool) {
 }
 
 rejected :: (bytes: [] u8, label: string) {
-    image, failure_ok := decode_image(bytes, .{ max_pixels = DEFAULT_MAX_PIXELS });
+    image, failure_ok := decode_image(bytes, .{ format = .JPEG, max_pixels = DEFAULT_MAX_PIXELS });
     ok := failure_ok.kind == .NONE;
     error := error_text(failure_ok);
 

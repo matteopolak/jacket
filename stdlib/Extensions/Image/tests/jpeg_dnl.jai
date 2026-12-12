@@ -25,7 +25,7 @@ insert :: (data: [] u8, at: int, addition: [] u8) -> [] u8 {
 }
 
 rejected :: (data: [] u8, label: string) {
-    image, failure_ok := decode_image(data, .{ max_pixels = DEFAULT_MAX_PIXELS });
+    image, failure_ok := decode_image(data, .{ format = .JPEG, max_pixels = DEFAULT_MAX_PIXELS });
     ok := failure_ok.kind == .NONE;
     error := error_text(failure_ok);
 
@@ -52,11 +52,11 @@ main :: () {
         defer array_free(deferred);
         deferred[frame + 5] = 0;
         deferred[frame + 6] = 0;
-        original, failure_original_ok := decode_image(source, .{ max_pixels = DEFAULT_MAX_PIXELS });
+        original, failure_original_ok := decode_image(source, .{ format = .JPEG, max_pixels = DEFAULT_MAX_PIXELS });
         original_ok := failure_original_ok.kind == .NONE;
 
         defer free(*original);
-        image, failure_ok := decode_image(deferred, .{ max_pixels = DEFAULT_MAX_PIXELS });
+        image, failure_ok := decode_image(deferred, .{ format = .JPEG, max_pixels = DEFAULT_MAX_PIXELS });
         ok := failure_ok.kind == .NONE;
         error := error_text(failure_ok);
 
@@ -68,7 +68,7 @@ main :: () {
             if same for byte, index: original.pixels if byte != image.pixels[index] same = false;
 
             check(same, "DNL preserves the independently checked scan pixels");
-            limited, failure_limited_ok := decode_image(deferred, .{ max_pixels = cast(s64) image.width * image.height - 1 });
+            limited, failure_limited_ok := decode_image(deferred, .{ format = .JPEG, max_pixels = cast(s64) image.width * image.height - 1 });
             limited_ok := failure_limited_ok.kind == .NONE;
 
             defer free(*limited);
@@ -81,7 +81,7 @@ main :: () {
         defer array_free(extended);
         extended[frame + 5] = 0;
         extended[frame + 6] = 0;
-        extended_image, failure_extended_ok := decode_image(extended, .{ max_pixels = DEFAULT_MAX_PIXELS });
+        extended_image, failure_extended_ok := decode_image(extended, .{ format = .JPEG, max_pixels = DEFAULT_MAX_PIXELS });
         extended_ok := failure_extended_ok.kind == .NONE;
 
         defer free(*extended_image);

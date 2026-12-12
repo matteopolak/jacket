@@ -17,7 +17,7 @@ main :: () {
     put_all(*b, 0xc2);
     put_all(*b, 0, 0, 0, 0, 0, 0, 0, 1);
 
-    image, failure_ok := decode_image(b.bytes);
+    image, failure_ok := decode_image(b.bytes, .{ format = .QOI });
     ok := failure_ok.kind == .NONE;
     error := error_text(failure_ok);
 
@@ -35,8 +35,8 @@ main :: () {
     sizes := s32.[1, 2, 7, 33, 64];
     for format: ALL_FORMATS for w : sizes for h : sizes {
         source := random_image(w, h, format, cast(u64) (w * 31 + h));
-        data := encode_qoi(source);
-        decoded, failure_decoded_ok := decode_image(data);
+        data := encode_image(source, .QOI);
+        decoded, failure_decoded_ok := decode_image(data, .{ format = .QOI });
         decoded_ok := failure_decoded_ok.kind == .NONE;
         decoded_error := error_text(failure_decoded_ok);
 
@@ -63,10 +63,10 @@ main :: () {
 
     // A long run of one colour uses RUN ops only.
     flat := make_image(200, 3, .RGB8);
-    data := encode_qoi(flat);
+    data := encode_image(flat, .QOI);
 
     check(data.count < 14 + 8 + 20, "flat image compresses");
-    decoded, failure_decoded_ok := decode_image(data);
+    decoded, failure_decoded_ok := decode_image(data, .{ format = .QOI });
     decoded_ok := failure_decoded_ok.kind == .NONE;
 
     check(decoded_ok && same_bytes(decoded.pixels, flat.pixels), "flat round trip");
@@ -75,11 +75,11 @@ main :: () {
     free(*flat);
 
     // Refusals.
-    _, failure_refused := decode_image(b.bytes, .{ max_pixels = 7 });
+    _, failure_refused := decode_image(b.bytes, .{ format = .QOI, max_pixels = 7 });
     refused := failure_refused.kind == .NONE;
 
     check(!refused, "max_pixels is enforced");
-    _, failure_refused = decode_image(slice_of(b.bytes, 13));
+    _, failure_refused = decode_image(slice_of(b.bytes, 13), .{ format = .QOI });
     refused = failure_refused.kind == .NONE;
     check(!refused, "truncated header");
 

@@ -299,7 +299,7 @@ write_screenshot :: (ui: *UI_State, path: string) -> bool {
 
     // Offscreen targets are premultiplied over an opaque clear colour, so alpha is already 255.
     picture := Image.{ cast(s32) image.width, cast(s32) image.height, .RGBA8, image.pixels };
-    png := encode_png(picture);
+    png := encode_image(picture, .PNG);
 
     defer array_free(png);
 

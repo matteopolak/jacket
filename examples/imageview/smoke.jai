@@ -124,7 +124,7 @@ smoke :: (root: string) {
 
 save_render :: (render: Rendered_Image, path: string) {
     image := Image.Image.{ cast(s32) render.width, cast(s32) render.height, .RGBA8, render.pixels };
-    png := Image.encode_png(image);
+    png := Image.encode_image(image, .PNG);
     defer array_free(png);
     assert(write_entire_file(path, string.{ png.count, png.data }));
 }

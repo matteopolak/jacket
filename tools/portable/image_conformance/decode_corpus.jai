@@ -35,18 +35,18 @@ as_rgba :: (image: Image.Image) -> string {
 
 decode_direct :: (codec: Codec, data: [] u8, cap: s64) -> Image.Image, bool {
     if codec == .BMP {
-        image, failure_ok := Image.decode_image(data, .{ max_pixels = cap });
+        image, failure_ok := Image.decode_image(data, .{ format = .BMP, max_pixels = cap });
         ok := failure_ok.kind == .NONE;
         return image, ok;
     }
 
     if codec == .PNM {
-        image, failure_ok := Image.decode_image(data, .{ max_pixels = cap });
+        image, failure_ok := Image.decode_image(data, .{ format = .PNM, max_pixels = cap });
         ok := failure_ok.kind == .NONE;
         return image, ok;
     }
 
-    image, failure_ok := Image.decode_image(data, .{ max_pixels = cap });
+    image, failure_ok := Image.decode_image(data, .{ format = .QOI, max_pixels = cap });
     ok := failure_ok.kind == .NONE;
 
     return image, ok;

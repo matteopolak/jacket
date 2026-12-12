@@ -7,7 +7,7 @@
 // 24-bit images become `RGB8`; 16 and 32-bit images become `RGBA8` when they have alpha, `RGB8` otherwise.
 //
 // ```jai
-// bmp := encode_bmp(make_image(3, 3, .RGB8));
+// bmp := encode_image(make_image(3, 3, .RGB8), .BMP);
 // defer free(bmp.data);
 //
 // image, failure_ok := decode_image(bmp);
@@ -48,17 +48,15 @@ decode_bmp :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Imag
     return bmp_decode_masked(pixels, *info, stride);
 }
 
-#scope_export
-
 // Encodes an uncompressed BMP: 24-bit, or 32-bit with an alpha mask when the image has alpha. Gray is
 // written as colour.
 //
 // ```jai
 // image := make_image(2, 2, .RGBA8);
 // defer free(*image);
-// bmp := encode_bmp(image);
+// bmp := encode_image(image, .BMP);
 // defer free(bmp.data);
-// assert(detect_image_format(bmp) == .BMP);
+// assert(read_image_info(bmp).format == .BMP);
 // ```
 encode_bmp :: (image: Image) -> [] u8 {
     if !image_is_valid(image) return empty_bytes();
@@ -128,6 +126,18 @@ encode_bmp :: (image: Image) -> [] u8 {
     }
 
     return out;
+}
+
+// Reads the size and channel count from the BMP headers.
+bmp_peek_info :: (data: [] u8, max_pixels: s64) -> info: Image_Info, ok: bool, error: string {
+    parsed: Bmp_Info;
+    message := bmp_read_info(data, max_pixels, *parsed);
+
+    if message.count return .{}, false, message;
+
+    channels: s32 = cast(s32) ifx parsed.bits == 32 || (parsed.bits == 16 && parsed.masks[3] != 0) then 4 else 3;
+
+    return .{ .BMP, cast(s32) parsed.width, cast(s32) parsed.height, channels }, true, "";
 }
 
 #scope_file

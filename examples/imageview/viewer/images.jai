@@ -1,6 +1,6 @@
 // File signatures win over extensions except TGA, which has no fixed signature.
 format_name :: (bytes: [] u8, path: string) -> string {
-    detected := Image.detect_image_format(bytes);
+    detected := Image.read_image_info(bytes).format;
     if detected != .UNKNOWN return tprint("%", detected);
 
     if bytes.count >= 6 {
@@ -61,7 +61,7 @@ decode_picture :: (path: string, animation: bool = false) -> Picture {
     }
 
     // Plain-Jai codecs cover PNG/JPEG/BMP/PNM/QOI, the native fallback adds TGA/GIF.
-    if Image.detect_image_format(data) != .UNKNOWN {
+    if Image.read_image_info(data).format != .UNKNOWN {
         image, failure_ok := Image.decode_image_as(data, .RGBA8);
         ok := failure_ok.kind == .NONE;
         error := Image.error_text(failure_ok);

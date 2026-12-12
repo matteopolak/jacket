@@ -5,7 +5,7 @@
 // Decodes a QOI file to `RGB8` (3 channels) or `RGBA8` (4 channels).
 //
 // ```jai
-// qoi := encode_qoi(make_image(8, 8, .RGBA8));
+// qoi := encode_image(make_image(8, 8, .RGBA8), .QOI);
 // defer free(qoi.data);
 //
 // image, failure_ok := decode_image(qoi);
@@ -134,15 +134,13 @@ decode_qoi :: (data: [] u8, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> image: Imag
     return image, true, "";
 }
 
-#scope_export
-
 // Encodes a QOI file, with 4 channels when the image has alpha and 3 otherwise. Gray is written as colour.
 // QOI is far quicker to write and read than PNG, at a larger size.
 //
 // ```jai
-// qoi := encode_qoi(make_image(8, 8, .RGB8));
+// qoi := encode_image(make_image(8, 8, .RGB8), .QOI);
 // defer free(qoi.data);
-// assert(detect_image_format(qoi) == .QOI);
+// assert(read_image_info(qoi).format == .QOI);
 // ```
 encode_qoi :: (image: Image) -> [] u8 {
     if !image_is_valid(image) return empty_bytes();
@@ -272,6 +270,22 @@ encode_qoi :: (image: Image) -> [] u8 {
     out.count = pos;
 
     return out;
+}
+
+// Reads the size and channel count from the QOI header.
+qoi_read_info :: (data: [] u8, max_pixels: s64) -> info: Image_Info, ok: bool, error: string {
+    if data.count < 14 || data[0] != #char "q" || data[1] != #char "o" || data[2] != #char "i" || data[3] != #char "f" {
+        return .{}, false, "not a QOI image";
+    }
+
+    width := qoi_read_u32(data, 4);
+    height := qoi_read_u32(data, 8);
+    channels := data[12];
+
+    if channels != 3 && channels != 4 return .{}, false, "invalid QOI channel count";
+    if !image_size_ok(width, height, max_pixels) return .{}, false, "invalid or too large QOI image size";
+
+    return .{ .QOI, cast(s32) width, cast(s32) height, cast(s32) channels }, true, "";
 }
 
 #scope_file

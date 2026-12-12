@@ -1,8 +1,8 @@
 // Decodes, encodes and transforms raster images (PNG, JPEG, QOI, BMP and PNM) in plain Jai, on every
 // target including wasm.
 //
-// `decode_image` reads any supported file; `encode_png`, `encode_qoi`, `encode_bmp` and `encode_ppm`
-// write one. `resize`, `crop`, `convert` and the flips and rotation change an `Image`. Procedures that
+// `decode_image` reads any supported file and `encode_image` writes one. `read_image_info` reads the
+// format and size from the header. `resize`, `crop`, `convert` and the flips and rotation change an `Image`. Procedures that
 // return an `Image` or a `[] u8` allocate with `context.allocator`; free the image with `free`. Errors
 // are an [Image_Error] that owns nothing.
 //
@@ -14,7 +14,7 @@
 // image.pixels[0] = 255; // top left pixel: red
 // image.pixels[3] = 255;
 //
-// png := encode_png(image);
+// png := encode_image(image, .PNG);
 // defer free(png.data);
 //
 // decoded, error := decode_image(png);
@@ -50,7 +50,7 @@ Image :: struct {
     pixels: [] u8;
 }
 
-// A file format `detect_image_format` can name. `PNM` covers PPM (P6), PGM (P5) and their text forms (P3, P2).
+// A file format [read_image_info] can name. `PNM` covers PPM (P6), PGM (P5) and their text forms (P3, P2).
 Image_File_Format :: enum u8 {
     UNKNOWN;
     PNG;
@@ -139,30 +139,6 @@ free :: (image: *Image) {
     image.* = .{};
 }
 
-// Which file format the bytes start like. It looks at the signature only, not the rest of the file.
-//
-// ```jai
-// png := encode_png(make_image(1, 1, .RGB8));
-// defer free(png.data);
-// assert(detect_image_format(png) == .PNG);
-// assert(detect_image_format(cast([] u8) "hello") == .UNKNOWN);
-// ```
-detect_image_format :: (data: [] u8) -> Image_File_Format {
-    starts :: (data: [] u8, prefix: string) -> bool {
-        if data.count < prefix.count return false;
-        for 0..prefix.count - 1 if data[it] != prefix[it] return false;
-        return true;
-    }
-
-    if starts(data, "\x89PNG\r\n\x1a\n") return .PNG;
-    if starts(data, "\xff\xd8\xff") return .JPEG;
-    if starts(data, "qoif") return .QOI;
-    if starts(data, "BM") return .BMP;
-    if data.count >= 2 && data[0] == #char "P" && data[1] >= #char "2" && data[1] <= #char "6" && data[1] != #char "4" return .PNM;
-
-    return .UNKNOWN;
-}
-
 // Why a decode or encode failed. `kind` is `.NONE` on success.
 //
 // ```jai
@@ -197,22 +173,66 @@ error_text :: (error: Image_Error) -> string {
 }
 
 // Limits for [decode_image], [decode_image_as], [read_image_info] and [decode_ico].
+// `format` forces the decoder, which is how a test or fuzzer reaches one on bytes with no signature.
 //
 // ```jai
-// bytes := encode_qoi(make_image(4, 4, .RGB8));
+// bytes := encode_image(make_image(4, 4, .RGB8), .QOI);
 // defer free(bytes.data);
 // _, error := decode_image(bytes, .{ max_pixels = 8 });
 // assert(error.kind == .TOO_LARGE);
 // ```
 Decode_Options :: struct {
     max_pixels: s64 = DEFAULT_MAX_PIXELS; // files with more pixels are refused before anything is allocated
+    format: Image_File_Format; // read the bytes as this format; `.UNKNOWN` finds it from the signature
+}
+
+// Options for [encode_image].
+//
+// ```jai
+// image := make_image(32, 32, .RGB8);
+// defer free(*image);
+// fast := encode_image(image, .PNG, .{ level = 1 });
+// defer free(fast.data);
+// assert(fast.count > 0);
+// ```
+Encode_Options :: struct {
+    level: s32 = 6; // PNG compression, 0 (stored) to 9 (smallest); other formats ignore it
+}
+
+// Encodes `image` as a `.PNG`, `.QOI`, `.BMP` or `.PNM` file (PPM, or PGM for gray). The result is
+// allocated with `context.allocator`. A JPEG or `.UNKNOWN` format fails with `.UNSUPPORTED`; an
+// empty or inconsistent image fails with `.INVALID_IMAGE`.
+//
+// ```jai
+// image := make_image(4, 4, .RGB8);
+// defer free(*image);
+//
+// qoi, error := encode_image(image, .QOI);
+// defer free(qoi.data);
+// assert(error.kind == .NONE && qoi.count > 14);
+//
+// _, jpeg := encode_image(image, .JPEG);
+// assert(jpeg.kind == .UNSUPPORTED);
+// ```
+encode_image :: (image: Image, format: Image_File_Format, options := Encode_Options.{}) -> [] u8, Image_Error {
+    if format != .PNG && format != .QOI && format != .BMP && format != .PNM {
+        return .[], .{ .UNSUPPORTED, "writing this format is not supported" };
+    }
+
+    if !image_is_valid(image) return .[], .{ .INVALID_IMAGE, "the image is empty or inconsistent" };
+
+    if format == .PNG return encode_png(image, options.level), .{};
+    if format == .QOI return encode_qoi(image), .{};
+    if format == .BMP return encode_bmp(image), .{};
+
+    return encode_ppm(image), .{};
 }
 
 // Decodes a PNG, JPEG, QOI, BMP or PNM file into the nearest pixel format to the one it's stored in.
 // Files with more than `options.max_pixels` pixels are refused before anything is allocated.
 //
 // ```jai
-// qoi := encode_qoi(make_image(4, 4, .RGB8));
+// qoi := encode_image(make_image(4, 4, .RGB8), .QOI);
 // defer free(qoi.data);
 //
 // image, error := decode_image(qoi);
@@ -227,7 +247,11 @@ decode_image :: (data: [] u8, options := Decode_Options.{}) -> Image, Image_Erro
     ok := false;
     message := "";
 
-    if detect_image_format(data) == {
+    format := options.format;
+
+    if format == .UNKNOWN format = detect_image_format(data);
+
+    if format == {
         case .PNG; image, ok, message = decode_png(data, options.max_pixels);
         case .JPEG; image, ok, message = decode_jpeg(data, options.max_pixels);
         case .QOI; image, ok, message = decode_qoi(data, options.max_pixels);
@@ -241,32 +265,43 @@ decode_image :: (data: [] u8, options := Decode_Options.{}) -> Image, Image_Erro
     return image, .{};
 }
 
-// Reads the format, size and channel count from the header of a PNG or JPEG without decoding the
-// pixels or allocating. It checks the header only: later chunks, tables and image data may still
-// be damaged, so use [decode_image] when you need the pixels. Other formats fail with `.UNSUPPORTED`.
+// Names the file format and reads the size and channel count from the header, without decoding
+// the pixels or allocating. `info.format` is set whenever the signature is recognised, even when
+// the header is damaged. Only the header is checked: later chunks, tables and image data may still
+// be damaged, so use [decode_image] when you need the pixels. Files with more pixels than
+// `options.max_pixels` fail with `.TOO_LARGE`.
 //
 // ```jai
-// png := encode_png(make_image(5, 3, .RGBA8));
+// png := encode_image(make_image(5, 3, .RGBA8), .PNG);
 // defer free(png.data);
 //
 // info, error := read_image_info(png);
 // assert(error.kind == .NONE && info.format == .PNG && info.width == 5 && info.height == 3 && info.channels == 4);
 //
-// _, failure := read_image_info(cast([] u8) "not an image");
-// assert(failure.kind == .UNKNOWN_FORMAT);
+// unknown, failure := read_image_info(cast([] u8) "not an image");
+// assert(failure.kind == .UNKNOWN_FORMAT && unknown.format == .UNKNOWN);
 // ```
 read_image_info :: (data: [] u8, options := Decode_Options.{}) -> Image_Info, Image_Error {
-    format := detect_image_format(data);
+    format := options.format;
+    if format == .UNKNOWN format = detect_image_format(data);
+
     info: Image_Info;
     ok := false;
     message := "";
 
-    if format == .PNG info, ok, message = png_read_info(data, options.max_pixels);
-    else if format == .JPEG info, ok, message = jpeg_read_info(data, options.max_pixels);
-    else if format == .UNKNOWN return .{}, .{ .UNKNOWN_FORMAT, "not a PNG, JPEG, QOI, BMP or PNM image" };
-    else return .{}, .{ .UNSUPPORTED, "reading the header of this format is not supported" };
+    if format == {
+        case .PNG; info, ok, message = png_read_info(data, options.max_pixels);
+        case .JPEG; info, ok, message = jpeg_read_info(data, options.max_pixels);
+        case .QOI; info, ok, message = qoi_read_info(data, options.max_pixels);
+        case .BMP; info, ok, message = bmp_peek_info(data, options.max_pixels);
+        case .PNM; info, ok, message = pnm_read_info(data, options.max_pixels);
+        case; return .{}, .{ .UNKNOWN_FORMAT, "not a PNG, JPEG, QOI, BMP or PNM image" };
+    }
 
-    if !ok return .{}, classify(message);
+    if !ok {
+        failure := classify(message);
+        return .{ format = format }, failure;
+    }
 
     return info, .{};
 }
@@ -274,7 +309,7 @@ read_image_info :: (data: [] u8, options := Decode_Options.{}) -> Image_Info, Im
 // Like [decode_image], then converts to `format` if the file holds something else.
 //
 // ```jai
-// qoi := encode_qoi(make_image(4, 4, .RGB8));
+// qoi := encode_image(make_image(4, 4, .RGB8), .QOI);
 // defer free(qoi.data);
 //
 // image, error := decode_image_as(qoi, .RGBA8);
@@ -310,6 +345,8 @@ Byte_Search :: #import "Extensions/Byte_Search";
 #load "pnm.jai";
 #load "ico.jai";
 
+#scope_module
+
 // Sorts an internal decoder message into an error kind.
 classify :: (message: string) -> Image_Error {
     kind := Image_Error_Kind.CORRUPT;
@@ -319,4 +356,21 @@ classify :: (message: string) -> Image_Error {
     else if begins_with(message, "not a ") kind = .UNKNOWN_FORMAT;
 
     return .{ kind, message };
+}
+
+// Which file format the bytes start like, from the signature only.
+detect_image_format :: (data: [] u8) -> Image_File_Format {
+    starts :: (data: [] u8, prefix: string) -> bool {
+        if data.count < prefix.count return false;
+        for 0..prefix.count - 1 if data[it] != prefix[it] return false;
+        return true;
+    }
+
+    if starts(data, "\x89PNG\r\n\x1a\n") return .PNG;
+    if starts(data, "\xff\xd8\xff") return .JPEG;
+    if starts(data, "qoif") return .QOI;
+    if starts(data, "BM") return .BMP;
+    if data.count >= 2 && data[0] == #char "P" && data[1] >= #char "2" && data[1] <= #char "6" && data[1] != #char "4" return .PNM;
+
+    return .UNKNOWN;
 }

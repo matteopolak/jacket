@@ -25,7 +25,7 @@ start :: (b: *Builder, width: s64, height: s64, bits: s64, compression: s64, col
 }
 
 decode :: (b: Builder, max_pixels: s64 = DEFAULT_MAX_PIXELS) -> Image, bool {
-    image, failure_ok := decode_image(b.bytes, .{ max_pixels = max_pixels });
+    image, failure_ok := decode_image(b.bytes, .{ format = .BMP, max_pixels = max_pixels });
     ok := failure_ok.kind == .NONE;
     return image, ok;
 }
@@ -201,8 +201,8 @@ main :: () {
     // Round trips.
     for format: ALL_FORMATS for size : s32.[1, 2, 3, 5, 17] {
         source := random_image(size, size + 1, format, cast(u64) size);
-        data := encode_bmp(source);
-        decoded, failure_decoded_ok := decode_image(data);
+        data := encode_image(source, .BMP);
+        decoded, failure_decoded_ok := decode_image(data, .{ format = .BMP });
         decoded_ok := failure_decoded_ok.kind == .NONE;
         error := error_text(failure_decoded_ok);
 

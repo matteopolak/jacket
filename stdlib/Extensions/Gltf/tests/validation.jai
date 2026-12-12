@@ -37,7 +37,7 @@ image_resources_and_budgets :: () {
     image := Raster.make_image(2, 2, .RGBA8);
 
     defer Raster.free(*image);
-    png := Raster.encode_png(image);
+    png := Raster.encode_image(image, .PNG);
 
     defer free(png.data);
     bytes := cast(string) png;
