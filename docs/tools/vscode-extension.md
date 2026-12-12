@@ -51,7 +51,7 @@ This is separate from the stale-`PATH` warning above, which is about the toolcha
 | `jai.completion.autoImport` | `true` | complete unimported names and add the import |
 | `jai.completion.callSnippets` | `addParentheses` | `addParentheses`, `fillArguments`, `none` |
 | `jai.diagnostics.underlineRelated` | `true` | wavy underline under each place a diagnostic's note points to |
-| `jai.indexing` | `""` | programs checked in the background: `all`, `programs` (no tests), `open`; empty asks once per project, and the status bar menu changes it |
+| `jai.indexing` | `""` | programs checked in the background: `all`, `programs` (no tests), `open`; empty asks once per project, and the status bar popover changes it |
 | `jai.inlayHints.closingBraceMinLines` | `25` | name closing braces of blocks this long (`0` off) |
 | `jai.compileTime.evaluationBudget` | `100000000` | steps one compile-time evaluation may run (`0` no limit); machine-scoped |
 | `jai.compileTime.checkTimeLimit` | `10` | seconds a check may run compile-time code (`0` no limit); machine-scoped |

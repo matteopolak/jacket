@@ -1,7 +1,7 @@
-// The VS Code side of `programs.ts`: the status bar item, and the menu it opens.
+// The VS Code side of `programs.ts`: the status bar item with its hover popover, and the Show Programs menu.
 import * as vscode from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
-import { type Action, type Button, INDEXING, type MenuItem, type ProgramStatus, type ServerState, menu, statusBar } from "./programs";
+import { ACTION_COMMAND, type Action, type Button, INDEXING, type MenuItem, type ProgramStatus, type ServerState, menu, popover, statusBar } from "./programs";
 
 type ActionButton = vscode.QuickInputButton & { action: Action };
 type PickItem = vscode.QuickPickItem & { action?: Action; buttons?: ActionButton[] };
@@ -22,8 +22,7 @@ export class ProgramsStatusBar implements vscode.Disposable {
   private picker: vscode.QuickPick<PickItem> | undefined;
 
   constructor(private readonly client: () => LanguageClient | undefined) {
-    this.item.name = "Jai";
-    this.item.command = "jai.showPrograms";
+    this.item.name = "jacket";
     this.render();
     this.item.show();
   }
@@ -49,7 +48,7 @@ export class ProgramsStatusBar implements vscode.Disposable {
   show(): void {
     this.picker?.dispose();
     const picker = vscode.window.createQuickPick<PickItem>();
-    picker.title = "Jai";
+    picker.title = "jacket";
     picker.placeholder = "Open a program's entry file";
     picker.items = this.items();
     picker.onDidTriggerItemButton((event) => void this.run((event.button as ActionButton).action));
@@ -80,8 +79,9 @@ export class ProgramsStatusBar implements vscode.Disposable {
   }
 
   private render(): void {
-    const { text, tooltip } = statusBar(this.state);
-    this.item.text = text;
+    this.item.text = statusBar(this.state).text;
+    const tooltip = new vscode.MarkdownString(popover(this.state, relativePath), true);
+    tooltip.isTrusted = { enabledCommands: [ACTION_COMMAND] };
     this.item.tooltip = tooltip;
   }
 
@@ -97,7 +97,8 @@ export class ProgramsStatusBar implements vscode.Disposable {
     });
   }
 
-  private async run(action: Action): Promise<void> {
+  /** Runs what a menu item, or a popover link, stands for. */
+  async run(action: Action): Promise<void> {
     switch (action.kind) {
       case "open":
         await vscode.window.showTextDocument(vscode.Uri.parse(action.uri));
@@ -112,7 +113,7 @@ export class ProgramsStatusBar implements vscode.Disposable {
         const current = this.state.kind === "running" ? this.state.status.indexing : undefined;
         const picked = await vscode.window.showQuickPick(
           INDEXING.map((i) => ({ label: i.label, description: i.indexing === current ? "current" : undefined, indexing: i.indexing })),
-          { title: "Jai: programs checked in the background" },
+          { title: "jacket: programs checked in the background" },
         );
         if (picked) await this.client()?.sendNotification("jai/setIndexing", { indexing: picked.indexing });
         return;

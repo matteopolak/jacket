@@ -1,5 +1,5 @@
-// The language server's programs as `jai/programs` reports them, and what the status bar item
-// and its menu show for them. It does not import `vscode`, so it runs in the unit tests;
+// The language server's programs as `jai/programs` reports them, and what the status bar item,
+// its hover popover and the Show Programs menu show for them. It does not import `vscode`, so it runs in the unit tests;
 // `programsUi.ts` is the VS Code side.
 
 /** A program of the workspace, by its entry file. An unloaded one is not checked until asked. */
@@ -56,16 +56,16 @@ export interface MenuItem {
 export function statusBar(state: ServerState): { text: string; tooltip: string } {
   switch (state.kind) {
     case "starting":
-      return { text: "$(sync~spin) Jai", tooltip: "Jai: starting the language server" };
+      return { text: "$(sync~spin) jacket", tooltip: "jacket: starting the language server" };
     case "stopped":
-      return { text: "$(circle-slash) Jai", tooltip: "Jai: the language server is not running" };
+      return { text: "$(circle-slash) jacket", tooltip: "jacket: the language server is not running" };
     case "running": {
       const { checking, programs } = state.status;
       const unloaded = programs.filter((p) => p.unloaded).length;
       const loaded = programs.length - unloaded;
-      let tooltip = `Jai: ${checking ? "checking" : "up to date"}`;
+      let tooltip = `jacket: ${checking ? "checking" : "up to date"}`;
       if (programs.length > 0) tooltip += ` (${loaded} ${loaded === 1 ? "program" : "programs"}${unloaded > 0 ? `, ${unloaded} unloaded` : ""})`;
-      return { text: checking ? "$(sync~spin) Jai" : "$(check) Jai", tooltip };
+      return { text: checking ? "$(sync~spin) jacket" : "$(check) jacket", tooltip };
     }
   }
 }
@@ -96,6 +96,35 @@ export function menu(state: ServerState, relative: (uri: string) => string): Men
   items.push({ label: "$(debug-restart) Restart Language Server", action: { kind: "restart" } });
   items.push({ label: "$(output) Show Output", action: { kind: "log" } });
   return items;
+}
+
+/** The command a popover link runs; its argument is the link's `Action`. */
+export const ACTION_COMMAND = "jai.programAction";
+
+/** A Markdown link that runs `action` when clicked. */
+function link(label: string, action: Action, title?: string): string {
+  const args = encodeURIComponent(JSON.stringify([action]));
+  return `[${label}](command:${ACTION_COMMAND}?${args}${title ? ` "${title.replace(/"/g, "'")}"` : ""})`;
+}
+
+/**
+ * The status bar item's hover popover, as trusted Markdown with theme icons: the state, each program
+ * with its buttons, then the menu's other entries, every one a link that runs its action.
+ */
+export function popover(state: ServerState, relative: (uri: string) => string): string {
+  const lines = [`**${statusBar(state).tooltip.replace(/^jacket: /, "jacket · ")}**`];
+  for (const item of menu(state, relative)) {
+    if (item.separator) {
+      lines.push(item.label ? `\n**${item.label}**` : "\n---");
+      continue;
+    }
+    if (!item.action) continue;
+    let line = link(item.label, item.action, item.description);
+    if (item.description) line += ` — ${item.description.replace(/[\\`*_[\]]/g, "\\$&")}`;
+    for (const button of item.buttons ?? []) line += ` ${link(`$(${button.icon})`, button.action, button.tooltip)}`;
+    lines.push(line);
+  }
+  return lines.join("\n\n");
 }
 
 function fileName(uri: string): string {

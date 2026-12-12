@@ -11,7 +11,7 @@ import { LimitPopups, type LimitNotice } from "./limitPopups";
 import { limitSettings, vscodeLimitUi } from "./limitUi";
 import { underlineRelatedNotes } from "./relatedNotesUi";
 import { toolEnvironment as configuredEnvironment } from "./toolEnvironment";
-import type { ProgramStatus } from "./programs";
+import { ACTION_COMMAND, type Action, type ProgramStatus } from "./programs";
 import { ProgramsStatusBar } from "./programsUi";
 import { acceptedKey, probeVersion, staleMessage, staleToolchain } from "./pathVersion";
 import { withToolFolder } from "./testProcess";
@@ -106,6 +106,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     vscode.commands.registerCommand("jai.showOutput", () => log.show()),
     programs,
     vscode.commands.registerCommand("jai.showPrograms", () => programs.show()),
+    vscode.commands.registerCommand(ACTION_COMMAND, (action: Action) => programs.run(action)),
     vscode.commands.registerCommand("jai.downloadToolchain", async () => {
       const result = await toolchain.download();
       if (result) {
