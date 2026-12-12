@@ -391,6 +391,9 @@ impl JsonSession {
 
     fn publications(&mut self) -> Vec<Message> {
         if self.pull_diagnostics {
+            // Nothing is pushed: the client fetches what an edit changed once the check of it
+            // is in, in the open file and the others.
+            self.refresh_when_landed = true;
             return Vec::new();
         }
 

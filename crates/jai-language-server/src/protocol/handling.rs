@@ -233,6 +233,7 @@ impl JsonSession {
 
         for (wanted, method) in [
             (self.refresh_inlay_hints, "workspace/inlayHint/refresh"),
+            (self.refresh_diagnostics, "workspace/diagnostic/refresh"),
             (
                 self.refresh_semantic_tokens,
                 "workspace/semanticTokens/refresh",
