@@ -429,10 +429,26 @@ impl Session {
 
     /// The documentation of the declaration a completion item stands for.
     pub fn completion_documentation(&self, data: &CompletionData) -> Option<String> {
+        self.completion_documentation_in(data, &mut jaic::fxhash::HashMap::default())
+    }
+
+    /// [`Self::completion_documentation`] for the items of one list: `texts` holds the files
+    /// already read, so a file is read once however many of the items it declares.
+    pub(crate) fn completion_documentation_in(
+        &self,
+        data: &CompletionData,
+        texts: &mut jaic::fxhash::HashMap<String, Option<String>>,
+    ) -> Option<String> {
         let document = DocumentUri::parse(&data.document).ok()?;
-        let file = DocumentUri::from_path(Path::new(&data.path)).ok()?;
-        let text = self.source(&file)?;
-        let raw = docs::declaration(&text, data.offset)?;
+
+        if !texts.contains_key(&data.path) {
+            let file = DocumentUri::from_path(Path::new(&data.path)).ok()?;
+
+            texts.insert(data.path.clone(), self.source(&file));
+        }
+
+        let text = texts.get(&data.path)?.as_deref()?;
+        let raw = docs::declaration(text, data.offset)?;
 
         self.render_docs(
             &document,

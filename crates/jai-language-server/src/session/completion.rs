@@ -539,9 +539,11 @@ impl Session {
             // A short list carries its documentation; a long one waits for the client to
             // ask about the item it highlights.
             if items.len() <= crate::doc_view::EAGER_DOCS {
+                let mut texts = jaic::fxhash::HashMap::default();
+
                 for item in &mut items {
                     if let Some(data) = &item.data {
-                        item.documentation = self.completion_documentation(data);
+                        item.documentation = self.completion_documentation_in(data, &mut texts);
                     }
                 }
             }
