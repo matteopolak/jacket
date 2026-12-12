@@ -32,3 +32,8 @@ it("ignores fences in code and after a block comment closes", () => {
 it("does not treat a line comment inside a block as closing it", () => {
   assert.deepEqual(docCodeSpans(["/*", "// x */", "// ```jai", "a;", "```", "*/"]).map((s) => s.line), []);
 });
+
+it("takes the first comma-separated word of the info string as the language", () => {
+  const lines = ["// ```jai,ignore", "// a;", "// ```", "// ``` jai, no_run", "// b;", "// ```", "// ```jaiish", "// c;", "// ```", "// ```rust,jai", "// d;", "// ```"];
+  assert.deepEqual(docCodeSpans(lines).map((s) => s.line), [1, 4]);
+});

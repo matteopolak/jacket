@@ -8,7 +8,8 @@ export interface LineSpan {
   end: number;
 }
 
-const FENCE = /^(`{3,}|~{3,})[ \t]*(?:(?:jai)(?:,\S*)?)?[ \t]*$/;
+const FENCE = /^(`{3,}|~{3,})[ \t]*(.*)$/;
+const JAI = /^(?:jai(?:[ \t]*,.*)?)?$/;
 const CLOSE = /^(`{3,}|~{3,})[`~]*[ \t]*$/;
 
 /**
@@ -22,6 +23,7 @@ export function docCodeSpans(lines: readonly string[]): LineSpan[] {
   const spans: LineSpan[] = [];
   let depth = 0;
   let fence: string | undefined;
+  let jai = false;
   lines.forEach((text, line) => {
     const wasInBlock = depth > 0;
     const body = commentBody(text, wasInBlock);
@@ -37,14 +39,17 @@ export function docCodeSpans(lines: readonly string[]): LineSpan[] {
         fence = undefined;
       } else if (wasInBlock && depth === 0 && content.includes("*/")) {
         fence = undefined;
-      } else if (content.trim() !== "") {
+      } else if (jai && content.trim() !== "") {
         const start = body + (content.length - content.trimStart().length);
         spans.push({ line, start, end: body + content.length });
       }
       return;
     }
     const open = FENCE.exec(content.trim());
-    if (open) fence = open[1];
+    if (open) {
+      fence = open[1];
+      jai = JAI.test(open[2].trim());
+    }
   });
   return spans;
 }
