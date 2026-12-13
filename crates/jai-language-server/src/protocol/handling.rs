@@ -285,6 +285,12 @@ impl JsonSession {
             && (self.session.has_background_work() || self.session.closed_lints_pending())
     }
 
+    /// Whether a lens request left a program's polymorph summary to make (see
+    /// `Session::polymorphs_waiting`): a transport does it before the lints and the ranking.
+    pub fn polymorphs_waiting(&self) -> bool {
+        self.session.polymorphs_waiting()
+    }
+
     /// Whether `background_work` has something to do beyond the lints of closed files: the
     /// indexing and the compiles a request left, which a transport does at once. The lints
     /// of closed files may wait for the input to pause, as a step that cannot be stopped

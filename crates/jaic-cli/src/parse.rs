@@ -169,7 +169,7 @@ pub(super) fn shown(path: &Path) -> String {
 pub(super) fn print_error(message: &str) {
     let report = jaic::render::Report::from_text(jaic::diagnostics::Code::CliFailure, message);
 
-    eprint!("{}", report.render());
+    jaic::progress::report_error(report.render().trim_end_matches('\n'));
 }
 
 /// Print a command-line mistake and return the usage exit status.

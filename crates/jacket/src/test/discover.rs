@@ -140,6 +140,17 @@ fn apply_module_notes(dir: &Path, docs: &mut [super::doctest::Block]) {
 }
 
 impl Root {
+    /// The folder as `jacket test --list` shows it from `cwd`, with `(library)` for a library.
+    pub(super) fn shown(&self, cwd: &Path) -> String {
+        let dir = jaic::display_path_from(cwd, &self.dir);
+
+        if self.library {
+            format!("{dir} (library)")
+        } else {
+            dir
+        }
+    }
+
     /// `seen` holds the files earlier roots read doc tests from; a file is read for one root.
     pub(super) fn read(
         dir: PathBuf,

@@ -127,10 +127,10 @@ pub(crate) fn external(name: &OsStr, args: &[OsString]) -> ExitCode {
     program.push(std::env::consts::EXE_SUFFIX);
 
     if jacket_config::tools::on_path(Path::new(&program)).is_none() {
-        eprintln!(
-            "jacket: no such command: `{}`\nhelp: `jacket --help` lists the commands; other commands are programs called `jacket-<name>` on PATH",
+        crate::status::error(format_args!(
+            "no such command: `{}`\nhelp: `jacket --help` lists the commands; other commands are programs called `jacket-<name>` on PATH",
             name.to_string_lossy()
-        );
+        ));
         return ExitCode::from(2);
     }
 

@@ -89,28 +89,21 @@ fn run_shows_the_build_status() {
     assert!(out.status.success(), "{stderr}");
     let lines: Vec<&str> = stderr.lines().collect();
 
-    assert!(
-        lines[0].starts_with("   Toolchain jaic ") && lines[0].contains(", debug profile, "),
-        "{stderr}"
-    );
-    assert!(lines[1].starts_with("   Compiling demo ("), "{stderr}");
+    assert!(lines[0].starts_with("> demo  "), "{stderr}");
     assert!(
         lines
             .iter()
-            .any(|l| l.starts_with("    Finished debug [unoptimized] in ")),
+            .any(|l| l.starts_with("+ built debug [unoptimized] in ")),
         "{stderr}"
     );
     assert!(
-        lines
-            .last()
-            .is_some_and(|l| l.starts_with("     Running `")),
+        lines.last().is_some_and(|l| l.starts_with("  running ")),
         "{stderr}"
     );
     assert!(!stderr.contains('\x1b'), "{stderr}");
 }
 
-/// Each kind of status line has its own colour: the toolchain in cyan, the work in green, and
-/// the hand-off to the program in magenta. `--quiet` hides them all.
+/// The header is bold, labels are dim, and the verdict has a green mark. `--quiet` hides them all.
 #[test]
 fn run_paints_each_kind_of_status_line() {
     let root = scratch("colours");
@@ -134,34 +127,21 @@ fn run_paints_each_kind_of_status_line() {
     let stderr = String::from_utf8_lossy(&out.stderr);
 
     assert!(out.status.success(), "{stderr}");
-    assert!(
-        stderr.starts_with("\x1b[1;36m   Toolchain\x1b[0m jaic "),
-        "{stderr}"
-    );
-    assert!(
-        stderr.contains("\x1b[1;32m   Compiling\x1b[0m demo ("),
-        "{stderr}"
-    );
-    assert!(
-        stderr.contains("\x1b[1;32m    Finished\x1b[0m "),
-        "{stderr}"
-    );
-    assert!(
-        stderr.contains("\x1b[1;35m     Running\x1b[0m `"),
-        "{stderr}"
-    );
+    assert!(stderr.starts_with("\x1b[1m> demo\x1b[0m  "), "{stderr}");
+    assert!(stderr.contains("\x1b[32m+\x1b[0m built "), "{stderr}");
+    assert!(stderr.contains("\x1b[2mrunning"), "{stderr}");
 
     let quiet = run(&["run", "--quiet"]);
     let stderr = String::from_utf8_lossy(&quiet.stderr);
 
     assert!(quiet.status.success(), "{stderr}");
-    assert!(!stderr.contains("Toolchain"), "{stderr}");
-    assert!(!stderr.contains("Running"), "{stderr}");
+    assert!(!stderr.contains("built"), "{stderr}");
+    assert!(!stderr.contains("running"), "{stderr}");
 }
 
-/// `jacket build` prints the toolchain line too, naming LLVM for a release build.
+/// `jacket build` names LLVM on the `codegen` row of a release build.
 #[test]
-fn build_names_the_toolchain_before_compiling() {
+fn build_names_the_backend_on_the_codegen_row() {
     let root = scratch("build-toolchain");
     let Some(exe) = archive(&root) else {
         return;
@@ -180,13 +160,16 @@ fn build_names_the_toolchain_before_compiling() {
 
     assert!(out.status.success(), "{stderr}");
     assert!(
-        stderr.lines().next().is_some_and(
-            |l| l.starts_with("   Toolchain jaic ") && l.contains(", release profile, ")
-        ),
+        stderr
+            .lines()
+            .next()
+            .is_some_and(|l| l.starts_with("> demo  ")),
         "{stderr}"
     );
     assert!(
-        stderr.lines().any(|l| l.starts_with("     Backend llvm ")),
+        stderr
+            .lines()
+            .any(|l| l.starts_with("  codegen ") && l.contains(" llvm ")),
         "{stderr}"
     );
 }

@@ -3,19 +3,19 @@
     [
       {
         "command": "jacket run hello.jai --target wasi",
-        "output": "\u001b[1;32m   Compiling\u001b[0m hello (hello.jai)\n\u001b[1;32m      Linker\u001b[0m /opt/homebrew/opt/lld/bin/wasm-ld 23.1.6\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.21s\n\u001b[1;32m     Running\u001b[0m `hello.wasm`\nPointers are 32 bits"
+        "output": "\u001b[1m> hello\u001b[0m  \u001b[2mwasm32-unknown-wasi . jaic 0.45.0\u001b[0m\n  \u001b[2mtoolchain         \u001b[0m custom stdlib, development build\n  \u001b[2mfront end         \u001b[0m   126 ms  \u001b[2m 39%\u001b[0m\n  \u001b[2mcompile-time code \u001b[0m   1.2 ms  \u001b[2m <1%\u001b[0m\n  \u001b[2mprepare output    \u001b[0m   8.1 ms  \u001b[2m  3%\u001b[0m\n  \u001b[2mcodegen           \u001b[0m    75 ms  \u001b[2m 23%\u001b[0m  llvm 23.1.6 (fallback: Cranelift does not support the target `wasm32-unknown-wasi` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) \u001b[2m.\u001b[0m 10 threads\n  \u001b[2mlink              \u001b[0m   110 ms  \u001b[2m 34%\u001b[0m  /opt/homebrew/opt/lld/bin/wasm-ld 23.1.6\n  \u001b[2moutput            \u001b[0m target/out/wasi/debug/hello.wasm\n\u001b[32m+\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.32 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/wasi/debug/hello.wasm\nPointers are 32 bits"
       }
     ],
     [
       {
         "command": "jacket toolchain add armv7-unknown-linux-gnueabihf",
-        "output": "\u001b[1;32m     Sysroot\u001b[0m ~/Library/Caches/jacket/toolchains/armv7-unknown-linux-gnueabihf/sysroot (cached)"
+        "output": "\u001b[1m> toolchain\u001b[0m  \u001b[2madd armv7-unknown-linux-gnueabihf\u001b[0m\n  \u001b[2msysroot   \u001b[0m ~/Library/Caches/jacket/toolchains/armv7-unknown-linux-gnueabihf/sysroot (cached)\n\u001b[32m+\u001b[0m up to date"
       }
     ],
     [
       {
         "command": "jacket build hello.jai --target armv7-unknown-linux-gnueabihf",
-        "output": "\u001b[1;32m   Compiling\u001b[0m hello (hello.jai)\n\u001b[1;32m      Linker\u001b[0m /usr/bin/cc 21.0.0\n\u001b[1;32m     Sysroot\u001b[0m ~/Library/Caches/jacket/toolchains/armv7-unknown-linux-gnueabihf/sysroot (jacket toolchain)\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.17s"
+        "output": "\u001b[1m> hello\u001b[0m  \u001b[2marmv7-unknown-linux-gnueabihf . jaic 0.45.0\u001b[0m\n  \u001b[2mtoolchain         \u001b[0m custom stdlib, development build\n  \u001b[2msysroot           \u001b[0m ~/Library/Caches/jacket/toolchains/armv7-unknown-linux-gnueabihf/sysroot (jacket toolchain)\n  \u001b[2mfront end         \u001b[0m   167 ms  \u001b[2m 44%\u001b[0m\n  \u001b[2mcompile-time code \u001b[0m   1.0 ms  \u001b[2m <1%\u001b[0m\n  \u001b[2mprepare output    \u001b[0m   6.4 ms  \u001b[2m  2%\u001b[0m\n  \u001b[2mcodegen           \u001b[0m    72 ms  \u001b[2m 19%\u001b[0m  llvm 23.1.6 (fallback: Cranelift does not support the target `armv7-unknown-linux-gnueabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) \u001b[2m.\u001b[0m 10 threads\n  \u001b[2mlink              \u001b[0m   129 ms  \u001b[2m 34%\u001b[0m  /usr/bin/cc 21.0.0\n  \u001b[2moutput            \u001b[0m target/out/armv7-unknown-linux-gnueabihf/debug/hello\n\u001b[32m+\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.38 s\u001b[0m"
       }
     ],
     [
@@ -27,13 +27,13 @@
     [
       {
         "command": "jacket run hello.jai --target Mps2_An386",
-        "output": "\u001b[1;32m   Compiling\u001b[0m blink (hello.jai)\n\u001b[1;32m      Linker\u001b[0m /opt/homebrew/opt/lld/bin/ld.lld 23.1.6\n\u001b[1;32m    Builtins\u001b[0m compiler-rt 21.1.8 (cached)\n\u001b[1;32m      Script\u001b[0m hello.ld\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.17s\n\u001b[1;32m     Running\u001b[0m `hello`\nHello, world!"
+        "output": "\u001b[1m> blink\u001b[0m  \u001b[2maarch64-apple-darwin . jaic 0.45.0\u001b[0m\n  \u001b[2mtoolchain         \u001b[0m custom stdlib, development build\n  \u001b[2mbuiltins          \u001b[0m compiler-rt 21.1.8 (cached)\n  \u001b[2mscript            \u001b[0m target/out/Mps2_An386/debug/hello.ld\n  \u001b[2mbuild script      \u001b[0m   751 ms  \u001b[2m 71%\u001b[0m\n  \u001b[2mcompile-time code \u001b[0m   6.3 ms  \u001b[2m  1%\u001b[0m\n  \u001b[2mcodegen           \u001b[0m   192 ms  \u001b[2m 18%\u001b[0m  llvm 23.1.6 (fallback: Cranelift does not support the target `thumbv7em-none-eabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) \u001b[2m.\u001b[0m 10 threads\n  \u001b[2mlink              \u001b[0m   110 ms  \u001b[2m 10%\u001b[0m  /opt/homebrew/opt/lld/bin/ld.lld 23.1.6\n  \u001b[2moutput            \u001b[0m target/out/Mps2_An386/debug/hello\n\u001b[32m+\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m1.06 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/Mps2_An386/debug/hello\nHello, world!"
       }
     ],
     [
       {
         "command": "jacket build hello.jai --target Mps2_An386",
-        "output": "\u001b[1;32m   Compiling\u001b[0m blink (hello.jai)\n\u001b[1;32m      Linker\u001b[0m /opt/homebrew/opt/lld/bin/ld.lld 23.1.6\n\u001b[1;32m    Builtins\u001b[0m compiler-rt 21.1.8 (cached)\n\u001b[1;32m      Script\u001b[0m hello.ld\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.16s"
+        "output": "\u001b[1m> blink\u001b[0m  \u001b[2maarch64-apple-darwin . jaic 0.45.0\u001b[0m\n  \u001b[2mtoolchain         \u001b[0m custom stdlib, development build\n  \u001b[2mbuiltins          \u001b[0m compiler-rt 21.1.8 (cached)\n  \u001b[2mscript            \u001b[0m target/out/Mps2_An386/debug/hello.ld\n  \u001b[2mbuild script      \u001b[0m   509 ms  \u001b[2m 70%\u001b[0m\n  \u001b[2mcompile-time code \u001b[0m   6.2 ms  \u001b[2m  1%\u001b[0m\n  \u001b[2mcodegen           \u001b[0m    80 ms  \u001b[2m 11%\u001b[0m  llvm 23.1.6 (fallback: Cranelift does not support the target `thumbv7em-none-eabihf` (only x86-64 and arm64 Linux and macOS, and x86-64 Windows MSVC)) \u001b[2m.\u001b[0m 10 threads\n  \u001b[2mlink              \u001b[0m   131 ms  \u001b[2m 18%\u001b[0m  /opt/homebrew/opt/lld/bin/ld.lld 23.1.6\n  \u001b[2moutput            \u001b[0m target/out/Mps2_An386/debug/hello\n\u001b[32m+\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.73 s\u001b[0m"
       }
     ],
     [
@@ -45,7 +45,7 @@
     [
       {
         "command": "jacket build hello.jai --target aarch64-unknown-linux-gnu",
-        "output": "\u001b[1;32m   Compiling\u001b[0m hello (hello.jai)\n\u001b[1;31merror[cli-failure]\u001b[0m\u001b[1m: no Linux C library for aarch64-unknown-linux-gnu\u001b[0m\n\u001b[1;36mnote\u001b[0m\u001b[1m: run `jacket toolchain add aarch64-unknown-linux-gnu` to fetch its C library\u001b[0m"
+        "output": "\u001b[1m> hello\u001b[0m  \u001b[2maarch64-unknown-linux-gnu . jaic 0.45.0\u001b[0m\n  \u001b[2mtoolchain         \u001b[0m custom stdlib, development build\n  \u001b[2msysroot           \u001b[0m ~/Library/Caches/jacket/toolchains/aarch64-unknown-linux-gnu/sysroot (jacket toolchain)\n  \u001b[2mfront end         \u001b[0m   338 ms  \u001b[2m 63%\u001b[0m\n  \u001b[2mcompile-time code \u001b[0m   7.2 ms  \u001b[2m  1%\u001b[0m\n  \u001b[2mprepare output    \u001b[0m   5.3 ms  \u001b[2m  1%\u001b[0m\n  \u001b[2mcodegen           \u001b[0m    41 ms  \u001b[2m  8%\u001b[0m  cranelift 0.134.4 \u001b[2m.\u001b[0m 10 threads\n  \u001b[2mlink              \u001b[0m   143 ms  \u001b[2m 27%\u001b[0m  /usr/bin/cc 21.0.0\n  \u001b[2moutput            \u001b[0m target/out/aarch64-unknown-linux-gnu/debug/hello\n\u001b[32m+\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.54 s\u001b[0m"
       }
     ],
     [
@@ -57,7 +57,7 @@
     [
       {
         "command": "jacket toolchain add armv7-unknown-linux-gnueabihf thumbv7em-none-eabihf",
-        "output": "\u001b[1;32m     Sysroot\u001b[0m ~/Library/Caches/jacket/toolchains/armv7-unknown-linux-gnueabihf/sysroot (cached)\n\u001b[1;32m    Builtins\u001b[0m compiler-rt 21.1.8 (cached)"
+        "output": "\u001b[1m> toolchain\u001b[0m  \u001b[2madd armv7-unknown-linux-gnueabihf\u001b[0m\n  \u001b[2msysroot   \u001b[0m ~/Library/Caches/jacket/toolchains/armv7-unknown-linux-gnueabihf/sysroot (cached)\n\u001b[32m+\u001b[0m up to date\n\u001b[1m> toolchain\u001b[0m  \u001b[2madd thumbv7em-none-eabihf\u001b[0m\n  \u001b[2mbuiltins  \u001b[0m compiler-rt 21.1.8 (cached)\n\u001b[32m+\u001b[0m up to date"
       }
     ],
     [

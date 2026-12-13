@@ -36,7 +36,7 @@ PUNCT_NAMES = {
     "Rotr": "ROTATE_RIGHT",
     "ColonColon": "DOUBLE_COLON",
     "ColonEq": "COLON_EQUALS",
-    "Arrow": "THIN_ARROW",
+    "Arrow": "RIGHT_ARROW",
     "FatArrow": "FAT_ARROW",
     "DotDot": "DOUBLE_DOT",
     "DotBrace": "BEGIN_STRUCT_LITERAL",
@@ -92,8 +92,12 @@ def keywords():
 
 def enum_members(puncts, words):
     names = BASE_TYPES + [name for _, name in sorted(puncts, key=lambda entry: entry[1])]
-    names += ["KEYWORD_" + word.upper() for word in words]
-    return "\n".join(f"    {name} :: {FIRST_NAMED_TYPE};" if i == 0 else f"    {name};" for i, name in enumerate(names))
+    keywords = ["KEYWORD_" + word.upper() for word in words]
+    lines = [f"    {name} :: {FIRST_NAMED_TYPE};" if i == 0 else f"    {name};" for i, name in enumerate(names + keywords)]
+    lines.append("    // The first and last keyword: a token is a keyword when its type is between them.")
+    lines.append(f"    __FIRST_KEYWORD :: {keywords[0]};")
+    lines.append(f"    __LAST_KEYWORD :: {keywords[-1]};")
+    return "\n".join(lines)
 
 
 def public_module(puncts, words):

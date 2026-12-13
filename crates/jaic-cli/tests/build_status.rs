@@ -40,26 +40,60 @@ fn jaic(dir: &Path, progress: Option<&str>, args: &[&str]) -> Output {
     output
 }
 
-/// stderr with the times replaced by `<t>`.
-/// Standard error with the build time replaced by `<t>` and the `Backend` line cut to the code
-/// generator's name, so the expected text does not name versions.
+/// Standard error as its shape: the header as `> name`, a phase row as its label (a note after
+/// the time is kept, without versions), the verdict without its time, and the `toolchain` row
+/// (which depends on how the test's jaic was started) dropped. Times and shares are left out.
 fn stderr(output: &Output) -> String {
     let text = String::from_utf8_lossy(&output.stderr);
 
     text.lines()
-        .map(|line| match line.rfind(" in ") {
-            Some(at) if line.ends_with('s') && line.contains("Finished") => {
-                format!("{} in <t>", &line[..at])
+        .filter(|line| {
+            let row = line.trim_start();
+
+            ![
+                "toolchain",
+                "compile-time code",
+                "prepare output",
+                "load backend",
+                "debug info",
+            ]
+            .iter()
+            .any(|label| row.starts_with(label))
+        })
+        .map(|line| {
+            if line.starts_with("> ") {
+                return line.split("  ").next().unwrap().to_string();
             }
-            _ if line.trim_start().starts_with("Backend ") => line
-                .split_whitespace()
-                .take(2)
-                .collect::<Vec<_>>()
-                .join(" "),
-            _ => line.to_string(),
+
+            if let Some(at) = line.rfind(" in ").filter(|_| line.starts_with("+ ")) {
+                return line[..at].to_string();
+            }
+
+            if let Some(path) = line.trim_start().strip_prefix("running ") {
+                return format!("  running {}", path.trim());
+            }
+
+            if let Some(row) = line.strip_prefix("  ") {
+                let label = row[..row.len().min(18)].trim_end().to_string();
+
+                return match label.as_str() {
+                    "codegen" => format!("  {label} {}", note(row)),
+                    "output" => format!("  {label} {}", row[18..].trim()),
+                    _ => format!("  {label}"),
+                };
+            }
+
+            line.to_string()
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// The first word of the backend a `codegen` row names (`cranelift`, `llvm`).
+fn note(row: &str) -> String {
+    test_support::status::backend(&format!("  {row}"))
+        .and_then(|backend| backend.split_whitespace().next().map(str::to_string))
+        .unwrap_or_default()
 }
 
 #[test]
@@ -80,27 +114,29 @@ fn plain_lines_have_no_control_codes() {
     let dir = scratch("plain", HELLO);
     // Cranelift writes unoptimized builds except on arm64 Windows and MinGW
     // ([Cranelift backend](docs/native/cranelift-backend.md)).
-    let debug = if cfg!(all(
+    let backend = if cfg!(all(
         windows,
         any(target_arch = "aarch64", target_env = "gnu")
     )) {
-        "   Compiling hello (hello.jai)\nBackend llvm\n    Finished debug [unoptimized] in <t>"
+        "llvm"
     } else {
-        "   Compiling hello (hello.jai)\nBackend cranelift\n    Finished debug [unoptimized] in <t>"
+        "cranelift"
     };
-    let cases: [(&[&str], &str); 4] = [
+    let build = |profile: &str, backend: &str| {
+        format!(
+            "> hello\n  front end\n  codegen {backend}\n  link\n  output hello\n+ built {profile}"
+        )
+    };
+    let cases: [(&[&str], String); 4] = [
         (
             &["hello.jai", "-check"],
-            "    Checking hello (hello.jai)\n    Finished check in <t>",
+            "> hello\n  front end\n+ checked".into(),
         ),
-        (&["hello.jai"], debug),
-        (
-            &["hello.jai", "-o"],
-            "   Compiling hello (hello.jai)\nBackend llvm\n    Finished optimized in <t>",
-        ),
+        (&["hello.jai"], build("debug [unoptimized]", backend)),
+        (&["hello.jai", "-o"], build("optimized", "llvm")),
         (
             &["hello.jai", "-interp"],
-            "   Compiling hello (hello.jai)\n    Finished interp in <t>\n     Running hello.jai",
+            "> hello\n  front end\n+ compiled\n  running hello.jai".into(),
         ),
     ];
 
@@ -124,7 +160,7 @@ fn quiet_turns_the_status_off() {
 }
 
 #[test]
-fn a_failed_compile_has_no_finished_line() {
+fn a_failed_compile_ends_with_a_failed_verdict_before_its_diagnostics() {
     let dir = scratch("failed", "main :: () { x: int = \"no\"; }\n");
     let output = Command::new(JAIC)
         .args(["hello.jai", "-check"])
@@ -135,16 +171,77 @@ fn a_failed_compile_has_no_finished_line() {
 
     assert!(!output.status.success());
     let text = String::from_utf8_lossy(&output.stderr);
+    let verdict = text.find("x failed in front end after ").expect(&text);
+    let error = text.find("error").expect(&text);
 
+    assert!(text.starts_with("> hello  "), "{text}");
+    assert!(!text.contains("+ checked"), "{text}");
     assert!(
-        text.starts_with("    Checking hello (hello.jai)\n"),
+        verdict < error,
+        "diagnostics print after the verdict: {text}"
+    );
+    assert!(
+        text[verdict..].lines().next().unwrap().ends_with("1 error"),
         "{text}"
     );
-    assert!(!text.contains("Finished"), "{text}");
-    assert!(text.contains("error"), "{text}");
 }
 
-/// A slow `#run` shows on the status line, and what it prints is never on the same line: as
+/// An error in a program a build file builds is counted on the verdict and printed after it,
+/// as an error in the file given on the command line is.
+#[test]
+fn an_error_in_a_workspace_is_counted_and_printed_after_the_verdict() {
+    let dir = TempDir::new("build-status-workspace-error");
+
+    std::fs::write(
+        dir.join("build.jai"),
+        "#import \"Compiler\";\nbuild :: () {\n    set_build_options_dc(.{ do_output = false });\n    w := compiler_create_workspace(\"program\");\n    add_build_file(\"main.jai\", w);\n}\n#run build();\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("main.jai"), "main :: () { x: int = \"no\"; }\n").unwrap();
+    let output = Command::new(JAIC)
+        .args(["build.jai"])
+        .current_dir(&dir)
+        .env("JAIC_PROGRESS", "plain")
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stderr);
+    let verdict = text.find("x failed in ").expect(&text);
+    let error = text.find("error[").expect(&text);
+
+    assert!(
+        verdict < error,
+        "diagnostics print after the verdict: {text}"
+    );
+    assert!(
+        text[verdict..].lines().next().unwrap().ends_with("1 error"),
+        "{text}"
+    );
+}
+
+/// A warning found as the build runs is counted on the verdict and printed after it.
+#[test]
+fn warnings_print_after_the_verdict() {
+    let dir = scratch(
+        "warning",
+        "main :: () { low: u8 = 1; wide := cast(u16) low << 8; }\n",
+    );
+    let output = jaic(&dir, Some("plain"), &["hello.jai", "-check"]);
+    let text = String::from_utf8_lossy(&output.stderr);
+    let verdict = text.find("+ checked in ").expect(&text);
+    let warning = text.find("warning").expect(&text);
+
+    assert!(verdict < warning, "{text}");
+    assert!(
+        text[verdict..]
+            .lines()
+            .next()
+            .unwrap()
+            .ends_with("1 warning"),
+        "{text}"
+    );
+}
+
+/// A slow `#run` shows on the live line, and what it prints is never on the same line: as
 /// a terminal shows it, the text after the last carriage return of its line is the text alone.
 #[test]
 fn live_status_steps_aside_for_output() {
@@ -157,14 +254,8 @@ fn live_status_steps_aside_for_output() {
     let output = jaic(&dir, Some("live"), &["hello.jai", "-check"]);
     let text = String::from_utf8_lossy(&output.stderr);
 
-    assert!(
-        text.starts_with("\x1b[1;32m    Checking\x1b[0m hello (hello.jai)\n"),
-        "{text:?}"
-    );
-    assert!(
-        text.contains("\r\x1b[1;32m     Running\x1b[0m #run"),
-        "{text:?}"
-    );
+    assert!(text.starts_with("\x1b[1m> hello\x1b[0m  "), "{text:?}");
+    assert!(text.contains("running compile-time code"), "{text:?}");
     let printed = text
         .split('\n')
         .find(|line| line.contains("from run"))
@@ -179,10 +270,7 @@ fn live_status_steps_aside_for_output() {
         .unwrap()
         .trim_start_matches("\x1b[K");
 
-    assert!(
-        last.starts_with("\x1b[1;32m    Finished\x1b[0m check in "),
-        "{text:?}"
-    );
+    assert!(last.starts_with("\x1b[32m+\x1b[0m checked in "), "{text:?}");
 }
 
 /// Output from a foreign call that is not a known writer (here a shell the `#run` starts) steps

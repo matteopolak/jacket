@@ -50,49 +50,46 @@ jaic build.jai +Check - release -- arg1 arg2
 
 ## Output
 
-On a terminal, `jaic` prints three kinds of line:
+`jaic` prints a header, a row for each phase as it finishes, and a verdict:
 
-- A `Compiling` line.
-- A live status line that appears after 150 ms. It shows `Parsing`, `Checking`, `Running #run`, `Generating`, `Optimizing` or `Linking`.
-- A `Finished` line.
+```text
+❯ hello  aarch64-apple-darwin · jaic 0.45.0
+  front end            330 ms   43%
+  compile-time code    9.9 ms    1%
+  codegen               53 ms    7%  cranelift 0.134.4 · 8 threads
+    lower              6.4 ms    1%
+    emit                47 ms    6%
+  link                  47 ms    6%  ld64 (Xcode 26.1)
+  output             target/out/host/debug/hello
+✓ built debug [unoptimized] in 0.76 s
+```
 
-The verbs use the colours of jacket's [output style](jacket.md#output-style): green for work, cyan for the `Backend` and `Linker` lines, and magenta for `Running`. Diagnostics and program output erase the status line first.
+- The header is the project's name, the target and the jaic version. A `toolchain` row follows it only when this `jaic` is unusual: it differs from the jacket that started it, uses a custom `JAIC_STDLIB`, or is a development build.
+- Each phase row has its time, its share of the build and, for `codegen` and `link`, the backend and the linker. A phase under 0.5 ms and a phase that did not run (a check has only the front end) are left out. The shares add up to 100%. They show once the build ends: a terminal first shows each row without its share, then redraws the rows with it.
+- The verdict is `✓ built debug [unoptimized] in 0.76 s`, `✓ checked in 0.3 s` or `✓ compiled in 0.3 s` (`-interp`), with a yellow `1 warning` after it when there were any. A failed build says where it stopped: `× failed in front end after 0.11 s  1 error · 1 warning`.
+- Diagnostics print after the verdict, never between status lines.
+- On a terminal, the last line is a live line redrawn in place: a spinner, what the compiler is doing (`parsing 38 files`, `checking 5,120 procedures`, `generating code`, `linking`), the seconds so far and, once there are any, `N warnings`. It appears after 150 ms, so a fast build never shows it. Rows, diagnostics and program output erase it first.
+- The glyphs follow the diagnostics renderer's choice (`JAIC_DIAGNOSTICS`, a UTF-8 locale or Windows Terminal): `❯ ✓ × ·` in Unicode, `> + x .` otherwise. Colour is off with `NO_COLOR`, `-no_color` or a pipe.
 
 When to print:
 
-- When stderr is not a terminal, or with `-quiet`, nothing is printed. `-verbose` still prints its `Backend` and `Linker` lines in any mode.
-- `NO_COLOR`, `-no_color`, `-msvc_format`, `TERM=dumb` or `CI` give plain lines, which don't redraw.
+- When stderr is not a terminal, or with `-quiet`, nothing is printed. `-verbose` still prints its `backend` and `linker` rows in any mode.
+- `NO_COLOR`, `-no_color`, `-msvc_format`, `TERM=dumb` or `CI` print the header, rows and verdict without the live line.
 - `JAIC_PROGRESS=off|plain|live` forces a mode.
-- Plain lines are coloured when diagnostics would be: on a terminal under `CI`, or anywhere with `FORCE_COLOR` or `CLICOLOR_FORCE` set, unless `NO_COLOR` or `-no_color` is set.
+- Plain output is coloured when diagnostics would be: on a terminal under `CI`, or anywhere with `FORCE_COLOR` or `CLICOLOR_FORCE` set, unless `NO_COLOR` or `-no_color` is set.
 
 `-msvc_format` prints one `path(line,col): error: message` per diagnostic for IDEs.
 
 ### Timings
 
-`-timings` prints a `Timings` block on stderr when the command ends: the wall time of the run, then one row per stage with its seconds and its share of the total.
-
-```text
-     Timings total 1.80 s
-             front end           1.23 s   68%
-             compile-time code   5.9 ms   <1%
-             prepare output       95 ms    5%
-             codegen             145 ms    8%
-               lower             206 ms   26%  cpu
-               emit              523 ms   66%  cpu
-               unit               62 ms    8%  cpu
-             link                323 ms   18%
-             other               6.1 ms   <1%
-```
-
 The rows do not overlap, so the shares add up to 100%:
 
-- `front end` is parsing, semantic analysis and lowering to IR. `compile-time code` is the time `#run` and metaprograms spent running. It happens in the middle of semantic analysis, so its time is taken out of the front end, not added; when a build program runs it from `workspaces` (waiting on the build program's messages), it is taken out of that row.
-- `prepare output` finishes the IR for the backend, `load backend` opens the code generator's library (a `lazy-llvm` build), and `codegen` writes the objects. Under `codegen`, one `cpu` line per stage (`lower`, `optimize`, `emit`, `unit`; see below) gives the time summed over the parallel units and its share of all the stages' CPU time. That can pass `codegen`'s wall time, and those lines are not part of the percentages.
-- `link` runs the linker, `debug info` collects macOS debug information, and `run` is the program under `-interp`. `other` is what no stage clocked: starting up and cleaning up.
-- A stage under 0.5 ms is not listed.
-- The noun is coloured as the `Compiling` line is. `jacket build --timings`, `jacket check --timings` and `jacket run --timings` pass `-timings` to jaic.
+- `front end` is parsing, semantic analysis and lowering to IR. `compile-time code` is the time `#run` and metaprograms spent running. It happens in the middle of semantic analysis, so its time is taken out of the front end, not added.
+- When a build program (`build.jai`) creates workspaces, its own compile is `build script` and the workspaces' compile is `front end`, with `· 2 workspaces` when there are several. With none, the time the build program's messages took is `workspaces`.
+- `prepare output` finishes the IR for the backend, `load backend` opens the code generator's library (a `lazy-llvm` build), and `codegen` writes the objects. Under `codegen`, dim rows give each stage (`lower`, `optimize`, `emit`, `unit`) its share of the summed CPU time, applied to `codegen`'s wall time, so they add up to the `codegen` row.
+- `link` runs the linker and `debug info` collects macOS debug information.
 
-`-timings_raw` prints the same measurements for tools, without the summary: `jaic-timing: <phase> <seconds> <calls>` per phase, and for a build that writes native code `jaic-codegen-input: <functions> <instructions>`, the size of the IR handed to the code generator, and one `jaic-codegen-stage: <stage> <span> <summed> <calls>` line per stage of code generation: `lower` builds the backend's IR (an LLVM module, or Cranelift functions), `optimize` runs LLVM's passes, `emit` is the backend's own step to an object (LLVM's code generator, TPDE, or Cranelift's compiler and object writer), and `unit` is the rest of each unit (module setup and teardown, verifying, writing files). Units run in parallel, so `span` is the seconds from the first unit entering the stage to the last leaving it, and `summed` adds up every unit's time in it. It also prints `jaic-alloc:` lines for Rust allocations: one per phase, and `bodies` for what lowering procedure bodies took of the front end. A build with the Cranelift backend (the default without `-O`) adds up to five `jaic-slow-function: <seconds> <instructions> <name>` lines: the functions that took longest to compile. One huge generated function, whose register allocation grows faster than its size, shows up there.
+`-timings_raw` prints the same measurements for tools, in place of the rows: `jaic-timing: <phase> <seconds> <calls>` per phase, and for a build that writes native code `jaic-codegen-input: <functions> <instructions>`, the size of the IR handed to the code generator, and one `jaic-codegen-stage: <stage> <span> <summed> <calls>` line per stage of code generation: `lower` builds the backend's IR (an LLVM module, or Cranelift functions), `optimize` runs LLVM's passes, `emit` is the backend's own step to an object (LLVM's code generator, TPDE, or Cranelift's compiler and object writer), and `unit` is the rest of each unit (module setup and teardown, verifying, writing files). Units run in parallel, so `span` is the seconds from the first unit entering the stage to the last leaving it, and `summed` adds up every unit's time in it. It also prints `jaic-alloc:` lines for Rust allocations: one per phase, and `bodies` for what lowering procedure bodies took of the front end. A build with the Cranelift backend (the default without `-O`) adds up to five `jaic-slow-function: <seconds> <instructions> <name>` lines: the functions that took longest to compile. One huge generated function, whose register allocation grows faster than its size, shows up there.
 
 ### Exit status
 

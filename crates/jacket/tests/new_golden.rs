@@ -52,7 +52,7 @@ fn create_missing_writes_a_missing_compile_fail_stderr() {
     let shown = text(&first);
 
     assert!(first.status.success(), "{shown}");
-    assert!(shown.contains("CREATED"), "{shown}");
+    assert!(shown.contains("created "), "{shown}");
     assert!(shown.contains("bad.stderr"), "{shown}");
     assert!(
         std::fs::read_to_string(&expected)
@@ -65,7 +65,7 @@ fn create_missing_writes_a_missing_compile_fail_stderr() {
     let second = run(&project, false);
 
     assert!(second.status.success(), "{}", text(&second));
-    assert!(!text(&second).contains("CREATED"));
+    assert!(!text(&second).contains("created "));
 }
 
 #[test]

@@ -307,10 +307,13 @@ pub(super) fn narrow(
     let before = selected.len();
     let kept = affected(selected, changed, ctx)?;
 
-    eprintln!(
-        "jacket: {} of {before} tests can be affected by the {} changed files",
-        kept.len(),
-        changed.len()
+    crate::status::row(
+        "affected",
+        format_args!(
+            "{} of {before} tests can be affected by the {} changed files",
+            kept.len(),
+            changed.len()
+        ),
     );
     Ok(kept)
 }

@@ -220,6 +220,7 @@ const ERRORS: &[(&str, u64, u64)] = &[
 
 /// `sysconf` names both C libraries declare, without the `_SC_` prefix, with their Linux and
 /// macOS numbers: the limits compile-time code asks the machine it runs on.
+#[cfg(any(unix, test))]
 const SYSCONF: &[(&str, u64, u64)] = &[
     ("ARG_MAX", 0, 1),
     ("CLK_TCK", 2, 3),

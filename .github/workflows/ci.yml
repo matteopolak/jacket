@@ -1477,7 +1477,7 @@ jobs:
           printf '#import "Basic";\nmain :: () { print("Hello from TPDE!\\n"); }\n' > "$RUNNER_TEMP/hello.jai"
           cd "$RUNNER_TEMP"
           "$GITHUB_WORKSPACE/target/debug/jaic" hello.jai -backend tpde -exe hello-tpde -verbose 2>&1 | tee hello.log
-          grep -q 'Backend.*tpde' hello.log
+          grep -Eq '^ *backend +tpde' hello.log
           ./hello-tpde | grep -qx 'Hello from TPDE!'
       - name: TPDE tests
         run: |

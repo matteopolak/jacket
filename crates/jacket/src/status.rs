@@ -1,13 +1,15 @@
-//! jacket's own status lines: the `Running` line after `jacket run` builds, `Creating` after
-//! `jacket new`, and the `error:` and `warning:` lines every command prints. Colour follows jaic's
-//! rule (`jaic::render::color_with`, which `jaic::progress::mode_with` uses too), so it appears
-//! exactly when jaic's `Compiling` and `Finished` lines are coloured.
+//! jacket's own status: the header, rows, live line and verdict of the commands jacket runs
+//! itself ([`Run`]), the `running` row after `jacket run` builds, and the `error:` and `warning:`
+//! lines every command prints. Every line is built by `jaic::progress::view`, as jaic's own are.
+//! Colour follows jaic's rule (`jaic::render::color_with`, which `jaic::progress::mode_with`
+//! uses too), so it appears exactly when jaic's header and verdict are coloured.
 //!
 //! Status goes to standard error. Data (`--format json`, listings meant for pipes) stays on
 //! standard output, plain.
 use std::ffi::OsString;
 
-pub(crate) use jaic::progress::Verb;
+use jaic::progress::Look;
+use jaic::progress::view::{self, Glyph, NARROW};
 
 /// Whether status lines are printed for a jaic command line, and in colour: `None` for none.
 pub(crate) fn lines(argv: &[OsString]) -> Option<bool> {
@@ -41,7 +43,6 @@ const WARNING: &str = "1;33";
 const ERROR: &str = "1;31";
 const HINT: &str = "1;36";
 const HELP: &str = "1;32";
-const DIM: &str = "2";
 
 /// How jacket's output is painted: verbs by what the line says ([`Verb`]: green progress, cyan
 /// information, magenta for handing off to the program, cyan hints), bold red `error:` and bold
@@ -61,13 +62,6 @@ impl Style {
         Style::decide(std::io::stderr().is_terminal(), jacket_config::env::lookup)
     }
 
-    /// Style for standard output, for human text that shares it with data.
-    pub(crate) fn stdout() -> Style {
-        use std::io::IsTerminal;
-
-        Style::decide(std::io::stdout().is_terminal(), jacket_config::env::lookup)
-    }
-
     #[cfg(test)]
     pub(crate) fn plain() -> Style {
         Style {
@@ -75,6 +69,7 @@ impl Style {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn colored(color: bool) -> Style {
         Style {
             color,
@@ -101,22 +96,10 @@ impl Style {
         }
     }
 
-    /// `verb` right-aligned in 12 columns, in the colour of `kind`.
-    pub(crate) fn verb(self, kind: Verb, verb: &str) -> String {
-        kind.paint(verb, self.color)
-    }
-
-    pub(crate) fn dim(self, text: &str) -> String {
-        self.paint(DIM, text)
-    }
-
-    pub(crate) fn hint(self, text: &str) -> String {
-        self.paint(HINT, text)
-    }
-
-    /// `verb` right-aligned, then `text`: `   Compiling hello (build.jai)`.
-    pub(crate) fn line(self, kind: Verb, verb: &str, text: &str) -> String {
-        format!("{} {text}", self.verb(kind, verb))
+    /// The look of this style's output: its colour and, by the diagnostics renderer's rule,
+    /// Unicode or ASCII glyphs.
+    pub(crate) fn look(self) -> Look {
+        Look::stderr(self.color)
     }
 
     /// `error: message`, with the label in bold red and the `help:` and `note:` lines of
@@ -174,14 +157,120 @@ impl Style {
     }
 }
 
-/// Prints `verb` right-aligned in 12 columns, then `text`, like jaic's status lines.
-pub(crate) fn print(kind: Verb, verb: &str, text: &str, color: bool) {
-    eprintln!("{}", Style::colored(color).line(kind, verb, text));
+/// A command's status on standard error: a header, info rows printed as they are known, a live
+/// line redrawn in place on a terminal, and a verdict.
+///
+/// ```text
+/// ❯ new program
+///   created    jacket.toml
+///   next       cd hello && jacket run
+/// ✓ created hello
+/// ```
+pub(crate) struct Run {
+    look: Look,
+    live: bool,
+    started: std::time::Instant,
+    frame: std::sync::atomic::AtomicUsize,
+    drawn: std::sync::atomic::AtomicBool,
 }
 
-/// Prints a progress line to standard error, coloured when standard error is a terminal.
-pub(crate) fn progress(verb: &str, text: &str) {
-    eprintln!("{}", Style::stderr().line(Verb::Progress, verb, text));
+impl Run {
+    /// Prints the header: `name` in bold, then dim `meta` (`new program`, `test · 4 tests`).
+    pub(crate) fn begin(name: &str, meta: &str) -> Run {
+        let style = Style::stderr();
+        let run = Run {
+            look: style.look(),
+            live: jaic::progress::mode(false, false) == jaic::progress::Mode::Live,
+            started: std::time::Instant::now(),
+            frame: std::sync::atomic::AtomicUsize::new(0),
+            drawn: std::sync::atomic::AtomicBool::new(false),
+        };
+
+        eprintln!("{}", run.look.header(name, meta));
+        run
+    }
+
+    pub(crate) fn look(&self) -> Look {
+        self.look
+    }
+
+    fn erase(&self) {
+        if self.drawn.swap(false, std::sync::atomic::Ordering::Relaxed) {
+            eprint!("\r\x1b[K");
+        }
+    }
+
+    /// An info row: a dim label, then the value as it is.
+    pub(crate) fn row(&self, label: &str, value: &str) {
+        self.erase();
+        eprintln!("{}", self.look.row(label, value, NARROW));
+    }
+
+    /// Any line, as it is (a test's row, a failure's text).
+    pub(crate) fn line(&self, text: &str) {
+        self.erase();
+        eprintln!("{text}");
+    }
+
+    /// The live line: `activity` with a spinner and the seconds so far. Does nothing without a
+    /// terminal.
+    pub(crate) fn live(&self, activity: &str) {
+        if !self.live {
+            return;
+        }
+
+        let seconds = self.started.elapsed().as_secs_f64();
+        let frame = self
+            .frame
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let line = self.look.live(frame, activity, seconds, 0);
+
+        self.drawn.store(true, std::sync::atomic::Ordering::Relaxed);
+        eprint!("\r{line}\x1b[K");
+    }
+
+    /// Seconds since `begin`.
+    pub(crate) fn seconds(&self) -> f64 {
+        self.started.elapsed().as_secs_f64()
+    }
+
+    /// The success verdict: `✓ text`.
+    pub(crate) fn ok(self, text: &str) {
+        self.erase();
+        eprintln!("{}", self.look.ok(text, 0));
+    }
+
+    /// The failure verdict: `× text`, with the error count when there is one.
+    pub(crate) fn failed(self, text: &str, errors: usize) {
+        self.erase();
+        eprintln!("{}", self.look.failed(text, errors, 0));
+    }
+}
+
+/// The `running` row `jacket run` prints after the build's verdict: `  running    path`.
+pub(crate) fn running(path: &str, color: bool) {
+    eprintln!("{}", Look::stderr(color).row("running", path, NARROW));
+}
+
+/// An info row on its own, outside a [`Run`] (a note while a command works): `  watching   2
+/// folders`.
+pub(crate) fn row(label: &str, value: impl std::fmt::Display) {
+    eprintln!(
+        "{}",
+        Style::stderr()
+            .look()
+            .row(label, &value.to_string(), NARROW)
+    );
+}
+
+/// `1.23 s`, a time as a verdict gives it.
+pub(crate) fn seconds(seconds: f64) -> String {
+    view::seconds(seconds)
+}
+
+/// A glyph in the current look's alphabet.
+pub(crate) fn glyph(glyph: Glyph) -> &'static str {
+    Style::stderr().look().glyph(glyph)
 }
 
 /// Prints `error: message` to standard error.
@@ -239,47 +328,6 @@ mod tests {
         assert!(!color_for(true, &[("TERM", "xterm"), ("NO_COLOR", "1")]));
         assert!(!color_for(true, &[("TERM", "dumb")]));
         assert!(color_for(false, &[("FORCE_COLOR", "1")]));
-    }
-
-    #[test]
-    fn verbs_align_and_paint() {
-        let on = Style::colored(true);
-        let off = Style::plain();
-
-        assert_eq!(
-            on.line(Verb::Progress, "Creating", "program `hello`"),
-            "\x1b[1;32m    Creating\x1b[0m program `hello`"
-        );
-        assert_eq!(
-            off.line(Verb::Progress, "Creating", "program `hello`"),
-            "    Creating program `hello`"
-        );
-    }
-
-    #[test]
-    fn each_kind_of_line_has_its_own_colour() {
-        let on = Style::colored(true);
-
-        assert_eq!(
-            on.line(Verb::Progress, "Compiling", "a"),
-            "\x1b[1;32m   Compiling\x1b[0m a"
-        );
-        assert_eq!(
-            on.line(Verb::Info, "Toolchain", "a"),
-            "\x1b[1;36m   Toolchain\x1b[0m a"
-        );
-        assert_eq!(
-            on.line(Verb::Run, "Running", "a"),
-            "\x1b[1;35m     Running\x1b[0m a"
-        );
-        assert_eq!(
-            on.line(Verb::Hint, "Next", "a"),
-            "\x1b[1;36m        Next\x1b[0m a"
-        );
-        assert_eq!(
-            Style::plain().line(Verb::Run, "Running", "a"),
-            "     Running a"
-        );
     }
 
     #[test]

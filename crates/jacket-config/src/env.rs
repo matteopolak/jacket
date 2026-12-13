@@ -302,7 +302,12 @@ vars! {
     PROJECT {
         name: "JACKET_PROJECT", group: Handoff, readers: [Jaic],
         default: "the main file's name",
-        summary: "The project name `jaic` shows in its `Compiling` line; `jacket` sets it.",
+        summary: "The project name `jaic` shows in its header line; `jacket` sets it.",
+    }
+    TOOLCHAIN {
+        name: "JACKET_TOOLCHAIN", group: Handoff, readers: [Jaic],
+        default: "unset",
+        summary: "Why this `jaic` is not the usual one (pinned by `jacket.toml`, chosen by an override); `jaic` shows it as a `toolchain` row under its header. `jacket` sets it.",
     }
     SHARED_CASE {
         name: "JACKET_SHARED_CASE", group: Handoff, readers: [Jacket],

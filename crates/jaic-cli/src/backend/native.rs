@@ -143,7 +143,7 @@ mod generate {
         backend()?.emit_objects(program, options, path)
     }
 
-    /// The library, opened on first use; `-timings` shows the time as `load backend`.
+    /// The library, opened on first use; `-timings_raw` shows the time as `load backend`.
     #[cfg(feature = "lazy-llvm")]
     fn backend() -> Result<&'static jaic_native::backend::Backend, String> {
         crate::timings::time("load backend", jaic_native::backend::load)
@@ -668,6 +668,11 @@ impl OutputBackend for NativeBackend {
             OutputType::StaticLibrary => jaic_native::archive(&objects, output, target),
         });
         let linked = linked.and_then(|()| jaic::build::report_executable(settings, output));
+
+        if linked.is_ok() {
+            jaic::progress::note("output", &crate::parse::shown(output));
+        }
+
         // macOS linkers leave DWARF in the objects and record where they are. An unoptimized
         // build keeps its objects for the debugger to read (the `dsymutil` pass would be a
         // tenth of the build); any other collects the DWARF into `output.dSYM` first.

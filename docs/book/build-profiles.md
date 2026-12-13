@@ -24,21 +24,30 @@ main :: () {
 
 ```console cwd=../examples/build-profiles/primes
 $ jacket run
-   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling primes (main.jai)
-     Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 0.10s
-     Running `target/out/host/debug/main`
+> primes  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  front end            524 ms   88%
+  compile-time code    1.5 ms   <1%
+  prepare output       4.1 ms    1%
+  codegen               33 ms    5%  cranelift 0.134.4 . 10 threads
+  link                  36 ms    6%  /usr/bin/cc 21.0.0
+  output             target/out/host/debug/main
++ built debug [unoptimized] in 0.60 s
+  running    target/out/host/debug/main
 2262 primes below 20000
 ```
 
 ```console cwd=../examples/build-profiles/primes
 $ jacket run --release
-   Toolchain jaic 0.42.0, release profile, aarch64-apple-darwin
-   Compiling primes (main.jai)
-     Backend llvm 23.1.6
-    Finished optimized in 0.29s
-     Running `target/out/host/release/main`
+> primes  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  front end            482 ms   38%
+  compile-time code    3.0 ms   <1%
+  codegen              703 ms   56%  llvm 23.1.6 . 10 threads
+  link                  67 ms    5%  /usr/bin/cc 21.0.0
+  output             target/out/host/release/main
++ built optimized in 1.26 s
+  running    target/out/host/release/main
 2262 primes below 20000
 ```
 
@@ -89,12 +98,20 @@ Builds write into `target/`: programs to `target/out/<platform>/<profile>/` and 
 
 ```console cwd=../examples/build-profiles/primes cache
 $ jacket build --release
-   Compiling primes (main.jai)
-    Finished optimized in 0.28s
+> primes  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  front end            512 ms   41%
+  compile-time code    2.0 ms   <1%
+  prepare output       0.7 ms   <1%
+  codegen              675 ms   54%  llvm 23.1.6 . 10 threads
+  link                  49 ms    4%  /usr/bin/cc 21.0.0
+  output             target/out/host/release/main
++ built optimized in 1.24 s
 $ jacket clean --dry-run
- 132.0 KiB  target/out/              1 entry
-       0 B  target/cache/build/      1 entry
- 132.0 KiB  would remove from target
+> clean  dry run
+  out        104.2 KiB  1 entry
+  cache/build 0 B        1 entry
++ would remove 104.2 KiB from target
 ```
 
 `[output] max-size` caps the cache, so an old checkout doesn't fill the disk. [The output folder](../tools/output-folder.md) has the details.

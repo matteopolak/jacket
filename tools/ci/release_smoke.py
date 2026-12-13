@@ -189,7 +189,7 @@ def project(bin_dir: Path) -> None:
 def backend(bin_dir: Path) -> None:
     """Code generation is a library beside `jaic` (docs/compiler/lazy-backend.md): only a build opens it.
 
-    `-timings` prints a `load backend` phase when the library was opened. `-check` and `-interp` must
+    `-timings_raw` prints a `load backend` phase when the library was opened. `-check` and `-interp` must
     not print one, and must still work with the library missing; an LLVM build must print one, and
     fails with a message naming the library when it is missing. Where an unoptimized build uses
     Cranelift, which is in `jaic`, it works with the library missing.

@@ -241,13 +241,16 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
         let pending = session.has_background_work();
         let work_now = pending && (session.has_urgent_background_work() || quiet.is_zero());
         let lints_wait = pending && !work_now;
+        // A lens request left a summary to make: the lints and the ranking would hold the
+        // program's analysis again before it is, and the summary would never get its turn.
+        let summaries = session.polymorphs_waiting();
         let step = if !ready {
             None
         } else if session.publications_pending() {
             Some((Step::Publish, debounced))
-        } else if session.lints_pending() {
+        } else if session.lints_pending() && !summaries {
             Some((Step::Lint, *DIAGNOSTICS_DEBOUNCE.end()))
-        } else if session.compile_pending() {
+        } else if session.compile_pending() && !summaries {
             Some((Step::Rank, debounced))
         } else {
             None

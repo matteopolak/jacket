@@ -239,9 +239,10 @@ fn advance(
 /// A metaprogram that reads `TYPECHECKED` messages gets every body of the program's own sources
 /// that can be lowered before `TYPECHECKED_ALL_WE_CAN`, not only those reached from the entry
 /// point: it adds code at that phase, so a body reported after it is reported too late. A body
-/// that needs code the metaprogram adds stays queued and is reported once lowered.
+/// that needs code the metaprogram adds stays queued and is reported once lowered. A workspace
+/// no metaprogram intercepts has no one to report to, so its bodies are lowered when reached.
 fn lower_for_metaprogram(compiler: &mut Compiler) {
-    if typechecked_contents(compiler) == Contents::Nothing {
+    if !compiler.epochs.code_may_arrive || typechecked_contents(compiler) == Contents::Nothing {
         return;
     }
 

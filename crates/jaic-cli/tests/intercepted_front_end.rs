@@ -5,7 +5,7 @@ fn fixture() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/intercepted-front-end")
 }
 
-/// Blocks the front end allocated building `dir/meta.jai`, from `-timings`.
+/// Blocks the front end allocated building `dir/meta.jai`, from `-timings_raw`.
 fn front_end_allocations(dir: &std::path::Path) -> u64 {
     let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
         .arg(dir.join("meta.jai"))

@@ -459,7 +459,7 @@ impl Compiler {
             let _ = self.lower_with_callees(p);
         }
 
-        let Some(shared) = self.ct.interp.workspaces.clone() else {
+        let Some(shared) = self.ct.interp.workspaces() else {
             return;
         };
         let (Some(body), Some(&scope)) = (

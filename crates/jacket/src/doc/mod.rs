@@ -17,6 +17,7 @@ mod search;
 mod semantic;
 mod since;
 mod site;
+mod summary;
 mod theme;
 mod type_links;
 mod view;
@@ -569,15 +570,16 @@ fn report_broken_links(site: &Site, lenient: bool) -> Vec<String> {
         crate::status::warning(format_args!("intra-doc link to `{link}` leads nowhere"));
     }
 
-    let severity = if lenient {
-        "warning"
-    } else {
-        "error"
-    };
-
     for module in &site.modules {
         for link in &module.unresolved {
-            eprintln!("jacket: {severity}: {link} names nothing");
+            let text = format!("{link} names nothing");
+
+            if lenient {
+                crate::status::warning(text);
+            } else {
+                crate::status::error(text);
+            }
+
             broken.push(link.clone());
         }
     }
@@ -787,6 +789,7 @@ fn name_site(
 fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
     let total_start = std::time::Instant::now();
     let mut accounted = std::time::Duration::ZERO;
+    let run = summary::begin(args.check);
     let result = (|| {
         let base = base_path(&args.base_url)?;
 
@@ -1059,17 +1062,21 @@ fn build(args: &DocArgs, out: &Path, cwd: &Path) -> Result<ExitCode, String> {
             write_published(out, &published)?;
         }
 
-        eprintln!(
-            "jacket doc: {} modules, {items} items ({procedures} procedures), {} example programs{}",
-            site.modules.len(),
-            examples.len(),
-            if args.check {
-                String::new()
-            } else {
-                format!(", written to {}", crate::shown::path(out, cwd))
-            }
-        );
-        Ok(link_status(args, &broken, &unlinked, filtered))
+        let counts = summary::Counts {
+            modules: site.modules.len(),
+            items,
+            procedures,
+            examples: examples.len(),
+        };
+        let code = link_status(args, &broken, &unlinked, filtered);
+
+        Ok(summary::finish(
+            run,
+            &counts,
+            (!args.check).then_some(out),
+            cwd,
+            code,
+        ))
     })();
 
     if args.timings {

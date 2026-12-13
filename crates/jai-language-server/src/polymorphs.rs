@@ -149,8 +149,9 @@ impl Session {
     }
 
     /// Compile `root` (or take the editor's compile of it with these texts) and summarize it.
-    /// The editor's own compiles are not evicted for it.
-    fn summarize(&self, root: &Path, dirs: Vec<PathBuf>, buffers: &Buffers) {
+    /// The editor's own compiles are not evicted for it. Whether it was summarized: not when the
+    /// compile was handed to a worker or stopped, and the program stays queued then.
+    fn summarize(&self, root: &Path, dirs: Vec<PathBuf>, buffers: &Buffers) -> bool {
         let env = self.environment.as_ref().expect("checked by callers");
         let sources = self.sources(env);
         let trusted = self.trusted();
@@ -161,7 +162,7 @@ impl Session {
         let detached;
         let analysis: &Analysis = if kept {
             let Some(analysis) = cache.analyze(env, root, &dirs, Arc::clone(buffers)) else {
-                return;
+                return false;
             };
             analysis
         } else if let Some(analysis) = cache.cached(env, root, &dirs, buffers) {
@@ -169,7 +170,7 @@ impl Session {
         } else {
             let Some(compiled) = cache.compile_detached(env, root, &dirs, Arc::clone(buffers))
             else {
-                return;
+                return false;
             };
 
             detached = compiled;
@@ -215,6 +216,12 @@ impl Session {
 
         index.pending.remove(root);
         index.programs.insert(root.to_path_buf(), snapshot);
+        true
+    }
+
+    /// Whether a lens request left a program to summarize for `background_work`.
+    pub fn polymorphs_waiting(&self) -> bool {
+        self.polymorph_index.borrow().has_pending()
     }
 
     /// Whether `background_work` has something to do.
@@ -252,9 +259,16 @@ impl Session {
 
             // Stopped by newer input, the summary stays queued for the next quiet moment.
             jaic::interrupt::arm();
-            self.summarize(&root, dirs, &buffers);
+            // The summary is what a lens request waits for: lints that hold the program's
+            // analysis give way to it, as they do for a request, and go on after.
+            let answering = self.set_answering(true);
+            let summarized = self.summarize(&root, dirs, &buffers);
 
-            if jaic::interrupt::disarm() {
+            self.set_answering(answering);
+
+            // A worker has the compile, or lints hold the analysis: the transport tries again
+            // when a worker is done (`background_waits_for_workers`).
+            if jaic::interrupt::disarm() || !summarized {
                 self.polymorph_index.borrow_mut().pending.insert(root);
                 return false;
             }
@@ -305,7 +319,7 @@ impl Session {
 
             match self.polymorph_need(root, &dirs, &open, Some(&file)) {
                 Need::Current => {}
-                Need::Now if self.may_compile() => self.summarize(root, dirs, &buffers),
+                Need::Now if self.may_compile() && self.summarize(root, dirs, &buffers) => {}
                 Need::Now | Need::Later => {
                     // Its summary has no rows for this file; an edit may have made it load the
                     // file, which only its compile can tell. A request leaves that compile to

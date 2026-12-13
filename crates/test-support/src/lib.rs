@@ -26,6 +26,7 @@ pub mod plugin;
 pub mod process;
 pub mod repo;
 pub mod snapshot;
+pub mod status;
 pub mod tmp;
 pub mod toolchain;
 

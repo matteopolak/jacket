@@ -104,9 +104,14 @@ pub(crate) fn fan_out(args: &[OsString], cwd: &Path) -> Option<ExitCode> {
 
     for member in members {
         eprintln!(
-            "jacket: {command} {} ({})",
-            member.name,
-            jacket_config::slashed(member.dir.strip_prefix(cwd).unwrap_or(&member.dir))
+            "{}",
+            crate::status::Style::stderr().look().header(
+                &member.name,
+                &format!(
+                    "{command} · {}",
+                    jacket_config::slashed(member.dir.strip_prefix(cwd).unwrap_or(&member.dir))
+                )
+            )
         );
         let status = std::process::Command::new(&exe)
             .args(args)

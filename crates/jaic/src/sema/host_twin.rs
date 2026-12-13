@@ -191,7 +191,7 @@ impl Compiler {
         twin.meta.workspace = self.meta.workspace;
         // One file table, so a span of either compiler names the same file in both.
         twin.src.sources = self.src.sources.share().into();
-        let workspaces = self.ct.interp.workspaces.clone();
+        let workspaces = self.ct.interp.workspaces();
         let provider = match &workspaces {
             Some(shared) => crate::build::host_provider(shared, os),
             None => self.ct.interp.host.isolated_host().ok_or_else(|| {
@@ -208,7 +208,7 @@ impl Compiler {
         twin.ct.interp.in_host_twin = true;
 
         if let Some(shared) = workspaces {
-            twin.attach_workspaces(shared);
+            twin.attach_workspaces(&shared);
         }
 
         let sources = self.src.program_sources.clone();
@@ -506,7 +506,7 @@ impl Compiler {
     /// In the twin: take what its code added to the workspace, load it here, and queue it for
     /// the target.
     pub(super) fn pull_sources_for_twin(&mut self) -> Result<bool> {
-        let Some(workspaces) = self.ct.interp.workspaces.clone() else {
+        let Some(workspaces) = self.ct.interp.workspaces() else {
             return Ok(false);
         };
         let added = crate::build::take_own_sources(&workspaces, self.meta.workspace);

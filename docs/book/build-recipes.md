@@ -36,11 +36,15 @@ The recipes share one shape. The build program turns its own output off, takes t
 
 ```console cwd=../examples/build-recipes/output
 $ jacket run
-   Toolchain jaic 0.45.0, debug profile, aarch64-apple-darwin
-   Compiling output (build.jai)
-     Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 1.88s
-     Running `bin/hello`
+> output  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  build script         1.91 s   94%
+  compile-time code     28 ms    1%
+  codegen               50 ms    2%  cranelift 0.134.4 . 10 threads
+  link                  51 ms    3%  /usr/bin/cc 21.0.0
+  output             bin/hello
++ built debug [unoptimized] in 2.04 s
+  running    bin/hello
 hello
 ```
 
@@ -279,11 +283,15 @@ The build program makes the workspace itself, so it can add the string before th
 
 ```console cwd=../examples/build-recipes/generated
 $ jacket run
-   Toolchain jaic 0.45.0, debug profile, aarch64-apple-darwin
-   Compiling generated (build.jai)
-     Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 0.79s
-     Running `target/out/host/debug/hello`
+> generated  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  build script         2.13 s   95%
+  compile-time code    7.6 ms   <1%
+  codegen               37 ms    2%  cranelift 0.134.4 . 10 threads
+  link                  75 ms    3%  /usr/bin/cc 21.0.0
+  output             target/out/host/debug/hello
++ built debug [unoptimized] in 2.25 s
+  running    target/out/host/debug/hello
 hello from build.jai
 squares: [1, 4, 9, 16, 25, 36]
 ```
@@ -322,11 +330,15 @@ Words after a lone `-` go to the build program, which reads them from `compile_t
 
 ```console cwd=../examples/build-recipes/arguments
 $ jacket run - goodbye
-   Toolchain jaic 0.45.0, debug profile, aarch64-apple-darwin
-   Compiling arguments (build.jai)
-     Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 0.69s
-     Running `target/out/host/debug/hello`
+> arguments  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  build script         1.88 s   95%
+  compile-time code     11 ms    1%
+  codegen               39 ms    2%  cranelift 0.134.4 . 10 threads
+  link                  52 ms    3%  /usr/bin/cc 21.0.0
+  output             target/out/host/debug/hello
++ built debug [unoptimized] in 1.99 s
+  running    target/out/host/debug/hello
 goodbye
 ```
 
@@ -360,12 +372,15 @@ Arguments after `--` go to the program instead.
 
 ```console cwd=../examples/build-recipes/cross cache
 $ jacket build
-   Toolchain jaic 0.45.0, debug profile, aarch64-apple-darwin
-   Compiling cross (build.jai)
-     Backend cranelift 0.134.4
-      Linker /usr/bin/cc 21.0.0
-     Sysroot ~/Library/Caches/jacket/toolchains/aarch64-unknown-linux-gnu/sysroot (jacket toolchain)
-    Finished debug [unoptimized] in 0.73s
+> cross  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  sysroot            ~/Library/Caches/jacket/toolchains/aarch64-unknown-linux-gnu/sysroot (jacket toolchain)
+  build script         1.18 s   72%
+  compile-time code     22 ms    1%
+  codegen               27 ms    2%  cranelift 0.134.4 . 10 threads
+  link                 401 ms   25%  /usr/bin/cc 21.0.0
+  output             bin/hello
++ built debug [unoptimized] in 1.63 s
 ```
 
 The program can't run here, so use `jacket build`. Linking for another system needs that system's linker and C library; [Toolchains](other-targets.md#toolchains) says how Jacket finds them. For targets with a name, such as `wasm32-wasi` and the boards, `jacket build --target NAME` sets everything at once ([Other targets](other-targets.md)).
@@ -397,11 +412,18 @@ Call `build_program` once for each program. The options are a value, so change t
 
 ```console cwd=../examples/build-recipes/several
 $ jacket build
-   Toolchain jaic 0.45.0, debug profile, aarch64-apple-darwin
-   Compiling several (build.jai)
-     Backend cranelift 0.134.4
-     Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 1.05s
+> several  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  build script         3.39 s   95%
+  compile-time code    9.5 ms   <1%
+  codegen               80 ms    2%  cranelift 0.134.4 . 10 threads
+    lower              7.5 ms   <1%
+    emit                38 ms    1%
+    unit               1.3 ms   <1%
+  link                 100 ms    3%  /usr/bin/cc 21.0.0
+  output             bin/server
+  output             bin/client
++ built debug [unoptimized] in 3.58 s
 ```
 
 `jacket run` runs the program built last, here `bin/client`.
@@ -438,10 +460,14 @@ A build program can run `jacket test` and stop the build when it fails. `compile
 
 ```console cwd=../examples/build-recipes/tests
 $ jacket build
-   Toolchain jaic 0.45.0, debug profile, aarch64-apple-darwin
-   Compiling tests (build.jai)
-     Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 6.93s
+> tests  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  build script         9.78 s   99%
+  compile-time code    9.6 ms   <1%
+  codegen               47 ms   <1%  cranelift 0.134.4 . 10 threads
+  link                  45 ms   <1%  /usr/bin/cc 21.0.0
+  output             target/out/host/debug/hello
++ built debug [unoptimized] in 9.88 s
 ```
 
 The tests are in `tests/add.jai`, which loads `main.jai` ([Testing](testing.md)).

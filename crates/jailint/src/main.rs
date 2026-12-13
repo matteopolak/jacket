@@ -213,6 +213,12 @@ fn run() -> Result<ExitCode, String> {
         write_manifest(path, &options, selection.triple.as_deref(), &outcome)?;
     }
 
+    // Status goes to standard error, painted as jaic's and jacket's is.
+    let look = jaic::progress::Look::stderr(jaic::render::color_with(
+        args.shared.color.unwrap_or(jaic::render::ColorChoice::Auto),
+        std::io::stderr().is_terminal(),
+        jacket_config::env::lookup,
+    ));
     // Lints go to stdout: its terminal decides the layout.
     let style = jaic::render::detect_with(
         args.shared.color.unwrap_or(jaic::render::ColorChoice::Auto),
@@ -314,7 +320,14 @@ fn run() -> Result<ExitCode, String> {
                 if n > 0 {
                     std::fs::write(path, fixed).map_err(|e| format!("cannot write {path}: {e}"))?;
                     total += n;
-                    eprintln!("jailint: fixed {n} in {}", shown(path));
+                    eprintln!(
+                        "{}",
+                        look.row(
+                            "fixed",
+                            &format!("{n} in {}", shown(path)),
+                            jaic::progress::view::NARROW
+                        )
+                    );
                 }
             }
 
@@ -326,7 +339,14 @@ fn run() -> Result<ExitCode, String> {
         }
 
         if total > 0 {
-            eprintln!("jailint: applied {total} fixes; run again to see what remains");
+            eprintln!(
+                "{}",
+                look.row(
+                    "applied",
+                    &format!("{total} fixes; run again to see what remains"),
+                    jaic::progress::view::NARROW
+                )
+            );
         }
     }
 
@@ -334,13 +354,20 @@ fn run() -> Result<ExitCode, String> {
         outcome.lints.iter().map(|l| l.path.as_str()).collect();
 
     if errors + warnings > 0 {
-        eprintln!(
-            "jailint: {} and {} in {} ({} checked)",
-            count(errors, "error"),
-            count(warnings, "warning"),
+        let what = format!(
+            "{} ({} checked)",
             count(files.len(), "file"),
             count(outcome.roots, "program"),
         );
+
+        if errors > 0 {
+            eprintln!(
+                "{}",
+                look.failed(&format!("lint found problems in {what}"), errors, warnings)
+            );
+        } else {
+            eprintln!("{}", look.ok(&format!("linted {what}"), warnings));
+        }
     }
 
     Ok(

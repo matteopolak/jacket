@@ -16,7 +16,7 @@ pub(crate) fn load_with(cwd: &Path, notes: bool) -> Result<Option<Loaded>, Confi
 
     if notes && let Some(loaded) = &loaded {
         for note in &loaded.notes {
-            eprintln!("jacket: {note}");
+            crate::status::row("note", note);
         }
     }
 

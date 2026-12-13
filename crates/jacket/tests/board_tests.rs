@@ -104,13 +104,14 @@ fn a_board_skips_the_golden_tests_it_cannot_run_and_checks_the_compile_fail_ones
 
     assert!(out.status.success(), "{text}");
     assert!(
-        text.lines()
-            .any(|l| l.contains("SKIP") && l.contains("hello") && l.contains("host program")),
+        text.lines().any(|l| l.trim_start().starts_with("o ")
+            && l.contains("hello")
+            && l.contains("host program")),
         "{text}"
     );
     assert!(
         text.lines()
-            .any(|l| l.contains("PASS") && l.contains("bad")),
+            .any(|l| l.trim_start().starts_with("+ ") && l.contains("bad")),
         "{text}"
     );
     assert!(
@@ -144,14 +145,19 @@ fn tests_run_on_a_board(board: &str, triple: &str, qemu: &str, builtins: bool) {
     let text = format!("{}{stderr}", String::from_utf8_lossy(&out.stdout));
 
     assert_eq!(out.status.code(), Some(1), "{text}");
-    assert!(text.contains("PASS") && text.contains("adds"), "{text}");
+    assert!(
+        text.lines()
+            .any(|l| l.trim_start().starts_with("+ ") && l.contains("adds")),
+        "{text}"
+    );
     assert!(text.contains("heap"), "{text}");
     assert!(
-        text.contains("FAIL") && text.contains("fails_on_purpose"),
+        text.lines()
+            .any(|l| l.trim_start().starts_with("x ") && l.contains("fails_on_purpose")),
         "{text}"
     );
     assert!(text.contains("expected true, got false"), "{text}");
-    assert!(text.contains("2 passed, 1 failed"), "{text}");
+    assert!(text.contains("2 passed . 1 failed"), "{text}");
 
     // One test by name: its own process, and the run succeeds.
     let out = run(&jacket, &dir, &["--target", board, "--exact", "heap"]);

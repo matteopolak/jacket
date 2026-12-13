@@ -38,7 +38,7 @@ fn windows_target_run_reads_and_walks_real_host_files() {
     });
     let mut compiler = Compiler::new(options, fs);
 
-    compiler.attach_workspaces(workspaces);
+    compiler.attach_workspaces(&workspaces);
     let source = format!(
         r#"
         #import "Basic";

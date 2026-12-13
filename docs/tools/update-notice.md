@@ -3,7 +3,7 @@
 `jacket` and `jailsp` tell you when a newer release exists. Neither waits for the network. A background process looks the release up and writes the answer to a small cache file. The next command or editor session reads it.
 
 ```text
-note: jacket 0.43.0 is available (you have 0.42.0); run `jacket upgrade`
+  update     jacket 0.43.0 is available (you have 0.42.0); run `jacket upgrade`
 ```
 
 ## When it shows

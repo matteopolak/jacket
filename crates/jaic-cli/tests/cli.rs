@@ -291,7 +291,7 @@ fn plug_hooks_a_plugin_into_check() {
     assert_eq!(check(&["-shout"]).status.code(), Some(2));
 }
 
-/// `-timings` of a build names the functions the backend spent the most time on, so a huge generated
+/// `-timings_raw` of a build names the functions the backend spent the most time on, so a huge generated
 /// function shows up without a profiler: `jaic-slow-function: <seconds> <IR instructions> <name>`.
 #[test]
 fn timings_name_the_slowest_functions() {
@@ -343,7 +343,7 @@ fn timings_name_the_slowest_functions() {
     assert!(seconds.is_sorted_by(|a, b| a >= b), "{report}");
 }
 
-/// `-timings` prints one `jaic-timing: <phase> <seconds> <calls>` line per phase (read by
+/// `-timings_raw` prints one `jaic-timing: <phase> <seconds> <calls>` line per phase (read by
 /// `tools/bench`) and one `jaic-alloc: <phase> <blocks> <bytes>` line; without it nothing is printed.
 #[test]
 fn timings_report_phases() {
@@ -411,40 +411,60 @@ fn timings_report_phases() {
     assert!(!report.contains("jaic-codegen-input"), "{report}");
 }
 
-/// `-timings` prints a `Timings` block: a total, then a row per stage with its share of the wall
-/// time. The `jaic-timing:` lines are `-timings_raw`'s.
+/// A build prints a row per phase with its time and share of the build, and the shares add up to
+/// about 100. The `jaic-timing:` lines are `-timings_raw`'s.
 #[test]
-fn timings_summarize_where_the_time_went() {
+fn phase_rows_say_where_the_time_went() {
     let dir = TempDir::new("cli-timings-summary");
     let source = dir.join("timed.jai");
 
     std::fs::write(&source, "main :: () {}\nanswer :: #run 6 * 7;\n").unwrap();
     let stderr = |flag: &str| {
         let output = Command::new(JAIC)
-            .arg("-check")
             .arg(&source)
-            .args([flag, "-no_color"])
+            .args(["-exe", dir.join("timed").to_str().unwrap(), flag])
+            .env("JAIC_PROGRESS", "plain")
             .output()
             .unwrap();
 
         assert!(output.status.success());
         String::from_utf8_lossy(&output.stderr).into_owned()
     };
-    let summary = stderr("-timings");
-    let lines: Vec<&str> = summary.lines().collect();
+    let summary = stderr("-no_color");
+    let shares: Vec<u32> = summary
+        .lines()
+        .filter(|l| l.starts_with("  ") && !l.starts_with("    "))
+        .filter_map(|l| {
+            let at = l.find('%')?;
+            let digits: String = l[..at]
+                .chars()
+                .rev()
+                .take_while(char::is_ascii_digit)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
 
-    assert!(lines[0].starts_with("     Timings total "), "{summary}");
+            digits.parse().ok()
+        })
+        .collect();
+
     assert!(
-        lines
-            .iter()
-            .any(|l| l.starts_with("             front end ") && l.ends_with('%')),
+        summary.lines().any(|l| l.starts_with("  front end ")),
         "{summary}"
     );
+    assert!(
+        summary.lines().any(|l| l.starts_with("  codegen ")),
+        "{summary}"
+    );
+    assert!(
+        (95..=105).contains(&shares.iter().sum::<u32>()),
+        "{shares:?}\n{summary}"
+    );
     assert!(!summary.contains("jaic-timing"), "{summary}");
-    assert!(!stderr("-timings_raw").contains("Timings"));
 }
 
-/// A build's `-timings` report says what the backend was given (functions, then IR
+/// A build's `-timings_raw` report says what the backend was given (functions, then IR
 /// instructions) and how long its stages took, among them building its IR and writing the
 /// object.
 #[test]

@@ -114,7 +114,7 @@ type Res<T> = std::result::Result<T, Trap>;
 type Call = (FuncId, Option<(u32, u32, u32)>);
 
 /// Nanoseconds spent inside outermost compile-time calls (`#run`, metaprograms, macros),
-/// summed over every interpreter; `-timings` reports it as the `interp` phase.
+/// summed over every interpreter; `-timings_raw` reports it as the `interp` phase.
 static COMPILE_TIME_NANOS: AtomicU64 = AtomicU64::new(0);
 
 static COMPILE_TIME_CALLS: AtomicU64 = AtomicU64::new(0);
@@ -229,8 +229,10 @@ pub struct Interp {
     /// Declaration of each struct whose descriptor exists: file path, line, column
     /// (`compiler_get_struct_location`).
     pub struct_locations: crate::fxhash::HashMap<GlobalId, (std::sync::Arc<str>, i64, i64)>,
-    /// Workspace registry for the `Compiler` module, when the embedder has one.
-    pub workspaces: Option<crate::build::SharedWorkspaces>,
+    /// Workspace registry for the `Compiler` module, when the embedder has one. Not an owner:
+    /// the registry owns compilers (and an observer's kept ones) that point back here, so the
+    /// embedder that created it holds the only strong handle.
+    workspaces_ref: Option<crate::shared::WeakShared<crate::build::Workspaces>>,
     /// Bodies of the compiler's `Code` values, by `CodeId`.
     pub codes: Vec<std::sync::Arc<crate::ast::CodeBody>>,
     /// Codes made by compile-time code (`compiler_get_code`). The compiler adopts them lazily.
@@ -356,6 +358,22 @@ fn read_only_in(window: Option<&std::sync::Arc<Window>>) -> read_only::ReadOnlyD
 }
 
 impl Interp {
+    /// The workspace registry compile-time code reaches the `Compiler` module through, while
+    /// its owner is alive.
+    pub fn workspaces(&self) -> Option<crate::build::SharedWorkspaces> {
+        self.workspaces_ref.as_ref()?.upgrade()
+    }
+
+    /// Reach the `Compiler` module through `workspaces` without keeping it alive.
+    pub fn link_workspaces(&mut self, workspaces: &crate::build::SharedWorkspaces) {
+        self.workspaces_ref = Some(crate::shared::Shared::downgrade(workspaces));
+    }
+
+    /// Cut the link to the workspace registry.
+    pub fn unlink_workspaces(&mut self) {
+        self.workspaces_ref = None;
+    }
+
     /// An interpreter that runs on this machine's own services.
     pub fn native(layout: crate::layout::DataLayout) -> Self {
         Self::new(Box::new(NativeHost), layout)
@@ -500,7 +518,7 @@ impl Interp {
             in_host_twin: false,
             twin_declined: false,
             struct_locations: crate::fxhash::HashMap::default(),
-            workspaces: None,
+            workspaces_ref: None,
             codes: Vec::new(),
             made_codes: Vec::new(),
             pending_data_globals: Vec::new(),

@@ -30,8 +30,13 @@ fn x86_machine_instructions_run_in_cranelift_builds() {
         assert!(build.status.success(), "{backend}: {stderr}");
 
         if backend == "cranelift" {
+            let codegen = stderr
+                .lines()
+                .find(|line| line.trim_start().starts_with("codegen"))
+                .unwrap_or_default();
+
             assert!(
-                stderr.contains("Backend cranelift") && !stderr.contains("fallback"),
+                codegen.contains("cranelift") && !stderr.contains("fallback"),
                 "{stderr}"
             );
         }

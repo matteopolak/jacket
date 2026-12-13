@@ -54,7 +54,7 @@ class Run:
         """One line saying why the run failed (the last lines of stderr, or stdout)."""
         if self.timed_out:
             return f'timed out after {self.wall:.0f} s'
-        # The first error says why; jaic's `-timings` lines come last and say nothing.
+        # The first error says why; jaic's `-timings_raw` lines come last and say nothing.
         lines = [line.strip() for line in (self.stderr or self.stdout).splitlines()
                  if line.strip() and not line.startswith('jaic-timing:')]
         errors = [line for line in lines if 'error' in line.lower()]

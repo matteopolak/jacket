@@ -251,10 +251,10 @@ fn command_line_mistakes_explain_themselves() {
             &["error[cli-usage]: `-I` needs a directory"],
         ),
         (
-            &["ok.jai", "-timing"],
+            &["ok.jai", "-timing_raw"],
             &[
-                "error[cli-usage]: unknown option `-timing`",
-                "help: did you mean `-timings`?",
+                "error[cli-usage]: unknown option `-timing_raw`",
+                "help: did you mean `-timings_raw`?",
             ],
         ),
         (
@@ -450,7 +450,7 @@ fn help_is_sectioned_and_completions_cover_the_options() {
             "Plugins:",
             "+Name",
             "Diagnostics and output:",
-            "-timings",
+            "-timings_raw",
             "Environment:",
             "JAIC_MEMORY_LIMIT",
             "Exit status:",

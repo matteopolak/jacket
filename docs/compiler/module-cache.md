@@ -166,7 +166,7 @@ A rerun unit's *effects* (libraries, `#add_context`, exports) happen live. The i
 
 ### Visibility
 
-- `jaic -timings` prints one line: `jaic-cache: 212 units: 198 hit, 9 built, 5 rerun`.
+- `jaic -timings_raw` prints one line: `jaic-cache: 212 units: 198 hit, 9 built, 5 rerun`.
 - `jaic -cache_stats` lists each unit not hit and why: `rerun host-call (getenv) Config`, `rerun compiler-api (add_build_string) Plugin`, `built source changed Foo`, `built dependency Math interface changed`, `built option array_bounds_check`, `built no entry`.
 - `jacket cache stats [--project]` reads the same from the store; `jacket cache why <unit>` prints one unit's reason and the call or declaration that caused it, with its span.
 - `jailsp` writes the line to its log for each compile and counts rerun units in its status.

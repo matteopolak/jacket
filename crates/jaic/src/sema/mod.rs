@@ -756,11 +756,14 @@ pub struct ProcTypeParams {
 
 impl Compiler {
     /// Give compile-time code access to the `Compiler` module's workspaces.
-    pub fn attach_workspaces(&mut self, workspaces: crate::build::SharedWorkspaces) {
+    ///
+    /// The compiler does not keep `workspaces` alive: the registry owns the compilers of its
+    /// workspaces, so the embedder holds it for as long as compile-time code may need it.
+    pub fn attach_workspaces(&mut self, workspaces: &crate::build::SharedWorkspaces) {
         let usage = workspaces.borrow().typechecked_use.clone();
 
         self.src.sources.share_typechecked_use(usage);
-        self.ct.interp.workspaces = Some(workspaces);
+        self.ct.interp.link_workspaces(workspaces);
     }
 
     /// Let go of what only compile-time code uses: the workspaces (with the records and
@@ -768,7 +771,7 @@ impl Compiler {
     /// compiler to answer questions long after its metaprograms ran; afterwards compile-time
     /// code that reaches for the `Compiler` module traps.
     pub fn release_build_state(&mut self) {
-        self.ct.interp.workspaces = None;
+        self.ct.interp.unlink_workspaces();
         self.meta.export = Probed::default();
     }
 

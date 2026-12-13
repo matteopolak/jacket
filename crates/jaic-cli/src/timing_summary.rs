@@ -1,241 +1,265 @@
-//! The `Timings` block `-timings` prints: where the wall time of one run went, one row per stage.
+//! The rows a build prints as each phase finishes: where its wall time goes.
 //!
-//! The rows are built from the phase clocks in `main.rs` (`timings`) by pure functions, so the
-//! layout and the arithmetic are tested without running the compiler. See `docs/tools/cli.md`.
-
-/// Seconds of wall time each phase of one run took; absent phases are `0.0`.
-///
-/// `front_end`, `workspaces` and `codegen` as the compiler clocks them include what ran inside
-/// them: `interp` (compile-time code) ran inside the first two and `load_backend` inside
-/// `codegen`. [`rows`] takes those out so every row is exclusive.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct Phases {
-    pub total: f64,
-    pub front_end: f64,
-    pub interp: f64,
-    pub workspaces: f64,
-    pub prepare_output: f64,
-    pub load_backend: f64,
-    pub codegen: f64,
-    pub link: f64,
-    pub debug_info: f64,
-    pub run: f64,
-}
+//! The phase clocks are in `main.rs` (`timings`); this turns a finished phase into rows by pure
+//! functions, so the naming and the arithmetic are tested without running the compiler. Every
+//! row is exclusive: compile-time code is taken out of the front end (or the workspaces, where a
+//! build program runs it), the backend's load out of code generation, so the rows add up to
+//! the build. See `docs/tools/cli.md`.
+use jaic::progress::Line;
 
 /// One stage of code generation and the time every unit spent in it, added up.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct StageCpu {
     pub name: &'static str,
     pub summed: f64,
 }
 
-/// A row shows no stage that took less than this, so a build is not listed with `0%` rows.
-const MIN_SECONDS: f64 = 0.0005;
+/// A row shows no phase that took less than this, so a build is not listed with `0%` rows.
+pub(crate) const MIN_SECONDS: f64 = 0.0005;
 
-/// The stages of a run that do not overlap, in order, with their wall seconds; they add up to
-/// `phases.total`. Compile-time code is the time `#run` and metaprograms spent running, taken out
-/// of the front end (and of `workspaces`, where a build program runs); `other` is what no phase
-/// clocked (starting up, reading files before the front end, cleaning up).
-///
-/// ```text
-/// let rows = rows(&Phases { total: 1.0, front_end: 0.6, interp: 0.1, codegen: 0.3, ..Phases::default() });
-///
-/// assert_eq!(rows[0], ("front end", 0.5));
-/// assert_eq!(rows[1], ("compile-time code", 0.1));
-/// ```
-pub(crate) fn rows(phases: &Phases) -> Vec<(&'static str, f64)> {
-    let in_front_end = phases.interp.min(phases.front_end);
-    let in_workspaces = (phases.interp - in_front_end).min(phases.workspaces);
-    let all = [
-        ("front end", phases.front_end - in_front_end),
-        ("compile-time code", in_front_end + in_workspaces),
-        ("workspaces", phases.workspaces - in_workspaces),
-        ("prepare output", phases.prepare_output),
-        ("load backend", phases.load_backend),
-        ("codegen", (phases.codegen - phases.load_backend).max(0.0)),
-        ("link", phases.link),
-        ("debug info", phases.debug_info),
-        ("run", phases.run),
-    ];
-    let mut shown: Vec<_> = all
-        .into_iter()
-        .filter(|&(_, seconds)| seconds >= MIN_SECONDS)
-        .collect();
-    let clocked: f64 = all.iter().map(|&(_, seconds)| seconds).sum();
-    let other = phases.total - clocked;
-
-    if other >= MIN_SECONDS {
-        shown.push(("other", other));
-    }
-
-    shown
+/// What the rows need to know besides the phase's own time.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Context {
+    /// Seconds compile-time code has run so far, over every phase.
+    pub interp_total: f64,
+    /// Workspaces a build program created.
+    pub workspaces: usize,
+    /// What `tool` reported: `cranelift 0.134.4`.
+    pub backend: Option<String>,
+    pub linker: Option<String>,
+    pub threads: usize,
+    pub stages: Vec<StageCpu>,
 }
 
-/// `412 ms`, `4.2 ms`, `1.23 s`.
-fn duration(seconds: f64) -> String {
-    if seconds >= 1.0 {
-        format!("{seconds:.2} s")
-    } else if seconds >= 0.01 {
-        format!("{:.0} ms", seconds * 1000.0)
-    } else {
-        format!("{:.1} ms", seconds * 1000.0)
-    }
+/// Remembers what earlier phases already took out of later ones. A phase's `seconds` are its
+/// own: the phases that ran inside it are already taken out (`timings::time`).
+#[derive(Debug, Default)]
+pub(crate) struct Tracker {
+    /// Compile-time code already shown in a row.
+    interp_taken: f64,
 }
 
-/// `61%`, or `<1%` for a share that rounds to nothing.
-fn percent(part: f64, whole: f64) -> String {
-    if whole <= 0.0 {
-        return "0%".into();
-    }
-
-    let share = 100.0 * part / whole;
-
-    if share > 0.0 && share < 0.5 {
-        "<1%".into()
-    } else {
-        format!("{share:.0}%")
-    }
-}
-
-/// The `Timings` block, without a trailing newline. The first line carries the noun
-/// (right-aligned in 12 columns, painted when `color`); the rows below line up under it. Code
-/// generation's stages follow `codegen` as CPU time: units run in parallel, so their sum can pass
-/// the stage's wall time, and each share is of the CPU time all stages took.
-///
-/// ```text
-/// let text = render(&Phases { total: 0.5, front_end: 0.5, ..Phases::default() }, &[], false);
-///
-/// assert_eq!(text, "     Timings total 500 ms\n             front end   500 ms  100%");
-/// ```
-pub(crate) fn render(phases: &Phases, stages: &[StageCpu], color: bool) -> String {
-    let rows = rows(phases);
-    let label_width = rows
-        .iter()
-        .map(|(label, _)| label.len())
-        .chain(stages.iter().map(|s| s.name.len() + 2))
-        .max()
-        .unwrap_or(0);
-    let head = format!("total {}", duration(phases.total));
-    let mut out = jaic::progress::message_line(jaic::progress::Verb::Info, "Timings", &head, color);
-    let indent = " ".repeat(13);
-    let cpu_total: f64 = stages.iter().map(|s| s.summed).sum();
-
-    for (label, seconds) in &rows {
-        out.push_str(&format!(
-            "\n{indent}{label:<label_width$} {:>8} {:>5}",
-            duration(*seconds),
-            percent(*seconds, phases.total)
-        ));
-
-        if *label == "codegen" {
-            for stage in stages.iter().filter(|s| s.summed >= MIN_SECONDS) {
-                out.push_str(&format!(
-                    "\n{indent}{:<label_width$} {:>8} {:>5}  cpu",
-                    format!("  {}", stage.name),
-                    duration(stage.summed),
-                    percent(stage.summed, cpu_total)
-                ));
-            }
+impl Tracker {
+    pub(crate) const fn new() -> Tracker {
+        Tracker {
+            interp_taken: 0.0,
         }
     }
 
-    out
+    /// The rows for `phase` that just finished after `seconds` of wall time.
+    ///
+    /// ```text
+    /// let mut tracker = Tracker::default();
+    /// let rows = tracker.finished("front end", 0.5, &Context { interp_total: 0.1, ..Context::default() });
+    ///
+    /// // `front end` 0.4 s, then `compile-time code` 0.1 s.
+    /// assert_eq!(rows.len(), 2);
+    /// ```
+    pub(crate) fn finished(&mut self, phase: &str, seconds: f64, ctx: &Context) -> Vec<Line> {
+        let mut rows = Vec::new();
+
+        match phase {
+            "front end" | "workspaces" => {
+                let inside = (ctx.interp_total - self.interp_taken).max(0.0).min(seconds);
+
+                self.interp_taken += inside;
+                let (label, note) = names(phase, ctx);
+
+                push(&mut rows, label, seconds - inside, note);
+                push(&mut rows, "compile-time code", inside, Vec::new());
+            }
+            "prepare output" | "debug info" => push(&mut rows, phase, seconds, Vec::new()),
+            "load backend" => push(&mut rows, phase, seconds, Vec::new()),
+            "codegen" => {
+                let note = [
+                    ctx.backend.clone(),
+                    (ctx.threads > 1).then(|| format!("{} threads", ctx.threads)),
+                ]
+                .into_iter()
+                .flatten()
+                .collect();
+
+                push(&mut rows, "codegen", seconds, note);
+
+                if rows.is_empty() {
+                    return rows;
+                }
+
+                rows.extend(stage_rows(&ctx.stages, seconds));
+            }
+            "link" => push(
+                &mut rows,
+                "link",
+                seconds,
+                ctx.linker.iter().cloned().collect(),
+            ),
+            _ => {}
+        }
+
+        rows
+    }
+}
+
+/// The label and note of the front end's row: a build program's own compile is the `build
+/// script`, and what it created is the front end of the program being built.
+fn names(phase: &str, ctx: &Context) -> (&'static str, Vec<String>) {
+    match (phase, ctx.workspaces) {
+        ("front end", 0) => ("front end", Vec::new()),
+        ("front end", _) => ("build script", Vec::new()),
+        (_, 0) => ("workspaces", Vec::new()),
+        (_, 1) => ("front end", Vec::new()),
+        (_, n) => ("front end", vec![format!("{n} workspaces")]),
+    }
+}
+
+fn push(rows: &mut Vec<Line>, label: &str, seconds: f64, note: Vec<String>) {
+    if seconds >= MIN_SECONDS {
+        rows.push(Line::Phase {
+            label: label.into(),
+            seconds,
+            note,
+        });
+    }
+}
+
+/// Rows for the stages of code generation: each stage's share of the summed CPU time, applied to
+/// the wall time of the phase, so they add up to the `codegen` row.
+///
+/// ```text
+/// let rows = stage_rows(&[StageCpu { name: "lower", summed: 3.0 }, StageCpu { name: "emit", summed: 1.0 }], 0.4);
+///
+/// assert_eq!(rows.len(), 2);
+/// ```
+pub(crate) fn stage_rows(stages: &[StageCpu], wall: f64) -> Vec<Line> {
+    let shown: Vec<_> = stages
+        .iter()
+        .filter(|stage| stage.summed >= MIN_SECONDS)
+        .collect();
+    let cpu: f64 = shown.iter().map(|stage| stage.summed).sum();
+
+    if cpu <= 0.0 {
+        return Vec::new();
+    }
+
+    shown
+        .iter()
+        .map(|stage| Line::Detail {
+            label: stage.name.into(),
+            seconds: wall * stage.summed / cpu,
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn phases() -> Phases {
-        Phases {
-            total: 1.0,
-            front_end: 0.5,
-            interp: 0.1,
-            codegen: 0.25,
-            load_backend: 0.05,
-            link: 0.1,
-            ..Phases::default()
+    fn labels(rows: &[Line]) -> Vec<&str> {
+        rows.iter()
+            .map(|row| match row {
+                Line::Phase {
+                    label, ..
+                }
+                | Line::Detail {
+                    label, ..
+                }
+                | Line::Info {
+                    label, ..
+                } => label.as_str(),
+            })
+            .collect()
+    }
+
+    fn seconds(row: &Line) -> f64 {
+        match row {
+            Line::Phase {
+                seconds, ..
+            }
+            | Line::Detail {
+                seconds, ..
+            } => *seconds,
+            Line::Info {
+                ..
+            } => 0.0,
         }
     }
 
     #[test]
-    fn rows_are_exclusive_and_add_up_to_the_total() {
-        let rows = rows(&phases());
-        let names: Vec<_> = rows.iter().map(|r| r.0).collect();
+    fn compile_time_code_comes_out_of_the_front_end() {
+        let ctx = Context {
+            interp_total: 0.1,
+            ..Context::default()
+        };
+        let rows = Tracker::default().finished("front end", 0.5, &ctx);
+
+        assert_eq!(labels(&rows), ["front end", "compile-time code"]);
+        assert!((seconds(&rows[0]) - 0.4).abs() < 1e-9);
+        assert!((seconds(&rows[1]) - 0.1).abs() < 1e-9);
+    }
+
+    #[test]
+    fn compile_time_code_is_shown_once_and_never_exceeds_its_phase() {
+        let mut tracker = Tracker::default();
+        let ctx = Context {
+            interp_total: 5.0,
+            workspaces: 1,
+            ..Context::default()
+        };
+        let first = tracker.finished("front end", 0.1, &ctx);
+        let second = tracker.finished("workspaces", 0.6, &ctx);
+
+        // All of the build script's 0.1 s was compile-time code, so only that row shows.
+        assert_eq!(labels(&first), ["compile-time code"]);
+        // The whole 0.6 s was compile-time code, so nothing is left for a front end row.
+        assert_eq!(labels(&second), ["compile-time code"]);
+        assert!((seconds(&second[0]) - 0.6).abs() < 1e-9);
+        // 5.0 s of compile-time code was clocked: 0.1 s in the build script, 0.6 s after.
+        assert!((tracker.interp_taken - 0.7).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_build_program_and_its_workspaces_are_named_by_what_they_are() {
+        let one = Context {
+            workspaces: 1,
+            ..Context::default()
+        };
+        let two = Context {
+            workspaces: 2,
+            ..Context::default()
+        };
 
         assert_eq!(
-            names,
-            [
-                "front end",
-                "compile-time code",
-                "load backend",
-                "codegen",
-                "link",
-                "other"
-            ]
+            labels(&Tracker::default().finished("front end", 0.2, &one)),
+            ["build script"]
+        );
+        assert_eq!(
+            labels(&Tracker::default().finished("workspaces", 0.2, &one)),
+            ["front end"]
         );
 
-        let sum: f64 = rows.iter().map(|r| r.1).sum();
-
-        assert!((sum - 1.0).abs() < 1e-9, "{rows:?}");
-        assert!((rows[0].1 - 0.4).abs() < 1e-9, "{rows:?}");
-        assert!((rows[3].1 - 0.2).abs() < 1e-9, "{rows:?}");
-    }
-
-    #[test]
-    fn compile_time_code_run_by_the_build_program_leaves_workspaces() {
-        let rows = rows(&Phases {
-            total: 1.0,
-            front_end: 0.2,
-            interp: 0.5,
-            workspaces: 0.6,
-            ..Phases::default()
-        });
-
-        assert_eq!(rows[0].0, "compile-time code");
-        assert!((rows[0].1 - 0.5).abs() < 1e-9, "{rows:?}");
-        assert!(
-            rows.iter()
-                .any(|r| r.0 == "workspaces" && (r.1 - 0.3).abs() < 1e-9)
-        );
-    }
-
-    #[test]
-    fn compile_time_code_is_never_more_than_the_phases_it_ran_in() {
-        let rows = rows(&Phases {
-            total: 1.0,
-            front_end: 0.1,
-            interp: 5.0,
-            ..Phases::default()
-        });
-        let sum: f64 = rows.iter().map(|r| r.1).sum();
-
-        assert!((sum - 1.0).abs() < 1e-9, "{rows:?}");
-    }
-
-    #[test]
-    fn a_check_shows_only_the_front_end() {
-        let text = render(
-            &Phases {
-                total: 0.5,
-                front_end: 0.5,
-                ..Phases::default()
-            },
-            &[],
-            false,
-        );
+        let rows = Tracker::default().finished("workspaces", 0.2, &two);
 
         assert_eq!(
-            text,
-            "     Timings total 500 ms\n             front end   500 ms  100%"
+            rows,
+            [Line::Phase {
+                label: "front end".into(),
+                seconds: 0.2,
+                note: vec!["2 workspaces".into()],
+            }]
+        );
+        assert_eq!(
+            labels(&Tracker::default().finished("workspaces", 0.2, &Context::default())),
+            ["workspaces"]
         );
     }
 
     #[test]
-    fn rows_line_up_under_the_noun() {
-        let text = render(
-            &phases(),
-            &[
+    fn codegen_names_the_backend_and_splits_into_its_stages() {
+        let mut tracker = Tracker::default();
+        let ctx = Context {
+            backend: Some("cranelift 0.134.4".into()),
+            threads: 8,
+            stages: vec![
                 StageCpu {
                     name: "lower",
                     summed: 0.3,
@@ -245,37 +269,53 @@ mod tests {
                     summed: 0.1,
                 },
             ],
-            false,
+            ..Context::default()
+        };
+
+        assert_eq!(
+            labels(&tracker.finished("load backend", 0.05, &ctx)),
+            ["load backend"]
         );
-        let lines: Vec<_> = text.lines().collect();
 
-        assert_eq!(lines[0], "     Timings total 1.00 s");
-        assert!(lines[1..].iter().all(|l| l.starts_with(&" ".repeat(13))));
-        assert!(text.contains("front end"), "{text}");
-        assert!(text.contains("40%"), "{text}");
-        // The stages come right after `codegen`, with CPU shares that add up.
-        let codegen = lines.iter().position(|l| l.contains("codegen")).unwrap();
+        let rows = tracker.finished("codegen", 0.2, &ctx);
 
-        assert!(lines[codegen + 1].contains("  lower"), "{text}");
-        assert!(lines[codegen + 1].contains("75%"), "{text}");
-        assert!(lines[codegen + 2].contains("25%"), "{text}");
+        assert_eq!(labels(&rows), ["codegen", "lower", "emit"]);
+        assert!((seconds(&rows[0]) - 0.2).abs() < 1e-9);
+        assert!((seconds(&rows[1]) - 0.15).abs() < 1e-9);
+        assert!((seconds(&rows[2]) - 0.05).abs() < 1e-9);
+        assert!((seconds(&rows[1]) + seconds(&rows[2]) - seconds(&rows[0])).abs() < 1e-9);
+        assert!(matches!(
+            &rows[0],
+            Line::Phase { note, .. } if *note == ["cranelift 0.134.4", "8 threads"]
+        ));
     }
 
     #[test]
-    fn color_paints_only_the_noun() {
-        let text = render(&phases(), &[], true);
+    fn phases_that_took_no_time_or_have_no_row_are_left_out() {
+        let ctx = Context::default();
+        let mut tracker = Tracker::default();
 
-        assert!(text.starts_with("\x1b[1;36m     Timings\x1b[0m total 1.00 s"));
-        assert_eq!(text.matches('\x1b').count(), 2);
+        assert!(tracker.finished("link", 0.0001, &ctx).is_empty());
+        assert!(tracker.finished("run", 3.0, &ctx).is_empty());
+        assert!(tracker.finished("total", 3.0, &ctx).is_empty());
+        assert_eq!(labels(&tracker.finished("link", 0.047, &ctx)), ["link"]);
     }
 
     #[test]
-    fn durations_and_shares_read_at_a_glance() {
-        assert_eq!(duration(1.234), "1.23 s");
-        assert_eq!(duration(0.412), "412 ms");
-        assert_eq!(duration(0.0042), "4.2 ms");
-        assert_eq!(percent(0.61, 1.0), "61%");
-        assert_eq!(percent(0.001, 1.0), "<1%");
-        assert_eq!(percent(0.0, 0.0), "0%");
+    fn the_linker_goes_on_the_link_row() {
+        let ctx = Context {
+            linker: Some("ld64".into()),
+            ..Context::default()
+        };
+        let rows = Tracker::default().finished("link", 0.047, &ctx);
+
+        assert_eq!(
+            rows,
+            [Line::Phase {
+                label: "link".into(),
+                seconds: 0.047,
+                note: vec!["ld64".into()],
+            }]
+        );
     }
 }

@@ -1,6 +1,6 @@
 """How to ask a jaic binary for a mode, and how to read its timing output.
 
-`JaicDialect` builds the command line for each `Mode` (`-check`, `-interp`, `-o`) and reads the `-timings`
+`JaicDialect` builds the command line for each `Mode` (`-check`, `-interp`, `-o`) and reads the `-timings_raw`
 and `-profile` reports jaic prints.
 """
 from __future__ import annotations
@@ -90,7 +90,7 @@ class JaicDialect:
         return [flag for directory in import_dirs for flag in ('-I', directory)]
 
     def detail(self, run: Run) -> Stages:
-        """Seconds per bucket from the `-timings` report, with the run's wall time as the total."""
+        """Seconds per bucket from the `-timings_raw` report, with the run's wall time as the total."""
         return with_total(self.parser.parse(run.stderr), run.wall)
 
     # `-profile` makes the interpreter count IR instructions. The count barely varies between runs,
@@ -125,14 +125,14 @@ class JaicDialect:
         match = self.FALLBACK_LINE.search(run.stderr)
         return match[1] if match else ''
 
-    # `-timings` also reports what the code generator was given: functions and IR instructions.
+    # `-timings_raw` also reports what the code generator was given: functions and IR instructions.
     CODEGEN_INPUT_LINE = re.compile(r'^jaic-codegen-input: (\d+) (\d+)$', re.MULTILINE)
 
     # And per stage of code generation: `jaic-codegen-stage: <stage> <span> <summed> <calls>`.
     CODEGEN_STAGE_LINE = re.compile(r'^jaic-codegen-stage: (\w+) (\d+(?:\.\d+)?) (\d+(?:\.\d+)?) \d+$', re.MULTILINE)
 
     def codegen_stages(self, run: Run) -> dict[str, tuple[float, float]]:
-        """Seconds per stage of code generation: (span, summed over units), from `-timings`."""
+        """Seconds per stage of code generation: (span, summed over units), from `-timings_raw`."""
         return {m[1]: (float(m[2]), float(m[3])) for m in self.CODEGEN_STAGE_LINE.finditer(run.stderr)}
 
     def codegen_input(self, run: Run) -> tuple[int, int] | None:

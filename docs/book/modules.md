@@ -108,11 +108,16 @@ main :: () {
 
 ```console cwd=../examples/modules/calc
 $ jacket run main.jai
-   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling calc (main.jai)
-     Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 0.29s
-     Running `target/out/host/debug/main`
+> calc  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  front end            342 ms   79%
+  compile-time code    1.6 ms   <1%
+  prepare output       9.1 ms    2%
+  codegen               43 ms   10%  cranelift 0.134.4 . 10 threads
+  link                  40 ms    9%  /usr/bin/cc 21.0.0
+  output             target/out/host/debug/main
++ built debug [unoptimized] in 0.44 s
+  running    target/out/host/debug/main
 max(width, height) - min(width, height) = 7
 abs(3 - width) * 2 = 18
 sqrt(4):
@@ -155,8 +160,12 @@ main :: () {
 
 ```console cwd=../examples/modules/calc
 $ jacket run private.jai
-   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling calc (private.jai)
+> calc  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  front end            162 ms  100%
+  compile-time code    0.7 ms   <1%
+x failed in front end after 1.39 s  1 error
+
 private.jai:5:15: error[unknown-identifier]: unknown identifier `tokenize`
         tokens := tokenize("1 + 2");
                   ^^^^^^^^
@@ -181,11 +190,16 @@ main :: () {
 
 ```console cwd=../examples/modules/calc
 $ jacket run tokens.jai
-   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling calc (tokens.jai)
-     Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 0.23s
-     Running `target/out/host/debug/tokens`
+> calc  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  front end            216 ms   71%
+  compile-time code    1.1 ms   <1%
+  prepare output       6.4 ms    2%
+  codegen               38 ms   12%  cranelift 0.134.4 . 10 threads
+  link                  44 ms   14%  /usr/bin/cc 21.0.0
+  output             target/out/host/debug/tokens
++ built debug [unoptimized] in 0.31 s
+  running    target/out/host/debug/tokens
 NUMBER `2`
 OPERATOR `*`
 LEFT_PAREN `(`

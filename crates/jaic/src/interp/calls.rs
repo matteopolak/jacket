@@ -705,7 +705,7 @@ impl Interp {
                 return Err(trap);
             }
             Hook::Meta(op, has_context) => {
-                let Some(workspaces) = self.workspaces.clone() else {
+                let Some(workspaces) = self.workspaces() else {
                     return self.trap("this build has no compiler workspaces (Compiler module)");
                 };
                 let loc = self.loc;

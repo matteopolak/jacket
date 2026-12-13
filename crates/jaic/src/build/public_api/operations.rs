@@ -174,8 +174,7 @@ pub(crate) fn call(
     interp: &mut Interp,
 ) -> Result<Rets, Trap> {
     let shared = interp
-        .workspaces
-        .clone()
+        .workspaces()
         .ok_or_else(|| Trap::new("this build has no compiler workspaces (Compiler module)"))?;
 
     // Hooks reach the compiler, which only the thread holding the baton may touch.

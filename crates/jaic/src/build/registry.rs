@@ -614,7 +614,7 @@ pub(super) fn new_compiler(shared: &SharedWorkspaces, id: i64) -> Result<Box<Com
 
     compiler.ct.interp.set_host(host);
     compiler.meta.workspace = id;
-    compiler.attach_workspaces(shared.clone());
+    compiler.attach_workspaces(shared);
     let observer = shared.borrow_mut().env.observer.take();
 
     if let Some(mut o) = observer {

@@ -75,7 +75,7 @@ fn build_in(dir: &Path, name: &str, args: &[&str], units: Option<&str>, collect:
     // A Cranelift build that LLVM wrote instead would test LLVM's debug information.
     if args.windows(2).any(|a| a == ["-backend", "cranelift"]) {
         assert!(
-            stderr.contains("Backend cranelift"),
+            test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("cranelift")),
             "Cranelift did not write the build:\n{stderr}"
         );
     }
@@ -297,7 +297,10 @@ fn cranelift_dwarf_of_a_large_program_has_several_valid_units() {
     let stderr = String::from_utf8_lossy(&out.stderr);
 
     assert!(out.status.success(), "build failed: {stderr}");
-    assert!(stderr.contains("Backend cranelift"), "{stderr}");
+    assert!(
+        test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("cranelift")),
+        "{stderr}"
+    );
 
     let file = debug_file(&exe);
 

@@ -28,6 +28,10 @@ pub(super) struct Reporter {
     capture: bool,
     quiet: bool,
     sources: BTreeMap<String, Vec<String>>,
+    /// The status on standard error (`--format human`): header, one row per test, verdict.
+    ui: Option<crate::status::Run>,
+    total: usize,
+    done: usize,
 }
 
 fn label(status: Status) -> &'static str {
@@ -146,6 +150,9 @@ impl Reporter {
             capture,
             quiet,
             sources: BTreeMap::new(),
+            ui: None,
+            total: 0,
+            done: 0,
         }
     }
 
@@ -160,17 +167,6 @@ impl Reporter {
 
     fn paint(&self, code: &str, text: &str) -> String {
         paint(self.color, code, text)
-    }
-
-    fn status_word(&self, status: Status) -> String {
-        let word = format!("{:>12}", label(status));
-
-        match status {
-            Status::Pass | Status::XFail => self.paint("1;32", &word),
-            Status::Skip => self.paint("1;33", &word),
-            Status::Flaky => self.paint("1;35", &word),
-            _ => self.paint("1;31", &word),
-        }
     }
 
     pub(super) fn list(&self, cases: &[Case]) {
@@ -203,22 +199,28 @@ impl Reporter {
         }
     }
 
-    pub(super) fn run_started(&self, tests: usize) {
+    pub(super) fn run_started(&mut self, tests: usize, threads: usize) {
         match self.format {
             OutputFormat::Json => {
                 self.json(&json!({"type": "run", "event": "started", "tests": tests}));
             }
             OutputFormat::Human => {
-                let word = self.paint("1;32", &format!("{:>12}", "Starting"));
-
-                eprintln!(
-                    "{word} {tests} test{}",
+                let dot = crate::status::glyph(jaic::progress::view::Glyph::Dot);
+                let project = self
+                    .cwd
+                    .file_name()
+                    .map_or_else(|| "jacket".into(), |n| n.to_string_lossy().into_owned());
+                let meta = format!(
+                    "test {dot} {tests} test{} {dot} {threads} threads",
                     if tests == 1 {
                         ""
                     } else {
                         "s"
                     }
                 );
+
+                self.total = tests;
+                self.ui = Some(crate::status::Run::begin(&project, &meta));
             }
         }
     }
@@ -235,14 +237,21 @@ impl Reporter {
                 "type": "test", "event": "slow", "name": case.name, "seconds": elapsed.as_secs_f64(),
             })),
             OutputFormat::Human => {
-                let word = self.paint("1;33", &format!("{:>12}", "SLOW"));
+                if let Some(ui) = &self.ui {
+                    let look = ui.look();
 
-                eprintln!("{word} [>{:>7.3}s] {}", elapsed.as_secs_f64(), case.name);
+                    ui.line(&look.yellow(&format!(
+                        "  {} {} still running after {}",
+                        look.glyph(jaic::progress::view::Glyph::Skip),
+                        case.name,
+                        jaic::progress::view::duration(elapsed.as_secs_f64())
+                    )));
+                }
             }
         }
     }
 
-    pub(super) fn finished(&self, case: &Case, outcome: &Outcome) {
+    pub(super) fn finished(&mut self, case: &Case, outcome: &Outcome) {
         match self.format {
             OutputFormat::Json => self.json(&self.outcome_json(case, outcome)),
             OutputFormat::Human => {
@@ -257,37 +266,72 @@ impl Reporter {
                     return;
                 }
 
-                let time = if outcome.status == Status::Skip {
-                    " ".repeat(11)
-                } else {
-                    format!("[{:>8.3}s]", outcome.duration.as_secs_f64())
-                };
-                let mut line = format!("{} {time} {}", self.status_word(outcome.status), case.name);
+                self.done += 1;
 
-                if let Some(reason) = &outcome.skip_reason
-                    && !reason.is_empty()
-                {
-                    line.push_str(&format!(" ({reason})"));
+                if let Some(ui) = &self.ui {
+                    ui.line(&self.test_row(case, outcome));
+                    ui.live(&format!("running {}/{}", self.done, self.total));
                 }
 
-                if outcome.status == Status::Flaky {
-                    line.push_str(&format!(" (passed on try {})", outcome.attempts));
-                }
-
-                eprintln!("{line}");
                 self.created(outcome);
             }
         }
     }
 
+    /// A test's row: `✓ name  12 ms`, `× name  31 ms`, or a dim `○ name  skipped, reason`.
+    fn test_row(&self, case: &Case, outcome: &Outcome) -> String {
+        use jaic::progress::view::{Glyph, duration};
+
+        let look = self.ui.as_ref().map_or(
+            jaic::progress::Look::new(self.color, false),
+            crate::status::Run::look,
+        );
+        let name = format!("{:<28}", case.name);
+        let time = look.dim(&duration(outcome.duration.as_secs_f64()));
+
+        match outcome.status {
+            Status::Skip => {
+                let reason = outcome
+                    .skip_reason
+                    .as_deref()
+                    .filter(|reason| !reason.is_empty())
+                    .map_or("skipped".to_string(), |reason| format!("skipped, {reason}"));
+
+                look.dim(&format!("  {} {name} {reason}", look.glyph(Glyph::Skip)))
+            }
+            Status::Pass | Status::XFail => {
+                format!("  {} {name} {time}", look.green(look.glyph(Glyph::Ok)))
+            }
+            Status::Flaky => format!(
+                "  {} {name} {time}  {}",
+                look.yellow(look.glyph(Glyph::Ok)),
+                look.yellow(&format!("flaky, passed on try {}", outcome.attempts))
+            ),
+            Status::Fail | Status::Timeout | Status::XPass => format!(
+                "  {} {name} {time}{}",
+                look.red(look.glyph(Glyph::Fail)),
+                match outcome.status {
+                    Status::Timeout => format!("  {}", look.red("timed out")),
+                    Status::XPass => format!("  {}", look.red("passed, expected to fail")),
+                    _ => String::new(),
+                }
+            ),
+        }
+    }
+
     /// A line for each expected-output file the case wrote because it was missing.
     fn created(&self, outcome: &Outcome) {
-        for file in &outcome.created {
-            let word = self.paint("1;32", &format!("{:>12}", "CREATED"));
+        let Some(ui) = &self.ui else {
+            return;
+        };
 
-            eprintln!(
-                "{word} {} (new expected output; check it and commit it)",
-                self.shown(&file.to_string_lossy())
+        for file in &outcome.created {
+            ui.row(
+                "created",
+                &format!(
+                    "{} (new expected output; check it and commit it)",
+                    self.shown(&file.to_string_lossy())
+                ),
             );
         }
     }
@@ -402,7 +446,10 @@ impl Reporter {
         };
         let reruns = rerun_names(case, &failed_subtests);
 
-        out.push_str(&format!("  rerun: jacket test{interp} --exact {reruns}\n"));
+        out.push_str(&format!(
+            "  {} jacket test{interp} --exact {reruns}\n",
+            self.paint("2", "rerun:")
+        ));
         out
     }
 
@@ -450,20 +497,50 @@ impl Reporter {
             .filter(|o| o.status.fails(flaky_fails) || o.status == Status::Flaky)
             .collect();
         let missing = super::prerequisites::missing(&failing);
+        let look = self.ui.as_ref().map_or(
+            jaic::progress::Look::new(self.color, false),
+            crate::status::Run::look,
+        );
+        let dot = look.dim(look.glyph(jaic::progress::view::Glyph::Dot));
+        let parts: Vec<String> = counts
+            .iter()
+            .filter(|(name, n)| *n > 0 || *name == "passed")
+            .map(|(name, n)| {
+                let text = format!("{n} {name}");
 
-        if !failing.is_empty() {
-            eprintln!("\nfailures:");
+                match *name {
+                    "passed" | "xfail" => text,
+                    "skipped" | "not run" => look.dim(&text),
+                    "flaky" => look.yellow(&text),
+                    _ => look.red(&text),
+                }
+            })
+            .collect();
+        let seconds = jaic::progress::view::seconds(elapsed.as_secs_f64());
+        let verdict = format!(
+            "{} {}",
+            parts.join(&format!(" {dot} ")),
+            format_args!("in {}", look.bold(&seconds))
+        );
+        let failed = !failing.is_empty();
 
-            for outcome in failing {
-                let case = &cases[outcome.case];
-                let title = self.paint(
-                    "1",
-                    &format!("--- {} ({}) ---", case.name, label(outcome.status)),
-                );
-                let details = self.details(case, outcome);
+        match self.ui.take() {
+            Some(ui) if failed => ui.failed(&verdict, 0),
+            Some(ui) => ui.ok(&verdict),
+            None => eprintln!("{verdict}"),
+        }
 
-                eprintln!("\n{title}\n{details}");
-            }
+        for outcome in failing {
+            let case = &cases[outcome.case];
+            let place = format!("{}:{}", self.shown(&case.file.to_string_lossy()), case.line);
+            let title = format!(
+                "{}  {}",
+                self.paint("1;31", &case.name),
+                self.paint("2", &format!("{place} ({})", label(outcome.status)))
+            );
+            let details = self.details(case, outcome);
+
+            eprintln!("\n{title}\n{details}");
         }
 
         if !missing.is_empty() {
@@ -482,7 +559,7 @@ impl Reporter {
         slowest.sort_by_key(|a| std::cmp::Reverse(a.duration));
 
         if !slowest.is_empty() {
-            eprintln!("slowest:");
+            eprintln!("\nslowest:");
 
             for outcome in slowest.iter().take(5) {
                 eprintln!(
@@ -492,25 +569,6 @@ impl Reporter {
                 );
             }
         }
-
-        let ran = outcomes.len() - count(Status::Skip);
-        let parts: Vec<String> = counts
-            .iter()
-            .filter(|(name, n)| *n > 0 || *name == "passed")
-            .map(|(name, n)| format!("{n} {name}"))
-            .collect();
-        let word = self.paint("1;32", &format!("{:>12}", "Summary"));
-
-        eprintln!(
-            "{word} [{:>8.3}s] {ran} test{} run: {}",
-            elapsed.as_secs_f64(),
-            if ran == 1 {
-                ""
-            } else {
-                "s"
-            },
-            parts.join(", ")
-        );
     }
 }
 

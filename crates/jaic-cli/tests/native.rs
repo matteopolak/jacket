@@ -886,11 +886,9 @@ fn cranelift_names_itself_and_hands_llvm_what_it_cannot_build() {
         let stderr = String::from_utf8_lossy(&output.stderr);
 
         assert!(output.status.success(), "{args:?} {source:?}: {stderr}");
-        let line = stderr
-            .lines()
-            .find(|l| l.trim_start().starts_with("Backend "))
-            .unwrap_or_else(|| panic!("no Backend line: {stderr}"));
-        let text = line.trim_start().trim_start_matches("Backend ");
+        let line = test_support::status::backend(&stderr)
+            .unwrap_or_else(|| panic!("no backend on the codegen row: {stderr}"));
+        let text = line.as_str();
 
         assert!(
             text.starts_with(&format!("{backend} ")),
@@ -964,7 +962,10 @@ fn tpde_refuses_what_it_cannot_build() {
 
         assert!(!output.status.success(), "{args:?}: {stderr}");
         assert!(!exe.exists(), "{args:?}");
-        assert!(!stderr.contains("Backend "), "{args:?}: {stderr}");
+        assert!(
+            test_support::status::backend(&stderr).is_none(),
+            "{args:?}: {stderr}"
+        );
 
         if cfg!(feature = "tpde") {
             assert!(
@@ -1006,7 +1007,7 @@ fn verbose_tool_lines_do_not_depend_on_progress() {
         assert_eq!(
             stderr
                 .lines()
-                .any(|l| l.trim_start().starts_with("Backend ")),
+                .any(|l| l.trim_start().starts_with("backend ")),
             shown,
             "{args:?}: {stderr}"
         );
@@ -1014,7 +1015,7 @@ fn verbose_tool_lines_do_not_depend_on_progress() {
 }
 
 /// Without `-backend`, unoptimized builds use Cranelift and optimized builds LLVM, and the
-/// `Backend` line shows with the other status lines.
+/// backend shows on the `codegen` row.
 #[test]
 fn unoptimized_builds_default_to_cranelift() {
     // Windows builds are LLVM's, so there is no default to show; the fallback test covers its line.
@@ -1049,17 +1050,14 @@ fn unoptimized_builds_default_to_cranelift() {
         let stderr = String::from_utf8_lossy(&output.stderr);
 
         assert!(output.status.success(), "{args:?}: {stderr}");
-        let line = stderr
-            .lines()
-            .map(str::trim_start)
-            .find(|l| l.starts_with("Backend "));
+        let line = test_support::status::backend(&stderr);
 
         match backend {
             Some(backend) => {
-                let line = line.unwrap_or_else(|| panic!("{args:?}: no Backend line: {stderr}"));
+                let line = line.unwrap_or_else(|| panic!("{args:?}: no backend: {stderr}"));
 
                 assert!(
-                    line.starts_with(&format!("Backend {backend} ")) && !line.contains("fallback"),
+                    line.starts_with(&format!("{backend} ")) && !line.contains("fallback"),
                     "{args:?}: {line}"
                 );
             }

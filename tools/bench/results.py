@@ -28,7 +28,7 @@ class Result:
     """One benchmarked thing: a workload under one compiler and mode, one LSP request kind, one lint run.
 
     `wall`, `cpu` (user + system) and `rss_mib` each summarize the repeated runs. `detail` holds named
-    sub-measurements (the stages of jaic's `-timings` report), `info` plain facts (workload size, binary size, counts)."""
+    sub-measurements (the stages of jaic's `-timings_raw` report), `info` plain facts (workload size, binary size, counts)."""
     status: Status = Status.OK
     reason: str = ''
     wall: Stat | None = None

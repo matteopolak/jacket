@@ -281,7 +281,7 @@ impl Compiler {
             return self.pull_sources_for_twin();
         }
 
-        let Some(workspaces) = self.ct.interp.workspaces.clone() else {
+        let Some(workspaces) = self.ct.interp.workspaces() else {
             return Ok(false);
         };
         let added = crate::build::take_own_sources(&workspaces, self.meta.workspace);
@@ -374,7 +374,7 @@ impl Compiler {
             i += 1;
         }
 
-        if let Some(workspaces) = self.ct.interp.workspaces.clone() {
+        if let Some(workspaces) = self.ct.interp.workspaces() {
             for header in crate::build::take_live_requests(&workspaces, self.meta.workspace) {
                 self.make_procedure_live(header);
             }
@@ -424,7 +424,7 @@ impl Compiler {
 
     /// Whether the top-level program turned its output off (`do_output = false`).
     fn writes_no_program(&self) -> bool {
-        let Some(workspaces) = &self.ct.interp.workspaces else {
+        let Some(workspaces) = self.ct.interp.workspaces() else {
             return false;
         };
         let settings = workspaces.borrow().top_level_settings();
@@ -523,8 +523,8 @@ impl Compiler {
     /// output unless reachable code uses it (`drop_unreferenced_code`).
     fn check_unreferenced(&mut self) -> Result<()> {
         // The program may have set its own workspace's options while it compiled.
-        if let Some(workspaces) = &self.ct.interp.workspaces
-            && let Some(mode) = crate::build::dead_code_setting(workspaces, self.meta.workspace)
+        if let Some(workspaces) = self.ct.interp.workspaces()
+            && let Some(mode) = crate::build::dead_code_setting(&workspaces, self.meta.workspace)
         {
             self.options.dead_code = mode;
         }
@@ -802,8 +802,8 @@ impl Compiler {
     /// The program may have named its own entry point (`set_build_options` with
     /// `entry_point_name`) while it compiled.
     fn refresh_entry_point(&mut self) {
-        if let Some(workspaces) = &self.ct.interp.workspaces
-            && let Some(name) = crate::build::entry_point_setting(workspaces, self.meta.workspace)
+        if let Some(workspaces) = self.ct.interp.workspaces()
+            && let Some(name) = crate::build::entry_point_setting(&workspaces, self.meta.workspace)
         {
             self.options.entry_point = name;
         }

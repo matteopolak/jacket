@@ -3,13 +3,13 @@
     [
       {
         "command": "jacket new slugs --lib",
-        "output": "\u001b[1;32m    Creating\u001b[0m library `slugs`\n\u001b[1;32m     Created\u001b[0m jacket.toml, module.jai\n\u001b[1;36m        Next\u001b[0m cd slugs && jacket check"
+        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2mnew library\u001b[0m\n  \u001b[2mcreated   \u001b[0m jacket.toml\n  \u001b[2mcreated   \u001b[0m module.jai\n  \u001b[2mnext      \u001b[0m cd slugs && jacket check\n\u001b[32m+\u001b[0m created \u001b[1mslugs\u001b[0m"
       }
     ],
     [
       {
         "command": "jacket check",
-        "output": "\u001b[1;32m    Checking\u001b[0m slugs (module.jai)\n\u001b[1;32m    Finished\u001b[0m check in 0.01s"
+        "output": "\u001b[1m> slugs\u001b[0m  \u001b[2maarch64-apple-darwin . jaic 0.45.0\u001b[0m\n  \u001b[2mtoolchain         \u001b[0m custom stdlib, development build\n  \u001b[2mfront end         \u001b[0m   419 ms  \u001b[2m 99%\u001b[0m\n  \u001b[2mcompile-time code \u001b[0m   3.0 ms  \u001b[2m  1%\u001b[0m\n\u001b[32m+\u001b[0m checked in \u001b[1m0.42 s\u001b[0m"
       }
     ],
     [
@@ -21,7 +21,7 @@
     [
       {
         "command": "jacket lint",
-        "output": "\u001b[1;33mwarning[unused_variable]\u001b[0m\u001b[1m: unused variable `count`\u001b[0m\n  \u001b[34m-->\u001b[0m module.jai:13:5\n   \u001b[34m|\u001b[0m\n\u001b[34m13\u001b[0m \u001b[34m|\u001b[0m     count := \u001b[33m0\u001b[0m;\n   \u001b[34m|\u001b[0m     \u001b[1;33m^^^^^\u001b[0m\n   \u001b[34m|\u001b[0m\n\u001b[1;32mhelp\u001b[0m: remove it\n   \u001b[34m|\u001b[0m\n\u001b[34m13\u001b[0m \u001b[31m-\u001b[0m     count := \u001b[33m0\u001b[0m;\n   \u001b[34m|\u001b[0m\n   \u001b[34m=\u001b[0m \u001b[1mnote\u001b[0m: `unused_variable` is `warn` by default\n   \u001b[34m=\u001b[0m \u001b[1mnote\u001b[0m: see https://jacket.matteopolak.com/lint-rules/unused_variable\n\njailint: 0 errors and 1 warning in 1 file (1 program checked)"
+        "output": "\u001b[1;33mwarning[unused_variable]\u001b[0m\u001b[1m: unused variable `count`\u001b[0m\n  \u001b[34m-->\u001b[0m module.jai:13:5\n   \u001b[34m|\u001b[0m\n\u001b[34m13\u001b[0m \u001b[34m|\u001b[0m     count := \u001b[33m0\u001b[0m;\n   \u001b[34m|\u001b[0m     \u001b[1;33m^^^^^\u001b[0m\n   \u001b[34m|\u001b[0m\n\u001b[1;32mhelp\u001b[0m: remove it\n   \u001b[34m|\u001b[0m\n\u001b[34m13\u001b[0m \u001b[31m-\u001b[0m     count := \u001b[33m0\u001b[0m;\n   \u001b[34m|\u001b[0m\n   \u001b[34m=\u001b[0m \u001b[1mnote\u001b[0m: `unused_variable` is `warn` by default\n   \u001b[34m=\u001b[0m \u001b[1mnote\u001b[0m: see https://jacket.matteopolak.com/lint-rules/unused_variable\n\n\u001b[32m+\u001b[0m linted 1 file (1 program checked)  \u001b[33m1 warning\u001b[0m"
       }
     ]
   ]

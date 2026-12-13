@@ -226,7 +226,9 @@ blank-line-before-return = true # above a return in a longer body
 # - tests/compiler/native/debug-info: the debugger test sets breakpoints at fixed line numbers.
 # - fuzz: seeds are fuzzer inputs (odd layout is the point, and the jaifmt target starts from
 #   them) and regressions are byte-exact reproducers.
-ignore = ["tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/spec/negative/**", "fuzz/**"]
+# - tests/lint bad.fixed.jai: the linter's fixer output, which its test compares byte for byte
+#   (a fix that empties a block leaves the braces on two lines).
+ignore = ["tests/corpus/**", "stdlib/Extensions/Jai_Format/tests/fixtures/**", "stdlib/Extensions/Jai_Format/tests/range-fixtures/**", "tests/compiler/native/debug-info/**", "tests/spec/negative/**", "fuzz/**", "tests/lint/*/bad.fixed.jai"]
 
 [test]
 # `jacket test` runs every folder under stdlib that has a `tests/` folder or a `module.jai`

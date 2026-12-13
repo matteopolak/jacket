@@ -355,10 +355,6 @@ pub struct Cli {
     /// the rest is for the program (-interp only)
     #[arg(rest = "--", synopsis = "--")]
     pub after_dashes: Option<Vec<String>>,
-    /// print where the wall time went on stderr: front end, compile-time code, code
-    /// generation, linking
-    #[arg(name = "-timings", section = "Diagnostics and output")]
-    pub timings: bool,
     /// print the wall time of each phase as `jaic-timing:` lines, for tools
     #[arg(name = "-timings_raw", section = "Diagnostics and output")]
     pub timings_raw: bool,

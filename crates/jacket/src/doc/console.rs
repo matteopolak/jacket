@@ -233,22 +233,27 @@ pub(super) fn strip(text: &str) -> String {
     out
 }
 
+static HEADER: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
+    regex_lite::Regex::new(r"^((?:\x{276f}|>) [^ ]+)  .*$").expect("valid pattern")
+});
+
+static PHASE: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
+    regex_lite::Regex::new(
+        r"^  (?:(?:build script|front end|compile-time code|workspaces|prepare output|load backend|codegen|link|debug info|toolchain) |  [a-z]+ +[0-9.]+ m?s )",
+    )
+    .expect("valid pattern")
+});
+
 /// What two outputs are compared as: line breaks as `\n`, no spaces at line ends, and times
-/// (`[   0.057s]`, `[  12ms]`, a build status's `Finished ... in 0.32s`) as `[time]`, since they
-/// differ from run to run. The `Toolchain` and `Backend` status lines keep only their verb
-/// (`   Toolchain [machine]`): they name the target and versions of the machine that ran them.
-/// The `slowest:` list `jacket test` prints for tests over a second is left out for the same
-/// reason.
+/// (`12 ms`, `0.31 s`) as `[time]`, since they differ from run to run. A status header keeps
+/// only its name (`> hello  [machine]`): the rest names the target and versions of the machine
+/// that ran it. The rows of a build's phases (`front end`, `codegen`, `link` and their detail
+/// rows) and its `toolchain` row are left out, since which of them show depends on how long
+/// each took. The `slowest:` list `jacket test` prints for tests over a second is left out for
+/// the same reason.
 pub(super) fn normal(text: &str) -> String {
     static TIME: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
-        regex_lite::Regex::new(
-            r"\[ *[0-9]+(\.[0-9]+)?m?s\]|^( +Finished .* in )[0-9]+(\.[0-9]+)?m?s$",
-        )
-        .expect("valid pattern")
-    });
-
-    static MACHINE: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
-        regex_lite::Regex::new(r"^( +(?:Toolchain|Backend) ).*$").expect("valid pattern")
+        regex_lite::Regex::new(r"\b[0-9]+(\.[0-9]+)? (ms|s)\b").expect("valid pattern")
     });
 
     static SLOW: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
@@ -265,15 +270,12 @@ pub(super) fn normal(text: &str) -> String {
             } else {
                 in_slowest && SLOW.is_match(l)
             };
-            !in_slowest
+            !in_slowest && !PHASE.is_match(l)
         })
         .map(|l| {
-            let l = MACHINE.replace(l.trim_end(), "${1}[machine]");
+            let l = HEADER.replace(l.trim_end(), "${1}  [machine]");
 
-            TIME.replace_all(&l, |c: &regex_lite::Captures| {
-                format!("{}[time]", c.get(2).map_or("", |m| m.as_str()))
-            })
-            .into_owned()
+            TIME.replace_all(&l, "[time]").into_owned()
         })
         .collect();
 
@@ -578,7 +580,17 @@ fn matches(block: &Block, shot: &[Run]) -> bool {
 /// a capture whose colours differ from what the command prints now counts as stale while times
 /// and machine details in plain text do not.
 fn colours(text: &str) -> Vec<(Pen, String)> {
-    pieces(text)
+    // Phase rows and a header's machine details are left out here as `normal` leaves them out.
+    let text: Vec<&str> = text
+        .lines()
+        .filter(|line| !PHASE.is_match(&strip(line)))
+        .map(|line| match line.find("\x1b[0m") {
+            Some(end) if HEADER.is_match(&strip(line)) => &line[..end + "\x1b[0m".len()],
+            _ => line,
+        })
+        .collect();
+
+    pieces(&text.join("\n"))
         .into_iter()
         .filter(|(pen, _)| *pen != Pen::default())
         .map(|(pen, text)| (pen, normal(&text)))

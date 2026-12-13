@@ -1,4 +1,4 @@
-//! Where code generation spends its time, by stage, for `-timings`.
+//! Where code generation spends its time, by stage, for `-timings_raw`.
 //!
 //! Every backend splits its work the same way ([`Stage`]): building its own IR from jaic's IR,
 //! the optimizer, turning that IR into machine code and an object, and the per-unit work around
@@ -43,7 +43,7 @@ impl Stage {
     /// Every stage, in report order.
     pub const ALL: [Stage; 4] = [Stage::Lower, Stage::Optimize, Stage::Emit, Stage::Unit];
 
-    /// The stage's name in `-timings` reports.
+    /// The stage's name in `-timings_raw` reports.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {

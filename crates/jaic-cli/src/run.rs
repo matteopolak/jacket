@@ -28,18 +28,16 @@ const DEFAULT_RUN_BUDGET: u64 = 10 * jaic::ide::lint_compile::CheckLimits::DEFAU
 pub(super) fn run(cli: Cli) -> ExitCode {
     jaic::knobs::set(tuning::knobs(&cli));
 
-    if cli.timings || cli.timings_raw {
-        timings::enable(cli.timings_raw);
+    if cli.timings_raw {
+        timings::enable();
     }
-
-    let color = jaic::progress::mode(cli.quiet, cli.colorless() || cli.msvc_format).colored();
 
     start_progress(&cli);
     let code = timings::time("total", || compile_and_run(cli));
 
-    // A failed compile ends without a `Finished` line; a finished one already printed it.
+    // A failed compile ends with the failed verdict; a finished one already printed its own.
     jaic::progress::abandon();
-    timings::report(color);
+    timings::report();
 
     // Interpreters flush their `-profile` counts when dropped, which has happened by now.
     if let Some(report) = jaic::interp::profile::report(40) {
@@ -158,7 +156,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         Workspaces::record_source_files(&workspaces);
     }
 
-    compiler.attach_workspaces(workspaces.clone());
+    compiler.attach_workspaces(&workspaces);
     // `-os wasm` / `-target wasm64-unknown-wasi`: a WASI command, with its runtime added.
     let wasi = cli.mode == Mode::Build
         && jaic::build::wants_wasi_runtime(cli.build_target().ok().flatten());
@@ -167,7 +165,14 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
         announce(&cli, &path);
     }
 
-    if !compile_front_end(&mut compiler, &cli, &path, wasi, &shared_sandbox) {
+    if !compile_front_end(
+        &mut compiler,
+        &cli,
+        &path,
+        wasi,
+        &shared_sandbox,
+        &workspaces,
+    ) {
         return ExitCode::from(1);
     }
 
@@ -209,7 +214,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     }
 
     if let Err(diagnostic) = compiler.finalize_runtime_configuration() {
-        eprintln!("{}", compiler.render(&diagnostic));
+        jaic::progress::report_error(&compiler.render(&diagnostic));
         return ExitCode::from(1);
     }
 
@@ -232,7 +237,7 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
 
     match cli.mode {
         Mode::Check => {
-            jaic::progress::finish("check");
+            jaic::progress::finish("checked", "", "");
 
             if cli.deps {
                 print_deps(&compiler, &workspaces.borrow());
@@ -241,8 +246,8 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
             ExitCode::SUCCESS
         }
         Mode::Interp => {
-            jaic::progress::finish("interp");
-            jaic::progress::announce(jaic::progress::Verb::Run, "Running", &shown(&path));
+            jaic::progress::finish("compiled", "", "");
+            jaic::progress::after("running", &shown(&path));
 
             if cli.plugins.is_empty() {
                 // The written code's checks, as the build's settings left them; compile-time
@@ -267,11 +272,11 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
             let code = write_program(&mut compiler, &cli, &path, settings, created);
 
             if code == ExitCode::SUCCESS {
-                jaic::progress::finish(if optimized {
-                    "optimized"
+                if optimized {
+                    jaic::progress::finish("built", "optimized", "");
                 } else {
-                    "debug [unoptimized]"
-                });
+                    jaic::progress::finish("built", "debug", "[unoptimized]");
+                }
             }
 
             code
@@ -296,14 +301,14 @@ fn report_unapplied_profile(
     let denied = warning.severity == jaic::diagnostics::Severity::Error;
 
     if !cli.quiet || denied {
-        eprintln!("{}", compiler.render(&warning));
+        jaic::progress::report_warning(&compiler.render(&warning));
     }
 
     !denied
 }
 
-/// The build status (`jaic::progress`): `   Compiling hello (hello.jai)` now, a status line on
-/// a terminal while the compile runs, and `    Finished ...` at the end. The name is the main
+/// The build status (`jaic::progress`): the header now, rows as each phase finishes, a live line
+/// on a terminal as the compile runs, and the verdict at the end. The name is the main
 /// file's, or the project's when jacket passes one in `JACKET_PROJECT`.
 fn start_progress(cli: &Cli) {
     jaic::progress::set_verbose(cli.verbose);
@@ -323,20 +328,50 @@ fn start_progress(cli: &Cli) {
                 .to_string_lossy()
                 .into_owned()
         });
-    let verb = if cli.mode == Mode::Check {
-        "Checking"
-    } else {
-        "Compiling"
-    };
-    // jacket passes the entry file as an absolute path; show it as the user would type it.
-    let shown = if path.is_absolute() {
-        jaic::set_display_base(std::env::current_dir().unwrap_or_default());
-        jaic::display_path(path)
-    } else {
-        cli.file.clone()
-    };
+    let target = cli.build_target().ok().flatten().map_or_else(
+        || jaic::target::Target::host().to_string(),
+        |t| t.to_string(),
+    );
+    let version = format!("jaic {}", env!("CARGO_PKG_VERSION"));
+    let dot = jaic::progress::Look::stderr(false).glyph(jaic::progress::view::Glyph::Dot);
 
-    jaic::progress::start(mode, verb, &name, &shown);
+    jaic::progress::start(mode, &name, &format!("{target} {dot} {version}"));
+
+    // jacket passes the entry file as an absolute path; show paths as the user would type them.
+    if path.is_absolute() {
+        jaic::set_display_base(std::env::current_dir().unwrap_or_default());
+    }
+
+    if let Some(text) = unusual_toolchain() {
+        jaic::progress::note("toolchain", &text);
+    }
+}
+
+/// What makes this jaic differ from the one installed: a custom stdlib, a development build, or
+/// a toolchain jacket pinned or overrode (`JACKET_TOOLCHAIN`). `None` for the usual case, where
+/// the header's version says it all.
+fn unusual_toolchain() -> Option<String> {
+    let mut parts = Vec::new();
+
+    if let Some(note) = jacket_config::env::TOOLCHAIN
+        .get()
+        .filter(|n| !n.is_empty())
+    {
+        parts.push(note);
+    }
+
+    if jacket_config::env::STDLIB
+        .get()
+        .is_some_and(|s| !s.is_empty())
+    {
+        parts.push("custom stdlib".to_string());
+    }
+
+    if cfg!(debug_assertions) {
+        parts.push("development build".to_string());
+    }
+
+    (!parts.is_empty()).then(|| parts.join(", "))
 }
 
 /// Resolve the main file and move into its directory. Like `jai`, the program runs from the
@@ -475,8 +510,15 @@ fn create_workspaces(
             }
         }),
         report: Box::new(move |severity, text| {
-            if !(quiet && severity.is_chatter()) {
-                eprintln!("{text}");
+            if quiet && severity.is_chatter() {
+                return;
+            }
+
+            // Counted on the verdict and printed after it, as the main program's are.
+            match severity {
+                jaic::build::ReportSeverity::Error => jaic::progress::report_error(text),
+                jaic::build::ReportSeverity::Warning => jaic::progress::report_warning(text),
+                jaic::build::ReportSeverity::Info => jaic::progress::report(text),
             }
         }),
         observer: None,
@@ -642,6 +684,7 @@ fn compile_front_end(
     path: &Path,
     wasi: bool,
     shared_sandbox: &Shared<SandboxHost>,
+    workspaces: &jaic::build::SharedWorkspaces,
 ) -> bool {
     let compiled = if cli.plugins.is_empty() {
         // The settings prelude first, so the build's settings are in place before the program's
@@ -665,12 +708,20 @@ fn compile_front_end(
             ));
         }
 
-        timings::time("front end", || compiler.compile_sources(&sources))
+        timings::time("front end", || {
+            let compiled = compiler.compile_sources(&sources);
+
+            timings::set_workspaces(workspaces.borrow().created_workspaces());
+            compiled
+        })
     } else {
         let source = cli.plugin_metaprogram(path, wasi);
 
         timings::time("front end", || {
-            compiler.compile_sources(&[ProgramSource::String(source)])
+            let compiled = compiler.compile_sources(&[ProgramSource::String(source)]);
+
+            timings::set_workspaces(workspaces.borrow().created_workspaces());
+            compiled
         })
     };
 
@@ -693,7 +744,7 @@ fn compile_front_end(
     if !cli.quiet || denied {
         for warning in &warnings {
             if !cli.quiet || warning.severity == jaic::diagnostics::Severity::Error {
-                eprintln!("{}", compiler.render(warning));
+                jaic::progress::report_warning(&compiler.render(warning));
             }
         }
     }
@@ -702,7 +753,7 @@ fn compile_front_end(
     let shown = warnings.iter().map(|w| w.code).filter(|_| !cli.quiet);
 
     if let Err(d) = compiled {
-        eprintln!("{}", compiler.render(&d));
+        jaic::progress::report_error(&compiler.render(&d));
         explain_hint(failure.into_iter().chain(shown));
 
         return false;
@@ -723,7 +774,9 @@ fn explain_hint(codes: impl IntoIterator<Item = jaic::diagnostics::Code>) {
     }
 
     if let Some(code) = codes.into_iter().find(|c| c.explanation().is_some()) {
-        eprintln!("help: run `jacket explain {code}` for more about `{code}`");
+        jaic::progress::report(&format!(
+            "help: run `jacket explain {code}` for more about `{code}`"
+        ));
     }
 }
 

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="704" height="106" viewBox="0 0 704 106" role="img" aria-label="Terminal: jacket new hello">
+<svg xmlns="http://www.w3.org/2000/svg" width="704" height="166" viewBox="0 0 704 166" role="img" aria-label="Terminal: jacket new hello">
 <title>jacket new hello</title>
 <style>
 :root{--bg:#f6f8fa;--fg:#1f2328;--dim:#59636e;--red:#cf222e;--green:#008000;--yellow:#7d4e00;--blue:#0969da;--magenta:#8250df;--cyan:#1b7c83;}
@@ -8,9 +8,12 @@ text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',mon
 .b{font-weight:700}.i{font-style:italic}.u{text-decoration:underline}.dim{fill:var(--dim)}
 .red{fill:var(--red)}.green{fill:var(--green)}.yellow{fill:var(--yellow)}.blue{fill:var(--blue)}.magenta{fill:var(--magenta)}.cyan{fill:var(--cyan)}
 </style>
-<rect width="704" height="106" rx="6"/>
+<rect width="704" height="166" rx="6"/>
 <text y="28" xml:space="preserve"><tspan x="16" class="dim">$ </tspan><tspan x="32.8">jacket new hello</tspan></text>
-<text y="48" xml:space="preserve"><tspan x="16" class="b green">    Creating</tspan><tspan x="116.80000000000001"> program `hello`</tspan></text>
-<text y="68" xml:space="preserve"><tspan x="16" class="b green">     Created</tspan><tspan x="116.80000000000001"> jacket.toml, build.jai, main.jai</tspan></text>
-<text y="88" xml:space="preserve"><tspan x="16" class="b cyan">        Next</tspan><tspan x="116.80000000000001"> cd hello &amp;&amp; jacket run</tspan></text>
+<text y="48" xml:space="preserve"><tspan x="16" class="b">&gt; hello</tspan><tspan x="74.80000000000001">  </tspan><tspan x="91.60000000000001" class="dim">new program</tspan></text>
+<text y="68" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">created   </tspan><tspan x="116.80000000000001"> jacket.toml</tspan></text>
+<text y="88" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">created   </tspan><tspan x="116.80000000000001"> build.jai</tspan></text>
+<text y="108" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">created   </tspan><tspan x="116.80000000000001"> main.jai</tspan></text>
+<text y="128" xml:space="preserve"><tspan x="16">  </tspan><tspan x="32.8" class="dim">next      </tspan><tspan x="116.80000000000001"> cd hello &amp;&amp; jacket run</tspan></text>
+<text y="148" xml:space="preserve"><tspan x="16" class="green">+</tspan><tspan x="24.4"> created </tspan><tspan x="100" class="b">hello</tspan></text>
 </svg>

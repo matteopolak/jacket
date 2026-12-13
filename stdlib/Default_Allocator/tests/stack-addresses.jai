@@ -43,7 +43,7 @@ freeing_a_block_twice_is_reported :: () {
 
     D.allocator_proc(.FREE, 0, 24, block, null);
     D.allocator_proc(.FREE, 0, 24, block, null);
-} @test @"should_fail(\"Default_Allocator received an invalid pointer\", \"AddressSanitizer\")"
+} @test @"should_fail(\"Default_Allocator received an invalid pointer\", \"AddressSanitizer\", \"use after free\")"
 
 // The Thread module has no wasm target.
 #if OS != .WASM {

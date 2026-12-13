@@ -47,7 +47,7 @@ Tools are found next to the `jacket` executable (symlinks followed), else on `PA
 
 Every flag is in the [tools reference](../reference/tools.md).
 
-`jacket explain` prints what a diagnostic code means; see [diagnostics](../compiler/diagnostics.md). `build`, `check` and `run` show jaic's [build status](cli.md#output). `jacket run` adds a `Toolchain` line before compiling and a `Running` line after.
+`jacket explain` prints what a diagnostic code means; see [diagnostics](../compiler/diagnostics.md). `build`, `check` and `run` show jaic's [build status](cli.md#output). `jacket run` adds a `running` row after the build.
 
 `jacket run` and `jacket test` start the executable that jaic reports writing through `JAIC_REPORT_EXE`. A metaprogram can rename that executable. A build that reports none fails with `jaic did not report the executable it wrote`.
 
@@ -80,33 +80,36 @@ In a runner, two placeholders are available:
 
 ## Output style
 
-Status goes to standard error. Each line starts with a verb right-aligned in 12 columns and coloured by what the line says. `error:` is bold red, `warning:` is bold yellow, and `help:` and `note:` are green and cyan.
+Status goes to standard error. Every command that reports progress follows one grammar: a header, info rows, a live line and a verdict. `error:` is bold red, `warning:` is bold yellow, and `help:` and `note:` are green and cyan.
 
-| Kind | Colour | Verbs |
-| --- | --- | --- |
-| `Verb::Progress` | bold green | `Creating`, `Created`, `Compiling`, `Checking`, `Finished`, `Saved` |
-| `Verb::Info` | bold cyan | `Toolchain`, `Backend`, `Linker`, `Sysroot` |
-| `Verb::Run` | bold magenta | `Running` |
-| `Verb::Hint` | cyan | `Next` (the verb only; the text stays plain) |
-
-`jacket build` and `jacket run` print a `Toolchain` line before compiling. It shows jaic's version, the profile and the target. jaic prints a `Backend` line once it has chosen the code generator. `--quiet` hides both.
+- **Header:** bold `❯ name`, then dim meta: the target and jaic version for a build, `test · 4 tests · 8 threads` for `jacket test`, `bench · baseline main` for `jacket bench`, `new program` for `jacket new`.
+- **Rows:** indented two spaces, a dim label (`created`, `next`, `output`, `running`) and a plain value. A build shows a row per phase as it finishes ([jaic's output](cli.md#output)).
+- **Live line:** the last line on a terminal, redrawn in place: a spinner, what is running and the seconds so far.
+- **Verdict:** replaces the live line: `✓ built debug [unoptimized] in 0.76 s`, or `× failed in front end after 0.11 s  1 error · 1 warning`. Diagnostics print after it.
 
 ```text
-   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling demo (build.jai)
-     Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 0.21s
+❯ hello  new program
+  created    jacket.toml
+  created    build.jai
+  created    main.jai
+  next       cd hello && jacket run
+✓ created hello
 ```
 
-A build that Cranelift cannot write goes to LLVM, shown as `Backend llvm 23.1.6 (fallback: Cranelift does not support ...)`. See [Cranelift backend](../native/cranelift-backend.md).
+`jacket run` prints jaic's build output, its verdict, a `running <path>` row, then the program's own output. `jacket test` prints one row per test as it finishes, then the verdict `× 2 passed · 1 failed · 1 skipped in 0.31 s`, then the failures with a `rerun:` line each:
 
 ```text
-    Creating program `hello`
-     Created jacket.toml, build.jai, main.jai
-        Next cd hello && jacket run
+❯ hello  test · 4 tests · 8 threads
+  ✓ hello::greeting            12 ms
+  ○ Io::net                    skipped, no network
+  × Basic::parse               31 ms
+  ✓ Basic::sort                48 ms
+× 2 passed · 1 failed · 1 skipped in 0.31 s
 ```
 
-Colour is on for a terminal and off for `NO_COLOR`, `TERM=dumb` and pipes. `FORCE_COLOR` forces it on. The text is the same either way. Data stays on standard output, uncoloured: `--format json`, `--print-*`, `jacket version` and `jacket upgrade --check`.
+`jacket bench` prints a row per benchmark (time ± spread, throughput, change `▼ 3.1%` in green, `▲` in red, `≈` in gray) and `✓ 2 benchmarks in 4.2 s`.
+
+The glyphs follow the diagnostics renderer's choice: `❯ ✓ × ○ · ▼ ▲ ≈` in a UTF-8 terminal or Windows Terminal, `> + x o . v ^ ~` elsewhere (`JAIC_DIAGNOSTICS=ascii|unicode` overrides). Colour is off with `NO_COLOR` or a pipe, and a pipe gets no live line. When the `jaic` jacket starts is not its own version, jaic adds a `toolchain` row under the header.
 
 ## Upgrading
 
@@ -218,8 +221,8 @@ A file that is not valid TOML, or has a wrongly typed value, is an error naming 
 - **Source:** `crates/jacket` is the dispatcher. `crates/jacket-config` holds the schema, lookup and entry inference.
 - **Targets:** `jacket` embeds the board modules listed in `BOARD_SOURCES` (`crates/jacket/src/target.rs`) and reads their constants. A test keeps the list in step with `stdlib/Extensions/Embedded/Boards`.
 - **Diagnostics:** `jacket explain` reads the catalog in `crates/jaic-syntax/src/diagnostics/catalog.rs`.
-- **Status lines:** they are printed through `crates/jacket/src/status.rs`. `Verb` is defined in `crates/jaic/src/progress.rs` so jaic's lines match. Pick the `Verb` and build the line with `Style::stderr()` (`line`, `error`, `warning`, `tagged`), or call `status::print`, `status::progress`, `status::error` or `status::warning`. Do not print `error:` by hand. `jacket dep` still prints plain text. Keep the `Toolchain` and `Running` lines in step with jaic's rules.
-- **Toolchain line:** `crates/jacket/src/toolchain/line.rs` builds it from the profile and arguments jacket passes. The version comes from `jaic -version`.
+- **Status lines:** every line is built by `jaic::progress::view::Look` (`crates/jaic/src/progress/view.rs`), so jaic's and jacket's match. jacket's commands open a `status::Run` (`crates/jacket/src/status.rs`): `Run::begin` prints the header, `row` and `line` print rows, `live` draws the live line, and `ok` or `failed` prints the verdict. `status::error` and `status::warning` print `error:` and `warning:` lines; do not print those by hand. `jacket dep` still prints plain text.
+- **Toolchain row:** `crates/jacket/src/toolchain/line.rs` passes `JACKET_TOOLCHAIN` to jaic when its version differs from jacket's; jaic prints the row.
 - **Colour:** the rule is `jaic::render::color_with`.
 - **Upgrade:** `asset_name` in `upgrade/mod.rs` maps platform to archive. A test reads `tests/installers/vectors.json`, so add a platform there first. `managed.rs` detects package managers, `swap.rs` does the swap, and `net.rs` is the `Source` trait the tests fake.
 - **A jaic-flag-backed setting:** add the field to `Experimental` in `crates/jacket-config/src/schema.rs`, forward it in `defaults` in `crates/jacket/src/compile.rs`, add a test case there, and rerun `editors/vscode/scripts/build.ts` for the schema.

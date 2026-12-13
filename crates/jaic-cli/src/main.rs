@@ -39,8 +39,8 @@ macro_rules! eprint {
 mod crash_runtime;
 mod timing_summary;
 
-/// `-timings`: where the wall time went, printed to stderr when the command ends: a `Timings`
-/// block (`timing_summary`), or with `-timings_raw` one machine-readable line per phase.
+/// Where the wall time went. A build shows a row per phase as it finishes (`timing_summary`);
+/// `-timings_raw` prints one machine-readable line per phase when the command ends.
 mod timings {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -48,9 +48,17 @@ mod timings {
 
     use jaic::memory_limit::{Tally, tally};
 
+    /// `-timings_raw`: the phases are recorded and printed as `jaic-*` lines.
     static ENABLED: AtomicBool = AtomicBool::new(false);
-    /// `-timings_raw`: print the `jaic-*` lines instead of the summary.
-    static RAW: AtomicBool = AtomicBool::new(false);
+
+    /// What earlier phases already took out of later rows.
+    static TRACKER: Mutex<crate::timing_summary::Tracker> =
+        Mutex::new(crate::timing_summary::Tracker::new());
+
+    /// The time of the phases that ran inside each phase still open, so a row shows only its own.
+    static NESTED: Mutex<Vec<f64>> = Mutex::new(Vec::new());
+    /// Workspaces a build program created.
+    static WORKSPACES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
     /// Phases in first-seen order; a phase that runs more than once (one backend call per
     /// workspace) accumulates.
@@ -76,9 +84,8 @@ mod timings {
         allocated: Tally,
     }
 
-    pub(crate) fn enable(raw: bool) {
+    pub(crate) fn enable() {
         ENABLED.store(true, Ordering::Relaxed);
-        RAW.store(raw, Ordering::Relaxed);
         jaic::memory_limit::count_allocations(true);
         #[cfg(feature = "llvm")]
         jaic_cranelift::track_functions();
@@ -118,7 +125,7 @@ mod timings {
     pub(crate) fn codegen_stages() {
         let taken = jaic_native::stages::take();
 
-        if !ENABLED.load(Ordering::Relaxed) {
+        if !ENABLED.load(Ordering::Relaxed) && !jaic::progress::shown() {
             return;
         }
 
@@ -129,17 +136,46 @@ mod timings {
         }
     }
 
-    /// Run `f`, adding its wall time to `phase`, and show `phase` on the build status line.
+    /// Tell the rows how many workspaces the build program created, so the front end is named
+    /// for what it is.
+    pub(crate) fn set_workspaces(count: usize) {
+        WORKSPACES.store(count, Ordering::Relaxed);
+    }
+
+    /// Run `f`, adding its wall time to `phase`, show `phase` on the build status line and print
+    /// its rows when it finishes.
     pub(crate) fn time<T>(phase: &'static str, f: impl FnOnce() -> T) -> T {
         let _shown = progress_phase(phase).map(jaic::progress::enter);
+        let rows = jaic::progress::shown();
+        let raw = ENABLED.load(Ordering::Relaxed);
 
-        if !ENABLED.load(Ordering::Relaxed) {
+        if !raw && !rows {
             return f();
         }
 
+        NESTED.lock().unwrap().push(0.0);
         let (start, before) = (Instant::now(), tally());
         let result = f();
         let (elapsed, allocated) = (start.elapsed(), tally().since(before));
+        let inside = {
+            let mut open = NESTED.lock().unwrap();
+            let inside = open.pop().unwrap_or(0.0);
+
+            if let Some(parent) = open.last_mut() {
+                *parent += elapsed.as_secs_f64();
+            }
+
+            inside
+        };
+
+        if rows {
+            show(phase, (elapsed.as_secs_f64() - inside).max(0.0));
+        }
+
+        if !raw {
+            return result;
+        }
+
         let mut phases = PHASES.lock().unwrap();
 
         match phases.iter_mut().find(|p| p.name == phase) {
@@ -160,49 +196,79 @@ mod timings {
         result
     }
 
-    /// The `Timings` block, or with `-timings_raw` the lines [`report_raw`] writes.
-    pub(crate) fn report(color: bool) {
-        if !ENABLED.load(Ordering::Relaxed) {
-            return;
-        }
+    /// The code generation stages since the last row, as CPU time.
+    #[cfg(feature = "llvm")]
+    fn stages_since_last_row() -> Vec<crate::timing_summary::StageCpu> {
+        static SHOWN: Mutex<[f64; 4]> = Mutex::new([0.0; 4]);
 
-        if RAW.load(Ordering::Relaxed) {
-            report_raw();
-            return;
-        }
+        let totals = CODEGEN_STAGES.lock().unwrap();
+        let mut shown = SHOWN.lock().unwrap();
 
-        let phases = PHASES.lock().unwrap();
-        let seconds = |name: &str| {
-            phases
-                .iter()
-                .find(|p| p.name == name)
-                .map_or(0.0, |p| p.time.as_secs_f64())
-        };
-        let clocks = crate::timing_summary::Phases {
-            total: seconds("total"),
-            front_end: seconds("front end"),
-            interp: jaic::interp::compile_time_spent().0.as_secs_f64(),
-            workspaces: seconds("workspaces"),
-            prepare_output: seconds("prepare output"),
-            load_backend: seconds("load backend"),
-            codegen: seconds("codegen"),
-            link: seconds("link"),
-            debug_info: seconds("debug info"),
-            run: seconds("run"),
-        };
-        #[cfg(feature = "llvm")]
-        let stages: Vec<_> = jaic_native::stages::Stage::ALL
+        jaic_native::stages::Stage::ALL
             .iter()
-            .zip(CODEGEN_STAGES.lock().unwrap().iter())
-            .map(|(stage, time)| crate::timing_summary::StageCpu {
-                name: stage.name(),
-                summed: time.summed,
-            })
-            .collect();
-        #[cfg(not(feature = "llvm"))]
-        let stages: Vec<crate::timing_summary::StageCpu> = Vec::new();
+            .zip(totals.iter())
+            .zip(shown.iter_mut())
+            .map(|((stage, total), before)| {
+                let summed = total.summed - *before;
 
-        eprintln!("{}", crate::timing_summary::render(&clocks, &stages, color));
+                *before = total.summed;
+                crate::timing_summary::StageCpu {
+                    name: stage.name(),
+                    summed,
+                }
+            })
+            .collect()
+    }
+
+    #[cfg(not(feature = "llvm"))]
+    fn stages_since_last_row() -> Vec<crate::timing_summary::StageCpu> {
+        Vec::new()
+    }
+
+    /// Print the rows of `phase`, which took `seconds`.
+    fn show(phase: &str, seconds: f64) {
+        use jaic::progress::Line;
+
+        use crate::timing_summary::Context;
+
+        let stages = if phase == "codegen" {
+            stages_since_last_row()
+        } else {
+            Vec::new()
+        };
+        let ctx = Context {
+            interp_total: jaic::interp::compile_time_spent().0.as_secs_f64(),
+            workspaces: WORKSPACES.load(Ordering::Relaxed),
+            backend: jaic::progress::tool_note("backend"),
+            linker: jaic::progress::tool_note("linker"),
+            threads: std::thread::available_parallelism().map_or(1, usize::from),
+            stages,
+        };
+
+        for row in TRACKER.lock().unwrap().finished(phase, seconds, &ctx) {
+            match row {
+                Line::Phase {
+                    label,
+                    seconds,
+                    note,
+                } => jaic::progress::phase_row(&label, seconds, note),
+                Line::Detail {
+                    label,
+                    seconds,
+                } => jaic::progress::detail_row(&label, seconds),
+                Line::Info {
+                    label,
+                    value,
+                } => jaic::progress::note(&label, &value),
+            }
+        }
+    }
+
+    /// With `-timings_raw`, the lines [`report_raw`] writes.
+    pub(crate) fn report() {
+        if ENABLED.load(Ordering::Relaxed) {
+            report_raw();
+        }
     }
 
     /// One `jaic-timing: <phase> <seconds> <calls>` line per phase (tools/bench parses them),

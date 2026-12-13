@@ -36,12 +36,14 @@ impl Compiler {
         host.src.sources = self.src.sources.clone().into();
         let source_count = self.src.sources.len();
 
-        if let Some(parent) = &self.ct.interp.workspaces {
+        // The host compiler only links to its registry; this evaluation owns it.
+        let _host_workspaces = if let Some(parent) = self.ct.interp.workspaces() {
             let (shared, provider) =
-                crate::build::isolated_host_environment(parent, options, self.src.fs.clone());
+                crate::build::isolated_host_environment(&parent, options, self.src.fs.clone());
 
             host.ct.interp = crate::interp::Interp::new(provider, layout).into();
-            host.ct.interp.workspaces = Some(shared);
+            host.ct.interp.link_workspaces(&shared);
+            Some(shared)
         } else {
             let provider = self.ct.interp.host.isolated_host().ok_or_else(|| {
                 Box::new(Diagnostic::new(
@@ -52,7 +54,8 @@ impl Compiler {
             })?;
 
             host.ct.interp = crate::interp::Interp::new(provider, layout).into();
-        }
+            None
+        };
 
         let nested = self.meta.perf.running();
 
@@ -90,7 +93,7 @@ impl Compiler {
 
             let result = host.check_run_inner_all(scope, body, None, span)?;
 
-            if let Some(shared) = host.ct.interp.workspaces.clone() {
+            if let Some(shared) = host.ct.interp.workspaces() {
                 crate::build::finish_all(&shared, &mut host.ct.interp.step_budget).map_err(
                     |message| Box::new(Diagnostic::new(Code::RuntimeTrap, span, message)),
                 )?;

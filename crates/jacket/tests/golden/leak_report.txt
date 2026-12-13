@@ -1,14 +1,14 @@
---- joins_and_forgets (FAIL) ---
+joins_and_forgets  tests/leaks.jai:5 (FAIL)
   tests/leaks.jai:7:
     leaked 15 bytes in 1 allocation made here in joins_and_forgets
     7 | text := join(..parts, ", ");
 
---- allocates_and_forgets (FAIL) ---
+allocates_and_forgets  tests/leaks.jai:10 (FAIL)
   tests/leaks.jai:11:
     leaked 32 bytes in 1 allocation made here in allocates_and_forgets
     11 | alloc(32);
 
---- grows_an_array_and_forgets (FAIL) ---
+grows_an_array_and_forgets  tests/leaks.jai:14 (FAIL)
   tests/leaks.jai:16:
     leaked 64 bytes in 1 allocation made here in grows_an_array_and_forgets
     16 | array_add(*items, 1);

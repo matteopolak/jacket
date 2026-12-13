@@ -79,13 +79,14 @@ pub(crate) fn show() {
         return;
     };
 
-    eprintln!("{}", line(&notice, crate::status::Style::stderr()));
+    eprintln!("{}", line(&notice, crate::status::Style::stderr().look()));
     record_shown(&path, &notice.version, update::now());
 }
 
-/// The `note:` line: "jacket 0.43.0 is available (you have 0.42.0); run `jacket upgrade`".
-fn line(notice: &Notice, style: crate::status::Style) -> String {
-    style.tagged("note", &notice.text)
+/// The notice as an info row: "  update     jacket 0.43.0 is available (you have 0.42.0); run
+/// `jacket upgrade`".
+fn line(notice: &Notice, look: jaic::progress::Look) -> String {
+    look.row("update", &notice.text, jaic::progress::view::NARROW)
 }
 
 fn record_shown(path: &Path, version: &str, now: u64) {
@@ -124,8 +125,9 @@ fn refresh(path: &Path, now: u64, lookup: &dyn Fn() -> Result<String, String>) {
 mod tests {
     use std::cell::Cell;
 
+    use jaic::progress::Look;
+
     use super::*;
-    use crate::status::Style;
 
     const NOW: u64 = 100_000_000;
 
@@ -168,8 +170,8 @@ mod tests {
         let notice = decide(&path, NOW, "0.42.0", &nothing).expect("a newer release");
 
         assert_eq!(
-            line(&notice, Style::plain()),
-            "note: jacket 0.43.0 is available (you have 0.42.0); run `jacket upgrade`"
+            line(&notice, Look::new(false, true)),
+            "  update     jacket 0.43.0 is available (you have 0.42.0); run `jacket upgrade`"
         );
         record_shown(&path, &notice.version, NOW);
         assert_eq!(decide(&path, NOW + 3600, "0.42.0", &nothing), None);
@@ -178,15 +180,15 @@ mod tests {
     }
 
     #[test]
-    fn the_note_is_painted_like_the_other_notes() {
+    fn the_label_is_dim_like_the_other_rows() {
         let notice = Notice {
             version: "0.43.0".into(),
             text: "t".into(),
         };
 
         assert_eq!(
-            line(&notice, Style::colored(true)),
-            "\x1b[1;36mnote:\x1b[0m t"
+            line(&notice, Look::new(true, true)),
+            "  \x1b[2mupdate    \x1b[0m t"
         );
     }
 

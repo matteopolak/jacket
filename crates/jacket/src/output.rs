@@ -162,9 +162,9 @@ impl Session {
         let shown = self.root().join(path);
 
         self.index.claim_with(kind, path, || {
-            eprintln!(
-                "jacket: waiting for another jacket that is using {}",
-                shown.display()
+            crate::status::row(
+                "waiting",
+                format_args!("for another jacket that is using {}", shown.display()),
             );
         })
     }
@@ -232,26 +232,32 @@ impl Session {
         match self.index.enforce(cap) {
             Ok(removed) => {
                 if removed.entries > 0 {
-                    eprintln!(
-                        "jacket: removed {} least recently used entr{} ({}) from {} to keep it under {}",
-                        removed.entries,
-                        if removed.entries == 1 {
-                            "y"
-                        } else {
-                            "ies"
-                        },
-                        jacket_output::size::show(removed.bytes),
-                        self.root().display(),
-                        jacket_output::size::show(cap),
+                    crate::status::row(
+                        "removed",
+                        format_args!(
+                            "{} least recently used entr{} ({}) from {} to keep it under {}",
+                            removed.entries,
+                            if removed.entries == 1 {
+                                "y"
+                            } else {
+                                "ies"
+                            },
+                            jacket_output::size::show(removed.bytes),
+                            self.root().display(),
+                            jacket_output::size::show(cap),
+                        ),
                     );
                 }
 
                 if removed.total > cap {
-                    eprintln!(
-                        "jacket: note: {} holds {}, over its {} limit, and the rest is in use or kept\nhelp: `jacket clean` empties it",
-                        self.root().display(),
-                        jacket_output::size::show(removed.total),
-                        jacket_output::size::show(cap),
+                    crate::status::row(
+                        "kept",
+                        format_args!(
+                            "{} holds {}, over its {} limit, and the rest is in use or kept; `jacket clean` empties it",
+                            self.root().display(),
+                            jacket_output::size::show(removed.total),
+                            jacket_output::size::show(cap),
+                        ),
                     );
                 }
             }

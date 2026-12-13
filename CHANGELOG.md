@@ -61,7 +61,6 @@ A faster language server on worker threads, wider language and library coverage 
 
 - VS Code shows Run and Debug above a program's `main`, built through its build script or `jacket.toml` entry.
 - *Add missing cases* and *Add missing fields* put the cursor on tab stops in clients with snippet edits.
-- `jaic -timings` and `jacket build --timings` print a `Timings` block with each stage's share of the wall time ([jaic CLI](docs/tools/cli.md#timings)).
 - `[workspace] modules` names module roots: `jacket dep add repo#Extensions/Toml` finds nested modules, and `jailsp` never treats their files as programs.
 - `jailsp` compiles on worker threads: in a 150,000-line project, inlay hints update 14 ms after a keystroke.
 - `jailsp` completes `#import` parameters and asks on first open which programs to check in the background. (#99, @zhylmzr)
@@ -117,7 +116,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 
 #### Tools and editors
 
-- `jaic -timings` prints the `Timings` block; the `jaic-timing:` lines for tools are now `-timings_raw`.
+- `jaic` and `jacket` commands print a header, rows and a verdict; `-timings` is gone ([jaic CLI](docs/tools/cli.md#output)).
 - VS Code settings and commands are now `jacket.*`; the old `jai.*` settings still work but are deprecated.
 - Hover shows a constant as `NAME : type : value`.
 - VS Code opens standard library files read-only; `jacket.stdlib.readOnly` changes it. A stdlib inside an open folder stays editable.
@@ -175,6 +174,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 
 #### Tools and editors
 
+- `jailsp` no longer leaks memory when an edit interrupts a check of a project whose `build.jai` creates workspaces. (#104, @Zebraine)
 - `jailsp` offers a struct literal's unset fields after a comma typed before another value.
 - `jailint` flags `x += 0;` and removes `x = x + 0;` whole instead of rewriting it to another no-op.
 - Completion no longer offers a variable in its own initializer and lists the unassigned fields of an unclosed struct literal.

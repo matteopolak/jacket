@@ -1,55 +1,23 @@
-//! The `Toolchain` line `jacket build` and `jacket run` print before compiling:
-//! `   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin`. The code generator is on
-//! jaic's `Backend` line, printed once it is chosen, since a Cranelift build can fall back to LLVM. See
+//! The `toolchain` row `jacket build` and `jacket run` ask jaic to show under its header, only
+//! when the `jaic` they start is not the one released with this jacket (a pinned or overridden
+//! toolchain). jaic prints the row itself (`JACKET_TOOLCHAIN`), after its header. See
 //! `docs/tools/jacket.md#output-style`.
 use std::ffi::OsString;
 use std::path::Path;
 use std::process::Command;
 
-use jacket_config::profile::Resolved;
+/// The `JACKET_TOOLCHAIN` entry for the `jaic` at `jaic`, when its version is not jacket's own.
+/// `None` when it is, or when `jaic` does not say its version: starting it will report why.
+pub(crate) fn env(jaic: &Path) -> Option<(&'static str, OsString)> {
+    let version = version(jaic)?;
 
-use crate::status::{self, Verb};
-
-/// Prints the line for a build jacket starts with `argv`, in the colour jaic's `Backend` and
-/// `Linker` lines use, unless `-quiet` or the output rules hide status lines. Prints nothing when
-/// `jaic` does not say its version: starting it will report why.
-pub(crate) fn print(jaic: &Path, argv: &[OsString], profile: &Resolved) {
-    let Some(color) = status::lines(argv) else {
-        return;
-    };
-    let Some(version) = version(jaic) else {
-        return;
-    };
-
-    status::print(
-        Verb::Info,
-        "Toolchain",
-        &describe(&version, profile, &triple(argv)),
-        color,
-    );
+    note(&version, env!("CARGO_PKG_VERSION"))
+        .map(|text| (jacket_config::env::TOOLCHAIN.name, OsString::from(text)))
 }
 
-/// `jaic 0.42.0, debug profile, aarch64-apple-darwin`.
-fn describe(version: &str, profile: &Resolved, triple: &str) -> String {
-    format!("jaic {version}, {} profile, {triple}", profile.name)
-}
-
-/// The target of the build: the one `-target` names, else this machine's.
-fn triple(argv: &[OsString]) -> String {
-    let flags: Vec<&OsString> = argv
-        .iter()
-        .take_while(|a| *a != "-" && *a != "--")
-        .collect();
-    let named = flags
-        .windows(2)
-        .rfind(|pair| pair[0] == "-target")
-        .and_then(|pair| pair[1].to_str());
-
-    match named {
-        Some(name) => jaic::target::Target::parse(name)
-            .map_or_else(|_| name.to_string(), |target| target.to_string()),
-        None => jaic::target::Target::host().to_string(),
-    }
+/// What differs: `jaic 0.44.0, not jacket's 0.45.0`.
+fn note(jaic: &str, jacket: &str) -> Option<String> {
+    (jaic != jacket).then(|| format!("jaic {jaic}, not jacket's {jacket}"))
 }
 
 /// `0.42.0` from `jaic -version`.
@@ -69,45 +37,12 @@ fn version(jaic: &Path) -> Option<String> {
 mod tests {
     use super::*;
 
-    fn os(args: &[&str]) -> Vec<OsString> {
-        args.iter().map(OsString::from).collect()
-    }
-
-    fn profile(name: &str, flags: &[&str]) -> Resolved {
-        let base = jacket_config::profile::resolve(&jacket_config::Config::default(), name)
-            .expect("built-in profile");
-
-        base.with_flags(flags, &jacket_config::profile::Origin::CommandLine)
-    }
-
     #[test]
-    fn the_line_names_the_version_profile_and_target() {
+    fn only_a_jaic_that_differs_from_jackets_version_is_noted() {
+        assert_eq!(note("0.45.0", "0.45.0"), None);
         assert_eq!(
-            describe("0.42.0", &profile("debug", &[]), "aarch64-apple-darwin"),
-            "jaic 0.42.0, debug profile, aarch64-apple-darwin"
-        );
-        assert_eq!(
-            describe(
-                "0.42.0",
-                &profile("release", &[]),
-                "x86_64-unknown-linux-gnu"
-            ),
-            "jaic 0.42.0, release profile, x86_64-unknown-linux-gnu"
-        );
-    }
-
-    #[test]
-    fn the_target_is_the_named_one_or_this_machine() {
-        let host = jaic::target::Target::host().to_string();
-
-        assert_eq!(
-            triple(&os(&["-target", "wasm32-unknown-unknown", "a.jai"])),
-            "wasm32-unknown-unknown"
-        );
-        assert_eq!(triple(&os(&["a.jai"])), host);
-        assert_eq!(
-            triple(&os(&["a.jai", "--", "-target", "wasm32-unknown-unknown"])),
-            host
+            note("0.44.0", "0.45.0").as_deref(),
+            Some("jaic 0.44.0, not jacket's 0.45.0")
         );
     }
 }

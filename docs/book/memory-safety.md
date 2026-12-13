@@ -54,7 +54,7 @@ error[use_after_free]: `e.message` is used after its temporary storage was reset
    = note: `use_after_free` is `deny` by default
    = note: see https://jacket.matteopolak.com/lint-rules/use_after_free
 
-jailint: 1 error and 0 warnings in 1 file (1 program checked)
+x lint found problems in 1 file (1 program checked)  1 error
 ```
 
 `check` has no annotation saying it returns temporary storage: the linter reads its body. That works through any number of calls, through struct fields and through wrappers. A `destroy :: (n: *Node) { free(n); }` frees its argument as far as the linter is concerned, with no note.
@@ -85,7 +85,7 @@ error[returned_local_address]: this returns the address of the local `buffer`, w
    = note: `returned_local_address` is `deny` by default
    = note: see https://jacket.matteopolak.com/lint-rules/returned_local_address
 
-jailint: 1 error and 0 warnings in 1 file (1 program checked)
+x lint found problems in 1 file (1 program checked)  1 error
 ```
 
 ## Allocations nobody frees
@@ -115,7 +115,7 @@ warning[leaked_temporary]: the memory `greeting` allocates is only measured and 
    = note: `leaked_temporary` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/leaked_temporary
 
-jailint: 0 errors and 1 warning in 1 file (1 program checked)
++ linted 1 file (1 program checked)  1 warning
 ```
 
 `greeting` allocates because `sprint` does. Pass `,, temp` (`greeting("ada",, temp)`) when the result is only looked at.
@@ -167,7 +167,7 @@ warning[pointer_into_resizable]: strict mode: `first` may outlive the storage or
    = note: `pointer_into_resizable` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/pointer_into_resizable
 
-jailint: 0 errors and 1 warning in 1 file (1 program checked)
++ linted 1 file (1 program checked)  1 warning
 ```
 
 A strict finding shows one shortest path to the bug, with each branch it takes, and how many other paths lead there. Below it are the calls the effect was found through, down into `array_add`. Strict mode is noisier; use it on code that needs a higher bar, or run it now and then.

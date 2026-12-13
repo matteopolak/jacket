@@ -26,7 +26,7 @@ The IR maps directly: an IR value is defined once and blocks are in reverse post
 
 **Checks.** Null checks use `jaic::ir::NullChecks`, the same elision as LLVM. A failed check calls `Runtime_Support`'s reporter and traps; a null check calls the local `jaic.null_fail`, which takes the location packed in one argument.
 
-**Debug information** (`debuginfo.rs`, `codeview.rs`). Each `Inst::Loc` becomes an `ir::SourceLoc` that indexes the function's table of (file, line, column, scope). After compilation, Cranelift's source-location ranges give the line table and the code of each lexical scope. A named variable at a slot's address is that stack slot, found at its frame-pointer offset (`MachBufferFrameLayout`); any other address (an aggregate parameter's pointer, an over-aligned slot) is copied to a pointer slot of its own when it is defined and described with `DW_OP_deref`. The description is `jaic-dwarf`'s, shared with `-backend tpde-direct`; Cranelift installs its sections. Types follow `jaic-llvm`'s mapping. `gimli` writes DWARF 4 with relocations against sections. Up to eight runs of functions (one per 500 functions, split by how much each has to write, so the object depends on the program alone) are separate compile units, built and encoded in parallel, and the last also holds the globals (a unit with no code would leave lldb without breakpoint locations); `Encoded::concat` joins their sections and moves each reference by where its unit starts. A unit repeats the types its variables use. Mach-O debug sections stay in the objects, where lldb and `dsymutil` read each address as its value in place, so offsets between debug sections are written directly and addresses get the target section's address once the object is laid out (`patch_macho`).
+**Debug information** (`debuginfo.rs`, `codeview.rs`). Each `Inst::Loc` becomes an `ir::SourceLoc` that indexes the function's table of (file, line, column, scope). After compilation, Cranelift's source-location ranges give the line table and the code of each lexical scope. A named variable at a slot's address is that stack slot, found at its frame-pointer offset (`MachBufferFrameLayout`); any other address (an aggregate parameter's pointer, an over-aligned slot) is copied to a pointer slot of its own when it is defined and described with `DW_OP_deref`. The description is `jaic-dwarf`'s, shared with `-backend tpde`; Cranelift installs its sections. Types follow `jaic-llvm`'s mapping. `gimli` writes DWARF 4 with relocations against sections. Up to eight runs of functions (one per 500 functions, split by how much each has to write, so the object depends on the program alone) are separate compile units, built and encoded in parallel, and the last also holds the globals (a unit with no code would leave lldb without breakpoint locations); `Encoded::concat` joins their sections and moves each reference by where its unit starts. A unit repeats the types its variables use. Mach-O debug sections stay in the objects, where lldb and `dsymutil` read each address as its value in place, so offsets between debug sections are written directly and addresses get the target section's address once the object is laid out (`patch_macho`).
 
 **CodeView** (`codeview.rs`). Windows objects get `.debug$S` and `.debug$T` from the same lines, scopes and variable homes, in the records LLVM's `-O0` output uses: `S_GPROC32_ID` with `S_FRAMEPROC`, `S_LOCAL` with frame-pointer-relative ranges (or `S_DEFRANGE_REGISTER_REL_INDIR` for a variable reached through a pointer), `S_BLOCK32` for lexical scopes, line tables with columns, and `S_UDT` for each named type. Type names come from `jaic_native::codeview_names`, so the natvis file matches both backends' builds. Structs are referred to through forward declarations, completed once their field lists are written. A scope is written as one block only when its code is a single range once gaps holding no positioned code are joined; otherwise its variables belong to the enclosing scope. Every address is a `SECREL` and `SECTION` relocation pair.
 
@@ -55,16 +55,14 @@ On the generated 100,000-line benchmark (`bench compare --modes build --sizes 10
 Each of these is an `Error::Unsupported`. Options, the intrinsics lowering never compiles and `llvm.*` operations it does not know (`check_options`, `check_program`) are found before any function is compiled, so LLVM takes the build without the wasted Cranelift work; other constructs are found when their function is lowered. The driver (`generate::with` in `crates/jaic-cli/src/backend.rs`) then has LLVM write the build and says so on the `Backend` line:
 
 ```text
-   Compiling hello (hello.jai)
-     Backend llvm 23.1.6 (fallback: Cranelift does not support optimized builds (`-o`, `-od`, `-O1` and above))
-    Finished optimized in 0.38s
+  codegen              53 ms    7%  llvm 23.1.6 (fallback: Cranelift does not support optimized builds (`-o`, `-od`, `-O1` and above))
 ```
 
-The line shows with the other status lines (a terminal, or `JAIC_PROGRESS`), and under `-verbose` in any output. A Cranelift build shows `Backend cranelift 0.134.4`.
+The backend is on the `codegen` row, which shows with the other status rows (a terminal, or `JAIC_PROGRESS`), and under `-verbose` as a `backend` row in any output. A Cranelift build shows `cranelift 0.134.4`.
 
 ### How often LLVM takes over
 
-Measured on macOS arm64 by building every program with `-backend cranelift` and counting `Backend` lines:
+Measured on macOS arm64 by building every program with `-backend cranelift` and counting the backend on the `codegen` row:
 
 | Programs | Builds | Written by LLVM | Why |
 | --- | --- | --- | --- |

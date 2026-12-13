@@ -1,6 +1,6 @@
 # Compile speed
 
-Where `jaic` spends time turning source into an executable, and the choices that keep it fast. `jaic -timings` prints where the time went ([jaic CLI](../tools/cli.md#timings)).
+Where `jaic` spends time turning source into an executable, and the choices that keep it fast. `jaic -timings_raw` prints where the time went ([jaic CLI](../tools/cli.md#timings)).
 
 An `-O0` build is: front end (parse, sema, compile-time code), codegen (IR to LLVM to machine code, one thread per unit), then link. Optimized builds add the optimizer and split the program into modules first.
 
@@ -101,7 +101,7 @@ On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `f
 
 - Queuing `#load`/`#import` from the token stream right after lexing: it only helps the one workload that starves the parse workers and costs a little on the rest.
 - A bump arena for worker allocations: every `dealloc` in the process then compares against the arena range, slowing the other workloads and the serial path, and dropped trees never return memory.
-- Recycling the instruction buffers of finished functions for the next function's blocks (`ir::Builder`): a function must still leave with exactly sized blocks, and that copy cost what the avoided growth saved. Allocation inside `lower_body` is about 14% of a game2d `-check` and spread over dozens of sites, none above 1%; `-timings` prints `jaic-alloc: bodies` to measure a change to it.
+- Recycling the instruction buffers of finished functions for the next function's blocks (`ir::Builder`): a function must still leave with exactly sized blocks, and that copy cost what the avoided growth saved. Allocation inside `lower_body` is about 14% of a game2d `-check` and spread over dozens of sites, none above 1%; `-timings_raw` prints `jaic-alloc: bodies` to measure a change to it.
 - Keeping `ir::Builder`'s entry slots in a separate buffer and its terminated-block set (now a flag of `Block`) and allocation extents in dense vectors: instructions did not move, and allocated blocks rose about 4% (a vector made for every builder, a prelude vector and a growing entry buffer per function with slots, against a hash set or map that allocates only when written). The gate counts blocks, so a change here must not raise `jaic-alloc: total`.
 - Resolving body-local names from a per-body table filled at declaration: on gen-300k a local is found after 2.0 scopes on average (56% of lookups), so a table saves one scope step and one hash probe per lookup, about 0.3% of the instructions, and has to stay right for backtick declarations (they land in the caller's scope), `using` entries (a scope with one takes the slow path), and code inserted from `#code` (its scopes declare into another scope).
 - Reserving the final `FileId` before parsing: it would make output depend on timing unless ids are reserved when the parent is declared, which leaves holes in the file table. `relocate` is small enough to keep.
@@ -157,7 +157,7 @@ TPDE writes the object 10 to 12 times faster than LLVM's code generator, so buil
 ## Flags
 
 - `-codegen_units N`, `-dev_verify_ir`, `JAIC_DSYM`: see [LLVM backend](../native/llvm-backend.md#options-and-constants) and [debug info](../native/debug-info.md).
-- `-timings`, `-timings_raw`, `-serial_parse`, `-parse_threads N`.
+- `-timings_raw`, `-serial_parse`, `-parse_threads N`.
 - `jaic-cli` feature `mimalloc`.
 
 ## Requirements

@@ -71,8 +71,11 @@ Build it with an argument:
 
 ```console cwd=../examples/build-programs/first/calc
 $ jacket run - trace
-   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling calc (build.jai)
+> calc  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  front end             86 ms  100%
+x failed in front end after 1.76 s  1 error
+
 build.jai:19:75: error[unknown-identifier]: unknown identifier `join`
         add_build_string(tprint("TRACE :: %;\nBUILT_WITH :: \"%\";\n", trace, join(..arguments, " ",, temp)), w);
                                                                               ^^^^
@@ -90,12 +93,16 @@ A build program is compiled like any other program, so its mistakes are reported
 
 ```console cwd=../examples/build-programs/calc
 $ jacket run - trace fast
-   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling calc (build.jai)
-     Backend cranelift 0.134.4
+> calc  aarch64-apple-darwin . jaic 0.45.0
 build.jai: wrote bin/calc
-    Finished debug [unoptimized] in 0.41s
-     Running `bin/calc`
+  toolchain          custom stdlib, development build
+  build script         796 ms   90%
+  compile-time code    8.2 ms    1%
+  codegen               46 ms    5%  cranelift 0.134.4 . 10 threads
+  link                  36 ms    4%  /usr/bin/cc 21.0.0
+  output             bin/calc
++ built debug [unoptimized] in 0.89 s
+  running    bin/calc
 calc built with: trace fast
   2 MULTIPLY 12 -> 24
 2 * max(width, height) = 24
@@ -109,16 +116,21 @@ calc built with: trace fast
 
 ```console cwd=../examples/build-programs/calc
 $ jacket run --release - trace
-   Toolchain jaic 0.42.0, release profile, aarch64-apple-darwin
-   Compiling calc (build.jai)
-     Backend cranelift 0.134.4
+> calc  aarch64-apple-darwin . jaic 0.45.0
 build.jai: wrote bin/calc
+  toolchain          custom stdlib, development build
+  build script         767 ms   89%
+  compile-time code     13 ms    1%
+  codegen               41 ms    5%  cranelift 0.134.4 . 10 threads
+  link                  45 ms    5%  /usr/bin/cc 21.0.0
+  output             bin/calc
++ built optimized in 0.87 s  1 warning
+
 warning[unapplied-build-profile]: build profile `release` reached no workspace that wrote output
 note: the workspaces that wrote output had their options set by a metaprogram that did not call `apply_build_profile`, so they built with its settings
 help: call `apply_build_profile(*options)` from `Extensions/Build_Profile` on the options of the workspace that builds the program, before `set_build_options`
 
-    Finished optimized in 0.54s
-     Running `bin/calc`
+  running    bin/calc
 calc built with: trace
   2 MULTIPLY 12 -> 24
 2 * max(width, height) = 24
@@ -197,12 +209,17 @@ on_phase :: (message: *Message_Phase, data: *void) {
 
 ```console cwd=../examples/build-programs/release/calc
 $ jacket run --release - trace
-   Toolchain jaic 0.42.0, release profile, aarch64-apple-darwin
-   Compiling calc (build.jai)
-     Backend llvm 23.1.6
+> calc  aarch64-apple-darwin . jaic 0.45.0
 build.jai: wrote bin/calc
-    Finished optimized in 0.96s
-     Running `bin/calc`
+  toolchain          custom stdlib, development build
+  build script         877 ms   70%
+  compile-time code    9.2 ms    1%
+  codegen              206 ms   16%  llvm 23.1.6 . 10 threads
+  link                  47 ms    4%  /usr/bin/cc 21.0.0
+  debug info           115 ms    9%
+  output             bin/calc
++ built optimized in 1.26 s
+  running    bin/calc
 calc built with: trace
   2 MULTIPLY 12 -> 24
 2 * max(width, height) = 24

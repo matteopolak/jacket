@@ -97,7 +97,7 @@ def timing_tables(groups: dict[tuple[str, str], dict[str, Result]], compilers: l
     return out
 
 
-DETAIL_NOTE = 'The compiler\'s own `-timings` report from the timed runs. `total` is the wall time of the run.'
+DETAIL_NOTE = 'The compiler\'s own `-timings_raw` report from the timed runs. `total` is the wall time of the run.'
 
 
 def detail_table(groups: dict[tuple[str, str], dict[str, Result]]) -> list[str]:
@@ -108,12 +108,12 @@ def detail_table(groups: dict[tuple[str, str], dict[str, Result]]) -> list[str]:
                 rows.append([f'{workload}/{mode}', name] + [stage_cell(result.detail, b) for b in STAGE_ORDER])
     if not rows:
         return []
-    return ['## Compiler-reported stages: `-timings` (seconds)', '', DETAIL_NOTE, '',
+    return ['## Compiler-reported stages: `-timings_raw` (seconds)', '', DETAIL_NOTE, '',
             table(['workload/mode', 'compiler'] + [b.value for b in STAGE_ORDER], rows, left_columns=2), '']
 
 
 CODEGEN_STAGES = ['lower', 'optimize', 'emit', 'unit']
-CODEGEN_STAGE_NOTE = ('`jaic-codegen-stage` from `-timings`: building the backend\'s IR (lower), its optimizer, its own '
+CODEGEN_STAGE_NOTE = ('`jaic-codegen-stage` from `-timings_raw`: building the backend\'s IR (lower), its optimizer, its own '
                       'step to an object (emit) and the rest of each unit. Each cell is the span (first start to last '
                       'end over all units) / the time summed over units, medians over the timed runs.')
 

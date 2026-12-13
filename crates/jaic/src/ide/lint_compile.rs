@@ -189,7 +189,7 @@ impl LintCompile {
             .interp
             .set_host(Box::new(SharedHost(host.clone())));
         compiler.ct.interp.step_budget = Some(limits.eval_steps);
-        compiler.attach_workspaces(workspaces.clone());
+        compiler.attach_workspaces(&workspaces);
         Self {
             compiler,
             workspaces,

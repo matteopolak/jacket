@@ -207,8 +207,8 @@ impl Compiler {
                     ) {
                         self.ty.table_funcs.insert(func);
 
-                        if let Some(workspaces) = &self.ct.interp.workspaces {
-                            crate::build::Workspaces::note_type_table_used(workspaces);
+                        if let Some(workspaces) = self.ct.interp.workspaces() {
+                            crate::build::Workspaces::note_type_table_used(&workspaces);
                         }
                     }
 

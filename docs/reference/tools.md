@@ -74,7 +74,7 @@ By default jaic builds a native executable. Options may come before or after the
 | `-no_runtime_checks` | leave out stack traces and the bounds, null-pointer, overflow and cast checks, as -o does, at any optimization level (`-O3 -no_runtime_checks`) |
 | `-no_inline` | do not inline procedures |
 | `-no_split` | generate code as one module instead of several |
-| `-backend <name>` | the code generator: cranelift (the default for unoptimized builds), llvm (the default for optimized ones) or tpde (unoptimized x86-64 Linux builds); what cranelift cannot build goes to llvm, and a build tpde cannot write fails (docs/native/cranelift-backend.md, docs/native/tpde-backend.md) |
+| `-backend <name>` | the code generator: cranelift (the default for unoptimized builds), llvm (the default for optimized ones) or tpde (unoptimized x86-64 Linux builds); what cranelift cannot build goes to llvm (docs/native/cranelift-backend.md, docs/native/tpde-backend.md) |
 | `-no_backtrace_on_crash` | leave the crash handler out of the program |
 | `-backtrace_on_crash` | install the crash handler (a metaprogram's setting wins; -no_backtrace_on_crash overrides) |
 | `-linker <program>` | link with this program instead of the one found for the target (also JAIC_LINKER) |
@@ -103,7 +103,7 @@ By default jaic builds a native executable. Options may come before or after the
 
 | Option | Meaning |
 | --- | --- |
-| `-timings` | report the wall time of each phase on stderr |
+| `-timings_raw` | print the wall time of each phase as `jaic-timing:` lines, for tools |
 | `-no_color` | no colour in diagnostics |
 | `-msvc_format` | one `path(line,col): error: message` line per diagnostic |
 | `-A <code>` | allow a warning: print nothing (`warnings` for all; `jacket explain` lists the codes) |
@@ -676,8 +676,9 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
-| `JACKET_PROJECT` | The project name `jaic` shows in its `Compiling` line; `jacket` sets it. | the main file's name | jaic |
+| `JACKET_PROJECT` | The project name `jaic` shows in its header line; `jacket` sets it. | the main file's name | jaic |
 | `JACKET_SHARED_CASE` | The case a shared test program runs: `jacket test` builds a root's doc examples and golden programs as one program and sets it for each run. | unset | jacket |
+| `JACKET_TOOLCHAIN` | Why this `jaic` is not the usual one (pinned by `jacket.toml`, chosen by an override); `jaic` shows it as a `toolchain` row under its header. `jacket` sets it. | unset | jaic |
 | `JAIC_COVERAGE_DIR` | The directory a `-interp` run writes its line coverage to, one file per program. `jacket test --coverage` sets it. | the working directory | jaic |
 | `JAIC_COVERAGE_FILE` | The file a `-interp` run writes its line coverage to. | unset: the file is named for the program, in `JAIC_COVERAGE_DIR` | jaic |
 | `JAIC_REPORT_EXE` | A file `jaic` appends the absolute path of each executable it writes to. `jacket run` and `jacket test` set it, because a metaprogram picks the name. A file that cannot be written fails the build. | unset | jaic |

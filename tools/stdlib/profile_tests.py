@@ -12,7 +12,7 @@ example `--interp`, `--path stdlib/Extensions/Json` or `-- -O2`) and prints:
 - the N slowest cases.
 
 `--split N` takes the N slowest golden and compile-fail cases, builds each alone with
-`jaic -timings` and runs the program, so a case's time reads as front end, codegen, link, run, plus the
+`jaic -timings_raw` and runs the program, so a case's time reads as front end, codegen, link, run, plus the
 function the backend spent longest on. Unit tests and doc examples have no split: a module's unit tests
 are one program built once per root, and a doc example is built from generated source.
 
@@ -140,7 +140,7 @@ def render(cases, wall, top, splits=None):
         lines.append(f"  {case['seconds']:>8.2f}s  {case['kind']:<12} {case['name']}")
     if splits:
         lines.append("")
-        lines.append("split of the slowest sourced cases (jaic -timings, then the program):")
+        lines.append("split of the slowest sourced cases (jaic -timings_raw, then the program):")
         lines.append(f"  {'case':<48} {'front':>6} {'codegen':>8} {'link':>6} {'build':>6} {'run':>6}  slowest function")
         for name, part in splits:
             slowest = part.get("slowest")

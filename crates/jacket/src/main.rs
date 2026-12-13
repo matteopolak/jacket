@@ -242,16 +242,19 @@ fn run_jaic(check: bool, args: &[OsString], ctx: &compile::Context) -> ExitCode 
         Ok(argv) => argv,
         Err(error) => return commands::fail(error),
     };
-    let env = project_name_env(ctx);
-
-    if !check {
-        toolchain::line::print(&jaic, &argv, ctx.profile);
-    }
+    let mut env = project_name_env(ctx);
 
     let session = match open_output(&argv, ctx) {
-        Ok(Some(session)) => session,
-        Ok(None) => return tools::exec_with_env(jaic.as_os_str(), &argv, &env),
+        Ok(session) => session,
         Err(error) => return commands::fail(error),
+    };
+
+    if !check {
+        env.extend(toolchain::line::env(&jaic));
+    }
+
+    let Some(session) = session else {
+        return tools::exec_with_env(jaic.as_os_str(), &argv, &env);
     };
     let build = match place_output(&session, &jaic, &expansion, ctx, &mut argv) {
         Ok(build) => build,
@@ -366,7 +369,7 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
         return tools::exec_with_env(jaic.as_os_str(), &argv, &env);
     }
 
-    toolchain::line::print(&jaic, &argv, ctx.profile);
+    env.extend(toolchain::line::env(&jaic));
 
     let session = match open_output(&argv, ctx) {
         Ok(session) => session,
@@ -429,12 +432,7 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     if let Some(color) = status::lines(&argv) {
         let shown = exe.strip_prefix(ctx.cwd).unwrap_or(&exe);
 
-        status::print(
-            status::Verb::Run,
-            "Running",
-            &format!("`{}`", shown.display()),
-            color,
-        );
+        status::running(&shown.display().to_string(), color);
     }
 
     let start = |program: &std::ffi::OsStr, args: &[OsString]| {

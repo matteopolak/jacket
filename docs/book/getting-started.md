@@ -66,9 +66,12 @@ A single file is enough to try something. A program you keep grows into a projec
 
 ```console cwd=../examples/getting-started/new
 $ jacket new hello
-    Creating program `hello`
-     Created jacket.toml, build.jai, main.jai
-        Next cd hello && jacket run
+> hello  new program
+  created    jacket.toml
+  created    build.jai
+  created    main.jai
+  next       cd hello && jacket run
++ created hello
 ```
 
 `main.jai` is the program:
@@ -97,11 +100,16 @@ That file, `build.jai`, is itself a small Jai program, which the compiler runs w
 
 ```console cwd=../examples/getting-started/hello
 $ jacket run
-   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin
-   Compiling hello (build.jai)
-     Backend cranelift 0.134.4
-    Finished debug [unoptimized] in 0.22s
-     Running `target/out/host/debug/hello`
+> hello  aarch64-apple-darwin . jaic 0.45.0
+  toolchain          custom stdlib, development build
+  build script         246 ms   40%
+  front end            266 ms   43%
+  compile-time code    7.9 ms    1%
+  codegen               44 ms    7%  cranelift 0.134.4 . 10 threads
+  link                  48 ms    8%  /usr/bin/cc 21.0.0
+  output             target/out/host/debug/hello
++ built debug [unoptimized] in 0.61 s
+  running    target/out/host/debug/hello
 Hello from hello!
 ```
 

@@ -1,14 +1,20 @@
-//! The build status `jaic` shows on a terminal: a `Compiling` line, a status line redrawn in place
-//! while the compiler works, and a `Finished` line. See `docs/tools/cli.md`.
+//! The build status `jaic` shows: a header, rows as each phase finishes, a live line redrawn in
+//! place on a terminal, and a verdict. See `docs/tools/cli.md`. How each line looks is
+//! [`view`], shared with jacket.
 //!
 //! The compiler reports through relaxed atomics that cost one load when the status is off
 //! (`enter`, `file_loaded`, `module_created`, `procedure_checked`). A ticker thread samples them
 //! about 12 times a second and redraws; nothing on the compiler's side waits for it. Anything
-//! that writes to the terminal while the line may be up calls `before_output` first, which
-//! erases it and keeps it down for a moment so output is never mixed with it.
+//! that writes to the terminal when the line may be up calls `before_output` first, which
+//! erases it and keeps it down for a moment so output is never mixed with it. Diagnostics found
+//! during the build are held back ([`report`]) and print after the verdict.
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
+
+pub mod view;
+
+pub use view::Look;
 
 /// How the status is shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,7 +97,7 @@ pub fn mode(quiet: bool, no_color: bool) -> Mode {
     )
 }
 
-/// What the compiler is doing, as the status line names it.
+/// What the compiler is doing, as the live line names it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum Phase {
@@ -105,29 +111,39 @@ pub enum Phase {
     /// Machine code for an optimized build.
     Optimizing,
     Linking,
-    /// The interpreted program runs and owns the terminal: no status line.
+    /// The interpreted program runs and owns the terminal: no live line.
     Program,
 }
 
+/// The phases by number, as `PHASE` stores them.
+const PHASES: [Phase; 8] = [
+    Phase::Starting,
+    Phase::Parsing,
+    Phase::Checking,
+    Phase::Running,
+    Phase::Generating,
+    Phase::Optimizing,
+    Phase::Linking,
+    Phase::Program,
+];
+
 impl Phase {
-    fn verb(self) -> &'static str {
+    /// The stage of a build the phase belongs to, as a failure names it.
+    fn stage(self) -> &'static str {
         match self {
-            Phase::Starting => "Starting",
-            Phase::Parsing => "Parsing",
-            Phase::Checking => "Checking",
-            Phase::Running => "Running",
-            Phase::Generating => "Generating",
-            Phase::Optimizing => "Optimizing",
-            Phase::Linking => "Linking",
-            Phase::Program => "Running",
+            Phase::Generating | Phase::Optimizing => "codegen",
+            Phase::Linking => "link",
+            _ => "front end",
         }
     }
 }
 
-/// Whether the status line is up: the counters below are kept only then.
+/// Whether the counters below are kept: a status is shown.
 static LIVE: AtomicBool = AtomicBool::new(false);
 
 static PHASE: AtomicU8 = AtomicU8::new(Phase::Starting as u8);
+/// The last phase that was entered after `Starting`, which is where a failed build stopped.
+static LAST: AtomicU8 = AtomicU8::new(Phase::Starting as u8);
 static FILES: AtomicU32 = AtomicU32::new(0);
 static MODULES: AtomicU32 = AtomicU32::new(0);
 static PROCEDURES: AtomicU32 = AtomicU32::new(0);
@@ -197,20 +213,19 @@ pub fn enter(phase: Phase) -> PhaseGuard {
 
     if phase == Phase::Program {
         before_output();
+    } else {
+        LAST.store(phase as u8, Ordering::Relaxed);
     }
 
     PhaseGuard(Some(PHASE.swap(phase as u8, Ordering::Relaxed)))
 }
 
-/// What the status line shows, sampled from the counters.
+/// What the live line shows, sampled from the counters.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Status<'a> {
+pub struct Status {
     pub phase: Phase,
-    pub name: &'a str,
     pub files: u32,
-    pub modules: u32,
     pub procedures: u32,
-    pub elapsed: Duration,
 }
 
 /// `1234567` as `1,234,567`.
@@ -241,112 +256,241 @@ fn plural(n: u32, one: &str, many: &str) -> String {
     )
 }
 
-/// The verb, right-aligned in 12 columns like cargo's, and the rest of a status line.
-fn columns(verb: &str) -> String {
-    format!("{verb:>12}")
-}
-
-/// The status line without colour, at most `width` characters:
-/// `    Checking 412 files, 38 modules, 5,120 procedures (1.4s)`.
-pub fn status_line(status: &Status, width: usize) -> String {
-    let counts = || {
-        let mut parts = vec![plural(status.files, "file", "files")];
-
-        if status.modules > 0 {
-            parts.push(plural(status.modules, "module", "modules"));
-        }
-
-        if status.procedures > 0 {
-            parts.push(plural(status.procedures, "procedure", "procedures"));
-        }
-
-        parts.join(", ")
-    };
-    let detail = match status.phase {
-        Phase::Starting | Phase::Linking | Phase::Program => status.name.to_string(),
-        Phase::Parsing | Phase::Checking => counts(),
-        Phase::Running => format!("#run, {}", counts()),
-        Phase::Generating | Phase::Optimizing => {
+/// What the live line says the compiler is doing: `parsing 38 files`,
+/// `checking 5,120 procedures`, `linking`.
+///
+/// ```
+/// use jaic::progress::{Phase, Status, activity};
+/// let status = Status {
+///     phase: Phase::Checking,
+///     files: 38,
+///     procedures: 5120,
+/// };
+/// assert_eq!(activity(&status), "checking 5,120 procedures");
+/// ```
+pub fn activity(status: &Status) -> String {
+    match status.phase {
+        Phase::Starting => "starting".into(),
+        Phase::Parsing => format!("parsing {}", plural(status.files, "file", "files")),
+        Phase::Checking => format!(
+            "checking {}",
             plural(status.procedures, "procedure", "procedures")
-        }
-    };
-    let line = format!(
-        "{} {detail} ({:.1}s)",
-        columns(status.phase.verb()),
-        status.elapsed.as_secs_f64()
-    );
-
-    truncate(line, width)
-}
-
-/// Cut `line` to `width` characters, so it never wraps (a wrapped line cannot be erased).
-fn truncate(mut line: String, width: usize) -> String {
-    if let Some((cut, _)) = line.char_indices().nth(width) {
-        line.truncate(cut);
+        ),
+        Phase::Running => "running compile-time code".into(),
+        Phase::Generating => format!(
+            "generating code {}",
+            plural(status.procedures, "procedure", "procedures")
+        ),
+        Phase::Optimizing => format!(
+            "optimizing {}",
+            plural(status.procedures, "procedure", "procedures")
+        ),
+        Phase::Linking => "linking".into(),
+        Phase::Program => "running".into(),
     }
-
-    line
 }
 
-/// What a right-aligned verb line says, which decides the verb's colour. jacket's status lines
-/// use the same kinds (`crates/jacket/src/status.rs`), so both programs paint alike.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Verb {
-    /// Work done or under way: `Compiling`, `Checking`, `Finished`, `Creating`. Bold green.
-    Progress,
-    /// What is being used: `Toolchain`, `Backend`, `Linker`. Bold cyan.
-    Info,
-    /// Handing off to the user's program: `Running`. Bold magenta.
-    Run,
-    /// A suggestion: `Next`. Cyan.
-    Hint,
+/// One row of the block between the header and the verdict.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Line {
+    /// A label and its value: `output  target/out/host/debug/hello`.
+    Info {
+        label: String,
+        value: String,
+    },
+    /// A phase of the build: its time, its share of the build and notes (the backend, the
+    /// thread count), shown dim-separated after the share.
+    Phase {
+        label: String,
+        seconds: f64,
+        note: Vec<String>,
+    },
+    /// A part of the phase above it.
+    Detail {
+        label: String,
+        seconds: f64,
+    },
 }
 
-impl Verb {
-    /// The SGR parameters of the verb's colour.
-    pub const fn code(self) -> &'static str {
+impl Line {
+    /// The row as text. `whole` is the time the shares are of; `0.0` leaves them out.
+    pub fn render(&self, look: Look, whole: f64) -> String {
         match self {
-            Verb::Progress => "1;32",
-            Verb::Info | Verb::Hint => "1;36",
-            Verb::Run => "1;35",
-        }
-    }
-
-    /// `verb` right-aligned in 12 columns, painted when `color`.
-    pub fn paint(self, verb: &str, color: bool) -> String {
-        if color {
-            format!("\x1b[{}m{}\x1b[0m", self.code(), columns(verb))
-        } else {
-            columns(verb)
+            Line::Info {
+                label,
+                value,
+            } => look.row(label, value, view::WIDE),
+            Line::Phase {
+                label,
+                seconds,
+                note,
+            } => look.phase(
+                label,
+                &view::duration(*seconds),
+                &view::percent(*seconds, whole),
+                &look.joined(note),
+            ),
+            Line::Detail {
+                label,
+                seconds,
+            } => look.detail(
+                label,
+                &view::duration(*seconds),
+                &view::percent(*seconds, whole),
+            ),
         }
     }
 }
 
-/// A verb line such as `    Finished debug [unoptimized] in 2.31s`, coloured when `color`.
-pub fn message_line(kind: Verb, verb: &str, text: &str, color: bool) -> String {
-    format!("{} {text}", kind.paint(verb, color))
+/// Where a row stands in the block: phases in the order a build runs them, the build's output
+/// last, anything else (`toolchain`, `sysroot`) first.
+fn rank(line: &Line) -> u8 {
+    match line {
+        Line::Info {
+            label, ..
+        } if label == "output" => 99,
+        Line::Info {
+            ..
+        } => 0,
+        Line::Phase {
+            label, ..
+        } => match label.as_str() {
+            "build script" => 1,
+            "workspaces" => 2,
+            "front end" => 3,
+            "compile-time code" => 4,
+            "prepare output" => 5,
+            "load backend" => 6,
+            "codegen" => 7,
+            "link" => 8,
+            _ => 9,
+        },
+        Line::Detail {
+            ..
+        } => 0,
+    }
+}
+
+/// The rows in display order: a phase's detail rows stay under it.
+fn ordered(lines: &[Line]) -> Vec<Line> {
+    let mut groups: Vec<Vec<Line>> = Vec::new();
+
+    for line in lines {
+        match (line, groups.last_mut()) {
+            (
+                Line::Detail {
+                    ..
+                },
+                Some(group),
+            ) => group.push(line.clone()),
+            _ => groups.push(vec![line.clone()]),
+        }
+    }
+
+    // A phase that ran in two places (compile-time code of the build script and of the program)
+    // is one row with the total.
+    let mut merged: Vec<Vec<Line>> = Vec::new();
+
+    for group in groups {
+        let twin = match &group[0] {
+            Line::Phase {
+                label, ..
+            } => merged
+                .iter()
+                .position(|m| matches!(&m[0], Line::Phase { label: other, .. } if other == label)),
+            _ => None,
+        };
+
+        match (twin, &group[0]) {
+            (
+                Some(at),
+                Line::Phase {
+                    seconds: more,
+                    note: notes,
+                    ..
+                },
+            ) => {
+                if let Line::Phase {
+                    seconds,
+                    note,
+                    ..
+                } = &mut merged[at][0]
+                {
+                    *seconds += more;
+
+                    for text in notes {
+                        if !note.contains(text) {
+                            note.push(text.clone());
+                        }
+                    }
+                }
+
+                merged[at].extend(group.into_iter().skip(1));
+            }
+            _ => merged.push(group),
+        }
+    }
+
+    merged.sort_by_key(|group| rank(&group[0]));
+    merged.into_iter().flatten().collect()
+}
+
+/// The rows as text, in display order, shares of the time the phase rows add up to.
+pub fn render_block(lines: &[Line], look: Look) -> Vec<String> {
+    let lines = &ordered(lines);
+
+    let whole: f64 = lines
+        .iter()
+        .map(|line| match line {
+            Line::Phase {
+                seconds, ..
+            } => *seconds,
+            _ => 0.0,
+        })
+        .sum();
+
+    lines.iter().map(|line| line.render(look, whole)).collect()
 }
 
 /// The terminal side, behind one lock that only output and the ticker take.
 struct Term {
     mode: Mode,
-    name: String,
+    look: Look,
     started: Option<Instant>,
-    /// The status line is on screen.
+    /// The live line is on screen.
     drawn: bool,
     /// No redraw before this: something was just written.
     hold_until: Option<Instant>,
     /// `finish`/`abandon` ran: nothing more is drawn.
     done: bool,
+    warnings: usize,
+    errors: usize,
+    /// The rows between the header and the verdict.
+    lines: Vec<Line>,
+    /// How many of `lines` are on screen (a live status prints each as it comes).
+    printed: usize,
+    /// Nothing else was written after the rows, so they can be redrawn with their shares.
+    block_intact: bool,
+    /// Diagnostics found while the status is up; they print after the verdict.
+    deferred: Vec<String>,
+    /// Tools a build uses (`backend`, `linker`), kept for the phase rows that name them.
+    tools: Vec<(String, String)>,
 }
 
 static TERM: Mutex<Term> = Mutex::new(Term {
     mode: Mode::Off,
-    name: String::new(),
+    look: Look::new(false, false),
     started: None,
     drawn: false,
     hold_until: None,
     done: false,
+    warnings: 0,
+    errors: 0,
+    lines: Vec::new(),
+    printed: 0,
+    block_intact: true,
+    deferred: Vec::new(),
+    tools: Vec::new(),
 });
 
 /// How long the line stays down after other output.
@@ -364,59 +508,101 @@ fn write_err(text: &str) {
     let _ = err.flush();
 }
 
-/// Starts the status for compiling `name` (`shown` is the main file as the user sees it):
-/// prints `   Compiling name (shown)` (`verb` is `Compiling` or `Checking`) and, when `Live`,
-/// starts redrawing the status line.
-pub fn start(mode: Mode, verb: &str, name: &str, shown: &str) {
+/// Starts the status for building `name`: prints the header (`meta` is the dim text after the
+/// name) and, when `Live`, starts redrawing the live line.
+pub fn start(mode: Mode, name: &str, meta: &str) {
     if mode == Mode::Off {
         return;
     }
+
+    let look = Look::stderr(mode.colored());
 
     {
         let mut term = lock();
 
         term.mode = mode;
-        term.name = name.to_string();
+        term.look = look;
         term.started = Some(Instant::now());
         term.done = false;
     }
-    write_err(&format!(
-        "{}\n",
-        message_line(
-            Verb::Progress,
-            verb,
-            &format!("{name} ({shown})"),
-            mode.colored()
-        )
-    ));
+    write_err(&format!("{}\n", look.header(name, meta)));
+    LIVE.store(true, Ordering::Relaxed);
+    // Another jaic started by compile-time code shares this terminal: it must not draw too.
+    // Set before the compiler starts any thread that could read the environment.
+    #[allow(unsafe_code)]
+    // SAFETY: called on the compile thread before the compiler, parse workers or compile-time
+    // code start; the only other thread (macOS's main thread) is blocked waiting for this one.
+    unsafe {
+        std::env::set_var("JAIC_PROGRESS", "off");
+    }
 
     if mode == Mode::Live {
         ticker::start();
     }
 }
 
-/// Redraws the status line from a thread of its own. The browser build has no threads, so
+/// Adds a row to the block. A live status shows it now; a plain one prints the block at the end.
+fn push(line: Line) {
+    let mut term = lock();
+
+    if term.mode == Mode::Off || term.done {
+        return;
+    }
+
+    if term.mode == Mode::Live {
+        if term.drawn {
+            write_err("\r\x1b[K");
+            term.drawn = false;
+        }
+
+        let text = line.render(term.look, 0.0);
+
+        write_err(&format!("{text}\n"));
+        term.printed += 1;
+    }
+
+    term.lines.push(line);
+}
+
+/// An info row: `note("output", "target/out/host/debug/hello")`.
+pub fn note(label: &str, value: &str) {
+    push(Line::Info {
+        label: label.into(),
+        value: value.into(),
+    });
+}
+
+/// A phase of the build that just finished, `seconds` long, with `note`s after its share.
+pub fn phase_row(label: &str, seconds: f64, note: Vec<String>) {
+    push(Line::Phase {
+        label: label.into(),
+        seconds,
+        note,
+    });
+}
+
+/// A part of the phase row above, in `seconds`.
+pub fn detail_row(label: &str, seconds: f64) {
+    push(Line::Detail {
+        label: label.into(),
+        seconds,
+    });
+}
+
+/// Whether a status is shown, so callers can skip clocking phases nobody sees.
+pub fn shown() -> bool {
+    lock().mode != Mode::Off
+}
+
+/// Redraws the live line from a thread of its own. The browser build has no threads, so
 /// there the line is never drawn.
 #[cfg(not(target_arch = "wasm32"))]
 mod ticker {
     use std::time::{Duration, Instant};
 
     use super::{
-        FILES, LIVE, MODULES, Ordering, PHASE, PROCEDURES, Phase, Status, lock, status_line,
-        write_err,
+        FILES, LIVE, Ordering, PHASE, PHASES, PROCEDURES, Phase, Status, activity, lock, write_err,
     };
-
-    /// The phases by number, as `PHASE` stores them.
-    const PHASES: [Phase; 8] = [
-        Phase::Starting,
-        Phase::Parsing,
-        Phase::Checking,
-        Phase::Running,
-        Phase::Generating,
-        Phase::Optimizing,
-        Phase::Linking,
-        Phase::Program,
-    ];
 
     /// How often the line is redrawn, and how long it waits at the start (a fast build never shows
     /// it).
@@ -425,23 +611,14 @@ mod ticker {
     const FIRST_DRAW: Duration = Duration::from_millis(150);
 
     pub(super) fn start() {
-        LIVE.store(true, Ordering::Relaxed);
-        // Another jaic started by compile-time code shares this terminal: it must not draw too.
-        // Set before the compiler starts any thread that could read the environment.
-        #[allow(unsafe_code)]
-        // SAFETY: called on the compile thread before the compiler, parse workers or compile-time
-        // code start; the only other thread (macOS's main thread) is blocked waiting for this one.
-        unsafe {
-            std::env::set_var("JAIC_PROGRESS", "off");
-        }
         let spawned = std::thread::Builder::new()
             .name("jaic-progress".into())
             .spawn(|| {
                 std::thread::sleep(FIRST_DRAW);
-                let mut last = String::new();
+                let mut frame = 0;
 
                 loop {
-                    if !tick(&mut last) {
+                    if !tick(&mut frame) {
                         return;
                     }
 
@@ -454,8 +631,8 @@ mod ticker {
         }
     }
 
-    /// One redraw; `last` is what the previous one drew. Returns whether to keep going.
-    fn tick(last: &mut String) -> bool {
+    /// One redraw. Returns whether to keep going.
+    fn tick(frame: &mut usize) -> bool {
         let mut term = lock();
 
         if term.done {
@@ -479,53 +656,21 @@ mod ticker {
 
         let status = Status {
             phase,
-            name: &term.name,
             files: FILES.load(Ordering::Relaxed),
-            modules: MODULES.load(Ordering::Relaxed),
             procedures: PROCEDURES.load(Ordering::Relaxed),
-            elapsed: term.started.map_or(Duration::ZERO, |s| now - s),
         };
-        let width = terminal_width().saturating_sub(1).max(20);
-        let line = status_line(&status, width);
+        let seconds = term
+            .started
+            .map_or(Duration::ZERO, |s| now - s)
+            .as_secs_f64();
+        let line = term
+            .look
+            .live(*frame, &activity(&status), seconds, term.warnings);
 
-        if term.drawn && line == *last {
-            return true;
-        }
-
-        let (verb, rest) = line.split_at(12.min(line.len()));
-
-        write_err(&format!(
-            "\r\x1b[{}m{verb}\x1b[0m{rest}\x1b[K",
-            super::Verb::Progress.code()
-        ));
+        *frame += 1;
+        write_err(&format!("\r{line}\x1b[K"));
         term.drawn = true;
-        *last = line;
         true
-    }
-
-    /// Columns of the terminal on stderr; 80 when unknown.
-    fn terminal_width() -> usize {
-        if let Some(columns) = jacket_config::env::COLUMNS
-            .get()
-            .and_then(|c| c.parse::<usize>().ok())
-            .filter(|&c| c > 0)
-        {
-            return columns;
-        }
-
-        ioctl_width().unwrap_or(80)
-    }
-
-    #[cfg(unix)]
-    fn ioctl_width() -> Option<usize> {
-        let size = rustix::termios::tcgetwinsize(std::io::stderr()).ok()?;
-
-        (size.ws_col > 0).then_some(usize::from(size.ws_col))
-    }
-
-    #[cfg(not(unix))]
-    fn ioctl_width() -> Option<usize> {
-        None
     }
 }
 
@@ -535,8 +680,8 @@ mod ticker {
     }
 }
 
-/// Erase the status line before something else is written to the terminal, and keep it down
-/// for a moment. One relaxed load when there is no status line.
+/// Erase the live line before something else is written to the terminal, and keep it down
+/// for a moment. One relaxed load when there is no status.
 #[inline]
 pub fn before_output() {
     if live() {
@@ -553,81 +698,200 @@ fn erase() {
         term.drawn = false;
     }
 
+    // Whatever is written next stands between the rows and the verdict.
+    if !term.lines.is_empty() {
+        term.block_intact = false;
+    }
+
     term.hold_until = Some(Instant::now() + HOLD_AFTER_OUTPUT);
-}
-
-/// Ends the status: erases the line and prints `    Finished summary in 2.31s`.
-pub fn finish(summary: &str) {
-    let Some(text) = stop() else {
-        return;
-    };
-
-    write_err(&format!(
-        "{}\n",
-        message_line(
-            Verb::Progress,
-            "Finished",
-            &format!("{summary} in {text}"),
-            text_color()
-        )
-    ));
 }
 
 /// Whether lines for host builds are shown: `-verbose`.
 static VERBOSE: AtomicBool = AtomicBool::new(false);
 
-/// `-verbose` shows the tool lines of host builds too.
+/// `-verbose` shows the tool rows of host builds too.
 pub fn set_verbose(on: bool) {
     VERBOSE.store(on, Ordering::Relaxed);
 }
 
-/// A line that says which tool a build uses, between `Compiling` and `Finished`:
-///
-/// ```text
-///       Linker /opt/homebrew/bin/ld.lld 21.1.8
-/// ```
-///
-/// Cross and bare-metal builds pass `always`; a host build shows it only under `-verbose`, which
-/// prints it whatever the progress mode (a pipe, a log).
-pub fn tool(verb: &str, text: &str, always: bool) {
-    let mode = lock().mode;
-    let verbose = VERBOSE.load(Ordering::Relaxed);
+/// Tells the status which tool a build uses. `backend` and `linker` are kept for the `codegen`
+/// and `link` rows ([`tool_note`]); any other (`sysroot`, `script`) is a row of its own for a
+/// cross or bare-metal build (`always`) or under `-verbose`, which shows it whatever the mode
+/// (a pipe, a log).
+pub fn tool(label: &str, text: &str, always: bool) {
+    let label = label.to_ascii_lowercase();
+    let (mode, look) = {
+        let mut term = lock();
 
-    // `-verbose` asked for the line, so a pipe gets it too; `always` lines follow the progress mode.
-    if !(verbose || always && mode != Mode::Off) {
+        if label == "backend" || label == "linker" {
+            term.tools.retain(|(name, _)| *name != label);
+            term.tools.push((label.clone(), text.to_string()));
+        }
+
+        (term.mode, term.look)
+    };
+    let verbose = VERBOSE.load(Ordering::Relaxed);
+    let is_phase_note = label == "backend" || label == "linker";
+
+    if mode == Mode::Off {
+        if verbose {
+            before_output();
+            write_err(&format!("{}\n", look.row(&label, text, view::NARROW)));
+        }
+
         return;
     }
 
-    before_output();
-    write_err(&format!(
-        "{}\n",
-        message_line(Verb::Info, verb, text, mode.colored())
-    ));
-}
-
-/// A line after `Finished`, such as `     Running hello`, in the colour of `kind`.
-pub fn announce(kind: Verb, verb: &str, text: &str) {
-    let mode = lock().mode;
-
-    if mode != Mode::Off {
-        write_err(&format!(
-            "{}\n",
-            message_line(kind, verb, text, mode.colored())
-        ));
+    if !is_phase_note && (always || verbose) {
+        note(&label, text);
     }
 }
 
-/// Ends the status without a `Finished` line (the compile failed).
+/// The text `tool` was given for `label` (`backend`, `linker`), for the phase row that names it.
+pub fn tool_note(label: &str) -> Option<String> {
+    lock()
+        .tools
+        .iter()
+        .find(|(name, _)| name == label)
+        .map(|(_, text)| text.clone())
+}
+
+/// Prints a diagnostic or other text for the user. While a status is up it waits until the
+/// verdict is printed, so nothing comes between the status lines; otherwise it prints now.
+pub fn report(text: &str) {
+    {
+        let mut term = lock();
+
+        if term.mode != Mode::Off && !term.done {
+            term.deferred.push(text.to_string());
+            return;
+        }
+    }
+
+    before_output();
+    write_err(&format!("{text}\n"));
+}
+
+/// [`report`] for an error; the verdict counts it.
+pub fn report_error(text: &str) {
+    lock().errors += 1;
+    report(text);
+}
+
+/// [`report`] for a warning; the live line and the verdict count it.
+pub fn report_warning(text: &str) {
+    lock().warnings += 1;
+    report(text);
+}
+
+/// Ends the status with `✓ built debug [unoptimized] in 0.76 s`: `verb` is `built` or `checked`,
+/// `what` the profile (empty for a check) and `tag` the dim text after it.
+pub fn finish(verb: &str, what: &str, tag: &str) {
+    let Some(elapsed) = stop() else {
+        return;
+    };
+    let (look, warnings) = {
+        let term = lock();
+
+        (term.look, term.warnings)
+    };
+    let mut text = verb.to_string();
+
+    if !what.is_empty() {
+        text.push(' ');
+        text.push_str(&look.bold(what));
+    }
+
+    if !tag.is_empty() {
+        text.push(' ');
+        text.push_str(&look.dim(tag));
+    }
+
+    text.push_str(&format!(" in {}", look.bold(&view::seconds(elapsed))));
+    conclude(&look.ok(&text, warnings));
+}
+
+/// Ends the status without success (the build failed):
+/// `× failed in front end after 0.11 s  1 error · 1 warning`.
 pub fn abandon() {
-    stop();
+    let Some(elapsed) = stop() else {
+        return;
+    };
+    let (look, errors, warnings) = {
+        let term = lock();
+
+        (term.look, term.errors, term.warnings)
+    };
+    let last = PHASES
+        .get(LAST.load(Ordering::Relaxed) as usize)
+        .copied()
+        .unwrap_or(Phase::Starting);
+    let text = format!(
+        "failed in {} after {}",
+        last.stage(),
+        look.bold(&view::seconds(elapsed))
+    );
+
+    conclude(&look.failed(&text, errors, warnings));
 }
 
-fn text_color() -> bool {
-    lock().mode.colored()
+/// Prints the rows that are not on screen yet, the verdict, then the diagnostics kept back.
+fn conclude(verdict: &str) {
+    let mut term = lock();
+    let look = term.look;
+    let block = render_block(&term.lines, look);
+    let mut out = String::new();
+
+    if term.mode == Mode::Live {
+        // The rows are on screen without their shares: draw them again, if nothing came between.
+        if term.block_intact && term.printed == term.lines.len() && !block.is_empty() {
+            out.push_str(&format!("\x1b[{}A", term.printed));
+
+            for line in &block {
+                out.push_str(&format!("\r{line}\x1b[K\n"));
+            }
+
+            // Fewer lines than were on screen when rows were merged: clear what is left.
+            out.push_str("\x1b[J");
+        }
+    } else {
+        for line in &block {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+
+    out.push_str(verdict);
+    out.push('\n');
+
+    if !term.deferred.is_empty() {
+        out.push('\n');
+
+        for text in std::mem::take(&mut term.deferred) {
+            out.push_str(&text);
+            out.push('\n');
+        }
+    }
+
+    write_err(&out);
 }
 
-/// Stops drawing and erases the line. The time since `start`, formatted, if it was started.
-fn stop() -> Option<String> {
+/// A row after the verdict, for what happens next: `running hello.jai`.
+pub fn after(label: &str, value: &str) {
+    let (mode, look) = {
+        let term = lock();
+
+        (term.mode, term.look)
+    };
+
+    if mode != Mode::Off {
+        write_err(&format!("{}\n", look.row(label, value, view::NARROW)));
+    }
+}
+
+/// Stops drawing and erases the live line. The seconds since `start`, if it was started and
+/// not ended already.
+fn stop() -> Option<f64> {
     LIVE.store(false, Ordering::Relaxed);
     let mut term = lock();
 
@@ -642,69 +906,43 @@ fn stop() -> Option<String> {
         term.drawn = false;
     }
 
-    let elapsed = term.started.map_or(Duration::ZERO, |s| s.elapsed());
-    Some(format!("{:.2}s", elapsed.as_secs_f64()))
+    Some(term.started.map_or(0.0, |s| s.elapsed().as_secs_f64()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn status(phase: Phase) -> Status<'static> {
+    fn status(phase: Phase) -> Status {
         Status {
             phase,
-            name: "hello",
-            files: 412,
-            modules: 38,
+            files: 38,
             procedures: 5120,
-            elapsed: Duration::from_millis(1440),
         }
     }
 
     #[test]
-    fn lines_name_the_phase_and_counts() {
+    fn activities_name_the_phase_and_its_count() {
         let cases = [
-            (
-                Phase::Checking,
-                "    Checking 412 files, 38 modules, 5,120 procedures (1.4s)",
-            ),
-            (
-                Phase::Parsing,
-                "     Parsing 412 files, 38 modules, 5,120 procedures (1.4s)",
-            ),
-            (
-                Phase::Running,
-                "     Running #run, 412 files, 38 modules, 5,120 procedures (1.4s)",
-            ),
-            (Phase::Generating, "  Generating 5,120 procedures (1.4s)"),
-            (Phase::Optimizing, "  Optimizing 5,120 procedures (1.4s)"),
-            (Phase::Linking, "     Linking hello (1.4s)"),
+            (Phase::Starting, "starting"),
+            (Phase::Parsing, "parsing 38 files"),
+            (Phase::Checking, "checking 5,120 procedures"),
+            (Phase::Running, "running compile-time code"),
+            (Phase::Generating, "generating code 5,120 procedures"),
+            (Phase::Optimizing, "optimizing 5,120 procedures"),
+            (Phase::Linking, "linking"),
         ];
 
         for (phase, expected) in cases {
-            assert_eq!(status_line(&status(phase), 200), expected);
+            assert_eq!(activity(&status(phase)), expected);
         }
-    }
 
-    #[test]
-    fn counts_start_small() {
-        let s = Status {
+        let one = Status {
             files: 1,
-            modules: 0,
-            procedures: 0,
-            elapsed: Duration::ZERO,
-            ..status(Phase::Checking)
+            ..status(Phase::Parsing)
         };
 
-        assert_eq!(status_line(&s, 200), "    Checking 1 file (0.0s)");
-    }
-
-    #[test]
-    fn lines_never_wrap() {
-        let line = status_line(&status(Phase::Running), 30);
-
-        assert_eq!(line.chars().count(), 30);
-        assert_eq!(line, "     Running #run, 412 files, ");
+        assert_eq!(activity(&one), "parsing 1 file");
     }
 
     #[test]
@@ -716,28 +954,124 @@ mod tests {
     }
 
     #[test]
-    fn message_lines_align_like_cargo() {
+    fn a_failure_names_the_stage_it_stopped_in() {
+        assert_eq!(Phase::Parsing.stage(), "front end");
+        assert_eq!(Phase::Running.stage(), "front end");
+        assert_eq!(Phase::Generating.stage(), "codegen");
+        assert_eq!(Phase::Linking.stage(), "link");
+    }
+
+    #[test]
+    fn the_block_shares_add_up_to_the_phases() {
+        let lines = [
+            Line::Phase {
+                label: "front end".into(),
+                seconds: 0.3,
+                note: Vec::new(),
+            },
+            Line::Phase {
+                label: "codegen".into(),
+                seconds: 0.1,
+                note: vec!["cranelift 0.134.4".into()],
+            },
+            Line::Detail {
+                label: "lower".into(),
+                seconds: 0.025,
+            },
+            Line::Info {
+                label: "output".into(),
+                value: "target/out".into(),
+            },
+        ];
+        let block = render_block(&lines, Look::new(false, false));
+
+        assert!(block[0].ends_with("75%"), "{block:?}");
+        assert!(block[1].contains("25%  cranelift 0.134.4"), "{block:?}");
+        assert!(block[2].contains("6%"), "{block:?}");
+        assert_eq!(block[3], "  output             target/out");
+    }
+
+    #[test]
+    fn rows_are_shown_in_the_order_a_build_runs_them() {
+        let phase = |label: &str| Line::Phase {
+            label: label.into(),
+            seconds: 0.1,
+            note: Vec::new(),
+        };
+        let lines = [
+            Line::Info {
+                label: "toolchain".into(),
+                value: "x".into(),
+            },
+            phase("build script"),
+            phase("codegen"),
+            Line::Detail {
+                label: "lower".into(),
+                seconds: 0.05,
+            },
+            phase("link"),
+            phase("front end"),
+            Line::Info {
+                label: "output".into(),
+                value: "y".into(),
+            },
+        ];
+        let block = render_block(&lines, Look::new(false, false));
+        let labels: Vec<&str> = block
+            .iter()
+            .map(|line| line.split_whitespace().next().unwrap())
+            .collect();
+
         assert_eq!(
-            message_line(Verb::Progress, "Compiling", "hello (hello.jai)", false),
-            "   Compiling hello (hello.jai)"
-        );
-        assert_eq!(
-            message_line(Verb::Progress, "Finished", "check in 0.31s", true),
-            "\x1b[1;32m    Finished\x1b[0m check in 0.31s"
+            labels,
+            [
+                "toolchain",
+                "build",
+                "front",
+                "codegen",
+                "lower",
+                "link",
+                "output"
+            ]
         );
     }
 
     #[test]
-    fn each_kind_of_line_has_its_own_colour() {
-        let line = |kind| message_line(kind, "Verb", "text", true);
+    fn a_phase_that_ran_twice_is_one_row_with_the_total() {
+        let phase = |label: &str, seconds: f64| Line::Phase {
+            label: label.into(),
+            seconds,
+            note: Vec::new(),
+        };
+        let lines = [
+            phase("compile-time code", 0.25),
+            phase("front end", 0.5),
+            phase("compile-time code", 0.25),
+        ];
+        let block = render_block(&lines, Look::new(false, false));
 
-        assert_eq!(line(Verb::Progress), "\x1b[1;32m        Verb\x1b[0m text");
-        assert_eq!(line(Verb::Info), "\x1b[1;36m        Verb\x1b[0m text");
-        assert_eq!(line(Verb::Run), "\x1b[1;35m        Verb\x1b[0m text");
-        assert_eq!(line(Verb::Hint), "\x1b[1;36m        Verb\x1b[0m text");
+        assert_eq!(block.len(), 2);
+        assert!(
+            block[1].contains("500 ms") && block[1].contains("50%"),
+            "{block:?}"
+        );
+        assert!(
+            block[0].contains("front end") && block[0].contains("50%"),
+            "{block:?}"
+        );
+    }
+
+    #[test]
+    fn a_row_without_a_known_whole_has_no_share() {
+        let line = Line::Phase {
+            label: "link".into(),
+            seconds: 0.047,
+            note: Vec::new(),
+        };
+
         assert_eq!(
-            message_line(Verb::Run, "Verb", "text", false),
-            "        Verb text"
+            line.render(Look::new(false, true), 0.0),
+            "  link                  47 ms      "
         );
     }
 

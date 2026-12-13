@@ -317,11 +317,17 @@ fn fibers_switch_stacks_like_the_interpreter() {
         assert!(build.status.success(), "{flag}: {stderr}");
 
         if flags.contains(&"cranelift") {
-            assert!(stderr.contains("Backend cranelift"), "{stderr}");
+            assert!(
+                test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("cranelift")),
+                "{stderr}"
+            );
         }
 
         if flags.contains(&"tpde") {
-            assert!(stderr.contains("Backend tpde"), "{stderr}");
+            assert!(
+                test_support::status::backend(&stderr).is_some_and(|b| b.starts_with("tpde")),
+                "{stderr}"
+            );
         }
 
         let run = Command::new(&exe).output().unwrap();

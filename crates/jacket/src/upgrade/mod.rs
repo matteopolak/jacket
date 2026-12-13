@@ -225,10 +225,10 @@ pub(crate) fn upgrade(target: &Target, options: &Options) -> Result<Outcome, Str
     let up_to_date = latest == current || (wanted.is_none() && latest < current);
 
     if up_to_date {
-        crate::status::progress(
-            "Current",
-            &format!("jacket {} is already up to date", target.current),
-        );
+        let run = crate::status::Run::begin("upgrade", &format!("jacket {}", target.current));
+
+        run.ok("already up to date");
+
         return Ok(Outcome::UpToDate);
     }
 
@@ -266,13 +266,16 @@ pub(crate) fn upgrade(target: &Target, options: &Options) -> Result<Outcome, Str
         install.display()
     );
 
+    let run = crate::status::Run::begin("upgrade", &format!("jacket {}", target.current));
+
     if !(target.confirm)(&question) {
-        crate::status::progress("Skipped", "not upgrading");
+        run.ok("not upgrading");
         return Ok(Outcome::Declined);
     }
 
     let staging = swap::sibling(install, swap::NEW_SUFFIX);
     let result = install_release(
+        &run,
         target,
         install,
         &staging,
@@ -281,15 +284,13 @@ pub(crate) fn upgrade(target: &Target, options: &Options) -> Result<Outcome, Str
     );
     let _ = std::fs::remove_dir_all(&staging);
 
-    result?;
-    crate::status::progress(
-        "Upgraded",
-        &format!(
-            "jacket {} -> {version} in {}",
-            target.current,
-            install.display()
-        ),
-    );
+    if let Err(error) = result {
+        run.failed("failed to upgrade", 1);
+        return Err(error);
+    }
+
+    run.row("installed", &install.display().to_string());
+    run.ok(&format!("upgraded jacket {} to {version}", target.current));
     Ok(Outcome::Upgraded {
         to: version,
     })
@@ -298,6 +299,7 @@ pub(crate) fn upgrade(target: &Target, options: &Options) -> Result<Outcome, Str
 /// Download, verify, unpack and swap. Everything but the final swap happens in `staging`, so an
 /// error anywhere leaves `install` as it was.
 fn install_release(
+    run: &crate::status::Run,
     target: &Target,
     install: &Path,
     staging: &Path,
@@ -313,7 +315,7 @@ fn install_release(
     let archive = staging.join(target.asset);
     let sums = staging.join("SHA256SUMS");
 
-    crate::status::progress("Downloading", &format!("{} ({tag})", target.asset));
+    run.row("downloading", &format!("{} ({tag})", target.asset));
     target.source.download(sums_url, &sums)?;
     target.source.download(archive_url, &archive)?;
     let sums = std::fs::read_to_string(&sums)

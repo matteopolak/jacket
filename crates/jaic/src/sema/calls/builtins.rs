@@ -315,7 +315,9 @@ impl Compiler {
         // `offset_of(T, "member")` or `offset_of(T.member)`; the member may be a dotted
         // path (`"inner.x"`) and may come from a `using` member.
         let named: Arc<[u8]>;
-        // Where each name of the path is written: inside the string, or the `.member`.
+        // Where each name of the path is written: inside the string, or the `.member`. Only an
+        // editor session records them; a compile has no use for the spans.
+        let noting = self.ed.is_live();
         let mut written: Vec<Span> = Vec::new();
         let (ty, path) = if let Some(second) = args.get(1) {
             let ty = self.eval_type_in(f, scope, &arg.value)?;
@@ -338,7 +340,15 @@ impl Compiler {
             let literal = second.value.span;
 
             // A string with no escapes has each name at a fixed place inside its quotes.
-            if self.src.sources.snippet(literal) == format!("\"{path}\"") {
+            if noting
+                && self
+                    .src
+                    .sources
+                    .snippet(literal)
+                    .strip_prefix('"')
+                    .and_then(|rest| rest.strip_suffix('"'))
+                    == Some(&*path)
+            {
                 let mut at = literal.start as usize + 1;
 
                 for part in path.split('.') {
@@ -358,7 +368,10 @@ impl Compiler {
             };
             let ty = self.eval_type_in(f, scope, base)?;
 
-            written.push(field.span);
+            if noting {
+                written.push(field.span);
+            }
+
             (ty, field.name.as_str().into())
         };
         let mut offset = 0u64;

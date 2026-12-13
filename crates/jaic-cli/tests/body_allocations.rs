@@ -4,8 +4,9 @@ use std::process::Command;
 
 use test_support::TempDir;
 
-/// Blocks allocated lowering bodies while checking `source`, from `-timings`.
-fn body_allocations(source: &str) -> u64 {
+/// Blocks allocated in the phase `phase` (`bodies` or `total`) while checking `source`, from
+/// `-timings_raw`.
+fn allocations(source: &str, phase: &str) -> u64 {
     let dir = TempDir::new("body-allocations");
     let file = dir.join("main.jai");
 
@@ -31,17 +32,28 @@ fn body_allocations(source: &str) -> u64 {
     assert!(output.status.success(), "{stderr}");
     stderr
         .lines()
-        .find_map(|line| line.strip_prefix("jaic-alloc: bodies "))
+        .find_map(|line| line.strip_prefix(&format!("jaic-alloc: {phase} ")))
         .and_then(|rest| rest.split_whitespace().next())
         .and_then(|blocks| blocks.parse().ok())
-        .unwrap_or_else(|| panic!("no bodies allocation line in {stderr}"))
+        .unwrap_or_else(|| panic!("no {phase} allocation line in {stderr}"))
 }
 
 #[test]
 fn the_empty_program_lowers_its_bodies_within_budget() {
-    let blocks = body_allocations("main :: () {}\n");
+    let blocks = allocations("main :: () {}\n", "bodies");
 
     println!("bodies: {blocks} blocks");
     // About 59 000 today; the budget leaves room for ordinary growth, not for a lost fix.
     assert!(blocks < 70_000, "lowering bodies took {blocks} blocks");
+}
+
+#[test]
+fn the_empty_program_checks_within_budget() {
+    let blocks = allocations("main :: () {}\n", "total");
+
+    println!("total: {blocks} blocks");
+    // About 271 000 today. The standard library's `offset_of` calls are thousands, so a cost
+    // added to each one (recording where its names are written for an editor) showed up in
+    // every compile as 20 000 blocks.
+    assert!(blocks < 285_000, "checking took {blocks} blocks");
 }

@@ -53,7 +53,7 @@ fn a_plain_program_gets_the_profile() {
     std::fs::write(dir.join("main.jai"), NARROWING).unwrap();
     let stderr = succeeded(&jaic(&dir, &["main.jai", "-build_settings", RELEASE]));
 
-    assert!(stderr.contains("Finished optimized"), "{stderr}");
+    assert!(stderr.contains("+ built optimized"), "{stderr}");
     let ran = run(&dir.join("main"));
 
     assert!(ran.status.success(), "{ran:?}");
@@ -74,7 +74,7 @@ fn command_line_flags_win_over_the_profile() {
         &["main.jai", "-build_settings", RELEASE, "-very_debug"],
     ));
 
-    assert!(stderr.contains("Finished debug [unoptimized]"), "{stderr}");
+    assert!(stderr.contains("+ built debug [unoptimized]"), "{stderr}");
     assert!(!run(&dir.join("main")).status.success());
 }
 

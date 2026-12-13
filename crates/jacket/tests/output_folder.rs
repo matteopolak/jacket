@@ -297,26 +297,28 @@ fn clean_reports_sizes_then_removes_the_folder() {
     jacket(&root, &bin, &["build", "m.jai"], &[("PAD", "2000")]);
 
     let (output, _) = jacket(&root, &bin, &["clean", "--dry-run"], &[]);
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
 
     assert!(output.status.success(), "{output:?}");
-    assert!(stdout.contains("target/out/ "), "{stdout}");
-    assert!(stdout.contains("target/cache/build/ "), "{stdout}");
-    assert!(stdout.contains("would remove from target"), "{stdout}");
+    assert!(stderr.contains("  out "), "{stderr}");
+    assert!(stderr.contains("  cache/build "), "{stderr}");
+    assert!(stderr.contains("would remove"), "{stderr}");
+    assert!(stderr.contains(" from target"), "{stderr}");
     assert!(root.join("target/out/host/debug/m").is_file());
 
     let (output, _) = jacket(&root, &bin, &["clean"], &[]);
-    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
 
     assert!(output.status.success(), "{output:?}");
-    assert!(stdout.contains("removed from target"), "{stdout}");
+    assert!(stderr.contains("removed "), "{stderr}");
+    assert!(!stderr.contains("would remove"), "{stderr}");
     assert!(!root.join("target").exists());
 
     let (output, _) = jacket(&root, &bin, &["clean"], &[]);
 
-    assert_eq!(
-        String::from_utf8_lossy(&output.stdout),
-        "target: no jacket output\n"
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("no jacket output in target"),
+        "{output:?}"
     );
 }
 

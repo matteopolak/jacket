@@ -281,6 +281,9 @@ pub(super) fn compile(
     // Trusted compile-time code may ask services and read the real environment (a database
     // URL, say); the rest of the sandbox stays.
     let host = Shared::new(SandboxHost::with_files(fs.clone(), &dir.to_string_lossy()));
+    // However the check ends (finished, or stopped for a newer request), every interpreter on
+    // the host is closed and what compile-time code left allocated goes with it.
+    let _release = ReleaseHostMemory(host.clone());
 
     if !untrusted {
         let mut host = host.borrow_mut();
@@ -363,7 +366,7 @@ pub(super) fn compile(
     let mut compiler = *started.compiler;
 
     // Workspaces kept for `get_type_table` after they completed go to the observer now.
-    if let Some(workspaces) = compiler.ct.interp.workspaces.clone() {
+    if let Some(workspaces) = compiler.ct.interp.workspaces() {
         jaic::build::hand_over_kept(&workspaces);
     }
 
@@ -442,8 +445,6 @@ pub(super) fn compile(
         other.compiler.release_lowered_code();
     }
 
-    // Every interpreter on the host is closed: what compile-time code left allocated goes too.
-    host.borrow_mut().release_memory();
     recorded.sort_by_key(|(id, _)| *id);
     let facts = (ran_to_the_end && !stopped).then(|| BuildFacts {
         programs: recorded.into_iter().map(|(_, p)| p).collect(),
@@ -477,4 +478,14 @@ pub(super) fn compile(
         calls: BTreeMap::new(),
         parses: false,
     })
+}
+
+/// Frees what compile-time code left allocated on a sandbox host when the check that used it is
+/// over, on every path out of it.
+struct ReleaseHostMemory(Shared<SandboxHost>);
+
+impl Drop for ReleaseHostMemory {
+    fn drop(&mut self) {
+        self.0.borrow_mut().release_memory();
+    }
 }

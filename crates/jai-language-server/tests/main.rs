@@ -186,6 +186,8 @@ mod poly_interface_receivers;
 mod poly_struct_constants;
 #[path = "polymorph_instances.rs"]
 mod polymorph_instances;
+#[path = "polymorph_summary_retry.rs"]
+mod polymorph_summary_retry;
 #[path = "prelude_entry.rs"]
 mod prelude_entry;
 #[path = "print_like.rs"]

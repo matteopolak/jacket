@@ -90,38 +90,35 @@ fn commands_split_like_a_shell_but_without_one() {
 
 #[test]
 fn escapes_are_stripped_and_times_masked() {
-    assert_eq!(strip("\x1b[1;32m    PASS\x1b[0m one"), "    PASS one");
+    assert_eq!(strip("\x1b[1;32m+\x1b[0m one"), "+ one");
     assert_eq!(
-        normal("PASS [   0.057s] a  \r\nSummary [  12ms] b\n\n"),
-        "PASS [time] a\nSummary [time] b"
+        normal("  + a    12 ms  \r\n+ built debug [unoptimized] in 0.32 s\n\n"),
+        "  + a    [time]\n+ built debug [unoptimized] in [time]"
     );
     assert_ne!(normal("got 1"), normal("got 2"));
-    assert_eq!(
-        normal("    Finished debug [unoptimized] in 0.32s\n"),
-        "    Finished debug [unoptimized] in [time]"
-    );
-    assert_ne!(normal("Took 0.3s"), normal("Took 0.4s"));
+    assert_ne!(normal("Took 0.3 days"), normal("Took 0.4 days"));
 }
 
 #[test]
-fn toolchain_and_backend_lines_keep_only_their_verb() {
+fn headers_keep_only_their_name_and_phase_rows_are_left_out() {
     assert_eq!(
         normal(
-            "   Toolchain jaic 0.42.0, debug profile, aarch64-apple-darwin\n     Backend cranelift 0.134.4"
+            "> hello  aarch64-apple-darwin . jaic 0.45.0\n  toolchain          custom stdlib\n  front end            330 ms   43%\n  codegen               53 ms    7%  cranelift 0.134.4 . 8 threads\n    lower               6.4 ms    1%\n  output             target/out/hello\n+ built debug in 0.7 s"
         ),
-        normal(
-            "   Toolchain jaic 0.43.0, debug profile, x86_64-unknown-linux-gnu\n     Backend llvm 23.1.6"
-        ),
+        "> hello  [machine]\n  output             target/out/hello\n+ built debug in [time]"
     );
-    assert_eq!(normal("     Backend llvm 23.1.6"), "     Backend [machine]");
-    assert_ne!(normal("   Compiling a"), normal("   Compiling b"));
+    assert_eq!(
+        normal("\u{276f} hello  x86_64-unknown-linux-gnu \u{b7} jaic 0.46.0"),
+        normal("> hello  aarch64-apple-darwin . jaic 0.45.0").replace('>', "\u{276f}")
+    );
+    assert_ne!(normal("> a  x"), normal("> b  x"));
 }
 
 #[test]
 fn the_slowest_tests_list_is_left_out() {
     assert_eq!(
-        normal("PASS [   1.2s] a\nslowest:\n     1.143s a\n    12.000s b\nSummary [ 1.2s] b"),
-        "PASS [time] a\nSummary [time] b"
+        normal("  + a  1.2 s\nslowest:\n     1.143s a\n    12.000s b\n+ 1 passed in 1.2 s"),
+        "  + a  [time]\n+ 1 passed in [time]"
     );
 }
 

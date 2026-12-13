@@ -13,7 +13,7 @@ Only object emission needs LLVM. Everything else a native build does (build opti
 | `crates/jaic-backend` | A `cdylib` with three exports, `jaic_backend_stamp`, `jaic_backend_version` (the linked LLVM's version, for the build's `Backend` line) and `jaic_backend_emit`, over `jaic-llvm`. |
 | `crates/jaic-cli` | Links `jaic-native` always, and `jaic-llvm` only when LLVM is built in. |
 
-The driver calls code generation from one place, `generate::object(s)` in `crates/jaic-cli/src/backend.rs`. With the `lazy-llvm` feature that call opens the library (once), then hands it an `EmitRequest`. `-timings` shows the open as a `load backend` phase; a run that prints no such line never loaded it.
+The driver calls code generation from one place, `generate::object(s)` in `crates/jaic-cli/src/backend.rs`. With the `lazy-llvm` feature that call opens the library (once), then hands it an `EmitRequest`. `-timings_raw` shows the open as a `load backend` phase; a run that prints no such line never loaded it.
 
 **Sharing the IR.** The request holds `&ir::Program` and `&Options`, passed by pointer; nothing is serialized. That is only sound when both sides came from the same sources and compiler, so the library exports a stamp and `load` refuses a library whose stamp differs from the driver's. The stamp is the crate version, the `rustc` release, a hash of `crates/jaic/src/ir*`, `target.rs`, `abi.rs` and the `jaic-native` options and loader, and `size_of` of the shared types. `crates/jaic-native/build.rs` computes it, so both sides get it from the same crate.
 

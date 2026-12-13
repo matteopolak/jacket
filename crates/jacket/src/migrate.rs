@@ -103,6 +103,15 @@ fn migrate(args: &MigrateArgs, cwd: &Path) -> Result<ExitCode, String> {
     };
     let plan = migrate::plan(options, &selection)?;
 
+    let run = crate::status::Run::begin(
+        "migrate",
+        if args.apply {
+            ""
+        } else {
+            "dry run"
+        },
+    );
+
     show(&plan, cwd)?;
     let status = if plan.rejected.is_empty() {
         ExitCode::SUCCESS
@@ -111,17 +120,23 @@ fn migrate(args: &MigrateArgs, cwd: &Path) -> Result<ExitCode, String> {
     };
 
     if plan.files.is_empty() {
-        println!("nothing to migrate");
+        verdict(run, &plan, "nothing to migrate");
         return Ok(status);
     }
 
     let rewrites: usize = plan.files.iter().map(|f| f.applied.len()).sum();
 
     if !args.apply {
-        println!(
-            "{rewrites} rewrite(s) in {} file(s); nothing written (run with --apply to write them)",
-            plan.files.len()
+        run.row("next", "run with --apply to write them");
+        verdict(
+            run,
+            &plan,
+            &format!(
+                "{rewrites} rewrite(s) in {} file(s); nothing written",
+                plan.files.len()
+            ),
         );
+
         return Ok(status);
     }
 
@@ -133,11 +148,24 @@ fn migrate(args: &MigrateArgs, cwd: &Path) -> Result<ExitCode, String> {
         write(&file.path, &file.before, &file.after)?;
     }
 
-    println!(
-        "migrated {} file(s) ({rewrites} rewrite(s))",
-        plan.files.len()
+    verdict(
+        run,
+        &plan,
+        &format!(
+            "migrated {} file(s) ({rewrites} rewrite(s))",
+            plan.files.len()
+        ),
     );
     Ok(status)
+}
+
+/// The closing line: a failure when a migration was rejected, else `text`.
+fn verdict(run: crate::status::Run, plan: &Plan, text: &str) {
+    if plan.rejected.is_empty() {
+        run.ok(text);
+    } else {
+        run.failed(text, plan.rejected.len());
+    }
 }
 
 /// Print the diff of each file, which migrations made it, and what needs a person.

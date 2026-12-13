@@ -1,5 +1,5 @@
 name: performance gate
-# Allocation counts (`jaic -timings`) and instructions executed (valgrind cachegrind) of a few fixed
+# Allocation counts (`jaic -timings_raw`) and instructions executed (valgrind cachegrind) of a few fixed
 # compiles must stay within a few percent of tools/bench/gate-baseline.json. Unlike wall-clock time
 # (compile-bench.yml) they do not move with runner noise. docs/tools/perf-gate.md explains how to
 # update the baseline, which "update" does on the runner so the numbers match the gate's.

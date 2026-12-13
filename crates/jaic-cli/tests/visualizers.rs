@@ -95,7 +95,7 @@ fn build(dir: &Path, backend: &str) -> PathBuf {
         .arg("-exe")
         .arg(&exe)
         .args(["-O0", "-backend", backend])
-        // The `Backend` line checked below shows only when progress is on.
+        // The `codegen` row checked below shows only when progress is on.
         .env("JAIC_PROGRESS", "plain")
         .env("JAIC_STDLIB", repo().join("stdlib"))
         .current_dir(fixture_dir())
@@ -111,7 +111,7 @@ fn build(dir: &Path, backend: &str) -> PathBuf {
     let stderr = String::from_utf8_lossy(&out.stderr);
 
     assert!(
-        stderr.contains(&format!("Backend {backend}")),
+        test_support::status::backend(&stderr).is_some_and(|b| b.starts_with(backend)),
         "{backend} did not write the build:\n{stderr}"
     );
     exe

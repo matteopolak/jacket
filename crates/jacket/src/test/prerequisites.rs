@@ -238,9 +238,9 @@ fn prepare_with(python: &str, files: &[PathBuf], stdlib: &Path) -> Result<(), St
         }
 
         ran.push((setup.script, setup.args));
-        eprintln!(
-            "jacket: building {} (first run in this checkout)",
-            setup.what
+        crate::status::row(
+            "building",
+            format_args!("{} (first run in this checkout)", setup.what),
         );
         let by_hand = format!(
             "PYTHONPATH=tools python3 {} {}",
@@ -436,7 +436,7 @@ fn build_probe(name: &str, source: &Path, flags: &[&str], output: &Path) -> Resu
             jaic::io_reason(&error)
         )
     })?;
-    eprintln!("jacket: building test probe {name}");
+    crate::status::row("building", format_args!("test probe {name}"));
     let object = output.join(format!("{name}.o"));
     let mut compile = Command::new("cc");
 

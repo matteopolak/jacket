@@ -986,7 +986,7 @@ fn compile_with_workspaces(source: &str) -> (Compiler, jaic::sema::Result<()>) {
     });
     let mut compiler = Compiler::new(options, fs);
 
-    compiler.attach_workspaces(workspaces);
+    compiler.attach_workspaces(&workspaces);
     let result = compiler.compile_sources(&[jaic::sema::ProgramSource::String(source.into())]);
 
     (compiler, result)

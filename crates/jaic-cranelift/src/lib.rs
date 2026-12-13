@@ -104,7 +104,7 @@ pub(crate) fn unsupported(what: impl std::fmt::Display) -> Error {
     }
 }
 
-/// A function the backend spent long on, for `-timings`.
+/// A function the backend spent long on, for `-timings_raw`.
 #[derive(Clone, Debug)]
 pub struct SlowFunction {
     pub seconds: f64,

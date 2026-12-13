@@ -792,15 +792,7 @@ fn run_once(
     if list {
         // Which folders were searched depends on the current directory, so say which.
         for root in &roots {
-            eprintln!(
-                "jacket: root {}{}",
-                jaic::display_path_from(cwd, &root.dir),
-                if root.library {
-                    " (library)"
-                } else {
-                    ""
-                }
-            );
+            crate::status::row("root", root.shown(cwd));
         }
 
         if args.deps {
@@ -1137,7 +1129,7 @@ fn execute(
 ) -> ExitCode {
     let started = Instant::now();
 
-    reporter.run_started(plan.cases.len());
+    reporter.run_started(plan.cases.len(), plan.settings.jobs);
     let mut outcomes = Vec::new();
     // Skips are decided before anything runs.
     let mut to_run = Vec::new();

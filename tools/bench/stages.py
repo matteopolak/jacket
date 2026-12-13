@@ -28,7 +28,7 @@ JAIC_LINE = re.compile(r'^jaic-timing: (?P<phase>.+) (?P<seconds>\d+(?:\.\d+)?) 
 
 
 class JaicTimings:
-    """`jaic -timings`: one `jaic-timing: <phase> <seconds> <calls>` line per phase.
+    """`jaic -timings_raw`: one `jaic-timing: <phase> <seconds> <calls>` line per phase.
 
     `front end` wraps parsing, checking and (for a metaprogram) everything the metaprogram builds, and
     `interp` is the time compile-time code ran, which overlaps it. So the front end bucket is

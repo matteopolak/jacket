@@ -205,6 +205,34 @@ impl<T: ?Sized> Shared<T> {
     pub fn strong_count(this: &Self) -> usize {
         Arc::strong_count(&this.0)
     }
+
+    /// A handle that does not keep the value alive.
+    pub fn downgrade(this: &Self) -> WeakShared<T> {
+        WeakShared(Arc::downgrade(&this.0))
+    }
+}
+
+/// A `Shared` handle that does not keep its value alive: for a back-reference to the part that
+/// owns the value, so the two do not keep each other alive.
+pub struct WeakShared<T: ?Sized>(std::sync::Weak<Lock<T>>);
+
+impl<T: ?Sized> WeakShared<T> {
+    /// The value, when some `Shared` handle still owns it.
+    pub fn upgrade(&self) -> Option<Shared<T>> {
+        self.0.upgrade().map(Shared)
+    }
+}
+
+impl<T: ?Sized> Clone for WeakShared<T> {
+    fn clone(&self) -> Self {
+        WeakShared(self.0.clone())
+    }
+}
+
+impl<T: ?Sized> std::fmt::Debug for WeakShared<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("WeakShared")
+    }
 }
 
 impl<T: ?Sized> Clone for Shared<T> {

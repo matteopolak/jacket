@@ -342,7 +342,7 @@ fn run_styled(
             limits.budget,
         )));
     compiler.ct.interp.step_budget = limits.budget;
-    compiler.attach_workspaces(workspaces.clone());
+    compiler.attach_workspaces(&workspaces);
     let entry = PathBuf::from(format!("{WORKSPACE_ROOT}/{}", main.trim_start_matches('/')));
     let mut ran_program = false;
     let outcome = match compiler.compile_program(&entry) {

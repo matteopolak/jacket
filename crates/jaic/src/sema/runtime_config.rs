@@ -187,11 +187,10 @@ impl Compiler {
     fn runtime_storage_settings(&self) -> (bool, i64) {
         self.ct
             .interp
-            .workspaces
-            .as_ref()
+            .workspaces()
             .and_then(|workspaces| {
                 crate::build::runtime_storage_setting(
-                    workspaces,
+                    &workspaces,
                     self.meta.workspace,
                     self.options.temporary_storage_size,
                 )

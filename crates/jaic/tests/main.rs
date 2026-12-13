@@ -300,6 +300,8 @@ mod windows_cross_files;
 mod windows_imports;
 #[path = "windows_threads.rs"]
 mod windows_threads;
+#[path = "workspaces_released.rs"]
+mod workspaces_released;
 
 #[test]
 fn every_test_file_is_built() {

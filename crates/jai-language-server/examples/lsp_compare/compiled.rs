@@ -112,7 +112,7 @@ pub(crate) fn compile(options: Options, path: &Path, text: &str) -> Result<Compi
         .ct
         .interp
         .set_host(Box::new(SharedHost(host.clone())));
-    compiler.attach_workspaces(Workspaces::new(BuildEnv {
+    let workspaces = Workspaces::new(BuildEnv {
         unwritten_output_hint: None,
         fs,
         options,
@@ -121,7 +121,9 @@ pub(crate) fn compile(options: Options, path: &Path, text: &str) -> Result<Compi
         make_host: Box::new(move |_, _| Box::new(SharedHost(host.clone()))),
         report: Box::new(|_, _| {}),
         observer: None,
-    }));
+    });
+
+    compiler.attach_workspaces(&workspaces);
     let mut facts = IdeFacts::new(vec![IdeRoot::under(path)]);
 
     // Lint mode also records each expression's type, which says what a literal builds.

@@ -23,7 +23,7 @@ fn jacket(dir: &Path, args: &[&str], force_color: bool) -> Output {
 }
 
 #[test]
-fn new_prints_plain_status_lines_without_a_terminal() {
+fn new_prints_a_header_rows_and_a_verdict_without_a_terminal() {
     let root = TempDir::new("jacket-new-output");
     let made = jacket(&root, &["new", "hello"], false);
 
@@ -31,19 +31,19 @@ fn new_prints_plain_status_lines_without_a_terminal() {
     assert!(made.stdout.is_empty(), "{made:?}");
     assert_eq!(
         String::from_utf8_lossy(&made.stderr),
-        "    Creating program `hello`\n     Created jacket.toml, build.jai, main.jai\n        Next cd hello && jacket run\n"
+        "> hello  new program\n  created    jacket.toml\n  created    build.jai\n  created    main.jai\n  next       cd hello && jacket run\n+ created hello\n"
     );
 }
 
 #[test]
-fn new_library_points_at_check_and_force_color_paints_the_verbs() {
+fn new_library_points_at_check_and_force_color_paints_the_labels() {
     let root = TempDir::new("jacket-new-output-lib");
     let made = jacket(&root, &["new", "slugs", "--lib"], true);
 
     assert!(made.status.success(), "{made:?}");
     assert_eq!(
         String::from_utf8_lossy(&made.stderr),
-        "\x1b[1;32m    Creating\x1b[0m library `slugs`\n\x1b[1;32m     Created\x1b[0m jacket.toml, module.jai\n\x1b[1;36m        Next\x1b[0m cd slugs && jacket check\n"
+        "\x1b[1m> slugs\x1b[0m  \x1b[2mnew library\x1b[0m\n  \x1b[2mcreated   \x1b[0m jacket.toml\n  \x1b[2mcreated   \x1b[0m module.jai\n  \x1b[2mnext      \x1b[0m cd slugs && jacket check\n\x1b[32m+\x1b[0m created \x1b[1mslugs\x1b[0m\n"
     );
 }
 

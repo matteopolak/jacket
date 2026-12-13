@@ -43,7 +43,7 @@ fn checked_child(backend: Option<Box<dyn OutputBackend>>) -> Shared<Vec<Compiler
         .ct
         .interp
         .set_host(Box::new(jaic::interp::SandboxHost::default()));
-    compiler.attach_workspaces(workspaces.clone());
+    compiler.attach_workspaces(&workspaces);
     compiler
         .compile_sources(&[ProgramSource::String(
             r#"

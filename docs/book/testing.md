@@ -68,12 +68,12 @@ keeps_digits :: () {
 
 ```console cwd=../examples/testing/slugs
 $ jacket test
-    Starting 4 tests
-        PASS [   0.162s] lowercases_and_joins
-        PASS [   0.002s] drops_punctuation
-        PASS [   0.002s] keeps_digits
-        PASS [   0.344s] doc: slugs.slugify#1
-     Summary [   0.623s] 4 tests run: 4 passed
+> slugs  test . 4 tests . 1 threads
+  + lowercases_and_joins         228 ms
+  + drops_punctuation            2.4 ms
+  + keeps_digits                 1.2 ms
+  + doc: slugs.slugify#1         371 ms
++ 4 passed in 0.97 s
 ```
 
 The fourth test is the example in the doc comment; see [Doc tests](#doc-tests).
@@ -82,18 +82,15 @@ Each test runs with a tracking allocator, so a test that allocates and doesn't f
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact lowercases_and_joins
-    Starting 1 test
-        FAIL [   0.063s] lowercases_and_joins
+> slugs  test . 1 test . 1 threads
+  x lowercases_and_joins         59 ms
+x 0 passed . 1 failed in 0.06 s
 
-failures:
-
---- lowercases_and_joins (FAIL) ---
+lowercases_and_joins  tests/leaks.jai:5 (FAIL)
   module.jai:27:
     leaked 11 bytes in 1 allocation made here in slugify
     27 | return builder_to_string(*builder);
   rerun: jacket test --exact 'lowercases_and_joins'
-
-     Summary [   0.124s] 1 test run: 0 passed, 1 failed
 ```
 
 Put `@allow_leaks` after the body to turn the check off for one test.
@@ -120,20 +117,17 @@ A failure reports the line and what differed:
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact breaks_on_purpose
-    Starting 1 test
-        FAIL [   0.059s] breaks_on_purpose
+> slugs  test . 1 test . 1 threads
+  x breaks_on_purpose            68 ms
+x 0 passed . 1 failed in 0.07 s
 
-failures:
-
---- breaks_on_purpose (FAIL) ---
+breaks_on_purpose  tests/more.jai:5 (FAIL)
   tests/more.jai:8:
     got:  "one-two"
     want: "one_two"
               ^ first difference at byte 3
     8 | expect_equal(got, "one_two");
   rerun: jacket test --exact 'breaks_on_purpose'
-
-     Summary [   0.116s] 1 test run: 0 passed, 1 failed
 ```
 
 ### Matchers
@@ -149,18 +143,15 @@ require_that(users, each(not_null()));
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact bad_matcher
-    Starting 1 test
-        FAIL [   0.056s] bad_matcher
+> slugs  test . 1 test . 1 threads
+  x bad_matcher                  66 ms
+x 0 passed . 1 failed in 0.07 s
 
-failures:
-
---- bad_matcher (FAIL) ---
+bad_matcher  tests/fails.jai:5 (FAIL)
   tests/fails.jai:8:
     expected "top-ten" to have length 5
     8 | assert_that(got, all_of(starts_with("top"), has_length(5)));
   rerun: jacket test --exact 'bad_matcher'
-
-     Summary [   0.110s] 1 test run: 0 passed, 1 failed
 ```
 
 | Matcher | Holds when |
@@ -207,7 +198,7 @@ slugifies :: (title: string, want: string) {
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --list slugifies
-jacket: root . (library)
+  root       . (library)
 slugifies: test
 slugifies/Hello World,hello-world: subtest
 slugifies/  padded  ,padded: subtest
@@ -218,12 +209,11 @@ Run one case with `jacket test --exact 'slugifies/A--B,a-b'`. A failure inside a
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact bad_case
-    Starting 1 test
-        FAIL [   0.058s] bad_case
+> slugs  test . 1 test . 1 threads
+  x bad_case                     59 ms
+x 0 passed . 1 failed in 0.06 s
 
-failures:
-
---- bad_case (FAIL) ---
+bad_case  tests/fails.jai:13 (FAIL)
   tests/fails.jai:14 (in bad_case/1):
     got:  1
     want: 3
@@ -234,8 +224,6 @@ failures:
     14 | expect_equal(n * n, n + 2);
   failed subtests: bad_case/1, bad_case/3
   rerun: jacket test --exact 'bad_case/1' 'bad_case/3'
-
-     Summary [   0.060s] 1 test run: 0 passed, 1 failed
 ```
 
 `@property` runs a test on generated arguments, 100 times by default (`@property(500)`). Integers, floats, bools, strings, enums, arrays and structs of those all work:
@@ -252,12 +240,11 @@ A failing input is shrunk to a small one, and the report gives the seed:
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact bad_property --seed 873921072
-    Starting 1 test
-        FAIL [   0.054s] bad_property
+> slugs  test . 1 test . 1 threads
+  x bad_property                 62 ms
+x 0 passed . 1 failed in 0.06 s
 
-failures:
-
---- bad_property (FAIL) ---
+bad_property  tests/fails.jai:17 (FAIL)
   tests/fails.jai:17:
     property failed on trial 3 (seed 873921072)
     counterexample: bad_property(10)
@@ -268,8 +255,6 @@ failures:
     expected true, got false
     18 | expect(n < 10);
   rerun: jacket test --exact 'bad_property'
-
-     Summary [   0.055s] 1 test run: 0 passed, 1 failed
 ```
 
 `--seed N` replays the same inputs on any machine. Without it, one seed is drawn per run. `assume(condition)` discards a trial that doesn't suit the test, and `@generate(NAME)` points at a `(rng: *Rng) -> T` procedure for values of your own.
@@ -375,12 +360,11 @@ A golden test whose program now prints something else fails with the difference.
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact stale
-    Starting 1 test
-        FAIL [   0.208s] stale
+> slugs  test . 1 test . 1 threads
+  x stale                        324 ms
+x 0 passed . 1 failed in 0.32 s
 
-failures:
-
---- stale (FAIL) ---
+stale  tests/stale.jai:1 (FAIL)
   standard output differs from stale.stdout:
   --- want
   +++ got
@@ -389,8 +373,6 @@ failures:
   stdout:
     hello-golden-world
   rerun: jacket test --exact 'stale'
-
-     Summary [   0.208s] 1 test run: 0 passed, 1 failed
 ```
 
 When the output changes on purpose, rewrite the files instead of editing them:
@@ -423,9 +405,9 @@ A first run writes a missing `.stderr` by itself and prints `CREATED` with its p
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact compile_fail/needs_text
-    Starting 1 test
-        PASS [   0.059s] compile_fail/needs_text
-     Summary [   0.059s] 1 test run: 1 passed
+> slugs  test . 1 test . 1 threads
+  + compile_fail/needs_text      187 ms
++ 1 passed in 0.19 s
 $ cat tests/compile_fail/needs_text.stderr
 needs_text.jai:4:13: error[call-mismatch]: in call to `slugify`: argument of type `s64` does not match parameter type `string`
         slugify(42);
@@ -454,19 +436,16 @@ The first run fails and writes the proposed file:
 
 ```console cwd=../examples/testing/more/slugs
 $ jacket test --exact snapshot_of_slug
-    Starting 1 test
-        FAIL [   0.062s] snapshot_of_slug
+> slugs  test . 1 test . 1 threads
+  x snapshot_of_slug             58 ms
+x 0 passed . 1 failed in 0.06 s
 
-failures:
-
---- snapshot_of_slug (FAIL) ---
+snapshot_of_slug  tests/more.jai:11 (FAIL)
   tests/more.jai:14:
     there is no snapshot tests/__snapshots__/more/snapshot_of_slug.snap yet
     the new one is in tests/__snapshots__/more/snapshot_of_slug.snap.new; `jacket test --accept` keeps it, `jacket test --review` goes through them
     14 | expect_snapshot(t, got);
   rerun: jacket test --exact 'snapshot_of_slug'
-
-     Summary [   0.114s] 1 test run: 0 passed, 1 failed
 ```
 
 `jacket test --accept --exact snapshot_of_slug` keeps it. `jacket test --review` shows each pending change as a diff and asks whether to accept, reject or skip it. Commit the `.snap` files and ignore `*.snap.new`. Give a second snapshot in one test a name: `expect_snapshot(t, value, "color")`. Pointers print as `<pointer>`, so keep them out of snapshotted values.
@@ -477,38 +456,32 @@ Every ```` ```jai ```` block in a doc comment is a test. `slugify` above has one
 
 ```console cwd=../examples/testing/doc-assert/slugs
 $ jacket test --exact 'doc: slugs.slugify#1'
-    Starting 1 test
-        FAIL [   0.359s] doc: slugs.slugify#1
+> slugs  test . 1 test . 10 threads
+  x doc: slugs.slugify#1         368 ms
+x 0 passed . 1 failed in 0.37 s
 
-failures:
-
---- doc: slugs.slugify#1 (FAIL) ---
+doc: slugs.slugify#1  module.jai:5 (FAIL)
   module.jai:6:
     assertion failed
     6 | assert(slugify("Hello, World!") == "hello_world");
   rerun: jacket test --exact 'doc: slugs.slugify#1'
-
-     Summary [   0.359s] 1 test run: 0 passed, 1 failed
 ```
 
 Add `#import "Extensions/Testing";` to the block to use `expect_equal` and get a readable difference:
 
 ```console cwd=../examples/testing/doc-expect/slugs
 $ jacket test --exact 'doc: slugs.slugify#1'
-    Starting 1 test
-        FAIL [   0.374s] doc: slugs.slugify#1
+> slugs  test . 1 test . 10 threads
+  x doc: slugs.slugify#1         368 ms
+x 0 passed . 1 failed in 0.37 s
 
-failures:
-
---- doc: slugs.slugify#1 (FAIL) ---
+doc: slugs.slugify#1  module.jai:5 (FAIL)
   module.jai:7:
     got:  "hello-world"
     want: "hello_world"
                 ^ first difference at byte 5
     7 | expect_equal(slugify("Hello, World!"), "hello_world");
   rerun: jacket test --exact 'doc: slugs.slugify#1'
-
-     Summary [   0.374s] 1 test run: 0 passed, 1 failed
 ```
 
 The words after `jai` choose what is done with the block:

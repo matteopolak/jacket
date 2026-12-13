@@ -34,14 +34,17 @@ impl Compiler {
 
     /// Lower the bodies of the program's own sources that can be lowered now, reached or not;
     /// a body that cannot yet stays queued.
+    /// `dead_code_elimination = .ALL` asks for only what the program reaches, so nothing is
+    /// lowered early.
     pub fn lower_source_bodies(&mut self) {
-        if self.queue_source_bodies() {
+        if self.options.dead_code != crate::sema::DeadCode::All && self.queue_source_bodies() {
             let _ = self.drain_bodies_lenient();
             let _ = self.pull_workspace_sources();
         }
     }
 
-    /// Queue the bodies of the procedures the program's own sources declare, reached or not.
+    /// Queue the bodies of the procedures the program's own sources declare, reached or not;
+    /// an imported module's procedures wait until something calls them.
     /// A body that needs a name another body adds
     /// (`add_build_string` in a macro) cannot wait for that body to be reached from the entry
     /// point: it is checked first and fails. Returns whether anything was queued.
@@ -80,9 +83,7 @@ impl Compiler {
                 continue;
             }
 
-            let module = self.scope(scope).module;
-
-            if self.is_system_module(module) {
+            if Some(self.scope(scope).module) != self.ns.main_module {
                 continue;
             }
 

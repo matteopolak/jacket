@@ -115,7 +115,7 @@ On Unix, `jacket run` replaces itself with the program (`exec`), so signals, the
 **Holders and leases.** Opening the index creates `run/<id>.lock` and takes an exclusive OS lock on it (`flock` on Unix, `LockFileEx` on Windows). The OS releases the lock when the process ends, however it ends. A holder is therefore alive exactly when nobody else can lock its lock file. No pids, timeouts or heartbeats are involved.
 
 - A command claims each entry it uses (a lease) before touching it.
-- A second claim of the same entry waits until the first is released or its holder dies. It prints `jacket: waiting for another jacket that is using ...`.
+- A second claim of the same entry waits until the first is released or its holder dies. It prints a `waiting` row: `for another jacket that is using ...`.
 - Claims of different entries never wait for each other. There is no lock over the folder.
 - A holder found dead has its leases dropped, and the entries it held are measured once.
 

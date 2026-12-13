@@ -82,7 +82,7 @@ fn wide_scalars_link_for_windows() {
     }
 }
 
-/// Builds `source` with `backend` and returns the text of the `Backend` line (which names the
+/// Builds `source` with `backend` and returns the backend the `codegen` row names (which names the
 /// code generator that wrote the program, with the reason when `-backend cranelift` was handed
 /// to LLVM) and the executable.
 fn build_with(dir: &Path, source: &Path, backend: &str, name: &str) -> (String, PathBuf) {
@@ -99,13 +99,10 @@ fn build_with(dir: &Path, source: &Path, backend: &str, name: &str) -> (String, 
     let stderr = String::from_utf8_lossy(&build.stderr);
 
     assert!(build.status.success(), "{backend}: {stderr}");
-    let line = stderr
-        .lines()
-        .map(str::trim_start)
-        .find(|l| l.starts_with("Backend "))
-        .unwrap_or_else(|| panic!("{backend}: no Backend line: {stderr}"));
+    let line = test_support::status::backend(&stderr)
+        .unwrap_or_else(|| panic!("{backend}: no backend on the codegen row: {stderr}"));
 
-    (line.to_string(), exe)
+    (line, exe)
 }
 
 /// Whether Cranelift writes unoptimized builds on this host (LLVM writes arm64 Windows builds).
@@ -126,7 +123,7 @@ fn wide_integer_operations_match_in_both_backends() {
 
         if cranelift_builds_here() || backend == "llvm" {
             assert!(
-                line.starts_with(&format!("Backend {backend} ")) && !line.contains("fallback"),
+                line.starts_with(&format!("{backend} ")) && !line.contains("fallback"),
                 "{line}"
             );
         }
@@ -168,7 +165,7 @@ main :: () {
 
     if cranelift_builds_here() {
         assert!(
-            line.starts_with("Backend cranelift ") && !line.contains("fallback"),
+            line.starts_with("cranelift ") && !line.contains("fallback"),
             "{line}"
         );
     }
@@ -241,9 +238,8 @@ fn wide_integer_overflow_checks_report_each_overflow() {
 
     if cranelift_builds_here() {
         assert!(
-            stderr.lines().any(|l| {
-                l.trim_start().starts_with("Backend cranelift ") && !l.contains("fallback")
-            }),
+            test_support::status::backend(&stderr)
+                .is_some_and(|b| b.starts_with("cranelift ") && !b.contains("fallback")),
             "{stderr}"
         );
     }

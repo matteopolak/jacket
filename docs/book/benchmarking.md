@@ -36,15 +36,13 @@ long_title :: (b: *Bench) {
 
 ```console cwd=../examples/benchmarking/slugs cache
 $ jacket bench short_title long_title
-     Running short_title
-     Running long_title
+> slugs  bench
+  short_title      553.9 ns +/- 56.33     -      1 allocs
+  long_title       1.101 µs +/- 0.173     54.49 MB/s     1 allocs
++ 2 benchmarks in 17.61 s
 
-Benchmark    Time ± spread     Throughput  Allocs
-short_title  114.7 ns ± 1.565           -       1
-long_title   253.0 ns ± 1.570  237.2 MB/s       1
-
-short_title: 4 of 50 measurements are outliers (3 high mild, 1 high severe)
-long_title: R² 0.999 after 2 attempts; 3 of 30 measurements are outliers (1 low severe, 2 high mild)
+short_title: R² 0.612 after 3 attempts; 5 of 50 measurements are outliers (1 high mild, 4 high severe)
+long_title: R² 0.587 after 3 attempts; 1 of 30 measurements are outliers (1 high mild)
 ```
 
 A benchmark takes a `*Bench`, or nothing, and wraps the work it measures in `for b { ... }`. The runner picks how many times the body runs and `jacket bench` divides by it. `break` and `continue` work as in any `for`.
@@ -78,12 +76,11 @@ many_titles :: (b: *Bench) {
 
 ```console cwd=../examples/benchmarking/slugs cache
 $ jacket bench many_titles
-     Running many_titles
+> slugs  bench
+  many_titles      54.78 µs +/- 23.16     1.825 M/s      100 allocs
++ 1 benchmark in 5.85 s
 
-Benchmark    Time ± spread     Throughput  Allocs
-many_titles  11.71 µs ± 0.053   8.540 M/s     100
-
-many_titles: 2 of 50 measurements are outliers (2 high mild)
+many_titles: R² 0.154 after 3 attempts; 10 of 50 measurements are outliers (2 high mild, 8 high severe)
 ```
 
 | Call or note | Effect |
@@ -103,12 +100,11 @@ Benchmarks can also sit in `tests/*.jai` next to your tests. `jacket bench` runs
 
 ```console cwd=../examples/benchmarking/slugs cache
 $ jacket bench --exact long_title
-     Running long_title
+> slugs  bench
+  long_title       1.169 µs +/- 0.218     51.34 MB/s     1 allocs
++ 1 benchmark in 7.04 s
 
-Benchmark   Time ± spread     Throughput  Allocs
-long_title  263.4 ns ± 3.122  227.8 MB/s       1
-
-long_title: 1 of 30 measurements are outliers (1 high mild)
+long_title: R² 0.632 after 3 attempts; 1 of 30 measurements are outliers (1 high mild)
 ```
 
 One row per benchmark, sized to its content:
@@ -128,31 +124,27 @@ Save the numbers before you change something:
 
 ```console cwd=../examples/benchmarking/slugs cache
 $ jacket bench --save-baseline main
-     Running short_title
-     Running long_title
-     Running many_titles
+> slugs  bench
+  short_title      595.7 ns +/- 109.3     -      1 allocs
+  long_title       1.024 µs +/- 0.439     58.57 MB/s     1 allocs
+  many_titles      55.55 µs +/- 13.27     1.800 M/s      100 allocs
+  saved      baseline target/keep/bench-baselines/main.json
++ 3 benchmarks in 19.10 s
 
-Benchmark    Time ± spread     Throughput  Allocs
-short_title  108.0 ns ± 0.573           -       1
-long_title   249.0 ns ± 2.797  240.9 MB/s       1
-many_titles  11.31 µs ± 0.060  8.844 M/s      100
-
-short_title: R² 0.999 after 2 attempts; 1 of 50 measurements are outliers (1 low mild)
-long_title: 3 of 30 measurements are outliers (1 low mild, 2 high mild)
-many_titles: 2 of 50 measurements are outliers (2 low mild)
-       Saved baseline target/keep/bench-baselines/main.json
+short_title: R² 0.388 after 3 attempts; 3 of 50 measurements are outliers (2 high mild, 1 high severe)
+long_title: R² 0.214 after 3 attempts; 3 of 30 measurements are outliers (2 high mild, 1 high severe)
+many_titles: R² 0.383 after 3 attempts; 4 of 50 measurements are outliers (4 high mild)
 ```
 
 Change the code, then compare. Here `slugify` was changed to copy every character into a string of its own:
 
 ```console cwd=../examples/benchmarking/slower/slugs cache
 $ jacket bench --baseline main long_title
-     Running long_title
+> slugs  bench . baseline main
+  long_title       9.419 µs +/- 3.777     6.370 MB/s     49 allocs  ^ 3403.9%
++ 1 benchmark in 6.58 s
 
-Benchmark   Time ± spread     Throughput  Allocs  Change
-long_title  1.397 µs ± 0.014  42.96 MB/s      49  +419.5% slower
-
-long_title: 1 of 30 measurements are outliers (1 high mild)
+long_title: R² 0.267 after 3 attempts; 4 of 30 measurements are outliers (3 high mild, 1 high severe)
 ```
 
 The `Change` column is the estimated change against the baseline: red `slower`, green `faster`. The words come from a test with a p-value:
@@ -168,12 +160,11 @@ The verdict is only as good as the machine is quiet. Here is the same benchmark 
 
 ```console cwd=../examples/benchmarking/unchanged/slugs cache
 $ jacket bench --baseline main long_title
-     Running long_title
+> slugs  bench . baseline main
+  long_title       1.351 µs +/- 0.294     44.41 MB/s     1 allocs  ^ 402.6%
++ 1 benchmark in 6.93 s
 
-Benchmark   Time ± spread     Throughput  Allocs  Change
-long_title  255.9 ns ± 1.913  234.5 MB/s       1  -4.8% faster
-
-long_title: 1 of 30 measurements are outliers (1 low mild)
+long_title: R² 0.514 after 3 attempts; 1 of 30 measurements are outliers (1 high severe)
 ```
 
 Close other programs before you compare, and compare runs from the same machine. A baseline written by another version of the format is refused; save it again.
@@ -182,13 +173,12 @@ To fail a build on a slowdown, add a limit. The exit status is 1 when a benchmar
 
 ```console cwd=../examples/benchmarking/slower/slugs cache
 $ jacket bench --baseline main --max-regression 10 long_title
-     Running long_title
+> slugs  bench . baseline main
+  long_title       6.147 µs +/- 1.629     9.761 MB/s     49 allocs  ^ 2186.6%
+x 1 benchmark in 7.02 s  1 error
 
-Benchmark   Time ± spread     Throughput  Allocs  Change
-long_title  1.333 µs ± 0.005  45.01 MB/s      49  +395.9% slower
-
-long_title: 2 of 30 measurements are outliers (1 low severe, 1 high mild)
-error: long_title is 395.9% slower than the baseline (limit 10%)
+long_title: R² 0.488 after 3 attempts
+error: long_title is 2186.6% slower than the baseline (limit 10%)
 ```
 
 `target/` is ignored by git. To keep a baseline for CI, commit a copy of `target/keep/bench-baselines/NAME.json` and copy it back to that folder before the run, or save one in the job before the change under test. Numbers from different machines don't compare; keep the baseline and the run on the same one.

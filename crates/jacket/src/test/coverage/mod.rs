@@ -386,7 +386,7 @@ impl Coverage {
         let shown = rows(data, &self.base, by);
 
         if data.lines.is_empty() {
-            eprintln!("jacket: no lines of the tested code ran");
+            crate::status::row("coverage", "no lines of the tested code ran");
         } else {
             let what = if by == Group::File {
                 "File"
@@ -403,13 +403,16 @@ impl Coverage {
         }
 
         if measured.unbuilt > 0 {
-            eprintln!(
-                "jacket: {} procedures are in no program the tests built; their lines count as not run",
-                measured.unbuilt
+            crate::status::row(
+                "coverage",
+                format_args!(
+                    "{} procedures are in no program the tests built; their lines count as not run",
+                    measured.unbuilt
+                ),
             );
         }
 
-        eprintln!("jacket: coverage written to {}", out.display());
+        crate::status::row("coverage", format_args!("written to {}", out.display()));
 
         // Neither compared with a baseline nor recorded as one: it would count what never ran.
         if let Some(why) = self.incomplete() {
@@ -426,7 +429,10 @@ impl Coverage {
 
         if let Some(path) = &self.output.record {
             write_file(path, &now.render())?;
-            eprintln!("jacket: coverage baseline recorded in {}", path.display());
+            crate::status::row(
+                "coverage",
+                format_args!("baseline recorded in {}", path.display()),
+            );
         }
 
         let baseline =
@@ -446,10 +452,10 @@ impl Coverage {
             .map_or_else(Vec::new, |b| b.drops(&now, self.output.margin));
 
         for drop in &drops {
-            eprintln!(
-                "jacket: coverage of {} dropped from {:.1}% to {:.1}% (allowed: {} points)",
+            crate::status::warning(format_args!(
+                "coverage of {} dropped from {:.1}% to {:.1}% (allowed: {} points)",
                 drop.name, drop.before, drop.after, self.output.margin
-            );
+            ));
         }
 
         if let Some(path) = &self.output.summary {

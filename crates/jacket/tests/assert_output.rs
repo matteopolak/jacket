@@ -62,7 +62,11 @@ fn a_failed_assert_is_reported_without_a_crash() {
         text.contains("module.jai:6:\n    assertion failed"),
         "{text}"
     );
-    assert!(text.contains("PASS") && text.contains("after"), "{text}");
+    assert!(
+        text.lines()
+            .any(|l| l.trim_start().starts_with("+ ") && l.contains("after")),
+        "{text}"
+    );
 
     for unwanted in ["signal", "stack trace", "native stack", "stderr:"] {
         assert!(!text.contains(unwanted), "{unwanted}: {text}");

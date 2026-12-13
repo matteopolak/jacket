@@ -4,7 +4,7 @@
 Usage: tools/bench/gate.py [--jaic PATH] [--baseline FILE] [--update] [--threshold PCT] [--no-instructions]
 
 Wall-clock time is too noisy on shared runners to gate on (docs/tools/benchmarks.md). These counts are not:
-for a fixed workload, flags and binary, the allocation counts `jaic -timings` reports (`jaic-alloc:` lines) and
+for a fixed workload, flags and binary, the allocation counts `jaic -timings_raw` reports (`jaic-alloc:` lines) and
 the instructions valgrind's cachegrind executes are the same on every run. Each workload (hello world, generated
 programs up to 60,000 lines, example programs from the repository and reviewed upstream projects; `-check`
 and native builds) is run

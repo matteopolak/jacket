@@ -1,11 +1,9 @@
 //! `jacket toolchain add|list|remove`: what no package manager provides, in jacket's cache.
 //! A build only reads the cache; nothing else in jacket downloads.
-use std::io::Write;
-
 use jaic::target::Target;
 use jaic_toolchain::{Host, Lookup, System, cache, pins, tilde};
 
-use crate::status::{self, Verb};
+use crate::status::Run;
 
 /// The target a name stands for: a triple, or a board or `[target.NAME]` table.
 fn resolve(name: &str, config: Option<&jacket_config::Config>) -> Result<Target, String> {
@@ -21,29 +19,6 @@ fn resolve(name: &str, config: Option<&jacket_config::Config>) -> Result<Target,
             "`{name}` is not a target jacket knows: {error}\nhelp: `jacket toolchain` lists them"
         )
     })
-}
-
-/// Whether lines are coloured and the live line is redrawn: a terminal.
-/// Whether the progress line is redrawn in place: jaic's rule for its own status line.
-fn live() -> bool {
-    jaic::progress::mode(false, false) == jaic::progress::Mode::Live
-}
-
-/// Redraws the progress line in place on a terminal; elsewhere says nothing until the end.
-fn live_line(text: &str) {
-    if live() {
-        let mut err = std::io::stderr().lock();
-        let _ = write!(err, "\r\x1b[K{text}");
-        let _ = err.flush();
-    }
-}
-
-fn clear_live() {
-    if live() {
-        let mut err = std::io::stderr().lock();
-        let _ = write!(err, "\r\x1b[K");
-        let _ = err.flush();
-    }
 }
 
 /// `jacket toolchain add TARGET...`: fetches a sysroot for a Linux target, or builds the builtins
@@ -77,7 +52,7 @@ fn downloads_possible(lookup: &Lookup) -> Result<(), String> {
 }
 
 fn add_one(target: Target, lookup: &Lookup) -> Result<(), String> {
-    let color = jaic::render::detect(jaic::render::ColorChoice::Auto).color;
+    let run = Run::begin("toolchain", &format!("add {target}"));
 
     if let Some(family) = pins::compiler_rt_family(target) {
         let pin = pins::compiler_rt(family);
@@ -85,66 +60,67 @@ fn add_one(target: Target, lookup: &Lookup) -> Result<(), String> {
         if let Some((_, source)) = cache::builtins(lookup.host, target)
             && cache::builtins_stamp(lookup.host, target).as_deref() == Some(pin.stamp().as_str())
         {
-            status::print(
-                Verb::Progress,
-                "Builtins",
-                &format!("{source} (cached)"),
-                color,
-            );
+            run.row("builtins", &format!("{source} (cached)"));
+            run.ok("up to date");
+
             return Ok(());
         }
 
         downloads_possible(lookup)?;
         let version = pin.version;
         let built = super::runtime::add(target, lookup, &|done, total| {
-            live_line(&format!(
-                "{:>12} compiler-rt {version} for {target} ({done}/{total})",
-                "Building"
+            run.live(&format!(
+                "building compiler-rt {version} for {target} ({done}/{total})"
             ));
         });
+        let built = match built {
+            Ok(built) => built,
+            Err(error) => {
+                run.failed("failed to build", 1);
+                return Err(error);
+            }
+        };
 
-        clear_live();
-        let built = built?;
+        run.row("builtins", &super::runtime::finished(&built));
+        let seconds = crate::status::seconds(run.seconds());
 
-        status::print(
-            Verb::Progress,
-            "Builtins",
-            &super::runtime::finished(&built),
-            color,
-        );
+        run.ok(&format!("added in {seconds}"));
 
         return Ok(());
     }
 
     if pins::sysroot(target).is_some() {
         if let Some(dir) = cache::sysroot(lookup.host, target) {
-            status::print(
-                Verb::Progress,
-                "Sysroot",
-                &format!("{} (cached)", tilde(&dir)),
-                color,
-            );
+            run.row("sysroot", &format!("{} (cached)", tilde(&dir)));
+            run.ok("up to date");
+
             return Ok(());
         }
 
         downloads_possible(lookup)?;
         let sysroot = super::sysroot::add(target, lookup.host, &|what| {
-            live_line(&format!("{:>12} {what}", "Fetching"));
+            run.live(&format!("fetching {what}"));
         });
+        let sysroot = match sysroot {
+            Ok(sysroot) => sysroot,
+            Err(error) => {
+                run.failed("failed to fetch", 1);
+                return Err(error);
+            }
+        };
 
-        clear_live();
-        let sysroot = sysroot?;
-
-        status::print(
-            Verb::Progress,
-            "Sysroot",
+        run.row(
+            "sysroot",
             &format!("{} (jacket toolchain)", tilde(&sysroot)),
-            color,
         );
+        let seconds = crate::status::seconds(run.seconds());
+
+        run.ok(&format!("added in {seconds}"));
 
         return Ok(());
     }
 
+    run.failed("nothing to add", 0);
     Err(format!(
         "there is nothing to add for {target}\nnote: jaic links it with the system's tools; `jacket toolchain check {target}` says which"
     ))

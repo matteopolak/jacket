@@ -9,7 +9,7 @@
 //! an ordinary failure.
 //!
 //! The same wrapper can also tally allocations ([`count_allocations`], [`tally`]): how many
-//! blocks Rust code asked for and how many bytes, over the whole process, which `-timings`
+//! blocks Rust code asked for and how many bytes, over the whole process, which `-timings_raw`
 //! reports per phase to find where `String` and `Vec` churn is.
 //!
 //! Memory nobody here sees: allocations made by C or C++ libraries on their own (LLVM, libclang,

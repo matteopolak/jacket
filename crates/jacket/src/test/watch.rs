@@ -158,17 +158,23 @@ pub(super) fn run(args: &TestArgs, cwd: &Path) -> ExitCode {
 
         let stamps = stamps.get_or_insert_with(|| scan(&watched.folders));
 
-        eprintln!(
-            "jacket: watching {} for changes to .jai files; Ctrl-C quits",
-            plural(watched.folders.len(), "folder"),
+        crate::status::row(
+            "watching",
+            format_args!(
+                "{} for changes to .jai files; Ctrl-C quits",
+                plural(watched.folders.len(), "folder")
+            ),
         );
         let files = wait_for_change(&watched.folders, stamps);
 
         only = narrowed(&files, &watched.tests);
 
         match &only {
-            Some(files) => eprintln!("jacket: {} changed", plural(files.len(), "test file")),
-            None => eprintln!("jacket: code changed; running all selected tests"),
+            Some(files) => crate::status::row(
+                "changed",
+                format_args!("{}", plural(files.len(), "test file")),
+            ),
+            None => crate::status::row("changed", "code; running all selected tests"),
         }
     }
 }

@@ -79,8 +79,6 @@ pub(crate) fn take(
             }
             _ if arg == "--release" => release = true,
             _ if arg == "--print-profile" => print = true,
-            // jaic's `-timings`, in the spelling jacket's own flags use.
-            _ if arg == "--timings" => rest.push("-timings".into()),
             _ => rest.push(args[index - 1].clone()),
         }
     }
@@ -193,16 +191,6 @@ mod tests {
                 "debug".into(),
                 false
             )
-        );
-    }
-
-    #[test]
-    fn timings_is_jaics_timing_flag() {
-        assert_eq!(
-            taken(&["--timings", "main.jai", "--", "--timings"], None)
-                .unwrap()
-                .0,
-            os(&["-timings", "main.jai", "--", "--timings"])
         );
     }
 

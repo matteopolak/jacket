@@ -3,25 +3,25 @@
     [
       {
         "command": "jacket run users.jai",
-        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m users (users.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.52s\n\u001b[1;35m     Running\u001b[0m `target/out/host/debug/users`\nAda writes [\"Jai\", \"C\"]\n{\"name\":\"Grace\",\"languages\":[]}"
+        "output": "\u001b[1m> users\u001b[0m  \u001b[2maarch64-apple-darwin . jaic 0.45.0\u001b[0m\n  \u001b[2mtoolchain         \u001b[0m custom stdlib, development build\n  \u001b[2mfront end         \u001b[0m   267 ms  \u001b[2m 73%\u001b[0m\n  \u001b[2mcompile-time code \u001b[0m   8.1 ms  \u001b[2m  2%\u001b[0m\n  \u001b[2mprepare output    \u001b[0m   8.4 ms  \u001b[2m  2%\u001b[0m\n  \u001b[2mcodegen           \u001b[0m    47 ms  \u001b[2m 13%\u001b[0m  cranelift 0.134.4 \u001b[2m.\u001b[0m 10 threads\n  \u001b[2mlink              \u001b[0m    36 ms  \u001b[2m 10%\u001b[0m  /usr/bin/cc 21.0.0\n  \u001b[2moutput            \u001b[0m target/out/host/debug/users\n\u001b[32m+\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.39 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/host/debug/users\nAda writes [\"Jai\", \"C\"]\n{\"name\":\"Grace\",\"languages\":[]}"
       }
     ],
     [
       {
         "command": "jacket new hello",
-        "output": "\u001b[1;32m    Creating\u001b[0m program `hello`\n\u001b[1;32m     Created\u001b[0m jacket.toml, build.jai, main.jai\n\u001b[1;36m        Next\u001b[0m cd hello && jacket run"
+        "output": "\u001b[1m> hello\u001b[0m  \u001b[2mnew program\u001b[0m\n  \u001b[2mcreated   \u001b[0m jacket.toml\n  \u001b[2mcreated   \u001b[0m build.jai\n  \u001b[2mcreated   \u001b[0m main.jai\n  \u001b[2mnext      \u001b[0m cd hello && jacket run\n\u001b[32m+\u001b[0m created \u001b[1mhello\u001b[0m"
       }
     ],
     [
       {
         "command": "jacket run",
-        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.42.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m hello (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.32s\n\u001b[1;35m     Running\u001b[0m `target/out/host/debug/hello`\nHello from hello!"
+        "output": "\u001b[1m> hello\u001b[0m  \u001b[2maarch64-apple-darwin . jaic 0.45.0\u001b[0m\n  \u001b[2mtoolchain         \u001b[0m custom stdlib, development build\n  \u001b[2mbuild script      \u001b[0m   194 ms  \u001b[2m 41%\u001b[0m\n  \u001b[2mfront end         \u001b[0m   199 ms  \u001b[2m 42%\u001b[0m\n  \u001b[2mcompile-time code \u001b[0m   5.0 ms  \u001b[2m  1%\u001b[0m\n  \u001b[2mcompile-time code \u001b[0m   0.8 ms  \u001b[2m <1%\u001b[0m\n  \u001b[2mcodegen           \u001b[0m    32 ms  \u001b[2m  7%\u001b[0m  cranelift 0.134.4 \u001b[2m.\u001b[0m 10 threads\n  \u001b[2mlink              \u001b[0m    38 ms  \u001b[2m  8%\u001b[0m  /usr/bin/cc 21.0.0\n  \u001b[2moutput            \u001b[0m target/out/host/debug/hello\n\u001b[32m+\u001b[0m built \u001b[1mdebug\u001b[0m \u001b[2m[unoptimized]\u001b[0m in \u001b[1m0.47 s\u001b[0m\n  \u001b[2mrunning   \u001b[0m target/out/host/debug/hello\nHello from hello!"
       }
     ],
     [
       {
         "command": "jacket test",
-        "output": "\u001b[1;32m    Starting\u001b[0m 1 test\n\u001b[1;32m        PASS\u001b[0m [   0.057s] greets_by_name\n\u001b[1;32m     Summary\u001b[0m [   0.061s] 1 test run: 1 passed"
+        "output": "\u001b[1m> hello\u001b[0m  \u001b[2mtest . 1 test . 1 threads\u001b[0m\n  \u001b[32m+\u001b[0m greets_by_name               \u001b[2m63 ms\u001b[0m\n\u001b[32m+\u001b[0m 1 passed in \u001b[1m0.07 s\u001b[0m"
       }
     ]
   ]

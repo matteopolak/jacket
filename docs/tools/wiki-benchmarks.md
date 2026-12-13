@@ -49,7 +49,7 @@ The corpus is untrusted, so every compile and every run is inside the [benchmark
 
 Each result is five timed runs after one warm-up run (`--repeat`, `--warmup`), and the file records both. A full record on an Apple M5 takes under 5 minutes: the check, build and optimized rows of the four projects, and the runs of the six run programs, each in both builds and every code generator. `focus` optimized is the longest compile at about 5 s. Close other programs first, plug in a laptop, and do not run builds alongside. `--only ray-tracer/build` records a subset for a quick check, with `--repeat 1 --warmup 0`.
 
-The file holds, per program, mode and code generator, the median, minimum and maximum of wall time, CPU time and peak memory, the median of each `jaic -timings` stage (front end, compile-time execution, codegen, link, other), source lines per second through the front end and the whole compile, the program's size (lines, procedures, types) and its executable size. A row that failed is recorded as failed with a short reason, and `record` exits 1.
+The file holds, per program, mode and code generator, the median, minimum and maximum of wall time, CPU time and peak memory, the median of each `jaic -timings_raw` stage (front end, compile-time execution, codegen, link, other), source lines per second through the front end and the whole compile, the program's size (lines, procedures, types) and its executable size. A row that failed is recorded as failed with a short reason, and `record` exits 1.
 
 The `host` block has the OS and version, architecture, CPU model, physical cores and threads, RAM, and the disk kind of the temp folder (where the builds run). A value the machine will not tell is `null`:
 

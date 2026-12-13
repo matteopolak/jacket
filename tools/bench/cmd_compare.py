@@ -244,7 +244,7 @@ def render(results: dict) -> str:
         out.append('')
     staged = [b for b in done if b['phase'] == 'warm' and b['summary'].get('stages')]
     if staged:
-        out += ['## Steps (warm, from `-timings`)', '', '| workload | mode | step | baseline s | candidate s | ratio |',
+        out += ['## Steps (warm, from `-timings_raw`)', '', '| workload | mode | step | baseline s | candidate s | ratio |',
                 '|---|---|---|---:|---:|---:|']
         for b in staged:
             for step, v in b['summary']['stages'].items():
@@ -452,7 +452,7 @@ class Comparison:
 
 
 def stage_seconds(compiler: Compiler, run: Run) -> dict[str, float]:
-    """Seconds per step of one run, from the compiler's `-timings` report."""
+    """Seconds per step of one run, from the compiler's `-timings_raw` report."""
     if not run.ok:
         return {}
     return {bucket.value: round(seconds, 6) for bucket, seconds in compiler.dialect.detail(run).items()}
