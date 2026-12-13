@@ -128,6 +128,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 
 #### Language and compiler
 
+- A debugger stopped inside a `#expand` macro shows the locals of the procedure that called it, as well as the macro's own.
 - Every error code has a test, and errors point at the exact code and suggest a fix.
 - Overload and argument errors list the candidates and name the wrong argument.
 - Duplicate error codes were merged and unreachable ones removed, so `-A` and `-D` names of removed codes no longer exist.

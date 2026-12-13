@@ -39,7 +39,7 @@ impl Compiler {
 
     /// The debug scope index of sema scope `scope` in the procedure being lowered,
     /// creating lexical scopes for it and its enclosing blocks as needed. Block and macro
-    /// scopes become lexical blocks; the procedure scope and anything outside it is 0.
+    /// scopes become lexical blocks (a macro's inside its call site's block); the procedure scope and anything outside it is 0.
     pub(super) fn debug_scope(&self, f: &mut FnCtx, scope: ScopeId, line: u32, col: u32) -> u32 {
         let Some(debug) = f.b.func.debug.as_mut() else {
             return 0;
@@ -62,7 +62,9 @@ impl Compiler {
             }
 
             chain.push(s);
-            cur = info.parent;
+            // An expansion runs in the caller's frame: its block nests in the call site's block,
+            // not in the scope the macro was declared in.
+            cur = f.debug_macro_callers.get(&s).copied().or(info.parent);
         }
 
         for s in chain.into_iter().rev() {

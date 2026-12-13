@@ -578,6 +578,10 @@ impl Compiler {
         let module = self.scope(sig.scope).module;
         let mscope = self.new_scope(ScopeKind::Macro, Some(sig.scope), module, None);
 
+        if f.b.func.debug.is_some() {
+            f.debug_macro_callers.insert(mscope, caller);
+        }
+
         if let Some(record) = &mut f.lifetimes {
             record.macro_owners.push((mscope, caller));
         }

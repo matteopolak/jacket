@@ -26,7 +26,13 @@ fn jaic() -> Command {
 }
 
 fn fixture() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/compiler/native/debug-info/main.jai")
+    fixture_named("main.jai")
+}
+
+fn fixture_named(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/compiler/native/debug-info")
+        .join(name)
 }
 
 /// Build the fixture into `dir/name` with extra arguments; returns the executable.
@@ -47,12 +53,22 @@ fn build(
 
 /// `build` into a directory the caller owns, so a test can build into it twice.
 fn build_in(dir: &Path, name: &str, args: &[&str], units: Option<&str>, collect: bool) -> PathBuf {
+    build_source(dir, &fixture(), name, args, units, collect)
+}
+
+fn build_source(
+    dir: &Path,
+    source: &Path,
+    name: &str,
+    args: &[&str],
+    units: Option<&str>,
+    collect: bool,
+) -> PathBuf {
     let exe = dir.join(name);
     let _ = std::fs::remove_dir_all(dsym(&exe));
-    let source = fixture();
     let mut cmd = jaic();
 
-    cmd.arg(&source)
+    cmd.arg(source)
         .arg("-exe")
         .arg(&exe)
         .args(args)
@@ -723,5 +739,63 @@ fn check_tpde_gdb(backend: &str) {
             second.contains(expected),
             "missing {expected:?} in:\n{text}"
         );
+    }
+}
+
+/// A breakpoint inside a `#expand` body shows the locals of the procedure that called the macro
+/// and the locals the body declares.
+#[test]
+fn lldb_shows_caller_locals_inside_a_macro_expansion() {
+    macro_locals_session("debug-info-macro-llvm", "llvm");
+}
+
+/// The same for the Cranelift code generator's DWARF.
+#[test]
+#[cfg(feature = "llvm")]
+fn cranelift_lldb_shows_caller_locals_inside_a_macro_expansion() {
+    macro_locals_session("debug-info-macro-cranelift", "cranelift");
+}
+
+fn macro_locals_session(dir: &str, backend: &str) {
+    if !lldb_available() {
+        eprintln!("skipped: lldb not found");
+        return;
+    }
+
+    let dir = TempDir::new(dir);
+    let exe = build_source(
+        &dir,
+        &fixture_named("macro_locals.jai"),
+        "prog",
+        &["-backend", backend],
+        None,
+        false,
+    );
+    let mut lldb = toolchain::command("lldb");
+    let Some(out) = test_support::process::output_within(
+        lldb.arg("--no-lldbinit")
+            .arg("--batch")
+            .args([
+                "-o",
+                "b macro_locals.jai:6",
+                "-o",
+                "run",
+                "-o",
+                "frame variable",
+            ])
+            .arg(&exe),
+        LLDB_LIMIT,
+    ) else {
+        panic!("lldb did not finish the debug session in {LLDB_LIMIT:?}");
+    };
+    let text = String::from_utf8_lossy(&out.stdout).into_owned();
+
+    if text.contains("error: process launch failed") {
+        eprintln!("skipped: lldb cannot launch processes here:\n{text}");
+        return;
+    }
+
+    for expected in ["(s64) depth = 1", "\"first\"", "(s64) mine = 7"] {
+        assert!(text.contains(expected), "missing {expected:?} in:\n{text}");
     }
 }

@@ -18,7 +18,7 @@ VS Code: with CodeLLDB installed, a launch configuration of type `jai` builds th
 1. **Sema records** (`sema/debug_info.rs`), only when `Options::debug_info` is set (never for `-interp`/`-check`):
    - `begin_func_debug` gives each procedure an `ir::FuncDebug` table: name, line, lexical scopes, variables.
    - `debug_var` records a named local, parameter, result or loop variable with its type, line and the IR value holding its address. Temporaries and `_` are skipped.
-   - Every `Inst::Loc` carries a scope index so the backend picks the right lexical block.
+   - Every `Inst::Loc` carries a scope index so the backend picks the right lexical block. A macro expansion's block nests in the block of its call site, so a breakpoint in the body shows the caller's locals as well as the body's own.
    - `collect_debug_types` turns each referenced type into an `ir::DebugType`. `string` is `{count, data}`, arrays are `{count, data, allocated, allocator}`, `Type` is a typedef of `*Type_Info`, and `Code` and procedure types are typedefs of `*void`. An `enum_flags`'s underlying type is a typedef named `enum_flags <base>`, CodeView names are natvis-compatible templates (`jai::Array_View<s64>`), and a struct declared in another's body (`StructInfo::owner`) is nested in its owner (`DebugType::scope`), so debuggers name it `Table(...)::Entry`.; the [debugger visualizers](../tools/debugger-visualizers.md) read both.
 
 2. **LLVM backend** (`jaic-llvm/src/debuginfo.rs`, hooks in `lower.rs`):

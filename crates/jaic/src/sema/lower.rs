@@ -355,6 +355,8 @@ pub struct FnCtx {
     pub checks_off: ast::CheckBits,
     /// Debug scope index of each sema scope seen so far (`debug_info.rs`).
     pub debug_scopes: crate::fxhash::HashMap<ScopeId, u32>,
+    /// The scope each macro expansion was called from, so its lexical block nests in the caller's.
+    pub debug_macro_callers: crate::fxhash::HashMap<ScopeId, ScopeId>,
     /// The branch each `#if` statement of the body took, by statement span (`flow.rs`).
     /// A macro expanded in the body returned from it (a backtick `return`): the shape of the
     /// body no longer says whether every path returns.
@@ -607,6 +609,7 @@ impl FnCtx {
             hoisted_consts: HashSet::default(),
             checks_off: ast::CheckBits::NONE,
             debug_scopes: HashMap::default(),
+            debug_macro_callers: HashMap::default(),
             macro_returned: false,
             caller_code_macros: None,
             static_taken: HashMap::default(),
