@@ -18,7 +18,7 @@ The project's `jacket.toml` sets which files belong to the project, as for `jack
 | `context-type-directive` | `c: Context;` | `c: #Context;` |
 | `foreign-library-directive` | `#foreign_library "x"`, `#foreign_system_library "x"` | `#library "x"`, `#system_library "x"` |
 | `vector-component-constructor` | `make_vector2(x, y)` (one argument per component), also when an argument starts with `cast` or `xx` | `Vector2.{x, y}`; a qualifier stays (`M.Vector3.{...}`) |
-| `renamed-identifiers` | `Swap(*a, *b)`, `get_time()`, `bubble_sort(a, f)`, `__temporary_allocator`, `compiler_get_command_line_arguments()`, `Build_Output_Type.NO_OUTPUT` | `swap(...)`, `seconds_since_init()`, `quick_sort(a, f)`, `temp`, `get_command_line_arguments()`, `Build_Options.Output_Type.NO_OUTPUT`; only where the old name is unknown |
+| `renamed-identifiers` | `Swap(*a, *b)`, `get_time()`, `bubble_sort(a, f)`, `__temporary_allocator`, `compiler_get_command_line_arguments()`, `Build_Output_Type.NO_OUTPUT` | `swap(...)`, `seconds_since_init()`, `quick_sort(a, f)`, `temp`, `get_build_options().compile_time_command_line`, `Build_Options.Output_Type.NO_OUTPUT`; only where the old name is unknown or the standard library's deprecated alias |
 | `renamed-members` | `.COMPILATION_PHASE` | `.PHASE` |
 | `renamed-arguments` | `file_list(p, follow_symlinks = f)`, `NewArray(n, T, initialized = x)` (a deprecation warning) | `file_list(p, follow_directory_symlinks = f)`, `NewArray(n, T, initialize = x)` |
 | `assert-message-positional` | `#assert(c, message = "m")` | `#assert(c, "m")` |

@@ -11,6 +11,7 @@ impl Compiler {
             name: Sym::intern("__reg"),
             base: TypeId::U16,
             isa: false,
+            from: Vec::new(),
         });
         let types: &[(&str, TypeId)] = &[
             ("void", TypeId::VOID),

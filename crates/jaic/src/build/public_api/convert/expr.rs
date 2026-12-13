@@ -819,6 +819,7 @@ impl Convert<'_, '_> {
                 ExprKind::TypeDirective {
                     modifier,
                     ty: Box::new(value),
+                    from: Vec::new(),
                 },
                 self.since(start),
             ),

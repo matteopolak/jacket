@@ -164,6 +164,30 @@ Generate_Bindings_Options :: struct #type_info_none {
     // options.bind_function_like_macro_uses = true; // `CENTER :: 805240832;` for `#define CENTER CENTER_DISPLAY(0)`
     // ```
     bind_function_like_macro_uses := false;
+    // Writes a function-like macro as an `inline` procedure when its body gives the types of its parameters: a cast of
+    // the parameter, a function or another such macro it is passed to, or a typed constant or such a macro's result it is
+    // combined with. The result has the type the compiler gives a call, and a comparison is a `bool`. A macro whose types
+    // the body does not give is left out.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.bind_function_like_macros = true; // `#define MAJOR(v) ((unsigned) (v) >> 22)` is `MAJOR :: inline (v: u32) -> u32`
+    // ```
+    bind_function_like_macros := false;
+    // The types of function-like macros whose body does not give them all, as Jai types. With `bind_function_like_macros`.
+    function_like_macro_types: [..] Function_Like_Macro_Types;
+    // A type written in place of a parameter type the body gives, as {inferred, written}: Xlib's macros cast the display
+    // to `_XPrivDisplay`, and `.["_XPrivDisplay", "*Display"]` makes them take the `*Display` a program holds. The body
+    // keeps the cast. With `bind_function_like_macros`.
+    function_like_macro_parameter_types: [..][2] string;
+}
+
+// The types of the function-like macro `name`: a parameter type or the result that is empty is the one the body gives.
+// A macro whose body is a list of statements has no result.
+Function_Like_Macro_Types :: struct {
+    name: string;
+    parameters: [] string;
+    result: string;
 }
 
 // A library for the bindings to link against, as it is given in the options.

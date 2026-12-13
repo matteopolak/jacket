@@ -114,7 +114,69 @@ impl Compiler {
             f.b.note_address_taken(addr);
         }
 
+        if matches!(a.kind, E::StructLit { .. } | E::ArrayLit { .. }) {
+            return self.address_of_literal(f, scope, a, inner, span);
+        }
+
         self.address_of_operand(f, inner, span)
+    }
+
+    /// `*T.{..}` or `*T.[..]`: the literal is built anew each time it is evaluated, so a write
+    /// through one evaluation's pointer never shows in another. In a procedure body it gets its
+    /// own hidden local, which lives as long as a local declared in its place; elsewhere (a global
+    /// or a constant, evaluated once) its own static storage.
+    ///
+    /// ```jai
+    /// bump :: () -> int { c := *Counter.{0}; c.n += 1; return c.n; } // 1 on every call
+    /// ```
+    fn address_of_literal(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        literal: &ast::Expr,
+        inner: Operand,
+        span: Span,
+    ) -> Result<Operand> {
+        if f.proc.is_none() || f.constant_only.is_some() {
+            return match inner.without_callable() {
+                Operand::Const {
+                    value: Value::Bytes(agg),
+                    ty,
+                    ..
+                } => Ok(Operand::Value {
+                    ty: self.ty.types.pointer(ty),
+                    val: self.literal_storage(f, ty, &agg, span)?,
+                }),
+                other => self.address_of_operand(f, other, span),
+            };
+        }
+
+        let (ty, val) = self.rvalue(f, inner, span)?;
+        let addr = self.spill(f, ty, val, span)?;
+
+        if !f.type_only
+            && let Some(record) = &mut f.lifetimes
+        {
+            record.push(
+                f.b.current,
+                crate::ide::lifetimes::LifetimeEvent::Local {
+                    place: addr,
+                    ty,
+                    scope,
+                    name: crate::intern::Sym::intern(self.src.sources.snippet(literal.span)),
+                    span: literal.span,
+                },
+            );
+        }
+
+        self.address_of_operand(
+            f,
+            Operand::Place {
+                ty,
+                addr,
+            },
+            span,
+        )
     }
 
     /// The pointer `*` makes of an already checked operand.

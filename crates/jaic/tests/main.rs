@@ -48,6 +48,8 @@ mod corpus;
 mod debug_type_names;
 #[path = "default_type.rs"]
 mod default_type;
+#[path = "deprecations.rs"]
+mod deprecations;
 #[path = "enum_dependencies.rs"]
 mod enum_dependencies;
 #[path = "evaluation_budgets.rs"]

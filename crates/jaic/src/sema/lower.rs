@@ -1080,25 +1080,50 @@ impl Compiler {
         let global = if let Some(g) = found {
             g
         } else {
-            let size = self.size_of(ty, span)?;
-            let align = self.align_of(ty, span)?;
-            let name = format!("const.{}", self.out.program.globals.len());
-            let g = self.out.program.add_global(ir::Global {
-                name,
-                size,
-                align,
-                init: agg.bytes.clone(),
-                relocs: agg.relocs.clone(),
-                read_only: false,
-                export: None,
-                section: None,
-            });
+            let g = self.constant_global(ty, agg, span)?;
 
             self.out.const_addr_globals.insert(key, g);
             g
         };
 
         Ok(f.b.global_addr(global))
+    }
+
+    /// Address of static storage of its own, holding an aggregate constant: a literal whose
+    /// address is taken where it is evaluated once (see `address_of_literal`).
+    pub fn literal_storage(
+        &mut self,
+        f: &mut FnCtx,
+        ty: TypeId,
+        agg: &super::value::Aggregate,
+        span: Span,
+    ) -> Result<Val> {
+        let global = self.constant_global(ty, agg, span)?;
+
+        Ok(f.b.global_addr(global))
+    }
+
+    /// A writable global initialized with an aggregate constant's bytes.
+    fn constant_global(
+        &mut self,
+        ty: TypeId,
+        agg: &super::value::Aggregate,
+        span: Span,
+    ) -> Result<ir::GlobalId> {
+        let size = self.size_of(ty, span)?;
+        let align = self.align_of(ty, span)?;
+        let name = format!("const.{}", self.out.program.globals.len());
+
+        Ok(self.out.program.add_global(ir::Global {
+            name,
+            size,
+            align,
+            init: agg.bytes.clone(),
+            relocs: agg.relocs.clone(),
+            read_only: false,
+            export: None,
+            section: None,
+        }))
     }
 
     /// Address of the storage an indexed or member access reads: an aggregate constant's static

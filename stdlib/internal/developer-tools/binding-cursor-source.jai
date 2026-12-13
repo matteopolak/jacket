@@ -274,47 +274,6 @@ binding_build_probe :: (input: *Generator_Session.Parse_Input, generator: *Gener
         }
     }
 
-    primary: string;
-    found_primary := false;
-
-    for overlay: input.overlays if overlay.filename == input.filename {
-        primary = overlay.contents;
-        found_primary = true;
-    }
-
-    filename := to_c_string(input.filename);
-
-    strings: [..] *u8;
-    arguments: [..] *u8;
-    overlays: [..] CXUnsavedFile;
-
-    array_add(*strings, filename);
-
-    defer {
-        for text: strings free(text);
-        array_free(strings);
-        array_free(arguments);
-        array_free(overlays);
-    }
-
-    if !found_primary {
-        file := clang_getFile(generator.translation_unit, filename);
-        count: u64;
-        data := clang_getFileContents(generator.translation_unit, file, *count);
-
-        if !file || (!data && count > 0) || count > 0x7fffffffffffffff {
-            log_error("Bindings_Generator: actual primary parse bytes unavailable for macro evaluation\n");
-            return false;
-        }
-
-        primary = .{ cast(s64) count, data };
-    }
-
-    if primary.count < 0 || (primary.count && !primary.data) {
-        log_error("Bindings_Generator: malformed primary parse bytes\n");
-        return false;
-    }
-
     probe := *binding_probe;
     probe.generator = generator;
 
@@ -325,61 +284,19 @@ binding_build_probe :: (input: *Generator_Session.Parse_Input, generator: *Gener
 
     if also.count && !array_find(probe.names, also) array_add(*probe.names, also);
 
-    source: String_Builder;
+    lines: String_Builder;
 
-    defer free_buffers(*source);
-    append(*source, primary);
-    // The primary source may be included again by one of its own headers, which must not declare the variables twice.
-    append(*source, "\n#ifndef __JAI_BINDINGS_PROBE\n#define __JAI_BINDINGS_PROBE\n");
+    defer free_buffers(*lines);
 
-    // The line of the first variable: after the primary's lines, the blank one and the two directives.
-    first_line := 4;
-    for byte: primary if byte == #char "\n" first_line += 1;
+    for name, index: probe.names print_to_builder(*lines, "__typeof__((%1)) %2% = %1;\n", name, BINDING_PROBE_PREFIX, index);
+    if lines.failed return false;
 
-    for name, index: probe.names print_to_builder(*source, "__typeof__((%1)) %2% = %1;\n", name, BINDING_PROBE_PREFIX, index);
+    appended := builder_to_string(*lines);
 
-    append(*source, "#endif\n");
-    if source.failed return false;
-
-    contents := builder_to_string(*source);
-
-    defer free(contents);
-
-    for argument: input.arguments {
-        if !binding_parse_text_valid(argument, true) {
-            log_error("Bindings_Generator: malformed actual native parse argument\n");
-            return false;
-        }
-
-        native := to_c_string(argument);
-
-        array_add(*strings, native);
-        array_add(*arguments, native);
-    }
-
-    for overlay: input.overlays {
-        if overlay.filename == input.filename continue;
-
-        native: CXUnsavedFile;
-        native.Filename = to_c_string(overlay.filename);
-        array_add(*strings, native.Filename);
-        native.Contents = overlay.contents.data;
-        native.Length = cast(type_of(native.Length)) overlay.contents.count;
-        array_add(*overlays, native);
-    }
-
-    primary_overlay: CXUnsavedFile;
-    primary_overlay.Filename = filename;
-    primary_overlay.Contents = contents.data;
-    primary_overlay.Length = cast(type_of(primary_overlay.Length)) contents.count;
-    array_add(*overlays, primary_overlay);
-
-    status := clang_parseTranslationUnit2(generator.clang_index, filename, arguments.data, cast(s32) arguments.count, overlays.data, cast(u32) overlays.count, 0, *probe.unit);
-
-    if status != .Success || !probe.unit {
-        log_error("Bindings_Generator: evaluation parse failed with native status %\n", status);
-        return false;
-    }
+    defer free(appended);
+    first_line: int;
+    probe.unit, first_line = binding_parse_probe_source(input, generator, "__JAI_BINDINGS_PROBE", appended);
+    if !probe.unit return false;
 
     array_resize(*probe.cursors, probe.names.count);
     array_resize(*probe.failed, probe.names.count);
@@ -413,6 +330,111 @@ binding_build_probe :: (input: *Generator_Session.Parse_Input, generator: *Gener
     clang_visitChildren(clang_getTranslationUnitCursor(probe.unit), binding_evaluation_cursor, *capture);
 
     return true;
+}
+
+// Parses the generator's primary source once more with `lines` appended, guarded by `guard` so that a header
+// that includes the primary source again does not repeat them. Returns the unit, which the caller disposes, and
+// the line of the first of `lines`; the unit is null when the parse fails.
+binding_parse_probe_source :: (input: *Generator_Session.Parse_Input, generator: *Generator, guard: string, lines: string) -> CXTranslationUnit, int {
+    primary: string;
+    found_primary := false;
+
+    for overlay: input.overlays if overlay.filename == input.filename {
+        primary = overlay.contents;
+        found_primary = true;
+    }
+
+    filename := to_c_string(input.filename);
+
+    strings: [..] *u8;
+    arguments: [..] *u8;
+    overlays: [..] CXUnsavedFile;
+
+    array_add(*strings, filename);
+
+    defer {
+        for text: strings free(text);
+        array_free(strings);
+        array_free(arguments);
+        array_free(overlays);
+    }
+
+    if !found_primary {
+        file := clang_getFile(generator.translation_unit, filename);
+        count: u64;
+        data := clang_getFileContents(generator.translation_unit, file, *count);
+
+        if !file || (!data && count > 0) || count > 0x7fffffffffffffff {
+            log_error("Bindings_Generator: actual primary parse bytes unavailable for macro evaluation\n");
+            return null, 0;
+        }
+
+        primary = .{ cast(s64) count, data };
+    }
+
+    if primary.count < 0 || (primary.count && !primary.data) {
+        log_error("Bindings_Generator: malformed primary parse bytes\n");
+        return null, 0;
+    }
+
+    source: String_Builder;
+
+    defer free_buffers(*source);
+    append(*source, primary);
+    // The primary source may be included again by one of its own headers, which must not see the lines twice.
+    print_to_builder(*source, "\n#ifndef %1\n#define %1\n", guard);
+
+    // The line of the first appended line: after the primary's lines, the blank one and the two directives.
+    first_line := 4;
+    for byte: primary if byte == #char "\n" first_line += 1;
+
+    append(*source, lines);
+    append(*source, "#endif\n");
+    if source.failed return null, 0;
+
+    contents := builder_to_string(*source);
+
+    defer free(contents);
+
+    for argument: input.arguments {
+        if !binding_parse_text_valid(argument, true) {
+            log_error("Bindings_Generator: malformed actual native parse argument\n");
+            return null, 0;
+        }
+
+        native := to_c_string(argument);
+
+        array_add(*strings, native);
+        array_add(*arguments, native);
+    }
+
+    for overlay: input.overlays {
+        if overlay.filename == input.filename continue;
+
+        native: CXUnsavedFile;
+        native.Filename = to_c_string(overlay.filename);
+        array_add(*strings, native.Filename);
+        native.Contents = overlay.contents.data;
+        native.Length = cast(type_of(native.Length)) overlay.contents.count;
+        array_add(*overlays, native);
+    }
+
+    primary_overlay: CXUnsavedFile;
+    primary_overlay.Filename = filename;
+    primary_overlay.Contents = contents.data;
+    primary_overlay.Length = cast(type_of(primary_overlay.Length)) contents.count;
+    array_add(*overlays, primary_overlay);
+
+    unit: CXTranslationUnit;
+    status := clang_parseTranslationUnit2(generator.clang_index, filename, arguments.data, cast(s32) arguments.count, overlays.data, cast(u32) overlays.count, 0, *unit);
+
+    if status != .Success || !unit {
+        log_error("Bindings_Generator: evaluation parse failed with native status %\n", status);
+        if unit clang_disposeTranslationUnit(unit);
+        return null, 0;
+    }
+
+    return unit, first_line;
 }
 
 // The value of the macro `expression` as a variable of the shared probe unit, which the caller must not dispose.

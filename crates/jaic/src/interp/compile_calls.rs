@@ -35,6 +35,18 @@ impl Interp {
         }
     }
 
+    /// Before a managed thread starts or C gets a callback, the code on the stack must be ready,
+    /// with what it reaches: a missing body cannot be waited for while another thread or C runs.
+    pub(super) fn require_running_callables(&mut self, program: &Program) -> Res<()> {
+        for k in 0..self.calls.len() {
+            let function = self.calls[k].0;
+
+            self.require_callable(program, function)?;
+        }
+
+        Ok(())
+    }
+
     pub(crate) fn mark_callable_ready(&mut self, function: FuncId) {
         self.ready_callables.insert(function);
     }

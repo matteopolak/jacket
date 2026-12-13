@@ -97,10 +97,10 @@ catalog! {
             "a constant, procedure or type of a body used above the line that declares it",
             explain = "Inside a procedure body, a constant, procedure or type is only visible below the line that declares it. Move the declaration up, or move the use down.",
             example = "main :: () {\n    x := Limit;\n    Limit :: 10;   // declared too late\n}";
-        ShadowsBuiltinType = "shadows-builtin-type", Warning,
-            "a declaration named like a builtin type",
-            explain = "A declaration with the name of a builtin type such as `int` or `string` hides that type for everything below it in the scope, which is rarely what the code means. Pick another name.",
-            example = "string := 3;";
+        ShadowsBuiltinType = "shadows-builtin-type", Error,
+            "a file-level declaration named like a builtin type",
+            explain = "A file-level declaration with the name of a builtin type such as `int` or `string` would hide that type from the whole program. A procedure or struct may declare such a name for itself. Pick another name.",
+            example = "string :: 3;";
         UnknownLibrary = "unknown-library", Error,
             "a `#foreign` procedure names a library that no `#library` declares";
         MissingFile = "missing-file", Error,
@@ -114,6 +114,10 @@ catalog! {
             "a value whose type does not convert to the type expected there",
             explain = "The place that receives the value expects one type and the value has another that Jai does not convert implicitly. Cast it with `cast(T)` when the conversion is what you mean, or fix the declaration of one side.",
             example = "x: int = \"hello\";   // a string where an int goes";
+        DistinctFrom = "distinct-from", Error,
+            "a `#from` list that the type cannot take",
+            explain = "`#from` after a `#type,distinct` or `#type,isa` type lists the types whose values the distinct type takes as its own bits, with no cast. It needs a distinct type over an integer, and each listed type must be an integer of the same size as that base.",
+            example = "Size :: #type,isa s32 #from(u64);   // u64 is wider than s32";
         CallMismatch = "call-mismatch", Error,
             "a call that the callee does not accept, with the reason in the message",
             explain = "The call does not fit the procedure it names. The message after `in call to` says why: an argument has the wrong type, a parameter name is unknown, an argument is missing, or the arguments do not match any overload.",
@@ -164,9 +168,9 @@ catalog! {
     "leniencies" => {
         NamespacedForExpansion = "namespaced-for-expansion", Error,
             "`for x` over a type whose `for_expansion` only its module's namespace holds";
-        PlaceDirective = "place-directive", Error,
-            "`#place a;` in a struct body",
-            explain = "`#place` in a struct body is not supported. Replace it with `#overlay(member)` before the member that shares the space.",
+        PlaceDirective = "place-directive", Warning,
+            "`#place a;` in a struct body, the older way to overlay members",
+            explain = "`#place a;` in a struct body starts the members after it at the offset of `a`. The current spelling is `#overlay(a)` before the member that shares the space. `#place` still compiles and means the same. `jacket migrate` rewrites `#place name;`.",
             example = "S :: struct { a: u16; #place a; b: float64; }";
         LooseEnum = "loose-enum", Error,
             "`Enum.loose` as a type",
@@ -183,8 +187,6 @@ catalog! {
             "`#library,link_always \"x\";` written without a name";
         IfxThenSemicolon = "ifx-then-semicolon", Error,
             "`#ifx c then a; else b;`";
-        AddressOfLiteral = "address-of-struct-literal", Error,
-            "`*T.{...}`, the address of a struct literal";
         FloatExponent = "float-exponent-without-fraction", Error,
             "a decimal float literal with an exponent and no fraction: `1e20`";
         StructAlign = "struct-align-directive", Error,
@@ -219,6 +221,10 @@ catalog! {
             "a backtick form in a macro that has a replacement: `` `return ``, `` `defer ``, `` `push_context,defer_pop `` or `` `name ``",
             explain = "A backtick in front of `return`, `defer`, `push_context,defer_pop` or a name reaches into the procedure that called the macro. Each has a spelling that says so in words: `return,invoker`, `defer,scope(caller)`, `push_context,defer_pop(caller)` and `caller.name`, where `caller` is a parameter `caller := #scope_caller` of the macro. The backtick forms still compile and mean the same. A backtick that declares a name in the caller (`` `it := x ``) has no replacement and does not warn. `jacket migrate` rewrites the forms that have one.",
             example = "leave :: (ok: bool) #expand {\n    if !ok `return;\n}\nmain :: () { leave(true); }";
+        PrefixDereference = "prefix-dereference", Warning,
+            "`<<p`, a dereference written before the pointer",
+            explain = "`<<p` reads the value `p` points to. The current spelling is `p.*`, after the pointer, and it chains with the other postfix operators (`p.*.x`, `f().*`). The prefix form still compiles and means the same.",
+            example = "main :: () {\n    x := 3;\n    p := *x;\n    y := <<p;\n}";
     }
 
     "checks" => {

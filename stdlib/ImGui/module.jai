@@ -8,3 +8,5 @@
 } else {
     #load "declarations.jai";
 }
+
+#load "formatted.jai";

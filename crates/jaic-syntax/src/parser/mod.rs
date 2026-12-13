@@ -344,11 +344,11 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// Note a backtick form that has a replacement. Only files the program supplies are noted:
-    /// the standard library's are parsed for a target and are not warned about.
-    fn note_deprecated_backtick(&mut self, span: Span) {
+    /// Note a form that has a replacement. Only files the program supplies are noted: the
+    /// standard library's are parsed for a target and are not warned about.
+    fn note_deprecated(&mut self, code: Code, span: Span) {
         if self.platform.is_none() {
-            self.note_lenient(crate::diagnostics::Code::DeprecatedBacktick, span);
+            self.note_lenient(code, span);
         }
     }
 
@@ -549,11 +549,12 @@ impl<'a> Parser<'a> {
     /// expression, or `then` and `else`, which read as part of an `if` before them. These are the
     /// lexicon's reserved conditional and statement words. A backticked declaration
     /// (`` `remove: T; ``) is not read as a statement, so it may use such a word, which
-    /// `x.remove` then reaches.
+    /// `x.remove` then reaches. A builtin type's name can't be declared at file level, where it
+    /// would hide the type from the whole program; a procedure or struct may declare one.
     fn reject_keyword_name(&self, name: Ident, backticked: bool) -> PResult<Ident> {
         let word = name.name.as_str();
 
-        if is_builtin_type_name(word) {
+        if is_builtin_type_name(word) && self.depth == self.file_level_depth {
             return Err(Diagnostic::new(
                 Code::ShadowsBuiltinType,
                 name.span,

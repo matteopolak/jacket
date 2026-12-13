@@ -132,6 +132,21 @@ impl Compiler {
         optional: bool,
     ) -> Result<bool> {
         let Some(procedure) = self.procs_of_func(function).next() else {
+            // Compile-time code with no declaration (a `#run` block) already has its body:
+            // made callable, it needs only what it reaches.
+            if callable {
+                return match self.lower_reachable_from(function) {
+                    Some(error) => Err(error),
+                    None => {
+                        if self.reaches_type_table(function) {
+                            self.refresh_type_table();
+                        }
+
+                        Ok(true)
+                    }
+                };
+            }
+
             return err(
                 Code::CompileTimeDependency,
                 Span::NONE,

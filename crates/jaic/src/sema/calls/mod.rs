@@ -827,6 +827,7 @@ impl Compiler {
         let header = self.proc(chosen.proc).lit.header.clone();
 
         self.warn_deprecated_params(&header, &chosen.slots, &args);
+        self.warn_deprecated_overload(procs, chosen.proc, span);
 
         if operator {
             self.ide_note_operator_home(scope, span, chosen.proc);

@@ -409,6 +409,8 @@ binding_emit_canonical_jai :: (builder: *String_Builder, generator: *Generator, 
         if builder.failed return;
     }
 
+    binding_function_macros(builder, generator, options, existing);
+
     append(builder, "\n#scope_file\n");
     if generator.generated_printf_wrapper || generator.int128_was_referenced append(builder, "#import \"Basic\";\n");
     if options.generate_library_declarations binding_generated_libraries(builder, generator, options);

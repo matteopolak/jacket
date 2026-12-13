@@ -237,23 +237,55 @@ impl Compiler {
         };
         let Operand::Const {
             ty,
-            value: view @ Value::Bytes(_),
+            value,
             ..
         } = op
         else {
             return Ok(None);
         };
+        let Some((elem, array, count)) = self.constant_view_contents(*ty, value, span)? else {
+            return Ok(None);
+        };
+        let fixed = self.ty.types.array(elem, ArrayKind::Fixed(count));
+
+        Ok(Some(Operand::Const {
+            ty: fixed,
+            value: Value::Bytes(Arc::new(array)),
+            untyped: false,
+            origin: Origin::Computed,
+        }))
+    }
+
+    /// A constant view argument stored where every equal view is ([`Self::const_pack`]), so
+    /// arguments with the same elements key the same instance wherever they were written.
+    fn shared_constant_view(&mut self, ty: TypeId, value: Value, span: Span) -> Result<Value> {
+        match self.constant_view_contents(ty, &value, span)? {
+            Some((elem, array, count)) => self.const_pack(elem, array, count, span),
+            None => Ok(value),
+        }
+    }
+
+    /// The element type, elements and count of `value` when it is a constant view of type `ty`.
+    fn constant_view_contents(
+        &mut self,
+        ty: TypeId,
+        value: &Value,
+        span: Span,
+    ) -> Result<Option<(TypeId, value::Aggregate, u64)>> {
+        let view @ Value::Bytes(_) = value else {
+            return Ok(None);
+        };
         let TypeKind::Array {
             elem,
             kind: ArrayKind::View,
-        } = self.ty.types.kind(*ty).clone()
+        } = self.ty.types.kind(ty).clone()
         else {
             return Ok(None);
         };
         let layout = self.ty.types.builtins().view;
         let mut image = value::Aggregate::zeroed(layout.size, span)?;
 
-        self.write_value(&mut image, 0, view, *ty, span)?;
+        self.write_value(&mut image, 0, view, ty, span)?;
         let global = self.out.program.add_global(crate::ir::Global {
             name: "constant.view".into(),
             size: layout.size,
@@ -286,14 +318,7 @@ impl Compiler {
             self.write_value(&mut array, k * esize, &item, elem, span)?;
         }
 
-        let fixed = self.ty.types.array(elem, ArrayKind::Fixed(count));
-
-        Ok(Some(Operand::Const {
-            ty: fixed,
-            value: Value::Bytes(Arc::new(array)),
-            untyped: false,
-            origin: Origin::Computed,
-        }))
+        Ok(Some((elem, array, count)))
     }
 
     /// Returns the instance of polymorphic struct `ps` for `args`, creating it on first use. Fails when `ps` already has [`MAX_INSTANCES`](crate::sema::MAX_INSTANCES) instances.
@@ -520,6 +545,7 @@ impl Compiler {
                 (Value::Int(i), true) => Value::float(i as f64),
                 (v, _) => v,
             };
+            let value = self.shared_constant_view(ty, value, span)?;
             let ty = if ty == TypeId::VOID && argument_ty != TypeId::COMPILE_TIME {
                 argument_ty
             } else if ty == TypeId::VOID {

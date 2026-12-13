@@ -785,7 +785,7 @@ impl Compiler {
                 let proc = if let Some(&p) = self.pr.anonymous_procs.get(&(key, scope)) {
                     p
                 } else {
-                    let p = self.new_proc(name, lit.clone(), scope, span);
+                    let p = self.new_source_proc(name, lit.clone(), scope, span);
 
                     self.pr.anonymous_procs.insert((key, scope), p);
                     p
@@ -823,8 +823,14 @@ impl Compiler {
             E::TypeDirective {
                 modifier,
                 ty,
+                from,
             } => {
                 let base = self.eval_type_in(f, scope, ty)?;
+                let from = from
+                    .iter()
+                    .map(|t| Ok((self.eval_type_in(f, scope, t)?, t.span)))
+                    .collect::<Result<Vec<_>>>()?;
+                let from = self.distinct_from_types(*modifier, base, &from)?;
 
                 if modifier == &ast::TypeModifier::Plain {
                     Ok(Operand::Type(base))
@@ -834,6 +840,7 @@ impl Compiler {
                         name: Sym::intern("distinct"),
                         base,
                         isa,
+                        from,
                     });
 
                     self.ty.nominal_origins.insert(t, (span, scope));

@@ -669,7 +669,8 @@ impl Cache {
                 // The program's last compile is out on a worker, moving the spans of the last
                 // body edit or making its lints: this edit is made in it once it is back.
                 if os.is_none()
-                    && (self.waiting_to_settle(root, dirs) || self.recall_for_edit(root, dirs))
+                    && (self.waiting_to_settle(root, dirs)
+                        || self.recall_for_edit(root, dirs, inputs.key))
                 {
                     return None;
                 }

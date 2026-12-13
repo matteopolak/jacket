@@ -506,7 +506,7 @@ impl Proof<'_> {
                 return;
             }
 
-            let name = stack_name(cx, body, origin);
+            let (what, name) = stack_name(cx, body, origin);
             let message = if returning {
                 let source = cx.compiler.src.sources.snippet(origin).trim();
                 let how = if source.ends_with(".data") && !source.starts_with('*') {
@@ -516,10 +516,10 @@ impl Proof<'_> {
                 };
 
                 format!(
-                    "this returns {how} the local `{name}`, which is gone once the procedure returns"
+                    "this returns {how} the {what} `{name}`, which is gone once the procedure returns"
                 )
             } else {
-                format!("the address of the local `{name}` escapes into storage that outlives it")
+                format!("the address of the {what} `{name}` escapes into storage that outlives it")
             };
             let mut f = finding(*span, message, Some("return the value itself, take the memory from an allocator (`New`, `alloc`), or have the caller pass the place to fill".into()));
 
@@ -706,14 +706,16 @@ fn free_name(cx: &Cx, body: &LifetimeBody, site: Span) -> String {
         .unwrap_or_else(|| "storage".into())
 }
 
-fn stack_name(cx: &Cx, body: &LifetimeBody, origin: Span) -> String {
+/// What the stack storage at `origin` is, and its name: a local, or a literal whose address is
+/// taken (`*T.{..}`), which lives in a hidden local named by its text.
+fn stack_name(cx: &Cx, body: &LifetimeBody, origin: Span) -> (&'static str, String) {
     let value = cx
         .compiler
         .src
         .sources
         .snippet(origin)
         .trim()
-        .trim_start_matches('*');
+        .trim_start_matches(['*', '(']);
 
     body.blocks
         .iter()
@@ -725,11 +727,13 @@ fn stack_name(cx: &Cx, body: &LifetimeBody, origin: Span) -> String {
                 rest.is_empty() || rest.starts_with('.') || rest.starts_with('[')
             }) =>
             {
-                Some(name.as_str().to_owned())
+                let literal = !name.as_str().chars().all(|c| c == '_' || c.is_alphanumeric());
+
+                Some((if literal { "literal" } else { "local" }, name.as_str().to_owned()))
             }
             _ => None,
         })
-        .unwrap_or_else(|| value.into())
+        .unwrap_or_else(|| ("local", value.into()))
 }
 
 fn statement_call(body: &LifetimeBody, site: Span) -> bool {

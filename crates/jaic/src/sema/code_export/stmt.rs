@@ -299,8 +299,16 @@ impl Exporter<'_> {
                     self.locals.push((name, 0));
                 }
 
-                let it = f.it.map_or(0, |i| self.ident(i.name, i.span));
-                let index = f.index.map_or(0, |i| self.ident(i.name, i.span));
+                // A loop with no names written still has its `it` and `it_index` idents: a
+                // metaprogram reads and moves them like written ones.
+                let it = match f.it {
+                    Some(i) => self.ident(i.name, i.span),
+                    None => self.ident(Sym::intern("it"), span),
+                };
+                let index = match f.index {
+                    Some(i) => self.ident(i.name, i.span),
+                    None => self.ident(Sym::intern("it_index"), span),
+                };
 
                 for (id, _) in [it, index]
                     .into_iter()
@@ -482,7 +490,7 @@ impl Exporter<'_> {
                 let mut rec = self.node(RecordTag::CodeDirectiveRun, node::DIRECTIVE_RUN, span);
                 let e = self.expr(e);
 
-                rec.ptr("expression", e).ptr(SyntaxKey::RunBody, e);
+                rec.ptr(SyntaxKey::RunBody, e);
                 self.add(rec)
             }
             S::Assert(boxed) => {
@@ -501,7 +509,6 @@ impl Exporter<'_> {
 
                 rec.int("flags", 0x1) // ASSERTION
                     .str("assertion_string", text.as_bytes())
-                    .ptr("expression", cond)
                     .ptr("message", message)
                     .ptr(SyntaxKey::RunBody, cond)
                     .ptr(SyntaxKey::AssertMessage, message)

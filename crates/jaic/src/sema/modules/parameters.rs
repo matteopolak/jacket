@@ -360,13 +360,17 @@ impl Compiler {
                 } else {
                     ty
                 };
+                // Only a number the import gives without a type converts as a literal would:
+                // any other value already has the type it shows (`#code main` is `Code`).
+                let untyped =
+                    ty == TypeId::VOID && matches!(value, Value::Int(_) | Value::Float(_, _));
                 let mut f = self.thunk_ctx(ir::FuncOrigin::ConstInit, self.scope_file(eval_scope));
                 let op = self.convert(
                     &mut f,
                     lower::Operand::Const {
                         ty: actual,
                         value,
-                        untyped: ty == TypeId::VOID,
+                        untyped,
                         origin: Origin::Computed,
                     },
                     expected,
@@ -439,16 +443,20 @@ impl Compiler {
             self.ns.modules[module.0 as usize].parameter_contracts[index].state =
                 ParameterContractState::Checking;
             let result = (|| {
-                let scope::Resolved::Const {
-                    value,
-                    ty,
-                } = self.resolve_entity(entity)?
-                else {
-                    return err(
-                        Code::ModuleParameterMustBind,
-                        pattern.span,
-                        "a module parameter must bind a constant",
-                    );
+                // A procedure default (`$f: (string) -> $T = parse`) is the procedure's value.
+                let (value, ty) = match self.resolve_entity(entity)? {
+                    scope::Resolved::Const {
+                        value,
+                        ty,
+                    } => (value, ty),
+                    scope::Resolved::Proc(p) => (Value::Proc(p), self.proc_type(p, pattern.span)?),
+                    _ => {
+                        return err(
+                            Code::ModuleParameterMustBind,
+                            pattern.span,
+                            "a module parameter must bind a constant",
+                        );
+                    }
                 };
                 let represented = if let Value::Type(t) = value {
                     Some(t)
@@ -466,6 +474,42 @@ impl Compiler {
                 let scope = self.ns.modules[module.0 as usize].scope;
 
                 for (name, value, ty) in bindings {
+                    // A name an earlier parameter declared (`$T: Type`, then `$f: () -> $T`) is
+                    // not declared again: the value must be the one it already has.
+                    let existing = self
+                        .scope(scope)
+                        .names
+                        .get(&name)
+                        .and_then(|ids| ids.iter().next().copied());
+
+                    if let Some(existing) = existing {
+                        let bound = match self.resolve_entity(existing)? {
+                            scope::Resolved::Const {
+                                value, ..
+                            } => Some(value),
+                            _ => None,
+                        };
+
+                        if bound.as_ref() != Some(&value) {
+                            return err(
+                                Code::ModuleParameterInvalid,
+                                pattern.span,
+                                match bound {
+                                    Some(bound) => format!(
+                                        "`{name}` is {}, but this parameter binds it to {}",
+                                        bound.render(&self.ty.types, true),
+                                        value.render(&self.ty.types, true)
+                                    ),
+                                    None => format!(
+                                        "`{name}` is already declared, and is not a constant"
+                                    ),
+                                },
+                            );
+                        }
+
+                        continue;
+                    }
+
                     // The module's own code uses the type variable; importers do not see it.
                     let id = self.add_const(scope, name, pattern.span, value, ty);
 

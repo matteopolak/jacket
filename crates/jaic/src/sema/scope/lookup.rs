@@ -148,7 +148,16 @@ impl Compiler {
                             && let Some((target, member)) =
                                 self.aggregate_using_member(&entry, name)?
                         {
-                            return Ok(Found::Using(target, member));
+                            // A struct's procedures reached through a `using` join the overloads
+                            // of outer scopes, as the struct's own scope does.
+                            match self.using_member_procedures(&target, member)? {
+                                Some(procedures) => {
+                                    if self.collect(&mut found, procedures) {
+                                        return Ok(Found::Entities(found));
+                                    }
+                                }
+                                None => return Ok(Found::Using(target, member)),
+                            }
                         }
                     }
                 }
@@ -362,6 +371,32 @@ impl Compiler {
 
     /// Merge `ids` into `found`; returns true when the lookup must stop
     /// (a non-procedure binding shadows everything outside it).
+    /// The procedures a struct declares as `member`, when that is what the `using` entry
+    /// `target` reaches under the name.
+    fn using_member_procedures(
+        &mut self,
+        target: &UsingEntry,
+        member: Sym,
+    ) -> Result<Option<Few<EntityId>>> {
+        let (UsingEntry::Place {
+            ty, ..
+        }
+        | UsingEntry::Type(ty)) = target
+        else {
+            return Ok(None);
+        };
+        let ty = self.ty.types.pointee(*ty).unwrap_or(*ty);
+        let Some(ids) = self.struct_constant(ty, member)? else {
+            return Ok(None);
+        };
+
+        if ids.iter().all(|&e| self.entity_is_overloadable(e)) {
+            Ok(Some(ids.into_iter().collect()))
+        } else {
+            Ok(None)
+        }
+    }
+
     pub(super) fn collect(&mut self, found: &mut Few<EntityId>, ids: Few<EntityId>) -> bool {
         let overloadable = ids.iter().all(|&e| self.overloadable_or_alias(e));
 

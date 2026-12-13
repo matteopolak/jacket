@@ -83,7 +83,7 @@ impl Compiler {
         }
     }
 
-    pub(super) fn instance_or_as_base(
+    pub(in crate::sema) fn instance_or_as_base(
         &mut self,
         ps: value::PolyStructId,
         ty: TypeId,

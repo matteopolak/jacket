@@ -159,6 +159,9 @@ swap :: inline (a: *$T, b: *T) {
     b.* = t;
 }
 
+// The older name of [swap].
+Swap :: swap #deprecated;
+
 // The capital for an ASCII lower case letter `c`; any other byte is returned as it is, so non-ASCII text is
 // not changed.
 //

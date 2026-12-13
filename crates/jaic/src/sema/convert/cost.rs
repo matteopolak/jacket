@@ -49,6 +49,12 @@ impl Compiler {
             return Some(EXACT);
         }
 
+        // A type that `#from` lists is the distinct type's own bits: ranked after widening, so an
+        // overload that takes the listed type itself still wins.
+        if !untyped && self.same_bits(from, to) {
+            return Some(WIDEN + 1);
+        }
+
         if self.is_stand_in(from) || self.is_stand_in(to) {
             // A sketch's stand-in: anything converts, at the cost of the worst conversion.
             return Some(TO_ANY);
@@ -210,7 +216,7 @@ impl Compiler {
                     elem: te,
                     kind: ArrayKind::View,
                 },
-            ) if fe == te => Some(POINTER),
+            ) if fe == te || self.same_bits(*fe, *te) => Some(POINTER),
             // A fixed array decays to a pointer to its first element (`to_string(props.name)` on a
             // C `char[256]` field); ranked below view conversions but above boxing into `Any`.
             (

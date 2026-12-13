@@ -514,6 +514,7 @@ impl Interp {
         };
 
         self.require_callable(program, func)?;
+        self.require_running_callables(program)?;
         let sched = self.isched();
         let id = sched.add(ThreadRec::new(func, argument, State::Pending));
         let handle = sched.slots.handle_of(id);

@@ -1098,7 +1098,13 @@ impl Compiler {
                         } else {
                             ty
                         };
-                        let required = self.eval_type(scope, restriction)?;
+                        let required = match self.ident_poly_struct_expr(scope, restriction)? {
+                            Some(ps) => match self.poly_interface_contract(ps, candidate, span)? {
+                                Some(contract) => contract,
+                                None => return Ok(()),
+                            },
+                            None => self.eval_type(scope, restriction)?,
+                        };
 
                         self.validate_interface(candidate, required, span)
                     })();

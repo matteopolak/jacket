@@ -122,6 +122,8 @@ mod interpolates;
 mod jacket_toml;
 #[path = "kept_decorations.rs"]
 mod kept_decorations;
+#[path = "lent_for_lints.rs"]
+mod lent_for_lints;
 #[path = "linked_editing.rs"]
 mod linked_editing;
 #[path = "links.rs"]
@@ -190,6 +192,8 @@ mod range_length;
 mod reexport_navigation;
 #[path = "refactor.rs"]
 mod refactor;
+#[path = "refresh_after_check.rs"]
+mod refresh_after_check;
 #[path = "refresh_coalescing.rs"]
 mod refresh_coalescing;
 #[path = "rename.rs"]

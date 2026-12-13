@@ -445,7 +445,13 @@ impl JsonSession {
         self.lints_pending = true;
         let mut messages = Self::publication_messages(publications);
 
-        messages.extend(json_messages(self.compile_refreshes()));
+        // Asked with the last publication, once the compile on a worker is in: the client
+        // answers at once, and asking while it runs would only bring this step back to ask
+        // again.
+        if !self.publications_pending {
+            messages.extend(json_messages(self.compile_refreshes()));
+        }
+
         self.encode_unprompted(messages)
     }
 

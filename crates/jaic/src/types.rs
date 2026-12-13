@@ -191,6 +191,8 @@ pub struct DistinctInfo {
     pub base: TypeId,
     /// `#type,isa` converts implicitly to its base.
     pub isa: bool,
+    /// `#from(...)`: types whose values it takes as its own bits.
+    pub from: Vec<TypeId>,
 }
 
 /// The interned types of one compilation and the structs, enums and distinct types they refer to.

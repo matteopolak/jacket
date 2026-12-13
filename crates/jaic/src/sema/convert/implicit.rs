@@ -84,6 +84,18 @@ impl Compiler {
             return Ok(self.ide_sketch_value(f, to, span));
         }
 
+        // `#from`: the same bits, typed `to`.
+        if !matches!(
+            op,
+            Operand::Const {
+                untyped: true,
+                ..
+            }
+        ) && self.same_bits(from, to)
+        {
+            return Ok(self.retype_same_bits(op, to));
+        }
+
         // A one-character string constant is a `u8` (`case "'";` on a byte).
         if to == TypeId::U8
             && let Operand::Const {

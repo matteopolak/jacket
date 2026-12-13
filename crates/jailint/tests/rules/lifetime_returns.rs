@@ -100,3 +100,23 @@ fn lifetime_stores_of_a_parameter_into_another_follow_the_body() {
         rendered(&lints, &text, &path)
     );
 }
+
+#[test]
+fn lifetime_a_literal_whose_address_is_taken_lives_in_the_frame() {
+    let path = repo().join("tests/lint/pointer_lifetime/strict/literal-address.jai");
+    let (lints, text) = lint(&path, &[("returned_local_address", Level::Warn)]);
+
+    assert_eq!(
+        finding_procedures(&lints, &text),
+        ["named_local", "bare_literal", "parenthesized_literal"],
+        "{}",
+        rendered(&lints, &text, &path)
+    );
+    assert!(
+        lints[2]
+            .message
+            .contains("the address of the literal `Pair.{3, 4}`"),
+        "{}",
+        rendered(&lints, &text, &path)
+    );
+}

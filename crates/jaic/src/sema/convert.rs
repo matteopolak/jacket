@@ -3,6 +3,7 @@ mod casts;
 mod coerce;
 mod cost;
 mod implicit;
+mod same_bits;
 mod wrap;
 
 pub(in crate::sema) use implicit::float32_holds;

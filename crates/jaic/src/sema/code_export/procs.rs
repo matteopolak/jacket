@@ -495,7 +495,7 @@ impl Exporter<'_> {
 }
 
 /// The `Procedure_Flags` bit of a header that is only a procedure type.
-const TYPE_ONLY: i64 = 0x800;
+const TYPE_ONLY: i64 = 0x40;
 
 pub(super) fn procedure_flags(h: &ast::ProcHeader, polymorphic: bool) -> i64 {
     let f = &h.flags;
@@ -551,18 +551,19 @@ pub(super) fn procedure_flags(h: &ast::ProcHeader, polymorphic: bool) -> i64 {
     }
 
     if f.other.iter().any(|flag| flag.name.as_str() == "dump") {
-        flags |= 0x2_0000;
+        flags |= 0x10;
     }
 
+    // `#compile_time` and `#compiler` both make it compile-time only (0x2); each also has a mark of its own.
     if f.other
         .iter()
         .any(|flag| flag.name.as_str() == "compile_time")
     {
-        flags |= 0x80_0000;
+        flags |= 0x2 | 0x20_0000;
     }
 
     if f.compiler() {
-        flags |= 0x40_0000;
+        flags |= 0x2 | 0x40_0000;
     }
 
     match f.inline {

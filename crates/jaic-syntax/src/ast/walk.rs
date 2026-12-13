@@ -492,8 +492,16 @@ fn expr_children<'a>(x: &'a Expr, out: &mut Vec<Node<'a>>) {
         }
         E::Block(b) => stmts(&b.stmts, out),
         E::TypeDirective {
-            ty, ..
-        } => e(ty),
+            ty,
+            from,
+            ..
+        } => {
+            e(ty);
+
+            for t in from {
+                e(t);
+            }
+        }
         E::Run {
             body, ..
         } => match &**body {

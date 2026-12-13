@@ -161,21 +161,32 @@ fn rejected_in_the_program_and_in_a_module(code: Code, main: &str, in_module: &s
     text
 }
 
+/// `#place` still lays out the members after it; the program's own uses warn with the current
+/// spelling, a module's do not.
 #[test]
-fn place_is_rejected_and_names_overlay() {
-    let text = rejected_in_the_program_and_in_a_module(
-        Code::PlaceDirective,
-        "Ts :: struct { a: u16; #place a; b: float64; }
-        main :: () { t: Ts; t.b = 1; }",
-        "Ts :: struct { a: u16; #place a; b: float64; }
-        go :: () { t: Ts; t.b = 1; }",
+fn place_warns_in_the_program_only_and_names_overlay() {
+    let (result, compiler) = compile(
+        "#import \"Older\";
+        Ts :: struct { a: u16; #place a; b: float64; }
+        main :: () { t: Ts; t.b = 1; go(); }",
+        &[(
+            "Older",
+            "Tm :: struct { a: u16; #place a; b: float64; }
+            go :: () { t: Tm; t.b = 1; }",
+        )],
     );
 
-    assert!(
-        text.contains("`#place` is a deprecated directive"),
-        "{text}"
-    );
-    assert!(text.contains("write `#overlay(member)`"), "{text}");
+    result.expect("a warning does not stop the compile");
+    let found: Vec<&Diagnostic> = compiler
+        .diag
+        .warnings
+        .iter()
+        .filter(|w| w.code == Code::PlaceDirective)
+        .collect();
+
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].message, "`#place` is a deprecated directive");
+    assert_eq!(found[0].help, ["write `#overlay(member)` before the member that shares the space"]);
 }
 
 /// `#foreign_library` and `#foreign_system_library` still declare a library; the program's own
@@ -247,30 +258,12 @@ fn a_semicolon_before_else_in_a_static_ifx_is_rejected() {
 }
 
 #[test]
-fn the_address_of_a_struct_literal_is_rejected() {
-    let text = rejected_in_the_program_and_in_a_module(
-        Code::AddressOfLiteral,
-        "T :: struct { a: int; }
-        main :: () { p := *T.{1}; }",
-        "T :: struct { a: int; }
-        go :: () { p := *T.{1}; }",
-    );
-
-    assert!(
-        text.contains("`*T.{1}` reads as a pointer type followed by a literal"),
-        "{text}"
-    );
-    assert!(text.contains("write `*(T.{1})`"), "{text}");
-}
-
-#[test]
 fn the_portable_spellings_are_accepted() {
     for leniency in [
         Code::PlaceDirective,
         Code::ForeignLibrary,
         Code::UnnamedLibrary,
         Code::IfxThenSemicolon,
-        Code::AddressOfLiteral,
     ] {
         let found = rejections(
             "T :: struct { a: int; b: int; #overlay(a) c: u8; }
@@ -890,6 +883,61 @@ fn backtick_declarations_and_imported_modules_do_not_warn() {
     );
 
     assert!(found.is_empty(), "{found:?}");
+}
+
+/// Each `prefix-dereference` warning of a compile that must succeed: its message and the
+/// replacement it suggests.
+fn prefix_dereference_warnings(main: &str, modules: &[(&str, &str)]) -> Vec<(String, String)> {
+    let (result, compiler) = compile(main, modules);
+
+    result.expect("a warning does not stop the compile");
+    let mut found: Vec<(String, String)> = compiler
+        .diag
+        .warnings
+        .iter()
+        .filter(|w| w.code == Code::PrefixDereference)
+        .map(|w| {
+            let titles: Vec<&str> = w.suggestions().iter().map(|s| s.title.as_str()).collect();
+
+            (w.message.clone(), titles.join("; "))
+        })
+        .collect();
+
+    found.sort();
+    found
+}
+
+#[test]
+fn a_prefix_dereference_warns_in_the_program_and_names_the_postfix_form() {
+    let found = prefix_dereference_warnings(
+        "#import \"older\";
+        S :: struct { n: *int; }
+        main :: () {
+            x := 3;
+            p := *x;
+            s := S.{p};
+            a := <<p;
+            <<s.n = 4;
+            b := <<cast(*int) p;
+            c := older_read(p) + 1 << 2;
+        }",
+        &[("older", "older_read :: (p: *int) -> int { return <<p; }")],
+    );
+
+    assert_eq!(
+        found,
+        [
+            (
+                "`<<cast(*int) p` is deprecated".to_string(),
+                "write `(cast(*int) p).*`".to_string()
+            ),
+            ("`<<p` is deprecated".to_string(), "write `p.*`".to_string()),
+            (
+                "`<<s.n` is deprecated".to_string(),
+                "write `s.n.*`".to_string()
+            ),
+        ]
+    );
 }
 
 #[test]

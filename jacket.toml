@@ -107,6 +107,7 @@ portable = ["stdlib/**"]
 "stdlib/**/tests/**" = []
 # Android (the compiler checks Linux, macOS and Windows; Android has no target of its own).
 "stdlib/Android/**" = []
+"stdlib/Toolchains/Android/**" = []
 # WebAssembly only.
 "stdlib/Wasi_Numeric_Runtime/**" = []
 "stdlib/Extensions/Wasi_Runtime/**" = []
@@ -397,6 +398,7 @@ modules = [
 name = "Platform bindings"
 modules = [
     "stdlib/Android/AAudio", "stdlib/Android/EGL", "stdlib/Android/Toolchain", "stdlib/Android",
+    "stdlib/Toolchains/Android", "stdlib/Toolchains/iOS", "stdlib/Toolchains/macOS",
     "stdlib/Linux", "stdlib/Windows", "stdlib/macOS", "stdlib/iOS", "stdlib/Objective_C",
     "stdlib/Objective_C/AppKit", "stdlib/POSIX", "stdlib/X11", "stdlib/Metal", "stdlib/Vulkan",
     "stdlib/d3d11", "stdlib/d3d12", "stdlib/d3d_compiler", "stdlib/dxc_compiler", "stdlib/dxgi",

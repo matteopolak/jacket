@@ -260,6 +260,7 @@ fn renamed_basic_procedures_take_their_new_names() {
         "migrate-renamed",
         r#"#import "Basic";
 #import "Sort";
+#import "Compiler";
 main :: () {
     a := 1;
     b := 2;
@@ -273,6 +274,7 @@ main :: () {
 "#,
         r#"#import "Basic";
 #import "Sort";
+#import "Compiler";
 main :: () {
     a := 1;
     b := 2;
@@ -281,7 +283,7 @@ main :: () {
     words := string.["b", "a"];
     quick_sort(words, compare_strings);
     context.allocator = temp;
-    args := get_command_line_arguments();
+    args := get_build_options().compile_time_command_line;
 }
 "#,
     );

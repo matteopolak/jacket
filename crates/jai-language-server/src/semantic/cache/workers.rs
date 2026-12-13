@@ -477,8 +477,17 @@ impl Cache {
     /// An edit of the program `root` while its analysis is lent for lints: it comes back (as
     /// in `recall_spare`), for the edited body to be replaced in it rather than the program
     /// compiled anew. Whether it is still out: the ask then counts as handed over, to wait for
-    /// it.
-    pub(super) fn recall_for_edit(&mut self, root: &Path, dirs: &[PathBuf]) -> bool {
+    /// it. An analysis lent with the texts keyed `key` is not edited: the ask waits for its
+    /// lints instead (`hand_over` finds it out).
+    pub(super) fn recall_for_edit(&mut self, root: &Path, dirs: &[PathBuf], key: u64) -> bool {
+        if self.workers.as_ref().is_some_and(|w| {
+            w.pending
+                .iter()
+                .any(|p| matches!(p.out, Out::Lent { .. }) && p.answers(key, false))
+        }) {
+            return false;
+        }
+
         let out = self.recall_lend(root, dirs, None, false);
 
         self.handed += u64::from(out);

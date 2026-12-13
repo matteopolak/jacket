@@ -309,7 +309,12 @@ gm_macro_definition :: (cur: CXCursor) -> *Declaration {
     if !generator || !session return null;
     if session.failed return null;
     if !gm_token_unit() return null;
-    if clang_Cursor_isMacroBuiltin(cur) != 0 || clang_Cursor_isMacroFunctionLike(cur) != 0 return null;
+    if clang_Cursor_isMacroBuiltin(cur) != 0 return null;
+
+    if clang_Cursor_isMacroFunctionLike(cur) != 0 {
+        gm_record_function_macro(cur);
+        return null;
+    }
 
     // A macro defined on the command line has no file; it configures the headers and is not part of them.
     file: CXFile;

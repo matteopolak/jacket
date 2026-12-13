@@ -146,6 +146,7 @@ impl Parser<'_> {
 
     fn parse_unary_inner(&mut self) -> PResult<Expr> {
         let start = self.span();
+        let shl = matches!(self.tok(), Tok::Punct(P::Shl));
         let op = match self.tok() {
             Tok::Punct(P::Minus) => UnOp::Neg,
             Tok::Punct(P::Plus) => UnOp::Plus,
@@ -172,6 +173,10 @@ impl Parser<'_> {
         self.bump();
         let operand = self.parse_unary()?;
         let span = start.to(operand.span);
+
+        if shl {
+            self.note_deprecated(crate::diagnostics::Code::PrefixDereference, span);
+        }
 
         // `*Block.[a, b]` is an array literal of `*Block`; `*(Block.[a, b])` takes the address of
         // an array literal.
@@ -201,21 +206,6 @@ impl Parser<'_> {
             ));
         }
 
-        // `*T.{..}` is a pointer to a struct literal here, not the
-        // pointer type `*T` followed by a literal.
-        if op == UnOp::Star
-            && !operand.parenthesized()
-            && matches!(
-                &operand.kind,
-                ExprKind::StructLit {
-                    ty: Some(_),
-                    ..
-                }
-            )
-        {
-            self.note_lenient(crate::diagnostics::Code::AddressOfLiteral, span);
-        }
-
         Ok(mk(ExprKind::Unary(op, Box::new(operand)), span))
     }
 
@@ -224,7 +214,7 @@ impl Parser<'_> {
         let inner = self.parse_primary()?;
         let span = start.to(inner.span);
 
-        self.note_deprecated_backtick(span);
+        self.note_deprecated(crate::diagnostics::Code::DeprecatedBacktick, span);
 
         let expr = mk(ExprKind::Backtick(Box::new(inner)), span);
 
@@ -836,7 +826,45 @@ impl Parser<'_> {
             return false;
         }
 
-        self.brace_separator() != Some(P::Semi)
+        match self.brace_separator() {
+            Some(separator) => separator == P::Comma,
+            // One statement that ends in a block of its own (`{ if c { ... } }`) has no `;`, but a
+            // block can't end in an assignment without one, so `{ name = { ... } }` names a field.
+            None => self.brace_names_field() || !self.brace_ends_in_block(),
+        }
+    }
+
+    /// At `{`: whether the braces open with `name =`.
+    fn brace_names_field(&self) -> bool {
+        matches!(self.tok_at(1), Tok::Ident(_)) && self.at_n(2, P::Eq)
+    }
+
+    /// At `{`: whether the last thing inside the braces is a block (`{ ... }`, not `.{ ... }`).
+    fn brace_ends_in_block(&self) -> bool {
+        let mut openers = Vec::new();
+        let mut last_closed = None;
+
+        for i in 0.. {
+            match self.tok_at(i) {
+                Tok::Punct(p @ (P::LBrace | P::DotBrace | P::LParen | P::LBracket | P::DotBracket)) => {
+                    openers.push(*p);
+                    last_closed = None;
+                }
+                Tok::Punct(P::RBrace | P::RParen | P::RBracket) => {
+                    let opener = openers.pop();
+
+                    if openers.is_empty() {
+                        return last_closed == Some(P::LBrace);
+                    }
+
+                    last_closed = opener;
+                }
+                Tok::Eof => return false,
+                _ => last_closed = None,
+            }
+        }
+
+        false
     }
 
     /// At `{`: the first `;` or `,` directly inside the braces, `None` when there is neither.
@@ -1109,8 +1137,10 @@ impl Parser<'_> {
         ))
     }
 
+    /// An `ifx` arm: a block, or an expression, which may be a struct literal without its `.`
+    /// (`ifx c then T.{1} else {2}`). `{}` stays an empty block.
     pub(super) fn parse_branch_value(&mut self) -> PResult<Expr> {
-        if self.at(P::LBrace) {
+        if self.at(P::LBrace) && (self.at_n(1, P::RBrace) || !self.brace_is_struct_literal()) {
             let block = self.parse_block()?;
             let span = block.span;
 
