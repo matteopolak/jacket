@@ -16,8 +16,9 @@ class VscodeTryTests(unittest.TestCase):
                 settings = dev.vscode_settings(Path("/scratch/release"), Path("/scratch/jaifmt"), platform)
                 env = settings[f"terminal.integrated.env.{key}"]
                 self.assertEqual(env["PATH"], separator.join(["/scratch/release", "/scratch", "${env:PATH}"]))
-                self.assertEqual(env["JAIC_STDLIB"], settings["jai.stdlib.path"])
-                self.assertEqual(Path(settings["jai.compiler.path"]).parent, Path("/scratch/release"))
+                self.assertEqual(env["JAIC_STDLIB"], settings["jacket.stdlib.path"])
+                for tool in ("compiler", "server", "jacket"):
+                    self.assertEqual(Path(settings[f"jacket.{tool}.path"]).parent, Path("/scratch/release"))
 
     def test_launcher_builds_jacket_and_writes_the_terminal_environment(self):
         with tempfile.TemporaryDirectory() as tmp:

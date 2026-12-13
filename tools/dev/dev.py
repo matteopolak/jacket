@@ -514,10 +514,11 @@ def vscode_settings(bin_dir: Path, formatter: Path, platform: str) -> dict:
     terminal_platform = {"darwin": "osx", "win32": "windows"}.get(platform, "linux")
     separator = ";" if platform == "win32" else ":"
     return {
-        "jai.server.path": str(bin_dir / ("jailsp" + suffix)),
-        "jai.compiler.path": str(bin_dir / ("jaic" + suffix)),
-        "jai.formatter.path": str(formatter),
-        "jai.stdlib.path": str(ROOT / "stdlib"),
+        "jacket.server.path": str(bin_dir / ("jailsp" + suffix)),
+        "jacket.compiler.path": str(bin_dir / ("jaic" + suffix)),
+        "jacket.jacket.path": str(bin_dir / ("jacket" + suffix)),
+        "jacket.formatter.path": str(formatter),
+        "jacket.stdlib.path": str(ROOT / "stdlib"),
         f"terminal.integrated.env.{terminal_platform}": {
             "PATH": separator.join([str(bin_dir), str(formatter.parent), "${env:PATH}"]),
             "JAIC_STDLIB": str(ROOT / "stdlib"),
