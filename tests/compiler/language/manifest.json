@@ -197,5 +197,12 @@
     "mode": "native",
     "expected_stdout": "",
     "covers": "LINK-style linker arguments set in build options reach the Windows linker; elsewhere the program builds and runs"
+  },
+  {
+    "name": "assignment-as-value",
+    "main": "../regressions/assignment-as-value.jai",
+    "mode": "interp",
+    "expected_stdout": "ok\n",
+    "covers": "an assignment as the value of another assignment or inside parentheses: plain and compound operators, one evaluation of the target"
   }
 ]

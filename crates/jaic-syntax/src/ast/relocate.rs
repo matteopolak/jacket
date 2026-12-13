@@ -297,7 +297,13 @@ impl<'m> Relocator<'m> {
             | ExprKind::Filepath
             | ExprKind::This
             | ExprKind::CompileTime => {}
-            ExprKind::Binary(_, a, b) | ExprKind::Index(a, b) => {
+            ExprKind::Binary(_, a, b)
+            | ExprKind::Index(a, b)
+            | ExprKind::Assign {
+                target: a,
+                value: b,
+                ..
+            } => {
                 self.expr(a);
                 self.expr(b);
             }

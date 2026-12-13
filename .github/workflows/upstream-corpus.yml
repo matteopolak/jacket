@@ -1,5 +1,5 @@
 name: upstream corpus
-# Every enabled case of tools/upstream-cases.json, nightly: run cases are interpreted and built
+# Every enabled case of corpus/upstreams.json, nightly: run cases are interpreted and built
 # natively and must exit 0 and match their `expect`; check and build cases must compile. Linux runs
 # under bwrap with a virtual display for windowed programs, macOS under sandbox-exec (windowed
 # programs are only built). ci.yml runs the smoke checks and the platform-only cases per push.

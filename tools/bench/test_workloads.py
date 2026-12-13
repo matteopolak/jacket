@@ -70,7 +70,7 @@ class SetupToolTests(unittest.TestCase):
 
 class NativeLibraryTests(unittest.TestCase):
     """A project that links built native libraries gets what the upstream smoke gives it
-    (tools/corpus/upstream-smoke.json): the library folder, and the platform's prebuilt files."""
+    (`smoke` in corpus/upstreams.json): the library folder, and the platform's prebuilt files."""
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -80,8 +80,8 @@ class NativeLibraryTests(unittest.TestCase):
         (self.corpus / 'app' / 'modules').mkdir(parents=True)
         self.libs = self.base / 'native-libs' / 'windows-x64'
         self.smoke = self.base / 'smoke.json'
-        self.smoke.write_text(json.dumps({'checks': [{'id': 'app', 'project': 'app', 'platform_files': {
-            'windows-x64': {'app/modules/bin/freetype.lib': '{native_libs}/freetype.lib'}}}]}))
+        self.smoke.write_text(json.dumps({'projects': [{'repository': 'app', 'smoke': [{'id': 'app', 'platform_files': {
+            'windows-x64': {'app/modules/bin/freetype.lib': '{native_libs}/freetype.lib'}}}]}]}))
         self.project = workloads.CorpusProject('app', native_libs=True)
         for patch in (mock.patch.object(workloads, 'CORPUS', self.corpus),
                       mock.patch.object(workloads, 'UPSTREAM_SMOKE', self.smoke),

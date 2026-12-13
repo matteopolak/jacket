@@ -23,7 +23,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from corpus import upstream_sandbox
+from corpus import upstream_manifest, upstream_sandbox
 from toolkit.repo import ROOT, cargo_target_dir, jaifmt_path
 
 SETS = ("stdlib", "compiler", "examples", "upstream", "jaigen")
@@ -53,7 +53,7 @@ def files_of(name: str, generated: Path, jaigen_count: int) -> list[Path]:
     if name == "examples":
         return sorted((ROOT / "examples").rglob("*.jai"))
     if name == "upstream":
-        cases = json.loads((ROOT / "tools/upstream-cases.json").read_text())
+        cases = upstream_manifest.cases(ROOT / "corpus/upstreams.json")
         out = []
         for case in cases:
             if case.get("review") == "pending" or case.get("mode") == "build":

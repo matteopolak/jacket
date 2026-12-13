@@ -703,7 +703,7 @@ impl Parser<'_> {
             P::Arrow => self.parse_proc_expr(CallHintFlag::default()),
             P::LParen => {
                 self.bump();
-                let inner = self.parse_expr()?;
+                let inner = self.parse_value_expr()?;
                 let close = self.expect(P::RParen, "to close the parenthesized expression")?;
 
                 Ok(Expr {

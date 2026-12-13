@@ -18,6 +18,18 @@ class ExampleCaseTests(unittest.TestCase):
                 self.assertIn("contains", expect, cid)
 
 
+class StatusTests(unittest.TestCase):
+    def test_status_lines_are_sorted_one_case_each_and_keep_cases_the_run_skipped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "status.json"
+            path.write_text('{\n"b": "pass",\n"z": "fail"\n}\n')
+            text = jaic_sweep.status_text(path, {"a": "pass", "z": "pass"})
+            self.assertEqual(text, '{\n"a": "pass",\n"b": "pass",\n"z": "pass"\n}\n')
+
+    def test_the_status_file_is_named_for_the_platform(self):
+        self.assertEqual(jaic_sweep.status_path("macos-arm64").name, "sweep-status-macos-arm64.json")
+
+
 class SetNameTests(unittest.TestCase):
     def test_an_unknown_set_name_lists_the_sets(self):
         with self.assertRaisesRegex(SystemExit, "unknown set `modules`.*corpus.*upstream"):

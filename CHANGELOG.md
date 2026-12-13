@@ -22,6 +22,7 @@ The language server checks on worker threads and stays responsive. Linux release
 
 #### Language and compiler
 
+- An assignment can be the value of another, as in `end = p += 1;` or `-(a = b)`.
 - A note runs to whitespace but keeps bracketed groups whole, so `@note(a b)` is one note.
 - `*Thing.{...}` builds a fresh value each time it runs instead of sharing one.
 - `#import("M")` and `#load("f")` accept the string in parentheses.

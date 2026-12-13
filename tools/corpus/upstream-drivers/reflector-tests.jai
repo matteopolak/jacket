@@ -1,6 +1,6 @@
 // Builds n00bmind/reflector's test executable (bin/test) through the project's own unotest
 // workspace helpers. The project's build.jai also builds a Windows-only benchmark, so the sweep
-// copies this driver next to it instead (case `reflector-tests` in tools/upstream-cases.json).
+// copies this driver next to it instead (case `reflector-tests` in corpus/upstreams.json).
 #import "Basic";
 #import "Compiler";
 #import "unotest";

@@ -20,7 +20,7 @@ runs:
         path: |
           target/cache/upstream
           corpus/upstream
-        key: upstream-${{ inputs.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('corpus/upstreams.json', 'tools/upstream-cases.json') }}
+        key: upstream-${{ inputs.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('corpus/upstreams.json') }}
         restore-keys: upstream-${{ inputs.job }}-${{ runner.os }}-${{ runner.arch }}-
     # Saved even when the job fails, so a red run still leaves the next one a warm cache.
     - if: inputs.save == 'true' && github.ref == 'refs/heads/main'
@@ -29,4 +29,4 @@ runs:
         path: |
           target/cache/upstream
           corpus/upstream
-        key: upstream-${{ inputs.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('corpus/upstreams.json', 'tools/upstream-cases.json') }}
+        key: upstream-${{ inputs.job }}-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('corpus/upstreams.json') }}

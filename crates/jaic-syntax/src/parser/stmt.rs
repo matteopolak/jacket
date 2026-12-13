@@ -315,12 +315,12 @@ impl Parser<'_> {
         };
 
         self.bump();
-        let mut rhs = vec![self.parse_expr()?];
+        let mut rhs = vec![self.parse_value_expr()?];
 
         while !self.in_list && self.eat(P::Comma) {
             let comma = self.prev_span();
 
-            rhs.push(self.parse_expr()?);
+            rhs.push(self.parse_value_expr()?);
 
             if self.code_in_args && rhs.len() == 2 {
                 self.note_lenient(
@@ -340,6 +340,34 @@ impl Parser<'_> {
             },
             span,
         ))
+    }
+
+    /// An expression that may itself be an assignment (`end = p += 1;`, `-(a = b)`), which
+    /// groups to the right.
+    pub(super) fn parse_value_expr(&mut self) -> PResult<Expr> {
+        let target = self.parse_expr()?;
+        let op = match self.tok() {
+            Tok::Punct(p) => assign_op(*p),
+            _ => None,
+        };
+        let Some(op) = op else {
+            return Ok(target);
+        };
+
+        self.bump();
+
+        let value = self.parse_value_expr()?;
+        let span = target.span.to(value.span);
+
+        Ok(Expr {
+            kind: crate::ast::ExprKind::Assign {
+                op,
+                target: Box::new(target),
+                value: Box::new(value),
+            },
+            span,
+            parens: None,
+        })
     }
 
     /// One target of an assignment list. `ok=, x.* = f();` marks `ok` as assigned (the form

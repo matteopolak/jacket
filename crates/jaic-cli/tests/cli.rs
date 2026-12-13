@@ -8,10 +8,24 @@ use test_support::toolchain;
 
 const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
-/// A native library may require the OS main thread without exposing Cocoa names.
+/// A native library that links a UI framework is called on the OS main thread without its
+/// procedure names saying anything about Cocoa; one that links none is called on the worker.
 #[cfg(target_os = "macos")]
 #[test]
 fn native_root_foreign_calls_route_without_symbol_name_hints() {
+    main_thread_probe(&["-framework", "AppKit"], 1);
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_native_library_without_a_ui_framework_is_called_on_the_worker() {
+    main_thread_probe(&[], 0);
+}
+
+/// Builds a library whose `root_thread_probe` says whether it runs on the main thread, with the
+/// extra `link` arguments, and checks that a program calling it sees `expected`.
+#[cfg(target_os = "macos")]
+fn main_thread_probe(link: &[&str], expected: i32) {
     if !toolchain::require_all(&["clang"]) {
         return;
     }
@@ -27,6 +41,7 @@ fn native_root_foreign_calls_route_without_symbol_name_hints() {
     let library = dir.join("libmain-route-probe.dylib");
     let built = toolchain::command("clang")
         .args(["-dynamiclib", "-Wall", "-Wextra", "-Werror"])
+        .args(link)
         .arg(&provider)
         .arg("-o")
         .arg(&library)
@@ -40,7 +55,7 @@ fn native_root_foreign_calls_route_without_symbol_name_hints() {
     );
     let source = dir.join("main.jai");
 
-    std::fs::write(&source, "lib :: #library \"main-route-probe\";\nprobe :: () -> s32 #foreign lib \"root_thread_probe\";\nmain :: () { exit(cast(s32) ifx probe() == 1 then 0 else 1); }\n#import \"Basic\";\n").unwrap();
+    std::fs::write(&source, format!("lib :: #library \"main-route-probe\";\nprobe :: () -> s32 #foreign lib \"root_thread_probe\";\nmain :: () {{ exit(cast(s32) ifx probe() == {expected} then 0 else 1); }}\n#import \"Basic\";\n")).unwrap();
     let output = Command::new(JAIC)
         .arg(&source)
         .arg("-interp")

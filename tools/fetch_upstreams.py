@@ -16,6 +16,7 @@ import subprocess
 import sys
 import urllib.parse
 
+from corpus import upstream_manifest
 from repo_output import main_checkout, shared_output_dir, upstream_root
 from toolkit.download import fetch as fetch_url
 from toolkit.repo import ROOT
@@ -107,7 +108,7 @@ LIBRARIES = (
 # high-risk findings before a repository is listed here, only text sources are taken (see
 # `is_forbidden_file`), vendored copies of base-library modules are left out
 # (`vendored_base_module`), and the cases of these repositories carry `"review": "pending"`
-# in tools/upstream-cases.json (docs/tools/upstream-corpus.md, "Review gate").
+# in corpus/upstreams.json (docs/tools/upstream-corpus.md, "Review gate").
 STAR_THRESHOLD = 5
 STAR_REPOSITORIES = (
     "valignatev/hitboxer",
@@ -1377,7 +1378,10 @@ def main() -> None:
 
     def fetch_one(repo: str) -> tuple[str, dict | None, Exception | None]:
         try:
-            return repo, fetch(repo, since, pins.get(repo), args.update, pins), None
+            record = fetch(repo, since, pins.get(repo), args.update, pins)
+            # The hand-edited lists stay with the repository's entry.
+            kept = {k: pins[repo][k] for k in ("cases", "smoke") if repo in pins and k in pins[repo]}
+            return repo, record | kept, None
         except Exception as error:
             if not args.keep_going:
                 raise
@@ -1414,19 +1418,7 @@ def main() -> None:
         merged = {p["repository"]: p for p in old["projects"]}
         merged.update({p["repository"]: p for p in projects})
         projects = list(merged.values())
-    temporary = manifest.with_suffix(".json.tmp")
-    temporary.write_text(
-        json.dumps(
-            {
-                "format": 2,
-                "minimum_source_date": since.isoformat(),
-                "projects": projects,
-            },
-            indent=2,
-        )
-        + "\n"
-    )
-    temporary.replace(manifest)
+    upstream_manifest.save({"format": 3, "minimum_source_date": since.isoformat(), "projects": projects}, manifest)
     if failed:
         print(f"skipped {len(failed)} repositories: {', '.join(failed)}", flush=True)
         raise SystemExit(1)

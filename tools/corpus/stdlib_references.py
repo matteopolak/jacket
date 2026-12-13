@@ -11,7 +11,7 @@ A platform without a sandbox refuses unless `--no-sandbox` is passed.
     PYTHONPATH=tools python3 tools/corpus/stdlib_references.py --jaic target/release/jaic --out refs --filter focus --jobs 2
 
 What is checked, per project (a directory under `corpus/upstream` or `<sources>/repos/github`):
-  - every case of `tools/upstream-cases.json` for it, with its `args` (disabled and review-pending
+  - every case of `corpus/upstreams.json` for it, with its `args` (disabled and review-pending
     cases too: nothing is run, the code is only type-checked);
   - for a project with no case, up to `--per-repo` entry points: files that declare `main`, then
     `build.jai`, `first.jai` and `module.jai`, the shallowest first.
@@ -223,7 +223,7 @@ def main() -> int:
     ap.add_argument("--sources", type=Path, default=os.environ.get("JACKET_SOURCES"), required="JACKET_SOURCES" not in os.environ,
                     help="the folder holding repos/github and inventory (default: $JACKET_SOURCES)")
     ap.add_argument("--corpus", type=Path, default=None, help="corpus/upstream (default: the main checkout's)")
-    ap.add_argument("--cases", type=Path, default=ROOT / "tools/upstream-cases.json")
+    ap.add_argument("--cases", type=Path, default=ROOT / "corpus/upstreams.json")
     ap.add_argument("--filter", default="", help="only repositories and cases whose id contains this")
     ap.add_argument("--per-repo", type=int, default=3, help="entry points per repository that has no case")
     ap.add_argument("--jobs", type=int, default=4)

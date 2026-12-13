@@ -5,11 +5,12 @@ import unittest
 from pathlib import Path
 
 import upstream_smoke as smoke
+from corpus import upstream_manifest
 PLATFORMS = {"linux-x64", "linux-arm64", "macos-arm64", "macos-x64", "windows-x64", "windows-arm64"}
 
 
 def checks():
-    return json.loads(smoke.CHECKS.read_text())["checks"]
+    return upstream_manifest.smoke_checks(smoke.CHECKS)
 
 
 class LinkProjects(unittest.TestCase):

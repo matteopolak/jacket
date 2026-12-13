@@ -29,7 +29,7 @@ An entry whose check fails on purpose, because jaic applies a strict rule, carri
 
 To add one:
 
-1. Pick an entry from `tools/upstream-cases.json` that is not `disabled`, not `"review": "pending"` and needs no `setup`, `copy` or `link`.
+1. Pick an entry from `corpus/upstreams.json` that is not `disabled`, not `"review": "pending"` and needs no `setup`, `copy` or `link`.
 2. Run `tools/corpus/scan_upstream.py <owner>--<repo>` and read every build-context finding, plus the `#run` code and build program the entry reaches.
 3. Leave out entries whose compile-time code runs host tools to do its work (a C compiler, an assembler, cmake): their counts would follow the machine. A version stamp from `git rev-parse` fails the same way everywhere and is fine.
 4. Check that it passes `-check` on Linux, then update the baseline.

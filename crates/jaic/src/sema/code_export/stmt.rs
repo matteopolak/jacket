@@ -8,6 +8,30 @@ use crate::records::{FieldRef, RecordTag};
 use crate::sema::{Span, Sym, ast};
 
 impl Exporter<'_> {
+    /// An assignment as a binary-operator record; it has the type of the (first) place it writes.
+    pub(super) fn assign_record(
+        &mut self,
+        op: ast::AssignOp,
+        lhs: &[ast::Expr],
+        rhs: &[ast::Expr],
+        span: Span,
+    ) -> i64 {
+        let places = lhs.iter().map(|e| self.expr(e)).collect::<Vec<_>>();
+        let l = self.node_list(&places, span);
+        let r = self.comma_values(rhs, span);
+        let mut rec = self.node(RecordTag::CodeBinaryOperator, node::BINARY_OPERATOR, span);
+
+        rec.int("operator_type", assign_op(op))
+            .ptr("left", l)
+            .ptr("right", r);
+
+        if let Some(FieldRef::Ref(ty)) = places.first().and_then(|&p| self.r.field(p, "type")) {
+            rec.ptr("type", ty);
+        }
+
+        self.add(rec)
+    }
+
     pub(super) fn block(&mut self, stmts: &[ast::Stmt], block_type: i64, span: Span) -> i64 {
         let locals = self.locals.len();
         let id = self.block_inner(&[], stmts, block_type, span);
@@ -160,25 +184,7 @@ impl Exporter<'_> {
                 op,
                 lhs,
                 rhs,
-            } => {
-                let places = lhs.iter().map(|e| self.expr(e)).collect::<Vec<_>>();
-                let l = self.node_list(&places, span);
-                let r = self.comma_values(rhs, span);
-                let mut rec = self.node(RecordTag::CodeBinaryOperator, node::BINARY_OPERATOR, span);
-
-                rec.int("operator_type", assign_op(*op))
-                    .ptr("left", l)
-                    .ptr("right", r);
-
-                // An assignment has the type of the (first) place it writes.
-                if let Some(FieldRef::Ref(ty)) =
-                    places.first().and_then(|&p| self.r.field(p, "type"))
-                {
-                    rec.ptr("type", ty);
-                }
-
-                self.add(rec)
-            }
+            } => self.assign_record(*op, lhs, rhs, span),
             S::Block(b) => self.syntax_block(b),
             S::If {
                 cond,

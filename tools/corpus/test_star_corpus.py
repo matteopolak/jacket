@@ -5,6 +5,7 @@ import unittest
 
 import fetch_upstreams as fetch
 import select_upstream_cases as sel
+from corpus import upstream_manifest
 from toolkit.repo import ROOT
 
 
@@ -52,7 +53,7 @@ class BinaryGuard(unittest.TestCase):
 
     def test_manifest_lists_no_files(self):
         manifest = json.loads((ROOT / "corpus/upstreams.json").read_text())
-        self.assertEqual(manifest["format"], 2)
+        self.assertEqual(manifest["format"], 3)
         for project in manifest["projects"]:
             self.assertNotIn("files", project, project["repository"])
 
@@ -106,7 +107,7 @@ class BinaryGuard(unittest.TestCase):
 
 class ReviewGate(unittest.TestCase):
     def cases(self):
-        return json.loads((ROOT / "tools/upstream-cases.json").read_text())
+        return upstream_manifest.cases()
 
     def test_pending_cases_are_never_selected_for_a_platform(self):
         cases = [
@@ -129,8 +130,29 @@ class ReviewGate(unittest.TestCase):
 
     def test_the_smoke_checks_use_no_star_repository(self):
         star = {directory(r) for r in fetch.UNREVIEWED_REPOSITORIES}
-        checks = json.loads((ROOT / "tools/corpus/upstream-smoke.json").read_text())["checks"]
+        checks = upstream_manifest.smoke_checks()
         self.assertFalse({c.get("project") for c in checks} & star)
+
+
+class ManifestLayout(unittest.TestCase):
+    def test_every_case_belongs_to_the_repository_that_lists_it(self):
+        manifest = upstream_manifest.load()
+        seen = set()
+        for project in manifest["projects"]:
+            folder = upstream_manifest.directory(project["repository"])
+            for case in project.get("cases", []):
+                self.assertEqual(upstream_manifest.owner(case), folder, case["id"])
+                self.assertNotIn(case["id"], seen)
+                seen.add(case["id"])
+
+    def test_smoke_checks_are_nested_without_a_project(self):
+        for project in upstream_manifest.load()["projects"]:
+            for check in project.get("smoke", []):
+                self.assertNotIn("project", check, check["id"])
+
+    def test_the_file_is_in_its_canonical_form(self):
+        text = upstream_manifest.MANIFEST.read_text()
+        self.assertEqual(upstream_manifest.dump(json.loads(text)), text)
 
 
 if __name__ == "__main__":

@@ -1362,7 +1362,7 @@ jobs:
           [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a -s "-screen 0 1280x1024x24")
           "${run[@]}" python3 -u tools/corpus/upstream_smoke.py --jaic target/release/jaic --platform ${{ matrix.platform }}
       - name: Check the x64-only projects
-        # Cases restricted to linux-x64 in tools/upstream-cases.json (CPUID, #asm, the Linux Vulkan
+        # Cases restricted to linux-x64 in corpus/upstreams.json (CPUID, #asm, the Linux Vulkan
         # configuration of Vk-Engine): selected by tools/corpus/select_upstream_cases.py, run as
         # sweep cases.
         if: ${{ matrix.platform == 'linux-x64' }}
@@ -2236,7 +2236,7 @@ jobs:
       - name: Build and run the projects
         run: python -u tools/corpus/upstream_smoke.py --jaic target/x86_64-pc-windows-msvc/release/jaic.exe --platform windows-x64 --dlls "$RUNNER_TEMP/mesa"
       - name: Check the x64-only projects
-        # Cases restricted to windows-x64 in tools/upstream-cases.json, selected by
+        # Cases restricted to windows-x64 in corpus/upstreams.json, selected by
         # tools/corpus/select_upstream_cases.py.
         run: |
           read -ra repos <<< "$(python tools/corpus/select_upstream_cases.py --platform windows-x64 --repos)"

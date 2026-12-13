@@ -2,28 +2,23 @@
 """Which upstream sweep cases run on a platform, and which repositories they need.
 
 CI jobs for platform-specific cases (`windows-smoke`, the x64 step of `upstream-smoke`) select from
-tools/upstream-cases.json instead of listing ids by hand: a case that names the platform in `only`
+the `cases` of corpus/upstreams.json instead of listing ids by hand: a case that names the platform in `only`
 and is not `disabled` is selected, so a new Windows-only case needs no workflow edit.
 
     select_upstream_cases.py --platform windows-x64 --ids     # one id per line
     select_upstream_cases.py --platform windows-x64 --repos   # owner/repo, for fetch_upstreams.py --only
 """
 
-import sys as _sys
-from pathlib import Path as _Path
 
 
 import argparse
-import json
 import sys
 from pathlib import Path
-from toolkit.repo import ROOT
-
-CASES = ROOT / "tools/upstream-cases.json"
+from corpus.upstream_manifest import MANIFEST as CASES, cases
 
 
 def load(path: Path = CASES) -> list[dict]:
-    return json.loads(path.read_text())
+    return cases(path)
 
 
 def pending(case: dict) -> bool:
