@@ -4,7 +4,7 @@
 
 #scope_file
 
-#import "Windows";
+#import "internal/bindings/windows-api";
 
 dxgi :: #library,system "dxgi"; @native(external)
 
@@ -418,7 +418,7 @@ DXGI_MODE_DESC :: struct {
 }
 
 DXGI_GAMMA_CONTROL_CAPABILITIES :: struct {
-    ScaleAndOffsetSupported: s32 #align 4;
+    ScaleAndOffsetSupported: WINBOOL #align 4;
     MaxConvertedValue: float32;
     MinConvertedValue: float32;
     NumGammaControlPoints: u32;
@@ -639,11 +639,11 @@ IDXGISurface1 :: struct {
 
 IDXGISurface1_VTable :: struct #type_info_none {
     using vtable: IDXGISurface_VTable;
-    GetDC: #type (this: *IDXGISurface1, discard: s32, hdc: *HDC) -> HRESULT #cpp_method;
+    GetDC: #type (this: *IDXGISurface1, discard: WINBOOL, hdc: *HDC) -> HRESULT #cpp_method;
     ReleaseDC: #type (this: *IDXGISurface1, dirty_rect: *RECT) -> HRESULT #cpp_method;
 }
 
-IDXGISurface1_GetDC :: inline (this: *IDXGISurface1, discard: s32, hdc: *HDC) -> HRESULT {
+IDXGISurface1_GetDC :: inline (this: *IDXGISurface1, discard: WINBOOL, hdc: *HDC) -> HRESULT {
     return this.vtable.GetDC(this, discard, hdc);
 }
 
@@ -678,7 +678,7 @@ IDXGIOutput_VTable :: struct #type_info_none {
     GetDisplayModeList: #type (this: *IDXGIOutput, format: DXGI_FORMAT, flags: u32, mode_count: *u32, desc: *DXGI_MODE_DESC) -> HRESULT #cpp_method;
     FindClosestMatchingMode: #type (this: *IDXGIOutput, mode: *DXGI_MODE_DESC, closest_match: *DXGI_MODE_DESC, device: *IUnknown) -> HRESULT #cpp_method;
     WaitForVBlank: #type (this: *IDXGIOutput) -> HRESULT #cpp_method;
-    TakeOwnership: #type (this: *IDXGIOutput, device: *IUnknown, exclusive: s32) -> HRESULT #cpp_method;
+    TakeOwnership: #type (this: *IDXGIOutput, device: *IUnknown, exclusive: WINBOOL) -> HRESULT #cpp_method;
     ReleaseOwnership: #type (this: *IDXGIOutput) -> void #cpp_method;
     GetGammaControlCapabilities: #type (this: *IDXGIOutput, gamma_caps: *DXGI_GAMMA_CONTROL_CAPABILITIES) -> HRESULT #cpp_method;
     SetGammaControl: #type (this: *IDXGIOutput, gamma_control: *DXGI_GAMMA_CONTROL) -> HRESULT #cpp_method;
@@ -704,7 +704,7 @@ IDXGIOutput_WaitForVBlank :: inline (this: *IDXGIOutput) -> HRESULT {
     return this.vtable.WaitForVBlank(this);
 }
 
-IDXGIOutput_TakeOwnership :: inline (this: *IDXGIOutput, device: *IUnknown, exclusive: s32) -> HRESULT {
+IDXGIOutput_TakeOwnership :: inline (this: *IDXGIOutput, device: *IUnknown, exclusive: WINBOOL) -> HRESULT {
     return this.vtable.TakeOwnership(this, device, exclusive);
 }
 
@@ -801,8 +801,8 @@ IDXGISwapChain_VTable :: struct #type_info_none {
     using vtable: IDXGIDeviceSubObject_VTable;
     Present: #type (this: *IDXGISwapChain, sync_interval: u32, flags: u32) -> HRESULT #cpp_method;
     GetBuffer: #type (this: *IDXGISwapChain, buffer_idx: u32, riid: *IID, surface: **void) -> HRESULT #cpp_method;
-    SetFullscreenState: #type (this: *IDXGISwapChain, fullscreen: s32, target: *IDXGIOutput) -> HRESULT #cpp_method;
-    GetFullscreenState: #type (this: *IDXGISwapChain, fullscreen: *s32, target: **IDXGIOutput) -> HRESULT #cpp_method;
+    SetFullscreenState: #type (this: *IDXGISwapChain, fullscreen: WINBOOL, target: *IDXGIOutput) -> HRESULT #cpp_method;
+    GetFullscreenState: #type (this: *IDXGISwapChain, fullscreen: *WINBOOL, target: **IDXGIOutput) -> HRESULT #cpp_method;
     GetDesc: #type (this: *IDXGISwapChain, desc: *DXGI_SWAP_CHAIN_DESC) -> HRESULT #cpp_method;
     ResizeBuffers: #type (this: *IDXGISwapChain, buffer_count: u32, width: u32, height: u32, format: DXGI_FORMAT, flags: u32) -> HRESULT #cpp_method;
     ResizeTarget: #type (this: *IDXGISwapChain, target_mode_desc: *DXGI_MODE_DESC) -> HRESULT #cpp_method;
@@ -819,11 +819,11 @@ IDXGISwapChain_GetBuffer :: inline (this: *IDXGISwapChain, buffer_idx: u32, riid
     return this.vtable.GetBuffer(this, buffer_idx, riid, surface);
 }
 
-IDXGISwapChain_SetFullscreenState :: inline (this: *IDXGISwapChain, fullscreen: s32, target: *IDXGIOutput) -> HRESULT {
+IDXGISwapChain_SetFullscreenState :: inline (this: *IDXGISwapChain, fullscreen: WINBOOL, target: *IDXGIOutput) -> HRESULT {
     return this.vtable.SetFullscreenState(this, fullscreen, target);
 }
 
-IDXGISwapChain_GetFullscreenState :: inline (this: *IDXGISwapChain, fullscreen: *s32, target: **IDXGIOutput) -> HRESULT {
+IDXGISwapChain_GetFullscreenState :: inline (this: *IDXGISwapChain, fullscreen: *WINBOOL, target: **IDXGIOutput) -> HRESULT {
     return this.vtable.GetFullscreenState(this, fullscreen, target);
 }
 
@@ -1040,14 +1040,14 @@ IDXGIFactory1 :: struct {
 IDXGIFactory1_VTable :: struct #type_info_none {
     using vtable: IDXGIFactory_VTable;
     EnumAdapters1: #type (this: *IDXGIFactory1, Adapter: u32, ppAdapter: **IDXGIAdapter1) -> HRESULT #cpp_method;
-    IsCurrent: #type (this: *IDXGIFactory1) -> s32 #cpp_method;
+    IsCurrent: #type (this: *IDXGIFactory1) -> WINBOOL #cpp_method;
 }
 
 IDXGIFactory1_EnumAdapters1 :: inline (this: *IDXGIFactory1, Adapter: u32, ppAdapter: **IDXGIAdapter1) -> HRESULT {
     return this.vtable.EnumAdapters1(this, Adapter, ppAdapter);
 }
 
-IDXGIFactory1_IsCurrent :: inline (this: *IDXGIFactory1) -> s32 {
+IDXGIFactory1_IsCurrent :: inline (this: *IDXGIFactory1) -> WINBOOL {
     return this.vtable.IsCurrent(this);
 }
 
@@ -1102,7 +1102,7 @@ DXGI_MAPPED_RECT :: struct {
 DXGI_OUTPUT_DESC :: struct {
     DeviceName: [32] s16 #align 8;
     DesktopCoordinates: RECT;
-    AttachedToDesktop: s32;
+    AttachedToDesktop: WINBOOL;
     Rotation: DXGI_MODE_ROTATION;
     Monitor: HMONITOR;
 }
@@ -1162,7 +1162,7 @@ DXGI_SWAP_CHAIN_DESC :: struct {
     BufferUsage: DXGI_USAGE;
     BufferCount: u32;
     OutputWindow: HWND;
-    Windowed: s32;
+    Windowed: WINBOOL;
     SwapEffect: DXGI_SWAP_EFFECT;
     Flags: u32;
 }
@@ -1349,15 +1349,15 @@ IDXGIDisplayControl :: struct {
 
 IDXGIDisplayControl_VTable :: struct #type_info_none {
     using vtable: IUnknown_VTable;
-    IsStereoEnabled: #type (this: *IDXGIDisplayControl) -> s32 #cpp_method;
-    SetStereoEnabled: #type (this: *IDXGIDisplayControl, enabled: s32) -> void #cpp_method;
+    IsStereoEnabled: #type (this: *IDXGIDisplayControl) -> WINBOOL #cpp_method;
+    SetStereoEnabled: #type (this: *IDXGIDisplayControl, enabled: WINBOOL) -> void #cpp_method;
 }
 
-IDXGIDisplayControl_IsStereoEnabled :: inline (this: *IDXGIDisplayControl) -> s32 {
+IDXGIDisplayControl_IsStereoEnabled :: inline (this: *IDXGIDisplayControl) -> WINBOOL {
     return this.vtable.IsStereoEnabled(this);
 }
 
-IDXGIDisplayControl_SetStereoEnabled :: inline (this: *IDXGIDisplayControl, enabled: s32) -> void {
+IDXGIDisplayControl_SetStereoEnabled :: inline (this: *IDXGIDisplayControl, enabled: WINBOOL) -> void {
     this.vtable.SetStereoEnabled(this, enabled);
 }
 
@@ -1385,7 +1385,7 @@ IDXGIDevice2 :: struct {
 IDXGIDevice2_VTable :: struct #type_info_none {
     using vtable: IDXGIDevice1_VTable;
     OfferResources: #type (this: *IDXGIDevice2, NumResources: u32, ppResources: **IDXGIResource, Priority: DXGI_OFFER_RESOURCE_PRIORITY) -> HRESULT #cpp_method;
-    ReclaimResources: #type (this: *IDXGIDevice2, NumResources: u32, ppResources: **IDXGIResource, pDiscarded: *s32) -> HRESULT #cpp_method;
+    ReclaimResources: #type (this: *IDXGIDevice2, NumResources: u32, ppResources: **IDXGIResource, pDiscarded: *WINBOOL) -> HRESULT #cpp_method;
     EnqueueSetEvent: #type (this: *IDXGIDevice2, hEvent: HANDLE) -> HRESULT #cpp_method;
 }
 
@@ -1393,7 +1393,7 @@ IDXGIDevice2_OfferResources :: inline (this: *IDXGIDevice2, NumResources: u32, p
     return this.vtable.OfferResources(this, NumResources, ppResources, Priority);
 }
 
-IDXGIDevice2_ReclaimResources :: inline (this: *IDXGIDevice2, NumResources: u32, ppResources: **IDXGIResource, pDiscarded: *s32) -> HRESULT {
+IDXGIDevice2_ReclaimResources :: inline (this: *IDXGIDevice2, NumResources: u32, ppResources: **IDXGIResource, pDiscarded: *WINBOOL) -> HRESULT {
     return this.vtable.ReclaimResources(this, NumResources, ppResources, pDiscarded);
 }
 
@@ -1429,7 +1429,7 @@ IDXGISwapChain1_VTable :: struct #type_info_none {
     GetHwnd: #type (this: *IDXGISwapChain1, pHwnd: *HWND) -> HRESULT #cpp_method;
     GetCoreWindow: #type (this: *IDXGISwapChain1, refiid: *IID, ppUnk: **void) -> HRESULT #cpp_method;
     Present1: #type (this: *IDXGISwapChain1, SyncInterval: u32, PresentFlags: u32, pPresentParameters: *DXGI_PRESENT_PARAMETERS) -> HRESULT #cpp_method;
-    IsTemporaryMonoSupported: #type (this: *IDXGISwapChain1) -> s32 #cpp_method;
+    IsTemporaryMonoSupported: #type (this: *IDXGISwapChain1) -> WINBOOL #cpp_method;
     GetRestrictToOutput: #type (this: *IDXGISwapChain1, ppRestrictToOutput: **IDXGIOutput) -> HRESULT #cpp_method;
     SetBackgroundColor: #type (this: *IDXGISwapChain1, pColor: *DXGI_RGBA) -> HRESULT #cpp_method;
     GetBackgroundColor: #type (this: *IDXGISwapChain1, pColor: *DXGI_RGBA) -> HRESULT #cpp_method;
@@ -1457,7 +1457,7 @@ IDXGISwapChain1_Present1 :: inline (this: *IDXGISwapChain1, SyncInterval: u32, P
     return this.vtable.Present1(this, SyncInterval, PresentFlags, pPresentParameters);
 }
 
-IDXGISwapChain1_IsTemporaryMonoSupported :: inline (this: *IDXGISwapChain1) -> s32 {
+IDXGISwapChain1_IsTemporaryMonoSupported :: inline (this: *IDXGISwapChain1) -> WINBOOL {
     return this.vtable.IsTemporaryMonoSupported(this);
 }
 
@@ -1504,7 +1504,7 @@ IDXGIFactory2 :: struct {
 
 IDXGIFactory2_VTable :: struct #type_info_none {
     using vtable: IDXGIFactory1_VTable;
-    IsWindowedStereoEnabled: #type (this: *IDXGIFactory2) -> s32 #cpp_method;
+    IsWindowedStereoEnabled: #type (this: *IDXGIFactory2) -> WINBOOL #cpp_method;
     CreateSwapChainForHwnd: #type (this: *IDXGIFactory2, pDevice: *IUnknown, hWnd: HWND, pDesc: *DXGI_SWAP_CHAIN_DESC1, pFullscreenDesc: *DXGI_SWAP_CHAIN_FULLSCREEN_DESC, pRestrictToOutput: *IDXGIOutput, ppSwapChain: **IDXGISwapChain1) -> HRESULT #cpp_method;
     CreateSwapChainForCoreWindow: #type (this: *IDXGIFactory2, pDevice: *IUnknown, pWindow: *IUnknown, pDesc: *DXGI_SWAP_CHAIN_DESC1, pRestrictToOutput: *IDXGIOutput, ppSwapChain: **IDXGISwapChain1) -> HRESULT #cpp_method;
     GetSharedResourceAdapterLuid: #type (this: *IDXGIFactory2, hResource: HANDLE, pLuid: *LUID) -> HRESULT #cpp_method;
@@ -1517,7 +1517,7 @@ IDXGIFactory2_VTable :: struct #type_info_none {
     CreateSwapChainForComposition: #type (this: *IDXGIFactory2, pDevice: *IUnknown, pDesc: *DXGI_SWAP_CHAIN_DESC1, pRestrictToOutput: *IDXGIOutput, ppSwapChain: **IDXGISwapChain1) -> HRESULT #cpp_method;
 }
 
-IDXGIFactory2_IsWindowedStereoEnabled :: inline (this: *IDXGIFactory2) -> s32 {
+IDXGIFactory2_IsWindowedStereoEnabled :: inline (this: *IDXGIFactory2) -> WINBOOL {
     return this.vtable.IsWindowedStereoEnabled(this);
 }
 
@@ -1684,12 +1684,12 @@ DXGI_OUTDUPL_MOVE_RECT :: struct {
 DXGI_OUTDUPL_DESC :: struct {
     ModeDesc: DXGI_MODE_DESC #align 4;
     Rotation: DXGI_MODE_ROTATION;
-    DesktopImageInSystemMemory: s32;
+    DesktopImageInSystemMemory: WINBOOL;
 }
 
 DXGI_OUTDUPL_POINTER_POSITION :: struct {
     Position: POINT #align 4;
-    Visible: s32;
+    Visible: WINBOOL;
 }
 
 DXGI_OUTDUPL_POINTER_SHAPE_TYPE :: enum u32 {
@@ -1713,8 +1713,8 @@ DXGI_OUTDUPL_FRAME_INFO :: struct {
     LastPresentTime: LARGE_INTEGER #align 8;
     LastMouseUpdateTime: LARGE_INTEGER;
     AccumulatedFrames: u32;
-    RectsCoalesced: s32;
-    ProtectedContentMaskedOut: s32;
+    RectsCoalesced: WINBOOL;
+    ProtectedContentMaskedOut: WINBOOL;
     PointerPosition: DXGI_OUTDUPL_POINTER_POSITION;
     TotalMetadataBufferSize: u32;
     PointerShapeBufferSize: u32;
@@ -1727,7 +1727,7 @@ DXGI_MODE_DESC1 :: struct {
     Format: DXGI_FORMAT;
     ScanlineOrdering: DXGI_MODE_SCANLINE_ORDER;
     Scaling: DXGI_MODE_SCALING;
-    Stereo: s32;
+    Stereo: WINBOOL;
 }
 
 DXGI_SCALING :: enum u32 {
@@ -1743,7 +1743,7 @@ DXGI_SWAP_CHAIN_DESC1 :: struct {
     Width: u32 #align 4;
     Height: u32;
     Format: DXGI_FORMAT;
-    Stereo: s32;
+    Stereo: WINBOOL;
     SampleDesc: DXGI_SAMPLE_DESC;
     BufferUsage: DXGI_USAGE;
     BufferCount: u32;
@@ -1757,7 +1757,7 @@ DXGI_SWAP_CHAIN_FULLSCREEN_DESC :: struct {
     RefreshRate: DXGI_RATIONAL #align 4;
     ScanlineOrdering: DXGI_MODE_SCANLINE_ORDER;
     Scaling: DXGI_MODE_SCALING;
-    Windowed: s32;
+    Windowed: WINBOOL;
 }
 
 DXGI_PRESENT_PARAMETERS :: struct {
@@ -1905,10 +1905,10 @@ IDXGIOutput2 :: struct {
 
 IDXGIOutput2_VTable :: struct #type_info_none {
     using vtable: IDXGIOutput1_VTable;
-    SupportsOverlays: #type (this: *IDXGIOutput2) -> s32 #cpp_method;
+    SupportsOverlays: #type (this: *IDXGIOutput2) -> WINBOOL #cpp_method;
 }
 
-IDXGIOutput2_SupportsOverlays :: inline (this: *IDXGIOutput2) -> s32 {
+IDXGIOutput2_SupportsOverlays :: inline (this: *IDXGIOutput2) -> WINBOOL {
     return this.vtable.SupportsOverlays(this);
 }
 
@@ -2746,7 +2746,7 @@ DXGI_ADAPTER_DESC3 :: struct {
 DXGI_OUTPUT_DESC1 :: struct {
     DeviceName: [32] s16 #align 8;
     DesktopCoordinates: RECT;
-    AttachedToDesktop: s32;
+    AttachedToDesktop: WINBOOL;
     Rotation: DXGI_MODE_ROTATION;
     Monitor: HMONITOR;
     BitsPerColor: u32;

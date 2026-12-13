@@ -54,10 +54,16 @@ impl JsonSession {
             "indexing": self.session.indexing().name(),
         });
 
+        let working = self.session.indexing_pending() || linting;
+        // Short work shows no percentage: the item waits until it has run for a while.
+        let due = self.status_progress.due(working);
+
         if self.session.indexing_pending() {
             let (finished, total) = self.session.indexing_counts();
 
-            if let Some(progress) = self.status_progress.status(finished, total) {
+            if let Some(progress) = self.status_progress.status(finished, total)
+                && due
+            {
                 now["progress"] = progress;
             }
         } else if linting {
@@ -67,7 +73,9 @@ impl JsonSession {
                 self.linting_progress = true;
             }
 
-            if let Some(progress) = self.status_progress.status(linted, programs_total) {
+            if let Some(progress) = self.status_progress.status(linted, programs_total)
+                && due
+            {
                 now["progress"] = progress;
             }
         } else {

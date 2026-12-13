@@ -444,6 +444,12 @@ impl Session {
         }
     }
 
+    /// Whether a compile of other text than a document's own (a completion's placeholder text)
+    /// is wanted.
+    pub(crate) fn probe_pending(&self) -> bool {
+        matches!(*self.compile_pending.borrow(), Some((_, Some(_))))
+    }
+
     /// Whether the answer just made came from a compile of older text, which it forgets.
     pub(crate) fn take_stale(&self) -> bool {
         self.stale_used.replace(false)
@@ -552,10 +558,14 @@ impl Session {
         }
 
         self.want_compile(uri, text);
-        let Some(analysis) = cache.latest(&root, &dirs) else {
-            cache.wait_for_lent(&root, &dirs);
+
+        // Lints that had not started give the analysis back at once, and it answers now. Lints
+        // that had are asked to give way, and the request is answered again once it is back.
+        if cache.latest(&root, &dirs).is_none() && cache.wait_for_lent(&root, &dirs) {
             return None;
-        };
+        }
+
+        let analysis = cache.latest(&root, &dirs)?;
         let old = analysis.text(path)?;
         let shift = semantic::Shift::between(old.as_bytes(), text.as_bytes());
 

@@ -28,6 +28,7 @@ mod foreign;
 mod frames;
 mod globals;
 pub(crate) mod guard;
+mod heap_arena;
 mod host;
 mod host_insts;
 mod host_pages;
@@ -150,6 +151,8 @@ pub struct Interp {
     window: Option<std::sync::Arc<Window>>,
     /// How program addresses map to host memory and how wide they are.
     addresses: AddressMap,
+    /// The host's heap for the program, where a freed block is known (`heap_arena`).
+    heap: heap_arena::HeapView,
     /// Whether program memory holds multi-byte values in the other byte order than the host:
     /// loads and stores of integers and floats swap their bytes.
     swap_bytes: bool,
@@ -419,6 +422,7 @@ impl Interp {
             host.attach_window(window);
         }
 
+        self.heap = host.heap_view();
         self.host = host;
     }
 
@@ -444,6 +448,7 @@ impl Interp {
             host.attach_window(window);
         }
 
+        let heap = host.heap_view();
         let read_only = read_only_in(window.as_ref());
         let addresses = window.as_ref().map_or(AddressMap::HOST, |w| w.addresses());
         // SAFETY: the interpreter passes `memory` only addresses the program formed (after
@@ -459,6 +464,7 @@ impl Interp {
             swap_bytes: matches!(layout.endian, crate::layout::Endian::Big)
                 != cfg!(target_endian = "big"),
             addresses,
+            heap,
             kept: Vec::new(),
             stack: ValueStack::default(),
             sp: 0,

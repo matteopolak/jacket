@@ -1,7 +1,7 @@
 // The x86-64 instruction compiler for the flat jaic IR (jai_tpde.h), on TPDE's framework and the
-// instruction encoders tpde-encodegen derives for TPDE-LLVM (encode_template_x64.hpp), which do
+// instruction encoders tpde-encodegen derives (encode_template_x64.hpp), which do
 // not depend on LLVM. Each instruction is one encoder call or a short sequence; the Rust side has
-// already spelled out jaic's semantics (docs/native/tpde-direct.md).
+// already spelled out jaic's semantics (docs/native/tpde-backend.md).
 //
 // A runtime check is a compare and a jump to a stub after the function's body: the stub calls
 // the reporting procedure with the checked registers and traps, so the check splits no block.
@@ -444,7 +444,7 @@ bool JaiCompilerX64::compile_inst(IRInstRef ref, InstRange) {
     encode_trap();
     this->release_regs_after_return();
     return true;
-  default: TPDE_LOG_ERR("tpde-direct: unknown instruction {}", in.op); return false;
+  default: TPDE_LOG_ERR("tpde: unknown instruction {}", in.op); return false;
   }
 }
 
@@ -508,7 +508,7 @@ bool JaiCompilerX64::compile_bin(const JtInst &in, const u32 *ops, const u32 *re
     fn = rot[in.sub == JT_ROTR][in.ty];
     break;
   }
-  default: TPDE_LOG_ERR("tpde-direct: unknown binary operation {}", in.sub); return false;
+  default: TPDE_LOG_ERR("tpde: unknown binary operation {}", in.sub); return false;
   }
 
   bool symmetric = in.sub == JT_ADD || in.sub == JT_MUL || in.sub == JT_AND || in.sub == JT_OR || in.sub == JT_XOR;
@@ -553,7 +553,7 @@ bool JaiCompilerX64::compile_un(const JtInst &in, const u32 *ops, const u32 *res
     case JT_I32: return encode_bswapi32(a.part(0), pr);
     default: return encode_bswapi64(a.part(0), pr);
     }
-  default: TPDE_LOG_ERR("tpde-direct: unknown unary operation {}", in.sub); return false;
+  default: TPDE_LOG_ERR("tpde: unknown unary operation {}", in.sub); return false;
   }
 }
 
@@ -573,7 +573,7 @@ bool JaiCompilerX64::compile_cmp(const JtInst &in, const u32 *ops, const u32 *re
     case JT_FLE: fn = pick(f64, &JaiCompilerX64::encode_fcmp_ole_double, &JaiCompilerX64::encode_fcmp_ole_float); break;
     case JT_FGT: fn = pick(f64, &JaiCompilerX64::encode_fcmp_ogt_double, &JaiCompilerX64::encode_fcmp_ogt_float); break;
     case JT_FGE: fn = pick(f64, &JaiCompilerX64::encode_fcmp_oge_double, &JaiCompilerX64::encode_fcmp_oge_float); break;
-    default: TPDE_LOG_ERR("tpde-direct: unknown float comparison {}", in.sub); return false;
+    default: TPDE_LOG_ERR("tpde: unknown float comparison {}", in.sub); return false;
     }
     return (this->*fn)(a.part(0), b.part(0), pr);
   }
@@ -592,7 +592,7 @@ bool JaiCompilerX64::compile_cmp(const JtInst &in, const u32 *ops, const u32 *re
       {&JaiCompilerX64::encode_icmp_ugei32, &JaiCompilerX64::encode_icmp_ugei64},
   };
   if (in.sub > JT_UGE) {
-    TPDE_LOG_ERR("tpde-direct: unknown integer comparison {}", in.sub);
+    TPDE_LOG_ERR("tpde: unknown integer comparison {}", in.sub);
     return false;
   }
   bool sign = in.sub >= JT_SLT && in.sub <= JT_SGE;
@@ -656,7 +656,7 @@ bool JaiCompilerX64::compile_conv(const JtInst &in, const u32 *ops, const u32 *r
     }
     return true;
   }
-  default: TPDE_LOG_ERR("tpde-direct: unknown conversion {}", in.sub); return false;
+  default: TPDE_LOG_ERR("tpde: unknown conversion {}", in.sub); return false;
   }
 }
 
@@ -722,7 +722,7 @@ bool JaiCompilerX64::compile_call(const JtInst &in, const u32 *ops, const u32 *r
     cb.add_ret(r);
   }
   if (cb.has_error()) {
-    TPDE_LOG_ERR("tpde-direct: a call passes or returns more than the registers hold");
+    TPDE_LOG_ERR("tpde: a call passes or returns more than the registers hold");
     return false;
   }
   return true;

@@ -97,12 +97,22 @@ impl Session {
         let answered =
             |found: &Option<Completions>| found.as_ref().is_some_and(|f| !f.1.is_empty());
 
+        // An older compile answers a list it can name; one that cannot (`.` typed where an enum
+        // is expected: the compile of the text with the dot recorded no type there) leaves a
+        // compile of the text with a placeholder to make, which this request waits for.
+        let needs_probe = self.stale_used.get() && self.probe_pending();
+
         if answered(&found)
             || self.may_compile()
             || self.environment.is_none()
-            || self.holds_older_compile(uri)
+            || (self.holds_older_compile(uri) && !needs_probe)
         {
             return found;
+        }
+
+        if needs_probe && self.semantic.borrow().on_workers() {
+            // Hands the probe to a worker; the wait below collects it.
+            let _ = self.warm_pending();
         }
 
         if !self.semantic.borrow().on_workers() {
@@ -386,14 +396,15 @@ impl Session {
 
         // Naming a field of a struct literal: its fields come first; once one is named the values
         // are not expressions here, so only the fields remain.
-        if let Some((fields, positional)) = self.struct_literal_completions(uri, byte)
+        if let Some((fields, positional, cut)) = self.struct_literal_completions(uri, byte)
             && !fields.is_empty()
         {
             if positional {
                 list.items.extend(fields);
+                list.is_incomplete |= cut;
             } else {
                 list.items = fields;
-                list.is_incomplete = false;
+                list.is_incomplete = cut;
             }
         }
 
@@ -552,8 +563,18 @@ impl Session {
                 Ranking::Pending => None,
             };
 
+            let declaring = declaring_names(&doc.text, lexed, byte);
+
             for (name, keyword) in all {
                 if !name.name.to_lowercase().starts_with(&lower) {
+                    continue;
+                }
+
+                // A variable is not in scope in its own initializer.
+                if !keyword
+                    && here == Some(name.decl.file.0)
+                    && declaring.contains(&name.decl.start)
+                {
                     continue;
                 }
 
@@ -748,6 +769,117 @@ impl Session {
         items.extend(auto);
         incomplete
     }
+}
+
+/// Where the names are that the declaration around `byte` introduces, when `byte` is in its
+/// initializer: in `a, b := | ;` and `a: T = | ;` that is `a` and `b`. Such a name is not yet
+/// usable at `byte`.
+fn declaring_names(text: &str, lexed: &Lexed, byte: usize) -> Vec<u32> {
+    let tokens = &lexed.tokens;
+    let end = tokens.partition_point(|t| (t.span.start as usize) < byte);
+    let start = statement_start(tokens, end);
+    let mut names = Vec::new();
+    let mut at = start;
+
+    if tokens
+        .get(at)
+        .is_some_and(|t| text.get(t.span.start as usize..t.span.end as usize) == Some("using"))
+    {
+        at += 1;
+    }
+
+    for _ in 0..tokens.len() {
+        let Some(Tok::Ident(_)) = tokens.get(at).map(|t| &t.tok) else {
+            break;
+        };
+
+        names.push(tokens[at].span.start);
+        at += 1;
+
+        if tokens.get(at).map(|t| &t.tok) == Some(&Tok::Punct(P::Comma)) {
+            at += 1;
+        } else {
+            break;
+        }
+    }
+
+    let initialized = match tokens.get(at).map(|t| &t.tok) {
+        Some(Tok::Punct(P::ColonEq)) => at < end,
+        Some(Tok::Punct(P::Colon)) => {
+            at < end && tokens[at..end].iter().any(|t| t.tok == Tok::Punct(P::Eq))
+        }
+        _ => false,
+    };
+
+    if initialized {
+        names
+    } else {
+        Vec::new()
+    }
+}
+
+/// The index of the first token of the statement that token `end` is in: after the previous
+/// `;`, the `{` of the enclosing block or the `}` that closes a block before it. The braces of a
+/// struct literal belong to the statement.
+fn statement_start(tokens: &[jaic::lexer::Token], end: usize) -> usize {
+    let literal_open = |k: usize| {
+        matches!(tokens[k].tok, Tok::Punct(P::DotBrace))
+            || (matches!(tokens[k].tok, Tok::Punct(P::LBrace))
+                && k > 0
+                && tokens[k - 1].tok == Tok::Punct(P::Eq))
+    };
+    let mut depth = 0usize;
+    let mut k = end;
+
+    while k > 0 {
+        k -= 1;
+
+        match tokens[k].tok {
+            Tok::Punct(P::RParen | P::RBracket | P::RBrace) => depth += 1,
+            Tok::Punct(P::LParen | P::LBracket | P::LBrace | P::DotBrace | P::DotBracket)
+                if depth > 0 =>
+            {
+                depth -= 1;
+
+                // A block that closed at the top level ends the statement before it.
+                if depth == 0
+                    && matches!(tokens[k].tok, Tok::Punct(P::LBrace))
+                    && !literal_open(k)
+                    && tokens.get(k + 1..end).is_some()
+                {
+                    return closing_after(tokens, k, end);
+                }
+            }
+            Tok::Punct(P::LBrace) if depth == 0 && !literal_open(k) => return k + 1,
+            Tok::Punct(P::Semi) if depth == 0 => return k + 1,
+            _ => {}
+        }
+    }
+
+    0
+}
+
+/// The token after the `}` that closes the block opened at `open`.
+fn closing_after(tokens: &[jaic::lexer::Token], open: usize, end: usize) -> usize {
+    let mut depth = 0usize;
+
+    for (k, t) in tokens.iter().enumerate().take(end).skip(open) {
+        match t.tok {
+            Tok::Punct(P::LParen | P::LBracket | P::LBrace | P::DotBrace | P::DotBracket) => {
+                depth += 1;
+            }
+            Tok::Punct(P::RParen | P::RBracket | P::RBrace) => {
+                depth -= 1;
+
+                if depth == 0 {
+                    return k + 1;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    end
 }
 
 /// Whether a word at `start` is a statement's first: no token before it, or `;`, `{` or `}`.

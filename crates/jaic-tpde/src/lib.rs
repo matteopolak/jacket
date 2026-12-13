@@ -1,11 +1,11 @@
-//! TPDE compiling jaic IR directly (`-backend tpde-direct`, `docs/native/tpde-direct.md`).
+//! TPDE compiling jaic IR directly (`-backend tpde`, `docs/native/tpde-backend.md`).
 //!
 //! [`emit_objects`] flattens an `ir::Program` into the arrays of [`tpde_sys::jai::Module`]: every
 //! semantic expansion happens here (implicit width changes, division and shift rules, null and
 //! bounds checks, memory results, intrinsics as calls), so the C++ side maps each instruction to
 //! one TPDE encoder. A construct it cannot compile is an [`Error::Unsupported`] naming it; the
 //! driver never builds with another backend instead.
-pub mod debug;
+mod debug;
 mod lower;
 mod symbols;
 mod units;
@@ -20,6 +20,9 @@ use tpde_sys::jai;
 
 use self::symbols::{Names, Symbols};
 use self::units::Plan;
+
+/// Whether this jaic has TPDE's compiler: it is built for x86-64 Linux only.
+pub const AVAILABLE: bool = tpde_sys::jai::AVAILABLE;
 
 /// Why this backend wrote no object.
 #[derive(Debug)]
@@ -60,12 +63,12 @@ impl std::fmt::Display for Error {
             Error::Unsupported {
                 what,
                 place: None,
-            } => write!(f, "tpde-direct does not support {what}"),
+            } => write!(f, "tpde does not support {what}"),
             Error::Unsupported {
                 what,
                 place: Some(place),
-            } => write!(f, "tpde-direct does not support {what}, {place}"),
-            Error::Failed(message) => write!(f, "tpde-direct: {message}"),
+            } => write!(f, "tpde does not support {what}, {place}"),
+            Error::Failed(message) => write!(f, "tpde: {message}"),
         }
     }
 }

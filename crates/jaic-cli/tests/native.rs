@@ -162,22 +162,11 @@ fn corpus_runs_natively_with_cranelift() {
     corpus_runs_natively_with("native-corpus-cranelift", &["-backend", "cranelift"]);
 }
 
-/// The same with TPDE writing the machine code (docs/native/tpde-backend.md).
-#[test]
-#[cfg(all(
-    feature = "tpde",
-    target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
-fn corpus_runs_natively_with_tpde() {
-    corpus_runs_natively_with("native-corpus-tpde", &["-backend", "tpde"]);
-}
-
-/// The same with tpde-direct (docs/native/tpde-direct.md).
+/// The same with TPDE (docs/native/tpde-backend.md).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn corpus_runs_natively_with_tpde_direct() {
-    corpus_runs_natively_with("native-corpus-tpde-direct", &["-backend", "tpde-direct"]);
+fn corpus_runs_natively_with_tpde() {
+    corpus_runs_natively_with("native-corpus-tpde", &["-backend", "tpde"]);
 }
 
 /// Every corpus case the interpreter passes, built natively with `args` and run, passes too.
@@ -537,25 +526,11 @@ fn compiler_and_abi_regressions_run_natively_with_cranelift() {
     regressions_run_natively_with("native-stdlib-tests-cranelift", &["-backend", "cranelift"]);
 }
 
-/// The same with TPDE writing the machine code (docs/native/tpde-backend.md).
-#[test]
-#[cfg(all(
-    feature = "tpde",
-    target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
-fn compiler_and_abi_regressions_run_natively_with_tpde() {
-    regressions_run_natively_with("native-stdlib-tests-tpde", &["-backend", "tpde"]);
-}
-
-/// The same with tpde-direct, TPDE compiling jaic IR without LLVM IR (docs/native/tpde-direct.md).
+/// The same with TPDE (docs/native/tpde-backend.md).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn compiler_and_abi_regressions_run_natively_with_tpde_direct() {
-    regressions_run_natively_with(
-        "native-stdlib-tests-tpde-direct",
-        &["-backend", "tpde-direct"],
-    );
+fn compiler_and_abi_regressions_run_natively_with_tpde() {
+    regressions_run_natively_with("native-stdlib-tests-tpde", &["-backend", "tpde"]);
 }
 
 /// Every program of `examples/` that prints the same each run behaves the same built with
@@ -565,22 +540,11 @@ fn examples_run_the_same_with_cranelift() {
     examples_run_the_same_with("cranelift");
 }
 
-/// The same with TPDE writing the machine code (docs/native/tpde-backend.md).
-#[test]
-#[cfg(all(
-    feature = "tpde",
-    target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
-fn examples_run_the_same_with_tpde() {
-    examples_run_the_same_with("tpde");
-}
-
-/// The same with tpde-direct (docs/native/tpde-direct.md).
+/// The same with TPDE (docs/native/tpde-backend.md).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn examples_run_the_same_with_tpde_direct() {
-    examples_run_the_same_with("tpde-direct");
+fn examples_run_the_same_with_tpde() {
+    examples_run_the_same_with("tpde");
 }
 
 /// Build and run the deterministic programs of `examples/` with LLVM and with `backend`, and
@@ -755,30 +719,14 @@ const ASM_TESTS: [&str; 7] = [
     "asm-string-compare-operands",
 ];
 
-/// The same with TPDE writing the machine code (docs/native/tpde-backend.md), except the string
-/// compares, which it refuses (`tpde_refuses_what_it_cannot_build`).
+/// The same with TPDE (docs/native/tpde-backend.md), except the string compares, which it
+/// refuses.
 #[test]
-#[cfg(all(
-    feature = "tpde",
-    target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
+#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn asm_instructions_run_natively_with_tpde() {
     asm_instructions_run_natively_with(
         "native-asm-tests-tpde",
         &["-backend", "tpde"],
-        &ASM_TESTS[..4],
-    );
-}
-
-/// The same with tpde-direct (docs/native/tpde-direct.md), except the string compares, which it
-/// refuses.
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn asm_instructions_run_natively_with_tpde_direct() {
-    asm_instructions_run_natively_with(
-        "native-asm-tests-tpde-direct",
-        &["-backend", "tpde-direct"],
         &ASM_TESTS[..5],
     );
 }
@@ -979,7 +927,7 @@ fn tpde_refuses_what_it_cannot_build() {
     )
     .unwrap();
 
-    // `#asm` string compares lower to vectors of booleans, which TPDE does not compile.
+    // `#asm` string compares are not compiled yet.
     let compare = repo_root().join("tests/compiler/regressions/asm-string-compare.jai");
     let linux = "x86_64-unknown-linux-gnu";
 
@@ -987,18 +935,18 @@ fn tpde_refuses_what_it_cannot_build() {
         (
             &hello,
             &["-target", "aarch64-apple-darwin"][..],
-            "this target",
+            "this target: it writes ELF objects for x86-64 Linux only (target aarch64-apple-darwin)",
         ),
         (
             &hello,
             &["-target", "x86_64-pc-windows-msvc"][..],
-            "this target",
+            "this target: it writes ELF objects for x86-64 Linux only",
         ),
         (&hello, &["-target", linux, "-o"][..], "optimized builds"),
         (
             &compare,
             &["-target", linux][..],
-            "the `#asm` string compare",
+            "the intrinsic StringCompare",
         ),
     ] {
         let exe = exe_path(&dir, "program");
@@ -1020,8 +968,7 @@ fn tpde_refuses_what_it_cannot_build() {
 
         if cfg!(feature = "tpde") {
             assert!(
-                stderr.contains(&format!("TPDE does not support {reason}"))
-                    && stderr.contains(args[1]),
+                stderr.contains(&format!("tpde does not support {reason}")),
                 "{args:?}: {stderr}"
             );
         } else {

@@ -366,7 +366,8 @@ impl Exporter<'_> {
         }
 
         let mut body_id = 0;
-        // A procedure's body is reported once it is lowered; until then only its header.
+        // A procedure's body is reported once, by `export_ready_bodies`, when it is lowered; a
+        // header that is reached first carries none.
         let deferred = match (&resolved, self.c.as_deref()) {
             (Some((p, _)), Some(c)) => {
                 let info = c.proc(*p);
@@ -374,10 +375,12 @@ impl Exporter<'_> {
                 lit.has_body()
                     && !info.is_poly
                     && !info.is_macro
-                    && info.body_state != procs::BodyState::Done
+                    && c.meta.export.exporting_body != Some(*p)
             }
             _ => false,
         };
+
+        let before_body = self.sub.len();
 
         if deferred {
             let (p, _) = resolved.as_ref().unwrap();
@@ -385,6 +388,11 @@ impl Exporter<'_> {
             let c = self.c.as_deref_mut().unwrap();
 
             c.meta.export.schedule_body(*p, header_id, scope);
+
+            // A body already reported stays on its header.
+            if let Some(FieldRef::Ref(body)) = self.r.field(header_id, "body_or_null") {
+                body_id = body;
+            }
         } else if let Some(body) = lit.body() {
             if self.omit_body(resolved.as_ref().map(|(p, _)| *p)) {
             } else {
@@ -500,7 +508,14 @@ impl Exporter<'_> {
         };
 
         if first_header {
-            self.out.headers.push((header_id, sub.clone()));
+            // The body is its own group; the header's holds only the header.
+            let mut header_sub = sub.clone();
+
+            if body_id != 0 && !own {
+                header_sub.drain(before_body - start..header_sub.len() - 1);
+            }
+
+            self.out.headers.push((header_id, header_sub));
         }
 
         // A polymorphic procedure's body is reported only as its instances' bodies.

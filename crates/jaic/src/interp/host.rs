@@ -120,6 +120,12 @@ pub trait Host: Send {
     fn attach_window(&mut self, _window: &std::sync::Arc<super::Window>) {
     }
 
+    /// Where the heap this host hands the program is, so the interpreter can refuse an access
+    /// to a block the program freed.
+    fn heap_view(&self) -> super::heap_arena::HeapView {
+        super::heap_arena::HeapView::NONE
+    }
+
     /// Whether foreign symbols may be resolved through the native dynamic linker.
     fn native_linking(&self) -> bool;
 

@@ -170,7 +170,7 @@ fn c_structs_by_value() {
 
     assert_eq!(run_native("foreign_calls"), calls);
     assert_eq!(run_native("callbacks"), callbacks);
-    tpde_direct_runs(&dir, &[("foreign_calls", calls), ("callbacks", callbacks)]);
+    tpde_runs(&dir, &[("foreign_calls", calls), ("callbacks", callbacks)]);
 
     // Windows: the interpreter loads the fixture as `libstructs.dll` (built after the native
     // runs, since its import library replaces the static `libstructs.lib`). An MSVC DLL exports
@@ -903,7 +903,7 @@ fn c_long_double() {
     assert_eq!(run_native("libm-foreign"), "ok\n");
     assert_eq!(run_native("foreign_calls"), calls);
     assert_eq!(run_native("callbacks"), callbacks);
-    tpde_direct_runs(
+    tpde_runs(
         &dir,
         &[
             ("libm-foreign", "ok\n"),
@@ -961,9 +961,9 @@ fn c_long_double() {
     assert!(soft == hard, "soft-float x87 differs from the hardware");
 }
 
-/// Build each `(name, expected)` program in `dir` with tpde-direct, where this jaic has it, and
-/// check what it prints (docs/native/tpde-direct.md).
-fn tpde_direct_runs(dir: &Path, programs: &[(&str, &str)]) {
+/// Build each `(name, expected)` program in `dir` with tpde, where this jaic has it, and
+/// check what it prints (docs/native/tpde-backend.md).
+fn tpde_runs(dir: &Path, programs: &[(&str, &str)]) {
     if !cfg!(all(
         feature = "tpde",
         target_os = "linux",
@@ -974,18 +974,14 @@ fn tpde_direct_runs(dir: &Path, programs: &[(&str, &str)]) {
 
     for &(name, expected) in programs {
         let source = dir.join(format!("{name}.jai"));
-        let output = build_and_run_with(
-            &source,
-            dir,
-            &format!("{name}-tpde-direct"),
-            &["-backend", "tpde-direct"],
-        )
-        .unwrap();
+        let output =
+            build_and_run_with(&source, dir, &format!("{name}-tpde"), &["-backend", "tpde"])
+                .unwrap();
 
         assert_eq!(
             String::from_utf8_lossy(&output.stdout),
             expected,
-            "{name} with tpde-direct"
+            "{name} with tpde"
         );
     }
 }
@@ -1009,19 +1005,10 @@ fn c_variadic_calls() {
         target_os = "linux",
         target_arch = "x86_64"
     )) {
-        let output = build_and_run_with(
-            &source,
-            &dir,
-            "varargs-tpde-direct",
-            &["-backend", "tpde-direct"],
-        )
-        .unwrap();
+        let output =
+            build_and_run_with(&source, &dir, "varargs-tpde", &["-backend", "tpde"]).unwrap();
 
-        assert_eq!(
-            String::from_utf8_lossy(&output.stdout),
-            "ok\n",
-            "with tpde-direct"
-        );
+        assert_eq!(String::from_utf8_lossy(&output.stdout), "ok\n", "with tpde");
     }
 }
 

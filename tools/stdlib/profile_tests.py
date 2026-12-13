@@ -97,11 +97,11 @@ def split_case(jaic, case, env):
         return None
     source = Path(source)
     if case["kind"] == "compile_fail":
-        command = [str(jaic), source.name, "-check", "-quiet", "-no_color", "-timings"]
+        command = [str(jaic), source.name, "-check", "-quiet", "-no_color", "-timings_raw"]
         exe = None
     else:
         exe = Path(tempfile.mkdtemp(prefix="profile-tests-")) / exe_name("case")
-        command = [str(jaic), source.name, "-quiet", "-timings", "-exe", str(exe)]
+        command = [str(jaic), source.name, "-quiet", "-timings_raw", "-exe", str(exe)]
     started = time.monotonic()
     built = subprocess.run(command, cwd=source.parent, env=env, capture_output=True, text=True)
     result = {"build": time.monotonic() - started, "run": 0.0}

@@ -172,6 +172,27 @@ impl Compiler {
                 })
             }
             (TypeKind::Pointer(inner), TypeKind::Pointer(target))
+                if *target != TypeId::VOID
+                    && *inner != TypeId::VOID
+                    && self.as_offset(*inner, *target).is_none()
+                    && self.as_pointer_member(*inner, *target).is_some() =>
+            {
+                // `*Wrapper` → a base of what its `#as` pointer member points to: load the
+                // member, then move to the base inside the pointee.
+                let (offset, member_ty, base) = self.as_pointer_member(*inner, *target).unwrap();
+                let (_, v) = self.rvalue(f, op, span)?;
+                let member = Operand::Place {
+                    ty: member_ty,
+                    addr: f.b.ptr_offset(v, offset),
+                };
+                let (_, pointee) = self.rvalue(f, member, span)?;
+
+                Ok(Operand::Value {
+                    ty: to,
+                    val: f.b.ptr_offset(pointee, base),
+                })
+            }
+            (TypeKind::Pointer(inner), TypeKind::Pointer(target))
                 if *target != TypeId::VOID && *inner != TypeId::VOID =>
             {
                 // Unrelated pointee types have no `#as` or `using` path between them: the cast

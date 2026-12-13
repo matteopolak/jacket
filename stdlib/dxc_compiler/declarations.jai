@@ -4,7 +4,7 @@
 
 #scope_file
 
-#import "Windows";
+#import "internal/bindings/windows-api";
 
 dxcompiler :: #library,system "dxcompiler"; @native(external)
 

@@ -659,7 +659,7 @@ impl<'ctx> Backend<'ctx, '_> {
 
     /// `v` converted to the integer `to`, saturating as the interpreter's Rust `as` casts do. An 8-
     /// or 16-bit result is the 32-bit saturating conversion clamped to its range, which is the same
-    /// value: TPDE converts only to 32 and 64 bits.
+    /// value.
     fn float_to_int(
         &self,
         signed: bool,

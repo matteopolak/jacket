@@ -25,7 +25,13 @@ show :: () {
     print("%\n", counter);
 }
 
+// Uses the global before the procedure that declares it is reached from `main`.
+early :: () {
+    print("%\n", counter);
+}
+
 main :: () {
+    early();
     setup();
     show();
 }

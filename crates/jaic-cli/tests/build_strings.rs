@@ -19,6 +19,6 @@ fn a_global_added_from_a_body_is_visible_to_the_other_bodies() {
             .arg("-interp")
             .output()
             .unwrap(),
-        "5\n",
+        "0\n5\n",
     );
 }

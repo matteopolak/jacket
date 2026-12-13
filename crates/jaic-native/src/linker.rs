@@ -35,7 +35,9 @@ pub(crate) fn static_library_file(lib: &Library) -> Option<PathBuf> {
 /// Runs a tool and collects its output. `Command::output` gives the child the null device as stdin,
 /// and a Windows `AppContainer` may not open it, so the child gets an empty pipe instead.
 pub(crate) fn run_captured(cmd: &mut Command) -> std::io::Result<Output> {
-    cmd.stdin(Stdio::piped()).output()
+    jacket_config::console::hidden(cmd)
+        .stdin(Stdio::piped())
+        .output()
 }
 
 /// The error for a linker that could not be started. The lookup only returns files it saw, so
@@ -189,7 +191,7 @@ pub fn archive(
         cmd.arg("rcs").arg(output);
     }
 
-    let status = cmd
+    let status = jacket_config::console::hidden(&mut cmd)
         .args(objects)
         .status()
         .map_err(|e| format!("could not run '{program}': {e}"))?;

@@ -4,7 +4,7 @@
 
 #scope_file
 
-#import "Windows";
+#import "internal/bindings/windows-api";
 #import "dxgi";
 #import "d3d_compiler";
 
@@ -50,19 +50,19 @@ ID3D12Debug1 :: struct {
 ID3D12Debug1_VTable :: struct #type_info_none {
     using vtable: IUnknown_VTable;
     EnableDebugLayer: #type (this: *ID3D12Debug1) -> void #cpp_method;
-    SetEnableGPUBasedValidation: #type (this: *ID3D12Debug1, enable: s32) -> void #cpp_method;
-    SetEnableSynchronizedCommandQueueValidation: #type (this: *ID3D12Debug1, enable: s32) -> void #cpp_method;
+    SetEnableGPUBasedValidation: #type (this: *ID3D12Debug1, enable: WINBOOL) -> void #cpp_method;
+    SetEnableSynchronizedCommandQueueValidation: #type (this: *ID3D12Debug1, enable: WINBOOL) -> void #cpp_method;
 }
 
 ID3D12Debug1_EnableDebugLayer :: inline (this: *ID3D12Debug1) -> void {
     this.vtable.EnableDebugLayer(this);
 }
 
-ID3D12Debug1_SetEnableGPUBasedValidation :: inline (this: *ID3D12Debug1, enable: s32) -> void {
+ID3D12Debug1_SetEnableGPUBasedValidation :: inline (this: *ID3D12Debug1, enable: WINBOOL) -> void {
     this.vtable.SetEnableGPUBasedValidation(this, enable);
 }
 
-ID3D12Debug1_SetEnableSynchronizedCommandQueueValidation :: inline (this: *ID3D12Debug1, enable: s32) -> void {
+ID3D12Debug1_SetEnableSynchronizedCommandQueueValidation :: inline (this: *ID3D12Debug1, enable: WINBOOL) -> void {
     this.vtable.SetEnableSynchronizedCommandQueueValidation(this, enable);
 }
 
@@ -119,16 +119,16 @@ ID3D12Debug3 :: struct {
 
 ID3D12Debug3_VTable :: struct #type_info_none {
     using vtable: ID3D12Debug_VTable;
-    SetEnableGPUBasedValidation: #type (this: *ID3D12Debug3, enable: s32) -> void #cpp_method;
-    SetEnableSynchronizedCommandQueueValidation: #type (this: *ID3D12Debug3, enable: s32) -> void #cpp_method;
+    SetEnableGPUBasedValidation: #type (this: *ID3D12Debug3, enable: WINBOOL) -> void #cpp_method;
+    SetEnableSynchronizedCommandQueueValidation: #type (this: *ID3D12Debug3, enable: WINBOOL) -> void #cpp_method;
     SetGPUBasedValidationFlags: #type (this: *ID3D12Debug3, flags: D3D12_GPU_BASED_VALIDATION_FLAGS) -> void #cpp_method;
 }
 
-ID3D12Debug3_SetEnableGPUBasedValidation :: inline (this: *ID3D12Debug3, enable: s32) -> void {
+ID3D12Debug3_SetEnableGPUBasedValidation :: inline (this: *ID3D12Debug3, enable: WINBOOL) -> void {
     this.vtable.SetEnableGPUBasedValidation(this, enable);
 }
 
-ID3D12Debug3_SetEnableSynchronizedCommandQueueValidation :: inline (this: *ID3D12Debug3, enable: s32) -> void {
+ID3D12Debug3_SetEnableSynchronizedCommandQueueValidation :: inline (this: *ID3D12Debug3, enable: WINBOOL) -> void {
     this.vtable.SetEnableSynchronizedCommandQueueValidation(this, enable);
 }
 
@@ -189,10 +189,10 @@ ID3D12Debug5 :: struct {
 
 ID3D12Debug5_VTable :: struct #type_info_none {
     using vtable: ID3D12Debug4_VTable;
-    SetEnableAutoName: #type (this: *ID3D12Debug5, enable: s32) -> void #cpp_method;
+    SetEnableAutoName: #type (this: *ID3D12Debug5, enable: WINBOOL) -> void #cpp_method;
 }
 
-ID3D12Debug5_SetEnableAutoName :: inline (this: *ID3D12Debug5, enable: s32) -> void {
+ID3D12Debug5_SetEnableAutoName :: inline (this: *ID3D12Debug5, enable: WINBOOL) -> void {
     this.vtable.SetEnableAutoName(this, enable);
 }
 
@@ -406,14 +406,14 @@ ID3D12InfoQueue_VTable :: struct #type_info_none {
     GetRetrievalFilterStackSize: #type (this: *ID3D12InfoQueue) -> u32 #cpp_method;
     AddMessage: #type (this: *ID3D12InfoQueue, category: D3D12_MESSAGE_CATEGORY, severity: D3D12_MESSAGE_SEVERITY, id: D3D12_MESSAGE_ID, description: *u8) -> HRESULT #cpp_method;
     AddApplicationMessage: #type (this: *ID3D12InfoQueue, severity: D3D12_MESSAGE_SEVERITY, description: *u8) -> HRESULT #cpp_method;
-    SetBreakOnCategory: #type (this: *ID3D12InfoQueue, category: D3D12_MESSAGE_CATEGORY, enable: s32) -> HRESULT #cpp_method;
-    SetBreakOnSeverity: #type (this: *ID3D12InfoQueue, severity: D3D12_MESSAGE_SEVERITY, enable: s32) -> HRESULT #cpp_method;
-    SetBreakOnID: #type (this: *ID3D12InfoQueue, id: D3D12_MESSAGE_ID, enable: s32) -> HRESULT #cpp_method;
-    GetBreakOnCategory: #type (this: *ID3D12InfoQueue, category: D3D12_MESSAGE_CATEGORY) -> s32 #cpp_method;
-    GetBreakOnSeverity: #type (this: *ID3D12InfoQueue, severity: D3D12_MESSAGE_SEVERITY) -> s32 #cpp_method;
-    GetBreakOnID: #type (this: *ID3D12InfoQueue, id: D3D12_MESSAGE_ID) -> s32 #cpp_method;
-    SetMuteDebugOutput: #type (this: *ID3D12InfoQueue, mute: s32) -> void #cpp_method;
-    GetMuteDebugOutput: #type (this: *ID3D12InfoQueue) -> s32 #cpp_method;
+    SetBreakOnCategory: #type (this: *ID3D12InfoQueue, category: D3D12_MESSAGE_CATEGORY, enable: WINBOOL) -> HRESULT #cpp_method;
+    SetBreakOnSeverity: #type (this: *ID3D12InfoQueue, severity: D3D12_MESSAGE_SEVERITY, enable: WINBOOL) -> HRESULT #cpp_method;
+    SetBreakOnID: #type (this: *ID3D12InfoQueue, id: D3D12_MESSAGE_ID, enable: WINBOOL) -> HRESULT #cpp_method;
+    GetBreakOnCategory: #type (this: *ID3D12InfoQueue, category: D3D12_MESSAGE_CATEGORY) -> WINBOOL #cpp_method;
+    GetBreakOnSeverity: #type (this: *ID3D12InfoQueue, severity: D3D12_MESSAGE_SEVERITY) -> WINBOOL #cpp_method;
+    GetBreakOnID: #type (this: *ID3D12InfoQueue, id: D3D12_MESSAGE_ID) -> WINBOOL #cpp_method;
+    SetMuteDebugOutput: #type (this: *ID3D12InfoQueue, mute: WINBOOL) -> void #cpp_method;
+    GetMuteDebugOutput: #type (this: *ID3D12InfoQueue) -> WINBOOL #cpp_method;
 }
 
 ID3D12InfoQueue_SetMessageCountLimit :: inline (this: *ID3D12InfoQueue, limit: u64) -> HRESULT {
@@ -524,35 +524,35 @@ ID3D12InfoQueue_AddApplicationMessage :: inline (this: *ID3D12InfoQueue, severit
     return this.vtable.AddApplicationMessage(this, severity, description);
 }
 
-ID3D12InfoQueue_SetBreakOnCategory :: inline (this: *ID3D12InfoQueue, category: D3D12_MESSAGE_CATEGORY, enable: s32) -> HRESULT {
+ID3D12InfoQueue_SetBreakOnCategory :: inline (this: *ID3D12InfoQueue, category: D3D12_MESSAGE_CATEGORY, enable: WINBOOL) -> HRESULT {
     return this.vtable.SetBreakOnCategory(this, category, enable);
 }
 
-ID3D12InfoQueue_SetBreakOnSeverity :: inline (this: *ID3D12InfoQueue, severity: D3D12_MESSAGE_SEVERITY, enable: s32) -> HRESULT {
+ID3D12InfoQueue_SetBreakOnSeverity :: inline (this: *ID3D12InfoQueue, severity: D3D12_MESSAGE_SEVERITY, enable: WINBOOL) -> HRESULT {
     return this.vtable.SetBreakOnSeverity(this, severity, enable);
 }
 
-ID3D12InfoQueue_SetBreakOnID :: inline (this: *ID3D12InfoQueue, id: D3D12_MESSAGE_ID, enable: s32) -> HRESULT {
+ID3D12InfoQueue_SetBreakOnID :: inline (this: *ID3D12InfoQueue, id: D3D12_MESSAGE_ID, enable: WINBOOL) -> HRESULT {
     return this.vtable.SetBreakOnID(this, id, enable);
 }
 
-ID3D12InfoQueue_GetBreakOnCategory :: inline (this: *ID3D12InfoQueue, category: D3D12_MESSAGE_CATEGORY) -> s32 {
+ID3D12InfoQueue_GetBreakOnCategory :: inline (this: *ID3D12InfoQueue, category: D3D12_MESSAGE_CATEGORY) -> WINBOOL {
     return this.vtable.GetBreakOnCategory(this, category);
 }
 
-ID3D12InfoQueue_GetBreakOnSeverity :: inline (this: *ID3D12InfoQueue, severity: D3D12_MESSAGE_SEVERITY) -> s32 {
+ID3D12InfoQueue_GetBreakOnSeverity :: inline (this: *ID3D12InfoQueue, severity: D3D12_MESSAGE_SEVERITY) -> WINBOOL {
     return this.vtable.GetBreakOnSeverity(this, severity);
 }
 
-ID3D12InfoQueue_GetBreakOnID :: inline (this: *ID3D12InfoQueue, id: D3D12_MESSAGE_ID) -> s32 {
+ID3D12InfoQueue_GetBreakOnID :: inline (this: *ID3D12InfoQueue, id: D3D12_MESSAGE_ID) -> WINBOOL {
     return this.vtable.GetBreakOnID(this, id);
 }
 
-ID3D12InfoQueue_SetMuteDebugOutput :: inline (this: *ID3D12InfoQueue, mute: s32) -> void {
+ID3D12InfoQueue_SetMuteDebugOutput :: inline (this: *ID3D12InfoQueue, mute: WINBOOL) -> void {
     this.vtable.SetMuteDebugOutput(this, mute);
 }
 
-ID3D12InfoQueue_GetMuteDebugOutput :: inline (this: *ID3D12InfoQueue) -> s32 {
+ID3D12InfoQueue_GetMuteDebugOutput :: inline (this: *ID3D12InfoQueue) -> WINBOOL {
     return this.vtable.GetMuteDebugOutput(this);
 }
 

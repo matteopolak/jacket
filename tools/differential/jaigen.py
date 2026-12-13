@@ -392,13 +392,14 @@ class Gen:
             return f"f_to_{t}_{src}({e}, {lo_g}, {hi_g})"
         return f"(cast,no_check({t}) f_to_s64_{src}({e}, -1000000000, 1000000000))"
 
-    LITERAL = re.compile(r"cast\(float(?:32|64)\) \(?-?[0-9.e+-]+\)?")
+    CAST = re.compile(r"cast(?:,[a-z_]+)?\(\w+\)")
+    CONSTANT = re.compile(r"(?:\s|[()+-]|0x[0-9a-fA-F]+|[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?)+")
 
     def opaque_literal(self, t, e):
-        """A bare literal as an operand goes through a procedure, so the compiler cannot fold two
-        literals (it refuses a fold that overflows, underflows or divides by zero, which an IEEE
-        operation at run time does not)."""
-        return f"opaque_{t}({e})" if self.LITERAL.fullmatch(e) else e
+        """An operand made only of literals and casts goes through a procedure, so the compiler
+        cannot fold two of them (it refuses a fold that overflows, underflows or divides by zero,
+        which an IEEE operation at run time does not)."""
+        return f"opaque_{t}({e})" if self.CONSTANT.fullmatch(self.CAST.sub("", e)) else e
 
     def float_expr(self, t, d):
         k = self.r.randint(0, 9)

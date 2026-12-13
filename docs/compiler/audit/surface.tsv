@@ -558,7 +558,6 @@ Message_Phase.phase values (3 pre-link, 4 post-link, 5 linking)	compiler-api	cra
 compiler_report / message_loop semantics (wait_for_message)	compiler-api	crates/jaic/src/build/public_api/mod.rs:46	corpus+claims	216	44434241--editool/first.jai:5	13	claim:6a2e10d8ee3f stream-archives/m5GhHQ8WLEc@0:50:52	0		0		
 [unknown-identifier]	diagnostic	crates/jaic/src/sema/asm/operands.rs:91	n/a	0		0		0		0		Error; area=names
 [unknown-module-member]	diagnostic	crates/jaic/src/sema/namespace_hints.rs:220	n/a	0		0		0		0		Error; area=names
-[use-before-declaration]	diagnostic	crates/jaic/src/sema/calls/lenient.rs:407	n/a	0		0		0		0		Error; area=names
 [shadows-builtin-type]	diagnostic	crates/jaic-syntax/src/parser/mod.rs:563	n/a	0		0		0		0		Warning; area=names
 [unknown-library]	diagnostic	crates/jaic/src/sema/procs/func.rs:396	n/a	0		0		0		0		Error; area=names
 [missing-file]	diagnostic	crates/jaic/src/sema/modules/not_found.rs:239	n/a	0		0		0		0		Error; area=names

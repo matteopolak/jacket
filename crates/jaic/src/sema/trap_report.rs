@@ -451,6 +451,9 @@ fn help_for(kind: TrapKind) -> Option<String> {
         TrapKind::DeadStack => {
             "a local's address outlived its procedure; return the value itself, or keep it in memory that lasts (a global, or one from `New` or `alloc`)"
         }
+        TrapKind::UseAfterFree => {
+            "the block was freed before this access; free it after its last use, and not twice"
+        }
         TrapKind::BareAssertion
         | TrapKind::Unavailable
         | TrapKind::Unknown

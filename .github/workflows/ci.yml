@@ -1436,11 +1436,11 @@ jobs:
   tpde:
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'tpde')
-    # `-backend tpde` (docs/native/tpde-backend.md): jaic built with TPDE, then the native tests
-    # that run the corpus, the regressions, the C ABI fixtures, the fibers and `-backend tpde`'s
-    # refusals with it. TPDE is built from source by crates/tpde-sys (cmake, and the clang of the
-    # pinned LLVM, which setup-unix installs). Runs when tpde-sys, the lowering, the backend crates or
-    # the driver change, and in the full tier, which adds Linux arm64 (tools/ci/ci_changes.py tpde_matrix).
+    # `-backend tpde` (docs/native/tpde-backend.md): the native tests that run the corpus, the
+    # regressions, the C ABI fixtures, the fibers and `-backend tpde`'s refusals with it, and the
+    # debug-information tests. TPDE is built from source by crates/tpde-sys (cmake, and the clang of
+    # the pinned LLVM, which setup-unix installs) into jaic with the `tpde` feature. Runs when
+    # tpde-sys, its lowering, the DWARF writer or the driver change (tools/ci/ci_changes.py).
     name: TPDE (${{ matrix.runner }})
     strategy:
       fail-fast: false
@@ -1480,7 +1480,9 @@ jobs:
           grep -q 'Backend.*tpde' hello.log
           ./hello-tpde | grep -qx 'Hello from TPDE!'
       - name: TPDE tests
-        run: cargo nextest run --profile ci --locked -p jaic-cli --features tpde --test native tpde
+        run: |
+          cargo nextest run --profile ci --locked -p jaic-cli --features tpde --test native tpde
+          cargo nextest run --profile ci --locked -p jaic-cli --features tpde --test debug_info tpde
   sdl3:
     # SDL3 built from the pinned source on every platform, its installed SDK audited and the
     # generated bindings checked (docs/extensions/sdl3.md).

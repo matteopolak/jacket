@@ -456,19 +456,21 @@ impl JsonSession {
         Ok(Reply::Raw(text))
     }
 
+    /// Remembers the tokens sent for `document` under their id, which comes from the tokens
+    /// themselves: asking again, or answering a request twice, names the same tokens the same.
     fn remember_tokens(&mut self, document: &DocumentUri, data: &[u32]) -> u64 {
-        self.token_result_ids += 1;
+        let id = data.iter().fold(0xcbf2_9ce4_8422_2325u64, |hash, word| {
+            (hash ^ u64::from(*word)).wrapping_mul(0x100_0000_01b3)
+        });
 
         // Closed documents are not forgotten one by one; the table is just kept small.
         if self.token_results.len() > 64 {
             self.token_results.clear();
         }
 
-        self.token_results.insert(
-            document.as_str().to_owned(),
-            (self.token_result_ids, data.to_vec()),
-        );
-        self.token_result_ids
+        self.token_results
+            .insert(document.as_str().to_owned(), (id, data.to_vec()));
+        id
     }
 
     fn document_symbols(&mut self, params: Value) -> Result<Reply, Failure> {

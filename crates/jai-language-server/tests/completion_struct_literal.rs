@@ -390,3 +390,170 @@ fn an_empty_literal_for_a_procedure_with_modify_offers_the_fields() {
 
     assert!(has(&l, "a1") && has(&l, "b2"), "{l:?}");
 }
+
+const BASKET: &str = "Basket :: struct { owner: string; count: s32; open: bool; }\n";
+
+#[test]
+fn the_declared_variable_is_not_offered_in_its_own_literal() {
+    for literal in [
+        "Basket.{ owner = \"me\", | }",
+        "Basket.{ owner = \"me\", | ",
+        "Basket.{ | }",
+        "Basket.{ owner = | }",
+        "Basket.{ 1, | }",
+    ] {
+        let l = labels(&format!(
+            "{BASKET}main :: () {{ p := 1; basket := {literal}; }}"
+        ));
+
+        assert!(!has(&l, "basket"), "{literal}: {l:?}");
+    }
+}
+
+#[test]
+fn after_a_named_field_only_the_unassigned_fields_remain_even_when_broken() {
+    for tail in [
+        "Basket.{ owner = \"me\", | }",
+        "Basket.{ owner = \"me\", | }\n",
+        "Basket.{ owner = \"me\", |",
+        "Basket.{ owner = \"me\", | }\n    other := ;",
+    ] {
+        let l = labels(&format!(
+            "{BASKET}main :: () {{\n    p := 1;\n    basket := {tail}\n}}\n"
+        ));
+
+        assert!(
+            has(&l, "count") && has(&l, "open") && !has(&l, "owner"),
+            "{tail}: {l:?}"
+        );
+        assert!(!has(&l, "p") && !has(&l, "basket"), "{tail}: {l:?}");
+        assert!(l.len() < 5, "{tail}: {l:?}");
+    }
+}
+
+#[test]
+fn the_first_position_offers_fields_before_values() {
+    let list = items(&format!(
+        "{BASKET}main :: () {{ p := 1; basket := Basket.{{ | }}; }}"
+    ));
+    let key = |n: &str| {
+        list.iter()
+            .find(|i| i.label == n)
+            .unwrap()
+            .sort_text
+            .clone()
+    };
+
+    assert!(key("owner") < key("p"));
+    assert_eq!(
+        list.iter()
+            .find(|i| i.label == "owner")
+            .unwrap()
+            .insert_text
+            .as_deref(),
+        Some("owner = ")
+    );
+}
+
+#[test]
+fn a_value_after_equals_never_offers_the_variable_being_declared() {
+    let l = labels(&format!(
+        "{BASKET}main :: () {{ p := 1; basket := Basket.{{ count = | }}; }}"
+    ));
+
+    assert!(has(&l, "p") && !has(&l, "basket"), "{l:?}");
+}
+
+#[test]
+fn an_enum_field_value_offers_its_members() {
+    let l = labels(
+        "Color :: enum { red; green; }\nCup :: struct { c: Color; n: s32; }\n\
+         main :: () { cup := Cup.{ c = . | }; }",
+    );
+
+    assert!(has(&l, "red") && has(&l, "green"), "{l:?}");
+}
+
+fn full_labels(source: &str) -> Vec<String> {
+    let (text, at) = cursor(source);
+    let mut session = jai_language_server::Session::with_environment(
+        jai_language_server::Limits::default(),
+        test_support::lsp::environment(),
+    );
+    let uri = file_uri("/struct-literal/full.jai");
+
+    session.open(uri.clone(), 1, text).unwrap();
+    session
+        .completion(&uri, at)
+        .unwrap()
+        .items
+        .into_iter()
+        .map(|i| i.label)
+        .collect()
+}
+
+#[test]
+fn a_file_that_does_not_compile_still_offers_the_fields() {
+    for body in [
+        "    p := 1;\n    basket := Basket.{ owner = \"me\", | };\n    print(\"%\\n\", basket);\n",
+        "    p := 1;\n    basket := Basket.{ owner = \"me\", | };\n    missing(;\n",
+        "    p := 1;\n    basket := Basket.{ owner = \"me\", | };\n    q: Nope = 3;\n",
+        "    p := 1;\n    basket := Basket.{ owner = \"me\", |\n    print(\"%\\n\", basket);\n",
+        "    p := 1;\n    basket := Basket.{ owner = \"me\" , | }\n",
+    ] {
+        let l = full_labels(&format!(
+            "#import \"Basic\";\n{BASKET}main :: () {{\n{body}}}\n"
+        ));
+
+        assert!(
+            has(&l, "count")
+                && has(&l, "open")
+                && !has(&l, "owner")
+                && !has(&l, "basket")
+                && !has(&l, "p"),
+            "{body}: {l:?}"
+        );
+    }
+}
+
+#[test]
+fn a_declaration_hides_only_its_own_names_from_its_initializer() {
+    for (body, hidden, shown) in [
+        ("p := 1; if p { } basket: Basket = .{ | };", "basket", "p"),
+        ("p := 1; a, b := take(p, | );", "a", "p"),
+        ("p := 1; basket := 2; other := |;", "other", "basket"),
+    ] {
+        let l = labels(&format!(
+            "{BASKET}take :: (a: s32, b: s32) -> s32, s32 {{ return a, b; }}\nmain :: () {{ {body} }}"
+        ));
+
+        assert!(!has(&l, hidden) && has(&l, shown), "{body}: {l:?}");
+    }
+}
+
+#[test]
+fn a_struct_with_more_fields_than_the_limit_gives_a_list_marked_incomplete() {
+    let fields: String = (0..250).map(|i| format!("f{i}: s32; ")).collect();
+    let source =
+        format!("Wide :: struct {{ {fields}}}\nmain :: () {{ x := Wide.{{ f0 = 1, | }}; }}");
+    let (text, at) = cursor(&source);
+    let mut session = lean_session();
+    let uri = file_uri("/struct-literal/wide.jai");
+
+    session.open(uri.clone(), 1, text).unwrap();
+
+    let list = session.completion(&uri, at).unwrap();
+
+    assert_eq!(list.items.len(), 200);
+    assert!(list.is_incomplete);
+
+    let (text, at) = cursor(&source.replace("{ f0 = 1, | }", "{ f0 = 1, f24| }"));
+    let mut session = lean_session();
+
+    session.open(uri.clone(), 1, text).unwrap();
+
+    let list = session.completion(&uri, at).unwrap();
+
+    assert!(list.items.iter().any(|i| i.label == "f249"));
+    assert!(!list.is_incomplete);
+}

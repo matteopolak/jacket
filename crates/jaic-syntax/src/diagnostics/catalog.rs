@@ -93,10 +93,6 @@ catalog! {
             "`Module.name` where the module exports no `name`",
             explain = "The module is imported, but it exports nothing called that. Names declared under `#scope_file` or `#scope_module` are private to the module, so they never show up here. Check the spelling, or look at what the module's `#scope_export` section offers.",
             example = "#import \"Basic\";\nmain :: () { x := Basic.no_such_thing; }";
-        UseBeforeDeclaration = "use-before-declaration", Error,
-            "a constant, procedure or type of a body used above the line that declares it",
-            explain = "Inside a procedure body, a constant, procedure or type is only visible below the line that declares it. Move the declaration up, or move the use down.",
-            example = "main :: () {\n    x := Limit;\n    Limit :: 10;   // declared too late\n}";
         ShadowsBuiltinType = "shadows-builtin-type", Error,
             "a file-level declaration named like a builtin type",
             explain = "A file-level declaration with the name of a builtin type such as `int` or `string` would hide that type from the whole program. A procedure or struct may declare such a name for itself. Pick another name.",

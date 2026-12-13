@@ -189,7 +189,6 @@ fn scope_files(scopes: &[Scope], id: usize, also: &mut Vec<FileId>) -> Option<Fi
         return None;
     }
 
-    also.extend(scope.order_site.map(|s| s.file));
     also.extend(scope.using_sites.iter().map(|(_, s)| s.file));
     also.extend(scope.imports.iter().map(|e| e.import.span.file));
     also.extend(scope.pending.iter().map(|p| p.stmt.span.file));

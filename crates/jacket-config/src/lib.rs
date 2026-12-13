@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 use std::path::{Path, PathBuf};
 
+pub mod console;
 mod docs;
 pub mod env;
 pub mod issues;

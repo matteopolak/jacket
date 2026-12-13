@@ -150,6 +150,7 @@ impl Compiler {
 
                     item.state = PendingState::Waiting;
                     item.blocked = result.err();
+                    self.epochs.items_blocked = true;
 
                     return Ok(());
                 }
@@ -386,6 +387,12 @@ impl Compiler {
         scope: ScopeId,
         name: crate::sema::Sym,
     ) -> Option<Box<crate::diagnostics::Diagnostic>> {
+        // Almost no program blocks an item, and a program of many files has hundreds of imports
+        // to walk here for each name that is not found.
+        if !self.epochs.items_blocked {
+            return None;
+        }
+
         let mut scopes = Vec::new();
         let mut current = Some(scope);
 

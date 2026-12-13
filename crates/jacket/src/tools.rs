@@ -73,8 +73,8 @@ pub(crate) fn exec_with_env(
     run(program, args, env)
 }
 
-/// Starts this executable with `args` detached from this process: no standard streams, its own
-/// process group (so the terminal's Ctrl-C is not sent to it), not waited for beyond a thread
+/// Starts this executable with `args` detached from this process: no standard streams or console
+/// window, its own process group (so the terminal's Ctrl-C is not sent to it), not waited for beyond a thread
 /// that reaps it while this process lives.
 pub(crate) fn spawn_detached(args: &[OsString]) -> Result<(), String> {
     let program = std::env::current_exe()
@@ -87,17 +87,7 @@ pub(crate) fn spawn_detached(args: &[OsString]) -> Result<(), String> {
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
 
-    #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        command.process_group(0);
-    }
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP: no console, no Ctrl-C from this one.
-        command.creation_flags(0x0000_0008 | 0x0000_0200);
-    }
+    jacket_config::console::detached(&mut command);
 
     let mut child = command
         .spawn()

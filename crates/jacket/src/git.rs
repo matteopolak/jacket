@@ -174,6 +174,8 @@ impl<'a> Repo<'a> {
 
         let mut command = Command::new("git");
 
+        jacket_config::console::hidden(&mut command);
+
         if let Some(dir) = self.dir {
             command.current_dir(dir);
         }

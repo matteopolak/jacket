@@ -20,22 +20,11 @@ fn c_struct_return_shapes_with_cranelift() {
     run_shapes_fixture("c-struct-returns", "returns", &["-backend", "cranelift"]);
 }
 
-/// The same with TPDE writing the machine code (docs/native/tpde-backend.md).
-#[test]
-#[cfg(all(
-    feature = "tpde",
-    target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
-fn c_struct_return_shapes_with_tpde() {
-    run_shapes_fixture("c-struct-returns", "returns", &["-backend", "tpde"]);
-}
-
-/// The same with tpde-direct (docs/native/tpde-direct.md).
+/// The same with TPDE (docs/native/tpde-backend.md).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn c_struct_return_shapes_with_tpde_direct() {
-    run_shapes_fixture("c-struct-returns", "returns", &["-backend", "tpde-direct"]);
+fn c_struct_return_shapes_with_tpde() {
+    run_shapes_fixture("c-struct-returns", "returns", &["-backend", "tpde"]);
 }
 
 /// Aggregates of every class, including packed ones, by value in both directions and as arguments
@@ -52,22 +41,11 @@ fn c_aggregate_abi_shapes_with_cranelift() {
     run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "cranelift"]);
 }
 
-/// The same with TPDE writing the machine code (docs/native/tpde-backend.md).
-#[test]
-#[cfg(all(
-    feature = "tpde",
-    target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
-fn c_aggregate_abi_shapes_with_tpde() {
-    run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "tpde"]);
-}
-
-/// The same with tpde-direct (docs/native/tpde-direct.md).
+/// The same with TPDE (docs/native/tpde-backend.md).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn c_aggregate_abi_shapes_with_tpde_direct() {
-    run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "tpde-direct"]);
+fn c_aggregate_abi_shapes_with_tpde() {
+    run_shapes_fixture("c-aggregate-abi", "shapes", &["-backend", "tpde"]);
 }
 
 /// Aggregates passed through `...` to C functions that read them with `va_arg`, on every host
@@ -87,26 +65,11 @@ fn c_variadic_aggregates_with_cranelift() {
     );
 }
 
-/// The same with TPDE writing the machine code (docs/native/tpde-backend.md).
-#[test]
-#[cfg(all(
-    feature = "tpde",
-    target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
-fn c_variadic_aggregates_with_tpde() {
-    run_shapes_fixture("c-variadic-aggregates", "variadics", &["-backend", "tpde"]);
-}
-
-/// The same with tpde-direct (docs/native/tpde-direct.md).
+/// The same with TPDE (docs/native/tpde-backend.md).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn c_variadic_aggregates_with_tpde_direct() {
-    run_shapes_fixture(
-        "c-variadic-aggregates",
-        "variadics",
-        &["-backend", "tpde-direct"],
-    );
+fn c_variadic_aggregates_with_tpde() {
+    run_shapes_fixture("c-variadic-aggregates", "variadics", &["-backend", "tpde"]);
 }
 
 /// Run a C ABI fixture in the interpreter and natively, built with the extra `jaic` arguments
@@ -325,11 +288,11 @@ fn fibers_switch_stacks_like_the_interpreter() {
         (&["-O3"], "switch-o3"),
         (&["-O0", "-backend", "tpde"], "switch-tpde"),
     ];
-    // TPDE writes Linux builds only, and only in a jaic built with it.
+    // TPDE writes x86-64 Linux builds only, and only in a jaic built with it.
     let tpde = cfg!(all(
         feature = "tpde",
         target_os = "linux",
-        any(target_arch = "x86_64", target_arch = "aarch64")
+        target_arch = "x86_64"
     ));
 
     for &(flags, name) in builds {

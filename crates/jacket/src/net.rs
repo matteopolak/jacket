@@ -191,7 +191,10 @@ impl<'a> Curl<'a> {
     /// saved to a file. A failure says what `curl` printed.
     pub fn run(&self) -> Result<Vec<u8>, String> {
         let (args, config) = self.arguments()?;
-        let mut child = Command::new("curl")
+        let mut child = Command::new("curl");
+
+        jacket_config::console::hidden(&mut child);
+        let mut child = child
             .args(&args)
             .arg(self.url)
             .stdin(if config.is_some() {
@@ -282,7 +285,10 @@ fn system_tar(root: Option<std::ffi::OsString>) -> Result<PathBuf, String> {
 /// Unpacks `archive` (`.tar`, `.tar.gz`, `.tar.xz`, and `.zip` on Windows) into the existing
 /// folder `dest`, for `command`.
 pub fn untar(archive: &Path, dest: &Path, command: &str) -> Result<(), String> {
-    let output = Command::new(tar_program()?)
+    let mut tar = Command::new(tar_program()?);
+
+    jacket_config::console::hidden(&mut tar);
+    let output = tar
         .arg("-xf")
         .arg(archive)
         .arg("-C")

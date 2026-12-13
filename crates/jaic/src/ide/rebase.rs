@@ -701,10 +701,6 @@ impl Compiler {
         for &id in &ids.scopes {
             let scope = &mut self.ns.scopes[id];
 
-            if let Some(site) = &mut scope.order_site {
-                r.span(site);
-            }
-
             for (_, site) in &mut scope.using_sites {
                 r.span(site);
             }

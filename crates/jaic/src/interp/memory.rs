@@ -184,6 +184,10 @@ impl Interp {
             return self.dead_stack_trap("read", addr);
         }
 
+        if self.heap.freed(host) {
+            return self.freed_heap_trap("read", addr);
+        }
+
         Ok(self.in_register_order(ty, self.memory.load(ty, host)))
     }
 
@@ -209,6 +213,15 @@ impl Interp {
         self.trap_of(
             super::trap::TrapKind::DeadStack,
             format!("use of stack memory after its procedure returned: {access} at {addr:#x}"),
+        )
+    }
+
+    /// The trap for an `access` ("read", "write") at `addr`, in a heap block the program freed.
+    #[cold]
+    pub(super) fn freed_heap_trap<T>(&self, access: &str, addr: u64) -> Res<T> {
+        self.trap_of(
+            super::trap::TrapKind::UseAfterFree,
+            format!("use after free: {access} at {addr:#x}, in memory the program already freed"),
         )
     }
 
@@ -255,6 +268,10 @@ impl Interp {
             return self.dead_stack_trap("write", addr);
         }
 
+        if self.heap.freed(host) {
+            return self.freed_heap_trap("write", addr);
+        }
+
         self.memory.store(ty, host, self.in_register_order(ty, v));
         Ok(())
     }
@@ -273,6 +290,11 @@ impl Interp {
             return self.dead_stack_trap("write", addr);
         }
 
+        if self.heap.freed(host) || (len > 1 && self.heap.freed(host.wrapping_add(len as u64 - 1)))
+        {
+            return self.freed_heap_trap("write", addr);
+        }
+
         Ok(())
     }
 
@@ -280,8 +302,14 @@ impl Interp {
     /// returned.
     #[inline(always)]
     pub(super) fn check_live(&self, addr: u64) -> Res<()> {
-        if self.dead_stack(self.host_addr(addr)) {
+        let host = self.host_addr(addr);
+
+        if self.dead_stack(host) {
             return self.dead_stack_trap("read", addr);
+        }
+
+        if self.heap.freed(host) {
+            return self.freed_heap_trap("read", addr);
         }
 
         Ok(())

@@ -59,8 +59,11 @@ impl SpanMap for Placeholder {
 
 /// Rewrites every span of the trees it is given through a [`SpanMap`]; a node shared by several
 /// of them is rewritten once.
-pub struct Relocator<'m> {
-    map: &'m mut dyn SpanMap,
+///
+/// The map is a type parameter so that the common case, [`relocate`], rewrites each span without a
+/// virtual call; the editor passes `dyn SpanMap`.
+pub struct Relocator<'m, M: SpanMap + ?Sized = dyn SpanMap + 'm> {
+    map: &'m mut M,
     shared: HashSet<*const ()>,
 }
 
@@ -135,7 +138,9 @@ impl<'m> Relocator<'m> {
             shared: HashSet::default(),
         }
     }
+}
 
+impl<M: SpanMap + ?Sized> Relocator<'_, M> {
     /// Every statement and lenient construct of `file`.
     pub fn file(&mut self, file: &mut File) {
         for stmt in &mut file.stmts {

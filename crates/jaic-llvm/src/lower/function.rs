@@ -32,7 +32,6 @@ impl<'ctx> Backend<'ctx, '_> {
             blocks,
             allocas,
             reg_ret: None,
-            mem_ret: None,
             dbg: None,
             loc: (func.source_file, 0),
             checks: jaic::ir::NullChecks::new(func),
@@ -99,13 +98,6 @@ impl<'ctx> Backend<'ctx, '_> {
         let params: Vec<BasicValueEnum<'ctx>> = st.function.get_param_iter().collect();
         let mut k = 0;
 
-        if let RetPlan::Memory(tys) = &lowered.ret {
-            st.mem_ret = Some((
-                self.results_struct(tys),
-                params[lowered.sret_at as usize].into_pointer_value(),
-            ));
-        }
-
         self.builder.position_at_end(entry);
 
         for (i, plan) in lowered.params.iter().enumerate() {
@@ -158,7 +150,7 @@ impl<'ctx> Backend<'ctx, '_> {
                         st.reg_ret = Some((pieces.clone(), tmp));
                         tmp.into()
                     }
-                    RetPlan::Scalars(_) | RetPlan::Memory(_) => {
+                    RetPlan::Scalars(_) => {
                         return Err("aggregate out-pointer without a C return".into());
                     }
                 },

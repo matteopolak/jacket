@@ -2688,7 +2688,7 @@
       "selection": "recent-source",
       "file_count": 643,
       "cases": [
-        {"id": "star-treasure-compile", "disabled": "jaic-gap: the project's libs/Windows.jai replaces the standard Windows module for the whole program, stdlib modules included (module search order), and lacks `LPCVOID`, which the generated dxc_compiler declarations use", "path": "fda0--Treasure/compile.jai", "mode": "check", "args": ["-os", "windows"], "why_check": "targets windows, which this host cannot run"}
+        {"id": "star-treasure-compile", "disabled": "jaic-gap: src/modules/tr_box_layout.jai:549 names `Hash_Table`, which no import of the program declares (FindBox is never called); Windows only.", "path": "fda0--Treasure/compile.jai", "mode": "check", "args": ["-os", "windows"], "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -2794,7 +2794,7 @@
       "selection": "recent-source",
       "file_count": 93,
       "cases": [
-        {"id": "star-editor-build", "path": "yanchith--editor/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: the build program's #run is rejected by the C-promotion check `small integer addition requires an explicit intermediate integer cast` (reported in stdlib Basic/scalar.jai:186); the program is also Windows-only (Check_Plugin.do_error_checking)."},
+        {"id": "star-editor-build", "path": "yanchith--editor/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: the +Profiler module's `#if #exists(__profiler)` is decided before the plugin adds `__profiler`, so `__ProfileZone` is unknown in the instrumented bodies; the program is also Windows-only (Check_Plugin.do_error_checking)."},
         {"id": "star-editor-src-main", "path": "yanchith--editor/src/main.jai", "mode": "check", "args": ["-I", "../modules"], "review": "pending", "disabled": "upstream-broken: editor/font.jai:346 uses FT_Load_Target, which the freetype bindings do not declare, and lang_jai.jai reads Token_Type.COMMENT and .BLOCK_COMMENT from a modified Jai_Lexer that is not pinned; `null.*` for a Table(K, void) value is accepted."}
       ]
     },
@@ -3178,7 +3178,7 @@
       "file_count": 10,
       "cases": [
         {"id": "star-bunnymark-jai-d3d11-first", "disabled": "needs-platform: Windows_Resources exports nothing off Windows, so `set_icon_by_filename` (first.jai:23) exists only on a Windows host", "path": "farzher--Bunnymark-Jai-D3D11/first.jai", "mode": "check"},
-        {"id": "star-bunnymark-jai-d3d11-src-main", "disabled": "jaic-gap: main.jai:195 passes `*buffer` of a `GpuBuffer`, whose `#as d3dbuffer: *ID3D11Buffer` member is a pointer, where `ID3D11DeviceContext_Map` takes a `*ID3D11Resource`; Windows/D3D11 only.", "path": "farzher--Bunnymark-Jai-D3D11/src/main.jai", "mode": "check", "args": ["-os", "windows"]}
+        {"id": "star-bunnymark-jai-d3d11-src-main", "disabled": "jaic-gap: indirectx.jai:58 passes a `*D3D_FEATURE_LEVEL` of the d3d_compiler module's type to a d3d11 procedure, because d3d11, d3d_compiler and d3d12 each declare the d3dcommon.h types separately; Windows/D3D11 only.", "path": "farzher--Bunnymark-Jai-D3D11/src/main.jai", "mode": "check", "args": ["-os", "windows"]}
       ]
     },
     {

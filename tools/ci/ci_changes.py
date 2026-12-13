@@ -318,8 +318,8 @@ def windows_cross_matrix(full):
 
 
 def tpde_matrix(full):
-    """The legs of `tpde`: Linux x64 always, Linux arm64 in the full tier too (TPDE writes both)."""
-    return [dict(X64)] + ([dict(ARM)] if full else [])
+    """The legs of `tpde`: Linux x64 only, the one target TPDE writes (`full` changes nothing)."""
+    return [dict(X64)]
 
 
 # Areas too costly to run whenever the workflow or an action changes.
@@ -334,14 +334,14 @@ INPUT_JOB = {"sanitizers-macos": "sanitizers"}
 # generation, the driver, the sweep and its inputs, the toolchain); Linux ASan runs on every push,
 # and nightly/manual runs do both.
 NARROW = {
-    # TPDE is C++ built by cmake: it runs for the code that feeds it (tpde-sys, the lowering, the
-    # backend crates and the driver), not for every change to a crate the compiler depends on.
+    # TPDE is C++ built by cmake: it runs for the code that feeds it (tpde-sys, its lowering, the
+    # DWARF writer and the driver), not for every change to a crate the compiler depends on.
     "tpde": [
         *job_inputs.CHECKOUT_INPUTS,
         "crates/tpde-sys/**",
-        "crates/jaic-llvm/**",
+        "crates/jaic-tpde/**",
+        "crates/jaic-dwarf/**",
         "crates/jaic-native/**",
-        "crates/jaic-backend/**",
         "crates/jaic-cli/**",
         "tools/native/vendor_tpde.py",
         "Cargo.lock",

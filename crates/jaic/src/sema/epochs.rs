@@ -13,6 +13,9 @@ pub struct Epochs {
     /// Lookups that reached something still being computed (a signature, entity or layout in
     /// progress): a failure that did so may succeed once that finishes, so it is not memoized.
     pub in_progress_misses: u64,
+    /// Set once an item has waited on a constant that was still being computed
+    /// (`Pending::blocked`): until then no lookup that finds nothing has a cycle to report.
+    pub(in crate::sema) items_blocked: bool,
     /// Entities being resolved right now (nested): a conditional item whose condition names one
     /// of them fails as circular only because the outer resolution has not finished.
     pub resolving_depth: u32,

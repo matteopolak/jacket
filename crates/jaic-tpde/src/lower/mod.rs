@@ -26,7 +26,7 @@ mod x87;
 const INLINE_COPY_MAX: u64 = 64;
 
 /// The most integer and floating-point results returned in registers; more go through memory,
-/// to a hidden first pointer (as `-backend tpde` does: `jaic_llvm::tpde::result_registers`).
+/// to a hidden first pointer.
 const RESULT_REGISTERS: usize = 2;
 
 /// The frame alignment: a slot aligned more strictly is a larger slot rounded up.

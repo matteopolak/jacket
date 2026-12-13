@@ -88,9 +88,9 @@ class BackendTagTests(unittest.TestCase):
         tag_backends(results, attempts)
         self.assertEqual([r.info.get('backend_used') for r in results.values()], ['llvm', 'llvm', None])
 
-    def test_a_code_generator_named_with_a_hyphen_is_read_whole(self):
-        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='     Backend tpde-direct (TPDE from jaic IR)\n')
-        self.assertEqual(JaicDialect().backend_used(verbose), 'tpde-direct')
+    def test_a_code_generator_line_without_a_version_is_read(self):
+        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='     Backend tpde\n')
+        self.assertEqual(JaicDialect().backend_used(verbose), 'tpde')
 
     def test_a_build_is_first_run_asking_the_compiler_for_its_code_generator(self):
         built = runner('a')
@@ -185,15 +185,15 @@ class DialectTests(unittest.TestCase):
         dialect = JaicDialect()
         compiler = Path('/bin/jaic')
         self.assertEqual(dialect.invocation(compiler, self.request(Mode.CHECK)).command,
-                         [str(compiler), 'main.jai', '-check', '-timings'])
+                         [str(compiler), 'main.jai', '-check', '-timings_raw'])
         self.assertEqual(dialect.invocation(compiler, self.request(Mode.INTERP)).command[2], '-interp')
         build = dialect.invocation(compiler, self.request(Mode.OPTIMIZED))
-        self.assertEqual(build.command, [str(compiler), 'main.jai', '-o', '-timings', '-exe', str(Path('/s/program'))])
+        self.assertEqual(build.command, [str(compiler), 'main.jai', '-o', '-timings_raw', '-exe', str(Path('/s/program'))])
         self.assertEqual(build.executable, executable_file(Path('/s')))
 
     def test_compiler_flags_follow_the_mode(self):
         command = JaicDialect().invocation(Path('jaic'), self.request(Mode.BUILD), ('-backend', 'tpde')).command
-        self.assertEqual(command[2:5], ['-backend', 'tpde', '-timings'])
+        self.assertEqual(command[2:5], ['-backend', 'tpde', '-timings_raw'])
 
     def test_codegen_input_comes_from_the_timings_report(self):
         dialect = JaicDialect()
@@ -208,7 +208,7 @@ class DialectTests(unittest.TestCase):
 
     def test_timings_come_before_the_metaprogram_arguments(self):
         command = JaicDialect().invocation(Path('jaic'), self.request(Mode.BUILD, ['release'], redirect=False)).command
-        self.assertEqual(command[command.index('-timings'):], ['-timings', '-', 'release'])
+        self.assertEqual(command[command.index('-timings_raw'):], ['-timings_raw', '-', 'release'])
         self.assertNotIn('-exe', command)
 
     def test_a_compiler_is_named_and_pointed_at_a_path(self):

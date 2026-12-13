@@ -152,7 +152,8 @@ impl Compiler {
 
                 // A struct body also sees the constants and parameters of the structs its
                 // `using` fields hold (`using v: Vec(3); extra: [N] int;`).
-                if matches!(self.scope(sid).kind, ScopeKind::Struct(_)) {
+                if matches!(self.scope(sid).kind, ScopeKind::Struct(_)) && self.has_using_field(sid)
+                {
                     cacheable = false;
 
                     if found.is_empty()

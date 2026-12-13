@@ -38,7 +38,7 @@ Per compile:
 
 | Metric | Source | Threshold |
 | --- | --- | --- |
-| `alloc_blocks` | `jaic-alloc: total` line of `jaic -timings` | +2% |
+| `alloc_blocks` | `jaic-alloc: total` line of `jaic -timings_raw` | +2% |
 | `alloc_bytes` | same line | +3% |
 | `instructions` | `valgrind --tool=cachegrind` "I refs" of the `jaic` process | +4% |
 

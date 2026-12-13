@@ -599,7 +599,7 @@ fn start_lookup() {
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 
-    super::host::detach(&mut command);
+    jacket_config::console::detached(&mut command);
 
     if let Ok(mut child) = command.spawn() {
         std::thread::spawn(move || child.wait());

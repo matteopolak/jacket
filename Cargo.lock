@@ -749,12 +749,9 @@ version = "0.45.0"
 dependencies = [
  "inkwell",
  "jaic",
- "jaic-dwarf",
  "jaic-native",
- "jaic-tpde",
  "llvm-sys",
  "test-support",
- "tpde-sys",
 ]
 
 [[package]]
@@ -1286,9 +1283,6 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 [[package]]
 name = "tpde-sys"
 version = "0.45.0"
-dependencies = [
- "llvm-sys",
-]
 
 [[package]]
 name = "typenum"

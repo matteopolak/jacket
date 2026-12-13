@@ -22,12 +22,12 @@ mod generate {
     use jaic_cli_args::cli::CodegenBackend;
     use jaic_native::{OptLevel, Options};
 
-    /// Write `program` as `path` and, for LLVM and TPDE, the objects of its other codegen units
-    /// (`whole`: one object). Cranelift writes unoptimized builds unless `-backend llvm` or
-    /// `-backend tpde` was given; a build it cannot write goes to LLVM, and the `Backend` line
-    /// marks it `(fallback: ...)`. TPDE writes the machine code of LLVM's modules, and a build it
-    /// cannot write fails: it is only ever asked for by name. The line shows with the other status
-    /// lines, and under `-verbose` everywhere.
+    /// Write `program` as `path` and, for LLVM, the objects of its other codegen units (`whole`:
+    /// one object). Cranelift writes unoptimized builds unless `-backend llvm` or `-backend tpde`
+    /// was given; a build it cannot write goes to LLVM, and the `Backend` line marks it
+    /// `(fallback: ...)`. TPDE compiles jaic IR, and a build it cannot write fails: it is only
+    /// ever asked for by name. The line shows with the other status lines, and under `-verbose`
+    /// everywhere.
     pub(super) fn with(
         backend: Option<CodegenBackend>,
         program: &Program,
@@ -42,25 +42,7 @@ mod generate {
         });
         let reason = match chosen {
             CodegenBackend::Llvm => None,
-            CodegenBackend::Tpde => {
-                let mut options = options.clone();
-
-                options.codegen.writer = jaic_native::ObjectWriter::Tpde;
-                let objects = if whole {
-                    object(program, &options, path).map(|()| vec![path.into()])?
-                } else {
-                    objects(program, &options, path)?
-                };
-
-                jaic::progress::tool(
-                    "Backend",
-                    &format!("tpde (LLVM {} IR)", llvm_version()?),
-                    true,
-                );
-
-                return Ok(objects);
-            }
-            CodegenBackend::TpdeDirect => return tpde_direct(program, options, path),
+            CodegenBackend::Tpde => return tpde(program, options, path),
             CodegenBackend::Cranelift => match cranelift(program, options, path)? {
                 Ok(objects) => {
                     jaic::progress::tool(
@@ -104,23 +86,19 @@ mod generate {
         }
     }
 
-    /// TPDE's object compiled from jaic IR (`-backend tpde-direct`). A build it cannot write
-    /// fails: nothing else writes it instead.
+    /// TPDE's objects compiled from jaic IR (`-backend tpde`). A build it cannot write fails:
+    /// nothing else writes it instead.
     #[cfg(feature = "tpde")]
-    fn tpde_direct(
-        program: &Program,
-        options: &Options,
-        path: &Path,
-    ) -> Result<Vec<PathBuf>, String> {
+    fn tpde(program: &Program, options: &Options, path: &Path) -> Result<Vec<PathBuf>, String> {
         let objects = jaic_tpde::emit_objects(program, options, path).map_err(|e| e.to_string())?;
 
-        jaic::progress::tool("Backend", "tpde-direct (TPDE from jaic IR)", true);
+        jaic::progress::tool("Backend", "tpde", true);
         Ok(objects)
     }
 
     #[cfg(not(feature = "tpde"))]
-    fn tpde_direct(_: &Program, _: &Options, _: &Path) -> Result<Vec<PathBuf>, String> {
-        Err("`-backend tpde-direct` needs a jaic built with TPDE (its `tpde` feature)".into())
+    fn tpde(_: &Program, _: &Options, _: &Path) -> Result<Vec<PathBuf>, String> {
+        Err("this jaic was built without TPDE\nhelp: build jaic-cli with `--features tpde`, or use `-backend llvm` or `-backend cranelift`".into())
     }
 
     fn cranelift_version() -> &'static str {

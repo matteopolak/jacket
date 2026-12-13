@@ -301,6 +301,29 @@ impl Compiler {
         self.struct_constant_in(ty, name, &mut Vec::new())
     }
 
+    /// Whether the struct whose body is `scope` has a `using` field, which is what a lookup in
+    /// its body needs to look into. Most structs have none.
+    pub(in crate::sema) fn has_using_field(&self, scope: ScopeId) -> bool {
+        let ScopeKind::Struct(owner_ty) = self.scope(scope).kind else {
+            return false;
+        };
+
+        if let Some(order) = self.ty.field_using_order.get(&scope) {
+            return !order.is_empty();
+        }
+
+        self.ty
+            .types
+            .as_struct(self.ty.types.repr_struct(owner_ty))
+            .and_then(|owner| self.ty.struct_asts.get(&owner))
+            .is_some_and(|ast| {
+                ast.lit.body.iter().any(|stmt| {
+                    matches!(&stmt.kind, ast::StmtKind::Decl(decl)
+                        if decl.using && decl.kind == ast::DeclKind::Var)
+                })
+            })
+    }
+
     /// The constants `name` names in the structs held by the `using` fields of the struct whose
     /// body is `scope`: what a lookup inside that body reaches. Works while the fields are still
     /// being collected, from the `using` fields declared so far.
@@ -335,7 +358,8 @@ impl Compiler {
                     })
                     .collect()
             });
-        let mut searched = vec![owner];
+        // Made at the first candidate that names something: most lookups never get there.
+        let mut searched: Option<Vec<StructId>> = None;
 
         for candidate in candidates {
             let (ty, filter) = match candidate {
@@ -370,7 +394,9 @@ impl Compiler {
             };
             let inner = self.ty.types.pointee(ty).unwrap_or(ty);
 
-            if let Some(ids) = self.struct_constant_in(inner, target, &mut searched)? {
+            let searched = searched.get_or_insert_with(|| vec![owner]);
+
+            if let Some(ids) = self.struct_constant_in(inner, target, searched)? {
                 return Ok(Some(ids));
             }
         }

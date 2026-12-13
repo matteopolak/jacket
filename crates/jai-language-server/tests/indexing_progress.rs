@@ -1,5 +1,7 @@
 //! The work-done progress a client shows while the workspace is indexed: begin, reports that
 //! only move forward, end.
+use std::time::Duration;
+
 use jai_language_server::{JsonSession, Limits};
 use serde_json::{Value, json};
 use test_support::lsp::{environment, project, uri_of};
@@ -15,8 +17,15 @@ fn messages(json: &mut JsonSession, message: &Value) -> Vec<Value> {
 /// Runs the transport's idle loop (progress, then one piece of background work) to the end,
 /// answering the client side of the token handshake, and returns the `$/progress` values.
 fn progress_values(files: &[(&str, &str)]) -> Vec<Value> {
+    progress_values_after(files, Duration::ZERO)
+}
+
+/// As `progress_values`, with progress shown only for work that runs past `delay`.
+fn progress_values_after(files: &[(&str, &str)], delay: Duration) -> Vec<Value> {
     let dir = project("progress", files);
     let mut json = JsonSession::with_environment(Limits::default(), environment());
+
+    json.set_progress_delay(delay);
     let root = uri_of(dir.path());
 
     messages(
@@ -85,14 +94,13 @@ fn progress_counts_entries_and_never_goes_back() {
     let reports: Vec<&Value> = values.iter().filter(|v| v["kind"] != "end").collect();
     let percentages: Vec<u64> = reports
         .iter()
-        .map(|v| {
-            v["percentage"]
-                .as_u64()
-                .expect("every begin and report has a percentage")
-        })
+        .map(|v| v["percentage"].as_u64().unwrap_or(0))
         .collect();
 
-    assert_eq!(percentages[0], 0, "begin starts at zero: {values:?}");
+    assert!(
+        percentages[0] < 100,
+        "begin is not already done: {values:?}"
+    );
     assert!(
         percentages.windows(2).all(|w| w[0] <= w[1]),
         "never goes back: {percentages:?}"
@@ -145,5 +153,48 @@ fn no_progress_is_created_for_a_client_that_does_not_show_it() {
         if json.has_background_work() {
             json.background_work().unwrap();
         }
+    }
+}
+
+const THREE_ENTRIES: [(&str, &str); 4] = [
+    (
+        "jacket.toml",
+        "[project]\nentry = [\"a.jai\", \"b.jai\", \"c.jai\"]\n",
+    ),
+    ("a.jai", "a :: () {}\nmain :: () { a(); }\n"),
+    ("b.jai", "b :: () {}\nmain :: () { b(); }\n"),
+    ("c.jai", "c :: () {}\nmain :: () { c(); }\n"),
+];
+
+#[test]
+fn quick_work_sends_no_progress() {
+    // A delay far past what indexing three small entries takes.
+    let values = progress_values_after(&THREE_ENTRIES, Duration::from_secs(60));
+
+    assert!(values.is_empty(), "{values:?}");
+}
+
+#[test]
+fn long_work_begins_reports_and_ends() {
+    let values = progress_values(&THREE_ENTRIES);
+    let kinds: Vec<&str> = values.iter().filter_map(|v| v["kind"].as_str()).collect();
+
+    assert_eq!(kinds.first(), Some(&"begin"), "{kinds:?}");
+    assert!(kinds.contains(&"report"), "{kinds:?}");
+    assert_eq!(kinds.last(), Some(&"end"), "{kinds:?}");
+}
+
+#[test]
+fn every_begin_has_an_end() {
+    for delay in [
+        Duration::ZERO,
+        Duration::from_millis(1),
+        Duration::from_secs(60),
+    ] {
+        let values = progress_values_after(&THREE_ENTRIES, delay);
+        let begins = values.iter().filter(|v| v["kind"] == "begin").count();
+        let ends = values.iter().filter(|v| v["kind"] == "end").count();
+
+        assert_eq!(begins, ends, "delay {delay:?}: {values:?}");
     }
 }

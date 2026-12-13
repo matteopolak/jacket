@@ -1,7 +1,7 @@
-// The flat IR that jaic's `jaic-tpde` crate hands TPDE (`-backend tpde-direct`): one module per
+// The flat IR that jaic's `jaic-tpde` crate hands TPDE (`-backend tpde`): one module per
 // codegen unit, laid out in arrays. The Rust side has done every semantic expansion (implicit
 // width changes, runtime checks, memory results, intrinsics as calls), so each instruction here
-// maps to one TPDE encoder or a short sequence (docs/native/tpde-direct.md).
+// maps to one TPDE encoder or a short sequence (docs/native/tpde-backend.md).
 //
 // Values are numbered across the module; each function's are a contiguous run starting with its
 // parameters, and instructions refer to them by module index. A constant is

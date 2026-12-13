@@ -349,8 +349,8 @@ pub struct Options {
     /// build whose target has another `long double`, which must stay the target's own type
     /// when a result is imported (`host_import.rs`).
     pub own_long_double: bool,
-    /// The backend writes no `float128` or `float16` arithmetic of its own (`-backend
-    /// tpde-direct`): every such operation is a call into `Runtime_Support`, as on a target whose
+    /// The backend writes no `float128` or `float16` arithmetic of its own (`-backend tpde`):
+    /// every such operation is a call into `Runtime_Support`, as on a target whose
     /// toolchain lacks the routines (`wide.rs`).
     pub soft_wide_floats: bool,
     /// The target's C and C++ toolchain is Microsoft's (Windows, not MinGW): a `#cpp_method`

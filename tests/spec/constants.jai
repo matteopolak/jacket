@@ -88,12 +88,8 @@ main :: () {
     // Placement: inside a procedure a constant can be used before the line that declares it.
     assert(EARLIER == 42);
 
-    #if false {
-        // not yet: a constant of a procedure body used above its declaration is rejected today
-        // (`use-before-declaration`, pinned by crates/jaic/tests/use_before_declaration.rs).
-        assert(BELOW * 2 == 6);
-        BELOW :: 3;
-    }
+    assert(BELOW * 2 == 6);
+    BELOW :: 3;
 
     // Compile-time parameter in a later constant expression.
     COUNT :: fixed_array_size(5);

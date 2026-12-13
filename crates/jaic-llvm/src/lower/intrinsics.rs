@@ -569,18 +569,10 @@ impl<'ctx> Backend<'ctx, '_> {
                 // Tied EAX/ECX inputs select leaf/subleaf. LLVM owns saving EBX under
                 // each platform ABI. Side effects and the memory clobber retain
                 // the architectural serialization boundary through optimization.
-                // TPDE compiles only the form of Clang's `cpuid.h`, which keeps EBX in ESI.
-                let (text, constraints) = if self.writer == jaic_native::ObjectWriter::Tpde {
-                    (
-                        "movq\t%rbx, %rsi\n\tcpuid\n\txchgq\t%rbx, %rsi\n\t",
-                        "={ax},={si},={cx},={dx},{ax},{cx},~{dirflag},~{fpsr},~{flags}",
-                    )
-                } else {
-                    (
-                        "cpuid",
-                        "={ax},={bx},={cx},={dx},0,2,~{memory},~{dirflag},~{fpsr},~{flags}",
-                    )
-                };
+                let (text, constraints) = (
+                    "cpuid",
+                    "={ax},={bx},={cx},={dx},0,2,~{memory},~{dirflag},~{fpsr},~{flags}",
+                );
                 let asm = self.ctx.create_inline_asm(
                     ty,
                     text.into(),
@@ -616,16 +608,7 @@ impl<'ctx> Backend<'ctx, '_> {
                 let ty = self.fn_type(Some(outputs.into()), &[i32t.into()], false);
                 // Keep the architectural read even when its outputs are unused.
                 // XGETBV preserves EFLAGS and does not access process memory.
-                // TPDE compiles only the form of Clang's `cpuid.h`: the bytes, EAX first.
-                let tpde = self.writer == jaic_native::ObjectWriter::Tpde;
-                let (text, constraints) = if tpde {
-                    (
-                        ".byte 0x0f, 0x01, 0xd0",
-                        "={ax},={dx},{cx},~{dirflag},~{fpsr},~{flags}",
-                    )
-                } else {
-                    ("xgetbv", "={dx},={ax},{cx}")
-                };
+                let (text, constraints) = ("xgetbv", "={dx},={ax},{cx}");
                 let asm = self.ctx.create_inline_asm(
                     ty,
                     text.into(),
@@ -643,15 +626,9 @@ impl<'ctx> Backend<'ctx, '_> {
                     )
                     .ok_or("XGETBV produced no value")?
                     .into_struct_value();
-                // The results are EDX, then EAX.
-                let order: [u32; 2] = if tpde {
-                    [1, 0]
-                } else {
-                    [0, 1]
-                };
 
-                order
-                    .into_iter()
+                // The results are EDX, then EAX.
+                (0..2)
                     .map(|i| {
                         self.builder
                             .build_extract_value(result, i, "")
@@ -961,15 +938,10 @@ impl<'ctx> Backend<'ctx, '_> {
     }
 
     /// The fiber routine `name` (`jaic::fiber`), declared on first use. The assembly that defines
-    /// both routines goes into the module with the first one, with symbols local to the module;
-    /// a TPDE build defines them once, in the object of `tpde::assembly`.
+    /// both routines goes into the module with the first one, with symbols local to the module.
     fn fiber_routine(&self, name: &str, ty: FunctionType<'ctx>) -> R<FunctionValue<'ctx>> {
         if let Some(f) = self.module.get_function(name) {
             return Ok(f);
-        }
-
-        if self.writer == jaic_native::ObjectWriter::Tpde {
-            return Ok(self.module.add_function(name, ty, Some(Linkage::External)));
         }
 
         let text = jaic::fiber::module_asm(self.arch, self.target.is_apple())

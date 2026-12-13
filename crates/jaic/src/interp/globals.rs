@@ -25,6 +25,12 @@ enum Place {
         len: usize,
     },
     Host(crate::program_memory::HeapBlock),
+    /// A block of the interpreter-owned heap (`heap_arena`), which keeps it mapped when freed.
+    Arena {
+        arena: std::sync::Arc<super::heap_arena::Arena>,
+        addr: usize,
+        size: usize,
+    },
     Window {
         window: std::sync::Arc<super::Window>,
         offset: u64,
@@ -78,6 +84,30 @@ impl ZeroedBlock {
         })
     }
 
+    /// Memory a program frees: from `window` when there is one, else from the interpreter's heap
+    /// (`heap_arena`), else host memory.
+    pub(crate) fn in_heap(
+        window: Option<&std::sync::Arc<super::Window>>,
+        size: usize,
+        align: usize,
+    ) -> Option<ZeroedBlock> {
+        if window.is_none()
+            && let Some(arena) = super::heap_arena::Arena::shared()
+        {
+            let addr = arena.alloc(size, align)?;
+
+            return Some(ZeroedBlock {
+                place: Place::Arena {
+                    arena,
+                    addr,
+                    size,
+                },
+            });
+        }
+
+        Self::in_window(window, size, align)
+    }
+
     /// Memory from `window` when there is one, else host memory.
     pub(crate) fn in_window(
         window: Option<&std::sync::Arc<super::Window>>,
@@ -105,6 +135,9 @@ impl ZeroedBlock {
                 base, ..
             } => *base as u64,
             Place::Host(block) => block.addr(),
+            Place::Arena {
+                addr, ..
+            } => *addr as u64,
             Place::Window {
                 offset, ..
             } => *offset,
@@ -124,6 +157,11 @@ impl Drop for ZeroedBlock {
             }
             // The block frees itself.
             Place::Host(_) => {}
+            Place::Arena {
+                arena,
+                addr,
+                size,
+            } => arena.free(*addr, *size),
             Place::Window {
                 window,
                 offset,

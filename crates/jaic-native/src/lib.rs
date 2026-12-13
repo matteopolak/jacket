@@ -32,7 +32,7 @@ pub use self::linker::{
     require_dsymutil, with_output_extension, write_dsym,
 };
 pub use self::options::{
-    Codegen, ObjectWriter, OptLevel, Options, SANCOV_PASS, Sanitize, macos_deployment_target,
+    Codegen, OptLevel, Options, SANCOV_PASS, Sanitize, macos_deployment_target,
 };
 pub use self::wasm::{WasmLink, link_wasm};
 

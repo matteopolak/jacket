@@ -4,7 +4,7 @@
 
 #scope_file
 
-#import "Windows";
+#import "internal/bindings/windows-api";
 #import "dxgi";
 #import "d3d_compiler";
 
@@ -1680,7 +1680,7 @@ ID3D12GraphicsCommandList_VTable :: struct #type_info_none {
     IASetIndexBuffer: #type (this: *ID3D12GraphicsCommandList, view: *D3D12_INDEX_BUFFER_VIEW) -> void #cpp_method;
     IASetVertexBuffers: #type (this: *ID3D12GraphicsCommandList, start_slot: u32, view_count: u32, views: *D3D12_VERTEX_BUFFER_VIEW) -> void #cpp_method;
     SOSetTargets: #type (this: *ID3D12GraphicsCommandList, start_slot: u32, view_count: u32, views: *D3D12_STREAM_OUTPUT_BUFFER_VIEW) -> void #cpp_method;
-    OMSetRenderTargets: #type (this: *ID3D12GraphicsCommandList, render_target_descriptor_count: u32, render_target_descriptors: *D3D12_CPU_DESCRIPTOR_HANDLE, single_descriptor_handle: s32, depth_stencil_descriptor: *D3D12_CPU_DESCRIPTOR_HANDLE) -> void #cpp_method;
+    OMSetRenderTargets: #type (this: *ID3D12GraphicsCommandList, render_target_descriptor_count: u32, render_target_descriptors: *D3D12_CPU_DESCRIPTOR_HANDLE, single_descriptor_handle: WINBOOL, depth_stencil_descriptor: *D3D12_CPU_DESCRIPTOR_HANDLE) -> void #cpp_method;
     ClearDepthStencilView: #type (this: *ID3D12GraphicsCommandList, dsv: D3D12_CPU_DESCRIPTOR_HANDLE, flags: D3D12_CLEAR_FLAGS, depth: float32, stencil: u8, rect_count: u32, rects: *D3D12_RECT) -> void #cpp_method;
     ClearRenderTargetView: #type (this: *ID3D12GraphicsCommandList, rtv: D3D12_CPU_DESCRIPTOR_HANDLE, color: *[4] float32, rect_count: u32, rects: *D3D12_RECT) -> void #cpp_method;
     ClearUnorderedAccessViewUint: #type (this: *ID3D12GraphicsCommandList, gpu_handle: D3D12_GPU_DESCRIPTOR_HANDLE, cpu_handle: D3D12_CPU_DESCRIPTOR_HANDLE, resource: *ID3D12Resource, values: *[4] u32, rect_count: u32, rects: *D3D12_RECT) -> void #cpp_method;
@@ -1844,7 +1844,7 @@ ID3D12GraphicsCommandList_SOSetTargets :: inline (this: *ID3D12GraphicsCommandLi
     this.vtable.SOSetTargets(this, start_slot, view_count, views);
 }
 
-ID3D12GraphicsCommandList_OMSetRenderTargets :: inline (this: *ID3D12GraphicsCommandList, render_target_descriptor_count: u32, render_target_descriptors: *D3D12_CPU_DESCRIPTOR_HANDLE, single_descriptor_handle: s32, depth_stencil_descriptor: *D3D12_CPU_DESCRIPTOR_HANDLE) -> void {
+ID3D12GraphicsCommandList_OMSetRenderTargets :: inline (this: *ID3D12GraphicsCommandList, render_target_descriptor_count: u32, render_target_descriptors: *D3D12_CPU_DESCRIPTOR_HANDLE, single_descriptor_handle: WINBOOL, depth_stencil_descriptor: *D3D12_CPU_DESCRIPTOR_HANDLE) -> void {
     this.vtable.OMSetRenderTargets(this, render_target_descriptor_count, render_target_descriptors, single_descriptor_handle, depth_stencil_descriptor);
 }
 
@@ -2371,7 +2371,7 @@ ID3D12Device_VTable :: struct #type_info_none {
     GetDeviceRemovedReason: #type (this: *ID3D12Device) -> HRESULT #cpp_method;
     GetCopyableFootprints: #type (this: *ID3D12Device, desc: *D3D12_RESOURCE_DESC, first_sub_resource: u32, sub_resource_count: u32, base_offset: u64, layouts: *D3D12_PLACED_SUBRESOURCE_FOOTPRINT, row_count: *u32, row_size: *u64, total_bytes: *u64) -> void #cpp_method;
     CreateQueryHeap: #type (this: *ID3D12Device, desc: *D3D12_QUERY_HEAP_DESC, riid: *IID, heap: **void) -> HRESULT #cpp_method;
-    SetStablePowerState: #type (this: *ID3D12Device, enable: s32) -> HRESULT #cpp_method;
+    SetStablePowerState: #type (this: *ID3D12Device, enable: WINBOOL) -> HRESULT #cpp_method;
     CreateCommandSignature: #type (this: *ID3D12Device, desc: *D3D12_COMMAND_SIGNATURE_DESC, root_signature: *ID3D12RootSignature, riid: *IID, command_signature: **void) -> HRESULT #cpp_method;
     GetResourceTiling: #type (this: *ID3D12Device, resource: *ID3D12Resource, total_tile_count: *u32, packed_mip_info: *D3D12_PACKED_MIP_INFO, standard_tile_shape: *D3D12_TILE_SHAPE, sub_resource_tiling_count: *u32, first_sub_resource_tiling: u32, sub_resource_tilings: *D3D12_SUBRESOURCE_TILING) -> void #cpp_method;
     GetAdapterLuid: #type (this: *ID3D12Device, __ret: *LUID) -> *LUID #cpp_method;
@@ -2509,7 +2509,7 @@ ID3D12Device_CreateQueryHeap :: inline (this: *ID3D12Device, desc: *D3D12_QUERY_
     return this.vtable.CreateQueryHeap(this, desc, riid, heap);
 }
 
-ID3D12Device_SetStablePowerState :: inline (this: *ID3D12Device, enable: s32) -> HRESULT {
+ID3D12Device_SetStablePowerState :: inline (this: *ID3D12Device, enable: WINBOOL) -> HRESULT {
     return this.vtable.SetStablePowerState(this, enable);
 }
 
@@ -3273,10 +3273,10 @@ ID3D12Device6 :: struct {
 
 ID3D12Device6_VTable :: struct #type_info_none {
     using vtable: ID3D12Device5_VTable;
-    SetBackgroundProcessingMode: #type (this: *ID3D12Device6, mode: D3D12_BACKGROUND_PROCESSING_MODE, action: D3D12_MEASUREMENTS_ACTION, event: HANDLE, further_measurements_desired: *s32) -> HRESULT #cpp_method;
+    SetBackgroundProcessingMode: #type (this: *ID3D12Device6, mode: D3D12_BACKGROUND_PROCESSING_MODE, action: D3D12_MEASUREMENTS_ACTION, event: HANDLE, further_measurements_desired: *WINBOOL) -> HRESULT #cpp_method;
 }
 
-ID3D12Device6_SetBackgroundProcessingMode :: inline (this: *ID3D12Device6, mode: D3D12_BACKGROUND_PROCESSING_MODE, action: D3D12_MEASUREMENTS_ACTION, event: HANDLE, further_measurements_desired: *s32) -> HRESULT {
+ID3D12Device6_SetBackgroundProcessingMode :: inline (this: *ID3D12Device6, mode: D3D12_BACKGROUND_PROCESSING_MODE, action: D3D12_MEASUREMENTS_ACTION, event: HANDLE, further_measurements_desired: *WINBOOL) -> HRESULT {
     return this.vtable.SetBackgroundProcessingMode(this, mode, action, event, further_measurements_desired);
 }
 
@@ -3768,15 +3768,15 @@ ID3D12Tools :: struct {
 
 ID3D12Tools_VTable :: struct #type_info_none {
     using vtable: IUnknown_VTable;
-    EnableShaderInstrumentation: #type (this: *ID3D12Tools, enable: s32) -> void #cpp_method;
-    ShaderInstrumentationEnabled: #type (this: *ID3D12Tools) -> s32 #cpp_method;
+    EnableShaderInstrumentation: #type (this: *ID3D12Tools, enable: WINBOOL) -> void #cpp_method;
+    ShaderInstrumentationEnabled: #type (this: *ID3D12Tools) -> WINBOOL #cpp_method;
 }
 
-ID3D12Tools_EnableShaderInstrumentation :: inline (this: *ID3D12Tools, enable: s32) -> void {
+ID3D12Tools_EnableShaderInstrumentation :: inline (this: *ID3D12Tools, enable: WINBOOL) -> void {
     this.vtable.EnableShaderInstrumentation(this, enable);
 }
 
-ID3D12Tools_ShaderInstrumentationEnabled :: inline (this: *ID3D12Tools) -> s32 {
+ID3D12Tools_ShaderInstrumentationEnabled :: inline (this: *ID3D12Tools) -> WINBOOL {
     return this.vtable.ShaderInstrumentationEnabled(this);
 }
 
@@ -4290,7 +4290,7 @@ D3D12_SHARED_RESOURCE_COMPATIBILITY_TIER :: enum u32 {
 }
 
 D3D12_FEATURE_DATA_DISPLAYABLE :: struct {
-    DisplayableTexture: s32 #align 4;
+    DisplayableTexture: WINBOOL #align 4;
     SharedResourceCompatibilityTier: D3D12_SHARED_RESOURCE_COMPATIBILITY_TIER;
 }
 
@@ -4400,20 +4400,20 @@ D3D12_DISPATCH_ARGUMENTS :: struct {
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS :: struct {
-    DoublePrecisionFloatShaderOps: s32 #align 4;
-    OutputMergerLogicOp: s32;
+    DoublePrecisionFloatShaderOps: WINBOOL #align 4;
+    OutputMergerLogicOp: WINBOOL;
     MinPrecisionSupport: D3D12_SHADER_MIN_PRECISION_SUPPORT;
     TiledResourcesTier: D3D12_TILED_RESOURCES_TIER;
     ResourceBindingTier: D3D12_RESOURCE_BINDING_TIER;
-    PSSpecifiedStencilRefSupported: s32;
-    TypedUAVLoadAdditionalFormats: s32;
-    ROVsSupported: s32;
+    PSSpecifiedStencilRefSupported: WINBOOL;
+    TypedUAVLoadAdditionalFormats: WINBOOL;
+    ROVsSupported: WINBOOL;
     ConservativeRasterizationTier: D3D12_CONSERVATIVE_RASTERIZATION_TIER;
     MaxGPUVirtualAddressBitsPerResource: u32;
-    StandardSwizzle64KBSupported: s32;
+    StandardSwizzle64KBSupported: WINBOOL;
     CrossNodeSharingTier: D3D12_CROSS_NODE_SHARING_TIER;
-    CrossAdapterRowMajorTextureSupported: s32;
-    VPAndRTArrayIndexFromAnyShaderFeedingRasterizerSupportedWithoutGSEmulation: s32;
+    CrossAdapterRowMajorTextureSupported: WINBOOL;
+    VPAndRTArrayIndexFromAnyShaderFeedingRasterizerSupportedWithoutGSEmulation: WINBOOL;
     ResourceHeapTier: D3D12_RESOURCE_HEAP_TIER;
 }
 
@@ -4527,7 +4527,7 @@ D3D12_TILED_RESOURCE_COORDINATE :: struct {
 
 D3D12_TILE_REGION_SIZE :: struct {
     NumTiles: u32 #align 4;
-    UseBox: s32;
+    UseBox: WINBOOL;
     Width: u32;
     Height: u16;
     Depth: u16;
@@ -5595,10 +5595,10 @@ D3D12_DEPTH_WRITE_MASK :: enum u32 {
 }
 
 D3D12_DEPTH_STENCIL_DESC :: struct {
-    DepthEnable: s32 #align 4;
+    DepthEnable: WINBOOL #align 4;
     DepthWriteMask: D3D12_DEPTH_WRITE_MASK;
     DepthFunc: D3D12_COMPARISON_FUNC;
-    StencilEnable: s32;
+    StencilEnable: WINBOOL;
     StencilReadMask: u8;
     StencilWriteMask: u8;
     FrontFace: D3D12_DEPTH_STENCILOP_DESC;
@@ -5606,15 +5606,15 @@ D3D12_DEPTH_STENCIL_DESC :: struct {
 }
 
 D3D12_DEPTH_STENCIL_DESC1 :: struct {
-    DepthEnable: s32 #align 4;
+    DepthEnable: WINBOOL #align 4;
     DepthWriteMask: D3D12_DEPTH_WRITE_MASK;
     DepthFunc: D3D12_COMPARISON_FUNC;
-    StencilEnable: s32;
+    StencilEnable: WINBOOL;
     StencilReadMask: u8;
     StencilWriteMask: u8;
     FrontFace: D3D12_DEPTH_STENCILOP_DESC;
     BackFace: D3D12_DEPTH_STENCILOP_DESC;
-    DepthBoundsTestEnable: s32;
+    DepthBoundsTestEnable: WINBOOL;
 }
 
 D3D12_BLEND :: enum u32 {
@@ -5720,8 +5720,8 @@ D3D12_COLOR_WRITE_ENABLE :: enum u32 {
 }
 
 D3D12_RENDER_TARGET_BLEND_DESC :: struct {
-    BlendEnable: s32 #align 4;
-    LogicOpEnable: s32;
+    BlendEnable: WINBOOL #align 4;
+    LogicOpEnable: WINBOOL;
     SrcBlend: D3D12_BLEND;
     DestBlend: D3D12_BLEND;
     BlendOp: D3D12_BLEND_OP;
@@ -5733,8 +5733,8 @@ D3D12_RENDER_TARGET_BLEND_DESC :: struct {
 }
 
 D3D12_BLEND_DESC :: struct {
-    AlphaToCoverageEnable: s32 #align 4;
-    IndependentBlendEnable: s32;
+    AlphaToCoverageEnable: WINBOOL #align 4;
+    IndependentBlendEnable: WINBOOL;
     RenderTarget: [8] D3D12_RENDER_TARGET_BLEND_DESC;
 }
 
@@ -5764,13 +5764,13 @@ D3D12_CONSERVATIVE_RASTERIZATION_MODE :: enum u32 {
 D3D12_RASTERIZER_DESC :: struct {
     FillMode: D3D12_FILL_MODE #align 4;
     CullMode: D3D12_CULL_MODE;
-    FrontCounterClockwise: s32;
+    FrontCounterClockwise: WINBOOL;
     DepthBias: s32;
     DepthBiasClamp: float32;
     SlopeScaledDepthBias: float32;
-    DepthClipEnable: s32;
-    MultisampleEnable: s32;
-    AntialiasedLineEnable: s32;
+    DepthClipEnable: WINBOOL;
+    MultisampleEnable: WINBOOL;
+    AntialiasedLineEnable: WINBOOL;
     ForcedSampleCount: u32;
     ConservativeRaster: D3D12_CONSERVATIVE_RASTERIZATION_MODE;
 }
@@ -6008,9 +6008,9 @@ D3D12_COMMAND_QUEUE_DESC :: struct {
 
 D3D12_FEATURE_DATA_ARCHITECTURE :: struct {
     NodeIndex: u32 #align 4;
-    TileBasedRenderer: s32;
-    UMA: s32;
-    CacheCoherentUMA: s32;
+    TileBasedRenderer: WINBOOL;
+    UMA: WINBOOL;
+    CacheCoherentUMA: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_FORMAT_INFO :: struct {
@@ -6060,24 +6060,24 @@ D3D12_FEATURE_DATA_SHADER_MODEL :: struct {
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS1 :: struct {
-    WaveOps: s32 #align 4;
+    WaveOps: WINBOOL #align 4;
     WaveLaneCountMin: u32;
     WaveLaneCountMax: u32;
     TotalLaneCount: u32;
-    ExpandedComputeResourceStates: s32;
-    Int64ShaderOps: s32;
+    ExpandedComputeResourceStates: WINBOOL;
+    Int64ShaderOps: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_ARCHITECTURE1 :: struct {
     NodeIndex: u32 #align 4;
-    TileBasedRenderer: s32;
-    UMA: s32;
-    CacheCoherentUMA: s32;
-    IsolatedMMU: s32;
+    TileBasedRenderer: WINBOOL;
+    UMA: WINBOOL;
+    CacheCoherentUMA: WINBOOL;
+    IsolatedMMU: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS2 :: struct {
-    DepthBoundsTestSupported: s32 #align 4;
+    DepthBoundsTestSupported: WINBOOL #align 4;
     ProgrammableSamplePositionsTier: D3D12_PROGRAMMABLE_SAMPLE_POSITIONS_TIER;
 }
 
@@ -6088,25 +6088,25 @@ D3D12_FEATURE_DATA_SHADER_CACHE :: struct {
 D3D12_FEATURE_DATA_COMMAND_QUEUE_PRIORITY :: struct {
     CommandListType: D3D12_COMMAND_LIST_TYPE #align 4;
     Priority: u32;
-    PriorityForTypeIsSupported: s32;
+    PriorityForTypeIsSupported: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS3 :: struct {
-    CopyQueueTimestampQueriesSupported: s32 #align 4;
-    CastingFullyTypedFormatSupported: s32;
+    CopyQueueTimestampQueriesSupported: WINBOOL #align 4;
+    CastingFullyTypedFormatSupported: WINBOOL;
     WriteBufferImmediateSupportFlags: D3D12_COMMAND_LIST_SUPPORT_FLAGS;
     ViewInstancingTier: D3D12_VIEW_INSTANCING_TIER;
-    BarycentricsSupported: s32;
+    BarycentricsSupported: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_EXISTING_HEAPS :: struct {
-    Supported: s32 #align 4;
+    Supported: WINBOOL #align 4;
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS4 :: struct {
-    MSAA64KBAlignedTextureSupported: s32 #align 4;
+    MSAA64KBAlignedTextureSupported: WINBOOL #align 4;
     SharedResourceCompatibilityTier: D3D12_SHARED_RESOURCE_COMPATIBILITY_TIER;
-    Native16BitShaderOpsSupported: s32;
+    Native16BitShaderOpsSupported: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_SERIALIZATION :: struct {
@@ -6116,11 +6116,11 @@ D3D12_FEATURE_DATA_SERIALIZATION :: struct {
 
 D3D12_FEATURE_DATA_CROSS_NODE :: struct {
     SharingTier: D3D12_CROSS_NODE_SHARING_TIER #align 4;
-    AtomicShaderInstructions: s32;
+    AtomicShaderInstructions: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS5 :: struct {
-    SRVOnlyTiledResourceTier3: s32 #align 4;
+    SRVOnlyTiledResourceTier3: WINBOOL #align 4;
     RenderPassesTier: D3D12_RENDER_PASS_TIER;
     RaytracingTier: D3D12_RAYTRACING_TIER;
 }
@@ -6135,11 +6135,11 @@ D3D12_VARIABLE_SHADING_RATE_TIER :: enum u32 {
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS6 :: struct {
-    AdditionalShadingRatesSupported: s32 #align 4;
-    PerPrimitiveShadingRateSupportedWithViewportIndexing: s32;
+    AdditionalShadingRatesSupported: WINBOOL #align 4;
+    PerPrimitiveShadingRateSupportedWithViewportIndexing: WINBOOL;
     VariableShadingRateTier: D3D12_VARIABLE_SHADING_RATE_TIER;
     ShadingRateImageTileSize: u32;
-    BackgroundProcessingSupported: s32;
+    BackgroundProcessingSupported: WINBOOL;
 }
 
 D3D12_MESH_SHADER_TIER :: enum u32 {
@@ -6173,7 +6173,7 @@ D3D12_FEATURE_DATA_QUERY_META_COMMAND :: struct {
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS8 :: struct {
-    UnalignedBlockTexturesSupported: s32 #align 4;
+    UnalignedBlockTexturesSupported: WINBOOL #align 4;
 }
 
 D3D12_WAVE_MMA_TIER :: enum u32 {
@@ -6184,21 +6184,21 @@ D3D12_WAVE_MMA_TIER :: enum u32 {
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS9 :: struct {
-    MeshShaderPipelineStatsSupported: s32 #align 4;
-    MeshShaderSupportsFullRangeRenderTargetArrayIndex: s32;
-    AtomicInt64OnTypedResourceSupported: s32;
-    AtomicInt64OnGroupSharedSupported: s32;
-    DerivativesInMeshAndAmplificationShadersSupported: s32;
+    MeshShaderPipelineStatsSupported: WINBOOL #align 4;
+    MeshShaderSupportsFullRangeRenderTargetArrayIndex: WINBOOL;
+    AtomicInt64OnTypedResourceSupported: WINBOOL;
+    AtomicInt64OnGroupSharedSupported: WINBOOL;
+    DerivativesInMeshAndAmplificationShadersSupported: WINBOOL;
     WaveMMATier: D3D12_WAVE_MMA_TIER;
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS10 :: struct {
-    VariableRateShadingSumCombinerSupported: s32 #align 4;
-    MeshShaderPerPrimitiveShadingRateSupported: s32;
+    VariableRateShadingSumCombinerSupported: WINBOOL #align 4;
+    MeshShaderPerPrimitiveShadingRateSupported: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS11 :: struct {
-    AtomicInt64OnDescriptorHeapResourceSupported: s32 #align 4;
+    AtomicInt64OnDescriptorHeapResourceSupported: WINBOOL #align 4;
 }
 
 D3D12_TRI_STATE :: enum s32 {
@@ -6212,42 +6212,42 @@ D3D12_TRI_STATE :: enum s32 {
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS12 :: struct {
     MSPrimitivesPipelineStatisticIncludesCulledPrimitives: D3D12_TRI_STATE #align 4;
-    EnhancedBarriersSupported: s32;
-    RelaxedFormatCastingSupported: s32;
+    EnhancedBarriersSupported: WINBOOL;
+    RelaxedFormatCastingSupported: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS13 :: struct {
-    UnrestrictedBufferTextureCopyPitchSupported: s32 #align 4;
-    UnrestrictedVertexElementAlignmentSupported: s32;
-    InvertedViewportHeightFlipsYSupported: s32;
-    InvertedViewportDepthFlipsZSupported: s32;
-    TextureCopyBetweenDimensionsSupported: s32;
-    AlphaBlendFactorSupported: s32;
+    UnrestrictedBufferTextureCopyPitchSupported: WINBOOL #align 4;
+    UnrestrictedVertexElementAlignmentSupported: WINBOOL;
+    InvertedViewportHeightFlipsYSupported: WINBOOL;
+    InvertedViewportDepthFlipsZSupported: WINBOOL;
+    TextureCopyBetweenDimensionsSupported: WINBOOL;
+    AlphaBlendFactorSupported: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS14 :: struct {
-    AdvancedTextureOpsSupported: s32 #align 4;
-    WriteableMSAATexturesSupported: s32;
-    IndependentFrontAndBackStencilRefMaskSupported: s32;
+    AdvancedTextureOpsSupported: WINBOOL #align 4;
+    WriteableMSAATexturesSupported: WINBOOL;
+    IndependentFrontAndBackStencilRefMaskSupported: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS15 :: struct {
-    TriangleFanSupported: s32 #align 4;
-    DynamicIndexBufferStripCutSupported: s32;
+    TriangleFanSupported: WINBOOL #align 4;
+    DynamicIndexBufferStripCutSupported: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS16 :: struct {
-    DynamicDepthBiasSupported: s32 #align 4;
-    GPUUploadHeapSupported: s32;
+    DynamicDepthBiasSupported: WINBOOL #align 4;
+    GPUUploadHeapSupported: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS17 :: struct {
-    NonNormalizedCoordinateSamplersSupported: s32 #align 4;
-    ManualWriteTrackingResourceSupported: s32;
+    NonNormalizedCoordinateSamplersSupported: WINBOOL #align 4;
+    ManualWriteTrackingResourceSupported: WINBOOL;
 }
 
 D3D12_FEATURE_DATA_D3D12_OPTIONS18 :: struct {
-    RenderPassesValid: s32 #align 4;
+    RenderPassesValid: WINBOOL #align 4;
 }
 
 D3D12_FEATURE :: enum u32 {
@@ -7554,7 +7554,7 @@ D3D12_RENDER_PASS_ENDING_ACCESS_RESOLVE_PARAMETERS :: struct {
     pSubresourceParameters: *D3D12_RENDER_PASS_ENDING_ACCESS_RESOLVE_SUBRESOURCE_PARAMETERS;
     Format: DXGI_FORMAT;
     ResolveMode: D3D12_RESOLVE_MODE;
-    PreserveResolveSource: s32;
+    PreserveResolveSource: WINBOOL;
 }
 
 D3D12_RENDER_PASS_ENDING_ACCESS :: struct {
@@ -8167,7 +8167,7 @@ ID3D12ShaderReflection_VTable :: struct #type_info_none {
     GetConversionInstructionCount: #type (this: *ID3D12ShaderReflection) -> u32 #cpp_method;
     GetBitwiseInstructionCount: #type (this: *ID3D12ShaderReflection) -> u32 #cpp_method;
     GetGSInputPrimitive: #type (this: *ID3D12ShaderReflection) -> D3D_PRIMITIVE #cpp_method;
-    IsSampleFrequencyShader: #type (this: *ID3D12ShaderReflection) -> s32 #cpp_method;
+    IsSampleFrequencyShader: #type (this: *ID3D12ShaderReflection) -> WINBOOL #cpp_method;
     GetNumInterfaceSlots: #type (this: *ID3D12ShaderReflection) -> u32 #cpp_method;
     GetMinFeatureLevel: #type (this: *ID3D12ShaderReflection, level: *D3D_FEATURE_LEVEL) -> HRESULT #cpp_method;
     GetThreadGroupSize: #type (this: *ID3D12ShaderReflection, sizex: *u32, sizey: *u32, sizez: *u32) -> u32 #cpp_method;
@@ -8230,7 +8230,7 @@ ID3D12ShaderReflection_GetGSInputPrimitive :: inline (this: *ID3D12ShaderReflect
     return this.vtable.GetGSInputPrimitive(this);
 }
 
-ID3D12ShaderReflection_IsSampleFrequencyShader :: inline (this: *ID3D12ShaderReflection) -> s32 {
+ID3D12ShaderReflection_IsSampleFrequencyShader :: inline (this: *ID3D12ShaderReflection) -> WINBOOL {
     return this.vtable.IsSampleFrequencyShader(this);
 }
 
@@ -8537,9 +8537,9 @@ _D3D12_FUNCTION_DESC :: struct {
     RequiredFeatureFlags: u64;
     Name: *u8;
     FunctionParameterCount: s32;
-    HasReturn: s32;
-    Has10Level9VertexShader: s32;
-    Has10Level9PixelShader: s32;
+    HasReturn: WINBOOL;
+    Has10Level9VertexShader: WINBOOL;
+    Has10Level9PixelShader: WINBOOL;
 }
 
 D3D12_FUNCTION_DESC :: _D3D12_FUNCTION_DESC;

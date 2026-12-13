@@ -420,7 +420,9 @@ impl Compiler {
                 out,
             };
 
+            ex.c.as_deref_mut().unwrap().meta.export.exporting_body = Some(p);
             ex.proc(&lit, &notes, Some((p, sig)), span);
+            self.meta.export.exporting_body = None;
             self.meta.export.omit_bodies = false;
         }
 

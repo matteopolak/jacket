@@ -1,5 +1,5 @@
-// Sections that jaic adds to a TPDE object, such as debug information, in the form both C entry
-// points take them (jai_tpde.h for `-backend tpde-direct`, shim.cpp for `-backend tpde`).
+// Sections that jaic adds to a TPDE object, such as debug information, in the form the C entry
+// point takes them (jai_tpde.h).
 #pragma once
 
 #include <stdint.h>

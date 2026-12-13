@@ -272,3 +272,58 @@ fn tie_breaks_differ_when_loaders_disagree() {
     mixed.tie_break = TieBreak::ModuleFirstShallowest;
     assert_eq!(resolve(&mixed), Root::Program(dir.join("top.jai")));
 }
+
+/// Counts how often each file's `#load`s are asked for.
+struct CountingFs {
+    edges: std::cell::RefCell<BTreeMap<PathBuf, usize>>,
+    files: usize,
+}
+
+impl ProjectFs for CountingFs {
+    fn read(&self, _: &Path) -> Option<String> {
+        None
+    }
+
+    fn is_file(&self, _: &Path) -> bool {
+        true
+    }
+
+    fn is_dir(&self, _: &Path) -> bool {
+        false
+    }
+
+    fn list_dir(&self, _: &Path) -> Vec<(String, bool)> {
+        Vec::new()
+    }
+
+    /// `f<n>` loads `f<n+1>`: one long chain.
+    fn edges(&self, file: &Path) -> Vec<PathBuf> {
+        *self
+            .edges
+            .borrow_mut()
+            .entry(file.to_path_buf())
+            .or_default() += 1;
+        let n: usize = file.to_str().unwrap()[1..].parse().unwrap();
+
+        if n + 1 < self.files {
+            vec![PathBuf::from(format!("f{}", n + 1))]
+        } else {
+            Vec::new()
+        }
+    }
+}
+
+#[test]
+fn many_roots_reaching_the_same_files_read_each_file_once() {
+    let fs = CountingFs {
+        edges: std::cell::RefCell::default(),
+        files: 200,
+    };
+    let roots: Vec<PathBuf> = (0..200).map(|n| PathBuf::from(format!("f{n}"))).collect();
+    let loaded = reachable_from_any(&fs, roots.iter().map(PathBuf::as_path), usize::MAX);
+
+    // Every file but the first is loaded by another.
+    assert_eq!(loaded.len(), 199);
+    assert!(!loaded.contains(Path::new("f0")));
+    assert!(fs.edges.borrow().values().all(|&n| n == 1));
+}

@@ -4,7 +4,7 @@
 
 #scope_file
 
-#import "Windows";
+#import "internal/bindings/windows-api";
 #import "dxgi";
 #import "d3d_compiler";
 
@@ -2037,7 +2037,7 @@ ID3D11DeviceContext_VTable :: struct #type_info_none {
     Begin: #type (this: *ID3D11DeviceContext, pAsync: *ID3D11Asynchronous) -> void #cpp_method;
     End: #type (this: *ID3D11DeviceContext, pAsync: *ID3D11Asynchronous) -> void #cpp_method;
     GetData: #type (this: *ID3D11DeviceContext, pAsync: *ID3D11Asynchronous, pData: *void, DataSize: u32, GetDataFlags: u32) -> HRESULT #cpp_method;
-    SetPredication: #type (this: *ID3D11DeviceContext, pPredicate: *ID3D11Predicate, PredicateValue: s32) -> void #cpp_method;
+    SetPredication: #type (this: *ID3D11DeviceContext, pPredicate: *ID3D11Predicate, PredicateValue: WINBOOL) -> void #cpp_method;
     GSSetShaderResources: #type (this: *ID3D11DeviceContext, StartSlot: u32, NumViews: u32, ppShaderResourceViews: **ID3D11ShaderResourceView) -> void #cpp_method;
     GSSetSamplers: #type (this: *ID3D11DeviceContext, StartSlot: u32, NumSamplers: u32, ppSamplers: **ID3D11SamplerState) -> void #cpp_method;
     OMSetRenderTargets: #type (this: *ID3D11DeviceContext, NumViews: u32, ppRenderTargetViews: **ID3D11RenderTargetView, pDepthStencilView: *ID3D11DepthStencilView) -> void #cpp_method;
@@ -2065,7 +2065,7 @@ ID3D11DeviceContext_VTable :: struct #type_info_none {
     SetResourceMinLOD: #type (this: *ID3D11DeviceContext, pResource: *ID3D11Resource, MinLOD: float32) -> void #cpp_method;
     GetResourceMinLOD: #type (this: *ID3D11DeviceContext, pResource: *ID3D11Resource) -> float32 #cpp_method;
     ResolveSubresource: #type (this: *ID3D11DeviceContext, pDstResource: *ID3D11Resource, DstSubresource: u32, pSrcResource: *ID3D11Resource, SrcSubresource: u32, Format: DXGI_FORMAT) -> void #cpp_method;
-    ExecuteCommandList: #type (this: *ID3D11DeviceContext, pCommandList: *ID3D11CommandList, RestoreContextState: s32) -> void #cpp_method;
+    ExecuteCommandList: #type (this: *ID3D11DeviceContext, pCommandList: *ID3D11CommandList, RestoreContextState: WINBOOL) -> void #cpp_method;
     HSSetShaderResources: #type (this: *ID3D11DeviceContext, StartSlot: u32, NumViews: u32, ppShaderResourceViews: **ID3D11ShaderResourceView) -> void #cpp_method;
     HSSetShader: #type (this: *ID3D11DeviceContext, pHullShader: *ID3D11HullShader, ppClassInstances: **ID3D11ClassInstance, NumClassInstances: u32) -> void #cpp_method;
     HSSetSamplers: #type (this: *ID3D11DeviceContext, StartSlot: u32, NumSamplers: u32, ppSamplers: **ID3D11SamplerState) -> void #cpp_method;
@@ -2093,7 +2093,7 @@ ID3D11DeviceContext_VTable :: struct #type_info_none {
     IAGetPrimitiveTopology: #type (this: *ID3D11DeviceContext, pTopology: *D3D11_PRIMITIVE_TOPOLOGY) -> void #cpp_method;
     VSGetShaderResources: #type (this: *ID3D11DeviceContext, StartSlot: u32, NumViews: u32, ppShaderResourceViews: **ID3D11ShaderResourceView) -> void #cpp_method;
     VSGetSamplers: #type (this: *ID3D11DeviceContext, StartSlot: u32, NumSamplers: u32, ppSamplers: **ID3D11SamplerState) -> void #cpp_method;
-    GetPredication: #type (this: *ID3D11DeviceContext, ppPredicate: **ID3D11Predicate, pPredicateValue: *s32) -> void #cpp_method;
+    GetPredication: #type (this: *ID3D11DeviceContext, ppPredicate: **ID3D11Predicate, pPredicateValue: *WINBOOL) -> void #cpp_method;
     GSGetShaderResources: #type (this: *ID3D11DeviceContext, StartSlot: u32, NumViews: u32, ppShaderResourceViews: **ID3D11ShaderResourceView) -> void #cpp_method;
     GSGetSamplers: #type (this: *ID3D11DeviceContext, StartSlot: u32, NumSamplers: u32, ppSamplers: **ID3D11SamplerState) -> void #cpp_method;
     OMGetRenderTargets: #type (this: *ID3D11DeviceContext, NumViews: u32, ppRenderTargetViews: **ID3D11RenderTargetView, ppDepthStencilView: **ID3D11DepthStencilView) -> void #cpp_method;
@@ -2121,7 +2121,7 @@ ID3D11DeviceContext_VTable :: struct #type_info_none {
     Flush: #type (this: *ID3D11DeviceContext) -> void #cpp_method;
     GetType: #type (this: *ID3D11DeviceContext) -> D3D11_DEVICE_CONTEXT_TYPE #cpp_method;
     GetContextFlags: #type (this: *ID3D11DeviceContext) -> u32 #cpp_method;
-    FinishCommandList: #type (this: *ID3D11DeviceContext, RestoreDeferredContextState: s32, ppCommandList: **ID3D11CommandList) -> HRESULT #cpp_method;
+    FinishCommandList: #type (this: *ID3D11DeviceContext, RestoreDeferredContextState: WINBOOL, ppCommandList: **ID3D11CommandList) -> HRESULT #cpp_method;
 }
 
 ID3D11DeviceContext_VSSetConstantBuffers :: inline (this: *ID3D11DeviceContext, StartSlot: u32, NumBuffers: u32, ppConstantBuffers: **ID3D11Buffer) -> void {
@@ -2216,7 +2216,7 @@ ID3D11DeviceContext_GetData :: inline (this: *ID3D11DeviceContext, pAsync: *ID3D
     return this.vtable.GetData(this, pAsync, pData, DataSize, GetDataFlags);
 }
 
-ID3D11DeviceContext_SetPredication :: inline (this: *ID3D11DeviceContext, pPredicate: *ID3D11Predicate, PredicateValue: s32) -> void {
+ID3D11DeviceContext_SetPredication :: inline (this: *ID3D11DeviceContext, pPredicate: *ID3D11Predicate, PredicateValue: WINBOOL) -> void {
     this.vtable.SetPredication(this, pPredicate, PredicateValue);
 }
 
@@ -2328,7 +2328,7 @@ ID3D11DeviceContext_ResolveSubresource :: inline (this: *ID3D11DeviceContext, pD
     this.vtable.ResolveSubresource(this, pDstResource, DstSubresource, pSrcResource, SrcSubresource, Format);
 }
 
-ID3D11DeviceContext_ExecuteCommandList :: inline (this: *ID3D11DeviceContext, pCommandList: *ID3D11CommandList, RestoreContextState: s32) -> void {
+ID3D11DeviceContext_ExecuteCommandList :: inline (this: *ID3D11DeviceContext, pCommandList: *ID3D11CommandList, RestoreContextState: WINBOOL) -> void {
     this.vtable.ExecuteCommandList(this, pCommandList, RestoreContextState);
 }
 
@@ -2440,7 +2440,7 @@ ID3D11DeviceContext_VSGetSamplers :: inline (this: *ID3D11DeviceContext, StartSl
     this.vtable.VSGetSamplers(this, StartSlot, NumSamplers, ppSamplers);
 }
 
-ID3D11DeviceContext_GetPredication :: inline (this: *ID3D11DeviceContext, ppPredicate: **ID3D11Predicate, pPredicateValue: *s32) -> void {
+ID3D11DeviceContext_GetPredication :: inline (this: *ID3D11DeviceContext, ppPredicate: **ID3D11Predicate, pPredicateValue: *WINBOOL) -> void {
     this.vtable.GetPredication(this, ppPredicate, pPredicateValue);
 }
 
@@ -2552,7 +2552,7 @@ ID3D11DeviceContext_GetContextFlags :: inline (this: *ID3D11DeviceContext) -> u3
     return this.vtable.GetContextFlags(this);
 }
 
-ID3D11DeviceContext_FinishCommandList :: inline (this: *ID3D11DeviceContext, RestoreDeferredContextState: s32, ppCommandList: **ID3D11CommandList) -> HRESULT {
+ID3D11DeviceContext_FinishCommandList :: inline (this: *ID3D11DeviceContext, RestoreDeferredContextState: WINBOOL, ppCommandList: **ID3D11CommandList) -> HRESULT {
     return this.vtable.FinishCommandList(this, RestoreDeferredContextState, ppCommandList);
 }
 
@@ -2894,7 +2894,7 @@ ID3D11VideoDevice_VTable :: struct #type_info_none {
     CreateVideoProcessorEnumerator: #type (this: *ID3D11VideoDevice, pDesc: *D3D11_VIDEO_PROCESSOR_CONTENT_DESC, ppEnum: **ID3D11VideoProcessorEnumerator) -> HRESULT #cpp_method;
     GetVideoDecoderProfileCount: #type (this: *ID3D11VideoDevice) -> u32 #cpp_method;
     GetVideoDecoderProfile: #type (this: *ID3D11VideoDevice, Index: u32, pDecoderProfile: *GUID) -> HRESULT #cpp_method;
-    CheckVideoDecoderFormat: #type (this: *ID3D11VideoDevice, pDecoderProfile: *GUID, Format: DXGI_FORMAT, pSupported: *s32) -> HRESULT #cpp_method;
+    CheckVideoDecoderFormat: #type (this: *ID3D11VideoDevice, pDecoderProfile: *GUID, Format: DXGI_FORMAT, pSupported: *WINBOOL) -> HRESULT #cpp_method;
     GetVideoDecoderConfigCount: #type (this: *ID3D11VideoDevice, pDesc: *D3D11_VIDEO_DECODER_DESC, pCount: *u32) -> HRESULT #cpp_method;
     GetVideoDecoderConfig: #type (this: *ID3D11VideoDevice, pDesc: *D3D11_VIDEO_DECODER_DESC, Index: u32, pConfig: *D3D11_VIDEO_DECODER_CONFIG) -> HRESULT #cpp_method;
     GetContentProtectionCaps: #type (this: *ID3D11VideoDevice, pCryptoType: *GUID, pDecoderProfile: *GUID, pCaps: *D3D11_VIDEO_CONTENT_PROTECTION_CAPS) -> HRESULT #cpp_method;
@@ -2943,7 +2943,7 @@ ID3D11VideoDevice_GetVideoDecoderProfile :: inline (this: *ID3D11VideoDevice, In
     return this.vtable.GetVideoDecoderProfile(this, Index, pDecoderProfile);
 }
 
-ID3D11VideoDevice_CheckVideoDecoderFormat :: inline (this: *ID3D11VideoDevice, pDecoderProfile: *GUID, Format: DXGI_FORMAT, pSupported: *s32) -> HRESULT {
+ID3D11VideoDevice_CheckVideoDecoderFormat :: inline (this: *ID3D11VideoDevice, pDecoderProfile: *GUID, Format: DXGI_FORMAT, pSupported: *WINBOOL) -> HRESULT {
     return this.vtable.CheckVideoDecoderFormat(this, pDecoderProfile, Format, pSupported);
 }
 
@@ -3000,45 +3000,45 @@ ID3D11VideoContext_VTable :: struct #type_info_none {
     DecoderEndFrame: #type (this: *ID3D11VideoContext, decoder: *ID3D11VideoDecoder) -> HRESULT #cpp_method;
     SubmitDecoderBuffers: #type (this: *ID3D11VideoContext, decoder: *ID3D11VideoDecoder, buffers_count: u32, buffer_desc: *D3D11_VIDEO_DECODER_BUFFER_DESC) -> HRESULT #cpp_method;
     DecoderExtension: #type (this: *ID3D11VideoContext, decoder: *ID3D11VideoDecoder, extension: *D3D11_VIDEO_DECODER_EXTENSION) -> HRESULT #cpp_method;
-    VideoProcessorSetOutputTargetRect: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enable: s32, rect: *RECT) -> void #cpp_method;
-    VideoProcessorSetOutputBackgroundColor: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, y_cb_cr: s32, color: *D3D11_VIDEO_COLOR) -> void #cpp_method;
+    VideoProcessorSetOutputTargetRect: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enable: WINBOOL, rect: *RECT) -> void #cpp_method;
+    VideoProcessorSetOutputBackgroundColor: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, y_cb_cr: WINBOOL, color: *D3D11_VIDEO_COLOR) -> void #cpp_method;
     VideoProcessorSetOutputColorSpace: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, color_space: *D3D11_VIDEO_PROCESSOR_COLOR_SPACE) -> void #cpp_method;
     VideoProcessorSetOutputAlphaFillMode: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, alpha_fill_mode: D3D11_VIDEO_PROCESSOR_ALPHA_FILL_MODE, stream_idx: u32) -> void #cpp_method;
-    VideoProcessorSetOutputConstriction: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enable: s32, size: SIZE) -> void #cpp_method;
-    VideoProcessorSetOutputStereoMode: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enable: s32) -> void #cpp_method;
+    VideoProcessorSetOutputConstriction: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enable: WINBOOL, size: SIZE) -> void #cpp_method;
+    VideoProcessorSetOutputStereoMode: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enable: WINBOOL) -> void #cpp_method;
     VideoProcessorSetOutputExtension: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, guid: *GUID, data_size: u32, data: *void) -> HRESULT #cpp_method;
-    VideoProcessorGetOutputTargetRect: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enabled: *s32, rect: *RECT) -> void #cpp_method;
-    VideoProcessorGetOutputBackgroundColor: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, y_cb_cr: *s32, color: *D3D11_VIDEO_COLOR) -> void #cpp_method;
+    VideoProcessorGetOutputTargetRect: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enabled: *WINBOOL, rect: *RECT) -> void #cpp_method;
+    VideoProcessorGetOutputBackgroundColor: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, y_cb_cr: *WINBOOL, color: *D3D11_VIDEO_COLOR) -> void #cpp_method;
     VideoProcessorGetOutputColorSpace: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, color_space: *D3D11_VIDEO_PROCESSOR_COLOR_SPACE) -> void #cpp_method;
     VideoProcessorGetOutputAlphaFillMode: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, alpha_fill_mode: *D3D11_VIDEO_PROCESSOR_ALPHA_FILL_MODE, stream_idx: *u32) -> void #cpp_method;
-    VideoProcessorGetOutputConstriction: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enabled: *s32, size: *SIZE) -> void #cpp_method;
-    VideoProcessorGetOutputStereoMode: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enabled: *s32) -> void #cpp_method;
+    VideoProcessorGetOutputConstriction: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enabled: *WINBOOL, size: *SIZE) -> void #cpp_method;
+    VideoProcessorGetOutputStereoMode: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enabled: *WINBOOL) -> void #cpp_method;
     VideoProcessorGetOutputExtension: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, guid: *GUID, data_size: u32, data: *void) -> HRESULT #cpp_method;
     VideoProcessorSetStreamFrameFormat: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, format: D3D11_VIDEO_FRAME_FORMAT) -> void #cpp_method;
     VideoProcessorSetStreamColorSpace: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, color_space: *D3D11_VIDEO_PROCESSOR_COLOR_SPACE) -> void #cpp_method;
-    VideoProcessorSetStreamOutputRate: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, rate: D3D11_VIDEO_PROCESSOR_OUTPUT_RATE, repeat: s32, custom_rate: *DXGI_RATIONAL) -> void #cpp_method;
-    VideoProcessorSetStreamSourceRect: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, rect: *RECT) -> void #cpp_method;
-    VideoProcessorSetStreamDestRect: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, rect: *RECT) -> void #cpp_method;
-    VideoProcessorSetStreamAlpha: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, alpha: float32) -> void #cpp_method;
+    VideoProcessorSetStreamOutputRate: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, rate: D3D11_VIDEO_PROCESSOR_OUTPUT_RATE, repeat: WINBOOL, custom_rate: *DXGI_RATIONAL) -> void #cpp_method;
+    VideoProcessorSetStreamSourceRect: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, rect: *RECT) -> void #cpp_method;
+    VideoProcessorSetStreamDestRect: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, rect: *RECT) -> void #cpp_method;
+    VideoProcessorSetStreamAlpha: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, alpha: float32) -> void #cpp_method;
     VideoProcessorSetStreamPalette: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, entry_count: u32, entries: *u32) -> void #cpp_method;
-    VideoProcessorSetStreamPixelAspectRatio: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, src_aspect_ratio: *DXGI_RATIONAL, dst_aspect_ratio: *DXGI_RATIONAL) -> void #cpp_method;
-    VideoProcessorSetStreamLumaKey: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, lower: float32, upper: float32) -> void #cpp_method;
-    VideoProcessorSetStreamStereoFormat: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, format: D3D11_VIDEO_PROCESSOR_STEREO_FORMAT, left_view_frame0: s32, base_view_frame0: s32, flip_mode: D3D11_VIDEO_PROCESSOR_STEREO_FLIP_MODE, mono_offset: s32) -> void #cpp_method;
-    VideoProcessorSetStreamAutoProcessingMode: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32) -> void #cpp_method;
-    VideoProcessorSetStreamFilter: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, filter: D3D11_VIDEO_PROCESSOR_FILTER, enable: s32, level: s32) -> void #cpp_method;
+    VideoProcessorSetStreamPixelAspectRatio: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, src_aspect_ratio: *DXGI_RATIONAL, dst_aspect_ratio: *DXGI_RATIONAL) -> void #cpp_method;
+    VideoProcessorSetStreamLumaKey: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, lower: float32, upper: float32) -> void #cpp_method;
+    VideoProcessorSetStreamStereoFormat: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, format: D3D11_VIDEO_PROCESSOR_STEREO_FORMAT, left_view_frame0: WINBOOL, base_view_frame0: WINBOOL, flip_mode: D3D11_VIDEO_PROCESSOR_STEREO_FLIP_MODE, mono_offset: s32) -> void #cpp_method;
+    VideoProcessorSetStreamAutoProcessingMode: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL) -> void #cpp_method;
+    VideoProcessorSetStreamFilter: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, filter: D3D11_VIDEO_PROCESSOR_FILTER, enable: WINBOOL, level: s32) -> void #cpp_method;
     VideoProcessorSetStreamExtension: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, guid: *GUID, data_size: u32, data: *void) -> HRESULT #cpp_method;
     VideoProcessorGetStreamFrameFormat: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, format: *D3D11_VIDEO_FRAME_FORMAT) -> void #cpp_method;
     VideoProcessorGetStreamColorSpace: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, color_space: *D3D11_VIDEO_PROCESSOR_COLOR_SPACE) -> void #cpp_method;
-    VideoProcessorGetStreamOutputRate: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, rate: *D3D11_VIDEO_PROCESSOR_OUTPUT_RATE, repeat: *s32, custom_rate: *DXGI_RATIONAL) -> void #cpp_method;
-    VideoProcessorGetStreamSourceRect: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32, rect: *RECT) -> void #cpp_method;
-    VideoProcessorGetStreamDestRect: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32, rect: *RECT) -> void #cpp_method;
-    VideoProcessorGetStreamAlpha: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32, alpha: *float32) -> void #cpp_method;
+    VideoProcessorGetStreamOutputRate: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, rate: *D3D11_VIDEO_PROCESSOR_OUTPUT_RATE, repeat: *WINBOOL, custom_rate: *DXGI_RATIONAL) -> void #cpp_method;
+    VideoProcessorGetStreamSourceRect: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL, rect: *RECT) -> void #cpp_method;
+    VideoProcessorGetStreamDestRect: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL, rect: *RECT) -> void #cpp_method;
+    VideoProcessorGetStreamAlpha: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL, alpha: *float32) -> void #cpp_method;
     VideoProcessorGetStreamPalette: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, entry_count: u32, entries: *u32) -> void #cpp_method;
-    VideoProcessorGetStreamPixelAspectRatio: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32, src_aspect_ratio: *DXGI_RATIONAL, dst_aspect_ratio: *DXGI_RATIONAL) -> void #cpp_method;
-    VideoProcessorGetStreamLumaKey: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32, lower: *float32, upper: *float32) -> void #cpp_method;
-    VideoProcessorGetStreamStereoFormat: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32, format: *D3D11_VIDEO_PROCESSOR_STEREO_FORMAT, left_view_frame0: *s32, base_view_frame0: *s32, flip_mode: *D3D11_VIDEO_PROCESSOR_STEREO_FLIP_MODE, mono_offset: *s32) -> void #cpp_method;
-    VideoProcessorGetStreamAutoProcessingMode: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32) -> void #cpp_method;
-    VideoProcessorGetStreamFilter: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, filter: D3D11_VIDEO_PROCESSOR_FILTER, enabled: *s32, level: *s32) -> void #cpp_method;
+    VideoProcessorGetStreamPixelAspectRatio: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL, src_aspect_ratio: *DXGI_RATIONAL, dst_aspect_ratio: *DXGI_RATIONAL) -> void #cpp_method;
+    VideoProcessorGetStreamLumaKey: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL, lower: *float32, upper: *float32) -> void #cpp_method;
+    VideoProcessorGetStreamStereoFormat: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL, format: *D3D11_VIDEO_PROCESSOR_STEREO_FORMAT, left_view_frame0: *WINBOOL, base_view_frame0: *WINBOOL, flip_mode: *D3D11_VIDEO_PROCESSOR_STEREO_FLIP_MODE, mono_offset: *s32) -> void #cpp_method;
+    VideoProcessorGetStreamAutoProcessingMode: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL) -> void #cpp_method;
+    VideoProcessorGetStreamFilter: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, filter: D3D11_VIDEO_PROCESSOR_FILTER, enabled: *WINBOOL, level: *s32) -> void #cpp_method;
     VideoProcessorGetStreamExtension: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, guid: *GUID, data_size: u32, data: *void) -> HRESULT #cpp_method;
     VideoProcessorBlt: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, view: *ID3D11VideoProcessorOutputView, frame_idx: u32, stream_count: u32, streams: *D3D11_VIDEO_PROCESSOR_STREAM) -> HRESULT #cpp_method;
     NegotiateCryptoSessionKeyExchange: #type (this: *ID3D11VideoContext, session: *ID3D11CryptoSession, data_size: u32, data: *void) -> HRESULT #cpp_method;
@@ -3050,8 +3050,8 @@ ID3D11VideoContext_VTable :: struct #type_info_none {
     NegotiateAuthenticatedChannelKeyExchange: #type (this: *ID3D11VideoContext, channel: *ID3D11AuthenticatedChannel, data_size: u32, data: *void) -> HRESULT #cpp_method;
     QueryAuthenticatedChannel: #type (this: *ID3D11VideoContext, channel: *ID3D11AuthenticatedChannel, input_size: u32, input: *void, output_size: u32, output: *void) -> HRESULT #cpp_method;
     ConfigureAuthenticatedChannel: #type (this: *ID3D11VideoContext, channel: *ID3D11AuthenticatedChannel, input_size: u32, input: *void, output: *D3D11_AUTHENTICATED_CONFIGURE_OUTPUT) -> HRESULT #cpp_method;
-    VideoProcessorSetStreamRotation: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, rotation: D3D11_VIDEO_PROCESSOR_ROTATION) -> void #cpp_method;
-    VideoProcessorGetStreamRotation: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: *s32, rotation: *D3D11_VIDEO_PROCESSOR_ROTATION) -> void #cpp_method;
+    VideoProcessorSetStreamRotation: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, rotation: D3D11_VIDEO_PROCESSOR_ROTATION) -> void #cpp_method;
+    VideoProcessorGetStreamRotation: #type (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: *WINBOOL, rotation: *D3D11_VIDEO_PROCESSOR_ROTATION) -> void #cpp_method;
 }
 
 ID3D11VideoContext_GetDecoderBuffer :: inline (this: *ID3D11VideoContext, decoder: *ID3D11VideoDecoder, type: D3D11_VIDEO_DECODER_BUFFER_TYPE, buffer_size: *u32, buffer: **void) -> HRESULT {
@@ -3078,11 +3078,11 @@ ID3D11VideoContext_DecoderExtension :: inline (this: *ID3D11VideoContext, decode
     return this.vtable.DecoderExtension(this, decoder, extension);
 }
 
-ID3D11VideoContext_VideoProcessorSetOutputTargetRect :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enable: s32, rect: *RECT) -> void {
+ID3D11VideoContext_VideoProcessorSetOutputTargetRect :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enable: WINBOOL, rect: *RECT) -> void {
     this.vtable.VideoProcessorSetOutputTargetRect(this, processor, enable, rect);
 }
 
-ID3D11VideoContext_VideoProcessorSetOutputBackgroundColor :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, y_cb_cr: s32, color: *D3D11_VIDEO_COLOR) -> void {
+ID3D11VideoContext_VideoProcessorSetOutputBackgroundColor :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, y_cb_cr: WINBOOL, color: *D3D11_VIDEO_COLOR) -> void {
     this.vtable.VideoProcessorSetOutputBackgroundColor(this, processor, y_cb_cr, color);
 }
 
@@ -3094,11 +3094,11 @@ ID3D11VideoContext_VideoProcessorSetOutputAlphaFillMode :: inline (this: *ID3D11
     this.vtable.VideoProcessorSetOutputAlphaFillMode(this, processor, alpha_fill_mode, stream_idx);
 }
 
-ID3D11VideoContext_VideoProcessorSetOutputConstriction :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enable: s32, size: SIZE) -> void {
+ID3D11VideoContext_VideoProcessorSetOutputConstriction :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enable: WINBOOL, size: SIZE) -> void {
     this.vtable.VideoProcessorSetOutputConstriction(this, processor, enable, size);
 }
 
-ID3D11VideoContext_VideoProcessorSetOutputStereoMode :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enable: s32) -> void {
+ID3D11VideoContext_VideoProcessorSetOutputStereoMode :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enable: WINBOOL) -> void {
     this.vtable.VideoProcessorSetOutputStereoMode(this, processor, enable);
 }
 
@@ -3106,11 +3106,11 @@ ID3D11VideoContext_VideoProcessorSetOutputExtension :: inline (this: *ID3D11Vide
     return this.vtable.VideoProcessorSetOutputExtension(this, processor, guid, data_size, data);
 }
 
-ID3D11VideoContext_VideoProcessorGetOutputTargetRect :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enabled: *s32, rect: *RECT) -> void {
+ID3D11VideoContext_VideoProcessorGetOutputTargetRect :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enabled: *WINBOOL, rect: *RECT) -> void {
     this.vtable.VideoProcessorGetOutputTargetRect(this, processor, enabled, rect);
 }
 
-ID3D11VideoContext_VideoProcessorGetOutputBackgroundColor :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, y_cb_cr: *s32, color: *D3D11_VIDEO_COLOR) -> void {
+ID3D11VideoContext_VideoProcessorGetOutputBackgroundColor :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, y_cb_cr: *WINBOOL, color: *D3D11_VIDEO_COLOR) -> void {
     this.vtable.VideoProcessorGetOutputBackgroundColor(this, processor, y_cb_cr, color);
 }
 
@@ -3122,11 +3122,11 @@ ID3D11VideoContext_VideoProcessorGetOutputAlphaFillMode :: inline (this: *ID3D11
     this.vtable.VideoProcessorGetOutputAlphaFillMode(this, processor, alpha_fill_mode, stream_idx);
 }
 
-ID3D11VideoContext_VideoProcessorGetOutputConstriction :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enabled: *s32, size: *SIZE) -> void {
+ID3D11VideoContext_VideoProcessorGetOutputConstriction :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enabled: *WINBOOL, size: *SIZE) -> void {
     this.vtable.VideoProcessorGetOutputConstriction(this, processor, enabled, size);
 }
 
-ID3D11VideoContext_VideoProcessorGetOutputStereoMode :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enabled: *s32) -> void {
+ID3D11VideoContext_VideoProcessorGetOutputStereoMode :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, enabled: *WINBOOL) -> void {
     this.vtable.VideoProcessorGetOutputStereoMode(this, processor, enabled);
 }
 
@@ -3142,19 +3142,19 @@ ID3D11VideoContext_VideoProcessorSetStreamColorSpace :: inline (this: *ID3D11Vid
     this.vtable.VideoProcessorSetStreamColorSpace(this, processor, stream_idx, color_space);
 }
 
-ID3D11VideoContext_VideoProcessorSetStreamOutputRate :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, rate: D3D11_VIDEO_PROCESSOR_OUTPUT_RATE, repeat: s32, custom_rate: *DXGI_RATIONAL) -> void {
+ID3D11VideoContext_VideoProcessorSetStreamOutputRate :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, rate: D3D11_VIDEO_PROCESSOR_OUTPUT_RATE, repeat: WINBOOL, custom_rate: *DXGI_RATIONAL) -> void {
     this.vtable.VideoProcessorSetStreamOutputRate(this, processor, stream_idx, rate, repeat, custom_rate);
 }
 
-ID3D11VideoContext_VideoProcessorSetStreamSourceRect :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, rect: *RECT) -> void {
+ID3D11VideoContext_VideoProcessorSetStreamSourceRect :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, rect: *RECT) -> void {
     this.vtable.VideoProcessorSetStreamSourceRect(this, processor, stream_idx, enable, rect);
 }
 
-ID3D11VideoContext_VideoProcessorSetStreamDestRect :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, rect: *RECT) -> void {
+ID3D11VideoContext_VideoProcessorSetStreamDestRect :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, rect: *RECT) -> void {
     this.vtable.VideoProcessorSetStreamDestRect(this, processor, stream_idx, enable, rect);
 }
 
-ID3D11VideoContext_VideoProcessorSetStreamAlpha :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, alpha: float32) -> void {
+ID3D11VideoContext_VideoProcessorSetStreamAlpha :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, alpha: float32) -> void {
     this.vtable.VideoProcessorSetStreamAlpha(this, processor, stream_idx, enable, alpha);
 }
 
@@ -3162,23 +3162,23 @@ ID3D11VideoContext_VideoProcessorSetStreamPalette :: inline (this: *ID3D11VideoC
     this.vtable.VideoProcessorSetStreamPalette(this, processor, stream_idx, entry_count, entries);
 }
 
-ID3D11VideoContext_VideoProcessorSetStreamPixelAspectRatio :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, src_aspect_ratio: *DXGI_RATIONAL, dst_aspect_ratio: *DXGI_RATIONAL) -> void {
+ID3D11VideoContext_VideoProcessorSetStreamPixelAspectRatio :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, src_aspect_ratio: *DXGI_RATIONAL, dst_aspect_ratio: *DXGI_RATIONAL) -> void {
     this.vtable.VideoProcessorSetStreamPixelAspectRatio(this, processor, stream_idx, enable, src_aspect_ratio, dst_aspect_ratio);
 }
 
-ID3D11VideoContext_VideoProcessorSetStreamLumaKey :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, lower: float32, upper: float32) -> void {
+ID3D11VideoContext_VideoProcessorSetStreamLumaKey :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, lower: float32, upper: float32) -> void {
     this.vtable.VideoProcessorSetStreamLumaKey(this, processor, stream_idx, enable, lower, upper);
 }
 
-ID3D11VideoContext_VideoProcessorSetStreamStereoFormat :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, format: D3D11_VIDEO_PROCESSOR_STEREO_FORMAT, left_view_frame0: s32, base_view_frame0: s32, flip_mode: D3D11_VIDEO_PROCESSOR_STEREO_FLIP_MODE, mono_offset: s32) -> void {
+ID3D11VideoContext_VideoProcessorSetStreamStereoFormat :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, format: D3D11_VIDEO_PROCESSOR_STEREO_FORMAT, left_view_frame0: WINBOOL, base_view_frame0: WINBOOL, flip_mode: D3D11_VIDEO_PROCESSOR_STEREO_FLIP_MODE, mono_offset: s32) -> void {
     this.vtable.VideoProcessorSetStreamStereoFormat(this, processor, stream_idx, enable, format, left_view_frame0, base_view_frame0, flip_mode, mono_offset);
 }
 
-ID3D11VideoContext_VideoProcessorSetStreamAutoProcessingMode :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32) -> void {
+ID3D11VideoContext_VideoProcessorSetStreamAutoProcessingMode :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL) -> void {
     this.vtable.VideoProcessorSetStreamAutoProcessingMode(this, processor, stream_idx, enable);
 }
 
-ID3D11VideoContext_VideoProcessorSetStreamFilter :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, filter: D3D11_VIDEO_PROCESSOR_FILTER, enable: s32, level: s32) -> void {
+ID3D11VideoContext_VideoProcessorSetStreamFilter :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, filter: D3D11_VIDEO_PROCESSOR_FILTER, enable: WINBOOL, level: s32) -> void {
     this.vtable.VideoProcessorSetStreamFilter(this, processor, stream_idx, filter, enable, level);
 }
 
@@ -3194,19 +3194,19 @@ ID3D11VideoContext_VideoProcessorGetStreamColorSpace :: inline (this: *ID3D11Vid
     this.vtable.VideoProcessorGetStreamColorSpace(this, processor, stream_idx, color_space);
 }
 
-ID3D11VideoContext_VideoProcessorGetStreamOutputRate :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, rate: *D3D11_VIDEO_PROCESSOR_OUTPUT_RATE, repeat: *s32, custom_rate: *DXGI_RATIONAL) -> void {
+ID3D11VideoContext_VideoProcessorGetStreamOutputRate :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, rate: *D3D11_VIDEO_PROCESSOR_OUTPUT_RATE, repeat: *WINBOOL, custom_rate: *DXGI_RATIONAL) -> void {
     this.vtable.VideoProcessorGetStreamOutputRate(this, processor, stream_idx, rate, repeat, custom_rate);
 }
 
-ID3D11VideoContext_VideoProcessorGetStreamSourceRect :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32, rect: *RECT) -> void {
+ID3D11VideoContext_VideoProcessorGetStreamSourceRect :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL, rect: *RECT) -> void {
     this.vtable.VideoProcessorGetStreamSourceRect(this, processor, stream_idx, enabled, rect);
 }
 
-ID3D11VideoContext_VideoProcessorGetStreamDestRect :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32, rect: *RECT) -> void {
+ID3D11VideoContext_VideoProcessorGetStreamDestRect :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL, rect: *RECT) -> void {
     this.vtable.VideoProcessorGetStreamDestRect(this, processor, stream_idx, enabled, rect);
 }
 
-ID3D11VideoContext_VideoProcessorGetStreamAlpha :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32, alpha: *float32) -> void {
+ID3D11VideoContext_VideoProcessorGetStreamAlpha :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL, alpha: *float32) -> void {
     this.vtable.VideoProcessorGetStreamAlpha(this, processor, stream_idx, enabled, alpha);
 }
 
@@ -3214,23 +3214,23 @@ ID3D11VideoContext_VideoProcessorGetStreamPalette :: inline (this: *ID3D11VideoC
     this.vtable.VideoProcessorGetStreamPalette(this, processor, stream_idx, entry_count, entries);
 }
 
-ID3D11VideoContext_VideoProcessorGetStreamPixelAspectRatio :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32, src_aspect_ratio: *DXGI_RATIONAL, dst_aspect_ratio: *DXGI_RATIONAL) -> void {
+ID3D11VideoContext_VideoProcessorGetStreamPixelAspectRatio :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL, src_aspect_ratio: *DXGI_RATIONAL, dst_aspect_ratio: *DXGI_RATIONAL) -> void {
     this.vtable.VideoProcessorGetStreamPixelAspectRatio(this, processor, stream_idx, enabled, src_aspect_ratio, dst_aspect_ratio);
 }
 
-ID3D11VideoContext_VideoProcessorGetStreamLumaKey :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32, lower: *float32, upper: *float32) -> void {
+ID3D11VideoContext_VideoProcessorGetStreamLumaKey :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL, lower: *float32, upper: *float32) -> void {
     this.vtable.VideoProcessorGetStreamLumaKey(this, processor, stream_idx, enabled, lower, upper);
 }
 
-ID3D11VideoContext_VideoProcessorGetStreamStereoFormat :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32, format: *D3D11_VIDEO_PROCESSOR_STEREO_FORMAT, left_view_frame0: *s32, base_view_frame0: *s32, flip_mode: *D3D11_VIDEO_PROCESSOR_STEREO_FLIP_MODE, mono_offset: *s32) -> void {
+ID3D11VideoContext_VideoProcessorGetStreamStereoFormat :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL, format: *D3D11_VIDEO_PROCESSOR_STEREO_FORMAT, left_view_frame0: *WINBOOL, base_view_frame0: *WINBOOL, flip_mode: *D3D11_VIDEO_PROCESSOR_STEREO_FLIP_MODE, mono_offset: *s32) -> void {
     this.vtable.VideoProcessorGetStreamStereoFormat(this, processor, stream_idx, enabled, format, left_view_frame0, base_view_frame0, flip_mode, mono_offset);
 }
 
-ID3D11VideoContext_VideoProcessorGetStreamAutoProcessingMode :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *s32) -> void {
+ID3D11VideoContext_VideoProcessorGetStreamAutoProcessingMode :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enabled: *WINBOOL) -> void {
     this.vtable.VideoProcessorGetStreamAutoProcessingMode(this, processor, stream_idx, enabled);
 }
 
-ID3D11VideoContext_VideoProcessorGetStreamFilter :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, filter: D3D11_VIDEO_PROCESSOR_FILTER, enabled: *s32, level: *s32) -> void {
+ID3D11VideoContext_VideoProcessorGetStreamFilter :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, filter: D3D11_VIDEO_PROCESSOR_FILTER, enabled: *WINBOOL, level: *s32) -> void {
     this.vtable.VideoProcessorGetStreamFilter(this, processor, stream_idx, filter, enabled, level);
 }
 
@@ -3278,11 +3278,11 @@ ID3D11VideoContext_ConfigureAuthenticatedChannel :: inline (this: *ID3D11VideoCo
     return this.vtable.ConfigureAuthenticatedChannel(this, channel, input_size, input, output);
 }
 
-ID3D11VideoContext_VideoProcessorSetStreamRotation :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: s32, rotation: D3D11_VIDEO_PROCESSOR_ROTATION) -> void {
+ID3D11VideoContext_VideoProcessorSetStreamRotation :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: WINBOOL, rotation: D3D11_VIDEO_PROCESSOR_ROTATION) -> void {
     this.vtable.VideoProcessorSetStreamRotation(this, processor, stream_idx, enable, rotation);
 }
 
-ID3D11VideoContext_VideoProcessorGetStreamRotation :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: *s32, rotation: *D3D11_VIDEO_PROCESSOR_ROTATION) -> void {
+ID3D11VideoContext_VideoProcessorGetStreamRotation :: inline (this: *ID3D11VideoContext, processor: *ID3D11VideoProcessor, stream_idx: u32, enable: *WINBOOL, rotation: *D3D11_VIDEO_PROCESSOR_ROTATION) -> void {
     this.vtable.VideoProcessorGetStreamRotation(this, processor, stream_idx, enable, rotation);
 }
 
@@ -3923,7 +3923,7 @@ D3D11_CLASS_INSTANCE_DESC :: struct {
     BaseConstantBufferOffset: u32;
     BaseTexture: u32;
     BaseSampler: u32;
-    Created: s32;
+    Created: WINBOOL;
 }
 
 D3D11_COMPARISON_FUNC :: enum u32 {
@@ -4063,12 +4063,12 @@ D3D11_FEATURE :: enum u32 {
 }
 
 D3D11_FEATURE_DATA_THREADING :: struct {
-    DriverConcurrentCreates: s32 #align 4;
-    DriverCommandLists: s32;
+    DriverConcurrentCreates: WINBOOL #align 4;
+    DriverCommandLists: WINBOOL;
 }
 
 D3D11_FEATURE_DATA_DOUBLES :: struct {
-    DoublePrecisionFloatShaderOps: s32 #align 4;
+    DoublePrecisionFloatShaderOps: WINBOOL #align 4;
 }
 
 D3D11_FEATURE_DATA_FORMAT_SUPPORT :: struct {
@@ -4082,36 +4082,36 @@ D3D11_FEATURE_DATA_FORMAT_SUPPORT2 :: struct {
 }
 
 D3D11_FEATURE_DATA_D3D10_X_HARDWARE_OPTIONS :: struct {
-    ComputeShaders_Plus_RawAndStructuredBuffers_Via_Shader_4_x: s32 #align 4;
+    ComputeShaders_Plus_RawAndStructuredBuffers_Via_Shader_4_x: WINBOOL #align 4;
 }
 
 D3D11_FEATURE_DATA_D3D11_OPTIONS :: struct {
-    OutputMergerLogicOp: s32 #align 4;
-    UAVOnlyRenderingForcedSampleCount: s32;
-    DiscardAPIsSeenByDriver: s32;
-    FlagsForUpdateAndCopySeenByDriver: s32;
-    ClearView: s32;
-    CopyWithOverlap: s32;
-    ConstantBufferPartialUpdate: s32;
-    ConstantBufferOffsetting: s32;
-    MapNoOverwriteOnDynamicConstantBuffer: s32;
-    MapNoOverwriteOnDynamicBufferSRV: s32;
-    MultisampleRTVWithForcedSampleCountOne: s32;
-    SAD4ShaderInstructions: s32;
-    ExtendedDoublesShaderInstructions: s32;
-    ExtendedResourceSharing: s32;
+    OutputMergerLogicOp: WINBOOL #align 4;
+    UAVOnlyRenderingForcedSampleCount: WINBOOL;
+    DiscardAPIsSeenByDriver: WINBOOL;
+    FlagsForUpdateAndCopySeenByDriver: WINBOOL;
+    ClearView: WINBOOL;
+    CopyWithOverlap: WINBOOL;
+    ConstantBufferPartialUpdate: WINBOOL;
+    ConstantBufferOffsetting: WINBOOL;
+    MapNoOverwriteOnDynamicConstantBuffer: WINBOOL;
+    MapNoOverwriteOnDynamicBufferSRV: WINBOOL;
+    MultisampleRTVWithForcedSampleCountOne: WINBOOL;
+    SAD4ShaderInstructions: WINBOOL;
+    ExtendedDoublesShaderInstructions: WINBOOL;
+    ExtendedResourceSharing: WINBOOL;
 }
 
 D3D11_FEATURE_DATA_ARCHITECTURE_INFO :: struct {
-    TileBasedDeferredRenderer: s32 #align 4;
+    TileBasedDeferredRenderer: WINBOOL #align 4;
 }
 
 D3D11_FEATURE_DATA_D3D9_OPTIONS :: struct {
-    FullNonPow2TextureSupport: s32 #align 4;
+    FullNonPow2TextureSupport: WINBOOL #align 4;
 }
 
 D3D11_FEATURE_DATA_D3D9_SHADOW_SUPPORT :: struct {
-    SupportsDepthAsTextureWithLessEqualComparisonFilter: s32 #align 4;
+    SupportsDepthAsTextureWithLessEqualComparisonFilter: WINBOOL #align 4;
 }
 
 D3D11_SHADER_MIN_PRECISION_SUPPORT :: enum u32 {
@@ -4138,24 +4138,24 @@ D3D11_TILED_RESOURCES_TIER :: enum u32 {
 
 D3D11_FEATURE_DATA_D3D11_OPTIONS1 :: struct {
     TiledResourcesTier: D3D11_TILED_RESOURCES_TIER #align 4;
-    MinMaxFiltering: s32;
-    ClearViewAlsoSupportsDepthOnlyFormats: s32;
-    MapOnDefaultBuffers: s32;
+    MinMaxFiltering: WINBOOL;
+    ClearViewAlsoSupportsDepthOnlyFormats: WINBOOL;
+    MapOnDefaultBuffers: WINBOOL;
 }
 
 D3D11_FEATURE_DATA_D3D9_SIMPLE_INSTANCING_SUPPORT :: struct {
-    SimpleInstancingSupported: s32 #align 4;
+    SimpleInstancingSupported: WINBOOL #align 4;
 }
 
 D3D11_FEATURE_DATA_MARKER_SUPPORT :: struct {
-    Profile: s32 #align 4;
+    Profile: WINBOOL #align 4;
 }
 
 D3D11_FEATURE_DATA_D3D9_OPTIONS1 :: struct {
-    FullNonPow2TextureSupported: s32 #align 4;
-    DepthAsTextureWithLessEqualComparisonFilterSupported: s32;
-    SimpleInstancingSupported: s32;
-    TextureCubeFaceRenderTargetWithNonCubeDepthStencilSupported: s32;
+    FullNonPow2TextureSupported: WINBOOL #align 4;
+    DepthAsTextureWithLessEqualComparisonFilterSupported: WINBOOL;
+    SimpleInstancingSupported: WINBOOL;
+    TextureCubeFaceRenderTargetWithNonCubeDepthStencilSupported: WINBOOL;
 }
 
 D3D11_CONSERVATIVE_RASTERIZATION_TIER :: enum u32 {
@@ -4169,18 +4169,18 @@ D3D11_CONSERVATIVE_RASTERIZATION_TIER :: enum u32 {
 }
 
 D3D11_FEATURE_DATA_D3D11_OPTIONS2 :: struct {
-    PSSpecifiedStencilRefSupported: s32 #align 4;
-    TypedUAVLoadAdditionalFormats: s32;
-    ROVsSupported: s32;
+    PSSpecifiedStencilRefSupported: WINBOOL #align 4;
+    TypedUAVLoadAdditionalFormats: WINBOOL;
+    ROVsSupported: WINBOOL;
     ConservativeRasterizationTier: D3D11_CONSERVATIVE_RASTERIZATION_TIER;
     TiledResourcesTier: D3D11_TILED_RESOURCES_TIER;
-    MapOnDefaultTextures: s32;
-    StandardSwizzle: s32;
-    UnifiedMemoryArchitecture: s32;
+    MapOnDefaultTextures: WINBOOL;
+    StandardSwizzle: WINBOOL;
+    UnifiedMemoryArchitecture: WINBOOL;
 }
 
 D3D11_FEATURE_DATA_D3D11_OPTIONS3 :: struct {
-    VPAndRTArrayIndexFromAnyShaderFeedingRasterizer: s32 #align 4;
+    VPAndRTArrayIndexFromAnyShaderFeedingRasterizer: WINBOOL #align 4;
 }
 
 D3D11_FEATURE_DATA_GPU_VIRTUAL_ADDRESS_SUPPORT :: struct {
@@ -4480,14 +4480,14 @@ D3D11_QUERY_DESC :: struct {
 D3D11_RASTERIZER_DESC :: struct {
     FillMode: D3D11_FILL_MODE #align 4;
     CullMode: D3D11_CULL_MODE;
-    FrontCounterClockwise: s32;
+    FrontCounterClockwise: WINBOOL;
     DepthBias: s32;
     DepthBiasClamp: float32;
     SlopeScaledDepthBias: float32;
-    DepthClipEnable: s32;
-    ScissorEnable: s32;
-    MultisampleEnable: s32;
-    AntialiasedLineEnable: s32;
+    DepthClipEnable: WINBOOL;
+    ScissorEnable: WINBOOL;
+    MultisampleEnable: WINBOOL;
+    AntialiasedLineEnable: WINBOOL;
 }
 
 D3D11_RESOURCE_DIMENSION :: enum u32 {
@@ -4904,7 +4904,7 @@ D3D11_CLEAR_FLAG :: enum u32 {
 }
 
 D3D11_RENDER_TARGET_BLEND_DESC :: struct {
-    BlendEnable: s32 #align 4;
+    BlendEnable: WINBOOL #align 4;
     SrcBlend: D3D11_BLEND;
     DestBlend: D3D11_BLEND;
     BlendOp: D3D11_BLEND_OP;
@@ -4915,17 +4915,17 @@ D3D11_RENDER_TARGET_BLEND_DESC :: struct {
 }
 
 D3D11_BLEND_DESC :: struct {
-    AlphaToCoverageEnable: s32 #align 4;
-    IndependentBlendEnable: s32;
+    AlphaToCoverageEnable: WINBOOL #align 4;
+    IndependentBlendEnable: WINBOOL;
     RenderTarget: [8] D3D11_RENDER_TARGET_BLEND_DESC;
 }
 
 D3D11_BUFFER_DESC :: struct {
     ByteWidth: u32 #align 4;
     Usage: D3D11_USAGE;
-    BindFlags: u32;
-    CPUAccessFlags: u32;
-    MiscFlags: u32;
+    BindFlags: D3D11_BIND_FLAG;
+    CPUAccessFlags: D3D11_CPU_ACCESS_FLAG;
+    MiscFlags: D3D11_RESOURCE_MISC_FLAG;
     StructureByteStride: u32;
 }
 
@@ -4951,10 +4951,10 @@ D3D11_DEPTH_STENCILOP_DESC :: struct {
 }
 
 D3D11_DEPTH_STENCIL_DESC :: struct {
-    DepthEnable: s32 #align 4;
+    DepthEnable: WINBOOL #align 4;
     DepthWriteMask: D3D11_DEPTH_WRITE_MASK;
     DepthFunc: D3D11_COMPARISON_FUNC;
-    StencilEnable: s32;
+    StencilEnable: WINBOOL;
     StencilReadMask: u8;
     StencilWriteMask: u8;
     FrontFace: D3D11_DEPTH_STENCILOP_DESC;
@@ -5013,9 +5013,9 @@ D3D11_TEXTURE1D_DESC :: struct {
     ArraySize: u32;
     Format: DXGI_FORMAT;
     Usage: D3D11_USAGE;
-    BindFlags: u32;
-    CPUAccessFlags: u32;
-    MiscFlags: u32;
+    BindFlags: D3D11_BIND_FLAG;
+    CPUAccessFlags: D3D11_CPU_ACCESS_FLAG;
+    MiscFlags: D3D11_RESOURCE_MISC_FLAG;
 }
 
 D3D11_TEXTURE2D_DESC :: struct {
@@ -5026,9 +5026,9 @@ D3D11_TEXTURE2D_DESC :: struct {
     Format: DXGI_FORMAT;
     SampleDesc: DXGI_SAMPLE_DESC;
     Usage: D3D11_USAGE;
-    BindFlags: u32;
-    CPUAccessFlags: u32;
-    MiscFlags: u32;
+    BindFlags: D3D11_BIND_FLAG;
+    CPUAccessFlags: D3D11_CPU_ACCESS_FLAG;
+    MiscFlags: D3D11_RESOURCE_MISC_FLAG;
 }
 
 D3D11_TEXTURE3D_DESC :: struct {
@@ -5038,9 +5038,9 @@ D3D11_TEXTURE3D_DESC :: struct {
     MipLevels: u32;
     Format: DXGI_FORMAT;
     Usage: D3D11_USAGE;
-    BindFlags: u32;
-    CPUAccessFlags: u32;
-    MiscFlags: u32;
+    BindFlags: D3D11_BIND_FLAG;
+    CPUAccessFlags: D3D11_CPU_ACCESS_FLAG;
+    MiscFlags: D3D11_RESOURCE_MISC_FLAG;
 }
 
 D3D11_DECODER_PROFILE_MPEG2_MOCOMP: GUID #elsewhere d3d11;
@@ -5156,7 +5156,7 @@ D3D11_VIDEO_PROCESSOR_RATE_CONVERSION_CAPS :: struct {
 D3D11_VIDEO_PROCESSOR_CUSTOM_RATE :: struct {
     CustomRate: DXGI_RATIONAL #align 4;
     OutputFrames: u32;
-    InputInterlaced: s32;
+    InputInterlaced: WINBOOL;
     InputFramesOrFields: u32;
 }
 
@@ -5287,7 +5287,7 @@ D3D11_VIDEO_DECODER_BUFFER_DESC :: struct {
     ReservedBits: u32;
     pIV: *void;
     IVSize: u32;
-    PartialEncryption: s32;
+    PartialEncryption: WINBOOL;
     EncryptedBlockInfo: D3D11_ENCRYPTED_BLOCK_INFO;
 }
 
@@ -5389,7 +5389,7 @@ get_Reserved :: (fields: D3D11_VIDEO_PROCESSOR_COLOR_SPACE) -> u32 {
 }
 
 D3D11_VIDEO_PROCESSOR_STREAM :: struct {
-    Enable: s32 #align 8;
+    Enable: WINBOOL #align 8;
     OutputIndex: u32;
     InputFrameOrField: u32;
     PastFrames: u32;
@@ -5416,7 +5416,7 @@ D3D11_AUTHENTICATED_CONFIGURE_OUTPUT :: struct {
 
 D3D11_QUERY_DATA_TIMESTAMP_DISJOINT :: struct {
     Frequency: u64 #align 8;
-    Disjoint: s32;
+    Disjoint: WINBOOL;
 }
 
 D3D11_QUERY_DATA_PIPELINE_STATISTICS :: struct {
@@ -5588,8 +5588,8 @@ D3D11_AUTHENTICATED_QUERY_OUTPUT_ID_OUTPUT :: struct {
 D3D11_AUTHENTICATED_QUERY_ACESSIBILITY_OUTPUT :: struct {
     Output: D3D11_AUTHENTICATED_QUERY_OUTPUT #align 8;
     BusType: D3D11_BUS_TYPE;
-    AccessibleInContiguousBlocks: s32;
-    AccessibleInNonContiguousBlocks: s32;
+    AccessibleInContiguousBlocks: WINBOOL;
+    AccessibleInNonContiguousBlocks: WINBOOL;
 }
 
 D3D11_AUTHENTICATED_QUERY_ACCESSIBILITY_OUTPUT :: D3D11_AUTHENTICATED_QUERY_ACESSIBILITY_OUTPUT;
@@ -5637,7 +5637,7 @@ D3D11_AUTHENTICATED_CONFIGURE_SHARED_RESOURCE_INPUT :: struct {
     Parameters: D3D11_AUTHENTICATED_CONFIGURE_INPUT #align 8;
     ProcessType: D3D11_AUTHENTICATED_PROCESS_IDENTIFIER_TYPE;
     ProcessHandle: HANDLE;
-    AllowAccess: s32;
+    AllowAccess: WINBOOL;
 }
 
 D3D11_AUTHENTICATED_CONFIGURE_ACCESSIBLE_ENCRYPTION_INPUT :: struct {
@@ -5866,13 +5866,13 @@ ID3D11VideoContext1_VTable :: struct #type_info_none {
     DecoderEnableDownsampling: #type (this: *ID3D11VideoContext1, decoder: *ID3D11VideoDecoder, colour_space: DXGI_COLOR_SPACE_TYPE, output_desc: *D3D11_VIDEO_SAMPLE_DESC, reference_frame_count: u32) -> HRESULT #cpp_method;
     DecoderUpdateDownsampling: #type (this: *ID3D11VideoContext1, decoder: *ID3D11VideoDecoder, output_desc: *D3D11_VIDEO_SAMPLE_DESC) -> HRESULT #cpp_method;
     VideoProcessorSetOutputColorSpace1: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, colour_space: DXGI_COLOR_SPACE_TYPE) -> void #cpp_method;
-    VideoProcessorSetOutputShaderUsage: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, shader_usage: s32) -> void #cpp_method;
+    VideoProcessorSetOutputShaderUsage: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, shader_usage: WINBOOL) -> void #cpp_method;
     VideoProcessorGetOutputColorSpace1: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, colour_space: *DXGI_COLOR_SPACE_TYPE) -> void #cpp_method;
-    VideoProcessorGetOutputShaderUsage: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, shader_usage: *s32) -> void #cpp_method;
+    VideoProcessorGetOutputShaderUsage: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, shader_usage: *WINBOOL) -> void #cpp_method;
     VideoProcessorSetStreamColorSpace1: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, stream_index: u32, colour_space: DXGI_COLOR_SPACE_TYPE) -> void #cpp_method;
-    VideoProcessorSetStreamMirror: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, stream_index: u32, enable: s32, flip_horizontal: s32, flip_vertical: s32) -> void #cpp_method;
+    VideoProcessorSetStreamMirror: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, stream_index: u32, enable: WINBOOL, flip_horizontal: WINBOOL, flip_vertical: WINBOOL) -> void #cpp_method;
     VideoProcessorGetStreamColorSpace1: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, stream_index: u32, colour_space: *DXGI_COLOR_SPACE_TYPE) -> void #cpp_method;
-    VideoProcessorGetStreamMirror: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, stream_index: u32, enable: *s32, flip_horizontal: *s32, flip_vertical: *s32) -> void #cpp_method;
+    VideoProcessorGetStreamMirror: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, stream_index: u32, enable: *WINBOOL, flip_horizontal: *WINBOOL, flip_vertical: *WINBOOL) -> void #cpp_method;
     VideoProcessorGetBehaviorHints: #type (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, output_width: u32, output_height: u32, output_format: DXGI_FORMAT, stream_count: u32, streams: *D3D11_VIDEO_PROCESSOR_STREAM_BEHAVIOR_HINT, behaviour_hints: *u32) -> HRESULT #cpp_method;
 }
 
@@ -5900,7 +5900,7 @@ ID3D11VideoContext1_VideoProcessorSetOutputColorSpace1 :: inline (this: *ID3D11V
     this.vtable.VideoProcessorSetOutputColorSpace1(this, processor, colour_space);
 }
 
-ID3D11VideoContext1_VideoProcessorSetOutputShaderUsage :: inline (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, shader_usage: s32) -> void {
+ID3D11VideoContext1_VideoProcessorSetOutputShaderUsage :: inline (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, shader_usage: WINBOOL) -> void {
     this.vtable.VideoProcessorSetOutputShaderUsage(this, processor, shader_usage);
 }
 
@@ -5908,7 +5908,7 @@ ID3D11VideoContext1_VideoProcessorGetOutputColorSpace1 :: inline (this: *ID3D11V
     this.vtable.VideoProcessorGetOutputColorSpace1(this, processor, colour_space);
 }
 
-ID3D11VideoContext1_VideoProcessorGetOutputShaderUsage :: inline (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, shader_usage: *s32) -> void {
+ID3D11VideoContext1_VideoProcessorGetOutputShaderUsage :: inline (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, shader_usage: *WINBOOL) -> void {
     this.vtable.VideoProcessorGetOutputShaderUsage(this, processor, shader_usage);
 }
 
@@ -5916,7 +5916,7 @@ ID3D11VideoContext1_VideoProcessorSetStreamColorSpace1 :: inline (this: *ID3D11V
     this.vtable.VideoProcessorSetStreamColorSpace1(this, processor, stream_index, colour_space);
 }
 
-ID3D11VideoContext1_VideoProcessorSetStreamMirror :: inline (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, stream_index: u32, enable: s32, flip_horizontal: s32, flip_vertical: s32) -> void {
+ID3D11VideoContext1_VideoProcessorSetStreamMirror :: inline (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, stream_index: u32, enable: WINBOOL, flip_horizontal: WINBOOL, flip_vertical: WINBOOL) -> void {
     this.vtable.VideoProcessorSetStreamMirror(this, processor, stream_index, enable, flip_horizontal, flip_vertical);
 }
 
@@ -5924,7 +5924,7 @@ ID3D11VideoContext1_VideoProcessorGetStreamColorSpace1 :: inline (this: *ID3D11V
     this.vtable.VideoProcessorGetStreamColorSpace1(this, processor, stream_index, colour_space);
 }
 
-ID3D11VideoContext1_VideoProcessorGetStreamMirror :: inline (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, stream_index: u32, enable: *s32, flip_horizontal: *s32, flip_vertical: *s32) -> void {
+ID3D11VideoContext1_VideoProcessorGetStreamMirror :: inline (this: *ID3D11VideoContext1, processor: *ID3D11VideoProcessor, stream_index: u32, enable: *WINBOOL, flip_horizontal: *WINBOOL, flip_vertical: *WINBOOL) -> void {
     this.vtable.VideoProcessorGetStreamMirror(this, processor, stream_index, enable, flip_horizontal, flip_vertical);
 }
 
@@ -5957,7 +5957,7 @@ ID3D11VideoDevice1_VTable :: struct #type_info_none {
     using vtable: ID3D11VideoDevice_VTable;
     GetCryptoSessionPrivateDataSize: #type (this: *ID3D11VideoDevice1, crypto_type: *GUID, decoder_profile: *GUID, key_exchange_type: *GUID, input_size: *u32, output_size: *u32) -> HRESULT #cpp_method;
     GetVideoDecoderCaps: #type (this: *ID3D11VideoDevice1, decoder_profile: *GUID, sample_width: u32, sample_height: u32, framerate: *DXGI_RATIONAL, bitrate: u32, crypto_type: *GUID, decoder_caps: *u32) -> HRESULT #cpp_method;
-    CheckVideoDecoderDownsampling: #type (this: *ID3D11VideoDevice1, input_desc: *D3D11_VIDEO_DECODER_DESC, input_colour_space: DXGI_COLOR_SPACE_TYPE, input_config: *D3D11_VIDEO_DECODER_CONFIG, framerate: *DXGI_RATIONAL, output_desc: *D3D11_VIDEO_SAMPLE_DESC, supported: *s32, real_time_hint: *s32) -> HRESULT #cpp_method;
+    CheckVideoDecoderDownsampling: #type (this: *ID3D11VideoDevice1, input_desc: *D3D11_VIDEO_DECODER_DESC, input_colour_space: DXGI_COLOR_SPACE_TYPE, input_config: *D3D11_VIDEO_DECODER_CONFIG, framerate: *DXGI_RATIONAL, output_desc: *D3D11_VIDEO_SAMPLE_DESC, supported: *WINBOOL, real_time_hint: *WINBOOL) -> HRESULT #cpp_method;
     RecommendVideoDecoderDownsampleParameters: #type (this: *ID3D11VideoDevice1, input_desc: *D3D11_VIDEO_DECODER_DESC, input_colour_space: DXGI_COLOR_SPACE_TYPE, input_config: *D3D11_VIDEO_DECODER_CONFIG, framerate: *DXGI_RATIONAL, recommended_output_desc: *D3D11_VIDEO_SAMPLE_DESC) -> HRESULT #cpp_method;
 }
 
@@ -5969,7 +5969,7 @@ ID3D11VideoDevice1_GetVideoDecoderCaps :: inline (this: *ID3D11VideoDevice1, dec
     return this.vtable.GetVideoDecoderCaps(this, decoder_profile, sample_width, sample_height, framerate, bitrate, crypto_type, decoder_caps);
 }
 
-ID3D11VideoDevice1_CheckVideoDecoderDownsampling :: inline (this: *ID3D11VideoDevice1, input_desc: *D3D11_VIDEO_DECODER_DESC, input_colour_space: DXGI_COLOR_SPACE_TYPE, input_config: *D3D11_VIDEO_DECODER_CONFIG, framerate: *DXGI_RATIONAL, output_desc: *D3D11_VIDEO_SAMPLE_DESC, supported: *s32, real_time_hint: *s32) -> HRESULT {
+ID3D11VideoDevice1_CheckVideoDecoderDownsampling :: inline (this: *ID3D11VideoDevice1, input_desc: *D3D11_VIDEO_DECODER_DESC, input_colour_space: DXGI_COLOR_SPACE_TYPE, input_config: *D3D11_VIDEO_DECODER_CONFIG, framerate: *DXGI_RATIONAL, output_desc: *D3D11_VIDEO_SAMPLE_DESC, supported: *WINBOOL, real_time_hint: *WINBOOL) -> HRESULT {
     return this.vtable.CheckVideoDecoderDownsampling(this, input_desc, input_colour_space, input_config, framerate, output_desc, supported, real_time_hint);
 }
 
@@ -6000,10 +6000,10 @@ ID3D11VideoProcessorEnumerator1 :: struct {
 
 ID3D11VideoProcessorEnumerator1_VTable :: struct #type_info_none {
     using vtable: ID3D11VideoProcessorEnumerator_VTable;
-    CheckVideoProcessorFormatConversion: #type (this: *ID3D11VideoProcessorEnumerator1, input_format: DXGI_FORMAT, input_colour_space: DXGI_COLOR_SPACE_TYPE, output_format: DXGI_FORMAT, output_colour_space: DXGI_COLOR_SPACE_TYPE, supported: *s32) -> HRESULT #cpp_method;
+    CheckVideoProcessorFormatConversion: #type (this: *ID3D11VideoProcessorEnumerator1, input_format: DXGI_FORMAT, input_colour_space: DXGI_COLOR_SPACE_TYPE, output_format: DXGI_FORMAT, output_colour_space: DXGI_COLOR_SPACE_TYPE, supported: *WINBOOL) -> HRESULT #cpp_method;
 }
 
-ID3D11VideoProcessorEnumerator1_CheckVideoProcessorFormatConversion :: inline (this: *ID3D11VideoProcessorEnumerator1, input_format: DXGI_FORMAT, input_colour_space: DXGI_COLOR_SPACE_TYPE, output_format: DXGI_FORMAT, output_colour_space: DXGI_COLOR_SPACE_TYPE, supported: *s32) -> HRESULT {
+ID3D11VideoProcessorEnumerator1_CheckVideoProcessorFormatConversion :: inline (this: *ID3D11VideoProcessorEnumerator1, input_format: DXGI_FORMAT, input_colour_space: DXGI_COLOR_SPACE_TYPE, output_format: DXGI_FORMAT, output_colour_space: DXGI_COLOR_SPACE_TYPE, supported: *WINBOOL) -> HRESULT {
     return this.vtable.CheckVideoProcessorFormatConversion(this, input_format, input_colour_space, output_format, output_colour_space, supported);
 }
 
@@ -6033,7 +6033,7 @@ ID3DUserDefinedAnnotation_VTable :: struct #type_info_none {
     BeginEvent: #type (this: *ID3DUserDefinedAnnotation, Name: LPCWSTR) -> s32 #cpp_method;
     EndEvent: #type (this: *ID3DUserDefinedAnnotation) -> s32 #cpp_method;
     SetMarker: #type (this: *ID3DUserDefinedAnnotation, Name: LPCWSTR) -> void #cpp_method;
-    GetStatus: #type (this: *ID3DUserDefinedAnnotation) -> s32 #cpp_method;
+    GetStatus: #type (this: *ID3DUserDefinedAnnotation) -> WINBOOL #cpp_method;
 }
 
 ID3DUserDefinedAnnotation_BeginEvent :: inline (this: *ID3DUserDefinedAnnotation, Name: LPCWSTR) -> s32 {
@@ -6048,7 +6048,7 @@ ID3DUserDefinedAnnotation_SetMarker :: inline (this: *ID3DUserDefinedAnnotation,
     this.vtable.SetMarker(this, Name);
 }
 
-ID3DUserDefinedAnnotation_GetStatus :: inline (this: *ID3DUserDefinedAnnotation) -> s32 {
+ID3DUserDefinedAnnotation_GetStatus :: inline (this: *ID3DUserDefinedAnnotation) -> WINBOOL {
     return this.vtable.GetStatus(this);
 }
 
@@ -6238,8 +6238,8 @@ D3D11_CRYPTO_SESSION_STATUS :: enum u32 {
 }
 
 D3D11_RENDER_TARGET_BLEND_DESC1 :: struct {
-    BlendEnable: s32 #align 4;
-    LogicOpEnable: s32;
+    BlendEnable: WINBOOL #align 4;
+    LogicOpEnable: WINBOOL;
     SrcBlend: D3D11_BLEND;
     DestBlend: D3D11_BLEND;
     BlendOp: D3D11_BLEND_OP;
@@ -6251,22 +6251,22 @@ D3D11_RENDER_TARGET_BLEND_DESC1 :: struct {
 }
 
 D3D11_BLEND_DESC1 :: struct {
-    AlphaToCoverageEnable: s32 #align 4;
-    IndependentBlendEnable: s32;
+    AlphaToCoverageEnable: WINBOOL #align 4;
+    IndependentBlendEnable: WINBOOL;
     RenderTarget: [8] D3D11_RENDER_TARGET_BLEND_DESC1;
 }
 
 D3D11_RASTERIZER_DESC1 :: struct {
     FillMode: D3D11_FILL_MODE #align 4;
     CullMode: D3D11_CULL_MODE;
-    FrontCounterClockwise: s32;
+    FrontCounterClockwise: WINBOOL;
     DepthBias: s32;
     DepthBiasClamp: float32;
     SlopeScaledDepthBias: float32;
-    DepthClipEnable: s32;
-    ScissorEnable: s32;
-    MultisampleEnable: s32;
-    AntialiasedLineEnable: s32;
+    DepthClipEnable: WINBOOL;
+    ScissorEnable: WINBOOL;
+    MultisampleEnable: WINBOOL;
+    AntialiasedLineEnable: WINBOOL;
     ForcedSampleCount: u32;
 }
 
@@ -6295,7 +6295,7 @@ D3D11_VIDEO_DECODER_BEGIN_FRAME_CRYPTO_SESSION :: struct {
 }
 
 D3D11_VIDEO_PROCESSOR_STREAM_BEHAVIOR_HINT :: struct {
-    Enable: s32 #align 4;
+    Enable: WINBOOL #align 4;
     Width: u32;
     Height: u32;
     Format: DXGI_FORMAT;
@@ -6343,7 +6343,7 @@ ID3D11DeviceContext2_VTable :: struct #type_info_none {
     UpdateTiles: #type (this: *ID3D11DeviceContext2, dst_resource: *ID3D11Resource, dst_start_coordinate: *D3D11_TILED_RESOURCE_COORDINATE, dst_region_size: *D3D11_TILE_REGION_SIZE, src_data: *void, flags: u32) -> void #cpp_method;
     ResizeTilePool: #type (this: *ID3D11DeviceContext2, pool: *ID3D11Buffer, size: u64) -> HRESULT #cpp_method;
     TiledResourceBarrier: #type (this: *ID3D11DeviceContext2, before_barrier: *ID3D11DeviceChild, after_barrier: *ID3D11DeviceChild) -> void #cpp_method;
-    IsAnnotationEnabled: #type (this: *ID3D11DeviceContext2) -> s32 #cpp_method;
+    IsAnnotationEnabled: #type (this: *ID3D11DeviceContext2) -> WINBOOL #cpp_method;
     SetMarkerInt: #type (this: *ID3D11DeviceContext2, label: *s16, data: s32) -> void #cpp_method;
     BeginEventInt: #type (this: *ID3D11DeviceContext2, label: *s16, data: s32) -> void #cpp_method;
     EndEvent: #type (this: *ID3D11DeviceContext2) -> void #cpp_method;
@@ -6373,7 +6373,7 @@ ID3D11DeviceContext2_TiledResourceBarrier :: inline (this: *ID3D11DeviceContext2
     this.vtable.TiledResourceBarrier(this, before_barrier, after_barrier);
 }
 
-ID3D11DeviceContext2_IsAnnotationEnabled :: inline (this: *ID3D11DeviceContext2) -> s32 {
+ID3D11DeviceContext2_IsAnnotationEnabled :: inline (this: *ID3D11DeviceContext2) -> WINBOOL {
     return this.vtable.IsAnnotationEnabled(this);
 }
 
@@ -6485,7 +6485,7 @@ D3D11_TILED_RESOURCE_COORDINATE :: struct {
 
 D3D11_TILE_REGION_SIZE :: struct {
     NumTiles: u32 #align 4;
-    bUseBox: s32;
+    bUseBox: WINBOOL;
     Width: u32;
     Height: u16;
     Depth: u16;
@@ -6729,19 +6729,19 @@ ID3D11DeviceContext3 :: struct {
 ID3D11DeviceContext3_VTable :: struct #type_info_none {
     using vtable: ID3D11DeviceContext2_VTable;
     Flush1: #type (this: *ID3D11DeviceContext3, type: D3D11_CONTEXT_TYPE, event: HANDLE) -> void #cpp_method;
-    SetHardwareProtectionState: #type (this: *ID3D11DeviceContext3, enable: s32) -> void #cpp_method;
-    GetHardwareProtectionState: #type (this: *ID3D11DeviceContext3, enable: *s32) -> void #cpp_method;
+    SetHardwareProtectionState: #type (this: *ID3D11DeviceContext3, enable: WINBOOL) -> void #cpp_method;
+    GetHardwareProtectionState: #type (this: *ID3D11DeviceContext3, enable: *WINBOOL) -> void #cpp_method;
 }
 
 ID3D11DeviceContext3_Flush1 :: inline (this: *ID3D11DeviceContext3, type: D3D11_CONTEXT_TYPE, event: HANDLE) -> void {
     this.vtable.Flush1(this, type, event);
 }
 
-ID3D11DeviceContext3_SetHardwareProtectionState :: inline (this: *ID3D11DeviceContext3, enable: s32) -> void {
+ID3D11DeviceContext3_SetHardwareProtectionState :: inline (this: *ID3D11DeviceContext3, enable: WINBOOL) -> void {
     this.vtable.SetHardwareProtectionState(this, enable);
 }
 
-ID3D11DeviceContext3_GetHardwareProtectionState :: inline (this: *ID3D11DeviceContext3, enable: *s32) -> void {
+ID3D11DeviceContext3_GetHardwareProtectionState :: inline (this: *ID3D11DeviceContext3, enable: *WINBOOL) -> void {
     this.vtable.GetHardwareProtectionState(this, enable);
 }
 
@@ -6964,8 +6964,8 @@ D3D11_TEXTURE2D_DESC1 :: struct {
     Format: DXGI_FORMAT;
     SampleDesc: DXGI_SAMPLE_DESC;
     Usage: D3D11_USAGE;
-    BindFlags: u32;
-    CPUAccessFlags: u32;
+    BindFlags: D3D11_BIND_FLAG;
+    CPUAccessFlags: D3D11_CPU_ACCESS_FLAG;
     MiscFlags: u32;
     TextureLayout: D3D11_TEXTURE_LAYOUT;
 }
@@ -6977,8 +6977,8 @@ D3D11_TEXTURE3D_DESC1 :: struct {
     MipLevels: u32;
     Format: DXGI_FORMAT;
     Usage: D3D11_USAGE;
-    BindFlags: u32;
-    CPUAccessFlags: u32;
+    BindFlags: D3D11_BIND_FLAG;
+    CPUAccessFlags: D3D11_CPU_ACCESS_FLAG;
     MiscFlags: u32;
     TextureLayout: D3D11_TEXTURE_LAYOUT;
 }
@@ -6986,14 +6986,14 @@ D3D11_TEXTURE3D_DESC1 :: struct {
 D3D11_RASTERIZER_DESC2 :: struct {
     FillMode: D3D11_FILL_MODE #align 4;
     CullMode: D3D11_CULL_MODE;
-    FrontCounterClockwise: s32;
+    FrontCounterClockwise: WINBOOL;
     DepthBias: s32;
     DepthBiasClamp: float32;
     SlopeScaledDepthBias: float32;
-    DepthClipEnable: s32;
-    ScissorEnable: s32;
-    MultisampleEnable: s32;
-    AntialiasedLineEnable: s32;
+    DepthClipEnable: WINBOOL;
+    ScissorEnable: WINBOOL;
+    MultisampleEnable: WINBOOL;
+    AntialiasedLineEnable: WINBOOL;
     ForcedSampleCount: u32;
     ConservativeRaster: D3D11_CONSERVATIVE_RASTERIZATION_MODE;
 }
@@ -7167,8 +7167,8 @@ ID3D11Multithread_VTable :: struct #type_info_none {
     using vtable: IUnknown_VTable;
     Enter: #type (this: *ID3D11Multithread) -> void #cpp_method;
     Leave: #type (this: *ID3D11Multithread) -> void #cpp_method;
-    SetMultithreadProtected: #type (this: *ID3D11Multithread, enable: s32) -> s32 #cpp_method;
-    GetMultithreadProtected: #type (this: *ID3D11Multithread) -> s32 #cpp_method;
+    SetMultithreadProtected: #type (this: *ID3D11Multithread, enable: WINBOOL) -> WINBOOL #cpp_method;
+    GetMultithreadProtected: #type (this: *ID3D11Multithread) -> WINBOOL #cpp_method;
 }
 
 ID3D11Multithread_Enter :: inline (this: *ID3D11Multithread) -> void {
@@ -7179,11 +7179,11 @@ ID3D11Multithread_Leave :: inline (this: *ID3D11Multithread) -> void {
     this.vtable.Leave(this);
 }
 
-ID3D11Multithread_SetMultithreadProtected :: inline (this: *ID3D11Multithread, enable: s32) -> s32 {
+ID3D11Multithread_SetMultithreadProtected :: inline (this: *ID3D11Multithread, enable: WINBOOL) -> WINBOOL {
     return this.vtable.SetMultithreadProtected(this, enable);
 }
 
-ID3D11Multithread_GetMultithreadProtected :: inline (this: *ID3D11Multithread) -> s32 {
+ID3D11Multithread_GetMultithreadProtected :: inline (this: *ID3D11Multithread) -> WINBOOL {
     return this.vtable.GetMultithreadProtected(this);
 }
 
@@ -7249,7 +7249,7 @@ vtable :: (obj: *ID3D11VideoContext2) -> *ID3D11VideoContext2_VTable {
 }
 
 D3D11_FEATURE_DATA_D3D11_OPTIONS4 :: struct {
-    ExtendedNV12SharedTextureSupported: s32 #align 4;
+    ExtendedNV12SharedTextureSupported: WINBOOL #align 4;
 }
 
 // These are defined as version-neutral in d3dcommon.h
@@ -7530,7 +7530,7 @@ ID3D11ShaderReflection_VTable :: struct #type_info_none {
     GetConversionInstructionCount: #type (this: *ID3D11ShaderReflection) -> u32 #cpp_method;
     GetBitwiseInstructionCount: #type (this: *ID3D11ShaderReflection) -> u32 #cpp_method;
     GetGSInputPrimitive: #type (this: *ID3D11ShaderReflection) -> D3D_PRIMITIVE #cpp_method;
-    IsSampleFrequencyShader: #type (this: *ID3D11ShaderReflection) -> s32 #cpp_method;
+    IsSampleFrequencyShader: #type (this: *ID3D11ShaderReflection) -> WINBOOL #cpp_method;
     GetNumInterfaceSlots: #type (this: *ID3D11ShaderReflection) -> u32 #cpp_method;
     GetMinFeatureLevel: #type (this: *ID3D11ShaderReflection, level: *D3D_FEATURE_LEVEL) -> HRESULT #cpp_method;
     GetThreadGroupSize: #type (this: *ID3D11ShaderReflection, sizex: *u32, sizey: *u32, sizez: *u32) -> u32 #cpp_method;
@@ -7593,7 +7593,7 @@ ID3D11ShaderReflection_GetGSInputPrimitive :: inline (this: *ID3D11ShaderReflect
     return this.vtable.GetGSInputPrimitive(this);
 }
 
-ID3D11ShaderReflection_IsSampleFrequencyShader :: inline (this: *ID3D11ShaderReflection) -> s32 {
+ID3D11ShaderReflection_IsSampleFrequencyShader :: inline (this: *ID3D11ShaderReflection) -> WINBOOL {
     return this.vtable.IsSampleFrequencyShader(this);
 }
 

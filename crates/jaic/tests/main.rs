@@ -72,6 +72,8 @@ mod foreign_c_library;
 mod foreign_call_plans;
 #[path = "formatter_lexer.rs"]
 mod formatter_lexer;
+#[path = "freed_heap.rs"]
+mod freed_heap;
 #[path = "freestanding_runtime.rs"]
 mod freestanding_runtime;
 #[path = "frozen_determinism.rs"]
@@ -150,6 +152,8 @@ mod library_phases;
 mod literals;
 #[path = "loaded_import_scope.rs"]
 mod loaded_import_scope;
+#[path = "local_constant_order.rs"]
+mod local_constant_order;
 #[path = "machine_intrinsics.rs"]
 mod machine_intrinsics;
 #[path = "meta_op_names.rs"]
@@ -272,8 +276,6 @@ mod unit_test_policy;
 mod unsigned_negation;
 #[path = "unused_struct_defaults.rs"]
 mod unused_struct_defaults;
-#[path = "use_before_declaration.rs"]
-mod use_before_declaration;
 #[path = "using_clash_spans.rs"]
 mod using_clash_spans;
 #[path = "using_parameter_writes.rs"]

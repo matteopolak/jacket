@@ -307,7 +307,7 @@ fn timings_name_the_slowest_functions() {
     let output = Command::new(JAIC)
         .arg(&source)
         .arg("-quiet")
-        .arg("-timings")
+        .arg("-timings_raw")
         .arg("-exe")
         .arg(dir.join("slow"))
         .output()
@@ -362,7 +362,7 @@ fn timings_report_phases() {
         assert!(output.status.success());
         String::from_utf8_lossy(&output.stderr).into_owned()
     };
-    let report = stderr(&["-timings"]);
+    let report = stderr(&["-timings_raw"]);
 
     for phase in ["front end", "workspaces", "total"] {
         let line = report
@@ -411,6 +411,39 @@ fn timings_report_phases() {
     assert!(!report.contains("jaic-codegen-input"), "{report}");
 }
 
+/// `-timings` prints a `Timings` block: a total, then a row per stage with its share of the wall
+/// time. The `jaic-timing:` lines are `-timings_raw`'s.
+#[test]
+fn timings_summarize_where_the_time_went() {
+    let dir = TempDir::new("cli-timings-summary");
+    let source = dir.join("timed.jai");
+
+    std::fs::write(&source, "main :: () {}\nanswer :: #run 6 * 7;\n").unwrap();
+    let stderr = |flag: &str| {
+        let output = Command::new(JAIC)
+            .arg("-check")
+            .arg(&source)
+            .args([flag, "-no_color"])
+            .output()
+            .unwrap();
+
+        assert!(output.status.success());
+        String::from_utf8_lossy(&output.stderr).into_owned()
+    };
+    let summary = stderr("-timings");
+    let lines: Vec<&str> = summary.lines().collect();
+
+    assert!(lines[0].starts_with("     Timings total "), "{summary}");
+    assert!(
+        lines
+            .iter()
+            .any(|l| l.starts_with("             front end ") && l.ends_with('%')),
+        "{summary}"
+    );
+    assert!(!summary.contains("jaic-timing"), "{summary}");
+    assert!(!stderr("-timings_raw").contains("Timings"));
+}
+
 /// A build's `-timings` report says what the backend was given (functions, then IR
 /// instructions) and how long its stages took, among them building its IR and writing the
 /// object.
@@ -422,7 +455,7 @@ fn timings_report_codegen_input() {
     std::fs::write(&source, "main :: () {}\n").unwrap();
     let output = Command::new(JAIC)
         .arg(&source)
-        .arg("-timings")
+        .arg("-timings_raw")
         .arg("-exe")
         .arg(dir.join("built"))
         .output()

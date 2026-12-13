@@ -4,7 +4,7 @@
 
 #scope_file
 
-#import "Windows";
+#import "internal/bindings/windows-api";
 #import "dxgi";
 #import "d3d_compiler";
 
@@ -98,15 +98,15 @@ ID3D11SwitchToRef :: struct {
 
 ID3D11SwitchToRef_VTable :: struct #type_info_none {
     using vtable: IUnknown_VTable;
-    SetUseRef: #type (this: *ID3D11SwitchToRef, useref: s32) -> s32 #cpp_method;
-    GetUseRef: #type (this: *ID3D11SwitchToRef) -> s32 #cpp_method;
+    SetUseRef: #type (this: *ID3D11SwitchToRef, useref: WINBOOL) -> WINBOOL #cpp_method;
+    GetUseRef: #type (this: *ID3D11SwitchToRef) -> WINBOOL #cpp_method;
 }
 
-ID3D11SwitchToRef_SetUseRef :: inline (this: *ID3D11SwitchToRef, useref: s32) -> s32 {
+ID3D11SwitchToRef_SetUseRef :: inline (this: *ID3D11SwitchToRef, useref: WINBOOL) -> WINBOOL {
     return this.vtable.SetUseRef(this, useref);
 }
 
-ID3D11SwitchToRef_GetUseRef :: inline (this: *ID3D11SwitchToRef) -> s32 {
+ID3D11SwitchToRef_GetUseRef :: inline (this: *ID3D11SwitchToRef) -> WINBOOL {
     return this.vtable.GetUseRef(this);
 }
 
@@ -160,14 +160,14 @@ ID3D11InfoQueue_VTable :: struct #type_info_none {
     GetRetrievalFilterStackSize: #type (this: *ID3D11InfoQueue) -> u32 #cpp_method;
     AddMessage: #type (this: *ID3D11InfoQueue, Category: D3D11_MESSAGE_CATEGORY, Severity: D3D11_MESSAGE_SEVERITY, ID: D3D11_MESSAGE_ID, pDescription: LPCSTR) -> HRESULT #cpp_method;
     AddApplicationMessage: #type (this: *ID3D11InfoQueue, Severity: D3D11_MESSAGE_SEVERITY, pDescription: LPCSTR) -> HRESULT #cpp_method;
-    SetBreakOnCategory: #type (this: *ID3D11InfoQueue, Category: D3D11_MESSAGE_CATEGORY, bEnable: s32) -> HRESULT #cpp_method;
-    SetBreakOnSeverity: #type (this: *ID3D11InfoQueue, Severity: D3D11_MESSAGE_SEVERITY, bEnable: s32) -> HRESULT #cpp_method;
-    SetBreakOnID: #type (this: *ID3D11InfoQueue, ID: D3D11_MESSAGE_ID, bEnable: s32) -> HRESULT #cpp_method;
-    GetBreakOnCategory: #type (this: *ID3D11InfoQueue, Category: D3D11_MESSAGE_CATEGORY) -> s32 #cpp_method;
-    GetBreakOnSeverity: #type (this: *ID3D11InfoQueue, Severity: D3D11_MESSAGE_SEVERITY) -> s32 #cpp_method;
-    GetBreakOnID: #type (this: *ID3D11InfoQueue, ID: D3D11_MESSAGE_ID) -> s32 #cpp_method;
-    SetMuteDebugOutput: #type (this: *ID3D11InfoQueue, bMute: s32) -> void #cpp_method;
-    GetMuteDebugOutput: #type (this: *ID3D11InfoQueue) -> s32 #cpp_method;
+    SetBreakOnCategory: #type (this: *ID3D11InfoQueue, Category: D3D11_MESSAGE_CATEGORY, bEnable: WINBOOL) -> HRESULT #cpp_method;
+    SetBreakOnSeverity: #type (this: *ID3D11InfoQueue, Severity: D3D11_MESSAGE_SEVERITY, bEnable: WINBOOL) -> HRESULT #cpp_method;
+    SetBreakOnID: #type (this: *ID3D11InfoQueue, ID: D3D11_MESSAGE_ID, bEnable: WINBOOL) -> HRESULT #cpp_method;
+    GetBreakOnCategory: #type (this: *ID3D11InfoQueue, Category: D3D11_MESSAGE_CATEGORY) -> WINBOOL #cpp_method;
+    GetBreakOnSeverity: #type (this: *ID3D11InfoQueue, Severity: D3D11_MESSAGE_SEVERITY) -> WINBOOL #cpp_method;
+    GetBreakOnID: #type (this: *ID3D11InfoQueue, ID: D3D11_MESSAGE_ID) -> WINBOOL #cpp_method;
+    SetMuteDebugOutput: #type (this: *ID3D11InfoQueue, bMute: WINBOOL) -> void #cpp_method;
+    GetMuteDebugOutput: #type (this: *ID3D11InfoQueue) -> WINBOOL #cpp_method;
 }
 
 ID3D11InfoQueue_SetMessageCountLimit :: inline (this: *ID3D11InfoQueue, MessageCountLimit: u64) -> HRESULT {
@@ -278,35 +278,35 @@ ID3D11InfoQueue_AddApplicationMessage :: inline (this: *ID3D11InfoQueue, Severit
     return this.vtable.AddApplicationMessage(this, Severity, pDescription);
 }
 
-ID3D11InfoQueue_SetBreakOnCategory :: inline (this: *ID3D11InfoQueue, Category: D3D11_MESSAGE_CATEGORY, bEnable: s32) -> HRESULT {
+ID3D11InfoQueue_SetBreakOnCategory :: inline (this: *ID3D11InfoQueue, Category: D3D11_MESSAGE_CATEGORY, bEnable: WINBOOL) -> HRESULT {
     return this.vtable.SetBreakOnCategory(this, Category, bEnable);
 }
 
-ID3D11InfoQueue_SetBreakOnSeverity :: inline (this: *ID3D11InfoQueue, Severity: D3D11_MESSAGE_SEVERITY, bEnable: s32) -> HRESULT {
+ID3D11InfoQueue_SetBreakOnSeverity :: inline (this: *ID3D11InfoQueue, Severity: D3D11_MESSAGE_SEVERITY, bEnable: WINBOOL) -> HRESULT {
     return this.vtable.SetBreakOnSeverity(this, Severity, bEnable);
 }
 
-ID3D11InfoQueue_SetBreakOnID :: inline (this: *ID3D11InfoQueue, ID: D3D11_MESSAGE_ID, bEnable: s32) -> HRESULT {
+ID3D11InfoQueue_SetBreakOnID :: inline (this: *ID3D11InfoQueue, ID: D3D11_MESSAGE_ID, bEnable: WINBOOL) -> HRESULT {
     return this.vtable.SetBreakOnID(this, ID, bEnable);
 }
 
-ID3D11InfoQueue_GetBreakOnCategory :: inline (this: *ID3D11InfoQueue, Category: D3D11_MESSAGE_CATEGORY) -> s32 {
+ID3D11InfoQueue_GetBreakOnCategory :: inline (this: *ID3D11InfoQueue, Category: D3D11_MESSAGE_CATEGORY) -> WINBOOL {
     return this.vtable.GetBreakOnCategory(this, Category);
 }
 
-ID3D11InfoQueue_GetBreakOnSeverity :: inline (this: *ID3D11InfoQueue, Severity: D3D11_MESSAGE_SEVERITY) -> s32 {
+ID3D11InfoQueue_GetBreakOnSeverity :: inline (this: *ID3D11InfoQueue, Severity: D3D11_MESSAGE_SEVERITY) -> WINBOOL {
     return this.vtable.GetBreakOnSeverity(this, Severity);
 }
 
-ID3D11InfoQueue_GetBreakOnID :: inline (this: *ID3D11InfoQueue, ID: D3D11_MESSAGE_ID) -> s32 {
+ID3D11InfoQueue_GetBreakOnID :: inline (this: *ID3D11InfoQueue, ID: D3D11_MESSAGE_ID) -> WINBOOL {
     return this.vtable.GetBreakOnID(this, ID);
 }
 
-ID3D11InfoQueue_SetMuteDebugOutput :: inline (this: *ID3D11InfoQueue, bMute: s32) -> void {
+ID3D11InfoQueue_SetMuteDebugOutput :: inline (this: *ID3D11InfoQueue, bMute: WINBOOL) -> void {
     this.vtable.SetMuteDebugOutput(this, bMute);
 }
 
-ID3D11InfoQueue_GetMuteDebugOutput :: inline (this: *ID3D11InfoQueue) -> s32 {
+ID3D11InfoQueue_GetMuteDebugOutput :: inline (this: *ID3D11InfoQueue) -> WINBOOL {
     return this.vtable.GetMuteDebugOutput(this);
 }
 

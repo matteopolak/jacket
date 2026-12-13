@@ -4,8 +4,9 @@
 
 Clones TPDE and the submodules its library needs (fadec, disarm, spdlog) at the commits in
 `crates/tpde-sys/vendor/SOURCE.txt`, or at `--commit`, and copies only what `crates/tpde-sys/CMakeLists.txt`
-reads: no tests, tools, documentation or upstream build files. The patches in
-`crates/tpde-sys/patches/` are applied afterwards.
+reads: no tests, tools, documentation or upstream build files, and of `tpde-llvm` only the C
+template the instruction encoders are derived from. The patches in `crates/tpde-sys/patches/` are
+applied afterwards.
 """
 from __future__ import annotations
 
@@ -40,8 +41,8 @@ KEEP = [
     'tpde/src/x64',
     'tpde/src/arm64',
     'tpde-encodegen/src',
-    'tpde-llvm/include',
-    'tpde-llvm/src',
+    'tpde-llvm/src/encode_template.c',
+    'tpde-llvm/src/encode_template.ll',
 ]
 # Per submodule, what its build reads.
 SUBMODULES = {

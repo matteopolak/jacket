@@ -74,6 +74,8 @@ mod entry_probes;
 mod entry_traversals;
 #[path = "enum_dot_completion.rs"]
 mod enum_dot_completion;
+#[path = "enum_dot_protocol.rs"]
+mod enum_dot_protocol;
 #[path = "enum_using.rs"]
 mod enum_using;
 #[path = "features.rs"]
@@ -248,6 +250,8 @@ mod source;
 mod stdio;
 #[path = "stdio_code_lenses.rs"]
 mod stdio_code_lenses;
+#[path = "stdio_completion_fields.rs"]
+mod stdio_completion_fields;
 #[path = "stdio_indexing_idle.rs"]
 mod stdio_indexing_idle;
 #[path = "stdio_pull_after_edit.rs"]

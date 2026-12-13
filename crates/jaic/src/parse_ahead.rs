@@ -137,6 +137,8 @@ mod imp {
         stdlib: Option<PathBuf>,
         os: TargetOs,
         cpu: TargetCpu,
+        /// The `Architecture` member of the target, which `ARCHITECTURE` names.
+        architecture: &'static str,
     }
 
     /// Handle to the parse workers, started with `start`; dropping it shuts them down.
@@ -186,6 +188,10 @@ mod imp {
                 stdlib: options.stdlib_root().map(|root| NativeFs.canonical(root)),
                 os: options.os,
                 cpu: options.cpu,
+                architecture: crate::target::architecture_member(
+                    options.cpu,
+                    options.layout.ptr_bytes() as u32,
+                ),
             });
             let ahead = ParseAhead {
                 shared,
@@ -244,10 +250,10 @@ mod imp {
         }
     }
 
-    /// `Shared::parse` for a test, with a crawl that has nothing to find.
+    /// A `Shared` for a test, targeting Linux on x86-64.
     #[cfg(test)]
-    pub(super) fn prepare_for_test(path: &Path) -> Option<Prepared> {
-        let shared = Shared {
+    fn shared_for_test() -> Shared {
+        Shared {
             state: Mutex::new(State {
                 queue: VecDeque::new(),
                 entries: HashMap::default(),
@@ -261,8 +267,24 @@ mod imp {
             stdlib: None,
             os: TargetOs::Linux,
             cpu: TargetCpu::X64,
-        };
-        shared.parse(path)
+            architecture: "X64",
+        }
+    }
+
+    /// `Shared::parse` for a test, with a crawl that has nothing to find.
+    #[cfg(test)]
+    pub(super) fn prepare_for_test(path: &Path) -> Option<Prepared> {
+        shared_for_test().parse(path)
+    }
+
+    /// The files the crawl follows from `source`, which sits in `/lib`, for a Linux x86-64 target.
+    #[cfg(test)]
+    pub(super) fn crawled_for_test(source: &str) -> Vec<PathBuf> {
+        let file = crate::parser::parse_file(relocate::PLACEHOLDER_FILE, source).unwrap();
+        let mut found = Vec::new();
+
+        shared_for_test().collect(&file.stmts, Path::new("/lib"), &mut found);
+        found
     }
 
     impl Shared {
@@ -473,6 +495,20 @@ mod imp {
                             },
                             &["X64", "ARM64", "X86", "S390X", "ARM", "AVR", "WASM"],
                         ),
+                        "ARCHITECTURE" => (
+                            self.architecture,
+                            &[
+                                "X64",
+                                "ARM64",
+                                "X86",
+                                "ARM",
+                                "S390X",
+                                "POWERPC64",
+                                "WASM32",
+                                "WASM64",
+                                "AVR",
+                            ],
+                        ),
                         _ => return None,
                     };
                     let wanted = member.name.as_str();
@@ -495,6 +531,22 @@ mod tests {
 
     use super::imp::*;
     use crate::source::FileId;
+
+    /// A `#load` under a test of `ARCHITECTURE` is followed only when the target is that
+    /// architecture, as it is for `OS` and `CPU`; any other condition follows both branches.
+    #[test]
+    fn the_crawl_decides_architecture_tests() {
+        let loads = "#if OS == .LINUX && ARCHITECTURE == .X86 { #load \"x86.jai\"; }\n\
+                     #if OS == .LINUX && ARCHITECTURE == .X64 { #load \"x64.jai\"; }\n\
+                     #if ARCHITECTURE != .ARM { #load \"not_arm.jai\"; }\n\
+                     #if SOMETHING { #load \"maybe.jai\"; }\n";
+        let names: Vec<String> = crawled_for_test(loads)
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+
+        assert_eq!(names, ["x64.jai", "not_arm.jai", "maybe.jai"]);
+    }
 
     /// A tree parsed by a worker and relocated is the tree a serial parse builds: same spans,
     /// file ids and symbols, for the library, the examples and the test sources. `AstId`s differ

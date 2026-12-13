@@ -7,7 +7,7 @@ A faster language server on worker threads, wider language and library coverage 
 ### Highlights
 
 - `jailsp` compiles on worker threads, so inlay hints arrive about 70 ms after an edit in a 150,000-line project.
-- Linux releases include the TPDE backend: builds take 9–35% less time than LLVM, and objects are written 10–12× faster ([TPDE](docs/native/tpde-backend.md)).
+- Linux x86-64 releases include the TPDE backend: a 60,000-line build takes 365 ms, 35% less than LLVM ([TPDE](docs/native/tpde-backend.md)).
 - Workspaces share settings and pins across member packages ([workspaces](docs/tools/dependencies.md#workspaces)).
 - New directives: `#dynamic_specialize`, `$loc := #caller_location` defaults, and `#from` for distinct integer types.
 - `#deprecated`, `#place` and prefix `<<p` warn at each use and name the replacement.
@@ -22,8 +22,7 @@ A faster language server on worker threads, wider language and library coverage 
 
 #### Language and compiler
 
-- `-backend tpde` ships in Linux x86-64 and arm64 releases; builds take 9–27% less time than with LLVM ([TPDE](docs/native/tpde-backend.md)).
-- `-backend tpde-direct` skips LLVM IR on x86-64 Linux: a 60,000-line build takes 365 ms, 35% less than LLVM ([TPDE](docs/native/tpde-direct.md)).
+- `-backend tpde` ships in Linux x86-64 releases: a 60,000-line build takes 365 ms, 35% less than LLVM ([TPDE](docs/native/tpde-backend.md)).
 - Unoptimized builds with `s128`, `u128` or x86 `#asm` use Cranelift instead of falling back to LLVM.
 - `#dynamic_specialize`, `$loc := #caller_location` defaults, and `#from` give a distinct integer type other integers.
 - A procedure type's parameter can default to `#caller_location`; a call can omit a defaulted parameter after a variadic one.
@@ -62,6 +61,7 @@ A faster language server on worker threads, wider language and library coverage 
 
 - VS Code shows Run and Debug above a program's `main`, built through its build script or `jacket.toml` entry.
 - *Add missing cases* and *Add missing fields* put the cursor on tab stops in clients with snippet edits.
+- `jaic -timings` and `jacket build --timings` print a `Timings` block with each stage's share of the wall time ([jaic CLI](docs/tools/cli.md#timings)).
 - `[workspace] modules` names module roots: `jacket dep add repo#Extensions/Toml` finds nested modules, and `jailsp` never treats their files as programs.
 - `jailsp` compiles on worker threads: in a 150,000-line project, inlay hints update 14 ms after a keystroke.
 - `jailsp` completes `#import` parameters and asks on first open which programs to check in the background. (#99, @zhylmzr)
@@ -81,6 +81,7 @@ A faster language server on worker threads, wider language and library coverage 
 #### Language and compiler
 
 - `@deprecated` notes no longer mark deprecation; use `#deprecated`.
+- `-backend tpde` compiles jaic IR directly; `-backend tpde-direct` and `Build_Backend.TPDE_DIRECT` are gone.
 - `Code_Directive_Set_Scope` is the new name of `Code_Directive_Scope`.
 - A module's own procedure hides a re-exported one with the same parameter types.
 - `build_program` reads relative files from the folder of the build program that calls it.
@@ -116,6 +117,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 
 #### Tools and editors
 
+- `jaic -timings` prints the `Timings` block; the `jaic-timing:` lines for tools are now `-timings_raw`.
 - VS Code settings and commands are now `jacket.*`; the old `jai.*` settings still work but are deprecated.
 - Hover shows a constant as `NAME : type : value`.
 - VS Code opens standard library files read-only; `jacket.stdlib.readOnly` changes it. A stdlib inside an open folder stays editable.
@@ -150,6 +152,10 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 - Reading `get_build_options()` after the build settings are applied no longer reads freed folders.
 - A global that a macro adds with `add_build_string` from a procedure body is visible to the other procedures.
 - Compile-time code in a Linux build made on macOS can call `sysconf`.
+- A pointer to a struct with an `#as` pointer member passes where its base's pointer is expected.
+- A constant, procedure or type declared in a procedure body can be used above its declaration.
+- A metaprogram gets each body of the program's own sources once in `TYPECHECKED` messages before `TYPECHECKED_ALL_WE_CAN`.
+- A procedure that uses a global another procedure adds with `add_build_string` no longer fails first.
 
 #### Standard library
 
@@ -162,14 +168,20 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 #### Bindings
 
 - `BitBlt(..., .SRCCOPY)` and `CreateProcessA(..., .CREATE_NEW_CONSOLE)` compile.
+- The Direct3D and DXGI modules use the `Windows` module's `BOOL`, and `d3d11` flag members are enums.
 
 #### Tools and editors
 
+- `jailsp` offers a struct literal's unset fields after a comma typed before another value.
 - `jailint` flags `x += 0;` and removes `x = x + 0;` whole instead of rewriting it to another no-op.
+- Completion no longer offers a variable in its own initializer and lists the unassigned fields of an unclosed struct literal.
+- `jailsp` shows indexing progress only after half a second of work, so an edit no longer flashes `indexing 0%`.
+- On Windows, the background update check and the tools `jacket` and `jailsp` start no longer flash a console window. (#103, @zhylmzr)
 - `jailsp` code lenses for polymorph instances and compile-time costs arrive on the first open instead of never.
 - `jailsp` workspace symbols find procedures in the files of a program's local modules without opening them.
 - `jailsp` lists a macro's `scope.` names first when the project folder is reached through a symbolic link.
 - `jailsp` completes member names on a fresh open or after an edit, not an empty list.
+- `jailsp` lists an enum's members for `.` on Ctrl+Space after the editor checked the text with the dot.
 - The status bar stays busy, with a program count, until all background checks end, instead of flickering between programs.
 - `jailsp` no longer checks a module's `build.jai` as a program, which showed unknown-identifier errors on its names.
 - `jailsp` keeps semantic colors steady during a recheck, such as after moving a file's tab to a new window. (#98, @zhylmzr)

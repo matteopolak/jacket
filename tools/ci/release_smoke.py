@@ -206,7 +206,7 @@ def backend(bin_dir: Path) -> None:
             '#import "Basic";\nmain :: () { print("Hello from the backend!\\n"); }\n'
         )
         for flag in ("-check", "-interp"):
-            result = run([jaic, "hello.jai", flag, "-timings"], cwd=work)
+            result = run([jaic, "hello.jai", flag, "-timings_raw"], cwd=work)
             if result.returncode or "load backend" in result.stderr:
                 raise SystemExit(
                     f"jaic {flag} must run without the backend ({result.returncode}):\n{result.stderr}"
@@ -246,7 +246,7 @@ def backend(bin_dir: Path) -> None:
                 f"a build without the backend must say so ({result.returncode}):\n{result.stderr}"
             )
         result = run(
-            [jaic, "hello.jai", "-backend", "llvm", "-exe", "hello", "-timings"], cwd=work
+            [jaic, "hello.jai", "-backend", "llvm", "-exe", "hello", "-timings_raw"], cwd=work
         )
         if result.returncode or "jaic-timing: load backend" not in result.stderr:
             raise SystemExit(
@@ -267,11 +267,11 @@ def tpde_missing(stderr: str) -> bool:
 def tpde(bin_dir: Path, require: bool = False) -> None:
     """The archive's `jaic` compiles and runs hello with `-backend tpde` (docs/native/tpde-backend.md).
 
-    TPDE writes ELF for x86-64 and arm64 Linux, so other hosts skip. Releases made before TPDE
-    shipped in the archives skip too, unless `require` (the release's own build must have it).
+    TPDE writes x86-64 Linux code, so other hosts skip. Releases made before TPDE shipped in the
+    archives skip too, unless `require` (the release's own build must have it).
     """
-    if not platform_name().startswith("linux"):
-        print("tpde: ELF targets only: skipped")
+    if platform_name() != "linux-x64":
+        print("tpde: x86-64 Linux only: skipped")
         return
     jaic = bin_dir / exe("jaic")
     with tempfile.TemporaryDirectory(prefix="tpde-") as work:

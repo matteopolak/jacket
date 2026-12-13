@@ -1,7 +1,6 @@
 // TPDE reports why it cannot compile something through spdlog. Its default logger is replaced
 // once with a sink that appends each message to the calling thread's buffer, so a failed
-// compile returns its own messages even while other threads compile other modules. Shared by
-// both entry points (shim.cpp and jai/), which would otherwise replace each other's logger.
+// compile returns its own messages even as other threads compile other modules.
 #pragma once
 
 #include <string>

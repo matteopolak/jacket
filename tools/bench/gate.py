@@ -34,7 +34,7 @@ from toolkit.repo import ROOT, stdlib_env
 
 BASELINE = ROOT / "tools/bench/gate-baseline.json"
 # Single-threaded and without the parse-ahead crawl: the same work in the same order every run.
-FLAGS = ["-serial_parse", "-threads", "1", "-timings", "-no_color"]
+FLAGS = ["-serial_parse", "-threads", "1", "-timings_raw", "-no_color"]
 # Allowed growth, in percent, per metric. Allocation counts do not move with the machine, only with the code;
 # instructions also follow the libc and valgrind versions of the runner image.
 THRESHOLDS = {"alloc_blocks": 2.0, "alloc_bytes": 3.0, "instructions": 4.0}
@@ -198,7 +198,7 @@ def measure(jaic: Path, scratch: Path, workload, instructions: bool):
         raise Failed(f"{' '.join(command)} in {directory} failed ({run.returncode}):\n{run.stderr[-2000:]}")
     counts = parse_allocations(run.stderr)
     if counts is None:
-        raise SystemExit("jaic printed no `jaic-alloc: total` line; is -timings built in?")
+        raise SystemExit("jaic printed no `jaic-alloc: total` line; is -timings_raw built in?")
     result = {"alloc_blocks": counts[0], "alloc_bytes": counts[1]}
     if instructions:
         valgrind = subprocess.run(

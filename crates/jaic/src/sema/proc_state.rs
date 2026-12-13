@@ -30,6 +30,8 @@ pub struct ProcState {
     pub(in crate::sema) pending_entry: Option<(ProcId, crate::ir::FuncId)>,
     /// The program finished with no `main` (`Compiler::lacks_main`).
     pub(in crate::sema) lacks_main: bool,
+    /// How many entities `queue_source_bodies` has looked at.
+    pub(in crate::sema) source_bodies_scanned: usize,
     /// Bodies the lenient drain failed to lower, with the `lower_epoch` of the failure.
     pub(crate) lenient_failures:
         Probed<HashMap<ProcId, (u64, Box<Diagnostic>)>, { W::PrLenientFailures as usize }>,

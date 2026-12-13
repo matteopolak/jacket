@@ -17,7 +17,7 @@ fn body_allocations(source: &str) -> u64 {
             "-serial_parse",
             "-threads",
             "1",
-            "-timings",
+            "-timings_raw",
             "-no_color",
         ])
         .env(

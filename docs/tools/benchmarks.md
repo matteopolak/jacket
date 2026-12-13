@@ -78,7 +78,7 @@ python tools\bench\main.py compare --baseline C:\jacket-old\jaic.exe --candidate
 - **A new jaic flag for a mode:** add it to `JaicDialect.MODE_FLAGS` in `dialects.py`.
 - **`compare` internals:** workloads in `cmd_compare.py`, noise thresholds in `quiet.py`, statistics in `pairing.py`.
 - **Process ownership:** `measure.py` handles POSIX cleanup and file destinations; `winjob.py` owns Windows job lifetime. Preserve exception cleanup and caller-owned streams when extending either path; regressions are in `test_compile_cmd.py` and `test_windows.py`.
-- `jaic -timings` goes before a lone `-`. Seatbelt matches real paths (`/private/var/folders`).
+- `jaic -timings_raw` goes before a lone `-`. Seatbelt matches real paths (`/private/var/folders`).
 
 ## Profiling
 

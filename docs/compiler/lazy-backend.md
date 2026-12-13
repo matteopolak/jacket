@@ -49,7 +49,7 @@ Build the lazy pair by hand:
 ```sh
 cargo build --release -p jaic-cli -p jaic-backend --no-default-features \
   --features jaic-cli/lazy-llvm,jaic-backend/dynamic
-target/release/jaic hello.jai -timings   # prints "jaic-timing: load backend"
+target/release/jaic hello.jai -timings_raw   # prints "jaic-timing: load backend"
 ```
 
 `tools/dev/build_pgo.py --llvm lazy` builds the release pair, with PGO (and BOLT on Linux x86-64) applied to the library too ([releases](../tools/releases.md)).

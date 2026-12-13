@@ -669,6 +669,10 @@
     "interpreter_only": true
   },
   {
+    "name": "compiler-typechecked-before-all-we-can",
+    "interpreter_only": true
+  },
+  {
     "name": "compiler-typechecked-messages",
     "interpreter_only": true
   },

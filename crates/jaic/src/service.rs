@@ -452,6 +452,8 @@ mod native {
 
             let mut command = Command::new(&jaic);
 
+            jacket_config::console::hidden(&mut command);
+
             command
                 .arg(&self.path)
                 .arg("-interp")

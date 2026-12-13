@@ -1,4 +1,4 @@
-//! DWARF for jaic's own code generators (Cranelift, and TPDE compiling jaic IR): line tables,
+//! DWARF for jaic's own code generators (Cranelift and TPDE): line tables,
 //! procedures, lexical scopes, variables, globals and types, written with `gimli` as LLVM's `-O0`
 //! debug information describes them (`docs/native/debug-info.md`).
 //!

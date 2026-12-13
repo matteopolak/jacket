@@ -1,5 +1,5 @@
-# TPDE's LLVM back end and the C entry point jaic calls (src/shim.cpp), and the compiler for the
-# flat jaic IR (src/jai), as static libraries.
+# The compiler for the flat jaic IR (src/jai), with the TPDE framework and its encoders, as static
+# libraries.
 # build.rs configures this with LLVM_DIR and TPDE_CLANG from the LLVM that jaic links.
 cmake_minimum_required(VERSION 3.22)
 project(jaic_tpde C CXX)
@@ -69,6 +69,7 @@ target_compile_definitions(tpde PUBLIC TPDE_LOGGING SPDLOG_NO_EXCEPTIONS SPDLOG_
 target_link_libraries(tpde PUBLIC fadec disarm64)
 
 # tpde-encodegen derives the instruction encoders from LLVM's machine code for encode_template.c.
+# This is the only use of LLVM: the compiler itself reads no LLVM IR and links no LLVM library.
 set(ENCODEGEN ${VENDOR}/tpde-encodegen/src)
 add_executable(tpde_encodegen
     ${ENCODEGEN}/main.cpp ${ENCODEGEN}/encode_gen.cpp ${ENCODEGEN}/arm64/Target.cpp ${ENCODEGEN}/x64/Target.cpp)
@@ -88,7 +89,7 @@ endif ()
 
 set(TEMPLATE ${VENDOR}/tpde-llvm/src/encode_template.c)
 set(TEMPLATE_IR ${VENDOR}/tpde-llvm/src/encode_template.ll)
-foreach (pair "x64;x86_64-linux;x86-64-v4" "arm64;aarch64;armv8.1-a")
+foreach (pair "x64;x86_64-linux;x86-64-v4")
     list(GET pair 0 name)
     list(GET pair 1 triple)
     list(GET pair 2 march)
@@ -105,31 +106,11 @@ foreach (pair "x64;x86_64-linux;x86-64-v4" "arm64;aarch64;armv8.1-a")
         DEPENDS tpde_encodegen ${GENERATED}/encode_template_${name}.bc ${TEMPLATE_IR})
 endforeach ()
 
-# TPDE-LLVM and the entry point. LLVM itself is linked by the Rust side (inkwell's llvm-sys).
-set(TPDE_LLVM ${VENDOR}/tpde-llvm)
-add_library(tpde_llvm STATIC
-    ${TPDE_LLVM}/src/JITMapper.cpp
-    ${TPDE_LLVM}/src/LLVMAdaptor.cpp
-    ${TPDE_LLVM}/src/LLVMCompiler.cpp
-    ${TPDE_LLVM}/src/x64/LLVMCompilerX64.cpp
-    ${TPDE_LLVM}/src/arm64/LLVMCompilerArm64.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/shim.cpp
-    ${GENERATED}/encode_template_x64.hpp
-    ${GENERATED}/encode_template_arm64.hpp)
-target_include_directories(tpde_llvm SYSTEM PRIVATE ${LLVM_INCLUDE_DIRS})
-target_include_directories(tpde_llvm PRIVATE ${TPDE_LLVM}/include ${TPDE_LLVM}/src ${GENERATED})
-target_compile_definitions(tpde_llvm PRIVATE ${LLVM_DEFINITIONS_LIST} TPDE_LLVM_X64 TPDE_LLVM_ARM64)
-if (NOT LLVM_ENABLE_RTTI)
-    target_compile_options(tpde_llvm PRIVATE -fno-rtti)
-endif ()
-target_link_libraries(tpde_llvm PUBLIC tpde_capture)
-
-# TPDE's messages, captured per thread for both entry points.
+# TPDE's messages, captured per thread.
 add_library(tpde_capture STATIC ${CMAKE_CURRENT_SOURCE_DIR}/src/capture.cpp)
 target_link_libraries(tpde_capture PUBLIC tpde)
 
-# The compiler for the flat jaic IR (jai_tpde.h). It uses the x86-64 encoders derived from the
-# template, not LLVM.
+# The compiler for the flat jaic IR (jai_tpde.h), on the x86-64 encoders derived from the template.
 add_library(tpde_jai STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src/jai/JaiCompilerX64.cpp
     ${GENERATED}/encode_template_x64.hpp)

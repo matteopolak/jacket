@@ -264,6 +264,16 @@ impl Compiler {
         self.run_deferred_struct_modifies()
     }
 
+    /// `settle`, with the bodies a metaprogram replaced lowered again once the new sources are
+    /// expanded (they may use what those declare) and before the `#run`s that call them.
+    pub fn settle_relowering(&mut self) -> Result<()> {
+        self.expand_all()?;
+        self.apply_pokes()?;
+        self.relower_modified()?;
+        self.run_top_level()?;
+        self.run_deferred_struct_modifies()
+    }
+
     /// Load sources that compile-time code added to this compiler's own
     /// workspace (`add_build_string(s)` from inside a `#run`).
     pub(super) fn pull_workspace_sources(&mut self) -> Result<bool> {

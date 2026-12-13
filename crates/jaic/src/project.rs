@@ -491,10 +491,31 @@ impl ProjectFs for DiskFs {
 /// Files reachable from `root` through [`ProjectFs::edges`], not `root` itself unless a cycle
 /// loads it back; at most `limit` files are followed.
 pub fn reachable_loads(fs: &dyn ProjectFs, root: &Path, limit: usize) -> BTreeSet<PathBuf> {
+    reachable_from_any(fs, std::iter::once(root), limit)
+}
+
+/// Files reachable from any of `roots` through [`ProjectFs::edges`]: what [`reachable_loads`]
+/// gives for each root, joined. A root is in the answer only when another root or a cycle
+/// loads it. Every file's `#load`s are read once however many roots reach it, so a tree of
+/// thousands of files that load shared files costs one walk, not one per file.
+///
+/// ```ignore
+/// let loaded = reachable_from_any(&DiskFs, files.iter().map(PathBuf::as_path), usize::MAX);
+/// ```
+pub fn reachable_from_any<'a>(
+    fs: &dyn ProjectFs,
+    roots: impl IntoIterator<Item = &'a Path>,
+    limit: usize,
+) -> BTreeSet<PathBuf> {
     let mut seen = BTreeSet::new();
-    let mut pending = vec![fs.key(root)];
+    let mut pending: Vec<PathBuf> = roots.into_iter().map(|r| fs.key(r)).collect();
+    let mut expanded = BTreeSet::new();
 
     while let Some(file) = pending.pop() {
+        if !expanded.insert(file.clone()) {
+            continue;
+        }
+
         for target in fs.edges(&file) {
             let target = fs.key(&target);
 

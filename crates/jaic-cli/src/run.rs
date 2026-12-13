@@ -28,16 +28,18 @@ const DEFAULT_RUN_BUDGET: u64 = 10 * jaic::ide::lint_compile::CheckLimits::DEFAU
 pub(super) fn run(cli: Cli) -> ExitCode {
     jaic::knobs::set(tuning::knobs(&cli));
 
-    if cli.timings {
-        timings::enable();
+    if cli.timings || cli.timings_raw {
+        timings::enable(cli.timings_raw);
     }
+
+    let color = jaic::progress::mode(cli.quiet, cli.colorless() || cli.msvc_format).colored();
 
     start_progress(&cli);
     let code = timings::time("total", || compile_and_run(cli));
 
     // A failed compile ends without a `Finished` line; a finished one already printed it.
     jaic::progress::abandon();
-    timings::report();
+    timings::report(color);
 
     // Interpreters flush their `-profile` counts when dropped, which has happened by now.
     if let Some(report) = jaic::interp::profile::report(40) {
@@ -399,7 +401,7 @@ pub(super) fn compiler_options(cli: &Cli, stdlib: &Path, main: &Path) -> Result<
         }
     }
 
-    options.soft_wide_floats = cli.backend == Some(CodegenBackend::TpdeDirect);
+    options.soft_wide_floats = cli.backend == Some(CodegenBackend::Tpde);
     Ok(options)
 }
 

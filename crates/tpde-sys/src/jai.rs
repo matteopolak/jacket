@@ -1,11 +1,11 @@
-//! The flat IR that `-backend tpde-direct` hands TPDE, and its compiler (`src/jai/`).
+//! The flat IR that `-backend tpde` hands TPDE, and its compiler (`src/jai/`).
 //!
 //! The types mirror `src/jai/jai_tpde.h` field for field; that header documents what each one
 //! means. [`Module`] owns the arrays and [`compile_x64`] compiles them for x86-64, reporting where
 //! each function and each [`Op::Loc`] landed; [`Compiled::finish`] adds any debug sections and
 //! writes the ELF object file.
 
-use std::ffi::{CStr, c_char, c_void};
+use std::ffi::{CStr, c_char};
 
 use crate::sections::{DebugSection, JtDebugSection, RawSections};
 
@@ -399,6 +399,13 @@ struct JtCompiler {
     _private: [u8; 0],
 }
 
+/// Whether this build of the crate has TPDE's compiler: it is built for x86-64 Linux only.
+pub const AVAILABLE: bool = cfg!(tpde_native);
+
+#[cfg(tpde_native)]
+use std::ffi::c_void;
+
+#[cfg(tpde_native)]
 unsafe extern "C" {
     fn jt_compile_x64(module: *const JtModule, error: *mut *mut c_char) -> *mut JtCompiler;
     fn jt_func_ranges(c: *const JtCompiler, count: *mut usize) -> *const FuncRange;
@@ -415,6 +422,54 @@ unsafe extern "C" {
     fn jt_discard(c: *mut JtCompiler);
     fn jt_free(p: *mut c_void);
 }
+
+/// What stands in for the compiler where it is not built (anything but x86-64 Linux):
+/// [`compile_x64`] fails before it could call any of these.
+#[cfg(not(tpde_native))]
+mod absent {
+    use std::ffi::{c_char, c_void};
+
+    use super::{FuncRange, JtCompiler, JtDebugSection, JtModule, Line};
+
+    pub(super) unsafe fn jt_compile_x64(
+        _: *const JtModule,
+        _: *mut *mut c_char,
+    ) -> *mut JtCompiler {
+        unreachable!("compile_x64 refuses first")
+    }
+
+    pub(super) unsafe fn jt_func_ranges(_: *const JtCompiler, _: *mut usize) -> *const FuncRange {
+        unreachable!("compile_x64 refuses first")
+    }
+
+    pub(super) unsafe fn jt_lines(_: *const JtCompiler, _: *mut usize) -> *const Line {
+        unreachable!("compile_x64 refuses first")
+    }
+
+    pub(super) unsafe fn jt_add_debug(
+        _: *mut JtCompiler,
+        _: *const JtDebugSection,
+        _: usize,
+        _: *mut *mut c_char,
+    ) -> i32 {
+        unreachable!("compile_x64 refuses first")
+    }
+
+    pub(super) unsafe fn jt_finish(_: *mut JtCompiler, _: *mut usize) -> *mut u8 {
+        unreachable!("compile_x64 refuses first")
+    }
+
+    pub(super) unsafe fn jt_discard(_: *mut JtCompiler) {
+    }
+
+    pub(super) unsafe fn jt_free(_: *mut c_void) {
+    }
+}
+
+#[cfg(not(tpde_native))]
+use absent::{
+    jt_add_debug, jt_compile_x64, jt_discard, jt_finish, jt_free, jt_func_ranges, jt_lines,
+};
 
 /// Copy `count` items from a C array that may be null when empty.
 ///
@@ -457,6 +512,12 @@ unsafe fn take_message(error: *mut c_char, fallback: &str) -> String {
 /// # Panics
 /// When a name or byte range lies outside [`Module::names`] or [`Module::bytes`].
 pub fn compile_x64(module: &Module) -> Result<Compiled, String> {
+    if !AVAILABLE {
+        return Err(
+            "this jaic was built without TPDE's compiler: it is built for x86-64 Linux only".into(),
+        );
+    }
+
     let syms: Vec<JtSym> = module
         .syms
         .iter()

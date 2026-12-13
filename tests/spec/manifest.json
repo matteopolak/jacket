@@ -1156,11 +1156,6 @@
     "diagnostic_contains": "this statement is not allowed at file scope"
   },
   {
-    "name": "negative/scopes-imperative-procedure-order",
-    "mode": "check-fail",
-    "diagnostic_contains": "`first` is used above its declaration"
-  },
-  {
     "name": "negative/scopes-redeclared",
     "mode": "check-fail",
     "diagnostic_contains": "`total` is already declared in this scope"

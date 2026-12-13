@@ -205,7 +205,7 @@ const DOCS: &[(&str, &str, &str)] = &[
     (
         "profile.<name>",
         "backend",
-        "The code generator: `auto` (jaic's choice: cranelift unoptimized, llvm optimized), `llvm`, `cranelift` or `tpde` (unoptimized Linux builds; a jaic built with the `tpde` feature).",
+        "The code generator: `auto` (jaic's choice: cranelift unoptimized, llvm optimized), `llvm`, `cranelift` or `tpde` (unoptimized x86-64 Linux builds; a jaic built with the `tpde` feature).",
     ),
     (
         "profile.<name>",

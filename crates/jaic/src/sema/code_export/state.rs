@@ -40,6 +40,9 @@ pub struct ExportState {
     /// Procedures whose header went out in a TYPECHECKED message without their body (nothing
     /// could read it, see `Contents::WithoutBodies`), and the scope their body is exported in.
     pub(super) bodiless: Vec<(ProcId, ScopeId)>,
+    /// The procedure whose body `export_ready_bodies` is reporting now; the body of any other
+    /// procedure is reported in its own turn, never inside a header.
+    pub(super) exporting_body: Option<ProcId>,
     /// Set while the export leaves procedure bodies out of their headers.
     pub(super) omit_bodies: bool,
     pub(super) reported_bodies: HashSet<ProcId>,

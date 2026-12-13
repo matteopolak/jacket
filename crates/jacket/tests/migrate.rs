@@ -12,11 +12,13 @@ const NEW: &str =
     "#import \"Basic\";\nmain :: () {\n    a := 1;\n    b := 2;\n    swap(*a, *b);\n}\n";
 
 
-/// A scratch directory of its own, so tests do not share files.
+/// A scratch directory of its own, so tests do not share files. It is a project root, so the
+/// migration covers this folder and never one that holds the temporary directory.
 fn scratch(name: &str) -> test_support::TempDir {
     let dir = test_support::TempDir::new(&format!("jacket-test-{name}"));
 
     std::fs::create_dir_all(&dir).expect("create the scratch directory");
+    std::fs::write(dir.join("jacket.toml"), "").expect("write the project file");
     dir
 }
 

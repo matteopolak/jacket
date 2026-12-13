@@ -171,11 +171,8 @@ pub(super) fn plan(
         );
     }
 
-    let mut loaded_by_listed = BTreeSet::new();
-
-    for f in &listed {
-        loaded_by_listed.extend(project::reachable_loads(&DiskFs, f, usize::MAX));
-    }
+    let loaded_by_listed =
+        project::reachable_from_any(&DiskFs, listed.iter().map(PathBuf::as_path), usize::MAX);
 
     let mut loader_cache = LoadCache::default();
     let mut roots: Vec<Program> = if let Some(entries) = entries {

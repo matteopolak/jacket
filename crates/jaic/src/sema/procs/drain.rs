@@ -32,6 +32,74 @@ impl Compiler {
         }
     }
 
+    /// Lower the bodies of the program's own sources that can be lowered now, reached or not;
+    /// a body that cannot yet stays queued.
+    pub fn lower_source_bodies(&mut self) {
+        if self.queue_source_bodies() {
+            let _ = self.drain_bodies_lenient();
+            let _ = self.pull_workspace_sources();
+        }
+    }
+
+    /// Queue the bodies of the procedures the program's own sources declare, reached or not.
+    /// A body that needs a name another body adds
+    /// (`add_build_string` in a macro) cannot wait for that body to be reached from the entry
+    /// point: it is checked first and fails. Returns whether anything was queued.
+    pub(in crate::sema) fn queue_source_bodies(&mut self) -> bool {
+        let mut queued = false;
+
+        while self.pr.source_bodies_scanned < self.ns.entities.len() {
+            let id = crate::sema::EntityId(self.pr.source_bodies_scanned as u32);
+
+            self.pr.source_bodies_scanned += 1;
+
+            let entity = self.entity(id);
+            let crate::sema::scope::EntityKind::Decl {
+                decl,
+                index,
+            } = &entity.kind
+            else {
+                continue;
+            };
+            let (decl, index, scope) = (decl.clone(), *index, entity.scope);
+            let is_proc = index == 0
+                && decl.names.len() == 1
+                && decl.value.get().is_some_and(|value| {
+                    matches!(
+                        &value.kind,
+                        crate::ast::ExprKind::Proc(lit) if lit.has_body()
+                    )
+                });
+
+            if !is_proc
+                || !matches!(
+                    self.scope(scope).kind,
+                    crate::sema::scope::ScopeKind::Module | crate::sema::scope::ScopeKind::File
+                )
+            {
+                continue;
+            }
+
+            let module = self.scope(scope).module;
+
+            if self.is_system_module(module) {
+                continue;
+            }
+
+            if let Ok(crate::sema::scope::Resolved::Proc(p)) = self.resolve_entity(id)
+                && !self.proc(p).is_poly
+                && !self.proc(p).is_macro
+                && self.proc(p).body_state == BodyState::NotNeeded
+            {
+                let span = self.proc(p).span;
+
+                queued |= self.proc_func(p, span).is_ok();
+            }
+        }
+
+        queued
+    }
+
     /// Lower all queued procedure bodies.
     /// A body that fails is retried while other bodies still lower: one lowered later may
     /// declare what it needs (`#insert,scope(...)` into a file). The first error of a pass
@@ -80,6 +148,15 @@ impl Compiler {
                 }
 
                 return Ok(());
+            }
+
+            if !failed.is_empty() && !progress && !added && self.queue_source_bodies() {
+                // Stuck: a body the program's sources declare but nothing reached yet may add
+                // what the failed ones need (`add_build_string` in a macro).
+                self.pr
+                    .body_queue
+                    .extend(failed.into_iter().rev().map(|(id, _)| id));
+                continue;
             }
 
             if failed.is_empty() || !(progress || added) {

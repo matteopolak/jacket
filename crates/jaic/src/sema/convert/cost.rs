@@ -183,7 +183,12 @@ impl Compiler {
                 }
 
                 // `*Wrapper` → the pointer type of its `#as` member (`#as handle: VkDevice`).
-                self.as_offset(*f, to).map(|_| SUBTYPE + 1)
+                if self.as_offset(*f, to).is_some() {
+                    return Some(SUBTYPE + 1);
+                }
+
+                // `*Wrapper` → a base of what its `#as` pointer member points to.
+                self.as_pointer_member(*f, *t).map(|_| SUBTYPE + 2)
             }
             (TypeKind::Null, TypeKind::Pointer(_) | TypeKind::Proc(_)) => Some(LITERAL),
             // `E.loose` and `E` convert to each other (a node's `operator_type` passed as
@@ -252,6 +257,37 @@ impl Compiler {
     /// first; `subtype_offset` reports that case.
     pub fn as_offset(&mut self, from: TypeId, to: TypeId) -> Option<u64> {
         self.subtype_members(from, to).first().map(|m| m.offset)
+    }
+
+    /// For struct `from` with a direct `#as` member that points to a struct with `to` among its
+    /// `#as` and `using` bases: the member's offset, its pointer type and the base's offset in
+    /// the pointee (`#as buffer: *Buffer` where `Buffer` has `#as using resource: Resource`).
+    pub(in crate::sema) fn as_pointer_member(
+        &mut self,
+        from: TypeId,
+        to: TypeId,
+    ) -> Option<(u64, TypeId, u64)> {
+        let s = self.ty.types.as_struct(from)?;
+
+        self.layout_struct(s, Span::NONE).ok()?;
+
+        let fields = self.ty.types.struct_info(s).fields.clone();
+
+        for field in fields.iter().filter(|field| field.converts()) {
+            let TypeKind::Pointer(pointee) = self.ty.types.kind(field.ty).clone() else {
+                continue;
+            };
+
+            if pointee == TypeId::VOID {
+                continue;
+            }
+
+            if let Some(base) = self.as_offset(pointee, to) {
+                return Some((field.offset, field.ty, base));
+            }
+        }
+
+        None
     }
 
     /// The offset of the member of type `to` that struct `from` converts to, `None` when there

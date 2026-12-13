@@ -1,10 +1,18 @@
 //! Standard work-done progress for native indexing, created before any work begins.
+use std::time::{Duration, Instant};
+
 use serde_json::{Value, json};
 
 use super::{JsonSession, ProtocolError};
 
-#[derive(Default)]
+/// How long background work runs before a client is shown any progress for it. A reindex after
+/// an edit usually ends well inside this, and sends no progress at all.
+pub(super) const PROGRESS_DELAY: Duration = Duration::from_millis(500);
+
 pub(super) struct IndexProgress {
+    delay: Duration,
+    /// When the work now under way began; `None` when idle.
+    since: Option<Instant>,
     pub supported: bool,
     pub initialized: bool,
     sequence: u64,
@@ -17,7 +25,52 @@ pub(super) struct IndexProgress {
     total: usize,
 }
 
+/// `value` with a percentage once some work is counted; before that the bar is left
+/// indeterminate rather than parked at 0%.
+fn with_percentage(mut value: Value, total: usize, percentage: u32) -> Value {
+    if total > 0 {
+        value["percentage"] = json!(percentage);
+    }
+
+    value
+}
+
+impl Default for IndexProgress {
+    fn default() -> Self {
+        Self {
+            delay: PROGRESS_DELAY,
+            since: None,
+            supported: false,
+            initialized: false,
+            sequence: 0,
+            waiting: None,
+            ready: false,
+            active: false,
+            message: String::new(),
+            percentage: 0,
+            finished: 0,
+            total: 0,
+        }
+    }
+}
+
 impl IndexProgress {
+    pub(super) fn set_delay(&mut self, delay: Duration) {
+        self.delay = delay;
+    }
+
+    /// Whether the work has run past the delay. Idle (`working` false) forgets when it began, so
+    /// the next piece of work starts the clock again.
+    pub(super) fn due(&mut self, working: bool) -> bool {
+        if !working {
+            self.since = None;
+
+            return false;
+        }
+
+        self.since.get_or_insert_with(Instant::now).elapsed() >= self.delay
+    }
+
     /// The `jai/programs` progress during indexing: `{ finished, total, percentage }`, left out
     /// until the first entry is counted. All three only move forward within one run.
     pub(super) fn status(&mut self, finished: usize, total: usize) -> Option<Value> {
@@ -53,16 +106,26 @@ impl IndexProgress {
 }
 
 impl JsonSession {
-    /// Start or finish the native transport's indexing indicator. `true` asks the transport
+    /// Show progress only for work that runs this long, instead of the default half second.
+    pub fn set_progress_delay(&mut self, delay: Duration) {
+        self.index_progress.set_delay(delay);
+        self.status_progress.set_delay(delay);
+    }
+
+    /// Start or finish the native transport's indexing indicator. Nothing begins until the work
+    /// has run for `PROGRESS_DELAY`; an end is sent whenever a begin was. `true` asks the transport
     /// to serve input until the client acknowledges creation of the progress token.
     pub fn indexing_progress(
         &mut self,
         working: bool,
     ) -> Result<(bool, Vec<String>), ProtocolError> {
-        if !self.index_progress.supported
-            || !self.index_progress.initialized
-            || !working && !self.index_progress.active
-        {
+        if !self.index_progress.supported || !self.index_progress.initialized {
+            return Ok((false, Vec::new()));
+        }
+
+        let due = self.index_progress.due(working);
+
+        if !working && !self.index_progress.active {
             return Ok((false, Vec::new()));
         }
 
@@ -81,6 +144,8 @@ impl JsonSession {
             self.session.reset_indexing_counts();
             vec![json!({"jsonrpc":"2.0","method":"$/progress","params":{
                 "token":token,"value":{"kind":"end"}}})]
+        } else if !due && !state.active {
+            return Ok((state.waiting.is_some(), Vec::new()));
         } else if state.waiting.is_some() {
             return Ok((true, Vec::new()));
         } else if state.ready {
@@ -91,12 +156,12 @@ impl JsonSession {
 
                 state.message.clone_from(&message);
                 vec![json!({"jsonrpc":"2.0","method":"$/progress","params":{
-                    "token":token,"value":{"kind":"report","message":message,"percentage":percentage}}})]
+                    "token":token,"value":with_percentage(json!({"kind":"report","message":message}), state.total, percentage)}})]
             } else {
                 state.active = true;
                 state.message.clone_from(&message);
                 vec![json!({"jsonrpc":"2.0","method":"$/progress","params":{
-                    "token":token,"value":{"kind":"begin","title":"jacket","message":message,"percentage":percentage,"cancellable":false}}})]
+                    "token":token,"value":with_percentage(json!({"kind":"begin","title":"jacket","message":message,"cancellable":false}), state.total, percentage)}})]
             }
         } else {
             state.sequence += 1;

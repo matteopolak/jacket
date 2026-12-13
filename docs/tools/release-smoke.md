@@ -13,7 +13,7 @@ A release run that publishes nothing (a forced tag update, or a tag that is not 
 - `project`: `jacket new smoke`, `jacket build`, `jacket run` (prints `Hello from smoke!`), then `jailsp` is initialized, given the project's `main.jai` and asked for a hover on `main`.
 - `backend`: `-check` and `-interp` never load the backend library ([lazy backend](../compiler/lazy-backend.md)) and work with `JAIC_BACKEND` pointing at nothing; an unoptimized build still works there, since Cranelift is in `jaic`; a `-backend llvm` build with that setting fails naming the library, and without it loads the library and runs.
 
-- `tpde` (Linux): hello compiled and run with `-backend tpde` ([TPDE backend](../native/tpde-backend.md)). `release.yml` requires it (`tpde --require`) on both Linux archives; the post-release `archive` job skips a release that has no TPDE.
+- `tpde` (Linux x64): hello compiled and run with `-backend tpde` ([TPDE backend](../native/tpde-backend.md)). `release.yml` requires it (`tpde --require`) on the Linux x64 archive; the post-release `archive` job skips a release that has no TPDE.
 
 | Job | Runners | Installs from |
 | --- | --- | --- |

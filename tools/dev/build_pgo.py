@@ -183,18 +183,17 @@ def cargo_build(args, target_dir, flags):
         "-j",
         str(args.jobs),
     ]
-    # TPDE (`-backend tpde`, docs/native/tpde-backend.md) is built into whatever links LLVM: the
-    # backend library of a lazy build, else `jaic` itself.
+    # TPDE (`-backend tpde`, docs/native/tpde-backend.md) is built into `jaic` itself, whichever
+    # way LLVM is linked; it needs the LLVM install's clang to build, not to run.
     tpde = bool(args.tpde) and args.llvm != "none"
     cli = LLVM_FEATURES[args.llvm]
-    if tpde and args.llvm != "lazy":
+    if tpde:
         cli = cli[:-1] + [cli[-1] + ",tpde"] if cli else ["--features", "tpde"]
     run(common + ["-p", "jaic-cli"] + cli, env=env)
     if args.llvm == "lazy":
-        features = "static,tpde" if tpde else "static"
         run(
             common
-            + ["-p", "jaic-backend", "--no-default-features", "--features", features],
+            + ["-p", "jaic-backend", "--no-default-features", "--features", "static"],
             env=env,
         )
     run(common + ["-p", "jai-language-server", "-p", "jailint"], env=env)
@@ -674,8 +673,8 @@ def main():
     ap.add_argument(
         "--tpde",
         action="store_true",
-        help="also build TPDE into the code generator, for `-backend tpde` (Linux release "
-        "archives; needs cmake and the clang of the LLVM that is linked)",
+        help="also build TPDE into jaic, for `-backend tpde` (x86-64 Linux release archives; "
+        "needs cmake and the clang of the LLVM that is linked)",
     )
     ap.add_argument(
         "--jobs",
@@ -715,8 +714,8 @@ def main():
     )
     args = ap.parse_args()
     args.target = args.target or os.environ.get("CARGO_BUILD_TARGET") or host_triple()
-    if args.tpde and not sys.platform.startswith("linux"):
-        sys.exit("build_pgo: TPDE writes ELF objects; --tpde is for Linux builds")
+    if args.tpde and not (sys.platform.startswith("linux") and args.target.startswith("x86_64")):
+        sys.exit("build_pgo: TPDE writes x86-64 Linux code; --tpde is for x86-64 Linux builds")
     if args.bolt and not sys.platform.startswith("linux"):
         sys.exit(
             "build_pgo: BOLT only rewrites ELF binaries; use it on Linux (macOS and Windows get PGO only)"

@@ -106,6 +106,14 @@ jobs:
           restore-keys: fuzz-corpus-${{ matrix.target }}-
       - name: Add seeds from the repository
         run: python3 fuzz/seed_corpus.py ${{ matrix.target }}
+      - name: Fuzz a corpus when the cache held none
+        # The repository's cache budget evicts the nightly corpora, and a target with no repository
+        # seeds then has nothing to replay.
+        timeout-minutes: 15
+        run: |
+          if [ -z "$(ls -A fuzz/corpus/${{ matrix.target }} 2>/dev/null)" ]; then
+            fuzz/run.sh ${{ matrix.target }} 300 "$(nproc)"
+          fi
       - name: Replay the corpus with coverage
         # Slow targets replay a sample, as the nightly run does (fuzz/seed_corpus.py trim_corpus).
         timeout-minutes: 40

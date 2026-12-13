@@ -68,13 +68,9 @@ pub enum CodegenBackend {
     /// Cranelift: unoptimized native builds only, and their default
     /// (`docs/native/cranelift-backend.md`).
     Cranelift,
-    /// LLVM IR compiled by TPDE: unoptimized x86-64 and arm64 Linux builds, without debug
-    /// information (`docs/native/tpde-backend.md`). Never chosen by default.
+    /// jaic IR compiled by TPDE: unoptimized x86-64 Linux builds (`docs/native/tpde-backend.md`).
+    /// A build it cannot write fails.
     Tpde,
-    /// jaic IR compiled by TPDE, with no LLVM module: unoptimized x86-64 Linux builds, a
-    /// prototype (`docs/native/tpde-direct.md`). Never chosen by default, and a build it cannot
-    /// write fails.
-    TpdeDirect,
 }
 
 /// The source text `-run "code"` adds to the program: the code in a `#run` block.
@@ -312,14 +308,12 @@ pub struct Cli {
     #[arg(name = "-no_split")]
     pub no_split: bool,
     /// the code generator: cranelift (the default for unoptimized builds), llvm (the default
-    /// for optimized ones), tpde (unoptimized Linux builds) or tpde-direct (a prototype that
-    /// compiles jaic IR with TPDE, unoptimized x86-64 Linux builds); what cranelift cannot build
-    /// goes to llvm (docs/native/cranelift-backend.md, docs/native/tpde-backend.md,
-    /// docs/native/tpde-direct.md)
+    /// for optimized ones) or tpde (unoptimized x86-64 Linux builds); what cranelift cannot build
+    /// goes to llvm (docs/native/cranelift-backend.md, docs/native/tpde-backend.md)
     #[arg(
         name = "-backend",
         value = "name",
-        needs = "a code generator: llvm, cranelift, tpde or tpde-direct",
+        needs = "a code generator: llvm, cranelift or tpde",
         parse = read_backend
     )]
     pub backend: Option<CodegenBackend>,
@@ -361,9 +355,13 @@ pub struct Cli {
     /// the rest is for the program (-interp only)
     #[arg(rest = "--", synopsis = "--")]
     pub after_dashes: Option<Vec<String>>,
-    /// report the wall time of each phase on stderr
+    /// print where the wall time went on stderr: front end, compile-time code, code
+    /// generation, linking
     #[arg(name = "-timings", section = "Diagnostics and output")]
     pub timings: bool,
+    /// print the wall time of each phase as `jaic-timing:` lines, for tools
+    #[arg(name = "-timings_raw", section = "Diagnostics and output")]
+    pub timings_raw: bool,
     /// link with this program instead of the one found for the target (also JAIC_LINKER)
     #[arg(
         name = "-linker",
@@ -614,14 +612,12 @@ impl Cli {
             Some(CodegenBackend::Llvm) => data.backend = Backend::Llvm,
             Some(CodegenBackend::Cranelift) => data.backend = Backend::Cranelift,
             Some(CodegenBackend::Tpde) => data.backend = Backend::Tpde,
-            Some(CodegenBackend::TpdeDirect) => data.backend = Backend::TpdeDirect,
             None => {
                 self.backend = match data.backend {
                     Backend::Auto => None,
                     Backend::Llvm => Some(CodegenBackend::Llvm),
                     Backend::Cranelift => Some(CodegenBackend::Cranelift),
                     Backend::Tpde => Some(CodegenBackend::Tpde),
-                    Backend::TpdeDirect => Some(CodegenBackend::TpdeDirect),
                 };
             }
         }

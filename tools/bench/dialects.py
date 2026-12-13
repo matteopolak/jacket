@@ -70,7 +70,7 @@ class JaicDialect:
     name = 'jaic'
     MODE_FLAGS = {Mode.CHECK: ['-check'], Mode.BUILD: [], Mode.OPTIMIZED: ['-o'], Mode.INTERP: ['-interp']}
 
-    REPORT_FLAGS = ['-timings']
+    REPORT_FLAGS = ['-timings_raw']
 
     def __init__(self) -> None:
         self.parser: StageParser = JaicTimings()
@@ -103,7 +103,7 @@ class JaicDialect:
         return int(match[1]) if match else None
 
     # `-verbose` names the code generator that wrote the build (and says when it is not the one asked for).
-    BACKEND_LINE = re.compile(r'^\s*Backend ([\w-]+) ', re.MULTILINE)
+    BACKEND_LINE = re.compile(r'^\s*Backend ([\w-]+)\b', re.MULTILINE)
 
     def backend_used(self, run: Run) -> str:
         """The code generator that built what `run` compiled with `-verbose` ('' when it says none).

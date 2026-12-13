@@ -1,6 +1,6 @@
 # Compile speed
 
-Where `jaic` spends time turning source into an executable, and the choices that keep it fast. `jaic -timings` prints the phases.
+Where `jaic` spends time turning source into an executable, and the choices that keep it fast. `jaic -timings` prints where the time went ([jaic CLI](../tools/cli.md#timings)).
 
 An `-O0` build is: front end (parse, sema, compile-time code), codegen (IR to LLVM to machine code, one thread per unit), then link. Optimized builds add the optimizer and split the program into modules first.
 
@@ -25,6 +25,7 @@ Choices in the front end:
 - **Dead platform branches** of library files are not lexed or parsed (`lexer::lex_for_target`).
 - **Library procedure bodies and constant values are parsed on first use** ([parser](parser.md#deferred-bodies-and-values)): most of the standard library a program loads is never used, and generated bindings such as `POSIX` declare tens of thousands of constants and foreign procedures.
 - **Body lowering allocates only what a body uses**: the context slot is made on first use, a name bound to one entity and a one-step member path are kept inline (`few::Few`), and a direct call builds only its result types, not a whole IR signature. `body_allocations.rs` holds the empty program's `jaic-alloc: bodies` to a budget.
+- **A name that is not found skips the cycle report** unless some item has waited on a constant still being computed (`Epochs::items_blocked`); building the list of every import to search cost 1.8% of the `gen-300k` front end.
 - **Missing module names are remembered** per `namespace_generation`, so repeated misses don't re-walk re-exports.
 
 ### Parallel lex and parse
@@ -36,6 +37,10 @@ Sema asks for a file through `ParseAhead::claim(canonical path)`:
 - finished: it takes the parse and rewrites file ids in the tree (`ast/relocate.rs`);
 - still being parsed: it waits;
 - not predicted (a computed `#load`), a second instance of a file loaded into another module, or any failure: it parses inline. Parse errors always come from this path.
+
+The crawl follows only the branch of an `#if` on `OS`, `CPU` or `ARCHITECTURE` that holds for the target, and both branches of any other condition. On Linux x86-64 this skips the four other architectures' POSIX declaration files (about 4 MB of source): `hello` front end allocation 190 MB to 96 MB, CPU time 0.23 s to 0.13 s.
+
+Relocation is a walk of the whole tree on the sema thread, about 3 to 5% of it; `Relocator` is generic over its `SpanMap`, so the file-id rewrite is not a virtual call per span (1 to 2% of `gen-60k`'s front end).
 
 Output matches a serial run. File ids are assigned when sema claims a file, not when a worker finishes, because debug info, spans and the type table follow the id. The editor, non-native file systems and wasm always parse serially.
 
@@ -101,7 +106,7 @@ On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `f
 
 ## Code generators
 
-Unoptimized builds can be written by LLVM, Cranelift (the default) or TPDE ([TPDE backend](../native/tpde-backend.md)). Measured on Linux x86-64 with `bench compile --backends llvm,cranelift,tpde --flags=-no_debug_info --modes build --count-instructions`, median of 7 runs ([benchmarks](../tools/benchmarks.md)):
+Unoptimized builds can be written by LLVM, Cranelift (the default) or TPDE ([TPDE backend](../native/tpde-backend.md)). The [TPDE backend](../native/tpde-backend.md#speed) page has the measurements with `bench compile --backends llvm,cranelift,tpde` ([benchmarks](../tools/benchmarks.md)).
 
 | Workload | Lines | Codegen s LLVM / Cranelift / TPDE | Build s LLVM / Cranelift / TPDE | Compiler instructions (M) LLVM / Cranelift / TPDE | Program run s LLVM / Cranelift / TPDE |
 | --- | ---: | --- | --- | --- | --- |
@@ -122,7 +127,7 @@ TPDE writes the object 10 to 12 times faster than LLVM's code generator, so buil
 
 ## Measuring and changing
 
-- Measure with `jaic x.jai -exe out -timings` on an idle machine, five or more warm runs, alternating the old and new compiler and comparing medians. `PYTHONPATH=tools python3 tools/bench/main.py compile` runs corpus projects and `benchmarks/compile/` ([benchmarks](../tools/benchmarks.md)); `tools/benchgen.py --lines 600000 --files 120 --seed 1` makes a large generated program.
+- Measure with `jaic x.jai -exe out -timings_raw` on an idle machine, five or more warm runs, alternating the old and new compiler and comparing medians. `PYTHONPATH=tools python3 tools/bench/main.py compile` runs corpus projects and `benchmarks/compile/` ([benchmarks](../tools/benchmarks.md)); `tools/benchgen.py --lines 600000 --files 120 --seed 1` makes a large generated program.
 - Profile sema on one thread with inlined frames: build with `CARGO_PROFILE_RELEASE_DEBUG=1`, record with `xcrun xctrace record --template 'Time Profiler' --launch -- jaic -check -serial_parse main.jai` and symbolicate with `atos -i` (`sample` misses part of a short run). Otherwise use samply.
 - To change what the parse crawl follows, edit `Shared::collect` in `parse_ahead.rs`, and keep it a guess that never changes what sema loads. `parse_ahead::tests::relocated_parse_equals_serial_parse` checks bit-exactness.
 - Compare ISel strategies with `llc -O0 -global-isel=0` on `-emit_ir` output.
@@ -131,7 +136,7 @@ TPDE writes the object 10 to 12 times faster than LLVM's code generator, so buil
 ## Flags
 
 - `-codegen_units N`, `-dev_verify_ir`, `JAIC_DSYM`: see [LLVM backend](../native/llvm-backend.md#options-and-constants) and [debug info](../native/debug-info.md).
-- `-timings`, `-serial_parse`, `-parse_threads N`.
+- `-timings`, `-timings_raw`, `-serial_parse`, `-parse_threads N`.
 - `jaic-cli` feature `mimalloc`.
 
 ## Requirements

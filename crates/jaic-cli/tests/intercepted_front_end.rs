@@ -9,7 +9,7 @@ fn fixture() -> PathBuf {
 fn front_end_allocations(dir: &std::path::Path) -> u64 {
     let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
         .arg(dir.join("meta.jai"))
-        .args(["-timings", "-no_color"])
+        .args(["-timings_raw", "-no_color"])
         .env(
             "JAIC_STDLIB",
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../stdlib"),

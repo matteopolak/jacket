@@ -498,7 +498,7 @@ impl SandboxHost {
     /// A zeroed 16-byte aligned block, or null when the request cannot be met (like `malloc`;
     /// an infallible allocation would abort the whole compiler on `alloc(1 << 60)`).
     fn alloc(&mut self, size: usize) -> u64 {
-        let Some(block) = ZeroedBlock::in_window(self.window.as_ref(), size, 16) else {
+        let Some(block) = ZeroedBlock::in_heap(self.window.as_ref(), size, 16) else {
             return 0;
         };
         let addr = block.addr();
@@ -769,6 +769,14 @@ fn cstr(ptr: u64) -> String {
 }
 
 impl Host for SandboxHost {
+    fn heap_view(&self) -> super::heap_arena::HeapView {
+        match self.window {
+            None => super::heap_arena::Arena::shared()
+                .map_or(super::heap_arena::HeapView::default(), |a| a.view()),
+            Some(_) => super::heap_arena::HeapView::default(),
+        }
+    }
+
     fn attach_window(&mut self, window: &std::sync::Arc<super::Window>) {
         self.window = Some(window.clone());
     }
@@ -872,6 +880,10 @@ impl Host for SandboxHost {
 pub struct SharedHost(pub Shared<SandboxHost>);
 
 impl Host for SharedHost {
+    fn heap_view(&self) -> super::heap_arena::HeapView {
+        self.0.borrow().heap_view()
+    }
+
     fn attach_window(&mut self, window: &std::sync::Arc<super::Window>) {
         self.0.borrow_mut().attach_window(window);
     }

@@ -92,3 +92,32 @@ id_of :: (id: u32) -> u32 {
 
     assert(id_of(*id) == 5);
 }
+
+// A pointer to a struct whose `#as` member is a pointer to a derived type passes as a pointer to
+// that type's base: the member's pointer, moved to the base (`*GpuBuffer` where `*Resource` is
+// expected, with `#as buffer: *Buffer` and `Buffer` having `#as using Resource`).
+Resource :: struct {
+    id: int;
+}
+
+Buffer :: struct {
+    pad: int;
+    #as using resource: Resource;
+}
+
+Gpu_Buffer :: struct {
+    #as buffer: *Buffer;
+    count: int;
+}
+
+resource_id :: (r: *Resource) -> int {
+    return r.id;
+}
+
+#run {
+    b: Buffer;
+    b.id = 11;
+    g := Gpu_Buffer.{ *b, 2 };
+
+    assert(resource_id(*g) == 11);
+}

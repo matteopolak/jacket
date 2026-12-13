@@ -351,10 +351,6 @@ impl Compiler {
             }
             Found::Entities(ids) if ids.is_empty() => type_only_field(self, f),
             Found::Entities(ids) => {
-                if let [id] = ids[..] {
-                    self.note_use_before_declaration(lookup, id, name, span)?;
-                }
-
                 self.warn_deprecated_names(&ids, name, span);
 
                 let op = self.entities_operand(f, at, &ids, span);

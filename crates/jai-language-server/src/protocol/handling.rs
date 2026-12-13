@@ -58,7 +58,6 @@ impl JsonSession {
             refresh_when_landed: false,
             lints_stale: false,
             token_results: std::collections::BTreeMap::new(),
-            token_result_ids: 0,
             steps: super::steps::Steps::default(),
             program_status: None,
             program_status_at: None,

@@ -1,6 +1,11 @@
-//! Builds TPDE's LLVM front end from `vendor/` with `cmake` (`CMakeLists.txt`) against the LLVM
-//! that `llvm-sys` links, and links the static libraries it makes. Needs `cmake`, Python 3 and that
-//! LLVM's `clang`, which compiles TPDE and the template its instruction encoders are derived from.
+//! Builds TPDE and the compiler for jaic IR from `vendor/` with `cmake` (`CMakeLists.txt`) against
+//! the LLVM install jaic is built with (`LLVM_SYS_<major><minor>_PREFIX`, as `llvm-sys` reads it,
+//! else `llvm-config` on `PATH`), and links the static libraries it makes. Needs `cmake`, Python 3
+//! and that LLVM's `clang`, which compiles TPDE and the template its instruction encoders are
+//! derived from. Nothing of LLVM is linked into the result.
+//!
+//! The compiler writes x86-64 Linux code and runs there: for any other target nothing is built,
+//! and `jai::compile_x64` says so.
 
 // Cargo's variables for a build script are not the user's settings `jacket_config::env` declares.
 #![allow(clippy::disallowed_methods)]
@@ -9,15 +14,17 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
-    let host = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
 
-    assert!(
-        host == "linux" || host == "macos",
-        "tpde-sys builds on Linux and macOS hosts only; build jaic without the `tpde` feature here"
-    );
-    // llvm-sys exports the llvm-config it linked against (its `links = "llvm-23"`).
-    let config = std::env::var("DEP_LLVM_23_CONFIG_PATH")
-        .expect("llvm-sys did not say which llvm-config it used (DEP_LLVM_23_CONFIG_PATH)");
+    println!("cargo::rustc-check-cfg=cfg(tpde_native)");
+
+    if os != "linux" || arch != "x86_64" {
+        return;
+    }
+
+    println!("cargo::rustc-cfg=tpde_native");
+    let config = llvm_config_path();
     let crate_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
     let build = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("cmake");
     let bin = PathBuf::from(llvm_config(&config, "--bindir"));
@@ -28,7 +35,6 @@ fn main() {
 
     for path in [
         "CMakeLists.txt",
-        "src/shim.cpp",
         "src/capture.cpp",
         "src/capture.hpp",
         "src/sections.h",
@@ -54,8 +60,6 @@ fn main() {
         .arg("--build")
         .arg(&build)
         .arg("--target")
-        .arg("tpde_llvm")
-        .arg("--target")
         .arg("tpde_jai")
         .arg("--parallel")
         .arg(jobs));
@@ -65,25 +69,31 @@ fn main() {
         build.join("lib").display()
     );
 
-    for lib in [
-        "tpde_llvm",
-        "tpde_jai",
-        "tpde_capture",
-        "tpde",
-        "fadec",
-        "disarm64",
-    ] {
+    for lib in ["tpde_jai", "tpde_capture", "tpde", "fadec", "disarm64"] {
         println!("cargo::rustc-link-lib=static={lib}");
     }
 
-    println!(
-        "cargo::rustc-link-lib={}",
-        if host == "macos" {
-            "c++"
-        } else {
-            "stdc++"
-        }
-    );
+    println!("cargo::rustc-link-lib=stdc++");
+}
+
+/// The `llvm-config` of the LLVM install jaic is built with: the one in the prefix named by
+/// `LLVM_SYS_<major><minor>_PREFIX`, else the one on `PATH`.
+fn llvm_config_path() -> String {
+    let prefix = std::env::vars().find_map(|(name, value)| {
+        let named = name.starts_with("LLVM_SYS_") && name.ends_with("_PREFIX");
+
+        println!("cargo::rerun-if-env-changed={name}");
+        (named && !value.is_empty()).then_some(value)
+    });
+
+    match prefix {
+        Some(prefix) => Path::new(&prefix)
+            .join("bin")
+            .join("llvm-config")
+            .display()
+            .to_string(),
+        None => "llvm-config".into(),
+    }
 }
 
 /// `cmake`, or `$CMAKE` when set.

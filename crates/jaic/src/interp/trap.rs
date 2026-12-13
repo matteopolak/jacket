@@ -114,6 +114,9 @@ pub enum TrapKind {
     /// A load, store or copy through a pointer into the stack frame of a procedure that has
     /// returned (`Interp::dead_stack`).
     DeadStack,
+    /// A load, store or copy through a pointer into a heap block the program freed
+    /// (`Interp::freed_heap`).
+    UseAfterFree,
     /// A failed `assert` without a message of its own.
     BareAssertion,
     /// A foreign procedure neither the host nor a loaded library provides.

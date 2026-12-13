@@ -1,5 +1,4 @@
 //! Sections that jaic adds to a TPDE object, such as debug information (`sections.h`), taken by
-//! both [`compile_with_sections`](crate::compile_with_sections) and
 //! [`Compiled::finish`](crate::jai::Compiled::finish).
 use std::ffi::c_char;
 
@@ -7,8 +6,7 @@ use std::ffi::c_char;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RelocTarget {
     /// A symbol, numbered by the call that takes the sections: a
-    /// [`Module::syms`](crate::jai::Module::syms) entry, or a [`CodeFunc`](crate::CodeFunc) by
-    /// position.
+    /// [`Module::syms`](crate::jai::Module::syms) entry.
     Symbol(u32),
     /// The start of another section of the same call, by position.
     Section(u32),

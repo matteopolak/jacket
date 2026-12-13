@@ -182,8 +182,7 @@ fn advance(
 ) -> (Result<Stage, Box<Diagnostic>>, bool) {
     let modified = modifications
         .into_iter()
-        .try_for_each(|m| compiler.modify_procedure(m))
-        .and_then(|()| compiler.relower_modified());
+        .try_for_each(|m| compiler.modify_procedure(m));
 
     if stage == Stage::Open {
         let reg = shared.borrow();
@@ -197,6 +196,7 @@ fn advance(
     let mut lowering = false;
     let result = modified.and_then(|()| match stage {
         Stage::Open => compiler.begin_sources(&pending).map(|()| {
+            lower_for_metaprogram(compiler);
             events.push(phase(PHASE_ALL_SOURCE_CODE_PARSED));
             events.push(phase(PHASE_TYPECHECKED_ALL_WE_CAN));
             Stage::Checked
@@ -204,18 +204,19 @@ fn advance(
         Stage::Checked if !pending.is_empty() => pending
             .iter()
             .try_for_each(|source| compiler.add_source(source))
-            .and_then(|()| compiler.settle())
+            .and_then(|()| compiler.settle_relowering())
             .map(|()| {
+                lower_for_metaprogram(compiler);
                 events.push(phase(PHASE_TYPECHECKED_ALL_WE_CAN));
                 Stage::Checked
             }),
         // Out of sources: lower what is reachable first; what that reports may make
         // the metaprogram add more before the program is generated.
-        Stage::Checked => {
+        Stage::Checked => compiler.relower_modified().map(|()| {
             compiler.lower_reachable();
             lowering = true;
-            Ok(Stage::Checked)
-        }
+            Stage::Checked
+        }),
         Stage::Done => unreachable!(),
     });
 
@@ -232,6 +233,18 @@ fn advance(
     }
 
     (result, lowering)
+}
+
+/// A metaprogram that reads `TYPECHECKED` messages gets every body of the program's own sources
+/// that can be lowered before `TYPECHECKED_ALL_WE_CAN`, not only those reached from the entry
+/// point: it adds code at that phase, so a body reported after it is reported too late. A body
+/// that needs code the metaprogram adds stays queued and is reported once lowered.
+fn lower_for_metaprogram(compiler: &mut Compiler) {
+    if typechecked_contents(compiler) == Contents::Nothing {
+        return;
+    }
+
+    compiler.lower_source_bodies();
 }
 
 /// What `TYPECHECKED` records carry: nothing unless a source names the message, and no

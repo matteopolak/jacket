@@ -82,13 +82,6 @@ pub fn module_asm(arch: crate::abi::Arch, macho: bool) -> Option<String> {
     routines(arch, symbols, macho)
 }
 
-/// The text for `arch` as an ELF object of its own, for a program whose other objects call the
-/// routines: global symbols, hidden so the program does not export them. TPDE builds use it, since
-/// TPDE compiles no module assembly (`docs/native/tpde-backend.md`).
-pub fn object_asm(arch: crate::abi::Arch) -> Option<String> {
-    routines(arch, include_str!("fiber/symbols-hidden.s"), false)
-}
-
 /// The routines for `arch` after the `symbols` prelude.
 fn routines(arch: crate::abi::Arch, symbols: &str, macho: bool) -> Option<String> {
     use crate::abi::Arch;
@@ -494,17 +487,5 @@ mod tests {
         }
 
         assert!(super::module_asm(Arch::Wasm, false).is_none());
-    }
-
-    #[test]
-    fn object_text_exports_hidden_routines() {
-        use crate::abi::Arch;
-
-        for arch in [Arch::X86_64, Arch::Aarch64] {
-            let text = super::object_asm(arch).unwrap();
-
-            assert!(text.contains(".globl \\name\n.hidden \\name"), "{arch:?}");
-            assert!(text.contains(".note.GNU-stack"), "{arch:?}");
-        }
     }
 }

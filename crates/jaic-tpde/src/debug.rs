@@ -1,7 +1,6 @@
 //! DWARF for TPDE builds: `jaic-dwarf` describes each function from where TPDE placed its code
-//! and the code of each source location, and the sections go into TPDE's object. `tpde-direct`
-//! builds take the locations from their [`Op::Loc`](tpde_sys::jai::Op::Loc)s; `-backend tpde`
-//! builds from the LLVM debug locations TPDE-LLVM reports ([`tpde_sys::compile_with_sections`]).
+//! and the code of each source location, and the sections go into TPDE's object. The locations
+//! are the function's [`Op::Loc`](tpde_sys::jai::Op::Loc)s.
 //!
 //! Line tables and function ranges only: variables need TPDE's frame offsets of the IR's slots,
 //! which neither compiler reports yet.
@@ -14,7 +13,7 @@ use tpde_sys::{DebugReloc, DebugSection, RelocTarget};
 use super::R;
 
 /// A compiled function to describe.
-pub struct Placed {
+pub(crate) struct Placed {
     /// Index into `Program::funcs`.
     pub index: usize,
     /// Its symbol, as the relocations to it name it ([`RelocTarget::Symbol`]).
@@ -31,7 +30,7 @@ pub struct Placed {
 ///
 /// # Errors
 /// When `jaic-dwarf` cannot describe a function.
-pub fn sections(
+pub(crate) fn sections(
     program: &Program,
     arch: Arch,
     funcs: Vec<Placed>,
@@ -110,7 +109,7 @@ pub fn sections(
         .collect()
 }
 
-/// A lowered `tpde-direct` function that has debug information.
+/// A lowered `tpde` function that has debug information.
 pub(crate) struct Lowered {
     /// Index into `Program::funcs`.
     pub(crate) index: usize,
@@ -119,7 +118,7 @@ pub(crate) struct Lowered {
     pub(crate) locs: Vec<SrcLoc>,
 }
 
-/// The debug sections of the `tpde-direct` functions `funcs`, compiled as `compiled`.
+/// The debug sections of the `tpde` functions `funcs`, compiled as `compiled`.
 pub(crate) fn direct_sections(
     program: &Program,
     module: &Module,

@@ -252,12 +252,10 @@ MODULES :: Module.[
         system_types = .["D3DCOLORVALUE"],
         cplusplus = true,
         com_interfaces = true,
-        // `BOOL` in the headers, which no module declares.
-        unwrap = .["WINBOOL"],
         // The identifiers are constants named for the interface; the objects are in a static library.
         omit_prefixes = .["IID_"],
         library = "dxgi",
-        preamble = "#import \"Windows\";\ndxgi :: #library,system \"dxgi\"; @native(external)",
+        preamble = "#import \"internal/bindings/windows-api\";\ndxgi :: #library,system \"dxgi\"; @native(external)",
     },
     .{
         name = "d3d_compiler",
@@ -266,13 +264,11 @@ MODULES :: Module.[
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         cplusplus = true,
         com_interfaces = true,
-        // `BOOL` in the headers, which no module declares.
-        unwrap = .["WINBOOL"],
         omit_prefixes = .["IID_"],
         // The `D3DCOMPILE_*` macros are the bits of one flags value, as `D3DCOMPILE`.
         infer_macro_enums = .["d3dcompiler.h"],
         library = "d3dcompiler",
-        preamble = "#import \"Windows\";\nd3dcompiler :: #library,system \"d3dcompiler\"; @native(external)",
+        preamble = "#import \"internal/bindings/windows-api\";\nd3dcompiler :: #library,system \"d3dcompiler\"; @native(external)",
     },
     .{
         name = "d3d11",
@@ -283,16 +279,23 @@ MODULES :: Module.[
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         cplusplus = true,
         com_interfaces = true,
-        // `BOOL` in the headers, which no module declares.
-        unwrap = .["WINBOOL"],
         // The identifiers are constants named for the interface; the objects are in a static library.
         // Declared by `d3d_compiler`, which the headers' other users share.
         omit = .["D3D_SHADER_MACRO", "D3D_INCLUDE_TYPE", "ID3DBlob"],
         omit_prefixes = .["IID_", "ID3D10Blob", "ID3DInclude", "ID3D10Effect", "ID3D11Linker", "ID3D11Module"],
         // `d3d11(INCLUDE_DEBUG_BINDINGS)` adds the debug layer's interfaces.
         groups = .[.{ name = "debug", paths = .["d3d11sdklayers.h"] }],
+        // The descriptions take these flags as plain integers; each holds the values of the enum of its name.
+        member_types = .[
+            .["D3D11_*", "BindFlags", "D3D11_BIND_FLAG"],
+            .["D3D11_*", "CPUAccessFlags", "D3D11_CPU_ACCESS_FLAG"],
+            .["D3D11_BUFFER_DESC", "MiscFlags", "D3D11_RESOURCE_MISC_FLAG"],
+            .["D3D11_TEXTURE1D_DESC", "MiscFlags", "D3D11_RESOURCE_MISC_FLAG"],
+            .["D3D11_TEXTURE2D_DESC", "MiscFlags", "D3D11_RESOURCE_MISC_FLAG"],
+            .["D3D11_TEXTURE3D_DESC", "MiscFlags", "D3D11_RESOURCE_MISC_FLAG"],
+        ],
         library = "d3d11",
-        preamble = "#import \"Windows\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d11 :: #library,system \"d3d11\"; @native(external)",
+        preamble = "#import \"internal/bindings/windows-api\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d11 :: #library,system \"d3d11\"; @native(external)",
     },
     .{
         name = "d3d12",
@@ -301,8 +304,6 @@ MODULES :: Module.[
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         cplusplus = true,
         com_interfaces = true,
-        // `BOOL` in the headers, which no module declares.
-        unwrap = .["WINBOOL"],
         // The identifiers are constants named for the interface; the objects are in a static library.
         // Declared by `d3d_compiler`, which the headers' other users share.
         omit = .["D3D_SHADER_MACRO", "D3D_INCLUDE_TYPE", "ID3DBlob"],
@@ -310,7 +311,7 @@ MODULES :: Module.[
         // `d3d12(INCLUDE_DEBUG_BINDINGS)` adds the debug layer's interfaces.
         groups = .[.{ name = "debug", paths = .["d3d12sdklayers.h"] }],
         library = "d3d12",
-        preamble = "#import \"Windows\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d12 :: #library,system \"d3d12\"; @native(external)",
+        preamble = "#import \"internal/bindings/windows-api\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d12 :: #library,system \"d3d12\"; @native(external)",
     },
     .{
         name = "SDL",
@@ -441,7 +442,7 @@ MODULES :: Module.[
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         headers = .["dxc-sdk/include/dxc/dxcapi.h"],
         library = "dxcompiler",
-        preamble = "#import \"Windows\";\ndxcompiler :: #library,system \"dxcompiler\"; @native(external)",
+        preamble = "#import \"internal/bindings/windows-api\";\ndxcompiler :: #library,system \"dxcompiler\"; @native(external)",
     },
     .{
         name = "POSIX_android",

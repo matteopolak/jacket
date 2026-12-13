@@ -37,8 +37,10 @@ macro_rules! eprint {
 }
 
 mod crash_runtime;
+mod timing_summary;
 
-/// `-timings`: wall time per compiler phase, printed to stderr when the command ends.
+/// `-timings`: where the wall time went, printed to stderr when the command ends: a `Timings`
+/// block (`timing_summary`), or with `-timings_raw` one machine-readable line per phase.
 mod timings {
     use std::sync::Mutex;
     use std::sync::atomic::{AtomicBool, Ordering};
@@ -47,6 +49,8 @@ mod timings {
     use jaic::memory_limit::{Tally, tally};
 
     static ENABLED: AtomicBool = AtomicBool::new(false);
+    /// `-timings_raw`: print the `jaic-*` lines instead of the summary.
+    static RAW: AtomicBool = AtomicBool::new(false);
 
     /// Phases in first-seen order; a phase that runs more than once (one backend call per
     /// workspace) accumulates.
@@ -72,8 +76,9 @@ mod timings {
         allocated: Tally,
     }
 
-    pub(crate) fn enable() {
+    pub(crate) fn enable(raw: bool) {
         ENABLED.store(true, Ordering::Relaxed);
+        RAW.store(raw, Ordering::Relaxed);
         jaic::memory_limit::count_allocations(true);
         #[cfg(feature = "llvm")]
         jaic_cranelift::track_functions();
@@ -155,6 +160,51 @@ mod timings {
         result
     }
 
+    /// The `Timings` block, or with `-timings_raw` the lines [`report_raw`] writes.
+    pub(crate) fn report(color: bool) {
+        if !ENABLED.load(Ordering::Relaxed) {
+            return;
+        }
+
+        if RAW.load(Ordering::Relaxed) {
+            report_raw();
+            return;
+        }
+
+        let phases = PHASES.lock().unwrap();
+        let seconds = |name: &str| {
+            phases
+                .iter()
+                .find(|p| p.name == name)
+                .map_or(0.0, |p| p.time.as_secs_f64())
+        };
+        let clocks = crate::timing_summary::Phases {
+            total: seconds("total"),
+            front_end: seconds("front end"),
+            interp: jaic::interp::compile_time_spent().0.as_secs_f64(),
+            workspaces: seconds("workspaces"),
+            prepare_output: seconds("prepare output"),
+            load_backend: seconds("load backend"),
+            codegen: seconds("codegen"),
+            link: seconds("link"),
+            debug_info: seconds("debug info"),
+            run: seconds("run"),
+        };
+        #[cfg(feature = "llvm")]
+        let stages: Vec<_> = jaic_native::stages::Stage::ALL
+            .iter()
+            .zip(CODEGEN_STAGES.lock().unwrap().iter())
+            .map(|(stage, time)| crate::timing_summary::StageCpu {
+                name: stage.name(),
+                summed: time.summed,
+            })
+            .collect();
+        #[cfg(not(feature = "llvm"))]
+        let stages: Vec<crate::timing_summary::StageCpu> = Vec::new();
+
+        eprintln!("{}", crate::timing_summary::render(&clocks, &stages, color));
+    }
+
     /// One `jaic-timing: <phase> <seconds> <calls>` line per phase (tools/bench parses them),
     /// then `interp`: the time compile-time code ran, which overlaps `front end`. Then one
     /// `jaic-alloc: <phase> <allocations> <bytes>` line per phase: the blocks Rust code
@@ -164,11 +214,7 @@ mod timings {
     /// and one `jaic-codegen-stage: <stage> <span seconds> <summed seconds> <calls>` line per
     /// stage of code generation that ran (`jaic_native::stages`). Last, up to five `jaic-slow-function: <seconds> <instructions> <name>` lines: the functions
     /// the Cranelift backend took longest on.
-    pub(crate) fn report() {
-        if !ENABLED.load(Ordering::Relaxed) {
-            return;
-        }
-
+    fn report_raw() {
         let phases = PHASES.lock().unwrap();
 
         for p in phases.iter() {

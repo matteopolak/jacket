@@ -39,6 +39,8 @@ fn run(
 ) -> Result<Run, String> {
     let mut command = Command::new(program);
 
+    jacket_config::console::hidden(&mut command);
+
     command
         .args(args)
         .stdin(Stdio::piped())

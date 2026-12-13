@@ -590,50 +590,23 @@ fn lldb_session(dir: &str, backend: &str) {
     }
 }
 
-/// `-backend tpde-direct` writes line tables and procedures (no variables yet;
-/// docs/native/tpde-direct.md).
+/// `-backend tpde` writes line tables and procedures (no variables yet;
+/// docs/native/tpde-backend.md).
 #[test]
 #[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn tpde_direct_dwarf_describes_procedures_and_lines() {
-    check_tpde_dwarf("tpde-direct");
-}
-
-/// `-backend tpde` writes line tables and procedures from the LLVM module's debug locations
-/// (docs/native/tpde-backend.md).
-#[test]
-#[cfg(all(
-    feature = "tpde",
-    target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
 fn tpde_dwarf_describes_procedures_and_lines() {
     check_tpde_dwarf("tpde");
 }
 
-/// gdb on a `-backend tpde-direct` build.
-#[test]
-#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
-fn tpde_direct_gdb_breaks_by_line_steps_and_backtraces() {
-    check_tpde_gdb("tpde-direct");
-}
-
 /// gdb on a `-backend tpde` build.
 #[test]
-#[cfg(all(
-    feature = "tpde",
-    target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
+#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn tpde_gdb_breaks_by_line_steps_and_backtraces() {
     check_tpde_gdb("tpde");
 }
 
 /// A TPDE build's DWARF verifies, and names the procedures and both files.
-#[cfg(all(
-    feature = "tpde",
-    target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
+#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn check_tpde_dwarf(backend: &str) {
     let Some(tool) = dwarfdump() else {
         eprintln!("skipped: llvm-dwarfdump not found");
@@ -669,11 +642,7 @@ fn check_tpde_dwarf(backend: &str) {
 
 /// gdb on a TPDE build: breakpoints by `file:line` in both files, `next`, and backtraces with Jai
 /// names and lines.
-#[cfg(all(
-    feature = "tpde",
-    target_os = "linux",
-    any(target_arch = "x86_64", target_arch = "aarch64")
-))]
+#[cfg(all(feature = "tpde", target_os = "linux", target_arch = "x86_64"))]
 fn check_tpde_gdb(backend: &str) {
     let gdb = || {
         let mut command = Command::new("gdb");

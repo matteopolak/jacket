@@ -3,7 +3,7 @@
 //! the `float32`/`float64`/`s64` conversions are small machine-code helpers, and the other
 //! integer conversions call the system runtime's 128-bit routines (`__floatuntixf`,
 //! `__fixxfti`...) through a helper that moves the value between memory and the x87 stack. The helpers follow System V
-//! (tpde-direct builds x86-64 Linux only); `Runtime_Support` does `ToF16`.
+//! (tpde builds x86-64 Linux only); `Runtime_Support` does `ToF16`.
 use jaic::ir::{CmpOp, Val, WideArith, WideOp};
 use tpde_sys::jai::{Bin, Ty};
 

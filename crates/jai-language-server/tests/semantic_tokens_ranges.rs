@@ -163,3 +163,40 @@ fn a_delta_against_an_unknown_result_is_the_whole_answer() {
     assert!(delta["edits"].is_null());
     assert!(!integers(&delta["data"]).is_empty());
 }
+
+#[test]
+fn the_result_id_follows_the_tokens_not_how_many_were_asked_for() {
+    let params = json!({"textDocument": {"uri": URI}});
+    let mut session = opened();
+    let first = request(
+        &mut session,
+        2,
+        "textDocument/semanticTokens/full",
+        params.clone(),
+    );
+    let again = request(
+        &mut session,
+        3,
+        "textDocument/semanticTokens/full",
+        params.clone(),
+    );
+    let other = request(
+        &mut opened(),
+        2,
+        "textDocument/semanticTokens/full",
+        params.clone(),
+    );
+
+    assert_eq!(first["resultId"], again["resultId"]);
+    assert_eq!(first["resultId"], other["resultId"]);
+
+    send(
+        &mut session,
+        json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+            "textDocument": {"uri": URI, "version": 2},
+            "contentChanges": [{"text": TEXT.replace("second", "renamed_second")}]}}),
+    );
+    let edited = request(&mut session, 4, "textDocument/semanticTokens/full", params);
+
+    assert_ne!(first["resultId"], edited["resultId"]);
+}

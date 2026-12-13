@@ -28,6 +28,20 @@ class GeneratorTests(unittest.TestCase):
     def test_size_scales_the_program(self):
         self.assertLess(len(jaigen.generate(3, 0.3)), len(jaigen.generate(3, 2.0)))
 
+    def test_a_float_operand_the_compiler_could_fold_goes_through_a_procedure(self):
+        gen = jaigen.Gen(1)
+
+        for constant in [
+            "(cast(float32) cast(float64) (-0.0))",
+            "(cast(float32) (cast(s8) 0x12))",
+            "cast(float64) (1.5e+10)",
+            "cast(float32) (-3)",
+        ]:
+            self.assertEqual(gen.opaque_literal("float32", constant), f"opaque_float32({constant})")
+
+        for variable in ["v12", "(cast(float32) v3)", "(-t5.m0)", "f_to_s32_float32(v1, -3, 4)"]:
+            self.assertEqual(gen.opaque_literal("float32", variable), variable)
+
 
 class VerdictTests(unittest.TestCase):
     def test_identical_results_agree(self):

@@ -16,6 +16,8 @@ struct Site {
     assigned: BTreeSet<String>,
     /// Nothing comes before the cursor in the literal, so a positional value is possible too.
     first: bool,
+    /// The literal's closing brace is not typed yet: a `;` ends the statement first.
+    unclosed: bool,
 }
 
 fn is_open(p: P) -> bool {
@@ -83,6 +85,7 @@ fn site(text: &str, lexed: &Lexed, byte: usize) -> Option<Site> {
     let mut depth = 0usize;
     let mut returns = false;
     let mut from = open + 1;
+    let mut unclosed = false;
 
     for k in open + 1..=tokens.len() {
         match tokens.get(k).map(|t| &t.tok) {
@@ -101,11 +104,20 @@ fn site(text: &str, lexed: &Lexed, byte: usize) -> Option<Site> {
                 commas.push(k);
                 from = k + 1;
             }
+            Some(Tok::Punct(P::Semi)) if depth == 0 => {
+                unclosed = true;
+                args.push(from..k);
+
+                break;
+            }
             Some(Tok::Punct(p)) if is_close(*p) => {
                 args.push(from..k);
                 break;
             }
-            None => args.push(from..k),
+            None => {
+                unclosed = true;
+                args.push(from..k);
+            }
             _ => {}
         }
     }
@@ -158,6 +170,7 @@ fn site(text: &str, lexed: &Lexed, byte: usize) -> Option<Site> {
         has_equals,
         assigned,
         first: current == 0,
+        unclosed,
     })
 }
 
@@ -165,23 +178,37 @@ const PLACEHOLDER: &str = "__jailsp_field";
 
 impl Session {
     /// The unassigned fields of the struct literal around `byte`, matching the typed prefix, and
-    /// whether the cursor may also hold a positional value.
+    /// whether the cursor may also hold a positional value, and whether the list was cut at the
+    /// limit.
     pub(crate) fn struct_literal_completions(
         &self,
         uri: &DocumentUri,
         byte: usize,
-    ) -> Option<(Vec<CompletionItem>, bool)> {
+    ) -> Option<(Vec<CompletionItem>, bool, bool)> {
         let doc = self.document(uri).ok()?;
         let site = site(&doc.text, &doc.syntax().lexed, byte)?;
         let text = &doc.text;
         let prefix = text[site.word.start..byte].to_lowercase();
+        // A value written right after the cursor (`{ a = 1, | b }`) is another argument: the
+        // placeholder's own needs a comma before it.
+        let value_follows = !site.has_equals
+            && !site.unclosed
+            && !text[site.word.end..]
+                .trim_start()
+                .starts_with([',', '}', ';', ')', ']', '='])
+            && !text[site.word.end..].trim_start().is_empty();
         let candidate = format!(
-            "{}{PLACEHOLDER}{}{}",
+            "{}{PLACEHOLDER}{}{}{}",
             &text[..site.word.start],
-            if site.has_equals {
-                ""
+            match (site.has_equals, value_follows) {
+                (true, _) => "",
+                (false, false) => " = 0",
+                (false, true) => " = 0,",
+            },
+            if site.unclosed {
+                " }"
             } else {
-                " = 0"
+                ""
             },
             &text[site.word.end..]
         );
@@ -218,13 +245,17 @@ impl Session {
                 replace: Some(range),
                 ..CompletionItem::default()
             })
-            .take(self.limits.completions)
             .collect::<Vec<_>>();
+        // A struct with more fields than the limit gives a list cut short, which the client
+        // asks for again as the word is typed.
+        let cut = items.len() > self.limits.completions;
+
+        items.truncate(self.limits.completions);
 
         if let Some(first) = items.first_mut() {
             first.preselect = true;
         }
 
-        Some((items, site.first))
+        Some((items, site.first, cut))
     }
 }

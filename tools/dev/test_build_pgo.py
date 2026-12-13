@@ -63,10 +63,10 @@ class LazyBackendTests(unittest.TestCase):
             build_pgo.cargo_build(self.args(llvm, tpde), "t", [])
         return [" ".join(map(str, call.args[0])) for call in run.call_args_list]
 
-    def test_tpde_goes_into_the_backend_library_of_a_lazy_build(self):
+    def test_tpde_goes_into_jaic_not_the_backend_library_of_a_lazy_build(self):
         commands = self.commands("lazy", True)
-        self.assertTrue(any("-p jaic-cli --no-default-features --features lazy-llvm" in c and "tpde" not in c for c in commands))
-        self.assertTrue(any("-p jaic-backend --no-default-features --features static,tpde" in c for c in commands))
+        self.assertTrue(any("-p jaic-cli --no-default-features --features lazy-llvm,tpde" in c for c in commands))
+        self.assertTrue(any("-p jaic-backend --no-default-features --features static" in c and "tpde" not in c for c in commands))
 
     def test_tpde_goes_into_jaic_when_it_links_llvm(self):
         self.assertTrue(any("-p jaic-cli --no-default-features --features static-llvm,tpde" in c for c in self.commands("static", True)))

@@ -1,7 +1,7 @@
 """The code generators a release's `jaic` can build with, found by asking it.
 
-`jaic -backend` names the ones it knows in its usage error. A release built without one of them (TPDE is not in
-every build) fails to build with it, and one that cannot write a mode (Cranelift writes no optimized builds) has
+`jaic -backend` names the ones it knows in its usage error. A release built without one of them (TPDE is only in x86-64
+Linux builds) fails to build with it, and one that cannot write a mode (Cranelift writes no optimized builds) has
 LLVM write it and says so under `-verbose`. So the set comes from the binary: the names from the usage error,
 then each (mode, name) pair for which a one-line program is built by that very code generator.
 """

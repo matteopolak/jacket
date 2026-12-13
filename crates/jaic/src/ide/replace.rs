@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::ast::{self, ExprKind as E, StmtKind as S, walk::Node};
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{Code, Diagnostic};
 use crate::ide::Recorder;
 use crate::sema::Compiler;
 use crate::sema::procs::BodyState;
@@ -139,7 +139,15 @@ impl Compiler {
         let lines = text[body].matches('\n').count() as u32 + 1;
 
         self.src.sources.replace_lines(file, first, last, lines);
-        self.diag.warnings.retain(|w| !inside(w.span));
+        // The body's own warnings: in it, or at its header (a missing return, with a note on the
+        // closing brace) and so outside the body's span.
+        let header_span = header.span;
+
+        self.diag.warnings.retain(|w| {
+            let own = w.code == Code::ProcNotAllControl && w.span == header_span;
+
+            !(inside(w.span) || own || w.notes.iter().any(|(s, _)| inside(*s)))
+        });
 
         // The old body's syntax errors (a statement typed half-way) give way to the new one's.
         if let Some(facts) = self.ed.facts_mut() {

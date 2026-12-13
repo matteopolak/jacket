@@ -17,6 +17,7 @@ fn parse(out: Vec<String>) -> Vec<Value> {
 fn start(dir: &std::path::Path) -> JsonSession {
     let mut json = JsonSession::with_environment(Limits::default(), environment());
 
+    json.set_progress_delay(std::time::Duration::ZERO);
     send(
         &mut json,
         &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
@@ -478,6 +479,8 @@ fn several_programs_check_as_one_busy_state() {
         let dir = project("one_busy_state", &borrowed);
         let (wake, landed) = std::sync::mpsc::channel();
         let mut json = JsonSession::with_environment(Limits::default(), environment());
+
+        json.set_progress_delay(std::time::Duration::ZERO);
 
         if workers {
             json.compile_on_workers(std::sync::Arc::new(move || {

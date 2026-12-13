@@ -270,6 +270,8 @@ pub(crate) fn completions(
         let at = pos_of(text, literal.at);
 
         match session.completion(uri, at) {
+            // A struct with more fields than the limit gets a list cut short.
+            Ok(list) if list.is_incomplete => {}
             Ok(list) => {
                 let missing: Vec<&str> = literal
                     .fields

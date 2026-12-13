@@ -4,7 +4,7 @@
 
 #scope_file
 
-#import "Windows";
+#import "internal/bindings/windows-api";
 
 d3dcompiler :: #library,system "d3dcompiler"; @native(external)
 
@@ -1272,7 +1272,7 @@ ID3D11ShaderReflection_VTable :: struct #type_info_none {
     GetConversionInstructionCount: #type (this: *ID3D11ShaderReflection) -> u32 #cpp_method;
     GetBitwiseInstructionCount: #type (this: *ID3D11ShaderReflection) -> u32 #cpp_method;
     GetGSInputPrimitive: #type (this: *ID3D11ShaderReflection) -> D3D_PRIMITIVE #cpp_method;
-    IsSampleFrequencyShader: #type (this: *ID3D11ShaderReflection) -> s32 #cpp_method;
+    IsSampleFrequencyShader: #type (this: *ID3D11ShaderReflection) -> WINBOOL #cpp_method;
     GetNumInterfaceSlots: #type (this: *ID3D11ShaderReflection) -> u32 #cpp_method;
     GetMinFeatureLevel: #type (this: *ID3D11ShaderReflection, level: *D3D_FEATURE_LEVEL) -> HRESULT #cpp_method;
     GetThreadGroupSize: #type (this: *ID3D11ShaderReflection, sizex: *u32, sizey: *u32, sizez: *u32) -> u32 #cpp_method;
@@ -1335,7 +1335,7 @@ ID3D11ShaderReflection_GetGSInputPrimitive :: inline (this: *ID3D11ShaderReflect
     return this.vtable.GetGSInputPrimitive(this);
 }
 
-ID3D11ShaderReflection_IsSampleFrequencyShader :: inline (this: *ID3D11ShaderReflection) -> s32 {
+ID3D11ShaderReflection_IsSampleFrequencyShader :: inline (this: *ID3D11ShaderReflection) -> WINBOOL {
     return this.vtable.IsSampleFrequencyShader(this);
 }
 
@@ -1750,7 +1750,7 @@ ID3D12ShaderReflection_VTable :: struct #type_info_none {
     GetConversionInstructionCount: #type (this: *ID3D12ShaderReflection) -> u32 #cpp_method;
     GetBitwiseInstructionCount: #type (this: *ID3D12ShaderReflection) -> u32 #cpp_method;
     GetGSInputPrimitive: #type (this: *ID3D12ShaderReflection) -> D3D_PRIMITIVE #cpp_method;
-    IsSampleFrequencyShader: #type (this: *ID3D12ShaderReflection) -> s32 #cpp_method;
+    IsSampleFrequencyShader: #type (this: *ID3D12ShaderReflection) -> WINBOOL #cpp_method;
     GetNumInterfaceSlots: #type (this: *ID3D12ShaderReflection) -> u32 #cpp_method;
     GetMinFeatureLevel: #type (this: *ID3D12ShaderReflection, level: *D3D_FEATURE_LEVEL) -> HRESULT #cpp_method;
     GetThreadGroupSize: #type (this: *ID3D12ShaderReflection, sizex: *u32, sizey: *u32, sizez: *u32) -> u32 #cpp_method;
@@ -1813,7 +1813,7 @@ ID3D12ShaderReflection_GetGSInputPrimitive :: inline (this: *ID3D12ShaderReflect
     return this.vtable.GetGSInputPrimitive(this);
 }
 
-ID3D12ShaderReflection_IsSampleFrequencyShader :: inline (this: *ID3D12ShaderReflection) -> s32 {
+ID3D12ShaderReflection_IsSampleFrequencyShader :: inline (this: *ID3D12ShaderReflection) -> WINBOOL {
     return this.vtable.IsSampleFrequencyShader(this);
 }
 
@@ -2120,9 +2120,9 @@ _D3D12_FUNCTION_DESC :: struct {
     RequiredFeatureFlags: u64;
     Name: *u8;
     FunctionParameterCount: s32;
-    HasReturn: s32;
-    Has10Level9VertexShader: s32;
-    Has10Level9PixelShader: s32;
+    HasReturn: WINBOOL;
+    Has10Level9VertexShader: WINBOOL;
+    Has10Level9PixelShader: WINBOOL;
 }
 
 D3D12_FUNCTION_DESC :: _D3D12_FUNCTION_DESC;
@@ -2201,7 +2201,7 @@ D3DGetOutputSignatureBlob :: (data: *void, data_size: SIZE_T, blob: **ID3DBlob) 
 D3DGetInputAndOutputSignatureBlob :: (data: *void, data_size: SIZE_T, blob: **ID3DBlob) -> HRESULT #c_call #foreign d3dcompiler;
 D3DGetDebugInfo :: (data: *void, data_size: SIZE_T, blob: **ID3DBlob) -> HRESULT #c_call #foreign d3dcompiler;
 D3DReadFileToBlob :: (filename: *s16, contents: **ID3DBlob) -> HRESULT #c_call #foreign d3dcompiler;
-D3DWriteBlobToFile :: (blob: *ID3DBlob, filename: *s16, overwrite: s32) -> HRESULT #c_call #foreign d3dcompiler;
+D3DWriteBlobToFile :: (blob: *ID3DBlob, filename: *s16, overwrite: WINBOOL) -> HRESULT #c_call #foreign d3dcompiler;
 D3DReflect :: (data: *void, data_size: SIZE_T, riid: *IID, reflector: **void) -> HRESULT #c_call #foreign d3dcompiler;
 
 D3DReflect :: (data: *void, data_size: SIZE_T, riid: IID, reflector: **void) -> HRESULT {

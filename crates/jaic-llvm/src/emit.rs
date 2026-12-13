@@ -9,12 +9,12 @@ use jaic::ir::{self, Program};
 use jaic::target::Target as BuildTarget;
 use jaic_native::check_sanitizer_target;
 use jaic_native::stages::{self, Stage};
-use jaic_native::{Codegen, ObjectWriter, OptLevel, Options};
+use jaic_native::{Codegen, OptLevel, Options};
 
 use super::lower::Shard;
 use super::machine::{set_coverage_options, target_machine, verify_ir};
 use super::partition::func_weight;
-use super::{debuginfo, green, lower, partition, simd, split, tpde};
+use super::{debuginfo, green, lower, partition, simd, split};
 use crate::llvm_c;
 
 /// Lower `program` (or one shard of it) to one LLVM module and write it as an object file.
@@ -61,11 +61,6 @@ fn emit_module(
 
     let started = std::time::Instant::now();
     let (machine, triple, build_target, arch) = target_machine(options)?;
-    let tpde = options.codegen.writer == ObjectWriter::Tpde;
-
-    if tpde {
-        tpde::check(options, build_target)?;
-    }
 
     let context = Context::create();
 
@@ -77,7 +72,6 @@ fn emit_module(
 
     module.set_triple(&triple);
     module.set_data_layout(&machine.get_target_data().get_data_layout());
-    // For TPDE, the module's locations only: `tpde::write` turns them into line tables.
     let debug = options.debug_info.then(|| {
         (
             debuginfo::DebugFormat::for_target(build_target),
@@ -98,8 +92,8 @@ fn emit_module(
         }};
     }
 
-    let defined = claim!(Stage::Lower, {
-        let defined = lower::lower_program(
+    claim!(Stage::Lower, {
+        lower::lower_program(
             &context,
             &module,
             program,
@@ -116,11 +110,10 @@ fn emit_module(
                     &machine.get_feature_string().to_string_lossy(),
                 ),
                 features: &machine.get_feature_string().to_string_lossy(),
-                writer: options.codegen.writer,
             },
         )?;
 
-        apply_abi_unwind_attributes(&context, &module, arch).map(|()| defined)
+        apply_abi_unwind_attributes(&context, &module, arch)
     })?;
     let unit = shard.map_or(0, |s| s.index);
 
@@ -262,19 +255,9 @@ fn emit_module(
 
     claim!(
         Stage::Emit,
-        if tpde {
-            let lines = debug.is_some().then_some(tpde::Lines {
-                program,
-                arch,
-                defined: &defined,
-            });
-
-            tpde::write(&module, path, lines)
-        } else {
-            machine
-                .write_to_file(&module, FileType::Object, path)
-                .map_err(|e| e.to_string())
-        }
+        machine
+            .write_to_file(&module, FileType::Object, path)
+            .map_err(|e| e.to_string())
     )?;
 
     if leak {
@@ -431,21 +414,6 @@ pub(super) fn apply_codegen_attributes(
 
 /// Translate `program` to a single native object file at `path`.
 pub fn emit_object(program: &Program, options: &Options, path: &Path) -> Result<(), String> {
-    if options.codegen.writer == ObjectWriter::Tpde {
-        let target = options.target.unwrap_or_else(jaic::target::Target::host);
-
-        tpde::check(options, target)?;
-        tpde::check_program(program, target)?;
-
-        if tpde::assembly(program, target).is_some() {
-            return Err(
-                "TPDE cannot write this program as one object file: its assembly (fibers or \
-                 `@Module_Asm`) needs an object of its own\nhelp: use `-backend llvm`"
-                    .into(),
-            );
-        }
-    }
-
     let instrumented = green::instrument(
         program,
         &options
@@ -589,39 +557,12 @@ pub(super) fn inline_cuts(program: &Program, options: &Options) -> Vec<bool> {
 }
 
 /// Translate `program` to native object files, splitting codegen across threads when it
-/// is large. Returns the objects written: `path` itself, then `path.1.o`, `path.2.o`...; a TPDE
-/// build ends with `path.asm.o` when the program has assembly (`tpde::assembly`).
+/// is large. Returns the objects written: `path` itself, then `path.1.o`, `path.2.o`...
 pub fn emit_objects(
     program: &Program,
     options: &Options,
     path: &Path,
 ) -> Result<Vec<PathBuf>, String> {
-    let target = options.target.unwrap_or_else(jaic::target::Target::host);
-
-    if options.codegen.writer == ObjectWriter::Tpde {
-        tpde::check(options, target)?;
-        tpde::check_program(program, target)?;
-    }
-
-    let mut objects = emit_units(program, options, path)?;
-
-    if options.codegen.writer == ObjectWriter::Tpde
-        && let Some(text) = tpde::assembly(program, target)
-    {
-        let mut name = path.to_path_buf().into_os_string();
-
-        name.push(".asm.o");
-        let asm = PathBuf::from(name);
-
-        tpde::write_assembly(&text, options, &asm)?;
-        objects.push(asm);
-    }
-
-    Ok(objects)
-}
-
-/// The objects of `emit_objects`, one per codegen unit.
-fn emit_units(program: &Program, options: &Options, path: &Path) -> Result<Vec<PathBuf>, String> {
     // WASI programs that start threads run them as green threads (`green.rs`).
     let instrumented = green::instrument(
         program,
