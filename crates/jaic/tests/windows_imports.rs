@@ -350,6 +350,8 @@ fn incompatible_and_malformed_metadata_reject() {
     for bytes in [
         archive(&[short(0xaa64, "real.dll")]),
         archive(&[short(0x8664, "../escape.dll")]),
+        archive(&[short(0x8664, ".")]),
+        archive(&[short(0x8664, "..")]),
         archive(&[gnu(0x8664, b"unterminated.dll", 0)]),
     ] {
         assert!(imports::providers(&bytes, 0x8664).is_err());

@@ -67,6 +67,12 @@ impl Session {
         self.snippet_support = on;
     }
 
+    /// Say whether the client takes snippet edits in a workspace edit; code actions with tab
+    /// stops are plain edits without them.
+    pub fn set_snippet_edits(&mut self, on: bool) {
+        self.snippet_edits = on;
+    }
+
     /// The client's workspace folders (absolute paths).
     /// Messages for the user the server has found since the last call (a settings file that
     /// does not parse), each to be sent once.

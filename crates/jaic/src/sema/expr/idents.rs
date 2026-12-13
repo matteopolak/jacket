@@ -194,7 +194,15 @@ impl Compiler {
         name: Sym,
         span: Span,
     ) -> Result<Operand> {
-        match self.check_name(f, scope, scope, name, span)? {
+        let mut found = self.check_name(f, scope, scope, name, span)?;
+
+        // Compile-time code earlier in this body may have added the name
+        // (`add_build_string` in a macro): the source is loaded now, not after the body.
+        if found.is_none() && self.pull_workspace_sources()? {
+            found = self.check_name(f, scope, scope, name, span)?;
+        }
+
+        match found {
             Some(op) => Ok(op),
             // The older spelling of `#Context`. A `Context` declared in scope was found above.
             None if name.as_str() == "Context" => Ok(Operand::Type(self.context_type(span)?)),

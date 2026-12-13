@@ -46,7 +46,9 @@ allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *
 
     if mode == .STARTUP || mode == .SHUTDOWN || mode == .THREAD_START || mode == .THREAD_STOP return null;
 
-    assert(false, "unsupported C fallback allocator mode");
+    // Not `assert`: that is declared under Basic's `ENABLE_ASSERT`, and a program can compute that argument
+    // with a `#run` that allocates through this allocator.
+    assert_helper("unsupported C fallback allocator mode");
 
     return null;
 }
@@ -123,7 +125,7 @@ untag :: (contents: *void) {
 
 // The caller handed over something that is not a live block. Nothing is released; it gets the report and null.
 refuse_foreign_pointer :: () -> *void {
-    if ENABLE_ASSERTS assert(false, "Default_Allocator received an invalid pointer or source extent");
+    if ENABLE_ASSERTS assert_helper("Default_Allocator received an invalid pointer or source extent");
 
     return null;
 }

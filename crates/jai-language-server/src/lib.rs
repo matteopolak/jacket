@@ -35,6 +35,7 @@ mod project;
 mod protocol;
 mod refactor;
 mod resident;
+mod run_lenses;
 mod selection;
 mod semantic;
 #[cfg(not(target_arch = "wasm32"))]
@@ -57,8 +58,8 @@ pub use model::{
     CompletionItem, CompletionKind, CompletionList, Diagnostic, DiagnosticCode, DiagnosticSeverity,
     DocumentSymbol, Expansion, FoldingRange, Hover, InlayHint, InlayHintKind, Location,
     MarkupContent, MarkupKind, RelatedInformation, SelectionRange, SemanticToken,
-    SemanticTokenKind, SignatureHelp, SignatureInformation, SymbolInformation, SymbolKind,
-    TextEdit, TypeHierarchyItem,
+    SemanticTokenKind, SignatureHelp, SignatureInformation, SnippetEdit, SymbolInformation,
+    SymbolKind, TextEdit, TypeHierarchyItem,
 };
 pub use position::{Position, Range};
 pub use protocol::{
@@ -177,7 +178,7 @@ impl std::error::Error for Error {
 }
 
 /// `macro` marks a procedure declared `#expand`; `documentation` marks code in a comment's Jai
-/// code block; `deprecated` marks a use of something noted `@deprecated`.
+/// code block; `deprecated` marks a use of something marked `#deprecated`.
 pub const TOKEN_MODIFIERS: &[&str] = &[
     "declaration",
     "readonly",

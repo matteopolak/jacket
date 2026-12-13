@@ -31,7 +31,7 @@ function printServerLogs(userData: string): void {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const full = path.join(directory, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (/Jai/.test(entry.name) && entry.name.endsWith(".log")) files.push(full);
+      else if (/jacket/i.test(entry.name) && entry.name.endsWith(".log")) files.push(full);
     }
   };
   try {

@@ -475,7 +475,7 @@ fn a_member_of_a_constant_whose_run_fails_is_still_a_field() {
             let hover = session.hover(&uri(), at).unwrap().expect("a hover");
 
             assert!(
-                hover.contents.value.contains(":: Pair"),
+                hover.contents.value.contains(" : Pair : "),
                 "{}",
                 hover.contents.value
             );

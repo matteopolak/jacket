@@ -238,10 +238,10 @@ To strip every release build without a build program, set `strip = true` in `[pr
 
 // Both come from build.jai.
 #placeholder SQUARES;
-#placeholder BUILT_ON;
+#placeholder GREETING;
 
 main :: () {
-    print("built on %\n", BUILT_ON);
+    print("%\n", GREETING);
     print("squares: %\n", SQUARES);
 }
 ```
@@ -270,7 +270,7 @@ The build program makes the workspace itself, so it can add the string before th
     append(*builder, "SQUARES :: int.[");
     for 1..6 print(*builder, "%, ", it * it);
     append(*builder, "];\n");
-    print(*builder, "BUILT_ON :: \"%\";\n", OS);
+    print(*builder, "GREETING :: \"%\";\n", "hello from build.jai");
     add_build_string(builder_to_string(*builder,, temp), w);
 
     wait_for_build(w);
@@ -284,7 +284,7 @@ $ jacket run
      Backend cranelift 0.134.4
     Finished debug [unoptimized] in 0.79s
      Running `target/out/host/debug/hello`
-built on MACOS
+hello from build.jai
 squares: [1, 4, 9, 16, 25, 36]
 ```
 

@@ -25,12 +25,24 @@ get_name :: (w: Workspace = -1) -> string #compiler;
 get_build_options :: (w: Workspace = -1) -> Build_Options {
     options := get_build_options_unowned(w);
 
-    // The compiler lists the folders in memory it owns; the copy gets its own array to grow.
+    // The compiler lists the folders in memory it owns; the copy gets its own array to grow. Basic
+    // is left out of this: a program can compute an argument of its Basic import (`RELEASE :: #run
+    // get_build_options()...`), so nothing here may wait on one.
     folders: [] string = options.import_path;
     owned: [..] string;
 
+    if folders.count > 0 {
+        bytes := folders.count * size_of(string);
+        allocator := context.allocator;
+
+        owned.data = allocator.proc(.ALLOCATE, bytes, 0, null, allocator.data);
+        owned.allocator = allocator;
+        owned.allocated = folders.count;
+        owned.count = folders.count;
+        memcpy(owned.data, folders.data, bytes);
+    }
+
     options.import_path = owned;
-    Basic.array_add(*options.import_path, ..folders);
 
     return options;
 }
@@ -80,7 +92,7 @@ set_build_options_dc :: (options: Build_Options_During_Compile, w: Workspace = -
 // ```
 add_build_file :: (filename: string, w: Workspace, loc := #caller_location) #compiler;
 
-// Adds the source text `data` to workspace `w`. Pass `code` to compile it in the scope that code was written in, so it can see that scope's names.
+// Adds the source text `data` to workspace `w`, by default the one whose compile-time code is running. Pass `code` to compile it in the scope that code was written in, so it can see that scope's names.
 //
 // ```jai
 // #run {
@@ -93,7 +105,19 @@ add_build_file :: (filename: string, w: Workspace, loc := #caller_location) #com
 //
 // main :: () {}
 // ```
-add_build_string :: (data: string, w: Workspace, code := #code,null, loc := #caller_location) #compiler "add_build_string_scoped_by_code";
+//
+// Without `w` the text joins the program being built:
+//
+// ```jai
+// #import "Basic";
+//
+// #run add_build_string("answer :: 42;");
+//
+// main :: () {
+//     print("%\n", answer);
+// }
+// ```
+add_build_string :: (data: string, w: Workspace = -1, code := #code,null, loc := #caller_location) #compiler "add_build_string_scoped_by_code";
 
 // Adds the source text `data` to workspace `w`, in the scope of the code that `message` is about, so the new code can see the names around it.
 add_build_string :: (data: string, w: Workspace, message: *Message, loc := #caller_location) #compiler "add_build_string_scoped_by_message";

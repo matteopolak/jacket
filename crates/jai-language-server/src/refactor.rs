@@ -12,6 +12,7 @@ mod exprs;
 mod fill;
 mod ifx;
 mod procedure;
+mod snippet;
 mod text;
 mod tree;
 mod variables;
@@ -24,12 +25,13 @@ use jaic::diagnostics::Code;
 use jaic::fxhash::HashMap;
 use jaic::intern::Sym;
 
+use self::snippet::Snippet;
 use self::text::indent_unit;
 pub(crate) use self::text::{stmt_extent, trim};
 use self::tree::proc_bodies;
 use crate::analysis::Span;
 use crate::session::Session;
-use crate::{CodeAction, DocumentUri, TextEdit};
+use crate::{CodeAction, DocumentUri, SnippetEdit, TextEdit};
 
 
 // The refactoring kinds.
@@ -240,6 +242,45 @@ impl<'a> Cx<'a> {
             title,
             kind: Some(kind),
             edit: Some((self.uri.as_str().into(), edits?)),
+            ..CodeAction::default()
+        })
+    }
+
+    /// Whether the client takes edits with tab stops.
+    fn tabs(&self) -> bool {
+        self.session.snippet_edits
+    }
+
+    /// An action that replaces `start..end` by `snippet`: with tab stops for a client that takes
+    /// snippet edits, else as plain text.
+    fn snippet_action(
+        &self,
+        title: String,
+        kind: &'static str,
+        (start, end): (usize, usize),
+        snippet: &Snippet,
+    ) -> Option<CodeAction> {
+        let range = self.session.range_of(self.uri, Span::new(start, end))?;
+
+        if !self.session.snippet_edits {
+            return self.action(
+                title,
+                kind,
+                vec![Some(TextEdit {
+                    range,
+                    new_text: snippet.plain(),
+                })],
+            );
+        }
+
+        Some(CodeAction {
+            title,
+            kind: Some(kind),
+            snippet_edit: Some(SnippetEdit {
+                uri: self.uri.as_str().into(),
+                range,
+                snippet: snippet.render(),
+            }),
             ..CodeAction::default()
         })
     }

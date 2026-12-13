@@ -2688,7 +2688,7 @@
       "selection": "recent-source",
       "file_count": 643,
       "cases": [
-        {"id": "star-treasure-compile", "disabled": "jaic-gap: the project's libs/Windows.jai is searched before the standard library for stdlib dxc_compiler too, whose generated declarations need `LPCVOID` from that module", "path": "fda0--Treasure/compile.jai", "mode": "check", "args": ["-os", "windows"], "why_check": "targets windows, which this host cannot run"}
+        {"id": "star-treasure-compile", "disabled": "jaic-gap: the project's libs/Windows.jai replaces the standard Windows module for the whole program, stdlib modules included (module search order), and lacks `LPCVOID`, which the generated dxc_compiler declarations use", "path": "fda0--Treasure/compile.jai", "mode": "check", "args": ["-os", "windows"], "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -2887,9 +2887,9 @@
       "selection": "recent-source",
       "file_count": 34,
       "cases": [
-        {"id": "star-jai-http-server-examples-hello-first", "disabled": "jaic-gap: the Linux-targeted compile-time code calls `sysconf` of libc (linux.jai:11), which the macOS libc does not provide the same way; also reads table_find as (value, found).", "path": "farzher--Jai-HTTP-Server/examples/hello/first.jai", "mode": "check", "args": ["-I", "../../modules", "-os", "linux"]},
+        {"id": "star-jai-http-server-examples-hello-first", "disabled": "upstream-broken: module.jai:225 reads `table_find` as (value, found); the standard module returns (found, value), as most public code reads it.", "path": "farzher--Jai-HTTP-Server/examples/hello/first.jai", "mode": "check", "args": ["-I", "../../modules", "-os", "linux"]},
         {"id": "star-jai-http-server-examples-bench-first", "path": "farzher--Jai-HTTP-Server/examples/bench/first.jai", "mode": "check", "args": ["-I", "../../modules", "-os", "linux"], "why_check": "targets linux, which this host cannot run"},
-        {"id": "star-jai-http-server-module", "disabled": "jaic-gap: the Linux-targeted compile-time code calls `sysconf` of libc (linux.jai:11), which the macOS libc does not provide the same way; also reads table_find as (value, found).", "path": "farzher--Jai-HTTP-Server/module.jai", "mode": "check", "args": ["-I", "modules", "-os", "linux"]}
+        {"id": "star-jai-http-server-module", "disabled": "upstream-broken: module.jai:225 reads `table_find` as (value, found); the standard module returns (found, value), as most public code reads it.", "path": "farzher--Jai-HTTP-Server/module.jai", "mode": "check", "args": ["-I", "modules", "-os", "linux"]}
       ]
     },
     {
@@ -3178,7 +3178,7 @@
       "file_count": 10,
       "cases": [
         {"id": "star-bunnymark-jai-d3d11-first", "disabled": "needs-platform: Windows_Resources exports nothing off Windows, so `set_icon_by_filename` (first.jai:23) exists only on a Windows host", "path": "farzher--Bunnymark-Jai-D3D11/first.jai", "mode": "check"},
-        {"id": "star-bunnymark-jai-d3d11-src-main", "disabled": "jaic-gap: functions.jai:162 `RELEASE :: #run () -> bool { ... get_build_options().optimization_level == .RELEASE }();` is the argument of the `#import \"Basic\"()` at line 4; jaic reports a circular dependency on `RELEASE` (checked on Windows); Windows/D3D11 only.", "path": "farzher--Bunnymark-Jai-D3D11/src/main.jai", "mode": "check", "args": ["-os", "windows"]}
+        {"id": "star-bunnymark-jai-d3d11-src-main", "disabled": "jaic-gap: main.jai:195 passes `*buffer` of a `GpuBuffer`, whose `#as d3dbuffer: *ID3D11Buffer` member is a pointer, where `ID3D11DeviceContext_Map` takes a `*ID3D11Resource`; Windows/D3D11 only.", "path": "farzher--Bunnymark-Jai-D3D11/src/main.jai", "mode": "check", "args": ["-os", "windows"]}
       ]
     },
     {
@@ -3879,7 +3879,7 @@
       "selection": "recent-source",
       "file_count": 474,
       "cases": [
-        {"id": "recent-voxerra-first", "path": "4iwen--Voxerra/first.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../4iwen--jassimp/module.jai:7:13: error[static-assert]: #assert failed: this OS is not currently supported. You must generate bindings for it. Check the README for information."}
+        {"id": "recent-voxerra-first", "path": "4iwen--Voxerra/first.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: toml-jai's `#complete` switch on `Type_Info_Tag` (4iwen--toml-jai/src/deserialize.jai:42) has no case for `.SCOPE`, a member of the enum"}
       ]
     },
     {
@@ -8502,7 +8502,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "inventory-stuart-mouse-jai-code-format-module", "path": "Stuart-Mouse--jai-code-format/module.jai", "mode": "check", "review": "pending"}
+        {"id": "inventory-stuart-mouse-jai-code-format-module", "path": "inventory-stuart-mouse-jai-code-format-module.jai", "mode": "check", "copy": [], "link": ["Stuart-Mouse--jai-code-format"], "files": {"inventory-stuart-mouse-jai-code-format-module.jai": "tools/corpus/upstream-drivers/inventory-stuart-mouse-jai-code-format-module.jai"}, "review": "pending"}
       ]
     },
     {
@@ -8576,7 +8576,7 @@
       "selection": "recent-source",
       "file_count": 88,
       "cases": [
-        {"id": "inventory-uncrumpled2-uncrumpled-context-switcher-build", "path": "uncrumpled2--uncrumpled-context-switcher/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: modules/skia_linux.jai:1:3: error[lex-unexpected-character]: unexpected character `#`"}
+        {"id": "inventory-uncrumpled2-uncrumpled-context-switcher-build", "path": "uncrumpled2--uncrumpled-context-switcher/build.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: modules/skia_linux.jai is UTF-16 text, and modules/skia.jai loads skia_macos.jai, which the repository does not hold"}
       ]
     },
     {

@@ -98,6 +98,8 @@ pub(crate) struct Analysis {
     pub print_like: jaic::fxhash::HashSet<String>,
     /// The procedures this document declares with a `@test` note.
     pub test_procedures: Vec<crate::test_lenses::TestProcedure>,
+    /// The name of the procedure `main` this document declares at its top level.
+    pub main_procedure: Option<Span>,
     /// The `$` names of each procedure this document declares.
     pub type_parameters: Vec<TypeParameter>,
     /// The compiler's tokens of the text (after parse recovery), for the features that read
@@ -180,6 +182,7 @@ impl Analysis {
             format_calls: vec![],
             print_like: jaic::fxhash::HashSet::default(),
             test_procedures: vec![],
+            main_procedure: None,
             type_parameters: vec![],
             syntax_tokens: std::sync::Arc::default(),
             lex_errors: vec![],
@@ -355,6 +358,15 @@ impl Analysis {
 
     /// The `@PrintLike` names, `@test` procedures and `$` parameters of the document's procedures.
     fn procedure_facts(&mut self, file: &jaic::ast::File) {
+        for item in ide_facts::top_level(file) {
+            if let ide_facts::TopLevelKind::Decl(decl) = item.kind
+                && ide_facts::decl_header(decl).is_some()
+                && let Some(name) = decl.names.iter().find(|n| n.name.as_str() == "main")
+            {
+                self.main_procedure = Some(span_of(name.span));
+            }
+        }
+
         for procedure in ide_facts::procedures(file) {
             if procedure.has_note(jaic::format_string::PRINT_LIKE_NOTE) {
                 self.print_like

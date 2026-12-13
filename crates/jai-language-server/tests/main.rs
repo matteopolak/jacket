@@ -72,6 +72,8 @@ mod editor_mode_waits;
 mod entry_probes;
 #[path = "entry_traversals.rs"]
 mod entry_traversals;
+#[path = "enum_dot_completion.rs"]
+mod enum_dot_completion;
 #[path = "enum_using.rs"]
 mod enum_using;
 #[path = "features.rs"]
@@ -176,6 +178,8 @@ mod parse_on_thread;
 mod partial_edits;
 #[path = "poly_hints.rs"]
 mod poly_hints;
+#[path = "poly_interface_receivers.rs"]
+mod poly_interface_receivers;
 #[path = "poly_struct_constants.rs"]
 mod poly_struct_constants;
 #[path = "polymorph_instances.rs"]
@@ -218,6 +222,8 @@ mod rename;
 mod replay;
 #[path = "resilience.rs"]
 mod resilience;
+#[path = "run_lenses.rs"]
+mod run_lenses;
 #[path = "sandbox_unavailable.rs"]
 mod sandbox_unavailable;
 #[path = "saved_configuration.rs"]
@@ -234,6 +240,8 @@ mod semantic_tokens_ranges;
 mod silent_disk_edit;
 #[path = "sketch_parameters.rs"]
 mod sketch_parameters;
+#[path = "snippet_actions.rs"]
+mod snippet_actions;
 #[path = "source.rs"]
 mod source;
 #[path = "stdio.rs"]

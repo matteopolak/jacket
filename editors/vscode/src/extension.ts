@@ -2,8 +2,9 @@ import * as os from "node:os";
 import * as vscode from "vscode";
 import { affects, moveSettings, setting, updateSetting } from "./settings";
 import { type ClientCapabilities, DidOpenTextDocumentNotification, type FeatureState, LanguageClient, type LanguageClientOptions, type ServerOptions, State, type StaticFeature, TransportKind } from "vscode-languageclient/node";
-import { type JaicCommand, runJaic } from "./commands";
+import { type JaicCommand, type Tools, compilerMissing, runJaic, runProgram } from "./commands";
 import { JaiDebugProvider } from "./debug";
+import { debugConfiguration, type ProgramArgument } from "./programLens";
 import { hasPendingOpens, orderPendingOpens } from "./openOrder";
 import { MissingConfiguredTool, type Settings, findCompiler, findFormatter, findJacket, findServer, nodeEnvironment } from "./discovery";
 import { EXPANSION_SCHEME, ExpansionDocuments } from "./expansion";
@@ -135,6 +136,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
   toolchain = new ToolchainManager(context, log);
   const expansions = new ExpansionDocuments(() => client);
   const tests = new JacketTests({ log, jacket: findJacketTool });
+  const programTools: Tools = {
+    compiler: () => {
+      const found = locate(() => findCompiler(settings(), nodeEnvironment(), installed?.dir));
+      if (!found) compilerMissing();
+      return found && { path: found.path, env: toolEnvironment() };
+    },
+    jacket: findJacketTool,
+  };
   programs = new ProgramsStatusBar(() => client);
 
   context.subscriptions.push(
@@ -182,7 +191,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
           const found = locate(() => findCompiler(settings(), nodeEnvironment(), installed?.dir));
           return found && { path: found.path, env: toolEnvironment() };
         },
+        jacket: findJacketTool,
       }),
+    ),
+    vscode.commands.registerCommand("jai.runProgram", (argument: ProgramArgument) => runProgram(argument, programTools)),
+    vscode.commands.registerCommand("jai.debugProgram", (argument: ProgramArgument) =>
+      vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(vscode.Uri.file(argument.file)), debugConfiguration(argument)),
     ),
     vscode.commands.registerCommand("jai.runTest", (argument: LensArgument) => tests.runLens(argument, false)),
     vscode.commands.registerCommand("jai.debugTest", (argument: LensArgument) => tests.runLens(argument, true)),
@@ -396,6 +410,7 @@ function serverSettings(): {
   completion: { autoImport: boolean; callSnippets: string };
   inlayHints: { closingBraceMinLines: number };
   tests: { codeLens: boolean };
+  codeLens: { run: boolean };
   indexing: string;
   formatter: { path: string };
   compileTime: ReturnType<typeof limitSettings>;
@@ -408,6 +423,7 @@ function serverSettings(): {
     },
     inlayHints: { closingBraceMinLines: setting<number>("inlayHints.closingBraceMinLines", 25) },
     tests: { codeLens: setting<boolean>("tests.codeLens", true) },
+    codeLens: { run: setting<boolean>("codeLens.run", true) },
     // Empty: jailsp asks once per project and keeps the answer.
     indexing: setting<string>("indexing", ""),
     // jailsp answers formatting by running jaifmt; empty: it looks next to itself, then on PATH.

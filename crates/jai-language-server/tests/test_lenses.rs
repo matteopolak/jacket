@@ -126,9 +126,9 @@ fn a_module_inside_the_project_runs_from_the_project_with_its_own_test_root() {
 
 #[test]
 fn a_file_without_tests_has_no_lenses() {
-    let files = [("/proj/main.jai", "main :: () {}\n")];
+    let files = [("/proj/util.jai", "helper :: () {}\n")];
 
-    assert!(lenses(&files, "/proj/main.jai").is_empty());
+    assert!(lenses(&files, "/proj/util.jai").is_empty());
 }
 
 #[test]

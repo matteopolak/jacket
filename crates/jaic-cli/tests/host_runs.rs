@@ -305,6 +305,21 @@ fn a_run_in_a_branch_only_the_target_takes_stays_on_the_target() {
 }
 
 #[test]
+fn a_run_on_the_target_compiler_asks_the_hosts_c_library_with_the_targets_constants() {
+    // `get_number_of_processors` calls `sysconf` with the target's `_SC_NPROCESSORS_ONLN`, a
+    // different number on Linux and on macOS.
+    for (os, cpu) in foreign_targets() {
+        if os == "linux" {
+            success(
+                Command::new(env!("CARGO_BIN_EXE_jaic"))
+                    .arg(host_run_fixture("cross-target-only-sysconf.jai"))
+                    .args(["-check", "-os", os, "-cpu", cpu]),
+            );
+        }
+    }
+}
+
+#[test]
 fn a_run_naming_a_member_only_the_target_exports_is_checked_on_the_target() {
     // `Check` exports its porting checks on Windows only. On another host the twin's `Check`
     // lacks them, and the run falls back to the target compiler, which runs the check.

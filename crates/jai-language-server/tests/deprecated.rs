@@ -1,12 +1,12 @@
-//! Things noted `@deprecated` are struck through: the use's diagnostic, its completion item and
+//! Things marked `#deprecated` are struck through: the use's diagnostic, its completion item and
 //! its semantic token.
 use jai_language_server::{DiagnosticCode, DiagnosticSeverity, Session};
 use test_support::lsp::{cursor, file_uri, lean_session};
 
 const SOURCE: &str = "\
-old_name :: () -> int { return 1; } @deprecated
+old_name :: () -> int #deprecated { return 1; }
 fresh_name :: () -> int { return 2; }
-with_option :: (a: int, stale := 2 @deprecated ) -> int { return a + stale; }
+with_option :: (a: int, stale := 2 #deprecated \"use fresh\") -> int { return a + stale; }
 main :: () {
     x := old_name() + fresh_name();
     y := with_option(1, stale = 3);

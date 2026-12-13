@@ -633,7 +633,7 @@ proto_quote :: (text: string, json := false) -> string {
 }
 
 proto_emit_field_notes :: (b: *String_Builder, f: *proto_Field) {
-    if f.deprecated append(b, " @deprecated");
+    if f.deprecated append(b, " @proto_deprecated");
 
     proto_emit_json_notes(b, f);
 

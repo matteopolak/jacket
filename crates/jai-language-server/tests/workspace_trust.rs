@@ -43,7 +43,7 @@ fn untrusted_runs_are_unknown_not_wrong_and_trust_brings_their_results() {
     );
     let answer = hover_at(&s, &uri, &text, "ANSWER + 1");
 
-    assert!(answer.contains("ANSWER :: s64 = 42"), "{answer}");
+    assert!(answer.contains("ANSWER : s64 : 42"), "{answer}");
 
     s.set_trusted(false);
     assert!(!s.trusted());
@@ -57,7 +57,7 @@ fn untrusted_runs_are_unknown_not_wrong_and_trust_brings_their_results() {
     );
     let answer = hover_at(&s, &uri, &text, "ANSWER + 1");
 
-    assert!(!answer.contains("= 42"), "{answer}");
+    assert!(!answer.contains(": 42"), "{answer}");
     // Hover and go to definition on the code around the `#run` still work.
     let compute = hover_at(&s, &uri, &text, "compute();");
 
@@ -70,7 +70,7 @@ fn untrusted_runs_are_unknown_not_wrong_and_trust_brings_their_results() {
     s.set_trusted(true);
     let answer = hover_at(&s, &uri, &text, "ANSWER + 1");
 
-    assert!(answer.contains("ANSWER :: s64 = 42"), "{answer}");
+    assert!(answer.contains("ANSWER : s64 : 42"), "{answer}");
 }
 
 #[test]
@@ -195,7 +195,7 @@ fn protocol_starts_untrusted_and_switches_at_runtime() {
                 } },
             }),
         );
-        assert!(!hover_json(&mut s, &uri, at, 2).contains("= 42"));
+        assert!(!hover_json(&mut s, &uri, at, 2).contains(": 42"));
         let params = if switch == "jai/setTrusted" {
             json!({ "trusted": true })
         } else {
@@ -212,7 +212,7 @@ fn protocol_starts_untrusted_and_switches_at_runtime() {
                 .any(|m| m["method"] == "textDocument/publishDiagnostics"),
             "{switch}: {out:?}"
         );
-        assert!(hover_json(&mut s, &uri, at, 3).contains("= 42"), "{switch}");
+        assert!(hover_json(&mut s, &uri, at, 3).contains(": 42"), "{switch}");
     }
 }
 

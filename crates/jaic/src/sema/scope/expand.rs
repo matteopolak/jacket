@@ -86,6 +86,7 @@ impl Compiler {
 
             if self.scope(scope).pending[i].state == PendingState::Waiting {
                 self.scope_mut(scope).pending[i].state = PendingState::Expanding;
+                self.scope_mut(scope).pending[i].blocked = None;
                 let stmt = self.scope(scope).pending[i].stmt.clone();
                 let exported = self.scope(scope).pending[i].exported;
                 let file_scope = self.scope(scope).pending[i].file_scope;
@@ -145,7 +146,11 @@ impl Compiler {
                         .iter()
                         .any(|e| matches!(e.state, EntityState::Resolving))
                 {
-                    self.scope_mut(scope).pending[i].state = PendingState::Waiting;
+                    let item = &mut self.scope_mut(scope).pending[i];
+
+                    item.state = PendingState::Waiting;
+                    item.blocked = result.err();
+
                     return Ok(());
                 }
 
@@ -356,6 +361,76 @@ impl Compiler {
             }
             _ => None,
         }
+    }
+}
+
+/// Does a conditional item declare `name` in either branch?
+fn declares_name(stmt: &ast::Stmt, name: crate::sema::Sym) -> bool {
+    match &stmt.kind {
+        ast::StmtKind::Decl(decl) => decl.names.iter().any(|n| n.name == name),
+        ast::StmtKind::StaticIf(boxed) => boxed
+            .then_branch
+            .iter()
+            .chain(&boxed.else_branch)
+            .any(|stmt| declares_name(stmt, name)),
+        _ => false,
+    }
+}
+
+impl Compiler {
+    /// The cycle that keeps `name` from being found: a conditional in a scope visible from `scope`,
+    /// or in a module it imports, declares the name in a branch, and its condition reads a
+    /// constant that is still being computed, which is what asked for the name.
+    pub(in crate::sema) fn blocked_declaration(
+        &mut self,
+        scope: ScopeId,
+        name: crate::sema::Sym,
+    ) -> Option<Box<crate::diagnostics::Diagnostic>> {
+        let mut scopes = Vec::new();
+        let mut current = Some(scope);
+
+        while let Some(sid) = current {
+            let s = self.scope(sid);
+
+            scopes.push(sid);
+            scopes.extend(
+                s.imports
+                    .iter()
+                    .filter_map(|entry| entry.module)
+                    .chain(s.usings.iter().filter_map(|entry| match entry {
+                        super::model::UsingEntry::Module(module, _) => Some(*module),
+                        _ => None,
+                    }))
+                    .map(|module| self.ns.modules[module.0 as usize].scope),
+            );
+            current = s.parent;
+        }
+
+        for sid in scopes {
+            let s = self.scope(sid);
+            let blocked = s.pending[s.pending_done..].iter().find_map(|item| {
+                (item.state == PendingState::Waiting && declares_name(&item.stmt, name))
+                    .then_some(item.blocked.as_ref())
+                    .flatten()
+            });
+            let Some(blocked) = blocked else {
+                continue;
+            };
+            let mut error = blocked.clone();
+
+            error.message = format!(
+                "circular dependency while resolving `{name}`: it is declared under an `#if` whose condition needs {}",
+                blocked
+                    .message
+                    .strip_prefix("circular dependency while resolving ")
+                    .unwrap_or("a constant that is still being computed")
+            );
+            self.epochs.in_progress_misses += 1;
+
+            return Some(error);
+        }
+
+        None
     }
 }
 

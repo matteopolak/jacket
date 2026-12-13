@@ -6,6 +6,7 @@
 //! path it was built from is unchanged, so editing a stdlib file (or adding one) builds a new
 //! one. A file system without stamps gets an index of its own for each compile.
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use super::FileSystem;
@@ -54,12 +55,17 @@ enum Parsed {
     Unreadable,
 }
 
+/// `StdlibIndex::epoch` of an index built for no epoch.
+const NO_EPOCH: u64 = 0;
+
 pub(super) struct StdlibIndex {
     /// Every path the index was built from and its stamp then; `None` when the file system
     /// has no stamps, which makes the index good for the compile that built it only.
     deps: Option<Vec<(PathBuf, u64)>>,
-    /// The file system's `stdlib_epoch` it was built for: it stands as long as that does.
-    epoch: Option<u64>,
+    /// The file system's `stdlib_epoch` it was built for, which it stands for as long as that
+    /// does, or `NO_EPOCH`. Another file system's epoch takes it over when the stamps say the
+    /// library is the same.
+    epoch: AtomicU64,
     modules: Vec<ModuleEntry>,
     by_name: HashMap<String, Vec<usize>>,
     files: Vec<FileEntry>,
@@ -195,28 +201,43 @@ impl StdlibIndex {
             .unwrap_or_default();
 
         let epoch = fs.stdlib_epoch();
+        // Reads of files the compile does not count as read: the epoch says when it is stale.
+        let quiet = epoch.and_then(|_| fs.untracked());
 
         if let Some(found) = candidates.into_iter().find(|index| match epoch {
-            Some(epoch) => index.epoch == Some(epoch),
+            Some(epoch) if index.epoch.load(Ordering::Relaxed) == epoch => true,
+            // Built for another file system's epoch (a session of its own over the same
+            // library): the files say whether the library is still the same.
+            Some(epoch) => quiet.as_ref().is_some_and(|quiet| {
+                let same = index.is_current(&**quiet);
+
+                if same {
+                    index.epoch.store(epoch, Ordering::Relaxed);
+                }
+
+                same
+            }),
             None => index.is_current(fs),
         }) {
             return found;
         }
 
-        // Built from files the compile does not count as read: the epoch says when it is stale.
-        let quiet = epoch.and_then(|_| fs.untracked());
         let mut built = match &quiet {
             Some(quiet) => Self::build(&**quiet, stdlib),
             None => Self::build(fs, stdlib),
         };
 
-        built.epoch = epoch;
+        built.epoch = AtomicU64::new(epoch.unwrap_or(NO_EPOCH));
         let built = Arc::new(built);
 
         if (built.deps.is_some() || epoch.is_some())
             && let Ok(mut kept) = KEPT_INDEXES.lock()
         {
-            kept.retain(|(root, old)| root != stdlib || old.epoch.is_some() || old.is_current(fs));
+            kept.retain(|(root, old)| {
+                root != stdlib
+                    || old.epoch.load(Ordering::Relaxed) != NO_EPOCH
+                    || old.is_current(fs)
+            });
             kept.push((stdlib.to_path_buf(), built.clone()));
 
             if kept.len() > KEPT {
@@ -246,7 +267,7 @@ impl StdlibIndex {
             .filter(|(m, _)| !modules::INTERNAL.contains(&m.as_str()));
         let mut index = Self {
             deps: None,
-            epoch: None,
+            epoch: AtomicU64::new(NO_EPOCH),
             modules: Vec::new(),
             by_name: HashMap::default(),
             files: Vec::new(),

@@ -196,14 +196,12 @@ fn a_scope_file_name_used_from_a_loading_file_suggests_scope_module() {
 }
 
 const DEPRECATED: &str = "\
-old_name :: () -> s64 { return 1; } @deprecated
-Old_Type :: struct @deprecated { a: s64; }
-OLD_VALUE :: 5; @deprecated
-Holder :: struct { kept: s64; gone: s64; @deprecated }
-with_option :: (a: s64, fresh := 1, stale := 2 @deprecated ) -> s64 { return a + fresh + stale; }
+old_name :: () -> s64 #deprecated { return 1; }
+Old_Type :: struct { a: s64; } #deprecated;
+OLD_VALUE :: 5 #deprecated;
+with_option :: (a: s64, fresh := 1, stale := 2 #deprecated \"use fresh\") -> s64 { return a + fresh + stale; }
 main :: () {
-    h: Holder;
-    x := old_name() + OLD_VALUE + h.kept + h.gone;
+    x := old_name() + OLD_VALUE;
     y: Old_Type;
     z := with_option(1) + with_option(1, 2) + with_option(1, stale = 3) + with_option(1, 2, 3);
     print(\"%\\n\", x + y.a + z);
@@ -211,7 +209,7 @@ main :: () {
 #import \"Basic\";
 ";
 
-/// A use of a declaration with the note `@deprecated` warns, and a parameter warns when a call passes it.
+/// A use of a declaration marked `#deprecated` warns, and a parameter warns when a call passes it.
 #[test]
 fn using_a_deprecated_declaration_warns() {
     let output = check("deprecated", &[("old.jai", DEPRECATED)], &[]);
@@ -219,7 +217,7 @@ fn using_a_deprecated_declaration_warns() {
 
     assert_eq!(output.status.code(), Some(0), "{text}");
 
-    for name in ["old_name", "OLD_VALUE", "Old_Type", "gone", "stale"] {
+    for name in ["old_name", "OLD_VALUE", "Old_Type", "stale"] {
         assert!(
             text.contains(&format!("warning[deprecated-use]: `{name}` is deprecated")),
             "{name}: {text}"

@@ -364,6 +364,9 @@ impl JsonSession {
                 .and_then(Value::as_bool)
                 == Some(true),
         );
+        self.session.set_snippet_edits(refreshes(
+            "/capabilities/workspace/workspaceEdit/snippetEditSupport",
+        ));
         self.program_status = (params["initializationOptions"]["programStatus"].as_bool()
             == Some(true))
         .then_some(Value::Null);

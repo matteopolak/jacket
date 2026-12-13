@@ -16,6 +16,8 @@ mod browser_guard;
 mod build_profile;
 #[path = "build_status.rs"]
 mod build_status;
+#[path = "build_strings.rs"]
+mod build_strings;
 #[path = "callable_provenance.rs"]
 mod callable_provenance;
 #[path = "cli.rs"]

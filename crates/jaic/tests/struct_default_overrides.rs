@@ -124,3 +124,26 @@ main :: () {
     )
     .unwrap();
 }
+
+#[test]
+fn a_nested_type_named_by_the_fields_of_a_used_struct_resolves() {
+    check(
+        r"
+Region :: struct { lang: Buffer.Lang; }
+Data :: struct {
+    regions: [..] Region;
+    lang: Buffer.Lang = .Plain;
+}
+Buffer :: struct {
+    using #as data: Data;
+    Lang :: enum u8 { Plain :: 0; Jai; };
+}
+get :: (l: Buffer.Lang) -> s32 { return 1; }
+main :: () {
+    r: Region;
+    #assert get(.Jai) == 1;
+}
+",
+    )
+    .unwrap();
+}

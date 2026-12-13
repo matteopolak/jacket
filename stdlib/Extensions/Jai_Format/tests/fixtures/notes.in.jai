@@ -4,7 +4,7 @@
 f :: (x: int)->int { return x; } @tag!=other(arg)
 g :: ()   { } @k;
 h :: ()   { } @range(1,64)
-i :: ($T: Type, $x := true @deprecated ) -> *T { return null; }
+i :: ($T: Type, $x := true @hidden ) -> *T { return null; }
 j :: ()   { } @note(hello world)
 k :: ()   { } @a([x] {y})
 l :: ()   { } @Slider,0,1,1

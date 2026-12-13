@@ -180,7 +180,7 @@ impl Session {
     }
 
     /// The edits that format what typing `ch` at `position` finished: the block a `}` closed,
-    /// the statement a `;` ended, or the line an Enter left (`textDocument/onTypeFormatting`).
+    /// or the statement a `;` ended (`textDocument/onTypeFormatting`).
     /// The formatter works on whole top-level statements, so inside a procedure the whole
     /// procedure is formatted.
     /// None when the text is already formatted or cannot be formatted (see [`Self::format`]),
@@ -200,22 +200,10 @@ impl Session {
 
                 line_start
             }
-            "\n" => doc
-                .index
-                .line(end)
-                .checked_sub(1)
-                .and_then(|line| doc.index.line_range(line as usize))
-                .filter(|&(from, to)| !doc.text[from..to].trim().is_empty())
-                .map(|(from, _)| from),
             _ => None,
         };
         let Some(start) = start else {
             return Ok(Vec::new());
-        };
-        let end = if ch == "\n" {
-            doc.text[start..].find('\n').map_or(end, |n| start + n)
-        } else {
-            end
         };
 
         self.format(

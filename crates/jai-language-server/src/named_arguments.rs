@@ -33,7 +33,7 @@ fn procedure(compiler: &jaic::sema::Compiler, id: jaic::sema::ProcId) -> Callabl
             name: p.name.map(|n| n.name.as_str().to_owned()),
             variadic: p.variadic,
             detail: signature.params.get(i).cloned().unwrap_or_default(),
-            deprecated: jaic::sema::deprecated::is_deprecated(&p.notes),
+            deprecated: p.deprecated.is_some(),
         })
         .collect();
 

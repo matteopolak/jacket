@@ -149,6 +149,28 @@ impl Compiler {
         names
     }
 
+    /// The declared type, as written, of the parameter local `id` when it is restricted
+    /// (`thing: $T/interface I`, `thing: *$T/I`).
+    fn ide_constrained_param_text(&self, id: EntityId) -> Option<String> {
+        let e = self.entity(id);
+
+        if !matches!(e.kind, EntityKind::Local { .. })
+            || e.span.end <= e.span.start
+            || (e.span.file.0 as usize) >= self.src.sources.len()
+        {
+            return None;
+        }
+
+        let text = self.src.sources.snippet(e.span);
+        let rest = text.strip_prefix(e.name.as_str())?.trim_start();
+        let declared = rest.strip_prefix(':')?.trim();
+        let declared = declared.split(" =").next()?.trim();
+        let bare = declared.trim_start_matches(['*', '[', ']', '.', ' ']);
+        let restriction = bare.strip_prefix('$')?;
+
+        restriction.contains('/').then(|| declared.to_string())
+    }
+
     /// A type's name and the type: a header evaluated for a rejected overload records the
     /// type it names, a checked one the declaration.
     fn same_type(&self, a: &IdeWhat, b: &IdeWhat) -> bool {
@@ -255,6 +277,11 @@ impl Compiler {
         }
 
         let text = match &r.what {
+            // A parameter declared `$T/I` or `$T/interface I` is written against `I`: show the
+            // declaration, not the type of one instance.
+            IdeWhat::Entity(e) if let Some(declared) = self.ide_constrained_param_text(*e) => {
+                format!("{name}: {declared}")
+            }
             // A polymorph's parameter has a type per instance: each, in an order that does not
             // depend on which instance was checked first.
             IdeWhat::Entity(e)

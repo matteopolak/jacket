@@ -192,7 +192,6 @@ using,map	using-filter	crates/jaic-syntax/src/parser/stmt.rs:1115	corpus+claims	
 @GrowsArray	note	crates/jailint/src/rules/lifetime_summary/contracts.rs:105	none	0		0		0		0		read by the compiler
 @PrintLike	note	crates/jaic/src/format_string.rs:10	corpus+claims	138	44434241--editool/main.jai:276	1	claim:83b15c8e73a8 stream-archives/ShNFl0cVY4c@0:03:17	0		0		compile-time format argument count check
 @Interpolates	note	crates/jaic/src/interpolate.rs:42	none	0		0		0		0		string interpolation holes
-@deprecated	note	crates/jaic/src/sema/deprecated.rs:15	corpus	1	joeriedel--claude-skills/skills/jai-language/compendium/09_special_syntax.jai:19	0		0		0		warns at uses
 @note notes in general (`@name`, `@"text"`)	note	crates/jaic-syntax/src/parser/expr.rs:645	corpus+claims	93	52gearsent-svg--focus/src/platform/macos.jai:248	69	claim:803134d96870 jblow-talks/JoNkttD_MUs@0:55:55	0		0		
 <<<=	operator	crates/jaic-syntax/src/parser/stmt.rs:81	none	0		0		0		0		
 >>>=	operator	crates/jaic-syntax/src/parser/stmt.rs:82	none	0		0		0		0		

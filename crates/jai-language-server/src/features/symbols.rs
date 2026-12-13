@@ -177,6 +177,7 @@ impl Session {
         let mut lenses = self.polymorph_lenses(uri)?;
 
         lenses.extend(self.test_code_lenses(uri)?);
+        lenses.extend(self.run_code_lenses(uri)?);
         lenses.extend(self.cost_code_lenses(uri)?);
         lenses.sort_by_key(|lens| lens.range.start);
         Ok(lenses)
@@ -237,7 +238,7 @@ impl Session {
         .unwrap_or_default()
     }
 
-    /// Where the document uses something noted `@deprecated`, by span.
+    /// Where the document uses something marked `#deprecated`, by span.
     pub(crate) fn deprecated_uses(&self, uri: &DocumentUri) -> Vec<(Span, Span)> {
         self.checked(uri, |a, placement| {
             a.deprecated_uses(placement.file)

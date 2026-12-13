@@ -964,3 +964,78 @@ fn import_arguments_may_depend_on_a_run_that_needs_the_context() {
         panic!("{}", error.render(&compiler.src.sources));
     }
 }
+
+/// Compile `source` against the repository's standard library with compiler workspaces attached,
+/// so compile-time code can call `get_build_options`.
+fn compile_with_workspaces(source: &str) -> (Compiler, jaic::sema::Result<()>) {
+    let stdlib = test_support::repo::stdlib();
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&jaic::sema::NativeFs, &stdlib);
+    let fs = Arc::new(jaic::sema::NativeFs);
+    let workspaces = jaic::build::Workspaces::new(jaic::build::BuildEnv {
+        fs: fs.clone(),
+        options: options.clone(),
+        backend: None,
+        unwritten_output_hint: None,
+        command_line: Vec::new(),
+        make_host: Box::new(|_, _| Box::new(jaic::interp::NativeHost)),
+        report: Box::new(|_, message| panic!("unexpected diagnostic: {message}")),
+        observer: None,
+    });
+    let mut compiler = Compiler::new(options, fs);
+
+    compiler.attach_workspaces(workspaces);
+    let result = compiler.compile_sources(&[jaic::sema::ProgramSource::String(source.into())]);
+
+    (compiler, result)
+}
+
+#[test]
+fn import_arguments_may_depend_on_a_run_that_allocates() {
+    let (compiler, result) = compile_with_workspaces(
+        "#import \"Basic\"()(ENABLE_ASSERT = !RELEASE);\n\
+         #import \"Compiler\";\n\
+         RELEASE :: #run () -> bool { return get_build_options().optimization_level == .RELEASE; }();\n\
+         main :: () {}",
+    );
+
+    if let Err(error) = result {
+        panic!("{}", error.render(&compiler.src.sources));
+    }
+}
+
+#[test]
+fn a_name_declared_under_an_if_that_needs_the_run_using_it_is_a_cycle() {
+    let files = [
+        (
+            "/lib/Gate/module.jai",
+            "#module_parameters()(ON := true);\n\
+             #if ON { helper :: () -> bool { return true; } } else { helper :: () -> bool { return false; } }",
+        ),
+        (
+            "/lib/User/module.jai",
+            "#import \"Gate\";\n\
+             ask :: () -> bool { return helper(); }",
+        ),
+        (
+            "/app/main.jai",
+            "#import \"User\";\n\
+             #import \"Gate\"()(ON = !FLAG);\n\
+             FLAG :: #run ask();\n\
+             main :: () {}",
+        ),
+    ];
+    let mut c = compiler(&files, false);
+    let error = c
+        .compile_program(Path::new("/app/main.jai"))
+        .expect_err("the run needs `helper`, which needs `FLAG`, which is the run");
+    let text = error.render(&c.src.sources);
+
+    assert!(text.contains("circular dependency"), "{text}");
+    assert!(
+        text.contains("`helper`") && text.contains("`FLAG`"),
+        "{text}"
+    );
+}

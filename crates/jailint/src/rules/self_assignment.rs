@@ -15,14 +15,15 @@
 //! a target `mode` is `info.mode` while a value `mode` may be a local declared before the
 //! `using`; a name found only through `using` that is also declared earlier in the procedure
 //! is ambiguous and not reported.
-use super::{finding, same_pure, statement_range};
-use crate::syntax::Cx;
-use crate::{Edit, Finding, Fix};
 use jaic::ast::walk::{Node, walk, walk_node};
 use jaic::ast::{AssignOp, Expr, ExprKind, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::lexer::{P, Tok};
 use jaic::sema::EntityId;
+
+use super::{finding, same_pure, statement_lines};
+use crate::syntax::Cx;
+use crate::{Edit, Finding, Fix};
 
 /// The rule's name, group and one-line summary, and its check.
 pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
@@ -55,22 +56,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                     format!("`{target}` is assigned to itself"),
                     Some("this does nothing; was another value or target meant? (after `using`, both sides name the same field)".into()),
                 );
-                let (mut start, mut end) = statement_range(cx, s.span);
-                let (line_start, line_end) = (
-                    jaic::source::line_start(cx.text, start),
-                    jaic::source::line_end(cx.text, end),
-                );
-                let blank = |text: &str| text.chars().all(|c| matches!(c, ' ' | '\t'));
-
-                if blank(&cx.text[line_start..start]) && blank(&cx.text[end..line_end]) {
-                    (start, end) = (line_start, line_end);
-
-                    if cx.text[end..].starts_with("\r\n") {
-                        end += 2;
-                    } else if cx.text[end..].starts_with(['\r', '\n']) {
-                        end += 1;
-                    }
-                }
+                let (start, end) = statement_lines(cx, s.span);
 
                 found.fix = Some(Fix {
                     title: "remove the statement".into(),
@@ -94,7 +80,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
 /// `using` scope. Names are compared by what the compiler resolved them to; a name it did not
 /// resolve to an entity (one found through `using`) that is also declared as a local or
 /// parameter earlier in the procedure is ambiguous, so it is left alone.
-fn same_place(cx: &Cx, from: u32, to: u32, l: &Expr, r: &Expr) -> bool {
+pub(super) fn same_place(cx: &Cx, from: u32, to: u32, l: &Expr, r: &Expr) -> bool {
     let (a, b) = (resolved(cx, l), resolved(cx, r));
 
     a == b

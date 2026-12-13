@@ -1,10 +1,10 @@
 // A note's text ends at whitespace or at a closing bracket its own text did not open, so
-// `@deprecated)` closes a parameter list. A `(`, `[` or `{` in the text starts a group that runs
+// `@hidden)` closes a parameter list. A `(`, `[` or `{` in the text starts a group that runs
 // to its closer, spaces included. `,` and `;` are part of the text. Ordinary notes reach
 // metaprograms unchanged.
 #import "Basic";
 
-make :: ($T: Type, $x := true @deprecated) -> *T {
+make :: ($T: Type, $x := true @hidden) -> *T {
     return null;
 }
 
@@ -13,7 +13,7 @@ pair :: (a: s64 @first , b: s64 @second) -> s64 {
 }
 
 S :: struct {
-    a: s64; @deprecated
+    a: s64; @hidden
     b: s64; @note(hello world)
     c: s64; @a([x] {y})
     d: s64; @Sill:NoStorage @k=v @x.y @range(1,64)
@@ -28,7 +28,7 @@ main :: () {
     info := cast(*Type_Info_Struct) type_info(S);
 
     assert(info.members[0].notes.count == 1);
-    assert(info.members[0].notes[0] == "deprecated");
+    assert(info.members[0].notes[0] == "hidden");
     assert(info.members[1].notes[0] == "note(hello world)");
     assert(info.members[2].notes[0] == "a([x] {y})");
 

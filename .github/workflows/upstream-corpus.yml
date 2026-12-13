@@ -42,8 +42,9 @@ jobs:
         run: |
           bash tools/ci/apt_install.sh bubblewrap xvfb
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Build jaic
-        run: cargo build --release --locked -p jaic-cli
+      - name: Build jaic and jacket
+        # Cases whose setup runs `jacket migrate` need it beside jaic (tools/differential/jaic_sweep.py).
+        run: cargo build --release --locked -p jaic-cli -p jacket
       - uses: ./.github/actions/native-libs-cache
       - name: Build the native helper libraries
         run: |

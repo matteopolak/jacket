@@ -51,7 +51,7 @@ jobs:
       - name: Install the pinned toolchain
         run: python3 tools/ci/install_pinned.py rust
       - name: Install cargo-fuzz
-        uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-fuzz@0.13.2
       - name: Restore the corpus
@@ -127,6 +127,8 @@ jobs:
         with:
           leg: ${{ strategy.job-index }}
           font: 'false'
+          # The audio runtime check opens a device, which needs the headless test provider.
+          alsa: 'true'
       - uses: ./.github/actions/native-libs-cache
       # Tls and Postgres link native libraries.
       - name: Build the native libraries

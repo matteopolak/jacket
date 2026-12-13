@@ -1,6 +1,6 @@
 //! A use of something marked deprecated warns (`deprecated-use`): a procedure or constant marked
-//! `#deprecated`, with or without a message, at every use; a member or parameter that carries
-//! `@deprecated` where it is used. A deprecated alias with no message names what it stands for.
+//! `#deprecated`, with or without a message, at every use; a parameter marked `#deprecated` where
+//! a call passes an argument for it. A deprecated alias with no message names what it stands for.
 use jaic::diagnostics::Code;
 use test_support::compiler::compile_with_stdlib;
 
@@ -83,15 +83,41 @@ fn a_deprecated_overload_warns_only_where_a_call_picks_it() {
 }
 
 #[test]
-fn members_and_parameters_marked_with_the_note_still_warn() {
+fn a_deprecated_parameter_warns_when_a_call_passes_it_by_name_or_position() {
     let found = deprecations(
-        "S :: struct { old: int; @deprecated new: int; }
-        f :: (a: int, old_b := 0 @deprecated) -> int { return a + old_b; }
-        main :: () { s: S; s.old = 1; n := f(1, old_b = 2) + s.new; }",
+        "f :: (a: int, fresh := 0, old_b := 0 #deprecated \"use fresh\", old_c := 0 #deprecated) -> int {
+            return a + fresh + old_b + old_c;
+        }
+        main :: () {
+            x := f(1) + f(1, 2) + f(1, old_b = 2) + f(1, 2, 3) + f(1, 2, 3, 4) + f(1, old_c = 4);
+        }",
     );
-    let messages: Vec<&str> = found.iter().map(|(m, _)| m.as_str()).collect();
 
-    assert_eq!(messages, ["`old` is deprecated", "`old_b` is deprecated"]);
+    assert_eq!(
+        found,
+        [
+            (
+                "`old_b` is deprecated: use fresh".to_string(),
+                String::new()
+            ),
+            (
+                "`old_b` is deprecated: use fresh".to_string(),
+                String::new()
+            ),
+            (
+                "`old_b` is deprecated: use fresh".to_string(),
+                String::new()
+            ),
+            (
+                "`old_c` is deprecated".to_string(),
+                "its doc comment says what to use instead".to_string()
+            ),
+            (
+                "`old_c` is deprecated".to_string(),
+                "its doc comment says what to use instead".to_string()
+            ),
+        ]
+    );
 }
 
 #[test]

@@ -69,11 +69,20 @@ impl Compiler {
 
             final_failures = finals;
 
+            // A body that ran compile-time code may have added source (`add_build_string` in a
+            // macro): the bodies that failed for lack of it are tried again, and its own
+            // declarations are checked even when nothing failed.
+            let added = self.pull_workspace_sources()?;
+
             if failed.is_empty() && final_failures.is_empty() {
+                if added {
+                    continue;
+                }
+
                 return Ok(());
             }
 
-            if failed.is_empty() || !progress {
+            if failed.is_empty() || !(progress || added) {
                 // Only the first is reported; an editor wants the others too.
                 failed.splice(0..0, final_failures);
                 self.ed.errors(failed.iter().map(|(id, e)| (*id, &**e)));

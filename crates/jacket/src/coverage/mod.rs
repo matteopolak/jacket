@@ -53,6 +53,11 @@ pub enum Run {
     Lines(Interpreted),
 }
 
+/// Adds `n` to a hit count, which stops at the largest count a file can hold.
+pub(crate) fn add_count(count: &mut u64, n: u64) {
+    *count = count.saturating_add(n);
+}
+
 /// The file a process wrote on exit. A program built with `jaic -coverage` writes
 /// `jaic-coverage 2`, `exe PATH`, then per module `module N` and an `address entry count` line per
 /// block, then for each test the runner marked `test NAME` and the rows of that table (counting
@@ -108,7 +113,10 @@ pub fn parse_run(text: &str) -> Option<Run> {
             let (number, count) = line.split_once(' ')?;
             let counts = files.entry(file.clone()?).or_default();
 
-            *counts.entry(number.parse().ok()?).or_default() += count.parse::<u64>().ok()?;
+            add_count(
+                counts.entry(number.parse().ok()?).or_default(),
+                count.parse::<u64>().ok()?,
+            );
         } else if !line.starts_with("module ") {
             let mut fields = line.split_whitespace();
             let address = u64::from_str_radix(fields.next()?, 16).ok()?;
@@ -116,7 +124,7 @@ pub fn parse_run(text: &str) -> Option<Run> {
             let count: u64 = fields.next()?.parse().ok()?;
             let block: &mut Block = blocks.entry(address).or_default();
 
-            block.count += count;
+            add_count(&mut block.count, count);
             block.entry |= entry;
             order.push(address);
         }
@@ -175,6 +183,24 @@ mod tests {
     use super::*;
 
     const RUN: &str = "jaic-coverage 1\nexe /w/tests\nmodule 3\n1000 1 7\n1010 0 0\n1020 0 1\n";
+
+    #[test]
+    fn counts_that_add_past_the_largest_count_stop_there() {
+        let max = u64::MAX;
+        let text = format!("jaic-coverage 1\nexe /w/tests\nmodule 3\n1000 1 {max}\n1000 1 5\n");
+        let Some(Run::Blocks(native)) = parse_run(&text) else {
+            panic!("not a native run");
+        };
+
+        assert_eq!(native.blocks[&0x1000].count, max);
+
+        let text = format!("jaic-coverage 1\ninterp\nfile /w/a.jai\n3 {max}\n3 1\n");
+        let Some(Run::Lines(lines)) = parse_run(&text) else {
+            panic!("not an interpreted run");
+        };
+
+        assert_eq!(lines.files[Path::new("/w/a.jai")][&3], max);
+    }
 
     #[test]
     fn a_run_file_lists_blocks_and_how_often_they_ran() {

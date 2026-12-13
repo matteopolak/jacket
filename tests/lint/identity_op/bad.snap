@@ -65,3 +65,263 @@ help: write `(x + x)`
    |
    = note: `identity_op` is `warn` by default
    = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total = total + 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:12:5
+   |
+12 |     total = total + 0;
+   |     ^^^^^^^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+12 -     total = total + 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total = total * 1` changes nothing
+  --> tests/lint/identity_op/bad.jai:13:5
+   |
+13 |     total = total * 1;
+   |     ^^^^^^^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+13 -     total = total * 1;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total = total - 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:14:5
+   |
+14 |     total = total - 0;
+   |     ^^^^^^^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+14 -     total = total - 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total = total / 1` changes nothing
+  --> tests/lint/identity_op/bad.jai:15:5
+   |
+15 |     total = total / 1;
+   |     ^^^^^^^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+15 -     total = total / 1;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total = total | 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:16:5
+   |
+16 |     total = total | 0;
+   |     ^^^^^^^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+16 -     total = total | 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total = total << 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:17:5
+   |
+17 |     total = total << 0;
+   |     ^^^^^^^^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+17 -     total = total << 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total = 0 + total` changes nothing
+  --> tests/lint/identity_op/bad.jai:18:5
+   |
+18 |     total = 0 + total;
+   |     ^^^^^^^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+18 -     total = 0 + total;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total += 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:19:5
+   |
+19 |     total += 0;
+   |     ^^^^^^^^^^
+   |
+help: remove the statement
+   |
+19 -     total += 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total -= 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:20:5
+   |
+20 |     total -= 0;
+   |     ^^^^^^^^^^
+   |
+help: remove the statement
+   |
+20 -     total -= 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total *= 1` changes nothing
+  --> tests/lint/identity_op/bad.jai:21:5
+   |
+21 |     total *= 1;
+   |     ^^^^^^^^^^
+   |
+help: remove the statement
+   |
+21 -     total *= 1;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total /= 1` changes nothing
+  --> tests/lint/identity_op/bad.jai:22:5
+   |
+22 |     total /= 1;
+   |     ^^^^^^^^^^
+   |
+help: remove the statement
+   |
+22 -     total /= 1;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total |= 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:23:5
+   |
+23 |     total |= 0;
+   |     ^^^^^^^^^^
+   |
+help: remove the statement
+   |
+23 -     total |= 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total ^= 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:24:5
+   |
+24 |     total ^= 0;
+   |     ^^^^^^^^^^
+   |
+help: remove the statement
+   |
+24 -     total ^= 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total <<= 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:25:5
+   |
+25 |     total <<= 0;
+   |     ^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+25 -     total <<= 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total >>= 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:26:5
+   |
+26 |     total >>= 0;
+   |     ^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+26 -     total >>= 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total &= ~0` changes nothing
+  --> tests/lint/identity_op/bad.jai:27:5
+   |
+27 |     total &= ~0;
+   |     ^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+27 -     total &= ~0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total = total & ~0` changes nothing
+  --> tests/lint/identity_op/bad.jai:28:5
+   |
+28 |     total = total & ~0;
+   |     ^^^^^^^^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+28 -     total = total & ~0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `total += 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:31:9
+   |
+31 |         total += 0;
+   |         ^^^^^^^^^^
+   |
+help: remove the statement
+   |
+31 -         total += 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `values[x] += 0` changes nothing
+  --> tests/lint/identity_op/bad.jai:35:5
+   |
+35 |     values[x] += 0;
+   |     ^^^^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+35 -     values[x] += 0;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op
+
+warning[identity_op]: `values[x] = values[x] * 1` changes nothing
+  --> tests/lint/identity_op/bad.jai:36:5
+   |
+36 |     values[x] = values[x] * 1;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+help: remove the statement
+   |
+36 -     values[x] = values[x] * 1;
+   |
+   = note: `identity_op` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/identity_op

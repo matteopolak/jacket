@@ -92,6 +92,10 @@
       "max_p50_ms": 25,
       "max_ms": 120
     },
+    "textDocument/onTypeFormatting": {
+      "max_p50_ms": 25,
+      "max_ms": 120
+    },
     "textDocument/references": {
       "max_p50_ms": 25,
       "max_ms": 120
@@ -254,6 +258,10 @@
       "max_p50_ms": 25,
       "max_ms": 120
     },
+    "textDocument/onTypeFormatting": {
+      "max_p50_ms": 25,
+      "max_ms": 120
+    },
     "textDocument/references": {
       "max_p50_ms": 25,
       "max_ms": 120
@@ -413,6 +421,10 @@
       "max_ms": 120
     },
     "textDocument/rangeFormatting": {
+      "max_p50_ms": 25,
+      "max_ms": 120
+    },
+    "textDocument/onTypeFormatting": {
       "max_p50_ms": 25,
       "max_ms": 120
     },

@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use super::{Blocks, Files};
+use super::{Blocks, Files, add_count};
 
 /// A row of a DWARF line table.
 #[derive(Debug, PartialEq, Eq)]
@@ -179,14 +179,17 @@ pub fn block_lines(
     let starts: Vec<u64> = blocks.keys().copied().collect();
 
     for (i, (&address, block)) in blocks.iter().enumerate() {
-        let end = starts.get(i + 1).copied().unwrap_or(address + 1);
+        let end = starts
+            .get(i + 1)
+            .copied()
+            .unwrap_or(address.saturating_add(1));
         let first = rows
             .partition_point(|r| r.address <= address)
             .saturating_sub(1);
 
         if block.entry {
             for (key, count) in std::mem::take(&mut function) {
-                *lines.entry(key).or_default() += count;
+                add_count(lines.entry(key).or_default(), count);
             }
 
             if let Some(row) = rows.get(first)
@@ -194,7 +197,7 @@ pub fn block_lines(
                 && !row.ends_sequence
                 && let Some(file) = by_path[first]
             {
-                *entries.entry((file, row.line)).or_default() += block.count;
+                add_count(entries.entry((file, row.line)).or_default(), block.count);
             }
         }
 
@@ -216,18 +219,21 @@ pub fn block_lines(
     }
 
     for (key, count) in function {
-        *lines.entry(key).or_default() += count;
+        add_count(lines.entry(key).or_default(), count);
     }
 
     let collect = |counted: BTreeMap<(usize, u32), u64>| {
         let mut files = Files::new();
 
         for ((file, line), count) in counted {
-            *files
-                .entry(paths[file].clone())
-                .or_default()
-                .entry(line)
-                .or_default() += count;
+            add_count(
+                files
+                    .entry(paths[file].clone())
+                    .or_default()
+                    .entry(line)
+                    .or_default(),
+                count,
+            );
         }
 
         files
@@ -293,7 +299,10 @@ pub fn block_sites(
             continue;
         }
 
-        let end = starts.get(i + 1).copied().unwrap_or(address + 1);
+        let end = starts
+            .get(i + 1)
+            .copied()
+            .unwrap_or(address.saturating_add(1));
         let first = rows
             .partition_point(|r| r.address <= address)
             .saturating_sub(1);

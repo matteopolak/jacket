@@ -486,6 +486,31 @@ pub(crate) fn statement_range(cx: &Cx, span: Span) -> (usize, usize) {
     (start, end)
 }
 
+/// The bytes to delete to remove a statement: with its line and line ending when nothing else
+/// is on the line, else just the statement and its `;`.
+pub(crate) fn statement_lines(cx: &Cx, span: Span) -> (usize, usize) {
+    let (start, end) = statement_range(cx, span);
+    let (line_start, line_end) = (
+        jaic::source::line_start(cx.text, start),
+        jaic::source::line_end(cx.text, end),
+    );
+    let blank = |text: &str| text.chars().all(|c| matches!(c, ' ' | '\t'));
+
+    if !blank(&cx.text[line_start..start]) || !blank(&cx.text[end..line_end]) {
+        return (start, end);
+    }
+
+    let mut end = line_end;
+
+    if cx.text[end..].starts_with("\r\n") {
+        end += 2;
+    } else if cx.text[end..].starts_with(['\r', '\n']) {
+        end += 1;
+    }
+
+    (line_start, end)
+}
+
 /// A finding with a fix the editor offers and `--fix` leaves alone: the change may not be what
 /// was meant, or it changes what the program does. `title` names the change.
 pub(crate) fn suggesting(

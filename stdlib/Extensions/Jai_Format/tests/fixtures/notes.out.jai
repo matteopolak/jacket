@@ -6,7 +6,7 @@ f :: (x: int) -> int {
 } @tag!=other(arg)
 g :: () {} @k;
 h :: () {} @range(1,64)
-i :: ($T: Type, $x := true @deprecated) -> *T {
+i :: ($T: Type, $x := true @hidden) -> *T {
     return null;
 }
 

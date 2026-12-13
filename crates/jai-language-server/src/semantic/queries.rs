@@ -26,7 +26,7 @@ pub(crate) struct CheckFinding {
     /// The message with its unlocated notes and help lines, as the editor shows it.
     pub display: String,
     pub warning: bool,
-    /// A use of a declaration or parameter noted `@deprecated`: the editor strikes it through.
+    /// A use of a declaration marked `#deprecated`: the editor strikes it through.
     pub deprecated: bool,
     /// Notes that have a location.
     pub related: Vec<Related>,
@@ -420,8 +420,7 @@ impl Analysis {
             .collect()
     }
 
-    /// Where `file` uses something noted `@deprecated` (a name, a member, or a passed argument),
-    /// in its text now.
+    /// Where `file` uses something marked `#deprecated`, in its text now.
     pub(crate) fn deprecated_uses(&mut self, file: FileId) -> Vec<(usize, usize)> {
         self.check_findings_in(file)
             .into_iter()

@@ -18,7 +18,7 @@
     append(*builder, "SQUARES :: int.[");
     for 1..6 print(*builder, "%, ", it * it);
     append(*builder, "];\n");
-    print(*builder, "BUILT_ON :: \"%\";\n", OS);
+    print(*builder, "GREETING :: \"%\";\n", "hello from build.jai");
     add_build_string(builder_to_string(*builder,, temp), w);
 
     wait_for_build(w);

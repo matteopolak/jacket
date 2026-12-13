@@ -238,6 +238,7 @@ impl Session {
                 decl: jaic::source::Span::NONE,
                 call: None,
                 ty: None,
+                near: 0,
             })
             .collect()
     }

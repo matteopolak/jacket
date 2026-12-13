@@ -42,7 +42,7 @@ pub enum DiagnosticCode {
     Check,
     /// No program entry loads or imports the file, so it is not checked as part of one.
     NotInProgram,
-    /// A use of something noted `@deprecated`: the editor strikes it through (`DiagnosticTag::Deprecated`).
+    /// A use of something marked `#deprecated`: the editor strikes it through (`DiagnosticTag::Deprecated`).
     Deprecated,
     /// Code no path reaches: the editor fades it (`DiagnosticTag::Unnecessary`).
     Unreachable,
@@ -184,7 +184,7 @@ pub struct CompletionItem {
     pub filter_text: Option<String>,
     /// `insert_text` is a snippet, whatever the kind.
     pub snippet: bool,
-    /// The declaration or parameter carries `@deprecated`: the client strikes the item through
+    /// The declaration carries `#deprecated`: the client strikes the item through
     /// (`tags: [1]`, `CompletionItemTag.Deprecated`).
     pub deprecated: bool,
     /// Accepting the item asks the client to show signature help (the cursor is inside the
@@ -289,7 +289,7 @@ pub struct SemanticToken {
     pub readonly: bool,
     /// A procedure declared `#expand` (a macro).
     pub expand: bool,
-    /// A use of something noted `@deprecated`: the editor strikes it through.
+    /// A use of something marked `#deprecated`: the editor strikes it through.
     pub deprecated: bool,
     /// Code in a Jai code block of a comment.
     pub documentation: bool,
@@ -343,6 +343,14 @@ impl Command {
     }
 }
 
+/// A replacement of `range` in `uri` by a snippet (`$1`, `${2:text}` and `$0` are tab stops).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SnippetEdit {
+    pub uri: String,
+    pub range: Range,
+    pub snippet: String,
+}
+
 /// A fix or refactoring the editor offers.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CodeAction {
@@ -351,6 +359,8 @@ pub struct CodeAction {
     pub kind: Option<&'static str>,
     /// Edits of one document.
     pub edit: Option<(String, Vec<TextEdit>)>,
+    /// An edit with tab stops, for a client that takes snippet edits (`SnippetTextEdit`).
+    pub snippet_edit: Option<SnippetEdit>,
     pub command: Option<Command>,
     /// The diagnostics the action resolves.
     pub diagnostics: Vec<Diagnostic>,

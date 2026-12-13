@@ -28,6 +28,7 @@ A faster language server on worker threads, wider language and library coverage 
 - `#dynamic_specialize`, `$loc := #caller_location` defaults, and `#from` give a distinct integer type other integers.
 - A procedure type's parameter can default to `#caller_location`; a call can omit a defaulted parameter after a variadic one.
 - `#deprecated` declarations, `#place` and prefix `<<p` warn at each use and name the replacement.
+- `#deprecated` after a parameter's default warns where a call passes an argument for it.
 - `#import("M")` and `#load("f")` accept the string in parentheses.
 - `#import "math"` finds `Math` when no module has that exact spelling, so projects written on a case-insensitive filesystem build.
 - An assignment can be the value of another, as in `end = p += 1;` or `-(a = b)`.
@@ -59,13 +60,15 @@ A faster language server on worker threads, wider language and library coverage 
 
 #### Tools and editors
 
+- VS Code shows Run and Debug above a program's `main`, built through its build script or `jacket.toml` entry.
+- *Add missing cases* and *Add missing fields* put the cursor on tab stops in clients with snippet edits.
 - `[workspace] modules` names module roots: `jacket dep add repo#Extensions/Toml` finds nested modules, and `jailsp` never treats their files as programs.
-- `jailsp` compiles on worker threads: inlay hints arrive about 70 ms after an edit in a 150,000-line project.
+- `jailsp` compiles on worker threads: in a 150,000-line project, inlay hints update 14 ms after a keystroke.
 - `jailsp` completes `#import` parameters and asks on first open which programs to check in the background. (#99, @zhylmzr)
 - `jailsp` shows a constant's type, as in `CUBE_SECONDS : float64 : 60.0`, and type hints inside polymorphic procedures.
 - `jailsp` sends other open files' errors with a diagnostics pull, so Neovim and Helix see them change.
-- `jailsp` completes `scope.` in macros with the names every call site declares; hover and definition list each call site's declaration.
-- `jailsp` formats the block, statement or line a typed `}`, `;` or Enter finished; VS Code enables it.
+- `jailsp` completes `scope.` in macros with the names every call site declares, nearest first; hover and definition list each declaration.
+- `jailsp` formats the block or statement a typed `}` or `;` finished, when `editor.formatOnType` is on.
 - Workspaces share settings and pins across member packages ([workspaces](docs/tools/dependencies.md#workspaces)).
 - Hovers and `jacket doc` link citations to the cited code line or video time.
 - Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket`. (#100, @Sorrow-Scarlet)
@@ -77,6 +80,7 @@ A faster language server on worker threads, wider language and library coverage 
 
 #### Language and compiler
 
+- `@deprecated` notes no longer mark deprecation; use `#deprecated`.
 - `Code_Directive_Set_Scope` is the new name of `Code_Directive_Scope`.
 - A module's own procedure hides a re-exported one with the same parameter types.
 - `build_program` reads relative files from the folder of the build program that calls it.
@@ -113,6 +117,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 #### Tools and editors
 
 - VS Code settings and commands are now `jacket.*`; the old `jai.*` settings still work but are deprecated.
+- Hover shows a constant as `NAME : type : value`.
 - VS Code opens standard library files read-only; `jacket.stdlib.readOnly` changes it. A stdlib inside an open folder stays editable.
 - `jailsp` checks programs but not tests in the background by default, and checks each program once on open.
 - A stdlib save in `jailsp` re-checks only programs that read it, and a revert to unchanged text re-checks nothing.
@@ -128,6 +133,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 - `Operator_Type.POINTER_DEREFERENCE` is accepted as the older name of `PREFIX_DEREFERENCE`.
 - A syntax node made with `New(Code_Directive_Insert)` or any other `Code_` type has its kind, so a modified body accepts it.
 - A struct body sees the constants and parameters of a struct held in a `using` field.
+- `RELEASE :: #run get_build_options()...` can be an argument of `#import "Basic"()(...)`; a true cycle is reported.
 - `using M;` in a struct body finds a module the struct imports with `M :: #import "Math";`.
 - `#add_context` accepts a pointer to a polymorphic struct whose `#modify` runs compile-time code.
 - A by-value `for` variable is a copy, so growing the array inside the loop no longer changes it.
@@ -142,6 +148,8 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 - A `#run` of a procedure literal compiles in a cross build.
 - Scope errors from `#insert,scope` and scope values point at the user's code.
 - Reading `get_build_options()` after the build settings are applied no longer reads freed folders.
+- A global that a macro adds with `add_build_string` from a procedure body is visible to the other procedures.
+- Compile-time code in a Linux build made on macOS can call `sysconf`.
 
 #### Standard library
 
@@ -157,6 +165,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 
 #### Tools and editors
 
+- `jailint` flags `x += 0;` and removes `x = x + 0;` whole instead of rewriting it to another no-op.
 - `jailsp` code lenses for polymorph instances and compile-time costs arrive on the first open instead of never.
 - `jailsp` workspace symbols find procedures in the files of a program's local modules without opening them.
 - `jailsp` lists a macro's `scope.` names first when the project folder is reached through a symbolic link.
@@ -167,6 +176,8 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 - `jailsp` lints finish under frequent diagnostics pulls.
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
 - The Neovim plugin indents as `jaifmt` does. (#102, @gamesh411)
+- `jailsp` hover, completion and go to definition on a `$T/interface I` or `$T/I` parameter use `I`, not its instances.
+- VS Code turns off word-based suggestions for Jai, so completion after `.` lists only enum members from `jailsp`.
 - VS Code highlights references faster in large files.
 
 ## [0.45.0] - 2026-12-07

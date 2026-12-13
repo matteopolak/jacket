@@ -145,3 +145,40 @@ fn the_library_index_can_be_built_before_a_suggestion_asks_for_it() {
     );
     assert_eq!(indexed.load(Ordering::Relaxed), prepared);
 }
+
+/// A compile over a file system with `epoch`, and how many library files the index was built from.
+fn indexing_under(epoch: u64) -> usize {
+    let indexed = Arc::new(AtomicUsize::new(0));
+    let fs: jaic::sema::SharedFs = Arc::new(Counting {
+        epoch: AtomicU64::new(epoch),
+        asked: Arc::default(),
+        stamps: Arc::default(),
+        indexed: indexed.clone(),
+    });
+    let stdlib: PathBuf = test_support::repo::stdlib();
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&*fs, &stdlib);
+    let mut compiler = Compiler::new(options, fs);
+    let found = compiler
+        .compile_sources(&[ProgramSource::String(
+            "main :: () { x := sqrt(2.0); }\n".into(),
+        )])
+        .expect_err("sqrt is not imported");
+
+    compiler.ide_prepare_name_suggestions();
+    assert!(compiler.with_name_suggestion(&found).is_some());
+    indexed.load(Ordering::Relaxed)
+}
+
+#[test]
+fn a_file_system_with_another_epoch_reuses_the_index_of_the_same_library() {
+    indexing_under(3_000_000_019);
+
+    assert_eq!(
+        indexing_under(3_000_000_023),
+        0,
+        "the index was built again"
+    );
+}

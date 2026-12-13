@@ -1,5 +1,6 @@
 //! Recording member uses, labels, named fields, polymorphic headers and inferred members.
 use super::facts::{IdeKind, IdeName, IdeReceiver, IdeRef, IdeWhat};
+use super::owned::Owner;
 use crate::ast;
 use crate::fxhash::{HashMap, HashSet};
 use crate::intern::Sym;
@@ -96,6 +97,91 @@ impl Compiler {
         out
     }
 
+    /// The type a body written against a constraint sees for a value of type `ty`: the
+    /// restriction of the `$T/interface I` or `$T/I` parameter of the polymorphic instance being
+    /// checked that `ty` (through pointers) is bound to, and `ty` itself otherwise. Several
+    /// instances bind `T` to different types, but the body is written against `I` alone.
+    pub(crate) fn ide_constrained_view(&mut self, ty: TypeId) -> TypeId {
+        let Some(Owner::Body(inst)) = self.ed.facts().map(|f| f.owner) else {
+            return ty;
+        };
+
+        self.ide_constrained_view_in(inst, ty)
+    }
+
+    /// [`Compiler::ide_constrained_view`] for the polymorphic instance `inst`.
+    pub(crate) fn ide_constrained_view_in(&mut self, inst: ProcId, ty: TypeId) -> TypeId {
+        let (Some(scope), Some(_)) = (self.proc(inst).bindings, self.proc(inst).generic) else {
+            return ty;
+        };
+        let mut bare = ty;
+
+        while let Some(p) = self.ty.types.pointee(bare) {
+            bare = p;
+        }
+
+        let header = self.proc(inst).lit.header.clone();
+        let mut restrictions: Vec<(Sym, ast::Expr)> = Vec::new();
+
+        for_header_types(&header, &mut |e| {
+            if let ast::ExprKind::PolyRestricted {
+                name,
+                restriction,
+                ..
+            } = &e.kind
+            {
+                restrictions.push((*name, (**restriction).clone()));
+            }
+        });
+
+        for (name, restriction) in restrictions {
+            let bound = self.scope(scope).names.get(&name).and_then(|ids| {
+                match ids.first().map(|&id| &self.entity(id).kind) {
+                    Some(EntityKind::Const {
+                        value: Value::Type(t),
+                        ..
+                    }) => Some(*t),
+                    _ => None,
+                }
+            });
+
+            if bound != Some(bare) {
+                continue;
+            }
+
+            // A restriction by a polymorphic struct has no single type to write against.
+            if matches!(self.ident_poly_struct_expr(scope, &restriction), Ok(None))
+                && let Ok(want) = self.eval_type(scope, &restriction)
+                && self.ty.types.as_struct(want).is_some()
+            {
+                return want;
+            }
+        }
+
+        ty
+    }
+
+    /// The polymorphic instance whose parameters and body `scope` is within.
+    pub(crate) fn ide_instance_of_scope(&self, scope: ScopeId) -> Option<ProcId> {
+        let mut current = Some(scope);
+
+        while let Some(sid) = current {
+            let found = (0..self.pr.procs.len() as u32).map(ProcId).find(|&p| {
+                let info = self.proc(p);
+
+                info.bindings == Some(sid) && info.generic.is_some()
+            });
+
+            if found.is_some() {
+                return found;
+            }
+
+            current = self.scope(sid).parent;
+        }
+
+        None
+    }
+
     /// `b` of `a.b` was checked with `a` being `base`.
     pub(crate) fn ide_note_receiver(&mut self, span: Span, base: &Operand) {
         if matches!(base, Operand::Procs(_)) || !self.ide_wants(span.file) {
@@ -111,6 +197,8 @@ impl Compiler {
             } => Some(IdeReceiver::Scope(*scope, self.ns.entities.len() as u32)),
             other => {
                 let ty = other.ty();
+                let ty = self.ide_constrained_view(ty);
+
                 (ty != TypeId::VOID).then_some(IdeReceiver::Value(ty))
             }
         };
@@ -126,6 +214,7 @@ impl Compiler {
         }
 
         let ty = base.ty();
+        let ty = self.ide_constrained_view(ty);
 
         if let Some(ide) = self.ed.facts_mut() {
             ide.note_receiver(span, ty);
@@ -189,23 +278,6 @@ impl Compiler {
         }
     }
 
-    /// The notes of the struct member `name` of `ty`, looking through pointers and `using`.
-    pub(crate) fn ide_member_notes(&self, ty: TypeId, name: Sym) -> Option<Vec<crate::ast::Note>> {
-        let mut ty = ty;
-
-        while let Some(p) = self.ty.types.pointee(ty) {
-            ty = p;
-        }
-
-        let ty = self.ty.types.repr_struct(ty);
-        let TypeKind::Struct(s) = self.ty.types.kind(ty) else {
-            return None;
-        };
-        let (s, field) = self.ide_find_field_decl(*s, name, &mut Vec::new())?;
-
-        Some(self.ty.types.struct_info(s).fields[field].notes.clone())
-    }
-
     fn ide_find_field_decl(
         &self,
         s: StructId,
@@ -267,7 +339,11 @@ impl Compiler {
             return;
         }
 
-        let Some(decl) = self.ide_member_decl(ty, name) else {
+        let viewed = self.ide_constrained_view(ty);
+        let Some(decl) = self
+            .ide_member_decl(viewed, name)
+            .or_else(|| self.ide_member_decl(ty, name))
+        else {
             return;
         };
 

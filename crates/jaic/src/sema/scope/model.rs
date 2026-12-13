@@ -53,6 +53,9 @@ pub struct Pending {
     /// File scope used for `#scope_file` declarations inside the item.
     pub file_scope: ScopeId,
     pub state: PendingState,
+    /// Why a `Waiting` conditional could not be decided: its condition reads a constant that is
+    /// still being computed. A lookup for a name the conditional declares reports this as a cycle.
+    pub blocked: Option<Box<crate::diagnostics::Diagnostic>>,
 }
 
 /// An import written in a scope: a named `#import`, or a `using` of one.

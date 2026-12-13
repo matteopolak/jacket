@@ -2,16 +2,63 @@
 // output shows in a terminal and the task can be rerun.
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { type JaicCommand, jaicArguments } from "./jaicArguments";
+import { type Invocation, type ProgramArgument, runInvocation } from "./programLens";
 import { setting } from "./settings";
 
-export type JaicCommand = "run" | "build" | "check";
+export type { JaicCommand };
 
-/** The mode option each command passes to `jaic`: running interprets, building is the default. */
-const modeOption: Record<JaicCommand, string[]> = { run: ["-interp"], build: [], check: ["-check"] };
+/** The tools the commands start, each found when asked for; undefined (after telling the user) when there is none. */
+export interface Tools {
+  compiler(): { path: string; env: Record<string, string> } | undefined;
+  jacket(): { path: string; env: Record<string, string> } | undefined;
+}
 
-/** The `jaic` arguments for a command on `file`. */
-export function jaicArguments(command: JaicCommand, file: string, extra: readonly string[]): string[] {
-  return [file, ...modeOption[command], ...extra];
+/** Asks to trust the workspace: compiling and running execute its compile-time code and its program. */
+export function requireTrust(what: string): boolean {
+  if (vscode.workspace.isTrusted) return true;
+  void vscode.window
+    .showWarningMessage(`Jacket: trust this workspace to ${what}: they execute its compile-time code.`, "Manage Workspace Trust")
+    .then((choice) => {
+      if (choice) void vscode.commands.executeCommand("workbench.trust.manage");
+    });
+  return false;
+}
+
+/** Tells the user that `jaic` was not found, and where to set it. */
+export function compilerMissing(): void {
+  void vscode.window
+    .showErrorMessage("Jacket: jaic was not found. Set jacket.compiler.path, put jaic on PATH, or run \"Jacket: Download Toolchain\".", "Open Settings")
+    .then((choice) => {
+      if (choice) void vscode.commands.executeCommand("workbench.action.openSettings", "jacket.compiler.path");
+    });
+}
+
+/** "Run" over a program's `main`: the task of `runInvocation`. */
+export async function runProgram(program: ProgramArgument, tools: Tools): Promise<void> {
+  if (!requireTrust("run programs")) return;
+  const uri = vscode.Uri.file(program.file);
+  const extra = setting<string[]>("run.arguments", [], uri);
+  const invocation = runInvocation(program, extra);
+  const tool = invocation.tool === "jaic" ? tools.compiler() : tools.jacket();
+  if (!tool) return;
+  // The build may read other files than the lens's: save what is open.
+  await vscode.workspace.saveAll(false);
+  await startTask(invocation, tool, uri, "run", true);
+}
+
+async function startTask(invocation: Invocation, tool: { path: string; env: Record<string, string> }, uri: vscode.Uri, command: string, focus: boolean): Promise<void> {
+  const label = `${command} ${path.basename(uri.fsPath)}`;
+  const definition: vscode.TaskDefinition = { type: "jai", command, file: uri.fsPath };
+  const task = new vscode.Task(
+    definition,
+    vscode.workspace.getWorkspaceFolder(uri) ?? vscode.TaskScope.Workspace,
+    label,
+    "jai",
+    new vscode.ProcessExecution(tool.path, invocation.args, { cwd: invocation.cwd, env: tool.env }),
+  );
+  task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true, focus };
+  await vscode.tasks.executeTask(task);
 }
 
 export async function runJaic(
@@ -25,47 +72,18 @@ export async function runJaic(
     void vscode.window.showWarningMessage("Jacket: open a .jai file first.");
     return;
   }
-  if (!vscode.workspace.isTrusted) {
-    // Compiling and running execute the workspace's compile-time code and program.
-    void vscode.window
-      .showWarningMessage("Jacket: trust this workspace to run, build or check files: they execute its compile-time code.", "Manage Workspace Trust")
-      .then((choice) => {
-        if (choice) void vscode.commands.executeCommand("workbench.trust.manage");
-      });
-    return;
-  }
+  if (!requireTrust("run, build or check files")) return;
   if (document.isUntitled) {
     void vscode.window.showWarningMessage("Jacket: save the file first; jaic works on files on disk.");
     return;
   }
   if (!compiler) {
-    void vscode.window
-      .showErrorMessage("Jacket: jaic was not found. Set jacket.compiler.path, put jaic on PATH, or run \"Jacket: Download Toolchain\".", "Open Settings")
-      .then((choice) => {
-        if (choice) void vscode.commands.executeCommand("workbench.action.openSettings", "jacket.compiler.path");
-      });
+    compilerMissing();
     return;
   }
   if (document.isDirty) await document.save();
   const file = document.uri.fsPath;
   const extra = setting<string[]>("run.arguments", [], document.uri);
-  const folder = vscode.workspace.getWorkspaceFolder(document.uri);
-  const definition: vscode.TaskDefinition = { type: "jai", command, file };
-  const task = new vscode.Task(
-    definition,
-    folder ?? vscode.TaskScope.Workspace,
-    `${command} ${path.basename(file)}`,
-    "jai",
-    new vscode.ProcessExecution(compiler, jaicArguments(command, file, extra), {
-      cwd: path.dirname(file),
-      env,
-    }),
-  );
-  task.presentationOptions = {
-    reveal: vscode.TaskRevealKind.Always,
-    panel: vscode.TaskPanelKind.Dedicated,
-    clear: true,
-    focus: command === "run",
-  };
-  await vscode.tasks.executeTask(task);
+  const invocation: Invocation = { tool: "jaic", args: jaicArguments(command, file, extra), cwd: path.dirname(file) };
+  await startTask(invocation, { path: compiler, env }, document.uri, command, command === "run");
 }

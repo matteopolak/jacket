@@ -208,6 +208,8 @@ pub struct Session {
     call_snippets: crate::call_snippets::CallSnippets,
     /// The client takes snippet completion items (`completionItem.snippetSupport`).
     snippet_support: bool,
+    /// The client takes snippet edits in a workspace edit (`snippetEditSupport`).
+    pub(crate) snippet_edits: bool,
     /// Declarations at least this many lines long get a hint at their closing brace.
     pub(crate) closing_brace_min_lines: usize,
     /// `jaifmt` as the client names it (`jai.formatter.path`); unset, it is looked for.
@@ -217,6 +219,8 @@ pub struct Session {
     pub(crate) index_store: Option<PathBuf>,
     /// "Run test" and "Debug test" lenses are offered (`jai.tests.codeLens`).
     pub(crate) test_lenses: bool,
+    /// "Run" and "Debug" lenses are offered over a program's `main` (`codeLens.run`).
+    pub(crate) run_lenses: bool,
     /// The client's workspace folders: projects without a `jacket.toml` are inferred in them.
     pub(crate) workspace_folders: Vec<PathBuf>,
     /// What modules and project files declare, for auto-import completion.
@@ -334,10 +338,12 @@ impl Session {
             limit_notices: false,
             call_snippets: crate::call_snippets::CallSnippets::default(),
             snippet_support: false,
+            snippet_edits: false,
             closing_brace_min_lines: crate::closing_hints::DEFAULT_MIN_LINES,
             formatter_path: None,
             index_store: None,
             test_lenses: true,
+            run_lenses: true,
             workspace_folders: Vec::new(),
             index: RefCell::default(),
             stdlib_reader: RefCell::default(),

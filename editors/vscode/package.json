@@ -213,6 +213,24 @@
                 "default": "${file}",
                 "markdownDescription": "The `.jai` file to build with `jaic -O0` and debug."
               },
+              "via": {
+                "type": "string",
+                "enum": [
+                  "file",
+                  "project",
+                  "script"
+                ],
+                "default": "file",
+                "markdownDescription": "How the program is built: `file` with `jaic`, or a `project` entry or a build `script` with `jacket build`, which reports the executable. The Debug lens sets it."
+              },
+              "target": {
+                "type": "string",
+                "markdownDescription": "The file `jacket build` is given for `project` and `script`: the entry or the build script. Defaults to `file`."
+              },
+              "projectRoot": {
+                "type": "string",
+                "markdownDescription": "The folder `jacket build` runs in for `project` and `script`. Defaults to the file's folder."
+              },
               "program": {
                 "type": "string",
                 "markdownDescription": "Where the executable is written. Defaults to the file's folder, named after the file."
@@ -494,6 +512,11 @@
           "default": "",
           "markdownDescription": "Which of a project's programs jacket checks in the background. Empty asks the first time a project is opened; the status bar changes the answer."
         },
+        "jacket.codeLens.run": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show Run and Debug above the `main` that is a program's entry. A program a build script or `jacket.toml` builds runs through them."
+        },
         "jacket.tests.codeLens": {
           "type": "boolean",
           "default": true,
@@ -673,8 +696,8 @@
     "configurationDefaults": {
       "[jai]": {
         "editor.defaultFormatter": "matteopolak.jacket",
-        "editor.formatOnType": true,
-        "editor.semanticHighlighting.enabled": true
+        "editor.semanticHighlighting.enabled": true,
+        "editor.wordBasedSuggestions": "off"
       },
       "editor.semanticTokenColorCustomizations": {
         "rules": {

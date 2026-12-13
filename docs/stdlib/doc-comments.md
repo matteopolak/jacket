@@ -59,17 +59,17 @@ Edit the generator's inputs, not its output. The next run drops comments written
 
 ## Deprecating an API
 
-Mark what callers should stop using with the note `@deprecated` and keep it working. The comment says what to use instead, because the warning only names the declaration.
+Mark what callers should stop using with `#deprecated` and keep it working. The directive takes an optional message; without one, the comment says what to use instead, because the warning only names the declaration.
 
 ```jai
 // Allocates `count` elements of `T`.
 //
 // - initialize: set to `false` to leave the elements as the allocator returned them.
 // - initialized: deprecated, use `initialize`.
-NewArray :: (count: s64, $T: Type, $initialize := true, $initialized := true @deprecated ) -> [] T { ... }
+NewArray :: (count: s64, $T: Type, $initialize := true, $initialized := true #deprecated "use initialize") -> [] T { ... }
 ```
 
-A deprecated parameter goes last so positional calls never fill it, and the body honours both (`initialize && initialized`). `jacket migrate` rewrites a renamed argument from the warning. See [directives and notes](../language/directives.md).
+A procedure, a constant, a type alias or a parameter can be deprecated; struct members cannot. A parameter is marked after its default and warns where a call passes an argument for it, by name or by position. A deprecated parameter goes last so positional calls never fill it, and the body honours both (`initialize && initialized`). A declaration that replaces another keeps both names with `Old :: New #deprecated;`, and `jacket migrate` rewrites each use from the warning. See [directives and notes](../language/directives.md).
 
 ## Sources line
 

@@ -11,6 +11,30 @@ use crate::source::Span;
 use crate::types::TypeId;
 use crate::types::{ArrayKind, StructId, TypeKind};
 
+/// Which names a lookup from a scope reaches, and whether they carry `IdeName::near`.
+#[derive(Clone, Copy)]
+struct Reach {
+    /// Locals numbered `horizon` or above are left out: the checker had not declared them.
+    horizon: u32,
+    ranked: bool,
+}
+
+impl Reach {
+    fn all() -> Self {
+        Self {
+            horizon: u32::MAX,
+            ranked: false,
+        }
+    }
+}
+
+/// `IdeName::near` of a procedure's parameters: after every block, before file names.
+const NEAR_PARAMETERS: u16 = 1000;
+/// `IdeName::near` of the names of a file, module or type scope.
+const NEAR_FILE: u16 = 2000;
+/// `IdeName::near` of names an import brings in.
+const NEAR_IMPORTED: u16 = 3000;
+
 impl Compiler {
     /// Names visible at `offset` of `file` from `scope`: locals declared before the offset,
     /// enclosing declarations, imported modules' exports, Preload.
@@ -28,7 +52,7 @@ impl Compiler {
         keep: &dyn Fn(&str) -> bool,
         cap: usize,
     ) -> Vec<IdeName> {
-        self.ide_visible_from(scope, file, offset, u32::MAX, keep, cap)
+        self.ide_visible_from(scope, file, offset, Reach::all(), keep, cap)
     }
 
     /// [`Compiler::ide_visible_matching`] without the locals numbered `horizon` or above: those
@@ -38,7 +62,7 @@ impl Compiler {
         scope: ScopeId,
         file: FileId,
         offset: u32,
-        horizon: u32,
+        reach: Reach,
         keep: &dyn Fn(&str) -> bool,
         cap: usize,
     ) -> Vec<IdeName> {
@@ -47,8 +71,21 @@ impl Compiler {
         let depth = self.scope(scope).proc_depth;
         let mut modules = Vec::new();
         let mut current = Some(scope);
+        let (horizon, ranked) = (reach.horizon, reach.ranked);
+        let mut blocks = 0u16;
 
         while let Some(sid) = current {
+            // How near this scope is, when names are ranked by it: blocks by their distance
+            // from the start, then the procedure's parameters, then file and module names.
+            let near = match (ranked, self.scope(sid).kind) {
+                (false, _) => 0,
+                (true, ScopeKind::Proc) => NEAR_PARAMETERS,
+                (true, ScopeKind::Block | ScopeKind::Macro) => {
+                    blocks += 1;
+                    blocks
+                }
+                (true, _) => NEAR_FILE,
+            };
             let _ = self.expand_pending(sid);
             let mut names: Vec<(Sym, EntityId)> = self
                 .scope(sid)
@@ -80,8 +117,9 @@ impl Compiler {
                     continue;
                 }
 
-                if let Some(n) = self.ide_entity_name(id) {
+                if let Some(mut n) = self.ide_entity_name(id) {
                     seen.insert(name);
+                    n.near = near;
                     out.push(n);
 
                     if out.len() == cap {
@@ -108,21 +146,21 @@ impl Compiler {
                     } => {
                         let names = self.ide_members(IdeReceiver::Value(ty));
 
-                        if Self::ide_add(&mut out, &mut seen, names, keep, cap) {
+                        if Self::ide_add(&mut out, &mut seen, names, keep, cap, near) {
                             return out;
                         }
                     }
                     scope::UsingEntry::Type(ty) => {
                         let names = self.ide_members(IdeReceiver::Type(ty));
 
-                        if Self::ide_add(&mut out, &mut seen, names, keep, cap) {
+                        if Self::ide_add(&mut out, &mut seen, names, keep, cap, near) {
                             return out;
                         }
                     }
                     scope::UsingEntry::Filtered(..) => {
                         let names = self.ide_using_members(&entry);
 
-                        if Self::ide_add(&mut out, &mut seen, names, keep, cap) {
+                        if Self::ide_add(&mut out, &mut seen, names, keep, cap, near) {
                             return out;
                         }
                     }
@@ -148,7 +186,13 @@ impl Compiler {
                 Self::ide_filter_names(&mut names, &filter);
             }
 
-            if Self::ide_add(&mut out, &mut seen, names, keep, cap) {
+            let near = if ranked {
+                NEAR_IMPORTED
+            } else {
+                0
+            };
+
+            if Self::ide_add(&mut out, &mut seen, names, keep, cap, near) {
                 break;
             }
         }
@@ -164,13 +208,15 @@ impl Compiler {
         names: Vec<IdeName>,
         keep: &dyn Fn(&str) -> bool,
         cap: usize,
+        near: u16,
     ) -> bool {
-        for n in names {
+        for mut n in names {
             if out.len() == cap {
                 return true;
             }
 
             if keep(&n.name) && seen.insert(Sym::intern(&n.name)) {
+                n.near = near;
                 out.push(n);
             }
         }
@@ -506,6 +552,14 @@ impl Compiler {
                 }
             },
         };
+
+        // A local of a constrained polymorphic parameter is seen as its constraint.
+        if rest.is_empty()
+            && let IdeReceiver::Value(t) = recv
+            && let Some(inst) = self.ide_instance_of_scope(from)
+        {
+            recv = IdeReceiver::Value(self.ide_constrained_view_in(inst, t));
+        }
 
         for name in rest {
             recv = match recv {
@@ -853,7 +907,10 @@ impl Compiler {
                     scope,
                     Span::NONE.file,
                     u32::MAX,
-                    horizon,
+                    Reach {
+                        horizon,
+                        ranked: true,
+                    },
                     &|_| true,
                     usize::MAX,
                 );
@@ -886,6 +943,7 @@ impl Compiler {
                         out.push(IdeName {
                             deprecated: false,
                             partial: false,
+                            near: 0,
                             docs: None,
                             name: n.to_string(),
                             kind: IdeKind::EnumMember,
@@ -933,8 +991,9 @@ impl Compiler {
                         for f in fields.iter() {
                             if let Some(n) = f.name {
                                 out.push(IdeName {
-                                    deprecated: crate::sema::deprecated::is_deprecated(&f.notes),
+                                    deprecated: false,
                                     partial: false,
+                                    near: 0,
                                     docs: None,
                                     name: n.to_string(),
                                     kind: IdeKind::Field,
@@ -1008,6 +1067,7 @@ pub(super) fn field(name: &str, detail: &str) -> IdeName {
         decl: Span::NONE,
         call: None,
         ty: None,
+        near: 0,
     }
 }
 

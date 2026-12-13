@@ -251,3 +251,55 @@ demo :: () {\n    depth := 7;\n    read_depth(#scope_current);\n}\n",
     assert!(session.hover(&uri, position).unwrap().is_some());
     assert_eq!(session.definition(&uri, position).unwrap().len(), 1);
 }
+
+#[test]
+fn scope_names_sort_by_nearness_with_imports_last() {
+    let (text, position) = cursor(
+        "#import \"Basic\";\nglobal_count := 1;\n\
+report :: (outer: Scope) #expand {\n    x := outer.|;\n}\n\
+main :: (param: int) {\n    local := 1;\n    report(#scope_current);\n}\n",
+    );
+    let dir = test_support::lsp::project("scope-rank", &[("main.jai", &text)]);
+    let mut session = test_support::lsp::workspace_session(dir.path());
+    let (uri, _) = test_support::lsp::open_from_disk(&mut session, dir.path(), "main.jai");
+    let items = session.completion(&uri, position).unwrap().items;
+    let key = |label: &str| {
+        let item = items
+            .iter()
+            .find(|i| i.label == label)
+            .unwrap_or_else(|| panic!("{label} missing"));
+
+        item.sort_text.clone().unwrap_or_else(|| item.label.clone())
+    };
+
+    assert!(
+        key("local") < key("param"),
+        "{} {}",
+        key("local"),
+        key("param")
+    );
+    assert!(
+        key("param") < key("global_count"),
+        "{} {}",
+        key("param"),
+        key("global_count")
+    );
+    // Builtins rank with the file's names; imported names come after both.
+    let imported: Vec<_> = items
+        .iter()
+        .filter(|i| {
+            i.sort_text
+                .as_deref()
+                .is_some_and(|k| k.starts_with("03000"))
+        })
+        .collect();
+
+    assert!(!imported.is_empty(), "{items:#?}");
+    assert!(
+        items
+            .iter()
+            .filter(|i| !imported.contains(i))
+            .all(|i| i.sort_text < imported[0].sort_text),
+        "{items:#?}"
+    );
+}

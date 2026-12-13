@@ -757,7 +757,12 @@ fn outline_folding_lenses_and_workspace_symbols() {
     let main = at_nth(PROGRAM, "main ::", 0, 0).line;
 
     assert!(folds.iter().any(|f| f.start_line == main), "{folds:?}");
-    let lenses = s.code_lenses(&uri()).unwrap();
+    let lenses: Vec<_> = s
+        .code_lenses(&uri())
+        .unwrap()
+        .into_iter()
+        .filter(|lens| !lens.command.command.ends_with("Program"))
+        .collect();
 
     assert_eq!(lenses.len(), 1, "{lenses:?}");
     assert_eq!(lenses[0].range.start, at_nth(PROGRAM, "identity ::", 0, 0));

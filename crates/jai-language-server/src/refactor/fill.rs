@@ -3,6 +3,7 @@ use jaic::ast::{ExprKind as E, StmtKind as S};
 use jaic::fxhash::HashSet;
 use jaic::source::line_start;
 
+use super::snippet::Snippet;
 use super::text::{indent_at, starts_line, stmt_extent};
 use super::{Cx, REWRITE};
 use crate::CodeAction;
@@ -84,15 +85,28 @@ impl Cx<'_> {
             _ => format!("{outer}{}", self.unit),
         };
         let nl = self.nl;
-        let edit = if starts_line(self.text, before) {
+        // With tab stops each case gets an empty body line, the cursor starts on the first.
+        let body = format!("{indent}{}", self.unit);
+        let mut snippet = Snippet::default();
+        let case = |snippet: &mut Snippet, n: &str| {
+            snippet.text(&format!("case .{n};"));
+
+            if self.tabs() {
+                snippet.text(&format!("{nl}{body}"));
+                snippet.stop();
+            }
+        };
+        let range = if starts_line(self.text, before) {
             // A line of its own: whole lines go in above it.
             let at = line_start(self.text, before);
-            let text: String = missing
-                .iter()
-                .map(|n| format!("{indent}case .{n};{nl}"))
-                .collect();
 
-            self.edit(at, at, text)
+            for n in &missing {
+                snippet.text(&indent);
+                case(&mut snippet, n);
+                snippet.text(nl);
+            }
+
+            (at, at)
         } else {
             // Something shares the line (`{ }`, `{ case .A; }`): break the line before `before`
             // and put what follows on a line of its own, indented like the line it was on.
@@ -104,18 +118,19 @@ impl Cx<'_> {
             let from = before
                 - (self.text[..before].len()
                     - self.text[..before].trim_end_matches([' ', '\t']).len());
-            let mut text: String = missing
-                .iter()
-                .map(|n| format!("{nl}{indent}case .{n};"))
-                .collect();
 
-            text.push_str(nl);
-            text.push_str(keep);
-            self.edit(from, before, text)
+            for n in &missing {
+                snippet.text(&format!("{nl}{indent}"));
+                case(&mut snippet, n);
+            }
+
+            snippet.text(nl);
+            snippet.text(keep);
+            (from, before)
         };
         let title = format!("Add missing cases ({})", missing.len());
 
-        out.extend(self.action(title, REWRITE, vec![edit]));
+        out.extend(self.snippet_action(title, REWRITE, range, &snippet));
     }
 
     /// The members of the enum or struct at `at`.
@@ -198,32 +213,57 @@ impl Cx<'_> {
         }
 
         let multiline = self.text[open..close].contains('\n');
-        let pairs = |sep: &str| -> String {
-            missing
-                .iter()
-                .map(|(n, v)| format!("{n} = {v}"))
-                .collect::<Vec<_>>()
-                .join(sep)
+        // `name = value` for each missing field; with tab stops the value is a placeholder.
+        let pair = |snippet: &mut Snippet, (n, v): &(&str, &str)| {
+            snippet.text(&format!("{n} = "));
+
+            if self.tabs() {
+                snippet.placeholder(v);
+            } else {
+                snippet.text(v);
+            }
         };
-        let edit = match fields.last() {
-            None if !multiline => self.edit(open, close, format!(" {} ", pairs(", "))),
+        let mut snippet = Snippet::default();
+        let range = match fields.last() {
+            None if !multiline => {
+                snippet.text(" ");
+
+                for (i, m) in missing.iter().enumerate() {
+                    if i > 0 {
+                        snippet.text(", ");
+                    }
+
+                    pair(&mut snippet, m);
+                }
+
+                snippet.text(" ");
+                (open, close)
+            }
             None => {
                 let indent = format!("{}{}", indent_at(self.text, la), self.unit);
-                let lines: String = missing
-                    .iter()
-                    .map(|(n, v)| format!("{indent}{n} = {v},{}", self.nl))
-                    .collect();
                 let at = line_start(self.text, close);
 
                 if !starts_line(self.text, close) {
                     return;
                 }
 
-                self.edit(at, at, lines)
+                for m in &missing {
+                    snippet.text(&indent);
+                    pair(&mut snippet, m);
+                    snippet.text(&format!(",{}", self.nl));
+                }
+
+                (at, at)
             }
             Some(last) if !multiline => {
                 let (_, le) = self.ex(&last.value);
-                self.edit(le, le, format!(", {}", pairs(", ")))
+
+                for m in &missing {
+                    snippet.text(", ");
+                    pair(&mut snippet, m);
+                }
+
+                (le, le)
             }
             Some(last) => {
                 let (le, trailing) = {
@@ -253,23 +293,26 @@ impl Cx<'_> {
                             .find(',')
                             .expect("invariant: `trailing` was read from a comma after the value")
                         + 1;
-                    let lines: String = missing
-                        .iter()
-                        .map(|(n, v)| format!("{}{indent}{n} = {v},", self.nl))
-                        .collect();
 
-                    self.edit(comma, comma, lines)
+                    for m in &missing {
+                        snippet.text(&format!("{}{indent}", self.nl));
+                        pair(&mut snippet, m);
+                        snippet.text(",");
+                    }
+
+                    (comma, comma)
                 } else {
-                    let lines: String = missing
-                        .iter()
-                        .map(|(n, v)| format!(",{}{indent}{n} = {v}", self.nl))
-                        .collect();
-                    self.edit(le, le, lines)
+                    for m in &missing {
+                        snippet.text(&format!(",{}{indent}", self.nl));
+                        pair(&mut snippet, m);
+                    }
+
+                    (le, le)
                 }
             }
         };
         let title = format!("Add missing fields ({})", missing.len());
 
-        out.extend(self.action(title, REWRITE, vec![edit]));
+        out.extend(self.snippet_action(title, REWRITE, range, &snippet));
     }
 }

@@ -195,7 +195,7 @@ impl Compiler {
             } => return self.ide_type_hover(name.as_str(), t),
             EntityKind::Const {
                 ty, ..
-            } => return format!("{name} :: {}", self.ide_value_type(ty)),
+            } => return format!("{name} : {} : ...", self.ide_value_type(ty)),
             EntityKind::Placeholder => return format!("{name} :: #placeholder"),
             EntityKind::Builtin(_) => {
                 return format!(
@@ -229,18 +229,18 @@ impl Compiler {
                 ty,
                 value,
             }) if self.ty.types.is_pointer(ty) && matches!(value, value::Value::Int(_)) => {
-                let null = if matches!(value, value::Value::Int(0)) {
-                    " = null"
+                let shown = if matches!(value, value::Value::Int(0)) {
+                    "null"
                 } else {
-                    ""
+                    "..."
                 };
-                format!("{name} :: {}{null}", self.ty.types.name(ty))
+                format!("{name} : {} : {shown}", self.ty.types.name(ty))
             }
             Some(Resolved::Const {
                 ty,
                 value,
             }) => format!(
-                "{name} :: {} = {}",
+                "{name} : {} : {}",
                 self.ty.types.name(ty),
                 value.render(&self.ty.types, true)
             ),
@@ -267,7 +267,7 @@ impl Compiler {
                 && let home = self.entity(id).home
                 && let Some(t) = self.failed_run_type(home, &value, 8) =>
             {
-                format!("{name} :: {}", self.ty.types.name(t))
+                format!("{name} : {} : ...", self.ty.types.name(t))
             }
             None => format!(
                 "{name}: {}",
@@ -441,6 +441,7 @@ impl Compiler {
             decl: e.span,
             call,
             ty,
+            near: 0,
         })
     }
 }

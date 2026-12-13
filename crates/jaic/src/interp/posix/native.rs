@@ -36,6 +36,7 @@ pub(in crate::interp) enum PosixFn {
     Closedir,
     Strerror,
     Syscall,
+    Sysconf,
 }
 
 impl PosixFn {
@@ -57,6 +58,7 @@ impl PosixFn {
             "closedir" => PosixFn::Closedir,
             "strerror" => PosixFn::Strerror,
             "syscall" => PosixFn::Syscall,
+            "sysconf" => PosixFn::Sysconf,
             _ => return None,
         })
     }
@@ -165,6 +167,9 @@ unsafe extern "C" {
 
     #[link_name = "strerror"]
     fn host_strerror(code: i32) -> *const std::ffi::c_char;
+
+    #[link_name = "sysconf"]
+    fn host_sysconf(name: i32) -> i64;
 }
 
 /// The host's `AT_FDCWD`.
@@ -203,6 +208,14 @@ impl NativePosix {
                 None => self.fail(libraries, libraries.host.errno(EBADF)),
             },
             PosixFn::Strerror => self.strerror(libraries, window, arg(0) as i32 as i64 as u64)?,
+            PosixFn::Sysconf => {
+                let name = libraries
+                    .host
+                    .sysconf_name(libraries.target.sysconf_setting(arg(0) as i32)?);
+
+                // SAFETY: `sysconf` reads only its number argument.
+                unsafe { host_sysconf(name as i32) as u64 }
+            }
             PosixFn::Syscall => {
                 let rest = args.get(1..).unwrap_or_default();
                 let rest_arg = |i: usize| rest.get(i).copied().unwrap_or(0);

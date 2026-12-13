@@ -287,7 +287,10 @@ impl JsonSession {
     fn did_change_configuration(&mut self, params: &Value) -> Vec<Message> {
         let settings = &params["settings"]["jai"];
         let trusted = self.session.trusted();
-        let lenses = self.session.test_lenses_enabled();
+        let lenses = (
+            self.session.test_lenses_enabled(),
+            self.session.run_lenses_enabled(),
+        );
         let limits = self.session.check_limits;
 
         self.configure(settings);
@@ -310,7 +313,12 @@ impl JsonSession {
             messages.extend(self.workspace_diagnostics_ready());
         }
 
-        if lenses != self.session.test_lenses_enabled() {
+        if lenses
+            != (
+                self.session.test_lenses_enabled(),
+                self.session.run_lenses_enabled(),
+            )
+        {
             messages.extend(self.code_lens_refresh().map(Message::Json));
         }
 
@@ -501,6 +509,10 @@ impl JsonSession {
 
         if let Some(on) = settings["tests"]["codeLens"].as_bool() {
             self.session.set_test_lenses(on);
+        }
+
+        if let Some(on) = settings["codeLens"]["run"].as_bool() {
+            self.session.set_run_lenses(on);
         }
 
         if let Some(path) = settings["formatter"]["path"].as_str() {

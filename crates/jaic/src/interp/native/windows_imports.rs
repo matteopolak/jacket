@@ -30,6 +30,8 @@ fn provider(data: &[u8]) -> Result<String, String> {
     let (name, _) = terminated(data)?;
 
     if name.is_empty()
+        || name == b"."
+        || name == b".."
         || name
             .iter()
             .any(|&c| !c.is_ascii() || c < 32 || b"<>:\"/\\|?*".contains(&c))

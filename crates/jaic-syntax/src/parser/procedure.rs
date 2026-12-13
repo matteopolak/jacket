@@ -357,6 +357,7 @@ impl Parser<'_> {
             variadic: false,
             ty: None,
             default: None,
+            deprecated: None,
             notes: Vec::new(),
             span: name.span,
         });
@@ -485,6 +486,7 @@ impl Parser<'_> {
                 variadic,
                 ty: Some(ty),
                 default: None,
+                deprecated: None,
                 notes: Vec::new(),
                 span,
             });
@@ -532,6 +534,21 @@ impl Parser<'_> {
             }
         }
 
+        let deprecated = if self.at_directive("deprecated") {
+            self.bump();
+
+            Some(match self.tok() {
+                Tok::Str(message) => {
+                    let message = message.clone();
+
+                    self.bump();
+                    Some(message)
+                }
+                _ => None,
+            })
+        } else {
+            None
+        };
         let notes = self.parse_notes();
         let end = self.prev_span();
 
@@ -548,6 +565,7 @@ impl Parser<'_> {
                 variadic,
                 ty,
                 default,
+                deprecated: deprecated.clone(),
                 notes,
                 span: start.to(end),
             });

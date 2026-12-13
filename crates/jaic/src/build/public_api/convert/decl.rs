@@ -299,6 +299,7 @@ impl Convert<'_, '_> {
             variadic,
             ty: declared_type,
             default,
+            deprecated: None,
             notes,
             span: self.since(start),
         })

@@ -191,11 +191,11 @@ mod tests {
 
     #[test]
     fn a_note_stops_at_an_unmatched_closing_bracket() {
-        let t = kinds("f :: ($T: Type, $x := true @deprecated) -> *T");
+        let t = kinds("f :: ($T: Type, $x := true @hidden) -> *T");
 
         let at = t
             .iter()
-            .position(|t| matches!(t, Tok::Note(n) if &**n == "deprecated"))
+            .position(|t| matches!(t, Tok::Note(n) if &**n == "hidden"))
             .unwrap();
 
         assert_eq!(t[at + 1], Tok::Punct(P::RParen));

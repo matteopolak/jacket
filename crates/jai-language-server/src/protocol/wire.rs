@@ -502,6 +502,16 @@ pub(super) fn code_action_wire(action: &CodeAction) -> Value {
         value["edit"] = json!({ "changes": { uri.clone(): edits } });
     }
 
+    if let Some(edit) = &action.snippet_edit {
+        value["edit"] = json!({ "documentChanges": [{
+            "textDocument": { "uri": edit.uri, "version": null },
+            "edits": [{
+                "range": edit.range,
+                "snippet": { "kind": "snippet", "value": edit.snippet },
+            }],
+        }] });
+    }
+
     if let Some(command) = &action.command {
         value["command"] = command_wire(command);
     }
@@ -571,7 +581,7 @@ pub(super) fn capabilities(pull_diagnostics: bool) -> Value {
         "documentRangeFormattingProvider": true,
         "documentOnTypeFormattingProvider": {
             "firstTriggerCharacter": "}",
-            "moreTriggerCharacter": [";", "\n"],
+            "moreTriggerCharacter": [";"],
         },
         "referencesProvider": true,
         "renameProvider": { "prepareProvider": true },

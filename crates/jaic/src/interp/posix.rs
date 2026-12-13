@@ -218,6 +218,19 @@ const ERRORS: &[(&str, u64, u64)] = &[
     ("ENOTRECOVERABLE", 131, 104),
 ];
 
+/// `sysconf` names both C libraries declare, without the `_SC_` prefix, with their Linux and
+/// macOS numbers: the limits compile-time code asks the machine it runs on.
+const SYSCONF: &[(&str, u64, u64)] = &[
+    ("ARG_MAX", 0, 1),
+    ("CLK_TCK", 2, 3),
+    ("OPEN_MAX", 4, 5),
+    ("PAGESIZE", 30, 29),
+    ("GETPW_R_SIZE_MAX", 70, 71),
+    ("NPROCESSORS_CONF", 83, 57),
+    ("NPROCESSORS_ONLN", 84, 58),
+    ("PHYS_PAGES", 85, 200),
+];
+
 /// What an error only one of the two declares becomes on the other.
 const EIO: u64 = 5;
 
@@ -358,6 +371,33 @@ impl PosixAbi {
             .iter()
             .find(|&&(_, _, darwin)| darwin == code)
             .map_or(EIO, |&(_, linux, _)| linux)
+    }
+
+    /// The index in `SYSCONF` of the setting this ABI numbers `number`, if it is one of them.
+    #[cfg(any(unix, test))]
+    pub(super) fn sysconf_setting(self, number: i32) -> Option<usize> {
+        let number = u64::try_from(number).ok()?;
+
+        SYSCONF.iter().position(|&(_, linux, darwin)| {
+            number
+                == if self.darwin {
+                    darwin
+                } else {
+                    linux
+                }
+        })
+    }
+
+    /// This ABI's number for the `sysconf` setting at `index` in `SYSCONF`.
+    #[cfg(any(unix, test))]
+    pub(super) fn sysconf_name(self, index: usize) -> u64 {
+        let (_, linux, darwin) = SYSCONF[index];
+
+        if self.darwin {
+            darwin
+        } else {
+            linux
+        }
     }
 
     /// `AT_FDCWD`: the directory argument of an `*at` call that means the working directory.

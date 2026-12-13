@@ -51,7 +51,7 @@ impl Editor {
         assert_eq!(capabilities["documentRangeFormattingProvider"], true);
         assert_eq!(
             capabilities["documentOnTypeFormattingProvider"],
-            json!({"firstTriggerCharacter": "}", "moreTriggerCharacter": [";", "\n"]})
+            json!({"firstTriggerCharacter": "}", "moreTriggerCharacter": [";"]})
         );
         editor.send(
             json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
@@ -365,21 +365,6 @@ fn ending_a_statement_formats_the_declaration_it_is_in() {
 }
 
 #[test]
-fn pressing_enter_formats_the_line_before() {
-    let Some(jaifmt) = jaifmt() else {
-        return;
-    };
-    let dir = TempDir::new("jailsp-ontype-enter");
-    let text = "main :: () {\nx:=1;\n\n}\n";
-    let mut editor = Editor::open(&dir, Some(&jaifmt), text);
-    // The cursor is at the start of the new line 2, below `x:=1;`.
-    let replies = editor.on_type(&dir, 2, 0, "\n");
-    let edits = &response(&replies)["result"];
-
-    assert_eq!(apply(text, edits), "main :: () {\n    x := 1;\n\n}\n");
-}
-
-#[test]
 fn typing_in_formatted_text_changes_nothing() {
     let Some(jaifmt) = jaifmt() else {
         return;
@@ -388,7 +373,7 @@ fn typing_in_formatted_text_changes_nothing() {
     let clean = "main :: () {\n    x := 1;\n}\n";
     let mut editor = Editor::open(&dir, Some(&jaifmt), clean);
 
-    for (line, character, ch) in [(2, 1, "}"), (1, 11, ";"), (2, 0, "\n")] {
+    for (line, character, ch) in [(2, 1, "}"), (1, 11, ";")] {
         let replies = editor.on_type(&dir, line, character, ch);
 
         assert_eq!(response(&replies)["result"], json!([]), "{ch:?}");

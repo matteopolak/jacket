@@ -389,7 +389,9 @@ Off by default, since one case per row is sometimes the clearer table.
 Float `==`, `!=` and `-` are left alone (NaN tests), as are operator procedures.
 
 ### identity_op
-`0 + x`, operations inside indexes and array literals, and shifts by `0` are left alone (they line up with neighbours).
+`0 + x`, operations inside indexes and array literals, and shifts by `0` are left alone inside larger expressions (they line up with neighbours).
+
+A statement that stores the unchanged value back (`x = x + 0;`, `x *= 1;`, `x <<= 0;`, `x &= ~0;`) is reported whole, and the fix removes it with its line. The target must be free of calls, so `a[next()] += 0;` is left alone. `x = x;` is reported by `self_assignment`, which removes the statement the same way.
 
 ### if_not_else
 Off by default, since putting the exceptional or shorter branch first is often right.

@@ -366,6 +366,17 @@ fn folders(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
+/// The search path for a command: the folder of `jacket` first, so a program the command runs
+/// (a build program that calls `jacket test`) starts the same `jacket`.
+fn path_with(jacket: &Path) -> std::ffi::OsString {
+    let mut folders: Vec<PathBuf> = jacket.parent().map(Path::to_path_buf).into_iter().collect();
+
+    folders.extend(std::env::split_paths(
+        &jacket_config::env::PATH.os().unwrap_or_default(),
+    ));
+    std::env::join_paths(folders).unwrap_or_default()
+}
+
 /// Runs one command in `cwd` and returns what it printed to standard output and error, in the
 /// order it printed it, with colour on.
 fn run_command(
@@ -417,6 +428,7 @@ fn run_command(
             )
             .stderr(writer)
             .env(jacket_config::env::STDLIB.name, tools.stdlib)
+            .env("PATH", path_with(tools.jacket))
             .env(jacket_config::env::FORCE_COLOR.name, "1")
             // The status lines a terminal shows, without the line redrawn in place.
             .env(jacket_config::env::PROGRESS.name, "plain")

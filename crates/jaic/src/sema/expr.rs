@@ -598,10 +598,6 @@ impl Compiler {
                 let base_is_type = matches!(base_op, Operand::Type(_));
                 let result = self.member_access(f, scope, base_op, member.name, member.span);
 
-                if result.is_ok() {
-                    self.warn_deprecated_member(member.span, base_ty, member.name);
-                }
-
                 if let (Some(ty), Ok(_)) = (note, &result) {
                     self.ide_note_member_use(member.span, ty, member.name);
                 }

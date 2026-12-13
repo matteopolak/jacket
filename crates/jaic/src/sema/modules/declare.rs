@@ -111,6 +111,7 @@ impl Compiler {
                             exported,
                             file_scope,
                             state: PendingState::Waiting,
+                            blocked: None,
                         },
                     );
                 }
@@ -321,6 +322,7 @@ impl Compiler {
                             exported,
                             file_scope,
                             state: PendingState::Waiting,
+                            blocked: None,
                         },
                     );
                 }
@@ -572,6 +574,7 @@ impl Compiler {
                         exported,
                         file_scope,
                         state: PendingState::Waiting,
+                        blocked: None,
                     },
                 );
             }
@@ -602,6 +605,7 @@ impl Compiler {
                         exported,
                         file_scope,
                         state: PendingState::Waiting,
+                        blocked: None,
                     },
                 );
             }

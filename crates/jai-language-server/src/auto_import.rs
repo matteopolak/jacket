@@ -37,10 +37,12 @@ mod module_index;
 mod names;
 mod prefetch;
 mod programs;
+mod run_entry;
 mod stdlib_reader;
 mod stdlib_store;
 mod workspace_scanner;
 
+pub(crate) use run_entry::BuiltBy;
 pub(crate) use stdlib_reader::{StdlibReader, Wake};
 use workspace_scanner::Scans;
 pub(crate) use workspace_scanner::WorkspaceScanner;

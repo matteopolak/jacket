@@ -290,6 +290,10 @@ impl Compiler {
                 current = self.scope(sid).parent;
             }
 
+            if let Some(cycle) = self.blocked_declaration(scope, name) {
+                return Err(cycle);
+            }
+
             return Ok(Found::Entities(found));
         }
 

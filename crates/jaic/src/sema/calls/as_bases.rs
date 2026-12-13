@@ -72,7 +72,7 @@ impl Compiler {
     }
 
     /// The polymorphic struct a type expression names, if it is a bare identifier for one.
-    pub(super) fn ident_poly_struct_expr(
+    pub(crate) fn ident_poly_struct_expr(
         &mut self,
         scope: ScopeId,
         expr: &ast::Expr,

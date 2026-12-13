@@ -30,7 +30,7 @@ POSITION = '''hover completion definition typeDefinition declaration prepareType
 DOCUMENT = '''documentSymbol formatting documentLink foldingRange codeLens diagnostic semanticTokens/full'''.split()
 METHODS = [f'textDocument/{m}' for m in POSITION if '/' not in m] + ['jai/expansion']
 METHODS += [f'textDocument/{m}' for m in DOCUMENT]
-METHODS += ['textDocument/' + m for m in ['rangeFormatting', 'references', 'inlayHint', 'codeAction', 'selectionRange', 'semanticTokens/range', 'semanticTokens/full/delta']]
+METHODS += ['textDocument/' + m for m in ['rangeFormatting', 'onTypeFormatting', 'references', 'inlayHint', 'codeAction', 'selectionRange', 'semanticTokens/range', 'semanticTokens/full/delta']]
 METHODS += ['workspace/symbol', 'workspace/diagnostic', 'completionItem/resolve', 'typeHierarchy/supertypes', 'typeHierarchy/subtypes', 'callHierarchy/incomingCalls', 'callHierarchy/outgoingCalls', 'workspace/executeCommand', 'jai/source', 'jai/stats', 'initialize', 'shutdown']
 
 
@@ -93,6 +93,7 @@ def run(server: str, path: Path, rounds: int, selected: set[str], settle: float,
             params['textDocument/' + method] = {'textDocument': td, 'range': visible}
         for method in ('formatting', 'rangeFormatting'):
             params['textDocument/' + method]['options'] = {'tabSize': 4, 'insertSpaces': True}
+        params['textDocument/onTypeFormatting'] = {**base, 'ch': ';', 'options': {'tabSize': 4, 'insertSpaces': True}}
         params['textDocument/codeAction']['context'] = {'diagnostics': []}
         params['textDocument/selectionRange'] = {'textDocument': td, 'positions': [pos]}
         params['workspace/symbol'] = {'query': picks['declaration']['name'][:3]}

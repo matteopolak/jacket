@@ -5,6 +5,7 @@ use super::{
     ProcId, Result, ScopeId, ScopeKind, Span, Ty, TypeId, TypeKind, Value, ast, err, ir, procs,
 };
 use crate::diagnostics::Code;
+use crate::intern::Sym;
 use crate::sema::lower::Origin;
 
 impl Compiler {
@@ -314,6 +315,8 @@ impl Compiler {
         // `offset_of(T, "member")` or `offset_of(T.member)`; the member may be a dotted
         // path (`"inner.x"`) and may come from a `using` member.
         let named: Arc<[u8]>;
+        // Where each name of the path is written: inside the string, or the `.member`.
+        let mut written: Vec<Span> = Vec::new();
         let (ty, path) = if let Some(second) = args.get(1) {
             let ty = self.eval_type_in(f, scope, &arg.value)?;
 
@@ -331,7 +334,20 @@ impl Compiler {
                 }
             };
 
-            (ty, String::from_utf8_lossy(&named))
+            let path = String::from_utf8_lossy(&named);
+            let literal = second.value.span;
+
+            // A string with no escapes has each name at a fixed place inside its quotes.
+            if self.src.sources.snippet(literal) == format!("\"{path}\"") {
+                let mut at = literal.start as usize + 1;
+
+                for part in path.split('.') {
+                    written.push(Span::new(literal.file, at, at + part.len()));
+                    at += part.len() + 1;
+                }
+            }
+
+            (ty, path)
         } else {
             let E::Member(base, field) = &arg.value.kind else {
                 return err(
@@ -342,12 +358,17 @@ impl Compiler {
             };
             let ty = self.eval_type_in(f, scope, base)?;
 
+            written.push(field.span);
             (ty, field.name.as_str().into())
         };
         let mut offset = 0u64;
         let mut cur = ty;
 
-        for part in path.split('.') {
+        for (n, part) in path.split('.').enumerate() {
+            if let Some(&at) = written.get(n) {
+                self.ide_note_member_use(at, cur, Sym::intern(part));
+            }
+
             if let Some((o, t)) = self.member_offset(cur, part, span)? {
                 offset += o;
                 cur = t;

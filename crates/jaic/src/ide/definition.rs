@@ -326,11 +326,18 @@ impl Compiler {
             }
             // A name checked once per expansion of a macro can mean a different declaration in
             // each (`scope.name`): every one is listed.
-            IdeWhat::Entity(_) => self
-                .ide_name_entities(file, offset, &r)
-                .into_iter()
-                .map(|e| (self.entity(e).span, name.clone()))
-                .collect(),
+            // The facts come in the order the check recorded them, which an edit changes, so the
+            // declarations are listed in the order they are written.
+            IdeWhat::Entity(_) => {
+                let mut spans: Vec<Span> = self
+                    .ide_name_entities(file, offset, &r)
+                    .into_iter()
+                    .map(|e| self.entity(e).span)
+                    .collect();
+
+                spans.sort_unstable_by_key(|s| (s.file.0, s.start, s.end));
+                spans.into_iter().map(|s| (s, name.clone())).collect()
+            }
             // Each under its own name: an overload set can include aliases.
             // A call that resolved to one overload goes to that one.
             IdeWhat::Procs(ps) => match self.ide_resolved_overload(r.span, ps) {

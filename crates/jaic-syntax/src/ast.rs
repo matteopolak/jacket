@@ -532,6 +532,9 @@ pub struct Param {
     pub variadic: bool,
     pub ty: Option<Expr>,
     pub default: Option<Expr>,
+    /// `#deprecated`: `Some` when written after the default, holding the message string if one
+    /// follows.
+    pub deprecated: Option<Option<Arc<[u8]>>>,
     pub notes: Vec<Note>,
     pub span: Span,
 }

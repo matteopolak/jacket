@@ -587,13 +587,6 @@ def main():
         note="string interpolation holes",
     )
     add(
-        "@deprecated",
-        "note",
-        "crates/jaic/src/sema/deprecated.rs:15",
-        tok="@deprecated",
-        note="warns at uses",
-    )
-    add(
         '@note notes in general (`@name`, `@"text"`)',
         "note",
         find_impl(r"Tok::Note"),

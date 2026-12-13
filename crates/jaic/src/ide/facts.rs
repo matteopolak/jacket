@@ -1191,11 +1191,15 @@ pub struct IdeName {
     pub call: Option<IdeCall>,
     /// The type of the value the name stands for, when it is a value whose type is known.
     pub ty: Option<TypeId>,
-    /// The declaration carries the note `@deprecated`: completion marks it (`tags: [1]`).
+    /// The declaration carries `#deprecated`: completion marks it (`tags: [1]`).
     pub deprecated: bool,
     /// Offered, but not for every receiver the member name was checked with (a name only some
     /// call sites of a macro declare): completion lists it after the rest.
     pub partial: bool,
+    /// How near the scope that declares a name of a `Scope` value is, smaller first: blocks
+    /// from the innermost out, parameters, file names, imports. `0` when names are not ranked
+    /// by it.
+    pub near: u16,
 }
 
 /// The parameters of a procedure (every overload of a name) as far as inserting a call needs.

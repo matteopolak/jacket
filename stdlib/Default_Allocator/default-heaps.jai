@@ -252,7 +252,7 @@ unlock :: () {
 }
 
 argument_error :: (message: string) {
-    if ENABLE_ASSERTS assert(false, message);
+    if ENABLE_ASSERTS assert_helper(message);
 }
 
 valid_size :: (size: s64) -> bool {

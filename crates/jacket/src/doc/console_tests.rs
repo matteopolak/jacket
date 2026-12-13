@@ -317,6 +317,19 @@ fn files_a_block_makes_are_removed_and_changing_one_is_an_error() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn a_command_finds_the_jacket_that_runs_it_on_its_path() {
+    let dir = test_support::TempDir::new("doc-console");
+    let sh = Tools {
+        jacket: Path::new("/bin/sh"),
+        ..tools()
+    };
+    let out = run_command("jacket -c 'echo $PATH'", &dir, &sh, &[]).unwrap();
+
+    assert!(out.starts_with("/bin:"), "{out}");
+}
+
 #[test]
 fn only_jacket_jaic_and_cat_run() {
     let dir = test_support::TempDir::new("doc-console");

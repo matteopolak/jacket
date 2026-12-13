@@ -9,7 +9,7 @@
     [
       {
         "command": "jacket run",
-        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.45.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m generated (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.79s\n\u001b[1;35m     Running\u001b[0m `target/out/host/debug/hello`\nbuilt on MACOS\nsquares: [1, 4, 9, 16, 25, 36]"
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.45.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m generated (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.79s\n\u001b[1;35m     Running\u001b[0m `target/out/host/debug/hello`\nhello from build.jai\nsquares: [1, 4, 9, 16, 25, 36]"
       }
     ],
     [

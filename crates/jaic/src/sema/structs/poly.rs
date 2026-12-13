@@ -232,6 +232,7 @@ impl Compiler {
                             exported: true,
                             file_scope,
                             state: scope::PendingState::Waiting,
+                            blocked: None,
                         },
                     );
                 }

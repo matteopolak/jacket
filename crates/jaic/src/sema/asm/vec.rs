@@ -984,9 +984,13 @@ impl Compiler {
             && let Some(&id) = ids.last()
             && let Some(&kind) = self.pr.asm_regs.get(&id)
             && let EntityKind::Local {
-                addr, ..
+                ty,
+                addr,
+                ..
             } = self.entity(id).kind
         {
+            // The name is a use of the register, as it is when an expression names it.
+            self.ide_note_entity_use(e.span, id, ty);
             return Ok(Some((kind, addr)));
         }
 

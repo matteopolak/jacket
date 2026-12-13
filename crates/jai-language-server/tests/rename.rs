@@ -25,6 +25,27 @@ fn rename(
 
 /// Program, text the cursor is placed at, the new name, how many places are edited.
 const EDIT_COUNTS: &[(&str, &str, &str, usize)] = &[
+    // A register an `#asm` block declares is renamed where the block reads it.
+    (
+        "main :: () {\n    array: [16] s32;\n    ap := array.data;\n    value: float = 127.53;\n    vp := *value;\n\n    #asm AVX512F {\n        cvtps2dq v1:, [vp]!;\n        movdqu [ap], v1;\n    }\n}\n",
+        "v1:",
+        "r",
+        2,
+    ),
+    // A member named in `offset_of`, by string or as `Type.member`, is renamed with its field,
+    // through a nested path too.
+    (
+        "Inner :: struct {\n    x: s32;\n}\n\nS :: struct {\n    a: s32;\n    b: Inner;\n}\n\nmain :: () {\n    p := offset_of(S, \"b\");\n    q := offset_of(S.b);\n    r := offset_of(S, \"b.x\");\n}\n",
+        "b: Inner",
+        "n",
+        4,
+    ),
+    (
+        "Inner :: struct {\n    x: s32;\n}\n\nS :: struct {\n    a: s32;\n    b: Inner;\n}\n\nmain :: () {\n    r := offset_of(S, \"b.x\");\n}\n",
+        "x: s32",
+        "n",
+        2,
+    ),
     // A local named only inside `type_of` in a constant context is a use of it.
     (
         "main :: () {\n    b := 2.5;\n    #assert type_of(b) == float64;\n    #assert type_of(b) != float32;\n}\n",

@@ -3,7 +3,7 @@
 use std::fmt::Write;
 use std::sync::Arc;
 
-use super::{ERRORS, Open, PosixAbi, StatSyscall};
+use super::{ERRORS, Open, PosixAbi, SYSCONF, StatSyscall};
 use crate::sema::{Compiler, NativeFs, Options, ProgramSource};
 use crate::target::{TargetCpu, TargetOs};
 
@@ -37,6 +37,10 @@ fn assertions(abi: PosixAbi) -> String {
 
     for &(name, linux, _) in ERRORS {
         check(name, abi.errno(linux) as i64);
+    }
+
+    for (index, &(name, ..)) in SYSCONF.iter().enumerate() {
+        check(&format!("_SC_{name}"), abi.sysconf_name(index) as i64);
     }
 
     // Read access is no bit (`O_RDONLY` is 0), so each flag is checked with it.
@@ -207,4 +211,20 @@ fn open_flags_no_open_names_are_left_over() {
     let i686 = PosixAbi::new(false, Some(TargetCpu::X86));
 
     assert_eq!(i686.decode_open(0x8000 | 2).1, 0);
+}
+
+#[test]
+fn sysconf_settings_translate_between_the_two_libraries() {
+    let linux = PosixAbi::new(false, None);
+    let darwin = PosixAbi::new(true, None);
+
+    for (index, &(name, number, other)) in SYSCONF.iter().enumerate() {
+        assert_eq!(linux.sysconf_setting(number as i32), Some(index), "{name}");
+        assert_eq!(darwin.sysconf_setting(other as i32), Some(index), "{name}");
+        assert_eq!(darwin.sysconf_name(index), other, "{name}");
+    }
+
+    // 85 is Linux's `_SC_PHYS_PAGES`; macOS numbers another setting there.
+    assert_eq!(darwin.sysconf_setting(85), None);
+    assert_eq!(linux.sysconf_setting(-1), None);
 }
