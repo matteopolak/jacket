@@ -41,7 +41,8 @@ der_certificate :: (dns: string, common_name: string) -> [] u8 {
     subject := der_element(0x30, der_element(0x31, name));
     general := der_join(der_element(0x82, cast([] u8) dns), der_element(0x87, ip));
     san := der_element(0x30, der_join(oid_san, der_element(0x04, der_element(0x30, general))));
-    extensions := der_element(0xA3, der_element(0x30, der_element(0x30, san)));
+    // [3] { SEQUENCE OF Extension }, and `san` is already one Extension.
+    extensions := der_element(0xA3, der_element(0x30, san));
 
     empty := der_element(0x30, .[]);
     tbs := der_element(0x30, der_join(der_element(0xA0, u8.[0x02, 0x01, 0x02]), u8.[0x02, 0x01, 0x01], empty, empty, empty, subject, empty, extensions));

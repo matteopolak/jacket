@@ -25,6 +25,7 @@ Base64 :: #import "Base64";
 main :: () {
     test_urls();
     test_conninfo();
+    test_conninfo_empty();
     test_require_auth();
     test_saslprep();
     test_scram();
@@ -33,6 +34,7 @@ main :: () {
     test_sqlstates();
     test_uuids();
     test_calendar();
+    test_calendar_far();
     test_numerics();
     test_dotenv();
     test_json_options();
@@ -163,6 +165,58 @@ test_urls :: () {
 
         Pg.free_error(*error);
     }
+}
+
+// A `Conninfo.{}` has nothing set, and setting an option in one makes room for every keyword.
+test_conninfo_empty :: () {
+    empty: Pg.Conninfo;
+    value, set := Pg.conninfo_get(empty, "host");
+
+    assert(value == "" && !set);
+
+    config, error := Pg.config_from_conninfo(empty);
+    blank, blank_error := Pg.parse_conninfo("");
+
+    assert(error.kind == .NONE && blank_error.kind == .NONE);
+    assert(config.host == blank.host && config.port == blank.port && config.user == blank.user && config.hosts.count == blank.hosts.count);
+    Pg.free_config(*config);
+    Pg.free_config(*blank);
+
+    info: Pg.Conninfo;
+
+    assert(Pg.conninfo_set(*info, "port", "5433"));
+    assert(Pg.conninfo_set(*info, "host", "db"));
+    value, set = Pg.conninfo_get(info, "host");
+    assert(value == "db" && set);
+    _, set = Pg.conninfo_get(info, "user");
+    assert(!set);
+
+    config, error = Pg.config_from_conninfo(info);
+
+    assert(error.kind == .NONE && config.host == "db" && config.port == 5433);
+    Pg.free_config(*config);
+    Pg.free_conninfo(*info);
+
+    // Short arrays: the slots past their ends are unset, and setting one keeps what was there.
+    short: Pg.Conninfo;
+    short.values = NewArray(2, string);
+    short.is_set = NewArray(1, bool);
+    short.values[1] = copy_string("u");
+    short.is_set[0] = true;
+    short.values[0] = copy_string("svc");
+
+    value, set = Pg.conninfo_get(short, "service");
+    assert(value == "svc" && set);
+    _, set = Pg.conninfo_get(short, "user");
+    assert(!set);
+    assert(Pg.conninfo_set(*short, "dbname", "app"));
+    value, set = Pg.conninfo_get(short, "dbname");
+    assert(value == "app" && set);
+    value, set = Pg.conninfo_get(short, "service");
+    assert(value == "svc" && set);
+    _, set = Pg.conninfo_get(short, "user");
+    assert(!set);
+    Pg.free_conninfo(*short);
 }
 
 test_conninfo :: () {
@@ -411,6 +465,39 @@ test_uuids :: () {
     assert(!ok);
     _, ok = Pg.parse_uuid("g0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11");
     assert(!ok);
+}
+
+// Parts past their ranges roll over into the next larger one, and a day or instant too far for
+// the type is its `infinity` or `-infinity`, whatever the arguments.
+test_calendar_far :: () {
+    BIG :: 0x7fff_ffff_ffff_ffff;
+
+    assert(Pg.date_from_civil(2000, 13, 1).days == Pg.date_from_civil(2001, 1, 1).days);
+    assert(Pg.date_from_civil(2000, 1, 0).days == -1);
+    assert(Pg.date_from_civil(2000, -11, 1).days == Pg.date_from_civil(1999, 1, 1).days);
+    assert(Pg.date_from_civil(2000 - 100_000_000_000_000_000, 1 + 1_200_000_000_000_000_000, 1).days == 0);
+    assert(Pg.date_from_civil(2000, 1, 1 + 1_000_000).days == 1_000_000);
+
+    assert(Pg.date_from_civil(6_000_000, 1, 1).days == Pg.DATE_INFINITY);
+    assert(Pg.date_from_civil(-6_000_000, 1, 1).days == Pg.DATE_MINUS_INFINITY);
+    assert(Pg.date_from_civil(BIG, BIG, BIG).days == Pg.DATE_INFINITY);
+    assert(Pg.date_from_civil(-BIG - 1, -BIG - 1, -BIG - 1).days == Pg.DATE_MINUS_INFINITY);
+    assert(Pg.date_from_civil(2000, 1, BIG).days == Pg.DATE_INFINITY);
+    assert(Pg.date_from_civil(BIG, 1, -BIG - 1).days == Pg.DATE_INFINITY);
+
+    assert(Pg.timestamp_from_civil(2000, 1, 1, 24).microseconds == Pg.timestamp_from_civil(2000, 1, 2).microseconds);
+    assert(Pg.timestamp_from_civil(2000, 1, 1, 0, 0, 0, -1).microseconds == -1);
+    assert(Pg.timestamp_from_civil(2000, 1, 1 + 1_000_000_000_000, -24_000_000_000_000).microseconds == 0);
+    assert(Pg.timestamp_from_civil(2000, 1, 1, 0, 0, 0, BIG - 1).microseconds == BIG - 1);
+    assert(Pg.timestamp_from_civil(2000, 1, 1, 0, 0, 0, -BIG).microseconds == -BIG);
+
+    assert(Pg.timestamp_from_civil(300_000, 1, 1).microseconds == Pg.TIMESTAMP_INFINITY);
+    assert(Pg.timestamp_from_civil(-300_000, 1, 1).microseconds == Pg.TIMESTAMP_MINUS_INFINITY);
+    assert(Pg.timestamp_from_civil(2000, 1, 1, 0, 0, 0, BIG).microseconds == Pg.TIMESTAMP_INFINITY);
+    assert(Pg.timestamp_from_civil(2000, 1, 1, 0, 0, 0, -BIG - 1).microseconds == Pg.TIMESTAMP_MINUS_INFINITY);
+    assert(Pg.timestamp_from_civil(2000, 1, 1, BIG, BIG, BIG, BIG).microseconds == Pg.TIMESTAMP_INFINITY);
+    assert(Pg.timestamp_from_civil(BIG, BIG, BIG).microseconds == Pg.TIMESTAMP_INFINITY);
+    assert(Pg.timestamp_from_civil(6_000_000, 1, 1).microseconds == Pg.TIMESTAMP_INFINITY);
 }
 
 test_calendar :: () {

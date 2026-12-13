@@ -147,6 +147,10 @@ Target_Proc :: struct {
     exported := lines_of(NAMES);
     declared: [..] *Code_Declaration;
     hooks: [..] string;
+    // A procedure's type does not say it runs only at compile time; its header does. Headers are
+    // matched by name: a same-named compile-time procedure of another module also skips the
+    // export, and says so.
+    compile_time_only: [..] string;
 
     while true {
         m := compiler_wait_for_message();
@@ -161,6 +165,9 @@ Target_Proc :: struct {
 
         for tc.procedure_headers {
             h := it.expression;
+            if h.procedure_flags & (.SYNTACTICALLY_MARKED_AS_COMPILER | .COMPILE_TIME_ONLY) {
+                array_add(*compile_time_only, h.name);
+            }
             if starts_with_text(h.name, "fuzz_") && h.enclosing_load != null
                 && h.enclosing_load.fully_pathed_filename == HOOKS {
                 array_add(*hooks, h.name);
@@ -193,6 +200,12 @@ Target_Proc :: struct {
 
         if info.procedure_flags & .ELSEWHERE {
             print("SKIP % foreign\n", name);
+            continue;
+        }
+
+        // `#compiler` and `#compile_time` procedures run only while compiling; a harness calls at run time.
+        if listed(compile_time_only, name) {
+            print("SKIP % compile time only\n", name);
             continue;
         }
 

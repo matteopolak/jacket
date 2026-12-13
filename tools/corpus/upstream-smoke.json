@@ -373,12 +373,6 @@
     {
       "id": "toml-jai",
       "project": "sjorsdonkers--toml-jai",
-      "expected_failure": {
-        "*": {
-          "reason": "its serializer tests `builder.flags & .INITIALIZED`, and Basic's `String_Builder` has the `initialized` member older code uses instead of `flags`",
-          "output_contains": "type `String_Builder` has no member `flags`"
-        }
-      },
       "steps": [
         {
           "name": "examples/first.jai",

@@ -24,6 +24,7 @@ Type_Info_Tag :: enum u32 {
     CODE :: 14;
     UNTYPED_LITERAL :: 15;
     UNTYPED_ENUM :: 16;
+    SCOPE :: 17;
     VARIANT :: 18;
 }
 

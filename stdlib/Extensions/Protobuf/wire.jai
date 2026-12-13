@@ -547,14 +547,6 @@ count_varints :: (r: *Reader, n: s64) -> s64 {
     return count;
 }
 
-// Allocates byte storage whose caller must completely initialize before exposing it.
-allocate_bytes :: (count: s64) -> [] u8 {
-    if !count return .{};
-    data := cast(*u8) alloc(count);
-    assert(data != null);
-    return .{ count, data };
-}
-
 // Appends bytes to a sized output buffer. Up to 16 bytes are copied with two overlapping
 // fixed-size moves, which compile to plain loads and stores instead of a memcpy call.
 write_bytes :: inline (w: *Writer, bytes: [] u8) {

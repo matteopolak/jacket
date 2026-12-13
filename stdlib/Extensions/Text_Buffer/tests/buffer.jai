@@ -1,6 +1,7 @@
 // Text_Buffer against a plain byte array: a property test over random edit sequences, then the
 // line index, undo and redo (including merged typing and groups), and grapheme/word movement.
 #import "Basic";
+#import "Math";
 #import "Extensions/Testing";
 #import "Extensions/Text_Buffer";
 
@@ -206,6 +207,19 @@ words_move_by_class :: () {
     expect_equal(previous_word(text, 15), 12);
     expect_equal(previous_word(text, 12), 9);
     expect_equal(previous_word(text, 9), 0);
+} @test
+
+code_points_step_back_from_any_index :: () {
+    text := "aé";
+
+    expect_equal(previous_code_point(text, 3), 1);
+    expect_equal(previous_code_point(text, 1), 0);
+    expect_equal(previous_code_point(text, 1000), 1);
+    expect_equal(previous_code_point(text, S64_MAX), 1);
+    expect_equal(previous_code_point(text, 0), 0);
+    expect_equal(previous_code_point(text, -1), 0);
+    expect_equal(previous_code_point(text, S64_MIN), 0);
+    expect_equal(previous_code_point("", S64_MIN), 0);
 } @test
 
 ucd_graphemes_and_unbounded_reverse_context :: () {

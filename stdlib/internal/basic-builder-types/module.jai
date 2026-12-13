@@ -15,6 +15,11 @@ String_Builder :: struct {
         #if ENABLE_ASSERT ensured_count: s64;
         next: *Buffer;
     }
+    // `.INITIALIZED` is set once the builder has its buffer ready, the state `initialized` holds as a bool.
+    Flags :: enum_flags u8 {
+        INITIALIZED;
+    }
+    flags: Flags;
     initialized := false;
     failed := false;
     subsequent_buffer_size := -1;

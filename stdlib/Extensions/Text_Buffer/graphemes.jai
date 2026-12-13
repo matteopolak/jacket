@@ -99,16 +99,15 @@ decode_at :: (text: string, index: int) -> code: u32, size: int {
 
 // The start of the code point that ends at `index`, the inverse of the steps `decode_at` takes
 // forward: a byte that is not part of a well-formed sequence ending at `index` is a code point of
-// its own.
+// its own. `index` is clamped to the text, so an index at or before the start gives 0.
 //
 // ```jai
 // assert(previous_code_point("a\xc3\xa9", 3) == 1);
 // assert(previous_code_point("a\x80", 2) == 1); // a stray byte, not the end of "a"
 // ```
 previous_code_point :: (text: string, index: int) -> int {
-    end := min(index, text.count);
+    end := clamp(index, 0, text.count);
     i := end - 1;
-
     if i < 0 return 0;
 
     steps := 0;

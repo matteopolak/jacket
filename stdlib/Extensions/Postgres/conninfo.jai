@@ -17,7 +17,8 @@ CONNINFO_KEYWORDS :: string.[
 ];
 
 // The options a connection string set. A keyword that was not given has no value; one given
-// empty has an empty value, which is not the same.
+// empty has an empty value, which is not the same. The arrays have a slot for each keyword in
+// CONNINFO_KEYWORDS; a slot past the end of either is unset, so `Conninfo.{}` has nothing set.
 Conninfo :: struct {
     values: [] string;
     is_set: [] bool;
@@ -70,7 +71,7 @@ is_conninfo :: (text: string) -> bool {
 // - keyword: a libpq keyword.
 conninfo_get :: (info: Conninfo, keyword: string) -> string, bool {
     index := conninfo_index(keyword);
-    if index < 0 || !info.is_set[index] return "", false;
+    if index < 0 || index >= info.is_set.count || index >= info.values.count || !info.is_set[index] return "", false;
 
     return info.values[index], true;
 }
@@ -85,6 +86,8 @@ conninfo_set :: (info: *Conninfo, keyword: string, value: string) -> bool {
     index := conninfo_index(keyword);
     if index < 0 return false;
 
+    if info.values.count != CONNINFO_KEYWORDS.count || info.is_set.count != CONNINFO_KEYWORDS.count make_room(info);
+
     free(info.values[index]);
     info.values[index] = copy_string(value);
     info.is_set[index] = true;
@@ -93,6 +96,26 @@ conninfo_set :: (info: *Conninfo, keyword: string, value: string) -> bool {
 }
 
 #scope_module
+
+// Gives the arrays a slot for each keyword, keeping the options that were set.
+make_room :: (info: *Conninfo) {
+    values := NewArray(CONNINFO_KEYWORDS.count, string);
+    is_set := NewArray(CONNINFO_KEYWORDS.count, bool);
+
+    for info.values {
+        if it_index < values.count values[it_index] = it;
+        else free(it);
+    }
+
+    for info.is_set {
+        if it_index < is_set.count && it_index < info.values.count is_set[it_index] = it;
+    }
+
+    array_free(info.values);
+    array_free(info.is_set);
+    info.values = values;
+    info.is_set = is_set;
+}
 
 conninfo_index :: (keyword: string) -> s64 {
     for CONNINFO_KEYWORDS if it == keyword return it_index;

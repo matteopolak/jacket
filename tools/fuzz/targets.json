@@ -44,6 +44,11 @@
     "hooks": "properties/Hash.jai",
     "known": {}
   },
+  "Hash_Table": {
+    "deny": {
+      "next_power_of_two": "documented to fail an assert when the power of two would not fit an int"
+    }
+  },
   "Crc": {
     "deny": {},
     "known": {}
@@ -54,7 +59,10 @@
     "known": {}
   },
   "Extensions/Postgres": {
-    "deny": {},
+    "deny": {
+      "scram_client_proof": "runs PBKDF2 for as many rounds as `iterations` says, so generated counts only measure how long hashing takes; tests/offline.jai checks the RFC 7677 example at its fixed round count",
+      "scram_secret": "runs PBKDF2 for as many rounds as `iterations` says, so generated counts only measure how long hashing takes; tests/offline.jai checks the secret at a fixed round count"
+    },
     "hooks": "properties/Postgres.jai",
     "known": {}
   },
@@ -64,6 +72,12 @@
     },
     "hooks": "properties/Image.jai",
     "known": {}
+  },
+  "Extensions/Protobuf/Schema": {
+    "deny": {
+      "protobuf_generate": "reads every schema under a generated `dir` or `import_paths`, so a generated \"/\" walks the whole filesystem; properties/Protobuf_Schema.jai calls it with text alone"
+    },
+    "hooks": "properties/Protobuf_Schema.jai"
   },
   "Extensions/Protobuf": {
     "hooks": "properties/Protobuf.jai",
@@ -462,7 +476,9 @@
       "alloc": "asserts size >= 0 and aborts when memory runs out; a negative or huge size is a programming error, not input",
       "alloc_string": "asserts a non-negative size and a non-null buffer, and aborts when memory runs out",
       "align_forward": "asserts alignment > 0",
+      "exit": "ends the process with the status it is given; that is its whole job",
       "parse_number": "asserts the cursor lies inside the string",
+      "sleep_milliseconds": "asserts a non-negative duration and blocks for as long as it is told, so generated durations only measure the clock",
       "talloc": "asserts non-negative sizes and aborts when temporary storage cannot grow",
       "temporary_alloc": "asserts non-negative sizes and aborts when temporary storage cannot grow",
       "talloc_string": "asserts a non-negative size and a non-null buffer, and aborts when temporary storage cannot grow"
