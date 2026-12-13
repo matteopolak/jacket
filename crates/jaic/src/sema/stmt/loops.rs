@@ -179,24 +179,14 @@ impl Compiler {
                 ),
             };
         };
-        let (container, index_slot, elem, reverse, kind) = match frame.remove {
-            LoopRemove::Array(container, index_slot, elem, reverse, kind) => {
-                (container, index_slot, elem, reverse, kind)
+        let (addr, index_slot, elem, reverse, kind) = match frame.remove {
+            LoopRemove::Array(addr, index_slot, elem, reverse, kind) => {
+                (addr, index_slot, elem, reverse, kind)
             }
             LoopRemove::Unsupported(message) => return err(Code::RemoveUnsupported, span, message),
         };
         // array[it_index] = array[count-1]; count -= 1; it_index -= 1 (going forward: the
         // moved element is visited next; a reverse loop has already seen it).
-        let Operand::Place {
-            addr, ..
-        } = container
-        else {
-            return err(
-                Code::RemoveNeedsAddressable,
-                span,
-                "remove needs an addressable array",
-            );
-        };
         let count = f.b.load(Ty::I64, addr);
         let dp = self.array_data_at(f, addr, kind);
         let data = f.b.load(Ty::Ptr, dp);
@@ -914,7 +904,7 @@ impl Compiler {
             [Some(it_ty), Some(TypeId::S64)],
         );
         let remove = if fixed.is_none() {
-            LoopRemove::Array(container.clone(), idx, elem, for_.reverse, array_kind)
+            LoopRemove::Array(caddr, idx, elem, for_.reverse, array_kind)
         } else {
             let elem_name = self.ty.types.name(elem);
 

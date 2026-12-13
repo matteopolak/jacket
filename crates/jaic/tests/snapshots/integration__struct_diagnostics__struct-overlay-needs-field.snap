@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:1:32: error[struct-overlay-needs-field]: `#overlay` needs the name of a member
+    S :: struct { a: int; #overlay(5) b: int; }
+                                   ^
+help: write `#overlay(member)`, or `#overlay(member.inner)` for a member of a member

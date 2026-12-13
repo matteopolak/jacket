@@ -24,6 +24,11 @@ pub struct Workspace {
     /// Member folders relative to the root. `*` matches within one path part (`modules/*`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub members: Vec<String>,
+    /// Folders below which every folder holding a `module.jai` is a module, nested names such
+    /// as `Extensions/Toml` included. Added to `modules`, which is always one. Relative to the
+    /// root, and inside it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub modules: Vec<String>,
     /// `[workspace.package]`: `version`, `jacket-version` and `platforms` of every member. A
     /// member's `name`, `module` and `import-path` are its own.
     #[serde(default, skip_serializing_if = "Package::is_empty")]
@@ -186,6 +191,54 @@ pub fn member_dirs(
     found.sort();
     found.dedup();
     Ok(found)
+}
+
+/// The folder every repository searches for modules without being told to.
+pub const IMPLICIT_MODULE_ROOT: &str = "modules";
+
+/// The module roots of the repository at `root`: `modules`, then each `[workspace] modules`
+/// folder, as relative paths with `/` separators. A repository with no `jacket.toml` has the
+/// implicit one only. A folder that is absolute or leaves the repository is an error naming the
+/// file, as the file is data of a repository that may not be the user's own.
+pub fn module_roots(fs: &dyn Files, root: &Path) -> Result<Vec<String>, ConfigError> {
+    let file = root.join(FILE_NAME);
+    let mut roots = vec![IMPLICIT_MODULE_ROOT.to_string()];
+
+    if !fs.is_file(&file) {
+        return Ok(roots);
+    }
+
+    let text = crate::read(fs, &file)?;
+
+    if !text.contains("modules") {
+        return Ok(roots);
+    }
+
+    let (config, _) = crate::parse_lenient(&text).map_err(|message| fail(&file, message))?;
+
+    for folder in &config.workspace.modules {
+        let tidy = folder
+            .trim_start_matches("./")
+            .trim_end_matches('/')
+            .to_string();
+
+        if tidy.is_empty()
+            || tidy.starts_with(['/', '\\'])
+            || tidy.as_bytes().get(1) == Some(&b':')
+            || tidy.split(['/', '\\']).any(|part| part == "..")
+        {
+            return Err(fail(
+                &file,
+                format!("workspace module root `{folder}` must be a folder inside the repository"),
+            ));
+        }
+
+        if !roots.contains(&tidy) {
+            roots.push(tidy);
+        }
+    }
+
+    Ok(roots)
 }
 
 /// The members of the workspace rooted at `root` (a folder whose `jacket.toml` has
@@ -722,5 +775,28 @@ mod tests {
         assert!(glob("lib-*", "lib-x"));
         assert!(!glob("lib-*", "xlib-x"));
         assert!(!glob("a", "ab"));
+    }
+
+    fn roots(text: &str) -> Result<Vec<String>, ConfigError> {
+        module_roots(&Mem(vec![("/w/jacket.toml", text)]), Path::new("/w"))
+    }
+
+    #[test]
+    fn modules_is_always_a_root_and_the_configured_ones_follow() {
+        assert_eq!(roots("").unwrap(), ["modules"]);
+        assert_eq!(
+            roots("[workspace]\nmodules = [\"./stdlib/\", \"modules\"]\n").unwrap(),
+            ["modules", "stdlib"]
+        );
+    }
+
+    #[test]
+    fn a_root_that_leaves_the_repository_is_an_error_naming_the_file() {
+        for bad in ["../x", "/abs", "a/../../b", "C:/x"] {
+            let error = roots(&format!("[workspace]\nmodules = [\"{bad}\"]\n")).unwrap_err();
+
+            assert!(error.path.ends_with("jacket.toml"), "{bad}");
+            assert!(error.message.contains(bad), "{}", error.message);
+        }
     }
 }

@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:3:8: error[api-incompatible-records-compiler]: incompatible records for compiler operation compiler_get_version_info: compiler API record Version has no field `micro`
+    #run { value := version; }
+           ^^^^^^^^^^^^^^^^
+help: declare the record with the fields the `Compiler` module's has

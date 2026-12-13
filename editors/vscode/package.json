@@ -673,6 +673,7 @@
     "configurationDefaults": {
       "[jai]": {
         "editor.defaultFormatter": "matteopolak.jacket",
+        "editor.formatOnType": true,
         "editor.semanticHighlighting.enabled": true
       },
       "editor.semanticTokenColorCustomizations": {

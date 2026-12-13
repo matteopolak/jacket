@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:27: error[push-context]: push_context needs a Context, found s64
+    main :: () { push_context 5 { } }
+                              ^
+help: pass a `Context` value or a pointer to one, such as a modified copy of `context`

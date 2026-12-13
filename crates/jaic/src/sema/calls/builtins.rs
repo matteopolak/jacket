@@ -19,11 +19,18 @@ impl Compiler {
     ) -> Result<Operand> {
         let _ = expected;
         let Some(arg) = args.first() else {
-            return err(
-                Code::CallBuiltinNeedsArgument,
-                span,
-                "builtin needs an argument",
-            );
+            let name = b.name();
+
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::CallBuiltinNeedsArgument,
+                    span,
+                    format!("`{name}` needs an argument"),
+                )
+                .with_help(format!(
+                    "pass the type or expression to inspect: `{name}(x)`"
+                )),
+            ));
         };
 
         match b {
@@ -705,19 +712,27 @@ impl Compiler {
             ..
         } = &call.kind
         else {
-            return err(
-                Code::CallProcedureNeedsExpression,
-                call.span,
-                "#procedure_of_call needs a call expression",
-            );
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::CallProcedureNeedsExpression,
+                    call.span,
+                    "`#procedure_of_call` needs a call expression",
+                )
+                .with_help("write the call after the directive: `#procedure_of_call f(1)`"),
+            ));
         };
         let callee_op = self.check_expr(f, scope, callee, None)?;
         let Operand::Procs(procs) = callee_op else {
-            return err(
-                Code::CallProcedureNeedsProcedure,
-                call.span,
-                "#procedure_of_call needs a procedure call",
-            );
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::CallProcedureNeedsProcedure,
+                    callee.span,
+                    "`#procedure_of_call` needs a call to a procedure",
+                )
+                .with_help(
+                    "it names the procedure a call would run, so the callee cannot be a variable",
+                ),
+            ));
         };
         // Only the argument types matter: runtime locals are fine in a constant.
         let mut scratch = self.scratch_ctx(scope);
@@ -729,10 +744,16 @@ impl Compiler {
             }
         }
 
-        err(
+        let mut d = Diagnostic::new(
             Code::CallNoProcedureMatches,
             call.span,
-            "no procedure matches this call",
-        )
+            "no procedure matches the arguments of this call",
+        );
+
+        for &p in &procs {
+            d = d.with_note(self.proc(p).span, "this one does not accept them");
+        }
+
+        Err(Box::new(d))
     }
 }

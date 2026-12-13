@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:2:14: error[polymorphic-type-pattern]: the polymorphic type `(*$)` is a pattern, not a value: its type variables stand for any type
+    main :: () { y := Pat; }
+                 ^^^^^^^^
+help: use it to describe a parameter that matches many types; to name one type, write a concrete type

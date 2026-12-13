@@ -725,7 +725,7 @@ fn code_html(info: &str, code: &str, consoles: &Consoles, site: Option<&Site>) -
 
     let code = code.trim_end();
 
-    if lang == "jai" {
+    let html = if lang == "jai" {
         let known = site.and_then(|s| s.known(&Checked::fragment(code), code));
 
         highlight::jai(code, &|_| None, known.as_ref())
@@ -733,7 +733,9 @@ fn code_html(info: &str, code: &str, consoles: &Consoles, site: Option<&Site>) -
         highlight::diagnostic(code)
     } else {
         highlight::other(lang, code).unwrap_or_else(|| escape(code))
-    }
+    };
+
+    example::numbered(lang, html)
 }
 
 /// A `jai example` fence and the fences after it that say what came of it, one group: a

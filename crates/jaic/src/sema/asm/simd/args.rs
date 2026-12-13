@@ -5,6 +5,7 @@ use crate::sema::asm::vec::{VOpd, lane_addr};
 use crate::sema::asm::{
     AsmCtx, BinOp, Compiler, FnCtx, Result, Span, Ty, Val, bin, err, konst, resize,
 };
+use crate::sema::err_help;
 
 impl Compiler {
     /// Sources and immediate of `dst, src..., [imm8]`. With one source fewer than
@@ -31,10 +32,11 @@ impl Compiler {
                     rest = &rest[..rest.len() - 1];
                 }
                 _ => {
-                    return err(
+                    return err_help(
                         Code::AsmImmediate,
                         span,
                         "expected an 8-bit immediate as the last operand",
+                        "write a constant from 0 to 255 as the last operand",
                     );
                 }
             }

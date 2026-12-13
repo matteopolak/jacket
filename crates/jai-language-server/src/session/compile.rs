@@ -563,6 +563,19 @@ impl Session {
         query(analysis, path, &shift)
     }
 
+    /// Whether some compile of `uri`'s program is kept, of whatever text: what an answer
+    /// can be made from while a newer one is made.
+    pub(crate) fn holds_older_compile(&self, uri: &DocumentUri) -> bool {
+        let Ok(doc) = self.document(uri) else {
+            return false;
+        };
+        let Some((_, root, dirs)) = self.compile_inputs(uri, &doc.text) else {
+            return false;
+        };
+
+        self.semantic.borrow_mut().latest(&root, &dirs).is_some()
+    }
+
     /// Whether the cache holds a compile of `uri`'s program as it stands now (all open
     /// documents as they are), without compiling it.
     pub(crate) fn holds_compile(&self, uri: &DocumentUri) -> bool {

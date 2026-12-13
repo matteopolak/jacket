@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:35: error[parse-expected-call]: expected a call after `#bake_arguments`
+    main :: () { x := #bake_arguments 5; }
+                                      ^
+help: write the call that fixes the arguments, such as `#bake_arguments f(a = 1)`

@@ -5,6 +5,7 @@ use crate::ast::{AsmDecl, AsmMem, AsmOperand, AsmPin, CodeBody, Expr, ExprKind a
 use crate::diagnostics::{Code, Data};
 use crate::ir::{BinOp, ConvOp, Intrinsic, Ty, UnOp, Val};
 use crate::sema::ProcState;
+use crate::sema::err_help;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::scope::{EntityKind, Found};
 use crate::sema::{
@@ -26,9 +27,9 @@ impl Compiler {
                 ..
             } => Ok(ty),
             _ => err(
-                Code::AsmBootstrapReg,
+                Code::InternalError,
                 span,
-                "bootstrap __reg must be a type",
+                "the prelude's `__reg` is not a type",
             ),
         }
     }
@@ -41,10 +42,11 @@ impl Compiler {
     /// Operand markers and `Scope` have no standalone runtime storage or procedure ABI.
     pub(in crate::sema) fn ensure_storage_type(&mut self, ty: TypeId, span: Span) -> Result<()> {
         if self.is_register_operand_type(ty, span) {
-            return err(
+            return err_help(
                 Code::AsmSimdRegisterOperand,
                 span,
-                "a SIMD register operand has no standalone storage or runtime ABI; use #asm and expanded parameters",
+                "a register operand cannot be stored or passed at run time",
+                "declare it inside `#asm` (`v: vec;`), or take it as a parameter of an `#expand` procedure",
             );
         }
 
@@ -109,10 +111,11 @@ impl Compiler {
     ) -> Result<(AsmReg, Val)> {
         let class = decl.class.map_or(default_class, |c| c.name.as_str());
         let Some(&(_, kind, size)) = REG_CLASSES.iter().find(|(name, ..)| *name == class) else {
-            return err(
+            return err_help(
                 Code::AsmUnknownRegisterClass,
                 decl.class.map_or(decl.name.span, |c| c.span),
-                format!("unknown #asm register class `{class}`"),
+                format!("unknown `#asm` register class `{class}`"),
+                "the register classes are `gpr`, `vec`, `str`, `omr` and `kmask`",
             );
         };
         let name = decl.name.name;
@@ -197,15 +200,10 @@ impl Compiler {
         match o {
             AsmOperand::Value(e) => self.asm_value(f, cx.scope, e, 0),
             AsmOperand::Mem(m) => Ok(Opd::Mem(self.asm_mem(f, cx.scope, m)?)),
-            AsmOperand::Decl(d) if d.colon => {
+            AsmOperand::Decl(d) => {
                 let (kind, addr) = self.asm_declare(f, cx, d, "gpr")?;
                 self.asm_gpr_opd(kind, addr, d.name.span)
             }
-            AsmOperand::Decl(d) => err(
-                Code::AsmRegisterPin,
-                d.name.span,
-                "a register pin is only valid as a separate statement",
-            ),
         }
     }
 
@@ -241,10 +239,11 @@ impl Compiler {
             } => {
                 // An explicitly quoted Code expression keeps its lexical scope.
                 if depth > 8 {
-                    return err(
+                    return err_help(
                         Code::AsmRegisterArgumentNested,
                         e.span,
-                        "#asm register argument is nested too deeply",
+                        "this `#asm` operand is a Code value that refers to other Code values too many times",
+                        "pass the variable directly, or shorten the chain of `#code` constants",
                     );
                 }
 
@@ -253,10 +252,11 @@ impl Compiler {
 
                 match &*body {
                     CodeBody::Expr(inner) => self.asm_value(f, code_scope, inner, depth + 1),
-                    CodeBody::Block(_) | CodeBody::Stmt(_) => err(
-                        Code::AsmOperandMustVariable,
+                    CodeBody::Block(_) | CodeBody::Stmt(_) => err_help(
+                        Code::AsmOperandMustVariableConstant,
                         e.span,
-                        "an #asm operand must be a variable",
+                        "an `#asm` operand cannot be a code block",
+                        "pass a Code value holding a single variable or constant",
                     ),
                 }
             }
@@ -267,10 +267,11 @@ impl Compiler {
                 Value::Float(v, _) => Ok(Opd::Imm(Imm::Float(v))),
                 Value::Bool(v) => Ok(Opd::Imm(Imm::Int(v as i128))),
                 Value::Null => Ok(Opd::Imm(Imm::Int(0))),
-                _ => err(
-                    Code::AsmUnsupportedConstantOperand,
+                _ => err_help(
+                    Code::AsmOperandMustVariableConstant,
                     e.span,
-                    "unsupported constant in an #asm operand",
+                    "this constant cannot be an `#asm` operand",
+                    "use a variable, or an integer, float, bool or `null` constant",
                 ),
             },
             other @ Operand::Value {
@@ -283,10 +284,11 @@ impl Compiler {
 
                 self.asm_place(ty, addr, true, span)
             }
-            _ => err(
+            _ => err_help(
                 Code::AsmOperandMustVariableConstant,
                 e.span,
-                "an #asm operand must be a variable or a constant",
+                "an `#asm` operand must be a variable or a constant",
+                "use a variable, or an integer, float, bool or `null` constant; a type, procedure or call has no value here",
             ),
         }
     }
@@ -309,13 +311,14 @@ impl Compiler {
                 );
             }
             None => {
-                return err(
+                return err_help(
                     Code::AsmOperandType,
                     span,
                     format!(
-                        "#asm operand of type `{}` is not a scalar",
+                        "an `#asm` operand cannot have the type `{}`",
                         self.ty.types.name(ty)
                     ),
+                    "use a number, bool or pointer variable; name a member or an element to reach a scalar inside it",
                 );
             }
         };
@@ -339,10 +342,11 @@ impl Compiler {
                 Some(e) => match self.asm_value(f, scope, e, 0)? {
                     Opd::Imm(Imm::Int(s)) => s,
                     _ => {
-                        return err(
+                        return err_help(
                             Code::AsmScaleMemoryOperand,
                             e.span,
                             "the scale of a memory operand must be a constant",
+                            "multiply an index by a constant such as 1, 2, 4 or 8, as in `[base + index*8]`",
                         );
                     }
                 },
@@ -376,10 +380,11 @@ impl Compiler {
                     });
                 }
                 _ => {
-                    return err(
+                    return err_help(
                         Code::AsmMemoryOperandTerm,
                         term.value.span,
                         "a memory operand term must be an integer variable or constant",
+                        "write the address as integer variables and constants, as in `[base + index*8 + 16]`",
                     );
                 }
             }
@@ -414,11 +419,12 @@ impl Compiler {
                 let max = (1i128 << n) - 1;
 
                 if v < min || v > max {
-                    return err(
+                    return err_help(
                         Code::AsmImmediate,
                         span,
+                        format!("immediate {v} does not fit in {n} bits"),
                         format!(
-                            "immediate {v} does not fit in {n} bits (no matching instruction form)"
+                            "an operand of {n} bits holds {min} to {max}; use a wider size suffix (`.w`, `.d` or `.q`) for larger values"
                         ),
                     );
                 }
@@ -433,10 +439,11 @@ impl Compiler {
             Imm::Float(x) => match sz {
                 Ty::I32 => Ok((x as f32).to_bits() as u64),
                 Ty::I64 => Ok(x.to_bits()),
-                _ => err(
+                _ => err_help(
                     Code::AsmImmediate,
                     span,
                     "floating-point immediates need a 32- or 64-bit operand size",
+                    "add the size suffix `.d` for a float32 or `.q` for a float64",
                 ),
             },
         }
@@ -513,10 +520,11 @@ impl Compiler {
                 f.b.store(sz, p, v);
                 Ok(())
             }
-            Opd::Imm(_) => err(
+            Opd::Imm(_) => err_help(
                 Code::AsmImmediate,
                 span,
-                "an immediate cannot be the destination of an #asm instruction",
+                "an immediate cannot be the destination of an `#asm` instruction",
+                "write the result to a variable or a memory operand such as `[p]`",
             ),
         }
     }

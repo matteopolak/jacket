@@ -5,6 +5,7 @@ use super::model::{
 };
 use crate::diagnostics::Code;
 use crate::ide::{Owner, Recorder};
+use crate::sema::err_help;
 use crate::sema::using::using_note;
 use crate::sema::{
     Arc, Compiler, Diagnostic, HashMap, Result, ScopeId, Span, Sym, TypeId, ast, err, scope,
@@ -37,9 +38,10 @@ fn solve_offsets(nodes: &[OffsetNode]) -> Result<Vec<u64>> {
                             Diagnostic::new(
                                 Code::StructCycleFieldLayout,
                                 node.span,
-                                "cycle in struct field layout",
+                                "the position of these members depends on each other",
                             )
-                            .with_note(nodes[dep].span, "this storage offset depends on itself"),
+                            .with_note(nodes[dep].span, "this storage offset depends on itself")
+                            .with_help("overlay one of the members on a member that does not itself overlay the other"),
                         ));
                     }
                     _ => values[dep],
@@ -218,7 +220,7 @@ impl Compiler {
                 (Some(ty), _) => self.eval_type(src.scope, ty)?,
                 (None, Some(value)) => self.eval_const(src.scope, value, None)?.ty(),
                 (None, None) => {
-                    return err(Code::StructUnionTag, tag.span, "union tag needs a type");
+                    return err(Code::InternalError, tag.span, "union tag needs a type");
                 }
             };
 
@@ -367,18 +369,11 @@ impl Compiler {
                         && name.as_str() != "_"
                     {
                         if names.insert(name, index).is_some() {
-                            let mut e = Diagnostic::new(
-                                Code::StructMemberDeclared,
+                            return Err(Box::new(member_declared_twice(
+                                name,
                                 d.span,
-                                format!("member `{name}` is declared more than once"),
-                            )
-                            .with_label("declared again here");
-
-                            if let Some(&first) = declared_at.get(&name) {
-                                e = e.with_note(first, format!("`{name}` is first declared here"));
-                            }
-
-                            return Err(Box::new(e));
+                                declared_at.get(&name).copied(),
+                            )));
                         }
 
                         declared_at.insert(name, d.span);
@@ -449,6 +444,7 @@ impl Compiler {
         let mut nodes = vec![zero; fields.len() + 1];
         let mut cursor = 0;
         let mut overlay = None;
+        let mut overlay_span = src.lit.span;
         let mut placed = false;
         let mut targets: HashMap<Vec<Sym>, (usize, u64, Vec<AnchorNote>)> = HashMap::default();
 
@@ -528,16 +524,18 @@ impl Compiler {
                         placed = true;
                     } else {
                         overlay = Some(node);
+                        overlay_span = span;
                     }
                 }
             }
         }
 
         if overlay.is_some() {
-            return err(
+            return err_help(
                 Code::StructOverlayNeedsFollowing,
-                src.lit.span,
-                "#overlay needs a following stored member",
+                overlay_span,
+                "`#overlay` needs a member after it to share storage with",
+                "write the `#overlay(name)` directive directly before the member that overlaps `name`",
             );
         }
 
@@ -628,10 +626,11 @@ impl Compiler {
             let Some((steps, member_ty, _)) =
                 self.find_promoted_member(vec![(ty, 0, name)], span, &mut vec![owner])?
             else {
-                return err(
-                    Code::StructNoMemberNamed,
+                return err_help(
+                    Code::StructNoFieldNamed,
                     span,
                     format!("no member named `{name}` to anchor on"),
+                    "name a member that is declared in this struct or brought in with `using`",
                 );
             };
 
@@ -684,10 +683,11 @@ impl Compiler {
             }
         }
 
-        err(
+        err_help(
             Code::StructNoFieldNamed,
             span,
             format!("no field named `{name}` in this struct"),
+            "name a member that is declared in this struct or brought in with `using`",
         )
     }
 
@@ -703,19 +703,20 @@ impl Compiler {
                         .filter(|&n| n <= MAX_SIZE)
                         .ok_or_else(|| {
                             Box::new(Diagnostic::new(
-                                Code::StructOverlayTargetOffset,
+                                Code::StructTooLargeLimit,
                                 span,
-                                "overlay target offset is too large",
+                                format!("struct is too large (the limit is {MAX_SIZE} bytes)"),
                             ))
                         })?;
                 }
                 PathStep::Deref => {
-                    return err(
+                    return err_help(
                         Code::StructBehindUsingPointer,
                         span,
                         format!(
-                            "`{name}` is behind a using pointer and has no inline storage offset"
+                            "`{name}` is reached through a pointer, so it has no place inside this struct"
                         ),
+                        "overlay a member stored in the struct itself, not one brought in through a `using` pointer",
                     );
                 }
             }
@@ -852,4 +853,20 @@ impl Compiler {
 
         Ok(n as u64)
     }
+}
+
+/// The error for a member `name` declared again at `at`, after `first`.
+fn member_declared_twice(name: Sym, at: Span, first: Option<Span>) -> Diagnostic {
+    let mut e = Diagnostic::new(
+        Code::StructMemberDeclared,
+        at,
+        format!("member `{name}` is declared more than once"),
+    )
+    .with_label("declared again here");
+
+    if let Some(first) = first {
+        e = e.with_note(first, format!("`{name}` is first declared here"));
+    }
+
+    e
 }

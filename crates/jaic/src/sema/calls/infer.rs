@@ -108,11 +108,11 @@ impl Compiler {
             let op = match (&arg.op, &arg.expr) {
                 (Some(op), _) => op.clone(),
                 (None, Some(e)) => self.eval_const(arg.scope, e, None)?,
-                (None, None) => return err(Code::CallMissingValue, arg.span, "missing value"),
+                (None, None) => return err(Code::InternalError, arg.span, "missing value"),
             };
             let Operand::Type(t) = op else {
                 return err(
-                    Code::CallMustGivenType,
+                    Code::CallMismatch,
                     arg.span,
                     format!("`${name}` must be given a type"),
                 );
@@ -323,7 +323,7 @@ impl Compiler {
         }
 
         err(
-            Code::CallProcedureNotMatch,
+            Code::CallMismatch,
             span,
             format!(
                 "procedure does not match parameter type {}",
@@ -445,7 +445,7 @@ impl Compiler {
             for p in &ph.params {
                 let Some(t) = &p.ty else {
                     return err(
-                        Code::CallCannotInferParameter,
+                        Code::CallMismatch,
                         arg_span,
                         "cannot infer the parameter types of this procedure",
                     );
@@ -465,7 +465,7 @@ impl Compiler {
 
             let Some(inst) = matched else {
                 return err(
-                    Code::CallNoOverloadMatches,
+                    Code::CallMismatch,
                     arg_span,
                     "no overload matches the procedure parameter",
                 );
@@ -567,7 +567,7 @@ impl Compiler {
                     for name in poly_names(t) {
                         if !st.bindings.iter().any(|(n, ..)| *n == name) {
                             let d = Diagnostic::new(
-                                Code::CallCouldNotInfer,
+                                Code::CallMismatch,
                                 span,
                                 format!("could not infer polymorphic type `${name}`"),
                             );
@@ -628,7 +628,7 @@ impl Compiler {
         };
         let Some(ty) = instance else {
             return err(
-                Code::CallNotInstance,
+                Code::CallMismatch,
                 span,
                 format!(
                     "{} is not an instance of this struct",
@@ -664,14 +664,14 @@ impl Compiler {
             };
             let Some(name) = parameter.and_then(|p| p.name).map(|n| n.name) else {
                 return err(
-                    Code::CallUnknownPolymorphicStruct,
+                    Code::CallMismatch,
                     a.value.span,
                     "unknown polymorphic struct parameter",
                 );
             };
             let Some((_, value, value_type)) = actual.iter().find(|(n, ..)| *n == name) else {
                 return err(
-                    Code::CallMissingPolymorphicStruct,
+                    Code::CallMismatch,
                     a.value.span,
                     "missing polymorphic struct parameter binding",
                 );
@@ -753,7 +753,7 @@ impl Compiler {
                             TypeId::TYPE,
                         ),
                         None => err(
-                            Code::CallNotInstance,
+                            Code::CallMismatch,
                             span,
                             format!("{} is not an instance of `{name}`", self.ty.types.name(ty)),
                         ),
@@ -771,7 +771,7 @@ impl Compiler {
                         let candidate = if ty == TypeId::TYPE {
                             represented.ok_or_else(|| {
                                 Box::new(Diagnostic::new(
-                                    Code::CallInterfaceConstraint,
+                                    Code::CallMismatch,
                                     span,
                                     "interface constraint requires a concrete type binding",
                                 ))
@@ -808,7 +808,7 @@ impl Compiler {
                         Some(p) if self.instance_or_as_base(ps, p).is_some() => ty = p,
                         _ => {
                             return err(
-                                Code::CallNotInstance,
+                                Code::CallMismatch,
                                 span,
                                 format!("{} is not an instance of `{r}`", self.ty.types.name(ty)),
                             );
@@ -834,7 +834,7 @@ impl Compiler {
                     }
                 {
                     return err(
-                        Code::CallNotSatisfyRestriction,
+                        Code::CallMismatch,
                         span,
                         format!(
                             "{} does not satisfy the restriction `{}`",
@@ -850,7 +850,7 @@ impl Compiler {
                     && !options.contains(&ty)
                 {
                     return err(
-                        Code::CallNotOneTypes,
+                        Code::CallMismatch,
                         span,
                         format!(
                             "{} is not one of the types the restriction allows",
@@ -871,7 +871,7 @@ impl Compiler {
             E::Unary(ast::UnOp::Star, inner) => match self.ty.types.kind(ty).clone() {
                 TypeKind::Pointer(p) => self.match_pattern(inner, p, bindings, scope),
                 _ => err(
-                    Code::CallExpectedPointer,
+                    Code::CallMismatch,
                     span,
                     format!("expected a pointer, found {}", self.ty.types.name(ty)),
                 ),
@@ -886,7 +886,7 @@ impl Compiler {
                 } = self.ty.types.kind(ty).clone()
                 else {
                     return err(
-                        Code::CallExpectedArray,
+                        Code::CallMismatch,
                         span,
                         format!("expected an array, found {}", self.ty.types.name(ty)),
                     );
@@ -912,7 +912,7 @@ impl Compiler {
                     }
                     _ => {
                         return err(
-                            Code::CallArrayKindMismatch,
+                            Code::CallMismatch,
                             span,
                             format!("array kind mismatch with {}", self.ty.types.name(ty)),
                         );
@@ -933,7 +933,7 @@ impl Compiler {
             E::ProcType(header) => {
                 let TypeKind::Proc(pt) = self.ty.types.kind(ty).clone() else {
                     return err(
-                        Code::CallExpectedProcedure,
+                        Code::CallMismatch,
                         span,
                         format!("expected a procedure, found {}", self.ty.types.name(ty)),
                     );
@@ -975,7 +975,7 @@ fn bind_pattern(
     if let Some((_, existing, _)) = bindings.iter().find(|(n, ..)| *n == name) {
         if *existing != value {
             return err(
-                Code::CallConflictingBindings,
+                Code::CallMismatch,
                 span,
                 format!(
                     "{CONFLICT}{name}`: {} and {}",

@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:14: error[placeholder-never-defined]: `WIDTH` is a #placeholder that was never defined
+    #placeholder WIDTH;
+                 ^^^^^
+help: define it with a build metaprogram or an `#insert` before the compile ends, or remove the `#placeholder`

@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+/main.jai:1:7: error[module-standard-library-internal]: standard-library internal sources are private
+    #load "/stdlib/internal/basic-context/print-types.jai";
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: import a public library module instead, such as `#import "Basic";`

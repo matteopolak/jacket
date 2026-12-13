@@ -436,11 +436,13 @@ impl<'a> Lexer<'a> {
             } else {
                 let Some((len, p)) = match_punct(&self.src[self.at..]) else {
                     self.at += 1;
-                    return Err(self.err(
-                        Code::LexUnexpectedCharacter,
-                        start,
-                        &format!("unexpected character `{}`", c as char),
-                    ));
+                    return Err(self
+                        .err(
+                            Code::LexUnexpectedCharacter,
+                            start,
+                            &format!("unexpected character `{}`", c as char),
+                        )
+                        .with_help("remove it, or write it inside a string literal"));
                 };
 
                 self.at += len;
@@ -853,11 +855,21 @@ impl<'a> Lexer<'a> {
             }
 
             if self.at == digits_start {
-                let error = self.err(
-                    Code::LexExpectedDigits,
-                    start,
-                    "expected digits after numeric prefix",
-                );
+                let prefix = &self.text[start..self.at];
+                let example = match radix {
+                    16 => "0xFF",
+                    2 => "0b1010",
+                    _ => "0h3F800000",
+                };
+                let error = self
+                    .err(
+                        Code::LexExpectedDigits,
+                        start,
+                        &format!("expected digits after `{prefix}`"),
+                    )
+                    .with_help(format!(
+                        "write the number's digits after the prefix, such as `{example}`"
+                    ));
 
                 self.soft_err(error)?;
 
@@ -871,11 +883,16 @@ impl<'a> Lexer<'a> {
                     .count();
 
                 if !matches!(ndigits, 4 | 8 | 16) {
-                    return Err(self.err(
-                        Code::LexHexFloatBit,
-                        start,
-                        "a hex float bit pattern requires 4, 8 or 16 hex digits",
-                    ));
+                    return Err(self
+                        .err(
+                            Code::LexHexFloatBit,
+                            start,
+                            "a hex float bit pattern requires 4, 8 or 16 hex digits",
+                        )
+                        .with_help(
+                            "write the bits of the float after `0h`, such as `0h3F800000` for a \
+                             32-bit `1.0`",
+                        ));
                 }
 
                 return Ok(if ndigits <= 8 {
@@ -931,9 +948,9 @@ impl<'a> Lexer<'a> {
         };
 
         if is_float {
-            text.parse::<f64>()
-                .map(Tok::Float)
-                .map_err(|_| self.err(Code::LexInvalidFloatLiteral, start, "invalid float literal"))
+            // Digits with at most one point and one exponent always read as a float; one too
+            // large for `f64` becomes infinity.
+            Ok(Tok::Float(text.parse::<f64>().unwrap_or(f64::INFINITY)))
         } else {
             if let Ok(v) = text.parse::<u128>() {
                 return Ok(Tok::Int(Int128::new(v)));
@@ -1010,6 +1027,7 @@ impl<'a> Lexer<'a> {
                     };
 
                     self.at += 1;
+                    let escape_start = self.at - 2;
 
                     match e {
                         b'n' => out.push(b'\n'),
@@ -1025,7 +1043,7 @@ impl<'a> Lexer<'a> {
                         b'\\' | b'"' | b'\'' => out.push(e),
                         b'\n' => {}
                         b'x' => {
-                            let v = self.hex_digits(2, start)?;
+                            let v = self.hex_digits(2, escape_start, e)?;
 
                             out.push(v as u8);
                         }
@@ -1036,11 +1054,15 @@ impl<'a> Lexer<'a> {
                                 let d = self.peek(0);
 
                                 if !d.is_ascii_digit() {
-                                    return Err(self.err(
-                                        Code::LexExpectedThreeDecimal,
-                                        start,
-                                        "expected three decimal digits after \\d",
-                                    ));
+                                    return Err(self
+                                        .err(
+                                            Code::LexExpectedThreeDecimal,
+                                            escape_start,
+                                            "expected three decimal digits after `\\d`",
+                                        )
+                                        .with_help(
+                                            "write exactly three digits, such as `\\d065`",
+                                        ));
                                 }
 
                                 v = v * 10 + (d - b'0') as u32;
@@ -1055,12 +1077,16 @@ impl<'a> Lexer<'a> {
                             } else {
                                 8
                             };
-                            let v = self.hex_digits(n, start)?;
+                            let v = self.hex_digits(n, escape_start, e)?;
                             let ch = char::from_u32(v).ok_or_else(|| {
                                 self.err(
                                     Code::LexInvalidUnicodeEscape,
-                                    start,
+                                    escape_start,
                                     "invalid unicode escape",
+                                )
+                                .with_help(
+                                    "a unicode escape names one character: its value cannot be a \
+                                     surrogate (D800 to DFFF) or above 10FFFF",
                                 )
                             })?;
                             let mut buf = [0; 4];
@@ -1106,16 +1132,25 @@ impl<'a> Lexer<'a> {
         }
     }
 
-    fn hex_digits(&mut self, n: usize, start: usize) -> Result<u32, Diagnostic> {
+    /// The `n` hex digits after an escape `\x`, `\u` or `\U` (`escape`) that starts at `start`.
+    fn hex_digits(&mut self, n: usize, start: usize, escape: u8) -> Result<u32, Diagnostic> {
         let mut v = 0u32;
 
         for _ in 0..n {
             let d = (self.peek(0) as char).to_digit(16).ok_or_else(|| {
+                let letter = escape as char;
+                let example = match escape {
+                    b'x' => "\\x0A",
+                    b'u' => "\\u00E9",
+                    _ => "\\U0001F600",
+                };
+
                 self.err(
                     Code::LexExpectedHexDigits,
                     start,
-                    "expected hex digits in escape",
+                    &format!("expected {n} hex digits after `\\{letter}`"),
                 )
+                .with_help(format!("write all {n} digits, such as `{example}`"))
             })?;
 
             v = v * 16 + d;
@@ -1132,11 +1167,16 @@ impl<'a> Lexer<'a> {
         self.at = header.end;
 
         if header.tag.is_empty() {
-            return Err(self.unclosed_err(
-                Code::LexExpectedStringTerminator,
-                start,
-                "expected here-string terminator",
-            ));
+            return Err(self
+                .unclosed_err(
+                    Code::LexExpectedStringTerminator,
+                    start,
+                    "expected here-string terminator",
+                )
+                .with_help(
+                    "name the terminator after `#string`, such as `#string END`, and end the text \
+                     with `END` on a line of its own",
+                ));
         }
 
         let (escape_percent, cr) = (header.escape_percent, header.cr);

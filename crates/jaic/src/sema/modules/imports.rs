@@ -339,14 +339,19 @@ impl Compiler {
             (&import.params[split..], program, "program"),
         ] {
             if args.len() > names.len() {
-                return err(
+                let extra = &args[names.len()..];
+                let first = extra[0].name.map_or(extra[0].value.span, |name| name.span);
+                let last = extra[extra.len() - 1].value.span;
+
+                return crate::sema::err_help(
                     Code::ModuleTooManyParameters,
-                    import.span,
+                    first.to(last),
                     format!(
-                        "Too many {label} parameters: Wanted {}, got {}.",
+                        "too many {label} parameters: the module takes {}, the import passes {}",
                         names.len(),
                         args.len()
                     ),
+                    "remove the extra arguments, or declare the parameters in the module with `#module_parameters`",
                 );
             }
 

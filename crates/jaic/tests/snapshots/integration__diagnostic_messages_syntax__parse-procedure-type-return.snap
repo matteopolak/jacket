@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:29: error[parse-procedure-type-return]: a procedure type in a return type must be parenthesised before the body
+    Thing :: struct { cb: () -> () -> int { return 1; }; }
+                                ^^^^^^^^^
+help: write the return type in parentheses: `-> ((A, B) -> C) {`

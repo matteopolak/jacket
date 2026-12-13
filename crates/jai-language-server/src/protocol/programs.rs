@@ -15,17 +15,26 @@ impl JsonSession {
     /// that asked for them: `{ checking, programs: [{ uri, unloaded }], indexing, memory,
     /// memoryLimit, stdlib }`; `stdlib` is the folder the server reads the standard library from, as a URI, left out when it is not a folder; `memory` is the server's resident bytes and `memoryLimit` its cap, each
     /// left out when unknown; `progress` is `{ finished, total, percentage }` of the indexing
-    /// under way, left out otherwise. A change of `memory` alone is sent at most every three seconds.
+    /// under way, left out otherwise. A change of `memory` alone is sent at most every three seconds. `checking` stays true until no background work is queued or running, the lints of closed files included, and `progress` counts programs through them.
     /// While the programs are being worked out the last list stands.
     pub fn program_status(&mut self) -> Result<Vec<String>, ProtocolError> {
         let Some(last) = &self.program_status else {
             return Ok(Vec::new());
         };
-        let checking = self.publications_pending
+        // The lints of the programs' closed files are the last of the background work: busy
+        // until the last program's are made, with no idle between one program and the next.
+        let (linted, programs_total) = self.session.closed_lint_counts();
+        let linting = linted < programs_total;
+        let checking = self.session.scanning()
+            || self.session.parsing()
+            || self.publications_pending
             || self.lints_pending
             || self.session.indexing_pending()
             || self.session.compile_pending()
-            || self.session.compiles_waiting();
+            || self.session.compiles_waiting()
+            || linting
+            || self.session.has_background_work()
+            || self.session.closed_lints_pending();
         let programs = match self.session.programs() {
             Some(programs) => Value::from(
                 programs
@@ -51,7 +60,18 @@ impl JsonSession {
             if let Some(progress) = self.status_progress.status(finished, total) {
                 now["progress"] = progress;
             }
+        } else if linting {
+            // The lint phase counts programs again, from none.
+            if !self.linting_progress {
+                self.status_progress.restart();
+                self.linting_progress = true;
+            }
+
+            if let Some(progress) = self.status_progress.status(linted, programs_total) {
+                now["progress"] = progress;
+            }
         } else {
+            self.linting_progress = false;
             self.status_progress.restart();
 
             // Work-done progress forgets the counts when it ends; without it, nothing else does.

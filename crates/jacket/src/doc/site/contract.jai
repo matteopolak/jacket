@@ -303,6 +303,7 @@ Example :: struct {
     output_html: string; @json(default)
     output_failed: bool; @json(default)
     gutter: string; @json(default)
+    lone: bool; @json(default)
     marks: string; @json(default)
     first: int; @json(default)
     above: int; @json(default)

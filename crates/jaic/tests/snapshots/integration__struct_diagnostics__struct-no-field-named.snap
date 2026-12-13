@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:1:32: error[struct-no-field-named]: no field named `zz` in this struct
+    S :: struct { a: int; #overlay(zz) b: int; }
+                                   ^^
+help: name a member that is declared in this struct or brought in with `using`

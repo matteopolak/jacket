@@ -322,7 +322,7 @@ impl Compiler {
                 let mut d = Diagnostic::new(
                     Code::CallCannotType,
                     span,
-                    format!("cannot call type {name}"),
+                    format!("cannot call the type `{name}`"),
                 );
 
                 // `s32(x)`: a conversion is written `cast(s32) x`.
@@ -469,7 +469,7 @@ impl Compiler {
             d = d.with_note(self.proc(c.proc).span, "this overload matches");
         }
 
-        d
+        d.with_help("make one overload more specific than the others, or rename one of them")
     }
 
     /// Is `proc` brought into the call's scope by a `using` of a module in a body (a procedure,

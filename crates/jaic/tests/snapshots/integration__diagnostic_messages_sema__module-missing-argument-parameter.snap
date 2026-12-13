@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+/modules/M/module.jai:1:28: error[module-missing-argument-parameter]: missing argument for module parameter `B`
+    #module_parameters(A: int, B: int);
+                               ^^^^^^
+help: pass a value for it in the `#import`, such as `#import "Name"(B = 1)`, or give the parameter a default in the module

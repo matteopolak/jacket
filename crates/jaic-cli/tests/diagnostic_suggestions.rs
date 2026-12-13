@@ -135,3 +135,25 @@ fn an_unknown_scope_member_in_a_macro_body_is_corrected_where_it_is_written() {
     );
     assert!(!plain.contains("exists: `show`"), "{plain}");
 }
+
+#[test]
+fn a_scope_member_declared_after_the_call_is_not_found() {
+    let plain = check(
+        "macro-scope-later-local",
+        "show :: (caller := #scope_caller) #expand {\n    x := caller.later;\n}\nmain :: () {\n    show();\n    later := 1;\n}\n",
+        "",
+    );
+
+    assert!(plain.contains("error[scope-member-unknown]"), "{plain}");
+}
+
+#[test]
+fn a_scope_member_declared_before_the_call_is_found() {
+    let plain = check(
+        "macro-scope-earlier-local",
+        "show :: (caller := #scope_caller) #expand {\n    x := caller.earlier;\n}\nmain :: () {\n    earlier := 1;\n    show();\n}\n",
+        "",
+    );
+
+    assert!(!plain.contains("error["), "{plain}");
+}

@@ -1,0 +1,13 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:30: error[branches-ifx-different]: the branches of `ifx` have different types
+    main :: () { c := true; x := ifx c then 1 else "a"; }
+                                 ^^^^^^^^^^^^^^^^^^^^^
+<added string 1>:1:41: note: the `then` value is `s64 (untyped constant)`
+    main :: () { c := true; x := ifx c then 1 else "a"; }
+                                            ^
+<added string 1>:1:48: note: the `else` value is `string`
+    main :: () { c := true; x := ifx c then 1 else "a"; }
+                                                   ^^^
+help: give both branches one type, converting one of them with `cast(T)`

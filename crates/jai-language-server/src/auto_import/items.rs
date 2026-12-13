@@ -277,6 +277,12 @@ impl Session {
         let Some(env) = self.environment.as_ref().filter(|_| room > 0) else {
             return Vec::new();
         };
+        let roots: BTreeSet<PathBuf> = self
+            .workspace_entry_set(env)
+            .iter()
+            .cloned()
+            .chain(self.documents.keys().map(|uri| PathBuf::from(uri.path())))
+            .collect();
         let sources = self.sources(env);
         let mut index = self.index.borrow_mut();
         let mut folders: BTreeSet<PathBuf> = self.workspace_folders.iter().cloned().collect();
@@ -293,6 +299,27 @@ impl Session {
 
         for folder in &folders {
             files.extend(sources.project_files(&mut index, folder));
+        }
+
+        // The tree walk skips module folders: the modules the programs import are searched
+        // through their own files.
+        let mut module_dirs: BTreeSet<PathBuf> = BTreeSet::new();
+
+        for root in &roots {
+            module_dirs.extend(
+                sources
+                    .program(&mut index, root, &self.workspace_folders)
+                    .module_dirs
+                    .iter()
+                    .cloned(),
+            );
+        }
+
+        for dir in &module_dirs {
+            for module in sources.user_modules(&mut index, dir).iter() {
+                files.extend(module.files.iter().cloned());
+                files.insert(module.file.clone());
+            }
         }
 
         let mut out = Vec::new();

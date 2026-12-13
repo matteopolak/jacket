@@ -22,6 +22,7 @@ use super::{
     Val, Value, bin, bits, cmp, err, is_neg, konst, ptr_of, resize, select, simd,
 };
 use crate::diagnostics::Code;
+use crate::sema::err_help;
 
 mod groups;
 use super::simd::{AesOp, B2, Conv, DupKind, FmaKind, GfOp, Sat, ShaOp, U1};
@@ -803,10 +804,11 @@ impl Compiler {
     pub(super) fn vec_imm(&self, o: VOpd, span: Span) -> Result<u64> {
         match o {
             VOpd::Imm(v) if (0..=255).contains(&v) => Ok(v as u64),
-            _ => err(
+            _ => err_help(
                 Code::AsmImmediate,
                 span,
                 "expected an 8-bit immediate operand",
+                "write a constant from 0 to 255 as the last operand",
             ),
         }
     }
@@ -875,10 +877,11 @@ impl Compiler {
                 Ok(f.b.load(ty, p))
             }
             VOpd::Imm(v) => Ok(konst(f, ty, v as u64)),
-            _ => err(
+            _ => err_help(
                 Code::AsmExpectedGeneralPurpose,
                 span,
                 "expected a general-purpose register or memory operand",
+                "use an integer variable or a memory operand such as `[p]`; a float or vector register cannot go here",
             ),
         }
     }
@@ -899,10 +902,11 @@ impl Compiler {
                 f.b.store(ty, p, v);
                 Ok(())
             }
-            _ => err(
-                Code::AsmExpectedGeneralPurposeRegister,
+            _ => err_help(
+                Code::AsmExpectedGeneralPurpose,
                 span,
                 "expected a general-purpose register or memory destination",
+                "write to an integer variable or a memory operand such as `[p]`",
             ),
         }
     }
@@ -916,7 +920,7 @@ impl Compiler {
         class: &str,
     ) -> Result<VOpd> {
         match o {
-            AsmOperand::Decl(d) if d.colon => {
+            AsmOperand::Decl(d) => {
                 let (kind, addr) = self.asm_declare(f, cx, d, class)?;
 
                 match kind {
@@ -925,11 +929,6 @@ impl Compiler {
                     AsmReg::Gpr => Ok(VOpd::Gpr(self.asm_gpr_opd(kind, addr, d.name.span)?)),
                 }
             }
-            AsmOperand::Decl(d) => err(
-                Code::AsmRegisterPin,
-                d.name.span,
-                "a register pin is only valid as a separate statement",
-            ),
             AsmOperand::Mem(m) => self.vec_mem(f, cx, m),
             AsmOperand::Value(e) => {
                 if let Some((kind, addr)) = self.asm_reg_named(cx.scope, e)? {

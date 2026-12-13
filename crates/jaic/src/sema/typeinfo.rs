@@ -368,11 +368,7 @@ impl Compiler {
                 .interp
                 .refresh_global(&self.out.program, g)
                 .map_err(|t| {
-                    Box::new(Diagnostic::new(
-                        Code::CompileTimeTrap,
-                        span,
-                        t.into_message(),
-                    ))
+                    Box::new(Diagnostic::new(Code::RuntimeTrap, span, t.into_message()))
                 })?;
         }
 

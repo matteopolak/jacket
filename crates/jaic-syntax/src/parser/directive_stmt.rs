@@ -493,9 +493,10 @@ impl Parser<'_> {
             }
             _ => Err(crate::diagnostics::Diagnostic::new(
                 Code::ParseExpectedDeclaration,
-                start,
+                declaration.span,
                 "expected a declaration after `#add_context`",
-            )),
+            )
+            .with_help("declare the new context member, such as `#add_context counter: int;`")),
         }
     }
 

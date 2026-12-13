@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:2:16: error[only-allowed-declaration]: `---` is only allowed as a declaration initializer
+    main :: () { f(---); }
+                   ^^^
+help: write `---` as the whole initial value of a declaration: `x: int = ---;`

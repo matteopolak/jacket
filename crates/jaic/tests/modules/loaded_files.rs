@@ -66,7 +66,7 @@ fn module_parameter_defaults_use_the_declaring_private_file_namespace() {
 fn bundled_modules_reject_unknown_and_excess_positional_arguments() {
     for (arguments, category) in [
         ("misspelled = true", "not a parameter"),
-        ("true, false", "Too many module parameters"),
+        ("true, false", "too many module parameters"),
     ] {
         let main = format!("M :: #import \"Config\"({arguments});");
         let mut c = compiler(

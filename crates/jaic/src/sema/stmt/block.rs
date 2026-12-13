@@ -311,13 +311,14 @@ impl Compiler {
                 }
             }
             t => {
-                return err(
+                return crate::sema::err_help(
                     Code::PushContext,
                     context.span,
                     format!(
                         "push_context needs a Context, found {}",
                         self.ty.types.name(t)
                     ),
+                    "pass a `Context` value or a pointer to one, such as a modified copy of `context`",
                 );
             }
         };
@@ -661,10 +662,11 @@ impl Compiler {
                 span,
                 "#add_context is only allowed at file scope",
             ),
-            S::ModuleParameters(_) => err(
+            S::ModuleParameters(_) => crate::sema::err_help(
                 Code::ModuleParametersOnlyAllowed,
                 span,
                 "#module_parameters is only allowed at file scope",
+                "move it to the top level of the module file, outside any procedure",
             ),
             S::Placeholder(_)
             | S::Scope(_)
@@ -699,10 +701,11 @@ impl Compiler {
         span: Span,
     ) -> Result<()> {
         if defer.backtick && f.macros.is_empty() {
-            return err(
+            return crate::sema::err_help(
                 Code::PushContext,
                 span,
                 "a backticked `push_context` applies to a macro's caller, and this is not in a macro",
+                "remove the backtick, or write this inside a macro",
             );
         }
 

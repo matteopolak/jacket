@@ -151,7 +151,7 @@ impl Compiler {
         let op = match (&arg.op, &arg.expr) {
             (Some(op), _) => op.clone(),
             (None, Some(e)) => self.eval_const(arg.scope, e, Some(ty))?,
-            (None, None) => return err(Code::CallMissingValue, arg.span, "missing value"),
+            (None, None) => return err(Code::InternalError, arg.span, "missing value"),
         };
         let value = self.const_value_of_operand(arg.scope, op, ty, arg.span)?;
 
@@ -189,7 +189,7 @@ impl Compiler {
                 .filter(|&n| n <= value::MAX_IMAGE)
                 .ok_or_else(|| {
                     Box::new(Diagnostic::new(
-                        Code::CallBakedVariadicPack,
+                        Code::CallMismatch,
                         arg.span,
                         "baked variadic pack is too large",
                     ))
@@ -204,7 +204,7 @@ impl Compiler {
                 let op = match (&arg.op, &arg.expr) {
                     (Some(op), _) => op.clone(),
                     (None, Some(e)) => self.eval_const(arg.scope, e, Some(elem))?,
-                    (None, None) => return err(Code::CallMissingValue, arg.span, "missing value"),
+                    (None, None) => return err(Code::InternalError, arg.span, "missing value"),
                 };
                 self.const_value_of_operand(arg.scope, op, elem, arg.span)?
             };
@@ -245,13 +245,7 @@ impl Compiler {
             .ct
             .interp
             .global_addr(&self.out.program, g)
-            .map_err(|t| {
-                Box::new(Diagnostic::new(
-                    Code::CompileTimeTrap,
-                    span,
-                    t.into_message(),
-                ))
-            })?;
+            .map_err(|t| Box::new(Diagnostic::new(Code::RuntimeTrap, span, t.into_message())))?;
         let view = self.ty.types.builtins().view;
         let n = self.ct.program_u64(addr + view.count, span)?;
         let data = self.ct.program_ptr(addr + view.data, span)?;
@@ -261,7 +255,7 @@ impl Compiler {
             .filter(|&n| n <= value::MAX_IMAGE)
             .ok_or_else(|| {
                 Box::new(Diagnostic::new(
-                    Code::CallBakedVariadicPack,
+                    Code::CallMismatch,
                     span,
                     "baked variadic pack is too large",
                 ))
@@ -271,7 +265,7 @@ impl Compiler {
             .filter(|&n| n <= value::MAX_IMAGE)
             .ok_or_else(|| {
                 Box::new(Diagnostic::new(
-                    Code::CallBakedVariadicPack,
+                    Code::CallMismatch,
                     span,
                     "baked variadic pack is too large",
                 ))
@@ -282,7 +276,7 @@ impl Compiler {
         for i in 0..n {
             let at = data.checked_add(i * esize).ok_or_else(|| {
                 Box::new(Diagnostic::new(
-                    Code::CallBakedSpreadPointer,
+                    Code::CallMismatch,
                     span,
                     "baked spread pointer overflow",
                 ))

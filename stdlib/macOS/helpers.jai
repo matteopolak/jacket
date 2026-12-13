@@ -2,7 +2,7 @@
 
 // Makes a CFString holding the UTF-8 text of `text`. The caller owns the result and releases it with `CFRelease`.
 //
-// ```jai
+// ```jai,only(macos)
 // name := cfstring_from_string("com.example.app");
 // defer CFRelease(name);
 // ```

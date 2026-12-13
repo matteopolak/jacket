@@ -1,10 +1,11 @@
 //! The less common scalar instructions that `asm_scalar_inst` hands to a group by opcode.
 use super::{
     AsmArgs, AsmCtx, AsmInst, BinOp, CmpOp, Compiler, FnCtx, Imm, Intrinsic, Opd, Result,
-    ShiftKind, Site, TargetCpu, Ty, UnOp, Val, XOp, bin, bits, cmp, crc32c, err, flag_not, flag_or,
-    flag_xor, ir, is_neg, is_zero, konst, ptr_of, resize, select, wide_mul,
+    ShiftKind, Site, Ty, UnOp, Val, XOp, bin, bits, cmp, crc32c, err, flag_not, flag_or, flag_xor,
+    ir, is_neg, is_zero, konst, ptr_of, resize, select, wide_mul,
 };
 use crate::diagnostics::Code;
+use crate::sema::err_help;
 
 impl Compiler {
     pub(super) fn scalar_arith(
@@ -419,20 +420,15 @@ impl Compiler {
             XOp::Hint => {
                 want(1, 1)?;
                 let Opd::Mem(address) = opds[0] else {
-                    return err(
+                    return err_help(
                         Code::AsmOperandForm,
                         span,
                         format!("`{name}` takes a memory operand"),
+                        "write the address in brackets, as in `[p]`",
                     );
                 };
 
-                if self.options.cpu != TargetCpu::X64 {
-                    return err(
-                        Code::AsmRequiresX8664,
-                        span,
-                        format!("{name} requires an x86-64 target"),
-                    );
-                }
+                self.require_x86_64(name, span)?;
 
                 let hint = match name {
                     "prefetcht0" => ir::X86Prefetch::T0,
@@ -440,10 +436,11 @@ impl Compiler {
                     "prefetcht2" => ir::X86Prefetch::T2,
                     "prefetchnta" => ir::X86Prefetch::NonTemporal,
                     _ => {
-                        return err(
+                        return err_help(
                             Code::AsmCacheOperation,
                             span,
-                            format!("{name} cache operation is not implemented"),
+                            format!("`{name}` is not supported in `#asm`"),
+                            "the supported cache hints are `prefetcht0`, `prefetcht1`, `prefetcht2` and `prefetchnta`",
                         );
                     }
                 };
@@ -486,10 +483,11 @@ impl Compiler {
                         f.b.intrinsic(Intrinsic::DebugBreak, Vec::new(), &[]);
                     }
                     _ => {
-                        return err(
+                        return err_help(
                             Code::AsmOnlyInt3,
                             span,
-                            "only 'int 3' is supported (software interrupts have no meaning outside the OS)",
+                            "only `int 3` is supported",
+                            "`int 3` is a breakpoint; other software interrupts mean nothing outside the operating system",
                         );
                     }
                 }
@@ -497,13 +495,7 @@ impl Compiler {
             XOp::Xgetbv => {
                 want(3, 3)?;
 
-                if self.options.cpu != TargetCpu::X64 {
-                    return err(
-                        Code::AsmRequiresX8664,
-                        span,
-                        "xgetbv requires an x86-64 target",
-                    );
-                }
+                self.require_x86_64("xgetbv", span)?;
 
                 if opds
                     .iter()
@@ -527,10 +519,11 @@ impl Compiler {
                 want(1, 1)?;
 
                 if !matches!(opds[0], Opd::Mem(_)) {
-                    return err(
+                    return err_help(
                         Code::AsmOperandForm,
                         span,
                         format!("`{name}` takes a memory operand"),
+                        "write the address in brackets, as in `[p]`",
                     );
                 }
 

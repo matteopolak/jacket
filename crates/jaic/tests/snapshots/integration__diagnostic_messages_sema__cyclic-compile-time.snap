@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:2:9: error[cyclic-compile-time]: `main` is needed at compile time while it is still being compiled
+    main :: () { s: S(#run main()); }
+            ^^^^^^^^^^^^^^^^^^^^^^^^^
+help: a `#run` cannot call the procedure that contains it: call another procedure, or move the code it needs out of `main`

@@ -43,10 +43,22 @@ fn settle(json: &mut JsonSession) -> Vec<Value> {
             return out;
         }
 
+        assert_busy_while_work_waits(&out);
         out.extend(parse(json.background_work().unwrap()));
     }
 
     panic!("background work never ended");
+}
+
+/// Work is queued, so the editor was last told the server is busy: it is never shown idle between
+/// one program's checks and the next.
+fn assert_busy_while_work_waits(sent: &[Value]) {
+    let last = statuses(sent).last().map(|s| s["checking"].clone());
+
+    assert!(
+        last.is_none_or(|checking| checking == true),
+        "background work is queued but the last status said idle"
+    );
 }
 
 fn statuses(messages: &[Value]) -> Vec<&Value> {
@@ -290,6 +302,14 @@ fn subfolder_entries_are_programs_unless_loaded_or_configured() {
             ("owned/jacket.toml", "[project]\nentry = [\"app.jai\"]\n"),
             ("owned/app.jai", "app :: () {}\n"),
             ("owned/main.jai", "main :: () {}\n"),
+            ("Mods/Toml/module.jai", "#load \"build.jai\";\n"),
+            ("Mods/Toml/build.jai", "Toml_Value :: struct {}\n"),
+            ("Mods/Toml/deep/main.jai", "deep :: () {}\n"),
+            ("jacket.toml", "[workspace]\nmodules = [\"stdlib\"]\n"),
+            ("stdlib/Loose/first.jai", "loose :: () {}\n"),
+            ("modules/Dep/main.jai", "dep :: () {}\n"),
+            ("Loose/module.jai", "#load \"../Elsewhere/first.jai\";\n"),
+            ("Elsewhere/first.jai", "elsewhere :: () {}\n"),
         ],
     );
     let mut json = start(dir.path());
@@ -339,6 +359,13 @@ fn subfolder_entries_are_programs_unless_loaded_or_configured() {
         "{names:?}"
     );
     assert!(
+        !tails.iter().any(|t| t.contains("/Mods/")
+            || t.contains("/Elsewhere/")
+            || t.contains("/stdlib/")
+            || t.contains("/modules/")),
+        "a module's files are not programs: {names:?}"
+    );
+    assert!(
         !tails.iter().any(|t| t.ends_with("/helper.jai")),
         "{names:?}"
     );
@@ -374,4 +401,214 @@ fn reports_the_indexing_progress_and_drops_it_when_indexing_ends() {
         "{percentages:?}"
     );
     assert!(shown.last().unwrap()["progress"].is_null());
+}
+
+/// The transport's idle loop with compiles on workers: a step that left a compile on one
+/// waits for it to land.
+fn settle_on_workers(json: &mut JsonSession, landed: &std::sync::mpsc::Receiver<()>) -> Vec<Value> {
+    let mut out = Vec::new();
+
+    for _ in 0..2000 {
+        out.extend(parse(json.program_status().unwrap()));
+
+        while landed.try_recv().is_ok() {
+            out.extend(parse(json.compiles_landed().unwrap()));
+        }
+
+        if json.background_waits_for_workers() || json.scanning() || json.parsing() {
+            if landed
+                .recv_timeout(std::time::Duration::from_secs(60))
+                .is_ok()
+            {
+                out.extend(parse(json.compiles_landed().unwrap()));
+            }
+
+            continue;
+        }
+
+        if !json.has_background_work() {
+            out.extend(parse(json.program_status().unwrap()));
+
+            // Busy with nothing to do here: the transport waits for a worker to be done.
+            let busy = statuses(&out)
+                .last()
+                .is_some_and(|status| status["checking"] == true);
+
+            if busy
+                && landed
+                    .recv_timeout(std::time::Duration::from_secs(20))
+                    .is_ok()
+            {
+                out.extend(parse(json.compiles_landed().unwrap()));
+                continue;
+            }
+
+            return out;
+        }
+
+        assert_busy_while_work_waits(&out);
+        out.extend(parse(json.background_work().unwrap()));
+    }
+
+    panic!("background work never ended");
+}
+
+/// Many programs checked back to back, on the thread and on workers: the editor sees one busy
+/// state, then one idle, never an idle between one program and the next, and the progress
+/// counts programs.
+#[test]
+fn several_programs_check_as_one_busy_state() {
+    let entries: Vec<String> = (0..6).map(|i| format!("\"p{i}.jai\"")).collect();
+    let manifest = format!("[project]\nentry = [{}]\n", entries.join(", "));
+    let mut files = vec![("jacket.toml".to_string(), manifest)];
+
+    for i in 0..6 {
+        files.push((
+            format!("p{i}.jai"),
+            format!("main :: () {{ x: int = {i}; }}\n"),
+        ));
+    }
+
+    let borrowed: Vec<(&str, &str)> = files
+        .iter()
+        .map(|(n, c)| (n.as_str(), c.as_str()))
+        .collect();
+
+    for workers in [false, true] {
+        let dir = project("one_busy_state", &borrowed);
+        let (wake, landed) = std::sync::mpsc::channel();
+        let mut json = JsonSession::with_environment(Limits::default(), environment());
+
+        if workers {
+            json.compile_on_workers(std::sync::Arc::new(move || {
+                let _ = wake.send(());
+            }));
+        }
+
+        send(
+            &mut json,
+            &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+                "capabilities": {},
+                "initializationOptions": {"programStatus": true},
+                "workspaceFolders": [{"uri": uri_of(dir.path()).as_str(), "name": "w"}]}}),
+        );
+        send(
+            &mut json,
+            &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+        );
+        let settled = |json: &mut JsonSession| {
+            if workers {
+                settle_on_workers(json, &landed)
+            } else {
+                settle(json)
+            }
+        };
+        let set = |json: &mut JsonSession, choice: &str| {
+            send(
+                json,
+                &json!({"jsonrpc": "2.0", "method": "jai/setIndexing", "params": {"indexing": choice}}),
+            );
+        };
+
+        // The first open: only the open files are checked, until the question is answered.
+        set(&mut json, "open");
+        settled(&mut json);
+        set(&mut json, "programs");
+        let out = settled(&mut json);
+        let shown = statuses(&out);
+        let flags: Vec<bool> = shown
+            .iter()
+            .map(|s| s["checking"].as_bool().unwrap())
+            .collect();
+        let flips = flags.windows(2).filter(|w| w[0] != w[1]).count();
+
+        assert_eq!(flags.last(), Some(&false), "workers {workers}: {flags:?}");
+        assert!(
+            flips <= 1,
+            "workers {workers}: busy then idle once, not {flags:?}"
+        );
+        assert!(
+            shown.iter().any(|s| !s["progress"].is_null()),
+            "workers {workers}: progress was sent"
+        );
+    }
+}
+
+/// Without `[project] entry`, a `build.jai` a module's `module.jai` loads is part of the
+/// module: only the top-level `build.jai` is a program, and the module's file is checked with
+/// the names its module defines.
+#[test]
+fn a_module_files_build_jai_is_not_a_program() {
+    let dir = project(
+        "module-build",
+        &[
+            ("jacket.toml", "[lint]\n"),
+            ("build.jai", "main :: () {}\n"),
+            (
+                "lib/module.jai",
+                "#load \"build.jai\";\nThing :: struct { n: int; }\n",
+            ),
+            ("lib/build.jai", "make :: () -> Thing { return .{}; }\n"),
+        ],
+    );
+    let mut json = start(dir.path());
+    let out = settle(&mut json);
+    let last = statuses(&out).last().copied().expect("a status was sent");
+    let programs: Vec<&str> = last["programs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["uri"].as_str().unwrap())
+        .collect();
+
+    assert_eq!(programs.len(), 1, "{programs:?}");
+    assert!(!programs[0].contains("/lib/"), "{programs:?}");
+    assert!(
+        errors_of(&out, "lib/build.jai").is_none_or(|n| n == 0),
+        "{out:?}"
+    );
+}
+
+#[test]
+fn the_status_is_made_while_an_opened_file_is_still_parsing() {
+    let dir = project(
+        "status-while-parsing",
+        &[
+            ("jacket.toml", "[lint]\n"),
+            ("main.jai", "main :: () {}\n"),
+            ("other.jai", "other :: () {}\n"),
+        ],
+    );
+    let mut json = JsonSession::with_environment(Limits::default(), environment());
+
+    json.compile_on_workers(std::sync::Arc::new(|| {}));
+    json.defer_publications(true);
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "capabilities": {},
+            "initializationOptions": {"programStatus": true},
+            "workspaceFolders": [{"uri": uri_of(dir.path()).as_str(), "name": "w"}]}}),
+    );
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+    let uri = uri_of(&dir.path().join("main.jai")).as_str().to_string();
+
+    send(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
+            "textDocument": {"uri": uri, "languageId": "jai", "version": 1,
+                "text": "main :: () {}\n"}}}),
+    );
+    assert!(json.parsing(), "the parse is on a thread");
+
+    // The programs are found from the documents, which wait for their parse.
+    let status = parse(json.program_status().unwrap());
+
+    assert!(
+        statuses(&status).iter().all(|s| s["checking"] == true),
+        "{status:?}"
+    );
 }

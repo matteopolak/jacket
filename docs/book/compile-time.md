@@ -127,6 +127,40 @@ calculate :: (source: string, variables: [] Variable) -> result: int, error: str
 }
 ```
 
+`#if` also takes a value and cases, like the switch form of `if` in [Switches, loops and `defer`](control-flow.md). The matching case is kept and the rest are dropped. A bare `case;` is the default wherever it is written, and `#through;` runs on into the next case. `#if OS == { ... }` has one case per system:
+
+```jai
+#import "Basic";
+
+#if OS == {
+    case .WASM;
+        PLATFORM :: "a WebAssembly runtime";
+    case .WINDOWS;
+        PLATFORM :: "Windows";
+    case;
+        PLATFORM :: "a Unix-like system";
+}
+
+DETAIL :: 2;
+
+#if DETAIL == {
+    case 1;
+        LABEL :: "short";
+    case 2;
+        #through;
+    case 3;
+        LABEL :: "long";
+    case;
+        LABEL :: "unknown";
+}
+
+main :: () {
+    print("The calculator runs on %, with % output\n", PLATFORM, LABEL);
+}
+```
+
+`DETAIL` is 2, which runs through into the declaration of case 3, so this prints `The calculator runs on a WebAssembly runtime, with long output`.
+
 ## Writing code with `#insert`
 
 `#insert` takes a string or a piece of code and compiles it as if you had typed it in that place. Together with `#run` it lets a procedure write declarations. The function table comes from a list of names, each of which needs a procedure `builtin_<name>`:

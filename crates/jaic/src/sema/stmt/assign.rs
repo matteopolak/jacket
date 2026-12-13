@@ -7,8 +7,7 @@ use crate::sema::convert::Site;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
 use crate::sema::scope::{EntityKind, Found};
 use crate::sema::{
-    Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast, calls, err, ir,
-    procs,
+    Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast, calls, ir, procs,
 };
 use crate::types::{ArrayKind, TypeKind};
 
@@ -547,10 +546,11 @@ impl Compiler {
         }
 
         if lhs.len() != 1 || rhs.len() != 1 {
-            return err(
+            return crate::sema::err_help(
                 Code::CompoundAssignment,
                 span,
                 "compound assignment takes one target and one value",
+                "write one assignment per target: `a += 1; b += 2;`",
             );
         }
 
@@ -761,10 +761,11 @@ impl Compiler {
     ) -> Result<()> {
         // A list of values pairs with the targets one to one, as in `a, b := 1, 2;`.
         if rhs.len() > 1 && rhs.len() != lhs.len() {
-            return err(
+            return crate::sema::err_help(
                 Code::NamesButValues,
                 span,
                 format!("{} names but {} values", lhs.len(), rhs.len()),
+                "give each name its own value, or use fewer names",
             );
         }
 
@@ -862,7 +863,7 @@ impl Compiler {
                     return Ok(None);
                 }
 
-                return err(
+                return crate::sema::err_help(
                     Code::ExpectedValues,
                     rhs[0].span,
                     format!(
@@ -870,6 +871,7 @@ impl Compiler {
                         lhs.len(),
                         self.describe(&other)
                     ),
+                    "assign one value per target, or a call that returns that many values",
                 );
             }
         }

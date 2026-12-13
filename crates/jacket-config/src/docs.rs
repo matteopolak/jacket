@@ -62,6 +62,11 @@ const DOCS: &[(&str, &str, &str)] = &[
     ),
     (
         "workspace",
+        "modules",
+        "Folders below which every folder holding a `module.jai` is a module (`Extensions/Toml`), besides `modules`. Relative to this file and inside it.",
+    ),
+    (
+        "workspace",
         "package",
         "`version`, `jacket-version` and `platforms` of every member; a member's own value wins.",
     ),

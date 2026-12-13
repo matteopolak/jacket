@@ -625,25 +625,38 @@ impl Parser<'_> {
         let operand = self.parse_unary()?;
         let span = start.to(operand.span);
 
-        match operand.kind {
-            ExprKind::Call {
-                callee,
-                args,
-                ..
-            } => Ok(mk(
-                ExprKind::Bake {
-                    callee,
-                    args,
-                    kind,
-                },
-                span,
-            )),
-            _ => Err(crate::diagnostics::Diagnostic::new(
+        let ExprKind::Call {
+            callee,
+            args,
+            ..
+        } = operand.kind
+        else {
+            let (name, example) = match kind {
+                BakeKind::Arguments => ("#bake_arguments", "#bake_arguments f(a = 1)"),
+                BakeKind::Constants => ("#bake_constants", "#bake_constants f(T = int)"),
+                BakeKind::DynamicSpecialize => {
+                    ("#dynamic_specialize", "#dynamic_specialize Pair(T = int)")
+                }
+            };
+
+            return Err(crate::diagnostics::Diagnostic::new(
                 Code::ParseExpectedCall,
                 operand.span,
-                "expected a call after the bake directive",
-            )),
-        }
+                format!("expected a call after `{name}`"),
+            )
+            .with_help(format!(
+                "write the call that fixes the arguments, such as `{example}`"
+            )));
+        };
+
+        Ok(mk(
+            ExprKind::Bake {
+                callee,
+                args,
+                kind,
+            },
+            span,
+        ))
     }
 
     /// At `,flag,flag "string"`: flags that belong to the directive rather than to an argument list.

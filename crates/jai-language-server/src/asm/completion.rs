@@ -226,6 +226,7 @@ impl Session {
             })
             .map(|row| IdeName {
                 deprecated: false,
+                partial: false,
                 docs: None,
                 name: row.name.as_str().into(),
                 kind: if row.kind == SymbolKind::Constant {

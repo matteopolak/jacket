@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:3:25: error[operator-must-return]: operator *[] must return a pointer
+    main :: () { s: S; x := *s[0]; }
+                            ^^^^^
+help: declare it to return a pointer to the element: `-> *T`

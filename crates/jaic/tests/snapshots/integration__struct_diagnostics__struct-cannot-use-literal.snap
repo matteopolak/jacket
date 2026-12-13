@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:1:19: error[struct-cannot-use-literal]: a struct literal cannot make a `s64`
+    main :: () { s := int.{ 1 }; }
+                      ^^^^^^^^^
+help: `Type.{ ... }` fills a struct or union; for a number or pointer write the value itself

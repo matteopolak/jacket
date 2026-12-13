@@ -232,9 +232,10 @@ pub struct LoopFrame {
 
 #[derive(Clone)]
 pub enum LoopRemove {
-    /// A `for` over a resizable array or an array view: the container place, the index slot,
-    /// the element type, whether the loop runs in reverse and how the array holds its length.
-    Array(Operand, Val, TypeId, bool, ArrayKind),
+    /// A `for` over a resizable array or an array view: the address of the container, the index
+    /// slot, the element type, whether the loop runs in reverse and how the array holds its
+    /// length.
+    Array(Val, Val, TypeId, bool, ArrayKind),
     /// `remove` is an error in this loop; the message says why.
     Unsupported(String),
 }
@@ -742,7 +743,7 @@ impl Compiler {
     pub fn rvalue(&mut self, f: &mut FnCtx, op: Operand, span: Span) -> Result<(TypeId, Val)> {
         if self.is_register_operand_type(op.ty(), span) {
             return err(
-                Code::SimdRegisterOperand,
+                Code::AsmSimdRegisterOperand,
                 span,
                 "a SIMD register operand cannot be loaded as a scalar; extract a lane in #asm",
             );
@@ -831,33 +832,50 @@ impl Compiler {
                 Ok((ty, val))
             }
             Operand::Multi(values) => self.rvalue(f, values[0].clone(), span),
-            Operand::Void => err(Code::ExpressionNoValue2, span, "expression has no value"),
-            Operand::Module(_) => err(Code::ModuleNotValue, span, "a module is not a value"),
+            Operand::Void => crate::sema::err_help(
+                Code::ExpressionNoValue,
+                span,
+                "expression has no value",
+                "use a procedure that returns a value, or call this one as a statement",
+            ),
+            Operand::Module(_) => crate::sema::err_help(
+                Code::ModuleNotValue,
+                span,
+                "a module is not a value",
+                "write `Module.name` to use a member of the module, or `using Module;` to bring its names into scope",
+            ),
             Operand::PolyStruct(ps) => {
                 let t = self.ty.poly_struct_type(ps);
                 let val = self.materialize(f, &Value::Type(t), TypeId::TYPE, span)?;
 
                 Ok((TypeId::TYPE, val))
             }
-            Operand::Builtin(_) => err(
+            Operand::Builtin(_) => crate::sema::err_help(
                 Code::BuiltinProcedure,
                 span,
                 "builtin procedure is not a value",
+                "call the procedure instead, or write a procedure of your own that calls it to use it as a value",
             ),
-            Operand::Library(_) => err(Code::LibraryNotValue, span, "a library is not a value"),
+            Operand::Library(_) => crate::sema::err_help(
+                Code::LibraryNotValue,
+                span,
+                "a library is not a value",
+                "name the library in a `#foreign` declaration: `f :: () #foreign lib;`",
+            ),
         }
     }
 
     /// `#type (value: *$T)` names a shape that matches types: it is not itself a value.
     pub(in crate::sema) fn require_value_type(&self, ty: TypeId, span: Span) -> Result<()> {
         if self.ty.poly_aliases.contains(&ty) {
-            return err(
+            return crate::sema::err_help(
                 Code::PolymorphicTypePattern,
                 span,
                 format!(
                     "the polymorphic type `{}` is a pattern, not a value: its type variables stand for any type",
                     self.ty.types.name(ty)
                 ),
+                "use it to describe a parameter that matches many types; to name one type, write a concrete type",
             );
         }
 
@@ -1016,7 +1034,12 @@ impl Compiler {
             }
             Value::Code(c) => Ok(f.b.iconst(Ty::Ptr, c.0 as u64)),
             Value::Scope(_) => scope_at_runtime(span),
-            Value::Void => err(Code::VoidValue, span, "void value used"),
+            Value::Void => crate::sema::err_help(
+                Code::ExpressionNoValue,
+                span,
+                "expression has no value",
+                "use a procedure that returns a value, or call this one as a statement",
+            ),
         }
     }
 

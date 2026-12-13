@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:2:38: error[struct-behind-using-pointer]: `z` is reached through a pointer, so it has no place inside this struct
+    S :: struct { using p: *In; #overlay(z) q: int; }
+                                         ^
+help: overlay a member stored in the struct itself, not one brought in through a `using` pointer

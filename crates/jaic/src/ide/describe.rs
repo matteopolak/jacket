@@ -433,6 +433,7 @@ impl Compiler {
 
         Some(IdeName {
             deprecated,
+            partial: false,
             docs: None,
             name: name.to_string(),
             kind,

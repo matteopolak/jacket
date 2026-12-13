@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:2:27: error[struct-not-member]: `zz` is not a member of `T`
+    T :: struct { using s: S; zz = 5; }
+                              ^^
+help: name a member of the struct, or of a struct brought in with `using`

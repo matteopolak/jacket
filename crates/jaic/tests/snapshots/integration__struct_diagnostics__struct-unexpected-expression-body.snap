@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:1:23: error[struct-unexpected-expression-body]: an expression cannot stand alone in a struct body
+    S :: struct { a: int; 5; }
+                          ^
+help: declare a member as `name: Type;`, or write `using` before a member to bring in its fields

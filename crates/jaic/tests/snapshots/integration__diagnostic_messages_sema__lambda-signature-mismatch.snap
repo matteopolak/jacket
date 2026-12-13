@@ -1,0 +1,8 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:32: error[lambda-signature-mismatch]: lambda takes 2 parameters, but `(s64) -> s64` expects 1
+    main :: () { x: (int) -> int = (a, b) => a; }
+                                   ^^^^^^^^^^^
+note: the expected signature is `(s64) -> s64`
+help: write the lambda with 1 parameter, or change the procedure type it is given to

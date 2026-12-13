@@ -61,10 +61,11 @@ impl Compiler {
         };
         let (ty, val) = self.rvalue(f, result, span)?;
         let Some(elem) = self.ty.types.pointee(ty) else {
-            return err(
+            return crate::sema::err_help(
                 Code::OperatorMustReturn,
                 span,
                 "operator *[] must return a pointer",
+                "declare it to return a pointer to the element: `-> *T`",
             );
         };
 

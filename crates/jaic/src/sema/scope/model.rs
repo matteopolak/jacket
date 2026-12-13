@@ -203,6 +203,23 @@ pub enum BuiltinProc {
     CodeOf,
 }
 
+impl BuiltinProc {
+    /// The name the procedure is called by.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::SizeOf => "size_of",
+            Self::TypeOf => "type_of",
+            Self::TypeInfo => "type_info",
+            Self::InitializerOf => "initializer_of",
+            Self::IsConstant => "is_constant",
+            Self::AlignOf => "align_of",
+            Self::OffsetOf => "offset_of",
+            Self::IsValueType => "is_value_type",
+            Self::CodeOf => "code_of",
+        }
+    }
+}
+
 /// What an entity was declared as.
 #[derive(Clone, Debug)]
 pub enum EntityKind {

@@ -22,6 +22,9 @@ enum Ranking {
     Pending,
 }
 
+/// How long a completion waits for the compile workers are making of its program.
+const COMPILE_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
 impl Session {
     /// Completion from the type checker. The word being typed (and `a.b.` before it) is cut
     /// out, so the text asked about is the same while a word is typed and its compile is reused.
@@ -77,6 +80,57 @@ impl Session {
         // macro expands), `context`, a member reached through `using`.
         let m = member?;
         self.complete_member_at(uri, text, byte, m.dot as usize, prefix, true)
+    }
+
+    /// [`Self::semantic_completion`], but never empty only because no compile is there yet. A
+    /// program with no compile to answer from is compiled for the request; when workers are
+    /// compiling it already, the request waits for them for at most [`COMPILE_WAIT`].
+    fn semantic_completion_waiting(
+        &self,
+        uri: &DocumentUri,
+        text: &str,
+        byte: usize,
+        context: &CursorContext,
+    ) -> Option<Completions> {
+        let found = self.semantic_completion(uri, text, byte, context);
+        // A member list with no names is what asking a program with no compile gives.
+        let answered =
+            |found: &Option<Completions>| found.as_ref().is_some_and(|f| !f.1.is_empty());
+
+        if answered(&found)
+            || self.may_compile()
+            || self.environment.is_none()
+            || self.holds_older_compile(uri)
+        {
+            return found;
+        }
+
+        if !self.semantic.borrow().on_workers() {
+            let _background = self.background();
+
+            return self.semantic_completion(uri, text, byte, context).or(found);
+        }
+
+        let deadline = std::time::Instant::now() + COMPILE_WAIT;
+        let mut found = found;
+
+        for _ in 0..u32::MAX {
+            if !self.compiles_waiting() || std::time::Instant::now() >= deadline {
+                break;
+            }
+
+            std::thread::sleep(std::time::Duration::from_millis(5));
+
+            if self.collect_compiles() {
+                found = self.semantic_completion(uri, text, byte, context).or(found);
+
+                if answered(&found) {
+                    break;
+                }
+            }
+        }
+
+        found
     }
 
     /// The names visible at `at` of `text`, or the members of the chain of names that starts
@@ -442,13 +496,14 @@ impl Session {
         }
 
         if let Some((prefix, names, files)) =
-            self.semantic_completion(uri, &doc.text, byte, context)
+            self.semantic_completion_waiting(uri, &doc.text, byte, context)
         {
             let lower = prefix.to_lowercase();
             let mut items = BTreeMap::new();
             let mut incomplete = false;
             let keywords = jaic::lexicon::reserved().map(|k| IdeName {
                 deprecated: false,
+                partial: false,
                 docs: None,
                 name: k.into(),
                 kind: IdeKind::Constant,
@@ -470,9 +525,16 @@ impl Session {
             } else {
                 all.chain(keywords.map(|k| (k, true))).collect()
             };
+            // The compile names files by their canonical path; the document may be reached
+            // through a symbolic link.
             let here = files
                 .iter()
-                .find(|(_, path)| path.as_str() == uri.path())
+                .find(|(_, path)| match &self.environment {
+                    Some(env) => {
+                        self.key(env, Path::new(path)) == self.key(env, Path::new(uri.path()))
+                    }
+                    None => path.as_str() == uri.path(),
+                })
                 .map(|(id, _)| *id);
             let declaration_start = enclosing_declaration_start(&doc.text, byte);
             // A statement's first word has no type expected of it: no compile asks which.
@@ -697,13 +759,14 @@ fn starts_statement(lexed: &Lexed, start: usize) -> bool {
 
 /// A completion's `sortText` prefix. Editors order equally good matches by it (else by label,
 /// where `_` sorts before letters): named arguments (`!`) first, then locals of the enclosing
-/// declaration, the rest of this file, everything else, compiler internals (`__`) and last
+/// declaration, the rest of this file, everything else, members only some receivers have (`|`), compiler internals (`__`) and last
 /// auto-imports (`~`).
 fn rank(name: &IdeName, keyword: bool, here: Option<u32>, local: std::ops::Range<usize>) -> char {
     let in_file = here == Some(name.decl.file.0) && name.decl != jaic::source::Span::NONE;
 
     match () {
         () if keyword => '3',
+        () if name.partial => '|',
         // Strictly after the declaration's start: the declaration itself is a file name.
         () if in_file
             && local.start < name.decl.start as usize

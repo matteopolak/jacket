@@ -631,6 +631,8 @@ Operator_Type :: enum u32 {
     LOGICAL_AND_ASSIGN :: 157;
     LOGICAL_OR_ASSIGN :: 158;
     PREFIX_DEREFERENCE :: 168;
+    // The older name of `PREFIX_DEREFERENCE`.
+    POINTER_DEREFERENCE :: 168;
     POSTFIX_DEREFERENCE :: 169;
     ARRAY_SUBSCRIPT :: 500;
 }
@@ -855,7 +857,7 @@ Code_Pointer_Literal_Info :: struct {
 // A unary operator applied to `subexpression`. `operator_type` says which operator.
 // Sources: [@joaobzrr/jot_core, modules/jaidown/scanner/try.jai:27], [@kevinw/peel, src/ui/persist_controls.jai:251], [@acoto87/jai-modules, meta/module.jai:138]
 Code_Unary_Operator :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .UNARY_OPERATOR };
     operator_type: Operator_Type;
     subexpression: *Code_Node;
 }
@@ -924,7 +926,7 @@ Code_Procedure_Call :: struct {
 // A cast of `expression` to `target_type`. `cast_flags` say how it was written.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:250], [@joaobzrr/jot_core, modules/jaidown/scanner/try.jai:29], [@acoto87/jai-modules, meta/module.jai:134]
 Code_Cast :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .CAST };
     target_type: *Code_Type_Instantiation;
     expression: *Code_Node;
     cast_flags: Cast_Flags;
@@ -947,7 +949,7 @@ Code_Cast :: struct {
 // Statements between braces. `members` are the declarations among them.
 // Sources: [@evocn/graphics, modules/ctags/module.jai:65], [@jai-toolbox/find_definition, module.jai:177], [@jai-toolbox/rename, module.jai:35]
 Code_Block :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .BLOCK };
     block_type: Block_Type;
     block_flags: Block_Flags;
     members: [] *Code_Scope_Entry;
@@ -1002,7 +1004,7 @@ Code_If :: struct {
 // A `case` of a switch; `condition` is null for the default case.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:160], [@gufnz/jaimodules-ast_utils, module.jai:36], [@acoto87/jai-modules, meta/module.jai:137]
 Code_Case :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .CASE };
     condition: *Code_Node;
     then_block: *Code_Block;
     marked_as_fallthrough: bool;
@@ -1011,7 +1013,7 @@ Code_Case :: struct {
 // A `while` loop that runs `block` as long as `condition` holds.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:145], [@gufnz/jaimodules-ast_utils, module.jai:30], [@jai-toolbox/rename, module.jai:100]
 Code_While :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .WHILE };
     condition: *Code_Node;
     block: *Code_Block;
 }
@@ -1043,7 +1045,7 @@ Code_For :: struct {
 // `break`, `continue` or `remove`, with the loop it names.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:156], [@gufnz/jaimodules-ast_utils, module.jai:34], [@acoto87/jai-modules, meta/module.jai:147]
 Code_Loop_Control :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .LOOP_CONTROL };
     control_type: Control_Type;
     target_ident: *Code_Ident;
 
@@ -1058,7 +1060,7 @@ Code_Loop_Control :: struct {
 // in the order of the procedure's results.
 // Sources: [@cbouwense/xcom-clone, build.jai:17], [@cbouwense/terraria-clone, build.jai:17], [@acoto87/jai-modules, meta/module.jai:105]
 Code_Return :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .RETURN };
     arguments_unsorted: [] Code_Argument;
     arguments_sorted: [] *Code_Node;
     return_flags: Return_Flags;
@@ -1075,7 +1077,7 @@ Code_Return :: struct {
 // A `defer` of `block`. `is_backticked` is set when it was written with a backtick.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:336], [@gufnz/jaimodules-ast_utils, module.jai:120], [@acoto87/jai-modules, meta/module.jai:125]
 Code_Defer :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DEFER };
     block: *Code_Block;
     is_backticked: bool;
 }
@@ -1083,7 +1085,7 @@ Code_Defer :: struct {
 // `using` of an expression, or the `using` of a parameter. A filter is `only(...)`, `except(...)` or `map(...)`.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:340], [@gufnz/jaimodules-ast_utils, module.jai:122], [@acoto87/jai-modules, meta/module.jai:124]
 Code_Using :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .USING };
     expression: *Code_Node;
     filter_type: Filter_Type;
     filter_expression: *Code_Node;
@@ -1100,7 +1102,7 @@ Code_Using :: struct {
 // A `push_context` statement: `block` runs with `to_push` as the context.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:298], [@gufnz/jaimodules-ast_utils, module.jai:97], [@acoto87/jai-modules, meta/module.jai:143]
 Code_Push_Context :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .PUSH_CONTEXT };
     to_push: *Code_Node;
     block: *Code_Block;
     push_context_flags: Flags;
@@ -1115,7 +1117,7 @@ Code_Push_Context :: struct {
 // A name declaration or an `a: T = value` declaration, as a variable, a constant or a parameter.
 // Sources: [@evocn/graphics, modules/ctags/module.jai:67], [@weirdbirds/jay_ecs, system.jai:206], [@ntaulbut/npp_jai_completion, module.jai:94]
 Code_Declaration :: struct {
-    using #as entry: Code_Scope_Entry;
+    using #as entry: Code_Scope_Entry = .{ kind = .DECLARATION };
     type_inst: *Code_Type_Instantiation;
     expression: *Code_Node;
     flags: Flags;
@@ -1145,7 +1147,7 @@ Code_Declaration :: struct {
 // `a, b := f()`. The names are in `comma_separated_assignment`; the type, value and flags are in `declaration_properties`.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:329], [@gufnz/jaimodules-ast_utils, module.jai:118], [@acoto87/jai-modules, meta/module.jai:109]
 Code_Compound_Declaration :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .COMPOUND_DECLARATION };
     comma_separated_assignment: *Code_Comma_Separated_Arguments;
     declaration_properties: *Code_Declaration;
     alignment_expression: *Code_Node;
@@ -1157,7 +1159,7 @@ Code_Compound_Declaration :: struct {
 // modifier.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:226], [@gufnz/jaimodules-ast_utils, module.jai:56], [@acoto87/jai-modules, meta/module.jai:144]
 Code_Comma_Separated_Arguments :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .COMMA_SEPARATED_ARGUMENTS };
     arguments: [] *Code_Comma_Separated_Argument;
 }
 
@@ -1180,14 +1182,14 @@ Code_Comma_Separated_Argument :: struct {
 // A note attached to a declaration. `text` is the note's text.
 // Sources: [@orangelightning219/jai-format, tests/tests.jai:172], [@irvingwash/mechjet, build.jai:259], [@rluba/stubborn, run.jai:186]
 Code_Note :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .NOTE };
     text: string;
 }
 
 // A type written in the code: `*T`, `[N] T`, `[] T`, `[..] T`, `#type ...`, a procedure type or a name.
 // Sources: [@breush/lava-jai, modules/Sill/plugin.jai:119], [@joaobzrr/jot_core, modules/jaidown/scanner/try.jai:104], [@acoto87/jai-modules, meta/module.jai:113]
 Code_Type_Instantiation :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .TYPE_INSTANTIATION };
     // The type, when it could be worked out.
     result: *Type_Info;
     inst_flags: Inst_Flags;
@@ -1213,7 +1215,7 @@ Code_Type_Instantiation :: struct {
 // A procedure's signature. `body_or_null` is null for a declaration without a body.
 // Sources: [@jblow-stream-2022-11-01-delivering-value-people, 0:07:15], [@jblow-stream-2021-09-16-value, 1:50:13], [@orangelightning219/jai-format, tests/tests.jai:83]
 Code_Procedure_Header :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .PROCEDURE_HEADER };
     name: string;
     arguments: [] *Code_Declaration;
     parameter_usings: [] *Code_Using;
@@ -1243,7 +1245,7 @@ Code_Procedure_Body :: struct {
 // `constants_block` its constants and `notes` the notes on it.
 // Sources: [@evocn/graphics, modules/ctags/module.jai:208], [@weirdbirds/jay_ecs, system.jai:220], [@jai-toolbox/rename, module.jai:249]
 Code_Struct :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .STRUCT };
     block: *Code_Block;
     // The parameters of a polymorphic struct.
     arguments_block: *Code_Block;
@@ -1260,7 +1262,7 @@ Code_Struct :: struct {
 // notes on it, and `marked_as_complete` and `marked_as_specified` whether it was marked so.
 // Sources: [@evocn/graphics, modules/ctags/module.jai:224], [@evocn/eon, modules/ctags/module.jai:224], [@rluba/jai-ctags, module.jai:224]
 Code_Enum :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .ENUM };
     block: *Code_Block;
     internal_type_inst: *Code_Type_Instantiation;
     external_type: *Type_Info_Enum;
@@ -1276,7 +1278,7 @@ Code_Enum :: struct {
 // `message` describe the check.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:268], [@gufnz/jaimodules-ast_utils, module.jai:80], [@acoto87/jai-modules, meta/module.jai:140]
 Code_Directive_Run :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_RUN };
     // What runs: the expression, block or condition the source wrote, or a procedure that
     // runs with no arguments.
     procedure: *Code_Node;
@@ -1298,7 +1300,7 @@ Code_Directive_Run :: struct {
 // A `#code` directive: `expression` is the code it quotes and `code_flags` say how it was written.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:272], [@gufnz/jaimodules-ast_utils, module.jai:82], [@acoto87/jai-modules, meta/module.jai:117]
 Code_Directive_Code :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_CODE };
     expression: *Code_Node;
     code_flags: Flags;
 
@@ -1315,7 +1317,7 @@ Code_Directive_Code :: struct {
 // inside it. `is_internal` is set when the insert is written with the `internal` flag.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:348], [@gufnz/jaimodules-ast_utils, module.jai:127], [@sjorsdonkers/yield-jai, src/yield.jai:722]
 Code_Directive_Insert :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_INSERT };
     expression: *Code_Node;
     // The code the insert stands for, when `expression` is a `#code` value written there or a
     // macro parameter whose code is known at the call. Null otherwise.
@@ -1330,7 +1332,7 @@ Code_Directive_Insert :: struct {
 // An `#exists` query about `query_expression`, with an optional `sync_expression`.
 // Sources: [@gufnz/jaimodules-jai_parser, parser.jai:325], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:364], [@gufnz/jaimodules-ast_utils, module.jai:133]
 Code_Directive_Exists :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_EXISTS };
     query_expression: *Code_Node;
     sync_expression: *Code_Node;
 }
@@ -1339,7 +1341,7 @@ Code_Directive_Exists :: struct {
 // `bake_type` says which.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:283], [@gufnz/jaimodules-ast_utils, module.jai:88], [@acoto87/jai-modules, meta/module.jai:153]
 Code_Directive_Bake :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_BAKE };
     procedure_call: *Code_Procedure_Call;
     bake_type: Bake_Type;
 
@@ -1356,14 +1358,14 @@ Code_Directive_Bake :: struct {
 // A `#bytes` directive whose bytes come from `expression`.
 // Sources: [@gufnz/jaimodules-jai_parser, parser.jai:322], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:234], [@gufnz/jaimodules-ast_utils, module.jai:60]
 Code_Directive_Bytes :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_BYTES };
     expression: *Code_Node;
 }
 
 // `#location`, `#location(x)`, `#caller_location` or `#caller_code`.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:315], [@gufnz/jaimodules-ast_utils, module.jai:109], [@acoto87/jai-modules, meta/module.jai:119]
 Code_Directive_Location :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_LOCATION };
     expression: *Code_Node;
     is_caller_location: bool;
     is_caller_code: bool;
@@ -1372,14 +1374,14 @@ Code_Directive_Location :: struct {
 // A `#procedure_name` directive. `argument` is its argument.
 // Sources: [@gufnz/jaimodules-jai_parser, parser.jai:335], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:357], [@gufnz/jaimodules-ast_utils, module.jai:129]
 Code_Directive_Procedure_Name :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_PROCEDURE_NAME };
     argument: *Code_Node;
 }
 
 // An `#add_context` directive; `expression` is the declaration added to the context.
 // Sources: [@gufnz/jaimodules-jai_parser, parser.jai:320], [@stuart-mouse/jai-code-format, module.jai:625], [@gufnz/jaimodules-ast_utils, module.jai:113]
 Code_Directive_Add_Context :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_ADD_CONTEXT };
     expression: *Code_Node;
 }
 
@@ -1387,14 +1389,14 @@ Code_Directive_Add_Context :: struct {
 // procedure.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:287], [@gufnz/jaimodules-ast_utils, module.jai:90], [@acoto87/jai-modules, meta/module.jai:150]
 Code_Directive_Modify :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_MODIFY };
     block: *Code_Block;
 }
 
 // An `#overlay` directive that applies `declaration_or_using` to `target_expression`.
 // Sources: [@gufnz/jaimodules-jai_parser, parser.jai:333], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:377], [@gufnz/jaimodules-ast_utils, module.jai:140]
 Code_Directive_Overlay :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_OVERLAY };
     target_expression: *Code_Node;
     declaration_or_using: *Code_Node;
 }
@@ -1402,7 +1404,7 @@ Code_Directive_Overlay :: struct {
 // A scope directive such as `#scope_file`. `scope_type` says which.
 // Sources: [@gufnz/jaimodules-jai_parser, parser.jai:331], [@stuart-mouse/jai-code-format, module.jai:832]
 Code_Directive_Set_Scope :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_SET_SCOPE };
     scope_type: Scope_Type;
 
     Scope_Type :: enum u32 {
@@ -1458,7 +1460,7 @@ Code_Directive_Through :: struct {
 // resolved to.
 // Sources: [@gufnz/jaimodules-jai_parser, parser.jai:329], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:265], [@gufnz/jaimodules-ast_utils, module.jai:77]
 Code_Directive_Load :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_LOAD };
     short_name: string;
     fully_pathed_filename: string;
 }
@@ -1467,7 +1469,7 @@ Code_Directive_Load :: struct {
 // `program_parameters_call`.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:255], [@gufnz/jaimodules-ast_utils, module.jai:71], [@acoto87/jai-modules, meta/module.jai:141]
 Code_Directive_Import :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_IMPORT };
     name: string;
     module_parameters_call: *Code_Procedure_Call;
     program_parameters_call: *Code_Procedure_Call;
@@ -1484,7 +1486,7 @@ Code_Directive_Import :: struct {
 // the nodes it holds.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:319], [@gufnz/jaimodules-ast_utils, module.jai:111], [@acoto87/jai-modules, meta/module.jai:152]
 Code_Directive_Module_Parameters :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_MODULE_PARAMETERS };
     module_parameters: *Code_Node;
     program_parameters: *Code_Node;
     common_code: *Code_Node;
@@ -1493,7 +1495,7 @@ Code_Directive_Module_Parameters :: struct {
 // Inline assembly. The compiler keeps its parts as attributes (`Syntax_Key`), not as members.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:280], [@gufnz/jaimodules-ast_utils, module.jai:86], [@acoto87/jai-modules, meta/module.jai:126]
 Code_Asm :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .ASM };
 }
 
 // Nodes the compiler does not produce yet. They are kept so that code written for them can cast and read them.
@@ -1513,7 +1515,7 @@ Code_Directive_Context_Type :: struct {
 // A `#library` directive that names the native library `name`.
 // Sources: [@gufnz/jaimodules-jai_parser, parser.jai:328], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:291], [@gufnz/jaimodules-ast_utils, module.jai:92]
 Code_Directive_Library :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_LIBRARY };
     name: string;
     library_flags: Library_Flags;
 
@@ -1529,20 +1531,20 @@ Code_Directive_Library :: struct {
 // A `#poke_name` directive that puts a name into the module `module_struct` names.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:276], [@gufnz/jaimodules-ast_utils, module.jai:84], [@acoto87/jai-modules, meta/module.jai:118]
 Code_Directive_Poke_Name :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_POKE_NAME };
     module_struct: *Code_Node;
 }
 
 // A `#wildcard` directive. It has no members of its own.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:361], [@gufnz/jaimodules-ast_utils, module.jai:131], [@acoto87/jai-modules, meta/module.jai:121]
 Code_Directive_Wildcard :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_WILDCARD };
 }
 
 // A query about the expression `expression_to_query`. `query_kind` says which.
 // Sources: [@gufnz/jaimodules-jai_parser, parser.jai:341], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:294], [@gufnz/jaimodules-ast_utils, module.jai:95]
 Code_Expression_Query :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .EXPRESSION_QUERY };
     expression_to_query: *Code_Node;
     query_kind: Query_Kind;
 
@@ -1556,7 +1558,7 @@ Code_Expression_Query :: struct {
 // A query about the type `type_to_query`. `query_kind` says which.
 // Sources: [@gufnz/jaimodules-jai_parser, parser.jai:356], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:311], [@gufnz/jaimodules-ast_utils, module.jai:107]
 Code_Type_Query :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .TYPE_QUERY };
     type_to_query: *Code_Node;
     query_kind: Query_Kind;
 
@@ -1570,21 +1572,21 @@ Code_Type_Query :: struct {
 // An extraction of a value from `from`.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:230], [@gufnz/jaimodules-ast_utils, module.jai:58], [@acoto87/jai-modules, meta/module.jai:145]
 Code_Extract :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .EXTRACT };
     from: *Code_Node;
 }
 
 // A variable argument list made from `expressions`.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:238], [@gufnz/jaimodules-ast_utils, module.jai:62], [@acoto87/jai-modules, meta/module.jai:146]
 Code_Make_Varargs :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .MAKE_VARARGS };
     expressions: [] *Code_Node;
 }
 
 // The overload a call resolved to: `result` stands in for `source_expression`.
 // Sources: [@gufnz/jaimodules-jai_parser, examples/code_field_inventory.jai:11], [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:372], [@gufnz/jaimodules-ast_utils, module.jai:138]
 Code_Resolved_Overload :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .RESOLVED_OVERLOAD };
     source_expression: *Code_Node;
     result: *Code_Node;
 }
@@ -1599,6 +1601,6 @@ Code_Scope_Entry :: struct {
 // A type definition. `type_expression` is the type it defines.
 // Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:188], [@gufnz/jaimodules-ast_utils, module.jai:45], [@acoto87/jai-modules, meta/module.jai:149]
 Code_Type_Definition :: struct {
-    using #as base: Code_Node;
+    using #as base: Code_Node = .{ kind = .TYPE_DEFINITION };
     type_expression: *Code_Node;
 }

@@ -9,10 +9,11 @@
 //! `cmpxchg16b d, a, [mem], c, b`.
 use super::{
     Alu, AsmArgs, AsmCtx, AsmInst, BinOp, CmpOp, Compiler, Flags, FnCtx, Imm, Intrinsic, Opd,
-    Result, ShiftKind, Site, Span, TargetCpu, Ty, UnOp, Val, bin, bits, cmp, err, flag_not,
-    flag_or, flag_xor, ir, is_neg, is_zero, konst, ptr_of, resize, select, wide_mul,
+    Result, ShiftKind, Site, Span, Ty, UnOp, Val, bin, bits, cmp, err, flag_not, flag_or, flag_xor,
+    ir, is_neg, is_zero, konst, ptr_of, resize, select, wide_mul,
 };
 use crate::diagnostics::Code;
+use crate::sema::err_help;
 
 mod groups;
 
@@ -275,10 +276,11 @@ impl Compiler {
         let span = inst.span;
 
         if lock && !matches!(op, XOp::CmpxchgPair(_)) {
-            return err(
+            return err_help(
                 Code::AsmCannotTakeLock,
                 inst.mnemonic.span,
-                format!("`{name}` cannot take the lock_ prefix"),
+                format!("`{base}` cannot take the `lock_` prefix"),
+                "`lock_` applies to read-modify-write instructions on memory, such as `lock_add.q [p], x`; remove the prefix",
             );
         }
 
@@ -725,20 +727,24 @@ impl Compiler {
         let sz = match &inst.size {
             Some(_) => self.asm_size(f, cx, inst, &[])?,
             None => {
-                return err(
+                return err_help(
                     Code::AsmNeedsElementSize,
                     span,
-                    format!("`{name}` needs an element size (.b/.w/.d/.q)"),
+                    format!("`{name}` needs an element size"),
+                    format!(
+                        "add a size suffix, as in `{name}.b`, `{name}.w`, `{name}.d` or `{name}.q`"
+                    ),
                 );
             }
         };
 
         for &o in opds {
             if !matches!(o, Opd::Reg(_)) {
-                return err(
+                return err_help(
                     Code::AsmRegisterSize,
                     span,
                     format!("the operands of `{name}` must be registers"),
+                    "declare each one as a register, such as `p: gpr === di`",
                 );
             }
         }

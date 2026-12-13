@@ -372,3 +372,51 @@ fn an_internal_member_is_refused_by_name_and_left_out_of_the_lists() {
         unnamed.err
     );
 }
+
+/// A repository whose `[workspace] modules` names `stdlib`, holding the nested module
+/// `Extensions/Toml` and no `jacket.toml` of its own for it.
+fn nested_repository(project: &Project, roots: &str) -> Origin {
+    let origin = Origin::new(
+        &project.root,
+        "nested",
+        &[
+            ("jacket.toml", &format!("[workspace]\nmodules = {roots}\n")),
+            ("stdlib/Extensions/Toml/module.jai", "toml :: 1;\n"),
+            ("stdlib/Extensions/Toml/build.jai", "build :: 2;\n"),
+        ],
+    );
+
+    origin.release("v0.2.0", &[]);
+    origin
+}
+
+#[test]
+fn a_nested_module_is_found_through_a_workspace_module_root() {
+    let project = project();
+    let origin = nested_repository(&project, "[\"stdlib\"]");
+    let run = project.jacket(&["dep", "add", &format!("{}#Extensions/Toml", origin.url())]);
+
+    assert_eq!(run.code, 0, "{}{}", run.out, run.err);
+    let toml = project.toml();
+
+    assert!(
+        toml.contains("module = \"stdlib/Extensions/Toml\""),
+        "{toml}"
+    );
+    assert!(toml.contains("\"Extensions/Toml\" = {"), "{toml}");
+    assert_eq!(project.jacket(&["dep", "check", "--offline"]).code, 0);
+}
+
+#[test]
+fn a_module_root_outside_the_repository_is_refused_naming_the_file() {
+    let project = project();
+    let origin = nested_repository(&project, "[\"../elsewhere\"]");
+    let run = project.jacket(&["dep", "add", &format!("{}#Extensions/Toml", origin.url())]);
+
+    assert_ne!(run.code, 0, "{}{}", run.out, run.err);
+    assert!(
+        run.err.contains("jacket.toml") && run.err.contains("../elsewhere"),
+        "{}",
+        run.err
+    );
+}

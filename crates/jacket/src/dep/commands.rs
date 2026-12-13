@@ -541,7 +541,16 @@ fn add(
     let explicit = name.is_some() || member.is_some();
     let name = member.clone().or(name).unwrap_or_else(|| source.name());
 
-    if name.is_empty() || name.contains(['/', '\\']) || name == "." || name == ".." {
+    // A nested module (`Extensions/Toml`) is imported by its path below its module root.
+    let nested = member.is_some() && name.contains('/');
+
+    if name.is_empty()
+        || name.contains('\\')
+        || (name.contains('/') && !nested)
+        || name
+            .split('/')
+            .any(|part| part.is_empty() || part == "." || part == "..")
+    {
         return Err(
             DepError::new(format!("`{name}` is not a usable dependency name"))
                 .note("pass one with --name"),

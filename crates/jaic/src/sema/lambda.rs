@@ -348,7 +348,11 @@ impl Compiler {
                 ),
             )
             .with_label(format!("takes {got}, expected {wanted}"))
-            .with_note(Span::NONE, format!("the expected signature is `{name}`")),
+            .with_note(Span::NONE, format!("the expected signature is `{name}`"))
+            .with_help(format!(
+                "write the lambda with {}, or change the procedure type it is given to",
+                plural(wanted, "parameter")
+            )),
         )
     }
 }

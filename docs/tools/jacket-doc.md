@@ -201,6 +201,8 @@ On a book page, every ```` ```jai ```` fence is an editor block. On other pages,
 
 An editor block is a whole program with a `main`. It runs as written, with nothing added. It shows the code with the floating tools, and an output pane under the code.
 
+**Line numbers.** Every code block of more than one line shows line numbers, except shell sessions, console output, diagnostics and plain text. Editor blocks number their lines beside the code, and the numbers follow the text as it is edited, and the gutter is hidden while the code is one line. A block that cannot run (a build without `--runtime`, or a skipped fence) is numbered like the blocks below. Other blocks (Learn pages, the language reference, tools pages and API examples) have one `<span class="ln">` per line, and `site.css` draws each number as generated content in the span's padding. A wrapped line keeps its number on its first row, and selecting or copying never includes the numbers. They need no JavaScript. `example::numbered` decides which blocks are numbered.
+
 **Language server in the page.** An editor block shows these as soon as the page loads, with no server running: line numbers, the error underlines and gutter icons that the playground draws, the server's colours for names, its inlay hints and its hover text.
 
 - `jacket doc --runtime` collects them while it runs each block, by asking `engine.lsp`. What ships equals what the live server says about the unedited text.

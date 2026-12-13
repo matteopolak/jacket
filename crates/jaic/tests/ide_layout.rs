@@ -126,7 +126,9 @@ fn field_type_queries_infer_values_select_branches_and_reject_real_cycles() {
     )]).expect_err("a genuinely recursive type size must reject");
 
     assert!(
-        error.message.contains("cycle in struct field types"),
+        error
+            .message
+            .contains("the type of this field depends on itself"),
         "{}",
         error.render(&compiler.src.sources)
     );

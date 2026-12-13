@@ -40,6 +40,8 @@ struct Tables {
     /// The folder the file was read from, which its relative paths are relative to: the
     /// dependency's own, or the member's when the dependency is a workspace's member.
     base: PathBuf,
+    /// The repository's module roots (`modules` and `[workspace] modules`).
+    roots: Vec<String>,
     package: Package,
     dependencies: BTreeMap<String, Dependency>,
 }
@@ -72,6 +74,7 @@ fn tables(text: &str) -> Result<Tables, String> {
 
     Ok(Tables {
         base: PathBuf::new(),
+        roots: Vec::new(),
         package: config.package,
         dependencies: config.dependencies,
     })
@@ -101,6 +104,25 @@ fn module_dir(entry: &Dependency, tables: &Tables, dir: &Path) -> PathBuf {
         .map(|m| m.trim_matches('/'))
         .filter(|m| !m.is_empty())
         .map_or_else(|| dir.to_path_buf(), |m| dir.join(m))
+}
+
+/// The folder searched for the module folder `module` of the dependency checked out at `dir`:
+/// the module root that holds it, so that a nested module (`Extensions/Toml`) is imported by
+/// that name, else the folder it sits in.
+fn search_dir(entry: &Dependency, module: &Path, dir: &Path, tables: &Tables) -> Option<PathBuf> {
+    let held = entry.module.as_deref().and_then(|m| {
+        tables.roots.iter().find(|root| {
+            m.trim_matches('/')
+                .strip_prefix(root.as_str())
+                .and_then(|rest| rest.strip_prefix('/'))
+                .is_some_and(|rest| rest.contains('/'))
+        })
+    });
+
+    match held {
+        Some(root) => Some(dir.join(root)),
+        None => module.parent().map(Path::to_path_buf),
+    }
 }
 
 /// Why a request could not be compared with a copy, and whose `jacket.toml` holds the value.
@@ -169,11 +191,14 @@ fn read_tables(files: &dyn Files, dir: &Path, entry: &Dependency) -> Result<Tabl
         .and_then(|module| crate::workspace::member_of(files, dir, module))
         .unwrap_or_else(|| dir.to_path_buf());
     let file = base.join(FILE_NAME);
+    // Data of the dependency, like its member list: where modules are found, nothing more.
+    let roots = crate::workspace::module_roots(files, dir)?;
 
     match files.read(&file) {
         Ok(text) => tables(&text)
             .map(|read| Tables {
                 base,
+                roots,
                 ..read
             })
             .map_err(|message| ConfigError {
@@ -261,10 +286,10 @@ pub fn dependency_roots(
         // the project's `modules` unless the entry's `path` says otherwise. The compiler looks
         // there on its own only beside the main file.
         if !name.contains('@')
-            && let Some(parent) = module.parent()
-            && !roots.modules.iter().any(|seen| seen == parent)
+            && let Some(parent) = search_dir(&config.dependencies[name], &module, dir, tables)
+            && !roots.modules.contains(&parent)
         {
-            roots.modules.push(parent.to_path_buf());
+            roots.modules.push(parent);
         }
 
         for (wanted_name, wanted) in &tables.dependencies {
@@ -310,8 +335,10 @@ pub fn dependency_roots(
                 let copy_dir = &dirs.iter().find(|(n, _)| n == key).expect("a listed key").1;
                 let copy = module_dir(&config.dependencies[key], &read[key], copy_dir);
 
-                if let Some(parent) = copy.parent() {
-                    paths.push(parent.to_path_buf());
+                if let Some(parent) =
+                    search_dir(&config.dependencies[key], &copy, copy_dir, &read[key])
+                {
+                    paths.push(parent);
                 }
             }
         }
@@ -368,6 +395,22 @@ mod tests {
                 ]
             )]
         );
+    }
+
+    /// A nested module is imported by its path below its module root, so the root is searched.
+    #[test]
+    fn a_nested_module_adds_its_module_root() {
+        let config: Config = toml::from_str(
+            "[dependencies]\n\"Extensions/Toml\" = { git = \"x/y\", tag = \"v1\", path = \"modules/mono\", module = \"stdlib/Extensions/Toml\" }\n",
+        )
+        .unwrap();
+        let files = One(
+            "modules/mono/jacket.toml",
+            "[workspace]\nmodules = [\"stdlib\"]\n",
+        );
+        let found = dependency_roots(&files, Path::new("/p"), &config).unwrap();
+
+        assert_eq!(found.modules, [PathBuf::from("/p/modules/mono/stdlib")]);
     }
 
     #[test]

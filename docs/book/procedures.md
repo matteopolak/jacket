@@ -101,6 +101,47 @@ main :: () {
 
 `trace := false` takes the parameter's type from its default, the same way `:=` does for variables.
 
+A default can be `#caller_location`, which is the place in the source where the procedure was called. A procedure that reports a problem can then say where the caller went wrong instead of where the report was written:
+
+```jai
+#import "Basic";
+
+check :: (ok: bool, message: string, loc := #caller_location) {
+    if ok return;
+    print("line %: %\n", loc.line_number, message);
+}
+
+main :: () {
+    check(1 + 1 == 2, "arithmetic broke");
+    check(1 + 1 == 3, "the second check fails");
+}
+```
+
+The second call is on line 10 of this program, so that is the line it prints.
+
+## Retiring a procedure
+
+`#deprecated "message"` after a procedure's return type keeps it compiling and adds a warning at each call, with the message. A procedure that has been replaced can stay for its old callers:
+
+```jai
+#import "Basic";
+
+old_add :: (a: int, b: int) -> int #deprecated "use add" {
+    return a + b;
+}
+
+add :: (a: int, b: int) -> int {
+    return a + b;
+}
+
+main :: () {
+    print("%\n", add(1, 2));
+    print("%\n", old_add(1, 2));
+}
+```
+
+Both calls print 3. The compiler also prints ``warning[deprecated-use]: `old_add` is deprecated: use add`` and points at the second call.
+
 ## Any number of arguments
 
 `..T` as a parameter takes any number of arguments, which arrive as an array view `[] T`. `run` takes every source to evaluate, and its `trace` after them is set by name. An existing array passes its elements with `..` in front: `run(..saved)`.

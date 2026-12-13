@@ -73,13 +73,7 @@ impl Compiler {
             "trunc" => ir::Intrinsic::Trunc,
             "abs" | "fabs" => ir::Intrinsic::Fabs,
             "rdtsc" => {
-                if self.options.cpu != TargetCpu::X64 {
-                    return err(
-                        Code::AsmRequiresX8664,
-                        span,
-                        "rdtsc requires an x86-64 target",
-                    );
-                }
+                self.require_x86_64("rdtsc", span)?;
 
                 ir::Intrinsic::X86Timestamp {
                     aux: false,
@@ -143,11 +137,16 @@ impl Compiler {
             || !matches!(returns.as_slice(), [Ty::F32 | Ty::F64])
             || sig.params[0].ty != sig.returns[0])
         {
-            return err(
-                Code::CallFloatingIntrinsicSignature,
-                span,
-                "floating intrinsic signature requires one float32/float64 argument and the same result type",
-            );
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::CallFloatingIntrinsicSignature,
+                    span,
+                    "floating intrinsic signature requires one float32/float64 argument and the same result type",
+                )
+                .with_help(format!(
+                    "declare it as `{name} :: (x: float64) -> float64 #intrinsic;`"
+                )),
+            ));
         }
 
         if matches!(
@@ -481,7 +480,7 @@ impl Compiler {
         let bad =
             || format!("the `width` of `{name}` must be a compile-time constant 16, 32 or 64");
         let Some(Slot::Arg(a)) = slots.last() else {
-            return err(Code::CallIntrinsicWidth, span, bad());
+            return Err(Box::new(width_error(span, bad())));
         };
         let arg = &args[*a];
         let op = if let Some(op) = &arg.op {
@@ -500,9 +499,15 @@ impl Compiler {
                 value: Value::Int(w @ (16 | 32 | 64)),
                 ..
             } => Ok(w as u8),
-            _ => err(Code::CallIntrinsicWidth, arg.span, bad()),
+            _ => Err(Box::new(width_error(arg.span, bad()))),
         }
     }
+}
+
+/// The error for a vector width that is not a constant 16, 32 or 64.
+fn width_error(span: Span, message: String) -> Diagnostic {
+    Diagnostic::new(Code::CallIntrinsicWidth, span, message)
+        .with_help("write the width as a literal: `16`, `32` or `64`")
 }
 
 fn intrinsic_memory_effects(

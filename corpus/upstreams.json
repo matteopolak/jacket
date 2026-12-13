@@ -821,7 +821,7 @@
       "selection": "recent-source",
       "file_count": 175,
       "cases": [
-        {"id": "kodajai-module", "path": "kodajai-module.jai", "mode": "check", "args": ["-I", "_modules"], "copy": [], "link": ["kujukuju--KodaJai", "_modules"], "files": {"kodajai-module.jai": "tools/corpus/upstream-drivers/kodajai-module.jai"}, "disabled": "jaic-gap: kujukuju--KodaJai/src/deferred/SSAOPass.jai:5:55: error[unknown-identifier]: unknown identifier `depth`"},
+        {"id": "kodajai-module", "path": "kodajai-module.jai", "mode": "check", "args": ["-I", "_modules"], "copy": [], "link": ["kujukuju--KodaJai", "_modules"], "files": {"kodajai-module.jai": "tools/corpus/upstream-drivers/kodajai-module.jai"}},
         {"id": "kodajai-tests-main", "path": "kujukuju--KodaJai/tests/main.jai", "mode": "check", "args": ["-I", "../../_modules"], "why_check": "run attempt fails: ../src/Window.jai:19:5: error: runtime error: foreign procedure `glfwSetErrorCallback` is not available here ("},
         {"id": "kodajai-tests-input-poll", "path": "kujukuju--KodaJai/input_poll_tests.jai", "mode": "check", "args": ["-I", "../_modules"], "why_check": "build program: its job is to drive a compile, not to print a result"},
         {"id": "kodajai-example-deferred", "disabled": "Deferred.jai passes bool values for the FrameBufferDepthType enum parameter of FramebufferPass, and true does not convert to an enum value.", "path": "kujukuju--KodaJai/examples/deferred/example.jai", "mode": "check", "args": ["-I", "../../../_modules"]}
@@ -2818,7 +2818,7 @@
       "selection": "recent-source",
       "file_count": 11,
       "cases": [
-        {"id": "star-butterytaskbar2-first", "disabled": "jaic-gap: first.jai:141:11: error[unknown-identifier]: unknown identifier `set_icon_by_data` (a `Windows_Resources` name); Windows-only app", "path": "LuisThiamNye--ButteryTaskbar2/first.jai", "mode": "check", "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"LOCAL_ENV_ICON_FILE_PATH :: \\\"\\\";\\n\" > local_environment.jai"]]},
+        {"id": "star-butterytaskbar2-first", "disabled": "needs-platform: Windows_Resources exports nothing off Windows, so `set_icon_by_data` (first.jai:141) exists only on a Windows host", "path": "LuisThiamNye--ButteryTaskbar2/first.jai", "mode": "check", "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"LOCAL_ENV_ICON_FILE_PATH :: \\\"\\\";\\n\" > local_environment.jai"]]},
         {"id": "star-butterytaskbar2-main", "disabled": "jaic-gap: QueryPerformanceFrequency and QueryPerformanceCounter take `*LARGE_INTEGER`, while this code passes `*s64`", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"RELEASE_MODE :: false;\\nBUILD_DATE_STRING :: \\\"x\\\";\\nUSE_DEFAULT_ICON :: true;\\n#load \\\"main.jai\\\";\\n\" > check_main.jai; sed -i \"\" \"s/, *TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE//\" main.jai; sed -i \"\" \"s/utf8_to_wide_new/utf8_to_wide/g\" *.jai"]]}
       ]
     },
@@ -3177,7 +3177,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "star-bunnymark-jai-d3d11-first", "disabled": "jaic-gap: first.jai:23:21: error[unknown-module-member]: module `Windows_Resources` has no exported member `set_icon_by_filename`; the build's `RELEASE` constant (functions.jai:162) resolves now", "path": "farzher--Bunnymark-Jai-D3D11/first.jai", "mode": "check"},
+        {"id": "star-bunnymark-jai-d3d11-first", "disabled": "needs-platform: Windows_Resources exports nothing off Windows, so `set_icon_by_filename` (first.jai:23) exists only on a Windows host", "path": "farzher--Bunnymark-Jai-D3D11/first.jai", "mode": "check"},
         {"id": "star-bunnymark-jai-d3d11-src-main", "disabled": "jaic-gap: functions.jai:162 `RELEASE :: #run () -> bool { ... get_build_options().optimization_level == .RELEASE }();` is the argument of the `#import \"Basic\"()` at line 4; jaic reports a circular dependency on `RELEASE` (checked on Windows); Windows/D3D11 only.", "path": "farzher--Bunnymark-Jai-D3D11/src/main.jai", "mode": "check", "args": ["-os", "windows"]}
       ]
     },
@@ -4859,7 +4859,7 @@
       "selection": "recent-source",
       "file_count": 4,
       "cases": [
-        {"id": "recent-kodaphysicsutilities-module", "path": "kujukuju--KodaPhysicsUtilities/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: ../kujukuju--KodaJai/src/deferred/SSAOPass.jai:5:55: error[unknown-identifier]: unknown identifier `depth`"}
+        {"id": "recent-kodaphysicsutilities-module", "path": "kujukuju--KodaPhysicsUtilities/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "upstream-broken: src/Gjk.jai:380 calls `draw_text` without the font argument that KodaJai's `draw_text` requires"}
       ]
     },
     {
@@ -5207,7 +5207,7 @@
       "selection": "recent-source",
       "file_count": 44,
       "cases": [
-        {"id": "recent-jaivox-build", "path": "RyDawgE--jaivox/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: src/memory_utilities.jai:6:5: error[runtime-trap]: compile-time assertion failed: Type 'Vertex' does not have member 'color'", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
+        {"id": "recent-jaivox-build", "path": "RyDawgE--jaivox/build.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: render/vulkan/vulkan_engine.jai:1500 asks `offset_of(Vertex, \"color\")`, and `Vertex` has no `color` member", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
         {"id": "recent-jaivox-src-main", "path": "RyDawgE--jaivox/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "needs-build-script: render/render.jai:98 uses `RENDERER`, which build.jai adds with add_build_string."}
       ]
     },
@@ -7207,7 +7207,7 @@
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
-        {"id": "inventory-jai-toolbox-frame-profiler-module", "path": "jai-toolbox--frame_profiler/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: module.jai:97:5: error[unknown-identifier]: unknown identifier `init_section_timer`"}
+        {"id": "inventory-jai-toolbox-frame-profiler-module", "path": "jai-toolbox--frame_profiler/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "upstream-broken: module.jai:97 calls `init_section_timer`, which the pinned `tbx/time` declares only in a comment"}
       ]
     },
     {
@@ -7218,7 +7218,7 @@
       "selection": "recent-source",
       "file_count": 4,
       "cases": [
-        {"id": "inventory-jai-toolbox-geometry-module", "path": "jai-toolbox--geometry/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: module.jai:381:5: error[call-no-overload-matches-arguments]: no overload of `array_copy` matches these arguments"}
+        {"id": "inventory-jai-toolbox-geometry-module", "path": "jai-toolbox--geometry/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "upstream-broken: module.jai:381 passes a `[..] u32` where `array_copy` takes a pointer to one; every other public caller passes `*array`"}
       ]
     },
     {
@@ -7284,7 +7284,7 @@
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
-        {"id": "inventory-jai-toolbox-linear-algebra-module", "path": "jai-toolbox--linear_algebra/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: module.jai:9:14: error[unknown-identifier]: unknown identifier `one_quarter_turn`"}
+        {"id": "inventory-jai-toolbox-linear-algebra-module", "path": "jai-toolbox--linear_algebra/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "upstream-broken: module.jai:9 uses `one_quarter_turn`, which no pinned repository declares"}
       ]
     },
     {
@@ -7394,7 +7394,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-profiler-build", "path": "jai-toolbox--mwe_profiler/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../jai-toolbox--frame_profiler/module.jai:97:5: error[unknown-identifier]: unknown identifier `init_section_timer`"}
+        {"id": "inventory-jai-toolbox-mwe-profiler-build", "path": "jai-toolbox--mwe_profiler/build.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: the frame_profiler module calls `init_section_timer`, which the pinned `tbx/time` declares only in a comment"}
       ]
     },
     {
@@ -7405,7 +7405,7 @@
       "selection": "recent-source",
       "file_count": 11,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-proof-build", "path": "jai-toolbox--mwe_proof/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: src/main.jai:768:23: error[no-member]: enum `Operator_Type` has no member `POINTER_DEREFERENCE`"}
+        {"id": "inventory-jai-toolbox-mwe-proof-build", "path": "jai-toolbox--mwe_proof/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "upstream-broken: src/main.jai:246 calls `rewrite_target_using_equality`, which no pinned repository declares"}
       ]
     },
     {
@@ -7416,7 +7416,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-section-logger-build", "path": "jai-toolbox--mwe_section_logger/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: src/main.jai:149:22: error[unknown-identifier]: unknown identifier `Log_Entry`"}
+        {"id": "inventory-jai-toolbox-mwe-section-logger-build", "path": "jai-toolbox--mwe_section_logger/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "upstream-broken: src/main.jai:149 uses `Log_Entry`, which no pinned jai-toolbox repository declares"}
       ]
     },
     {

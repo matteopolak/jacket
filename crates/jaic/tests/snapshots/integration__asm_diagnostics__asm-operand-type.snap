@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:2:75: error[asm-operand-type]: an `#asm` operand cannot have the type `S`
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; s: S; #asm { add.q x, s; } }
+                                                                              ^
+help: use a number, bool or pointer variable; name a member or an element to reach a scalar inside it

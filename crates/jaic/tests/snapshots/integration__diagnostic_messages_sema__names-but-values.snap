@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:30: error[names-but-values]: 2 names but 3 values
+    main :: () { a: int; b: int; a, b = 1, 2, 3; }
+                                 ^^^^^^^^^^^^^^
+help: give each name its own value, or use fewer names

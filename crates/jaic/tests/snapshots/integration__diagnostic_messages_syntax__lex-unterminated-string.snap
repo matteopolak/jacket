@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:19: error[lex-unterminated-string]: unterminated here-string
+    main :: () { x := #string END
+                      ^^^^^^^^^^^
+help: end the here-string at the end of the file with `END`

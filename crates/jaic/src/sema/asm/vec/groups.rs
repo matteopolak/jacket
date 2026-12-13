@@ -5,6 +5,7 @@ use super::{
     lane_addr, lane_op, load_lane, ptr_of, resize, select, store_lane,
 };
 use crate::diagnostics::Code;
+use crate::sema::err_help;
 
 impl Compiler {
     pub(super) fn vec_moves(
@@ -394,10 +395,11 @@ impl Compiler {
                 want(2, 3)?;
 
                 if n == 2 && writemask.is_none() {
-                    return err(
+                    return err_help(
                         Code::AsmMaskOperand,
                         span,
-                        format!("`{name}` needs a mask: a vector or &k"),
+                        format!("`{name}` needs a mask"),
+                        "pass a mask vector as the last operand, or a mask register as `&k1`",
                     );
                 }
 

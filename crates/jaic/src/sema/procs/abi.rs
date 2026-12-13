@@ -9,7 +9,7 @@ impl Compiler {
     pub fn ir_sig(&mut self, ty: TypeId, span: Span) -> Result<Sig> {
         let TypeKind::Proc(p) = self.ty.types.kind(ty).clone() else {
             return err(
-                Code::ProcNotProcedureType,
+                Code::InternalError,
                 span,
                 format!("{} is not a procedure type", self.ty.types.name(ty)),
             );

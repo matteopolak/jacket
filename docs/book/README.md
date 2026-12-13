@@ -1,6 +1,6 @@
 # Learn Jai with Jacket
 
-Most chapters are made of small programs you can edit and run on the page. The ones that need a real machine (files, threads, a native linker) show what they printed when the docs were built. The [reference pages](../README.md) list everything; the book links to them instead of repeating them.
+Most chapters are made of small programs you can edit and run on the page. The ones that need a real machine (files, threads, a native linker) show what they printed when the docs were built. A warning marked Speculative sits under the heading of a feature that few public projects use, so what the page says rests on little code and may change. The [reference pages](../README.md) list everything; the book links to them instead of repeating them.
 
 ## Getting started
 

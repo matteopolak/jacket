@@ -3,7 +3,7 @@ use super::lower::{FnCtx, Operand};
 use super::scope::Resolved;
 use super::{
     Compiler, DEFAULT_TEMPORARY_STORAGE_SIZE, Diagnostic, HashMap, HashSet, PreludeType, ProcId,
-    Result, Span, Sym, TypeId, Value, err, ir, procs, scope,
+    Result, Span, Sym, TypeId, Value, err, err_help, ir, procs, scope,
 };
 use crate::diagnostics::Code;
 use crate::sema::Output;
@@ -96,9 +96,11 @@ impl Compiler {
             [entity] => *entity,
             _ => {
                 return err(
-                    Code::RuntimeConfigurationInvalid,
+                    Code::InternalError,
                     span,
-                    format!("runtime defines multiple private extensions `{name}`"),
+                    format!(
+                        "internal compiler error: runtime defines multiple private extensions `{name}`"
+                    ),
                 );
             }
         };
@@ -106,9 +108,11 @@ impl Compiler {
         self.ide_note_use(entity);
         let Resolved::Proc(proc) = self.resolve_entity(entity)? else {
             return err(
-                Code::RuntimeConfigurationInvalid,
+                Code::InternalError,
                 span,
-                format!("private runtime extension `{name}` must be a procedure"),
+                format!(
+                    "internal compiler error: private runtime extension `{name}` must be a procedure"
+                ),
             );
         };
         Ok(Some(proc))
@@ -134,9 +138,9 @@ impl Compiler {
             || signature.params[1].ty != TypeId::STRING
         {
             return err(
-                Code::RuntimeConfigurationInvalid,
+                Code::InternalError,
                 span,
-                "private interpreter assertion handler requires (Source_Code_Location, string) -> bool with Jai context",
+                "internal compiler error: private interpreter assertion handler requires (Source_Code_Location, string) -> bool with Jai context",
             );
         }
 
@@ -148,9 +152,9 @@ impl Compiler {
             || self.proc(proc).is_macro
         {
             return err(
-                Code::RuntimeConfigurationInvalid,
+                Code::InternalError,
                 span,
-                "private interpreter assertion handler must have an ordinary Jai body for native execution",
+                "internal compiler error: private interpreter assertion handler must have an ordinary Jai body for native execution",
             );
         }
 
@@ -181,9 +185,9 @@ impl Compiler {
     ) -> Result<Operand> {
         if sig.has_context || !sig.params.is_empty() || sig.returns != [TypeId::S64] {
             return err(
-                Code::RuntimeConfigurationInvalid,
+                Code::InternalError,
                 span,
-                "private runtime size intrinsic requires signature () -> s64 without context",
+                "internal compiler error: private runtime size intrinsic requires signature () -> s64 without context",
             );
         }
 
@@ -316,9 +320,9 @@ impl Compiler {
                         let Value::Bytes(image) = self.read_aggregate(address, ty, Span::NONE)?
                         else {
                             return err(
-                                Code::RuntimeConfigurationInvalid,
+                                Code::InternalError,
                                 Span::NONE,
-                                "retained runtime configuration dependency has no target image",
+                                "internal compiler error: retained runtime configuration dependency has no target image",
                             );
                         };
                         image.relocs.clone()
@@ -383,10 +387,11 @@ impl Compiler {
         let (has_runtime, size) = self.runtime_storage_settings();
 
         if has_runtime && !(0..=i32::MAX as i64).contains(&size) {
-            return err(
+            return err_help(
                 Code::RuntimeConfigurationInvalid,
                 Span::NONE,
                 "temporary_storage_size must be nonnegative and fit s32",
+                "set `temporary_storage_size` between 0 and 2147483647",
             );
         }
 
@@ -440,7 +445,7 @@ impl Compiler {
                 .refresh_global(&self.out.program, global)
                 .map_err(|trap| {
                     Box::new(Diagnostic::new(
-                        Code::CompileTimeTrap,
+                        Code::RuntimeTrap,
                         Span::NONE,
                         trap.into_message(),
                     ))
@@ -465,9 +470,9 @@ impl Output {
             .pop()
             .ok_or_else(|| {
                 Box::new(Diagnostic::new(
-                    Code::RuntimeConfigurationInvalid,
+                    Code::InternalError,
                     Span::NONE,
-                    "unbalanced runtime configuration dependency capture",
+                    "internal compiler error: unbalanced runtime configuration dependency capture",
                 ))
             })
     }

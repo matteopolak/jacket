@@ -8,6 +8,7 @@ use crate::sema::asm::{
     AsmCtx, BinOp, CmpOp, Compiler, FnCtx, Intrinsic, Result, Ty, bin, bits, cmp, err, is_neg,
     konst, resize, select,
 };
+use crate::sema::err_help;
 
 impl Compiler {
     pub(super) fn simd_shuffle(
@@ -272,10 +273,11 @@ impl Compiler {
             VOp::Perm(ty) if last_imm => {
                 // permq/permpd imm: 64-bit lanes within each 256-bit half.
                 if ty != Ty::I64 {
-                    return err(
+                    return err_help(
                         Code::AsmImmediate,
                         span,
                         format!("`{name}` does not take an immediate"),
+                        "pass the index vector as a register instead",
                     );
                 }
 

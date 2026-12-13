@@ -324,7 +324,13 @@ impl Compiler {
             _ if let Some(alias) = r.alias => {
                 vec![(self.entity(alias).span, self.entity(alias).name.to_string())]
             }
-            IdeWhat::Entity(e) => vec![(self.entity(*e).span, name)],
+            // A name checked once per expansion of a macro can mean a different declaration in
+            // each (`scope.name`): every one is listed.
+            IdeWhat::Entity(_) => self
+                .ide_name_entities(file, offset, &r)
+                .into_iter()
+                .map(|e| (self.entity(e).span, name.clone()))
+                .collect(),
             // Each under its own name: an overload set can include aliases.
             // A call that resolved to one overload goes to that one.
             IdeWhat::Procs(ps) => match self.ide_resolved_overload(r.span, ps) {
@@ -539,6 +545,7 @@ impl Compiler {
         } else {
             match self.ide_receiver(scope, first) {
                 Some(IdeReceiver::Module(m)) => self.module_member_lookup(m, *last).ok(),
+                Some(IdeReceiver::Scope(s, _)) => self.lookup_full(s, *last).ok(),
                 Some(IdeReceiver::Type(t) | IdeReceiver::Value(t)) => {
                     let member = self.ide_member_decl(t, *last);
 

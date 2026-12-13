@@ -122,7 +122,22 @@ impl Compiler {
                         ScopeKind::Module | ScopeKind::File
                     )
                 {
-                    self.resolve_entity(id)?;
+                    let misses = self.epochs.in_progress_misses;
+
+                    match self.resolve_entity(id) {
+                        // The import's arguments read a constant whose `#run` is what asked for
+                        // this pass (it needs Context): that run finishes first, and a later
+                        // pass loads the import, extending the open Context with its members.
+                        Err(error)
+                            if error.code == Code::CircularDependency
+                                && self.epochs.in_progress_misses != misses =>
+                        {
+                            skipped.get_or_insert(index);
+                        }
+                        result => {
+                            result?;
+                        }
+                    }
                 }
 
                 index += 1;

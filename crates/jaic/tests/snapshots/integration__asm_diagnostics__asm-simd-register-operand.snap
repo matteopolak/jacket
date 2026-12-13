@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:14: error[asm-simd-register-operand]: a register operand cannot be stored or passed at run time
+    main :: () { r: __reg; }
+                 ^^^^^^^^
+help: declare it inside `#asm` (`v: vec;`), or take it as a parameter of an `#expand` procedure

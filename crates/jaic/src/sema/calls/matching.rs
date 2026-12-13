@@ -21,7 +21,7 @@ impl Compiler {
         span: Span,
     ) -> Diagnostic {
         let Some(error) = error else {
-            return Diagnostic::new(Code::CallFailed, span, format!("in call to `{name}`"));
+            return Diagnostic::new(Code::CallMismatch, span, format!("in call to `{name}`"));
         };
 
         // A name that does not exist is the argument's own problem, not the call's.
@@ -153,7 +153,7 @@ impl Compiler {
 
         if runtime_params.clone().count() != sig.params.len() {
             return err(
-                Code::CallInternalSignatureParameter,
+                Code::InternalError,
                 span,
                 "internal: signature/parameter mismatch",
             );
@@ -175,7 +175,7 @@ impl Compiler {
                 }
             {
                 return err(
-                    Code::CallRuntimeSpread,
+                    Code::CallMismatch,
                     span,
                     "a runtime spread cannot determine a C variadic ABI",
                 );

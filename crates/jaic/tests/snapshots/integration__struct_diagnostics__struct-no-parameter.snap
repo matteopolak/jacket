@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:2:17: error[struct-no-parameter]: `P` has no parameter `U`
+    main :: () { p: P(T = int, U = 5); }
+                    ^^^^^^^^^^^^^^^^^
+help: its parameters are `T`

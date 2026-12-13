@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:19: error[lex-expected-string-terminator]: expected here-string terminator
+    main :: () { x := #string
+                      ^^^^^^^
+help: name the terminator after `#string`, such as `#string END`, and end the text with `END` on a line of its own

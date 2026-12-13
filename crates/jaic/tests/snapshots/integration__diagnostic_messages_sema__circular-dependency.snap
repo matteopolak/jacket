@@ -1,0 +1,6 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:1: error[circular-dependency]: circular dependency while resolving `x`
+    x :: #run y;
+    ^

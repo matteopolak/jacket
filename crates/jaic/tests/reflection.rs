@@ -84,13 +84,13 @@ fn a_late_context_member_past_the_size_limit_is_rejected() {
         ))
         .expect_err("the compile-time context has no room for the member");
 
+    let text = error.render(&compiler.src.sources);
+
     assert!(
-        error
-            .message
-            .contains("The #Context has gotten bigger than the limit"),
-        "{}",
-        error.render(&compiler.src.sources)
+        text.contains("error[struct-context-gotten-bigger]"),
+        "{text}"
     );
+    test_support::assert_snapshot!("struct-context-gotten-bigger", text);
 }
 
 fn context_fields(compiler: &Compiler) -> Vec<(String, u64)> {

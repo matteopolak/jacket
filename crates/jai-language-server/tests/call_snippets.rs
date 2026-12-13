@@ -449,6 +449,23 @@ fn a_long_procedure_names_its_closing_brace() {
 }
 
 #[test]
+fn long_structs_and_enums_name_their_closing_brace_too() {
+    let mut s = session(false, CallSnippets::AddParentheses);
+    let uri = file_uri("/call-snippets/types.jai");
+    let fields = "    field: int;\n".repeat(30);
+    let members = "    MEMBER;\n".repeat(30);
+    let text = format!(
+        "Big :: struct {{\n{fields}}}\n\nKinds :: enum {{\n{members}}}\n\nSmall :: struct {{\n    x: int;\n}}\n"
+    );
+
+    s.open(uri.clone(), 1, text.clone()).unwrap();
+    assert_eq!(
+        closing_labels(&s, &uri, &text),
+        [(31, "// Big".to_owned()), (64, "// Kinds".to_owned())]
+    );
+}
+
+#[test]
 fn the_closing_brace_setting_arrives_over_the_protocol() {
     let mut s = JsonSession::with_environment(Limits::default(), lean_environment());
 

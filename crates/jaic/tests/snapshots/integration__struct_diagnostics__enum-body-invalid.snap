@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:1:22: error[enum-body-invalid]: `using` in an enum body needs an enum type
+    E :: enum { A; using int; }
+                         ^^^
+help: name another enum, as in `using Color;`

@@ -2829,6 +2829,51 @@ pre {
   line-height: 1.65;
 }
 
+/* Line numbers on static code: a block of several lines that is not an editor has one `.ln`
+   span a line (`example::numbered`). Each number is generated content in the span's padding, so
+   it wraps with the line, sits beside its first row, and is never selected or copied. The
+   column is as wide as the block's last number. */
+:not(.ed) > pre.code > code {
+  --digits: 1;
+
+  counter-reset: ln;
+}
+
+:not(.ed) > pre.code > code:has(> .ln:nth-child(10)) {
+  --digits: 2;
+}
+
+:not(.ed) > pre.code > code:has(> .ln:nth-child(100)) {
+  --digits: 3;
+}
+
+:not(.ed) > pre.code > code:has(> .ln:nth-child(1000)) {
+  --digits: 4;
+}
+
+:not(.ed) > pre.code > code > .ln {
+  position: relative;
+  display: block;
+  padding-left: calc(var(--digits) * 1ch + 18px);
+  counter-increment: ln;
+}
+
+:not(.ed) > pre.code > code > .ln[hidden] {
+  display: none;
+}
+
+:not(.ed) > pre.code > code > .ln::before {
+  position: absolute;
+  left: 0;
+  width: calc(var(--digits) * 1ch);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklch, var(--muted), transparent 35%);
+  user-select: none;
+  content: counter(ln);
+  content: counter(ln) / '';
+}
+
 .guide ul + h2 {
   margin-top: 40px;
 }

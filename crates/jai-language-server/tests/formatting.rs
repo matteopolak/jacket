@@ -49,6 +49,10 @@ impl Editor {
 
         assert_eq!(capabilities["documentFormattingProvider"], true);
         assert_eq!(capabilities["documentRangeFormattingProvider"], true);
+        assert_eq!(
+            capabilities["documentOnTypeFormattingProvider"],
+            json!({"firstTriggerCharacter": "}", "moreTriggerCharacter": [";", "\n"]})
+        );
         editor.send(
             json!({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {
             "textDocument": { "uri": uri(dir), "languageId": "jai", "version": 1, "text": main }}}),
@@ -66,6 +70,18 @@ impl Editor {
     }
 
     /// The whole reply (the response and any notifications) to a formatting request.
+    /// The reply to typing `ch`, which put the cursor at `line` and `character`.
+    fn on_type(&mut self, dir: &Path, line: u32, character: u32, ch: &str) -> Vec<Value> {
+        self.next += 1;
+
+        self.send(
+            json!({"jsonrpc": "2.0", "id": self.next, "method": "textDocument/onTypeFormatting",
+            "params": { "textDocument": { "uri": uri(dir) },
+            "position": { "line": line, "character": character }, "ch": ch,
+            "options": { "tabSize": 4, "insertSpaces": true } }}),
+        )
+    }
+
     fn format(&mut self, dir: &Path, range: Option<Value>) -> Vec<Value> {
         self.next += 1;
         let mut params = json!({ "textDocument": { "uri": uri(dir) },
@@ -308,4 +324,108 @@ fn output_larger_than_the_pipe_buffers_is_read_in_full() {
     let edits = &response(&replies)["result"];
 
     assert!(apply("x := 1;\n", edits).len() > 400_000);
+}
+
+const TYPED: &str =
+    "first :: () {\nx:=1;\n}\n\nsecond :: () {\ny   :=   2;\nz:=3;\n}\n\nthird :: () {\nw:=4;\n}\n";
+
+#[test]
+fn closing_a_block_formats_that_block_only() {
+    let Some(jaifmt) = jaifmt() else {
+        return;
+    };
+    let dir = TempDir::new("jailsp-ontype-brace");
+    let mut editor = Editor::open(&dir, Some(&jaifmt), TYPED);
+    // The cursor is after the `}` that closes `second`.
+    let replies = editor.on_type(&dir, 7, 1, "}");
+    let edits = &response(&replies)["result"];
+
+    assert!(logs(&replies).is_empty(), "{:?}", logs(&replies));
+    assert_eq!(
+        apply(TYPED, edits),
+        "first :: () {\nx:=1;\n}\n\nsecond :: () {\n    y := 2;\n    z := 3;\n}\n\nthird :: () {\nw:=4;\n}\n"
+    );
+}
+
+#[test]
+fn ending_a_statement_formats_the_declaration_it_is_in() {
+    let Some(jaifmt) = jaifmt() else {
+        return;
+    };
+    let dir = TempDir::new("jailsp-ontype-semicolon");
+    let mut editor = Editor::open(&dir, Some(&jaifmt), TYPED);
+    // After the `;` of `y   :=   2;`.
+    let replies = editor.on_type(&dir, 5, 11, ";");
+    let edits = &response(&replies)["result"];
+
+    assert_eq!(
+        apply(TYPED, edits),
+        "first :: () {\nx:=1;\n}\n\nsecond :: () {\n    y := 2;\n    z := 3;\n}\n\nthird :: () {\nw:=4;\n}\n"
+    );
+}
+
+#[test]
+fn pressing_enter_formats_the_line_before() {
+    let Some(jaifmt) = jaifmt() else {
+        return;
+    };
+    let dir = TempDir::new("jailsp-ontype-enter");
+    let text = "main :: () {\nx:=1;\n\n}\n";
+    let mut editor = Editor::open(&dir, Some(&jaifmt), text);
+    // The cursor is at the start of the new line 2, below `x:=1;`.
+    let replies = editor.on_type(&dir, 2, 0, "\n");
+    let edits = &response(&replies)["result"];
+
+    assert_eq!(apply(text, edits), "main :: () {\n    x := 1;\n\n}\n");
+}
+
+#[test]
+fn typing_in_formatted_text_changes_nothing() {
+    let Some(jaifmt) = jaifmt() else {
+        return;
+    };
+    let dir = TempDir::new("jailsp-ontype-clean");
+    let clean = "main :: () {\n    x := 1;\n}\n";
+    let mut editor = Editor::open(&dir, Some(&jaifmt), clean);
+
+    for (line, character, ch) in [(2, 1, "}"), (1, 11, ";"), (2, 0, "\n")] {
+        let replies = editor.on_type(&dir, line, character, ch);
+
+        assert_eq!(response(&replies)["result"], json!([]), "{ch:?}");
+    }
+}
+
+#[test]
+fn typing_in_a_file_that_does_not_parse_changes_nothing() {
+    let Some(jaifmt) = jaifmt() else {
+        return;
+    };
+    let dir = TempDir::new("jailsp-ontype-broken");
+    let broken = "main :: () {\nx:=(1;\n}\n";
+    let mut editor = Editor::open(&dir, Some(&jaifmt), broken);
+
+    for (line, character, ch) in [(2, 1, "}"), (1, 6, ";")] {
+        let replies = editor.on_type(&dir, line, character, ch);
+
+        assert_eq!(response(&replies)["result"], json!([]), "{ch:?}");
+    }
+}
+
+#[test]
+fn other_characters_and_unmatched_braces_change_nothing() {
+    let Some(jaifmt) = jaifmt() else {
+        return;
+    };
+    let dir = TempDir::new("jailsp-ontype-other");
+    let text = "}\nx:=1;\n";
+    let mut editor = Editor::open(&dir, Some(&jaifmt), text);
+
+    assert_eq!(
+        response(&editor.on_type(&dir, 1, 3, "="))["result"],
+        json!([])
+    );
+    assert_eq!(
+        response(&editor.on_type(&dir, 0, 1, "}"))["result"],
+        json!([])
+    );
 }

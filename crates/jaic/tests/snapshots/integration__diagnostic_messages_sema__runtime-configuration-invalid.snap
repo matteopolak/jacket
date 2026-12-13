@@ -1,0 +1,5 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+error[runtime-configuration-invalid]: temporary_storage_size must be nonnegative and fit s32
+help: set `temporary_storage_size` between 0 and 2147483647

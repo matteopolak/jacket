@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:1:32: error[struct-overlay-needs-following]: `#overlay` needs a member after it to share storage with
+    S :: struct { a: int; #overlay(a) }
+                                   ^
+help: write the `#overlay(name)` directive directly before the member that overlaps `name`

@@ -150,6 +150,19 @@ impl Compiler {
                     }
                 }
 
+                // A struct body also sees the constants and parameters of the structs its
+                // `using` fields hold (`using v: Vec(3); extra: [N] int;`).
+                if matches!(self.scope(sid).kind, ScopeKind::Struct(_)) {
+                    cacheable = false;
+
+                    if found.is_empty()
+                        && let Some(ids) = self.using_field_constants(sid, name)?
+                        && self.collect(&mut found, ids.into_iter().collect())
+                    {
+                        return Ok(Found::Entities(found));
+                    }
+                }
+
                 let imports = self.scope(sid).imports.len();
                 let mut mid_mapping = false;
                 // A module's files each write their own `#import "Basic";` into one scope, so

@@ -28,6 +28,20 @@ impl Compiler {
         keep: &dyn Fn(&str) -> bool,
         cap: usize,
     ) -> Vec<IdeName> {
+        self.ide_visible_from(scope, file, offset, u32::MAX, keep, cap)
+    }
+
+    /// [`Compiler::ide_visible_matching`] without the locals numbered `horizon` or above: those
+    /// the checker had not declared yet.
+    fn ide_visible_from(
+        &mut self,
+        scope: ScopeId,
+        file: FileId,
+        offset: u32,
+        horizon: u32,
+        keep: &dyn Fn(&str) -> bool,
+        cap: usize,
+    ) -> Vec<IdeName> {
         let mut out: Vec<IdeName> = Vec::new();
         let mut seen: HashSet<Sym> = HashSet::default();
         let depth = self.scope(scope).proc_depth;
@@ -54,7 +68,10 @@ impl Compiler {
                 } = e.kind
                 {
                     // Locals of enclosing procedures are out of reach; later ones not declared yet.
-                    if d != depth || (e.span.file == file && e.span.start > offset) {
+                    if d != depth
+                        || id.0 >= horizon
+                        || (e.span.file == file && e.span.start > offset)
+                    {
                         continue;
                     }
                 }
@@ -526,6 +543,12 @@ impl Compiler {
                         IdeReceiver::Value(self.ide_field_type(entry.member_type()?, member)?)
                     }
                 },
+                IdeReceiver::Scope(s, _) => match self.lookup_full(s, *name).ok()? {
+                    Found::Entities(ids) => self.ide_entity_receiver(*ids.first()?)?,
+                    Found::Using(entry, member) => {
+                        IdeReceiver::Value(self.ide_field_type(entry.member_type()?, member)?)
+                    }
+                },
             };
         }
 
@@ -585,6 +608,10 @@ impl Compiler {
                 value: value::Value::Type(t),
                 ..
             } => IdeReceiver::Type(t),
+            EntityKind::Const {
+                value: value::Value::Scope(scope),
+                ..
+            } => IdeReceiver::Scope(scope, u32::MAX),
             EntityKind::Const {
                 ty, ..
             } => IdeReceiver::Value(ty),
@@ -821,6 +848,16 @@ impl Compiler {
             IdeReceiver::Module(m) => {
                 return self.ide_module_names(m, &mut HashSet::default(), true);
             }
+            IdeReceiver::Scope(scope, horizon) => {
+                return self.ide_visible_from(
+                    scope,
+                    Span::NONE.file,
+                    u32::MAX,
+                    horizon,
+                    &|_| true,
+                    usize::MAX,
+                );
+            }
             IdeReceiver::Type(t) => {
                 if let TypeKind::Enum(e) = self.ty.types.kind(t) {
                     let info = self.ty.types.enum_info(*e);
@@ -848,6 +885,7 @@ impl Compiler {
                     for (n, v) in info.members.iter().chain(borrowed.iter()) {
                         out.push(IdeName {
                             deprecated: false,
+                            partial: false,
                             docs: None,
                             name: n.to_string(),
                             kind: IdeKind::EnumMember,
@@ -896,6 +934,7 @@ impl Compiler {
                             if let Some(n) = f.name {
                                 out.push(IdeName {
                                     deprecated: crate::sema::deprecated::is_deprecated(&f.notes),
+                                    partial: false,
                                     docs: None,
                                     name: n.to_string(),
                                     kind: IdeKind::Field,
@@ -961,6 +1000,7 @@ impl Compiler {
 pub(super) fn field(name: &str, detail: &str) -> IdeName {
     IdeName {
         deprecated: false,
+        partial: false,
         docs: None,
         name: name.into(),
         kind: IdeKind::Field,

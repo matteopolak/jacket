@@ -169,7 +169,7 @@ fn long_double_extension_on_wide_targets() {
         (
             "no_name",
             "T :: #jaic_type;\nmain :: () { x: T; }\n",
-            "#jaic_type expects a name",
+            "`#jaic_type` expects a name",
         ),
     ] {
         let source = dir.join(format!("{name}.jai"));
@@ -1251,4 +1251,43 @@ fn missing_native_library_in_a_source_checkout_names_just_build() {
         "{outside}"
     );
     assert!(!outside.contains("just build"), "{outside}");
+}
+
+/// A node made with `New` has the kind of its type, so a metaprogram can hand it back in a
+/// modified procedure body.
+#[test]
+fn new_syntax_nodes_carry_their_kind() {
+    let dir = TempDir::new("cli-new-node-kind");
+    let source = dir.join("meta.jai");
+
+    std::fs::write(
+        &source,
+        r#"#import "Basic";
+#import "Compiler";
+#run {
+    insert := New(Code_Directive_Insert,, temp);
+    block := New(Code_Block,, temp);
+    declaration := New(Code_Declaration,, temp);
+    cast_node := New(Code_Cast,, temp);
+    ret := New(Code_Return,, temp);
+    unary := New(Code_Unary_Operator,, temp);
+    print("% % % % % %\n", insert.kind, block.kind, declaration.kind, cast_node.kind, ret.kind, unary.kind);
+}
+"#,
+    )
+    .unwrap();
+    let output = Command::new(JAIC)
+        .arg("-check")
+        .arg("meta.jai")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(
+        stdout, "DIRECTIVE_INSERT BLOCK DECLARATION CAST RETURN UNARY_OPERATOR\n",
+        "{stderr}"
+    );
 }

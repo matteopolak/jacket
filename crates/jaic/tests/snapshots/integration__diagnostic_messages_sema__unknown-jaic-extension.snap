@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:18: error[unknown-jaic-extension]: unknown jaic extension type `foo`
+    main :: () { x : #jaic_type foo; }
+                     ^^^^^^^^^^^^^^
+help: the only jaic extension type is `long_double`

@@ -4,6 +4,7 @@ use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::few::Few;
 use crate::ide::Recorder;
+use crate::sema::err_help;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::value::Aggregate;
 use crate::sema::{Arc, Compiler, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, ir, procs};
@@ -123,13 +124,14 @@ impl Compiler {
                 .as_struct(self.ty.types.repr_struct(ty))
                 .is_none()
         {
-            return err(
+            return err_help(
                 Code::StructCannotUseLiteral,
                 span,
                 format!(
-                    "cannot use a struct literal for type {}",
+                    "a struct literal cannot make a `{}`",
                     self.ty.types.name(ty)
                 ),
+                "`Type.{ ... }` fills a struct or union; for a number or pointer write the value itself",
             );
         }
 
@@ -308,10 +310,11 @@ impl Compiler {
                 .literal_target(f, scope, ty, tmp, target)?
                 .without_callable()
             else {
-                return err(
+                return err_help(
                     Code::StructFieldTarget,
                     target.span,
-                    "this field target cannot be assigned",
+                    "this literal member cannot be assigned a value",
+                    "name a member that holds a value, not a constant or a computed property such as `count`",
                 );
             };
             let op = self.check_expr(f, scope, &arg.value, Some(pty))?;
@@ -367,7 +370,7 @@ impl Compiler {
                 self.index_operand(f, scope, inner, index_op, index.span, target.span)
             }
             _ => err(
-                Code::StructLiteralFieldTarget,
+                Code::InternalError,
                 target.span,
                 "a literal field target must be a member or index path",
             ),
@@ -444,10 +447,11 @@ impl Compiler {
         }
 
         let Some(elem) = elem_ty else {
-            return err(
+            return err_help(
                 Code::StructCannotInferElement,
                 span,
                 "cannot infer the element type of an empty array literal",
+                "write the type, as in `int.[]`",
             );
         };
         let n = ops.len() as u64;
@@ -555,7 +559,7 @@ impl Compiler {
             Value::String(s) => {
                 if r != TypeId::STRING {
                     return err(
-                        Code::StructStringConstant,
+                        Code::InternalError,
                         span,
                         format!(
                             "string constant cannot initialize {}",

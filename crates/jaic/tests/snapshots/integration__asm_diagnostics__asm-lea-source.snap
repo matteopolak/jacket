@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:60: error[asm-lea-source]: the source of `lea` must be a bracketed address
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { lea.q x, y; } }
+                                                               ^^^^^^^^^^
+help: write the address in brackets, as in `lea.q x, [y + 8]`

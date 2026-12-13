@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:60: error[asm-invalid-operand-sizes]: invalid operand sizes in `movsxwb`
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { movsxwb x, y; } }
+                                                               ^^^^^^^^^^^^
+help: the source size comes first and must be smaller than the destination, as in `movzxbw` (byte to word) or `movsxwq` (word to quadword)

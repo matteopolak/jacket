@@ -420,3 +420,26 @@ fn a_statement_ending_in_an_unclosed_block_covers_the_block() {
         assert!(first.span.end >= decl.span.end, "{text:?}");
     }
 }
+
+#[test]
+fn an_unfinished_control_statement_is_cut_off_at_the_next_declaration() {
+    use crate::diagnostics::Code;
+
+    let parsed =
+        crate::parser::parse_file_ide(FileId(0), "main :: () {\n    if x\nhelper :: () {}\n");
+    let cut = parsed
+        .diagnostics
+        .iter()
+        .find(|d| d.code == Code::ParseExpectedStatementBody)
+        .expect("the unfinished `if` is reported");
+
+    assert_eq!(
+        cut.message,
+        "expected a statement body before the next declaration"
+    );
+    assert_eq!(cut.span.start as usize, 17, "the span is the `if`");
+    assert_eq!(
+        cut.help,
+        ["write the statement this one controls, or remove the unfinished statement"]
+    );
+}

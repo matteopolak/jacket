@@ -46,7 +46,6 @@ use super::{Compiler, Result, ScopeId, Span, Value, err, ir};
 use crate::ast::{AsmBlock, AsmInst, AsmItem, AsmMem, AsmOperand, AsmSize, Expr, ExprKind as E};
 use crate::diagnostics::Code;
 use crate::ir::{BinOp, CmpOp, ConvOp, Intrinsic, Ty, UnOp, Val};
-use crate::target::TargetCpu;
 
 mod alu;
 pub mod catalog;

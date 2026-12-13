@@ -4,6 +4,8 @@
 
 #[path = "aggregate_dependencies.rs"]
 mod aggregate_dependencies;
+#[path = "asm_diagnostics.rs"]
+mod asm_diagnostics;
 #[path = "assignment_count.rs"]
 mod assignment_count;
 #[path = "atomic_permissions.rs"]
@@ -16,6 +18,8 @@ mod bake_overloads;
 mod black_box;
 #[path = "call_declaration_hints.rs"]
 mod call_declaration_hints;
+#[path = "call_diagnostic_codes.rs"]
+mod call_diagnostic_codes;
 #[path = "call_diagnostics.rs"]
 mod call_diagnostics;
 #[path = "callable_provenance.rs"]
@@ -52,6 +56,10 @@ mod debug_type_names;
 mod default_type;
 #[path = "deprecations.rs"]
 mod deprecations;
+#[path = "diagnostic_messages_sema.rs"]
+mod diagnostic_messages_sema;
+#[path = "diagnostic_messages_syntax.rs"]
+mod diagnostic_messages_syntax;
 #[path = "enum_dependencies.rs"]
 mod enum_dependencies;
 #[path = "evaluation_budgets.rs"]
@@ -238,6 +246,8 @@ mod storage_aliases;
 mod struct_arguments;
 #[path = "struct_default_overrides.rs"]
 mod struct_default_overrides;
+#[path = "struct_diagnostics.rs"]
+mod struct_diagnostics;
 #[path = "struct_using_module.rs"]
 mod struct_using_module;
 #[path = "symmetric_procedures.rs"]

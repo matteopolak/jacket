@@ -132,8 +132,6 @@ catalog! {
             "a generic argument fails a structural interface restriction";
         ModifyWithoutPolymorphs = "modify-without-polymorphs", Error,
             "a `#modify` block on a procedure or struct with no polymorph variables";
-        UnboundGenericParameter = "unbound-generic-parameter", Error,
-            "a declaration reflected without concrete generic arguments";
         ImplicitNarrowing = "implicit-narrowing", Error,
             "an `ifx` of integer constants (an `s64`) used where a narrower signed integer is wanted";
         IncompleteSwitch = "incomplete-switch", Error,
@@ -230,8 +228,6 @@ catalog! {
             "an integer literal larger than 64 bits";
         ParseExpectedToken = "parse-expected-token", Error,
             "the parser found a token that cannot continue the construct it is in";
-        CompileTimeTrap = "compile-time-trap", Error,
-            "compile-time code, or a read of compile-time memory, failed";
         CallIntrinsicWidth = "call-intrinsic-width", Error,
             "an intrinsic whose `width` is not a compile-time 16, 32 or 64";
         LocalNotAccessible = "local-not-accessible", Error,
@@ -294,8 +290,6 @@ catalog! {
             "a build profile that no workspace writing output received",
             explain = "jaic was given a build profile (`jacket build --release`, or `-build_settings`), but the program it wrote was built by a metaprogram in a workspace of its own, and that workspace never received the profile. jaic applies the profile only to the main file's workspace, through `apply_build_profile`; a workspace a metaprogram creates starts from the defaults. Import `Extensions/Build_Profile` in the metaprogram and call `apply_build_profile(*options)` on the options of the workspace that builds the program, before `set_build_options`.",
             example = "#import \"Compiler\";\n#run {\n    set_build_options_dc(.{do_output = false});\n    w := compiler_create_workspace(\"program\");\n    options := get_build_options(w);   // no apply_build_profile(*options)\n    set_build_options(options, w);\n    add_build_file(\"main.jai\", w);\n}";
-        ApiCompilerOperation = "api-compiler-operation", Error,
-            "compiler operation needs a `<name>` record";
         ApiCompilerOperationFinds = "api-compiler-operation-finds", Error,
             "compiler operation finds more than one `<name>` record";
         ApiIncompatibleSignatureCompiler = "api-incompatible-signature-compiler", Error,
@@ -315,8 +309,6 @@ catalog! {
             "expected digits after numeric prefix";
         LexHexFloatBit = "lex-hex-float-bit", Error,
             "a hex float bit pattern requires 4, 8 or 16 hex digits";
-        LexInvalidFloatLiteral = "lex-invalid-float-literal", Error,
-            "invalid float literal";
         LexUnterminatedStringLiteral = "lex-unterminated-string-literal", Error,
             "unterminated string literal";
         LexExpectedThreeDecimal = "lex-expected-three-decimal", Error,
@@ -338,8 +330,6 @@ catalog! {
     "parser" => {
         ParseUnterminatedAsmBlock = "parse-unterminated-asm-block", Error,
             "unterminated `#asm` block";
-        ParseExpectedNameVariables = "parse-expected-name-variables", Error,
-            "expected a name, or a variable's member, index or dereference";
         ParseOnlyNameDeclared = "parse-only-name-declared", Error,
             "only a name can be declared, not a member, index or dereference";
         ParseIfDeclaration = "parse-if-declaration", Error,
@@ -373,10 +363,6 @@ catalog! {
             "types can only be compared with == and !=";
         ContextualTypeInference = "contextual-type-inference", Error,
             "contextual type inference requires compile-time execution";
-        DeclarationNotFound = "declaration-not-found", Error,
-            "`<name>` not found";
-        NotType = "not-type", Error,
-            "`<name>` is not a type";
         NotValidCode = "not-valid-code", Error,
             "<id> is not a valid Code value";
         CompileTimeValueUnreadable = "compile-time-value-unreadable", Error,
@@ -385,58 +371,34 @@ catalog! {
             "#insert strings are nested more than <MAX_INSERT_DEPTH> deep";
         DeclarationCountMismatch = "declaration-count-mismatch", Error,
             "<names> <noun> but <…>";
-        MultiplePlaceholderDefinitions = "multiple-placeholder-definitions", Error,
-            "multiple placeholder definitions must form a procedure overload set";
         CircularDependency = "circular-dependency", Error,
             "a declaration that depends on itself";
-        InternalLocalResolved = "internal-local-resolved", Error,
-            "internal: local `<name>` resolved as a declaration";
         PlaceholderNeverDefined = "placeholder-never-defined", Error,
             "`<name>` is a #placeholder that was never defined";
-        BuiltinProcedureWithout = "builtin-procedure-without", Error,
-            "`<name>` is a builtin procedure without a declaration";
         PreloadMissingDeclaration = "preload-missing-declaration", Error,
             "a declaration the preload module is required to provide is missing or is not what it must be";
-        EnumLookupFailed = "enum-lookup-failed", Error,
-            "a name looked up in an enum that is not an enum, not a type, or has no such member";
-        ConstantDeclaration = "constant-declaration", Error,
-            "constant declaration needs a value";
-        ExpectedProcedureType = "expected-procedure-type", Error,
-            "expected a procedure type";
         RunReturns = "run-returns", Error,
             "this #run returns no value, so it cannot be a constant's value; to only run it at compile time, write the #run as a statement";
         ExpressionNoValue = "expression-no-value", Error,
-            "this expression has no value, so it cannot be a constant's value";
-        ConstantDeclarationRequiresCompile = "constant-declaration-requires-compile", Error,
-            "constant declaration requires a compile-time value; use #run to compute it";
-        GlobalNeedsType = "global-needs-type", Error,
-            "global needs a type or initializer";
+            "an expression that produces no value where one is needed";
         ExpectedType = "expected-type", Error,
             "expected a type, found <…>";
         ExpectedConstantInteger = "expected-constant-integer", Error,
             "expected a constant integer, found <…>";
-        ExpectedConstant = "expected-constant", Error,
-            "expected a constant, found <…>";
         ConditionMustCompile = "condition-must-compile", Error,
             "#if condition must be a compile-time constant, found <…>";
         LibraryDirective = "library-directive", Error,
             "library directive needs a name";
         LibraryName = "library-name", Error,
             "library name must be a string literal";
-        CompileTimeDependency = "compile-time-dependency", Error,
-            "compile-time dependency has no declared procedure";
         CyclicCompileTime = "cyclic-compile-time", Error,
             "cyclic compile-time body dependency for `<…>`";
         CompileTimeDependencyDeadlock = "compile-time-dependency-deadlock", Error,
             "compile-time dependency deadlock: body of `<…>` awaits an unresolved #placeholder";
         RuntimeConfigurationInvalid = "runtime-configuration-invalid", Error,
             "a runtime hook, size or configuration value the runtime does not accept";
-        BuildNoMainModule = "build-no-main-module", Error,
-            "a build step that needs a main module and the program has none";
         BuildStringScopeInvalid = "build-string-scope-invalid", Error,
             "`add_build_string` given a scope from another workspace";
-        ProgramNoProcedure = "program-no-procedure", Error,
-            "the program has no '<name> :: () { ... }' procedure";
         EnumValueOut = "enum-value-out", Error,
             "enum value <value> is out of range for the enum's type `<current>`";
         EnumMemberDeclared = "enum-member-declared", Error,
@@ -495,10 +457,6 @@ catalog! {
             "#insert of a statement in expression position";
         InsertStatementBlock = "insert-statement-block", Error,
             "#insert of a statement block in expression position";
-        CouldNotParse = "could-not-parse", Error,
-            "could not parse inserted expression";
-        InterfaceRestriction = "interface-restriction", Error,
-            "an interface restriction must name a struct contract";
         MixInlineHoles = "mix-inline-holes", Error,
             "a mix of inline holes and positional arguments";
         InlineHole = "inline-hole", Error,
@@ -509,10 +467,6 @@ catalog! {
             "a lambda whose parameters do not match the procedure type it is used as";
         ArrayTypeToo = "array-type-too", Error,
             "array type <…> is too large (the limit is <…> bytes)";
-        SimdRegisterOperand = "simd-register-operand", Error,
-            "a SIMD register operand cannot be loaded as a scalar; extract a lane in #asm";
-        ExpressionNoValue2 = "expression-no-value-2", Error,
-            "expression has no value";
         ModuleNotValue = "module-not-value", Error,
             "a module is not a value";
         BuiltinProcedure = "builtin-procedure", Error,
@@ -523,8 +477,6 @@ catalog! {
             "the polymorphic type `<…>` is a pattern, not a value: its type variables stand for any type";
         ConstantOutOfRange = "constant-out-of-range", Error,
             "a constant that does not fit the integer or float type it is given";
-        VoidValue = "void-value", Error,
-            "void value used";
         ModifyRejectedArguments = "modify-rejected-arguments", Error,
             "#modify rejected the arguments to <what><text>";
         UnreachableStatements = "unreachable-statements", Warning,
@@ -537,8 +489,6 @@ catalog! {
             example = "S :: struct { gamma: int; }\nmain :: () { s: S; s.gama = 1; }";
         RuntimeTrap = "runtime-trap", Error,
             "<prefix>: <message>";
-        UsingMap = "using-map", Error,
-            "using,map requires an aggregate member target; module mapping is not supported";
         UsingFilterInvalid = "using-filter-invalid", Error,
             "a `using` filter or mapper that is not a compile-time array of strings or procedure";
         AmbiguousMoreOne = "ambiguous-more-one", Error,
@@ -570,20 +520,12 @@ catalog! {
             "an `#asm` instruction that needs, or cannot take, a mask register";
         AsmOperandForm = "asm-operand-form", Error,
             "an `#asm` instruction whose operands are not in a form it accepts";
-        AsmBootstrapReg = "asm-bootstrap-reg", Error,
-            "bootstrap __reg must be a type";
         AsmSimdRegisterOperand = "asm-simd-register-operand", Error,
             "a SIMD register operand has no standalone storage or runtime ABI; use #asm and expanded parameters";
         AsmUnknownRegisterClass = "asm-unknown-register-class", Error,
             "unknown #asm register class `<class>`";
-        AsmRegisterPin = "asm-register-pin", Error,
-            "a register pin is only valid as a separate statement";
         AsmRegisterArgumentNested = "asm-register-argument-nested", Error,
             "#asm register argument is nested too deeply";
-        AsmOperandMustVariable = "asm-operand-must-variable", Error,
-            "an #asm operand must be a variable";
-        AsmUnsupportedConstantOperand = "asm-unsupported-constant-operand", Error,
-            "unsupported constant in an #asm operand";
         AsmOperandMustVariableConstant = "asm-operand-must-variable-constant", Error,
             "an #asm operand must be a variable or a constant";
         AsmOperandType = "asm-operand-type", Error,
@@ -602,12 +544,8 @@ catalog! {
             "<name> cache operation is not implemented";
         AsmOnlyInt3 = "asm-only-int-3", Error,
             "only 'int 3' is supported (software interrupts have no meaning outside the OS)";
-        AsmNeeds8Bit = "asm-needs-8-bit", Error,
-            "`<name>` needs an 8-bit control constant";
         AsmExpectedGeneralPurpose = "asm-expected-general-purpose", Error,
             "expected a general-purpose register or memory operand";
-        AsmExpectedGeneralPurposeRegister = "asm-expected-general-purpose-register", Error,
-            "expected a general-purpose register or memory destination";
     }
 
     "checker/binary" => {
@@ -619,10 +557,6 @@ catalog! {
             "operator <…> is not defined for <…>";
         BinaryArithmeticOperator = "binary-arithmetic-operator", Error,
             "arithmetic operator <…> is not defined for <…>";
-        BinaryArithmeticOverflow = "binary-arithmetic-overflow", Error,
-            "`__arithmetic_overflow` is not a procedure";
-        BinaryArithmeticOverflowMustDefined = "binary-arithmetic-overflow-must-defined", Error,
-            "`__arithmetic_overflow` must be defined in Jai";
         BinaryNegativeShiftAmount = "binary-negative-shift-amount", Error,
             "negative shift amount <b> in constant expression";
         BinaryDivisionZeroConstant = "binary-division-zero-constant", Error,
@@ -638,12 +572,6 @@ catalog! {
     }
 
     "checker/calls" => {
-        CallMissingValue = "call-missing-value", Error,
-            "missing value";
-        CallBakedVariadicPack = "call-baked-variadic-pack", Error,
-            "baked variadic pack is too large";
-        CallBakedSpreadPointer = "call-baked-spread-pointer", Error,
-            "baked spread pointer overflow";
         CallBuiltinNeedsArgument = "call-builtin-needs-argument", Error,
             "builtin needs an argument";
         CallNeedsConstantType = "call-needs-constant-type", Error,
@@ -660,20 +588,6 @@ catalog! {
             "#procedure_of_call needs a procedure call";
         CallNoProcedureMatches = "call-no-procedure-matches", Error,
             "no procedure matches this call";
-        CallArgumentType = "call-argument-type", Error,
-            "argument of type `<…>` does not match parameter type `<…>`";
-        CallRegisterOperands = "call-register-operands", Error,
-            "register operands require an expanded procedure";
-        CallExpectedAsmRegister = "call-expected-asm-register", Error,
-            "expected an #asm register operand, not a scalar or memory value";
-        CallLambdaCannotPassed = "call-lambda-cannot-passed", Error,
-            "a lambda cannot be passed as <…>";
-        CallCannotInfer = "call-cannot-infer", Error,
-            "<CANNOT_INFER> <…>";
-        CallArgumentNoValue = "call-argument-no-value", Error,
-            "the argument has no value";
-        CallProcedureNotMatch = "call-procedure-not-match", Error,
-            "procedure does not match parameter type <…>";
         CallCannotWithoutContext = "call-cannot-without-context", Error,
             "cannot call `<…>` without a context (use push_context in #c_call code)";
         CallNoParameterNamed = "call-no-parameter-named", Error,
@@ -682,46 +596,8 @@ catalog! {
             "cannot call a value of type <…>";
         CallNamedArguments = "call-named-arguments", Error,
             "named arguments require a known callable declaration";
-        CallJaiVariadicPack = "call-jai-variadic-pack", Error,
-            "a Jai variadic pack requires an array-view parameter";
         CallResultMarked = "call-result-marked", Error,
             "the result of `<name>` is marked #must and cannot be discarded";
-        CallMustGivenType = "call-must-given-type", Error,
-            "`$<name>` must be given a type";
-        CallMissingArgumentBaked = "call-missing-argument-baked", Error,
-            "missing argument for baked parameter `<name>`";
-        CallArgumentMustCompile = "call-argument-must-compile", Error,
-            "argument for `$<name>` must be a compile-time constant";
-        CallCannotInferParameter = "call-cannot-infer-parameter", Error,
-            "cannot infer the parameter types of this procedure";
-        CallNoOverloadMatches = "call-no-overload-matches", Error,
-            "no overload matches the procedure parameter";
-        CallUnequalArrayLengths = "call-unequal-array-lengths", Error,
-            "unequal array lengths (wanted <wanted>, given <given>)";
-        CallCouldNotInfer = "call-could-not-infer", Error,
-            "could not infer polymorphic type `$<name>`";
-        CallNotInstance = "call-not-instance", Error,
-            "a type that is not an instance of the polymorphic struct a parameter names";
-        CallUnknownPolymorphicStruct = "call-unknown-polymorphic-struct", Error,
-            "unknown polymorphic struct parameter";
-        CallMissingPolymorphicStruct = "call-missing-polymorphic-struct", Error,
-            "missing polymorphic struct parameter binding";
-        CallInterfaceConstraint = "call-interface-constraint", Error,
-            "interface constraint requires a concrete type binding";
-        CallNotSatisfyRestriction = "call-not-satisfy-restriction", Error,
-            "<…> does not satisfy the restriction `<…>`";
-        CallNotOneTypes = "call-not-one-types", Error,
-            "<…> is not one of the types the restriction allows";
-        CallExpectedPointer = "call-expected-pointer", Error,
-            "expected a pointer, found <…>";
-        CallExpectedArray = "call-expected-array", Error,
-            "expected an array, found <…>";
-        CallArrayKindMismatch = "call-array-kind-mismatch", Error,
-            "array kind mismatch with <…>";
-        CallExpectedProcedure = "call-expected-procedure", Error,
-            "expected a procedure, found <…>";
-        CallConflictingBindings = "call-conflicting-bindings", Error,
-            "<CONFLICT><name>`: <…> and <…>";
         CallNoArchitecturalCycle = "call-no-architectural-cycle", Error,
             "no architectural cycle counter is available on a WebAssembly target";
         CallUnknownIntrinsic = "call-unknown-intrinsic", Error,
@@ -742,26 +618,8 @@ catalog! {
             "an operator that no `operator` overload handles for these operand types";
         CallRegisterOperandsNeedExplicit = "call-register-operands-need-explicit", Error,
             "register operands need an explicit argument";
-        CallRegisterOperandsNeedCaller = "call-register-operands-need-caller", Error,
-            "register operands need a caller register";
-        CallExpectedAsmRegisterOperand = "call-expected-asm-register-operand", Error,
-            "expected an #asm register operand";
-        CallCodeParameter = "call-code-parameter", Error,
-            "Code parameter needs a code argument";
-        CallCallerCode = "call-caller-code", Error,
-            "#caller_code did not produce Code";
-        CallCodeParameterNeedsArgument = "call-code-parameter-needs-argument", Error,
-            "Code parameter needs an argument";
-        CallMacroNoBody = "call-macro-no-body", Error,
-            "macro has no body";
         CallMacroExpansionToo = "call-macro-expansion-too", Error,
             "macro expansion is too deeply nested";
-        CallFailed = "call-failed", Error,
-            "in call to `<name>`";
-        CallInternalSignatureParameter = "call-internal-signature-parameter", Error,
-            "internal: signature/parameter mismatch";
-        CallRuntimeSpread = "call-runtime-spread", Error,
-            "a runtime spread cannot determine a C variadic ABI";
         CallCannotType = "call-cannot-type", Error,
             "cannot call type <name>";
         CallProcedureMatchesPossible = "call-procedure-matches-possible", Error,
@@ -778,8 +636,6 @@ catalog! {
             "Context has no member `<name>`";
         CallParameterGivenTwice = "call-parameter-given-twice", Error,
             "parameter `<name>` given twice";
-        CallVariadicParameterAlready = "call-variadic-parameter-already", Error,
-            "variadic parameter already given";
     }
 
     "checker/code_export" => {
@@ -790,8 +646,6 @@ catalog! {
     "checker/convert" => {
         ConvertCannotCast = "convert-cannot-cast", Error,
             "cannot cast <…> to <…>";
-        ConvertCannotTo = "convert-cannot-to", Error,
-            "cannot convert <…> to <…>";
         ConvertAmbiguousMember = "convert-ambiguous-member", Error,
             "<…> has more than one member that converts to <…>";
         ConvertNoOverloadMatches = "convert-no-overload-matches", Error,
@@ -809,8 +663,6 @@ catalog! {
             "a block used as a value must end in an expression";
         TypeMustKnown = "type-must-known", Error,
             "type must be known at compile time";
-        DeclaredMoreOnce = "declared-more-once", Error,
-            "`<name>` is declared more than once";
         DiscardParameter = "discard-parameter", Error,
             "`<…>` is a #discard parameter and cannot be used in the procedure";
         ExpectedConstantFoundVariable = "expected-constant-found-variable", Error,
@@ -819,12 +671,6 @@ catalog! {
             "cannot infer the type of `.<…>` here";
         CannotInferType2 = "cannot-infer-type-2", Error,
             "cannot infer `.<…>` for type <…>";
-        UsedOutsideStruct = "used-outside-struct", Error,
-            "#this used outside of a module, struct or procedure";
-        ProcedureTypeParameter = "procedure-type-parameter", Error,
-            "procedure type parameter needs a type";
-        ProcedureTypeResult = "procedure-type-result", Error,
-            "procedure type result needs a type";
         BranchesIfxDifferent = "branches-ifx-different", Error,
             "the branches of `ifx` have different types";
         OperatorMustReturn = "operator-must-return", Error,
@@ -841,12 +687,8 @@ catalog! {
             "cannot dereference a value of type <…>";
         CannotTakeAddress = "cannot-take-address", Error,
             "cannot take the address of a number or bool constant: it has no storage (assign it to a variable first)";
-        CannotNegate = "cannot-negate", Error,
-            "cannot negate <…>";
         CannotNegateUnsigned = "cannot-negate-unsigned", Error,
             "unary minus only applies to signed numbers";
-        CannotBitComplement = "cannot-bit-complement", Error,
-            "cannot bit-complement <…>";
         ValueType = "value-type", Error,
             "a value of type <…> cannot be used as a condition";
     }
@@ -881,8 +723,6 @@ catalog! {
     }
 
     "checker/procs" => {
-        ProcNotProcedureType = "proc-not-procedure-type", Error,
-            "<…> is not a procedure type";
         ProcMacro = "proc-macro", Error,
             "macro `<…>` cannot be used as a procedure value";
         ProcMacroForeign = "proc-macro-foreign", Error,
@@ -903,10 +743,6 @@ catalog! {
             "signature of `<…>` depends on itself";
         ProcAlreadyDeclaredScope = "proc-already-declared-scope", Error,
             "`<…>` is already declared in this scope";
-        ProcParameterNeedsType = "proc-parameter-needs-type", Error,
-            "parameter needs a type";
-        ProcResultNeedsType = "proc-result-needs-type", Error,
-            "result needs a type";
         ProcTwoProceduresName = "proc-two-procedures-name", Error,
             "two procedures with this name have identical parameter types";
     }
@@ -961,8 +797,6 @@ catalog! {
             "Duplicate case.";
         CompleteOnlyApplies = "complete-only-applies", Error,
             "#complete only applies to 'if' on enum types.";
-        AssignmentNeedsValue = "assignment-needs-value", Error,
-            "assignment needs a value";
         DeclarationNeedsType = "declaration-needs-type", Error,
             "declaration needs a type or a value";
         NamesButCall = "names-but-call", Error,
@@ -979,8 +813,6 @@ catalog! {
             "remove: no enclosing loop named `<l>`";
         RemoveOutsideLoop = "remove-outside-loop", Error,
             "remove outside of a for loop";
-        RemoveNeedsAddressable = "remove-needs-addressable", Error,
-            "remove needs an addressable array";
         LoopsValueIndex = "loops-value-index", Error,
             "the loop's value and index are both named `<it_name>`";
         NeedsNameExpansion = "needs-name-expansion", Error,
@@ -993,8 +825,6 @@ catalog! {
             "named return values need a procedure";
         NoReturnValue = "no-return-value", Error,
             "no return value named `<…>`";
-        TooManyReturn = "too-many-return", Error,
-            "too many return values";
         ReturnValue = "return-value", Error,
             "return value has no name to assign";
         TooManyReturnValues = "too-many-return-values", Error,
@@ -1012,16 +842,12 @@ catalog! {
             "fixed array has no member `<name>`";
         StructTypeNoConstant = "struct-type-no-constant", Error,
             "type <…> has no constant member `<name>`";
-        StructPlaceNeedsField = "struct-place-needs-field", Error,
-            "#place needs a field name";
         StructOverlayNeedsField = "struct-overlay-needs-field", Error,
             "#overlay needs a field name";
         StructUnexpectedExpressionBody = "struct-unexpected-expression-body", Error,
             "unexpected expression in struct body";
         StructCycleFieldTypes = "struct-cycle-field-types", Error,
             "cycle in struct field types";
-        StructFieldNeedsType = "struct-field-needs-type", Error,
-            "field needs a type";
         StructContextGottenBigger = "struct-context-gotten-bigger", Error,
             "The #Context has gotten bigger than the limit. The maximum size configured in Build_Options is <capacity> bytes, but this declaration would make it <size> bytes.";
         StructCycleFieldLayout = "struct-cycle-field-layout", Error,
@@ -1030,18 +856,12 @@ catalog! {
             "struct is too large (the limit is <MAX_SIZE> bytes)";
         StructContainsItselfUse = "struct-contains-itself-use", Error,
             "struct `<name>` contains itself (use a pointer)";
-        StructUnionTag = "struct-union-tag", Error,
-            "union tag needs a type";
         StructMemberDeclared = "struct-member-declared", Error,
             "member `<name>` is declared more than once";
         StructOverlayNeedsFollowing = "struct-overlay-needs-following", Error,
             "#overlay needs a following stored member";
-        StructNoMemberNamed = "struct-no-member-named", Error,
-            "no member named `<name>` to anchor on";
         StructNoFieldNamed = "struct-no-field-named", Error,
             "no field named `<name>` in this struct";
-        StructOverlayTargetOffset = "struct-overlay-target-offset", Error,
-            "overlay target offset is too large";
         StructBehindUsingPointer = "struct-behind-using-pointer", Error,
             "`<name>` is behind a using pointer and has no inline storage offset";
         StructNameBroughtTwice = "struct-name-brought-twice", Error,
@@ -1060,14 +880,8 @@ catalog! {
             "cannot use a struct literal for type <…>";
         StructFieldTarget = "struct-field-target", Error,
             "this field target cannot be assigned";
-        StructLiteralFieldTarget = "struct-literal-field-target", Error,
-            "a literal field target must be a member or index path";
         StructCannotInferElement = "struct-cannot-infer-element", Error,
             "cannot infer the element type of an empty array literal";
-        StructStringConstant = "struct-string-constant", Error,
-            "string constant cannot initialize <…>";
-        StructPreloadsSourceCode = "struct-preloads-source-code", Error,
-            "Preload's `Source_Code_Location` has no `<name>`";
         StructNotMember = "struct-not-member", Error,
             "`<step>` is not a member of <…>";
         StructNoParameter = "struct-no-parameter", Error,
@@ -1076,19 +890,9 @@ catalog! {
             "too many arguments for `<name>`";
         StructMissingArgumentParameter = "struct-missing-argument-parameter", Error,
             "missing argument for parameter `<pname>` of `<name>`";
-        StructInvalidUsingTarget = "struct-invalid-using-target", Error,
-            "invalid using target";
     }
 
     "checker/typeinfo" => {
-        TypeInfoTypeInfoStruct = "type-info-type-info-struct", Error,
-            "Type_Info_Struct has no initializer field";
-        TypeInfoGenericDeclarationMetadata = "type-info-generic-declaration-metadata", Error,
-            "generic declaration metadata is unavailable";
-        TypeInfoGenericInstanceDeclaration = "type-info-generic-instance-declaration", Error,
-            "generic instance declaration metadata is unavailable";
-        TypeInfoNoField = "type-info-no-field", Error,
-            "<…> has no field `<name>`";
     }
 }
 

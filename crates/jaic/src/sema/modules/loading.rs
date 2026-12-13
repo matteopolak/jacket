@@ -74,10 +74,11 @@ impl Compiler {
             return Ok(());
         }
 
-        err(
+        crate::sema::err_help(
             Code::ModuleStandardLibraryInternal,
             span,
-            "standard-library internal sources are private; import a public library module",
+            "standard-library internal sources are private",
+            "import a public library module instead, such as `#import \"Basic\";`",
         )
     }
 

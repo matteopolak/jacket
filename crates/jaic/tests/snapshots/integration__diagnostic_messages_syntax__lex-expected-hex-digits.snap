@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:20: error[lex-expected-hex-digits]: expected 2 hex digits after `\x`
+    main :: () { x := "\x4"; }
+                       ^^^
+help: write all 2 digits, such as `\x0A`

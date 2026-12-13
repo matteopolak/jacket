@@ -291,25 +291,31 @@ impl Compiler {
         self.refresh_implicit_poly(id)?;
 
         if self.proc(id).is_poly {
-            return err(
-                Code::ProcPolymorphicProcedure,
-                span,
-                format!(
-                    "polymorphic procedure `{}` needs arguments to determine its types",
-                    self.proc(id).name
-                ),
-            );
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::ProcPolymorphicProcedure,
+                    span,
+                    format!(
+                        "polymorphic procedure `{}` needs arguments to determine its types",
+                        self.proc(id).name
+                    ),
+                )
+                .with_help("call it with arguments, or name the types it takes: `f(int)`"),
+            ));
         }
 
         if self.proc(id).sig_resolving {
             crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsInProgressMisses);
             self.epochs.in_progress_misses += 1;
 
-            return err(
-                Code::ProcSignatureDependsItself,
-                self.proc(id).span,
-                format!("signature of `{}` depends on itself", self.proc(id).name),
-            );
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::ProcSignatureDependsItself,
+                    self.proc(id).span,
+                    format!("signature of `{}` depends on itself", self.proc(id).name),
+                )
+                .with_help("a parameter or result type cannot be computed from the procedure being declared"),
+            ));
         }
 
         let mut seen: Vec<(Sym, Span)> = Vec::new();
@@ -587,11 +593,7 @@ impl Compiler {
                     }
                 }
                 (None, None) => {
-                    return err(
-                        Code::ProcParameterNeedsType,
-                        param.span,
-                        "parameter needs a type",
-                    );
+                    return err(Code::InternalError, param.span, "parameter needs a type");
                 }
             };
             let ty = if param.variadic && !header.uses_c_abi() {
@@ -670,7 +672,7 @@ impl Compiler {
                     other => other.ty(),
                 },
                 (None, None) => {
-                    return err(Code::ProcResultNeedsType, r.span, "result needs a type");
+                    return err(Code::InternalError, r.span, "result needs a type");
                 }
             };
 

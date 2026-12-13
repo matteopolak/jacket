@@ -59,10 +59,13 @@ A faster language server on worker threads, wider language and library coverage 
 
 #### Tools and editors
 
+- `[workspace] modules` names module roots: `jacket dep add repo#Extensions/Toml` finds nested modules, and `jailsp` never treats their files as programs.
 - `jailsp` compiles on worker threads: inlay hints arrive about 70 ms after an edit in a 150,000-line project.
 - `jailsp` completes `#import` parameters and asks on first open which programs to check in the background. (#99, @zhylmzr)
 - `jailsp` shows a constant's type, as in `CUBE_SECONDS : float64 : 60.0`, and type hints inside polymorphic procedures.
 - `jailsp` sends other open files' errors with a diagnostics pull, so Neovim and Helix see them change.
+- `jailsp` completes `scope.` in macros with the names every call site declares; hover and definition list each call site's declaration.
+- `jailsp` formats the block, statement or line a typed `}`, `;` or Enter finished; VS Code enables it.
 - Workspaces share settings and pins across member packages ([workspaces](docs/tools/dependencies.md#workspaces)).
 - Hovers and `jacket doc` link citations to the cited code line or video time.
 - Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket`. (#100, @Sorrow-Scarlet)
@@ -118,6 +121,14 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 
 #### Language and compiler
 
+- Every error code has a test, and errors point at the exact code and suggest a fix.
+- Overload and argument errors list the candidates and name the wrong argument.
+- Duplicate error codes were merged and unreachable ones removed, so `-A` and `-D` names of removed codes no longer exist.
+- An import's arguments can read a `#run` that needs the `Context`, as in `#import "Basic"()(ENABLE_ASSERT = !RELEASE)`.
+- `Operator_Type.POINTER_DEREFERENCE` is accepted as the older name of `PREFIX_DEREFERENCE`.
+- A syntax node made with `New(Code_Directive_Insert)` or any other `Code_` type has its kind, so a modified body accepts it.
+- A struct body sees the constants and parameters of a struct held in a `using` field.
+- `using M;` in a struct body finds a module the struct imports with `M :: #import "Math";`.
 - `#add_context` accepts a pointer to a polymorphic struct whose `#modify` runs compile-time code.
 - A by-value `for` variable is a copy, so growing the array inside the loop no longer changes it.
 - `*Thing.{...}` builds a fresh value each time it runs instead of sharing one.
@@ -146,6 +157,12 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 
 #### Tools and editors
 
+- `jailsp` code lenses for polymorph instances and compile-time costs arrive on the first open instead of never.
+- `jailsp` workspace symbols find procedures in the files of a program's local modules without opening them.
+- `jailsp` lists a macro's `scope.` names first when the project folder is reached through a symbolic link.
+- `jailsp` completes member names on a fresh open or after an edit, not an empty list.
+- The status bar stays busy, with a program count, until all background checks end, instead of flickering between programs.
+- `jailsp` no longer checks a module's `build.jai` as a program, which showed unknown-identifier errors on its names.
 - `jailsp` keeps semantic colors steady during a recheck, such as after moving a file's tab to a new window. (#98, @zhylmzr)
 - `jailsp` lints finish under frequent diagnostics pulls.
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.

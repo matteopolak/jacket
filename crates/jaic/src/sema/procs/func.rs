@@ -39,14 +39,19 @@ impl Compiler {
     /// The part of `proc_func` that runs once: the procedure has no target yet.
     fn make_proc_target(&mut self, id: ProcId, span: Span, in_code: bool) -> Result<ProcTarget> {
         if self.proc(id).is_macro {
-            return err(
-                Code::ProcMacro,
-                span,
-                format!(
-                    "macro `{}` cannot be used as a procedure value",
-                    self.proc(id).name
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::ProcMacro,
+                    span,
+                    format!(
+                        "macro `{}` cannot be used as a procedure value",
+                        self.proc(id).name
+                    ),
+                )
+                .with_help(
+                    "a macro is expanded where it is called: call it, or call it inside a procedure",
                 ),
-            );
+            ));
         }
 
         let sig = self.signature(id, span)?;
@@ -163,9 +168,9 @@ impl Compiler {
         if self.pr.runtime_interpreter_assertion == Some(id) {
             let ProcTarget::Func(func) = target else {
                 return err(
-                    Code::RuntimeConfigurationInvalid,
+                    Code::InternalError,
                     span,
-                    "private interpreter assertion handler must be defined in Jai",
+                    "internal compiler error: private interpreter assertion handler must be defined in Jai",
                 );
             };
             let hook = crate::interp::Hook::AssertionFailed {
@@ -249,9 +254,9 @@ impl Compiler {
     }
 
     /// The entry point made before the program had a `main`, made again now that no more code
-    /// is coming. `Err` when there is still no `main`.
+    /// is coming. Records in `lacks_main` that there is still no `main`.
     pub(in crate::sema) fn finish_pending_entry(&mut self) -> Result<()> {
-        let Some((id, func, _)) = self.pr.pending_entry.take() else {
+        let Some((id, func)) = self.pr.pending_entry.take() else {
             return Ok(());
         };
         let span = self.proc(id).span;
@@ -260,10 +265,9 @@ impl Compiler {
 
         self.entry_point_body(id, func, sig, ir_sig, span)?;
 
-        match self.pr.pending_entry.take() {
-            Some((_, _, error)) => Err(error),
-            None => Ok(()),
-        }
+        self.pr.lacks_main = self.pr.pending_entry.take().is_some();
+
+        Ok(())
     }
 
     /// `entry_point_wrapper`'s body for `func`: the call to `main`.
@@ -275,27 +279,24 @@ impl Compiler {
         ir_sig: ir::Sig,
         span: Span,
     ) -> Result<ir::FuncId> {
-        let main = match self.program_main(span) {
-            Ok(main) => main,
-            // No `main` yet: a build metaprogram has none, and inserted code may declare it
-            // later. The entry point stops the program for now; `finish_program` makes it again
-            // and fails then if `main` is still missing and an executable is written. The
-            // editor checks every body in the project's files, also a vendored one.
-            Err(error) => {
-                if !self.ed.checks_every_body() {
-                    self.pr.pending_entry = Some((id, func, error));
-                }
-
-                let mut f = FnCtx::new("__entry_point".into(), ir_sig.clone(), FileId(0));
-
-                f.b.intrinsic(ir::Intrinsic::Trap, Vec::new(), &[]);
-                let rets = ir_sig.returns.iter().map(|&t| f.b.iconst(t, 0)).collect();
-
-                f.b.ret(rets);
-                self.out.program.funcs[func.0 as usize] = Some(f.b.finish());
-
-                return Ok(func);
+        // No `main` yet: a build metaprogram has none, and inserted code may declare it later.
+        // The entry point stops the program for now; `finish_program` makes it again and fails
+        // then if `main` is still missing and an executable is written. The editor checks every
+        // body in the project's files, also a vendored one.
+        let Some(main) = self.program_main(span)? else {
+            if !self.ed.checks_every_body() {
+                self.pr.pending_entry = Some((id, func));
             }
+
+            let mut f = FnCtx::new("__entry_point".into(), ir_sig.clone(), FileId(0));
+
+            f.b.intrinsic(ir::Intrinsic::Trap, Vec::new(), &[]);
+            let rets = ir_sig.returns.iter().map(|&t| f.b.iconst(t, 0)).collect();
+
+            f.b.ret(rets);
+            self.out.program.funcs[func.0 as usize] = Some(f.b.finish());
+
+            return Ok(func);
         };
         let main_sig = self.signature(main, span)?;
 

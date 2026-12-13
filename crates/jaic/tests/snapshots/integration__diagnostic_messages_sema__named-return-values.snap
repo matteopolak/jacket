@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:8: error[named-return-values]: named return values need a procedure
+    #run { return a = 1; };
+           ^^^^^^^^^^^^^
+help: return the values by position here, or name them in a procedure that declares named results

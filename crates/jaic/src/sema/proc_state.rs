@@ -26,8 +26,8 @@ pub struct ProcState {
     /// Runtime opt-in to compiler-host assertion faults, keyed by actual procedure identity.
     pub runtime_interpreter_assertion: Option<ProcId>,
     /// The `#entry_point` declaration whose function was made before the program had a `main`
-    /// (it stops the program), and why there was none.
-    pub(in crate::sema) pending_entry: Option<(ProcId, crate::ir::FuncId, Box<Diagnostic>)>,
+    /// (it stops the program).
+    pub(in crate::sema) pending_entry: Option<(ProcId, crate::ir::FuncId)>,
     /// The program finished with no `main` (`Compiler::lacks_main`).
     pub(in crate::sema) lacks_main: bool,
     /// Bodies the lenient drain failed to lower, with the `lower_epoch` of the failure.

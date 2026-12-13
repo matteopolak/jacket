@@ -240,7 +240,7 @@ pub struct IdeFacts {
     pub(crate) receivers: Contributions<Span, Option<TypeId>>,
     /// Every value, type or module left of a `.b` of the recorded files, by the span of `b`
     /// (a polymorphic body is checked once per instance, and once with stand-in types).
-    pub(crate) receiver_sets: Contributions<Span, Vec<IdeReceiver>>,
+    pub(crate) receiver_sets: Contributions<Span, ReceiverSet>,
     /// The struct each `Poly(args)` of the recorded files instantiated, by the span of `Poly`.
     pub(crate) instances: Contributions<Span, Option<TypeId>>,
     /// The struct each field name of the recorded files was laid out in, by the name's span
@@ -390,13 +390,14 @@ impl IdeFacts {
     /// repeats, in the order they were first seen.
     pub fn receiver_set(&self, span: Span) -> Option<Vec<IdeReceiver>> {
         let mut all: Option<Vec<IdeReceiver>> = None;
+        let mut seen: HashSet<IdeReceiver> = HashSet::default();
 
         for set in self.receiver_sets.contributions(&span) {
-            let seen = all.get_or_insert_with(Vec::new);
+            let all = all.get_or_insert_with(Vec::new);
 
-            for r in set {
-                if !seen.contains(r) {
-                    seen.push(*r);
+            for &r in &set.list {
+                if seen.insert(r) {
+                    all.push(r);
                 }
             }
         }
@@ -417,10 +418,8 @@ impl IdeFacts {
     /// Records that the running owner saw `receiver` left of the `.b` at `span`.
     pub(crate) fn note_receiver_set(&mut self, span: Span, receiver: IdeReceiver) {
         self.receiver_sets
-            .record(self.owner, span, vec![receiver], |seen, new| {
-                if !seen.contains(&new[0]) {
-                    seen.push(new[0]);
-                }
+            .record(self.owner, span, ReceiverSet::of(receiver), |seen, new| {
+                seen.add(new.list[0]);
             });
     }
 
@@ -1194,6 +1193,9 @@ pub struct IdeName {
     pub ty: Option<TypeId>,
     /// The declaration carries the note `@deprecated`: completion marks it (`tags: [1]`).
     pub deprecated: bool,
+    /// Offered, but not for every receiver the member name was checked with (a name only some
+    /// call sites of a macro declare): completion lists it after the rest.
+    pub partial: bool,
 }
 
 /// The parameters of a procedure (every overload of a name) as far as inserting a call needs.
@@ -1250,12 +1252,39 @@ impl IdeCall {
     }
 }
 
+/// The receivers one owner saw left of a member name, in the order first seen, without repeats.
+/// A macro called from many places records one per call site, so membership is a hash lookup.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ReceiverSet {
+    list: Vec<IdeReceiver>,
+    seen: HashSet<IdeReceiver>,
+}
+
+impl ReceiverSet {
+    fn of(receiver: IdeReceiver) -> Self {
+        let mut set = Self::default();
+
+        set.add(receiver);
+        set
+    }
+
+    fn add(&mut self, receiver: IdeReceiver) {
+        if self.seen.insert(receiver) {
+            self.list.push(receiver);
+        }
+    }
+}
+
 /// What `a.b.` refers to, for member completion.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum IdeReceiver {
     Value(TypeId),
     Type(TypeId),
     Module(ModuleId),
+    /// A `Scope` value: `scope.name` looks `name` up as if written in that scope, among the
+    /// locals that existed when the name was checked (entities numbered below the `u32`, the
+    /// order the checker declared them in).
+    Scope(ScopeId, u32),
 }
 
 

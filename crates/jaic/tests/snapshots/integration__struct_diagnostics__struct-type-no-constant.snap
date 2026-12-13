@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:2:21: error[struct-type-no-constant]: `S` has no constant or member named `nothing`
+    main :: () { x := S.nothing; }
+                        ^^^^^^^
+help: name a constant declared in the type, or a member to get its type

@@ -296,8 +296,9 @@ impl Parser<'_> {
             let error = Diagnostic::new(
                 Code::ParseProcedureTypeReturn,
                 header.span,
-                "a procedure type in a return type must be parenthesised before the body: write `-> ((A, B) -> C) {`",
-            );
+                "a procedure type in a return type must be parenthesised before the body",
+            )
+            .with_help("write the return type in parentheses: `-> ((A, B) -> C) {`");
             // The editor reads it as parenthesised, so the outer procedure keeps its body.
             let Some(errors) = self.recovery.as_mut() else {
                 return Err(error);

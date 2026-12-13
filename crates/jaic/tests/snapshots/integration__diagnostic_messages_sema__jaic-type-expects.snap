@@ -1,0 +1,6 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:18: error[jaic-type-expects]: `#jaic_type` expects a name, as in `#jaic_type long_double`
+    main :: () { x : #jaic_type; }
+                     ^^^^^^^^^^

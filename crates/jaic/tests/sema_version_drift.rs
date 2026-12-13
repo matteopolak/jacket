@@ -72,8 +72,8 @@ fn constant_division_by_zero_is_an_error() {
         "span",
         "X :: 1.0 / 0.0;\nmain :: () {}\n",
         1,
-        6,
-        "division by zero in constant expression",
+        12,
+        "division by zero in a constant expression",
     );
     accepts("runtime", "z := 0.0; r := 1.0 / z; return r > 1000000.0;");
 }
@@ -215,7 +215,7 @@ fn complemented_constants_promote_next_to_unsigned() {
         "u64 | -1",
         "f :: () { x: u64 = 13; y := x | -1; }\nmain :: () {}\n",
         1,
-        29,
+        33,
         "does not fit in `u64`",
     );
 }

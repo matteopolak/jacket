@@ -494,7 +494,7 @@ impl Compiler {
             UnOp::Neg => {
                 let t = self.ir_ty(ty).ok_or_else(|| {
                     Box::new(Diagnostic::new(
-                        Code::CannotNegate,
+                        Code::UnsupportedOperation,
                         span,
                         format!("cannot negate {}", self.ty.types.name(ty)),
                     ))
@@ -513,7 +513,7 @@ impl Compiler {
             _ => {
                 let t = self.ir_ty(ty).filter(|t| !t.is_float()).ok_or_else(|| {
                     Box::new(Diagnostic::new(
-                        Code::CannotBitComplement,
+                        Code::UnsupportedOperation,
                         span,
                         format!("cannot bit-complement {}", self.ty.types.name(ty)),
                     ))
@@ -712,17 +712,17 @@ impl Compiler {
                 || !matches!(self.ty.types.kind(signature.params[5].ty), TypeKind::Pointer(ty) if *ty == TypeId::U8)
             {
                 return err(
-                    Code::RuntimeConfigurationInvalid,
+                    Code::InternalError,
                     span,
-                    "private native check reporter must take (s64, s64, s64, bool, s64, *u8), return nothing, and have no context",
+                    "internal compiler error: private native check reporter must take (s64, s64, s64, bool, s64, *u8), return nothing, and have no context",
                 );
             }
 
             let crate::sema::procs::ProcTarget::Func(func) = self.proc_func(proc, span)? else {
                 return err(
-                    Code::RuntimeConfigurationInvalid,
+                    Code::InternalError,
                     span,
-                    "private native check reporter must be defined in Jai",
+                    "internal compiler error: private native check reporter must be defined in Jai",
                 );
             };
 

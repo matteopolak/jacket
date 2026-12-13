@@ -2,7 +2,7 @@
 use super::{CallArg, Candidate, is_deferred};
 use crate::diagnostics::Code;
 use crate::sema::lower::{FnCtx, Operand};
-use crate::sema::{Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, ast, err, ir};
+use crate::sema::{Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, ast, ir};
 use crate::types::{ArrayKind, TypeId, TypeKind};
 
 impl Compiler {
@@ -16,11 +16,14 @@ impl Compiler {
         span: Span,
     ) -> Result<ir::Val> {
         let Some(current) = f.lifetime_current_context() else {
-            return err(
-                Code::CallContextArguments,
-                span,
-                "`,,` context arguments need a context (not in #c_call code)",
-            );
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::CallContextArguments,
+                    span,
+                    "`,,` context arguments need a context, and `#c_call` code has none",
+                )
+                .with_help("leave out the `,,` arguments, or call from code that has a context"),
+            ));
         };
         let ctx_ty = self.context_type(span)?;
         let copy = self.spill(f, ctx_ty, current, span)?;
@@ -28,11 +31,14 @@ impl Compiler {
         for o in overrides {
             let name = o.name.map_or_else(|| Sym::intern("allocator"), |n| n.name);
             let Some((path, fty)) = self.find_member(ctx_ty, name, o.value.span)? else {
-                return err(
-                    Code::CallContextNoMember,
-                    o.value.span,
-                    format!("Context has no member `{name}`"),
-                );
+                return Err(Box::new(
+                    Diagnostic::new(
+                        Code::CallContextNoMember,
+                        o.value.span,
+                        format!("`Context` has no member `{name}`"),
+                    )
+                    .with_help("add a member with `#add_context`, or check the name"),
+                ));
             };
 
             if let Some(n) = o.name

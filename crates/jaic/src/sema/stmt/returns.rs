@@ -3,7 +3,7 @@ use crate::diagnostics::Code;
 use crate::ir::Ty;
 use crate::sema::convert::Site;
 use crate::sema::lower::{DeferAction, FnCtx, Operand};
-use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, ast, err};
+use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, ast};
 use crate::source::{Applicability, Suggestion};
 
 impl Compiler {
@@ -89,10 +89,11 @@ impl Compiler {
         span: Span,
     ) -> Result<()> {
         let Some(proc) = f.proc else {
-            return err(
+            return crate::sema::err_help(
                 Code::NamedReturnValues,
                 span,
                 "named return values need a procedure",
+                "return the values by position here, or name them in a procedure that declares named results",
             );
         };
         let names = self.signature(proc, span)?.return_names.clone();
@@ -105,24 +106,37 @@ impl Compiler {
                     .iter()
                     .position(|r| *r == Some(n.name))
                     .ok_or_else(|| {
-                        Box::new(Diagnostic::new(
+                        let named: Vec<String> = names
+                            .iter()
+                            .flatten()
+                            .map(|name| format!("`{name}`"))
+                            .collect();
+                        let diagnostic = Diagnostic::new(
                             Code::NoReturnValue,
                             n.span,
                             format!("no return value named `{}`", n.name),
-                        ))
+                        );
+
+                        Box::new(if named.is_empty() {
+                            diagnostic.with_help("the procedure's results have no names")
+                        } else {
+                            diagnostic
+                                .with_help(format!("the named results are {}", named.join(", ")))
+                        })
                     })?
             } else {
                 positional += 1;
                 positional - 1
             };
             let Some(&ty) = types.get(index) else {
-                return err(Code::TooManyReturn, v.value.span, "too many return values");
+                return Err(Box::new(self.too_many_returns(&types, values, span)));
             };
             let Some(addr) = f.named_results[index] else {
-                return err(
+                return crate::sema::err_help(
                     Code::ReturnValue,
                     v.value.span,
                     "return value has no name to assign",
+                    "name the result in the procedure header, such as `-> (a: int, b: int)`",
                 );
             };
             let op = self.check_expr(f, scope, &v.value, Some(ty))?;

@@ -211,13 +211,16 @@ pub fn parse(spec: &str) -> Result<Spec, String> {
 }
 
 /// Splits a trailing `#Module` off a repository. `#` is not part of any address, and a module
-/// is a bare folder name.
+/// is a folder name, or a path of them below a module root (`Extensions/Toml`).
 fn split_module(git: &str) -> (&str, Option<&str>) {
     match git.rsplit_once('#') {
         Some((repo, module))
             if !repo.is_empty()
                 && !module.is_empty()
-                && !module.contains(['/', '\\', '@', ':'])
+                && !module.contains(['\\', '@', ':'])
+                && !module
+                    .split('/')
+                    .any(|part| part.is_empty() || part == "..")
                 && !module.chars().any(char::is_whitespace) =>
         {
             (repo, Some(module))
@@ -272,6 +275,7 @@ mod tests {
         for (spec, repo, module, at) in [
             ("a/b#Mod", "a/b", Some("Mod"), None),
             ("a/b#Mod@^1.2", "a/b", Some("Mod"), Some("^1.2")),
+            ("a/b#Ext/Mod", "a/b", Some("Ext/Mod"), None),
             ("host.io/a/b#Mod", "host.io/a/b", Some("Mod"), None),
             (
                 "git@github.com:a/b.git#Mod",

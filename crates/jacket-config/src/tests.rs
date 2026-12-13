@@ -332,7 +332,7 @@ fn known_keys_match_the_structs() {
     assert_eq!(keys, known, "[dependencies.<name>]");
     tops.push("dependencies");
     let config = parse(
-        "[workspace]\nmembers = [\"a\"]\n[workspace.package]\nversion = \"1\"\n[workspace.toolchain]\nversion = \"1\"\n\
+        "[workspace]\nmembers = [\"a\"]\nmodules = [\"m\"]\n[workspace.package]\nversion = \"1\"\n[workspace.toolchain]\nversion = \"1\"\n\
          [workspace.lint]\nmax-nesting = 1\n[workspace.format]\nindent-width = 1\n[workspace.experimental]\nserial-parse = true\n\
          [workspace.output]\ndir = \"t\"\n[workspace.postgres]\nmanaged = true\n[workspace.test]\njobs = 1\n[workspace.doc]\nurl = \"u\"\n\
          [workspace.resolver]\nseed = \"k\"\n[workspace.target.pico]\ntriple = \"t\"\n[workspace.profile.ci]\nopt-level = 3\n\

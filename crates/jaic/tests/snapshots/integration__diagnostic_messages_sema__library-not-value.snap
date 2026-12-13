@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:2:14: error[library-not-value]: a library is not a value
+    main :: () { x := lib; }
+                 ^^^^^^^^
+help: name the library in a `#foreign` declaration: `f :: () #foreign lib;`

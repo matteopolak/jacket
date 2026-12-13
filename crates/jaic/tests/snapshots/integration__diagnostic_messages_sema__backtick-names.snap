@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:19: error[backtick-names]: backtick names are only valid inside macros
+    main :: () { x := `y; }
+                      ^^
+help: a backtick name reaches the caller of a macro: outside a macro, write the name without the backtick

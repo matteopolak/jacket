@@ -119,7 +119,16 @@ pub fn find_member(checkout: &Path, name: &str) -> Result<String, String> {
         return Ok(path);
     }
 
-    for dir in [format!("modules/{name}"), name.to_string()] {
+    // `modules`, then the folders `[workspace] modules` adds: a module may be nested
+    // (`Extensions/Toml`), and is imported by that name from the root. Last, the repository's
+    // own folder.
+    let roots = module_roots(checkout)?;
+
+    for dir in roots
+        .iter()
+        .map(|root| format!("{root}/{name}"))
+        .chain([name.to_string()])
+    {
         if checkout.join(&dir).join("module.jai").is_file() {
             return Ok(dir);
         }
@@ -131,26 +140,62 @@ pub fn find_member(checkout: &Path, name: &str) -> Result<String, String> {
         .map(|m| m.name)
         .collect();
 
-    found.extend(conventional_modules(checkout));
+    found.extend(roots.iter().flat_map(|root| modules_under(checkout, root)));
     found.sort();
     found.dedup();
 
     Err(if found.is_empty() {
-        format!("it has no module named {name}: no `modules/{name}/module.jai`")
+        format!(
+            "it has no module named {name}: no `{}/{name}/module.jai`",
+            roots.join("`, `")
+        )
     } else {
         format!("it has no module named {name}; it has {}", found.join(", "))
     })
 }
 
-/// The folder names under `modules/` that hold a `module.jai`.
-fn conventional_modules(checkout: &Path) -> Vec<String> {
-    std::fs::read_dir(checkout.join("modules"))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.path().join("module.jai").is_file())
-        .map(|e| e.file_name().to_string_lossy().into_owned())
-        .collect()
+/// The module roots of a repository (`modules` and `[workspace] modules`), or why its
+/// `jacket.toml` names one that is not inside it.
+fn module_roots(checkout: &Path) -> Result<Vec<String>, String> {
+    jacket_config::workspace::module_roots(&jacket_config::Disk, checkout)
+        .map_err(|error| format!("{}: {}", error.path.display(), error.message))
+}
+
+/// The names of the modules below the folder `root` of `checkout`: each folder holding a
+/// `module.jai`, as a path from `root` (`Extensions/Toml`). A module's own folders are not
+/// searched.
+fn modules_under(checkout: &Path, root: &str) -> Vec<String> {
+    fn walk(dir: &Path, name: &str, out: &mut Vec<String>, depth: usize) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let file = entry.file_name().to_string_lossy().into_owned();
+
+            if !path.is_dir() || file.starts_with('.') {
+                continue;
+            }
+
+            let name = if name.is_empty() {
+                file
+            } else {
+                format!("{name}/{file}")
+            };
+
+            if path.join("module.jai").is_file() {
+                out.push(name);
+            } else if depth < 4 {
+                walk(&path, &name, out, depth + 1);
+            }
+        }
+    }
+
+    let mut found = Vec::new();
+
+    walk(&checkout.join(root), "", &mut found, 0);
+    found
 }
 
 /// Where the module of a checkout is, relative to its root: `""` for the root itself.
@@ -203,9 +248,16 @@ pub fn find_module(
     }
 }
 
-/// The name a module is imported by: its folder's name, or `fallback` (the dependency's name)
-/// for the repository root.
-pub fn import_name(module: &str, fallback: &str) -> String {
+/// The name a module is imported by: its path below the module root that holds it
+/// (`Extensions/Toml` in `stdlib`), else its folder's name, or `fallback` (the dependency's
+/// name) for the repository root.
+pub fn import_name(checkout: &Path, module: &str, fallback: &str) -> String {
+    let roots = module_roots(checkout).unwrap_or_default();
+
+    if let Some(rest) = import_below_root(module, &roots) {
+        return rest.to_string();
+    }
+
     module
         .rsplit('/')
         .next()
@@ -241,6 +293,18 @@ pub fn platform_note(package: &Package, host: &str) -> Option<String> {
             "it lists {} as its platforms, and this is {host}",
             package.platforms.join(", ")
         )
+    })
+}
+
+/// `module` below the one of `roots` that holds it (`Extensions/Toml` for `stdlib/Extensions/Toml`
+/// under `stdlib`); `None` when none does.
+pub fn import_below_root<'a>(module: &'a str, roots: &[String]) -> Option<&'a str> {
+    roots.iter().find_map(|root| {
+        module
+            .trim_matches('/')
+            .strip_prefix(root.as_str())
+            .and_then(|rest| rest.strip_prefix('/'))
+            .filter(|rest| !rest.is_empty())
     })
 }
 
@@ -329,7 +393,10 @@ mod tests {
 
     #[test]
     fn a_module_is_imported_by_its_folders_name() {
-        assert_eq!(import_name("src/My_Lib", "dep"), "My_Lib");
-        assert_eq!(import_name("", "dep"), "dep");
+        assert_eq!(
+            import_name(Path::new("/none"), "src/My_Lib", "dep"),
+            "My_Lib"
+        );
+        assert_eq!(import_name(Path::new("/none"), "", "dep"), "dep");
     }
 }

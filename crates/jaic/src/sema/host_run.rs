@@ -80,10 +80,11 @@ impl Compiler {
                 && (!args.is_empty()
                     || matches!(&callee.kind, ast::ExprKind::Proc(procedure) if !procedure.header.params.is_empty()))
             {
-                return err(
+                return crate::sema::err_help(
                     Code::IsolatedRunHost,
                     span,
                     "an isolated #run,host procedure must take no arguments",
+                    "call a procedure that takes no arguments, or write the code in a `#run,host { ... }` block",
                 );
             }
 
@@ -91,7 +92,7 @@ impl Compiler {
 
             if let Some(shared) = host.ct.interp.workspaces.clone() {
                 crate::build::finish_all(&shared, &mut host.ct.interp.step_budget).map_err(
-                    |message| Box::new(Diagnostic::new(Code::CompileTimeTrap, span, message)),
+                    |message| Box::new(Diagnostic::new(Code::RuntimeTrap, span, message)),
                 )?;
 
                 if shared.borrow().any_failed() {
@@ -134,10 +135,11 @@ impl Compiler {
                     ..
                 } = op
                 else {
-                    return err(
+                    return crate::sema::err_help(
                         Code::RunHostUnsupported,
                         span,
                         "#run,host must return a built-in primitive, string or primitive array",
+                        "return a number, a bool, a string or an array of numbers or bools from `#run,host`",
                     );
                 };
                 let ty = self.import_host_result_type(&host, ty, span)?;
@@ -204,10 +206,11 @@ impl Compiler {
                 let elem = self.import_host_result_type(host, elem, span)?;
                 Ok(self.ty.types.array(elem, kind))
             }
-            _ => err(
+            _ => crate::sema::err_help(
                 Code::RunHostUnsupported,
                 span,
                 "#run,host must return a built-in primitive, string or primitive array",
+                "return a number, a bool, a string or an array of numbers or bools from `#run,host`",
             ),
         }
     }

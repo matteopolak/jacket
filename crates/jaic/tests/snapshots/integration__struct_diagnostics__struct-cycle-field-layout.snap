@@ -1,0 +1,10 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:1:55: error[struct-cycle-field-layout]: the position of these members depends on each other
+    S :: struct { a: int; #overlay(c) b: int; #overlay(b) c: int; }
+                                                          ^
+<added string 1>:1:35: note: this storage offset depends on itself
+    S :: struct { a: int; #overlay(c) b: int; #overlay(b) c: int; }
+                                      ^
+help: overlay one of the members on a member that does not itself overlay the other

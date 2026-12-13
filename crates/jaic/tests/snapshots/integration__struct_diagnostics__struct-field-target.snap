@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:2:23: error[struct-field-target]: this literal member cannot be assigned a value
+    main :: () { s := S.{ a.count = 1 }; }
+                          ^^^^^^^
+help: name a member that holds a value, not a constant or a computed property such as `count`

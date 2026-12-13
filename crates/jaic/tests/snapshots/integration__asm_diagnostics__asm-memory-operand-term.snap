@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:70: error[asm-memory-operand-term]: a memory operand term must be an integer variable or constant
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov.q x, [1.5]; } }
+                                                                         ^^^
+help: write the address as integer variables and constants, as in `[base + index*8 + 16]`

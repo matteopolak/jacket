@@ -105,6 +105,14 @@ pub(super) struct RangeParams {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub(super) struct OnTypeParams {
+    pub(super) text_document: DocumentIdentifier,
+    pub(super) position: Position,
+    pub(super) ch: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct CodeActionParams {
     pub(super) text_document: DocumentIdentifier,
     pub(super) range: Range,

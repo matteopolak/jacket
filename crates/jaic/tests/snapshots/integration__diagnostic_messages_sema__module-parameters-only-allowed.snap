@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:14: error[module-parameters-only-allowed]: #module_parameters is only allowed at file scope
+    main :: () { #module_parameters(A:int); }
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: move it to the top level of the module file, outside any procedure

@@ -364,13 +364,13 @@ fn dereferencing_a_value_that_is_not_a_pointer_removes_the_dereference() {
 fn calling_a_numeric_type_suggests_a_cast() {
     fixes_to(
         "c := s32(a);",
-        "cannot call type s32",
+        "cannot call the type `s32`",
         "to convert a value to `s32`, write `cast(s32) a`",
         "c := cast(s32) a;",
     );
     fixes_to(
         "c := float(a + 1);",
-        "cannot call type float32",
+        "cannot call the type `float32`",
         "to convert a value to `float32`, write `cast(float32) (a + 1)`",
         "c := cast(float32) (a + 1);",
     );

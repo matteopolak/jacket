@@ -1195,3 +1195,41 @@ fn a_module_offers_the_names_of_the_files_its_target_loads() {
     assert!(!auto(&list, "platform_common").is_empty(), "{list:?}");
     assert!(auto(&list, "platform_windows").is_empty(), "{list:?}");
 }
+
+#[test]
+fn workspace_symbols_include_the_files_of_the_project_modules_that_are_not_open() {
+    let main = "#import \"Shapes\";\nmain :: () {}\n";
+    let dir = project(
+        "module-symbols",
+        &[
+            ("main.jai", main),
+            (
+                "jacket.toml",
+                "[project]\nentry = [\"main.jai\"]\nimport-path = [\"modules\"]\n",
+            ),
+            ("modules/Shapes/module.jai", "#load \"areas.jai\";\n"),
+            (
+                "modules/Shapes/areas.jai",
+                "circle_area :: (r: float) -> float { return r * r; }\n",
+            ),
+        ],
+    );
+    let mut s = session();
+
+    s.set_workspace_folders(vec![dir.to_path_buf()]);
+    s.open(uri_of(&dir.join("main.jai")), 1, main.into())
+        .unwrap();
+
+    let found: Vec<(String, String)> = s
+        .workspace_symbols("circle_area")
+        .into_iter()
+        .map(|x| {
+            (
+                x.name,
+                x.location.uri.rsplit('/').next().unwrap().to_string(),
+            )
+        })
+        .collect();
+
+    assert_eq!(found, [("circle_area".into(), "areas.jai".into())]);
+}

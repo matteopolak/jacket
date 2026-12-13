@@ -161,14 +161,31 @@ impl Compiler {
 
                     return match matching.as_slice() {
                         [one] => Ok(Operand::Procs(vec![*one])),
-                        [] => err(
-                            Code::ConvertNoOverloadMatches,
-                            span,
-                            format!(
-                                "no overload matches procedure type {}",
-                                self.ty.types.name(to)
-                            ),
-                        ),
+                        [] => {
+                            let mut d = Diagnostic::new(
+                                Code::ConvertNoOverloadMatches,
+                                span,
+                                format!(
+                                    "no overload matches the procedure type `{}`",
+                                    self.ty.types.name(to)
+                                ),
+                            );
+
+                            for &p in procs {
+                                let shown = if self.proc(p).is_poly {
+                                    "this one is polymorphic and cannot take that type".to_string()
+                                } else {
+                                    self.proc_type(p, span).map_or_else(
+                                        |_| "its type could not be resolved".to_string(),
+                                        |t| format!("this one is `{}`", self.ty.types.name(t)),
+                                    )
+                                };
+
+                                d = d.with_note(self.proc(p).span, shown);
+                            }
+
+                            return Err(Box::new(d));
+                        }
                         [first, rest @ ..] => {
                             let mut d = Diagnostic::new(
                                 Code::AmbiguousProcedureValue,

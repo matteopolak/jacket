@@ -7,8 +7,8 @@ use super::helpers::{array, at, decode, document, domain, fail, folder_path, int
 use super::methods::{ErrorCode, Failure, Reply, Request, ServerCommand};
 use super::params::{
     CodeActionParams, CommandParams, DiagnosticParams, DocumentIdentifier, HierarchyParams,
-    RangeParams, ReferenceParams, RenameParams, SelectionParams, WorkspaceDiagnosticParams,
-    WorkspaceSymbolParams,
+    OnTypeParams, RangeParams, ReferenceParams, RenameParams, SelectionParams,
+    WorkspaceDiagnosticParams, WorkspaceSymbolParams,
 };
 use super::wire::{
     capabilities, code_action_wire, code_lens_wire, document_report, edit_wire, encode_symbols,
@@ -143,6 +143,7 @@ impl JsonSession {
 
                 array(&edits.map_err(domain)?, edit_wire)
             }
+            Request::OnTypeFormatting => self.format_on_type(params)?,
             Request::References => {
                 let p: ReferenceParams = decode(params)?;
                 let declaration = p.context.is_none_or(|c| c.include_declaration);
@@ -474,6 +475,16 @@ impl JsonSession {
             .map_err(domain)?;
 
         Ok(Reply::Raw(text.to_string()))
+    }
+
+    /// The edits that format what a typed character finished.
+    fn format_on_type(&self, params: Value) -> Result<Value, Failure> {
+        let p: OnTypeParams = decode(params)?;
+        let edits = self
+            .session
+            .format_on_type(&uri(&p.text_document.uri)?, p.position, &p.ch);
+
+        Ok(array(&edits.map_err(domain)?, edit_wire))
     }
 
     /// The documentation of an item whose list left it out.

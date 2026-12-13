@@ -53,6 +53,7 @@ pub(super) enum Request {
     Implementation,
     Formatting,
     RangeFormatting,
+    OnTypeFormatting,
     References,
     PrepareRename,
     Rename,
@@ -109,6 +110,7 @@ impl Request {
         ("textDocument/implementation", Self::Implementation),
         ("textDocument/formatting", Self::Formatting),
         ("textDocument/rangeFormatting", Self::RangeFormatting),
+        ("textDocument/onTypeFormatting", Self::OnTypeFormatting),
         ("textDocument/references", Self::References),
         ("textDocument/prepareRename", Self::PrepareRename),
         ("textDocument/rename", Self::Rename),
@@ -159,6 +161,7 @@ impl Request {
                 | Self::SelectionRange
                 | Self::Formatting
                 | Self::RangeFormatting
+                | Self::OnTypeFormatting
                 | Self::Source
                 | Self::Stats
         )

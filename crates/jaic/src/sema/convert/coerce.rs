@@ -222,7 +222,7 @@ impl Compiler {
             }
 
             let d = Diagnostic::new(
-                Code::ConvertCannotTo,
+                Code::TypeMismatch,
                 span,
                 format!(
                     "cannot convert {} to {}",

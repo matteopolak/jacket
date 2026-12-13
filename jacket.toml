@@ -1,3 +1,7 @@
+[workspace]
+# stdlib/Extensions/Toml is the module `Extensions/Toml`; its files are module code, never programs.
+modules = ["stdlib"]
+
 [lint]
 # jailint settings for this repository; see docs/tools/jailint.md.
 

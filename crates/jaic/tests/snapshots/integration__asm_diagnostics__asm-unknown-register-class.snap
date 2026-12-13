@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:69: error[asm-unknown-register-class]: unknown `#asm` register class `foo`
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov.q r: foo === a, x; } }
+                                                                        ^^^
+help: the register classes are `gpr`, `vec`, `str`, `omr` and `kmask`

@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:69: error[asm-operand-must-variable-constant]: an `#asm` operand must be a variable or a constant
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov.q x, s64; } }
+                                                                        ^^^
+help: use a variable, or an integer, float, bool or `null` constant; a type, procedure or call has no value here

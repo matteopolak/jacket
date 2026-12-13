@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:12: error[module-poke-name-2]: #poke_name needs a module
+    #poke_name 5 foo;
+               ^
+help: write the name of a module the file imports, such as `Basic :: #import "Basic";`

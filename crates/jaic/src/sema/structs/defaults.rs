@@ -249,9 +249,12 @@ impl Compiler {
                         value, ..
                     } => Ok(value),
                     other => err(
-                        Code::ExpectedConstant,
+                        Code::InternalError,
                         span,
-                        format!("expected a constant, found {}", self.describe(&other)),
+                        format!(
+                            "internal compiler error: expected a constant, found {}",
+                            self.describe(&other)
+                        ),
                     ),
                 }
             }

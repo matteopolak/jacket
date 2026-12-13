@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:45: error[asm-cannot-take-lock]: `mov` cannot take the `lock_` prefix
+    main :: () { x: s64 = 1; y: s64 = 2; #asm { lock_mov.q x, y; } }
+                                                ^^^^^^^^
+help: `lock_` applies to read-modify-write instructions on memory, such as `lock_add.q [p], x`; remove the prefix

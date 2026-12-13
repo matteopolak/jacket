@@ -10,6 +10,7 @@ use super::{
     Ty, UnOp, Val, bin, bits, cmp, err, is_zero, konst, resize,
 };
 use crate::diagnostics::Code;
+use crate::sema::err_help;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum KOp {
@@ -102,7 +103,14 @@ impl Compiler {
                 return err(
                     Code::AsmOperandCount,
                     span,
-                    format!("`{name}` takes {k} operand(s), found {n}"),
+                    format!(
+                        "`{name}` takes {k} {}, found {n}",
+                        if k == 1 {
+                            "operand"
+                        } else {
+                            "operands"
+                        }
+                    ),
                 );
             }
 
@@ -111,10 +119,11 @@ impl Compiler {
         let need_mask = |o: KOpd| -> Result<Val> {
             match o {
                 KOpd::Mask(p) => Ok(p),
-                KOpd::Other(_) => err(
+                KOpd::Other(_) => err_help(
                     Code::AsmMaskOperand,
                     span,
                     format!("`{name}` needs mask register operands"),
+                    "declare mask registers with the `kmask` class, as in `k1: kmask;`",
                 ),
             }
         };
@@ -261,7 +270,7 @@ impl Compiler {
 
     fn mask_operand(&mut self, f: &mut FnCtx, cx: &AsmCtx, o: &AsmOperand) -> Result<KOpd> {
         match o {
-            AsmOperand::Decl(d) if d.colon => {
+            AsmOperand::Decl(d) => {
                 let (kind, addr) = self.asm_declare(f, cx, d, "omr")?;
 
                 match kind {
@@ -276,9 +285,9 @@ impl Compiler {
                     e.span,
                     "a vector register is not valid in a mask instruction",
                 ),
-                _ => Ok(KOpd::Other(self.asm_operand(f, cx, o)?)),
+                Some((AsmReg::Gpr, _)) | None => Ok(KOpd::Other(self.asm_operand(f, cx, o)?)),
             },
-            _ => Ok(KOpd::Other(self.asm_operand(f, cx, o)?)),
+            AsmOperand::Mem(_) => Ok(KOpd::Other(self.asm_operand(f, cx, o)?)),
         }
     }
 }

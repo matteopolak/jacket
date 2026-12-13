@@ -6,6 +6,7 @@ use super::{
     procs::ProcTarget, scope::Resolved,
 };
 use crate::diagnostics::Code;
+use crate::sema::Diagnostic;
 use crate::source::SourcePath;
 use crate::types::{EnumId, ProcType, StructId, TypeKind};
 
@@ -275,9 +276,14 @@ impl Importer<'_> {
                 crate::wide_float::WideFloat::X87 | crate::wide_float::WideFloat::LongBinary128,
             ) => self.target.long_double_type(),
             TypeKind::Distinct(_) => {
-                return self.fail(
-                    "a #run result of a distinct type cannot be used by the target program yet",
-                );
+                return Err(Box::new(
+                    Diagnostic::new(
+                        Code::HostImportUnsupported,
+                        self.span,
+                        "a #run result of a distinct type cannot be used by the target program yet",
+                    )
+                    .with_help("return the type the distinct type is made of, and convert it in the target program"),
+                ));
             }
             TypeKind::PolyParam
             | TypeKind::PolyStruct {

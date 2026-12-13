@@ -194,6 +194,7 @@ main :: () {}
     let start = Instant::now();
     let (error, stopped) = check_within(source, 0.5);
 
+    assert!(error.contains("error[unknown-result]"), "{error}");
     assert!(error.contains("checking stopped"), "{error}");
     assert!(stopped);
     assert!(
@@ -222,4 +223,25 @@ fn a_check_that_ran_into_its_limit_stays_stopped() {
     host.borrow_mut().stop_after_polls(0);
     assert!(jaic::ide::lint_compile::end_check(&host));
     assert!(host.borrow().has_stopped());
+}
+
+#[test]
+fn the_results_an_editor_hides_are_the_ones_that_say_code_was_not_run() {
+    use jaic::diagnostics::Code;
+
+    for code in [Code::Unknown, Code::Untrusted, Code::Unavailable] {
+        assert!(code.is_unknown_result(), "{}", code.name());
+    }
+
+    assert!(!Code::TypeMismatch.is_unknown_result());
+}
+
+#[test]
+fn an_internal_error_is_a_named_error_code() {
+    use jaic::diagnostics::{Code, Severity};
+
+    let code = Code::parse("internal-error").expect("the code exists");
+
+    assert_eq!(code, Code::InternalError);
+    assert_eq!(code.severity(), Severity::Error);
 }

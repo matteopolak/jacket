@@ -113,6 +113,36 @@ find :: (table: [] Named($T), name: string) -> value: T, found: bool {
 
 `Named(int)` is a type of its own, made from the struct with that parameter. A table of anything without the `Named` shape cannot be passed at all.
 
+### Choosing the parameter at compile time
+
+> [!SPECULATIVE]
+
+Code that runs during compilation can make a polymorphic struct from values it computes. `#dynamic_specialize` instantiates the struct as if its arguments had been written as constants, and equal values give the same type:
+
+```jai
+#import "Basic";
+
+Buffer :: struct(size: int) {
+    data: [size] u8;
+}
+
+// Runs during compilation, so `n` is a value, not a constant.
+buffer_type :: (n: int) -> Type #compile_time {
+    return #dynamic_specialize Buffer(size = n * 8);
+}
+
+A :: #run buffer_type(2);
+B :: #run buffer_type(2);
+C :: #run buffer_type(3);
+
+main :: () {
+    print("% bytes, % bytes\n", size_of(A), size_of(C));
+    print("same type: %\n", A == B);
+}
+```
+
+It needs a polymorphic struct: naming a procedure is an error.
+
 ## Types as values
 
 A type is a value of type `Type`. A parameter `$T: Type` takes a type itself, which is how `New(Number_Node)` knows what to make. A struct can hold constants as well as members, so each node type can say which kind it is. A name followed by `(` is a call, a third kind of node with its function and its arguments:

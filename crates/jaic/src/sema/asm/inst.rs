@@ -6,11 +6,26 @@ use super::model::{Alu, AsmArgs, AsmCtx, Flags, Op, Opd, Site, lookup_op};
 use crate::ast::{AsmInst, AsmSize};
 use crate::diagnostics::Code;
 use crate::ir::{BinOp, CmpOp, Intrinsic, Ty, UnOp};
+use crate::sema::err_help;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::{Compiler, Result, Span, Value, err};
 use crate::target::TargetCpu;
 
 impl Compiler {
+    /// Fails unless the target is x86-64, for the instruction or intrinsic `name`.
+    pub(in crate::sema) fn require_x86_64(&self, name: &str, span: Span) -> Result<()> {
+        if self.options.cpu == TargetCpu::X64 {
+            return Ok(());
+        }
+
+        err_help(
+            Code::AsmRequiresX8664,
+            span,
+            format!("`{name}` needs an x86-64 target"),
+            "build with `-cpu x64`, or put the code in an `#if CPU == .X64` branch",
+        )
+    }
+
     pub(super) fn asm_inst(
         &mut self,
         f: &mut FnCtx,
@@ -41,6 +56,16 @@ impl Compiler {
                 format!("unsupported #asm instruction `{name}`"),
             );
         };
+
+        if lock && !op.takes_lock() {
+            return err_help(
+                Code::AsmCannotTakeLock,
+                inst.mnemonic.span,
+                format!("`{base}` cannot take the `lock_` prefix"),
+                "`lock_` applies to read-modify-write instructions on memory, such as `lock_add.q [p], x`; remove the prefix",
+            );
+        }
+
         let mut opds = Vec::with_capacity(inst.operands.len());
 
         for o in &inst.operands {
@@ -121,13 +146,7 @@ impl Compiler {
             Op::Pause | Op::Fence(_) => {
                 want(0, 0)?;
 
-                if self.options.cpu != TargetCpu::X64 {
-                    return err(
-                        Code::AsmRequiresX8664,
-                        span,
-                        format!("{name} requires an x86-64 target"),
-                    );
-                }
+                self.require_x86_64(name, span)?;
 
                 let operation = match op {
                     Op::Fence(kind) => Intrinsic::X86Fence(kind),
@@ -158,22 +177,17 @@ impl Compiler {
 
                 want(2, max)?;
 
-                if self.options.cpu != TargetCpu::X64 {
-                    return err(
-                        Code::AsmRequiresX8664,
-                        span,
-                        format!("{name} requires an x86-64 target"),
-                    );
-                }
+                self.require_x86_64(name, span)?;
 
                 if opds
                     .iter()
                     .any(|o| !matches!(o, Opd::Reg(r) if matches!(r.storage, Ty::I32 | Ty::I64)))
                 {
-                    return err(
+                    return err_help(
                         Code::AsmRegisterSize,
                         span,
-                        format!("{name} outputs must be 32- or 64-bit integer registers"),
+                        format!("`{name}` outputs must be 32- or 64-bit integer registers"),
+                        "write the outputs to `u32` or `u64` variables",
                     );
                 }
 
@@ -206,25 +220,18 @@ impl Compiler {
             Op::Rdrand | Op::Rdseed => {
                 want(1, 1)?;
 
-                if self.options.cpu != TargetCpu::X64 {
-                    return err(
-                        Code::AsmRequiresX8664,
-                        span,
-                        format!("{name} requires an x86-64 target"),
-                    );
-                }
+                self.require_x86_64(name, span)?;
 
                 let sz = self.asm_size(f, cx, inst, opds)?;
 
                 if !matches!(sz, Ty::I16 | Ty::I32 | Ty::I64)
                     || !matches!(opds[0], Opd::Reg(r) if matches!(r.width(), Ty::I16 | Ty::I32 | Ty::I64) && r.width().numeric_size() >= sz.numeric_size())
                 {
-                    return err(
+                    return err_help(
                         Code::AsmRegisterSize,
                         span,
-                        format!(
-                            "{name} requires a 16-, 32- or 64-bit integer register destination"
-                        ),
+                        format!("`{name}` needs a 16-, 32- or 64-bit integer register destination"),
+                        "write the result to a `u16`, `u32` or `u64` variable",
                     );
                 }
 
@@ -253,22 +260,17 @@ impl Compiler {
             Op::Cpuid => {
                 want(4, 4)?;
 
-                if self.options.cpu != TargetCpu::X64 {
-                    return err(
-                        Code::AsmRequiresX8664,
-                        span,
-                        "cpuid requires an x86-64 target",
-                    );
-                }
+                self.require_x86_64("cpuid", span)?;
 
                 if opds
                     .iter()
                     .any(|o| !matches!(o, Opd::Reg(r) if matches!(r.storage,Ty::I32|Ty::I64)))
                 {
-                    return err(
+                    return err_help(
                         Code::AsmRegisterSize,
                         span,
-                        "cpuid operands must be 32- or 64-bit integer registers",
+                        "`cpuid` operands must be 32- or 64-bit integer registers",
+                        "use `u32` or `u64` variables for all four operands",
                     );
                 }
 
@@ -302,10 +304,11 @@ impl Compiler {
                         _ => None,
                     };
                     let Some(slot) = slot else {
-                        return err(
+                        return err_help(
                             Code::AsmSyscallArgumentOperand,
                             span,
-                            "a `syscall` argument operand must be a register pinned to di, si, d, 10, 8 or 9",
+                            "a `syscall` argument must be a register pinned to di, si, d, 10, 8 or 9",
+                            "pin the register first, as in `mov.q arg: gpr === di, value;`, then name `arg` after the first three operands",
                         );
                     };
 
@@ -389,10 +392,11 @@ impl Compiler {
             Op::Lea => {
                 want(2, 2)?;
                 let Opd::Mem(addr) = opds[1] else {
-                    return err(
+                    return err_help(
                         Code::AsmLeaSource,
                         span,
-                        "#asm lea source must be a bracketed address expression",
+                        "the source of `lea` must be a bracketed address",
+                        "write the address in brackets, as in `lea.q x, [y + 8]`",
                     );
                 };
                 let sz = self.asm_size(f, cx, inst, &opds[..1])?;
@@ -745,19 +749,21 @@ impl Compiler {
             ("movsxd", []) => Ok((Ty::I32, Ty::I64)),
             (_, [s, d]) => match (size_of_letter(*s), size_of_letter(*d)) {
                 (Some(s), Some(d)) if s.numeric_size() < d.numeric_size() => Ok((s, d)),
-                _ => err(
+                _ => err_help(
                     Code::AsmInvalidOperandSizes,
                     span,
                     format!("invalid operand sizes in `{}`", inst.mnemonic.name),
+                    "the source size comes first and must be smaller than the destination, as in `movzxbw` (byte to word) or `movsxwq` (word to quadword)",
                 ),
             },
-            _ => err(
+            _ => err_help(
                 Code::AsmNeedsSourceDestination,
                 span,
                 format!(
-                    "`{}` needs source and destination sizes (for example movzxbw)",
+                    "`{}` needs source and destination sizes",
                     inst.mnemonic.name
                 ),
+                "write the sizes after the mnemonic, as in `movzxbw` (byte to word) or `movsxwq` (word to quadword)",
             ),
         }
     }
@@ -794,10 +800,11 @@ impl Compiler {
                         ..
                     } => v as u64,
                     _ => {
-                        return err(
+                        return err_help(
                             Code::AsmSizeSuffix,
                             e.span,
                             "the size after `?` must be a type or a number of bits",
+                            "write a type such as `mov?s32 x, y` or a bit count such as `mov?32 x, y`",
                         );
                     }
                 };
@@ -807,10 +814,11 @@ impl Compiler {
                     16 => Ok(Ty::I16),
                     32 => Ok(Ty::I32),
                     64 => Ok(Ty::I64),
-                    _ => err(
+                    _ => err_help(
                         Code::AsmNoInstructionForm,
                         e.span,
-                        format!("no #asm instruction form with a {bits}-bit operand"),
+                        format!("no `#asm` instruction form has a {bits}-bit operand"),
+                        "the operand size must be 8, 16, 32 or 64 bits",
                     ),
                 }
             }

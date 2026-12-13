@@ -119,6 +119,18 @@ pub(super) enum Op {
     Syscall,
 }
 
+impl Op {
+    /// Whether the `lock_` prefix is valid on it: the read-modify-write instructions.
+    pub(super) fn takes_lock(self) -> bool {
+        match self {
+            Op::Xchg | Op::Xadd | Op::Cmpxchg | Op::Inc | Op::Dec | Op::Neg | Op::Not => true,
+            Op::Alu(alu) => !matches!(alu, Alu::Cmp | Alu::Test),
+            Op::Bt(kind) => kind != BitTest::Bt,
+            _ => false,
+        }
+    }
+}
+
 fn lookup_cond(name: &str) -> Option<Cond> {
     Some(match name {
         "e" | "z" => Cond::E,
@@ -324,7 +336,15 @@ impl AsmArgs<'_> {
             return err(
                 Code::AsmOperandCount,
                 self.span,
-                format!("`{}` takes {expected} operand(s), found {n}", self.name),
+                format!(
+                    "`{}` takes {expected} {}, found {n}",
+                    self.name,
+                    if expected == "1" {
+                        "operand"
+                    } else {
+                        "operands"
+                    }
+                ),
             );
         }
 

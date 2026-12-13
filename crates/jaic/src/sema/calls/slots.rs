@@ -330,7 +330,7 @@ pub(super) fn assign_slots(
                 }
                 _ => {
                     return err(
-                        Code::CallVariadicParameterAlready,
+                        Code::InternalError,
                         arg.span,
                         "variadic parameter already given",
                     );

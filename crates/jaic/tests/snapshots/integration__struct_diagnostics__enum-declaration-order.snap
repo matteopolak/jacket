@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:1:36: error[enum-declaration-order]: the number of this enum member is not known yet
+    E :: enum { A; #if E.B == 1 { C; } B; }
+                                       ^
+help: it follows an `#if` or `#insert` that is still being expanded; give the member an explicit value, as in `B = 1;`

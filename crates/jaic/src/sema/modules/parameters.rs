@@ -451,10 +451,11 @@ impl Compiler {
                     } => (value, ty),
                     scope::Resolved::Proc(p) => (Value::Proc(p), self.proc_type(p, pattern.span)?),
                     _ => {
-                        return err(
+                        return crate::sema::err_help(
                             Code::ModuleParameterMustBind,
                             pattern.span,
                             "a module parameter must bind a constant",
+                            "give the parameter a default that is a constant, such as a type, a number or a procedure",
                         );
                     }
                 };

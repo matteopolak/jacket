@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:76: error[asm-scale-memory-operand]: the scale of a memory operand must be a constant
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov.q x, [y + y*x]; } }
+                                                                               ^
+help: multiply an index by a constant such as 1, 2, 4 or 8, as in `[base + index*8]`

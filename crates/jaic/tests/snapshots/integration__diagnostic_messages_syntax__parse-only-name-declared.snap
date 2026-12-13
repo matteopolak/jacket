@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:2:41: error[parse-only-name-declared]: only a name can be declared, not a member, index or dereference
+    main :: () { t: struct {x: int;}; ok =, t.x := f(); }
+                                            ^^^
+help: mark the new names with `:` and leave the place unmarked to assign to it: `ok:, t.x = f();`

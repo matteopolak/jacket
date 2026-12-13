@@ -1,0 +1,4 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+error[preload-missing-declaration]: `OS` requires Preload

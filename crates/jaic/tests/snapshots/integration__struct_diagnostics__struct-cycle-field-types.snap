@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:1:15: error[struct-cycle-field-types]: the type of this field depends on itself
+    S :: struct { a := T.b; }
+                  ^^^^^^^^
+help: write the type directly, or move the constant or field it depends on out of the cycle

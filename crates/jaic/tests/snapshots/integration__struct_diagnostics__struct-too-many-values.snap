@@ -1,0 +1,8 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:2:26: error[struct-too-many-values]: too many values for `S`
+    main :: () { s := S.{ 1, 2 }; }
+                             ^
+note: `S` has 1 member: `a`
+help: remove the extra value

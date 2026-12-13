@@ -9,7 +9,7 @@ mod typing;
 
 use super::calls::Overloaded;
 use super::lower::{FnCtx, Operand};
-use super::{Compiler, Result, ScopeId, Span, TypeId, Value, ast, err, ir};
+use super::{Compiler, Result, ScopeId, Span, TypeId, Value, ast, ir};
 use crate::ast::{BinOp, ExprKind as E};
 use crate::diagnostics::Code;
 use crate::ir::CmpOp;
@@ -75,10 +75,11 @@ impl Compiler {
             return match op {
                 BinOp::Eq => Ok(Operand::bool(x == y)),
                 BinOp::Ne => Ok(Operand::bool(x != y)),
-                _ => err(
+                _ => crate::sema::err_help(
                     Code::TypesOnlyCompared,
                     span,
-                    "types can only be compared with == and !=",
+                    "types can only be compared with `==` and `!=`",
+                    "to order two types by size, compare their sizes: `size_of(A) < size_of(B)`",
                 ),
             };
         }

@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+/main.jai:1:23: error[module-too-many-parameters]: too many module parameters: the module takes 1, the import passes 2
+    M :: #import "M"(A=1, B=2);
+                          ^^^
+help: remove the extra arguments, or declare the parameters in the module with `#module_parameters`

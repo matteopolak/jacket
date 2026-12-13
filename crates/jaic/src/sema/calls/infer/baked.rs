@@ -46,7 +46,7 @@ impl Compiler {
                 }
 
                 return err(
-                    Code::CallMissingArgumentBaked,
+                    Code::CallMismatch,
                     span,
                     format!("missing argument for baked parameter `{name}`"),
                 );
@@ -207,7 +207,7 @@ impl Compiler {
                         Some(value) => value,
                         None => {
                             return err(
-                                Code::CallArgumentMustCompile,
+                                Code::CallMismatch,
                                 arg.span,
                                 format!("argument for `${name}` must be a compile-time constant"),
                             );

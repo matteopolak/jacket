@@ -29,6 +29,10 @@ main :: () {
 }
 ```
 
+> [!SPECULATIVE]
+
+A placeholder can also be an argument of an `#import`, so a build setting can reach a module's parameters. `Calc :: #import "Calc"(SHOW_TOKENS = TRACE);` waits until the build program defines `TRACE`, then imports `Calc` with that value.
+
 The build program adds the constants as source text, the way it adds `FUNCTIONS`. It also sends the executable to `bin/` and prints a line when the compiler has written it. Here is the start of `build.jai`, with the new lines in it:
 
 ```jai fragment

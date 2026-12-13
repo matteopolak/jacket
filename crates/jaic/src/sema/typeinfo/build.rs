@@ -432,7 +432,7 @@ impl Compiler {
                 let Some((path, _)) = self.find_member(desc, Sym::intern("initializer"), span)?
                 else {
                     return err(
-                        Code::TypeInfoTypeInfoStruct,
+                        Code::PreloadMissingDeclaration,
                         span,
                         "Type_Info_Struct has no initializer field",
                     );

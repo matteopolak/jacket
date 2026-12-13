@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:36: error[parse-expected-expression-assignment]: expected an expression or an assignment in this `ifx` branch
+    main :: () { c := true; ifx c then x := 1 else 2; }
+                                       ^^^^^^
+help: an `ifx` branch gives a value: declare the variable before the `ifx` and use it here

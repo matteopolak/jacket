@@ -209,6 +209,11 @@ no_spans!(
     &'static str,
 );
 
+impl Respan for super::facts::ReceiverSet {
+    fn respan(&mut self, _: &mut Rebase<'_>) {
+    }
+}
+
 impl Respan for Span {
     fn respan(&mut self, r: &mut Rebase<'_>) {
         r.span(self);

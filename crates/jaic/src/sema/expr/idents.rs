@@ -37,17 +37,18 @@ impl Compiler {
                 return err(
                     Code::JaicTypeExpects,
                     span,
-                    "#jaic_type expects a name, as in '#jaic_type long_double'",
+                    "`#jaic_type` expects a name, as in `#jaic_type long_double`",
                 );
             }
         };
 
         match name {
             "long_double" => Ok(self.long_double_type()),
-            other => err(
+            other => crate::sema::err_help(
                 Code::UnknownJaicExtension,
                 span,
                 format!("unknown jaic extension type `{other}`"),
+                "the only jaic extension type is `long_double`",
             ),
         }
     }
@@ -69,10 +70,11 @@ impl Compiler {
             rest,
         )) = block.stmts.split_last()
         else {
-            return err(
+            return crate::sema::err_help(
                 Code::BlockUsedValue,
                 span,
                 "a block used as a value must end in an expression",
+                "end the block with the expression that gives its value, such as `{ x := 1; x + 1 }`",
             );
         };
         let inner = self.new_block_scope(scope, span);
@@ -492,9 +494,9 @@ impl Compiler {
 
                         let name = self.entity(id).name;
                         let mut d = Diagnostic::new(
-                            Code::DeclaredMoreOnce,
+                            Code::InternalError,
                             span,
-                            format!("`{name}` is declared more than once"),
+                            format!("internal compiler error: `{name}` is declared more than once"),
                         );
 
                         for &other in ids {
@@ -892,9 +894,9 @@ impl Compiler {
         }
 
         err(
-            Code::UsedOutsideStruct,
+            Code::InternalError,
             span,
-            "#this used outside of a module, struct or procedure",
+            "internal compiler error: `#this` found no module, struct or procedure around it",
         )
     }
 
@@ -922,9 +924,9 @@ impl Compiler {
                 }
                 (None, None) => {
                     return err(
-                        Code::ProcedureTypeParameter,
+                        Code::InternalError,
                         p.span,
-                        "procedure type parameter needs a type",
+                        "internal compiler error: a procedure type parameter has no type",
                     );
                 }
             };
@@ -953,9 +955,9 @@ impl Compiler {
         for r in &header.returns {
             let Some(rt) = &r.ty else {
                 return err(
-                    Code::ProcedureTypeResult,
+                    Code::InternalError,
                     r.span,
-                    "procedure type result needs a type",
+                    "internal compiler error: a procedure type result has no type",
                 );
             };
             let t = self.eval_type_in(f, scope, rt)?;

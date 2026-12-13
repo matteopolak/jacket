@@ -1,12 +1,14 @@
 //! Finding members by name: fields, constants and promoted members.
-use super::model::{MemberResolution, PathStep, UsingFilters, using_candidates};
+use super::model::{FieldUsing, MemberResolution, PathStep, UsingFilters, using_candidates};
 use crate::diagnostics::Code;
 use crate::few::Few;
 use crate::ir::Ty;
+use crate::sema::err_help;
 use crate::sema::lower::FnCtx;
-use crate::sema::scope::EntityKind;
+use crate::sema::scope::{EntityKind, ScopeKind};
 use crate::sema::{
-    Arc, Compiler, EntityId, PreludeType, ProcTypeParams, Result, Span, Sym, TypeId, err, ir,
+    Arc, Compiler, EntityId, PreludeType, ProcTypeParams, Result, ScopeId, Span, Sym, TypeId, ast,
+    err, ir,
 };
 use crate::types::{ArrayKind, LayoutState, StructId, TypeKind};
 
@@ -162,7 +164,7 @@ impl Compiler {
             match self.member_offset(ty, name, span)? {
                 Some((offset, _)) => Ok(offset),
                 None => err(
-                    Code::StructPreloadsSourceCode,
+                    Code::PreloadMissingDeclaration,
                     span,
                     format!("Preload's `Source_Code_Location` has no `{name}`"),
                 ),
@@ -245,10 +247,11 @@ impl Compiler {
                 let Some((path, t, field)) =
                     self.find_member_in(at, step, span, &mut Vec::new())?
                 else {
-                    return err(
+                    return err_help(
                         Code::StructNotMember,
                         span,
-                        format!("`{step}` is not a member of {}", self.ty.types.name(at)),
+                        format!("`{step}` is not a member of `{}`", self.ty.types.name(at)),
+                        "name a member of the type",
                     );
                 };
 
@@ -296,6 +299,83 @@ impl Compiler {
     /// Constant members of a struct type (declared in its body), including through `using`.
     pub fn struct_constant(&mut self, ty: TypeId, name: Sym) -> Result<Option<Vec<EntityId>>> {
         self.struct_constant_in(ty, name, &mut Vec::new())
+    }
+
+    /// The constants `name` names in the structs held by the `using` fields of the struct whose
+    /// body is `scope`: what a lookup inside that body reaches. Works while the fields are still
+    /// being collected, from the `using` fields declared so far.
+    pub(in crate::sema) fn using_field_constants(
+        &mut self,
+        scope: ScopeId,
+        name: Sym,
+    ) -> Result<Option<Vec<EntityId>>> {
+        let ScopeKind::Struct(owner_ty) = self.scope(scope).kind else {
+            return Ok(None);
+        };
+        let Some(owner) = self.ty.types.as_struct(self.ty.types.repr_struct(owner_ty)) else {
+            return Ok(None);
+        };
+        let candidates = self
+            .ty
+            .field_using_order
+            .get(&scope)
+            .cloned()
+            .unwrap_or_else(|| {
+                self.ty.struct_asts[&owner]
+                    .lit
+                    .body
+                    .iter()
+                    .filter_map(|stmt| match &stmt.kind {
+                        ast::StmtKind::Decl(decl)
+                            if decl.using && decl.kind == ast::DeclKind::Var =>
+                        {
+                            Some(FieldUsing::Declaration(scope, decl.clone()))
+                        }
+                        _ => None,
+                    })
+                    .collect()
+            });
+        let mut searched = vec![owner];
+
+        for candidate in candidates {
+            let (ty, filter) = match candidate {
+                FieldUsing::Declaration(home, decl) => {
+                    // A field whose own type is being worked out asks nothing of itself.
+                    if self.ty.field_type_pending.contains(&(home, decl.id))
+                        || self.ty.field_filter_pending.contains(&(home, decl.id))
+                    {
+                        continue;
+                    }
+
+                    let Ok(ty) = self.resolve_field_decl_type(home, &decl) else {
+                        continue;
+                    };
+                    // A filter is worked out, and its errors reported, where the field is used;
+                    // a filter that is not ready or failed names nothing here.
+                    let filter = if decl.using_filter().is_some() {
+                        match self.ty.field_filter_cache.get(&(home, decl.id)) {
+                            Some(filter) => filter.clone(),
+                            None => continue,
+                        }
+                    } else {
+                        ast::UsingFilter::None
+                    };
+
+                    (ty, filter)
+                }
+                FieldUsing::Inline(ty, filter) => (ty, filter),
+            };
+            let Some(target) = crate::sema::using::filter_target(&filter, name) else {
+                continue;
+            };
+            let inner = self.ty.types.pointee(ty).unwrap_or(ty);
+
+            if let Some(ids) = self.struct_constant_in(inner, target, &mut searched)? {
+                return Ok(Some(ids));
+            }
+        }
+
+        Ok(None)
     }
 
     /// `struct_constant`, skipping structs already searched (cycles of `using` pointers).

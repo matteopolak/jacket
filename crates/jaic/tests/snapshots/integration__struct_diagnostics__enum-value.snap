@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:1:17: error[enum-value]: enum value must be an integer constant, found constant "x" of type string
+    E :: enum { A = "x"; }
+                    ^^^
+help: write a whole number, or a constant that evaluates to one

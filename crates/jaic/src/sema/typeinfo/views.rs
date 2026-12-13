@@ -37,7 +37,7 @@ impl Compiler {
     ) -> Result<()> {
         let Some((path, fty)) = self.find_member(desc, Sym::intern(name), span)? else {
             return err(
-                Code::TypeInfoNoField,
+                Code::PreloadMissingDeclaration,
                 span,
                 format!("{} has no field `{name}`", self.ty.types.name(desc)),
             );
@@ -90,7 +90,7 @@ impl Compiler {
     ) -> Result<()> {
         let Some((path, _)) = self.find_member(desc, Sym::intern(name), span)? else {
             return err(
-                Code::TypeInfoNoField,
+                Code::PreloadMissingDeclaration,
                 span,
                 format!("{} has no field `{name}`", self.ty.types.name(desc)),
             );
@@ -204,7 +204,7 @@ impl Compiler {
         } = view;
         let Some((path, _)) = self.find_member(desc, Sym::intern(name), span)? else {
             return err(
-                Code::TypeInfoNoField,
+                Code::PreloadMissingDeclaration,
                 span,
                 format!("{} has no field `{name}`", self.ty.types.name(desc)),
             );

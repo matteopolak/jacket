@@ -436,6 +436,7 @@ const workspaceShared = ["package", "toolchain", "lint", "format", "experimental
   markdownDescription: "Several packages in one repository. Each table here applies to every member, and a member's own table overrides it key by key. `dependencies` are used by a member with `name = { workspace = true }`.",
   properties: {
     members: { type: "array", items: { type: "string" }, markdownDescription: "Member folders relative to this file; `*` matches within one path part (`modules/*`). Each holds a `jacket.toml`." },
+    modules: { type: "array", items: { type: "string" }, markdownDescription: "Folders below which every folder holding a `module.jai` is a module (`Extensions/Toml`), besides `modules`. Relative to this file and inside it." },
     ...Object.fromEntries(workspaceShared.map((name) => [name, (jacket.properties as Record<string, unknown>)[name]])),
   },
 };

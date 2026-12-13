@@ -987,6 +987,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
         ],
         "workspace" => &[
             "members",
+            "modules",
             "package",
             "toolchain",
             "lint",

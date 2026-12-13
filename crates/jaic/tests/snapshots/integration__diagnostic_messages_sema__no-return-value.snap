@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:45: error[no-return-value]: no return value named `c`
+    f :: () -> (a: int, b: int) { return a = 1, c = 2; }
+                                                ^
+help: the named results are `a`, `b`

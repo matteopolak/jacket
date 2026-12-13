@@ -1,6 +1,7 @@
 //! Members reached through `using`, including override targets.
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
+use crate::sema::err_help;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::scope::{EntityKind, Found, Resolved, UsingEntry};
 use crate::sema::{Compiler, Result, ScopeId, Span, Sym, TypeId, ast, err};
@@ -72,11 +73,7 @@ impl Compiler {
                             addr: f.b.storage_addr(storage),
                         },
                         _ => {
-                            return err(
-                                Code::StructInvalidUsingTarget,
-                                span,
-                                "invalid using target",
-                            );
+                            return err(Code::InternalError, span, "invalid using target");
                         }
                     },
                 };
@@ -287,10 +284,14 @@ impl Compiler {
     fn override_member(&mut self, owner: TypeId, name: Sym, span: Span) -> Result<(u64, TypeId)> {
         let Some((path, ty, origin)) = self.find_member_in(owner, name, span, &mut Vec::new())?
         else {
-            return err(
+            return err_help(
                 Code::StructNotMember,
                 span,
-                format!("`{name}` is not a member of {}", self.ty.types.name(owner)),
+                format!(
+                    "`{name}` is not a member of `{}`",
+                    self.ty.types.name(owner)
+                ),
+                "name a member of the struct, or of a struct brought in with `using`",
             );
         };
         let mut offset = 0;

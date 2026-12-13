@@ -54,9 +54,9 @@ impl Compiler {
                     Resolved::ProcSet(set) => procedures.extend(set),
                     _ => {
                         return err(
-                            Code::MultiplePlaceholderDefinitions,
+                            Code::InternalError,
                             self.entity(id).span,
-                            "multiple placeholder definitions must form a procedure overload set",
+                            "internal compiler error: multiple placeholder definitions must form a procedure overload set",
                         );
                     }
                 }
@@ -114,8 +114,9 @@ impl Compiler {
         let (name, span, scope) = (entity.name, entity.span, entity.home);
 
         match entity.kind.clone() {
+            // Not a failure: the value is only known once the struct is instantiated.
             EntityKind::UnboundGenericParameter => Err(Box::new(Diagnostic::new(
-                Code::UnboundGenericParameter,
+                Code::Unknown,
                 span,
                 format!("generic parameter `{name}` has no concrete binding"),
             ))),
@@ -141,9 +142,9 @@ impl Compiler {
             EntityKind::Local {
                 ..
             } => err(
-                Code::InternalLocalResolved,
+                Code::InternalError,
                 span,
-                format!("internal: local `{name}` resolved as a declaration"),
+                format!("internal compiler error: local `{name}` resolved as a declaration"),
             ),
             EntityKind::EnumMember {
                 ty,
@@ -154,10 +155,11 @@ impl Compiler {
                 self.diag.dependencies.read_placeholder(id);
                 crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsPlaceholderMisses);
                 self.epochs.placeholder_misses += 1;
-                err(
+                crate::sema::err_help(
                     Code::PlaceholderNeverDefined,
                     span,
                     format!("`{name}` is a #placeholder that was never defined"),
+                    "define it with a build metaprogram or an `#insert` before the compile ends, or remove the `#placeholder`",
                 )
             }
             EntityKind::Import(import) => {
@@ -171,9 +173,11 @@ impl Compiler {
             // them; the IDE queries (signature help, member receivers) resolve whatever a name
             // finds, so a builtin proc is an answer they skip, not an invariant violation.
             EntityKind::Builtin(Builtin::Proc(_)) => err(
-                Code::BuiltinProcedureWithout,
+                Code::InternalError,
                 span,
-                format!("`{name}` is a builtin procedure without a declaration"),
+                format!(
+                    "internal compiler error: `{name}` is a builtin procedure without a declaration"
+                ),
             ),
             EntityKind::Builtin(Builtin::TargetConstant(sym)) => self.target_constant(sym, span),
             EntityKind::Decl {
@@ -278,14 +282,14 @@ impl Compiler {
         } = self.resolve_entity(enum_entity)?
         else {
             return err(
-                Code::EnumLookupFailed,
+                Code::PreloadMissingDeclaration,
                 span,
                 format!("{enum_name} is not a type"),
             );
         };
         let TypeKind::Enum(e) = self.ty.types.kind(ty).clone() else {
             return err(
-                Code::EnumLookupFailed,
+                Code::PreloadMissingDeclaration,
                 span,
                 format!("{enum_name} is not an enum"),
             );
@@ -293,7 +297,7 @@ impl Compiler {
         let info = self.ty.types.enum_info(e);
         let Some(&(_, value)) = info.members.iter().find(|(n, _)| n.as_str() == member) else {
             return err(
-                Code::EnumLookupFailed,
+                Code::PreloadMissingDeclaration,
                 span,
                 format!("{enum_name} has no member {member}"),
             );
@@ -417,9 +421,9 @@ impl Compiler {
     ) -> Result<Resolved> {
         let Some(value) = decl.value.get() else {
             return err(
-                Code::ConstantDeclaration,
+                Code::InternalError,
                 decl.span,
-                "constant declaration needs a value",
+                "internal compiler error: constant declaration without a value",
             );
         };
         // `a, b :: 1, 2;` gives each name its own value.
@@ -472,9 +476,9 @@ impl Compiler {
             } if matches!(inner.kind, ast::ExprKind::ProcType(_)) && procs::has_poly(inner) => {
                 let ast::ExprKind::ProcType(header) = &inner.kind else {
                     return err(
-                        Code::ExpectedProcedureType,
+                        Code::InternalError,
                         value.span,
-                        "expected a procedure type",
+                        "internal compiler error: a procedure type shape is not a procedure type",
                     );
                 };
                 let ty = self.poly_header_type(scope, header);
@@ -626,9 +630,9 @@ impl Compiler {
                 "this expression has no value, so it cannot be a constant's value",
             ),
             _ => err(
-                Code::ConstantDeclarationRequiresCompile,
+                Code::InternalError,
                 value.span,
-                "constant declaration requires a compile-time value; use #run to compute it",
+                "internal compiler error: a constant declaration reached a value that is neither constant nor an error",
             ),
         }
     }
@@ -691,9 +695,9 @@ impl Compiler {
             }
             (None, None) => {
                 return err(
-                    Code::GlobalNeedsType,
+                    Code::InternalError,
                     span,
-                    "global needs a type or initializer",
+                    "internal compiler error: global declaration without a type or a value",
                 );
             }
         };
@@ -918,13 +922,14 @@ impl Compiler {
                 value: Value::Bool(v),
                 ..
             } => Ok(v as i128),
-            other => err(
+            other => crate::sema::err_help(
                 Code::ExpectedConstantInteger,
                 expr.span,
                 format!(
                     "expected a constant integer, found {}",
                     self.describe(&other)
                 ),
+                "write a number, or an expression the compiler can compute, such as `16`",
             ),
         }
     }
@@ -963,9 +968,12 @@ impl Compiler {
             } => Ok((value, ty, untyped)),
             Operand::Procs(p) if p.len() == 1 => Ok((Value::Proc(p[0]), TypeId::VOID, false)),
             other => err(
-                Code::ExpectedConstant,
+                Code::InternalError,
                 expr.span,
-                format!("expected a constant, found {}", self.describe(&other)),
+                format!(
+                    "internal compiler error: expected a constant, found {}",
+                    self.describe(&other)
+                ),
             ),
         }
     }
@@ -1222,19 +1230,21 @@ impl Compiler {
         span: Span,
     ) -> Result<LibraryId> {
         let Some(operand) = operand else {
-            return err(
+            return crate::sema::err_help(
                 Code::LibraryDirective,
                 span,
                 "library directive needs a name",
+                "name the library: `lib :: #library \"name\";`",
             );
         };
         let lib_name = match &operand.kind {
             ast::ExprKind::Str(s) => String::from_utf8_lossy(s).into_owned(),
             _ => {
-                return err(
+                return crate::sema::err_help(
                     Code::LibraryName,
                     operand.span,
                     "library name must be a string literal",
+                    "write the library name as a string: `#library \"name\"`",
                 );
             }
         };

@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:64: error[asm-no-instruction-form]: no `#asm` instruction form has a 7-bit operand
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov?7 x, y; } }
+                                                                   ^
+help: the operand size must be 8, 16, 32 or 64 bits

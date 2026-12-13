@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:60: error[asm-register-size]: `rdrand` needs a 16-, 32- or 64-bit integer register destination
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { rdrand.b x; } }
+                                                               ^^^^^^^^^^
+help: write the result to a `u16`, `u32` or `u64` variable

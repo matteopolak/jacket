@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:19: error[types-only-compared]: types can only be compared with `==` and `!=`
+    main :: () { x := int < float; }
+                      ^^^^^^^^^^^
+help: to order two types by size, compare their sizes: `size_of(A) < size_of(B)`

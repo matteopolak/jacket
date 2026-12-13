@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:1:33: error[struct-fixed-array]: a fixed array has no member `size`
+    main :: () { a: [3] int; x := a.size; }
+                                    ^^^^
+help: a fixed array has the members `count` and `data`

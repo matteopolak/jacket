@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:1:19: error[struct-cannot-infer-element]: cannot infer the element type of an empty array literal
+    main :: () { x := .[]; }
+                      ^^^
+help: write the type, as in `int.[]`

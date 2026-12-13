@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:1: error[module-poke-name]: #poke_name takes a module and a name
+    #poke_name Basic;
+    ^^^^^^^^^^^^^^^^^
+help: write the module and the name to add: `#poke_name Basic print;`

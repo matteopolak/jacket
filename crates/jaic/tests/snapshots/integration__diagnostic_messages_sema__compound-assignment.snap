@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:30: error[compound-assignment]: compound assignment takes one target and one value
+    main :: () { a: int; b: int; a, b += 1, 2, 3; }
+                                 ^^^^^^^^^^^^^^^
+help: write one assignment per target: `a += 1; b += 2;`

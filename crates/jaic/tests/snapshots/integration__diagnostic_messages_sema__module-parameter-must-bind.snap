@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+/modules/M/module.jai:2:23: error[module-parameter-must-bind]: a module parameter must bind a constant
+    #module_parameters(A: $T = Bas);
+                          ^^
+help: give the parameter a default that is a constant, such as a type, a number or a procedure

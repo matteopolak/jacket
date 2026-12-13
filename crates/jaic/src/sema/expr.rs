@@ -334,10 +334,11 @@ impl Compiler {
                 untyped: true,
                 origin: Origin::Computed,
             }),
-            E::Uninit => err(
+            E::Uninit => crate::sema::err_help(
                 Code::OnlyAllowedDeclaration,
                 span,
                 "`---` is only allowed as a declaration initializer",
+                "write `---` as the whole initial value of a declaration: `x: int = ---;`",
             ),
             E::Context => {
                 let ty = self.context_type(span)?;
@@ -1068,10 +1069,11 @@ impl Compiler {
                     (_, Some(s)) => s,
                     (Some(frame), None) => frame.caller_scope,
                     (None, None) => {
-                        return err(
+                        return crate::sema::err_help(
                             Code::BacktickNames,
                             span,
                             "backtick names are only valid inside macros",
+                            "a backtick name reaches the caller of a macro: outside a macro, write the name without the backtick",
                         );
                     }
                 };
@@ -1113,13 +1115,14 @@ impl Compiler {
             E::UnknownDirective(d) if d.kind == ast::DirectiveKind::JaicType => {
                 Ok(Operand::Type(self.jaic_type(d.operand.as_ref(), span)?))
             }
-            E::UnknownDirective(d) => err(
+            E::UnknownDirective(d) => crate::sema::err_help(
                 Code::DirectiveNotSupported,
                 d.name.span,
                 format!(
                     "directive `#{}` is not supported in this position",
                     d.name.name
                 ),
+                "check the spelling of the directive, or move it to where it is allowed",
             ),
             E::Asm(block) => self.check_asm(f, scope, block),
             _ => unreachable!("dispatched only for this group's operations"),

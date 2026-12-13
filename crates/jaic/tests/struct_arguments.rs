@@ -218,7 +218,7 @@ mod conversion {
         .expect_err("an unused typed callback still requires its declared signature");
 
         assert!(
-            error.contains("no overload matches procedure type"),
+            error.contains("no overload matches the procedure type"),
             "{error}"
         );
     }
@@ -246,7 +246,7 @@ mod conversion {
         .expect_err("generic specialization must match both arguments and results");
 
         assert!(
-            error.contains("no overload matches procedure type"),
+            error.contains("no overload matches the procedure type"),
             "{error}"
         );
     }

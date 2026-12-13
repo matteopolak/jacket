@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:14: error[declaration-needs-type]: declaration needs a type or a value
+    main :: () { x := ---; }
+                 ^^^^^^^^
+help: `---` leaves the variable uninitialized and says nothing about its type: write the type, such as `x: int = ---;`

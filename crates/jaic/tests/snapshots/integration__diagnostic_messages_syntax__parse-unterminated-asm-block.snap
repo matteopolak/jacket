@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:14: error[parse-unterminated-asm-block]: unterminated `#asm` block
+    main :: () { #asm { mov a, b; 
+                 ^^^^
+help: close the block with `}` after its last instruction

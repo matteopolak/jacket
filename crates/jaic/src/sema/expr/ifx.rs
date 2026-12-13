@@ -208,7 +208,8 @@ impl Compiler {
                 "the branches of `ifx` have different types",
             )
             .with_note(then_e.span, format!("the `then` value is `{a}`"))
-            .with_note(else_e.span, format!("the `else` value is `{b}`")),
+            .with_note(else_e.span, format!("the `else` value is `{b}`"))
+            .with_help("give both branches one type, converting one of them with `cast(T)`"),
         ))
     }
 

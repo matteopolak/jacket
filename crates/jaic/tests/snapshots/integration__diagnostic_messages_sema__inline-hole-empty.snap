@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:3:18: error[inline-hole-empty]: an inline hole is empty
+    #run describe("a %( ) b");
+                     ^^^^
+help: write an expression in the hole, such as `%(count + 1)`, or `%%` for a percent sign

@@ -3,6 +3,7 @@ use super::model::{FieldDecl, FieldItem, MemberAlias, member_path, member_path_s
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::sema::TypeState;
+use crate::sema::err_help;
 use crate::sema::lower::Operand;
 use crate::sema::scope::{EntityKind, Resolved, ScopeKind, UsingEntry};
 use crate::sema::{Arc, Compiler, Result, ScopeId, Span, Sym, TypeId, Value, ast, err};
@@ -93,10 +94,11 @@ impl Compiler {
                 }
                 ast::StmtKind::Place(e) => {
                     let Some(path) = member_path(e) else {
-                        return err(
-                            Code::StructPlaceNeedsField,
+                        return err_help(
+                            Code::StructOverlayNeedsField,
                             e.span,
-                            "#place needs a field name",
+                            "`#place` needs the name of a member",
+                            "write `#overlay(member)` before the member that shares its storage",
                         );
                     };
 
@@ -104,10 +106,11 @@ impl Compiler {
                 }
                 ast::StmtKind::Overlay(e) => {
                     let Some(path) = member_path(e) else {
-                        return err(
+                        return err_help(
                             Code::StructOverlayNeedsField,
                             e.span,
-                            "#overlay needs a field name",
+                            "`#overlay` needs the name of a member",
+                            "write `#overlay(member)`, or `#overlay(member.inner)` for a member of a member",
                         );
                     };
 
@@ -139,10 +142,11 @@ impl Compiler {
                         }));
                     }
                     _ => {
-                        return err(
+                        return err_help(
                             Code::StructUnexpectedExpressionBody,
                             e.span,
-                            "unexpected expression in struct body",
+                            "an expression cannot stand alone in a struct body",
+                            "declare a member as `name: Type;`, or write `using` before a member to bring in its fields",
                         );
                     }
                 },
@@ -225,10 +229,11 @@ impl Compiler {
         let key = (scope, decl.id);
 
         if !self.ty.field_type_pending.insert(key) {
-            return err(
+            return err_help(
                 Code::StructCycleFieldTypes,
                 decl.span,
-                "cycle in struct field types",
+                "the type of this field depends on itself",
+                "write the type directly, or move the constant or field it depends on out of the cycle",
             );
         }
 
@@ -268,7 +273,7 @@ impl Compiler {
                 }
             }
             (None, None) => {
-                return err(Code::StructFieldNeedsType, decl.span, "field needs a type");
+                return err(Code::InternalError, decl.span, "field needs a type");
             }
         };
         Ok(ty)
@@ -486,12 +491,13 @@ impl Compiler {
         let capacity = self.out.program.globals[global.0 as usize].size;
 
         if size > capacity {
-            return err(
+            return err_help(
                 Code::StructContextGottenBigger,
                 span,
                 format!(
-                    "The #Context has gotten bigger than the limit. The maximum size configured in Build_Options is {capacity} bytes, but this declaration would make it {size} bytes."
+                    "the `Context` would grow to {size} bytes, but compile-time code needs it to fit in {capacity}"
                 ),
+                "make this `#add_context` member smaller, or declare it before the first `#run` that uses the context",
             );
         }
 
@@ -517,7 +523,7 @@ impl Compiler {
             .initialize_global_tail(&self.out.program, global, from)
             .map_err(|t| {
                 Box::new(crate::sema::Diagnostic::new(
-                    Code::CompileTimeTrap,
+                    Code::RuntimeTrap,
                     span,
                     t.into_message(),
                 ))

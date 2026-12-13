@@ -106,11 +106,7 @@ impl Compiler {
                 .interp
                 .global_addr(&self.out.program, g)
                 .map_err(|t| {
-                    Box::new(Diagnostic::new(
-                        Code::CompileTimeTrap,
-                        span,
-                        t.into_message(),
-                    ))
+                    Box::new(Diagnostic::new(Code::RuntimeTrap, span, t.into_message()))
                 })?;
 
             results.push(
@@ -489,13 +485,7 @@ impl Compiler {
             .ct
             .interp
             .global_addr(&self.out.program, g)
-            .map_err(|t| {
-                Box::new(Diagnostic::new(
-                    Code::CompileTimeTrap,
-                    span,
-                    t.into_message(),
-                ))
-            })?;
+            .map_err(|t| Box::new(Diagnostic::new(Code::RuntimeTrap, span, t.into_message())))?;
 
         self.ct.context = Some(addr);
         self.ct.context_global = Some(g);
@@ -507,9 +497,9 @@ impl Compiler {
         let ids = self.module_declarations(module, Sym::intern(name))?;
         let Some(&id) = ids.first() else {
             return err(
-                Code::DeclarationNotFound,
+                Code::InternalError,
                 span,
-                format!("`{name}` not found"),
+                format!("internal compiler error: the module has no `{name}`"),
             );
         };
 
@@ -518,7 +508,11 @@ impl Compiler {
                 value: Value::Type(t),
                 ..
             } => Ok(t),
-            _ => err(Code::NotType, span, format!("`{name}` is not a type")),
+            _ => err(
+                Code::InternalError,
+                span,
+                format!("internal compiler error: `{name}` of the module is not a type"),
+            ),
         }
     }
 

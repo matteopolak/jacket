@@ -98,7 +98,7 @@ fn incompatible_branch_types_are_not_erased_by_header_annotation() {
     let error=compile_rendered("f :: (x:int)->int {return x;} g :: (x:string)->int {return x.count;} choose :: (flag:bool)->int {h:=ifx flag then f else g; return h(3);}").expect_err("branch signatures differ");
 
     assert!(
-        error.contains("no overload matches procedure type"),
+        error.contains("no overload matches the procedure type"),
         "{error}"
     );
 }

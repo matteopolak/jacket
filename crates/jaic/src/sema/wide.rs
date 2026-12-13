@@ -176,9 +176,11 @@ impl Compiler {
         match self.proc_func(proc, span)? {
             crate::sema::procs::ProcTarget::Func(func) => Ok(Some(func)),
             crate::sema::procs::ProcTarget::Foreign(_) => err(
-                Code::RuntimeConfigurationInvalid,
+                Code::InternalError,
                 span,
-                format!("private runtime extension `{name}` must be defined in Jai"),
+                format!(
+                    "internal compiler error: private runtime extension `{name}` must be defined in Jai"
+                ),
             ),
         }
     }

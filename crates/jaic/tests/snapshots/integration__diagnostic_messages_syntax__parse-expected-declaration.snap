@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:14: error[parse-expected-declaration]: expected a declaration after `#add_context`
+    #add_context 5;
+                 ^
+help: declare the new context member, such as `#add_context counter: int;`

@@ -157,6 +157,18 @@ pub fn err<T>(code: Code, span: Span, message: impl Into<String>) -> Result<T> {
     Err(Box::new(Diagnostic::new(code, span, message)))
 }
 
+/// [`err`] with a `help:` line that says how to fix it.
+pub fn err_help<T>(
+    code: Code,
+    span: Span,
+    message: impl Into<String>,
+    help: impl Into<String>,
+) -> Result<T> {
+    Err(Box::new(
+        Diagnostic::new(code, span, message).with_help(help),
+    ))
+}
+
 /// Fails with the stop an editor asked for (see [`crate::interrupt`]) when it did, else `Ok`.
 /// The check's result is discarded by whoever asked for the stop.
 #[inline]

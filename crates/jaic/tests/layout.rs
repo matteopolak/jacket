@@ -152,7 +152,8 @@ fn overlay_dependency_cycles_and_dynamic_targets_reject() {
         let error = result.expect_err("invalid layout dependency must reject");
 
         assert!(
-            error.message.contains("cycle") || error.message.contains("inline storage offset"),
+            error.message.contains("depend")
+                || error.message.contains("no place inside this struct"),
             "{}",
             error.render(&c.src.sources)
         );
@@ -212,7 +213,7 @@ fn forward_layouts_keep_filters_alignment_conditionals_and_cursor_semantics() {
         let e = result.expect_err("cycle/filter must remain strict");
 
         assert!(
-            e.message.contains("cycle") || e.message.contains("no field"),
+            e.message.contains("depends on") || e.message.contains("no field"),
             "{}",
             e.render(&c.src.sources)
         );

@@ -147,9 +147,9 @@ impl Compiler {
                         Ok(d.value.get().cloned().unwrap())
                     }
                     _ => err(
-                        Code::CouldNotParse,
+                        Code::InternalError,
                         value.span,
-                        "could not parse inserted expression",
+                        "internal compiler error: an inserted expression was not read as a declaration",
                     ),
                 }
             }

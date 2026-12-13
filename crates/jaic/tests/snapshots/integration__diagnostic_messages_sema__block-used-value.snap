@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:41: error[block-used-value]: a block used as a value must end in an expression
+    main :: () { c := true; y := ifx c then { } else 1; }
+                                            ^^^
+help: end the block with the expression that gives its value, such as `{ x := 1; x + 1 }`

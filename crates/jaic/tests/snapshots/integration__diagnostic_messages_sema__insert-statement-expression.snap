@@ -1,0 +1,6 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:27: error[insert-statement-expression]: #insert of a statement in expression position
+    main :: () { x := #insert #code y := 1; }
+                              ^^^^^^^^^^^^

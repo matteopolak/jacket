@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:4:8: error[api-compiler-operation-finds]: compiler operation finds more than one `Code_Node` record
+    #run { value := get_nodes; }
+           ^^^^^^^^^^^^^^^^^^
+help: use one `Code_Node` in this declaration's types: the `Compiler` module's, or your own under another name

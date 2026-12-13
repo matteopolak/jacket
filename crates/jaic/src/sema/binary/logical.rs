@@ -3,7 +3,7 @@ use crate::ast::BinOp;
 use crate::diagnostics::Code;
 use crate::ir::{CmpOp, Ty};
 use crate::sema::lower::{FnCtx, Operand};
-use crate::sema::{Compiler, Result, ScopeId, Span, TypeId, Value, ast, err, ir};
+use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, TypeId, Value, ast, ir};
 
 impl Compiler {
     pub(in crate::sema) fn check_logical(
@@ -99,11 +99,14 @@ impl Compiler {
         span: Span,
     ) -> Result<Operand> {
         if !matches!(op, BinOp::Eq | BinOp::Ne) {
-            return err(
-                Code::BinaryStringsOnlyCompared,
-                span,
-                "strings can only be compared with == and !=",
-            );
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::BinaryStringsOnlyCompared,
+                    span,
+                    "strings can only be compared with `==` and `!=`",
+                )
+                .with_help("to order two strings, compare their bytes in a loop"),
+            ));
         }
 
         let result = f.b.alloca(1, 1);

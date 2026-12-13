@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:19: error[directive-not-supported]: directive `#bogus` is not supported in this position
+    main :: () { x := #bogus; }
+                      ^^^^^^
+help: check the spelling of the directive, or move it to where it is allowed

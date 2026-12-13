@@ -34,7 +34,7 @@ mod cpuid {
 
             assert!(
                 error.message.contains("x86-64 interpreter host")
-                    || error.message.contains("requires an x86-64 target"),
+                    || error.message.contains("needs an x86-64 target"),
                 "{}",
                 error.render(&compiler.src.sources)
             );
@@ -266,7 +266,7 @@ mod xgetbv {
 
         assert!(
             error.message.contains("x86-64 interpreter host")
-                || error.message.contains("requires an x86-64 target"),
+                || error.message.contains("needs an x86-64 target"),
             "{}",
             error.render(&c.src.sources)
         );
@@ -565,7 +565,7 @@ mod x86_machine {
 
             assert!(
                 error.message.contains("x86-64 interpreter host")
-                    || error.message.contains("requires an x86-64 target"),
+                    || error.message.contains("needs an x86-64 target"),
                 "{}",
                 error.render(&c.src.sources)
             );
@@ -890,7 +890,7 @@ mod x86_machine {
                 result
                     .unwrap_err()
                     .message
-                    .contains("cache operation is not implemented")
+                    .contains("is not supported in `#asm`")
             );
         }
     }

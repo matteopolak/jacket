@@ -2,6 +2,7 @@
 use super::model::{FieldUsing, StructMembers};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
+use crate::sema::err_help;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::scope::{EntityId, EntityKind, Found, Resolved, ScopeKind};
 use crate::sema::{Arc, Compiler, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, scope};
@@ -117,10 +118,11 @@ impl Compiler {
             } if name.as_str() == "type" => {
                 let body = self.pr.codes[code.0 as usize].clone();
                 let ast::CodeBody::Expr(e) = &*body else {
-                    return err(
+                    return err_help(
                         Code::StructOnlyCodeExpression,
                         span,
-                        "only a Code expression has a type",
+                        "only Code that holds one expression has a type",
+                        "use `.type` on code written as `#code expression`, not on a `#code { ... }` block",
                     );
                 };
                 let code_scope = self.pr.code_scopes[code.0 as usize];
@@ -194,10 +196,11 @@ impl Compiler {
                     });
                 }
                 _ => {
-                    return err(
+                    return err_help(
                         Code::StructFixedArray,
                         span,
-                        format!("fixed array has no member `{name}`"),
+                        format!("a fixed array has no member `{name}`"),
+                        "a fixed array has the members `count` and `data`",
                     );
                 }
             }
@@ -241,10 +244,11 @@ impl Compiler {
                         val: addr,
                     })
                 }
-                _ => err(
+                _ => err_help(
                     Code::StructFixedArray,
                     span,
-                    format!("fixed array has no member `{name}`"),
+                    format!("a fixed array has no member `{name}`"),
+                    "a fixed array has the members `count` and `data`",
                 ),
             };
         }
@@ -619,13 +623,14 @@ impl Compiler {
                     return Ok(Operand::Type(field_ty));
                 }
 
-                err(
+                err_help(
                     Code::StructTypeNoConstant,
                     span,
                     format!(
-                        "type {} has no constant member `{name}`",
+                        "`{}` has no constant or member named `{name}`",
                         self.ty.types.name(t)
                     ),
+                    "name a constant declared in the type, or a member to get its type",
                 )
             }
             TypeKind::Array {

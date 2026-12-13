@@ -1,0 +1,5 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+error[build-string-scope-invalid]: add_build_string: Code scope does not belong to this workspace
+help: pass a `Code` value this workspace created

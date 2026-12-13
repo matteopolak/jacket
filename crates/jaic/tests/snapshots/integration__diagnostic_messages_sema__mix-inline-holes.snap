@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:4:15: error[mix-inline-holes]: a mix of inline holes and positional arguments
+    #run describe("a %x", 2);
+                  ^^^^^^
+help: write every value as a `%name` hole, or pass them all as arguments after the string

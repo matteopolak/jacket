@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:2:20: error[no-visible-iterating]: no `for_expansion` is visible for iterating over S
+    main :: () { s: S; for s { } }
+                       ^^^^^^^^^
+help: define `for_expansion` for `S` in a visible scope, or iterate over one of its array members

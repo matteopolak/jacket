@@ -1,4 +1,5 @@
 //! Enum declarations retain source order while values resolve through the ordinary entity graph.
+use super::err_help;
 use super::lower::Operand;
 use super::scope::{EntityKind, EntityState, Resolved};
 use super::{Arc, Compiler, EntityId, Result, ScopeId, Span, Sym, TypeId, Value, ast, err};
@@ -256,20 +257,22 @@ impl Compiler {
         ty: TypeId,
     ) -> Result<()> {
         if matches!(filter, ast::UsingFilter::Map(_)) {
-            return err(
+            return err_help(
                 Code::EnumBodyInvalid,
                 value.span,
                 "`using,map` is not supported in an enum body",
+                "bring in names with `using,only(...)` or `using,except(...)`, or declare the members yourself",
             );
         }
 
         let filter = self.resolve_name_filter(scope, filter)?;
         let source = self.eval_type(scope, value)?;
         let TypeKind::Enum(source_id) = *self.ty.types.kind(source) else {
-            return err(
+            return err_help(
                 Code::EnumBodyInvalid,
                 value.span,
                 "`using` in an enum body needs an enum type",
+                "name another enum, as in `using Color;`",
             );
         };
         let strict = self.ty.types.enums[source_id.0 as usize]
@@ -342,13 +345,14 @@ impl Compiler {
                         ..
                     } => value,
                     other => {
-                        return err(
+                        return err_help(
                             Code::EnumValue,
                             expr.span,
                             format!(
                                 "enum value must be an integer constant, found {}",
                                 self.describe(&other)
                             ),
+                            "write a whole number, or a constant that evaluates to one",
                         );
                     }
                 };
@@ -371,12 +375,13 @@ impl Compiler {
                         if value == 0 {
                             1
                         } else if value < 0 || value & (value - 1) != 0 {
-                            return err(
+                            return err_help(
                                 Code::EnumValue,
                                 span,
                                 format!(
                                     "the previous flag value {value} is not a single flag, so the next one cannot be assigned automatically"
                                 ),
+                                "give this member an explicit value, such as `= 4`",
                             );
                         } else {
                             value << 1
@@ -400,10 +405,11 @@ impl Compiler {
                 (value, span)
             }
             Initializer::PendingOrder => {
-                return err(
+                return err_help(
                     Code::EnumDeclarationOrder,
                     span,
-                    "enum declaration-order dependency: conditional/injected declarations must establish this implicit member's predecessor",
+                    "the number of this enum member is not known yet",
+                    "it follows an `#if` or `#insert` that is still being expanded; give the member an explicit value, as in `B = 1;`",
                 );
             }
         };
@@ -430,10 +436,11 @@ impl Compiler {
             ..
         } = self.eval_insert_operand(scope, value)?
         else {
-            return err(
+            return err_help(
                 Code::EnumBodyInvalid,
                 value.span,
-                "#insert in an enum body needs a string",
+                "`#insert` in an enum body needs a string",
+                "insert the members as text, as in `#insert \"A; B;\";`",
             );
         };
         let text = format!(

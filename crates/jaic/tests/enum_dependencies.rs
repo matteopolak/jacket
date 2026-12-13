@@ -124,7 +124,7 @@ fn invalid_enums_retain_duplicate_cycle_unknown_and_range_diagnostics() {
         ("E :: enum {A::E.E;}", "no member"),
         (
             "E :: enum {#if LAST==xx 1 {FIRST;} LAST;}",
-            "declaration-order dependency",
+            "number of this enum member is not known yet",
         ),
         ("E :: enum {A::7;A::8;}", "declared more than once"),
         (

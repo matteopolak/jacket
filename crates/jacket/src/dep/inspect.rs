@@ -73,7 +73,7 @@ pub(super) fn inspect(
         DepError::new(format!("{name}: {why}"))
             .note("pass the folder holding module.jai with --module <path>")
     })?;
-    let imported = package::import_name(&module, name);
+    let imported = package::import_name(&checkout, &module, name);
 
     if let Some(declared) = &manifest.package.name {
         let clash = !module.is_empty() && *declared != imported;

@@ -498,10 +498,11 @@ impl Compiler {
                             .iter()
                             .any(|(n, ..)| *n == name.name || n.as_str() == format!("${position}"))
                     {
-                        return err(
+                        return crate::sema::err_help(
                             Code::ModuleMissingArgumentParameter,
                             param.span,
                             format!("missing argument for module parameter `{}`", name.name),
+                            "pass a value for it in the `#import`, such as `#import \"Name\"(B = 1)`, or give the parameter a default in the module",
                         );
                     }
                 }
@@ -646,10 +647,11 @@ impl Compiler {
                     },
                 ] = &directive.args[..]
                 else {
-                    return err(
+                    return crate::sema::err_help(
                         Code::ModulePokeName,
                         stmt.span,
                         "#poke_name takes a module and a name",
+                        "write the module and the name to add: `#poke_name Basic print;`",
                     );
                 };
 
@@ -691,10 +693,11 @@ impl Compiler {
         while let Some((module_expr, name, file_scope)) = self.ns.pokes.pop() {
             let lower::Operand::Module(module) = self.eval_const(file_scope, &module_expr, None)?
             else {
-                return err(
+                return crate::sema::err_help(
                     Code::ModulePokeName2,
                     module_expr.span,
                     "#poke_name needs a module",
+                    "write the name of a module the file imports, such as `Basic :: #import \"Basic\";`",
                 );
             };
             let module_scope = self.ns.modules[module.0 as usize].scope;

@@ -1,5 +1,6 @@
 //! Compile-time using filters and aggregate name maps. Names refer back to the
 //! original member; mapping never creates copied runtime fields.
+use super::err_help;
 use super::scope::UsingEntry;
 use super::value::Aggregate;
 use super::{
@@ -67,10 +68,11 @@ impl Compiler {
         };
 
         if *kind == ast::UsingFilterKind::Map {
-            return err(
-                Code::UsingMap,
+            return err_help(
+                Code::EnumBodyInvalid,
                 expr.span,
-                "using,map requires an aggregate member target; module mapping is not supported",
+                "`using,map` is not supported in an enum body",
+                "bring in names with `using,only(...)` or `using,except(...)`, or declare the members yourself",
             );
         }
 
@@ -242,10 +244,11 @@ impl Compiler {
             let mapper = self.eval_const_value(scope, expr)?;
 
             if !matches!(mapper, Value::Proc(_)) {
-                return err(
+                return err_help(
                     Code::UsingFilterInvalid,
                     expr.span,
-                    "using mapper must be a single compile-time procedure",
+                    "the `using,map` mapper must be one procedure known at compile time",
+                    "name a procedure that takes the member names as `[] string` and renames them in place",
                 );
             }
 
@@ -284,10 +287,11 @@ impl Compiler {
         };
 
         if !matches!(mapper, Value::Proc(_)) {
-            return err(
+            return err_help(
                 Code::UsingFilterInvalid,
                 expr.span,
-                "using mapper must be a single compile-time procedure",
+                "the `using,map` mapper must be one procedure known at compile time",
+                "name a procedure that takes the member names as `[] string` and renames them in place",
             );
         }
 
@@ -389,7 +393,19 @@ impl Compiler {
             unreachable!()
         };
         let result = decl.value.get().unwrap();
-        let (value, ty) = self.eval_const_typed(map_scope, result)?;
+        let (value, ty) = match self.eval_const_typed(map_scope, result) {
+            Ok(done) => done,
+            // The call is written by the compiler, so a mismatch is the mapper's signature.
+            Err(error) if error.span.file == file && error.code == Code::CallMismatch => {
+                return err_help(
+                    Code::UsingFilterInvalid,
+                    expr.span,
+                    "the `using,map` mapper cannot be called with the member names",
+                    "give it one parameter of type `[] string`, as in `rename :: (names: [] string) { ... }`",
+                );
+            }
+            Err(error) => return Err(error),
+        };
         let mapped = self.filter_strings(&value, ty, expr.span)?;
 
         if mapped.len() != names.len() {

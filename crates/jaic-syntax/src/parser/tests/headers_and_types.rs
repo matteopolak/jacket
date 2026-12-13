@@ -84,7 +84,7 @@ fn unparenthesised_proc_type_return_before_a_body_is_rejected() {
     // `{` after `-> (int, int) -> bool` is ambiguous; the return type must be parenthesised.
     assert_eq!(
         super::error("f :: (n: int) -> (int, int) -> bool { return null; }"),
-        "a procedure type in a return type must be parenthesised before the body: write `-> ((A, B) -> C) {`"
+        "a procedure type in a return type must be parenthesised before the body"
     );
     let value = value("f :: (n: int) -> ((int, int) -> bool) { return null; }");
     let lit = proc_of(&value);

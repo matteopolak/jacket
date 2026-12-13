@@ -190,7 +190,7 @@ impl Compiler {
             .refresh_global(&self.out.program, info)
             .map_err(|t| {
                 Box::new(Diagnostic::new(
-                    Code::CompileTimeTrap,
+                    Code::RuntimeTrap,
                     Span::NONE,
                     t.into_message(),
                 ))

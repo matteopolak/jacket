@@ -193,11 +193,14 @@ impl Compiler {
             base + map[hole.whole.end] as usize,
         );
         let Ok(text) = std::str::from_utf8(&value[range.clone()]) else {
-            return Err(Box::new(Diagnostic::new(
-                Code::InlineHole,
-                whole,
-                "an inline hole must be valid UTF-8 text",
-            )));
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::InlineHole,
+                    whole,
+                    "an inline hole must be valid UTF-8 text",
+                )
+                .with_help("write the hole's expression as plain text, such as `%(count + 1)`"),
+            ));
         };
 
         if text.trim().is_empty() {
@@ -205,7 +208,8 @@ impl Compiler {
                 Code::InlineHoleEmpty,
                 whole,
                 "an inline hole is empty",
-            )));
+            )
+            .with_help("write an expression in the hole, such as `%(count + 1)`, or `%%` for a percent sign")));
         }
 
         let moved = |span: Span| Span {

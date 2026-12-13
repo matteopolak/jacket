@@ -112,6 +112,8 @@ pub struct JsonSession {
     /// The indexing counts as `jai/programs` reports them, kept apart so they move forward
     /// whether or not the client shows work-done progress.
     status_progress: progress::IndexProgress,
+    /// Whether `status_progress` counts the lints of closed files rather than the indexing.
+    linting_progress: bool,
     workspace_published: std::collections::BTreeSet<String>,
     /// The `jai-generated:` documents the client has open, which a push client is sent the
     /// diagnostics of.

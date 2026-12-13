@@ -329,7 +329,7 @@ impl Compiler {
 
         self.implicit_cost(from, untyped, param).ok_or_else(|| {
             let d = Diagnostic::new(
-                Code::CallArgumentType,
+                Code::CallMismatch,
                 arg.span,
                 format!(
                     "argument of type `{}` does not match parameter type `{}`",
@@ -408,7 +408,7 @@ impl Compiler {
     fn register_arg_cost(&mut self, arg: &CallArg, macro_call: bool) -> Result<u32> {
         if !macro_call {
             return err(
-                Code::CallRegisterOperands,
+                Code::CallMismatch,
                 arg.span,
                 "register operands require an expanded procedure",
             );
@@ -421,7 +421,7 @@ impl Compiler {
         }
 
         err(
-            Code::CallExpectedAsmRegister,
+            Code::CallMismatch,
             arg.span,
             "expected an #asm register operand, not a scalar or memory value",
         )
@@ -484,7 +484,7 @@ impl Compiler {
                 }
                 _ => {
                     return err(
-                        Code::CallLambdaCannotPassed,
+                        Code::CallMismatch,
                         arg.span,
                         format!("a lambda cannot be passed as {}", self.ty.types.name(param)),
                     );
@@ -610,7 +610,7 @@ impl Compiler {
                 message.push_str(&self.misfit_reason(param, &misfit, arg.span)?);
             }
 
-            return err(Code::CallCannotInfer, arg.span, message);
+            return err(Code::CallMismatch, arg.span, message);
         }
 
         // A bare `xx` names no type, so a scalar parameter is the likelier target than an
@@ -641,11 +641,7 @@ impl Compiler {
     ) -> Result<Option<u32>> {
         match op {
             Operand::Void => {
-                return err(
-                    Code::CallArgumentNoValue,
-                    arg.span,
-                    "the argument has no value",
-                );
+                return err(Code::CallMismatch, arg.span, "the argument has no value");
             }
             Operand::Type(_) | Operand::PolyStruct(_) if param == TypeId::TYPE => {
                 return Ok(Some(convert::EXACT));
@@ -681,7 +677,7 @@ impl Compiler {
                     }
 
                     return err(
-                        Code::CallProcedureNotMatch,
+                        Code::CallMismatch,
                         arg.span,
                         format!(
                             "procedure does not match parameter type {}",

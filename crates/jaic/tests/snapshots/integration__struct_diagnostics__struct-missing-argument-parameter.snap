@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:2:17: error[struct-missing-argument-parameter]: missing argument for parameter `N` of `P`
+    main :: () { p: P(int); }
+                    ^^^^^^
+help: pass it after the other arguments, or by name as `N = ...`

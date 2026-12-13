@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:19: error[lex-expected-digits]: expected digits after `0x`
+    main :: () { x := 0x; }
+                      ^^
+help: write the number's digits after the prefix, such as `0xFF`

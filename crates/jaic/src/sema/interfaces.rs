@@ -21,7 +21,7 @@ impl Compiler {
             let Some(contract) = self.ty.types.as_struct(self.ty.types.repr_struct(required))
             else {
                 return err(
-                    Code::InterfaceRestriction,
+                    Code::InterfaceConstraint,
                     span,
                     "an interface restriction must name a struct contract",
                 );

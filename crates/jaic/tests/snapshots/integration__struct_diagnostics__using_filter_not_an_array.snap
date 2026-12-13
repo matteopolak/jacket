@@ -1,0 +1,6 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:3:28: error[using-filter-invalid]: a computed using filter must be an array of strings
+    T :: struct { using,except names s: S; }
+                               ^^^^^

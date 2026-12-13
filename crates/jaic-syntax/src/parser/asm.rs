@@ -20,7 +20,7 @@ use crate::ast::{
     AsmBlock, AsmDecl, AsmEvex, AsmInst, AsmItem, AsmMem, AsmMemTerm, AsmOperand, AsmPin, AsmSize,
     Expr, ExprKind, Ident,
 };
-use crate::diagnostics::Code;
+use crate::diagnostics::{Code, Diagnostic};
 use crate::intern::Sym;
 use crate::lexer::{P, Tok};
 
@@ -51,9 +51,12 @@ impl Parser<'_> {
             }
 
             if self.at_eof() {
-                return Err(
-                    self.error(Code::ParseUnterminatedAsmBlock, "unterminated `#asm` block")
-                );
+                return Err(Diagnostic::new(
+                    Code::ParseUnterminatedAsmBlock,
+                    start,
+                    "unterminated `#asm` block",
+                )
+                .with_help("close the block with `}` after its last instruction"));
             }
 
             items.push(self.parse_asm_item()?);

@@ -258,6 +258,7 @@ A workspace is several packages in one repository, with the settings they share 
 # jacket.toml at the root
 [workspace]
 members = ["modules/*", "apps/editor"]   # folders with a jacket.toml; `*` matches within one part
+modules = ["stdlib"]                     # folders of modules, besides `modules`; see below
 
 [workspace.lint]                         # applies to every member
 max-nesting = 4
@@ -304,8 +305,10 @@ Without a workspace the same result comes from a `modules/` folder beside the im
 `jacket dep add someone/repo#Foo@^1.2` takes the module `Foo` from a repository that holds several. The repository needs no `jacket.toml`. `Foo` is looked up in this order:
 
 1. The member of the repository's `[workspace]` whose package name is `Foo`, with its `[package] module` if it sets one.
-2. `modules/Foo/module.jai`.
+2. `<root>/Foo/module.jai` for each module root: `modules`, then the folders of `[workspace] modules`, in that order.
 3. `Foo/module.jai` at the repository root.
+
+Module roots take the place of one `jacket.toml` per module. `modules` is always a root, and `[workspace] modules = ["stdlib"]` adds the folder `stdlib`. Every folder below a root that holds a `module.jai` is a module, and its name is its path below the root, so `jacket dep add someone/repo#Extensions/Toml` takes `stdlib/Extensions/Toml` and the program imports it as `#import "Extensions/Toml"`. The root is the folder the compiler searches. A root must be a folder inside the repository: an absolute path or one with a `..` part is an error naming the repository's `jacket.toml`. In a dependency the list is data like its member list: it changes where modules are found and nothing else. The language server treats every file below a root as module code, never as a program of its own, and tests in a `tests/` folder stay tests.
 
 The entry records where it found the module:
 
@@ -313,7 +316,7 @@ The entry records where it found the module:
 Foo = { git = "github.com/someone/repo", version = "^1.2.0", path = "modules/repo", module = "modules/Foo" }
 ```
 
-- The module is imported as `Foo`, the name of its folder. A workspace member whose package name differs from its folder's name is refused. Without `#Module`, a repository with a module at its root, or only one under `modules/`, is added as before; one with several and none at its root fails and lists them.
+- The module is imported as `Foo`, the name of its folder, or by its path below its module root when it is nested. A workspace member whose package name differs from its folder's name is refused. Without `#Module`, a repository with a module at its root, or only one under `modules/`, is added as before; one with several and none at its root fails and lists them.
 - Modules from one repository share one submodule, under `modules/<repo>`, and so share one commit. `repo#Bar` joins the checkout only if a release of it is tagged on the checkout's commit. A repository that tags the whole repository (`v1.2.0`) satisfies this for every module. A repository that tags each module (`Foo-v1.2.0`, `Bar-v0.3.0`) is read by that prefix, which `add` sets as `tag-prefix` when it sees such tags; tag lockstep releases of several modules on the same commit.
 - `update` moves every module of a repository together, and fails naming both if their newest versions are on different commits. `remove` deletes the submodule with the last module that uses it.
 - [Sharing](#shared-dependencies-dedupe) treats each module as a dependency of its own, so a module needed by two packages is one copy. What a module's workspace member requires in its own `[dependencies]` is not shared; the repository root's `[dependencies]` are.

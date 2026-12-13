@@ -199,4 +199,55 @@ END ``
 
 Each set of values makes a separate copy of the module, so one program can import `Calc` twice with different settings. The copies do not share their types: a `Variable` of one is not a `Variable` of the other. `G :: #import "Calc"(SHOW_TOKENS = true);` keeps a copy behind a name, and `using,only(calculate) C :: #import "Calc";` brings only `calculate` into the file unprefixed. [Modules and imports](../language/imports.md) lists every form of `#import`, and [module parameters](../language/imports.md) covers how they are matched.
 
+## Other ways to name a module
+
+### Parentheses around the string
+
+> [!SPECULATIVE]
+
+`#import` and `#load` accept their string in parentheses, as in `#import("Math");` and `#load("tokenize.jai");`. The two forms mean the same.
+
+### A file naming its own module
+
+A file can name its own module with `#this` at the top level, which is how a module refers to itself from inside:
+
+```jai
+#import "Basic";
+
+This_Module :: #this;
+
+answer :: 42;
+
+main :: () {
+    print("%\n", This_Module.answer);
+}
+```
+
+### Using a module inside a struct
+
+> [!SPECULATIVE]
+
+`using` with a module inside a struct body makes the module's names visible to the struct's own procedures, including with `,only(...)`. The module is imported by a constant in the struct, like any other struct constant:
+
+```jai
+#import "Basic";
+
+Point :: struct {
+    x, y: float;
+
+    M :: #import "Math";
+    using,only(sqrt) M;
+
+    length :: (p: Point) -> float {
+        return sqrt(p.x * p.x + p.y * p.y);
+    }
+}
+
+main :: () {
+    print("%\n", Point.length(.{ 3, 4 }));
+}
+```
+
+A module imported at file scope, `M :: #import "Math";` above the struct, works the same way.
+
 The calculator is the module `Calc` in `docs/examples/modules/calc/modules/Calc/`, with `calculate` as its interface and everything else private to it. Its code is unchanged since [Polymorphism](polymorphism.md), so two problems remain: `FUNCTIONS` repeats the name of every builtin, and the only check that the answers are right is reading what a program prints. The next chapter fixes both while compiling. Its examples go back to one file so that they run on this page.

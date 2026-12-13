@@ -12,7 +12,7 @@ ExampleCode :: (out: *Out, e: *Example) {
     editable := e.id != null && !e.plain;
     ed_class := ifx e.gutter.count then "ed num" else "ed";
     code_class := ifx e.gutter.count then "code col" else "code";
-    html(out, "{if editable}<div class=\"{ed_class}\">{if e.gutter.count}<div class=\"gut\" aria-hidden=\"true\">{esc(e.gutter)}</div>{end}<pre class=\"{code_class}\"><code>{cast(Html) e.code_html}</code></pre></div>{else}<pre class=\"code\"><code>{cast(Html) e.code_html}</code></pre>{end}");
+    html(out, "{if editable}<div class=\"{ed_class}\">{if e.gutter.count}<div class=\"gut\" aria-hidden=\"true\"{if e.lone} hidden{end}>{esc(e.gutter)}</div>{end}<pre class=\"{code_class}\"><code>{cast(Html) e.code_html}</code></pre></div>{else}<pre class=\"code\"><code>{cast(Html) e.code_html}</code></pre>{end}");
 }
 
 // The pane under an example: what the site build's run printed, or empty and hidden until the

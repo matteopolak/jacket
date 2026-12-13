@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:37: error[expected-values]: expected 2 values, found a procedure
+    main :: () { a: int; b: int; a, b = main; }
+                                        ^^^^
+help: assign one value per target, or a call that returns that many values

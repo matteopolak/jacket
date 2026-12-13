@@ -6,7 +6,7 @@ use std::path::Path;
 use super::scope::{EntityId, EntityKind, EntityState, Resolved, ScopeKind};
 use super::{
     BootstrapModule, Compiler, DeadCode, Diagnostic, FileId, ModuleId, PathBuf, PreludeType,
-    ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, ir, procs, value,
+    ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast, err, err_help, ir, procs, value,
 };
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
@@ -202,9 +202,9 @@ impl Compiler {
     pub(super) fn add_source_local(&mut self, source: &ProgramSource) -> Result<()> {
         let Some(m) = self.ns.main_module else {
             return err(
-                Code::BuildNoMainModule,
+                Code::InternalError,
                 Span::NONE,
-                "no main module to add sources to",
+                "internal compiler error: no main module to add sources to",
             );
         };
 
@@ -228,10 +228,11 @@ impl Compiler {
                     .find(|f| f.id == *file)
                     .map(|f| f.scope)
                 else {
-                    return err(
+                    return err_help(
                         Code::BuildStringScopeInvalid,
                         Span::NONE,
                         "add_build_string: file scope does not belong to this workspace",
+                        "pass the file of a message this workspace received",
                     );
                 };
                 let label = format!("added file string {}", self.src.added);
@@ -241,10 +242,11 @@ impl Compiler {
             ProgramSource::CodeString(text, code) => {
                 self.adopt_made_codes();
                 let Some(&scope) = self.pr.code_scopes.get(code.0 as usize) else {
-                    return err(
+                    return err_help(
                         Code::BuildStringScopeInvalid,
                         Span::NONE,
                         "add_build_string: Code scope does not belong to this workspace",
+                        "pass a `Code` value this workspace created",
                     );
                 };
                 let label = format!("added code string {}", self.src.added);
@@ -474,13 +476,7 @@ impl Compiler {
 
         // A program with no `main` writes no executable: the CLI says so when one is wanted
         // (`lacks_main`).
-        if let Err(error) = self.finish_pending_entry() {
-            if error.code != Code::ProgramNoProcedure {
-                return Err(error);
-            }
-
-            self.pr.lacks_main = true;
-        }
+        self.finish_pending_entry()?;
 
         self.check_declared_structs()?;
         self.check_declared_overloads()?;
@@ -803,11 +799,16 @@ impl Compiler {
         }
     }
 
-    /// The `main` procedure of the main module (or the one `entry_point_name` names).
-    pub fn program_main(&mut self, span: Span) -> Result<ProcId> {
+    /// The `main` procedure of the main module (or the one `entry_point_name` names), `None`
+    /// until the program has one.
+    pub fn program_main(&mut self, span: Span) -> Result<Option<ProcId>> {
         self.refresh_entry_point();
         let Some(m) = self.ns.main_module else {
-            return err(Code::BuildNoMainModule, span, "no main module");
+            return err(
+                Code::InternalError,
+                span,
+                "internal compiler error: no main module",
+            );
         };
         let scope = self.ns.modules[m.0 as usize].scope;
         let name = self.options.entry_point.clone();
@@ -815,20 +816,16 @@ impl Compiler {
 
         for id in ids {
             match self.resolve_entity(id)? {
-                Resolved::Proc(p) => return Ok(p),
+                Resolved::Proc(p) => return Ok(Some(p)),
                 Resolved::Const {
                     value: Value::Proc(p),
                     ..
-                } => return Ok(p),
+                } => return Ok(Some(p)),
                 _ => {}
             }
         }
 
-        err(
-            Code::ProgramNoProcedure,
-            span,
-            format!("the program has no '{name} :: () {{ ... }}' procedure"),
-        )
+        Ok(None)
     }
 
     /// Whether the finished program has no `main`, so its entry point (made before that was
@@ -1046,9 +1043,9 @@ impl Compiler {
                 bytes.push(0);
                 let Some(address) = interp.keep(&bytes, 1) else {
                     return err(
-                        Code::RuntimeConfigurationInvalid,
+                        Code::InternalError,
                         Span::NONE,
-                        "cannot allocate the program's arguments",
+                        "internal compiler error: cannot allocate the program's arguments",
                     );
                 };
 
@@ -1058,9 +1055,9 @@ impl Compiler {
             pointers.push(0);
             let Some(argv) = interp.keep_pointers(&pointers) else {
                 return err(
-                    Code::RuntimeConfigurationInvalid,
+                    Code::InternalError,
                     Span::NONE,
-                    "cannot allocate the program's arguments",
+                    "internal compiler error: cannot allocate the program's arguments",
                 );
             };
             (args.len() as u64, argv)

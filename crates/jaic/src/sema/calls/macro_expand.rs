@@ -85,14 +85,14 @@ impl Compiler {
         };
         let Some(expr) = &args[*a].expr else {
             return err(
-                Code::CallRegisterOperandsNeedCaller,
+                Code::InternalError,
                 param.span,
                 "register operands need a caller register",
             );
         };
         let Some((kind, addr)) = self.asm_reg_named(args[*a].scope, expr)? else {
             return err(
-                Code::CallExpectedAsmRegisterOperand,
+                Code::InternalError,
                 args[*a].span,
                 "expected an #asm register operand",
             );
@@ -151,7 +151,7 @@ impl Compiler {
             Slot::Arg(a) => {
                 let Some(expr) = args[*a].expr.clone() else {
                     return err(
-                        Code::CallCodeParameter,
+                        Code::InternalError,
                         args[*a].span,
                         "Code parameter needs a code argument",
                     );
@@ -221,7 +221,7 @@ impl Compiler {
                     } => code,
                     _ => {
                         return err(
-                            Code::CallCallerCode,
+                            Code::InternalError,
                             d.span,
                             "the default of a Code parameter did not produce Code",
                         );
@@ -235,7 +235,7 @@ impl Compiler {
             }
             _ => {
                 return err(
-                    Code::CallCodeParameterNeedsArgument,
+                    Code::InternalError,
                     span,
                     "Code parameter needs an argument",
                 );
@@ -268,7 +268,7 @@ impl Compiler {
             Slot::Default => {
                 let Some(default) = &param.default else {
                     return err(
-                        Code::CallMissingValue,
+                        Code::InternalError,
                         span,
                         format!("`{name}` needs a `Scope` argument"),
                     );
@@ -298,7 +298,7 @@ impl Compiler {
                     }
                     (None, None) => {
                         return err(
-                            Code::CallMissingValue,
+                            Code::InternalError,
                             arg.span,
                             format!("`{name}` needs a `Scope` argument"),
                         );
@@ -532,7 +532,11 @@ impl Compiler {
             ));
         }
 
-        error.notes.insert(0, (error.span, note));
+        // A macro that expands itself reports the same place once, not once per level.
+        if error.notes.first() != Some(&(error.span, note.clone())) {
+            error.notes.insert(0, (error.span, note));
+        }
+
         error.span = call;
     }
 
@@ -551,18 +555,23 @@ impl Compiler {
         let lit = self.proc(proc).lit.clone();
         let module = self.scope(sig.scope).module;
         let Some(body) = self.proc_body(module, &lit)?.cloned() else {
-            return err(Code::CallMacroNoBody, span, "macro has no body");
+            return err(Code::InternalError, span, "macro has no body");
         };
 
         self.ed.macro_expanded(proc);
 
         if f.macros.len() > 64 || (f.macro_overflow && !f.macros.is_empty()) {
             f.macro_overflow = true;
-            return err(
-                Code::CallMacroExpansionToo,
-                span,
-                "macro expansion is too deeply nested",
-            );
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::CallMacroExpansionToo,
+                    span,
+                    "macro expansion is too deeply nested",
+                )
+                .with_help(
+                    "a macro that expands itself needs a condition that stops it, such as an `#if` on a constant",
+                ),
+            ));
         }
 
         f.macro_overflow = false;

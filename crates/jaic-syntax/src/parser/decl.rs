@@ -350,7 +350,7 @@ impl Parser<'_> {
                 backticks.push(true);
             }
 
-            if matches!(self.tok(), Tok::Ident(_))
+            if let Tok::Ident(root) = *self.tok()
                 && matches!(
                     self.tok_at(1),
                     Tok::Punct(P::Dot | P::DotStar | P::LBracket)
@@ -358,25 +358,9 @@ impl Parser<'_> {
             {
                 // `ok:, t.str = f()`: an existing place; its `names` entry is the root variable.
                 let place = self.parse_postfix(false)?;
-                let mut root = &place;
-
-                while let ExprKind::Member(base, _)
-                | ExprKind::Index(base, _)
-                | ExprKind::Unary(_, base) = &root.kind
-                {
-                    root = base;
-                }
-
-                let ExprKind::Ident(name) = root.kind else {
-                    return Err(Diagnostic::new(
-                        Code::ParseExpectedNameVariables,
-                        place.span,
-                        "expected a name, or a variable's member, index or dereference",
-                    ));
-                };
 
                 names.push(Ident {
-                    name,
+                    name: root,
                     span: place.span,
                 });
                 targets.resize(names.len() - 1, None);

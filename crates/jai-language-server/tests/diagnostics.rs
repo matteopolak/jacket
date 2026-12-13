@@ -249,7 +249,7 @@ fn a_literal_with_a_bad_value_keeps_its_declaration() {
             13,
             "integer literal is too big: integer literals must fit in 128 bits",
         ),
-        ("value := 0x;", 13, "expected digits after numeric prefix"),
+        ("value := 0x;", 13, "expected digits after `0x`"),
     ] {
         let mut s = session();
         let text = format!(

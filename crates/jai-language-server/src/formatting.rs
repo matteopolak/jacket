@@ -179,6 +179,81 @@ impl Session {
         })
     }
 
+    /// The edits that format what typing `ch` at `position` finished: the block a `}` closed,
+    /// the statement a `;` ended, or the line an Enter left (`textDocument/onTypeFormatting`).
+    /// The formatter works on whole top-level statements, so inside a procedure the whole
+    /// procedure is formatted.
+    /// None when the text is already formatted or cannot be formatted (see [`Self::format`]),
+    /// and for any other character.
+    pub fn format_on_type(
+        &self,
+        uri: &DocumentUri,
+        position: crate::Position,
+        ch: &str,
+    ) -> Result<Vec<TextEdit>, Error> {
+        let doc = self.document(uri)?;
+        let end = doc.index.byte(&doc.text, position);
+        let start = match ch {
+            "}" => self.block_start(uri, end),
+            ";" => {
+                let (line_start, _) = doc.index.line_range(doc.index.line(end) as usize).unzip();
+
+                line_start
+            }
+            "\n" => doc
+                .index
+                .line(end)
+                .checked_sub(1)
+                .and_then(|line| doc.index.line_range(line as usize))
+                .filter(|&(from, to)| !doc.text[from..to].trim().is_empty())
+                .map(|(from, _)| from),
+            _ => None,
+        };
+        let Some(start) = start else {
+            return Ok(Vec::new());
+        };
+        let end = if ch == "\n" {
+            doc.text[start..].find('\n').map_or(end, |n| start + n)
+        } else {
+            end
+        };
+
+        self.format(
+            uri,
+            Some(Range {
+                start: doc.index.position(&doc.text, start)?,
+                end: doc.index.position(&doc.text, end)?,
+            }),
+        )
+    }
+
+    /// Where the block whose `}` ends at `end` begins: the `{` that closes with it.
+    fn block_start(&self, uri: &DocumentUri, end: usize) -> Option<usize> {
+        use crate::analysis::TokenKind;
+
+        let doc = self.document(uri).ok()?;
+        let analysis = self.analysis_for(uri)?;
+        let punctuation =
+            |t: &&crate::analysis::Token| t.kind == TokenKind::Punctuation && t.span.end <= end;
+        let mut depth = 0usize;
+
+        for token in analysis.tokens.iter().filter(punctuation).rev() {
+            match token.spelling(&doc.text) {
+                "}" => depth += 1,
+                "{" | ".{" => {
+                    depth = depth.checked_sub(1)?;
+
+                    if depth == 0 {
+                        return Some(token.span.start);
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        None
+    }
+
     /// The edits that format `uri`, or the statements `range` touches. Empty when the text is
     /// already formatted, and also (with a log line) when it cannot be formatted: `jaifmt` is
     /// missing, rejects the text or runs too long. `FormattingOptions` are not read: the

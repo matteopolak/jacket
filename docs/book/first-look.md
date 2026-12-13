@@ -99,6 +99,24 @@ main :: () {
 
 `xx` is a cast whose target comes from where the value goes, for when spelling the type out adds nothing. A narrowing `cast` or `xx` is checked at run time in a debug build, so `cast(u8) (total * 10)` stops the program instead of wrapping; `cast,trunc` asks for the low bits. The [casts reference](../language/casts.md) has every rule.
 
+`s128` and `u128` multiply and shift like the other integers, which is enough for a value such as 2 to the power of 100:
+
+```jai
+#import "Basic";
+
+main :: () {
+    big: u128 = 1;
+    for 1..100 big *= 2;
+
+    print("%\n", big);
+    print("%\n", big >> 98);
+    print("%\n", big << 27);
+
+    wide: s128 = -3;
+    print("%\n", wide * 4);
+}
+```
+
 ## Conditions and loops
 
 Conditions need no parentheses. A number, pointer or string can stand for a `bool`: it is true when it is not zero or empty. A single statement can follow the condition directly, or after `then`. `if` has no value.
@@ -169,6 +187,33 @@ main :: () {
 ```
 
 `string.{ 1, *it }` makes a one-character string out of a byte and `int.[4, 7, 3, 5]` is an array literal, both of which [Arrays and strings](arrays-and-strings.md) explains. There is no `switch` keyword and no three-part `for`. The switch is a form of `if`, covered in [Switches, loops and `defer`](control-flow.md).
+
+`ifx` also works as a statement, with blocks that end in statements instead of values. It then does what `if` does. An assignment is an expression too, and its value is the value assigned, so `last = total = 30` sets both:
+
+```jai
+#import "Basic";
+
+main :: () {
+    digits := 0;
+    others := 0;
+
+    for c: "7 + 35" {
+        if c == #char " " continue;
+
+        ifx c >= #char "0" && c <= #char "9" {
+            digits += 1;
+        } else {
+            others += 1;
+        }
+    }
+
+    print("% digits, % other\n", digits, others);
+
+    total, last: int;
+    last = total = digits * 10;
+    print("% %\n", total, last);
+}
+```
 
 ## Printing
 

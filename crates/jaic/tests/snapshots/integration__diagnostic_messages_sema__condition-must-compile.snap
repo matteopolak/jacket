@@ -1,0 +1,6 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:9: error[condition-must-compile]: #if condition must be a compile-time constant, found nothing (void)
+    #assert main();
+            ^^^^^^

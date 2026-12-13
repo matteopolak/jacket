@@ -127,7 +127,7 @@ impl Compiler {
 
         // A negative constant cannot meet a `u64`: nothing wider takes its place.
         if !is_shift {
-            for (constant, other) in [(&rhs, &lhs), (&lhs, &rhs)] {
+            for (at, constant, other) in [(b.span, &rhs, &lhs), (a.span, &lhs, &rhs)] {
                 if let Operand::Const {
                     value: Value::Int(v),
                     untyped: true,
@@ -144,14 +144,18 @@ impl Compiler {
                     && self.ty.types.int_info(other.ty()) == Some((64, false))
                     && !matches!(self.ty.types.kind(other.ty()), TypeKind::Enum(_))
                 {
-                    return err(
-                        Code::BinarySignednessMismatchConstant,
-                        span,
-                        format!(
-                            "signedness mismatch: the constant {v} does not fit in `{}`",
-                            self.ty.types.name(other.ty())
-                        ),
-                    );
+                    let name = self.ty.types.name(other.ty());
+
+                    return Err(Box::new(
+                        Diagnostic::new(
+                            Code::BinarySignednessMismatchConstant,
+                            at,
+                            format!("the constant {v} is negative and does not fit in `{name}`"),
+                        )
+                        .with_help(format!(
+                            "`{name}` is unsigned: use a non-negative constant, or cast the other operand to a signed type"
+                        )),
+                    ));
                 }
             }
         }
@@ -322,15 +326,20 @@ impl Compiler {
         })?;
 
         if t == Ty::Ptr {
-            return err(
-                Code::BinaryArithmeticOperator,
-                span,
-                format!(
-                    "arithmetic operator {} is not defined for {}",
-                    crate::sema::calls::binop_text(op),
-                    self.ty.types.name(ty)
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::BinaryArithmeticOperator,
+                    span,
+                    format!(
+                        "operator `{}` is not defined for `{}`",
+                        crate::sema::calls::binop_text(op),
+                        self.ty.types.name(ty)
+                    ),
+                )
+                .with_help(
+                    "a pointer takes `+` and `-` with an integer; to compute on the address, cast it to an integer first",
                 ),
-            );
+            ));
         }
 
         let y = if is_shift {
@@ -464,31 +473,31 @@ impl Compiler {
             [entity] => entity,
             [] => {
                 return err(
-                    Code::RuntimeConfigurationInvalid,
+                    Code::InternalError,
                     span,
-                    "Runtime_Support does not define `__arithmetic_overflow`",
+                    "internal compiler error: Runtime_Support does not define `__arithmetic_overflow`",
                 );
             }
             _ => {
                 return err(
-                    Code::RuntimeConfigurationInvalid,
+                    Code::InternalError,
                     span,
-                    "Runtime_Support defines `__arithmetic_overflow` more than once",
+                    "internal compiler error: Runtime_Support defines `__arithmetic_overflow` more than once",
                 );
             }
         };
         let Resolved::Proc(proc) = self.resolve_entity(entity)? else {
             return err(
-                Code::BinaryArithmeticOverflow,
+                Code::InternalError,
                 span,
-                "`__arithmetic_overflow` is not a procedure",
+                "internal compiler error: `__arithmetic_overflow` is not a procedure",
             );
         };
         let crate::sema::procs::ProcTarget::Func(func) = self.proc_func(proc, span)? else {
             return err(
-                Code::BinaryArithmeticOverflowMustDefined,
+                Code::InternalError,
                 span,
-                "`__arithmetic_overflow` must be defined in Jai",
+                "internal compiler error: `__arithmetic_overflow` must be defined in Jai",
             );
         };
         // Layout of the code word: bit 15 fatal, bit 14 signed, bits 7-8 operator, low bits size.

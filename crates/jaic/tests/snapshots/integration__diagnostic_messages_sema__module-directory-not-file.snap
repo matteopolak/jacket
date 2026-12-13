@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+/main.jai:1:7: error[module-directory-not-file]: `/modules` is a directory, not a file
+    #load "/modules";
+          ^^^^^^^^^^
+help: `#load` takes a .jai file; `#import,dir` imports a directory's module.jai

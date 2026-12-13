@@ -2013,6 +2013,8 @@
     var area = /** @type {HTMLTextAreaElement | null} */ (figure.querySelector('textarea'));
     var from = windowOf(figure).from;
     var count = (area ? area.value : shownText(figure)).split('\n').length;
+    // One line has no numbers; the gutter shows once the code has a second line.
+    /** @type {HTMLElement} */ (gut).hidden = count < 2;
     var rows = rowCounts(pre, count);
     var out = [];
     for (var n = 0; n < count; n++) out.push(from + n + 1 + '\n'.repeat(rows[n] - 1));

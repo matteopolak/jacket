@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:2:8: error[api-incompatible-signature-compiler]: incompatible signature for compiler operation compiler_wait_for_message
+    #run { value := compiler_wait_for_message; }
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: declare it with the parameters and results the `Compiler` module gives it

@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:2:17: error[expression-no-value]: expression has no value
+    main :: () { if f() { } }
+                    ^^^
+help: use a procedure that returns a value, or call this one as a statement

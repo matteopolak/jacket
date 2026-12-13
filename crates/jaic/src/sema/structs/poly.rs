@@ -4,6 +4,7 @@ use super::model::{PolyStruct, StructSource};
 use crate::diagnostics::Code;
 use crate::ide::{Owner, Recorder};
 use crate::sema::TypeState;
+use crate::sema::err_help;
 use crate::sema::lower::{Operand, Origin};
 use crate::sema::scope::{EntityKind, ScopeKind};
 use crate::sema::value::PolyStructId;
@@ -189,6 +190,40 @@ impl Compiler {
                         );
                     }
                 }
+                // `M :: #import "Math";` names a module for the struct's own scope, so a `using M;`
+                // in the body and `Struct.M` both find it like any other constant. `using M ::
+                // #import` and an unnamed `#import` also make the module's names visible inside.
+                ast::StmtKind::Import(import) => {
+                    if let Some(name) = import.name {
+                        self.add_entity(
+                            scope,
+                            name.name,
+                            name.span,
+                            EntityKind::Import(import.clone()),
+                            true,
+                        );
+                    }
+
+                    let filter = match (&import.using, import.name) {
+                        (Some(filter), _) => Some(filter.clone()),
+                        (None, None) => Some(ast::UsingFilter::None),
+                        (None, Some(_)) => None,
+                    };
+
+                    if let Some(filter) = filter {
+                        self.push_import(
+                            scope,
+                            scope::ImportEntry {
+                                import: import.clone(),
+                                module: None,
+                                loading: false,
+                                failed: None,
+                                from_scope: scope,
+                                filter,
+                            },
+                        );
+                    }
+                }
                 ast::StmtKind::StaticIf(_) => {
                     self.push_pending(
                         scope,
@@ -245,9 +280,12 @@ impl Compiler {
             } => Ok(value),
             Operand::Procs(p) if p.len() == 1 => Ok(Value::Proc(p[0])),
             other => err(
-                Code::ExpectedConstant,
+                Code::InternalError,
                 span,
-                format!("expected a constant, found {}", self.describe(&other)),
+                format!(
+                    "internal compiler error: expected a constant, found {}",
+                    self.describe(&other)
+                ),
             ),
         }
     }
@@ -385,13 +423,7 @@ impl Compiler {
             .ct
             .interp
             .global_addr(&self.out.program, global)
-            .map_err(|t| {
-                Box::new(Diagnostic::new(
-                    Code::CompileTimeTrap,
-                    span,
-                    t.into_message(),
-                ))
-            })?;
+            .map_err(|t| Box::new(Diagnostic::new(Code::RuntimeTrap, span, t.into_message())))?;
         let count = self.ct.program_u64(addr + layout.count, span)?;
         let data = self.ct.program_ptr(addr + layout.data, span)?;
         let esize = self.size_of(elem, span)?;
@@ -463,13 +495,7 @@ impl Compiler {
                 lit.params
                     .iter()
                     .position(|p| p.name.map(|i| i.name) == Some(n))
-                    .ok_or_else(|| {
-                        Box::new(Diagnostic::new(
-                            Code::StructNoParameter,
-                            span,
-                            format!("`{name}` has no parameter `{n}`"),
-                        ))
-                    })?
+                    .ok_or_else(|| Box::new(no_such_parameter(name, n, &lit, span)))?
             } else {
                 let i = next;
 
@@ -478,10 +504,19 @@ impl Compiler {
             };
 
             if index >= values.len() {
-                return err(
+                return err_help(
                     Code::StructTooManyArguments,
                     span,
                     format!("too many arguments for `{name}`"),
+                    format!(
+                        "`{name}` has {} parameter{}",
+                        values.len(),
+                        if values.len() == 1 {
+                            ""
+                        } else {
+                            "s"
+                        }
+                    ),
                 );
             }
 
@@ -599,10 +634,13 @@ impl Compiler {
                         self.eval_const_or_run(param_scope, d, expected)?
                     }
                     None => {
-                        return err(
+                        return err_help(
                             Code::StructMissingArgumentParameter,
                             span,
                             format!("missing argument for parameter `{pname}` of `{name}`"),
+                            format!(
+                                "pass it after the other arguments, or by name as `{pname} = ...`"
+                            ),
                         );
                     }
                 },
@@ -748,4 +786,21 @@ impl TypeState {
             .iter()
             .all(|p| p.default.is_some())
     }
+}
+
+/// The error for the argument named `argument` that polymorphic struct `name` has no parameter
+/// for, naming the parameters it has.
+fn no_such_parameter(name: Sym, argument: Sym, lit: &ast::StructLit, span: Span) -> Diagnostic {
+    let names: Vec<String> = lit
+        .params
+        .iter()
+        .filter_map(|p| p.name.map(|i| format!("`{}`", i.name)))
+        .collect();
+
+    Diagnostic::new(
+        Code::StructNoParameter,
+        span,
+        format!("`{name}` has no parameter `{argument}`"),
+    )
+    .with_help(format!("its parameters are {}", names.join(", ")))
 }

@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:16: error[lex-unterminated-block-comment]: unterminated block comment
+    main :: () { } /* abc
+                   ^^^^^^
+help: close the comment at the end of the file with `*/`

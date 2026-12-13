@@ -2,11 +2,11 @@
 use std::sync::Arc;
 
 use super::{Binding, Field, Kind, Layout, Operation, Schema, abi::Need, options};
-use crate::diagnostics::Code;
+use crate::diagnostics::{Code, Diagnostic};
 use crate::{
     intern::Sym,
     ir,
-    sema::{Compiler, ModuleId, ProcId, Result, Value, err, scope::Resolved},
+    sema::{Compiler, ModuleId, ProcId, Result, Value, scope::Resolved},
     source::Span,
     types::{ArrayKind, TypeId, TypeKind},
 };
@@ -246,22 +246,32 @@ fn owned(compiler: &mut Compiler, owners: &[ModuleId], name: &str, span: Span) -
 
     found.map_or_else(
         || {
-            err(
-                Code::ApiCompilerOperation,
-                span,
-                format!("compiler operation needs a `{name}` record"),
-            )
+            Err(Box::new(
+                Diagnostic::new(
+                    Code::InternalError,
+                    span,
+                    format!("internal compiler error: compiler operation needs a `{name}` record"),
+                )
+                .with_help(format!(
+                    "use the `{name}` of the `Compiler` module in this declaration's types"
+                )),
+            ))
         },
         Ok,
     )
 }
 
 fn ambiguous<T>(span: Span, name: &str) -> Result<T> {
-    err(
-        Code::ApiCompilerOperationFinds,
-        span,
-        format!("compiler operation finds more than one `{name}` record"),
-    )
+    Err(Box::new(
+        Diagnostic::new(
+            Code::ApiCompilerOperationFinds,
+            span,
+            format!("compiler operation finds more than one `{name}` record"),
+        )
+        .with_help(format!(
+            "use one `{name}` in this declaration's types: the `Compiler` module's, or your own under another name"
+        )),
+    ))
 }
 
 /// A read-only copy of `ty`'s default value, where options start before a workspace's are read.
@@ -565,14 +575,17 @@ fn validate(
             .chain(returns.iter().zip(outputs))
             .any(|(&ty, &slot)| !accepts(ty, slot))
     {
-        return err(
-            Code::ApiIncompatibleSignatureCompiler,
-            span,
-            format!(
-                "incompatible signature for compiler operation {}",
-                operation.name()
-            ),
-        );
+        return Err(Box::new(
+            Diagnostic::new(
+                Code::ApiIncompatibleSignatureCompiler,
+                span,
+                format!(
+                    "incompatible signature for compiler operation {}",
+                    operation.name()
+                ),
+            )
+            .with_help("declare it with the parameters and results the `Compiler` module gives it"),
+        ));
     }
 
     Ok(())
@@ -612,15 +625,18 @@ fn require(
             _ => Ok(()),
         });
 
-    checked.or_else(|trap| {
-        err(
-            Code::ApiIncompatibleRecordsCompiler,
-            span,
-            format!(
-                "incompatible records for compiler operation {}: {}",
-                operation.name(),
-                trap.message
-            ),
+    checked.map_err(|trap| {
+        Box::new(
+            Diagnostic::new(
+                Code::ApiIncompatibleRecordsCompiler,
+                span,
+                format!(
+                    "incompatible records for compiler operation {}: {}",
+                    operation.name(),
+                    trap.message
+                ),
+            )
+            .with_help("declare the record with the fields the `Compiler` module's has"),
         )
     })
 }

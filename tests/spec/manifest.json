@@ -209,7 +209,7 @@
   {
     "name": "negative/compile-time-execution-circular",
     "mode": "check-fail",
-    "diagnostic_contains": "cyclic compile-time body dependency for `compute`"
+    "diagnostic_contains": "`compute` is needed at compile time while it is still being compiled"
   },
   {
     "name": "negative/compile-time-execution-failed-assert",
@@ -484,7 +484,7 @@
   {
     "name": "negative/errors-literal-division-by-zero",
     "mode": "check-fail",
-    "diagnostic_contains": "division by zero in constant expression"
+    "diagnostic_contains": "division by zero in a constant expression"
   },
   {
     "name": "negative/errors-member-of-non-struct",
@@ -620,7 +620,7 @@
   {
     "name": "negative/foreign-native-to-c-callback",
     "mode": "check-fail",
-    "diagnostic_contains": "no overload matches procedure type (*void, *void) -> s32 #c_call"
+    "diagnostic_contains": "no overload matches the procedure type `(*void, *void) -> s32 #c_call`"
   },
   {
     "name": "negative/imports-ambiguous-names",
@@ -965,7 +965,7 @@
   {
     "name": "negative/procedure-calls-no-match",
     "mode": "check-fail",
-    "diagnostic_contains": "no procedure matches this call"
+    "diagnostic_contains": "no procedure matches the arguments of this call"
   },
   {
     "name": "negative/procedure-calls-procedure-of-missing",
@@ -975,7 +975,7 @@
   {
     "name": "negative/procedure-types-argument-count",
     "mode": "check-fail",
-    "diagnostic_contains": "no overload matches procedure type"
+    "diagnostic_contains": "no overload matches the procedure type"
   },
   {
     "name": "negative/procedure-types-bare-result",
@@ -985,7 +985,7 @@
   {
     "name": "negative/procedure-types-result-mismatch",
     "mode": "check-fail",
-    "diagnostic_contains": "no overload matches procedure type"
+    "diagnostic_contains": "no overload matches the procedure type"
   },
   {
     "name": "negative/procedure-types-result-only-overloads",
@@ -1138,7 +1138,7 @@
   {
     "name": "negative/scopes-data-scope-statement",
     "mode": "check-fail",
-    "diagnostic_contains": "unexpected expression in struct body"
+    "diagnostic_contains": "an expression cannot stand alone in a struct body"
   },
   {
     "name": "negative/scopes-file-leak",

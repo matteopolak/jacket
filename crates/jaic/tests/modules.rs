@@ -949,3 +949,18 @@ fn context_additions_from_separate_modules_share_one_field_namespace() {
         );
     }
 }
+
+#[test]
+fn import_arguments_may_depend_on_a_run_that_needs_the_context() {
+    let (compiler, result) = test_support::compiler::compile_with_stdlib(
+        "#import \"Basic\"()(ENABLE_ASSERT = !RELEASE);\n\
+         RELEASE :: #run helper();\n\
+         helper :: () -> bool { return true; }\n\
+         #assert RELEASE;\n\
+         main :: () {}",
+    );
+
+    if let Err(error) = result {
+        panic!("{}", error.render(&compiler.src.sources));
+    }
+}

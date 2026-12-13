@@ -1,11 +1,13 @@
 //! Recording member uses, labels, named fields, polymorphic headers and inferred members.
 use super::facts::{IdeKind, IdeName, IdeReceiver, IdeRef, IdeWhat};
 use crate::ast;
+use crate::fxhash::{HashMap, HashSet};
 use crate::intern::Sym;
 use crate::sema::Compiler;
 use crate::sema::lower::Operand;
 use crate::sema::scope::{EntityId, EntityKind, ScopeId};
 use crate::sema::value::ProcId;
+use crate::sema::value::Value;
 use crate::source::FileId;
 use crate::source::Span;
 use crate::types::TypeId;
@@ -16,17 +18,82 @@ impl Compiler {
     /// the check recorded for it: those of every instance together.
     pub fn ide_recorded_members(&mut self, file: FileId, offset: u32) -> Option<Vec<IdeName>> {
         let all = self.ed.facts()?.receiver_set_at(file, offset)?;
-        let mut out: Vec<IdeName> = Vec::new();
 
-        for receiver in all {
-            for name in self.ide_members(receiver) {
-                if !out.iter().any(|n| n.name == name.name) {
-                    out.push(name);
+        Some(self.ide_merged_members(&all))
+    }
+
+    /// The members of several receivers of one member name (one per instance of a polymorphic
+    /// body, one per call site of a macro). Values, types and modules offer the union.
+    /// `Scope` values offer what resolves in every scope, as the name must; a name found in only
+    /// some says how many, and follows the rest. Linear in the names of all the receivers.
+    pub fn ide_merged_members(&mut self, receivers: &[IdeReceiver]) -> Vec<IdeName> {
+        let mut out: Vec<IdeName> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::default();
+        let mut scopes: HashSet<(ScopeId, u32)> = HashSet::default();
+        let mut sites: Vec<(ScopeId, u32)> = Vec::new();
+
+        for &receiver in receivers {
+            match receiver {
+                IdeReceiver::Scope(scope, horizon) => {
+                    if scopes.insert((scope, horizon)) {
+                        sites.push((scope, horizon));
+                    }
+                }
+                other => {
+                    for name in self.ide_members(other) {
+                        if seen.insert(name.name.clone()) {
+                            out.push(name);
+                        }
+                    }
                 }
             }
         }
 
-        Some(out)
+        let total = sites.len();
+        // Each name once, with the number of call sites that have it.
+        let mut index: HashMap<String, usize> = HashMap::default();
+        let mut found: Vec<(IdeName, usize)> = Vec::new();
+
+        for (scope, horizon) in sites {
+            for name in self.ide_members(IdeReceiver::Scope(scope, horizon)) {
+                if let Some(&at) = index.get(&name.name) {
+                    found[at].1 += 1;
+                } else {
+                    index.insert(name.name.clone(), found.len());
+                    found.push((name, 1));
+                }
+            }
+        }
+
+        let mut some: Vec<(IdeName, usize)> = Vec::new();
+
+        for (name, count) in found {
+            if count == total {
+                if seen.insert(name.name.clone()) {
+                    out.push(name);
+                }
+            } else {
+                some.push((name, count));
+            }
+        }
+
+        for (mut name, count) in some {
+            if !seen.insert(name.name.clone()) {
+                continue;
+            }
+
+            let sites = format!("at {count} of {total} call sites");
+
+            name.partial = true;
+            name.detail = if name.detail.is_empty() {
+                sites
+            } else {
+                format!("{} ({sites})", name.detail)
+            };
+            out.push(name);
+        }
+
+        out
     }
 
     /// `b` of `a.b` was checked with `a` being `base`.
@@ -38,6 +105,10 @@ impl Compiler {
         let receiver = match base {
             Operand::Module(m) => Some(IdeReceiver::Module(*m)),
             Operand::Type(t) => Some(IdeReceiver::Type(*t)),
+            Operand::Const {
+                value: Value::Scope(scope),
+                ..
+            } => Some(IdeReceiver::Scope(*scope, self.ns.entities.len() as u32)),
             other => {
                 let ty = other.ty();
                 (ty != TypeId::VOID).then_some(IdeReceiver::Value(ty))

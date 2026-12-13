@@ -36,6 +36,8 @@ entry = ["first.jai"]
 import-path = ["modules"]
 ```
 
+A folder holding `module.jai` is a module: its files, and everything they `#load`, are never inferred entries, whatever their names, so a module's `build.jai` is checked as part of the programs that use the module. Test programs in a `tests/` folder stay test programs.
+
 Explicit entries override inference. Existing compile-time budgets and workspace trust settings still apply. The checker has no executable output backend; indexing follows build metaprograms without linking their output.
 
 ## Components used

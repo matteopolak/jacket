@@ -233,7 +233,7 @@ fn program_only_header_rejects_first_list_with_the_too_many_parameters_error() {
         assert!(
             error
                 .message
-                .contains("Too many module parameters: Wanted 0, got 1"),
+                .contains("too many module parameters: the module takes 0, the import passes 1"),
             "{}",
             error.render(&compiler.src.sources)
         );

@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:20: error[lex-invalid-unicode-escape]: invalid unicode escape
+    main :: () { x := "\uD800"; }
+                       ^^^^^^
+help: a unicode escape names one character: its value cannot be a surrogate (D800 to DFFF) or above 10FFFF

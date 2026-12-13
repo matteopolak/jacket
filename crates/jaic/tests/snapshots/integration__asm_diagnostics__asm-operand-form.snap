@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:60: error[asm-operand-form]: `stmxcsr` takes a memory operand
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { stmxcsr x; } }
+                                                               ^^^^^^^^^
+help: write the address in brackets, as in `[p]`

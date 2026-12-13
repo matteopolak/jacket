@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:64: error[asm-size-suffix]: the size after `?` must be a type or a number of bits
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov?"a" x, y; } }
+                                                                   ^^^
+help: write a type such as `mov?s32 x, y` or a bit count such as `mov?32 x, y`

@@ -6,6 +6,7 @@ use crate::sema::asm::{
     AsmCtx, BinOp, CmpOp, Compiler, Flags, FnCtx, Intrinsic, Result, Ty, bin, bit_intrinsic, cmp,
     err, konst, resize, select,
 };
+use crate::sema::err_help;
 
 impl Compiler {
     /// `pcmpistri`, `pcmpestri`, `pcmpistrm`, `pcmpestrm`: string comparison of two 16-byte
@@ -36,18 +37,20 @@ impl Compiler {
         }
 
         let Some(VOpd::Imm(ctl)) = ops.last().copied() else {
-            return err(
-                Code::AsmNeeds8Bit,
+            return err_help(
+                Code::AsmImmediate,
                 span,
                 format!("`{name}` needs an 8-bit control constant"),
+                "write a constant from 0 to 255 as the last operand",
             );
         };
 
         if !(0..=255).contains(&ctl) {
-            return err(
-                Code::AsmNeeds8Bit,
+            return err_help(
+                Code::AsmImmediate,
                 span,
                 format!("`{name}` needs an 8-bit control constant"),
+                "write a constant from 0 to 255 as the last operand",
             );
         }
 

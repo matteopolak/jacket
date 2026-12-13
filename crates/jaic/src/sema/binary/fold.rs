@@ -4,7 +4,7 @@ use crate::ast::BinOp;
 use crate::diagnostics::Code;
 use crate::int_arith::{DivideByZero, IntOp, int_binop};
 use crate::sema::lower::{FnCtx, Operand, Origin};
-use crate::sema::{Compiler, Result, Span, TypeId, Value, err};
+use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId, Value, err};
 use crate::types::TypeKind;
 
 impl Compiler {
@@ -74,6 +74,16 @@ impl Compiler {
             origin: Origin::Computed,
         }))
     }
+}
+
+/// The error for a constant division whose divisor is zero, pointing at the divisor.
+fn division_by_zero(divisor: Span) -> Diagnostic {
+    Diagnostic::new(
+        Code::BinaryDivisionZeroConstant,
+        divisor,
+        "division by zero in a constant expression",
+    )
+    .with_help("use a divisor other than zero, or test the divisor before dividing")
 }
 
 impl Compiler {
@@ -208,11 +218,7 @@ impl Compiler {
                     Some(int_op) => match int_binop(int_op, a, b, bits, signed) {
                         Ok(x) => Some(Value::Int(x)),
                         Err(DivideByZero) => {
-                            return err(
-                                Code::BinaryDivisionZeroConstant,
-                                span,
-                                "division by zero in constant expression",
-                            );
+                            return Err(Box::new(division_by_zero(node.b.span)));
                         }
                     },
                     None if matches!(op, BinOp::Rotl | BinOp::Rotr) => None,
@@ -258,11 +264,7 @@ impl Compiler {
                     BinOp::Mul => Some(float(a * b)),
                     BinOp::Div => {
                         if b == 0.0 {
-                            return err(
-                                Code::BinaryDivisionZeroConstant,
-                                span,
-                                "division by zero in constant expression",
-                            );
+                            return Err(Box::new(division_by_zero(node.b.span)));
                         }
 
                         Some(float(a / b))

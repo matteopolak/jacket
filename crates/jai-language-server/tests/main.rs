@@ -38,6 +38,8 @@ mod compile_time_services;
 mod completion_expected_type;
 #[path = "completion_member_paths.rs"]
 mod completion_member_paths;
+#[path = "completion_pending_compile.rs"]
+mod completion_pending_compile;
 #[path = "completion_receivers.rs"]
 mod completion_receivers;
 #[path = "completion_struct_literal.rs"]
@@ -164,6 +166,8 @@ mod note_readers_deferred;
 mod outline;
 #[path = "package_versions.rs"]
 mod package_versions;
+#[path = "parameter_name_hints.rs"]
+mod parameter_name_hints;
 #[path = "parked_pull_after_parse.rs"]
 mod parked_pull_after_parse;
 #[path = "parse_on_thread.rs"]
@@ -218,6 +222,8 @@ mod resilience;
 mod sandbox_unavailable;
 #[path = "saved_configuration.rs"]
 mod saved_configuration;
+#[path = "scope_values.rs"]
+mod scope_values;
 #[path = "semantic.rs"]
 mod semantic;
 #[path = "semantic_context.rs"]
@@ -232,6 +238,8 @@ mod sketch_parameters;
 mod source;
 #[path = "stdio.rs"]
 mod stdio;
+#[path = "stdio_code_lenses.rs"]
+mod stdio_code_lenses;
 #[path = "stdio_indexing_idle.rs"]
 mod stdio_indexing_idle;
 #[path = "stdio_pull_after_edit.rs"]

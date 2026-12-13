@@ -99,3 +99,28 @@ main :: () {}
     )
     .unwrap();
 }
+
+#[test]
+fn a_struct_body_sees_the_constants_and_parameters_of_a_used_instance() {
+    check(
+        r"
+Vec :: struct (N: s64) {
+    SIZE :: N * 2;
+    data: [N] int;
+}
+Holder :: struct {
+    using v: Vec(3);
+    extra: [N] int;
+    more: [SIZE] int;
+    SELF :: SIZE + 1;
+}
+main :: () {
+    h: Holder;
+    #assert h.extra.count == 3;
+    #assert h.more.count == 6;
+    #assert Holder.SELF == 7;
+}
+",
+    )
+    .unwrap();
+}

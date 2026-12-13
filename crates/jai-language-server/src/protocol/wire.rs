@@ -569,6 +569,10 @@ pub(super) fn capabilities(pull_diagnostics: bool) -> Value {
         "implementationProvider": true,
         "documentFormattingProvider": true,
         "documentRangeFormattingProvider": true,
+        "documentOnTypeFormattingProvider": {
+            "firstTriggerCharacter": "}",
+            "moreTriggerCharacter": [";", "\n"],
+        },
         "referencesProvider": true,
         "renameProvider": { "prepareProvider": true },
         "documentHighlightProvider": true,

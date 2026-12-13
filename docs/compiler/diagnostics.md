@@ -57,7 +57,7 @@ Warnings about the build as a whole have no source location. They take `-A`, `-W
 
 - New diagnostic: add a variant in the right catalog area (name the problem, not the message), build it at the narrowest span the user wrote, add help or notes. A test must name the code.
 - Code never matches message text: sema and editors react to `Diagnostic::code` and `data` (`Data::Scope`, `Data::Module`). Rewording is free, but update tests that match text (`tests/corpus/manifest.json`, `parser/tests.rs`, CLI and language-server tests).
-- Renaming or splitting a code breaks `-A`/`-D` users: move the old name to `RETIRED`.
+- Renaming or removing a code deletes the old name everywhere; `-A`/`-D` report it as an unknown code.
 - New runtime check: an `ir::CheckReason` variant with wording in `ir::check_message` (and `runtime_support_check_failed`), raised with `Interp::check_trap`. Helps key off `Trap::kind`.
 - Lint findings carry labels as `Finding::secondary`; `jailint` maps spans in generated `#insert` code back to the insert site and shares the file text (`SecondaryLabel`).
 - When removing a statement, include its indentation and line ending only if that line contains no other code or comments. For example, removing standalone `x = x;` removes the line; removing `x = x; // keep` preserves the comment. Keep CRLF line endings intact.

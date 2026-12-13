@@ -1,0 +1,5 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+error[code-export-modify-procedure-invalid]: compiler_modify_procedure: body record does not belong to this workspace procedure
+help: pass the body of a procedure this workspace reported in a typechecked message

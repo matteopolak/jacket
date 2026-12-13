@@ -41,6 +41,7 @@ impl JsonSession {
             lints_pending: false,
             index_progress: super::progress::IndexProgress::default(),
             status_progress: super::progress::IndexProgress::default(),
+            linting_progress: false,
             workspace_published: std::collections::BTreeSet::new(),
             open_generated: std::collections::BTreeSet::new(),
             update_check: None,

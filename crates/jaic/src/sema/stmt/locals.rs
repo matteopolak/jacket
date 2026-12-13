@@ -78,9 +78,9 @@ impl Compiler {
                 // `a=, b := ...` assigns to a variable that is already in scope.
                 let Some(value) = value else {
                     return err(
-                        Code::AssignmentNeedsValue,
+                        Code::InternalError,
                         name.span,
-                        "assignment needs a value",
+                        "internal compiler error: assignment without a value",
                     );
                 };
 
@@ -168,10 +168,11 @@ impl Compiler {
                     }
                 }
                 (None, None) => {
-                    return err(
+                    return crate::sema::err_help(
                         Code::DeclarationNeedsType,
                         span,
                         "declaration needs a type or a value",
+                        "`---` leaves the variable uninitialized and says nothing about its type: write the type, such as `x: int = ---;`",
                     );
                 }
             };

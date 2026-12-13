@@ -169,9 +169,9 @@ impl Compiler {
             }
 
             return err(
-                Code::CompileTimeDependency,
+                Code::InternalError,
                 Span::NONE,
-                "compile-time dependency has no declared procedure",
+                "internal compiler error: a compile-time dependency has no declared procedure",
             );
         };
         let info = self.proc(procedure);
@@ -183,10 +183,17 @@ impl Compiler {
                 return Ok(false);
             }
 
-            return err(
+            return crate::sema::err_help(
                 Code::CyclicCompileTime,
                 info.span,
-                format!("cyclic compile-time body dependency for `{}`", info.name),
+                format!(
+                    "`{0}` is needed at compile time while it is still being compiled",
+                    info.name
+                ),
+                format!(
+                    "a `#run` cannot call the procedure that contains it: call another procedure, or move the code it needs out of `{0}`",
+                    info.name
+                ),
             );
         }
 

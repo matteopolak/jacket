@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:21: error[asm-requires-x86-64]: `pause` needs an x86-64 target
+    main :: () { #asm { pause; } }
+                        ^^^^^
+help: build with `-cpu x64`, or put the code in an `#if CPU == .X64` branch

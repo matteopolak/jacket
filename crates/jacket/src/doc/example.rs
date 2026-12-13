@@ -107,6 +107,7 @@ pub(super) fn plain_code(site: &Site, module: &Module, info: &str, code: &str) -
     } else {
         highlight::other(lang, code.trim_end()).unwrap_or_else(|| escape(code.trim_end()))
     };
+    let body = numbered(lang, body);
 
     Example {
         plain: true,
@@ -119,6 +120,7 @@ pub(super) fn plain_code(site: &Site, module: &Module, info: &str, code: &str) -
         output_html: String::new(),
         output_failed: false,
         gutter: String::new(),
+        lone: false,
         marks: String::new(),
         first: 0,
         above: 0,
@@ -185,6 +187,15 @@ pub(super) fn view(
             )
         });
 
+    // A block that cannot run is static code and is numbered by its lines; a runnable one is an
+    // editor, which the page numbers beside its code.
+    let lines = code.trim_end().lines().count();
+    let (shown, gutter) = if program.is_some() {
+        (shown, gutter(0, lines))
+    } else {
+        (numbered("jai", shown), String::new())
+    };
+
     Example {
         plain: false,
         compact,
@@ -195,7 +206,8 @@ pub(super) fn view(
         output_label: String::new(),
         output_html: String::new(),
         output_failed: false,
-        gutter: String::new(),
+        gutter,
+        lone: lines < 2,
         marks: String::new(),
         first: 0,
         above: 0,
@@ -450,6 +462,13 @@ pub(super) fn page_view(
         coloured
     };
     let skipped = page_skip(block);
+    // A block that cannot run is static code and is numbered like any other; the lines of a part
+    // of a program are already cut apart, and CSS numbers the shown ones.
+    let shown = if part.is_none() && (skipped.is_some() || !site.runtime) {
+        numbered("jai", shown)
+    } else {
+        shown
+    };
     // The text around the block: the program's lines before and after it.
     let (head, tail) = match part {
         None => (String::new(), String::new()),
@@ -550,10 +569,44 @@ pub(super) fn page_view(
         output_html,
         output_failed,
         gutter,
+        lone: count < 2,
         marks,
         first: part.map_or(0, |p| p.first + 1),
         above: first,
         below: part.map_or(0, |_| total.saturating_sub(first + count)),
+    }
+}
+
+/// The code of a static block, cut into one `<span class="ln">` per line when the page should
+/// number its lines: source code of more than one line. Shell sessions, console output,
+/// diagnostics and plain text are not numbered, and neither is a single line. `lang` is the
+/// fence's language, empty for Jai. Every static block goes through here, so this decides which
+/// ones get numbers; `site.css` draws them from the spans (`pre.code > code > .ln`).
+///
+/// ```ignore
+/// assert_eq!(numbered("jai", "a\nb".into()), "<span class=\"ln\">a\n</span><span class=\"ln\">b</span>");
+/// assert_eq!(numbered("sh", "a\nb".into()), "a\nb");
+/// ```
+pub(super) fn numbered(lang: &str, html: String) -> String {
+    let source = !matches!(
+        lang,
+        "sh" | "bash"
+            | "shell"
+            | "zsh"
+            | "console"
+            | "powershell"
+            | "ps1"
+            | "pwsh"
+            | "diagnostic"
+            | "text"
+            | "txt"
+            | "output"
+    );
+
+    if source && html.contains('\n') {
+        highlight::line_spans(&html, 0..usize::MAX)
+    } else {
+        html
     }
 }
 
@@ -598,6 +651,24 @@ mod tests {
         assert_eq!(gutter(0, 1), "1");
         assert_eq!(gutter(0, 4), "1\n2\n3\n4");
         assert_eq!(gutter(73, 2), "74\n75");
+    }
+
+    #[test]
+    fn static_source_of_several_lines_is_cut_into_numbered_lines() {
+        let two = "<span class=\"k\">a</span>\nb";
+        let cut = numbered("jai", two.into());
+
+        assert_eq!(
+            cut,
+            "<span class=\"ln\"><span class=\"k\">a</span>\n</span><span class=\"ln\">b</span>"
+        );
+        assert_eq!(numbered("toml", two.into()), cut);
+        assert_eq!(numbered("", two.into()), cut);
+        assert_eq!(numbered("jai", "one".into()), "one");
+
+        for lang in ["sh", "bash", "console", "pwsh", "diagnostic", "text"] {
+            assert_eq!(numbered(lang, two.into()), two, "{lang}");
+        }
     }
 
     #[test]

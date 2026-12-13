@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:2:14: error[module-not-value]: a module is not a value
+    main :: () { x := Basic; }
+                 ^^^^^^^^^^
+help: write `Module.name` to use a member of the module, or `using Module;` to bring its names into scope

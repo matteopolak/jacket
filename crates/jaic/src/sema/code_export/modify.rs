@@ -1,7 +1,7 @@
 //! Making procedures live and applying modifications to them.
 use super::state::Modification;
 use crate::diagnostics::Code;
-use crate::sema::{Arc, Compiler, Result, SourcePath, Span, ast, err, procs};
+use crate::sema::{Arc, Compiler, Result, SourcePath, Span, ast, err_help, procs};
 
 impl Compiler {
     /// `compiler_make_procedure_live`: keep the procedure behind header record `header` in the
@@ -43,27 +43,30 @@ impl Compiler {
         // Ownership is attached to the actual exported workspace procedure, never
         // recovered from a display name, copied serial or caller-created header.
         let Some(&p) = self.meta.export.bodies.get(&body) else {
-            return err(
+            return err_help(
                 Code::CodeExportModifyProcedureInvalid,
                 Span::NONE,
                 "compiler_modify_procedure: body record does not belong to this workspace procedure",
+                "pass the body of a procedure this workspace reported in a typechecked message",
             );
         };
 
         if self.proc(p).body_state == procs::BodyState::Lowering {
-            return err(
+            return err_help(
                 Code::CodeExportModifyProcedureInvalid,
                 self.proc(p).span,
                 "compiler_modify_procedure: cannot modify a procedure while it is being lowered",
+                "modify the procedure before its body is checked, or from a message that arrives after it",
             );
         }
 
         let old = self.proc(p).lit.clone();
         let Some(old_body) = old.body() else {
-            return err(
+            return err_help(
                 Code::CodeExportModifyProcedureInvalid,
                 self.proc(p).span,
                 "compiler_modify_procedure: procedure has no body",
+                "modify a procedure that is declared with a body",
             );
         };
         let label = SourcePath::virtual_source(format!(

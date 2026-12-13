@@ -528,13 +528,18 @@ impl Parser<'_> {
             ));
         }
 
-        let value = |branch: Stmt| match branch.kind {
+        let value = |branch: Stmt| {
+            match branch.kind {
             StmtKind::Expr(e) => Ok(Box::new(e)),
             _ => Err(crate::diagnostics::Diagnostic::new(
                 Code::ParseExpectedExpressionAssignment,
                 branch.span,
                 "expected an expression or an assignment in this `ifx` branch",
+            )
+            .with_help(
+                "an `ifx` branch gives a value: declare the variable before the `ifx` and use it here",
             )),
+        }
         };
         let then_value = Some(value(then_branch)?);
         let else_value = else_branch.map(value).transpose()?;

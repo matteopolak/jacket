@@ -254,11 +254,16 @@ impl Parser<'_> {
                     if self.ide_block_boundary(self.toks[start].span)
                         && let Some(errors) = self.recovery.as_mut()
                     {
-                        errors.push(Diagnostic::new(
-                            Code::ParseExpectedStatementBody,
-                            self.toks[start].span,
-                            "expected a statement body before the next sibling declaration",
-                        ));
+                        errors.push(
+                            Diagnostic::new(
+                                Code::ParseExpectedStatementBody,
+                                self.toks[start].span,
+                                "expected a statement body before the next declaration",
+                            )
+                            .with_help(
+                                "write the statement this one controls, or remove the unfinished statement",
+                            ),
+                        );
                         self.in_list = saved_list;
                         self.pending_operator = saved_operator;
                         self.pending_notes = saved_notes;

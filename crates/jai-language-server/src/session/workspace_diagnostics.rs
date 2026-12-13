@@ -746,9 +746,30 @@ impl Session {
             .collect()
     }
 
+    /// `(linted, total)` programs whose closed files' lints are made or still to make,
+    /// counting one whose lints a worker is making as still to make: the lints that keep the
+    /// editor showing that the server is busy. `(0, 0)` when no program is checked, and while the
+    /// workspace's files are scanned or a document is parsed on a thread: the programs are found
+    /// from the documents, which wait for that.
+    pub(crate) fn closed_lint_counts(&self) -> (usize, usize) {
+        if self.scanning() || self.parsing() {
+            return (0, 0);
+        }
+
+        let Some(entries) = self.diagnostic_entries() else {
+            return (0, 0);
+        };
+        let waiting = entries.iter().filter(|root| self.lints_wait(root)).count();
+
+        (entries.len() - waiting, entries.len())
+    }
+
     /// Whether `lint_closed_files` has something to do.
     pub(crate) fn closed_lints_pending(&self) -> bool {
-        !self.linted_inline.borrow().is_empty() || !self.unlinted_programs().is_empty()
+        // Not before the documents' parses and the scan are in: the programs come from them.
+        !self.scanning()
+            && !self.parsing()
+            && (!self.linted_inline.borrow().is_empty() || !self.unlinted_programs().is_empty())
     }
 
     /// Lints the closed files of one program whose snapshot has none yet, with what the

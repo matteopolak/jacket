@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:3:18: error[inline-hole]: an inline hole must be valid UTF-8 text
+    #run describe("a %(\xff) b");
+                     ^^^^^^^
+help: write the hole's expression as plain text, such as `%(count + 1)`

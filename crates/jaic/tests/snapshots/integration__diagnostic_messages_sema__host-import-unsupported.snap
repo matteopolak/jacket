@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:2:13: error[host-import-unsupported]: a #run result of a distinct type cannot be used by the target program yet
+    x : Money : #run cast(Money) 5;
+                ^^^^^^^^^^^^^^^^^^
+help: return the type the distinct type is made of, and convert it in the target program

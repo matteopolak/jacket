@@ -350,6 +350,8 @@ pub(super) struct Example {
     pub output_failed: bool,
     /// The line numbers of an editor block, one per line; empty for a block with no editor.
     pub gutter: String,
+    /// The editor's code is one line, so its gutter starts hidden and shows with a second line.
+    pub lone: bool,
     /// What the language server says about the block, as JSON (`Mark` in `example_check.rs`);
     /// empty when it says nothing.
     pub marks: String,

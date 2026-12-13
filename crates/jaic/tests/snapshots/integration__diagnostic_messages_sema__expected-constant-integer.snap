@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_sema.rs
+---
+<added string 1>:1:20: error[expected-constant-integer]: expected a constant integer, found constant "a" of type string
+    x : int = 4 #align "a";
+                       ^^^
+help: write a number, or an expression the compiler can compute, such as `16`

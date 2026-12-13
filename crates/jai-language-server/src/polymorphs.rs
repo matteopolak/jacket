@@ -244,10 +244,6 @@ impl Session {
                 return self.index_workspace().is_some() && !self.indexing_pending();
             };
 
-            if !self.polymorph_index.borrow().programs.contains_key(&root) {
-                continue;
-            }
-
             let dirs = self.import_dirs(&root);
 
             if let Need::Current = self.polymorph_need(&root, &dirs, &open, None) {

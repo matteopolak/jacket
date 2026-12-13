@@ -237,8 +237,11 @@ main :: () {{}}
 #[test]
 fn unresolved_cycles_invalid_bodies_duplicates_and_cross_workspace_code_fail() {
     for (name, diagnostic) in [
-        ("deferred-deadlock.jai", "compile-time dependency deadlock"),
-        ("deferred-cycle.jai", "cyclic compile-time body dependency"),
+        (
+            "deferred-deadlock.jai",
+            "error[compile-time-dependency-deadlock]",
+        ),
+        ("deferred-cycle.jai", "is needed at compile time"),
         ("deferred-invalid-body.jai", "unknown identifier `absent`"),
         ("deferred-duplicate.jai", "already declared"),
         (

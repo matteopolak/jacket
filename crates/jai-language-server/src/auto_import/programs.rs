@@ -318,11 +318,34 @@ impl Sources<'_> {
             .filter_map(|name| Path::new(name).file_name())
             .collect::<BTreeSet<_>>();
         let mut found = Vec::new();
+        let files = self.project_files(index, folder);
+        // Everything below a module root is module code: `modules`, and what
+        // `[workspace] modules` adds.
+        let module_roots: Vec<PathBuf> = crate::config::load(self, index, folder)
+            .ok()
+            .flatten()
+            .filter(|loaded| loaded.location.dir == folder)
+            .map(|loaded| loaded.config.workspace.modules)
+            .unwrap_or_default()
+            .into_iter()
+            .chain([jacket_config::workspace::IMPLICIT_MODULE_ROOT.to_string()])
+            .map(|root| self.key(&folder.join(root.trim_start_matches("./"))))
+            .collect();
+        // What a module's own files load, wherever it sits, is the module's.
+        let modules: Vec<&PathBuf> = files
+            .iter()
+            .filter(|file| jaic::paths::is_module_entry(file))
+            .collect();
 
-        for file in self.project_files(index, folder) {
+        for file in files.iter().cloned() {
             let candidate = file.file_name().is_some_and(|name| names.contains(name))
                 && file.parent().is_some_and(|dir| dir != folder)
                 && !known.contains(&file)
+                && !self.in_module_folder(&file, folder)
+                && !module_roots.iter().any(|root| file.starts_with(root))
+                && !modules
+                    .iter()
+                    .any(|root| self.closure(index, root).contains(&file))
                 && self.config(index, &file).is_none();
 
             if candidate {
@@ -348,6 +371,15 @@ impl Sources<'_> {
 
         found.retain(|file| !dropped.contains(file));
         found
+    }
+
+    /// Whether `file` sits in a module folder below `folder`: one with a `module.jai`, which
+    /// holds the module's files whatever they are called, so none is a program of its own.
+    fn in_module_folder(&self, file: &Path, folder: &Path) -> bool {
+        file.ancestors()
+            .skip(1)
+            .take_while(|dir| *dir != folder)
+            .any(|dir| self.is_file(&jaic::paths::module_entry(dir)))
     }
 
     /// The project of `file`: its config, base folder and entry files (those that exist, or

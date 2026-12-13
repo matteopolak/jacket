@@ -297,7 +297,7 @@
 "josh-build-check": "pass",
 "josh-main-check": "pass",
 "kodajai-example-deferred": "disabled",
-"kodajai-module": "disabled",
+"kodajai-module": "pass",
 "kodajai-tests-input-poll": "pass",
 "kodajai-tests-main": "fail",
 "match-jai-first": "pass",

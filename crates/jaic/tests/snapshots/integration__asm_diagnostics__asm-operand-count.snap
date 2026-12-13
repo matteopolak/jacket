@@ -1,0 +1,6 @@
+---
+source: crates/jaic/tests/asm_diagnostics.rs
+---
+<added string 1>:1:60: error[asm-operand-count]: `mov` takes 2 operands, found 1
+    main :: () { x: s64 = 1; y: s64 = 2; p: *u8 = null; #asm { mov.q x; } }
+                                                               ^^^^^^^

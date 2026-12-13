@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/diagnostic_messages_syntax.rs
+---
+<added string 1>:1:21: error[lex-unexpected-character]: unexpected character `\`
+    main :: () { x := 5 \ 3; }
+                        ^
+help: remove it, or write it inside a string literal

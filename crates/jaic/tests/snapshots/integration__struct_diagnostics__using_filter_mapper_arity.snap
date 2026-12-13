@@ -1,0 +1,7 @@
+---
+source: crates/jaic/tests/struct_diagnostics.rs
+---
+<added string 1>:3:25: error[using-filter-invalid]: the `using,map` mapper cannot be called with the member names
+    T :: struct { using,map(rename) s: S; }
+                            ^^^^^^
+help: give it one parameter of type `[] string`, as in `rename :: (names: [] string) { ... }`

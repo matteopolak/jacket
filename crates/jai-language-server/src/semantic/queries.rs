@@ -1136,29 +1136,25 @@ impl Analysis {
             scopes.insert(0, scope);
         }
 
-        let mut members: Option<Vec<IdeName>> = None;
+        let mut receivers: Vec<jaic::ide::IdeReceiver> = Vec::new();
 
         for scope in scopes {
-            let Some(receiver) = self
+            if let Some(receiver) = self
                 .compiler
                 .ide_receiver_at(scope, Some((file, at)), &names)
-            else {
-                continue;
-            };
-            let found = self.compiler.ide_members(receiver);
-            let all = members.get_or_insert_with(Vec::new);
-
-            for name in found {
-                if !all.contains(&name) {
-                    all.push(name);
-                }
+                && !receivers.contains(&receiver)
+            {
+                receivers.push(receiver);
             }
         }
 
-        if let Some(members) = &mut members {
-            self.names_to_doc(members);
+        if receivers.is_empty() {
+            return None;
         }
 
-        members
+        let mut members = self.compiler.ide_merged_members(&receivers);
+
+        self.names_to_doc(&mut members);
+        Some(members)
     }
 }

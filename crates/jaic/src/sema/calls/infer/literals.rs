@@ -71,7 +71,7 @@ impl Compiler {
 
         match bindings.iter().find(|(bound, ..)| bound == name) {
             Some((_, Value::Int(wanted), _)) if *wanted != given => err(
-                Code::CallUnequalArrayLengths,
+                Code::CallMismatch,
                 literal.span,
                 format!("unequal array lengths (wanted {wanted}, given {given})"),
             ),

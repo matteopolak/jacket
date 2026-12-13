@@ -97,6 +97,40 @@ impl Compiler {
         Some((r.clone(), same))
     }
 
+    /// The entities the name `r` stands for, over every expansion and instance that checked it,
+    /// without repeats and in the order they were first seen: one for an ordinary name, several
+    /// when a macro's body means a different declaration at each call site (`scope.name`).
+    pub(super) fn ide_name_entities(&self, file: FileId, offset: u32, r: &IdeRef) -> Vec<EntityId> {
+        let Some(facts) = self.ed.facts() else {
+            return Vec::new();
+        };
+        let mut here = facts.refs_at(file, offset);
+
+        if here.iter().any(|o| !facts.sketched(o)) {
+            here.retain(|o| !facts.sketched(o));
+        }
+
+        self.ide_prefer_own_parameters(&mut here);
+
+        let mut found: Vec<EntityId> = Vec::new();
+
+        for o in here.into_iter().filter(|o| o.span == r.span) {
+            if let IdeWhat::Entity(e) = o.what
+                && !found.contains(&e)
+            {
+                found.push(e);
+            }
+        }
+
+        if found.is_empty()
+            && let IdeWhat::Entity(e) = r.what
+        {
+            found.push(e);
+        }
+
+        found
+    }
+
     /// The names of the types the locals declared where `r` is (one per instance of a
     /// polymorph) have, sorted and without repeats.
     fn ide_local_types(&self, file: FileId, offset: u32, r: &IdeRef) -> Vec<String> {
@@ -234,6 +268,39 @@ impl Compiler {
                     .map(|t| format!("{name}: {t}"))
                     .collect::<Vec<_>>()
                     .join("\n")
+            }
+            // A macro's body can mean a different declaration at each call site: show each.
+            IdeWhat::Entity(_)
+                if !same
+                    && let entities = self.ide_name_entities(file, offset, &r)
+                    && entities.len() > 1 =>
+            {
+                let types: Vec<(EntityId, TypeId)> = self
+                    .ed
+                    .facts()
+                    .map(|f| {
+                        f.refs_at(file, offset)
+                            .into_iter()
+                            .filter(|o| o.span == r.span)
+                            .filter_map(|o| match o.what {
+                                IdeWhat::Entity(e) => Some((e, o.ty)),
+                                _ => None,
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                let mut lines: Vec<String> = Vec::new();
+
+                for e in entities {
+                    let ty = types.iter().find(|(id, _)| *id == e).map(|&(_, ty)| ty);
+                    let line = self.ide_entity_hover(e, ty);
+
+                    if !lines.contains(&line) {
+                        lines.push(line);
+                    }
+                }
+
+                lines.join("\n")
             }
             IdeWhat::Entity(e) => self.ide_entity_hover(*e, Some(r.ty)),
             IdeWhat::Member(_) => format!("{name}: {}", self.ide_value_type(r.ty)),

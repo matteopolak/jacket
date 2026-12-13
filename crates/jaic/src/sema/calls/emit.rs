@@ -688,11 +688,14 @@ impl Compiler {
             .unwrap_or_default();
 
         if parameters.is_none() && args.iter().any(|arg| arg.name.is_some()) {
-            return err(
-                Code::CallNamedArguments,
-                span,
-                "named arguments require a known callable declaration",
-            );
+            return Err(Box::new(
+                Diagnostic::new(
+                    Code::CallNamedArguments,
+                    span,
+                    "this procedure value does not name its parameters, so arguments cannot be named",
+                )
+                .with_help("pass the arguments by position"),
+            ));
         }
 
         let slots = Self::indirect_slots(&pt, parameters.as_deref(), &args, span)
@@ -899,7 +902,7 @@ impl TypeState {
                 kind: ArrayKind::View,
             } => Ok(elem),
             _ => err(
-                Code::CallJaiVariadicPack,
+                Code::InternalError,
                 span,
                 "a Jai variadic pack requires an array-view parameter",
             ),
