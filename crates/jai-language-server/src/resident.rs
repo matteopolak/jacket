@@ -63,7 +63,37 @@ mod imp {
     }
 }
 
-#[cfg(not(any(target_os = "linux", target_vendor = "apple")))]
+#[cfg(windows)]
+mod imp {
+    use windows_sys::Win32::System::ProcessStatus::{
+        GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS,
+    };
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+
+    pub(super) fn resident_bytes() -> Option<u64> {
+        let mut counters = PROCESS_MEMORY_COUNTERS {
+            cb: size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
+            PageFaultCount: 0,
+            PeakWorkingSetSize: 0,
+            WorkingSetSize: 0,
+            QuotaPeakPagedPoolUsage: 0,
+            QuotaPagedPoolUsage: 0,
+            QuotaPeakNonPagedPoolUsage: 0,
+            QuotaNonPagedPoolUsage: 0,
+            PagefileUsage: 0,
+            PeakPagefileUsage: 0,
+        };
+
+        // SAFETY: `counters` is a writable record whose `cb` is its size, as the call needs;
+        // `GetCurrentProcess` is a pseudo-handle that needs no closing.
+        let done =
+            unsafe { GetProcessMemoryInfo(GetCurrentProcess(), &raw mut counters, counters.cb) };
+
+        (done != 0).then_some(counters.WorkingSetSize as u64)
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_vendor = "apple", windows)))]
 mod imp {
     pub(super) fn resident_bytes() -> Option<u64> {
         None
@@ -72,7 +102,7 @@ mod imp {
 
 #[cfg(test)]
 mod tests {
-    #[cfg(any(target_os = "linux", target_vendor = "apple"))]
+    #[cfg(any(target_os = "linux", target_vendor = "apple", windows))]
     #[test]
     fn a_running_process_holds_some_memory() {
         let bytes = super::resident_bytes().expect("this platform reports it");

@@ -5,6 +5,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { setting } from "./settings";
 import { type Finished, type Listed, type Message, located, outcomeOf, subtestVerdict, terminalText } from "./testEvents";
 import { listArguments, runArguments, runJacket } from "./testProcess";
 import { type FileEntry, type TestEntry, buildTree, testId } from "./testTree";
@@ -53,7 +54,7 @@ interface Batch {
 
 const SOURCE = "jacket test";
 const DEBUG_UNAVAILABLE =
-  "Jai: debugging tests is not available: the extension has no debug configuration for Jai programs yet. Use Run Test.";
+  "Jacket: debugging tests is not available: the extension has no debug configuration for Jai programs yet. Use Run Test.";
 const REFRESH_DELAY_MS = 500;
 
 /** The path as the filesystem spells it, so jacket's paths and the editor's meet. */
@@ -132,7 +133,7 @@ export class JacketTests implements vscode.Disposable {
   }
 
   private extraArguments(uri: vscode.Uri | undefined): string[] {
-    return vscode.workspace.getConfiguration("jai", uri).get<string[]>("tests.arguments", []);
+    return setting<string[]>("tests.arguments", [], uri);
   }
 
   private async discover(folder: string): Promise<void> {
@@ -219,7 +220,7 @@ export class JacketTests implements vscode.Disposable {
 
   private run(request: vscode.TestRunRequest, token: vscode.CancellationToken): Promise<void> {
     if (!vscode.workspace.isTrusted) {
-      void vscode.window.showWarningMessage("Jai: trust this workspace to run tests: they execute its code at compile time and run time.");
+      void vscode.window.showWarningMessage("Jacket: trust this workspace to run tests: they execute its code at compile time and run time.");
       return Promise.resolve();
     }
     const jacket = this.host.jacket();
@@ -299,7 +300,7 @@ export class JacketTests implements vscode.Disposable {
       if (!token.isCancellationRequested) this.unreported(run, byName, finished, result.code, result.stderr);
     } catch (error) {
       this.host.log.error(`running jacket: ${String(error)}`);
-      void vscode.window.showErrorMessage(`Jai: could not run jacket (${jacket.path}): ${String(error)}`);
+      void vscode.window.showErrorMessage(`Jacket: could not run jacket (${jacket.path}): ${String(error)}`);
     } finally {
       cancel.dispose();
     }

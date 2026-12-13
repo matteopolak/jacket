@@ -40,6 +40,27 @@ pub struct CompileWork {
     pub lint_seconds: f64,
 }
 
+/// What one compile did, in the order they finished (`Cache::log`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CompileRecord {
+    /// The program's entry file.
+    pub root: PathBuf,
+    /// A whole program compiled, or the one procedure body of a kept compile that an edit
+    /// replaced.
+    pub kind: CompileKind,
+    /// The files the compile read, the library's included (for a body, the edited file).
+    pub files: Vec<PathBuf>,
+    /// Seconds the compile took (0 for a body).
+    pub seconds: f64,
+}
+
+/// How much of a program a compile covered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CompileKind {
+    Program,
+    Body,
+}
+
 pub(crate) struct Cache {
     entries: Vec<Analysis>,
     /// Compiles taken out of `entries` and not freed yet: dropping a large one takes tens of
@@ -53,6 +74,9 @@ pub(crate) struct Cache {
     compiles: usize,
     /// What the compiles so far cost, interrupted ones included (`stats`).
     work: CompileWork,
+    /// Every compile that finished, and every body replaced in a kept one, since the session
+    /// began (`Session::compile_log`).
+    log: Vec<CompileRecord>,
     /// Parsed files compiles share: most files are the same from one compile to the next.
     /// Every session on a thread shares one (`shared_parses`).
     parses: jaic::parser::SharedParseReuse,
@@ -132,6 +156,7 @@ impl Default for Cache {
             canonical: Arc::default(),
             compiles: 0,
             work: CompileWork::default(),
+            log: Vec::new(),
             parses: shared_parses(),
             untrusted: false,
             defer_library_bodies: true,
@@ -184,6 +209,7 @@ impl Cache {
         }
 
         Self {
+            log: std::mem::take(&mut self.log),
             untrusted: self.untrusted,
             defer_library_bodies: self.defer_library_bodies,
             limits: self.limits,
@@ -312,6 +338,11 @@ impl Cache {
             kept: self.entries.len(),
             ..self.work
         }
+    }
+
+    /// The compiles that finished so far, oldest first.
+    pub(crate) fn log(&self) -> &[CompileRecord] {
+        &self.log
     }
 
     /// Compiles taken out of the cache and waiting to be freed (`free_retired`).
@@ -918,6 +949,16 @@ impl Cache {
         entry.key = inputs.key;
         entry.files = inputs.files.clone();
         entry.quick = Some((inputs.quick, given.clone()));
+        let record = CompileRecord {
+            root: root.to_path_buf(),
+            kind: CompileKind::Body,
+            files: block_path(&entry.compiler, block.file)
+                .into_iter()
+                .collect(),
+            seconds: 0.0,
+        };
+
+        self.log.push(record);
         Some(at)
     }
 
@@ -1046,6 +1087,26 @@ impl Cache {
                 (0..c.src.sources.len() as u32).map(|f| c.src.sources.get(FileId(f)).text.len())
             })
             .sum();
+
+        self.log.push(CompileRecord {
+            root: root.clone(),
+            kind: CompileKind::Program,
+            files: std::iter::once(&compiler)
+                .chain(others.iter().map(|p| &p.compiler))
+                .flat_map(|c| {
+                    (0..c.src.sources.len() as u32).filter_map(|f| {
+                        c.src
+                            .sources
+                            .get(FileId(f))
+                            .path
+                            .as_file()
+                            .map(Path::to_path_buf)
+                    })
+                })
+                .collect(),
+            seconds,
+        });
+
         let usable = errors.is_empty()
             || compiler
                 .ed
@@ -1121,4 +1182,15 @@ pub(super) fn settle(analysis: &mut Analysis) -> bool {
     analysis.summaries.moved(edits.file);
     analysis.found.borrow_mut().clear();
     true
+}
+
+/// The path of the file `id` of `compiler`, when it is one on disk.
+fn block_path(compiler: &jaic::sema::Compiler, id: FileId) -> Option<PathBuf> {
+    compiler
+        .src
+        .sources
+        .get(id)
+        .path
+        .as_file()
+        .map(Path::to_path_buf)
 }

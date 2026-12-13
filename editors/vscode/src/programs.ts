@@ -1,5 +1,5 @@
 // The language server's programs as `jai/programs` reports them, and what the status bar item,
-// its hover popover and the Show Programs menu show for them. It does not import `vscode`, so it runs in the unit tests;
+// its popover and the Show Programs menu show for them. It does not import `vscode`, so it runs in the unit tests;
 // `programsUi.ts` is the VS Code side.
 
 /** A program of the workspace, by its entry file. An unloaded one is not checked until asked. */
@@ -18,6 +18,15 @@ export const INDEXING: { indexing: Indexing; label: string }[] = [
   { indexing: "open", label: "Open files only" },
 ];
 
+/** The question the first-run notification and Change Background Checking ask. */
+export const INDEXING_QUESTION =
+  "What should jacket check in the background? With open files only, files you have not opened show no errors or lints. Change it later with the `indexing` setting or the status bar.";
+
+/** The buttons of that question, in order, with the current choice marked. */
+export function indexingButtons(current: Indexing | undefined): { indexing: Indexing; label: string }[] {
+  return INDEXING.map((i) => ({ indexing: i.indexing, label: i.indexing === current ? `${i.label} (current)` : i.label }));
+}
+
 /** The params of `jai/programs`; `indexing` is missing from an older jailsp. */
 export interface ProgramStatus {
   checking: boolean;
@@ -27,6 +36,10 @@ export interface ProgramStatus {
   memory?: number;
   /** The most bytes the server may use, when it has a limit. */
   memoryLimit?: number;
+  /** The standard library folder the server reads, as a URI; missing from an older jailsp. */
+  stdlib?: string;
+  /** How far indexing is; missing from an older jailsp and when nothing is being indexed. */
+  progress?: { finished: number; total: number; percentage: number };
 }
 
 /** Bytes as `212 MiB`, or `1.5 GiB` from 1 GiB up. */
@@ -62,21 +75,22 @@ export interface MenuItem {
   buttons?: Button[];
 }
 
-/** The status bar item's text (with its icon) and tooltip. */
-export function statusBar(state: ServerState): { text: string; tooltip: string } {
+/** What the status bar item shows: its text (with the icon for the state) and the one-line summary its tooltip starts with. */
+export function statusBar(state: ServerState): { text: string; detail: string } {
   switch (state.kind) {
     case "starting":
-      return { text: "$(sync~spin) jacket", tooltip: "jacket: starting the language server" };
+      return { text: "$(sync~spin) jacket", detail: "starting the language server" };
     case "stopped":
-      return { text: "$(circle-slash) jacket", tooltip: "jacket: the language server is not running" };
+      return { text: "$(circle-slash) jacket", detail: "the language server is not running" };
     case "running": {
-      const { checking, programs, memory, memoryLimit } = state.status;
+      const { checking, programs, memory, memoryLimit, progress } = state.status;
       const unloaded = programs.filter((p) => p.unloaded).length;
-      const loaded = programs.length - unloaded;
-      let tooltip = `jacket: ${checking ? "checking" : "up to date"}`;
-      if (programs.length > 0) tooltip += ` (${loaded} ${loaded === 1 ? "program" : "programs"}${unloaded > 0 ? `, ${unloaded} unloaded` : ""})`;
-      if (memory !== undefined) tooltip += ` · ${formatMemory(memory)}${memoryLimit ? ` of ${formatMemory(memoryLimit)}` : ""}`;
-      return { text: `${checking ? "$(sync~spin)" : "$(check)"} jacket${memory !== undefined ? ` • ${formatMemory(memory)}` : ""}`, tooltip };
+      const parts = [programs.length === 0 ? "no programs" : `${programs.length} ${programs.length === 1 ? "program" : "programs"}${unloaded > 0 ? `, ${unloaded} unloaded` : ""}`];
+      parts.push(progress ? `indexing ${progress.percentage}% (${progress.finished}/${progress.total})` : checking ? "checking" : "up to date");
+      if (memory !== undefined) parts.push(`${formatMemory(memory)}${memoryLimit ? ` of ${formatMemory(memoryLimit)}` : ""}`);
+      const busy = checking || progress !== undefined;
+      const text = [`${busy ? "$(sync~spin) " : "$(check) "}jacket`, ...(progress ? [`indexing ${progress.percentage}%`] : []), ...(memory !== undefined ? [formatMemory(memory)] : [])].join(" • ");
+      return { text, detail: parts.join(" • ") };
     }
   }
 }
@@ -102,40 +116,11 @@ export function menu(state: ServerState, relative: (uri: string) => string): Men
   if (state.kind === "running") {
     items.push({ label: "$(refresh) Check All Programs Again", action: { kind: "reload" } });
     const indexing = INDEXING.find((i) => i.indexing === state.status.indexing);
-    if (indexing) items.push({ label: "$(list-filter) Checked in the Background", description: indexing.label, action: { kind: "indexing" } });
+    if (indexing) items.push({ label: "$(list-filter) Change Background Checking…", description: indexing.label, action: { kind: "indexing" } });
   }
   items.push({ label: "$(debug-restart) Restart Language Server", action: { kind: "restart" } });
   items.push({ label: "$(output) Show Output", action: { kind: "log" } });
   return items;
-}
-
-/** The command a popover link runs; its argument is the link's `Action`. */
-export const ACTION_COMMAND = "jai.programAction";
-
-/** A Markdown link that runs `action` when clicked. */
-function link(label: string, action: Action, title?: string): string {
-  const args = encodeURIComponent(JSON.stringify([action]));
-  return `[${label}](command:${ACTION_COMMAND}?${args}${title ? ` "${title.replace(/"/g, "'")}"` : ""})`;
-}
-
-/**
- * The status bar item's hover popover, as trusted Markdown with theme icons: the state, each program
- * with its buttons, then the menu's other entries, every one a link that runs its action.
- */
-export function popover(state: ServerState, relative: (uri: string) => string): string {
-  const lines = [`**${statusBar(state).tooltip.replace(/^jacket: /, "jacket · ")}**`];
-  for (const item of menu(state, relative)) {
-    if (item.separator) {
-      lines.push(item.label ? `\n**${item.label}**` : "\n---");
-      continue;
-    }
-    if (!item.action) continue;
-    let line = link(item.label, item.action, item.description);
-    if (item.description) line += ` — ${item.description.replace(/[\\`*_[\]]/g, "\\$&")}`;
-    for (const button of item.buttons ?? []) line += ` ${link(`$(${button.icon})`, button.action, button.tooltip)}`;
-    lines.push(line);
-  }
-  return lines.join("\n\n");
 }
 
 function fileName(uri: string): string {

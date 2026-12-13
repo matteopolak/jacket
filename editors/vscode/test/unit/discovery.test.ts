@@ -14,7 +14,7 @@ function machine(files: string[], options: Partial<Environment> = {}): Environme
 }
 
 describe("binary discovery", () => {
-  it("prefers jai.server.path over PATH", () => {
+  it("prefers jacket.server.path over PATH", () => {
     const env = machine(["/custom/jailsp", "/usr/bin/jailsp"]);
     assert.deepEqual(findServer({ serverPath: "/custom/jailsp" }, env), { path: "/custom/jailsp", source: "setting" });
   });
@@ -29,7 +29,7 @@ describe("binary discovery", () => {
     assert.deepEqual(findServer({}, env), { path: "/opt/jai/bin/jailsp", source: "path" });
   });
 
-  it("finds jailsp next to jai.compiler.path", () => {
+  it("finds jailsp next to jacket.compiler.path", () => {
     const env = machine(["/opt/jaic-0.3/jaic", "/opt/jaic-0.3/jailsp"], { pathVariable: "/usr/bin" });
     assert.deepEqual(findServer({ compilerPath: "/opt/jaic-0.3/jaic" }, env), {
       path: "/opt/jaic-0.3/jailsp",
@@ -114,7 +114,7 @@ describe("preferring the downloaded toolchain", () => {
     assert.equal(findServer({ preferToolchain: true }, env)?.path, "/usr/bin/jailsp");
   });
 
-  it("still honours jai.server.path", () => {
+  it("still honours jacket.server.path", () => {
     const env = machine([...files, "/custom/jailsp"]);
     assert.equal(findServer({ serverPath: "/custom/jailsp", preferToolchain: true }, env, "/tc")?.source, "setting");
   });

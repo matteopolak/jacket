@@ -1,0 +1,272 @@
+{
+  "workspace": {
+    "configuration": true,
+    "didChangeConfiguration": {
+      "dynamicRegistration": false
+    },
+    "workspaceFolders": true,
+    "applyEdit": true,
+    "symbol": {
+      "dynamicRegistration": false,
+      "symbolKind": {
+        "valueSet": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26
+        ]
+      }
+    },
+    "executeCommand": {
+      "dynamicRegistration": false
+    },
+    "inlayHint": {
+      "refreshSupport": false
+    },
+    "workspaceEdit": {
+      "documentChanges": true,
+      "resourceOperations": [
+        "create",
+        "rename",
+        "delete"
+      ],
+      "failureHandling": "abort",
+      "normalizesLineEndings": false
+    },
+    "didChangeWatchedFiles": {
+      "dynamicRegistration": true,
+      "relativePatternSupport": true
+    },
+    "fileOperations": {
+      "willCreate": true,
+      "didCreate": true,
+      "willRename": true,
+      "didRename": true,
+      "willDelete": true,
+      "didDelete": true
+    },
+    "diagnostic": {
+      "refreshSupport": true
+    }
+  },
+  "textDocument": {
+    "completion": {
+      "completionItem": {
+        "snippetSupport": true,
+        "resolveSupport": {
+          "properties": [
+            "documentation",
+            "detail",
+            "additionalTextEdits"
+          ]
+        },
+        "insertReplaceSupport": true,
+        "deprecatedSupport": true,
+        "tagSupport": {
+          "valueSet": [
+            1
+          ]
+        }
+      },
+      "completionItemKind": {
+        "valueSet": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25
+        ]
+      },
+      "contextSupport": true
+    },
+    "synchronization": {
+      "didSave": true
+    },
+    "declaration": {
+      "dynamicRegistration": false,
+      "linkSupport": true
+    },
+    "definition": {
+      "dynamicRegistration": false,
+      "linkSupport": true
+    },
+    "typeDefinition": {
+      "dynamicRegistration": false,
+      "linkSupport": true
+    },
+    "implementation": {
+      "dynamicRegistration": false,
+      "linkSupport": true
+    },
+    "colorProvider": {
+      "dynamicRegistration": false
+    },
+    "hover": {
+      "contentFormat": [
+        "markdown"
+      ]
+    },
+    "signatureHelp": {
+      "signatureInformation": {
+        "documentationFormat": [
+          "markdown"
+        ],
+        "parameterInformation": {
+          "labelOffsetSupport": true
+        },
+        "activeParameterSupport": true
+      }
+    },
+    "rename": {
+      "dynamicRegistration": false,
+      "prepareSupport": true,
+      "honorsChangeAnnotations": false
+    },
+    "formatting": {
+      "dynamicRegistration": false
+    },
+    "codeAction": {
+      "codeActionLiteralSupport": {
+        "codeActionKind": {
+          "valueSet": [
+            "",
+            "quickfix",
+            "refactor",
+            "refactor.extract",
+            "refactor.inline",
+            "refactor.rewrite",
+            "source",
+            "source.organizeImports",
+            "source.fixAll"
+          ]
+        }
+      },
+      "isPreferredSupport": true,
+      "disabledSupport": true,
+      "dataSupport": true,
+      "resolveSupport": {
+        "properties": [
+          "edit",
+          "command"
+        ]
+      }
+    },
+    "diagnostic": {
+      "dynamicRegistration": false,
+      "relatedDocumentSupport": true
+    },
+    "publishDiagnostics": {
+      "versionSupport": true,
+      "tagSupport": {
+        "valueSet": [
+          1,
+          2
+        ]
+      }
+    },
+    "inlayHint": {
+      "dynamicRegistration": false
+    },
+    "documentLink": {
+      "dynamicRegistration": false,
+      "tooltipSupport": false
+    },
+    "callHierarchy": {
+      "dynamicRegistration": false
+    },
+    "documentSymbol": {
+      "dynamicRegistration": false,
+      "symbolKind": {
+        "valueSet": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26
+        ]
+      },
+      "hierarchicalDocumentSymbolSupport": false
+    }
+  },
+  "window": {
+    "showMessage": {
+      "messageActionItem": {
+        "additionalPropertiesSupport": true
+      }
+    },
+    "workDoneProgress": true,
+    "showDocument": {
+      "support": true
+    }
+  },
+  "general": {
+    "positionEncodings": [
+      "utf-8",
+      "utf-32",
+      "utf-16"
+    ]
+  }
+}

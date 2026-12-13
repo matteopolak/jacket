@@ -312,6 +312,8 @@ pub struct InlayHint {
     pub padding_left: bool,
     pub padding_right: bool,
     pub tooltip: Option<String>,
+    /// What accepting the hint writes into the code.
+    pub text_edit: Option<TextEdit>,
 }
 
 /// A replacement of `range` with `new_text`.

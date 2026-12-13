@@ -45,6 +45,7 @@ impl Standing {
             padding_left: true,
             padding_right: false,
             tooltip: Some(tooltip.to_string()),
+            text_edit: None,
         };
         let mut hints = Vec::new();
 

@@ -78,7 +78,7 @@ export interface Settings {
   compilerPath?: string;
   formatterPath?: string;
   jacketPath?: string;
-  /** Use the downloaded toolchain ahead of `PATH` (`jai.toolchain.preferDownloaded`). */
+  /** Use the downloaded toolchain ahead of `PATH` (`jacket.toolchain.preferDownloaded`). */
   preferToolchain?: boolean;
 }
 
@@ -100,11 +100,11 @@ function configuredTool(value: string | undefined, setting: string, env: Environ
 }
 
 /**
- * The compiler: `jai.compiler.path`, else the downloaded toolchain when preferred, else `jaic` on PATH, else in the downloaded toolchain
+ * The compiler: `jacket.compiler.path`, else the downloaded toolchain when preferred, else `jaic` on PATH, else in the downloaded toolchain
  * (`toolchainDir`).
  */
 export function findCompiler(settings: Settings, env: Environment, toolchainDir?: string): Found | undefined {
-  const fromSetting = configuredTool(settings.compilerPath, "jai.compiler.path", env);
+  const fromSetting = configuredTool(settings.compilerPath, "jacket.compiler.path", env);
   if (fromSetting) return fromSetting;
   const downloaded = settings.preferToolchain ? inToolchain("jaic", env, toolchainDir) : undefined;
   if (downloaded) return downloaded;
@@ -114,11 +114,11 @@ export function findCompiler(settings: Settings, env: Environment, toolchainDir?
 }
 
 /**
- * The language server: `jai.server.path`, else `jailsp` on PATH, else next to the compiler from
- * `jai.compiler.path` or PATH, else the downloaded toolchain.
+ * The language server: `jacket.server.path`, else `jailsp` on PATH, else next to the compiler from
+ * `jacket.compiler.path` or PATH, else the downloaded toolchain.
  */
 export function findServer(settings: Settings, env: Environment, toolchainDir?: string): Found | undefined {
-  const fromSetting = configuredTool(settings.serverPath, "jai.server.path", env);
+  const fromSetting = configuredTool(settings.serverPath, "jacket.server.path", env);
   if (fromSetting) return fromSetting;
   const downloaded = settings.preferToolchain ? inToolchain("jailsp", env, toolchainDir) : undefined;
   if (downloaded) return downloaded;
@@ -131,16 +131,16 @@ export function findServer(settings: Settings, env: Environment, toolchainDir?: 
 }
 
 /**
- * The formatter: `jai.formatter.path`, else `jaifmt` on PATH, else next to the compiler, else
+ * The formatter: `jacket.formatter.path`, else `jaifmt` on PATH, else next to the compiler, else
  * next to the server, else the downloaded toolchain.
  */
 export function findFormatter(settings: Settings, env: Environment, toolchainDir?: string): Found | undefined {
-  return findCompanion("jaifmt", settings.formatterPath, "jai.formatter.path", settings, env, toolchainDir);
+  return findCompanion("jaifmt", settings.formatterPath, "jacket.formatter.path", settings, env, toolchainDir);
 }
 
-/** `jacket`, found as `jaifmt` is, from `jai.jacket.path`. */
+/** `jacket`, found as `jaifmt` is, from `jacket.jacket.path`. */
 export function findJacket(settings: Settings, env: Environment, toolchainDir?: string): Found | undefined {
-  return findCompanion("jacket", settings.jacketPath, "jai.jacket.path", settings, env, toolchainDir);
+  return findCompanion("jacket", settings.jacketPath, "jacket.jacket.path", settings, env, toolchainDir);
 }
 
 /** A tool that ships beside the compiler and the server: its own setting, PATH, either neighbour, the toolchain. */
@@ -161,7 +161,7 @@ function findCompanion(
   const compiler = findCompiler(settings, env);
   const besideCompiler = compiler && nextTo(compiler.path, tool, env);
   if (besideCompiler) return { path: besideCompiler, source: "next to jaic" };
-  const server = configuredTool(settings.serverPath, "jai.server.path", env) ?? optional(onPath("jailsp", env));
+  const server = configuredTool(settings.serverPath, "jacket.server.path", env) ?? optional(onPath("jailsp", env));
   const besideServer = server && nextTo(server.path, tool, env);
   if (besideServer) return { path: besideServer, source: "next to jailsp" };
   return inToolchain(tool, env, toolchainDir);

@@ -114,7 +114,22 @@ fn reports_the_programs_and_when_checking_ends() {
     assert!(json.program_status().unwrap().is_empty());
 }
 
-#[cfg(any(target_os = "linux", target_vendor = "apple"))]
+#[test]
+fn reports_the_stdlib_folder_so_the_editor_can_protect_it() {
+    let dir = project("stdlib-root", FILES);
+    let mut json = start(dir.path());
+    let out = settle(&mut json);
+    let shown = statuses(&out);
+    let last = shown.last().expect("a status was sent");
+    let uri = last["stdlib"].as_str().expect("the stdlib is reported");
+
+    assert!(
+        uri.starts_with("file://") && uri.ends_with("/stdlib"),
+        "{last}"
+    );
+}
+
+#[cfg(any(target_os = "linux", target_vendor = "apple", windows))]
 #[test]
 fn reports_the_resident_memory_without_resending_for_it_alone() {
     let dir = project("memory", FILES);
@@ -327,4 +342,36 @@ fn subfolder_entries_are_programs_unless_loaded_or_configured() {
         !tails.iter().any(|t| t.ends_with("/helper.jai")),
         "{names:?}"
     );
+}
+
+#[test]
+fn reports_the_indexing_progress_and_drops_it_when_indexing_ends() {
+    let dir = project("programs_progress", FILES);
+    let mut json = start(dir.path());
+    let out = settle(&mut json);
+    let shown = statuses(&out);
+    let progress: Vec<&Value> = shown
+        .iter()
+        .map(|s| &s["progress"])
+        .filter(|p| !p.is_null())
+        .collect();
+
+    assert!(!progress.is_empty(), "progress was sent: {shown:?}");
+    assert!(
+        progress
+            .iter()
+            .all(|p| p["total"].as_u64() >= p["finished"].as_u64()
+                && p["percentage"].as_u64() <= Some(100)),
+        "{progress:?}"
+    );
+    let percentages: Vec<u64> = progress
+        .iter()
+        .map(|p| p["percentage"].as_u64().unwrap())
+        .collect();
+
+    assert!(
+        percentages.windows(2).all(|w| w[0] <= w[1]),
+        "{percentages:?}"
+    );
+    assert!(shown.last().unwrap()["progress"].is_null());
 }

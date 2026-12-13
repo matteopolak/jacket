@@ -115,3 +115,35 @@ fn progress_counts_entries_and_never_goes_back() {
         "messages read `done/total`: {texts:?}"
     );
 }
+
+#[test]
+fn no_progress_is_created_for_a_client_that_does_not_show_it() {
+    let dir = project("progress_off", &[("a.jai", "main :: () {}\n")]);
+    let mut json = JsonSession::with_environment(Limits::default(), environment());
+
+    messages(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+            "capabilities": {"window": {"workDoneProgress": false}},
+            "workspaceFolders": [{"uri": uri_of(dir.path()).as_str(), "name": "w"}]}}),
+    );
+    messages(
+        &mut json,
+        &json!({"jsonrpc": "2.0", "method": "initialized", "params": {}}),
+    );
+
+    for _ in 0..200 {
+        let working = json.indexing_pending();
+        let (awaiting, out) = json.indexing_progress(working).unwrap();
+
+        assert!(!awaiting && out.is_empty(), "{out:?}");
+
+        if !working {
+            return;
+        }
+
+        if json.has_background_work() {
+            json.background_work().unwrap();
+        }
+    }
+}

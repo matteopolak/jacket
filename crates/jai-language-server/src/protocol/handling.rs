@@ -39,6 +39,7 @@ impl JsonSession {
             publications_pending: false,
             lints_pending: false,
             index_progress: super::progress::IndexProgress::default(),
+            status_progress: super::progress::IndexProgress::default(),
             workspace_published: std::collections::BTreeSet::new(),
             open_generated: std::collections::BTreeSet::new(),
             update_check: None,
@@ -162,8 +163,11 @@ impl JsonSession {
         let parsed = self.land_parses(false);
         let collected = self.session.collect_compiles();
         let scanned = self.waiting_for_scan && !self.session.scanning();
+        // A message that read the documents meanwhile took the parse in itself, which left
+        // the requests parked for it with nothing else to wake them.
+        let unblocked = !self.parked.is_empty() && !self.session.parsing();
 
-        if !parsed && !collected && !scanned {
+        if !parsed && !collected && !scanned && !unblocked {
             return Ok(Vec::new());
         }
 
@@ -171,7 +175,16 @@ impl JsonSession {
 
         let mut out = Vec::new();
 
-        for (id, method, params) in std::mem::take(&mut self.parked) {
+        // A pull waits for the lints, which a request that only needs the analysis takes the
+        // analysis back from while they are made. Answered after those, a pull and such a
+        // request do not take it from each other for ever.
+        let mut parked = std::mem::take(&mut self.parked);
+
+        parked.sort_by_key(|(_, method, _)| {
+            Request::parse(method).is_some_and(Request::pulls_diagnostics)
+        });
+
+        for (id, method, params) in parked {
             out.extend(self.handle_request(id, &method, params)?);
         }
 
@@ -233,6 +246,7 @@ impl JsonSession {
 
         for (wanted, method) in [
             (self.refresh_inlay_hints, "workspace/inlayHint/refresh"),
+            (self.refresh_diagnostics, "workspace/diagnostic/refresh"),
             (
                 self.refresh_semantic_tokens,
                 "workspace/semanticTokens/refresh",

@@ -12,7 +12,7 @@ describe("update notice", () => {
   it("tells a user-installed toolchain to run jacket upgrade, with the command to copy", () => {
     for (const source of ["path", "setting"]) {
       const offer = offerFor(update, source);
-      assert.equal(offer.text, `Jai: ${update.message}`);
+      assert.equal(offer.text, `Jacket: ${update.message}`);
       assert.equal(offer.command, UPGRADE_COMMAND);
     }
   });

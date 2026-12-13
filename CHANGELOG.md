@@ -72,11 +72,16 @@ The language server checks on worker threads and stays responsive. Linux release
 
 #### Tools
 
+- `jailsp` shows a value constant's type between its colons: `CUBE_SECONDS : float64 : 60.0`.
+- Type hints inside polymorphic procedures.
 - `jailsp` keeps semantic colors steady while a file is rechecked, such as after moving its tab to a new window. (#98, @zhylmzr)
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
 - `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests.
 - Unoptimized builds with `s128`, `u128` or x86 `#asm` instructions use Cranelift instead of falling back to LLVM.
 - The Neovim plugin indents as `jaifmt` does. (#102, @gamesh411)
+- VS Code opens standard library files read-only; `jacket.stdlib.readOnly` changes it. A stdlib inside an open folder stays editable.
+- VS Code settings and commands are now `jacket.*`; the old `jai.*` settings still work but are deprecated.
+- VS Code dims the Jai code blocks inside comments (`jacket.comments.dimCode`).
 
 ## [0.45.0] - 2026-12-07
 

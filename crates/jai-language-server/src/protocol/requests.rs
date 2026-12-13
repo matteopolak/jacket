@@ -320,11 +320,14 @@ impl JsonSession {
         self.pull_diagnostics = params
             .pointer("/capabilities/textDocument/diagnostic")
             .is_some_and(Value::is_object);
+        // Helix writes the capability `workspace.diagnostic`, the specification `diagnostics`.
         self.refresh_diagnostics = self.pull_diagnostics
-            && params
-                .pointer("/capabilities/workspace/diagnostics/refreshSupport")
-                .and_then(Value::as_bool)
-                == Some(true);
+            && ["diagnostics", "diagnostic"].iter().any(|name| {
+                params
+                    .pointer(&format!("/capabilities/workspace/{name}/refreshSupport"))
+                    .and_then(Value::as_bool)
+                    == Some(true)
+            });
         self.watch_files = params
             .pointer("/capabilities/workspace/didChangeWatchedFiles/dynamicRegistration")
             .and_then(Value::as_bool)

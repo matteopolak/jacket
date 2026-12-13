@@ -29,6 +29,7 @@ dependency-hints = ["dep:jacket_dep"]
 rustix = { workspace = true, features = ["mm", "param"] }
 
 [target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_ProcessStatus", "Win32_System_Threading"] }
 mimalloc = { version = "=0.1.52", default-features = false }
 libmimalloc-sys = { version = "=0.1.49", default-features = false, features = ["extended"] }
 

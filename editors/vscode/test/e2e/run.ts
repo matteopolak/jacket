@@ -60,10 +60,10 @@ async function main(): Promise<void> {
     path.join(workspace, ".vscode", "settings.json"),
     JSON.stringify(
       {
-        "jai.server.path": path.resolve(jailsp),
-        "jai.formatter.path": path.resolve(jaifmt),
-        "jai.toolchain.autoDownload": "never",
-        "jai.trace.server": "messages",
+        "jacket.server.path": path.resolve(jailsp),
+        "jacket.formatter.path": path.resolve(jaifmt),
+        "jacket.toolchain.autoDownload": "never",
+        "jacket.trace.server": "messages",
       },
       null,
       2,

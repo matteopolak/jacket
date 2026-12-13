@@ -22,6 +22,8 @@ mod build_metaprograms;
 mod call_snippets;
 #[path = "callback_arguments.rs"]
 mod callback_arguments;
+#[path = "client_replays.rs"]
+mod client_replays;
 #[path = "compile_reuse.rs"]
 mod compile_reuse;
 #[path = "compile_time_budget.rs"]
@@ -90,6 +92,8 @@ mod generated_code;
 mod generated_fields;
 #[path = "hierarchy.rs"]
 mod hierarchy;
+#[path = "hints_through_edits.rs"]
+mod hints_through_edits;
 #[path = "hover_baked_parameters.rs"]
 mod hover_baked_parameters;
 #[path = "hover_generic_fields.rs"]
@@ -160,6 +164,8 @@ mod note_readers_deferred;
 mod outline;
 #[path = "package_versions.rs"]
 mod package_versions;
+#[path = "parked_pull_after_parse.rs"]
+mod parked_pull_after_parse;
 #[path = "parse_on_thread.rs"]
 mod parse_on_thread;
 #[path = "partial_edits.rs"]
@@ -198,6 +204,8 @@ mod refactor;
 mod refresh_after_check;
 #[path = "refresh_coalescing.rs"]
 mod refresh_coalescing;
+#[path = "reindex_scope.rs"]
+mod reindex_scope;
 #[path = "rename.rs"]
 mod rename;
 #[path = "replay.rs"]
@@ -222,6 +230,8 @@ mod sketch_parameters;
 mod source;
 #[path = "stdio.rs"]
 mod stdio;
+#[path = "stdio_pull_after_edit.rs"]
+mod stdio_pull_after_edit;
 #[path = "suggestion_actions.rs"]
 mod suggestion_actions;
 #[path = "test_lenses.rs"]
@@ -246,8 +256,13 @@ mod update_notice;
 mod using_filters;
 #[path = "watch_registration.rs"]
 mod watch_registration;
+#[path = "../examples/support/workspace_session.rs"]
+#[allow(dead_code)]
+mod workspace_checker;
 #[path = "workspace_scan_on_thread.rs"]
 mod workspace_scan_on_thread;
+#[path = "workspace_session.rs"]
+mod workspace_session;
 #[path = "workspace_trust.rs"]
 mod workspace_trust;
 

@@ -132,6 +132,17 @@ fn fenced_code_is_the_jai_blocks_of_comments() {
 }
 
 #[test]
+fn fenced_code_takes_the_first_word_of_the_info_string() {
+    let text = "// ```jai,ignore\n// a;\n// ```\n// ``` jai, no_run\n// b;\n// ```\n// ```jaiish\n// c;\n// ```\n// ```rust,jai\n// d;\n// ```\n";
+    let code: Vec<&str> = fenced_code(text)
+        .into_iter()
+        .map(|(s, e)| &text[s..e])
+        .collect();
+
+    assert_eq!(code, [" a;", " b;"]);
+}
+
+#[test]
 fn markdown_tags_fences_and_links() {
     let resolve = |names: &[String]| (names == ["print"]).then(|| "file:///a.jai#L3".to_owned());
     let doc = "See [`print`] and [x].\n\n```\nlet [print]\n```\n\n```c\nint x;\n```";

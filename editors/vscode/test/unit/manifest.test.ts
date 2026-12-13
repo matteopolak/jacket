@@ -38,10 +38,24 @@ describe("workspace trust", () => {
   it("restricts every setting that names a program, a directory it reads or compiler arguments", () => {
     const restricted: string[] = capability.restrictedConfigurations;
     for (const name of Object.keys(properties)) {
-      const executes = name.endsWith(".path") || name === "jai.stdlib.prelude" || name === "jai.run.arguments" || name === "jai.tests.arguments" || name === "jai.toolchain.autoDownload" || name === "jai.toolchain.preferDownloaded";
+      const key = name.replace(/^(jai|jacket)\./, "");
+      const executes = key.endsWith(".path") || ["stdlib.prelude", "run.arguments", "tests.arguments", "toolchain.autoDownload", "toolchain.preferDownloaded"].includes(key);
       assert.equal(restricted.includes(name), executes, name);
     }
     for (const name of restricted) assert.ok(name in properties, `${name} is not a setting`);
+  });
+
+  it("keeps every jai.* setting as a deprecated alias of its jacket.* setting", () => {
+    const old = Object.keys(properties).filter((name) => name.startsWith("jai."));
+    // Settings added after the rename have no old name.
+    const added = ["jacket.comments.dimCode", "jacket.stdlib.readOnly"];
+    const current = Object.keys(properties).filter((name) => name.startsWith("jacket.") && !added.includes(name));
+    assert.equal(old.length, current.length);
+    for (const name of old) {
+      const replacement = name.replace(/^jai\./, "jacket.");
+      assert.ok(replacement in properties, `${name} has no ${replacement}`);
+      assert.ok(String((properties[name] as { markdownDeprecationMessage?: string }).markdownDeprecationMessage).includes(replacement), name);
+    }
   });
 
   it("is passed to the language server and acted on when granted", () => {

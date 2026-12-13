@@ -54,8 +54,8 @@ export function raised(current: number): number | undefined {
 /** The text of the message for `notice`. */
 export function noticeText(notice: LimitNotice, place: string, limit: number): string {
   return notice.kind === "budget"
-    ? `Jai: the compile-time code at ${place} ran past its budget of ${limit.toLocaleString("en-US")} steps and was stopped. The rest of the program was still checked.`
-    : `Jai: checking stopped after ${limit} s, so the results are partial. Compile-time code at ${place} was running.`;
+    ? `Jacket: the compile-time code at ${place} ran past its budget of ${limit.toLocaleString("en-US")} steps and was stopped. The rest of the program was still checked.`
+    : `Jacket: checking stopped after ${limit} s, so the results are partial. Compile-time code at ${place} was running.`;
 }
 
 /** The place an evaluation is: the same one again is the same evaluation. */

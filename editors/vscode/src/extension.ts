@@ -1,6 +1,7 @@
 import * as os from "node:os";
 import * as vscode from "vscode";
-import { DidOpenTextDocumentNotification, LanguageClient, type LanguageClientOptions, type ServerOptions, State, TransportKind } from "vscode-languageclient/node";
+import { affects, moveSettings, setting, updateSetting } from "./settings";
+import { type ClientCapabilities, DidOpenTextDocumentNotification, type FeatureState, LanguageClient, type LanguageClientOptions, type ServerOptions, State, type StaticFeature, TransportKind } from "vscode-languageclient/node";
 import { type JaicCommand, runJaic } from "./commands";
 import { JaiDebugProvider } from "./debug";
 import { hasPendingOpens, orderPendingOpens } from "./openOrder";
@@ -10,8 +11,10 @@ import { GENERATED_SCHEME, GeneratedDocuments } from "./generated";
 import { LimitPopups, type LimitNotice } from "./limitPopups";
 import { limitSettings, vscodeLimitUi } from "./limitUi";
 import { underlineRelatedNotes } from "./relatedNotesUi";
+import { dimDocumentationCode } from "./docCodeUi";
 import { toolEnvironment as configuredEnvironment } from "./toolEnvironment";
-import { ACTION_COMMAND, type Action, type ProgramStatus } from "./programs";
+import type { ProgramStatus } from "./programs";
+import { protectsStdlib, type StdlibReadOnly } from "./stdlibReadOnly";
 import { ProgramsStatusBar } from "./programsUi";
 import { acceptedKey, probeVersion, staleMessage, staleToolchain } from "./pathVersion";
 import { withToolFolder } from "./testProcess";
@@ -27,6 +30,24 @@ let serverOutput: vscode.LogOutputChannel;
 let toolchain: ToolchainManager;
 let installed: Installed | undefined;
 let lifecycle: Promise<void> = Promise.resolve();
+/**
+ * Takes `window.workDoneProgress` out of the client capabilities: jailsp then sends no generic
+ * progress, and the indexing progress is only in the status item (`jai/programs`).
+ */
+class NoWorkDoneProgress implements StaticFeature {
+  fillClientCapabilities(capabilities: ClientCapabilities): void {
+    if (capabilities.window) capabilities.window.workDoneProgress = false;
+  }
+
+  initialize(): void {}
+
+  getState(): FeatureState {
+    return { kind: "static" };
+  }
+
+  clear(): void {}
+}
+
 /** The status bar item: whether jailsp is checking, and the menu of its programs. */
 let programs: ProgramsStatusBar;
 
@@ -40,20 +61,18 @@ let extensionContext: vscode.ExtensionContext;
 const openings = new WeakMap<LanguageClient, () => Promise<void>>();
 
 function settings(): Settings {
-  const config = vscode.workspace.getConfiguration("jai");
   return {
-    serverPath: config.get<string>("server.path"),
-    compilerPath: config.get<string>("compiler.path"),
-    formatterPath: config.get<string>("formatter.path"),
-    jacketPath: config.get<string>("jacket.path"),
-    preferToolchain: config.get<boolean>("toolchain.preferDownloaded", false),
+    serverPath: setting<string>("server.path"),
+    compilerPath: setting<string>("compiler.path"),
+    formatterPath: setting<string>("formatter.path"),
+    jacketPath: setting<string>("jacket.path"),
+    preferToolchain: setting<boolean>("toolchain.preferDownloaded", false),
   };
 }
 
 /** Environment shared by the language server and compiler commands. */
 function toolEnvironment(): Record<string, string> {
-  const config = vscode.workspace.getConfiguration("jai");
-  return configuredEnvironment((setting) => config.get<string>(setting), process.env, os.homedir());
+  return configuredEnvironment((name) => setting<string>(name), process.env, os.homedir());
 }
 
 /** `jacket` and the environment to run it in: the compiler the editor is set to use comes first on its PATH. */
@@ -61,9 +80,9 @@ function findJacketTool(): JacketTool | undefined {
   const jacket = locate(() => findJacket(settings(), nodeEnvironment(), installed?.dir));
   if (!jacket) {
     void vscode.window
-      .showErrorMessage("Jai: jacket was not found. Set jai.jacket.path, put jacket on PATH, or run \"Jai: Download Toolchain\".", "Open Settings")
+      .showErrorMessage("Jacket: jacket was not found. Set jacket.jacket.path, put jacket on PATH, or run \"Jacket: Download Toolchain\".", "Open Settings")
       .then((choice) => {
-        if (choice) void vscode.commands.executeCommand("workbench.action.openSettings", "jai.jacket.path");
+        if (choice) void vscode.commands.executeCommand("workbench.action.openSettings", "jacket.jacket.path");
       });
     return undefined;
   }
@@ -77,13 +96,36 @@ function locate<T>(find: () => T): T | undefined {
   } catch (error) {
     if (error instanceof MissingConfiguredTool) {
       log.error(error.message);
-      void vscode.window.showErrorMessage(`Jai: ${error.message}.`, "Open Settings").then((choice) => {
+      void vscode.window.showErrorMessage(`Jacket: ${error.message}.`, "Open Settings").then((choice) => {
         if (choice) void vscode.commands.executeCommand("workbench.action.openSettings", error.setting);
       });
       return undefined;
     }
     throw error;
   }
+}
+
+/** The stdlib folder jailsp reads, from `jai/programs`. */
+let stdlibUri: string | undefined;
+/** Stdlib files already made read-only, so a later "Toggle Active Editor Read-only" by the user sticks. */
+const protectedStdlib = new Set<string>();
+
+/**
+ * Makes the stdlib file in `editor` read-only for this session (`jacket.stdlib.readOnly`), through
+ * VS Code's own command, which changes no setting. It acts on the active editor, so files are
+ * protected as they become active.
+ */
+function protectStdlib(editor: vscode.TextEditor | undefined): void {
+  const document = editor?.document;
+  if (!document || document.uri.scheme !== "file" || stdlibUri === undefined) return;
+  const key = document.uri.toString();
+  if (protectedStdlib.has(key)) return;
+  const mode = setting<StdlibReadOnly>("stdlib.readOnly", "auto");
+  const insensitive = process.platform !== "linux";
+  const folders = (vscode.workspace.workspaceFolders ?? []).map((folder) => folder.uri.fsPath);
+  if (!protectsStdlib(mode, document.uri.fsPath, vscode.Uri.parse(stdlibUri).fsPath, folders, insensitive)) return;
+  protectedStdlib.add(key);
+  void vscode.commands.executeCommand("workbench.action.files.setActiveEditorReadonlyInSession");
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<{ client: () => LanguageClient | undefined }> {
@@ -99,29 +141,35 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     log,
     serverOutput,
     underlineRelatedNotes(),
+    dimDocumentationCode(),
     vscode.workspace.registerTextDocumentContentProvider(EXPANSION_SCHEME, expansions),
     vscode.workspace.registerTextDocumentContentProvider(GENERATED_SCHEME, new GeneratedDocuments(() => client)),
     vscode.workspace.onDidOpenTextDocument((document) => void GeneratedDocuments.onOpen(document)),
-    vscode.commands.registerCommand("jai.restartServer", () => restart(expansions)),
-    vscode.commands.registerCommand("jai.showOutput", () => log.show()),
+    vscode.commands.registerCommand("jacket.restartServer", () => restart(expansions)),
+    vscode.commands.registerCommand("jacket.showOutput", () => log.show()),
     programs,
-    vscode.commands.registerCommand("jai.showPrograms", () => programs.show()),
-    vscode.commands.registerCommand(ACTION_COMMAND, (action: Action) => programs.run(action)),
-    vscode.commands.registerCommand("jai.downloadToolchain", async () => {
+    vscode.commands.registerCommand("jacket.changeIndexing", () => programs.run({ kind: "indexing" })),
+    vscode.commands.registerCommand("jacket.checkAllAgain", () => programs.run({ kind: "reload" })),
+    vscode.commands.registerCommand("jacket.showPrograms", () => programs.show()),
+    vscode.commands.registerCommand("jacket.moveSettings", async () => {
+      const moved = await moveSettings();
+      void vscode.window.showInformationMessage(moved === 0 ? "Jacket: no jai.* settings are set." : `Jacket: moved ${moved} setting${moved === 1 ? "" : "s"} to jacket.*.`);
+    }),
+    vscode.commands.registerCommand("jacket.downloadToolchain", async () => {
       const result = await toolchain.download();
       if (result) {
         installed = result;
         const server = locate(() => findServer(settings(), nodeEnvironment(), installed?.dir));
         if (server && server.source !== "toolchain") {
           void vscode.window.showInformationMessage(
-            `Jai: downloaded Jacket ${result.version}. The ${server.source === "setting" ? "configured" : "PATH"} jailsp (${server.path}) still takes precedence.`,
+            `Jacket: downloaded Jacket ${result.version}. The ${server.source === "setting" ? "configured" : "PATH"} jailsp (${server.path}) still takes precedence.`,
           );
         }
         await restart(expansions);
       }
     }),
     ...(["run", "build", "check"] as JaicCommand[]).map((command) =>
-      vscode.commands.registerCommand(`jai.${command}File`, async () => {
+      vscode.commands.registerCommand(`jacket.${command}File`, async () => {
         const compiler = locate(() => findCompiler(settings(), nodeEnvironment(), installed?.dir));
         await runJaic(command, compiler?.path, toolEnvironment());
       }),
@@ -141,10 +189,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     vscode.workspace.onDidChangeTextDocument((event) => {
       if (event.contentChanges.length > 0) limitPopups.edited(event.document.uri.toString());
     }),
+    vscode.window.onDidChangeActiveTextEditor(protectStdlib),
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (["jai.server.path", "jai.compiler.path", "jai.toolchain.preferDownloaded", "jai.stdlib.path", "jai.stdlib.prelude"].some((s) => event.affectsConfiguration(s))) {
+      if (affects(event, "stdlib.readOnly")) {
+        protectedStdlib.clear();
+        protectStdlib(vscode.window.activeTextEditor);
+      }
+      if (["server.path", "compiler.path", "toolchain.preferDownloaded", "stdlib.path", "stdlib.prelude"].some((s) => affects(event, s))) {
         void restart(expansions);
-      } else if (event.affectsConfiguration("jai")) {
+      } else if (affects(event)) {
         void schedule(async () => {
           await runningClient()?.sendNotification("workspace/didChangeConfiguration", { settings: { jai: serverSettings() } });
         });
@@ -219,7 +272,7 @@ async function warnIfStale(server: { path: string; source: string }, expansions:
     const result = await toolchain.download();
     if (!result) return;
     installed = result;
-    await vscode.workspace.getConfiguration("jai").update("toolchain.preferDownloaded", true, vscode.ConfigurationTarget.Global);
+    await updateSetting("toolchain.preferDownloaded", true, vscode.ConfigurationTarget.Global);
     // The setting change restarts the server; restart explicitly if it was already true.
     await restart(expansions);
   }
@@ -286,10 +339,17 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
       executeCommand: async (command, args, next) => expansions.handle(command, await next(command, args)),
     },
   };
-  const next = new LanguageClient("jai", "jacket", serverOptions, clientOptions);
+  const next = new LanguageClient("jacket", "jacket", serverOptions, clientOptions);
+  next.registerFeature(new NoWorkDoneProgress());
   next.onNotification("jai/compileTimeLimit", (notice: LimitNotice) => void limitPopups.notice(notice));
   next.onNotification("jai/updateAvailable", (update: UpdateAvailable) => void offerUpdate(update, server.source));
-  next.onNotification("jai/programs", (status: ProgramStatus) => programs.running(status));
+  next.onNotification("jai/programs", (status: ProgramStatus) => {
+    programs.running(status);
+    if (status.stdlib !== undefined && status.stdlib !== stdlibUri) {
+      stdlibUri = status.stdlib;
+      protectStdlib(vscode.window.activeTextEditor);
+    }
+  });
   next.onDidChangeState((event) => {
     if (client === next && event.newState === State.Stopped) programs.stopped();
   });
@@ -302,7 +362,7 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
   } catch (error) {
     log.error(`jailsp did not start: ${error instanceof Error ? error.stack ?? error.message : String(error)}`);
     programs.stopped();
-    void vscode.window.showErrorMessage(`Jai: the language server (${server.path}) did not start: ${String(error)}`, "Show Output").then((choice) => {
+    void vscode.window.showErrorMessage(`Jacket: the language server (${server.path}) did not start: ${String(error)}`, "Show Output").then((choice) => {
       if (choice) serverOutput.show();
     });
   }
@@ -341,16 +401,15 @@ function serverSettings(): {
   compileTime: ReturnType<typeof limitSettings>;
   trusted: boolean;
 } {
-  const config = vscode.workspace.getConfiguration("jai");
   return {
     completion: {
-      autoImport: config.get<boolean>("completion.autoImport", true),
-      callSnippets: config.get<string>("completion.callSnippets", "addParentheses"),
+      autoImport: setting<boolean>("completion.autoImport", true),
+      callSnippets: setting<string>("completion.callSnippets", "addParentheses"),
     },
-    inlayHints: { closingBraceMinLines: config.get<number>("inlayHints.closingBraceMinLines", 25) },
-    tests: { codeLens: config.get<boolean>("tests.codeLens", true) },
+    inlayHints: { closingBraceMinLines: setting<number>("inlayHints.closingBraceMinLines", 25) },
+    tests: { codeLens: setting<boolean>("tests.codeLens", true) },
     // Empty: jailsp asks once per project and keeps the answer.
-    indexing: config.get<string>("indexing", ""),
+    indexing: setting<string>("indexing", ""),
     // jailsp answers formatting by running jaifmt; empty: it looks next to itself, then on PATH.
     formatter: { path: formatterPath() },
     // The limits on compile-time code are the user's: machine-scoped, so a workspace cannot raise them.

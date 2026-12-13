@@ -22,6 +22,8 @@ pub(crate) struct StdlibReader {
     wake: Option<Wake>,
     /// The folder being read, and what the thread answers before it wakes the loop.
     reading: Option<(PathBuf, Arc<OnceLock<Read>>)>,
+    /// The folder being read, as the files are keyed.
+    keyed: PathBuf,
     /// The files in the folder being read that changed since it began: stale in the list the
     /// thread answers.
     changed: BTreeSet<PathBuf>,
@@ -65,10 +67,14 @@ impl StdlibReader {
     /// `path` changed on disk. A change the read may have missed is told by this event alone:
     /// an edit soon after it that keeps the file's size can leave its stamp as it was.
     pub(crate) fn changed(&mut self, path: &Path, created_or_deleted: bool) {
-        if self
-            .reading
-            .as_ref()
-            .is_some_and(|(dir, _)| path.starts_with(dir))
+        // Events name files by their canonical key, which the folder may be spelled apart from
+        // (a symlinked stdlib).
+        if self.reading.is_some()
+            && (path.starts_with(&self.keyed)
+                || self
+                    .reading
+                    .as_ref()
+                    .is_some_and(|(dir, _)| path.starts_with(dir)))
         {
             if created_or_deleted {
                 self.listing_changed = true;
@@ -115,6 +121,7 @@ impl StdlibReader {
             return false;
         }
 
+        self.keyed = sources.key(dir);
         self.reading = Some((dir.to_path_buf(), done));
         self.changed.clear();
         self.listing_changed = false;

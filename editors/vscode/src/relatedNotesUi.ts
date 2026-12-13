@@ -1,12 +1,13 @@
 // The VS Code side of `relatedNotes.ts`: a wavy underline, in the `jai.relatedDiagnostic` colour,
-// under each place a diagnostic's note points to. `jai.diagnostics.underlineRelated` turns it off.
+// under each place a diagnostic's note points to. `jacket.diagnostics.underlineRelated` turns it off.
 import * as vscode from "vscode";
+import { affects, setting } from "./settings";
 import { relatedNoteRanges } from "./relatedNotes";
 
 const SETTING = "diagnostics.underlineRelated";
 
 function enabled(): boolean {
-  return vscode.workspace.getConfiguration("jai").get<boolean>(SETTING, true);
+  return setting<boolean>(SETTING, true);
 }
 
 /**
@@ -37,7 +38,7 @@ export function underlineRelatedNotes(): vscode.Disposable {
     }),
     vscode.window.onDidChangeVisibleTextEditors((editors) => editors.forEach(draw)),
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration(`jai.${SETTING}`)) drawAll();
+      if (affects(event, SETTING)) drawAll();
     }),
   );
 }

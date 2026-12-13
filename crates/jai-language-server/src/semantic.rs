@@ -26,7 +26,7 @@ use jaic::source::FileId;
 use jaic::target::TargetOs;
 
 pub(crate) use self::cache::Cache;
-pub use self::cache::CompileWork;
+pub use self::cache::{CompileKind, CompileRecord, CompileWork};
 pub(crate) use self::closed_syntax::{ClosedSyntax, SyntaxOf};
 pub(crate) use self::edited::Placement;
 pub(crate) use self::jobs::Priority;

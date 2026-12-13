@@ -22,7 +22,7 @@ impl Managed {
                 "this install lives in the Nix store; update it with Nix, for example `nix profile upgrade jacket` (or update the flake input that provides it)"
             }
             Managed::VsCode => {
-                "this toolchain was downloaded by the Jacket VS Code extension; update the extension, or run \"Jai: Download Toolchain\" from the command palette"
+                "this toolchain was downloaded by the Jacket VS Code extension; update the extension, or run \"Jacket: Download Toolchain\" from the command palette"
             }
         }
     }

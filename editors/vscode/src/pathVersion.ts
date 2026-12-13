@@ -28,7 +28,7 @@ export interface StaleCheck {
   /** The version the extension expects. */
   expected: string;
   accepted: readonly string[];
-  /** Whether `jai.toolchain.preferDownloaded` is already on. */
+  /** Whether `jacket.toolchain.preferDownloaded` is already on. */
   preferDownloaded: boolean;
   probe: (executable: string) => Promise<string | undefined>;
 }
@@ -50,7 +50,7 @@ export async function staleToolchain(check: StaleCheck): Promise<StaleToolchain 
 
 export function staleMessage(stale: StaleToolchain): string {
   return (
-    `Jai: ${stale.path} is version ${stale.version}, but this extension expects ${stale.expected}. ` +
+    `Jacket: ${stale.path} is version ${stale.version}, but this extension expects ${stale.expected}. ` +
     "PATH takes precedence over the toolchain the extension downloads, so the older one is in use."
   );
 }

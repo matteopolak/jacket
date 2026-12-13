@@ -9,9 +9,10 @@
 //! of its program answer while that compile is out of the cache: with nothing changed since,
 //! as they are; after a change elsewhere, until the compile the request then asks for is in.
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use super::Session;
-use crate::semantic::text_hash;
+use crate::semantic::{Shift, text_hash};
 use crate::{DocumentUri, InlayHint, Range, SemanticToken};
 
 /// Type hint answers kept per document: one per range the editor showed.
@@ -25,6 +26,13 @@ const KEPT_DOCUMENTS: usize = 64;
 #[derive(Default)]
 pub(crate) struct KeptDecorations {
     by_document: BTreeMap<DocumentUri, Kept>,
+    good_hints: BTreeMap<DocumentUri, GoodHints>,
+}
+
+/// The type hints a document had the last time its text parsed, as byte offsets in that text.
+struct GoodHints {
+    text: Arc<str>,
+    ranges: Vec<(Range, Vec<(usize, InlayHint)>)>,
 }
 
 struct Kept {
@@ -165,5 +173,88 @@ impl Session {
 
             kept.hints.push((range, hints.to_vec()));
         });
+    }
+}
+
+impl Session {
+    /// The hints of the last text of `uri` that parsed, moved to where its text is now, for
+    /// `range`. While the text has a syntax error its check says nothing of the declarations
+    /// around the edit, so hints change only when the text parses again. A hint inside the
+    /// edited stretch has no place in the new text and goes.
+    pub(crate) fn hints_of_last_parse(
+        &self,
+        uri: &DocumentUri,
+        range: Range,
+    ) -> Option<Vec<InlayHint>> {
+        let doc = self.document(uri).ok()?;
+
+        if doc.ide_syntax().strict() {
+            return None;
+        }
+
+        let kept = self.kept_decorations.borrow();
+        let good = kept.good_hints.get(uri)?;
+        let (_, hints) = good.ranges.iter().find(|(r, _)| *r == range)?;
+        let shift = Shift::between(good.text.as_bytes(), doc.text.as_bytes());
+        let mut moved = Vec::new();
+
+        for (at, hint) in hints {
+            let Some(at) = shift.to_new(*at) else {
+                continue;
+            };
+            let Ok(position) = doc.index.position(&doc.text, at) else {
+                continue;
+            };
+
+            moved.push(InlayHint {
+                position,
+                ..hint.clone()
+            });
+        }
+
+        Some(moved)
+    }
+
+    /// Remembers the hints of `range` of `uri` while its text parses (see `hints_of_last_parse`).
+    pub(crate) fn remember_hints_of_parse(
+        &self,
+        uri: &DocumentUri,
+        range: Range,
+        hints: &[InlayHint],
+    ) {
+        let Ok(doc) = self.document(uri) else {
+            return;
+        };
+
+        if !doc.ide_syntax().strict() || !self.holds_compile(uri) {
+            return;
+        }
+
+        let at = hints
+            .iter()
+            .map(|h| (doc.index.byte(&doc.text, h.position), h.clone()))
+            .collect();
+        let mut kept = self.kept_decorations.borrow_mut();
+        let good = kept
+            .good_hints
+            .entry(uri.clone())
+            .or_insert_with(|| GoodHints {
+                text: doc.text.clone().into(),
+                ranges: Vec::new(),
+            });
+
+        // Ranges asked of another text are about it, not this one.
+        if *good.text != *doc.text {
+            good.text = doc.text.clone().into();
+            good.ranges.clear();
+        }
+
+        good.ranges.retain(|(r, _)| *r != range);
+
+        if good.ranges.len() >= KEPT_HINT_RANGES {
+            good.ranges.remove(0);
+        }
+
+        good.ranges.push((range, at));
     }
 }

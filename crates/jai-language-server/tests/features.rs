@@ -279,6 +279,87 @@ fn inlay_hints_read_loops_as_fully_written() {
     assert_eq!(loops.len(), want.len(), "{loops:?}");
 }
 
+fn type_labels(text: &str) -> Vec<(Position, String)> {
+    let mut s = session();
+
+    s.open(uri(), 1, text.into()).unwrap();
+    s.inlay_hints(&uri(), everything(text))
+        .unwrap()
+        .iter()
+        .filter(|h| h.kind == Some(InlayHintKind::Type))
+        .map(|h| (h.position, h.label.clone()))
+        .collect()
+}
+
+const POLY_BODY: &str = "names :: () -> [] string { return .[]; }\n\
+    pair :: ($T: Type, x: T) -> T {\n\
+    \x20   words := names();\n\
+    \x20   copy := x;\n\
+    \x20   return copy;\n\
+    }\n\
+    main :: () {\n\
+    \x20   a := pair(int, 1);\n\
+    \x20   POLY_SECOND\n\
+    }\n";
+
+#[test]
+fn inlay_hints_inside_a_polymorphic_body_come_from_its_instances() {
+    // One instance: both names get their type.
+    let text = POLY_BODY.replace("POLY_SECOND", "");
+    let hints = type_labels(&text);
+
+    assert!(
+        hints.contains(&(at_nth(&text, "copy :=", 0, 4), ": s64".into())),
+        "{hints:?}"
+    );
+    assert!(
+        hints.contains(&(at_nth(&text, "words :=", 0, 5), ": [] string".into())),
+        "{hints:?}"
+    );
+
+    // Two instances: a type that does not depend on T stays, one that does is written as T.
+    let text = POLY_BODY.replace("POLY_SECOND", "b := pair(string, \"s\");");
+    let hints = type_labels(&text);
+
+    assert!(
+        hints.contains(&(at_nth(&text, "words :=", 0, 5), ": [] string".into())),
+        "{hints:?}"
+    );
+    assert!(
+        hints.contains(&(at_nth(&text, "copy :=", 0, 4), ": T".into())),
+        "{hints:?}"
+    );
+
+    // A parameter built from the type variable does not hide what is independent of it.
+    let text = "Box :: struct ($T: Type) { v: T; }\n\
+        B :: Box(int).{v = 1};\n\
+        names :: () -> [] string { return .[]; }\n\
+        parse :: ($T: Type, $box: Box(T)) -> T {\n\
+        \x20   words := names();\n\
+        \x20   return box.v;\n\
+        }\n\
+        main :: () {\n\
+        \x20   n := parse(int, B);\n\
+        }\n";
+    let hints = type_labels(text);
+
+    assert!(
+        hints.contains(&(at_nth(text, "words :=", 0, 5), ": [] string".into())),
+        "{hints:?}"
+    );
+
+    // Never called: the body is read with its type variables as written.
+    let text = POLY_BODY
+        .replace("POLY_SECOND", "")
+        .replace("a := pair(int, 1);", "");
+    let hints = type_labels(&text);
+
+    assert!(
+        hints.contains(&(at_nth(&text, "copy :=", 0, 4), ": T".into())),
+        "{hints:?}"
+    );
+}
+
 fn loop_type_hints(text: &str) -> Vec<(Position, String, bool)> {
     let mut s = session();
 
@@ -1125,4 +1206,66 @@ fn basic_temp_and_exit_resolve_after_incremental_member_edits() {
     }
 
     check(&mut json);
+}
+
+const CONSTANTS: &str = r#"Point :: struct { x: int; y: int; }
+Kind :: enum { ONE; TWO; }
+Alias :: Point;
+CUBE_SECONDS :: 60.0;
+COUNT :: 3;
+NAME :: "cube";
+ORIGIN :: Point.{1, 2};
+LATER :: #run twice(4);
+TYPED : float : 1.0;
+HOOK :: #code a + b;
+twice :: (n: int) -> int { return n * 2; }
+main :: () {
+    LOCAL :: 7;
+    n := LOCAL + COUNT;
+}
+"#;
+
+#[test]
+fn inlay_hints_type_value_constants_between_the_colons() {
+    let mut s = session();
+
+    s.open(uri(), 1, CONSTANTS.into()).unwrap();
+    let hints = s.inlay_hints(&uri(), everything(CONSTANTS)).unwrap();
+    let between = |name: &str| {
+        let hint = hints
+            .iter()
+            .find(|h| h.position == at_nth(CONSTANTS, &format!("{name} ::"), 0, name.len() + 2))
+            .unwrap_or_else(|| panic!("no hint for {name}: {hints:?}"));
+
+        assert_eq!(hint.kind, Some(InlayHintKind::Type));
+        assert!(hint.padding_left && hint.padding_right, "{hint:?}");
+        hint
+    };
+    let seconds = between("CUBE_SECONDS");
+
+    assert_eq!(seconds.label, "float64");
+    let edit = seconds.text_edit.as_ref().expect("an edit");
+
+    assert_eq!(edit.new_text, " float64 ");
+    assert_eq!(
+        (edit.range.start, edit.range.end),
+        (seconds.position, seconds.position)
+    );
+    assert_eq!(between("COUNT").label, "s64");
+    assert_eq!(between("NAME").label, "string");
+    assert_eq!(between("ORIGIN").label, "Point");
+    assert_eq!(between("LATER").label, "s64");
+    assert_eq!(between("LOCAL").label, "s64");
+
+    // Types, procedures, `#code` and constants that already name their type have none.
+    for name in ["Point", "Kind", "Alias", "TYPED", "HOOK", "twice", "main"] {
+        let line = CONSTANTS.lines().position(|l| l.starts_with(name)).unwrap() as u32;
+
+        assert!(
+            !hints
+                .iter()
+                .any(|h| h.position.line == line && h.kind == Some(InlayHintKind::Type)),
+            "{name}: {hints:?}"
+        );
+    }
 }

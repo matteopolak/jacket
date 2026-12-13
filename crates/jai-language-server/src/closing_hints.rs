@@ -89,6 +89,7 @@ impl Session {
                 padding_left: true,
                 padding_right: false,
                 tooltip: None,
+                text_edit: None,
             });
         }
 
