@@ -12,6 +12,7 @@ mod freestanding;
 mod link;
 mod link_options;
 mod linker;
+pub mod machine_code;
 #[cfg(target_os = "macos")]
 mod malloc_zone;
 mod options;

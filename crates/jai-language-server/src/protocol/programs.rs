@@ -1,12 +1,13 @@
-//! The `jai/programs` notification: whether the server is checking, and the workspace's
-//! programs, for a client to show (the VS Code status bar).
+//! The `jai/programs` notification: whether the server is checking, the workspace's programs
+//! and which are checked while nobody asks (`indexing`), for a client to show (the VS Code
+//! status bar).
 use serde_json::{Value, json};
 
 use super::{JsonSession, ProtocolError};
 
 impl JsonSession {
     /// A `jai/programs` notification when what it says changed since the last, for a client
-    /// that asked for them: `{ checking, programs: [{ uri, unloaded }] }`. While the programs
+    /// that asked for them: `{ checking, programs: [{ uri, unloaded }], indexing }`. While the programs
     /// are being worked out the last list stands.
     pub fn program_status(&mut self) -> Result<Vec<String>, ProtocolError> {
         let Some(last) = &self.program_status else {
@@ -30,7 +31,11 @@ impl JsonSession {
             ),
             None => last.get("programs").cloned().unwrap_or_else(|| json!([])),
         };
-        let now = json!({ "checking": checking, "programs": programs });
+        let now = json!({
+            "checking": checking,
+            "programs": programs,
+            "indexing": self.session.indexing().name(),
+        });
 
         if *last == now {
             return Ok(Vec::new());

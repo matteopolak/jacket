@@ -5,10 +5,14 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace llvm {
+class DILocation;
+class Function;
 class GlobalValue;
 class Module;
 class Triple;
@@ -67,6 +71,41 @@ public:
   /// module might be modified during compilation.
   /// \returns true on success.
   virtual bool compile_to_elf(llvm::Module &mod, std::vector<uint8_t> &buf) = 0;
+
+  /// A compiled function's code size, and where the code of each debug
+  /// location in it starts, as offsets from the function's start.
+  struct FuncCode {
+    const llvm::Function *func;
+    uint32_t size;
+    std::vector<std::pair<uint32_t, const llvm::DILocation *>> lines;
+  };
+
+  /// A section to add to the object file. Each relocation, of ELF type `type`
+  /// at `offset`, points at a compiled function, or, when `func` is null, at
+  /// the start of the added section `section`.
+  struct ExtraSection {
+    struct Reloc {
+      uint64_t offset;
+      int64_t addend;
+      const llvm::Function *func;
+      uint32_t section;
+      uint32_t type;
+    };
+
+    std::string_view name;
+    std::span<const uint8_t> bytes;
+    std::vector<Reloc> relocs;
+  };
+
+  using MakeSections = std::function<bool(std::span<const FuncCode>,
+                                          std::vector<ExtraSection> &)>;
+
+  /// Like compile_to_elf, and add to the object the sections that `make`
+  /// builds from the compiled functions' code, such as debug information.
+  /// Their names and bytes are read before this returns.
+  virtual bool compile_to_elf(llvm::Module &mod,
+                              std::vector<uint8_t> &buf,
+                              const MakeSections &make) = 0;
 
   /// Compile the module and map it into memory, calling resolver to resolve
   /// references to external symbols. This function will also register unwind

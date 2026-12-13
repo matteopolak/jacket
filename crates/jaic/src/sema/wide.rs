@@ -184,17 +184,17 @@ impl Compiler {
     }
 
     /// Whether float operation `op` on format `fmt` is a call into `Runtime_Support`: every
-    /// one where the target's toolchain lacks the format's routines, and those whose native
+    /// one where the target's toolchain or the backend lacks the format's routines, and those whose native
     /// lowering would need a routine few toolchains have (`__floatdihf`, `__trunctfhf2`).
     fn float_op_needs_runtime(&self, op: WideOp, fmt: WideFloat) -> bool {
-        let (os, cpu) = (self.options.os, self.options.cpu);
+        let (os, cpu, soft) = (self.options.os, self.options.cpu, self.options.soft_wide_floats);
 
         match fmt {
             WideFloat::Binary128 | WideFloat::LongBinary128 => {
-                float128_needs_runtime(os, cpu) || op == WideOp::ToF16
+                soft || float128_needs_runtime(os, cpu) || op == WideOp::ToF16
             }
             WideFloat::Binary16 => {
-                float16_needs_runtime(os, cpu)
+                soft || float16_needs_runtime(os, cpu)
                     || matches!(
                         op,
                         WideOp::FromS64 | WideOp::FromU64 | WideOp::FromS128 | WideOp::FromU128

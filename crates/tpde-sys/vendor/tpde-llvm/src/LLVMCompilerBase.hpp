@@ -165,6 +165,13 @@ struct LLVMCompilerBase : public LLVMCompiler,
   llvm::SmallPtrSet<const llvm::GlobalObject *, 2> used_globals;
 
   llvm::DenseMap<const llvm::GlobalValue *, SymRef> global_syms;
+
+  /// Whether to record each compiled function's code (`code`), for the
+  /// compile_to_elf that adds sections.
+  bool record_code = false;
+  std::vector<FuncCode> code;
+  /// The current function's debug locations and where each one's code starts.
+  std::vector<std::pair<tpde::Label, const llvm::DILocation *>> pending_lines;
   /// Map from LLVM Comdat to the corresponding group section.
   llvm::DenseMap<const llvm::Comdat *, SecRef> group_secs;
 
@@ -538,6 +545,16 @@ public:
   bool handle_intrin(const llvm::IntrinsicInst *) { return false; }
 
   bool compile_to_elf(llvm::Module &mod, std::vector<uint8_t> &buf) override;
+
+  bool compile_to_elf(llvm::Module &mod,
+                      std::vector<uint8_t> &buf,
+                      const MakeSections &make) override;
+
+  /// After the current function is finished: record where its code is, when
+  /// `record_code` is set. `start` is the function's offset in its section.
+  void record_func_code(u32 start);
+
+  bool add_extra_sections(std::span<const ExtraSection> sections);
 
   JITMapper compile_and_map(
       llvm::Module &mod,
@@ -1427,6 +1444,14 @@ template <typename Adaptor, typename Derived, typename Config>
 bool LLVMCompilerBase<Adaptor, Derived, Config>::compile_inst(
     const llvm::Instruction *i, InstRange) {
   TPDE_LOG_TRACE("Compiling inst {}", this->adaptor->inst_fmt_ref(i));
+  if (record_code) [[unlikely]] {
+    const llvm::DILocation *loc = i->getDebugLoc().get();
+    if (loc && (pending_lines.empty() || pending_lines.back().second != loc)) {
+      tpde::Label label = this->text_writer.label_create();
+      this->label_place(label);
+      pending_lines.emplace_back(label, loc);
+    }
+  }
   static constexpr auto fns = []() constexpr {
     // TODO: maybe don't use member-function pointers here, these are twice the
     // size of regular function pointers (hence an entry size is 0x18).
@@ -5982,6 +6007,81 @@ bool LLVMCompilerBase<Adaptor, Derived, Config>::compile_to_elf(
 
   llvm::TimeTraceScope time_scope("TPDE_EmitObj");
   buf = this->assembler.build_object_file();
+  return true;
+}
+
+template <typename Adaptor, typename Derived, typename Config>
+bool LLVMCompilerBase<Adaptor, Derived, Config>::compile_to_elf(
+    llvm::Module &mod, std::vector<uint8_t> &buf, const MakeSections &make) {
+  if (this->adaptor->mod) {
+    derived()->reset();
+  }
+  record_code = true;
+  code.clear();
+  pending_lines.clear();
+  bool compiled = compile(mod);
+  record_code = false;
+  if (!compiled) {
+    return false;
+  }
+
+  std::vector<ExtraSection> sections;
+  if (!make(code, sections) || !add_extra_sections(sections)) {
+    return false;
+  }
+
+  llvm::TimeTraceScope time_scope("TPDE_EmitObj");
+  buf = this->assembler.build_object_file();
+  return true;
+}
+
+template <typename Adaptor, typename Derived, typename Config>
+void LLVMCompilerBase<Adaptor, Derived, Config>::record_func_code(u32 start) {
+  if (!record_code) {
+    return;
+  }
+  // Labels know how much the prologue was shortened by.
+  FuncCode &func = code.emplace_back();
+  func.func = this->adaptor->cur_func;
+  func.size = this->text_writer.offset() - start;
+  func.lines.reserve(pending_lines.size());
+  for (const auto &[label, loc] : pending_lines) {
+    func.lines.emplace_back(this->text_writer.label_offset(label) - start, loc);
+  }
+  pending_lines.clear();
+}
+
+template <typename Adaptor, typename Derived, typename Config>
+bool LLVMCompilerBase<Adaptor, Derived, Config>::add_extra_sections(
+    std::span<const ExtraSection> sections) {
+  // Every section is named before any section symbol exists: ELF section
+  // symbols are made once.
+  std::vector<SecRef> refs;
+  for (const ExtraSection &section : sections) {
+    SecRef ref = this->assembler.create_section(
+        {.type = tpde::elf::SHT_PROGBITS, .flags = 0, .name = 0});
+    this->assembler.rename_section(ref, section.name);
+    refs.push_back(ref);
+  }
+  for (size_t i = 0; i < sections.size(); ++i) {
+    const ExtraSection &section = sections[i];
+    this->assembler.get_section(refs[i]).data.append(section.bytes.begin(),
+                                                     section.bytes.end());
+    for (const ExtraSection::Reloc &reloc : section.relocs) {
+      SymRef sym;
+      if (reloc.func) {
+        sym = global_syms.lookup(reloc.func);
+      } else if (reloc.section < refs.size()) {
+        sym = this->assembler.section_symbol(refs[reloc.section]);
+      }
+      if (!sym.valid() || reloc.offset >= section.bytes.size()) {
+        TPDE_LOG_ERR("invalid relocation in section {}", section.name);
+        return false;
+      }
+      this->assembler.reloc_sec(
+          refs[i], sym, reloc.type, u32(reloc.offset), reloc.addend);
+    }
+  }
   return true;
 }
 

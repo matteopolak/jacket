@@ -1,0 +1,142 @@
+//! Which of a project's programs are checked while nobody asks about them (`Indexing`): the
+//! `indexing` setting, else the user's choice for the project, asked the first time it is
+//! opened and kept in the server's folder (the one beside the stdlib index), one line per
+//! project: `all`, `programs` or `open`, a tab, the workspace folder.
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+
+use super::JsonSession;
+use crate::session::Indexing;
+
+/// The id of the question `window/showMessageRequest` asks.
+const QUESTION: &str = "jai-indexing";
+
+/// What the question offers, by its titles.
+const CHOICES: [(&str, Indexing); 3] = [
+    ("Everything, tests included", Indexing::All),
+    ("Programs, not tests", Indexing::Programs),
+    ("Only open files", Indexing::Open),
+];
+
+impl JsonSession {
+    /// The `indexing` setting: it decides, and the question is not asked.
+    pub(super) fn configure_indexing(&mut self, settings: &Value) {
+        if let Some(indexing) = settings["indexing"].as_str().and_then(Indexing::parse) {
+            self.indexing_from_setting = true;
+            self.session.set_indexing(indexing);
+        }
+    }
+
+    /// Once the client is initialized: the choice kept for the workspace, else the question,
+    /// with only what the open files need checked until it is answered. Without a folder to
+    /// keep the answer in nothing is asked, and every program is checked.
+    pub(super) fn indexing_on_start(&mut self) -> Vec<Value> {
+        let Some(folder) = self.indexing_folder() else {
+            return Vec::new();
+        };
+
+        if self.indexing_from_setting || self.choices_file().is_none() {
+            return Vec::new();
+        }
+
+        if let Some(indexing) = self.kept_choices().get(&folder) {
+            self.session.set_indexing(*indexing);
+            return Vec::new();
+        }
+
+        self.session.set_indexing(Indexing::Open);
+
+        let actions: Vec<_> = CHOICES
+            .iter()
+            .map(|(title, _)| json!({ "title": title }))
+            .collect();
+
+        vec![json!({
+            "jsonrpc": "2.0",
+            "id": QUESTION,
+            "method": "window/showMessageRequest",
+            "params": {
+                "type": 3,
+                "message": "Which of this project's programs should Jai check in the background? \
+                    With only open files, most closed files show no errors or lints. The \
+                    `indexing` setting changes it later.",
+                "actions": actions,
+            },
+        })]
+    }
+
+    /// The client's answer to the question in `input`, if it is one: the choice is applied and
+    /// kept. Dismissing it keeps only open files checked, and asks again next time.
+    pub(super) fn indexing_answered(&mut self, input: &str) {
+        let Ok(answer) = serde_json::from_str::<Value>(input) else {
+            return;
+        };
+
+        if answer["id"] != QUESTION {
+            return;
+        }
+
+        let title = answer["result"]["title"].as_str();
+
+        if let Some((_, indexing)) = CHOICES.iter().find(|(t, _)| Some(*t) == title) {
+            self.choose_indexing(*indexing);
+        }
+    }
+
+    /// `jai/setIndexing`: the user chose again.
+    pub(super) fn choose_indexing(&mut self, indexing: Indexing) {
+        self.session.set_indexing(indexing);
+
+        if let Some(folder) = self.indexing_folder() {
+            self.keep_choice(&folder, indexing);
+        }
+    }
+
+    /// The folder a choice is kept for: the first workspace folder.
+    fn indexing_folder(&self) -> Option<PathBuf> {
+        self.session.workspace_folders.first().cloned()
+    }
+
+    fn choices_file(&self) -> Option<PathBuf> {
+        self.session
+            .index_store
+            .as_ref()
+            .map(|dir| dir.join("indexing"))
+    }
+
+    fn kept_choices(&self) -> std::collections::BTreeMap<PathBuf, Indexing> {
+        let text = self
+            .choices_file()
+            .and_then(|file| std::fs::read_to_string(file).ok())
+            .unwrap_or_default();
+
+        text.lines()
+            .filter_map(|line| {
+                let (name, folder) = line.split_once('\t')?;
+
+                Some((PathBuf::from(folder), Indexing::parse(name)?))
+            })
+            .collect()
+    }
+
+    /// Kept for `folder`; a folder that cannot be written keeps nothing (asked again next time).
+    fn keep_choice(&self, folder: &Path, indexing: Indexing) {
+        let Some(file) = self.choices_file() else {
+            return;
+        };
+        let mut choices = self.kept_choices();
+
+        choices.insert(folder.to_path_buf(), indexing);
+        let text: String = choices
+            .iter()
+            .map(|(folder, indexing)| format!("{}\t{}\n", indexing.name(), folder.display()))
+            .collect();
+
+        if let Some(dir) = file.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+
+        let _ = std::fs::write(file, text);
+    }
+}

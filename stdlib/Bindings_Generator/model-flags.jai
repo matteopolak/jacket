@@ -19,6 +19,10 @@ Declaration_Flags :: enum_flags u32 {
     NEEDS_PRINTF_WRAPPER;
     TYPE_INFO_NONE;
     TYPE_INFO_PROCEDURES_ARE_VOID_POINTERS;
+    // With `NEEDS_PRINTF_WRAPPER`: `<name>_CFormat` is the C function itself, and the wrapper passes it the text it
+    // formats as `"%.*s"`. Without it the wrapper calls a C++ bridge that takes the text's count and data
+    // (`append_cpp_wrapper`). `generate_printf_wrappers` sets both on a variadic function with a printf format.
+    PRINTF_TO_C_FUNCTION;
 }
 
 // Which spelling of a function's arguments `Get_Function_Arguments_For_Printing_Func` is asked for.

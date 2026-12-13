@@ -26,7 +26,15 @@ fn main() {
 
     println!("cargo::rerun-if-changed={config}");
 
-    for path in ["CMakeLists.txt", "src/shim.cpp", "vendor"] {
+    for path in [
+        "CMakeLists.txt",
+        "src/shim.cpp",
+        "src/capture.cpp",
+        "src/capture.hpp",
+        "src/sections.h",
+        "src/jai",
+        "vendor",
+    ] {
         println!("cargo::rerun-if-changed={}", crate_dir.join(path).display());
     }
 
@@ -47,6 +55,8 @@ fn main() {
         .arg(&build)
         .arg("--target")
         .arg("tpde_llvm")
+        .arg("--target")
+        .arg("tpde_jai")
         .arg("--parallel")
         .arg(jobs));
 
@@ -55,7 +65,14 @@ fn main() {
         build.join("lib").display()
     );
 
-    for lib in ["tpde_llvm", "tpde", "fadec", "disarm64"] {
+    for lib in [
+        "tpde_llvm",
+        "tpde_jai",
+        "tpde_capture",
+        "tpde",
+        "fadec",
+        "disarm64",
+    ] {
         println!("cargo::rustc-link-lib=static={lib}");
     }
 

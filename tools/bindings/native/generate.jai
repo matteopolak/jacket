@@ -89,6 +89,12 @@ Module :: struct {
     omit_bitfield_helpers: bool;
     // Records and variables written under another name, as {C name, name}: a record that shares its name with a function.
     renames: [][2] string;
+    // Records written as a type the preamble brings in, as {C name, type}: `.["ImVec2", "Vector2"]` leaves the record out
+    // and writes `ImVec2 :: Vector2;`. The type must have the record's layout.
+    record_aliases: [][2] string;
+    // A variadic function with a printf format is bound as `<name>_CFormat`, and `<name>` takes a Jai format string and
+    // its arguments (`Bindings_Generator`'s `generate_printf_wrappers`).
+    printf_wrappers: bool;
     // More headers and defines when the declarations are for Windows.
     // Typedefs the module declares differently without changing the size: `bool` for a byte, or an
     // integer type whose first letter, `u` or `s`, sets the signedness while the width stays the typedef's.
@@ -561,6 +567,9 @@ MODULES :: Module.[
         includes = .["imgui"],
         headers = .["imgui.h"],
         library = "imgui",
+        // ImGui's vectors have Math's layout, and programs pass Math's vectors to it.
+        record_aliases = .[.["ImVec2", "Vector2"], .["ImVec4", "Vector4"]],
+        printf_wrappers = true,
         preamble = "#import \"Math\";\n#if OS == .MACOS {\n    link_cpp :: #library,system,link_always \"c++\"; @native(external)\n} else #if OS == .LINUX {\n    link_stdcxx :: #library,system,link_always \"stdc++\"; @native(external)\n}\nimgui :: #library,system \"imgui\";",
     },
     .{
@@ -675,6 +684,7 @@ main :: () {
     if module.com_interfaces options.strip_flags |= .INLINED_FUNCTIONS;
 
     options.generate_bitfield_helpers = !module.omit_bitfield_helpers;
+    options.generate_printf_wrappers = module.printf_wrappers;
     options.generate_library_declarations = false;
     // Constants such as `VK_API_VERSION_1_0` are written through function-like macros and are bound by value.
     options.bind_function_like_macro_uses = true;
@@ -819,6 +829,8 @@ main :: () {
     append(*header_builder, "\n");
     append(*header_builder, builder_to_string(*library_lines));
     append(*header_builder, "\n\n#scope_export\n\n");
+    for module.record_aliases print_to_builder(*header_builder, "% :: %;\n", it[0], it[1]);
+    if module.record_aliases.count append(*header_builder, "\n");
     options.header = builder_to_string(*header_builder);
 
     builder, ok := B.generate_bindings(options);
@@ -1235,6 +1247,11 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
     if parent && state.module.objective_c && decl.kind == .FUNCTION && !decl.library decl.library = state.library;
 
     if !parent && (decl.kind == .STRUCT || decl.kind == .DECLARATION) for state.module.renames if it[0] == decl.name decl.output_name = it[1];
+
+    if !parent && decl.kind == .STRUCT for state.module.record_aliases if it[0] == decl.name {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return .STOP;
+    }
 
     if !parent && decl.kind == .FUNCTION adjust_parameters(state, decl);
 

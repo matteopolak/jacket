@@ -319,7 +319,7 @@ fn object(
                 &mut product.object,
                 program,
                 shared.arch,
-                &funcs,
+                funcs,
                 &globals,
                 &shared.layout,
             )?
@@ -640,7 +640,7 @@ fn finish(
         .map(|r| ModuleReloc::from_mach_reloc(r, &ctx.func, id))
         .collect();
     let debug = debug.map(|(index, locs, homes)| {
-        debuginfo::FuncDebug::new(index, name.clone(), locs, &homes, compiled)
+        debuginfo::func_debug(index, name.clone(), locs, &homes, compiled)
     });
 
     let unwind = if shared.isa.flags().unwind_info() {

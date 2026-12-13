@@ -150,7 +150,8 @@ class Run:
         uri = file_uri(self.project.root)
         _, response = self.client.request('initialize', {
             'processId': None, 'clientInfo': {'name': f'jacket-startup-{self.name}'}, 'rootUri': uri,
-            'workspaceFolders': [{'uri': uri, 'name': self.project.root.name}], 'capabilities': caps},
+            'workspaceFolders': [{'uri': uri, 'name': self.project.root.name}], 'capabilities': caps,
+            'initializationOptions': {'indexing': 'all'}},
             self.args.timeout)
         if 'error' in response:
             raise Failure(f"initialize: {response['error']}")

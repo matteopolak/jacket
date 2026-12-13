@@ -74,6 +74,9 @@ pub(crate) struct DebugInfo<'ctx, 'p> {
     subroutine_type: Md,
     cu_file: Md,
     format: DebugFormat,
+    /// Subprograms and locations only, no variables or globals: all that TPDE builds read
+    /// (`tpde.rs` turns the locations into line tables).
+    lines_only: bool,
 }
 
 impl Drop for DebugInfo<'_, '_> {
@@ -89,6 +92,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
         program: &'p Program,
         format: DebugFormat,
         optimized: bool,
+        lines_only: bool,
     ) -> Self {
         let i32t = ctx.i32_type();
 
@@ -122,6 +126,7 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
             subroutine_type: std::ptr::null_mut(),
             cu_file: std::ptr::null_mut(),
             format,
+            lines_only,
         };
         let main_file = program
             .funcs
@@ -378,6 +383,10 @@ impl<'ctx, 'p> DebugInfo<'ctx, 'p> {
         local: bool,
         g: &DebugGlobal,
     ) {
+        if self.lines_only {
+            return;
+        }
+
         let Some(ty) = self.ty(g.ty) else {
             return;
         };
@@ -609,7 +618,7 @@ impl<'ctx> FnDebug<'ctx> {
             return;
         };
 
-        if debug.vars.is_empty() {
+        if di.lines_only || debug.vars.is_empty() {
             return;
         }
 

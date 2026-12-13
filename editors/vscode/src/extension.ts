@@ -335,6 +335,7 @@ function serverSettings(): {
   completion: { autoImport: boolean; callSnippets: string };
   inlayHints: { closingBraceMinLines: number };
   tests: { codeLens: boolean };
+  indexing: string;
   formatter: { path: string };
   compileTime: ReturnType<typeof limitSettings>;
   trusted: boolean;
@@ -347,6 +348,8 @@ function serverSettings(): {
     },
     inlayHints: { closingBraceMinLines: config.get<number>("inlayHints.closingBraceMinLines", 25) },
     tests: { codeLens: config.get<boolean>("tests.codeLens", true) },
+    // Empty: jailsp asks once per project and keeps the answer.
+    indexing: config.get<string>("indexing", ""),
     // jailsp answers formatting by running jaifmt; empty: it looks next to itself, then on PATH.
     formatter: { path: formatterPath() },
     // The limits on compile-time code are the user's: machine-scoped, so a workspace cannot raise them.

@@ -206,6 +206,8 @@ binding_function :: (builder: *String_Builder, function: *Function, scope: *Decl
     }
 
     formatting := (function.decl_flags & .NEEDS_PRINTF_WRAPPER) != 0;
+    // The C function takes the format itself, rather than a bridge taking the formatted text.
+    direct := formatting && (function.decl_flags & .PRINTF_TO_C_FUNCTION) != 0;
     wrapper := formatting || (function.decl_flags & .NEEDS_ARGUMENT_WRAPPER) != 0;
 
     if wrapper && !formatting && (type.flags & .VARIADIC) != 0 {
@@ -251,7 +253,7 @@ binding_function :: (builder: *String_Builder, function: *Function, scope: *Decl
     count_decl, data_decl: Declaration;
     data_type: CType;
 
-    if formatting {
+    if formatting && !direct {
         for index: 0..foreign_args.count - 2 array_add(*transformed, foreign_args[index]);
 
         count_decl.kind = .DECLARATION;
@@ -329,7 +331,10 @@ binding_function :: (builder: *String_Builder, function: *Function, scope: *Decl
         append(builder, argument.output_name);
     }
 
-    if formatting {
+    if direct {
+        if limit append(builder, ", ");
+        append(builder, "\"%.*s\", cast(s32) message.count, message.data");
+    } else if formatting {
         if limit append(builder, ", ");
         append(builder, "message.count, cast(");
         print_type_to_builder(builder, *data_type, scope);

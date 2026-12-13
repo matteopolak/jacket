@@ -10,7 +10,7 @@ jaic main.jai -backend tpde
 What to expect:
 
 - **Faster code generation.** TPDE's codegen phase takes under half of LLVM's `-O0` time, and its programs run a little faster than LLVM's `-O0` ones ([speed](#speed)).
-- **No debug information.** TPDE writes no DWARF, so the build has none, whatever `-debug` says.
+- **Line tables, no variables.** With debug information on (the `-O0` default), the build has line tables and one `DW_TAG_subprogram` per procedure, so gdb and lldb break by `file:line`, step and show backtraces. Variables, lexical blocks and types are not described.
 - **Never a default, never a fallback.** TPDE writes a build only when `-backend tpde` (or `Build_Backend.TPDE`) asks for it. A build it cannot write fails, naming TPDE and the target; it is not handed to LLVM or Cranelift.
 
 ## Getting it
@@ -30,7 +30,7 @@ From source, TPDE is C++ built by `crates/tpde-sys`, so it is not in the default
 
 `emit_module` in `crates/jaic-llvm/src/emit.rs` checks the build (`tpde::check`), lowers each codegen unit as usual and passes the finished module to `tpde::write` instead of `TargetMachine::write_to_file`. Codegen units are compiled in parallel as for LLVM. The lowering differs in a few places (`ObjectWriter::Tpde` in `LowerOptions`):
 
-- **Debug information** is not built.
+- **Debug information** is locations only: a `DISubprogram` per function and a `DILocation` per `Loc`, without variables, globals or types (`DebugInfo::lines_only`). `tpde-sys/patches/0002-record-code-and-add-sections.patch` has TPDE-LLVM record where the code of each location starts and each function's size, and lets the caller add sections before the object is built. `tpde::write` turns those offsets into line tables and procedures with `jaic-dwarf` (`jaic_tpde::debug::sections`, shared with [`-backend tpde-direct`](tpde-direct.md)), each line in its procedure's own file as LLVM's debug information has it, and the C entry point adds them to the object.
 - **Results.** TPDE returns only what the C convention returns in registers (x86-64: two integers and two floats; AArch64: eight of each). A Jai procedure with more results, or with `float80` or `float128` results among several, returns them through a hidden pointer to a struct (`RetPlan::Memory`), as it returns aggregates.
 - **Inline assembly.** TPDE compiles only the inline assembly forms of Clang's `cpuid.h`, so `cpuid` and `xgetbv` are written in those forms. Module assembly (`#asm` at module level, `@Module_Asm`) and the fiber routines are not put in the modules: LLVM assembles them into one more object, `<output>.asm.o`, and the fiber routines are global and hidden so the modules can call them (`jaic::fiber::object_asm`).
 
@@ -38,7 +38,7 @@ From source, TPDE is C++ built by `crates/tpde-sys`, so it is not in the default
 
 - targets other than x86-64 and arm64 Linux: TPDE writes ELF only
 - optimized builds (`-o`, `-od`, `-O1` and above), sanitizers, coverage, `-cpu` and target features, `machine_code_optimization_setting`, `-dev_o0_passes`
-- debug information
+- variables, lexical blocks and types in debug information
 - `#asm` string compares (`pcmpistri` and its kin), which lower to vectors of booleans TPDE does not compile; the other `#asm` instructions work
 - module assembly in a single-object build (`emit_object`, as a metaprogram's `-codegen_units 1` build uses): it needs an object of its own
 
@@ -70,7 +70,7 @@ A construct TPDE cannot compile is reported with TPDE's own message after `TPDE 
 - TPDE's codegen takes 0.41 to 0.50 of LLVM's `-O0` time and 0.47 to 0.70 of Cranelift's; it compiles 2.4 to 5.3 million IR instructions a second, LLVM 1.0 to 2.3 and Cranelift 1.3 to 3.5.
 - The build takes 0.73 to 0.91 of LLVM's time. The front end and link are the same, so small programs gain least: on `gen-300k` the front end is 1.04 s of TPDE's 1.74 s build.
 - Its programs run in 0.67 to 0.89 of the time of LLVM's `-O0` programs, and executables are the same size.
-- With debug information on, as `-O0` builds are by default, LLVM and Cranelift spend more: TPDE's codegen is then 0.29 to 0.40 of LLVM's, the build 0.60 to 0.83, and LLVM's executables are 31 to 42% larger than TPDE's, which have none.
+- With debug information on, as `-O0` builds are by default, LLVM and Cranelift spend more: TPDE's codegen is then 0.29 to 0.40 of LLVM's and the build 0.60 to 0.83, measured before TPDE builds had line tables. On a 4-core cloud machine, line tables add about a tenth to TPDE's codegen on `gen-60k` (0.076 to 0.086 s) and 13% to its executable, which stays 21% smaller than LLVM's, whose debug information also describes variables and types.
 - On one thread (`-threads 1`), TPDE's codegen is 0.27 to 0.29 of LLVM's, and 0.19 to 0.20 with debug information.
 - `jails` is written by LLVM under `-backend cranelift` (a fallback), so the two match there.
 
@@ -86,7 +86,7 @@ A construct TPDE cannot compile is reported with TPDE's own message after `TPDE 
 | `gen-300k` | 0.602 / 0.599 | 3.508 / 1.820 / 0.302 | 0.236 / 0.210 |
 | `jails` (corpus) | 0.071 / 0.072 | 0.338 / 0.337 / 0.031 | 0.003 / 0.003 |
 
-- TPDE turns LLVM IR into an object 10 to 12 times faster than LLVM's code generator, and 14 to 17 times faster with debug information on.
+- TPDE turns LLVM IR into an object 10 to 12 times faster than LLVM's code generator, and 14 to 17 times faster with debug information on (before TPDE builds had line tables).
 - Building the LLVM module costs both writers the same, so it is now TPDE's largest stage: on `gen-300k`, 0.60 s of its 1.25 s codegen, against 0.30 s for TPDE itself and 0.21 s for creating and dropping modules. In parallel, building the modules takes 1.5 s of CPU against TPDE's 0.53 s.
 - Cranelift builds its own IR in 0.37 s of CPU on `gen-300k` and compiles it in 1.82 s.
 - [TPDE from jaic IR](tpde-direct.md) is a design for skipping the LLVM module: TPDE reading jaic's IR through an adaptor of its own.
@@ -95,7 +95,7 @@ A construct TPDE cannot compile is reported with TPDE's own message after `TPDE 
 
 - A new IR instruction or intrinsic that TPDE cannot compile in the form LLVM takes: lower it under `self.writer == ObjectWriter::Tpde` in a form it can, as for `cpuid`. Only when there is none, refuse it in `tpde::check_program`.
 - A new option that changes code generation: refuse it in `tpde::check` with the option's name.
-- Test on Linux with `cargo nextest run -p jaic-cli --features tpde --test native tpde`. Those tests run the corpus, the compiler regressions, the C ABI fixtures, the fibers and the examples with TPDE. `tpde_refuses_what_it_cannot_build` runs on every host. CI's `tpde` job builds jaic with TPDE and runs them on Linux x64 (and arm64 in the full tier) when `crates/tpde-sys`, `jaic-llvm`, `jaic-native`, `jaic-backend` or `jaic-cli` change ([job selection](../tools/ci-job-selection.md)).
+- Test on Linux with `cargo nextest run -p jaic-cli --features tpde --test native tpde`. Those tests run the corpus, the compiler regressions, the C ABI fixtures, the fibers and the examples with TPDE. `tpde_refuses_what_it_cannot_build` runs on every host. `cargo nextest run -p jaic-cli --features tpde --test debug_info tpde` checks the line tables with `llvm-dwarfdump --verify` and gdb. CI's `tpde` job builds jaic with TPDE and runs them on Linux x64 (and arm64 in the full tier) when `crates/tpde-sys`, `jaic-llvm`, `jaic-native`, `jaic-backend` or `jaic-cli` change ([job selection](../tools/ci-job-selection.md)).
 
 ## Crates it uses
 

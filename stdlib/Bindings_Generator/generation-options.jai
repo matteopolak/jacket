@@ -130,6 +130,9 @@ Generate_Bindings_Options :: struct #type_info_none {
     bind_referenced_system_types := false;
     prepare_all_structs_for_inheritance := false;
     generate_compile_time_struct_checks := true;
+    // A variadic function with a printf format (`__attribute__((format(printf, N, M)))`) is bound as `<name>_CFormat`,
+    // and `<name>` takes a Jai format string and its arguments, formats them with `sprint` and passes the text to C as
+    // `"%.*s"`, so a `%` in the text is shown as written: `Text("% FPS", 60)`.
     generate_printf_wrappers := true;
     generate_c_style_api_for_vtable := true;
     generate_vtable_helpers := true;

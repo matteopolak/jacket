@@ -111,7 +111,7 @@ Without `entry`, the server infers `build.jai`, `first.jai`, `main.jai` or `src/
 ## Settings and environment
 
 - `JAIC_STDLIB`, `JAIC_PRELUDE`: see [prelude selection](prelude-selection.md).
-- `jai` settings: `completion.autoImport` (true), `completion.callSnippets` (`addParentheses`, `fillArguments`, `none`), `inlayHints.closingBraceMinLines` (25, 0 off), `tests.codeLens` (true), `formatter.path` (`jaifmt`; empty looks for it), `trusted` (true; false runs no compile-time code, see [workspace trust](../tools/workspace-trust.md)). The initialization option `handlesUpdates` (false) makes `jailsp` send `jai/updateAvailable` instead of showing a newer-release message itself ([update notice](../tools/update-notice.md#in-editors)).
+- `jai` settings: `completion.autoImport` (true), `completion.callSnippets` (`addParentheses`, `fillArguments`, `none`), `inlayHints.closingBraceMinLines` (25, 0 off), `tests.codeLens` (true), `formatter.path` (`jaifmt`; empty looks for it), `trusted` (true; false runs no compile-time code, see [workspace trust](../tools/workspace-trust.md)), `indexing` (`all`, `programs` leaves out test programs, `open` checks only open and reloaded ones; unset, the first open of a project asks, checks only open files until answered, and keeps the answer per project in the index store, and `jai/setIndexing` changes it). The initialization option `handlesUpdates` (false) makes `jailsp` send `jai/updateAvailable` instead of showing a newer-release message itself ([update notice](../tools/update-notice.md#in-editors)).
 - Cache constants in `semantic.rs` (`CACHED`, `ALTERNATES`, ...); `Limits` caps documents, sizes and messages.
 - Benchmark: `PYTHONPATH=tools python3 tools/bench/main.py lsp`.
 

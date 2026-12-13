@@ -62,6 +62,11 @@ struct LLVMCompilerX64 : tpde::x64::CompilerX64<LLVMAdaptor,
     EncodeCompiler::reset();
   }
 
+  void finish_func(u32 func_idx) {
+    Base::finish_func(func_idx);
+    this->record_func_code(this->func_start_off);
+  }
+
   bool arg_allow_split_reg_stack_passing(IRValueRef value) const {
     // All types except i128 can be split across registers/stack.
     return !value->getType()->isIntegerTy(128);

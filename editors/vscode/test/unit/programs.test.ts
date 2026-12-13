@@ -10,6 +10,7 @@ const status: ProgramStatus = {
     { uri: "file:///w/main.jai", unloaded: false },
     { uri: "file:///w/tools/my%20build.jai", unloaded: true },
   ],
+  indexing: "programs",
 };
 
 describe("status bar", () => {
@@ -32,7 +33,16 @@ describe("menu", () => {
 
     assert.deepEqual(
       items.map((i) => i.label),
-      ["Programs", "$(file-code) main.jai", "$(file-code) my build.jai", "", "$(refresh) Check All Programs Again", "$(debug-restart) Restart Language Server", "$(output) Show Output"],
+      [
+        "Programs",
+        "$(file-code) main.jai",
+        "$(file-code) my build.jai",
+        "",
+        "$(refresh) Check All Programs Again",
+        "$(list-filter) Checked in the Background",
+        "$(debug-restart) Restart Language Server",
+        "$(output) Show Output",
+      ],
     );
     assert.deepEqual(items[1].action, { kind: "open", uri: "file:///w/main.jai" });
     assert.deepEqual(
@@ -48,6 +58,12 @@ describe("menu", () => {
       ["Load"],
     );
     assert.deepEqual(items[4].action, { kind: "reload" });
+    assert.equal(items[5].description, "Programs, not tests");
+    assert.deepEqual(items[5].action, { kind: "indexing" });
+  });
+
+  it("leaves out the background choice for a server that does not report it", () => {
+    assert.ok(!menu(running({ ...status, indexing: undefined }), relative).some((i) => i.action?.kind === "indexing"));
   });
 
   it("offers a restart and the output while the server is not running", () => {

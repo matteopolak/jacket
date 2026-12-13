@@ -8,7 +8,7 @@ use jaic::interp::{NativeHost, SandboxHost, SharedHost};
 use jaic::sema::{Compiler, DeadCode, NativeFs, Options, ProgramSource, SharedFs};
 use jaic::shared::Shared;
 use jaic::target::TargetOs;
-use jaic_cli_args::cli::{Cli, Mode};
+use jaic_cli_args::cli::{Cli, CodegenBackend, Mode};
 use jaic_cli_args::options::NO_MAIN_STATUS;
 use jaic_cli_args::tuning;
 
@@ -399,6 +399,7 @@ pub(super) fn compiler_options(cli: &Cli, stdlib: &Path, main: &Path) -> Result<
         }
     }
 
+    options.soft_wide_floats = cli.backend == Some(CodegenBackend::TpdeDirect);
     Ok(options)
 }
 

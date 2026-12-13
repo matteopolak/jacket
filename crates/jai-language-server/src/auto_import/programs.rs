@@ -203,15 +203,17 @@ impl Sources<'_> {
             .collect()
     }
 
+    /// The workspace's entry programs, then those of them that are test programs.
     pub(crate) fn workspace_entries(
         &self,
         index: &mut Index,
         folders: &[PathBuf],
         open: &[PathBuf],
-    ) -> BTreeSet<PathBuf> {
+    ) -> (BTreeSet<PathBuf>, BTreeSet<PathBuf>) {
         self.refresh_source_graphs(index);
         let mut entries = BTreeSet::new();
         let mut declared = BTreeSet::new();
+        let mut tests = BTreeSet::new();
 
         for folder in folders {
             let config = self.config(index, &folder.join("main.jai"));
@@ -232,6 +234,7 @@ impl Sources<'_> {
 
             for path in self.test_programs(index, &self.key(base)) {
                 declared.insert(path.clone());
+                tests.insert(path.clone());
                 entries.insert(path);
             }
         }
@@ -256,6 +259,7 @@ impl Sources<'_> {
 
                 for path in self.test_programs(index, &self.key(&dir)) {
                     declared.insert(path.clone());
+                    tests.insert(path.clone());
                     entries.insert(path);
                 }
             }
@@ -283,7 +287,7 @@ impl Sources<'_> {
                             .is_some_and(|facts| facts.sources.contains_key(entry))
                 })
         });
-        entries
+        (entries, tests)
     }
 
     /// The project of `file`: its config, base folder and entry files (those that exist, or

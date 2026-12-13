@@ -1,6 +1,7 @@
 //! Standard JSON parsing belongs at this portable boundary, not in source analysis.
 mod handling;
 mod helpers;
+mod indexing;
 mod methods;
 mod notifications;
 mod params;
@@ -111,6 +112,9 @@ pub struct JsonSession {
     /// The last `jai/programs` notification's parameters, for a client that asked for them
     /// (`initializationOptions.programStatus`); `None` for any other.
     program_status: Option<serde_json::Value>,
+    /// The `indexing` setting decides which programs are checked, rather than the user's choice
+    /// for the project (see `indexing.rs`).
+    indexing_from_setting: bool,
 }
 
 /// A newer release than the running server, as `update_check` reports it. Both are versions such

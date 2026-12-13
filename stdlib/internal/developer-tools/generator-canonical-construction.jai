@@ -934,6 +934,9 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
         declaration.type.type_of_function = gm_build_function_type(cur, clang_getCursorType(cur), function, true, 0);
         if !declaration.type.type_of_function return null;
 
+        printf_options := gm_active_options();
+        if printf_options && printf_options.generate_printf_wrappers && gm_takes_printf_format(cur, declaration.type.type_of_function) declaration.decl_flags |= .NEEDS_PRINTF_WRAPPER | .PRINTF_TO_C_FUNCTION;
+
         if cur.kind == .ObjCInstanceMethodDecl || cur.kind == .ObjCClassMethodDecl {
             declaration.foreign_name = Generator_Session.copy_text(session, declaration.name);
             output := gm_objc_method_name(declaration.name);

@@ -1,10 +1,33 @@
 # TPDE from jaic IR (design)
 
-A design for `-backend tpde-direct`: TPDE compiling jaic's IR itself, without the LLVM module that `-backend tpde` builds first ([TPDE backend](tpde-backend.md)). Nothing here is built yet.
+A design for `-backend tpde-direct`: TPDE compiling jaic's IR itself, without the LLVM module that `-backend tpde` builds first ([TPDE backend](tpde-backend.md)). The x86-64 Linux prototype is built ([status](#prototype-status)); the rest is still design.
 
 **Verdict: it fits.** TPDE's core is generic over an IR adaptor, and jaic's IR already has the shape it wants: values defined once, blocks with explicit terminators, no phis, stack slots as the only memory locals. The adaptor is small and needs no change to jaic's IR or front end. The work is the instruction compiler that sits on TPDE's core, which `tpde-llvm` provides for LLVM IR and which jaic IR needs its own of. It is a new backend of moderate size, not a rewrite of anything that exists.
 
 Codegen should take about a third of the CPU time it takes today on `gen-300k` (1.11 s to about 0.35 s on one thread), because building the LLVM module and creating and dropping it are about three quarters of that time. Builds gain less, because the front end dominates them ([estimate](#estimate)).
+
+## Prototype status
+
+`-backend tpde-direct` builds unoptimized x86-64 Linux programs in a jaic built with the `tpde` feature, and fails, naming the construct, on anything it does not compile yet; it never hands a build to another code generator.
+
+- **Where it is.** `crates/tpde-sys/src/jai/` (the flat module's C header, the adaptor and the x86-64 compiler, built as `tpde_jai`), `crates/tpde-sys/src/jai.rs` (the Rust view of the flat module), `crates/jaic-tpde` (checks, symbols, the lowering to the flat module) and `crates/jaic-native/src/machine_code.rs` (the x86-64 instruction routines as bytes, shared with Cranelift).
+- **What it compiles.** Scalars, calls with the SysV classification of `jaic::abi` (results in memory past two registers of a class), C aggregates and `long double`s passed to and returned from C by value in both directions (register pieces, TPDE's `byval` copies, the hidden result pointer, and `st(0)` for an x87 result; `lower/c_abi.rs`), memory, the checks (null, zero, bounds, overflow), switches, atomics (load, store, read-modify-write, compare-exchange), the C library and `libm` intrinsics Cranelift calls, `llvm.*` intrinsics in the same set, the machine routines above (`cpuid`, `rdtscp`, the fences, `prefetch`, `rdrand`, `rdseed`, `syscall`), fibers, `#asm` byte lookups, `s128`/`u128` (two 64-bit halves, with the system runtime's `__multi3` family for the rest; `lower/wide_int.rs`) and x87 `long double` (machine-code helpers for arithmetic, comparisons and the `float32`, `float64` and `s64` conversions, the runtime's 128-bit routines for the others; `lower/x87.rs`). `float128` and `float16` operations are calls into `Runtime_Support`'s own routines (`stdlib/internal/soft-numbers`), as on targets whose toolchain lacks them: `-backend tpde-direct` sets `Options::soft_wide_floats` for the front end.
+- **Debug information.** Line tables and one `DW_TAG_subprogram` per procedure (name, `low_pc`, `high_pc`), written by `jaic-dwarf` from where TPDE placed each function and each `Inst::Loc` (`crates/jaic-tpde/src/debug.rs`) and added to TPDE's object (`jt_add_debug`). gdb and lldb break by `file:line`, step and show backtraces (`cargo nextest run -p jaic-cli --features tpde --test debug_info tpde_direct`). Variables are not described yet: they need the frame offsets of the IR's slots from TPDE.
+- **Codegen units.** The program's functions are shared among units, the largest first to the unit with the least work, one unit per 10,000 IR instructions and at most two per thread (`-codegen_units` sets the number, `-no_split` makes one). Each unit lowers, compiles and writes its own object on jaic's thread pool, with its own TPDE compiler; unit 0 also defines the data. A unit's object declares only the symbols it refers to, and only the internal functions and globals another unit uses become global and hidden, so the link costs what it costs for one object (`crates/jaic-tpde/src/units.rs`).
+- **Not yet.** Runtime-sized stack allocations (variadic calls that mix spread arrays and values), `@Section`, `@Module_Asm`, the `#asm` string compares (`pcmpistri` and kin, which Cranelift lacks too), variables in debug information, and AArch64.
+- **Checked.** `hello`, `matrix`, `nbody`, `calls`, `merge-sort`, `sieve`, `open-hash` and `gen-10k` build and print the same output as their LLVM, Cranelift and `-backend tpde` builds. The interpreter corpus, the native regressions, the `#asm` instruction tests, the examples and the C ABI fixtures (structs by value, aggregate shapes, variadic aggregates, `long double`) run the same as with LLVM (`cargo nextest run -p jaic-cli --features tpde --test native tpde_direct c_structs_by_value c_long_double c_variadic_calls`). Of 540 programs under `tests/compiler` and `examples`, every one that `-backend tpde` builds and runs, `tpde-direct` does too, and six more (the x86 instruction tests, `long-double-to-float16`, `wide-int-ops`).
+
+Measured on 4 cores (a cloud container, so a few milliseconds of noise), whole build, median of 7 (wall time), without and with debug information:
+
+| Workload | llvm | cranelift | tpde | tpde-direct |
+| --- | --- | --- | --- | --- |
+| `hello` | 113 / 126 ms | 98 / 104 ms | 98 / 92 ms | 90 / 89 ms |
+| `matrix` | 113 / 126 ms | 91 / 105 ms | 90 / 98 ms | 84 / 90 ms |
+| `nbody` | 106 / 119 ms | 92 / 99 ms | 91 / 98 ms | 86 / 95 ms |
+| `gen-10k` | 178 / 211 ms | 162 / 169 ms | 150 / 157 ms | 140 / 143 ms |
+| `gen-60k` | 562 / 666 ms | 458 / 500 ms | 408 / 456 ms | 365 / 408 ms |
+
+The codegen stage (`-timings`, without debug information) on `gen-60k` takes 217 ms with LLVM, 131 ms with Cranelift, 75 ms with `-backend tpde` (about 0.26 s of CPU) and 30 ms with `tpde-direct` (about 0.10 s of CPU); on `gen-10k`, 56, 34, 22 and 10 ms. The front end, the same for all four, is most of every build. On one thread (`-threads 1`) `gen-60k` builds in 549 ms with `-backend tpde` and 419 ms with `tpde-direct`.
 
 ## How TPDE's adaptor maps onto jaic's IR
 
@@ -69,7 +92,7 @@ A construct it cannot compile is an error naming `tpde-direct` and the construct
 
 **Codegen units and threads.** The same `-O0` split as now (`codegen_units`, `partition::flat`; moved where both can use it) and one object per unit, compiled on jaic's thread pool with one TPDE compiler per thread. TPDE's compiler and assembler are not shared between threads, so units are the unit of parallelism, as for LLVM.
 
-**What is shared with Cranelift.** The C ABI classification (`jaic::abi`) and null-check analysis (`jaic::ir::NullChecks`) are shared already. The DWARF writer (`jaic-cranelift/src/debuginfo.rs`) is shared by moving it to a crate of its own ([below](#debug-information)). The instruction lowering itself is not shareable: Cranelift builds Cranelift IR through `FunctionBuilder`, TPDE compiles from the adaptor's view, and what they have in common is jaic's IR, which both read already. The `llvm.*` intrinsic list and the C library helpers Cranelift calls are small enough to share as tables.
+**What is shared with Cranelift.** The C ABI classification (`jaic::abi`) and null-check analysis (`jaic::ir::NullChecks`) are shared already. The DWARF writer is shared: it was `jaic-cranelift/src/debuginfo.rs` and is now the `jaic-dwarf` crate ([below](#debug-information)). The instruction lowering itself is not shareable: Cranelift builds Cranelift IR through `FunctionBuilder`, TPDE compiles from the adaptor's view, and what they have in common is jaic's IR, which both read already. The `llvm.*` intrinsic list and the C library helpers Cranelift calls are small enough to share as tables.
 
 ## Calling the work done
 
@@ -79,15 +102,15 @@ Scope, roughly: a C++ adaptor of a few hundred lines; a compiler base of the siz
 
 ## Debug information
 
-The vendored TPDE writes only `.eh_frame`. Upstream has added nothing since: its `master` is the vendored commit (`050927e`, 16 November 2026), so `tools/native/vendor_tpde.py` changes nothing.
+Upstream TPDE writes only `.eh_frame`; its `master` is the vendored commit (`050927e`, 16 November 2026).
 
 The design gives both TPDE paths line tables and function ranges from one writer:
 
-1. **One DWARF writer.** The `gimli` code of `jaic-cranelift/src/debuginfo.rs` already writes what LLVM's `-O0` debug information describes (compile unit, `DW_TAG_subprogram` with `low_pc` and `high_pc`, lexical blocks, variables, types, `.debug_line`) from a backend-neutral input: per function its symbol, code size, frame size, the code ranges of each source location and the frame offset of each variable. It moves to a crate of its own, writing sections and relocations against symbols through a small trait. Cranelift keeps writing them into its `object` file (Mach-O patching stays there); TPDE gets them through the C entry point, which adds each section and its relocations to TPDE's ELF assembler (`create_section`, `rename_section`, `reloc_sec`) before the object is built.
+1. **One DWARF writer** (done: `jaic-dwarf`). The `gimli` code that was `jaic-cranelift/src/debuginfo.rs` writes what LLVM's `-O0` debug information describes (compile unit, `DW_TAG_subprogram` with `low_pc` and `high_pc`, lexical blocks, variables, types, `.debug_line`) from a backend-neutral input: per function its symbol, code size, frame size, the code ranges of each source location and the frame offset of each variable. It is a crate of its own, returning sections whose relocations name the caller's symbols. Cranelift keeps writing them into its `object` file (Mach-O patching stays there); TPDE gets them through the C entry point, which adds each section and its relocations to TPDE's ELF assembler (`create_section`, `rename_section`, `reloc_sec`) before the object is built.
 2. **Locations, direct path.** The compiler records the text offset each time it reaches an `Inst::Loc`, which is the same record Cranelift gets from its source-location ranges. Slots get frame offsets from TPDE's stack layout, relative to the frame pointer TPDE always keeps, so variables in stack slots cost nothing more there: the writer already describes them.
-3. **Locations, LLVM path.** The lowering adds line locations only (a compile unit, a `DISubprogram` per function and a `DILocation` per `Loc`, no types or variables) when the writer is TPDE and debug information is on. A patch in `tpde-sys/patches/` makes `tpde-llvm`'s instruction loop record each instruction's `DebugLoc` with the text offset, and each function's symbol and size. The C entry point returns those records; Rust maps the file names to `Program::file_paths` and calls the same writer. Variables stay out of scope on this path: they would need TPDE's alloca offsets matched to `#dbg_declare` records.
+3. **Locations, LLVM path** (done). The lowering adds line locations only (a compile unit, a `DISubprogram` per function and a `DILocation` per `Loc`, no types or variables) when the writer is TPDE and debug information is on. `tpde-sys/patches/0002-record-code-and-add-sections.patch` makes `tpde-llvm`'s instruction loop record where the code of each new `DebugLoc` starts, and each function's size, and hands them to a callback whose sections it adds to the object. The C entry point passes each location's line and column and each `llvm::Function`; Rust finds the program function by the `FunctionValue` the lowering defined, takes the file from it (LLVM's locations are in the procedure's own file) and calls the same writer (`jaic_tpde::debug::sections`). Variables stay out of scope on this path: they would need TPDE's alloca offsets matched to `#dbg_declare` records. See [TPDE backend](tpde-backend.md).
 
-Tests: a program run under gdb on each target (`break file.jai:N`, `run`, `next`, `bt`), and `llvm-dwarfdump --verify`, with LLVM's own output as the reference for structure only.
+Tests: `crates/jaic-cli/tests/debug_info.rs` runs a program under gdb (`break file.jai:N`, `run`, `next`, `bt`) and `llvm-dwarfdump --verify` for both paths, `-backend tpde` on x86-64 and arm64 Linux, `-backend tpde-direct` on x86-64.
 
 ## Estimate
 

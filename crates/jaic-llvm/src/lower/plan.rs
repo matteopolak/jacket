@@ -4,6 +4,7 @@ use std::cell::{OnceCell, RefCell};
 use inkwell::context::Context;
 use inkwell::module::Module;
 use inkwell::types::FunctionType;
+use inkwell::values::FunctionValue;
 use jaic::abi::{Arch, Passing, Piece};
 use jaic::fxhash::HashMap;
 use jaic::ir::{AggLayout, Linkage as IrLinkage, Program, Ty};
@@ -61,13 +62,14 @@ pub(crate) struct LowerOptions<'a> {
 
 /// Lower `program` into `module`. With a shard, the module defines only that shard's
 /// functions (and, in shard 0, the globals); everything else is declared, and internal
-/// symbols become hidden externals so the modules link together.
+/// symbols become hidden externals so the modules link together. Returns the functions the module
+/// defines, by program index.
 pub(crate) fn lower_program<'ctx>(
     context: &'ctx Context,
     module: &Module<'ctx>,
     program: &Program,
     options: &LowerOptions,
-) -> Result<(), String> {
+) -> Result<Vec<(usize, FunctionValue<'ctx>)>, String> {
     let LowerOptions {
         arch,
         target,
@@ -79,8 +81,11 @@ pub(crate) fn lower_program<'ctx>(
         features,
         writer,
     } = *options;
-    let debug = debug
-        .map(|(format, optimized)| DebugInfo::new(context, module, program, format, optimized));
+    let debug = debug.map(|(format, optimized)| {
+        let lines_only = writer == jaic_native::ObjectWriter::Tpde;
+
+        DebugInfo::new(context, module, program, format, optimized, lines_only)
+    });
     let mut backend = Backend {
         ctx: context,
         module,

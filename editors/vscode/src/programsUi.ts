@@ -1,7 +1,7 @@
 // The VS Code side of `programs.ts`: the status bar item, and the menu it opens.
 import * as vscode from "vscode";
 import type { LanguageClient } from "vscode-languageclient/node";
-import { type Action, type Button, type MenuItem, type ProgramStatus, type ServerState, menu, statusBar } from "./programs";
+import { type Action, type Button, INDEXING, type MenuItem, type ProgramStatus, type ServerState, menu, statusBar } from "./programs";
 
 type ActionButton = vscode.QuickInputButton & { action: Action };
 type PickItem = vscode.QuickPickItem & { action?: Action; buttons?: ActionButton[] };
@@ -100,6 +100,15 @@ export class ProgramsStatusBar implements vscode.Disposable {
       case "unload":
         await this.client()?.sendNotification("jai/unloadProgram", { uri: action.uri });
         return;
+      case "indexing": {
+        const current = this.state.kind === "running" ? this.state.status.indexing : undefined;
+        const picked = await vscode.window.showQuickPick(
+          INDEXING.map((i) => ({ label: i.label, description: i.indexing === current ? "current" : undefined, indexing: i.indexing })),
+          { title: "Jai: programs checked in the background" },
+        );
+        if (picked) await this.client()?.sendNotification("jai/setIndexing", { indexing: picked.indexing });
+        return;
+      }
       case "restart":
         await vscode.commands.executeCommand("jai.restartServer");
         return;

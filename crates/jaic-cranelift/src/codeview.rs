@@ -1,6 +1,6 @@
 //! `CodeView` for Cranelift's Windows objects: `.debug$S` (procedures, lexical blocks, variables,
 //! globals, line tables, file table) and `.debug$T` (types), from the same line and scope data
-//! as the DWARF of `debuginfo.rs`. The records follow what LLVM's `CodeView` writer gives the
+//! as the DWARF of `jaic-dwarf`. The records follow what LLVM's `CodeView` writer gives the
 //! LLVM backend's `-O0` builds (`docs/native/debug-info.md`): type names are the natvis ones
 //! (`jaic_native::codeview_names`), Jai's scalar names are `S_UDT` aliases of the simple types,
 //! and structs are referred to through forward declarations, completed after their fields.

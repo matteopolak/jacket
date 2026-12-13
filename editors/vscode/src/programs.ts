@@ -8,10 +8,21 @@ export interface Program {
   unloaded: boolean;
 }
 
-/** The params of `jai/programs`. */
+/** Which programs the server checks while nobody asks about them. */
+export type Indexing = "all" | "programs" | "open";
+
+/** The choices of `jai/setIndexing`, as the server's own question words them. */
+export const INDEXING: { indexing: Indexing; label: string }[] = [
+  { indexing: "all", label: "Everything, tests included" },
+  { indexing: "programs", label: "Programs, not tests" },
+  { indexing: "open", label: "Only open files" },
+];
+
+/** The params of `jai/programs`; `indexing` is missing from an older jailsp. */
 export interface ProgramStatus {
   checking: boolean;
   programs: Program[];
+  indexing?: Indexing;
 }
 
 /** The language server as the status bar shows it. */
@@ -22,6 +33,7 @@ export type Action =
   | { kind: "open"; uri: string }
   | { kind: "reload"; uri?: string }
   | { kind: "unload"; uri: string }
+  | { kind: "indexing" }
   | { kind: "restart" }
   | { kind: "log" };
 
@@ -76,7 +88,11 @@ export function menu(state: ServerState, relative: (uri: string) => string): Men
     }
     items.push({ label: "", separator: true });
   }
-  if (state.kind === "running") items.push({ label: "$(refresh) Check All Programs Again", action: { kind: "reload" } });
+  if (state.kind === "running") {
+    items.push({ label: "$(refresh) Check All Programs Again", action: { kind: "reload" } });
+    const indexing = INDEXING.find((i) => i.indexing === state.status.indexing);
+    if (indexing) items.push({ label: "$(list-filter) Checked in the Background", description: indexing.label, action: { kind: "indexing" } });
+  }
   items.push({ label: "$(debug-restart) Restart Language Server", action: { kind: "restart" } });
   items.push({ label: "$(output) Show Output", action: { kind: "log" } });
   return items;
