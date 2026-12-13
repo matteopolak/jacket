@@ -430,9 +430,7 @@ fn run_program(args: &[OsString], ctx: &compile::Context) -> ExitCode {
     };
 
     if let Some(color) = status::lines(&argv) {
-        let shown = exe.strip_prefix(ctx.cwd).unwrap_or(&exe);
-
-        status::running(&shown.display().to_string(), color);
+        status::running(&crate::shown::path(&exe, ctx.cwd), color);
     }
 
     let start = |program: &std::ffi::OsStr, args: &[OsString]| {
