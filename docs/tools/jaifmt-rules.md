@@ -1,6 +1,6 @@
 # Formatting
 
-What `jaifmt` (and `jacket fmt`) changes, with the code before and after. The formatter moves line breaks, indentation and spaces, and never changes what a program means: output whose tokens differ from the input is refused. Lines are never re-wrapped. [jaifmt](jaifmt.md) says how to run it and where settings live.
+Every change `jaifmt` (and `jacket fmt`) makes, with the code before and after. The formatter moves line breaks, indentation and spaces, and never changes what a program means: output whose tokens differ from the input is refused. Lines are never re-wrapped. [jaifmt](jaifmt.md) says how to run it and where settings live.
 
 What every run does is on this page. The settings change the details; they go in the `[format]` table of the nearest `jacket.toml`:
 
@@ -74,12 +74,13 @@ main :: () {
 
 ## Spacing
 
-Between two tokens there is either no space or one, following the standard library's style. Nothing is aligned with runs of spaces.
+Between two tokens there is either no space or one, following the standard library's style. Nothing is aligned with runs of spaces. A flag on a keyword is written against it: `cast,no_check(u8)`, `xx,force`, `defer,scope(caller)`.
 
 ```jai before
 main :: () {
     x:=add(1 ,2)*3;
     name   :   string = "jai";
+    b := cast, no_check (u8) x;
 }
 ```
 
@@ -87,6 +88,7 @@ main :: () {
 main :: () {
     x := add(1, 2) * 3;
     name: string = "jai";
+    b := cast,no_check(u8) x;
 }
 ```
 

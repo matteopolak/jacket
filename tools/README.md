@@ -66,6 +66,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `main.py` | One benchmark harness for the compiler, the language server, the linter and the formatter. | CI, tools |
 | `request_latency.py` | Edit-to-response benchmark for every registered LSP request. | just |
 | `typing_latency.py` | Completion latency while typing: a three-letter prefix of an in-scope identifier, one `didChange` per | - |
+| `wiki.py` | Compiler benchmarks on the GitHub wiki: record a platform's result, render the page, publish both. | tools |
 
 ## `bindings/`
 
@@ -103,8 +104,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_images_ui.py` | Check cross-target macros and runtime dispatch used by images and UI. | CI |
 | `check_native_libs.py` | Every native library the shipped standard library binds must come with the release archive. | tools |
 | `check_native_python.py` | Fail when Python on a Windows runner is emulated or the runner's CPU is not the expected one. | CI |
-| `check_pin_updates.py` | Compare the tool pins with the latest upstream stable release and list the ones behind. | CI |
-| `scheduled_report.py` | Write the wiki's Scheduled checks page: the latest run of every timer workflow and the pins behind. | CI |
+| `check_pin_updates.py` | Compare the tool pins with the latest upstream stable release and list the ones behind. | tools |
 | `check_repo_paths.py` | Fail when a doc or a tool/config header names a repo path that does not exist. | tools |
 | `check_source_style.py` | Fail when a tracked Rust file is too long or a Rust or Python file carries a banner comment. | tools |
 | `check_stdlib_docs.py` | Fail when a public standard-library declaration has no doc comment (docs/tools/stdlib-doc-gaps.md). | tools |
@@ -117,8 +117,9 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `pins.py` | Keep the tool versions that the workflows spell out equal to .github/pins.json. | CI, tools |
 | `platform_modules.py` | Prints the stdlib module folders whose own sources are written for one OS, one per line. | tools |
 | `release_smoke.py` | Pieces of the post-release smoke test (.github/workflows/release-smoke.yml, docs/tools/release-smoke.md). | CI |
-| `run_miri.py` | Run every library test of the crates with unsafe code under Miri, except a skip list with reasons; `--check` checks the list. | CI |
+| `run_miri.py` | Run every library test of the crates with unsafe code under Miri, except the ones listed in SKIP. | CI |
 | `rust_notices.py` | Write the licenses of the Rust crates linked into the shipped tools, for a release archive. | tools |
+| `scheduled_report.py` | Write the wiki's Scheduled checks page: the latest scheduled run of every workflow that runs on a timer, | CI, tools |
 | `select_tests.py` | List the stdlib tests a change can affect, for the `jacket test` CI steps. | tools |
 | `third_party_page.py` | Write docs/third-party.md for a release archive, with its relative links made absolute. | tools |
 | `toolchain_manifest.py` | Write `toolchain-manifest.json`: which toolchain release the editors download, and each archive's SHA-256. | CI |
@@ -419,6 +420,12 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | --- | --- | --- |
 | `fetch.py` | Fetch the pinned pure-Python WebSocket interop peer into the download cache. | tools |
 | `interop.py` | Run the pinned Python peer against the Jai client and server and compare echo performance. | - |
+
+## `wiki/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `sync.py` | Turn the repository's docs into the pages of the GitHub wiki, mechanically (docs/tools/wiki.md). | CI, tools |
 
 ## `window_render/`
 

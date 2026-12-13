@@ -8,7 +8,7 @@ check_comments :: () {
     tally: Tally;
 
     {
-        push_context, defer_pop;
+        push_context,defer_pop;
         push_allocator(tally_proc, *tally);
         generator: B.Generator;
 

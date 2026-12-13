@@ -12,7 +12,7 @@
 // Sources: [@awayofmusic/awayofmusic, guides_dl/render_base/render_base_dl.jai:17], [@tackwin/iceescape, src/main_server.jai:1616], [@judah-caruso/jai-hot-reload, source/program.jai:15]
 Remap_Context :: () #expand {
     mapped := remap_context();
-    `push_context, defer_pop mapped;
+    `push_context,defer_pop mapped;
 }
 
 // Returns the current context as this program's `#Context`. When `context` came from a program

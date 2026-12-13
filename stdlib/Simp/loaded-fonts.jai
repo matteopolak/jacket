@@ -67,7 +67,7 @@ make_loaded_font :: (filename: string) -> (font: *Loaded_Font) {
 
     persistent := context;
     persistent.allocator = context.default_allocator;
-    push_context, defer_pop persistent;
+    push_context,defer_pop persistent;
     bytes, ok := File.read_entire_file(filename, log_errors = false);
     if !ok return null;
 

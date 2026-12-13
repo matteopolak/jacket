@@ -8,7 +8,7 @@ cache_shared_heap: *void;
 cache_handoff: [4] *void;
 
 cache_free_worker :: () #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     assert(cache_selected(.THREAD_START, 0, 0, null, null) == null);
     index := cache_claim();
 

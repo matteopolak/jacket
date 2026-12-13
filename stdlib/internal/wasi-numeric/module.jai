@@ -62,7 +62,7 @@ range_error :: (original: string, consumed: s64, value: $T) -> bool {
 wasi_strtod :: (text: *u8, end: **u8) -> float64 #c_call {
     local: #Context;
 
-    push_context, defer_pop local;
+    push_context,defer_pop local;
     original := c_text(text);
     value, success, rest := B.string_to_float64(original);
     consumed := ifx success then original.count - rest.count else 0;
@@ -77,7 +77,7 @@ wasi_strtod :: (text: *u8, end: **u8) -> float64 #c_call {
 wasi_strtof :: (text: *u8, end: **u8) -> float32 #c_call {
     local: #Context;
 
-    push_context, defer_pop local;
+    push_context,defer_pop local;
     original := c_text(text);
     value, success, rest := B.string_to_float(original);
     consumed := ifx success then original.count - rest.count else 0;

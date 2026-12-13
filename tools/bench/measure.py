@@ -1,13 +1,18 @@
 """Run one process and measure it: wall time, user+system CPU time, peak resident set.
 
-macOS and Linux read wait4 accounting for the command and children it waited for. Windows uses a
+macOS and Linux read wait4 accounting for the command and children it waited for; on Linux the command is
+started by `rusage_launcher.c`, because a process forked from the harness would count the harness's own size as
+its peak. Windows uses a
 Job Object's descendant accounting. RSS is the peak of the largest measured process, not a sum;
 Windows peak commit charge is kept in `Run.commit_mib`. POSIX cleanup is limited to the private
 process group: descendants that create another group/session escape it.
 """
 from __future__ import annotations
 
+import hashlib
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -15,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from subprocess import DEVNULL, Popen
 
+from toolkit.download import cache_dir
 from toolkit.process import kill_tree
 
 POLL_SECONDS = 0.005
@@ -56,6 +62,39 @@ class Run:
         return f'exit {self.returncode}: ' + ' | '.join(line[:160] for line in shown)
 
 
+LAUNCHER_SOURCE = Path(__file__).with_name('rusage_launcher.c')
+
+
+def launcher() -> Path:
+    """`rusage_launcher.c` built with the host's `cc`, once per version of the source, in the download cache."""
+    source = LAUNCHER_SOURCE.read_bytes()
+    binary = cache_dir() / 'bench' / f'rusage_launcher-{hashlib.sha256(source).hexdigest()[:16]}'
+    if binary.is_file():
+        return binary
+    compiler = shutil.which('cc')
+    if compiler is None:
+        raise SandboxError('measuring memory on Linux needs a C compiler as `cc` (apt install build-essential)')
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    partial = binary.with_name(binary.name + f'.{os.getpid()}.part')
+    subprocess.run([compiler, '-O2', '-o', str(partial), str(LAUNCHER_SOURCE)], check=True)
+    partial.replace(binary)
+    return binary
+
+
+def launcher_report(path: Path) -> tuple[float, float] | None:
+    """(peak RSS in MiB, CPU seconds) from a launcher report, or None when the command never finished.
+
+    >>> import tempfile; f = Path(tempfile.mkdtemp()) / 'r'; _ = f.write_text('2048 0.250000 0.050000\\n')
+    >>> launcher_report(f)
+    (2.0, 0.3)
+    """
+    try:
+        rss_kib, user, system = path.read_text().split()
+    except (OSError, ValueError):
+        return None
+    return int(rss_kib) / 2**10, round(float(user) + float(system), 6)
+
+
 def run_measured(command: list[str], cwd: Path | None = None, env: dict[str, str] | None = None,
                  timeout: float = 900, stdin_bytes: bytes | None = None, output=None,
                  limits: dict[int, int] | None = None) -> Run:
@@ -75,6 +114,10 @@ def run_measured(command: list[str], cwd: Path | None = None, env: dict[str, str
             stdin = feed
         if sys.platform == 'win32':
             return run_on_windows(command, cwd, env, stdin, out, err, timeout, capture=output is None)
+        report = None
+        if sys.platform.startswith('linux'):
+            report = Path(tempfile.mkdtemp(prefix='bench-rusage-')) / 'report'
+            command = [str(launcher()), str(report), *command]
         start = time.perf_counter()
         process = Popen(command, cwd=cwd, env=env, stdin=stdin, stdout=out, stderr=err,
                          start_new_session=True, preexec_fn=apply_limits(limits) if limits else None)
@@ -102,7 +145,13 @@ def run_measured(command: list[str], cwd: Path | None = None, env: dict[str, str
             out.seek(0)
             err.seek(0)
             stdout, stderr = out.read().decode(errors='replace'), err.read().decode(errors='replace')
-        return Run(wall=wall, cpu=usage.ru_utime + usage.ru_stime, rss_mib=usage.ru_maxrss / RSS_UNIT,
+        rss_mib, cpu = usage.ru_maxrss / RSS_UNIT, usage.ru_utime + usage.ru_stime
+        if report is not None:
+            measured = launcher_report(report)
+            shutil.rmtree(report.parent, ignore_errors=True)
+            if measured:
+                rss_mib, cpu = measured
+        return Run(wall=wall, cpu=cpu, rss_mib=rss_mib,
                    returncode=process.returncode, stdout=stdout, stderr=stderr, timed_out=timed_out)
 
 

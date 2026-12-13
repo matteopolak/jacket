@@ -7,6 +7,16 @@ and Program Files already are. The harness grants the container SID read access 
 the stdlib and the workload copies, and modify access to the run's scratch folder, with `icacls`, and takes
 the grants away when the sandbox closes.
 
+A program that loads user32 (most do) also needs to open the session's window station and desktop. An
+interactive desktop admits AppContainers; the window station of a service session, such as an ssh login,
+does not, and the program dies at start with STATUS_DLL_INIT_FAILED. The container SID is granted read
+access to both for its lifetime.
+
+A container cannot find Visual Studio: the setup instance records under ProgramData admit everyone
+except AppContainers, and only an administrator could change that. The harness finds the installation
+outside the container and hands runs the environment of a developer prompt (`developer_prompt`), which
+jaic reads in place of the search.
+
 Everything OS-specific is a few `ctypes` calls (`winapi.py`); the `icacls` command lines are
 plain text builders that the tests check on any OS.
 """
@@ -53,6 +63,19 @@ def loopback_command(sid: str, allow: bool) -> list[str]:
     return ['CheckNetIsolation', 'LoopbackExempt', '-a' if allow else '-d', f'-p={sid}']
 
 
+# What user32 needs to start: enumerate and read the window station and its global atoms, and read the
+# desktop's objects.
+WINSTA_RIGHTS = 0x0001 | 0x0002 | 0x0020 | 0x0100 | 0x20000  # ENUMDESKTOPS, READATTRIBUTES, ACCESSGLOBALATOMS, ENUMERATE, READ_CONTROL
+DESKTOP_RIGHTS = 0x0001 | 0x0040 | 0x20000  # READOBJECTS, ENUMERATE, READ_CONTROL
+
+
+def window_objects() -> list[tuple[object, int]]:
+    """This process's window station and its thread's desktop, with the rights a container needs on each."""
+    calls = api()
+    return [(calls.GetProcessWindowStation(), WINSTA_RIGHTS),
+            (calls.GetThreadDesktop(calls.GetCurrentThreadId()), DESKTOP_RIGHTS)]
+
+
 def reject_broad(path: Path) -> None:
     """A grant on a drive root or the home folder would undo the sandbox."""
     resolved = path.resolve()
@@ -71,6 +94,7 @@ class AppContainer:
         self.loopback = loopback
         self.loopback_added = False
         self.closed = False
+        self.window_grants = False
         profile = ctypes.c_void_p()
         code = api().CreateAppContainerProfile(self.name, 'Jacket benchmark', 'Sandbox for timed compiler runs', None,
                                                0, ctypes.byref(profile)) & 0xFFFFFFFF
@@ -82,6 +106,9 @@ class AppContainer:
         self.sid = winapi.sid_string(self.sid_pointer)
         atexit.register(self.close)
         try:
+            for handle, rights in window_objects():
+                winapi.change_window_object_access(handle, self.sid_pointer, rights, winapi.GRANT_ACCESS)
+            self.window_grants = True
             for path in reads:
                 self.grant(path, write=False)
             for path in writes:
@@ -121,6 +148,9 @@ class AppContainer:
                 subprocess.run(revoke_command(path, self.sid), capture_output=True, text=True)
         if self.loopback_added:
             subprocess.run(loopback_command(self.sid, False), capture_output=True, text=True)
+        if self.window_grants:
+            for handle, _ in window_objects():
+                winapi.change_window_object_access(handle, self.sid_pointer, 0, winapi.REVOKE_ACCESS)
         if self.sid_pointer:
             api().DeleteAppContainerProfile(self.name)
             api().FreeSid(self.sid_pointer)
@@ -130,7 +160,7 @@ class AppContainer:
 @functools.cache
 def unavailable_reason() -> str:
     """'' when an AppContainer can be created and run a program here, otherwise why not. It really tries:
-    a profile with no grants runs `cmd.exe /c exit 0` and the exit code is checked."""
+    a profile with no folder grants runs `whoami.exe` and the exit code is checked."""
     if sys.platform != 'win32':
         return f'no AppContainer on {sys.platform}'
     if sys.getwindowsversion().major < 10:
@@ -143,7 +173,8 @@ def unavailable_reason() -> str:
     except (ContainerError, OSError) as error:
         return f'cannot create an AppContainer: {error}'
     try:
-        command = [os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32', 'cmd.exe'), '/c', 'exit 0']
+        # whoami loads user32, as most programs do; cmd.exe does not, and would pass where they fail.
+        command = [os.path.join(os.environ.get('SystemRoot', r'C:\Windows'), 'System32', 'whoami.exe')]
         with open(os.devnull, 'rb') as stdin, open(os.devnull, 'wb') as out:
             result = winjob.run(command, os.environ.get('SystemRoot'), None, stdin, out, out, 30, container.sid_pointer)
         if result.returncode != 0:
@@ -153,3 +184,37 @@ def unavailable_reason() -> str:
         return f'a program cannot start in an AppContainer: {error}'
     finally:
         container.close()
+
+
+def prompt_changes(before: dict[str, str], output: str) -> dict[str, str]:
+    """The variables in `set` output (`NAME=value` lines) that are new or differ from `before`. Names
+    compare without case, as Windows compares them, and keep the spelling `before` has: `Path` from
+    `set` replaces `PATH` rather than sitting beside it."""
+    known = {name.upper(): (name, value) for name, value in before.items()}
+    changes = {}
+    for line in output.splitlines():
+        name, equals, value = line.partition('=')
+        if not (equals and name):
+            continue
+        spelled, old = known.get(name.upper(), (name, None))
+        if old != value:
+            changes[spelled] = value
+    return changes
+
+
+@functools.cache
+def developer_prompt() -> dict[str, str]:
+    """What a Visual Studio developer prompt for this machine's CPU adds to the environment, or {} when
+    the environment already is one or no Visual Studio with the C++ tools is installed."""
+    if os.environ.get('VSCMD_ARG_TGT_ARCH') and os.environ.get('LIB'):
+        return {}
+    installer = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')) / 'Microsoft Visual Studio' / 'Installer'
+    found = subprocess.run([str(installer / 'vswhere.exe'), '-latest', '-products', '*', '-requires',
+                            'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'],
+                           capture_output=True, text=True) if (installer / 'vswhere.exe').exists() else None
+    if not found or found.returncode != 0 or not found.stdout.strip():
+        return {}
+    vcvars = Path(found.stdout.strip().splitlines()[0]) / 'VC' / 'Auxiliary' / 'Build' / 'vcvarsall.bat'
+    arch = 'arm64' if os.environ.get('PROCESSOR_ARCHITECTURE', '').upper() == 'ARM64' else 'x64'
+    shown = subprocess.run(f'"{vcvars}" {arch} >nul && set', shell=True, capture_output=True, text=True)
+    return prompt_changes(dict(os.environ), shown.stdout) if shown.returncode == 0 else {}

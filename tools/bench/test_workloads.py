@@ -114,3 +114,11 @@ class NativeLibraryTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class NativeLibsDirTests(unittest.TestCase):
+    def test_the_environment_names_the_libraries_of_the_compiler_under_test(self):
+        with mock.patch.dict(os.environ, {'JAIC_NATIVE_LIBS': '/release/native-libs/linux-x64'}):
+            self.assertEqual(workloads.native_libs_dir(), Path('/release/native-libs/linux-x64'))
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(workloads.native_libs_dir().name, workloads.host_platform())

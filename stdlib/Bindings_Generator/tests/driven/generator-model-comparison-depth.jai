@@ -139,7 +139,7 @@ branch_cases :: () {
 }
 
 main :: () {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.logger = capture_error;
     args := get_command_line_arguments();
 

@@ -11,7 +11,7 @@ Capture :: struct {
 visit :: (cur: B.CXCursor, parent: B.CXCursor, data: B.CXClientData) -> B.CXChildVisitResult #c_call {
     capture := cast(*Capture) data;
 
-    push_context, defer_pop;
+    push_context,defer_pop;
     context = capture.saved;
 
     if cur.kind == .StructDecl {
@@ -23,7 +23,7 @@ visit :: (cur: B.CXCursor, parent: B.CXCursor, data: B.CXClientData) -> B.CXChil
 }
 
 main :: () {
-    push_context, defer_pop;
+    push_context,defer_pop;
     generator: B.Generator;
     options: B.Generate_Bindings_Options;
 

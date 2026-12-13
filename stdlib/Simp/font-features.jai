@@ -144,7 +144,7 @@ apply_font_feature :: (feature: *Font_Feature, glyph: u32) -> u32 {
 
     persistent := font_context();
 
-    push_context, defer_pop persistent;
+    push_context,defer_pop persistent;
     expand_font_feature(feature);
     result := glyph;
 

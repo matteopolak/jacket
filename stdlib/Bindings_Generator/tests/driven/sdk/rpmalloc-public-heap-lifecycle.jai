@@ -17,7 +17,7 @@ trigger: bool;
 decline: bool;
 
 free_worker :: () #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.heap_callback_marker = 74;
     RPM.thread_initialize();
     index := claim();
@@ -30,7 +30,7 @@ free_worker :: () #c_call {
 }
 
 allocation_worker :: () #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.heap_callback_marker = 74;
     RPM.thread_initialize();
     index := claim();

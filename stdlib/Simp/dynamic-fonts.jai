@@ -46,7 +46,7 @@ get_font_at_size :: (path: string, name: string, pixel_height: int) -> *Dynamic_
 load_font :: (path: string, basename: string, pixel_height: int) -> font: *Dynamic_Font {
     persistent := font_context();
 
-    push_context, defer_pop persistent;
+    push_context,defer_pop persistent;
     filename := font_path_in(path, basename);
 
     defer Basic.free(filename);
@@ -77,7 +77,7 @@ get_font_at_size :: (memory: [] u8, pixel_height: int) -> *Dynamic_Font {
 
     persistent := font_context();
 
-    push_context, defer_pop persistent;
+    push_context,defer_pop persistent;
     loaded: *Loaded_Font;
 
     for entry: loaded_fonts if entry.font.data.data == memory.data && entry.font.data.count == memory.count {
@@ -199,7 +199,7 @@ convert_to_temporary_glyphs :: (font: *Dynamic_Font, s: string, effect_flags: Fo
 begin_prepare_text :: (font: *Dynamic_Font) {
     persistent := font_context();
 
-    push_context, defer_pop persistent;
+    push_context,defer_pop persistent;
     Basic.array_reset_keeping_memory(*font.temporary_glyphs);
     Basic.array_reset_keeping_memory(*font.temporary_glyphs_byte_offsets);
     font.temporary_glyphs_width_in_pixels = 0;
@@ -220,7 +220,7 @@ begin_prepare_text :: (font: *Dynamic_Font) {
 append_prepare_text :: (font: *Dynamic_Font, s: string, effect_flags: Font_Effects = 0) {
     persistent := font_context();
 
-    push_context, defer_pop persistent;
+    push_context,defer_pop persistent;
     offset: int;
     while offset < s.count {
         code, count, status := Unicode.character_utf8_to_utf32(s.data + offset, s.count - offset, true);
@@ -258,7 +258,7 @@ end_prepare_text :: (font: *Dynamic_Font) {
 // Sources: [@jblow-stream-2022-03-14-ui-situation, 0:34:50], [@jblow-stream-2022-01-12-dangerous-nights-crew, 3:01:08], [@jblow-stream-2021-08-02-harvey-dent-can-we-trust-him, 0:47:01]
 accumulate_glyphs_from_font :: (source: *Dynamic_Font, dest: *Dynamic_Font) {
     persistent := font_context();
-    push_context, defer_pop persistent;
+    push_context,defer_pop persistent;
     for glyph, key: source.glyph_lookup table_set(*dest.glyph_lookup, key, glyph);
 }
 
@@ -306,7 +306,7 @@ initialize_dynamic_font :: (result: *Dynamic_Font, loaded_font: Loaded_Font, pix
     assert(result != null && loaded_font.face != null && pixel_height > 0 && pixel_height <= 32767);
     persistent := font_context();
 
-    push_context, defer_pop persistent;
+    push_context,defer_pop persistent;
     status := FT_Set_Pixel_Sizes(loaded_font.face, 0, cast(u32) pixel_height);
     if status != 0 {
         report_font_error("FreeType font size selection failed", status);
@@ -366,7 +366,7 @@ font_glyph :: (font: *Dynamic_Font, utf32: u32, effects: Font_Effects) -> *Glyph
 
     persistent := font_context();
 
-    push_context, defer_pop persistent;
+    push_context,defer_pop persistent;
     status := FT_Set_Pixel_Sizes(font.private1, 0, cast(u32) font.character_height);
     if status != 0 {
         report_font_error("FreeType glyph pixel size failed", status);

@@ -64,7 +64,7 @@ main :: () {
     generator: B.Generator;
     generator.clang_index = index;
     generator.translation_unit = unit;
-    push_context, defer_pop;
+    push_context,defer_pop;
     options: B.Generate_Bindings_Options;
 
     B.init_generator(*generator, options);

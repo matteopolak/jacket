@@ -33,7 +33,7 @@ binding_canonical_output :: (input: Generate_Bindings_Options, report: bool, bri
     // logger that keeps the message (or grows an array of messages) must not allocate from the pool.
     forwarding := Outer_Logger.{ context };
 
-    push_context, defer_pop;
+    push_context,defer_pop;
     push_allocator(Binding_Pool.pool_allocator_proc, *model_pool);
     context.logger = forward_to_outer_logger;
     context.logger_data = *forwarding;

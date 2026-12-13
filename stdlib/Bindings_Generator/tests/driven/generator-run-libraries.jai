@@ -41,7 +41,7 @@ release :: (library: *B.Library_Info) {
 }
 
 run_case :: (path: string, fail_load: bool) {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.logger = record_log;
     diagnostics = 0;
     visits = 0;

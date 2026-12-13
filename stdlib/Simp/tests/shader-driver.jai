@@ -34,7 +34,7 @@ main :: () {
     scoped.logger = capture_diagnostic;
 
     {
-        push_context, defer_pop scoped;
+        push_context,defer_pop scoped;
         assert(S.get_shader_program("this is deliberately invalid GLSL") == 0);
         incompatible := "#ifdef VERTEX_SHADER\nout vec2 mismatch;\nvoid main(){gl_Position=vec4(0);mismatch=vec2(1);}\n#else\nin vec3 mismatch; out vec4 result;\nvoid main(){result=vec4(mismatch,1);}\n#endif\n";
         assert(S.get_shader_program(incompatible) == 0);

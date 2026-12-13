@@ -63,7 +63,7 @@ main :: () {
         assert(computed == 11);
         snapshot := context;
 
-        push_context, defer_pop snapshot;
+        push_context,defer_pop snapshot;
         assert(type_of(context) == #Context);
     });
 

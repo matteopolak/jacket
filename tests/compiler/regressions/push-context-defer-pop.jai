@@ -7,7 +7,7 @@ main :: () {
     before := context.thread_index;
 
     {
-        push_context, defer_pop ctx;
+        push_context,defer_pop ctx;
         if context.thread_index != 7 exit(1);
         x := 3;
         if x + cast(s64) context.thread_index != 10 exit(2);
@@ -23,7 +23,7 @@ bare_forms :: () {
     before := context.thread_index;
 
     {
-        push_context, defer_pop;
+        push_context,defer_pop;
         context.thread_index = 77;
         assert(context.thread_index == 77);
     }
@@ -39,7 +39,7 @@ bare_forms :: () {
 
 // In a #c_call procedure, which has no context, the bare form pushes a default one.
 c_callback :: (x: s32) -> s32 #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.thread_index = 5;
     return x + cast(s32) context.thread_index;
 }

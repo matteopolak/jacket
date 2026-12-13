@@ -129,7 +129,7 @@ plain :: (declaration: *B.Declaration, _parent: *B.Declaration) -> B.Declaration
 }
 
 run_case :: (multiple: bool, infer_cpp := false) {
-    push_context, defer_pop;
+    push_context,defer_pop;
     data_calls = 0;
     plain_calls = 0;
     plain_started = false;

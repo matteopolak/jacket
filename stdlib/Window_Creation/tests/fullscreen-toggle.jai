@@ -128,7 +128,7 @@ main :: () {
     }
 
     fullscreen_completed :: (#discard receiver: *void, #discard selector: *void, notification: *void) #c_call {
-        push_context, defer_pop;
+        push_context,defer_pop;
         name := O.to_string(cast(*O.NSString) native_object(notification, "name"));
         window := cast(Window_Type) native_object(notification, "object");
 

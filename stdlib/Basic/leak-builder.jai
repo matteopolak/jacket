@@ -2,7 +2,7 @@
 #scope_module
 build_leak_report_locked :: (options: Leak_Report_Options, for_visualizer: bool) -> Leak_Report {
     // The debugger's lock is held and the report's pool takes blocks: they are not for the debugger to record.
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.inside_memory_debugger = true;
     report: Leak_Report;
 

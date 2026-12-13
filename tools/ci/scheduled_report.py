@@ -99,7 +99,7 @@ def page(runs: list[Run], never: list[Workflow], behind: list[pins.Row], now: da
     runs = sorted(runs, key=lambda r: (order.get(r.result, 3), r.workflow.name.lower()))
     lines = ["# Scheduled checks", "",
              f"The latest scheduled run of each workflow that runs on a timer, as of {now:%Y-%m-%d %H:%M} UTC "
-             f"(commit `{sha[:9]}`). This page is rewritten by the `scheduled report` workflow; do not edit it.",
+             f"(commit `{sha[:9]}`).",
              "", "| Workflow | Result | Run | Failed jobs |", "| --- | --- | --- | --- |"]
     lines += [f"| {r.workflow.name} | {r.result} | [{r.when}]({r.url}) | {jobs_text(r.failed)} |" for r in runs]
     lines += [f"| {w.name} | not run yet | | |" for w in never]

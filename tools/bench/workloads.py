@@ -29,8 +29,10 @@ BUILD_NATIVE_LIBS = 'PYTHONPATH=tools python3 tools/native/build_native_libs.py'
 
 
 def native_libs_dir() -> Path:
-    """Where tools/native/build_native_libs.py puts this host's libraries."""
-    return shared_output_dir('native-libs') / host_platform()
+    """This host's native libraries: `JAIC_NATIVE_LIBS` when set (a release's `native-libs/<platform>`), else
+    where tools/native/build_native_libs.py puts them."""
+    chosen = os.environ.get('JAIC_NATIVE_LIBS')
+    return Path(chosen) if chosen else shared_output_dir('native-libs') / host_platform()
 
 
 # Programs worth looking for inside a `sh -c` setup script.
@@ -187,7 +189,7 @@ class CorpusProject:
         if not self.native_libs:
             return env
         libs = str(native_libs_dir())
-        env = {**env, 'JAIC_NATIVE_LIBS': env.get('JAIC_NATIVE_LIBS') or libs}
+        env = {**env, 'JAIC_NATIVE_LIBS': libs}
         if sys.platform == 'win32':
             env['PATH'] = os.pathsep.join([libs, env['PATH']]) if env.get('PATH') else libs
         return env
@@ -276,6 +278,8 @@ class Workload:
     compare_output: bool = False
     # Also run the built executable and time that (the generated-code runtime).
     runtime: bool = False
+    # Arguments the program is run with (it runs in the folder it was built from).
+    run_args: tuple[str, ...] = ()
 
     @property
     def modes(self) -> list[Mode]:
@@ -326,6 +330,21 @@ def project_drivers() -> list[Workload]:
             for name in sorted(projects)]
 
 
+def corpus_programs() -> list[Workload]:
+    """Upstream programs that finish on their own, print the same thing every run and need no input, built and
+    run (`--build-once` times only the runs). Each runs from a copy of its project, which holds its sample data."""
+    def program_of(name: str, directory: str, entry: str, *run_args: str) -> Workload:
+        return Workload(name, Category.REAL_PROJECT, CorpusProject(directory),
+                        single(entry, Mode.BUILD, Mode.OPTIMIZED), compare_output=True, runtime=True,
+                        run_args=run_args)
+    hashlife = 'danieltan1517--game_of_life_hashlife'
+    return [
+        program_of('ray-tracer', '4iwen--raytracing', 'main.jai'),
+        program_of('hashlife-tests', hashlife, 'hashlife_test.jai'),
+        program_of('hashlife-acorn', hashlife, 'hashlife_console.jai', 'lifep/ACORN.LIF', '--frames', '600', '--sleep', '0'),
+    ]
+
+
 def own_output(entry: str, *metaprogram_args: str) -> Plan:
     """A build driven by the project's metaprogram, which decides where the executable goes."""
     return Plan(entry, metaprogram_args, redirect_output=False)
@@ -361,4 +380,5 @@ def all_workloads() -> list[Workload]:
         *interpreter_programs(),
         *runtime_programs(),
         *project_drivers(),
+        *corpus_programs(),
     ]

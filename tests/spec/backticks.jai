@@ -48,7 +48,7 @@ Marker :: struct {
 mark_caller :: (value: int) #expand {
     new_context := context;
     new_context.marker.value = value;
-    `push_context, defer_pop new_context;
+    `push_context,defer_pop new_context;
 }
 
 // Loops: a for_expansion declares `it` and `it_index` in the caller's loop body.

@@ -292,7 +292,7 @@ main :: () {
         thread.data = *observed;
         scoped := context;
 
-        push_context, defer_pop scoped;
+        push_context,defer_pop scoped;
         context.logger = capture_logger;
         context.logger_data = *observed;
         context.allocator = .{ counting_allocator, null };
@@ -323,7 +323,7 @@ main :: () {
         thread.data = *observed;
         scoped := context;
 
-        push_context, defer_pop scoped;
+        push_context,defer_pop scoped;
         context.logger = capture_logger;
         context.logger_data = *observed;
         assert(thread_init(*thread, look_at_context, 0, *storage));

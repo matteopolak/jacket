@@ -40,7 +40,7 @@ plain_visitor :: (declaration: *B.Declaration, parent: *B.Declaration) -> B.Decl
 }
 
 main :: () {
-    push_context, defer_pop;
+    push_context,defer_pop;
     generator: B.Generator;
     options: B.Generate_Bindings_Options;
 

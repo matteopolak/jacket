@@ -313,7 +313,7 @@ main :: () {
     {
         ctx := context;
         ctx.allocator.data = cast(*void) 1234;
-        push_context, defer_pop ctx;
+        push_context,defer_pop ctx;
         assert(context.allocator.data == cast(*void) 1234, "pushed for the rest of the block");
     }
 

@@ -25,7 +25,7 @@ update_window_events :: () {
 // The window procedure behind every window; it turns Win32 messages into events.
 // Sources: [@luisthiamnye/butterytaskbar2, config.jai:128], [@qiekn/mewlife, modules/imgui_sgpu/input.jai:227], [@farzher/clipman, src/stuff.jai:34]
 MyWindowProc :: (hwnd: HWND, message: u32, wParam: WPARAM, lParam: LPARAM) -> s64 #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
 
     if message == WM_CREATE {
         if !Devices.open(hwnd) return -1;

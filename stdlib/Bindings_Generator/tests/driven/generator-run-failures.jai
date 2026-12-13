@@ -13,7 +13,7 @@ visit :: (_declaration: *B.Declaration, _parent: *B.Declaration) -> B.Declaratio
 }
 
 run_case :: (mode: s64) {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.logger = record_log;
     diagnostics = 0;
     visits = 0;

@@ -1,6 +1,6 @@
 # Workspace trust
 
-Opening a folder in an editor must not run that folder's code. Jai runs code at compile time (`#run`, build metaprograms, computed `#insert`, `#modify`), and the language server compiles the open project. So `jailsp` has two modes: trusted (the default) and untrusted, which never starts compile-time execution.
+`jailsp` has an untrusted mode, so opening a folder you don't trust never runs its code. Jai runs code at compile time (`#run`, build metaprograms, computed `#insert`, `#modify`), and the language server compiles the open project. In untrusted mode it never starts compile-time execution; trusted mode is the default.
 
 ## Setting it in your editor
 

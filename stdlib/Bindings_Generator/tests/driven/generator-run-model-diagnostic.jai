@@ -22,7 +22,7 @@ visit :: (declaration: *B.Declaration, _parent: *B.Declaration) -> B.Declaration
 }
 
 main :: () {
-    push_context, defer_pop;
+    push_context,defer_pop;
     context.logger = record_log;
     generator: B.Generator;
     options: B.Generate_Bindings_Options;

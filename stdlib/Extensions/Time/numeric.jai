@@ -34,7 +34,7 @@ wide_mul :: (a: s64, b: s64) -> S128 {
     if b < 0 ub = 0 - ub;
 
     h, l := multiply_64bits_with_overflow(ua, ub);
-    v := S128.{ l, cast, no_check(s64) h };
+    v := S128.{ l, cast,no_check(s64) h };
 
     if negative v = S128.{} - v;
 

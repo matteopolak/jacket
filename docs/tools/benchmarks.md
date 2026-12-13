@@ -16,7 +16,7 @@ Results are never committed. Keep a baseline per machine with `--out` and pass i
 
 ## Measurements and subcommands
 
-Every result has three numbers, each as median, min, max, MAD and p95: `wall` seconds, `cpu` seconds (POSIX process plus waited-for children, or the Windows Job), and `rss_mib` (peak of the largest measured process). The harness warms the file cache (`--warmup`, default 1) and then takes `--repeat` timed runs (default 5).
+Every result has three numbers, each as median, min, max, MAD and p95: `wall` seconds, `cpu` seconds (POSIX process plus waited-for children, or the Windows Job), and `rss_mib` (peak of the largest measured process). On Linux each command is started by a small launcher (`tools/bench/rusage_launcher.c`, built with `cc` on first use), because a process forked from the harness would count the harness's own memory as its peak. The harness warms the file cache (`--warmup`, default 1) and then takes `--repeat` timed runs (default 5).
 
 `bench.measure.run_measured` cleans its private POSIX process group on timeout, interruption and normal exit. A descendant that starts another group/session is outside that boundary: nested runners such as `jacket test` need cooperative cleanup, not just termination of their parent group. Windows uses a Job Object for descendant ownership; setup failures also close the new Job and terminate a suspended process if assignment failed.
 
@@ -32,7 +32,8 @@ Common options: `--only A,B` (substrings of result keys), `--list`, `--timeout`,
   - **Codegen rates:** for builds that write native code, the report has source lines and IR instructions per codegen second. The IR count is the `jaic-codegen-input: <functions> <instructions>` line of `-timings`, everything the code generator was given, modules included; source lines count only the workload's own code.
   - **Codegen stages:** a table gives each build's `jaic-codegen-stage` lines from `-timings` (see [jaic CLI](cli.md)): building the backend's IR, optimizing, the backend's own step to an object, and the rest of each unit, each as span / summed seconds, medians over the timed runs. The JSON has them under `info.codegen_stages`.
   - **Compiler instructions:** `--count-instructions` adds one untimed run per result under `perf stat` (Linux) or `/usr/bin/time -l` (macOS) and records the compiler's retired instructions and cycles. They vary far less between runs than time.
-  - Executable size is in every build result, and runtime workloads add `<workload>/run-<mode>/<compiler>`, the built program's own run.
+  - Executable size is in every build result, and runtime workloads add `<workload>/run-<mode>/<compiler>`, the built program's own run. `--build-once` builds such a workload once and times only its runs (`--repeat` runs after `--warmup`), writing no compile result. A workload's `run_args` are the arguments its program runs with, in the folder it was built from.
+  - The first, untimed build of each job runs with `-verbose` and notes the code generator the compiler says wrote it (`info.backend_used`), since a compiler falls back to LLVM for a build the one asked for cannot write.
 
 ```sh
 PYTHONPATH=tools python3 tools/bench/main.py compile --compiler jaic=target/release/jaic \

@@ -270,7 +270,7 @@ ge_comment_width :: () -> int {
 
     GE_Pool.set_allocators(*pool, context.allocator);
     defer GE_Pool.release(*pool);
-    push_context, defer_pop;
+    push_context,defer_pop;
     push_allocator(GE_Pool.pool_allocator_proc, *pool);
     directory := GE_Basic.get_working_directory();
     if !directory.count return 0;

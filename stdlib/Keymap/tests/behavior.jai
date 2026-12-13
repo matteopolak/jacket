@@ -145,7 +145,7 @@ main :: () {
     scoped.logger = capture_error;
 
     {
-        push_context, defer_pop scoped;
+        push_context,defer_pop scoped;
         assert(!load_text(null, *policy, "[1]\nq missing\nz press\n[bad]\na press\n", "invalid"));
     }
 

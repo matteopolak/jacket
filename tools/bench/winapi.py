@@ -174,6 +174,7 @@ def api() -> SimpleNamespace:
     k32 = ctypes.WinDLL('kernel32', use_last_error=True)
     advapi = ctypes.WinDLL('advapi32', use_last_error=True)
     userenv = ctypes.WinDLL('userenv', use_last_error=True)
+    user32 = ctypes.WinDLL('user32', use_last_error=True)
 
     def bind(dll, name, restype, *argtypes):
         function = getattr(dll, name)
@@ -215,7 +216,53 @@ def api() -> SimpleNamespace:
         DeriveAppContainerSidFromAppContainerName=bind(userenv, 'DeriveAppContainerSidFromAppContainerName',
                                                        ctypes.c_long, wintypes.LPCWSTR, ctypes.POINTER(P)),
         DeleteAppContainerProfile=bind(userenv, 'DeleteAppContainerProfile', ctypes.c_long, wintypes.LPCWSTR),
+        GetProcessWindowStation=bind(user32, 'GetProcessWindowStation', H),
+        GetThreadDesktop=bind(user32, 'GetThreadDesktop', H, D),
+        GetCurrentThreadId=bind(k32, 'GetCurrentThreadId', D),
+        GetSecurityInfo=bind(advapi, 'GetSecurityInfo', D, H, ctypes.c_int, D, P, P, ctypes.POINTER(P), P,
+                             ctypes.POINTER(P)),
+        SetSecurityInfo=bind(advapi, 'SetSecurityInfo', D, H, ctypes.c_int, D, P, P, P, P),
+        SetEntriesInAclW=bind(advapi, 'SetEntriesInAclW', D, wintypes.ULONG, P, P, ctypes.POINTER(P)),
     )
+
+
+class TRUSTEE(ctypes.Structure):
+    _fields_ = [('pMultipleTrustee', ctypes.c_void_p), ('MultipleTrusteeOperation', ctypes.c_int),
+                ('TrusteeForm', ctypes.c_int), ('TrusteeType', ctypes.c_int), ('ptstrName', ctypes.c_void_p)]
+
+
+class EXPLICIT_ACCESS(ctypes.Structure):
+    _fields_ = [('grfAccessPermissions', ctypes.c_uint32), ('grfAccessMode', ctypes.c_int),
+                ('grfInheritance', ctypes.c_uint32), ('Trustee', TRUSTEE)]
+
+
+SE_WINDOW_OBJECT = 7
+DACL_SECURITY_INFORMATION = 4
+GRANT_ACCESS = 1
+REVOKE_ACCESS = 4
+
+
+def change_window_object_access(handle, sid_pointer, rights: int, mode: int) -> None:
+    """Grant `rights` on a window station or desktop to `sid_pointer` (mode GRANT_ACCESS), or take away every
+    entry of that SID (REVOKE_ACCESS), leaving the other entries as they are."""
+    calls = api()
+    dacl, descriptor, merged = ctypes.c_void_p(), ctypes.c_void_p(), ctypes.c_void_p()
+    code = calls.GetSecurityInfo(handle, SE_WINDOW_OBJECT, DACL_SECURITY_INFORMATION, None, None,
+                                 ctypes.byref(dacl), None, ctypes.byref(descriptor))
+    if code:
+        raise ctypes.WinError(code, 'GetSecurityInfo')
+    try:
+        entry = EXPLICIT_ACCESS(rights, mode, 0, TRUSTEE(None, 0, 0, 0, sid_pointer))  # TRUSTEE_IS_SID
+        code = calls.SetEntriesInAclW(1, ctypes.byref(entry), dacl, ctypes.byref(merged))
+        if code:
+            raise ctypes.WinError(code, 'SetEntriesInAclW')
+        code = calls.SetSecurityInfo(handle, SE_WINDOW_OBJECT, DACL_SECURITY_INFORMATION, None, None, merged, None)
+        if code:
+            raise ctypes.WinError(code, 'SetSecurityInfo')
+    finally:
+        if merged:
+            calls.LocalFree(merged)
+        calls.LocalFree(descriptor)
 
 
 def raise_last_error(what: str) -> None:

@@ -22,7 +22,7 @@ handle_toplevel_cursors :: (cur: CXCursor, parent: CXCursor, client_data: CXClie
     // Context, even a logger call would be invalid.
     if !client_data return .Break;
 
-    push_context, defer_pop;
+    push_context,defer_pop;
     context = (cast(*#Context) client_data).*;
 
     return gr_toplevel(cur, parent);

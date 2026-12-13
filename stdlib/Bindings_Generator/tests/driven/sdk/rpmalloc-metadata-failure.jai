@@ -15,7 +15,7 @@ handoff: *void;
 mapped_before_free: s64;
 
 worker :: () #c_call {
-    push_context, defer_pop;
+    push_context,defer_pop;
     metadata_fail_begin(1);
     RPM.thread_initialize();
     denied := metadata_fail_end();

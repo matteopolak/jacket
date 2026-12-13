@@ -30,7 +30,7 @@ allocate :: (mode: Allocator_Mode, bytes: s64, old_bytes: s64, memory: *void, da
 }
 
 main :: () {
-    push_context, defer_pop;
+    push_context,defer_pop;
     probe: Probe;
     probe.backing = context.allocator;
     context.allocator = .{ allocate, *probe };

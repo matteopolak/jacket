@@ -1,7 +1,7 @@
 #load "provider.jai";
 
 stuck :: (data: *void) -> *void #c_call {
-    push_context, defer_pop starting_context;
+    push_context,defer_pop starting_context;
     assert(wait_permit() == 0);
     return data;
 }
