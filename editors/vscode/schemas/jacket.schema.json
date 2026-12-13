@@ -265,6 +265,16 @@
               "default": "warn",
               "markdownDescription": "an `if` or `while` whose condition the compiler shows is always true or false (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#constant_condition)"
             },
+            "context_spelling": {
+              "type": "string",
+              "enum": [
+                "allow",
+                "warn",
+                "deny"
+              ],
+              "default": "warn",
+              "markdownDescription": "`Context` where `#Context` names the context's type (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#context_spelling)"
+            },
             "defer_frees_returned": {
               "type": "string",
               "enum": [
@@ -2185,6 +2195,16 @@
                   ],
                   "default": "warn",
                   "markdownDescription": "an `if` or `while` whose condition the compiler shows is always true or false (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#constant_condition)"
+                },
+                "context_spelling": {
+                  "type": "string",
+                  "enum": [
+                    "allow",
+                    "warn",
+                    "deny"
+                  ],
+                  "default": "warn",
+                  "markdownDescription": "`Context` where `#Context` names the context's type (default `warn`). [Docs](https://github.com/matteopolak/jacket/blob/main/docs/tools/jailint.md#context_spelling)"
                 },
                 "defer_frees_returned": {
                   "type": "string",

@@ -143,7 +143,8 @@ impl Compiler {
                     let mut t = Record::new(RecordTag::Typechecked);
 
                     t.ptr("expression", *expr)
-                        .refs("subexpressions", sub.iter().copied());
+                        .refs("subexpressions", sub.iter().copied())
+                        .refs("expressions", sub.iter().copied());
                     Item::Ref(r.add(t))
                 })
                 .collect()

@@ -249,24 +249,11 @@ fn an_unnamed_library_statement_in_a_static_if_is_accepted() {
 }
 
 #[test]
-fn a_semicolon_before_else_in_a_static_ifx_is_rejected() {
-    let text = rejected_in_the_program_and_in_a_module(
-        Code::IfxThenSemicolon,
-        "main :: () { n := #ifx true then 1; else 2; }",
-        "go :: () { n := #ifx true then 1; else 2; }",
-    );
-
-    assert!(text.contains("`;` before `else` ends the `#ifx`"), "{text}");
-    assert!(text.contains("remove the `;`"), "{text}");
-}
-
-#[test]
 fn the_portable_spellings_are_accepted() {
     for leniency in [
         Code::PlaceDirective,
         Code::ForeignLibrary,
         Code::UnnamedLibrary,
-        Code::IfxThenSemicolon,
     ] {
         let found = rejections(
             "T :: struct { a: int; b: int; #overlay(a) c: u8; }

@@ -1,6 +1,6 @@
 # Lint rules
 
-The 111 rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
+The 112 rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
 
 A rule's category sets its default level. Name a category wherever a rule name works (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported too and take levels the same way, by code (`format-extra-argument`), or all at once as `compiler`; `// jailint: allow(...)` does not cover them.
 
@@ -3127,6 +3127,46 @@ A name declared only in another target's `#if` branch is in no scope of this com
 - Members of such a declaration are not checked.
 
 A bare `[name]` is also accepted when a module the documented file imports exports `name` (`module_files::publishing_modules`, as the doc site resolves it).
+
+### context_spelling
+
+Finds `Context` where `#Context` names the context's type.
+
+Category `style`, `warn` by default.
+
+```jai example
+#import "Basic";
+
+main :: () {
+    current: Context;
+    print("%\n", size_of(#Context) > 0);
+}
+```
+
+```diagnostic
+warning[context_spelling]: `Context` is the older spelling of `#Context`
+  --> example.jai:4:14
+   |
+ 4 |     current: Context;
+   |              ^^^^^^^
+   |
+help: write `#Context`
+   |
+ 4 ~     current: #Context;
+   |
+   = note: `context_spelling` is `warn` by default
+```
+
+```jai fixed
+#import "Basic";
+
+main :: () {
+    current: #Context;
+    print("%\n", size_of(#Context) > 0);
+}
+```
+
+Only a `Context` that no declaration provides. A `Context` the program declares or imports is left alone.
 
 ### enum_member_prefix
 

@@ -10,6 +10,8 @@ mod assignment_count;
 mod atomic_permissions;
 #[path = "atomics.rs"]
 mod atomics;
+#[path = "bake_overloads.rs"]
+mod bake_overloads;
 #[path = "black_box.rs"]
 mod black_box;
 #[path = "call_declaration_hints.rs"]

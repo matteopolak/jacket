@@ -9,8 +9,9 @@ pub(in crate::sema) fn may_overload(decl: &ast::Decl) -> bool {
     decl_is_proc(decl) || is_alias_decl(decl)
 }
 
-/// `name :: other;`, `name :: module.other;` or `name :: #procedure_of_call f(args);`: a constant
-/// naming another entity, which joins an overload set when that entity is a procedure.
+/// `name :: other;`, `name :: module.other;`, `name :: #procedure_of_call f(args);` or
+/// `name :: #bake_arguments f(a = 1);`: a constant naming another entity, or a procedure made from
+/// one, which joins an overload set when that entity is a procedure.
 pub(super) fn is_alias_decl(decl: &ast::Decl) -> bool {
     decl.kind == ast::DeclKind::Const
         && decl.ty.is_none()
@@ -20,6 +21,7 @@ pub(super) fn is_alias_decl(decl: &ast::Decl) -> bool {
                 ast::ExprKind::Ident(_)
                     | ast::ExprKind::Member(..)
                     | ast::ExprKind::ProcedureOfCall(_)
+                    | ast::ExprKind::Bake { .. }
             )
         )
 }

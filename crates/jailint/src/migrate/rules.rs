@@ -8,13 +8,11 @@ mod backticks;
 
 /// Every migration, in the order the language changed.
 pub static MIGRATIONS: &[Migration] = &[
-    CONTEXT_TYPE_DIRECTIVE,
     FOREIGN_LIBRARY_DIRECTIVE,
     VECTOR_COMPONENT_CONSTRUCTOR,
     RENAMED_IDENTIFIERS,
     ALLOCATOR_CONTEXT_ARGUMENT,
     RENAMED_ARGUMENTS,
-    ASSERT_MESSAGE_POSITIONAL,
     VERSIONED_MODULE_IMPORT,
     REMOVED_MODULES,
     LONG_DOUBLE_MODULE,
@@ -27,27 +25,6 @@ pub static MIGRATIONS: &[Migration] = &[
     backticks::BACKTICK_NAME,
     backticks::BACKTICK_FOR_EXPANSION,
 ];
-
-/// `Context` as a type became `#Context`.
-const CONTEXT_TYPE_DIRECTIVE: Migration = Migration {
-    name: "context-type-directive",
-    summary: "the context's type is written `#Context`, not `Context`",
-    ambiguous: false,
-    detect: Detect::Error {
-        codes: &["unknown-identifier"],
-        answer: context_type,
-    },
-};
-
-/// An unknown `Context` is the old spelling of the context's type: code that declares or
-/// imports its own `Context` has no error here and is left alone.
-fn context_type(e: &CompileError, source: &Source) -> Option<Answer> {
-    (source.slice(e.start, e.end) == "Context").then(|| Answer::Edit {
-        start: e.start,
-        end: e.end,
-        text: "#Context".into(),
-    })
-}
 
 /// `#foreign_library` and `#foreign_system_library` became `#library` and `#system_library`.
 const FOREIGN_LIBRARY_DIRECTIVE: Migration = Migration {
@@ -237,64 +214,6 @@ fn renamed_argument(e: &CompileError, source: &Source) -> Option<Answer> {
         end: name.span.end as usize,
         text: (*new).into(),
     })
-}
-
-/// `#assert(cond, message = "...")` takes the message by position.
-const ASSERT_MESSAGE_POSITIONAL: Migration = Migration {
-    name: "assert-message-positional",
-    summary: "`#assert(c, message = \"m\")` is `#assert(c, \"m\")`",
-    ambiguous: false,
-    detect: Detect::Error {
-        codes: &["parse-expected-token"],
-        answer: assert_message,
-    },
-};
-
-/// The parse error is reported on the `#assert` directive. Inside its parentheses, a top-level
-/// argument written `message = value` loses the name and the `=`, which leaves the value in place.
-fn assert_message(e: &CompileError, source: &Source) -> Option<Answer> {
-    let tokens = source.tokens;
-    let at = tokens
-        .iter()
-        .position(|t| t.span.start as usize == e.start)?;
-
-    if tokens[at].tok.directive() != Some("assert")
-        || tokens.get(at + 1)?.tok != Tok::Punct(P::LParen)
-    {
-        return None;
-    }
-
-    let mut depth = 0usize;
-
-    for i in at + 1..tokens.len() {
-        match tokens[i].tok {
-            Tok::Punct(P::LParen | P::LBracket | P::LBrace | P::DotBrace | P::DotBracket) => {
-                depth += 1;
-            }
-            Tok::Punct(P::RParen | P::RBracket | P::RBrace) => {
-                depth -= 1;
-
-                if depth == 0 {
-                    return None;
-                }
-            }
-            Tok::Ident(ref n)
-                if depth == 1
-                    && n.as_str() == "message"
-                    && tokens[i - 1].tok == Tok::Punct(P::Comma)
-                    && tokens.get(i + 1)?.tok == Tok::Punct(P::Eq) =>
-            {
-                return Some(Answer::Edit {
-                    start: tokens[i].span.start as usize,
-                    end: tokens.get(i + 2)?.span.start as usize,
-                    text: String::new(),
-                });
-            }
-            _ => {}
-        }
-    }
-
-    None
 }
 
 /// Allocator parameters (`New(T, allocator = a)`) were removed; the allocator goes in the

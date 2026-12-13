@@ -1,0 +1,15 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[context_spelling]: `Context` is the older spelling of `#Context`
+  --> tests/lint/context_spelling/example.jai:4:14
+   |
+ 4 |     current: Context;
+   |              ^^^^^^^
+   |
+help: write `#Context`
+   |
+ 4 ~     current: #Context;
+   |
+   = note: `context_spelling` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/context_spelling

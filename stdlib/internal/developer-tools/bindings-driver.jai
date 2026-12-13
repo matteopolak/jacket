@@ -26,7 +26,8 @@ _default_get_func_args_for_printing :: (func: *Function, type: *Function_Type, m
 // that worked.
 //
 // - Empty `system_include_paths`, and [GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH] where it is listed, are asked of the
-//   C compiler.
+//   C compiler, as it would search them for `extra_clang_arguments`: with `-nostdlibinc` the headers of the machine
+//   running the generator are not in the list.
 // - `-target` is added to `extra_clang_arguments` unless it has one.
 // - Apple and Android targets without `system_library_search_paths` get them from their SDK or NDK.
 // - The static library suffix defaults to `.a` off Windows, and the shared one to `.so` for Android.
@@ -129,8 +130,9 @@ looks_like_valid_identifier :: (identifier: string) -> bool {
     return true;
 }
 
-// The directories the C compiler searches for `triple`'s system headers.
-binding_probe_include_paths :: (triple: string) -> [] string {
+// The directories the C compiler searches for `triple`'s system headers. `arguments` are the clang arguments of the
+// parse: `-nostdinc` and `-nostdlibinc` take the compiler's own directories out of the list, as they do out of the parse.
+binding_probe_include_paths :: (triple: string, arguments: [] string = .{}) -> [] string {
     result: [..] string;
 
     compiler_path, compiler_is_clang := gp_compiler_path();
@@ -140,7 +142,13 @@ binding_probe_include_paths :: (triple: string) -> [] string {
         return .{};
     }
 
-    status, output, errors, timed_out := P.run_command(compiler_path, "-E", "-x", "c", "-", "-v", ifx compiler_is_clang then tprint("--target=%", triple) else "-w", capture_and_return_output = true);
+    command: [..] string;
+
+    defer array_free(command);
+    array_add(*command, compiler_path, "-E", "-x", "c", "-", "-v", ifx compiler_is_clang then tprint("--target=%", triple) else "-w");
+    if compiler_is_clang for argument: arguments if argument == "-nostdinc" || argument == "-nostdlibinc" array_add(*command, argument);
+
+    status, output, errors, timed_out := P.run_command(..command, capture_and_return_output = true);
 
     defer free(output);
     defer free(errors);

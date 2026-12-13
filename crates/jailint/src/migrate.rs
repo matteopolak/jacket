@@ -1,6 +1,6 @@
 //! Migrations: rewrites that move code written for an older Jai to the current language.
 //!
-//! A migration has a feature name (`context-type-directive`), never a version. Each one knows
+//! A migration has a feature name (`foreign-library-directive`), never a version. Each one knows
 //! the old form by itself, so `plan` needs no idea of which language the code was written
 //! for: it runs every migration and keeps what applies.
 //!
@@ -33,7 +33,7 @@ const MAX_PASSES: usize = 8;
 
 /// One rewrite from an old form to the current one.
 pub struct Migration {
-    /// What changed, in kebab-case (`context-type-directive`).
+    /// What changed, in kebab-case (`foreign-library-directive`).
     pub name: &'static str,
     /// One line: the old form and the new one.
     pub summary: &'static str,

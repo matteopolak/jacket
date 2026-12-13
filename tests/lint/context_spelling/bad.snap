@@ -1,0 +1,54 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[context_spelling]: `Context` is the older spelling of `#Context`
+  --> tests/lint/context_spelling/bad.jai:3:8
+   |
+ 3 | saved: Context;
+   |        ^^^^^^^
+   |
+help: write `#Context`
+   |
+ 3 ~ saved: #Context;
+   |
+   = note: `context_spelling` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/context_spelling
+
+warning[context_spelling]: `Context` is the older spelling of `#Context`
+  --> tests/lint/context_spelling/bad.jai:5:14
+   |
+ 5 | keep :: (c: *Context) {
+   |              ^^^^^^^
+   |
+help: write `#Context`
+   |
+ 5 ~ keep :: (c: *#Context) {
+   |
+   = note: `context_spelling` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/context_spelling
+
+warning[context_spelling]: `Context` is the older spelling of `#Context`
+  --> tests/lint/context_spelling/bad.jai:10:14
+   |
+10 |     current: Context;
+   |              ^^^^^^^
+   |
+help: write `#Context`
+   |
+10 ~     current: #Context;
+   |
+   = note: `context_spelling` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/context_spelling
+
+warning[context_spelling]: `Context` is the older spelling of `#Context`
+  --> tests/lint/context_spelling/bad.jai:12:26
+   |
+12 |     print("%\n", size_of(Context) > 0);
+   |                          ^^^^^^^
+   |
+help: write `#Context`
+   |
+12 ~     print("%\n", size_of(#Context) > 0);
+   |
+   = note: `context_spelling` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/context_spelling

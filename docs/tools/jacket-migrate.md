@@ -6,7 +6,7 @@
 jacket migrate                      # the project: show what would change
 jacket migrate src/ --apply         # write the changes under src/
 jacket migrate --list               # every migration, one line each
-jacket migrate --only context-type-directive
+jacket migrate --only renamed-identifiers
 ```
 
 The project's `jacket.toml` sets which files belong to the project, as for `jacket lint`. There is no configuration of its own. The standard library comes from `JAIC_STDLIB`, or from beside the installed tools.
@@ -15,12 +15,10 @@ The project's `jacket.toml` sets which files belong to the project, as for `jack
 
 | Name | Old form | New form |
 |---|---|---|
-| `context-type-directive` | `c: Context;` | `c: #Context;` |
 | `foreign-library-directive` | `#foreign_library "x"`, `#foreign_system_library "x"` | `#library "x"`, `#system_library "x"` |
 | `vector-component-constructor` | `make_vector2(x, y)` (one argument per component), also when an argument starts with `cast` or `xx` | `Vector2.{x, y}`; a qualifier stays (`M.Vector3.{...}`) |
 | `renamed-identifiers` | `Swap(*a, *b)`, `get_time()`, `bubble_sort(a, f)`, `__temporary_allocator`, `compiler_get_command_line_arguments()`, `Build_Output_Type.NO_OUTPUT` | `swap(...)`, `seconds_since_init()`, `quick_sort(a, f)`, `temp`, `get_build_options().compile_time_command_line`, `Build_Options.Output_Type.NO_OUTPUT`; only where the old name is unknown or the standard library's deprecated alias |
 | `renamed-arguments` | `file_list(p, follow_symlinks = f)`, `NewArray(n, T, initialized = x)` (a deprecation warning) | `file_list(p, follow_directory_symlinks = f)`, `NewArray(n, T, initialize = x)` |
-| `assert-message-positional` | `#assert(c, message = "m")` | `#assert(c, "m")` |
 | `removed-modules` | `#import "Render";` | a note: `Dynamic_Font` is in `Simp`; no rewrite |
 | `long-double-module` | `#import "Extensions/Long_Double";`, `x: Long_Double;`, `LONG_DOUBLE_IS_WIDE` | the import removed, `x: float128;`, `true` |
 | `allocator-context-argument` | `New(T, allocator = a)`, `f(allocator = a)` | `New(T,, allocator = a)`, `f(,, allocator = a)` |
@@ -48,12 +46,12 @@ The project's `jacket.toml` sets which files belong to the project, as for `jack
 
 ## How migrations run
 
-Each migration is named after the feature that changed (`context-type-directive`), not a language version. Migrations recognise the old form on their own, so you give no "from" version. Every migration runs, and those that find nothing do nothing.
+Each migration is named after the feature that changed (`foreign-library-directive`), not a language version. Migrations recognise the old form on their own, so you give no "from" version. Every migration runs, and those that find nothing do nothing.
 
 Migrations come in two kinds:
 
 - **Token migrations** rewrite a form that the current language rejects outright, such as a removed directive.
-- **Error migrations** answer a compile error that the current compiler reports on the old form. For example, `context-type-directive` rewrites `Context` only where the checker reports `unknown-identifier` for it. A program that declares or imports its own `Context` has no error there, so it is left alone.
+- **Error migrations** answer a compile error that the current compiler reports on the old form. For example, `renamed-identifiers` rewrites a name that is unknown only where the checker reports `unknown-identifier` for it. A program that declares or imports its own procedure of that name has no error there, so it is left alone.
 
 Neither kind can touch code that already means something today. A migration whose old form could also be valid current code with a different meaning is marked ambiguous. It runs only when you name it with `--only`, and `--list` says so.
 

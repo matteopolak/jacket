@@ -5,8 +5,11 @@ use std::process::{Command, Output};
 
 use test_support::repo::stdlib;
 
-const OLD: &str = "#import \"Basic\";\nmain :: () {\n    c: Context;\n    print(\"%\\n\", size_of(Context));\n}\n";
-const NEW: &str = "#import \"Basic\";\nmain :: () {\n    c: #Context;\n    print(\"%\\n\", size_of(#Context));\n}\n";
+const OLD: &str =
+    "#import \"Basic\";\nmain :: () {\n    a := 1;\n    b := 2;\n    Swap(*a, *b);\n}\n";
+
+const NEW: &str =
+    "#import \"Basic\";\nmain :: () {\n    a := 1;\n    b := 2;\n    swap(*a, *b);\n}\n";
 
 
 /// A scratch directory of its own, so tests do not share files.
@@ -72,10 +75,10 @@ fn a_dry_run_prints_the_diff_and_writes_nothing() {
     assert!(out.status.success(), "{}", text(&out));
     let shown = text(&out);
 
-    assert!(shown.contains("\n-    c: Context;\n"), "{shown}");
-    assert!(shown.contains("\n+    c: #Context;\n"), "{shown}");
+    assert!(shown.contains("\n-    Swap(*a, *b);\n"), "{shown}");
+    assert!(shown.contains("\n+    swap(*a, *b);\n"), "{shown}");
     assert!(
-        shown.contains("main.jai:3:8: context-type-directive"),
+        shown.contains("main.jai:5:5: renamed-identifiers"),
         "{shown}"
     );
     assert!(shown.contains("nothing written"), "{shown}");
@@ -159,11 +162,11 @@ fn a_mistyped_migration_name_gets_a_suggestion() {
     let dir = scratch("migrate-only");
 
     std::fs::write(dir.join("main.jai"), OLD).unwrap();
-    let out = migrate(&dir, &["--only", "context-type-directiv"]);
+    let out = migrate(&dir, &["--only", "renamed-identifier"]);
 
     assert_eq!(out.status.code(), Some(2));
     assert!(
-        text(&out).contains("did you mean `context-type-directive`?"),
+        text(&out).contains("did you mean `renamed-identifiers`?"),
         "{}",
         text(&out)
     );
@@ -174,11 +177,7 @@ fn list_names_every_migration() {
     let out = migrate(Path::new("."), &["--list"]);
 
     assert!(out.status.success());
-    assert!(
-        text(&out).contains("context-type-directive"),
-        "{}",
-        text(&out)
-    );
+    assert!(text(&out).contains("renamed-identifiers"), "{}", text(&out));
 }
 
 /// `old` migrated with `--apply --allow-no-vcs`, with what the command printed.
@@ -340,15 +339,6 @@ fn new_and_new_array_initialize_by_the_new_name() {
         "migrate-new-array",
         "#import \"Basic\";\nmain :: () {\n    a := NewArray(4, u8, initialized = false);\n    p := New(int, initialized = false);\n}\n",
         "#import \"Basic\";\nmain :: () {\n    a := NewArray(4, u8, initialize = false);\n    p := New(int, initialize = false);\n}\n",
-    );
-}
-
-#[test]
-fn an_assert_message_is_positional() {
-    assert_migrates(
-        "migrate-assert-message",
-        "#assert(OS == .MACOS || OS != .MACOS, message = \"unreachable\");\nmain :: () {}\n",
-        "#assert(OS == .MACOS || OS != .MACOS, \"unreachable\");\nmain :: () {}\n",
     );
 }
 
@@ -520,7 +510,7 @@ fn a_file_that_is_not_utf8_is_left_alone_with_a_note() {
     );
     let main = std::fs::read_to_string(dir.join("main.jai")).unwrap();
 
-    assert!(main.contains("c: #Context;"), "{main}");
+    assert!(main.contains("swap(*a, *b);"), "{main}");
 }
 
 #[test]

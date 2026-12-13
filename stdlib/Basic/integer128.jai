@@ -144,9 +144,77 @@ signed_divide_with_remainder :: inline (dividend: S128, divisor: S128) -> quotie
     return S128.{ q.low, cast,no_check(s64) q.high }, S128.{ r.low, cast,no_check(s64) r.high }, false;
 }
 
+// Divides `a` by `b`, rounding the quotient toward zero. A zero divisor stops the program as it does for every other
+// integer type. The smallest value divided by -1 wraps to itself.
+//
+// ```jai
+// assert(to_s128(-7) / to_s128(2) == to_s128(-3));
+// ```
+operator / :: (a: S128, b: S128) -> S128 #no_aoc {
+    if b.low == 0 && b.high == 0 divide_by_zero();
+    if is_minimum_over_minus_one(a, b) return a;
+
+    q := signed_divide_with_remainder(a, b);
+    return q;
+}
+
+// The remainder of `a` divided by `b`, which has the sign of `a`. A zero divisor stops the program. The remainder of
+// the smallest value divided by -1 is zero.
+//
+// ```jai
+// assert(to_s128(-7) % to_s128(2) == to_s128(-1));
+// ```
+operator % :: (a: S128, b: S128) -> S128 #no_aoc {
+    if b.low == 0 && b.high == 0 divide_by_zero();
+    if is_minimum_over_minus_one(a, b) return .{ 0, 0 };
+
+    _, r, _ := signed_divide_with_remainder(a, b);
+    return r;
+}
+
+// Divides `a` by `b`. A zero divisor stops the program as it does for every other integer type.
+//
+// ```jai
+// q := U128.{ 0, 1 } / U128.{ 2, 0 };
+// assert(q.low == 0x8000000000000000 && q.high == 0);
+// ```
+operator / :: (a: U128, b: U128) -> U128 #no_aoc {
+    if b.low == 0 && b.high == 0 divide_by_zero();
+
+    q := divide_magnitudes(a, b);
+    return q;
+}
+
+// The remainder of `a` divided by `b`. A zero divisor stops the program.
+//
+// ```jai
+// r := U128.{ 7, 1 } % U128.{ 2, 0 };
+// assert(r.low == 1 && r.high == 0);
+// ```
+operator % :: (a: U128, b: U128) -> U128 #no_aoc {
+    if b.low == 0 && b.high == 0 divide_by_zero();
+
+    _, r := divide_magnitudes(a, b);
+    return r;
+}
+
 #if CPU == .X64 {}
 
 #scope_file
+
+// Stops the program with the division check every integer division has: a 64-bit division by the zero that was read.
+divide_by_zero :: () #no_aoc {
+    one: u64 = 1;
+    zero: u64 = 0;
+    volatile_zero := *zero;
+    result := one / volatile_zero.*;
+
+    assert(result == 0);
+}
+
+is_minimum_over_minus_one :: (a: S128, b: S128) -> bool {
+    return a.low == 0 && a.high == -9223372036854775808 && b.low == 0xffffffffffffffff && b.high == -1;
+}
 
 // The quotient and remainder of two unsigned values, `b` not zero: the divisor is shifted up under the dividend and
 // taken off at each place it fits.

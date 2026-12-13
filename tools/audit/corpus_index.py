@@ -130,7 +130,6 @@ FORMS = {
     "rejected:place-directive": r"#place\b",
     "rejected:loose-enum": r"\.loose\b",
     "rejected:foreign-library-directive": r"#foreign_(?:system_)?library\b",
-    "rejected:ifx-then-semicolon": r"#ifx\b[^;{]*\bthen\b[^;{]*;\s*else",
     "rejected:float-exponent-without-fraction": r"(?<![\w.])\d+[eE][-+]?\d+\b",
     "rejected:struct-align-directive": r"\bstruct\s*#align\b",
     "rejected:for-over-array-literal": r"\bfor\s+[^;{:]*:\s*\.\[",
