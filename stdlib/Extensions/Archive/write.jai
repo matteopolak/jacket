@@ -23,9 +23,9 @@ encode_archive :: (items: [] Archive_Item, format: Archive_Format, limits := Arc
 
 // Writes `items` as an archive to `writer`, in order and without seeking back.
 //
-// Every item is checked before anything is written: an invalid name (bad UTF-8 or a NUL),
-// a payload on a non-file, a link in a ZIP or a special entry fails with `.INVALID` or
-// `.UNSUPPORTED`, and sizes past `limits` with `.LIMIT`. A `.DEFLATE` item is compressed in memory
+// Every item is checked before anything is written: an invalid name (bad UTF-8, a NUL, or a
+// trailing `/` on anything but a folder), a payload on a non-file, a link in a ZIP or a special
+// entry fails with `.INVALID` or `.UNSUPPORTED`, and sizes past `limits` with `.LIMIT`. A `.DEFLATE` item is compressed in memory
 // first; `.TAR_GZIP` builds the whole TAR in memory. A ZIP entry over 4 GiB is written as ZIP64; `limits.zip64_from` lowers that cut-off. A
 // writer that returns `false` stops the call with `.IO`, after part of the archive was written.
 //
@@ -62,6 +62,9 @@ write_archive :: (writer: Archive_Writer, items: [] Archive_Item, format: Archiv
         for c: it.name {
             if c == 0 return problem(.INVALID, "NUL in name", 0, it.name);
         }
+
+        // Readers take a name ending in `/` for a folder (a ZIP marks folders no other way).
+        if it.kind != .DIRECTORY && it.name.count && it.name[it.name.count - 1] == #char "/" return problem(.INVALID, "a name ending in / that is not a folder", 0, it.name);
 
         if it.kind != .FILE && it.data.count return problem(.INVALID, "non-file payload", 0, it.name);
         if it.kind == .OTHER return problem(.UNSUPPORTED, "special archive entry", 0, it.name);

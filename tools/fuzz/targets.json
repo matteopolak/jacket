@@ -454,7 +454,8 @@
     "deny": {
       "IMA_ADPCM_decode": "asserts a validated format (channel count, block size, output length that divides by the frame size); its caller checks the header first"
     },
-    "known": {}
+    "known": {},
+    "hooks": "properties/Adpcm.jai"
   },
   "Basic": {
     "deny": {

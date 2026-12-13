@@ -206,8 +206,45 @@ def coverage_seeds(out):
     return len(runs)
 
 
+def codeview_seeds(out):
+    """The `codeview` target's input: Jai type names as the compiler prints them for debug info."""
+    names = [
+        "s64", "[] s64", "[..] *Point", "[4] u8", "*void", "Table(string, s64, null, null, 70, true)",
+        "Pair([] s64, (s64) -> bool)", "[] Table(s64, s64)::Entry", "#type (a: s64) -> bool",
+        "Outer::Inner::Leaf", "Vector(3, float32)", "[16] [] [..] **u8", "Hash_Table(string, [4] Pair(u8, u8))",
+    ]
+    for name in names:
+        data = name.encode()
+        (out / hashlib.sha1(data).hexdigest()).write_bytes(data)
+    return len(names)
+
+
+def deb_seeds(out):
+    """The `deb` target's input: Debian packages (`ar` archives), with odd-sized members before
+    the data, and one cut short."""
+    def member(name, body):
+        header = f"{name:<16}{0:<12}{0:<6}{0:<6}{100644:<8}{len(body):<10}`\n".encode()
+        return header + body + (b"\n" if len(body) % 2 else b"")
+
+    packages = [
+        b"!<arch>\n" + member("debian-binary", b"2.0\n") + member("control.tar.xz", b"abc") + member("data.tar.xz", b"payload"),
+        b"!<arch>\n" + member("debian-binary/", b"2.0\n") + member("data.tar.zst/", b"z" * 33),
+        b"!<arch>\n" + member("data.tar.gz", b"payload")[:-3],
+    ]
+    for data in packages:
+        (out / hashlib.sha1(data).hexdigest()).write_bytes(data)
+    return len(packages)
+
+
 # Seed builders for targets whose input is not a Jai file, by their `seeds` name in fuzz/targets.json.
-BUILDERS = {"dep": dep_seeds, "imports": import_seeds, "diagnostics": diagnostic_seeds, "coverage": coverage_seeds}
+BUILDERS = {
+    "dep": dep_seeds,
+    "imports": import_seeds,
+    "diagnostics": diagnostic_seeds,
+    "coverage": coverage_seeds,
+    "codeview": codeview_seeds,
+    "deb": deb_seeds,
+}
 
 
 def trim_corpus(directory, limit):

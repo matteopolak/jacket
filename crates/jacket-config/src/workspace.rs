@@ -442,9 +442,9 @@ mod tests {
     use crate::{Loaded, load};
 
     /// A directory tree in memory; folders are the parents of its files.
-    struct Mem(Vec<(&'static str, &'static str)>);
+    struct Mem<'a>(Vec<(&'a str, &'a str)>);
 
-    impl Files for Mem {
+    impl Files for Mem<'_> {
         fn is_file(&self, path: &Path) -> bool {
             self.0.iter().any(|(p, _)| Path::new(p) == path)
         }
@@ -481,7 +481,7 @@ mod tests {
         [workspace.target.pico]\ntriple = \"thumb\"\n\
         [workspace.dependencies]\njson = { git = \"x/json\", tag = \"v1.2.0\" }\n";
 
-    fn tree() -> Mem {
+    fn tree() -> Mem<'static> {
         Mem(vec![
             ("/w/jacket.toml", ROOT),
             (
@@ -620,11 +620,11 @@ mod tests {
 
     #[test]
     fn a_member_may_narrow_a_workspace_dependency_but_not_repin_it() {
-        let with = |entry: &'static str| {
-            let text = Box::leak(format!("[dependencies]\njson = {entry}\n").into_boxed_str());
+        let with = |entry: &str| {
+            let text = format!("[dependencies]\njson = {entry}\n");
             let fs = Mem(vec![
                 ("/w/jacket.toml", ROOT),
-                ("/w/modules/A/jacket.toml", text),
+                ("/w/modules/A/jacket.toml", &text),
                 ("/w/apps/editor/jacket.toml", ""),
             ]);
 

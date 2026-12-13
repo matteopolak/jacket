@@ -158,3 +158,17 @@ path = "fuzz_targets/program_memory.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "codeview"
+path = "fuzz_targets/codeview.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "deb"
+path = "fuzz_targets/deb.rs"
+test = false
+doc = false
+bench = false

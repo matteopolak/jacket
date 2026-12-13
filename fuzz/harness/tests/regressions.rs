@@ -130,6 +130,16 @@ fn program_memory() {
     replay("program_memory", jai_fuzz_harness::program_memory);
 }
 
+#[test]
+fn codeview() {
+    replay("codeview", jai_fuzz_harness::codeview);
+}
+
+#[test]
+fn deb() {
+    replay("deb", jai_fuzz_harness::deb);
+}
+
 // END generated
 
 /// A metaprogram that answers every `FAILED_IMPORT` with a file the sandbox does not have must

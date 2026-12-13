@@ -10,11 +10,11 @@ The compiler's own Rust code under AddressSanitizer, ThreadSanitizer and Miri. T
 | --- | --- |
 | `address`, `thread` | `cargo test -Zbuild-std --target x86_64-unknown-linux-gnu` for `jaic`, `jai-language-server`, `jailint` and `jacket-config` with `RUSTFLAGS=-Zsanitizer=...`. `-Zbuild-std` instruments the standard library too. |
 | `address` (second step) | the same for `jaic-cli --test native`; the built programs themselves are not sanitized |
-| `miri` | `tools/ci/run_miri.py`: `cargo miri test --lib` on every test of `jaic` and `jaic-syntax` except those its `SKIP` table names |
+| `miri` | `tools/ci/run_miri.py`: `cargo miri nextest run --profile miri --lib` on every test of `jaic`, `jaic-syntax`, `jai-language-server`, `jailint` and `jacket-config` (the crates the sanitizer jobs test) except those its `SKIP` table names |
 
 - ThreadSanitizer covers the parallel parse (`jaic::pool`), the interpreter's threads and the language server worker.
 - `handle_segv=0` keeps ASan from taking the fault jaic's own handler catches on purpose; the one test that stores through a wild address is skipped.
-- Miri runs every library test of `jaic` and `jaic-syntax` by default. `SKIP` in `run_miri.py` leaves out tests by name prefix, each with its reason: Miri can't call foreign functions, run inline assembly or switch stacks, and tests that compile whole programs are too slow to interpret. `run_miri.py --check` fails when an entry has no reason or no longer matches a test. `-Zmiri-disable-isolation` is on because sandbox tests read the clock and environment; `run_miri.py` adds `-Zmiri-permissive-provenance`, since program memory is reached through host addresses.
+- Miri runs every library test of those crates by default, each in its own interpreter (nextest's `miri` profile in `.config/nextest.toml`), so a test that reaches something Miri cannot do fails alone and one that runs past three minutes is cut off and reported. `SKIP` in `run_miri.py` leaves out tests by name (a filter matches every test whose name contains it), each with its reason: Miri can't call foreign functions (most often the `dlopen` an interpreter that links native code makes at start-up, which every test that compiles a program reaches), install signal handlers, map guard pages, run inline assembly or switch stacks, and some tests are too slow to interpret. `run_miri.py --check` fails when an entry has no reason or no longer matches a test. `-Zmiri-disable-isolation` is on because sandbox tests read the clock and environment; `run_miri.py` adds `-Zmiri-permissive-provenance`, since program memory is reached through host addresses.
 
 ## Fixing reports and running locally
 

@@ -273,6 +273,32 @@ failed_source :: (data: *void, offset: s64, buffer: [] u8) -> s64, string {
     return n, "";
 }
 
+// A file or link named like a folder would read back as a folder (ZIP marks folders by the slash),
+// its payload lost: the writer refuses it in every format.
+non_directory_names_ending_in_a_slash :: (t: *Test) {
+    for format: Archive_Format.[.ZIP, .TAR, .TAR_GZIP] {
+        for kind: Archive_Kind.[.FILE, .SYMLINK, .HARDLINK] {
+            if format == .ZIP && kind != .FILE continue;
+
+            item := Archive_Item.{ name = "docs/", kind = kind };
+            if kind == .FILE item.data = cast([] u8) "payload";
+            else item.link = "target";
+
+            bytes, error := encode_archive(.[item], format);
+
+            expect(error.kind == .INVALID && error.entry == "docs/", tprint("% %: %", format, kind, error.kind));
+            free_archive(*error);
+            free(bytes.data);
+        }
+
+        bytes, error := encode_archive(.[Archive_Item.{ name = "docs/", kind = .DIRECTORY }], format);
+
+        expect(error.kind == .NONE, tprint("% directory: %", format, error.kind));
+        free_archive(*error);
+        free(bytes.data);
+    }
+} @test
+
 source_failure_names_entry :: (t: *Test) {
     bytes, error := encode_archive(Archive_Item.[.{ name = "file", data = cast([] u8) "content" }], .ZIP);
 

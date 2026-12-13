@@ -95,3 +95,52 @@ fuzz_grpc_gzip :: (r: *Rng) {
 
     assert(failure == .INVALID_COMPRESSION && !broken.ready);
 }
+
+// A message over the receiver's limits is refused whatever the split: a declared length over the
+// limit before any payload storage, and a gzip member that inflates past `max_message` (a small
+// wire message of repeated bytes) without a ready message. Storage never grows past the limits.
+fuzz_grpc_payload_bound :: (r: *Rng) {
+    input: string;
+    if chance(r, 2) {
+        input = gen(r, string);
+    } else {
+        // Highly compressible: thousands of bytes from a wire message of a few dozen.
+        input = alloc_string(below(r, 20000),, temp);
+        memset(input.data, cast(u8) gen(r, u8), input.count);
+    }
+
+    compression := ifx chance(r, 2) then Target.Compression.GZIP else .IDENTITY;
+    framed, error := Target.frame_message(.{ input.count, input.data }, max_message = input.count, compression = compression, max_wire_message = 1 << 30);
+
+    assert(error == .NONE);
+    defer free(framed.data);
+    wire := framed.count - 5;
+    decoder: Target.Envelope_Decoder;
+    decoder.compression = .GZIP;
+    decoder.max_message = below(r, input.count + 2);
+    decoder.max_wire_message = ifx chance(r, 2) then wire else below(r, wire + 2);
+    defer Target.free_decoder(*decoder);
+    over := input.count > decoder.max_message || wire > decoder.max_wire_message;
+    at := 0;
+    failure: Target.Wire_Error;
+
+    while at < framed.count && failure == .NONE {
+        count := min(framed.count - at, 1 + below(r, 4096));
+        used: int;
+        used, failure = Target.feed_envelope(*decoder, .{ count, framed.data + at });
+
+        at += used;
+        assert(decoder.payload.allocated <= max(8, 2 * max(decoder.max_message, decoder.max_wire_message)), "storage stays within the limits");
+        if failure == .TOO_LARGE && (wire > decoder.max_wire_message || compression == .IDENTITY) assert(decoder.payload.allocated == 0, "a declared length over the limit is refused before storage");
+    }
+
+    if over {
+        assert(failure == .TOO_LARGE && !decoder.ready, "a message over the limits is refused");
+    } else {
+        assert(failure == .NONE && decoder.ready, "a message within the limits is read");
+        bytes := Target.take_message(*decoder);
+
+        defer if bytes.data free(bytes.data);
+        assert(string.{ bytes.count, bytes.data } == input, "the message reads back");
+    }
+}

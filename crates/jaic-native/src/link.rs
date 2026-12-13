@@ -519,3 +519,66 @@ mod dll_staging_tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 }
+
+#[cfg(all(test, unix))]
+mod coverage_runtime_tests {
+    use std::process::Command;
+
+    use super::COVERAGE_RUNTIME;
+
+    const MARKS_FROM_THREADS: &str = include_str!("../runtime/test/marks_from_threads.c");
+
+    /// Tests marked from eight threads at once each appear once in the report, and
+    /// the thread sanitizer sees no race on the marks.
+    #[test]
+    fn marks_from_several_threads_take_the_lock() {
+        let dir = std::env::temp_dir().join(format!("jaic-coverage-marks-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (runtime, driver, program, report) = (
+            dir.join("coverage.c"),
+            dir.join("driver.c"),
+            dir.join("driver"),
+            dir.join("report.cov"),
+        );
+        std::fs::write(&runtime, COVERAGE_RUNTIME).unwrap();
+        std::fs::write(&driver, MARKS_FROM_THREADS).unwrap();
+
+        let built = Command::new("cc")
+            .args(["-w", "-O1", "-g", "-fsanitize=thread", "-pthread"])
+            .arg(&driver)
+            .arg(&runtime)
+            .arg("-o")
+            .arg(&program)
+            .output()
+            .unwrap();
+        assert!(
+            built.status.success(),
+            "{}",
+            String::from_utf8_lossy(&built.stderr)
+        );
+
+        let ran = Command::new(&program)
+            .env("JAIC_COVERAGE_FILE", &report)
+            .env("TSAN_OPTIONS", "halt_on_error=1 exitcode=66")
+            .output()
+            .unwrap();
+        assert!(
+            ran.status.success(),
+            "{}",
+            String::from_utf8_lossy(&ran.stderr)
+        );
+
+        let text = std::fs::read_to_string(&report).unwrap();
+        let mut tests: Vec<&str> = text
+            .lines()
+            .filter_map(|l| l.strip_prefix("test "))
+            .collect();
+        tests.sort_unstable();
+        let mut expected: Vec<String> = (0..8)
+            .flat_map(|t| (0..200).map(move |i| format!("t{t}-{i}")))
+            .collect();
+        expected.sort_unstable();
+        assert_eq!(tests, expected);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

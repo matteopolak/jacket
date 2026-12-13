@@ -87,12 +87,16 @@ jobs:
   miri:
     name: miri
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    # Five crates, each test in its own interpreter (about an hour on four cores).
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - name: Install the pinned toolchain with Miri
         run: python3 tools/ci/install_pinned.py rust --component miri --component rust-src
+      # run_miri.py runs the tests through `cargo miri nextest`.
+      - name: Install cargo-nextest
+        run: python3 tools/ci/install_pinned.py nextest
       - name: Check the Miri skip list
         run: python3 tools/ci/run_miri.py --check
       - name: Miri

@@ -1,3 +1,8 @@
+#import "File";
+#import "File_Utilities";
+#import "Sort";
+#import "String";
+
 // Small limits so hostile sizes fail with `.LIMIT` instead of asking the fuzzer's machine for gigabytes.
 archive_limits :: () -> Target.Archive_Limits {
     limits: Target.Archive_Limits;
@@ -145,5 +150,153 @@ fuzz_archive_round_trip :: (r: *Rng) {
         assert(data.bytes.count == it.data.count, "the payload has its size");
         expected := it.data;
         for i: 0..expected.count - 1 assert(data.bytes[i] == expected[i], "the payload survives");
+    }
+}
+
+// Name parts an extraction must refuse or normalise: climbs, absolute paths, separators and
+// drive letters, empty and `.` components, and repeats.
+EXTRACT_PARTS :: string.["a", "b", "a/b", "..", ".", "", "/", "\\", "c:", "a\\b", "x\0y", "dir", "dir/", "a/../b", "../a", "/etc", "a//b", "./a"];
+
+// What `extract` must accept: a file or folder whose name is relative, never climbs out and holds
+// no `\`, `:` or NUL, as the path it writes (`.` and empty components dropped).
+extract_oracle :: (item: Target.Archive_Item) -> string, bool {
+    if item.kind != .FILE && item.kind != .DIRECTORY return "", false;
+    if item.name.count == 0 || item.name[0] == #char "/" return "", false;
+
+    parts: [..] string;
+    parts.allocator = temp;
+    for split(item.name, "/",, temp) {
+        if it == ".." return "", false;
+        for c: cast([] u8) it if c == 0 || c == #char "\\" || c == #char ":" return "", false;
+        if it.count && it != "." array_add(*parts, it);
+    }
+
+    if parts.count == 0 return "", false;
+    return join(..parts, "/",, temp), true;
+}
+
+Extract_Found :: struct {
+    files: [..] string;
+    directories: [..] string;
+    strays: int;
+    symlinks: int;
+}
+
+extract_visit :: (info: *File_Visit_Info, found: *Extract_Found) {
+    if info.is_symlink found.symlinks += 1;
+    if info.is_directory array_add(*found.directories, copy_temporary_string(info.full_name));
+    else array_add(*found.files, copy_temporary_string(info.full_name));
+}
+
+extract_tree :: (dir: string) -> Extract_Found {
+    found: Extract_Found;
+    found.files.allocator = temp;
+    found.directories.allocator = temp;
+    visit_files(dir, true, *found, extract_visit, visit_directories = true, follow_directory_symlinks = false);
+    return found;
+}
+
+// Removes `dir` and everything under it, deepest first.
+extract_remove :: (dir: string) {
+    found := extract_tree(dir);
+
+    for found.files file_delete(it);
+    quick_sort(found.directories, (a: string, b: string) -> s64 { return b.count - a.count; });
+    for found.directories delete_directory(it);
+    delete_directory(dir);
+}
+
+EXTRACT_JAIL :: "archive-extract-jail";
+EXTRACT_DEST :: "archive-extract-jail/dest";
+
+// Extraction of hostile names (climbs, absolute paths, separators, duplicates, links, a file used
+// as a folder) into a fresh folder: nothing is written outside it; when a name is refused nothing is
+// written at all (every entry is checked first); and what is written is exactly the safe entries,
+// with their payloads.
+fuzz_archive_extract :: (r: *Rng) {
+    format := cast(Target.Archive_Format) below(r, 3);
+    items: [..] Target.Archive_Item;
+    items.allocator = temp;
+
+    for 0..below(r, 5) {
+        item: Target.Archive_Item;
+        builder: String_Builder;
+        for 0..below(r, 3) append(*builder, EXTRACT_PARTS[below(r, EXTRACT_PARTS.count)]);
+        item.name = builder_to_string(*builder,, temp);
+        if chance(r, 3) item.name = tprint("%/%", item.name, EXTRACT_PARTS[below(r, EXTRACT_PARTS.count)]);
+        if chance(r, 4) && items.count item.name = items[below(r, items.count)].name;
+        content := gen(r, string);
+        item.data = .{ content.count, content.data };
+        item.method = ifx chance(r, 2) then .STORED else .DEFLATE;
+
+        if chance(r, 4) {
+            item.kind = .DIRECTORY;
+            item.data = .[];
+        } else if format != .ZIP && chance(r, 6) {
+            item.kind = ifx chance(r, 2) then Target.Archive_Kind.SYMLINK else .HARDLINK;
+            item.link = ifx chance(r, 2) then "../outside" else "a";
+            item.data = .[];
+        }
+
+        array_add(*items, item);
+    }
+
+    bytes, error := Target.encode_archive(items, format, archive_limits());
+
+    defer Target.free_archive(*error);
+    if error.kind != .NONE return;
+
+    defer free(bytes.data);
+    archive, read_error := Target.read_archive(bytes, format, archive_limits());
+
+    defer Target.free_archive(*read_error);
+    if read_error.kind != .NONE return;
+
+    defer Target.free_archive(*archive);
+    assert(archive.entries.count == items.count, "every entry is indexed");
+
+    extract_remove(EXTRACT_JAIL);
+    assert(make_directory_if_it_does_not_exist(EXTRACT_DEST, recursive = true), "the destination is made");
+    defer extract_remove(EXTRACT_JAIL);
+
+    limits := archive_limits();
+    limits.max_ratio = 1 << 40;
+    result := Target.extract(*archive, EXTRACT_DEST, limits);
+
+    defer Target.free_archive(*result);
+    jail := extract_tree(EXTRACT_JAIL);
+    dest := extract_tree(EXTRACT_DEST);
+
+    assert(jail.symlinks == 0, "extraction makes no links");
+    assert(jail.files.count == dest.files.count && jail.directories.count == dest.directories.count + 1, "nothing is written outside the destination");
+
+    // The paths `extract` must write, and whether any entry has to be refused.
+    expected: [..] string;
+    expected.allocator = temp;
+    refused := false;
+    for items {
+        path, safe := extract_oracle(it);
+        if !safe refused = true;
+        else if it.kind == .FILE array_add(*expected, path);
+    }
+
+    if refused assert(result.kind != .NONE, "an unsafe entry is refused");
+
+    if result.kind == .PATH || result.kind == .DUPLICATE || result.kind == .LIMIT {
+        assert(dest.files.count == 0 && dest.directories.count == 0, "a refused archive writes nothing");
+        return;
+    }
+
+    assert(result.kind == .NONE, "an archive of safe, distinct entries extracts");
+    assert(dest.files.count == expected.count, "every file entry is written once");
+
+    for items {
+        path, safe := extract_oracle(it);
+        if !safe || it.kind != .FILE continue;
+
+        text, ok := read_entire_file(tprint("%/%", EXTRACT_DEST, path),, temp);
+
+        assert(ok, "an extracted file is where its name says");
+        assert(text == string.{ it.data.count, cast(*u8) it.data.data }, "an extracted file holds its payload");
     }
 }

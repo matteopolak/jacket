@@ -89,6 +89,8 @@ cargo-fuzz (libFuzzer). Every panic, abort, hang, stack overflow and runaway all
 | `windows_imports` | a Windows import library (the first byte picks the CPU) | each DLL it names is a bare file name, and each import names one of them |
 | `doc_diagnostic` | a compiler message, coloured for the docs site | the output is balanced `<span>` markup whose text is the escaped input |
 | `coverage` | a `jaic -coverage` run file and `llvm-dwarfdump` line table, separated by a `0xff` byte | a test's rows are inside its block table, and each block's lines are valid |
+| `codeview` | a Jai type name, as the native backend writes it into CodeView debug info | without `<` or `>` in the input, every `<` the name gains is closed, and none closes early |
+| `deb` | a Debian package (`ar` archive) | a found `data.tar*` member lies inside the input, after the archive header |
 
 ```sh
 cargo install cargo-fuzz

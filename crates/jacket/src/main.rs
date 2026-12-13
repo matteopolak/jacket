@@ -32,7 +32,7 @@ use std::process::ExitCode;
 use clap::Parser;
 use cli::{Cli, Command, TOOL_COMMANDS};
 use jacket_config::Disk;
-use jacket_dep::{dep, git, markup, net, prerequisite};
+use jacket_dep::{deb, dep, git, markup, net, prerequisite};
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
