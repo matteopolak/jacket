@@ -25,6 +25,9 @@ main :: () {
 
     #if (CPU == .X64 && OS != .IOS) || OS == .NN_SWITCH2 {
         expected |= .CREATE_HEAP | .IS_THIS_YOURS;
+    } else #if OS == .MACOS {
+        // The C allocator on macOS can tell its own blocks apart.
+        expected |= .IS_THIS_YOURS;
     }
 
     assert(flags == expected);
@@ -46,7 +49,10 @@ main :: () {
     #if CPU != .X64 && OS != .NN_SWITCH2 {
         name = "";
         flags = cast(Allocator_Caps) cast(u64) D.allocator_proc(.CAPS, 0, 0, *name, null);
-        assert(name.count > 0 && flags == (.MULTIPLE_THREADS | .FREE | .ACTUALLY_RESIZE | .HINT_I_AM_A_GENERAL_HEAP_ALLOCATOR));
+        fallback: Allocator_Caps = .MULTIPLE_THREADS | .FREE | .ACTUALLY_RESIZE | .HINT_I_AM_A_GENERAL_HEAP_ALLOCATOR;
+
+        #if OS == .MACOS fallback |= .IS_THIS_YOURS;
+        assert(name.count > 0 && flags == fallback);
     }
 
     print("ok\n");

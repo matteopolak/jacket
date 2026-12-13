@@ -102,7 +102,7 @@ inflate_case :: (b: *Bench, input: [] u8) {
 
     for b {
         out, error := inflate(black_box(packed));
-        assert(!error.count, "%", error);
+        assert(error.kind == .NONE, "%", error_text(error));
         black_box(out);
         free(out.data);
     }
@@ -119,7 +119,7 @@ inflate_into_case :: (b: *Bench, input: [] u8) {
 
     for b {
         written, error := inflate_into(black_box(packed), scratch);
-        assert(!error.count, "%", error);
+        assert(error.kind == .NONE, "%", error_text(error));
         black_box(written);
         black_box(scratch);
     }
