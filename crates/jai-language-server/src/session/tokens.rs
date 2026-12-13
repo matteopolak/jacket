@@ -24,8 +24,23 @@ impl Session {
         Ok(tokens)
     }
 
-    /// The semantic tokens of the whole document. Fails when it is not open.
+    /// The semantic tokens of the whole document. Fails when it is not open. While its
+    /// program's compile is out of the cache, the tokens its last one gave answer (see
+    /// `decorations`).
     pub fn semantic_tokens(&self, uri: &DocumentUri) -> Result<Vec<SemanticToken>, Error> {
+        let (uri, _) = self.document_entry(uri)?;
+
+        if let Some(kept) = self.kept_tokens(uri) {
+            return Ok(kept);
+        }
+
+        let tokens = self.classify_tokens(uri)?;
+
+        self.keep_tokens(uri, &tokens);
+        Ok(tokens)
+    }
+
+    fn classify_tokens(&self, uri: &DocumentUri) -> Result<Vec<SemanticToken>, Error> {
         let (uri, doc) = self.document_entry(uri)?;
         let text = doc.text.as_str();
         let analysis = &self

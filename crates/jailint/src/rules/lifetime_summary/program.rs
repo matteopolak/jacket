@@ -1,10 +1,10 @@
 //! The summaries kept for one compile and updated after an edit: which procedures an edit
 //! can have changed, the per-pass snapshots an update starts from, and the versions a lint
 //! pass compares to reuse what it found (`crate::reuse`).
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::procs::BodyState;
+use jaic::shared::Lock;
 
 use super::{
     BUILT, Compiler, HashMap, HashSet, LifetimeBody, ProcId, Summaries, Summary, allocators,
@@ -27,7 +27,7 @@ pub(super) struct Kept {
     pub(super) needed: HashSet<ProcId>,
     /// `records_made` when the generations were last found unchanged: while it stays so, no
     /// record changed (see `Summaries::unchanged`).
-    pub(super) checked: std::cell::Cell<u64>,
+    pub(super) checked: std::sync::atomic::AtomicU64,
 }
 
 /// The build an update starts from.
@@ -96,16 +96,16 @@ pub(super) fn next_version() -> u64 {
 /// (`Compiler::ide_replace_body`) or its file rebased (see [`ProgramSummaries::moved`]), only
 /// the summaries that can have changed are (`Summaries::update`).
 #[derive(Clone)]
-pub struct ProgramSummaries(Rc<Shared>);
+pub struct ProgramSummaries(Arc<Shared>);
 
 struct Shared {
     /// Cover only the files of the pass that builds them: cheaper for a pass that runs once.
     whole: bool,
-    held: RefCell<Option<(Built, Rc<Summaries>)>>,
+    held: Lock<Option<(Built, Arc<Summaries>)>>,
     /// The files whose spans moved since the held summaries were built.
-    moved: RefCell<HashSet<jaic::source::FileId>>,
+    moved: Lock<HashSet<jaic::source::FileId>>,
     /// What the last pass over each file kept for the next (whole program only).
-    findings: RefCell<HashMap<jaic::source::FileId, crate::reuse::Kept>>,
+    findings: Lock<HashMap<jaic::source::FileId, crate::reuse::Kept>>,
 }
 
 /// What the summaries held were built from.
@@ -118,21 +118,21 @@ struct Built {
 impl ProgramSummaries {
     /// Summaries for the whole program, to share between passes.
     pub fn new() -> Self {
-        Self(Rc::new(Shared {
+        Self(Arc::new(Shared {
             whole: true,
-            held: RefCell::default(),
-            moved: RefCell::default(),
-            findings: RefCell::default(),
+            held: Lock::default(),
+            moved: Lock::default(),
+            findings: Lock::default(),
         }))
     }
 
     /// Summaries for one pass over `files` only; not for sharing with a pass over others.
     pub(crate) fn for_one_pass() -> Self {
-        Self(Rc::new(Shared {
+        Self(Arc::new(Shared {
             whole: false,
-            held: RefCell::default(),
-            moved: RefCell::default(),
-            findings: RefCell::default(),
+            held: Lock::default(),
+            moved: Lock::default(),
+            findings: Lock::default(),
         }))
     }
 
@@ -152,7 +152,7 @@ impl ProgramSummaries {
         compiler: &Compiler,
         files: &HashSet<jaic::source::FileId>,
         entry_module: Option<jaic::sema::ModuleId>,
-    ) -> Rc<Summaries> {
+    ) -> Arc<Summaries> {
         let now = Built {
             procedures: compiler.pr.procs.len(),
             entry_module,
@@ -192,7 +192,7 @@ impl ProgramSummaries {
             }
         }
 
-        let built = Rc::new(updated.unwrap_or_else(|| {
+        let built = Arc::new(updated.unwrap_or_else(|| {
             let none = HashSet::default();
 
             Summaries::build_for(
@@ -228,7 +228,7 @@ impl ProgramSummaries {
     }
 
     /// The summaries if a rule already built them.
-    pub(in crate::rules) fn built(&self) -> Option<Rc<Summaries>> {
+    pub(in crate::rules) fn built(&self) -> Option<Arc<Summaries>> {
         self.0.held.borrow().as_ref().map(|(_, held)| held.clone())
     }
 }
@@ -258,7 +258,7 @@ impl Summaries {
         // Asked once per call a rule looks at: compare the records only after some were made.
         let made = jaic::ide::lifetimes::records_made();
 
-        if kept.checked.get() == made {
+        if kept.checked.load(std::sync::atomic::Ordering::Relaxed) == made {
             return true;
         }
 
@@ -270,7 +270,8 @@ impl Summaries {
         });
 
         if unchanged {
-            kept.checked.set(made);
+            kept.checked
+                .store(made, std::sync::atomic::Ordering::Relaxed);
         }
 
         unchanged

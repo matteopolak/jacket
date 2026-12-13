@@ -15,10 +15,9 @@
 //! All of them leave out what sketches recorded (`IdeFacts::sketch_from` to `sketch_to`): those
 //! references, entities and procedures have stand-in types, which say nothing about the
 //! program. This is the one place that rule is applied to these lookups.
-use std::cell::OnceCell;
 use std::hash::Hash;
 use std::ops::Deref;
-use std::rc::Rc;
+use std::sync::{Arc, OnceLock};
 
 use super::IdeWhat;
 use super::SketchMark;
@@ -40,24 +39,24 @@ struct Key {
 /// The maps of one state of the record, each built on first use.
 #[derive(Default)]
 struct Sections {
-    idents: OnceCell<Map<Span, EntityId>>,
-    locals: OnceCell<Map<Span, EntityId>>,
-    headers: OnceCell<Map<Span, ProcId>>,
-    uses: OnceCell<Map<ProcId, Span>>,
-    named: OnceCell<Map<Span, ProcId>>,
-    clean: OnceCell<HashSet<Span>>,
+    idents: OnceLock<Map<Span, EntityId>>,
+    locals: OnceLock<Map<Span, EntityId>>,
+    headers: OnceLock<Map<Span, ProcId>>,
+    uses: OnceLock<Map<ProcId, Span>>,
+    named: OnceLock<Map<Span, ProcId>>,
+    clean: OnceLock<HashSet<Span>>,
 }
 
-type Map<K, V> = HashMap<K, Rc<[V]>>;
+type Map<K, V> = HashMap<K, Arc<[V]>>;
 
 #[derive(Default)]
 pub(super) struct SpanIndex {
     key: Option<Key>,
-    sections: Rc<Sections>,
+    sections: Arc<Sections>,
 }
 
 /// What a lookup found: a view of the index that stays valid whatever is asked next.
-pub struct Found<V>(Option<Rc<[V]>>);
+pub struct Found<V>(Option<Arc<[V]>>);
 
 impl<V> Default for Found<V> {
     fn default() -> Self {
@@ -84,7 +83,7 @@ fn grouped<K: Hash + Eq, V>(pairs: impl IntoIterator<Item = (K, V)>) -> Map<K, V
         lists.entry(k).or_default().push(v);
     }
 
-    lists.into_iter().map(|(k, v)| (k, Rc::from(v))).collect()
+    lists.into_iter().map(|(k, v)| (k, Arc::from(v))).collect()
 }
 
 /// Whether the analysis records each file, asked once per file.
@@ -120,7 +119,7 @@ impl Sketched {
 impl Compiler {
     /// The maps for the record as it stands, with what sketches recorded (an empty range at
     /// the end of the record when none has run). `None` when nothing is being recorded.
-    fn ide_sections(&self) -> Option<(Rc<Sections>, Sketched)> {
+    fn ide_sections(&self) -> Option<(Arc<Sections>, Sketched)> {
         let ide = self.ed.facts()?;
         let key = Key {
             refs: ide.refs.len(),
@@ -145,7 +144,7 @@ impl Compiler {
         if index.key != Some(key) {
             *index = SpanIndex {
                 key: Some(key),
-                sections: Rc::default(),
+                sections: Arc::default(),
             };
         }
 

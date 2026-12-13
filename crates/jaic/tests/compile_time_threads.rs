@@ -1,7 +1,7 @@
 //! Compiler hooks called from a thread a compile-time run started see the same symbols and record
 //! names as the compiling thread.
 #![cfg(unix)]
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::build::{BuildEnv, Workspaces};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
@@ -57,7 +57,7 @@ fn code_parsed_on_a_started_thread_keeps_its_names() {
 
     options.set_stdlib(&jaic::sema::NativeFs, &library);
     options.import_paths = vec![library];
-    let fs = Rc::new(NativeFs);
+    let fs = Arc::new(NativeFs);
     let workspaces = Workspaces::new(BuildEnv {
         fs: fs.clone(),
         options: options.clone(),

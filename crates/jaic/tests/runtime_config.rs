@@ -1,5 +1,5 @@
 //! Private compiler/runtime configuration has target storage, not a public module parameter.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use test_support::compiler::bare_compiler;
@@ -23,7 +23,7 @@ fn private_runtime_size_is_real_target_data_with_workspace_isolation() {
 
         options.runtime_support = false;
         options.temporary_storage_size = size;
-        let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
 
         if let Err(error) = c.compile_sources(&[ProgramSource::String(SOURCE.into())]) {
             panic!("{}", error.render(&c.src.sources));
@@ -108,7 +108,7 @@ fn private_runtime_configuration_preserves_invalid_signature_and_size_diagnostic
 
         options.runtime_support = false;
         options.temporary_storage_size = size;
-        let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
         let error = c
             .compile_sources(&[ProgramSource::String(SOURCE.into())])
             .expect_err("unallocatable runtime size must reject");
@@ -134,7 +134,7 @@ fn compile_time_reads_and_unused_getters_cannot_opt_in_an_old_target_runtime() {
 
         options.import_paths = vec!["/lib".into()];
         options.temporary_storage_size = 65536;
-        let mut c = Compiler::new(options, Rc::new(fs));
+        let mut c = Compiler::new(options, Arc::new(fs));
         let source = format!(
             "__jaic_runtime_temporary_storage_size :: () -> s64 #intrinsic #no_context; {extra} main :: () {{}}"
         );
@@ -161,7 +161,7 @@ fn startup_reader(runtime: &str, size: i64) -> (Compiler, jaic::sema::Result<()>
 
     options.import_paths = vec!["/lib".into()];
     options.temporary_storage_size = size;
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
     let result = c.compile_sources(&[ProgramSource::String("main::(){}".into())]);
 
     (c, result)

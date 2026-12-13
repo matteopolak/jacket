@@ -136,6 +136,13 @@ pub(super) struct SuspFrame {
     at: usize,
 }
 
+// SAFETY: `frame` points into the interpreter's own frame tables, which the scheduler's
+// interpreter owns and keeps for its lifetime. A suspended frame is only resumed by that
+// interpreter, so it moves to another thread with it and is never used from two at once.
+#[allow(unsafe_code)]
+unsafe impl Send for SuspFrame {
+}
+
 struct ThreadRec {
     func: FuncId,
     argument: u64,

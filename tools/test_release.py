@@ -276,7 +276,7 @@ class Publish(unittest.TestCase):
 class DryRun(unittest.TestCase):
     """--dry-run prints commands and runs nothing."""
 
-    ENVIRONMENT = {"TAP_TOKEN": "tap-secret", "OVSX_PAT": "ovsx-secret", "VSCE_PAT": "vsce-secret",
+    ENVIRONMENT = {"TAP_TOKEN": "tap-secret", "BUCKET_TOKEN": "bucket-secret", "OVSX_PAT": "ovsx-secret", "VSCE_PAT": "vsce-secret",
                    "DEPLOY_KEY": "deploy-secret", "RUNNER_TEMP": "/runner/tmp"}
 
     def dry(self, argv):
@@ -287,7 +287,7 @@ class DryRun(unittest.TestCase):
         out = self.dry(["all", "--tag", "v1.2.3", "--version", "1.2.3", "--current-version", "1.2.3",
                         "--editor-version", "1.2.3", "--repo", "o/r"])
         self.assertTrue(out)
-        for secret in ("tap-secret", "ovsx-secret", "deploy-secret", "vsce-secret"):
+        for secret in ("tap-secret", "bucket-secret", "ovsx-secret", "deploy-secret", "vsce-secret"):
             self.assertNotIn(secret, out)
 
     def test_the_portfolio_bump_is_the_last_step(self):
@@ -297,6 +297,12 @@ class DryRun(unittest.TestCase):
         self.assertEqual(steps, list(rel.PUBLISHING))
         self.assertTrue(out.rstrip().endswith("+ gh workflow run jacket-web.yml -R matteopolak/portfolio -f jai_ref=v1.2.3 -f update_pointer=true"))
 
+    def test_the_scoop_step_pushes_the_manifest_to_the_bucket(self):
+        out = self.dry(["scoop", "--tag", "v1.2.3", "--version", "1.2.3"])
+        self.assertIn("github.com/matteopolak/scoop-bucket.git", out)
+        self.assertIn("bucket/jacket.json", out)
+        self.assertIn("jacket 1.2.3", out)
+
     def test_the_portfolio_step_refuses_a_malformed_tag(self):
         with self.assertRaises(SystemExit):
             self.dry(["portfolio", "--tag", "main"])
@@ -304,6 +310,8 @@ class DryRun(unittest.TestCase):
     def test_steps_without_a_tag_or_secret_do_nothing(self):
         with mock.patch("subprocess.run", side_effect=AssertionError):
             self.assertIn("No tag", run_main(["homebrew", "--version", "1.2.3"], self.ENVIRONMENT)[1])
+            self.assertIn("No tag", run_main(["scoop", "--version", "1.2.3"], self.ENVIRONMENT)[1])
+            self.assertIn("SCOOP_BUCKET_TOKEN is not set", run_main(["scoop", "--tag", "v1.2.3", "--version", "1.2.3"])[1])
             self.assertIn("not set", run_main(["open-vsx"])[1])
             self.assertIn("No tag", run_main(["nvim-mirror", "--version", "1.2.3", "--editor-version", "1.2.3"], self.ENVIRONMENT)[1])
 
@@ -318,7 +326,7 @@ class Steps(unittest.TestCase):
         code, out = run_main(["--list"])
         names = [line.split()[0] for line in out.splitlines()]
         self.assertEqual(names, ["meta", "notes", "published", "publish", "marketplace", "open-vsx", "homebrew",
-                                 "nvim-stamp", "nvim-mirror", "portfolio", "all"])
+                                 "scoop", "nvim-stamp", "nvim-mirror", "portfolio", "all"])
 
     def test_the_stamp_writes_the_generated_plugin_version(self):
         with tempfile.TemporaryDirectory() as scratch:

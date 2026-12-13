@@ -1,5 +1,5 @@
 //! Values frozen out of compile-time memory do not depend on where the interpreter put it.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
@@ -10,7 +10,7 @@ fn globals(source: &str) -> Vec<(String, Vec<u8>, Vec<u64>)> {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
 
     if let Err(e) = c.compile_sources(&[ProgramSource::String(source.into())]) {
         panic!("{}", e.render(&c.src.sources));

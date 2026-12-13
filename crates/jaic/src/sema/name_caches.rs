@@ -1,7 +1,6 @@
 //! Memoised name lookups, each stamped with the `Epochs` counters it was computed under.
 
 use std::cell::RefCell;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use super::body_probe::{Probed, W};
@@ -56,5 +55,5 @@ pub struct NameCaches {
     pub(in crate::sema) declaring_imports: RefCell<HashMap<DeclaringKey, Vec<ImportSuggestion>>>,
     /// The standard library's index of declared names for this compile, once asked for (`None`
     /// inside when there is no standard library folder).
-    pub(in crate::sema) stdlib_view: RefCell<Option<Option<Rc<StdlibView>>>>,
+    pub(in crate::sema) stdlib_view: RefCell<Option<Option<Arc<StdlibView>>>>,
 }

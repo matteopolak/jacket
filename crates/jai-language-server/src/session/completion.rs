@@ -243,7 +243,7 @@ impl Session {
     /// text, so the next one, the word grown by a letter, is ranked from the cache; or the
     /// document, for the hints and tokens that wait for it). `Some(true)` when it was the
     /// document's own text, which requests can now answer from; `None` when nothing was
-    /// compiled (a compile stopped by newer input is asked for again).
+    /// compiled (a compile stopped by newer input, or still on a worker, is asked for again).
     pub fn warm_pending(&self) -> Option<bool> {
         let (uri, text) = self.compile_pending.borrow_mut().take()?;
 
@@ -256,7 +256,7 @@ impl Session {
         jaic::interrupt::arm();
         let _ = self.with_semantic(&uri, &text, |_, _| Some(()));
 
-        if jaic::interrupt::disarm() {
+        if jaic::interrupt::disarm() || self.compiles_waiting() {
             *self.compile_pending.borrow_mut() = Some((uri, text));
             return None;
         }
@@ -280,6 +280,11 @@ impl Session {
         let byte = doc.index.byte(&doc.text, position);
 
         if let Some(list) = self.asm_completion(uri, &doc.text, byte) {
+            return Ok(list);
+        }
+
+        // A parameter name in an `#import`'s argument list: only the module's parameters fit.
+        if let Some(list) = self.module_argument_completion(uri, byte) {
             return Ok(list);
         }
 

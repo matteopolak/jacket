@@ -155,6 +155,10 @@
     "shutdown": {
       "max_p50_ms": 25,
       "max_ms": 120
+    },
+    "jai/stats": {
+      "max_p50_ms": 25,
+      "max_ms": 120
     }
   },
   "examples/kvdb/main.jai": {
@@ -313,6 +317,10 @@
     "shutdown": {
       "max_p50_ms": 25,
       "max_ms": 120
+    },
+    "jai/stats": {
+      "max_p50_ms": 25,
+      "max_ms": 120
     }
   },
   "examples/editor/editor.jai": {
@@ -469,6 +477,10 @@
       "max_ms": 120
     },
     "shutdown": {
+      "max_p50_ms": 25,
+      "max_ms": 120
+    },
+    "jai/stats": {
       "max_p50_ms": 25,
       "max_ms": 120
     }

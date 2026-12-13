@@ -53,6 +53,7 @@ pub fn get() -> &'static ThreadPool {
             .num_threads(threads())
             .stack_size(WORKER_STACK)
             .thread_name(|i| format!("jaic-pool-{i}"))
+            .start_handler(|_| crate::priority::started())
             .build()
             .expect("start the compiler's thread pool")
     })

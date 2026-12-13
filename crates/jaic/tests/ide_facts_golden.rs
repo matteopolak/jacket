@@ -12,7 +12,6 @@
 //! recorded, rewrite them with `INSTA_UPDATE=always cargo test -p jaic --test integration ide_facts_golden::`
 //! (or `cargo insta review`) and read the diff.
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use jaic::ide::verify::{self, Naming};
@@ -38,7 +37,7 @@ fn compile(entry: &Path, root: &Path) -> (Compiler, Vec<String>) {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&jaic::sema::NativeFs, &stdlib);
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let mut ide = IdeFacts::new(vec![IdeRoot::under(root)]);
 
     ide.lint = true;
@@ -791,7 +790,7 @@ fn checked_document(text: &str) -> Compiler {
     let mut options = Options::host();
 
     options.runtime_support = false;
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
     let mut ide =
         IdeFacts::new(vec![IdeRoot::under("/w")]).with_files(vec![PathBuf::from("/w/main.jai")]);
 

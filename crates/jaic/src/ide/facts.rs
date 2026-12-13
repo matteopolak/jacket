@@ -1,6 +1,5 @@
 //! What an editor analysis records: references, hovers, layouts and the indexes over them.
 use std::path::PathBuf;
-use std::rc::Rc;
 use std::sync::Arc;
 
 mod members;
@@ -16,6 +15,7 @@ use crate::intern::Sym;
 use crate::sema::ModuleId;
 use crate::sema::scope::{EntityId, ScopeId};
 use crate::sema::value::ProcId;
+use crate::shared::Shared;
 use crate::source::FileId;
 use crate::source::Span;
 use crate::types::StructId;
@@ -143,7 +143,7 @@ pub struct IdeFacts {
     /// expression, with their types. `None`: instances of the loop disagree.
     pub(crate) loop_hints: Contributions<Span, Option<LoopHint>>,
     /// The compile-time output channel, to tell what each `#run` printed.
-    pub output: Option<Rc<std::cell::RefCell<crate::interp::SandboxHost>>>,
+    pub output: Option<Shared<crate::interp::SandboxHost>>,
     /// Entity the named expression being checked resolved to (set by identifier
     /// lookup or explicit module-member lookup, after resolving its operand).
     pub(crate) last_entity: Option<(Span, EntityId)>,

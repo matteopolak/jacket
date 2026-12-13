@@ -2,6 +2,9 @@
 //!
 //! The interrupt state is process-wide, so every test here takes the shared `LOCK`, and nothing else
 //! runs in this binary.
+use std::sync::Arc;
+
+use jaic::shared::Lock;
 use test_support::lsp::{file_uri, lean_session};
 
 use crate::LOCK;
@@ -236,22 +239,21 @@ fn interrupted_lints_are_not_cached_and_retry_matches_fresh() {
 
 #[test]
 fn interrupted_warm_up_keeps_completed_scans_but_retries_the_interrupted_file() {
-    use std::cell::{Cell, RefCell};
     use std::path::{Path, PathBuf};
-    use std::rc::Rc;
+    use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
     use jaic::sema::{FileSystem, NativeFs};
 
     struct StopOnB {
-        stop: Cell<bool>,
-        reads: RefCell<Vec<PathBuf>>,
+        stop: AtomicBool,
+        reads: Lock<Vec<PathBuf>>,
     }
 
     impl FileSystem for StopOnB {
         fn read(&self, path: &Path) -> Option<Vec<u8>> {
             self.reads.borrow_mut().push(path.to_path_buf());
 
-            if path.ends_with("B/module.jai") && self.stop.replace(false) {
+            if path.ends_with("B/module.jai") && self.stop.swap(false, Relaxed) {
                 jaic::interrupt::request(true);
             }
 
@@ -290,9 +292,9 @@ fn interrupted_warm_up_keeps_completed_scans_but_retries_the_interrupted_file() 
             ("stdlib/B/module.jai", "bravo_symbol :: 2;"),
         ],
     );
-    let fs = Rc::new(StopOnB {
-        stop: Cell::new(true),
-        reads: RefCell::default(),
+    let fs = Arc::new(StopOnB {
+        stop: AtomicBool::new(true),
+        reads: Lock::default(),
     });
     let mut environment = test_support::lsp::environment_at(dir.join("stdlib"), None);
 

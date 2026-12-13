@@ -5,6 +5,7 @@
     python3 tools/bench/main.py compare --baseline OLD_JAIC --candidate NEW_JAIC [--sizes N,N] [--rounds N]
     python3 tools/bench/main.py lsp     [--server NAME=COMMAND ...]
     python3 tools/bench/main.py stress  [--workspace repo|gen-60k] [--seed N] [--steps N]
+    python3 tools/bench/main.py startup [--client zed,vscode] [--entries N] [--lines N] [--tests N]
     python3 tools/bench/main.py lint
     python3 tools/bench/main.py fmt
 
@@ -22,11 +23,12 @@ from bench import cmd_compile
 from bench import cmd_fmt
 from bench import cmd_lint
 from bench import cmd_lsp
+from bench import cmd_startup
 from bench import cmd_stress
 from bench.measure import SandboxError
 
 COMMANDS = {'compile': cmd_compile, 'compare': cmd_compare, 'lsp': cmd_lsp, 'lint': cmd_lint, 'fmt': cmd_fmt,
-            'stress': cmd_stress}
+            'stress': cmd_stress, 'startup': cmd_startup}
 
 
 def build_parser() -> argparse.ArgumentParser:

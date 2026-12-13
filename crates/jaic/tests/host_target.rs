@@ -1,5 +1,5 @@
 //! Compiler-host constants must remain independent of the selected output target.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::{TargetCpu, TargetOs};
@@ -42,7 +42,7 @@ fn build_constants_identify_compiler_host_for_every_selected_target() {
             let mut fs = VirtualFs::default();
 
             fs.insert("/lib/prelude/module.jai", "Operating_System_Tag :: enum u32 { NONE; WINDOWS; LINUX; MACOS; WASM; } CPU_Tag :: enum u32 { X64; ARM64; CUSTOM; }".as_bytes());
-            let mut c = Compiler::new(options, Rc::new(fs));
+            let mut c = Compiler::new(options, Arc::new(fs));
             let source = format!(
                 r"
                 #assert OS == .{target_os};

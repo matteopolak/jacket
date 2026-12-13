@@ -1,4 +1,5 @@
 //! Deterministic correctness checks shared by the corpus runner and fixture tests.
+use std::sync::Arc;
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
@@ -70,8 +71,8 @@ fn file_uri(path: &Path) -> DocumentUri {
 fn environment(stdlib: Option<PathBuf>) -> Environment {
     Environment {
         services: None,
-        fs: std::rc::Rc::new(jaic::sema::NativeFs),
-        options: Box::new(move |_| {
+        fs: Arc::new(jaic::sema::NativeFs),
+        options: Arc::new(move |_| {
             let mut options = jaic::sema::Options::host();
 
             // No generated executable is needed. The producer's canonical prelude is

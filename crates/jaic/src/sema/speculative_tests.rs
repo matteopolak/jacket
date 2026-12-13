@@ -1,5 +1,5 @@
 //! Speculative bodies whose first step is the first use of something (`speculative.rs`).
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::speculative::{Counts, counts, force};
 use super::{Compiler, Options, VirtualFs};
@@ -14,7 +14,7 @@ fn compile(source: &str, speculate: bool) -> (String, Counts) {
     options.runtime_support = false;
     options.stack_trace = false;
     force(speculate);
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
 
     // `Compiler::new` reads the switch again.
     force(speculate);

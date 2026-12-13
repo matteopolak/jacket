@@ -8,7 +8,7 @@ use std::sync::Arc;
 use super::{CompileInputs, Session};
 use crate::analysis::Span;
 use crate::semantic::{self};
-use crate::{DiagnosticCode, DiagnosticSeverity, DocumentUri, analysis::Analysis};
+use crate::{Diagnostic, DiagnosticCode, DiagnosticSeverity, DocumentUri, analysis::Analysis};
 
 impl Session {
     pub(super) fn rebuild(&mut self) {
@@ -45,7 +45,10 @@ impl Session {
                     "Incomplete lexical edit; this literal or comment is omitted from IDE analysis.");
             }
 
-            self.warn_unreadable_loads(&mut analysis, &document.index, &document.text);
+            let unreadable =
+                self.unreadable_loads(&analysis.loads, &document.index, &document.text);
+
+            analysis.diagnostics.extend(unreadable);
             analyses.insert(uri.clone(), Rc::new(analysis));
         }
 
@@ -70,28 +73,30 @@ impl Session {
         self.analyses = analyses;
     }
 
-    /// A warning on each `#load` of `analysis` whose file nothing can read: no open document
+    /// A warning on each of `loads` (in `text`) whose file nothing can read: no open document
     /// and no file the environment can see. A file the environment can read is loaded by the
     /// compile, so only then does the syntax-only view warn.
-    pub(super) fn warn_unreadable_loads(
+    pub(super) fn unreadable_loads(
         &self,
-        analysis: &mut Analysis,
+        loads: &[(DocumentUri, Span)],
         index: &crate::position::LineIndex,
         text: &str,
-    ) {
-        for (target, span) in analysis.loads.clone() {
-            if self.document(&target).is_err() && self.source(&target).is_none() {
-                analysis.diagnostic(
+    ) -> Vec<Diagnostic> {
+        loads
+            .iter()
+            .filter(|(target, _)| self.document(target).is_err() && self.source(target).is_none())
+            .filter_map(|(_, span)| {
+                crate::analysis::diagnostic_at(
                     index,
                     text,
-                    span,
+                    *span,
                     DiagnosticSeverity::Warning,
                     DiagnosticCode::Source,
                     "The #load file is not open in this session; \
                      no filesystem fallback is permitted.",
-                );
-            }
-        }
+                )
+            })
+            .collect()
     }
 
     /// The document a check of `uri` starts from: an open document that `#load`s it (directly or
@@ -206,7 +211,7 @@ impl Session {
         };
         let dirs = self.import_dirs(&root);
 
-        Some((Rc::new(files), root, dirs))
+        Some((Arc::new(files), root, dirs))
     }
 
     /// Run `query` on the type-checked program containing `uri`, its text replaced by `text`.
@@ -310,6 +315,42 @@ impl Session {
         !self.defer_compiles.get() || self.background.get() > 0
     }
 
+    /// Compile on worker threads from now on (see `semantic::Cache::use_workers`): `wake` is
+    /// called on a worker after each compile, and `collect_compiles` then keeps it. The
+    /// stdlib's module index is read on a thread of its own too, which calls `wake` once done,
+    /// and so are the workspace's files scanned.
+    pub fn compile_on_workers(&self, wake: Arc<dyn Fn() + Send + Sync>) {
+        self.stdlib_reader.borrow_mut().use_thread(wake.clone());
+        self.workspace_scanner.borrow_mut().use_thread(wake.clone());
+        self.semantic.borrow_mut().use_workers(wake);
+    }
+
+    /// Keeps the compiles the workers finished; whether any was kept, so what waited for one
+    /// can be done again.
+    pub fn collect_compiles(&self) -> bool {
+        let mut cache = self.semantic.borrow_mut();
+        let kept = cache.collect();
+
+        self.sync_builds(&cache);
+        kept
+    }
+
+    /// Moves each time a compile is asked of the workers (see `semantic::Cache::handed_over`).
+    pub(crate) fn handed_over(&self) -> u64 {
+        self.semantic.borrow().handed_over()
+    }
+
+    /// Compiles made for what waited on them may make room again (see
+    /// `semantic::Cache::unpin`).
+    pub(crate) fn unpin_compiles(&self) {
+        self.semantic.borrow_mut().unpin();
+    }
+
+    /// Whether workers are compiling something `collect_compiles` has not kept yet.
+    pub fn compiles_waiting(&self) -> bool {
+        self.semantic.borrow().compiles_waiting()
+    }
+
     /// Lets the compiles made until the guard drops through while requests may not compile.
     pub(crate) fn background(&self) -> Background<'_> {
         self.background.set(self.background.get() + 1);
@@ -357,7 +398,7 @@ impl Session {
             return;
         }
 
-        let buffers: semantic::Buffers = Rc::new(files.clone());
+        let buffers: semantic::Buffers = Arc::new(files.clone());
 
         for (entry, hash) in pending {
             self.index.borrow_mut().probed.insert(entry.clone(), hash);
@@ -441,6 +482,25 @@ impl Session {
 
         analysis.focus(path);
         query(analysis, path, &shift)
+    }
+
+    /// Whether the cache holds a compile of `uri`'s program as it stands now (all open
+    /// documents as they are), so a query about it needs no compile and no shift.
+    pub(crate) fn holds_exact_compile(&self, uri: &DocumentUri) -> bool {
+        let Some(environment) = self.environment.as_ref() else {
+            return false;
+        };
+        let Ok(doc) = self.document(uri) else {
+            return false;
+        };
+        let Some((files, root, dirs)) = self.compile_inputs(uri, &doc.text) else {
+            return false;
+        };
+
+        self.semantic
+            .borrow_mut()
+            .cached(environment, &root, &dirs, &files)
+            .is_some()
     }
 
     /// Like `with_semantic` for a query that asks about no offset of `text`, so the last

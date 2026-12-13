@@ -1,7 +1,9 @@
 //! Isolated host evaluation transfers values, never target lexical bindings.
-use std::{path::Path, rc::Rc};
+use std::path::Path;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, VirtualFs};
+use jaic::shared::Shared;
 use jaic::target::{TargetCpu, TargetOs};
 
 fn compile(source: &str, cross: bool) -> Result<(), String> {
@@ -51,7 +53,7 @@ fn compiler_for(source: &str, cross: bool) -> Compiler {
         };
     }
 
-    Compiler::new(options, Rc::new(fs))
+    Compiler::new(options, Arc::new(fs))
 }
 
 #[test]
@@ -128,8 +130,7 @@ fn host_evaluation_shares_the_execution_budget() {
 
 #[test]
 fn host_effects_are_not_replayed_after_an_unresolved_target_body() {
-    use std::cell::Cell;
-    struct Observer(Rc<Cell<usize>>);
+    struct Observer(Shared<usize>);
 
     impl jaic::interp::Host for Observer {
         fn native_linking(&self) -> bool {
@@ -159,7 +160,7 @@ fn host_effects_are_not_replayed_after_an_unresolved_target_body() {
         }
     }
 
-    let effects = Rc::new(Cell::new(0));
+    let effects = Shared::new(0);
     let counter = effects.clone();
     let error=compile_configured("#placeholder Body; generator :: () { value := #run,host -> int { L :: #library \"observer\"; observe_host :: ()->int #foreign L; return observe_host(); } #insert Body; } #run generator(); main :: () {}",true,move |compiler|compiler.ct.interp=jaic::interp::Interp::new(Box::new(Observer(counter)), jaic::layout::DataLayout::host()).into()).expect_err("unresolved body must remain a real failure");
 

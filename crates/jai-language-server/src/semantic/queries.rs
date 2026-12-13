@@ -125,6 +125,45 @@ impl Analysis {
             .collect()
     }
 
+    /// The syntax diagnostics of the closed workspace file `path` it read, made beside the
+    /// compile (see `Cache::set_syntax`).
+    pub(crate) fn closed_syntax(&self, path: &Path) -> Option<&Arc<super::ClosedSyntax>> {
+        self.closed_syntax.get(path)
+    }
+
+    /// The calls the type checker resolved in the open file `path`, for call hierarchy. The
+    /// editor may name it by another spelling of the buffer's path (as `file` allows).
+    pub(crate) fn calls(&self, path: &Path) -> Option<&Arc<crate::hierarchy::FileCalls>> {
+        self.calls.get(path).or_else(|| {
+            let fs = &self.compiler.src.fs;
+            let want = fs.canonical(path);
+
+            self.calls
+                .iter()
+                .find_map(|(open, calls)| (fs.canonical(open) == want).then_some(calls))
+        })
+    }
+
+    /// Which inputs it was compiled from (see `Cache::warm_lints`).
+    pub(crate) fn key(&self) -> u64 {
+        self.key
+    }
+
+    /// Whether some file of `groups` has no lints found yet.
+    pub(crate) fn lints_missing(&self, groups: &[(jailint::config::Config, Vec<PathBuf>)]) -> bool {
+        let missing = |compiler: &jaic::sema::Compiler,
+                       cache: &BTreeMap<FileId, Vec<jailint::Lint>>| {
+            groups
+                .iter()
+                .flat_map(|(_, paths)| paths)
+                .filter_map(|p| find_file(compiler, p))
+                .any(|f| !cache.contains_key(&f))
+        };
+
+        missing(&self.compiler, &self.lints)
+            || self.others.iter().any(|o| missing(&o.compiler, &o.lints))
+    }
+
     /// Batch files sharing settings so interprocedural lint summaries are built once per
     /// program, rather than once for each newly opened document. Each file's lints are kept as
     /// soon as the file is done, so a pass that is stopped and run again skips what it finished

@@ -1,6 +1,6 @@
 //! An operator that runs an overload is a use of that overload, and its token ends where the
 //! operand after it starts: go to definition on that operand reaches the operand.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
@@ -32,7 +32,7 @@ fn compile() -> (Compiler, FileId) {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let mut ide = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     ide.lint = true;

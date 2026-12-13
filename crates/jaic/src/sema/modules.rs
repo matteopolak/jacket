@@ -11,7 +11,7 @@ use std::path::Path;
 pub(super) use self::declare::file_scope_for_eval;
 pub(super) use self::filesystem::module_listed;
 pub use self::filesystem::{
-    BootstrapModule, FileSystem, NativeFs, PackageImports, VirtualFs, content_stamp,
+    BootstrapModule, FileSystem, NativeFs, PackageImports, SharedFs, VirtualFs, content_stamp,
     find_module_in, import_entry,
 };
 pub(super) use self::loading::FileLoadState;

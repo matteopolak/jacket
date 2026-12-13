@@ -83,11 +83,28 @@ impl Session {
 
     /// Decorations may retain checked facts outside an edit while a fresh check is pending.
     /// The query must move every source span through `shift` before returning it to the editor.
+    ///
+    /// With workers the check of the text as it is now is asked of them even where requests
+    /// may not compile: it costs this thread nothing, and the request is answered again once it
+    /// lands (see `handle_request`). The client shows its decorations until then and swaps
+    /// them for the new ones, rather than being sent the last check's, whose types may be
+    /// wrong now and which has none where the edit was.
     pub(crate) fn checked_decorations<T>(
         &self,
         uri: &DocumentUri,
         query: impl FnOnce(&mut semantic::Analysis, FileId, &semantic::Shift) -> T,
     ) -> Option<T> {
+        if !self.may_compile() && self.semantic.borrow().on_workers() {
+            let doc = self.document(uri).ok()?;
+            let handed = self.handed_over();
+            let _compile = self.background();
+            let _ = self.run_semantic(uri, &doc.text, |_, _| Some(()));
+
+            if self.handed_over() != handed {
+                return None;
+            }
+        }
+
         if self.may_compile() {
             self.checked(uri, |analysis, file| {
                 query(analysis, file, &semantic::Shift::none())

@@ -2,7 +2,7 @@
 //! over every scope in reach, so it happens when an error is rendered for the user, not each
 //! time a lookup fails (failed lookups are routine while checking overloads and `#if`s).
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::module_rank::ModuleRanking;
 use super::name_caches::DeclaringKey;
@@ -369,7 +369,7 @@ impl Compiler {
     }
 
     /// The standard library's index as this compile sees it (without the module it preloads).
-    fn stdlib_view(&self) -> Option<Rc<StdlibView>> {
+    fn stdlib_view(&self) -> Option<Arc<StdlibView>> {
         if let Some(view) = self.caches.stdlib_view.borrow().as_ref() {
             return view.clone();
         }
@@ -377,7 +377,7 @@ impl Compiler {
         let view = self.options.stdlib_root().map(|stdlib| {
             let index = StdlibIndex::shared(&*self.src.fs, stdlib);
 
-            Rc::new(StdlibView::new(
+            Arc::new(StdlibView::new(
                 index,
                 self.options.preload.as_deref(),
                 &*self.src.fs,

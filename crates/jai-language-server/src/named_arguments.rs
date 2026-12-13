@@ -394,7 +394,8 @@ impl Session {
 
 #[cfg(test)]
 mod tests {
-    use std::{path::Path, rc::Rc};
+    use std::path::Path;
+    use std::sync::Arc;
 
     use jaic::ide::IdeFacts;
     use jaic::sema::{Compiler, Options, VirtualFs};
@@ -414,7 +415,7 @@ mod tests {
 
         options.runtime_support = false;
         options.stack_trace = false;
-        let mut compiler = Compiler::new(options, Rc::new(fs));
+        let mut compiler = Compiler::new(options, Arc::new(fs));
 
         compiler
             .ed

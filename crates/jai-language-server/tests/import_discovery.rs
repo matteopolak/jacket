@@ -1,18 +1,17 @@
 //! Original failed-discovery reducers; no corpus or stdlib implementation inputs.
-use std::{
-    cell::{Cell, RefCell},
-    path::{Path, PathBuf},
-    rc::Rc,
-};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
 use jaic::ide::IdeFacts;
 use jaic::sema::{Compiler, FileSystem, Options, VirtualFs};
+use jaic::shared::Lock;
 use test_support::lsp::{file_uri, session_over};
 
 #[derive(Default)]
 struct CountingFs {
-    fs: RefCell<VirtualFs>,
-    listings: Cell<usize>,
+    fs: Lock<VirtualFs>,
+    listings: AtomicUsize,
 }
 
 impl CountingFs {
@@ -35,13 +34,13 @@ impl FileSystem for CountingFs {
     }
 
     fn list_dir(&self, path: &Path) -> Vec<(String, bool)> {
-        self.listings.set(self.listings.get() + 1);
+        self.listings.fetch_add(1, Relaxed);
         self.fs.borrow().list_dir(path)
     }
 }
 
-fn compiler(source: &str) -> (Compiler, Rc<CountingFs>, jaic::sema::ScopeId, usize) {
-    let fs = Rc::new(CountingFs::default());
+fn compiler(source: &str) -> (Compiler, Arc<CountingFs>, jaic::sema::ScopeId, usize) {
+    let fs = Arc::new(CountingFs::default());
 
     fs.insert("/discovery/main.jai", source);
     fs.insert(
@@ -76,7 +75,7 @@ fn compiler(source: &str) -> (Compiler, Rc<CountingFs>, jaic::sema::ScopeId, usi
     c.ed.record(IdeFacts::new(vec![jaic::ide::IdeRoot::under(
         "/discovery/",
     )]));
-    fs.listings.set(0);
+    fs.listings.store(0, Relaxed);
     (c, fs, scope, index)
 }
 
@@ -87,7 +86,7 @@ fn unchanged_missing_import_reuses_discovery_and_keeps_real_errors() {
     let (mut c, fs, scope, index) = compiler(SOURCE);
     let first = c.import_module(scope, index).unwrap_err();
     let first_detail = format!("{first:?}");
-    let listings = fs.listings.get();
+    let listings = fs.listings.load(Relaxed);
 
     assert!(
         listings > 0,
@@ -105,7 +104,7 @@ fn unchanged_missing_import_reuses_discovery_and_keeps_real_errors() {
     }
 
     assert_eq!(
-        fs.listings.get(),
+        fs.listings.load(Relaxed),
         listings,
         "unchanged failed import must not repeat filesystem discovery"
     );
@@ -203,20 +202,20 @@ fn strict_resolution_does_not_reuse_editor_discovery_memo() {
 
     assert!(c.import_module(scope, index).is_err());
     c.ed.stop();
-    let before = fs.listings.get();
+    let before = fs.listings.load(Relaxed);
 
     assert!(c.import_module(scope, index).is_err());
-    let after = fs.listings.get();
+    let after = fs.listings.load(Relaxed);
 
     assert!(after > before);
     assert!(c.import_module(scope, index).is_err());
-    assert!(fs.listings.get() > after);
+    assert!(fs.listings.load(Relaxed) > after);
 }
 
 #[test]
 fn incremental_and_fresh_sessions_keep_imported_navigation_and_retry_discovery() {
     use jai_language_server::{Position, Range, TextChange};
-    let fs = Rc::new(CountingFs::default());
+    let fs = Arc::new(CountingFs::default());
     let text = "// 🧭\n#import \"Unavailable\";\n#import \"Available\";\nmain :: () { value := published; }\n";
 
     fs.insert("/discovery/main.jai", text);

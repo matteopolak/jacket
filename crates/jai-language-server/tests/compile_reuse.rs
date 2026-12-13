@@ -1,5 +1,9 @@
 //! A compile is reused while only buffers it never read change.
+use std::sync::Arc;
+
 use jai_language_server::{DiagnosticSeverity, DocumentUri, Session, TextChange};
+use jaic::sema::SharedFs;
+use jaic::shared::Lock;
 use test_support::lsp::{project, session, uri_of, workspace_session};
 
 fn replace(s: &mut Session, uri: &DocumentUri, version: i32, text: &str) {
@@ -140,8 +144,8 @@ fn typing_in_a_file_does_not_recheck_a_program_that_only_searched_its_folder() {
 
 /// A file system that remembers each path it was asked to canonicalize.
 struct Asked {
-    inner: std::rc::Rc<dyn jaic::sema::FileSystem>,
-    paths: std::cell::RefCell<Vec<std::path::PathBuf>>,
+    inner: SharedFs,
+    paths: Lock<Vec<std::path::PathBuf>>,
 }
 
 impl jaic::sema::FileSystem for Asked {
@@ -181,9 +185,9 @@ fn a_compile_does_not_ask_the_file_system_again_for_paths_an_earlier_one_resolve
     let main = "#import \"Basic\";\nmain :: () { print(\"%\\n\", 1); }\n";
     let dir = project("reuse-canonical", &[("main.jai", main)]);
     let mut env = test_support::lsp::environment();
-    let asked = std::rc::Rc::new(Asked {
+    let asked = Arc::new(Asked {
         inner: env.fs.clone(),
-        paths: std::cell::RefCell::default(),
+        paths: Lock::default(),
     });
 
     env.fs = asked.clone();

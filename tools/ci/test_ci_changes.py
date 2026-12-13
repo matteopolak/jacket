@@ -281,6 +281,8 @@ class RealWorkflow(unittest.TestCase):
             "install.sh",
             "install.ps1",
             "packaging/homebrew/jacket.rb.tmpl",
+            "packaging/scoop/jacket.json.tmpl",
+            "tools/ci/check_scoop_manifest.ps1",
             "tools/release.py",
         ]:
             with self.subTest(path=path):

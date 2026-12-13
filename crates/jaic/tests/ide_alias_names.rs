@@ -1,7 +1,7 @@
 //! A constant bound to another declaration (`X :: Y;`) is its own name: go to definition and
 //! references stop at the `X :: Y;` line, and the `Y` on that line reaches `Y`. Features that
 //! need the procedure itself still get it.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
@@ -36,7 +36,7 @@ fn compile() -> (Compiler, FileId) {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let mut ide = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     ide.lint = true;

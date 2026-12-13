@@ -1,4 +1,6 @@
 //! Code the runtime's check handler reaches is runtime code, even when a `#run` also calls it.
+use std::sync::Arc;
+
 use jaic::sema::VirtualFs;
 
 use super::*;
@@ -17,7 +19,7 @@ fn procedures_the_check_handler_calls_are_not_compile_time_only() {
     let mut options = Options::host();
 
     options.import_paths = vec!["/lib".into()];
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;

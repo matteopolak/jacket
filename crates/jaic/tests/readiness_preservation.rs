@@ -1,5 +1,6 @@
 //! Conditional exports, import cycles and configured runtime identity.
-use std::{path::Path, rc::Rc};
+use std::path::Path;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, VirtualFs};
 use jaic::{intern::Sym, sema::scope::EntityState};
@@ -18,7 +19,7 @@ fn compile(files: &[(&str, &str)], runtime: bool) -> Compiler {
     options.runtime_initialization = false;
     options.backtrace_on_crash = false;
     options.import_paths = vec!["/lib".into()];
-    Compiler::new(options, Rc::new(fs))
+    Compiler::new(options, Arc::new(fs))
 }
 
 #[test]

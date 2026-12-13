@@ -410,7 +410,7 @@ impl RunState {
         })
     }
 
-    pub(super) fn summaries(&self, compiler: &Compiler) -> Rc<super::lifetime_summary::Summaries> {
+    pub(super) fn summaries(&self, compiler: &Compiler) -> std::sync::Arc<super::lifetime_summary::Summaries> {
         self.lifetimes
             .get(compiler, &self.lifetime_files, self.lifetime_entry_module)
     }

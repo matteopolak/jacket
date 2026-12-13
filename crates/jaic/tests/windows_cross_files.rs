@@ -1,5 +1,5 @@
 //! Target-side metaprograms must use real host files through the target Windows API.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::build::{BuildEnv, Workspaces};
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
@@ -25,7 +25,7 @@ fn windows_target_run_reads_and_walks_real_host_files() {
     options.os = TargetOs::Windows;
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let fs = Rc::new(NativeFs);
+    let fs = Arc::new(NativeFs);
     let workspaces = Workspaces::new(BuildEnv {
         fs: fs.clone(),
         options: options.clone(),

@@ -1,10 +1,8 @@
 //! An operator finds the overloads in scope and those declared beside an operand's struct type,
 //! so `a + b` behind a namespaced import (`V :: #import "Vec"`) and in a module that never imports
 //! the type's module both work. An operator nothing reaches names the import or alias that has it.
-use std::{
-    path::{Path, PathBuf},
-    rc::Rc,
-};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use jaic::diagnostics::Diagnostic;
 use jaic::sema::{Compiler, Options, VirtualFs};
@@ -66,7 +64,7 @@ fn compile(main: &str) -> (Result<(), Box<Diagnostic>>, Vec<Diagnostic>, Compile
     options.import_paths = vec![PathBuf::from("/modules")];
     // The modules above are also the standard library that imports are suggested from.
     options.preload_stdlib = Some(PathBuf::from("/modules"));
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
     let result = compiler.compile_program(Path::new("/main.jai"));
     let warnings = compiler.diag.warnings.clone();
 

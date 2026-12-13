@@ -1,6 +1,7 @@
 //! Compile-time code built for another C library than the host's is answered in the target's
 //! ABI, or refused, never handed to the host's C library as if the two were the same.
-use std::{path::PathBuf, rc::Rc};
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 use jaic::target::{TargetCpu, TargetOs};
@@ -28,7 +29,7 @@ fn compile_for(os: TargetOs, cpu: Option<TargetCpu>, head: &str, body: &str) -> 
     jaic::target::select_os_cpu(&mut options, Some(os), Some(cpu));
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let source = format!(
         r#"
         #import "Basic";

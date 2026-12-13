@@ -1,13 +1,14 @@
 //! The compiler's own answers for one program, recorded by a plain compile with editor facts:
 //! what each identifier of the file resolved to, and the struct each literal builds.
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::build::{BuildEnv, Workspaces};
 use jaic::ide::{IdeFacts, IdeRoot, IdeWhat};
 use jaic::interp::{SandboxHost, SharedHost};
 use jaic::lexer::{P, Tok};
-use jaic::sema::{Compiler, Options};
+use jaic::sema::{Compiler, Options, SharedFs};
+use jaic::shared::Shared;
 use jaic::source::FileId;
 use jaic::types::{TypeId, TypeKind};
 
@@ -97,7 +98,7 @@ fn declared(compiler: &Compiler, t: TypeId) -> bool {
 
 /// Compiles `path` as a program with `options`. `Err` is the compiler's first error.
 pub(crate) fn compile(options: Options, path: &Path, text: &str) -> Result<Compiled, String> {
-    let fs: Rc<dyn jaic::sema::FileSystem> = Rc::new(jaic::sema::NativeFs);
+    let fs: SharedFs = Arc::new(jaic::sema::NativeFs);
     let mut compiler = Compiler::new(options.clone(), fs.clone());
     // Compile-time code runs as the server runs it: output kept in memory, not on stdout.
     let dir = path
@@ -105,10 +106,7 @@ pub(crate) fn compile(options: Options, path: &Path, text: &str) -> Result<Compi
         .unwrap_or(Path::new("."))
         .to_string_lossy()
         .into_owned();
-    let host = Rc::new(std::cell::RefCell::new(SandboxHost::with_files(
-        fs.clone(),
-        &dir,
-    )));
+    let host = Shared::new(SandboxHost::with_files(fs.clone(), &dir));
 
     compiler
         .ct

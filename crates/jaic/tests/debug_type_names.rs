@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, VirtualFs};
 
@@ -34,7 +34,7 @@ fn prepared() -> Compiler {
     options.runtime_support = false;
     options.debug_info = true;
     options.preload = Some(Path::new("/prelude.jai").to_path_buf());
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
 
     compiler
         .compile_program(Path::new("/main.jai"))

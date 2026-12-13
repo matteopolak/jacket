@@ -1,6 +1,6 @@
 #![cfg(not(target_arch = "wasm32"))]
 use std::{
-    io::Write,
+    io::{Read, Write},
     process::{Command, Stdio},
 };
 
@@ -18,8 +18,23 @@ fn native_stdio_serves_the_same_core_and_shuts_down_cleanly() {
         .spawn()
         .unwrap();
     let mut input = child.stdin.take().unwrap();
-    let requests = [
+    let mut stdout = child.stdout.take().unwrap();
+    let send = |input: &mut std::process::ChildStdin, message: Value| {
+        for part in encode(&message.to_string()).chunks(7) {
+            input.write_all(part).unwrap();
+        }
+
+        input.flush().unwrap();
+    };
+    let mut decoder = FrameDecoder::new(1024 * 1024);
+    let mut messages = Vec::new();
+
+    send(
+        &mut input,
         json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {} }),
+    );
+    send(
+        &mut input,
         json!({
             "jsonrpc": "2.0",
             "method": "textDocument/didOpen",
@@ -32,49 +47,67 @@ fn native_stdio_serves_the_same_core_and_shuts_down_cleanly() {
                 },
             },
         }),
+    );
+    send(
+        &mut input,
         json!({
             "jsonrpc": "2.0",
             "id": 2,
             "method": "textDocument/documentSymbol",
             "params": { "textDocument": { "uri": "file:///workspace/main.jai" } },
         }),
-        json!({ "jsonrpc": "2.0", "id": 3, "method": "shutdown" }),
-        json!({ "jsonrpc": "2.0", "method": "exit" }),
-    ];
+    );
 
-    for request in requests {
-        for part in encode(&request.to_string()).chunks(7) {
-            input.write_all(part).unwrap();
-        }
+    // The check runs on a worker and is published when it is done; nothing is published after
+    // `exit`.
+    let mut chunk = [0u8; 4096];
+
+    while !messages
+        .iter()
+        .any(|message: &Value| message["method"] == "textDocument/publishDiagnostics")
+    {
+        let count = stdout.read(&mut chunk).unwrap();
+
+        assert_ne!(count, 0, "jailsp ended before publishing: {messages:?}");
+        messages.extend(
+            decoder
+                .push(&chunk[..count])
+                .unwrap()
+                .iter()
+                .map(|s| serde_json::from_str::<Value>(s).unwrap()),
+        );
     }
 
+    send(
+        &mut input,
+        json!({ "jsonrpc": "2.0", "id": 3, "method": "shutdown" }),
+    );
+    send(&mut input, json!({ "jsonrpc": "2.0", "method": "exit" }));
     drop(input);
-    let output = child.wait_with_output().unwrap();
+    let mut rest = Vec::new();
+
+    stdout.read_to_end(&mut rest).unwrap();
+    messages.extend(
+        decoder
+            .push(&rest)
+            .unwrap()
+            .iter()
+            .map(|s| serde_json::from_str::<Value>(s).unwrap()),
+    );
+    decoder.finish().unwrap();
+    let status = child.wait_with_output().unwrap();
 
     assert!(
-        output.status.success(),
+        status.status.success(),
         "{}",
-        String::from_utf8_lossy(&output.stderr)
+        String::from_utf8_lossy(&status.stderr)
     );
-    let mut decoder = FrameDecoder::new(1024 * 1024);
-    let messages = decoder
-        .push(&output.stdout)
-        .unwrap()
-        .iter()
-        .map(|s| serde_json::from_str::<Value>(s).unwrap())
-        .collect::<Vec<_>>();
-
-    decoder.finish().unwrap();
     assert!(
         messages
             .iter()
             .any(|message| message["id"] == 2 && message["result"][0]["name"] == "answer")
     );
-    assert!(
-        messages
-            .iter()
-            .any(|message| message["method"] == "textDocument/publishDiagnostics")
-    );
+    assert!(messages.iter().any(|message| message["id"] == 3));
 }
 
 /// Run by hand, jailsp explains what it is instead of waiting silently or failing obscurely.

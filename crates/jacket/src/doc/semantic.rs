@@ -1,16 +1,16 @@
 //! What each name of a code block is, from the type checker: the block's program is checked (no
 //! code is generated or run) and every name the checker resolved takes the highlighter class of
 //! what it names. A program with errors still gives the names the checker got to.
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ide::lint_compile::{CheckLimits, LintCompile, LintSetup};
 use jaic::ide::meta::IdeClass;
 use jaic::ide::{IdeFacts, IdeRoot};
 use jaic::interp::SandboxHost;
 use jaic::project::ProgramInputs;
-use jaic::sema::{FileSystem, NativeFs, Options, ProgramSource};
+use jaic::sema::{NativeFs, Options, ProgramSource, SharedFs};
+use jaic::shared::Shared;
 
 use super::example_check::Role;
 
@@ -211,7 +211,7 @@ impl Checker {
 
     /// A compile for checking, recording what it finds in the files `roots` names.
     fn start(&self, roots: Vec<IdeRoot>, parses: &jaic::parser::SharedParseReuse) -> LintCompile {
-        let fs: Rc<dyn FileSystem> = Rc::new(NativeFs);
+        let fs: SharedFs = Arc::new(NativeFs);
         let inputs = ProgramInputs {
             configured: Vec::new(),
             extra: self.import_dirs.clone(),
@@ -222,7 +222,7 @@ impl Checker {
 
         // Only the blocks' own names are asked about.
         options.defer_library_bodies = true;
-        let host = Rc::new(RefCell::new(SandboxHost::with_files(fs.clone(), "")));
+        let host = Shared::new(SandboxHost::with_files(fs.clone(), ""));
         let mut started = LintCompile::start(LintSetup {
             fs,
             options,

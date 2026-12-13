@@ -98,6 +98,11 @@ impl Session {
         self.semantic.borrow().counts()
     }
 
+    /// The compiles so far and what they cost, interrupted ones included (`jai/stats`).
+    pub fn compile_work(&self) -> crate::semantic::CompileWork {
+        self.semantic.borrow().work()
+    }
+
     /// How many replaced compiles wait to be freed by `background_work` (for tests).
     pub fn retired_compiles(&self) -> usize {
         self.semantic.borrow().retired()
@@ -192,19 +197,7 @@ impl Session {
         self.polymorph_index.borrow_mut().clear();
         self.call_graphs.borrow_mut().clear();
         // What the metaprograms did is not lost with the compiles that recorded it.
-        let trusted = self.semantic.borrow().trusted();
-        let recorded = std::mem::take(&mut self.semantic.borrow_mut().recorded);
-        let version = self.semantic.borrow().recorded_version;
-
-        *self.semantic.borrow_mut() = crate::semantic::Cache::default();
-        {
-            let mut cache = self.semantic.borrow_mut();
-
-            cache.set_trusted(trusted);
-            cache.set_limits(self.check_limits);
-            cache.recorded = recorded;
-            cache.recorded_version = version + 1;
-        }
+        self.semantic.borrow_mut().reset();
         *self.index.borrow_mut() = crate::auto_import::Index::default();
         self.synced_builds.set(0);
         self.touch();
@@ -294,6 +287,20 @@ impl Session {
         }
 
         self.workspace_folders = keys;
+
+        if let Some(env) = self.environment.as_ref() {
+            let identities = self
+                .workspace_folders
+                .iter()
+                .map(|dir| jaic::paths::file_identity(&*env.fs, dir))
+                .collect();
+
+            self.semantic.borrow_mut().set_syntax_folders(identities);
+            self.workspace_scanner
+                .borrow_mut()
+                .scan(env, &self.workspace_folders);
+        }
+
         self.touch();
     }
 
@@ -335,6 +342,7 @@ impl Session {
         self.polymorph_index
             .borrow_mut()
             .invalidate(path, created_or_deleted);
+        self.stdlib_reader.borrow_mut().changed(path);
         let mut index = self.index.borrow_mut();
 
         if created_or_deleted {
@@ -353,10 +361,16 @@ impl Session {
 
     /// A session that also type-checks the open documents against `environment`'s modules.
     pub fn with_environment(limits: Limits, environment: Environment) -> Self {
-        Self {
+        let session = Self {
             environment: Some(environment),
             ..Self::new(limits)
-        }
+        };
+
+        session
+            .semantic
+            .borrow_mut()
+            .set_syntax(crate::semantic::SyntaxOf::new(limits));
+        session
     }
 
     /// The limits the session was made with.

@@ -58,7 +58,6 @@ mod windows;
 mod windows_memory;
 mod windows_native;
 use std::collections::BTreeMap;
-use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 #[cfg(target_os = "macos")]

@@ -5,7 +5,6 @@
 //! The index is keyed by the stdlib folder and valid while the `FileSystem::stamp` of every
 //! path it was built from is unchanged, so editing a stdlib file (or adding one) builds a new
 //! one. A file system without stamps gets an index of its own for each compile.
-use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -14,6 +13,7 @@ use super::modules::module_listed;
 use crate::ast::{ScopeKind, Stmt, StmtKind};
 use crate::fxhash::{HashMap, HashSet};
 use crate::lang_items::modules;
+use crate::shared::Lock;
 use crate::source::FileId;
 
 /// Indexes kept for reuse (several stdlib folders, or one that changed under a long-running
@@ -408,14 +408,14 @@ fn module_files(fs: &dyn FileSystem, dir: &Path, files: &mut Vec<PathBuf>, depth
 /// A file system that notes the stamp of every path it is asked about, before answering.
 struct Recorder<'a> {
     fs: &'a dyn FileSystem,
-    seen: RefCell<Seen>,
+    seen: Lock<Seen>,
 }
 
 impl<'a> Recorder<'a> {
     fn new(fs: &'a dyn FileSystem) -> Self {
         Self {
             fs,
-            seen: RefCell::default(),
+            seen: Lock::default(),
         }
     }
 

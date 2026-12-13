@@ -1,5 +1,5 @@
 //! Real C-owned variables shared through filtered reexports, native and WASM64 O0/O2.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs};
 use test_support::TempDir;
@@ -19,7 +19,7 @@ fn filtered_reexports_share_actual_c_memory_native_and_wasm_o0_o2() {
         let mut options = variant.options();
 
         options.import_paths.push(fixture.clone());
-        let mut c = Compiler::new(options, Rc::new(NativeFs));
+        let mut c = Compiler::new(options, Arc::new(NativeFs));
 
         if let Err(e) = c.compile_program(&fixture.join("main.jai")) {
             panic!("{}", e.render(&c.src.sources));

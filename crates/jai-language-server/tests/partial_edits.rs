@@ -1,4 +1,6 @@
 //! Original standalone IDE fixtures, independent of any library implementation.
+use std::sync::Arc;
+
 use jai_language_server::Position;
 use test_support::lsp::{at, file_uri, lean_session, position, uri, utf16_len};
 
@@ -273,7 +275,7 @@ fn missing_close_brace_keeps_procedure_locals_and_next_global_separate() {
 
 #[test]
 fn recovered_or_semantically_invalid_bodies_cannot_run_at_compile_time() {
-    use std::{path::Path, rc::Rc};
+    use std::path::Path;
 
     use jaic::ide::IdeFacts;
     use jaic::sema::{Compiler, Options, VirtualFs};
@@ -296,7 +298,7 @@ fn recovered_or_semantically_invalid_bodies_cannot_run_at_compile_time() {
 
             options.runtime_support = false;
             options.stack_trace = false;
-            let mut compiler = Compiler::new(options, Rc::new(fs));
+            let mut compiler = Compiler::new(options, Arc::new(fs));
 
             if editor {
                 compiler
@@ -323,7 +325,7 @@ fn recovered_or_semantically_invalid_bodies_cannot_run_at_compile_time() {
 
     options.runtime_support = false;
     options.stack_trace = false;
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
 
     compiler
         .ed

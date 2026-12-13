@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Render the Homebrew formula for a release from packaging/.
+"""Render the Homebrew formula and the Scoop manifest for a release from packaging/.
 
 The version and checksums come from the release itself: its tag and its SHA256SUMS file.
 
     python3 tools/dev/render_packages.py --version 0.3.0 --sums SHA256SUMS --out packages
 
-writes packages/homebrew/jacket.rb.
+writes packages/homebrew/jacket.rb and packages/scoop/jacket.json.
 See docs/tools/releases.md.
 """
 
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -26,7 +27,14 @@ PLATFORM_ASSETS = {
     "SHA256_MACOS_INTEL": "jacket-macos-x64.tar.gz",
     "SHA256_LINUX_X64": "jacket-linux-x64.tar.gz",
     "SHA256_LINUX_ARM": "jacket-linux-arm64.tar.gz",
+    "SHA256_WINDOWS_X64": "jacket-windows-x64.zip",
+    "SHA256_WINDOWS_ARM64": "jacket-windows-arm64.zip",
 }
+# Each package: its template under packaging/ and the file it renders to under --out.
+PACKAGES = (
+    ("homebrew/jacket.rb.tmpl", "homebrew/jacket.rb"),
+    ("scoop/jacket.json.tmpl", "scoop/jacket.json"),
+)
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?")
 PLACEHOLDER = re.compile(r"@([A-Z0-9_]+)@")
 
@@ -82,10 +90,14 @@ def render(template, values):
 def render_all(values, out):
     """Write every package file under `out`; returns the paths written."""
     written = []
-    formula = out / "homebrew" / "jacket.rb"
-    formula.parent.mkdir(parents=True, exist_ok=True)
-    formula.write_text(render((TEMPLATES / "homebrew" / "jacket.rb.tmpl").read_text(), values))
-    written.append(formula)
+    for template, name in PACKAGES:
+        path = out / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = render((TEMPLATES / template).read_text(), values)
+        if path.suffix == ".json":
+            json.loads(text)  # a value that broke the JSON fails here, not in Scoop
+        path.write_text(text)
+        written.append(path)
     return written
 
 

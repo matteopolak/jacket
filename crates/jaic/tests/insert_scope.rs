@@ -1,5 +1,6 @@
 //! Human-authored Code insertion reduction and independent lexical-scope controls.
-use std::{path::PathBuf, rc::Rc};
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource, VirtualFs};
 use test_support::compiler::compile_rendered;
@@ -14,7 +15,7 @@ fn exact_human_declaration_insertion_is_visible_to_the_following_statement() {
 
     options.import_paths = vec![root.clone()];
     options.preload = Some(root.join("prelude/module.jai"));
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
     let result = compiler.compile_sources(&[ProgramSource::String(
         include_str!("../../../tests/fixtures/insert-scope/main.jai").into(),
     )]);
@@ -264,7 +265,7 @@ fn captured_private_module_names_do_not_escape_with_new_bindings() {
 
         options.runtime_support = false;
         options.import_paths = vec!["/lib".into()];
-        let mut compiler = Compiler::new(options, Rc::new(fs));
+        let mut compiler = Compiler::new(options, Arc::new(fs));
         let result = compiler.compile_program(std::path::Path::new("/main.jai"));
 
         if tail == "return generated;" {

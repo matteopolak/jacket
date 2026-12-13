@@ -1,5 +1,5 @@
 //! Bind an operation to the actual declaration and its aggregate layouts.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::{Binding, Field, Kind, Layout, Operation, Schema, abi::Need, options};
 use crate::diagnostics::Code;
@@ -17,7 +17,7 @@ use crate::{
 pub(crate) struct Shared {
     modules: Option<Vec<ModuleId>>,
     entities: usize,
-    schema: Rc<Schema>,
+    schema: Arc<Schema>,
 }
 
 pub(crate) fn bind(
@@ -93,7 +93,7 @@ pub(crate) fn bind(
         .collect();
 
     if !missing.is_empty() {
-        let extended = Rc::make_mut(&mut schema);
+        let extended = Arc::make_mut(&mut schema);
 
         for ty in missing {
             collect(compiler, extended, ty, modules.is_some(), span)?;
@@ -134,7 +134,11 @@ pub(crate) fn bind(
 }
 
 /// The schema for declarations reading `modules`' records, or for those that read none.
-fn shared(compiler: &mut Compiler, modules: Option<&[ModuleId]>, span: Span) -> Result<Rc<Schema>> {
+fn shared(
+    compiler: &mut Compiler,
+    modules: Option<&[ModuleId]>,
+    span: Span,
+) -> Result<Arc<Schema>> {
     let entities = modules.map_or(0, |modules| {
         modules
             .iter()
@@ -208,7 +212,7 @@ fn shared(compiler: &mut Compiler, modules: Option<&[ModuleId]>, span: Span) -> 
         }
     }
 
-    let schema = Rc::new(schema);
+    let schema = Arc::new(schema);
     let schemas = &mut compiler.ct.interp.public_api_state.schemas;
 
     schemas.retain(|entry| entry.modules.as_deref() != modules);

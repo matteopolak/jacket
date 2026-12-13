@@ -1,12 +1,13 @@
 //! Build project analyses from their entries before individual documents need them.
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::Arc;
 
 use super::Session;
+use crate::semantic;
 
-/// How far each indexing phase has got: `(finished, total)` entries, then diagnostic roots.
+/// How far indexing has got: `(finished, total)` entries, then programs whose diagnostics
+/// are taken again.
 #[derive(Clone, Copy, Default)]
 pub(super) struct IndexCounts {
     semantic: (usize, usize),
@@ -71,21 +72,20 @@ impl Session {
         self.entries.borrow().scans
     }
 
-    /// One combined `(finished, total)` over both indexing phases: the entries analysed, then
-    /// the diagnostic roots checked. The diagnostics total is the entry total until that phase
-    /// reports its own, so the count does not start over when the phases hand over. `(0, 0)`
-    /// until a step has run.
+    /// `(finished, total)` entries indexed, each compiled with its diagnostics taken from the
+    /// same compile; once all are, the programs whose diagnostics went stale since, taken
+    /// again. `(0, 0)` until a step has run.
     pub fn indexing_counts(&self) -> (usize, usize) {
-        let counts = self.index_counts.get();
-        let (done, total) = counts.semantic;
-        let (checked, roots) = counts.diagnostics;
-        let roots = if roots == 0 {
-            total
-        } else {
-            roots
-        };
+        let IndexCounts {
+            semantic,
+            diagnostics,
+        } = self.index_counts.get();
 
-        (done + checked, total + roots)
+        if semantic.0 < semantic.1 || diagnostics.1 == 0 {
+            semantic
+        } else {
+            diagnostics
+        }
     }
 
     /// Forget the counts when indexing finishes, so the next run starts from zero.
@@ -113,6 +113,11 @@ impl Session {
 
         if !self.trusted() || self.workspace_folders.is_empty() && self.documents.is_empty() {
             return false;
+        }
+
+        // Which entries there are is known once the workspace's files are scanned.
+        if self.scanning() {
+            return true;
         }
 
         let generation = self.generation.get();
@@ -152,6 +157,9 @@ impl Session {
     /// Returns `(finished entries, total entries)`; newer input leaves this entry pending.
     /// A native transport calls this while idle, then checks its input again.
     pub fn index_workspace(&self) -> Option<(usize, usize)> {
+        // Published once indexing ends, with the rest.
+        self.take_lints_back();
+
         if !self.semantic_indexing_pending() {
             return self.index_workspace_diagnostics();
         }
@@ -193,33 +201,47 @@ impl Session {
                 return Some((state.next, state.entries.len()));
             }
 
-            let buffers = self
-                .documents
-                .iter()
-                .map(|(u, d)| {
-                    (
-                        PathBuf::from(u.path()),
-                        Arc::<[u8]>::from(d.ide_text().as_bytes()),
-                    )
-                })
-                .collect::<BTreeMap<_, _>>();
             let dirs = self.import_dirs(&root);
-            let _background = self.background();
+            let handed = self.handed_over();
 
             jaic::interrupt::arm();
-            {
-                let mut cache = self.semantic.borrow_mut();
+            self.at_priority(semantic::Priority::Idle, || {
+                let compiled = {
+                    let _background = self.background();
+                    let mut cache = self.semantic.borrow_mut();
+                    let compiled = cache
+                        .analyze(env, &root, &dirs, self.open_buffers())
+                        .is_some();
 
-                cache.analyze(env, &root, &dirs, Rc::new(buffers));
-                self.sync_builds(&cache);
-            }
+                    self.sync_builds(&cache);
+                    compiled
+                };
 
-            if !jaic::interrupt::disarm() {
+                // The entry's diagnostics are taken from the same compile before the next
+                // entry's compile can push it out, so it is compiled once.
+                if compiled && !jaic::interrupt::fired() && self.snapshot_due(&root) {
+                    self.snapshot_program(&root);
+                }
+            });
+
+            // Until its compile is back from the workers, the entry stays next.
+            if !jaic::interrupt::disarm() && self.handed_over() == handed {
                 self.workspace_index.borrow_mut().next += 1;
+                self.lint_beside(&root);
             }
         }
 
         let state = self.workspace_index.borrow();
         Some((state.next, state.entries.len()))
+    }
+
+    /// Runs `f` with what it asks of the workers at `priority`: below the compiles an open
+    /// document waits on, as nobody waits for indexing or for the lints of closed files.
+    pub(super) fn at_priority<T>(&self, priority: semantic::Priority, f: impl FnOnce() -> T) -> T {
+        let was = self.semantic.borrow_mut().set_priority(priority);
+        let out = f();
+
+        self.semantic.borrow_mut().set_priority(was);
+        out
     }
 }

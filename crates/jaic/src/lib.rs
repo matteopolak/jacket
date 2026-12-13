@@ -32,6 +32,7 @@ pub mod memory_limit;
 pub mod parse_ahead;
 pub mod platform;
 pub mod pool;
+pub mod priority;
 pub mod procedures;
 pub mod program_memory;
 pub mod progress;

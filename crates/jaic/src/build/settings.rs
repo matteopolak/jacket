@@ -1,6 +1,5 @@
 //! Build settings, the output backend interface, reports and the observer of workspaces.
 use std::path::PathBuf;
-use std::rc::Rc;
 
 use crate::builtin_keys::OutputType;
 use crate::builtin_keys::{
@@ -8,7 +7,7 @@ use crate::builtin_keys::{
 };
 use crate::interp::Host;
 use crate::ir;
-use crate::sema::{Compiler, DeadCode, FileSystem, Options, ProgramSource};
+use crate::sema::{Compiler, DeadCode, Options, ProgramSource, SharedFs};
 use crate::target::{TargetCpu, TargetOs};
 
 /// Build settings of one workspace, as far as jaic uses them.
@@ -128,7 +127,7 @@ impl Default for BuildSettings {
 }
 
 /// Writes a compiled workspace's output. Returns the files written.
-pub trait OutputBackend {
+pub trait OutputBackend: Send {
     /// Compiles `program` under `settings` and writes the result to `output`. Fails with the
     /// message to report.
     fn write_output(
@@ -187,11 +186,11 @@ impl ReportSeverity {
 }
 
 /// Where diagnostics go: each message comes with its severity.
-pub type ReportSink = Box<dyn FnMut(ReportSeverity, &str)>;
+pub type ReportSink = Box<dyn FnMut(ReportSeverity, &str) + Send>;
 
 /// Everything needed to compile a workspace besides its sources.
 pub struct BuildEnv {
-    pub fs: Rc<dyn FileSystem>,
+    pub fs: SharedFs,
     /// Base options (import path, preload, target) for new workspaces.
     pub options: Options,
     pub backend: Option<Box<dyn OutputBackend>>,
@@ -204,7 +203,7 @@ pub struct BuildEnv {
     /// Host for the compile-time interpreter of each workspace, given its target `OS` and
     /// whether its pointers are narrower than the compiler's (`OS == .WASM` code and 32-bit
     /// targets expect the interpreter's sandbox, whatever the compiler runs on).
-    pub make_host: Box<dyn Fn(TargetOs, bool) -> Box<dyn Host>>,
+    pub make_host: Box<dyn Fn(TargetOs, bool) -> Box<dyn Host> + Send>,
     /// Where diagnostics of workspace compilations go.
     pub report: ReportSink,
     /// Sees each workspace compiler as it is made and when its workspace is done (tools that
@@ -233,7 +232,7 @@ pub(super) fn shown_path(path: &std::path::Path) -> String {
 
 /// Hooks into the life of workspace compilers. Called without the registry borrowed, but the
 /// observer must not drive workspaces itself.
-pub trait WorkspaceObserver {
+pub trait WorkspaceObserver: Send {
     /// A compiler for a new workspace, before any source is added.
     fn created(&mut self, compiler: &mut Compiler);
 

@@ -68,7 +68,14 @@ On Windows, in PowerShell:
 irm https://jacket.matteopolak.com/install.ps1 | iex
 ```
 
-`jacket upgrade` updates an installation. Nix, prebuilt archives and CI setup are in [install channels](docs/tools/releases.md#install-channels).
+Or with [Scoop](https://scoop.sh):
+
+```powershell
+scoop bucket add jacket https://github.com/matteopolak/scoop-bucket
+scoop install jacket/jacket
+```
+
+`jacket upgrade` updates an installation, or `scoop update jacket` one from Scoop. Nix, prebuilt archives and CI setup are in [install channels](docs/tools/releases.md#install-channels).
 
 Start a project and run it:
 

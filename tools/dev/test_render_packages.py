@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -9,6 +10,8 @@ SUMS = "\n".join([
     f"{'b' * 64}  jacket-macos-arm64.tar.gz",
     f"{'1' * 64}  jacket-linux-arm64.tar.gz",
     f"{'2' * 64}  jacket-macos-x64.tar.gz",
+    f"{'c' * 64}  jacket-windows-x64.zip",
+    f"{'d' * 64}  jacket-windows-arm64.zip",
     f"{'e' * 64}  jacket-vscode-1.2.3.vsix",
     "",
 ])
@@ -37,10 +40,34 @@ class RenderTests(unittest.TestCase):
         self.assertNotIn("depends_on arch: :", formula)
         self.assertNotIn("do\n\n", formula)
 
+    def test_scoop_manifest_takes_the_version_urls_and_checksums(self):
+        _, files = self.render()
+        manifest = json.loads(files["scoop/jacket.json"])
+        self.assertEqual(manifest["version"], "1.2.3")
+        self.assertIn("v1.2.3", " ".join(manifest["##"]))
+        base = "https://github.com/matteopolak/jacket/releases/download/v1.2.3"
+        x64, arm64 = manifest["architecture"]["64bit"], manifest["architecture"]["arm64"]
+        self.assertEqual(x64, {"url": f"{base}/jacket-windows-x64.zip", "hash": "c" * 64,
+                               "extract_dir": "jacket-windows-x64"})
+        self.assertEqual(arm64, {"url": f"{base}/jacket-windows-arm64.zip", "hash": "d" * 64,
+                                 "extract_dir": "jacket-windows-arm64"})
+        self.assertEqual(manifest["bin"], ["jacket.exe", "jaic.exe", "jailsp.exe", "jailint.exe", "jaifmt.exe"])
+        # Scoop's own updater reads the hashes from the release's SHA256SUMS, like every installer.
+        self.assertEqual(manifest["autoupdate"]["hash"], {"url": "$baseurl/SHA256SUMS"})
+        for arch in ("64bit", "arm64"):
+            self.assertIn("/v$version/", manifest["autoupdate"]["architecture"][arch]["url"])
+
+    def test_scoop_installs_what_install_ps1_checks_for(self):
+        _, files = self.render()
+        manifest = json.loads(files["scoop/jacket.json"])
+        installer = (render_packages.ROOT / "install.ps1").read_text()
+        tools = installer.split("foreach ($tool in ", 1)[1].split(")", 1)[0]
+        self.assertEqual([f"{tool.strip().strip(chr(39))}.exe" for tool in tools.split(",")], manifest["bin"])
+
     def test_missing_asset_is_an_error(self):
-        for name in ("linux-x64", "macos-x64", "linux-arm64"):
+        for name in ("linux-x64.tar.gz", "macos-x64.tar.gz", "linux-arm64.tar.gz", "windows-arm64.zip"):
             sums = "\n".join(line for line in SUMS.splitlines() if name not in line)
-            with self.assertRaisesRegex(ValueError, f"jacket-{name}.tar.gz"):
+            with self.assertRaisesRegex(ValueError, f"jacket-{name}"):
                 self.render(sums)
 
     def test_malformed_input_is_an_error(self):

@@ -1,7 +1,7 @@
 //! Compile-time services in the editor: an answer that is not in yet leaves the code that asked
 //! for it unknown (no diagnostics), and once it arrives the file is checked again with it.
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use jai_language_server::services::EditorServices;
@@ -22,10 +22,12 @@ fn built_jaic() -> Option<PathBuf> {
 fn session_with_services(jaic: PathBuf, folder: &std::path::Path) -> Session {
     let mut environment = test_support::lsp::environment();
 
-    environment.services = Some(Rc::new(EditorServices::new(Services::new(ServiceConfig {
-        jaic: Some(jaic),
-        ..ServiceConfig::default()
-    }))));
+    environment.services = Some(Arc::new(EditorServices::new(Services::new(
+        ServiceConfig {
+            jaic: Some(jaic),
+            ..ServiceConfig::default()
+        },
+    ))));
     let mut s = Session::with_environment(Limits::default(), environment);
 
     s.set_workspace_folders(vec![folder.to_path_buf()]);

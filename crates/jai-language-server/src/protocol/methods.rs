@@ -76,6 +76,7 @@ pub(super) enum Request {
     Expansion,
     /// Non-standard: the text of a file the client has not opened.
     Source,
+    Stats,
 }
 
 impl Request {
@@ -131,6 +132,7 @@ impl Request {
         ("workspace/diagnostic", Self::WorkspaceDiagnostic),
         ("jai/expansion", Self::Expansion),
         ("jai/source", Self::Source),
+        ("jai/stats", Self::Stats),
     ];
 
     pub(super) fn parse(method: &str) -> Option<Self> {
@@ -143,6 +145,23 @@ impl Request {
     /// Answered only for a client that pulls diagnostics.
     pub(super) fn pulls_diagnostics(self) -> bool {
         matches!(self, Self::DocumentDiagnostic | Self::WorkspaceDiagnostic)
+    }
+
+    /// Its answer may need to know which program a file is in, and so the project's files.
+    /// The others answer from the document alone.
+    pub(super) fn reads_the_project(self) -> bool {
+        !matches!(
+            self,
+            Self::Initialize
+                | Self::Shutdown
+                | Self::DocumentSymbol
+                | Self::FoldingRange
+                | Self::SelectionRange
+                | Self::Formatting
+                | Self::RangeFormatting
+                | Self::Source
+                | Self::Stats
+        )
     }
 
     /// Answered for a `jacket.toml`. The client sends one every request its document selector

@@ -151,6 +151,8 @@ class Client:
         self.next_id = 1
         self.responses: dict[int, tuple[float, dict]] = {}
         self.notifications: list[tuple[float, dict]] = []
+        # Requests the server sent (answered at once, as an editor would), such as refreshes and progress tokens.
+        self.server_requests: list[tuple[float, dict]] = []
         self.condition = threading.Condition()
         self.closed = False
         self.write_lock = threading.Lock()
@@ -181,6 +183,9 @@ class Client:
             params = message.get('params') or {}
             result = [None] * len(params.get('items', [])) if message['method'] == 'workspace/configuration' else None
             self._send({'jsonrpc': '2.0', 'id': message['id'], 'result': result})
+            with self.condition:
+                self.server_requests.append((stamp, message))
+                self.condition.notify_all()
             return
         with self.condition:
             if 'id' in message:
@@ -189,25 +194,51 @@ class Client:
                 self.notifications.append((stamp, message))
             self.condition.notify_all()
 
+    def _write(self, data: bytes) -> None:
+        """Write to the server; the caller holds `write_lock`."""
+        try:
+            self.process.stdin.write(data)
+            self.process.stdin.flush()
+        except (BrokenPipeError, OSError, ValueError):
+            pass
+
     def _send(self, message: dict) -> None:
         data = encode(message)
         with self.write_lock:
-            try:
-                self.process.stdin.write(data)
-                self.process.stdin.flush()
-            except (BrokenPipeError, OSError, ValueError):
-                pass
+            self._write(data)
 
     def notify(self, method: str, params: dict | None = None) -> float:
         start = time.perf_counter()
         self._send({'jsonrpc': '2.0', 'method': method, 'params': params or {}})
         return start
 
+    def send_batch(self, messages: list[tuple[str, dict, bool]]) -> tuple[float, list[int | None]]:
+        """Send (method, params, is_request) messages in one write, as an editor does at startup, so the server
+        reads them together. Returns the send time and each message's request id (None for a notification)."""
+        ids: list[int | None] = []
+        data = b''
+        with self.write_lock:
+            for method, params, is_request in messages:
+                message = {'jsonrpc': '2.0', 'method': method, 'params': params}
+                if is_request:
+                    message['id'] = self.next_id
+                    ids.append(self.next_id)
+                    self.next_id += 1
+                else:
+                    ids.append(None)
+                data += encode(message)
+            start = time.perf_counter()
+            self._write(data)
+        return start, ids
+
     def send_request(self, method: str, params: dict | None = None) -> tuple[int, float]:
-        number = self.next_id
-        self.next_id += 1
-        start = time.perf_counter()
-        self._send({'jsonrpc': '2.0', 'id': number, 'method': method, 'params': params or {}})
+        # Under the write lock: a second thread (a ping loop) may send at the same time.
+        with self.write_lock:
+            number = self.next_id
+            self.next_id += 1
+            data = encode({'jsonrpc': '2.0', 'id': number, 'method': method, 'params': params or {}})
+            start = time.perf_counter()
+            self._write(data)
         return number, start
 
     def wait_response(self, number: int, timeout: float) -> tuple[float, dict]:

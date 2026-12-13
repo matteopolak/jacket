@@ -1,11 +1,13 @@
 //! A check-only child must retain checked IR for subsequent semantic analysis.
-use std::{cell::RefCell, path::Path, rc::Rc};
+use std::path::Path;
+use std::sync::Arc;
 
 use jaic::build::{BuildEnv, BuildSettings, OutputBackend, WorkspaceObserver, Workspaces};
 use jaic::sema::procs::ProcTarget;
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
+use jaic::shared::Shared;
 
-struct Retain(Rc<RefCell<Vec<Compiler>>>);
+struct Retain(Shared<Vec<Compiler>>);
 
 impl WorkspaceObserver for Retain {
     fn created(&mut self, _: &mut Compiler) {
@@ -17,14 +19,14 @@ impl WorkspaceObserver for Retain {
     }
 }
 
-fn checked_child(backend: Option<Box<dyn OutputBackend>>) -> Rc<RefCell<Vec<Compiler>>> {
+fn checked_child(backend: Option<Box<dyn OutputBackend>>) -> Shared<Vec<Compiler>> {
     let stdlib = test_support::repo::stdlib();
     let mut options = Options::host();
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&jaic::sema::NativeFs, &stdlib);
-    let fs = Rc::new(NativeFs);
-    let captured = Rc::new(RefCell::new(Vec::new()));
+    let fs = Arc::new(NativeFs);
+    let captured = Shared::new(Vec::new());
     let workspaces = Workspaces::new(BuildEnv {
         fs: fs.clone(),
         options: options.clone(),
@@ -84,7 +86,7 @@ fn check_only_child_keeps_unreferenced_checked_bodies_for_later_analysis() {
 }
 
 
-struct InspectEmission(Rc<RefCell<Vec<bool>>>);
+struct InspectEmission(Shared<Vec<bool>>);
 
 impl OutputBackend for InspectEmission {
     fn write_output(
@@ -106,7 +108,7 @@ impl OutputBackend for InspectEmission {
 
 #[test]
 fn an_output_backend_still_receives_pruned_emission_ir() {
-    let observations = Rc::new(RefCell::new(Vec::new()));
+    let observations = Shared::new(Vec::new());
     let captured = checked_child(Some(Box::new(InspectEmission(observations.clone()))));
 
     assert_eq!(

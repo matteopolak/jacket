@@ -1,5 +1,6 @@
 //! Canonical body interception for called procedures in system and user modules.
-use std::{path::Path, rc::Rc};
+use std::path::Path;
+use std::sync::Arc;
 
 use jaic::fxhash::{HashMap, HashSet};
 use jaic::{
@@ -54,7 +55,7 @@ main :: () {
 
     options.runtime_support = false;
     options.preload = Some("/lib/prelude/module.jai".into());
-    let fs = Rc::new(fs);
+    let fs = Arc::new(fs);
     let mut compiler = Compiler::new(options.clone(), fs.clone());
 
     compiler
@@ -129,7 +130,7 @@ unused :: () { unavailable_unused_body(); }
     options.runtime_support = false;
     options.preload = Some("/lib/prelude/module.jai".into());
     options.import_paths.push("/lib".into());
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
 
     compiler
         .compile_program(Path::new("/app/main.jai"))
@@ -246,7 +247,7 @@ main :: () { result := twice(1) + generic(2); }
 
     options.runtime_support = false;
     options.preload = Some("/lib/prelude/module.jai".into());
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
 
     compiler
         .compile_program(Path::new("/app/main.jai"))

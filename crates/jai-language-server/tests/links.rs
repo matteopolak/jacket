@@ -210,15 +210,15 @@ fn module_names_and_reexported_symbols_go_to_their_declarations() {
 
 #[test]
 fn document_links_share_import_options_within_one_request() {
-    use std::cell::Cell;
-    use std::rc::Rc;
-    let calls = Rc::new(Cell::new(0));
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let calls = Arc::new(AtomicUsize::new(0));
     let mut environment = test_support::lsp::environment();
     let options = environment.options;
     let counted = calls.clone();
 
-    environment.options = Box::new(move |path| {
-        counted.set(counted.get() + 1);
+    environment.options = Arc::new(move |path| {
+        counted.fetch_add(1, Ordering::Relaxed);
         options(path)
     });
     let mut s = Session::with_environment(jai_language_server::Limits::default(), environment);
@@ -237,10 +237,10 @@ fn document_links_share_import_options_within_one_request() {
     }
 
     assert_eq!(s.document_links(&uri).unwrap().len(), 3);
-    calls.set(0);
+    calls.store(0, Ordering::Relaxed);
     assert_eq!(s.document_links(&uri).unwrap().len(), 3);
     assert_eq!(
-        calls.get(),
+        calls.load(Ordering::Relaxed),
         1,
         "one import-path lookup for the whole request"
     );

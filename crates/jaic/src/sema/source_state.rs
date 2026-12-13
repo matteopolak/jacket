@@ -1,26 +1,27 @@
 //! Source files of one compile: the file system, loaded and provided texts, path canonicalisation and parse-ahead workers.
 use std::cell::RefCell;
 use std::path::PathBuf;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::body_probe::{Probed, W};
-use super::modules::{self, FileSystem};
+use super::modules::{self};
 use super::{FileInfo, ModuleId};
 use crate::fxhash::{HashMap, HashSet};
 use crate::parse_ahead::ParseAhead;
 use crate::paths::CanonCache;
+use crate::sema::SharedFs;
 use crate::source::{FileId, SourceMap, Span};
 
 /// The string literal byte ranges of one source text.
 pub(in crate::sema) struct StringRanges {
     pub text: std::sync::Arc<str>,
-    pub ranges: Rc<[(usize, usize)]>,
+    pub ranges: Arc<[(usize, usize)]>,
 }
 
 /// The source files of one compile.
 pub struct SourceState {
     /// The file system sources are read through.
-    pub fs: Rc<dyn FileSystem>,
+    pub fs: SharedFs,
     /// Real paths already worked out (see [`SourceState::canon`]).
     pub(in crate::sema) canon_cache: Probed<CanonCache, { W::SrcCanonCache as usize }>,
     /// The regular files in each canonical folder asked about (`None`: not listable), so the
@@ -72,7 +73,7 @@ pub struct SourceState {
 
 impl SourceState {
     /// Creates the state for a compile that reads through `fs`.
-    pub fn new(fs: Rc<dyn FileSystem>) -> Self {
+    pub fn new(fs: SharedFs) -> Self {
         Self {
             fs,
             canon_cache: CanonCache::new().into(),
@@ -99,14 +100,14 @@ impl SourceState {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
     use std::path::Path;
 
     use super::*;
     use crate::filesystem::NativeFs;
+    use crate::shared::Lock;
 
     /// [`NativeFs`] that counts the paths it resolves the slow way.
-    struct Counting(Cell<usize>);
+    struct Counting(Lock<usize>);
 
     impl modules::FileSystem for Counting {
         fn read(&self, path: &Path) -> Option<Vec<u8>> {
@@ -148,7 +149,7 @@ mod tests {
         #[cfg(unix)]
         std::os::unix::fs::symlink(dir.join("a.jai"), dir.join("link.jai")).unwrap();
 
-        let counting = Rc::new(Counting(Cell::new(0)));
+        let counting = Arc::new(Counting(Lock::new(0)));
         let src = SourceState::new(counting.clone());
         let dir = crate::paths::canonicalize(&dir).unwrap();
 

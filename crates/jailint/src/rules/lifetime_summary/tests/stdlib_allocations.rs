@@ -1,4 +1,6 @@
 //! Checked stdlib allocation choices must agree with their temporary-result contracts.
+use std::sync::Arc;
+
 use super::*;
 
 #[test]
@@ -20,7 +22,7 @@ fn postgres_generated_row_shapes_use_temporary_results() {
             options.cpu = jaic::target::TargetCpu::X64;
         }
 
-        let mut c = Compiler::new(options, Rc::new(NativeFs));
+        let mut c = Compiler::new(options, Arc::new(NativeFs));
         let mut facts = IdeFacts::new(vec![
             IdeRoot::under(stdlib.join("Extensions/Postgres")),
             IdeRoot::Virtual,
@@ -81,7 +83,7 @@ fn stdlib_swap_contract_matches_every_checked_instance_without_notes() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -132,7 +134,7 @@ fn checked_without_contracts_target(source: &str, windows: bool) -> (Compiler, S
         options.cpu = jaic::target::TargetCpu::X64;
     }
 
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
     let mut facts = IdeFacts::new(vec![IdeRoot::Virtual]);
 
     facts.lint = true;
@@ -286,7 +288,7 @@ fn visualization_descriptor_reset_contract_preserves_the_header() {
             options.cpu = jaic::target::TargetCpu::X64;
         }
 
-        let mut c = Compiler::new(options, Rc::new(NativeFs));
+        let mut c = Compiler::new(options, Arc::new(NativeFs));
         let mut facts = IdeFacts::new(vec![IdeRoot::Virtual, IdeRoot::under(&stdlib)]);
 
         facts.lint = true;

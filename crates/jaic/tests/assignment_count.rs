@@ -1,6 +1,7 @@
 //! A list of values on the right of `a, b = ...` pairs with the targets one to one, as it does
 //! for `a, b := ...`: a count that differs is an error, not a value that is dropped.
-use std::{path::Path, rc::Rc};
+use std::path::Path;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, VirtualFs};
 
@@ -12,7 +13,7 @@ fn compile(body: &str) -> Result<(), String> {
     let mut options = Options::host();
 
     options.runtime_support = false;
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
 
     compiler
         .compile_program(Path::new("/main.jai"))

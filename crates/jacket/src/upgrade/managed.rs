@@ -1,12 +1,13 @@
 //! Installs another program owns. `jacket upgrade` replaces a folder made by `install.sh`,
-//! `install.ps1` or an unpacked archive; a Homebrew keg, a Nix store path and the VS Code
-//! extension's download are updated by their own tool, and replacing files under them would
-//! fight it (the store is read-only, Homebrew would not know).
+//! `install.ps1` or an unpacked archive; a Homebrew keg, a Scoop app, a Nix store path and the
+//! VS Code extension's download are updated by their own tool, and replacing files under them
+//! would fight it (the store is read-only, Homebrew and Scoop would not know).
 use std::path::{Component, Path};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Managed {
     Homebrew,
+    Scoop,
     Nix,
     VsCode,
 }
@@ -16,6 +17,7 @@ impl Managed {
     pub(super) fn advice(self) -> &'static str {
         match self {
             Managed::Homebrew => "this install is managed by Homebrew; run `brew upgrade jacket`",
+            Managed::Scoop => "this install is managed by Scoop; run `scoop update jacket`",
             Managed::Nix => {
                 "this install lives in the Nix store; update it with Nix, for example `nix profile upgrade jacket` (or update the flake input that provides it)"
             }
@@ -28,6 +30,11 @@ impl Managed {
 
 /// Which package manager owns the install `exe` (a canonical path) belongs to, if any.
 pub(super) fn managed_by(exe: &Path) -> Option<Managed> {
+    classify(exe, Path::is_dir)
+}
+
+/// `managed_by`, with `is_dir` telling which folders exist.
+fn classify(exe: &Path, is_dir: impl Fn(&Path) -> bool) -> Option<Managed> {
     if exe.starts_with("/nix/store") {
         return Some(Managed::Nix);
     }
@@ -42,6 +49,20 @@ pub(super) fn managed_by(exe: &Path) -> Option<Managed> {
 
     if names.iter().any(|n| n == "Cellar") {
         return Some(Managed::Homebrew);
+    }
+
+    // Scoop unpacks each version into `<root>\apps\jacket\<version>`, whatever the root is
+    // (`SCOOP`, `SCOOP_GLOBAL`), and keeps its command shims in `<root>\shims`; `current` is a
+    // junction to the version, which a canonical path follows.
+    if let [.., apps, app, _version, _exe] = names.as_slice()
+        && apps.eq_ignore_ascii_case("apps")
+        && app.eq_ignore_ascii_case("jacket")
+        && exe
+            .ancestors()
+            .nth(4)
+            .is_some_and(|root| is_dir(&root.join("shims")))
+    {
+        return Some(Managed::Scoop);
     }
 
     let extension = |n: &str| {
@@ -61,7 +82,9 @@ mod tests {
     use super::*;
 
     fn kind(path: &str) -> Option<Managed> {
-        managed_by(Path::new(path))
+        classify(Path::new(path), |dir| {
+            dir.ends_with("scoop/shims") || dir.ends_with("Scoop/shims")
+        })
     }
 
     #[test]
@@ -74,6 +97,29 @@ mod tests {
             kind("/home/linuxbrew/.linuxbrew/Cellar/jacket/0.21.0/libexec/jacket"),
             Some(Managed::Homebrew)
         );
+    }
+
+    #[test]
+    fn scoop_apps() {
+        assert_eq!(
+            kind("C:/Users/me/scoop/apps/jacket/0.45.0/jacket.exe"),
+            Some(Managed::Scoop)
+        );
+        assert_eq!(
+            kind("D:/Tools/Scoop/Apps/Jacket/current/jacket.exe"),
+            Some(Managed::Scoop)
+        );
+        assert_eq!(
+            kind("C:/ProgramData/scoop/apps/jacket/0.45.0/jacket.exe"),
+            Some(Managed::Scoop)
+        );
+        assert_eq!(
+            kind("C:/Users/me/AppData/Local/Programs/jai/0.45.0/jacket.exe"),
+            None
+        );
+        assert_eq!(kind("C:/Users/me/scoop/apps/other/0.45.0/jacket.exe"), None);
+        // An archive unpacked into a folder of that name, with no Scoop around it.
+        assert_eq!(kind("/home/me/apps/jacket/jacket-linux-x64/jacket"), None);
     }
 
     #[test]
@@ -109,6 +155,7 @@ mod tests {
     #[test]
     fn every_kind_names_its_command() {
         assert!(Managed::Homebrew.advice().contains("brew upgrade jacket"));
+        assert!(Managed::Scoop.advice().contains("scoop update jacket"));
         assert!(Managed::Nix.advice().contains("nix profile upgrade"));
         assert!(Managed::VsCode.advice().contains("extension"));
     }

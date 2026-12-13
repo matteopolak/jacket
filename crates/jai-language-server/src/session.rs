@@ -152,6 +152,9 @@ pub struct Session {
     pub(crate) workspace_folders: Vec<PathBuf>,
     /// What modules and project files declare, for auto-import completion.
     pub(crate) index: RefCell<crate::auto_import::Index>,
+    /// Reads the stdlib's module index on a thread of its own once compiles go to workers.
+    pub(crate) stdlib_reader: RefCell<crate::auto_import::StdlibReader>,
+    pub(crate) workspace_scanner: RefCell<crate::auto_import::WorkspaceScanner>,
     /// What `auto_import::canonical_key` answered for each path asked about, so a file is
     /// resolved once, not once per request. Paths keep their identity until a file is created
     /// or deleted (`inputs_changed`), which empties it, as it does the folder listings.
@@ -194,6 +197,9 @@ pub struct Session {
     /// The lints each document's last full publication had, with the text they were for: the
     /// next compile's publication carries them (see `Session::carried_lints`).
     pub(crate) published_lints: RefCell<BTreeMap<DocumentUri, PublishedLints>>,
+    /// Each open document's tokens and type hints from its own program's last compile, which
+    /// answer while that compile is out of the cache (see `decorations`).
+    kept_decorations: RefCell<decorations::KeptDecorations>,
 }
 
 /// The lints of a document's last full publication and the text they were for.
@@ -242,6 +248,8 @@ impl Session {
             test_lenses: true,
             workspace_folders: Vec::new(),
             index: RefCell::default(),
+            stdlib_reader: RefCell::default(),
+            workspace_scanner: RefCell::default(),
             keys: jaic::paths::CanonCache::new(),
             generated: RefCell::default(),
             generation: std::cell::Cell::new(0),
@@ -258,6 +266,7 @@ impl Session {
             index_counts: std::cell::Cell::default(),
             workspace_diagnostics: RefCell::default(),
             published_lints: RefCell::default(),
+            kept_decorations: RefCell::default(),
         }
     }
 }
@@ -298,8 +307,10 @@ fn layout_line(layout: IdeLayout) -> String {
 }
 
 mod compile;
+pub(crate) use compile::Unchecked;
 mod completion;
 mod config;
+mod decorations;
 mod documents;
 pub use documents::Stage;
 mod indexing;
@@ -311,6 +322,7 @@ mod tokens;
 mod uri_alias_tests;
 mod verify;
 mod workspace_diagnostics;
+pub(crate) use workspace_diagnostics::WorkspaceReport;
 
 /// Where the top-level declaration around `byte` starts: the last line before it that begins in
 /// column 0 with something other than a closing brace or a comment.

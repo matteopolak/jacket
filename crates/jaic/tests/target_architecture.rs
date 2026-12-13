@@ -1,5 +1,5 @@
 //! `ARCHITECTURE` names the CPU family exactly, where `CPU` shares `.CUSTOM` between targets.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::Target;
@@ -18,7 +18,7 @@ fn check(triple: &str, member: &str) {
     let mut fs = VirtualFs::default();
 
     fs.insert("/lib/prelude/module.jai", PRELUDE.as_bytes());
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
     let source = format!("#assert ARCHITECTURE == .{member}; main :: () {{}}");
 
     if let Err(e) = c.compile_sources(&[ProgramSource::String(source)]) {

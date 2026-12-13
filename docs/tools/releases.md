@@ -9,18 +9,20 @@
 | Homebrew tap | macOS, Linux | `brew install matteopolak/tap/jacket` |
 | `install.sh` | macOS, Linux | `curl -fsSL https://jacket.matteopolak.com/install.sh \| sh` |
 | `install.ps1` | Windows x64, arm64 | `irm https://jacket.matteopolak.com/install.ps1 \| iex` |
+| Scoop bucket | Windows x64, arm64 | `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket` |
 | VS Code, Open VSX | any | the `matteopolak.jacket` extension ([VS Code](vscode-extension.md)) |
 | Neovim | any | the `matteopolak/jacket.nvim` plugin ([Neovim](neovim-plugin.md)) |
 | Nix flake | Linux, macOS (from source) | `nix profile install github:matteopolak/jacket` |
 | GitHub Action | CI runners | `uses: matteopolak/setup-jacket@v1` |
 | Archive / source | all | unpack and put `jaic` on `PATH`; or `cargo build -p jaic-cli -p jai-language-server -p jailint --release --locked` with LLVM 23 |
 
-- **Archive names** are written once in each consumer: `install.sh`, `install.ps1`, `RELEASE_ASSETS` in the extension's `src/toolchain.ts`, the Neovim `install.asset_for`, `PLATFORM_ASSETS` in `tools/dev/render_packages.py`, the formula template and setup-jacket's `resolve.sh`. Renaming means changing all together.
+- **Archive names** are written once in each consumer: `install.sh`, `install.ps1`, `RELEASE_ASSETS` in the extension's `src/toolchain.ts`, the Neovim `install.asset_for`, `PLATFORM_ASSETS` in `tools/dev/render_packages.py`, the formula and Scoop manifest templates and setup-jacket's `resolve.sh`. Renaming means changing all together.
 - **install.sh** maps `uname` to an archive, finds the latest version from the `releases/latest` redirect, verifies `SHA256SUMS`, unpacks to `~/.local/share/jai/<version>`, symlinks the tools into `~/.local/bin` and removes older versions it installed. It never overwrites a bin entry that isn't a symlink. `JAI_VERSION`, `JAI_INSTALL_DIR` and `JAI_BIN_DIR` configure it; `JAI_BASE_URL` replaces the download URL in both scripts (`file://` allowed, needs `JAI_VERSION`).
 - **install.ps1** works in Windows PowerShell 5.1 and 7 and installs under `%LOCALAPPDATA%\Programs\jai\<version>` with a `current` junction on the user `PATH` (no admin rights).
 - **Homebrew.** `tools/dev/render_packages.py --version v0.4.0 --sums SHA256SUMS --out out` fills `packaging/homebrew/jacket.rb.tmpl`. The `homebrew` job (after `publish`; skipped without `HOMEBREW_TAP_TOKEN`) audits, installs from a throwaway tap, then pushes `Formula/jacket.rb` to `matteopolak/homebrew-tap`. A new placeholder needs a value in `substitutions()`. Never re-upload an archive: that changes its hash and breaks that version's formula.
+- **Scoop.** The same command fills `packaging/scoop/jacket.json.tmpl`, which installs the Windows archive under Scoop's `apps\jacket\<version>` and shims the five tools. The `scoop` job (after `publish`, on Windows; skipped without `SCOOP_BUCKET_TOKEN`) installs it with a fresh Scoop and runs the tools, then pushes `bucket/jacket.json` to `matteopolak/scoop-bucket`. The manifest's `checkver` and `autoupdate` let Scoop's own tooling follow releases too. `jacket upgrade` recognizes a Scoop install and points to `scoop update jacket`, as it does for Homebrew.
 - **No winget.** Unsigned binaries failed Defender validation on every submission; don't re-add without code signing.
-- **CI:** the `install-sh`, `install-ps1` and `homebrew` jobs in `ci.yml` run when the installers or `packaging/` change, against the latest published release (and skip those steps if there is none). They publish nothing.
+- **CI:** the `install-sh`, `install-ps1`, `homebrew` and `scoop` jobs in `ci.yml` run when the installers or `packaging/` change, against the latest published release (and skip those steps if there is none). They publish nothing.
 
 ### Nix
 
@@ -46,7 +48,7 @@ Each platform job:
 4. Windows only: builds the crash runtime into the packaged `stdlib/`.
 5. Smoke-tests the package from outside the checkout ([release smoke tests](release-smoke.md)), so an archive missing a tool or library fails before anything is published.
 
-`publish` downloads an allowlist of platform archives, the VSIX and compressed docs bundle. It excludes the Pages `artifact.tar` and `pgo-training-*` diagnostic artifacts, writes `toolchain-manifest.json` and `SHA256SUMS`, and creates or updates the release; the store (Marketplace and Open VSX), Neovim mirror, Homebrew and Zulip announcement ([community chat](community-chat.md)) jobs follow. `release-meta` computes the version, tag, dry-run and publishing gates once, and every job's `if:` reads those outputs (a new publishing rule belongs there).
+`publish` downloads an allowlist of platform archives, the VSIX and compressed docs bundle. It excludes the Pages `artifact.tar` and `pgo-training-*` diagnostic artifacts, writes `toolchain-manifest.json` and `SHA256SUMS`, and creates or updates the release; the store (Marketplace and Open VSX), Neovim mirror, Homebrew, Scoop and Zulip announcement ([community chat](community-chat.md)) jobs follow. `release-meta` computes the version, tag, dry-run and publishing gates once, and every job's `if:` reads those outputs (a new publishing rule belongs there).
 
 A packaged binary finds its stdlib through `jaic::default_stdlib_dir`: `JAIC_STDLIB`, else `stdlib/` beside the executable (also behind symlinks). Nothing of the build machine is built in; without either, `jaic`, `jailint` and `jailsp` stop with the missing-stdlib error ([prelude selection](../compiler/prelude-selection.md)).
 
@@ -94,7 +96,7 @@ When it expires, make a new one and set the secret again. The other jobs use the
 2. Alternatively, prepare notes under `## Unreleased` or `## [Unreleased]` (trailing whitespace is allowed; suffixes are not). Run `just bump-version X.Y.Z`; either heading becomes `## [X.Y.Z] - YYYY-MM-DD`. A prewritten section for that exact version is kept, including its date and notes. It edits the workspace version in `Cargo.toml`, the lock files and `CHANGELOG.md`, and regenerates `jaifmt/version.jai` and `editors/nvim/lua/jai/version.lua`. Leave `editors/vscode/package.json` alone: the workflow stamps it.
 3. Commit, then `git tag -s vX.Y.Z -m 'Jacket X.Y.Z'` and `git push origin vX.Y.Z`.
 
-A tag push publishes everything: the GitHub release, both extension stores, the Homebrew tap and the Neovim mirror. A manual run publishes to the stores only with `publish_integrations`. The editor can be released alone with `editor_version`; stores keep versions immutable, so a checksum repin needs a new editor version.
+A tag push publishes everything: the GitHub release, both extension stores, the Homebrew tap, the Scoop bucket and the Neovim mirror. A manual run publishes to the stores only with `publish_integrations`. The editor can be released alone with `editor_version`; stores keep versions immutable, so a checksum repin needs a new editor version.
 
 A forced tag update validates the release metadata but skips builds and publishing. To publish an unpublished tag after one, resume it from its own workflow revision, then confirm the build and publish jobs succeeded (a metadata-only run is not publication):
 
@@ -126,6 +128,7 @@ Gotchas:
 | `publish` | creates the GitHub release, or edits a mutable one |
 | `marketplace`, `open-vsx` | publish the VSIX |
 | `homebrew` | pushes the rendered formula to the tap |
+| `scoop` | pushes the rendered manifest to the bucket |
 | `nvim-stamp`, `nvim-mirror` | stamp the version and manifest into `editors/nvim`, then mirror it to `matteopolak/jacket.nvim` |
 | `portfolio` | `gh workflow run jacket-web.yml -R matteopolak/portfolio -f jai_ref=<tag> -f update_pointer=true`; run by the maintainer after the release |
 | `all` | the publishing steps in order, for a release run by hand |
@@ -144,7 +147,7 @@ The release includes `toolchain-manifest.json` next to `SHA256SUMS` (`tools/ci/t
 
 ## Build features and secrets
 
-The `llvm` pin in `.github/pins.json`; `jaic-cli` features `dynamic-llvm` (default), `static-llvm`, `lazy-llvm`; `jaic-llvm` and `jaic-backend` features `dynamic`, `static`; secrets `HOMEBREW_TAP_TOKEN`, `VSCE_PAT`, `OVSX_PAT`, `NVIM_MIRROR_DEPLOY_KEY`.
+The `llvm` pin in `.github/pins.json`; `jaic-cli` features `dynamic-llvm` (default), `static-llvm`, `lazy-llvm`; `jaic-llvm` and `jaic-backend` features `dynamic`, `static`; secrets `HOMEBREW_TAP_TOKEN`, `SCOOP_BUCKET_TOKEN`, `VSCE_PAT`, `OVSX_PAT`, `NVIM_MIRROR_DEPLOY_KEY`.
 
 ## Requirements
 

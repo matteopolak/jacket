@@ -1,5 +1,5 @@
 //! Resolved declaration layouts, not offsets assumed from a particular stdlib.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::Operation;
 use crate::{
@@ -65,7 +65,7 @@ pub(crate) struct Binding {
     pub parameters: Vec<TypeId>,
     pub returns: Vec<(TypeId, bool)>,
     pub context: bool,
-    pub schema: Rc<Schema>,
+    pub schema: Arc<Schema>,
     /// The build options record and its defaults, for the operations that fill one.
     pub options: Option<(TypeId, ir::GlobalId)>,
 }

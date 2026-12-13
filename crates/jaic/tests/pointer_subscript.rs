@@ -1,5 +1,5 @@
 //! Pointer-subscript dispatch and lvalue controls.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, VirtualFs};
 use test_support::bootstrap;
@@ -257,7 +257,7 @@ fn filtered_module_reexports_do_not_hide_the_operators_of_the_type() {
         "#
             .as_slice(),
         );
-        let mut compiler = Compiler::new(options, Rc::new(fs));
+        let mut compiler = Compiler::new(options, Arc::new(fs));
         let result = compiler.compile_program(std::path::Path::new("/app/main.jai"));
 
         // Exposed or not, the overload is declared beside `Storage`.

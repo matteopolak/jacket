@@ -1,5 +1,6 @@
 //! Passive IDE entry metadata must report captured paths without guessing.
-use std::{path::PathBuf, rc::Rc};
+use std::path::PathBuf;
+use std::sync::Arc;
 
 use jaic::ide::IdeFacts;
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
@@ -9,7 +10,7 @@ fn compiler(editor: bool) -> Compiler {
     let mut options = Options::host();
 
     options.runtime_support = false;
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
 
     if editor {
         compiler.ed.record(IdeFacts::new(Vec::new()));

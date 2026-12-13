@@ -1,4 +1,6 @@
 //! Whole-pointer releases whose inferred must effect matches the removed contract.
+use std::sync::Arc;
+
 use super::*;
 
 const CARRIERS: &[(&str, &str)] = &[
@@ -30,7 +32,7 @@ fn whole_pointer_cleanup_contracts_match_checked_bodies_on_host_and_windows() {
             options.cpu = jaic::target::TargetCpu::X64;
         }
 
-        let mut c = Compiler::new(options, Rc::new(NativeFs));
+        let mut c = Compiler::new(options, Arc::new(NativeFs));
         let mut facts = IdeFacts::new(vec![IdeRoot::Virtual, IdeRoot::under(&stdlib)]);
 
         facts.lint = true;

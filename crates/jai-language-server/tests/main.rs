@@ -44,6 +44,8 @@ mod completion_struct_literal;
 mod compound_assignment;
 #[path = "declaration_implementation.rs"]
 mod declaration_implementation;
+#[path = "decorations_on_workers.rs"]
+mod decorations_on_workers;
 #[path = "deferred_library_bodies.rs"]
 mod deferred_library_bodies;
 #[path = "definition_generated.rs"]
@@ -118,6 +120,8 @@ mod indexing_progress;
 mod interpolates;
 #[path = "jacket_toml.rs"]
 mod jacket_toml;
+#[path = "kept_decorations.rs"]
+mod kept_decorations;
 #[path = "linked_editing.rs"]
 mod linked_editing;
 #[path = "links.rs"]
@@ -232,6 +236,8 @@ mod update_notice;
 mod using_filters;
 #[path = "watch_registration.rs"]
 mod watch_registration;
+#[path = "workspace_scan_on_thread.rs"]
+mod workspace_scan_on_thread;
 #[path = "workspace_trust.rs"]
 mod workspace_trust;
 

@@ -1,5 +1,5 @@
 //! Private finalized runtime options execute on both real backend targets.
-use std::{process::Command, rc::Rc};
+use std::{process::Command, sync::Arc};
 
 use jaic::sema::{Compiler, ProgramSource, VirtualFs};
 use test_support::backend::{self, VARIANTS};
@@ -31,7 +31,7 @@ fn execute_startup_runtime(name: &str, runtime: &str, inspect_storage: bool) {
         options.runtime_support = true;
         options.import_paths = vec!["/lib".into()];
         options.temporary_storage_size = 1_048_576;
-        let mut c = Compiler::new(options, Rc::new(fs));
+        let mut c = Compiler::new(options, Arc::new(fs));
 
         c.compile_sources(&[ProgramSource::String("main::(){}".into())])
             .map_err(|e| e.render(&c.src.sources))

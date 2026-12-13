@@ -2,7 +2,7 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jai_language_server::{Environment, JsonSession, Limits};
 
@@ -89,13 +89,13 @@ impl Bridge {
 
 /// Hover and completion type-check against the bundled stdlib, as the playground compiles.
 pub fn lsp_environment() -> Environment {
-    let fs = Rc::new(virtual_fs(&BTreeMap::new()));
+    let fs = Arc::new(virtual_fs(&BTreeMap::new()));
     let option_fs = fs.clone();
 
     Environment {
         services: None,
         fs,
-        options: Box::new(move |main| program_options(&*option_fs, main, Path::new(STDLIB_ROOT))),
+        options: Arc::new(move |main| program_options(&*option_fs, main, Path::new(STDLIB_ROOT))),
     }
 }
 

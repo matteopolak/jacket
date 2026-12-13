@@ -1,6 +1,6 @@
 //! `@Interpolates("mode")`: holes in a literal become positional arguments, checked in the
 //! caller's scope with spans inside the string.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
@@ -35,7 +35,7 @@ fn run(body: &str) -> Result<(), String> {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
 
     compiler
         .compile_sources(&[ProgramSource::String(source)])
@@ -258,7 +258,7 @@ fn the_language_fixture_checks_out() {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
 
     if let Err(e) = compiler.compile_sources(&[ProgramSource::String(source.into())]) {
         panic!("{}", e.render(&compiler.src.sources));

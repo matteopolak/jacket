@@ -1,5 +1,5 @@
 //! Compile-time execution is forbidden during contextual type probes.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::Compiler;
 use crate::sema::{Options, ProgramSource, VirtualFs};
@@ -10,7 +10,7 @@ fn contextual_type_probes_refuse_compile_time_execution() {
     let mut options = Options::host();
 
     options.runtime_support = false;
-    let mut compiler = Compiler::new(options.clone(), Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options.clone(), Arc::new(VirtualFs::default()));
 
     compiler.ed.type_probe = true;
     let error = compiler
@@ -25,7 +25,7 @@ fn contextual_type_probes_refuse_compile_time_execution() {
     assert_eq!(compiler.ct.interp.effects, 0);
 
     // The same program is executable during ordinary compilation.
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
     compiler
         .compile_sources(&[ProgramSource::String(source.into())])
@@ -50,7 +50,7 @@ fn host_type_probes_refuse_isolated_and_twin_execution() {
             };
         }
 
-        let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
         compiler.ed.type_probe = true;
         let error = compiler

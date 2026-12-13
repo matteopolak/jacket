@@ -1,5 +1,4 @@
 //! Re-checking bodies that failed in an editor analysis.
-use std::rc::Rc;
 use std::sync::Arc;
 
 use super::scope::EntityKind;
@@ -18,7 +17,7 @@ fn failed() -> (Compiler, ProcId) {
 
     options.runtime_support = false;
     options.stack_trace = false;
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
 
     compiler
         .ed
@@ -185,7 +184,7 @@ fn runs_over_rounds(n: usize, rounds: usize) -> u64 {
 
     options.runtime_support = false;
     options.stack_trace = false;
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
     compiler
         .begin_sources(&[super::ProgramSource::String(failing_and_good_bodies(n))])

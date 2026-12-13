@@ -1,5 +1,5 @@
 //! Computed `using` filters are arrays of strings, read back at the target's string stride.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::Target;
@@ -22,7 +22,7 @@ fn a_computed_filter_reads_strings_at_the_targets_stride() {
             b := z;
         }
     "#;
-    let mut c = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut c = Compiler::new(options, Arc::new(VirtualFs::default()));
 
     if let Err(e) = c.compile_sources(&[ProgramSource::String(source.into())]) {
         panic!("{}", e.render(&c.src.sources));

@@ -31,7 +31,7 @@ DOCUMENT = '''documentSymbol formatting documentLink foldingRange codeLens diagn
 METHODS = [f'textDocument/{m}' for m in POSITION if '/' not in m] + ['jai/expansion']
 METHODS += [f'textDocument/{m}' for m in DOCUMENT]
 METHODS += ['textDocument/' + m for m in ['rangeFormatting', 'references', 'inlayHint', 'codeAction', 'selectionRange', 'semanticTokens/range', 'semanticTokens/full/delta']]
-METHODS += ['workspace/symbol', 'workspace/diagnostic', 'completionItem/resolve', 'typeHierarchy/supertypes', 'typeHierarchy/subtypes', 'callHierarchy/incomingCalls', 'callHierarchy/outgoingCalls', 'workspace/executeCommand', 'jai/source', 'initialize', 'shutdown']
+METHODS += ['workspace/symbol', 'workspace/diagnostic', 'completionItem/resolve', 'typeHierarchy/supertypes', 'typeHierarchy/subtypes', 'callHierarchy/incomingCalls', 'callHierarchy/outgoingCalls', 'workspace/executeCommand', 'jai/source', 'jai/stats', 'initialize', 'shutdown']
 
 
 def registered() -> set[str]:
@@ -99,6 +99,7 @@ def run(server: str, path: Path, rounds: int, selected: set[str], settle: float,
         params['workspace/diagnostic'] = {'previousResultIds': []}
         params['workspace/executeCommand'] = {'command': 'jai.showCompileTimeCosts', 'arguments': [{'uri': uri, 'position': pos}]}
         params['jai/source'] = td
+        params['jai/stats'] = None
         _, completions = request('textDocument/completion', base)
         completions = (completions or {}).get('items', []) if isinstance(completions, dict) else completions or []
         if completions:

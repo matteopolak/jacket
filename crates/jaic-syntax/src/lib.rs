@@ -22,6 +22,7 @@ pub mod module_files;
 pub mod parser;
 pub mod paths;
 pub mod render;
+pub mod shared;
 pub mod source;
 pub mod suggest;
 mod work;

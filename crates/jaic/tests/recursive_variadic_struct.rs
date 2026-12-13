@@ -1,6 +1,6 @@
 //! A struct with a variadic `..Type` parameter may be named by one of its own arguments through a
 //! pointer; holding itself by value is still rejected.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
@@ -10,7 +10,7 @@ fn check(source: &str) -> Result<(), String> {
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut compiler = Compiler::new(options, Rc::new(NativeFs));
+    let mut compiler = Compiler::new(options, Arc::new(NativeFs));
 
     compiler
         .compile_sources(&[ProgramSource::String(source.into())])

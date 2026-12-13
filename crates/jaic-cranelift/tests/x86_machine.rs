@@ -1,6 +1,6 @@
 //! `cpuid` and `xgetbv` in Cranelift's objects: the instruction is in the object for each x86-64
 //! target, and on an x86-64 host (or macOS, which translates x86-64 programs) `cpuid` runs.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use jaic::target::TargetCpu;
@@ -15,7 +15,7 @@ fn program(source: &str) -> Compiler {
 
     // Failed checks name their source file, so the program comes from one.
     fs.insert("/app/main.jai", source.as_bytes());
-    let mut c = Compiler::new(options, Rc::new(fs));
+    let mut c = Compiler::new(options, Arc::new(fs));
 
     if let Err(e) = c.compile_sources(&[ProgramSource::File("/app/main.jai".into())]) {
         panic!("{}", e.render(&c.src.sources));

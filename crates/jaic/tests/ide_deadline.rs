@@ -1,14 +1,14 @@
 //! The wall-clock limit of an editor's check also reaches the compiler's own work, not only
 //! interpreted code: a check that spends its time elsewhere stops with a "checking stopped"
 //! notice instead of running its course.
-use std::cell::RefCell;
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use jaic::ide::lint_compile::{CheckLimits, LintCompile, LintRoot, LintSetup};
 use jaic::interp::SandboxHost;
 use jaic::sema::{Options, VirtualFs};
+use jaic::shared::Shared;
 
 const PRELUDE: &str = "Operating_System_Tag :: enum u32 { WINDOWS; LINUX; MACOS; WASM; } CPU_Tag :: enum u32 { X64; ARM64; CUSTOM; }";
 
@@ -40,12 +40,12 @@ fn run(
 
     fs.insert("/main.jai", source.as_bytes());
     fs.insert("/prelude/module.jai", PRELUDE.as_bytes());
-    let fs = Rc::new(fs);
+    let fs = Arc::new(fs);
     let mut options = Options::host();
 
     options.runtime_support = false;
     options.preload = Some("/prelude/module.jai".into());
-    let host = Rc::new(RefCell::new(SandboxHost::default()));
+    let host = Shared::new(SandboxHost::default());
 
     configure(&mut host.borrow_mut());
     let mut lint = LintCompile::start(LintSetup {

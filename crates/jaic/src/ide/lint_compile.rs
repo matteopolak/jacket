@@ -4,13 +4,12 @@
 //! takes too long. Building it here,
 //! once, is what makes a file lint the same in the editor and on the command line; the tools add
 //! only what is theirs (their observer of the workspaces, their facts) before compiling.
-use std::cell::RefCell;
 use std::path::Path;
-use std::rc::Rc;
 
 use crate::build::{BuildEnv, ReportSink, SharedWorkspaces, WorkspaceObserver, Workspaces};
 use crate::interp::{SandboxHost, SharedHost};
-use crate::sema::{Compiler, FileSystem, Options, ProgramSource};
+use crate::sema::{Compiler, Options, ProgramSource, SharedFs};
+use crate::shared::Shared;
 
 /// What bounds a check. The person who opens a project sets these (the editor's settings, the
 /// linter's command line), never the project: a project must not be able to raise them.
@@ -111,18 +110,18 @@ pub struct LintCompile {
     /// The workspaces the root's metaprograms create.
     pub workspaces: SharedWorkspaces,
     /// The host of the root's compile-time code and of every workspace's.
-    pub host: Rc<RefCell<SandboxHost>>,
+    pub host: Shared<SandboxHost>,
     /// What bounds the compile.
     pub limits: CheckLimits,
 }
 
 /// What [`LintCompile::start`] needs.
 pub struct LintSetup {
-    pub fs: Rc<dyn FileSystem>,
+    pub fs: SharedFs,
     /// The options of the root's compiler and of the workspaces its metaprogram creates.
     pub options: Options,
     /// The host of the root's compile-time code and of every workspace's.
-    pub host: Rc<RefCell<SandboxHost>>,
+    pub host: Shared<SandboxHost>,
     /// Sees each workspace compiler as it is made and when it is done.
     pub observer: Option<Box<dyn WorkspaceObserver>>,
     /// Where diagnostics of the workspaces' compilations go.

@@ -17,7 +17,7 @@ use jailint::config::{Config, Level};
 use crate::document::DocumentUri;
 use crate::model::{CodeAction, Diagnostic, DiagnosticCode, DiagnosticSeverity, TextEdit};
 use crate::position::Range;
-use crate::session::Session;
+use crate::session::{Session, Unchecked};
 
 /// The kind of the action that applies every safe fix in a document.
 pub const FIX_ALL_KIND: &str = "source.fixAll.jailint";
@@ -85,18 +85,19 @@ impl Session {
         crate::config::is_broken(&crate::config::SessionFiles(self), &mut index, start)
     }
 
-    /// Lints of the open document `uri`, from the cached compile of its program.
-    pub(crate) fn lints(&self, uri: &DocumentUri) -> Vec<Lint> {
+    /// Lints of the open document `uri`, from the cached compile of its program: `None` while
+    /// they cannot be known yet (the compile or the lints are on a worker, or were stopped).
+    pub(crate) fn lints(&self, uri: &DocumentUri) -> Option<Vec<Lint>> {
         let Ok(doc) = self.document(uri) else {
-            return Vec::new();
+            return Some(Vec::new());
         };
 
         if crate::semantic::parse_error(&doc.text).is_some() {
-            return Vec::new();
+            return Some(Vec::new());
         }
 
         let Some(config) = self.lint_config(Path::new(uri.path())) else {
-            return Vec::new();
+            return Some(Vec::new());
         };
         // The open documents under the same settings are linted in one pass with this one:
         // the program's lifetime summaries are then built once, not once per document.
@@ -110,14 +111,21 @@ impl Session {
             .collect();
         let group = [(config, together)];
 
-        self.with_semantic(uri, &doc.text, |analysis, path| {
-            if !analysis.warm_lints(&group) {
-                return None;
-            }
+        // The lints are made where the compile was (on a worker when there are workers), then
+        // read from the kept compile.
+        let Some(key) = known(self.run_semantic(uri, &doc.text, |a, _| Some(a.key())))? else {
+            return Some(Vec::new());
+        };
 
+        if !self.semantic.borrow_mut().warm_lints(key, &group) {
+            return None;
+        }
+
+        let lints = self.run_semantic(uri, &doc.text, |analysis, path| {
             analysis.lints(path, &group[0].0)
-        })
-        .unwrap_or_default()
+        });
+
+        known(lints).map(Option::unwrap_or_default)
     }
 
     fn lint_diagnostic(&self, uri: &DocumentUri, l: &Lint) -> Option<Diagnostic> {
@@ -166,8 +174,8 @@ impl Session {
     /// remembered with the text they are for, so the publication of the
     /// next edit's compile can show them until its own lints are found (`carried_lints`).
     /// Nothing is remembered of a pass that was stopped.
-    pub(crate) fn published_lint_diagnostics(&self, uri: &DocumentUri) -> Vec<Diagnostic> {
-        let lints = self.lints(uri);
+    pub(crate) fn published_lint_diagnostics(&self, uri: &DocumentUri) -> Option<Vec<Diagnostic>> {
+        let lints = self.lints(uri)?;
 
         if let Ok((key, doc)) = self.document_entry(uri)
             && !jaic::interrupt::fired()
@@ -177,10 +185,12 @@ impl Session {
             self.published_lints.borrow_mut().insert(key.clone(), found);
         }
 
-        lints
-            .iter()
-            .filter_map(|l| self.lint_diagnostic(uri, l))
-            .collect()
+        Some(
+            lints
+                .iter()
+                .filter_map(|l| self.lint_diagnostic(uri, l))
+                .collect(),
+        )
     }
 
     /// The lints last published for `uri`, moved to where they are in its text now. A lint an
@@ -248,7 +258,7 @@ impl Session {
         // is kept for the next request. The lightbulb (no `only`) never compiles.
         let _background =
             (context.only.is_some() && context.wants(FIX_ALL_KIND)).then(|| self.background());
-        let lints = self.lints(uri);
+        let lints = self.lints(uri).unwrap_or_default();
         let mut actions = Vec::new();
 
         if context.wants("quickfix") {
@@ -338,5 +348,15 @@ fn sentence(title: &str) -> String {
     match chars.next() {
         Some(first) => first.to_uppercase().chain(chars).collect(),
         None => String::new(),
+    }
+}
+
+/// What a check answered, `None` while it cannot be known yet: a session with nothing to check
+/// against answers nothing, as does a file the compile did not load.
+fn known<T>(answer: Result<Option<T>, Unchecked>) -> Option<Option<T>> {
+    match answer {
+        Ok(answer) => Some(answer),
+        Err(Unchecked::NoEnvironment) => Some(None),
+        Err(Unchecked::Deferred | Unchecked::Failed) => None,
     }
 }

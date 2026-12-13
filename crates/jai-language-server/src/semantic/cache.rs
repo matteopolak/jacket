@@ -2,22 +2,43 @@
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use jaic::ide::lint_compile::CheckLimits;
 use jaic::source::FileId;
 use jaic::target::TargetOs;
 
-use super::compile::{Compiled, Mode, Shared, compile};
+use self::workers::Workers;
+use super::compile::{Compiled, Mode};
 use super::doc_map::Place;
+use super::jobs::{Job, Priority};
 use super::parses::parse_error;
 use super::{
     ALTERNATES, Analysis, Buffers, BuildFacts, CACHED, Environment, SMALL_COST, SMALL_KEPT,
+    SyntaxOf,
 };
+
+mod workers;
 
 /// Bodies of one file replaced in a compile before the next edit checks the program again.
 const MAX_REPLACED: usize = 64;
+
+/// What a session's compiles cost (`Cache::work`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CompileWork {
+    /// Compiles started.
+    pub started: usize,
+    /// Of those, stopped before they finished (for newer input) or failed to start.
+    pub interrupted: usize,
+    /// Finished compiles kept now.
+    pub kept: usize,
+    /// Seconds in every compile.
+    pub seconds: f64,
+    /// Seconds in the interrupted ones: work thrown away.
+    pub interrupted_seconds: f64,
+    /// Seconds the workers spent making lints in a lent compile.
+    pub lint_seconds: f64,
+}
 
 pub(crate) struct Cache {
     entries: Vec<Analysis>,
@@ -27,9 +48,11 @@ pub(crate) struct Cache {
     retired: Vec<Analysis>,
     /// Canonical forms of the paths asked about, by requests and by every compile (their file
     /// systems share it), so the file system is not asked again; `forget_paths` empties it.
-    canonical: Rc<jaic::paths::CanonCache>,
+    canonical: Arc<jaic::paths::CanonCache>,
     /// Programs compiled so far.
     compiles: usize,
+    /// What the compiles so far cost, interrupted ones included (`stats`).
+    work: CompileWork,
     /// Parsed files compiles share: most files are the same from one compile to the next.
     /// Every session on a thread shares one (`shared_parses`).
     parses: jaic::parser::SharedParseReuse,
@@ -49,6 +72,52 @@ pub(crate) struct Cache {
     pub(crate) recorded_version: u64,
     /// Limits the compiles since the last `take_limit_hits` ran into.
     limit_hits: Vec<super::queries::LimitHit>,
+    /// The threads that compile, and what they have in hand; `None` compiles on the thread
+    /// that asks (`use_workers`).
+    workers: Option<Workers>,
+    /// How soon the compiles asked for now are wanted (`set_priority`).
+    priority: Priority,
+    /// Which closed files every compile makes the syntax diagnostics of (`set_syntax`).
+    syntax: Option<SyntaxOf>,
+    /// Compiles handed to the workers (or found already there) so far: a caller that sees it
+    /// move knows what it asked for is on its way (`handed_over`).
+    handed: u64,
+    /// Compiles made on a worker for `compile_detached`, by inputs key and whether library
+    /// bodies were checked, newest last, until the caller that asked takes them.
+    aside: Vec<(u64, bool, Analysis)>,
+    /// Programs whose analysis came back from lints nobody waits for, until `take_linted`.
+    linted: Vec<PathBuf>,
+}
+
+/// Where a compile's analysis goes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Keep {
+    /// Among the kept ones, for every request.
+    Cache,
+    /// Aside, for the one caller that asked (`compile_detached`).
+    Aside,
+}
+
+/// What becomes of a compile's result, worked out when it starts.
+struct Started {
+    inputs: Inputs,
+    given: Buffers,
+    root: PathBuf,
+    dirs: Vec<PathBuf>,
+    os: Option<TargetOs>,
+    /// Where its metaprogram's run is recorded (`Cache::recorded`).
+    record_as: PathBuf,
+    /// Its number among the compiles.
+    number: usize,
+    /// It takes the place of the program's older compiles (see `Cache::compile_new`).
+    replaces: bool,
+    keep: Keep,
+    /// Library bodies nothing observes were left unchecked (`Mode::defer_library_bodies`).
+    defers: bool,
+    /// Something waits for it (`Priority::Urgent`): kept pinned (see `Analysis::pinned`).
+    pin: bool,
+    /// Nobody waits for it (see `Analysis::idle`).
+    idle: bool,
 }
 
 impl Default for Cache {
@@ -56,8 +125,9 @@ impl Default for Cache {
         Cache {
             entries: Vec::new(),
             retired: Vec::new(),
-            canonical: Rc::default(),
+            canonical: Arc::default(),
             compiles: 0,
+            work: CompileWork::default(),
             parses: shared_parses(),
             untrusted: false,
             defer_library_bodies: true,
@@ -65,6 +135,12 @@ impl Default for Cache {
             recorded: BTreeMap::new(),
             recorded_version: 0,
             limit_hits: Vec::new(),
+            workers: None,
+            priority: Priority::Urgent,
+            syntax: None,
+            handed: 0,
+            aside: Vec::new(),
+            linted: Vec::new(),
         }
     }
 }
@@ -161,7 +237,7 @@ fn quick_key(root: &Path, dirs: &[PathBuf], files: &Buffers, os: Option<TargetOs
         h.write(dir.as_os_str().as_encoded_bytes());
     }
 
-    (Rc::as_ptr(files) as usize).hash(&mut h);
+    (Arc::as_ptr(files) as usize).hash(&mut h);
     h.finish()
 }
 
@@ -172,11 +248,82 @@ impl Cache {
         if self.defer_library_bodies != on {
             *self = Self {
                 defer_library_bodies: on,
-                untrusted: self.untrusted,
-                limits: self.limits,
-                ..Self::default()
+                ..self.emptied()
             };
         }
+    }
+
+    /// A cache with this one's settings and workers and nothing else: no compile kept, and
+    /// those under way stopped.
+    fn emptied(&mut self) -> Self {
+        let mut workers = self.workers.take();
+
+        if let Some(workers) = &mut workers {
+            workers.stop_all();
+        }
+
+        Self {
+            untrusted: self.untrusted,
+            defer_library_bodies: self.defer_library_bodies,
+            limits: self.limits,
+            workers,
+            priority: self.priority,
+            syntax: self.syntax.clone(),
+            ..Self::default()
+        }
+    }
+
+    /// Drop every compile, kept or under way; the settings and what the build metaprograms
+    /// recorded stay (the recording counts as new, for discovery to take in again).
+    pub(crate) fn reset(&mut self) {
+        let recorded = std::mem::take(&mut self.recorded);
+        let recorded_version = self.recorded_version + 1;
+
+        *self = Self {
+            recorded,
+            recorded_version,
+            ..self.emptied()
+        };
+    }
+
+    /// Which closed files every compile from now on makes the syntax diagnostics of beside it
+    /// (see `Analysis::closed_syntax`).
+    pub(crate) fn set_syntax(&mut self, syntax: SyntaxOf) {
+        self.syntax = Some(syntax);
+    }
+
+    /// The workspace's folders, the closed files under which compiles make the syntax
+    /// diagnostics of (see `set_syntax`).
+    pub(crate) fn set_syntax_folders(&mut self, folders: Vec<PathBuf>) {
+        if let Some(syntax) = &mut self.syntax {
+            *syntax = SyntaxOf {
+                folders,
+                ..SyntaxOf::new(syntax.limits)
+            };
+        }
+    }
+
+    /// The priority of the compiles asked for from now on; returns the one before.
+    pub(crate) fn set_priority(&mut self, priority: Priority) -> Priority {
+        std::mem::replace(&mut self.priority, priority)
+    }
+
+    /// Moves each time a compile is asked of the workers, so a caller can tell that what it
+    /// asked for was handed over rather than not wanted.
+    pub(crate) fn handed_over(&self) -> u64 {
+        self.handed
+    }
+
+    /// Room may be made by dropping any compile again (see `Analysis::pinned`).
+    pub(crate) fn unpin(&mut self) {
+        for entry in &mut self.entries {
+            entry.pinned = false;
+        }
+    }
+
+    /// Whether compiles are made on worker threads (see `use_workers`).
+    pub(crate) fn on_workers(&self) -> bool {
+        self.workers.is_some()
     }
 
     /// Library bodies the kept compiles left unchecked, and how many of those something later
@@ -199,8 +346,7 @@ impl Cache {
 
         *self = Self {
             untrusted: !trusted,
-            defer_library_bodies: self.defer_library_bodies,
-            ..Self::default()
+            ..self.emptied()
         };
     }
 
@@ -208,7 +354,7 @@ impl Cache {
     /// stopping point were those of the other limits.
     pub(crate) fn set_limits(&mut self, limits: CheckLimits) {
         if self.limits != limits {
-            self.retire(|_, _| true);
+            self.forget_compiles();
             self.limits = limits;
         }
     }
@@ -227,15 +373,30 @@ impl Cache {
         (self.compiles, self.entries.len())
     }
 
+    /// The compiles so far: how many started, how many were stopped for newer input, and the
+    /// seconds spent in each kind (for `jai/stats` and the startup benchmark).
+    pub(crate) fn work(&self) -> CompileWork {
+        CompileWork {
+            started: self.compiles,
+            kept: self.entries.len(),
+            ..self.work
+        }
+    }
+
     /// Compiles taken out of the cache and waiting to be freed (`free_retired`).
     pub(crate) fn retired(&self) -> usize {
         self.retired.len()
     }
 
     /// Free the compiles taken out of the cache. Called when the server is idle, so that the
-    /// publication of a check does not wait for the compile it replaced to be dropped.
+    /// publication of a check does not wait for the compile it replaced to be dropped; with
+    /// workers, they are dropped on a thread of their own.
     pub(crate) fn free_retired(&mut self) {
-        self.retired.clear();
+        let retired = std::mem::take(&mut self.retired);
+
+        if let Some(workers) = &self.workers {
+            workers.free(retired);
+        }
     }
 
     /// Take the compiles `gone` picks (by position and compile) out of `entries`, to be freed
@@ -261,16 +422,29 @@ impl Cache {
     /// Disk or buffer contents changed; opening identical disk text does not call this.
     pub(crate) fn invalidate(&mut self, path: &Path, topology: bool) {
         self.retire(|_, a| topology || a.reads.borrow().reads_content(path));
+
+        if let Some(workers) = &mut self.workers {
+            workers.changed(path, topology);
+        }
     }
 
-    /// Drop every compile (answers they were made without have arrived); recorded build runs
-    /// stay.
+    /// Drop every compile, kept or under way (answers they were made without have arrived);
+    /// recorded build runs stay.
     pub(crate) fn forget_compiles(&mut self) {
         self.retire(|_, _| true);
+
+        if let Some(workers) = &mut self.workers {
+            workers.stop_all();
+        }
     }
 
-    /// Drop the lints found so far (their settings changed); the compiles stay.
+    /// Drop the lints found so far (their settings changed); the compiles stay, but those lent
+    /// for their lints go.
     pub(crate) fn forget_lints(&mut self) {
+        if let Some(workers) = &mut self.workers {
+            workers.drop_lends();
+        }
+
         for entry in &mut self.entries {
             entry.lints.clear();
 
@@ -283,7 +457,8 @@ impl Cache {
     /// Drop compiles until one fewer than `CACHED` is left, not counting up to `SMALL_KEPT`
     /// small ones. The one kept is the newest that checked of `root` (what completion falls
     /// back to while its text does not parse), else the costliest that checked (a project's
-    /// compile, not a stray file's that takes milliseconds to redo), else the newest. A compile
+    /// compile, not a stray file's that takes milliseconds to redo) that a request asked for,
+    /// else the newest. Of the others, those made for work nobody waits for go first. A compile
     /// for another target makes room only among the other targets' (the oldest goes, and the
     /// program's own compiles stay), so asking about a skipped branch does not cost the
     /// program's own compile. Large compiles for other targets share the `CACHED` budget with
@@ -293,8 +468,11 @@ impl Cache {
         // Large compiles alive, whatever their target: at most `CACHED` of them, the one
         // about to be built included.
         let large_alive = |entries: &[Analysis]| entries.iter().filter(|a| !small(a)).count();
-        let oldest_large_alternate =
-            |entries: &[Analysis]| entries.iter().position(|a| a.os.is_some() && !small(a));
+        let oldest_large_alternate = |entries: &[Analysis]| {
+            entries
+                .iter()
+                .position(|a| a.os.is_some() && !small(a) && !a.pinned)
+        };
 
         if os.is_some() {
             // The oldest compile for another target goes; the newest stays, so hovers that go
@@ -303,7 +481,9 @@ impl Cache {
             loop {
                 let alternates = self.entries.iter().filter(|a| a.os.is_some()).count();
                 let victim = if alternates >= ALTERNATES {
-                    self.entries.iter().position(|a| a.os.is_some())
+                    self.entries
+                        .iter()
+                        .position(|a| a.os.is_some() && !a.pinned)
                 } else if large_alive(&self.entries) >= CACHED {
                     oldest_large_alternate(&self.entries)
                 } else {
@@ -344,7 +524,7 @@ impl Cache {
                 .or_else(|| {
                     (0..self.entries.len())
                         .filter(|&i| own(&self.entries[i]))
-                        .max_by_key(|&i| self.entries[i].cost)
+                        .max_by_key(|&i| (!self.entries[i].idle, self.entries[i].cost))
                 })
                 .or_else(|| self.entries.iter().rposition(|a| a.os.is_none()));
             // The oldest of the kind there are too many of goes first.
@@ -353,15 +533,21 @@ impl Cache {
             } else {
                 &heavy
             };
+            let free = |i: usize| Some(i) != keep && !self.entries[i].pinned;
             let victim = class
                 .iter()
                 .copied()
-                .find(|&i| Some(i) != keep)
+                .find(|&i| free(i) && self.entries[i].idle)
+                .or_else(|| class.iter().copied().find(|&i| free(i)))
                 .or_else(|| {
-                    (0..self.entries.len())
-                        .find(|&i| Some(i) != keep && self.entries[i].os.is_none())
-                })
-                .unwrap_or(0);
+                    (0..self.entries.len()).find(|&i| free(i) && self.entries[i].os.is_none())
+                });
+            // Everything else is pinned: room is made once it is not.
+            let Some(victim) =
+                victim.or_else(|| (!self.entries.iter().any(|a| a.pinned)).then_some(0))
+            else {
+                break;
+            };
 
             self.retire(|at, _| at == victim);
         }
@@ -456,6 +642,8 @@ impl Cache {
         os: Option<TargetOs>,
         edited: bool,
     ) -> Option<&mut Analysis> {
+        self.recall_spare(root, dirs, os);
+
         let at = match self.lookup(
             env,
             root,
@@ -489,13 +677,15 @@ impl Cache {
                 }
             },
         };
-        let entry = self.entries.remove(at);
+        let mut entry = self.entries.remove(at);
 
+        entry.idle &= self.priority != Priority::Urgent;
         self.entries.push(entry);
         self.entries.last_mut()
     }
 
-    /// A new compile of `root` with `files`, making room for it among the kept ones.
+    /// A new compile of `root` with `files`, making room for it among the kept ones. With
+    /// workers it is handed to them: `None` now, and `collect` keeps it once it is done.
     fn compile_new(
         &mut self,
         env: &Environment,
@@ -505,26 +695,33 @@ impl Cache {
         inputs: Inputs,
         os: Option<TargetOs>,
     ) -> Option<Analysis> {
-        // Idle time did not come between the edits: what was retired then goes now,
-        // rather than piling up beside the compile this one makes.
-        self.free_retired();
-        // A compile of the same program from text that parses will check, and
-        // everything the older one can answer (completion after an unchanged prefix) it
-        // answers too, so the older one goes now instead of staying alive through the
-        // whole new compile. A check that may be stopped (see `jaic::interrupt`) keeps
-        // it until the new one is made: stopping must not cost the requests that come
-        // next a compile.
+        // A compile of the same program from text that parses will check, and everything the
+        // older one can answer (completion after an unchanged prefix) it answers too, so the
+        // older one goes once the new one is made.
         let replaces = inputs
             .files
             .values()
             .all(|bytes| std::str::from_utf8(bytes).is_ok_and(|text| parse_error(text).is_none()));
+        let (job, started) = self.start(env, root, dirs, files, inputs, os, replaces, Keep::Cache);
 
+        if self.workers.is_some() {
+            self.hand_over(job, started);
+            return None;
+        }
+
+        // Idle time did not come between the edits: what was retired then goes now,
+        // rather than piling up beside the compile this one makes.
+        self.free_retired();
+
+        // Made here, the older compile goes now instead of staying alive through the whole
+        // new one, unless the check may be stopped (see `jaic::interrupt`): stopping must not
+        // cost the requests that come next a compile.
         if replaces && !jaic::interrupt::armed() {
             self.retire(|_, a| a.root == root && a.dirs == dirs && a.os == os);
         }
 
         self.make_room(os, root);
-        let analysis = self.build(env, root, dirs, files, inputs, os)?;
+        let analysis = self.run(job, started)?;
 
         if replaces {
             self.retire(|_, a| a.root == root && a.dirs == dirs && a.os == os);
@@ -560,6 +757,13 @@ impl Cache {
 
     /// The kept analysis of `root` that was used last, whatever text it compiled: an answer
     /// from it is about older text, for the caller to move to the text now.
+    /// Whether a compile of `root` for the environment's target is kept.
+    pub(crate) fn keeps(&self, root: &Path, dirs: &[PathBuf]) -> bool {
+        self.entries
+            .iter()
+            .any(|a| a.os.is_none() && a.root == root && a.dirs == dirs)
+    }
+
     pub(crate) fn latest(&mut self, root: &Path, dirs: &[PathBuf]) -> Option<&mut Analysis> {
         let at = self
             .entries
@@ -577,6 +781,8 @@ impl Cache {
     /// An analysis of `root` that the cache does not keep, for work beside the editor's (the
     /// workspace's polymorph summaries): the compile the open document's requests use stays,
     /// with the one that checked it last, and room is made among the others only.
+    /// With workers it is compiled on one: `None` until it is done, and then the same call
+    /// takes it.
     pub(crate) fn compile_detached(
         &mut self,
         env: &Environment,
@@ -585,6 +791,25 @@ impl Cache {
         files: Buffers,
     ) -> Option<Analysis> {
         let inputs = self.inputs(env, root, dirs, &files, None);
+
+        if self.workers.is_some() {
+            let defers = self.defer_library_bodies;
+
+            if let Some(at) = self
+                .aside
+                .iter()
+                .position(|(key, d, _)| *key == inputs.key && *d == defers)
+            {
+                return Some(self.aside.remove(at).2);
+            }
+
+            let (job, started) =
+                self.start(env, root, dirs, files, inputs, None, false, Keep::Aside);
+
+            self.hand_over(job, started);
+
+            return None;
+        }
 
         if let Some(active) = self.entries.iter().rposition(|a| a.os.is_none()) {
             let root = self.entries[active].root.clone();
@@ -596,7 +821,9 @@ impl Cache {
             self.retire(|at, a| a.os.is_none() && at != active && Some(at) != checked);
         }
 
-        self.build(env, root, dirs, files, inputs, None)
+        let (job, started) = self.start(env, root, dirs, files, inputs, None, false, Keep::Aside);
+
+        self.run(job, started)
     }
 
     /// `compile_detached` with every library body checked, as the program's compile-time code
@@ -843,8 +1070,9 @@ impl Cache {
         Some(at)
     }
 
-    /// Compile `root` (counted, and its metaprogram's run recorded).
-    fn build(
+    /// The compile of `root` with `inputs`, counted, and what becomes of its result.
+    #[expect(clippy::too_many_arguments, reason = "the parts of one compile")]
+    fn start(
         &mut self,
         env: &Environment,
         root: &Path,
@@ -852,58 +1080,110 @@ impl Cache {
         given: Buffers,
         inputs: Inputs,
         os: Option<TargetOs>,
-    ) -> Option<Analysis> {
+        replaces: bool,
+        keep: Keep,
+    ) -> (Job, Started) {
         self.compiles += 1;
-        let Inputs {
-            quick,
-            key,
-            files,
-        } = inputs;
-        let snapshot = files.clone();
+        let record_as = self.canonical.identity(&*env.fs, root);
         // Folders a past run of this metaprogram added are not handed back to it: it adds
         // them again if it still does, and a removed `import_path` line must disappear.
-        let past = self.recorded.get(&self.canonical.identity(&*env.fs, root));
-        let given_dirs: Vec<PathBuf> = dirs
+        let past = self.recorded.get(&record_as);
+        let given_dirs = dirs
             .iter()
             .filter(|d| !past.is_some_and(|f| f.programs.iter().any(|p| p.import_dirs.contains(d))))
             .cloned()
             .collect();
-        let Compiled {
+        let job = Job {
+            env: env.clone(),
+            root: root.to_path_buf(),
+            dirs: given_dirs,
+            files: inputs.files.clone(),
+            os,
+            parses: self.parses.clone(),
+            canonical: Arc::clone(&self.canonical),
+            mode: Mode {
+                untrusted: self.untrusted,
+                defer_library_bodies: self.defer_library_bodies,
+                limits: self.limits,
+            },
+            syntax: self.syntax.clone(),
+        };
+        let started = Started {
+            inputs,
+            given,
+            root: root.to_path_buf(),
+            dirs: dirs.to_vec(),
+            os,
+            record_as,
+            number: self.compiles,
+            replaces,
+            keep,
+            defers: self.defer_library_bodies,
+            pin: self.priority == Priority::Urgent,
+            idle: self.priority != Priority::Urgent,
+        };
+
+        (job, started)
+    }
+
+    /// Runs the compile on this thread.
+    fn run(&mut self, job: Job, started: Started) -> Option<Analysis> {
+        let began = jaic::platform::Stopwatch::start();
+        let compiled = job.compile();
+
+        self.finish(started, compiled, began.elapsed().as_secs_f64())
+    }
+
+    /// The analysis of a compile that ended (`None`: stopped), counted, with its
+    /// metaprogram's run recorded.
+    fn finish(
+        &mut self,
+        started: Started,
+        compiled: Option<Compiled>,
+        seconds: f64,
+    ) -> Option<Analysis> {
+        let Started {
+            inputs:
+                Inputs {
+                    quick,
+                    key,
+                    files,
+                },
+            given,
+            root,
+            dirs,
+            os,
+            record_as,
+            number,
+            idle,
+            ..
+        } = started;
+
+        self.work.seconds += seconds;
+
+        let Some(Compiled {
             compiler,
             errors,
             others,
             facts,
             stopped,
             reads,
-        } = compile(
-            env,
-            root,
-            &given_dirs,
-            files,
-            os,
-            Shared {
-                parses: &self.parses,
-                canonical: &self.canonical,
-            },
-            Mode {
-                untrusted: self.untrusted,
-                defer_library_bodies: self.defer_library_bodies,
-                limits: self.limits,
-            },
-        )?;
+            closed_syntax,
+            calls,
+        }) = compiled
+        else {
+            self.work.interrupted += 1;
+            self.work.interrupted_seconds += seconds;
 
-        // Stopped for a newer request: the compile is partial, and nothing of it is kept.
-        if jaic::interrupt::fired() {
             return None;
-        }
+        };
 
         // Another target's compile says nothing new about what the metaprogram did.
         if let Some(mut facts) = facts.filter(|_| os.is_none()) {
-            facts.checked = self.compiles;
-            let key = self.canonical.identity(&*env.fs, root);
+            facts.checked = number;
 
-            if self.recorded.get(&key) != Some(&facts) {
-                self.recorded.insert(key, facts);
+            if self.recorded.get(&record_as) != Some(&facts) {
+                self.recorded.insert(record_as, facts);
                 self.recorded_version += 1;
             }
         }
@@ -924,24 +1204,28 @@ impl Cache {
 
         Some(Analysis {
             compiler,
-            entry: Some(root.to_path_buf()),
+            entry: Some(root.clone()),
             key,
             quick: Some((quick, given)),
             os,
-            root: root.to_path_buf(),
-            dirs: dirs.to_vec(),
-            files: snapshot,
+            root,
+            dirs,
+            files,
             reads,
             usable,
             cost,
             complete: errors.is_empty() && !stopped,
             errors,
             lints: BTreeMap::new(),
+            closed_syntax,
+            calls,
             summaries: jailint::ProgramSummaries::new(),
             enriched: None,
             found: RefCell::default(),
-            others,
+            others: others.into_iter().map(Into::into).collect(),
             edits: None,
+            pinned: false,
+            idle,
         })
     }
 }

@@ -1,11 +1,11 @@
 //! A file system that overlays open buffers on disk.
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use jaic::sema::FileSystem;
+use jaic::sema::SharedFs;
+use jaic::shared::Shared;
 
 /// Every path a compile asked its file system about, by canonical key: files read or tested,
 /// folders tested. Compile-time code reads through the same file system, so what `#run` read
@@ -39,7 +39,7 @@ impl Reads {
 
 /// Open documents over the environment's file system.
 pub(super) struct OverlayFs {
-    pub(super) base: Rc<dyn FileSystem>,
+    pub(super) base: SharedFs,
     /// Where relative paths start (the root file's folder): the server's own working directory
     /// is wherever the editor started it, and a build metaprogram names its files and module
     /// folders relative to itself.
@@ -47,10 +47,10 @@ pub(super) struct OverlayFs {
     pub(super) files: BTreeMap<PathBuf, Arc<[u8]>>,
     /// `canonical` answers so far: a compile asks about the same paths over and over, and so
     /// does the next one (the session's, see `Cache::forget_paths`).
-    pub(super) canonical: Rc<jaic::paths::CanonCache>,
+    pub(super) canonical: Arc<jaic::paths::CanonCache>,
     /// What was asked so far; shared with the analysis, since queries after the compile can
     /// load more.
-    pub(super) reads: Rc<RefCell<Reads>>,
+    pub(super) reads: Shared<Reads>,
 }
 
 impl OverlayFs {

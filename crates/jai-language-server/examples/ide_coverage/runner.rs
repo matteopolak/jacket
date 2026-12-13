@@ -1,5 +1,6 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use jai_language_server::{DiagnosticCode, DiagnosticSeverity, DocumentUri, Limits, Session};
 use jaic::fxhash::HashSet;
@@ -454,7 +455,7 @@ impl Audit {
         let options = env.options;
         let (os, cpu) = (self.args.os, self.args.cpu);
 
-        env.options = Box::new(move |path| {
+        env.options = Arc::new(move |path| {
             let mut options = options(path);
 
             jaic::target::select_os_cpu(&mut options, os, cpu);

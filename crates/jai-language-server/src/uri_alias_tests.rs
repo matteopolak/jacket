@@ -1,5 +1,8 @@
 //! Original fixtures force syntax fallbacks directly, independently of compiler recovery.
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use jaic::shared::Shared;
 
 use super::*;
 use crate::Position;
@@ -41,8 +44,8 @@ fn fixture(text: &str) -> (Session, DocumentUri, DocumentUri) {
         Limits::default(),
         Environment {
             services: None,
-            fs: Rc::new(AliasFs),
-            options: Box::new(|_| {
+            fs: Arc::new(AliasFs),
+            options: Arc::new(|_| {
                 let mut o = jaic::sema::Options::host();
 
                 o.runtime_support = false;
@@ -152,7 +155,7 @@ fn alias_public_hover_definition_and_completion_force_lexical_fallback() {
     let text = "#scope_file\nsecret :: 42;\nmain :: () { local := 1; value := local; private_value := secret; }";
     let (mut s, stored, alias) = fixture(text);
 
-    s.environment.as_mut().unwrap().options = Box::new(|_| {
+    s.environment.as_mut().unwrap().options = Arc::new(|_| {
         let mut o = jaic::sema::Options::host();
 
         o.preload = Some(PathBuf::from("/alias/unavailable-prelude.jai"));
@@ -197,7 +200,7 @@ fn alias_assembly_completion_retains_lexical_scope_names() {
     let text = "main :: () {\ncount: s64 = 0;\n#asm {\nr: gpr;\npopcnt r, co\n}\n}";
     let (mut s, _, alias) = fixture(text);
 
-    s.environment.as_mut().unwrap().options = Box::new(|_| {
+    s.environment.as_mut().unwrap().options = Arc::new(|_| {
         let mut o = jaic::sema::Options::host();
 
         o.preload = Some(PathBuf::from("/alias/unavailable-prelude.jai"));
@@ -236,7 +239,7 @@ fn locations_use_the_spelling_the_client_opened() {
 }
 
 /// [`AliasFs`] counting how often it is asked to resolve a path.
-struct CountingFs(std::rc::Rc<std::cell::Cell<usize>>);
+struct CountingFs(Shared<usize>);
 
 impl jaic::sema::FileSystem for CountingFs {
     fn read(&self, path: &Path) -> Option<Vec<u8>> {
@@ -259,13 +262,13 @@ impl jaic::sema::FileSystem for CountingFs {
 
 #[test]
 fn the_open_document_behind_a_path_is_resolved_once() {
-    let asked = std::rc::Rc::new(std::cell::Cell::new(0));
+    let asked = Shared::new(0);
     let mut s = Session::with_environment(
         Limits::default(),
         Environment {
             services: None,
-            fs: Rc::new(CountingFs(asked.clone())),
-            options: Box::new(|_| jaic::sema::Options::host()),
+            fs: Arc::new(CountingFs(asked.clone())),
+            options: Arc::new(|_| jaic::sema::Options::host()),
         },
     );
     let stored = DocumentUri::parse("file:///alias/Helper.jai").unwrap();

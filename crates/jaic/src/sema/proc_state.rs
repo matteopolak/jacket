@@ -237,7 +237,7 @@ impl ProcState {
 
 #[cfg(test)]
 mod scramble_tests {
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use crate::sema::{Compiler, Options, VirtualFs};
 
@@ -258,7 +258,7 @@ mod scramble_tests {
 
         options.runtime_support = false;
         options.stack_trace = false;
-        let mut compiler = Compiler::new(options, Rc::new(fs));
+        let mut compiler = Compiler::new(options, Arc::new(fs));
 
         compiler.pr.scramble = seed;
         compiler

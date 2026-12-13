@@ -142,7 +142,22 @@ impl Session {
     // Inlay hints
 
     /// Inferred types of `x := value`, parameter names of literal arguments, and `#run` values.
+    /// While the program's compile is out of the cache, the hints its last one gave for the
+    /// same range answer (see `decorations`).
     pub fn typed_hints(&self, uri: &DocumentUri, range: Range) -> Result<Vec<InlayHint>, Error> {
+        self.document(uri)?;
+
+        if let Some(kept) = self.kept_hints(uri, range) {
+            return Ok(kept);
+        }
+
+        let hints = self.checked_hints(uri, range)?;
+
+        self.keep_hints(uri, range, &hints);
+        Ok(hints)
+    }
+
+    fn checked_hints(&self, uri: &DocumentUri, range: Range) -> Result<Vec<InlayHint>, Error> {
         let doc = self.document(uri)?;
         let text = &doc.text;
         let first = doc.index.byte(text, range.start);

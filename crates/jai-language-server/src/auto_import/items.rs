@@ -32,6 +32,22 @@ impl Session {
         !jaic::interrupt::disarm()
     }
 
+    /// The stdlib's module index was read on a thread of its own: the warm-up has more to do.
+    pub fn stdlib_read_landed(&self) -> bool {
+        self.stdlib_reader.borrow().landed()
+    }
+
+    /// The workspace's files are being scanned on a thread of their own: what reads the
+    /// project waits for it.
+    pub fn scanning(&self) -> bool {
+        self.workspace_scanner.borrow().scanning()
+    }
+
+    /// The workspace's files were scanned on a thread of their own: the warm-up has more to do.
+    pub fn workspace_scan_landed(&self) -> bool {
+        self.workspace_scanner.borrow().landed()
+    }
+
     /// How many files under `dir` the auto-import index holds a full scan of.
     pub fn retained_scans_under(&self, dir: &Path) -> usize {
         self.index.borrow().retained_scans_under(dir)
@@ -44,7 +60,27 @@ impl Session {
         let Some(uri) = self.documents.keys().next() else {
             return;
         };
+
+        self.workspace_scanner.borrow_mut().warmed();
+
+        if self.scanning() {
+            return;
+        }
+
         let mut sources = self.sources(env);
+
+        // A read the thread finished is taken whole, before newer input can stop the warm-up.
+        if let Some((dir, (list, problem))) = self.stdlib_reader.borrow_mut().finished() {
+            let mut index = self.index.borrow_mut();
+
+            if let Some(problem) = problem {
+                index.log(&problem);
+            }
+
+            if let Some(list) = list {
+                sources.take_stdlib(&mut index, &dir, &list);
+            }
+        }
 
         sources.stoppable = stoppable;
         let file = sources.key(Path::new(uri.path()));
@@ -60,11 +96,24 @@ impl Session {
             sources.user_modules(&mut index, dir);
         }
 
+        // The first read of the stdlib goes to a thread of its own, which wakes the transport
+        // to warm up again once it is done.
+        let mut reader = self.stdlib_reader.borrow_mut();
+        let mut reading = false;
+
         if !sources.stopped()
             && let Some(stdlib) = &program.stdlib
         {
-            sources.stdlib(&mut index, stdlib);
+            reading = stoppable
+                && !sources.stdlib_at_hand(&index, stdlib)
+                && reader.reading(&sources, stdlib);
+
+            if !reading {
+                sources.stdlib(&mut index, stdlib);
+            }
         }
+
+        drop(reader);
 
         if sources.stopped() {
             // Only completed scans/modules are reusable. Derived folder lists and graphs may
@@ -79,7 +128,7 @@ impl Session {
             kept.warming = index.warming;
         } else {
             index.warming.clear();
-            index.warm = true;
+            index.warm = !reading;
             *self.index.borrow_mut() = index;
         }
     }
@@ -287,7 +336,7 @@ impl Session {
                 // offsets are for older text. The positions come from this text, so this text
                 // is scanned (reading the file again could give yet another).
                 index.changed(&file);
-                scan = std::rc::Rc::new(crate::exports::scan(&text));
+                scan = std::sync::Arc::new(crate::exports::scan(&text));
             }
 
             let hits: Vec<_> = scan

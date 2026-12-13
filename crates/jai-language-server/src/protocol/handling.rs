@@ -5,9 +5,11 @@ use serde_json::{Value, json};
 
 use super::helpers::{fail, failure, log_error, valid_id};
 use super::methods::{
-    ErrorCode, Failure, Incoming, Notification, OUTPUT_LIMIT, Reply, debug_panic, incoming,
+    ErrorCode, Failure, Incoming, Notification, OUTPUT_LIMIT, Reply, Request, debug_panic, incoming,
 };
+use super::notifications::json_messages;
 use super::params::CancelParams;
+use super::wire::Message;
 use super::{JsonSession, Lifecycle, ProtocolError, RequestId, UpdateAvailable};
 use crate::{Error, Limits, MarkupKind, Session, Stage};
 
@@ -28,6 +30,8 @@ impl JsonSession {
             lifecycle: Lifecycle::New,
             cancelled: VecDeque::new(),
             completed: VecDeque::new(),
+            parked: Vec::new(),
+            waiting_for_scan: false,
             hover_kind: MarkupKind::PlainText,
             signature_kind: MarkupKind::PlainText,
             pull_diagnostics: false,
@@ -50,6 +54,7 @@ impl JsonSession {
             lenses_changed: false,
             token_results: std::collections::BTreeMap::new(),
             token_result_ids: 0,
+            steps: super::steps::Steps::default(),
         }
     }
 
@@ -117,9 +122,62 @@ impl JsonSession {
         self.session.compile_counts()
     }
 
+    /// Compile on worker threads (see `Session::compile_on_workers`); the transport calls
+    /// `compiles_landed` after each `wake`.
+    pub fn compile_on_workers(&mut self, wake: std::sync::Arc<dyn Fn() + Send + Sync>) {
+        self.session.compile_on_workers(wake);
+    }
+
+    /// Whether workers are compiling something not kept yet: work that waits for it is not
+    /// tried again until `compiles_landed`.
+    pub fn compiles_waiting(&self) -> bool {
+        self.session.compiles_waiting()
+    }
+
+    /// The workspace's files are being scanned on a thread of their own: what reads the project
+    /// waits for it, and the thread's wake says when it is done.
+    pub fn scanning(&self) -> bool {
+        self.session.scanning()
+    }
+
+    /// Keeps what the workers compiled and answers the requests that waited for it, or for the
+    /// workspace's files to be scanned.
+    pub fn compiles_landed(&mut self) -> Result<Vec<String>, ProtocolError> {
+        let collected = self.session.collect_compiles();
+        let scanned = self.waiting_for_scan && !self.session.scanning();
+
+        if !collected && !scanned {
+            return Ok(Vec::new());
+        }
+
+        self.waiting_for_scan &= !scanned;
+
+        let mut out = Vec::new();
+
+        for (id, method, params) in std::mem::take(&mut self.parked) {
+            out.extend(self.handle_request(id, &method, params)?);
+        }
+
+        self.unpin_unless_waited_on();
+        Ok(out)
+    }
+
+    /// The compiles kept for what waits on the workers may go once nothing does.
+    fn unpin_unless_waited_on(&self) {
+        if self.parked.is_empty() && !self.publications_pending && !self.lints_pending {
+            self.session.unpin_compiles();
+        }
+    }
+
     /// False when input interrupted the scan: retry on the next idle turn.
     pub fn warm_up_unless_interrupted(&self) -> bool {
         self.session.warm_auto_import_unless_interrupted()
+    }
+
+    /// Work done off this thread left the warm-up more to do (see
+    /// `Session::stdlib_read_landed`).
+    pub fn warm_up_wanted(&self) -> bool {
+        self.session.stdlib_read_landed() || self.session.workspace_scan_landed()
     }
 
     /// Answer completion without compiling to rank names by expected type; a transport then
@@ -168,15 +226,21 @@ impl JsonSession {
         self.session.indexing_pending()
     }
 
-    /// Whether `background_work` has something to do.
+    /// Whether `background_work` has something to do: nothing while the workspace's files are
+    /// scanned on a thread, as it would read the project.
     pub fn has_background_work(&self) -> bool {
-        self.session.has_background_work()
+        !self.session.scanning()
+            && (self.session.has_background_work() || self.session.closed_lints_pending())
     }
 
     /// One piece of work a request left for later (see `Session::background_work`), for a
     /// transport to do while no input waits. Once none is left, a client that supports it is
     /// asked to fetch the code lenses it changed again.
     pub fn background_work(&mut self) -> Result<Vec<String>, ProtocolError> {
+        if !self.session.has_background_work() {
+            return self.lint_closed_files();
+        }
+
         let indexing = self.session.indexing_pending();
         let changed = self.guarded("background work", |this| Ok(this.session.background_work()));
         let mut messages = match changed {
@@ -184,7 +248,7 @@ impl JsonSession {
                 self.lenses_changed |= changed;
 
                 if indexing && changed && !self.session.indexing_pending() {
-                    let mut messages = self.compile_refreshes();
+                    let mut messages = json_messages(self.compile_refreshes());
 
                     messages.extend(self.workspace_diagnostics_ready());
                     messages
@@ -192,13 +256,29 @@ impl JsonSession {
                     Vec::new()
                 }
             }
-            Err((_, message)) => vec![log_error(&message)],
+            Err((_, message)) => vec![log_error(&message).into()],
         };
 
         if self.lenses_changed && !self.session.has_background_work() {
             self.lenses_changed = false;
-            messages.extend(self.code_lens_refresh());
+            messages.extend(self.code_lens_refresh().map(Message::Json));
         }
+
+        self.encode_unprompted(messages)
+    }
+
+    /// The lints of one program's closed files, last of the work nobody waits for: then its
+    /// files' diagnostics go out again.
+    fn lint_closed_files(&mut self) -> Result<Vec<String>, ProtocolError> {
+        let messages = match self.guarded("closed-file lints", |this| {
+            Ok(this.session.lint_closed_files())
+        }) {
+            Ok(roots) => roots
+                .iter()
+                .flat_map(|root| self.program_diagnostics_ready(root))
+                .collect(),
+            Err((_, message)) => vec![log_error(&message).into()],
+        };
 
         self.encode_unprompted(messages)
     }
@@ -305,6 +385,12 @@ impl JsonSession {
         self.encode_unprompted(messages)
     }
 
+    /// Moves each time the inputs of a check may have changed: an edit, a file opened, closed
+    /// or changed on disk, new settings.
+    pub fn revision(&self) -> u64 {
+        self.session.semantic_revision()
+    }
+
     /// An edit is waiting for `flush_publications`.
     pub fn publications_pending(&self) -> bool {
         self.publications_pending
@@ -334,15 +420,17 @@ impl JsonSession {
 
         // The compiler's diagnostics go out as soon as the compile is done; the lints follow
         // from `flush_lints_unless_interrupted` when input is quiet.
-        let Some(publications) = self.session.staged_unless_interrupted(Stage::Compile) else {
+        let Some((publications, complete)) = self.session.staged(Stage::Compile) else {
             return Ok(Vec::new());
         };
 
-        self.publications_pending = false;
+        // A document left out for a compile still on a worker is published once it lands.
+        self.publications_pending = !complete && self.session.compiles_waiting();
+        self.unpin_unless_waited_on();
         self.lints_pending = true;
         let mut messages = Self::publication_messages(publications);
 
-        messages.extend(self.compile_refreshes());
+        messages.extend(json_messages(self.compile_refreshes()));
         self.encode_unprompted(messages)
     }
 
@@ -360,11 +448,12 @@ impl JsonSession {
             return Ok(Vec::new());
         }
 
-        let Some(publications) = self.session.staged_unless_interrupted(Stage::Full) else {
+        let Some((publications, complete)) = self.session.staged(Stage::Full) else {
             return Ok(Vec::new());
         };
 
-        self.lints_pending = false;
+        self.lints_pending = !complete && self.session.compiles_waiting();
+        self.unpin_unless_waited_on();
         self.encode_unprompted(Self::publication_messages(publications))
     }
 
@@ -377,26 +466,37 @@ impl JsonSession {
             return Err(ProtocolError::MessageLimit);
         }
 
+        let started = jaic::platform::Stopwatch::start();
+
         self.progress_reply(input);
 
-        match incoming(input) {
-            Err(error) => self.encode(vec![error], None),
+        let (step, out) = match incoming(input) {
+            Err(error) => ("invalid message".to_owned(), self.encode(vec![error], None)),
             // The client's answer to a request of ours (a refresh).
             Ok(None) => {
                 let again = self.refresh_answered(input);
-                self.encode_unprompted(again)
+                ("response".to_owned(), self.encode_unprompted(again))
             }
             Ok(Some(Incoming {
                 id: Some(id),
                 method,
                 params,
-            })) => self.handle_request(id, &method, params),
+            })) => {
+                let out = self.handle_request(id, &method, params);
+                (method, out)
+            }
             Ok(Some(Incoming {
                 id: None,
                 method,
                 params,
-            })) => self.handle_notification(&method, params),
-        }
+            })) => {
+                let out = self.handle_notification(&method, params);
+                (method, out)
+            }
+        };
+
+        self.steps.record(&step, started.elapsed());
+        out
     }
 
     /// Handle messages that arrived together, one answer list per message in order, up to the
@@ -458,10 +558,28 @@ impl JsonSession {
             return self.encode(vec![cancelled], None);
         }
 
+        // It reads the project while the workspace's files are scanned on a thread: answered
+        // once they are.
+        if self.session.scanning() && Request::parse(method).is_some_and(Request::reads_the_project)
+        {
+            self.parked.push((id, method.to_owned(), params));
+            self.waiting_for_scan = true;
+
+            return Ok(Vec::new());
+        }
+
+        let kept = params.clone();
+        let handed = self.session.handed_over();
         let result = self.guarded(method, |this| {
             debug_panic(method);
             this.request(method, params)
         });
+
+        // It needed a compile a worker now has: answered again once that is done.
+        if self.session.handed_over() != handed && self.session.compiles_waiting() {
+            self.parked.push((id, method.to_owned(), kept));
+            return Ok(Vec::new());
+        }
 
         self.remember(id);
         let (mut output, tail) = match result {
@@ -501,10 +619,19 @@ impl JsonSession {
             Some(Notification::Cancel) => {
                 let result = serde_json::from_value::<CancelParams>(params)
                     .map_err(|_| Error::InvalidEdit("invalid cancellation parameters"))
-                    .and_then(|params| self.cancel_request(params.id));
-                let errors = result.err().map(|e| log_error(&e.to_string()));
+                    .and_then(|params| {
+                        self.cancel_request(params.id.clone())?;
+                        Ok(params.id)
+                    });
+                let answer = match result {
+                    // A parked pull has no answer yet: the cancellation is it.
+                    Ok(id) => self.unpark(&id).map(|id| {
+                        failure(json!(id), ErrorCode::RequestCancelled, "Request cancelled")
+                    }),
+                    Err(e) => Some(log_error(&e.to_string())),
+                };
 
-                return self.encode(errors.into_iter().collect(), None);
+                return self.encode(answer, None);
             }
             Some(Notification::Exit) => {
                 let code = u8::from(self.lifecycle != Lifecycle::Shutdown);
@@ -524,10 +651,10 @@ impl JsonSession {
             Ok(messages) => messages,
             // Nothing is logged before `initialize`.
             Err(_) if self.lifecycle == Lifecycle::New => vec![],
-            Err((_, message)) => vec![log_error(&message)],
+            Err((_, message)) => vec![log_error(&message).into()],
         };
 
-        output.extend(self.shown_messages());
+        output.extend(json_messages(self.shown_messages()));
 
         match self.encode(output, None) {
             Err(ProtocolError::OutputLimit) => self.encode(vec![log_error(OUTPUT_LIMIT)], None),
@@ -616,6 +743,16 @@ impl JsonSession {
         Ok(())
     }
 
+    /// Takes `id` out of the parked pulls, answered as cancelled.
+    fn unpark(&mut self, id: &RequestId) -> Option<RequestId> {
+        let at = self.parked.iter().position(|(parked, ..)| parked == id)?;
+        let (id, ..) = self.parked.remove(at);
+
+        self.cancelled.retain(|c| *c != id);
+        self.remember(id.clone());
+        Some(id)
+    }
+
     fn remember(&mut self, id: RequestId) {
         let limit = self.session.limits().cancelled_requests;
 
@@ -634,7 +771,7 @@ impl JsonSession {
     /// there is no request to fail, and the server keeps running.
     pub(super) fn encode_unprompted(
         &self,
-        messages: Vec<Value>,
+        messages: impl IntoIterator<Item = impl Into<Message>>,
     ) -> Result<Vec<String>, ProtocolError> {
         match self.encode(messages, None) {
             Err(ProtocolError::OutputLimit) => self.encode(vec![log_error(OUTPUT_LIMIT)], None),
@@ -645,7 +782,7 @@ impl JsonSession {
     /// The messages as JSON text, then `tail` (already text: the response to a large request).
     fn encode(
         &self,
-        messages: Vec<Value>,
+        messages: impl IntoIterator<Item = impl Into<Message>>,
         tail: Option<String>,
     ) -> Result<Vec<String>, ProtocolError> {
         let mut out = vec![];
@@ -653,7 +790,9 @@ impl JsonSession {
         let texts = messages
             .into_iter()
             .map(|message| {
-                serde_json::to_string(&message)
+                message
+                    .into()
+                    .text()
                     .map_err(|e| ProtocolError::Serialization(e.to_string()))
             })
             .chain(tail.map(Ok));

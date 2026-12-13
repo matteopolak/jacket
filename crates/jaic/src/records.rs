@@ -12,14 +12,15 @@
 //! Record ids are global to a top-level compilation, start at 1, and 0 means
 //! null. Records live until the compilation ends, so a record id (and the
 //! struct the metaprogram built from it) keeps its identity across messages.
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::hash::BuildHasherDefault;
-use std::rc::Rc;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{OnceLock, PoisonError, RwLock};
 
 use crate::builtin_keys::SyntaxKey;
 use crate::fxhash::HashMap;
+use crate::shared::Shared;
 
 /// One value in a list field, or a scalar field.
 #[derive(Clone, Debug)]
@@ -532,9 +533,9 @@ pub struct Records {
     /// Ids up to this belong to the records this part was lent from.
     first: usize,
     /// The last id given out, shared by all parts.
-    last: Rc<Cell<usize>>,
+    last: Arc<AtomicUsize>,
     /// Mutations of existing record identities, shared across temporary lends.
-    changes: Rc<RefCell<Vec<i64>>>,
+    changes: Shared<Vec<i64>>,
 }
 
 impl Records {
@@ -545,9 +546,9 @@ impl Records {
 
     /// Adds `record` and returns its new id.
     pub fn add(&mut self, record: Record) -> i64 {
-        let id = self.last.get() + 1;
+        let id = self.last.load(Relaxed) + 1;
 
-        self.last.set(id);
+        self.last.store(id, Relaxed);
         self.put(id, record);
         id as i64
     }
@@ -593,7 +594,7 @@ impl Records {
     pub fn lend(slot: &mut Records) -> Records {
         let part = Records {
             list: Vec::new(),
-            first: slot.last.get(),
+            first: slot.last.load(Relaxed),
             last: slot.last.clone(),
             changes: slot.changes.clone(),
         };

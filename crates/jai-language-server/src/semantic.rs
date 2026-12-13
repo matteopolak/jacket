@@ -2,10 +2,12 @@
 //! (bundled or on-disk stdlib) and the compiler's editor facts (`jaic::ide`) are queried.
 //! Compilation happens on demand and is cached per source text.
 mod cache;
+mod closed_syntax;
 mod compile;
 mod digest;
 mod doc_map;
 mod edited;
+mod jobs;
 mod overlay;
 mod parses;
 mod queries;
@@ -14,15 +16,19 @@ mod shift;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
 use std::sync::Arc;
 
 use jaic::ide::IdeLayout;
-use jaic::sema::{Compiler, FileSystem, Options};
+use jaic::sema::{Compiler, Options, SharedFs};
+use jaic::service::ServiceProvider;
+use jaic::shared::Shared;
 use jaic::source::FileId;
 use jaic::target::TargetOs;
 
 pub(crate) use self::cache::Cache;
+pub use self::cache::CompileWork;
+pub(crate) use self::closed_syntax::{ClosedSyntax, SyntaxOf};
+pub(crate) use self::jobs::Priority;
 pub(crate) use self::overlay::Reads;
 pub(crate) use self::parses::text_key;
 pub(crate) use self::parses::{note_parse, parse_error};
@@ -32,15 +38,17 @@ pub(crate) use self::queries::LimitKind;
 pub(crate) use self::shift::Shift;
 
 /// Where the language server finds modules: a file system for everything that is not an open
-/// document, and compiler options for a main file (import paths, Preload, target).
+/// document, and compiler options for a main file (import paths, Preload, target). A clone
+/// shares them, so a compile can take its own to another thread.
+#[derive(Clone)]
 pub struct Environment {
     /// Reads files that are not open documents.
-    pub fs: Rc<dyn FileSystem>,
+    pub fs: SharedFs,
     /// The compiler options for the main file at the given path.
-    pub options: Box<dyn Fn(&Path) -> Options>,
+    pub options: Arc<dyn Fn(&Path) -> Options + Send + Sync>,
     /// Compile-time services for trusted workspaces (`services::EditorServices`); `None`
     /// answers every call as unavailable.
-    pub services: Option<Rc<dyn jaic::service::ServiceProvider>>,
+    pub services: Option<Arc<dyn ServiceProvider>>,
 }
 
 /// Observed semantic analysis coverage, without source text or diagnostic payloads.
@@ -183,7 +191,7 @@ pub(crate) struct BuiltProgram {
 
 /// The open documents' texts by path, shared so that asking again with the same inputs is
 /// known by address alone.
-pub(crate) type Buffers = Rc<BTreeMap<PathBuf, Arc<[u8]>>>;
+pub(crate) type Buffers = Arc<BTreeMap<PathBuf, Arc<[u8]>>>;
 
 pub(crate) struct Analysis {
     pub compiler: Compiler,
@@ -202,7 +210,7 @@ pub(crate) struct Analysis {
     files: BTreeMap<PathBuf, Arc<[u8]>>,
     /// The paths the compile and the queries since asked about: a buffer outside them can
     /// change without the compile going stale.
-    reads: Rc<RefCell<Reads>>,
+    reads: Shared<Reads>,
     /// The compile got far enough to record scopes and names (the text parsed), so its facts
     /// can answer for an edit that left the code before the cursor alone.
     usable: bool,
@@ -216,6 +224,10 @@ pub(crate) struct Analysis {
     errors: Vec<jaic::diagnostics::Diagnostic>,
     /// Lints found so far, by file.
     lints: BTreeMap<FileId, Vec<jailint::Lint>>,
+    /// The syntax diagnostics of the closed workspace files it read (see `Cache::set_syntax`).
+    closed_syntax: BTreeMap<PathBuf, Arc<ClosedSyntax>>,
+    /// The calls resolved in each open file, made beside the compile (see `Analysis::calls`).
+    calls: BTreeMap<PathBuf, Arc<crate::hierarchy::FileCalls>>,
     /// The lifetime summaries of the compiled program, shared by every lint pass over it.
     summaries: jailint::ProgramSummaries,
     /// `errors` with the help worked out when they are rendered (the imports that declare an
@@ -231,6 +243,14 @@ pub(crate) struct Analysis {
     /// since (see `cache::settle`): its facts are then in the compile's own offsets, and only
     /// `Cache::analyze_edited` hands it out.
     edits: Option<edited::Edits>,
+    /// Made on a worker for something that waits for it: room is not made by dropping it
+    /// until `Cache::unpin`, so a request that needs several programs does not lose the first
+    /// while the next one compiles.
+    pinned: bool,
+    /// Made for work nobody waits for (indexing, the lints of closed files) and not asked for
+    /// by a request since: room is made by dropping these first, so that indexing the
+    /// workspace does not push out the compiles the open documents are answered from.
+    idle: bool,
 }
 
 /// A program one compile produced, with what is known of it so far. The answering one lives in
@@ -245,6 +265,26 @@ struct Program {
     enriched: Option<Vec<jaic::diagnostics::Diagnostic>>,
 }
 
+impl From<compile::Checked> for Program {
+    fn from(checked: compile::Checked) -> Self {
+        let compile::Checked {
+            compiler,
+            errors,
+        } = checked;
+
+        Program {
+            compiler,
+            // Core does not expose a generated program's selected entry. Never borrow the outer
+            // root or infer it from loaded files.
+            entry: None,
+            complete: errors.is_empty(),
+            errors,
+            lints: BTreeMap::new(),
+            summaries: jailint::ProgramSummaries::new(),
+            enriched: None,
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -269,5 +309,14 @@ mod tests {
         }
 
         assert_eq!(parse_error(bad), at);
+    }
+
+    /// The workers make lints in a kept analysis: it moves between threads.
+    #[test]
+    fn analyses_can_be_lent_to_workers() {
+        fn send<T: Send>() {
+        }
+
+        send::<Analysis>();
     }
 }

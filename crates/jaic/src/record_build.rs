@@ -7,7 +7,6 @@
 //! The structs and their arrays live in memory the registry owns, like the strings handed
 //! to Jai code, for the rest of the compilation. Each record is built once per program, so
 //! pointers to the same record stay the same pointer.
-use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::fxhash::HashMap;
@@ -112,7 +111,7 @@ struct Plan {
 /// One program's structs built from compiler-owned records.
 #[derive(Default)]
 pub struct Builder {
-    plans: HashMap<u64, Rc<Plan>>,
+    plans: HashMap<u64, Arc<Plan>>,
     /// The struct type a record tag stands for; zero means the name is ambiguous.
     tags: HashMap<Box<str>, u64>,
     /// The program's descriptors of primitive types, by name (`__builtin` records).
@@ -317,7 +316,7 @@ impl Builder {
             .map(|e| e.offset);
 
         self.plans
-            .insert(info, Rc::new(Plan::new(size, entries, constant_storage)));
+            .insert(info, Arc::new(Plan::new(size, entries, constant_storage)));
     }
 
     /// The record a built struct came from, 0 if none.
@@ -889,7 +888,7 @@ mod tests {
         b.add_type("Code_Node".into(), 1);
         b.plans.insert(
             1,
-            Rc::new(Plan::new(
+            Arc::new(Plan::new(
                 16,
                 vec![
                     PlanEntry::single(0, Shape::Int, 8, Name::intern("value"), 0),
@@ -1003,7 +1002,7 @@ mod tests {
         b.add_type("Code_Node".into(), 1);
         b.plans.insert(
             1,
-            Rc::new(Plan::new(
+            Arc::new(Plan::new(
                 8,
                 vec![PlanEntry::single(
                     0,
@@ -1041,7 +1040,7 @@ mod tests {
             builder.add_type("Record".into(), info);
             builder.plans.insert(
                 info,
-                Rc::new(Plan::new(
+                Arc::new(Plan::new(
                     16,
                     vec![PlanEntry::single(
                         offset,
@@ -1079,7 +1078,7 @@ mod tests {
         builder.add_type("Record".into(), 1);
         builder.plans.insert(
             1,
-            Rc::new(Plan::new(
+            Arc::new(Plan::new(
                 24,
                 vec![PlanEntry {
                     offset: 8,

@@ -1,5 +1,5 @@
 //! Overload clashes that a call must not hide.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use test_support::compiler::compile_rendered;
@@ -43,7 +43,7 @@ fn module_parameters_are_rejected_in_a_loaded_program_file() {
     let mut fs = VirtualFs::default();
 
     fs.insert("/p/params.jai", b"#module_parameters(N := 3);\n".as_slice());
-    let mut compiler = Compiler::new(options, Rc::new(fs));
+    let mut compiler = Compiler::new(options, Arc::new(fs));
     let error = compiler
         .compile_sources(&[ProgramSource::String(
             "#load \"/p/params.jai\";\nmain :: () {}\n".into(),

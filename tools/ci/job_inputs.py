@@ -48,6 +48,7 @@ GATED = {
     "install-sh",
     "install-ps1",
     "homebrew",
+    "scoop",
     "sanitizers",
     "windows-cross",
     "windows-run-cross",
@@ -88,6 +89,7 @@ EXTRA = {
     "shellcheck": ["**.sh", ".githooks/**"],
     # render_packages.py reads its templates through a `ROOT / "packaging"` variable.
     "homebrew": ["packaging/**"],
+    "scoop": ["packaging/**"],
     # The native test reads every program under tests/compiler/native.
     "windows-native": ["tests/compiler/native/**"],
     # The lint step reads the assets through `../site/assets`, which no step names.

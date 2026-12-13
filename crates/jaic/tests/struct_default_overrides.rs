@@ -1,5 +1,5 @@
 //! Struct defaults retain expanded assignments and validate every target.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource};
 
@@ -9,7 +9,7 @@ fn check(source: &str) -> Result<(), String> {
 
     options.import_paths.push(stdlib.clone());
     options.set_stdlib(&NativeFs, &stdlib);
-    let mut c = Compiler::new(options, Rc::new(NativeFs));
+    let mut c = Compiler::new(options, Arc::new(NativeFs));
 
     c.compile_sources(&[ProgramSource::String(source.into())])
         .map_err(|e| e.render(&c.src.sources))

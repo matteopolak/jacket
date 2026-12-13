@@ -1,8 +1,9 @@
 //! Public compiler operations share the workspace engine and declaration-driven ABI.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::abi::{put_string, put_view, string};
 use super::{Binding, Operation, Schema};
+use crate::shared::Borrow;
 use crate::{
     build::{SharedWorkspaces, Workspaces, engine},
     fxhash::HashMap,
@@ -19,7 +20,7 @@ pub(crate) struct State {
     pub cursor: usize,
     pub finished: Vec<i64>,
     pub last_complete: u64,
-    pub link_phases: HashMap<i64, (u64, TypeId, Rc<Schema>)>,
+    pub link_phases: HashMap<i64, (u64, TypeId, Arc<Schema>)>,
     pub schemas: Vec<super::binding::Shared>,
 }
 
@@ -70,7 +71,7 @@ impl Call<'_> {
     }
 
     /// The engine's registry.
-    pub(super) fn registry(&self) -> std::cell::RefMut<'_, Workspaces> {
+    pub(super) fn registry(&self) -> Borrow<'_, Workspaces> {
         self.shared.borrow_mut()
     }
 

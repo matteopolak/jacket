@@ -1706,10 +1706,10 @@ jobs:
           python3 tools/dev/render_packages.py --version "$tag" --sums "$RUNNER_TEMP/SHA256SUMS" --out "$RUNNER_TEMP/packages"
           cat "$RUNNER_TEMP/packages/homebrew/jacket.rb"
       # Every platform's url and sha256 from synthetic checksums.
-      - name: Render and audit a formula for all four platforms
+      - name: Render and audit a formula for all four of its platforms
         run: |
           sums="$RUNNER_TEMP/all-platforms.SHA256SUMS"
-          for asset in macos-arm64.tar.gz macos-x64.tar.gz linux-x64.tar.gz linux-arm64.tar.gz; do
+          for asset in macos-arm64.tar.gz macos-x64.tar.gz linux-x64.tar.gz linux-arm64.tar.gz windows-x64.zip windows-arm64.zip; do
             echo "$(printf '%s' "$asset" | shasum -a 256 | cut -d ' ' -f 1)  jacket-$asset"
           done > "$sums"
           python3 tools/dev/render_packages.py --version 99.0.0 --sums "$sums" --out "$RUNNER_TEMP/all-platforms"
@@ -1721,6 +1721,39 @@ jobs:
       - name: Install the formula from a local tap and run its test
         if: steps.released.outputs.installable == 'true'
         run: bash tools/ci/check_formula.sh "$RUNNER_TEMP/packages/homebrew/jacket.rb" jaitest/local install
+  # The Scoop manifest (packaging/scoop/jacket.json.tmpl) for the latest release, installed with a
+  # fresh Scoop and run outside the checkout (docs/tools/releases.md).
+  scoop:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.jobs), 'scoop')
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - name: Is there a published release?
+        id: released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/release.py published
+      - name: Render the manifest for the latest release
+        if: steps.released.outputs.published == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName)"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p SHA256SUMS -D "$RUNNER_TEMP"
+          python tools/dev/render_packages.py --version "$tag" --sums "$RUNNER_TEMP/SHA256SUMS" --out "$RUNNER_TEMP/packages"
+          cat "$RUNNER_TEMP/packages/scoop/jacket.json"
+      - name: Install the manifest with Scoop and run the tools
+        if: steps.released.outputs.published == 'true'
+        shell: pwsh
+        run: tools/ci/check_scoop_manifest.ps1 -Manifest "$env:RUNNER_TEMP/packages/scoop/jacket.json"
   # Native Windows executables from `jaic` for x64 and arm64: built on Windows with the MSVC
   # toolchain, and cross-built from Linux with MinGW-w64 (llvm-mingw for arm64) then run on
   # Windows (docs/native/windows.md). Runs on manual runs, on the Windows work branches, and on

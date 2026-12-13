@@ -1,12 +1,12 @@
 //! Standard library procedure bodies and constant values are parsed when first used, the
 //! program's own at once.
 use std::path::{Path, PathBuf};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ast::ExprKind;
 use jaic::sema::procs::BodyState;
 use jaic::sema::scope::EntityKind;
-use jaic::sema::{Compiler, FileSystem, NativeFs, Options, ProgramSource};
+use jaic::sema::{Compiler, FileSystem, NativeFs, Options, ProgramSource, SharedFs};
 
 /// The standard library, with one more module whose file is in memory.
 struct WithModule {
@@ -40,7 +40,7 @@ impl FileSystem for WithModule {
     }
 }
 
-fn compiler(fs: Rc<dyn FileSystem>) -> Compiler {
+fn compiler(fs: SharedFs) -> Compiler {
     let stdlib = test_support::repo::stdlib();
     let mut options = Options::host();
 
@@ -56,7 +56,7 @@ fn compiler(fs: Rc<dyn FileSystem>) -> Compiler {
 }
 
 fn compile(program: &str) -> Compiler {
-    let mut compiler = compiler(Rc::new(NativeFs));
+    let mut compiler = compiler(Arc::new(NativeFs));
 
     compiler
         .compile_sources(&[ProgramSource::String(program.into())])
@@ -71,7 +71,7 @@ fn compile_with_module(module: &'static str, program: &str) -> Option<String> {
         module: test_support::repo::stdlib().join("Lazy_Values"),
         text: module,
     };
-    let mut compiler = compiler(Rc::new(fs));
+    let mut compiler = compiler(Arc::new(fs));
 
     compiler
         .compile_sources(&[ProgramSource::String(program.into())])

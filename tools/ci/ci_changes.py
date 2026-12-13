@@ -64,6 +64,7 @@ JOBS = {
     "install-sh": "packaging",
     "install-ps1": "packaging",
     "homebrew": "packaging",
+    "scoop": "packaging",
     "windows-cross": "windows",
     "windows-run-cross": None,
     "windows-native": "windows",

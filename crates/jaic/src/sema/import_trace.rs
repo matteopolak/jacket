@@ -123,7 +123,7 @@ impl Compiler {
 
 #[cfg(test)]
 mod tests {
-    use std::rc::Rc;
+    use std::sync::Arc;
 
     use super::*;
     use crate::sema::{Options, ProgramSource, VirtualFs};
@@ -142,7 +142,7 @@ mod tests {
         let mut options = Options::host();
 
         options.runtime_support = false;
-        let mut compiler = Compiler::new(options, Rc::new(fs));
+        let mut compiler = Compiler::new(options, Arc::new(fs));
 
         if keep_going {
             compiler.keep_going_past_asserts();

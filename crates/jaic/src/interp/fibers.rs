@@ -112,6 +112,21 @@ pub(super) struct FiberRec {
     /// The context that first switched to this fiber; 0 for one the thread started on.
     parent: u64,
     started: bool,
+    /// The thread the fiber's native stack ran on: frames on it may hold that thread's state
+    /// (its crash guards, its thread-locals), so only that thread may switch to it again.
+    home: Option<std::thread::ThreadId>,
+}
+
+#[cfg(all(
+    any(unix, windows),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+#[allow(unsafe_code)]
+// SAFETY: a record is plain memory owned by one interpreter: its stack region is unmapped by
+// whichever thread drops it, and `fiber_switch` refuses to run a started fiber on any thread but
+// the one it ran on (`home`), so moving the interpreter to another thread never resumes native
+// frames there.
+unsafe impl Send for FiberRec {
 }
 
 #[cfg(all(
@@ -131,6 +146,7 @@ impl FiberRec {
             key,
             parent: 0,
             started: true,
+            home: Some(std::thread::current().id()),
         }
     }
 }
@@ -355,6 +371,7 @@ impl Interp {
             key,
             parent: 0,
             started: false,
+            home: None,
         });
         let arg = &raw const *rec as u64;
         // SAFETY: `top` ends a stack this record owns, and `fiber_main` never returns.
@@ -390,9 +407,15 @@ impl Interp {
         }
 
         let this: *mut Interp = self;
+        let here = std::thread::current().id();
         let Some(target) = self.fibers.get_mut(&to) else {
             return self.trap("fiber_switch to a context that fiber_init never set up");
         };
+
+        if target.home.is_some_and(|home| home != here) {
+            return self.trap("fiber_switch to a fiber that ran on another thread");
+        }
+
         let Some(exec) = target.exec.take() else {
             return self.trap("fiber_switch to a fiber that is running");
         };
@@ -405,6 +428,8 @@ impl Interp {
             target.parent = from;
         }
 
+        target.home = Some(here);
+
         let to_ctx: *mut Context = &raw mut target.ctx;
         let state = self.take_exec_state();
         let leaving = self
@@ -413,6 +438,7 @@ impl Interp {
             .or_insert_with(|| Box::new(FiberRec::root(from)));
 
         leaving.exec = Some(state);
+        leaving.home = Some(here);
         let from_ctx: *mut Context = &raw mut leaving.ctx;
 
         self.put_exec_state(exec);

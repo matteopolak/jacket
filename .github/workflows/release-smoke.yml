@@ -203,6 +203,55 @@ jobs:
       - name: New project, build, run and hover
         if: steps.brew.outputs.tested == 'true'
         run: python3 tools/ci/release_smoke.py project --bin "${{ steps.brew.outputs.prefix }}/bin"
+  scoop:
+    needs: meta
+    name: scoop (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      TAG: ${{ needs.meta.outputs.tag }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: {python-version: '3.14'}
+      - name: Install from the bucket
+        id: scoop
+        shell: pwsh
+        run: |
+          # GitHub's Windows runners run as an administrator, which Scoop's installer refuses without -RunAsAdmin.
+          $installer = Join-Path $env:RUNNER_TEMP 'install-scoop.ps1'
+          Invoke-RestMethod https://get.scoop.sh -OutFile $installer
+          & $installer -RunAsAdmin
+          $env:Path = "$env:USERPROFILE\scoop\shims;$env:Path"
+          scoop bucket add jacket https://github.com/matteopolak/scoop-bucket
+          if ($LASTEXITCODE -ne 0) { throw 'scoop bucket add failed' }
+          # The bucket holds only the latest release: an older tag has nothing to install from it.
+          $manifest = Join-Path $env:USERPROFILE 'scoop\buckets\jacket\bucket\jacket.json'
+          $version = if (Test-Path $manifest) { (Get-Content -Raw $manifest | ConvertFrom-Json).version } else { 'none' }
+          Write-Host "manifest version $version, release $($env:TAG.TrimStart('v'))"
+          if ($version -ne $env:TAG.TrimStart('v')) {
+              Write-Host "::notice::the Scoop bucket is at $version, not $($env:TAG.TrimStart('v')); Scoop was not tested"
+              "tested=false" | Out-File -Encoding ascii -Append $env:GITHUB_OUTPUT
+              exit 0
+          }
+          scoop install jacket/jacket
+          if ($LASTEXITCODE -ne 0) { throw 'scoop install jacket/jacket failed' }
+          "tested=true" | Out-File -Encoding ascii -Append $env:GITHUB_OUTPUT
+          "BIN=$(Join-Path $env:USERPROFILE 'scoop\apps\jacket\current')" | Out-File -Encoding ascii -Append $env:GITHUB_ENV
+      - name: Versions
+        if: steps.scoop.outputs.tested == 'true'
+        shell: bash
+        run: python tools/ci/release_smoke.py version --tag "$TAG" --bin "$BIN"
+      - name: New project, build, run and hover
+        if: steps.scoop.outputs.tested == 'true'
+        shell: bash
+        run: python tools/ci/release_smoke.py project --bin "$BIN"
   vscode:
     needs: meta
     name: VS Code and Open VSX

@@ -2,18 +2,18 @@
 //! the expected-output files a test program may have beside it are looked up in the folder's
 //! listing. Scanning a project's files is shared out over threads; the names found are the same
 //! whichever finishes first. These are call counts and results, not timings.
-use std::cell::RefCell;
 use std::path::Path;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use jai_language_server::{JsonSession, Limits, Session};
 use jaic::sema::{FileSystem, NativeFs};
+use jaic::shared::Lock;
 use serde_json::json;
 use test_support::lsp::{environment, project, uri_of};
 
 /// Counts the lookups of expected-output files.
 #[derive(Default)]
-struct Counting(RefCell<usize>);
+struct Counting(Lock<usize>);
 
 impl FileSystem for Counting {
     fn read(&self, path: &Path) -> Option<Vec<u8>> {
@@ -68,7 +68,7 @@ fn test_programs_are_found_from_folder_listings() {
         .map(|(path, text)| (path.as_str(), text.as_str()))
         .collect();
     let dir = project("entry-probes", &files);
-    let fs = Rc::new(Counting::default());
+    let fs = Arc::new(Counting::default());
     let mut env = environment();
 
     env.fs = fs.clone();

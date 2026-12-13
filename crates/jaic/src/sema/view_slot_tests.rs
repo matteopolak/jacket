@@ -1,5 +1,5 @@
 //! The stack slots lowering makes for strings and views take the target's view layout.
-use std::rc::Rc;
+use std::sync::Arc;
 
 use crate::sema::{Compiler, Options, ProgramSource, VirtualFs};
 use crate::target::{Target, TargetCpu, TargetOs};
@@ -21,7 +21,7 @@ fn a_string_literal_and_an_empty_variadic_get_a_slot_of_the_targets_view_size() 
     let view = options.layout.builtins().view;
 
     assert_eq!((view.size, view.align), (12, 4));
-    let mut compiler = Compiler::new(options, Rc::new(VirtualFs::default()));
+    let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
 
     if let Err(error) = compiler.compile_sources(&[ProgramSource::String(source.into())]) {
         panic!("{}", error.render(&compiler.src.sources));
