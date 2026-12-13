@@ -9404,7 +9404,7 @@ PFN_vkCmdSetViewport :: #type (commandBuffer: VkCommandBuffer, firstViewport: u3
 PFN_vkCmdSetScissor :: #type (commandBuffer: VkCommandBuffer, firstScissor: u32, scissorCount: u32, pScissors: *VkRect2D) -> void #c_call;
 PFN_vkCmdSetLineWidth :: #type (commandBuffer: VkCommandBuffer, lineWidth: float32) -> void #c_call;
 PFN_vkCmdSetDepthBias :: #type (commandBuffer: VkCommandBuffer, depthBiasConstantFactor: float32, depthBiasClamp: float32, depthBiasSlopeFactor: float32) -> void #c_call;
-PFN_vkCmdSetBlendConstants :: #type (commandBuffer: VkCommandBuffer, blendConstants: *float32) -> void #c_call;
+PFN_vkCmdSetBlendConstants :: #type (commandBuffer: VkCommandBuffer, blendConstants: *[4] float32) -> void #c_call;
 PFN_vkCmdSetDepthBounds :: #type (commandBuffer: VkCommandBuffer, minDepthBounds: float32, maxDepthBounds: float32) -> void #c_call;
 PFN_vkCmdSetStencilCompareMask :: #type (commandBuffer: VkCommandBuffer, faceMask: VkStencilFaceFlags, compareMask: u32) -> void #c_call;
 PFN_vkCmdSetStencilWriteMask :: #type (commandBuffer: VkCommandBuffer, faceMask: VkStencilFaceFlags, writeMask: u32) -> void #c_call;
@@ -9541,7 +9541,7 @@ vkCmdSetViewport :: (commandBuffer: VkCommandBuffer, firstViewport: u32, viewpor
 vkCmdSetScissor :: (commandBuffer: VkCommandBuffer, firstScissor: u32, scissorCount: u32, pScissors: *VkRect2D) -> void #c_call #foreign vulkan;
 vkCmdSetLineWidth :: (commandBuffer: VkCommandBuffer, lineWidth: float32) -> void #c_call #foreign vulkan;
 vkCmdSetDepthBias :: (commandBuffer: VkCommandBuffer, depthBiasConstantFactor: float32, depthBiasClamp: float32, depthBiasSlopeFactor: float32) -> void #c_call #foreign vulkan;
-vkCmdSetBlendConstants :: (commandBuffer: VkCommandBuffer, blendConstants: *float32) -> void #c_call #foreign vulkan;
+vkCmdSetBlendConstants :: (commandBuffer: VkCommandBuffer, blendConstants: *[4] float32) -> void #c_call #foreign vulkan;
 vkCmdSetDepthBounds :: (commandBuffer: VkCommandBuffer, minDepthBounds: float32, maxDepthBounds: float32) -> void #c_call #foreign vulkan;
 vkCmdSetStencilCompareMask :: (commandBuffer: VkCommandBuffer, faceMask: VkStencilFaceFlags, compareMask: u32) -> void #c_call #foreign vulkan;
 vkCmdSetStencilWriteMask :: (commandBuffer: VkCommandBuffer, faceMask: VkStencilFaceFlags, writeMask: u32) -> void #c_call #foreign vulkan;
@@ -17490,9 +17490,9 @@ VkRenderingFragmentShadingRateAttachmentInfoKHR :: struct {
 }
 
 PFN_vkGetPhysicalDeviceFragmentShadingRatesKHR :: #type (physicalDevice: VkPhysicalDevice, pFragmentShadingRateCount: *u32, pFragmentShadingRates: *VkPhysicalDeviceFragmentShadingRateKHR) -> VkResult #c_call;
-PFN_vkCmdSetFragmentShadingRateKHR :: #type (commandBuffer: VkCommandBuffer, pFragmentSize: *VkExtent2D, combinerOps: *VkFragmentShadingRateCombinerOpKHR) -> void #c_call;
+PFN_vkCmdSetFragmentShadingRateKHR :: #type (commandBuffer: VkCommandBuffer, pFragmentSize: *VkExtent2D, combinerOps: *[2] VkFragmentShadingRateCombinerOpKHR) -> void #c_call;
 vkGetPhysicalDeviceFragmentShadingRatesKHR :: (physicalDevice: VkPhysicalDevice, pFragmentShadingRateCount: *u32, pFragmentShadingRates: *VkPhysicalDeviceFragmentShadingRateKHR) -> VkResult #c_call #foreign vulkan;
-vkCmdSetFragmentShadingRateKHR :: (commandBuffer: VkCommandBuffer, pFragmentSize: *VkExtent2D, combinerOps: *VkFragmentShadingRateCombinerOpKHR) -> void #c_call #foreign vulkan;
+vkCmdSetFragmentShadingRateKHR :: (commandBuffer: VkCommandBuffer, pFragmentSize: *VkExtent2D, combinerOps: *[2] VkFragmentShadingRateCombinerOpKHR) -> void #c_call #foreign vulkan;
 
 VkPhysicalDeviceShaderConstantDataFeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -25880,8 +25880,8 @@ VkPipelineFragmentShadingRateEnumStateCreateInfoNV :: struct {
     combinerOps: [2] VkFragmentShadingRateCombinerOpKHR;
 }
 
-PFN_vkCmdSetFragmentShadingRateEnumNV :: #type (commandBuffer: VkCommandBuffer, shadingRate: VkFragmentShadingRateNV, combinerOps: *VkFragmentShadingRateCombinerOpKHR) -> void #c_call;
-vkCmdSetFragmentShadingRateEnumNV :: (commandBuffer: VkCommandBuffer, shadingRate: VkFragmentShadingRateNV, combinerOps: *VkFragmentShadingRateCombinerOpKHR) -> void #c_call #foreign vulkan;
+PFN_vkCmdSetFragmentShadingRateEnumNV :: #type (commandBuffer: VkCommandBuffer, shadingRate: VkFragmentShadingRateNV, combinerOps: *[2] VkFragmentShadingRateCombinerOpKHR) -> void #c_call;
+vkCmdSetFragmentShadingRateEnumNV :: (commandBuffer: VkCommandBuffer, shadingRate: VkFragmentShadingRateNV, combinerOps: *[2] VkFragmentShadingRateCombinerOpKHR) -> void #c_call #foreign vulkan;
 
 VkAccelerationStructureMotionInstanceTypeNV :: enum u32 {
     STATIC_NV :: cast(u32) (0);

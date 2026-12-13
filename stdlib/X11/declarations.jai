@@ -4780,7 +4780,7 @@ XQueryBestTile :: (unknown0: *Display, unknown1: Drawable, unknown2: u32, unknow
 XQueryColor :: (unknown0: *Display, unknown1: Colormap, unknown2: *XColor) -> s32 #c_call #foreign libX11;
 XQueryColors :: (unknown0: *Display, unknown1: Colormap, unknown2: *XColor, unknown3: s32) -> s32 #c_call #foreign libX11;
 XQueryExtension :: (unknown0: *Display, unknown1: *u8, unknown2: *s32, unknown3: *s32, unknown4: *s32) -> s32 #c_call #foreign libX11;
-XQueryKeymap :: (unknown0: *Display, unknown1: *u8) -> s32 #c_call #foreign libX11;
+XQueryKeymap :: (unknown0: *Display, unknown1: *[32] u8) -> s32 #c_call #foreign libX11;
 XQueryPointer :: (unknown0: *Display, unknown1: Window, unknown2: *Window, unknown3: *Window, unknown4: *s32, unknown5: *s32, unknown6: *s32, unknown7: *s32, unknown8: *u32) -> s32 #c_call #foreign libX11;
 XQueryTextExtents :: (unknown0: *Display, unknown1: XID, unknown2: *u8, unknown3: s32, unknown4: *s32, unknown5: *s32, unknown6: *s32, unknown7: *XCharStruct) -> s32 #c_call #foreign libX11;
 XQueryTextExtents16 :: (unknown0: *Display, unknown1: XID, unknown2: *XChar2b, unknown3: s32, unknown4: *s32, unknown5: *s32, unknown6: *s32, unknown7: *XCharStruct) -> s32 #c_call #foreign libX11;

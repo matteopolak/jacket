@@ -20,7 +20,12 @@ static POOL: OnceLock<ThreadPool> = OnceLock::new();
 
 /// Checking and code generation recurse on the syntax tree and the IR, so pool threads get the
 /// compiler's large stack (address space only; pages are touched as needed).
-const WORKER_STACK: usize = 1 << 30;
+/// A 32-bit compiler has less address space than that for all its threads, so they get less.
+const WORKER_STACK: usize = if usize::BITS < 64 {
+    32 << 20
+} else {
+    1 << 30
+};
 
 /// Set how many threads the pool has. Ignored once the pool exists (the first [`get`]).
 pub fn configure(threads: usize) {

@@ -22,13 +22,26 @@ pub enum WideFloat {
     /// IEEE 754 binary16 (`float16`): 11-bit significand (10 stored), 5-bit exponent; stored in
     /// 2 bytes.
     Binary16,
+    /// C's `long double` where it is binary128, in compile-time code of a cross build whose
+    /// target's `long double` is another format. It computes and is stored as `Binary128`
+    /// (`format`), but stays its own type so that the program being built gets its own
+    /// `long double` for a result, not a `float128`.
+    LongBinary128,
 }
 
 impl WideFloat {
+    /// The format that arithmetic and storage follow.
+    pub fn format(self) -> WideFloat {
+        match self {
+            WideFloat::LongBinary128 => WideFloat::Binary128,
+            other => other,
+        }
+    }
+
     /// The bytes a value takes in memory, which `Bytes` holds at its start.
     pub fn size(self) -> usize {
         match self {
-            WideFloat::X87 | WideFloat::Binary128 => 16,
+            WideFloat::X87 | WideFloat::Binary128 | WideFloat::LongBinary128 => 16,
             WideFloat::Binary16 => 2,
         }
     }
@@ -280,7 +293,7 @@ fn decode_x87(bits: u128) -> Num {
 fn prec(fmt: WideFloat) -> Prec {
     match fmt {
         WideFloat::X87 => P80,
-        WideFloat::Binary128 => P128,
+        WideFloat::Binary128 | WideFloat::LongBinary128 => P128,
         WideFloat::Binary16 => P16,
     }
 }
@@ -290,7 +303,7 @@ fn decode(fmt: WideFloat, b: &Bytes) -> Num {
 
     match fmt {
         WideFloat::X87 => decode_x87(bits & ((1u128 << 80) - 1)),
-        WideFloat::Binary128 => decode_ieee(bits, P128, 15),
+        WideFloat::Binary128 | WideFloat::LongBinary128 => decode_ieee(bits, P128, 15),
         WideFloat::Binary16 => decode_ieee(bits & 0xffff, P16, 5),
     }
 }
@@ -299,7 +312,7 @@ fn decode(fmt: WideFloat, b: &Bytes) -> Num {
 fn encode(fmt: WideFloat, n: Num) -> Bytes {
     match fmt {
         WideFloat::X87 => encode_x87(n),
-        WideFloat::Binary128 => encode_ieee(n, P128, 15),
+        WideFloat::Binary128 | WideFloat::LongBinary128 => encode_ieee(n, P128, 15),
         WideFloat::Binary16 => encode_ieee(n, P16, 5),
     }
     .to_le_bytes()
@@ -701,7 +714,7 @@ pub fn neg(fmt: WideFloat, b: &Bytes) -> Bytes {
 
     match fmt {
         WideFloat::X87 => out[9] ^= 0x80,
-        WideFloat::Binary128 => out[15] ^= 0x80,
+        WideFloat::Binary128 | WideFloat::LongBinary128 => out[15] ^= 0x80,
         WideFloat::Binary16 => out[1] ^= 0x80,
     }
 

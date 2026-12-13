@@ -80,7 +80,7 @@ impl TypeState {
     /// Which scalar kept in memory `ty` is, through enums and distinct wrappers.
     pub(super) fn wide(&self, ty: TypeId) -> Option<Wide> {
         match self.types.kind(self.types.repr(ty)) {
-            TypeKind::WideFloat(fmt) => Some(Wide::Float(*fmt)),
+            TypeKind::WideFloat(fmt) => Some(Wide::Float(fmt.format())),
             TypeKind::WideInt {
                 signed,
             } => Some(Wide::Int(*signed)),
@@ -168,7 +168,9 @@ impl Compiler {
         let (os, cpu) = (self.options.os, self.options.cpu);
 
         match fmt {
-            WideFloat::Binary128 => float128_needs_runtime(os, cpu) || op == WideOp::ToF16,
+            WideFloat::Binary128 | WideFloat::LongBinary128 => {
+                float128_needs_runtime(os, cpu) || op == WideOp::ToF16
+            }
             WideFloat::Binary16 => {
                 float16_needs_runtime(os, cpu)
                     || matches!(
@@ -823,7 +825,7 @@ impl TypeState {
     /// The memory-only ABI class of a wide float, for `AggLayout`s.
     pub(super) fn wide_abi_class(&self, ty: TypeId) -> Option<Ty> {
         match self.types.kind(self.types.repr(ty)) {
-            TypeKind::WideFloat(fmt) => Ty::wide(*fmt),
+            TypeKind::WideFloat(fmt) => Ty::wide(fmt.format()),
             _ => None,
         }
     }

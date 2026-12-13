@@ -95,6 +95,10 @@ WINDOWS = {'freetype', 'Vulkan', 'Curl', 'nvidia_aftermath', 'ImGui'}
 # C++ modules whose Windows library is built with MSVC, so its symbols carry the MSVC decoration.
 MSVC_CXX = {'ImGui'}
 
+# `Windows` is one file per CPU, each parsed for that CPU's MinGW-w64 target: the thread context (`CONTEXT`) and its
+# constants are the CPU's own. `Windows` is loaded by the one for the target.
+WINDOWS_CPUS = {'x64': 'x86_64-w64-mingw32', 'arm64': 'aarch64-w64-mingw32'}
+
 # Modules written as one file per target: the module they belong to, and for each file its clang arguments.
 TARGETS = {
     'POSIX_macos': ('POSIX', [('declarations/macos-arm64.jai', ['--target=arm64-apple-macos']),
@@ -613,6 +617,9 @@ def main():
                 outputs = [(name, 'OS', arguments) for name, arguments in targets]
             if module in WINDOWS_ONLY:
                 outputs = [('declarations.jai', 'Operating_System_Tag.WINDOWS', windows)]
+            if module == 'Windows':
+                outputs = [(f'declarations/windows-{cpu}.jai', 'Operating_System_Tag.WINDOWS', windows_arguments(triple))
+                           for cpu, triple in WINDOWS_CPUS.items()]
             sysroots = {}
             if module == 'POSIX_linux':
                 folder = 'POSIX'

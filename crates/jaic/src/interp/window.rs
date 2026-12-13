@@ -20,6 +20,10 @@ use super::host_pages::{self, Access};
 /// Bytes of address space a window maps. The rest of the 32-bit range holds procedure addresses.
 pub(super) const SPAN: usize = 0xC000_0000;
 
+/// The same where the host's own address space is 32 bits: the window shares it with the
+/// compiler's stacks, heap and code.
+const SPAN_ON_32_BIT_HOST: usize = 0x4000_0000;
+
 /// The same for a program with 2-byte pointers.
 pub(super) const SPAN16: usize = 0xC000;
 
@@ -69,14 +73,12 @@ struct State {
 
 impl Window {
     /// Reserve a window for a program with `pointer_size`-byte pointers (2 or 4); `None` when
-    /// the host has no room for it or its pointers are too narrow to hold one.
+    /// the host has no room for it.
     pub(crate) fn new(pointer_size: u8) -> Option<Arc<Window>> {
-        if usize::BITS < 64 {
-            return None;
-        }
-
         let (span, first, read_only) = if pointer_size == 2 {
             (SPAN16, FIRST16, 0)
+        } else if usize::BITS < 64 {
+            (SPAN_ON_32_BIT_HOST, FIRST, READ_ONLY)
         } else {
             (SPAN, FIRST, READ_ONLY)
         };

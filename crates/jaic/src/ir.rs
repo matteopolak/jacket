@@ -137,7 +137,7 @@ impl Ty {
     pub fn wide(fmt: WideFloat) -> Option<Ty> {
         match fmt {
             WideFloat::X87 => Some(Ty::F80),
-            WideFloat::Binary128 => Some(Ty::F128),
+            WideFloat::Binary128 | WideFloat::LongBinary128 => Some(Ty::F128),
             WideFloat::Binary16 => None,
         }
     }

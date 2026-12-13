@@ -645,17 +645,19 @@ class Tiers(unittest.TestCase):
                 with self.subTest(full=full, runner=runner, part=part):
                     self.assertEqual(got, ci_changes.shards(len(got)))
 
-    def test_full_intel_target_work_is_shared_without_sharding_native_rust(self):
-        legs = [row for row in ci_changes.test_matrix(True) if row["runner"] == "macos-15-intel"]
-        self.assertEqual([row["part"] for row in legs], ["rust", "checks"])
-        self.assertEqual([row["shard"] for row in legs], ["1/1", "1/1"])
-        self.assertEqual([row.get("targets_part") for row in legs], ["2/2", "1/2"])
-        self.assertTrue(all(",targets," in row["parts"] for row in legs))
-        self.assertEqual(legs[0]["expr"], ci_changes.NOT_WASM)
-        self.assertEqual([row["timeout"] for row in legs], [150, 150])
+    def test_full_macos_target_work_is_shared_without_sharding_native_rust(self):
+        for runner in self.MACOS:
+            legs = [row for row in ci_changes.test_matrix(True) if row["runner"] == runner]
+            with self.subTest(runner=runner):
+                self.assertEqual([row["part"] for row in legs], ["rust", "checks"])
+                self.assertEqual([row["shard"] for row in legs], ["1/1", "1/1"])
+                self.assertEqual([row.get("targets_part") for row in legs], ["2/2", "1/2"])
+                self.assertTrue(all(",targets," in row["parts"] for row in legs))
+                self.assertEqual(legs[0]["expr"], ci_changes.NOT_WASM)
+                self.assertEqual([row["timeout"] for row in legs], [150, 150])
         for full in (False, True):
             for row in ci_changes.test_matrix(full):
-                if not full or row["runner"] != "macos-15-intel":
+                if not full or row["runner"] not in self.MACOS:
                     self.assertNotIn("targets_part", row)
 
     def test_each_target_and_doc_share_is_complete_and_unique(self):
@@ -710,9 +712,8 @@ class Tiers(unittest.TestCase):
         for runner in self.MACOS:
             legs = [leg for leg in tests if leg["runner"] == runner]
             self.assertEqual([leg["part"] for leg in legs], ["rust", "checks"])
-            rust_parts = ",rust,targets," if runner == "macos-15-intel" else ",rust,"
             self.assertEqual(
-                {leg["parts"] for leg in legs}, {rust_parts, ",targets,lint,diff,"}
+                {leg["parts"] for leg in legs}, {",rust,targets,", ",targets,lint,diff,"}
             )
         macos = [leg for leg in tests if leg["runner"] in self.MACOS]
         macos += [leg for leg in stdlib if leg["platform"].startswith("macos")]

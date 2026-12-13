@@ -77,7 +77,7 @@ impl<'ctx> Backend<'ctx, '_> {
     pub(super) fn wide_ty(&self, fmt: WideFloat) -> FloatType<'ctx> {
         match fmt {
             WideFloat::X87 => self.ctx.x86_f80_type(),
-            WideFloat::Binary128 => self.ctx.f128_type(),
+            WideFloat::Binary128 | WideFloat::LongBinary128 => self.ctx.f128_type(),
             WideFloat::Binary16 => self.ctx.f16_type(),
         }
     }

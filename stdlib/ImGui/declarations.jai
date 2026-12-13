@@ -473,7 +473,7 @@ ImFontAtlas :: struct {
     GetCustomRectByIndex :: (this: *ImFontAtlas, index: s32) -> *ImFontAtlasCustomRect #cpp_method #foreign imgui "_ZN11ImFontAtlas20GetCustomRectByIndexEi";
     // `[Internal]`
     CalcCustomRectUV :: (this: *ImFontAtlas, rect: *ImFontAtlasCustomRect, out_uv_min: *ImVec2, out_uv_max: *ImVec2) -> void #cpp_method #foreign imgui "_ZNK11ImFontAtlas16CalcCustomRectUVEPK21ImFontAtlasCustomRectP6ImVec2S4_";
-    GetMouseCursorTexData :: (this: *ImFontAtlas, cursor: MouseCursor, out_offset: *ImVec2, out_size: *ImVec2, out_uv_border: *ImVec2, out_uv_fill: *ImVec2) -> bool #cpp_method #foreign imgui "_ZN11ImFontAtlas21GetMouseCursorTexDataEiP6ImVec2S1_S1_S1_";
+    GetMouseCursorTexData :: (this: *ImFontAtlas, cursor: MouseCursor, out_offset: *ImVec2, out_size: *ImVec2, out_uv_border: *[2] ImVec2, out_uv_fill: *[2] ImVec2) -> bool #cpp_method #foreign imgui "_ZN11ImFontAtlas21GetMouseCursorTexDataEiP6ImVec2S1_S1_S1_";
     Flags: ImFontAtlasFlags #align 8; // Build flags (see ImFontAtlasFlags_)
     TexID: ImTextureID; // User data to refer to the texture once it has been uploaded to user's graphic systems. It is passed back to you during rendering via the ImDrawCmd structure.
     TexDesiredWidth: s32; // Texture width desired by user before Build(). Must be a power-of-two. If have many glyphs your graphics API have texture size restrictions you may want to increase texture width to decrease height.
@@ -1847,14 +1847,14 @@ Combo :: (label: *u8, current_item: *s32, items_getter: (data: *void, idx: s32, 
 //   argument instead of the `ImGuiSliderFlags flags=0' argument. If you get a warning converting a
 //   float to ImGuiSliderFlags, read https://github.com/ocornut/imgui/issues/3361
 DragFloat :: (label: *u8, v: *float32, v_speed: float32 = cast(float32) (1.0), v_min: float32 = cast(float32) (0.0), v_max: float32 = cast(float32) (0.0), format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui9DragFloatEPKcPffffS1_i";
-DragFloat2 :: (label: *u8, v: *float32, v_speed: float32 = cast(float32) (1.0), v_min: float32 = cast(float32) (0.0), v_max: float32 = cast(float32) (0.0), format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10DragFloat2EPKcPffffS1_i";
-DragFloat3 :: (label: *u8, v: *float32, v_speed: float32 = cast(float32) (1.0), v_min: float32 = cast(float32) (0.0), v_max: float32 = cast(float32) (0.0), format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10DragFloat3EPKcPffffS1_i";
-DragFloat4 :: (label: *u8, v: *float32, v_speed: float32 = cast(float32) (1.0), v_min: float32 = cast(float32) (0.0), v_max: float32 = cast(float32) (0.0), format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10DragFloat4EPKcPffffS1_i";
+DragFloat2 :: (label: *u8, v: *[2] float32, v_speed: float32 = cast(float32) (1.0), v_min: float32 = cast(float32) (0.0), v_max: float32 = cast(float32) (0.0), format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10DragFloat2EPKcPffffS1_i";
+DragFloat3 :: (label: *u8, v: *[3] float32, v_speed: float32 = cast(float32) (1.0), v_min: float32 = cast(float32) (0.0), v_max: float32 = cast(float32) (0.0), format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10DragFloat3EPKcPffffS1_i";
+DragFloat4 :: (label: *u8, v: *[4] float32, v_speed: float32 = cast(float32) (1.0), v_min: float32 = cast(float32) (0.0), v_max: float32 = cast(float32) (0.0), format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10DragFloat4EPKcPffffS1_i";
 DragFloatRange2 :: (label: *u8, v_current_min: *float32, v_current_max: *float32, v_speed: float32 = cast(float32) (1.0), v_min: float32 = cast(float32) (0.0), v_max: float32 = cast(float32) (0.0), format: *u8 = "%.3f".data, format_max: *u8 = null, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui15DragFloatRange2EPKcPfS2_fffS1_S1_i";
 DragInt :: (label: *u8, v: *s32, v_speed: float32 = cast(float32) (1.0), v_min: s32 = cast(s32) (0), v_max: s32 = cast(s32) (0), format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui7DragIntEPKcPifiiS1_i";
-DragInt2 :: (label: *u8, v: *s32, v_speed: float32 = cast(float32) (1.0), v_min: s32 = cast(s32) (0), v_max: s32 = cast(s32) (0), format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui8DragInt2EPKcPifiiS1_i";
-DragInt3 :: (label: *u8, v: *s32, v_speed: float32 = cast(float32) (1.0), v_min: s32 = cast(s32) (0), v_max: s32 = cast(s32) (0), format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui8DragInt3EPKcPifiiS1_i";
-DragInt4 :: (label: *u8, v: *s32, v_speed: float32 = cast(float32) (1.0), v_min: s32 = cast(s32) (0), v_max: s32 = cast(s32) (0), format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui8DragInt4EPKcPifiiS1_i";
+DragInt2 :: (label: *u8, v: *[2] s32, v_speed: float32 = cast(float32) (1.0), v_min: s32 = cast(s32) (0), v_max: s32 = cast(s32) (0), format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui8DragInt2EPKcPifiiS1_i";
+DragInt3 :: (label: *u8, v: *[3] s32, v_speed: float32 = cast(float32) (1.0), v_min: s32 = cast(s32) (0), v_max: s32 = cast(s32) (0), format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui8DragInt3EPKcPifiiS1_i";
+DragInt4 :: (label: *u8, v: *[4] s32, v_speed: float32 = cast(float32) (1.0), v_min: s32 = cast(s32) (0), v_max: s32 = cast(s32) (0), format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui8DragInt4EPKcPifiiS1_i";
 DragIntRange2 :: (label: *u8, v_current_min: *s32, v_current_max: *s32, v_speed: float32 = cast(float32) (1.0), v_min: s32 = cast(s32) (0), v_max: s32 = cast(s32) (0), format: *u8 = "%d".data, format_max: *u8 = null, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui13DragIntRange2EPKcPiS2_fiiS1_S1_i";
 DragScalar :: (label: *u8, data_type: DataType, p_data: *void, v_speed: float32 = cast(float32) (1.0), p_min: *void = null, p_max: *void = null, format: *u8 = null, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10DragScalarEPKciPvfPKvS4_S1_i";
 DragScalarN :: (label: *u8, data_type: DataType, p_data: *void, components: s32, v_speed: float32 = cast(float32) (1.0), p_min: *void = null, p_max: *void = null, format: *u8 = null, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui11DragScalarNEPKciPvifPKvS4_S1_i";
@@ -1869,14 +1869,14 @@ DragScalarN :: (label: *u8, data_type: DataType, p_data: *void, components: s32,
 //   argument instead of the `ImGuiSliderFlags flags=0' argument. If you get a warning converting a
 //   float to ImGuiSliderFlags, read https://github.com/ocornut/imgui/issues/3361
 SliderFloat :: (label: *u8, v: *float32, v_min: float32, v_max: float32, format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui11SliderFloatEPKcPfffS1_i";
-SliderFloat2 :: (label: *u8, v: *float32, v_min: float32, v_max: float32, format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui12SliderFloat2EPKcPfffS1_i";
-SliderFloat3 :: (label: *u8, v: *float32, v_min: float32, v_max: float32, format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui12SliderFloat3EPKcPfffS1_i";
-SliderFloat4 :: (label: *u8, v: *float32, v_min: float32, v_max: float32, format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui12SliderFloat4EPKcPfffS1_i";
+SliderFloat2 :: (label: *u8, v: *[2] float32, v_min: float32, v_max: float32, format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui12SliderFloat2EPKcPfffS1_i";
+SliderFloat3 :: (label: *u8, v: *[3] float32, v_min: float32, v_max: float32, format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui12SliderFloat3EPKcPfffS1_i";
+SliderFloat4 :: (label: *u8, v: *[4] float32, v_min: float32, v_max: float32, format: *u8 = "%.3f".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui12SliderFloat4EPKcPfffS1_i";
 SliderAngle :: (label: *u8, v_rad: *float32, v_degrees_min: float32 = -(3.6e+02), v_degrees_max: float32 = +(3.6e+02), format: *u8 = "%.0f deg".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui11SliderAngleEPKcPfffS1_i";
 SliderInt :: (label: *u8, v: *s32, v_min: s32, v_max: s32, format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui9SliderIntEPKcPiiiS1_i";
-SliderInt2 :: (label: *u8, v: *s32, v_min: s32, v_max: s32, format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10SliderInt2EPKcPiiiS1_i";
-SliderInt3 :: (label: *u8, v: *s32, v_min: s32, v_max: s32, format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10SliderInt3EPKcPiiiS1_i";
-SliderInt4 :: (label: *u8, v: *s32, v_min: s32, v_max: s32, format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10SliderInt4EPKcPiiiS1_i";
+SliderInt2 :: (label: *u8, v: *[2] s32, v_min: s32, v_max: s32, format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10SliderInt2EPKcPiiiS1_i";
+SliderInt3 :: (label: *u8, v: *[3] s32, v_min: s32, v_max: s32, format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10SliderInt3EPKcPiiiS1_i";
+SliderInt4 :: (label: *u8, v: *[4] s32, v_min: s32, v_max: s32, format: *u8 = "%d".data, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10SliderInt4EPKcPiiiS1_i";
 SliderScalar :: (label: *u8, data_type: DataType, p_data: *void, p_min: *void, p_max: *void, format: *u8 = null, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui12SliderScalarEPKciPvPKvS4_S1_i";
 SliderScalarN :: (label: *u8, data_type: DataType, p_data: *void, components: s32, p_min: *void, p_max: *void, format: *u8 = null, flags: SliderFlags = cast(SliderFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui13SliderScalarNEPKciPviPKvS4_S1_i";
 VSliderFloat :: (label: *u8, size: *ImVec2, v: *float32, v_min: float32, v_max: float32, format: *u8, flags: SliderFlags) -> bool #c_call #foreign imgui "_ZN5ImGui12VSliderFloatEPKcRK6ImVec2PfffS1_i";
@@ -1911,13 +1911,13 @@ InputTextMultiline :: (label: *u8, buf: *u8, buf_size: u64, size: ImVec2 = .{ 0,
 
 InputTextWithHint :: (label: *u8, hint: *u8, buf: *u8, buf_size: u64, flags: InputTextFlags = cast(InputTextFlags) (0), callback: InputTextCallback = null, user_data: *void = null) -> bool #c_call #foreign imgui "_ZN5ImGui17InputTextWithHintEPKcS1_PcmiPFiP26ImGuiInputTextCallbackDataEPv";
 InputFloat :: (label: *u8, v: *float32, step: float32 = cast(float32) (0.0), step_fast: float32 = cast(float32) (0.0), format: *u8 = "%.3f".data, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10InputFloatEPKcPfffS1_i";
-InputFloat2 :: (label: *u8, v: *float32, format: *u8 = "%.3f".data, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui11InputFloat2EPKcPfS1_i";
-InputFloat3 :: (label: *u8, v: *float32, format: *u8 = "%.3f".data, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui11InputFloat3EPKcPfS1_i";
-InputFloat4 :: (label: *u8, v: *float32, format: *u8 = "%.3f".data, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui11InputFloat4EPKcPfS1_i";
+InputFloat2 :: (label: *u8, v: *[2] float32, format: *u8 = "%.3f".data, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui11InputFloat2EPKcPfS1_i";
+InputFloat3 :: (label: *u8, v: *[3] float32, format: *u8 = "%.3f".data, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui11InputFloat3EPKcPfS1_i";
+InputFloat4 :: (label: *u8, v: *[4] float32, format: *u8 = "%.3f".data, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui11InputFloat4EPKcPfS1_i";
 InputInt :: (label: *u8, v: *s32, step: s32 = cast(s32) (1), step_fast: s32 = cast(s32) (100), flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui8InputIntEPKcPiiii";
-InputInt2 :: (label: *u8, v: *s32, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui9InputInt2EPKcPii";
-InputInt3 :: (label: *u8, v: *s32, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui9InputInt3EPKcPii";
-InputInt4 :: (label: *u8, v: *s32, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui9InputInt4EPKcPii";
+InputInt2 :: (label: *u8, v: *[2] s32, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui9InputInt2EPKcPii";
+InputInt3 :: (label: *u8, v: *[3] s32, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui9InputInt3EPKcPii";
+InputInt4 :: (label: *u8, v: *[4] s32, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui9InputInt4EPKcPii";
 InputDouble :: (label: *u8, v: *float64, step: float64 = cast(float64) (0.0), step_fast: float64 = cast(float64) (0.0), format: *u8 = "%.6f".data, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui11InputDoubleEPKcPdddS1_i";
 InputScalar :: (label: *u8, data_type: DataType, p_data: *void, p_step: *void = null, p_step_fast: *void = null, format: *u8 = null, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui11InputScalarEPKciPvPKvS4_S1_i";
 InputScalarN :: (label: *u8, data_type: DataType, p_data: *void, components: s32, p_step: *void = null, p_step_fast: *void = null, format: *u8 = null, flags: InputTextFlags = cast(InputTextFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui12InputScalarNEPKciPviPKvS4_S1_i";
@@ -1927,10 +1927,10 @@ InputScalarN :: (label: *u8, data_type: DataType, p_data: *void, components: s32
 //   is just a way to document the number of elements that are expected to be accessible.
 // - You can pass the address of a first float element out of a contiguous structure, e.g.
 //   &myvector.x
-ColorEdit3 :: (label: *u8, col: *float32, flags: ColorEditFlags = cast(ColorEditFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10ColorEdit3EPKcPfi";
-ColorEdit4 :: (label: *u8, col: *float32, flags: ColorEditFlags = cast(ColorEditFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10ColorEdit4EPKcPfi";
-ColorPicker3 :: (label: *u8, col: *float32, flags: ColorEditFlags = cast(ColorEditFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui12ColorPicker3EPKcPfi";
-ColorPicker4 :: (label: *u8, col: *float32, flags: ColorEditFlags = cast(ColorEditFlags) (0), ref_col: *float32 = null) -> bool #c_call #foreign imgui "_ZN5ImGui12ColorPicker4EPKcPfiPKf";
+ColorEdit3 :: (label: *u8, col: *[3] float32, flags: ColorEditFlags = cast(ColorEditFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10ColorEdit3EPKcPfi";
+ColorEdit4 :: (label: *u8, col: *[4] float32, flags: ColorEditFlags = cast(ColorEditFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui10ColorEdit4EPKcPfi";
+ColorPicker3 :: (label: *u8, col: *[3] float32, flags: ColorEditFlags = cast(ColorEditFlags) (0)) -> bool #c_call #foreign imgui "_ZN5ImGui12ColorPicker3EPKcPfi";
+ColorPicker4 :: (label: *u8, col: *[4] float32, flags: ColorEditFlags = cast(ColorEditFlags) (0), ref_col: *float32 = null) -> bool #c_call #foreign imgui "_ZN5ImGui12ColorPicker4EPKcPfiPKf";
 ColorButton :: (desc_id: *u8, col: *ImVec4, flags: ColorEditFlags, size: *ImVec2) -> bool #c_call #foreign imgui "_ZN5ImGui11ColorButtonEPKcRK6ImVec4iRK6ImVec2";
 
 ColorButton :: (desc_id: *u8, col: ImVec4, flags: ColorEditFlags = cast(ColorEditFlags) (0), size: ImVec2 = .{ 0, 0 }) -> bool {

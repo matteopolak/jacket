@@ -430,7 +430,7 @@ impl Interp {
             native::waits::prepare();
         }
 
-        let window = (usize::from(layout.pointer_size) < std::mem::size_of::<usize>()).then(|| {
+        let window = layout.is_narrow().then(|| {
             Window::shared(layout.pointer_size).expect(
                 "cannot reserve address space for a program with narrow pointers: it needs 3 GiB of virtual memory",
             )

@@ -400,7 +400,7 @@ impl Compiler {
             }
             (None, Some(Wide::Float(fmt))) => {
                 let limit = match fmt {
-                    WideFloat::Binary128 => 64,
+                    WideFloat::Binary128 | WideFloat::LongBinary128 => 64,
                     WideFloat::X87 => 32,
                     WideFloat::Binary16 => 8,
                 };

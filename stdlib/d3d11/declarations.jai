@@ -2051,7 +2051,7 @@ ID3D11DeviceContext_VTable :: struct #type_info_none {
     GSSetSamplers: #type (this: *ID3D11DeviceContext, StartSlot: u32, NumSamplers: u32, ppSamplers: **ID3D11SamplerState) -> void #cpp_method;
     OMSetRenderTargets: #type (this: *ID3D11DeviceContext, NumViews: u32, ppRenderTargetViews: **ID3D11RenderTargetView, pDepthStencilView: *ID3D11DepthStencilView) -> void #cpp_method;
     OMSetRenderTargetsAndUnorderedAccessViews: #type (this: *ID3D11DeviceContext, NumRTVs: u32, ppRenderTargetViews: **ID3D11RenderTargetView, pDepthStencilView: *ID3D11DepthStencilView, UAVStartSlot: u32, NumUAVs: u32, ppUnorderedAccessViews: **ID3D11UnorderedAccessView, pUAVInitialCounts: *u32) -> void #cpp_method;
-    OMSetBlendState: #type (this: *ID3D11DeviceContext, pBlendState: *ID3D11BlendState, BlendFactor: *float32, SampleMask: u32) -> void #cpp_method;
+    OMSetBlendState: #type (this: *ID3D11DeviceContext, pBlendState: *ID3D11BlendState, BlendFactor: *[4] float32, SampleMask: u32) -> void #cpp_method;
     OMSetDepthStencilState: #type (this: *ID3D11DeviceContext, pDepthStencilState: *ID3D11DepthStencilState, StencilRef: u32) -> void #cpp_method;
     SOSetTargets: #type (this: *ID3D11DeviceContext, NumBuffers: u32, ppSOTargets: **ID3D11Buffer, pOffsets: *u32) -> void #cpp_method;
     DrawAuto: #type (this: *ID3D11DeviceContext) -> void #cpp_method;
@@ -2066,9 +2066,9 @@ ID3D11DeviceContext_VTable :: struct #type_info_none {
     CopyResource: #type (this: *ID3D11DeviceContext, pDstResource: *ID3D11Resource, pSrcResource: *ID3D11Resource) -> void #cpp_method;
     UpdateSubresource: #type (this: *ID3D11DeviceContext, pDstResource: *ID3D11Resource, DstSubresource: u32, pDstBox: *D3D11_BOX, pSrcData: *void, SrcRowPitch: u32, SrcDepthPitch: u32) -> void #cpp_method;
     CopyStructureCount: #type (this: *ID3D11DeviceContext, pDstBuffer: *ID3D11Buffer, DstAlignedByteOffset: u32, pSrcView: *ID3D11UnorderedAccessView) -> void #cpp_method;
-    ClearRenderTargetView: #type (this: *ID3D11DeviceContext, pRenderTargetView: *ID3D11RenderTargetView, ColorRGBA: *float32) -> void #cpp_method;
-    ClearUnorderedAccessViewUint: #type (this: *ID3D11DeviceContext, pUnorderedAccessView: *ID3D11UnorderedAccessView, Values: *u32) -> void #cpp_method;
-    ClearUnorderedAccessViewFloat: #type (this: *ID3D11DeviceContext, pUnorderedAccessView: *ID3D11UnorderedAccessView, Values: *float32) -> void #cpp_method;
+    ClearRenderTargetView: #type (this: *ID3D11DeviceContext, pRenderTargetView: *ID3D11RenderTargetView, ColorRGBA: *[4] float32) -> void #cpp_method;
+    ClearUnorderedAccessViewUint: #type (this: *ID3D11DeviceContext, pUnorderedAccessView: *ID3D11UnorderedAccessView, Values: *[4] u32) -> void #cpp_method;
+    ClearUnorderedAccessViewFloat: #type (this: *ID3D11DeviceContext, pUnorderedAccessView: *ID3D11UnorderedAccessView, Values: *[4] float32) -> void #cpp_method;
     ClearDepthStencilView: #type (this: *ID3D11DeviceContext, pDepthStencilView: *ID3D11DepthStencilView, ClearFlags: u32, Depth: float32, Stencil: u8) -> void #cpp_method;
     GenerateMips: #type (this: *ID3D11DeviceContext, pShaderResourceView: *ID3D11ShaderResourceView) -> void #cpp_method;
     SetResourceMinLOD: #type (this: *ID3D11DeviceContext, pResource: *ID3D11Resource, MinLOD: float32) -> void #cpp_method;
@@ -2107,7 +2107,7 @@ ID3D11DeviceContext_VTable :: struct #type_info_none {
     GSGetSamplers: #type (this: *ID3D11DeviceContext, StartSlot: u32, NumSamplers: u32, ppSamplers: **ID3D11SamplerState) -> void #cpp_method;
     OMGetRenderTargets: #type (this: *ID3D11DeviceContext, NumViews: u32, ppRenderTargetViews: **ID3D11RenderTargetView, ppDepthStencilView: **ID3D11DepthStencilView) -> void #cpp_method;
     OMGetRenderTargetsAndUnorderedAccessViews: #type (this: *ID3D11DeviceContext, NumRTVs: u32, ppRenderTargetViews: **ID3D11RenderTargetView, ppDepthStencilView: **ID3D11DepthStencilView, UAVStartSlot: u32, NumUAVs: u32, ppUnorderedAccessViews: **ID3D11UnorderedAccessView) -> void #cpp_method;
-    OMGetBlendState: #type (this: *ID3D11DeviceContext, ppBlendState: **ID3D11BlendState, BlendFactor: *float32, pSampleMask: *u32) -> void #cpp_method;
+    OMGetBlendState: #type (this: *ID3D11DeviceContext, ppBlendState: **ID3D11BlendState, BlendFactor: *[4] float32, pSampleMask: *u32) -> void #cpp_method;
     OMGetDepthStencilState: #type (this: *ID3D11DeviceContext, ppDepthStencilState: **ID3D11DepthStencilState, pStencilRef: *u32) -> void #cpp_method;
     SOGetTargets: #type (this: *ID3D11DeviceContext, NumBuffers: u32, ppSOTargets: **ID3D11Buffer) -> void #cpp_method;
     RSGetState: #type (this: *ID3D11DeviceContext, ppRasterizerState: **ID3D11RasterizerState) -> void #cpp_method;
@@ -2245,7 +2245,7 @@ ID3D11DeviceContext_OMSetRenderTargetsAndUnorderedAccessViews :: inline (this: *
     this.vtable.OMSetRenderTargetsAndUnorderedAccessViews(this, NumRTVs, ppRenderTargetViews, pDepthStencilView, UAVStartSlot, NumUAVs, ppUnorderedAccessViews, pUAVInitialCounts);
 }
 
-ID3D11DeviceContext_OMSetBlendState :: inline (this: *ID3D11DeviceContext, pBlendState: *ID3D11BlendState, BlendFactor: *float32, SampleMask: u32) -> void {
+ID3D11DeviceContext_OMSetBlendState :: inline (this: *ID3D11DeviceContext, pBlendState: *ID3D11BlendState, BlendFactor: *[4] float32, SampleMask: u32) -> void {
     this.vtable.OMSetBlendState(this, pBlendState, BlendFactor, SampleMask);
 }
 
@@ -2305,15 +2305,15 @@ ID3D11DeviceContext_CopyStructureCount :: inline (this: *ID3D11DeviceContext, pD
     this.vtable.CopyStructureCount(this, pDstBuffer, DstAlignedByteOffset, pSrcView);
 }
 
-ID3D11DeviceContext_ClearRenderTargetView :: inline (this: *ID3D11DeviceContext, pRenderTargetView: *ID3D11RenderTargetView, ColorRGBA: *float32) -> void {
+ID3D11DeviceContext_ClearRenderTargetView :: inline (this: *ID3D11DeviceContext, pRenderTargetView: *ID3D11RenderTargetView, ColorRGBA: *[4] float32) -> void {
     this.vtable.ClearRenderTargetView(this, pRenderTargetView, ColorRGBA);
 }
 
-ID3D11DeviceContext_ClearUnorderedAccessViewUint :: inline (this: *ID3D11DeviceContext, pUnorderedAccessView: *ID3D11UnorderedAccessView, Values: *u32) -> void {
+ID3D11DeviceContext_ClearUnorderedAccessViewUint :: inline (this: *ID3D11DeviceContext, pUnorderedAccessView: *ID3D11UnorderedAccessView, Values: *[4] u32) -> void {
     this.vtable.ClearUnorderedAccessViewUint(this, pUnorderedAccessView, Values);
 }
 
-ID3D11DeviceContext_ClearUnorderedAccessViewFloat :: inline (this: *ID3D11DeviceContext, pUnorderedAccessView: *ID3D11UnorderedAccessView, Values: *float32) -> void {
+ID3D11DeviceContext_ClearUnorderedAccessViewFloat :: inline (this: *ID3D11DeviceContext, pUnorderedAccessView: *ID3D11UnorderedAccessView, Values: *[4] float32) -> void {
     this.vtable.ClearUnorderedAccessViewFloat(this, pUnorderedAccessView, Values);
 }
 
@@ -2469,7 +2469,7 @@ ID3D11DeviceContext_OMGetRenderTargetsAndUnorderedAccessViews :: inline (this: *
     this.vtable.OMGetRenderTargetsAndUnorderedAccessViews(this, NumRTVs, ppRenderTargetViews, ppDepthStencilView, UAVStartSlot, NumUAVs, ppUnorderedAccessViews);
 }
 
-ID3D11DeviceContext_OMGetBlendState :: inline (this: *ID3D11DeviceContext, ppBlendState: **ID3D11BlendState, BlendFactor: *float32, pSampleMask: *u32) -> void {
+ID3D11DeviceContext_OMGetBlendState :: inline (this: *ID3D11DeviceContext, ppBlendState: **ID3D11BlendState, BlendFactor: *[4] float32, pSampleMask: *u32) -> void {
     this.vtable.OMGetBlendState(this, ppBlendState, BlendFactor, pSampleMask);
 }
 
@@ -8415,7 +8415,7 @@ ID3D11DeviceContext1_VTable :: struct #type_info_none {
     PSGetConstantBuffers1: #type (this: *ID3D11DeviceContext1, StartSlot: u32, NumBuffers: u32, ppConstantBuffers: **ID3D11Buffer, pFirstConstant: *u32, pNumConstants: *u32) -> void #cpp_method;
     CSGetConstantBuffers1: #type (this: *ID3D11DeviceContext1, StartSlot: u32, NumBuffers: u32, ppConstantBuffers: **ID3D11Buffer, pFirstConstant: *u32, pNumConstants: *u32) -> void #cpp_method;
     SwapDeviceContextState: #type (this: *ID3D11DeviceContext1, pState: *ID3DDeviceContextState, ppPreviousState: **ID3DDeviceContextState) -> void #cpp_method;
-    ClearView: #type (this: *ID3D11DeviceContext1, pView: *ID3D11View, Color: *float32, pRect: *D3D11_RECT, NumRects: u32) -> void #cpp_method;
+    ClearView: #type (this: *ID3D11DeviceContext1, pView: *ID3D11View, Color: *[4] float32, pRect: *D3D11_RECT, NumRects: u32) -> void #cpp_method;
     DiscardView1: #type (this: *ID3D11DeviceContext1, pResourceView: *ID3D11View, pRects: *D3D11_RECT, NumRects: u32) -> void #cpp_method;
 }
 
@@ -8487,7 +8487,7 @@ ID3D11DeviceContext1_SwapDeviceContextState :: inline (this: *ID3D11DeviceContex
     this.vtable.SwapDeviceContextState(this, pState, ppPreviousState);
 }
 
-ID3D11DeviceContext1_ClearView :: inline (this: *ID3D11DeviceContext1, pView: *ID3D11View, Color: *float32, pRect: *D3D11_RECT, NumRects: u32) -> void {
+ID3D11DeviceContext1_ClearView :: inline (this: *ID3D11DeviceContext1, pView: *ID3D11View, Color: *[4] float32, pRect: *D3D11_RECT, NumRects: u32) -> void {
     this.vtable.ClearView(this, pView, Color, pRect, NumRects);
 }
 

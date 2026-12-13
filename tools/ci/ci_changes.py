@@ -120,8 +120,9 @@ def test_matrix(full):
     target tests (NOT_WASM), the policy tests and Jai format check (the `jai` leg) and the native
     tests built in four parts (`split`, on Linux arm64 only). A macOS host runs two jobs: `rust`
     (the whole test suite, formatted and linted once) and `checks` (the stdlib target checks, the
-    Jai lint and the backend agreement, which share one debug build of jaic). Full Intel
-    shares target checks and docs through `targets_part`, independently of native Rust's `shard`."""
+    Jai lint and the backend agreement, which share one debug build of jaic). Each full macOS host
+    shares target checks and docs through `targets_part`, independently of native Rust's `shard`;
+    whole, they outlast the 10 minutes a test gets."""
     legs = [leg(X64, "rust", s) for s in shards(6)]
     legs += [leg(X64, "targets", s) for s in shards(TARGETS_PARTS)]
     parts = ("jai", "lint", "portability", "lint-windows", "lint-macos", "diff")
@@ -139,9 +140,8 @@ def test_matrix(full):
     for host in (MAC, INTEL):
         rust = leg(host, "rust", expr=NOT_WASM, timeout=MACOS_TIMEOUT)
         checks = leg(host, "checks", parts="targets,lint,diff", timeout=MACOS_TIMEOUT)
-        if host == INTEL:
-            rust.update(parts=",rust,targets,", targets_part="2/2")
-            checks["targets_part"] = "1/2"
+        rust.update(parts=",rust,targets,", targets_part="2/2")
+        checks["targets_part"] = "1/2"
         legs.extend([rust, checks])
     return legs
 

@@ -1658,7 +1658,7 @@ ID3D12GraphicsCommandList_VTable :: struct #type_info_none {
     IASetPrimitiveTopology: #type (this: *ID3D12GraphicsCommandList, primitive_topology: D3D12_PRIMITIVE_TOPOLOGY) -> void #cpp_method;
     RSSetViewports: #type (this: *ID3D12GraphicsCommandList, viewport_count: u32, viewports: *D3D12_VIEWPORT) -> void #cpp_method;
     RSSetScissorRects: #type (this: *ID3D12GraphicsCommandList, rect_count: u32, rects: *D3D12_RECT) -> void #cpp_method;
-    OMSetBlendFactor: #type (this: *ID3D12GraphicsCommandList, blend_factor: *float32) -> void #cpp_method;
+    OMSetBlendFactor: #type (this: *ID3D12GraphicsCommandList, blend_factor: *[4] float32) -> void #cpp_method;
     OMSetStencilRef: #type (this: *ID3D12GraphicsCommandList, stencil_ref: u32) -> void #cpp_method;
     SetPipelineState: #type (this: *ID3D12GraphicsCommandList, pipeline_state: *ID3D12PipelineState) -> void #cpp_method;
     ResourceBarrier: #type (this: *ID3D12GraphicsCommandList, barrier_count: u32, barriers: *D3D12_RESOURCE_BARRIER) -> void #cpp_method;
@@ -1683,9 +1683,9 @@ ID3D12GraphicsCommandList_VTable :: struct #type_info_none {
     SOSetTargets: #type (this: *ID3D12GraphicsCommandList, start_slot: u32, view_count: u32, views: *D3D12_STREAM_OUTPUT_BUFFER_VIEW) -> void #cpp_method;
     OMSetRenderTargets: #type (this: *ID3D12GraphicsCommandList, render_target_descriptor_count: u32, render_target_descriptors: *D3D12_CPU_DESCRIPTOR_HANDLE, single_descriptor_handle: s32, depth_stencil_descriptor: *D3D12_CPU_DESCRIPTOR_HANDLE) -> void #cpp_method;
     ClearDepthStencilView: #type (this: *ID3D12GraphicsCommandList, dsv: D3D12_CPU_DESCRIPTOR_HANDLE, flags: D3D12_CLEAR_FLAGS, depth: float32, stencil: u8, rect_count: u32, rects: *D3D12_RECT) -> void #cpp_method;
-    ClearRenderTargetView: #type (this: *ID3D12GraphicsCommandList, rtv: D3D12_CPU_DESCRIPTOR_HANDLE, color: *float32, rect_count: u32, rects: *D3D12_RECT) -> void #cpp_method;
-    ClearUnorderedAccessViewUint: #type (this: *ID3D12GraphicsCommandList, gpu_handle: D3D12_GPU_DESCRIPTOR_HANDLE, cpu_handle: D3D12_CPU_DESCRIPTOR_HANDLE, resource: *ID3D12Resource, values: *u32, rect_count: u32, rects: *D3D12_RECT) -> void #cpp_method;
-    ClearUnorderedAccessViewFloat: #type (this: *ID3D12GraphicsCommandList, gpu_handle: D3D12_GPU_DESCRIPTOR_HANDLE, cpu_handle: D3D12_CPU_DESCRIPTOR_HANDLE, resource: *ID3D12Resource, values: *float32, rect_count: u32, rects: *D3D12_RECT) -> void #cpp_method;
+    ClearRenderTargetView: #type (this: *ID3D12GraphicsCommandList, rtv: D3D12_CPU_DESCRIPTOR_HANDLE, color: *[4] float32, rect_count: u32, rects: *D3D12_RECT) -> void #cpp_method;
+    ClearUnorderedAccessViewUint: #type (this: *ID3D12GraphicsCommandList, gpu_handle: D3D12_GPU_DESCRIPTOR_HANDLE, cpu_handle: D3D12_CPU_DESCRIPTOR_HANDLE, resource: *ID3D12Resource, values: *[4] u32, rect_count: u32, rects: *D3D12_RECT) -> void #cpp_method;
+    ClearUnorderedAccessViewFloat: #type (this: *ID3D12GraphicsCommandList, gpu_handle: D3D12_GPU_DESCRIPTOR_HANDLE, cpu_handle: D3D12_CPU_DESCRIPTOR_HANDLE, resource: *ID3D12Resource, values: *[4] float32, rect_count: u32, rects: *D3D12_RECT) -> void #cpp_method;
     DiscardResource: #type (this: *ID3D12GraphicsCommandList, resource: *ID3D12Resource, region: *D3D12_DISCARD_REGION) -> void #cpp_method;
     BeginQuery: #type (this: *ID3D12GraphicsCommandList, heap: *ID3D12QueryHeap, type: D3D12_QUERY_TYPE, index: u32) -> void #cpp_method;
     EndQuery: #type (this: *ID3D12GraphicsCommandList, heap: *ID3D12QueryHeap, type: D3D12_QUERY_TYPE, index: u32) -> void #cpp_method;
@@ -1753,7 +1753,7 @@ ID3D12GraphicsCommandList_RSSetScissorRects :: inline (this: *ID3D12GraphicsComm
     this.vtable.RSSetScissorRects(this, rect_count, rects);
 }
 
-ID3D12GraphicsCommandList_OMSetBlendFactor :: inline (this: *ID3D12GraphicsCommandList, blend_factor: *float32) -> void {
+ID3D12GraphicsCommandList_OMSetBlendFactor :: inline (this: *ID3D12GraphicsCommandList, blend_factor: *[4] float32) -> void {
     this.vtable.OMSetBlendFactor(this, blend_factor);
 }
 
@@ -1853,15 +1853,15 @@ ID3D12GraphicsCommandList_ClearDepthStencilView :: inline (this: *ID3D12Graphics
     this.vtable.ClearDepthStencilView(this, dsv, flags, depth, stencil, rect_count, rects);
 }
 
-ID3D12GraphicsCommandList_ClearRenderTargetView :: inline (this: *ID3D12GraphicsCommandList, rtv: D3D12_CPU_DESCRIPTOR_HANDLE, color: *float32, rect_count: u32, rects: *D3D12_RECT) -> void {
+ID3D12GraphicsCommandList_ClearRenderTargetView :: inline (this: *ID3D12GraphicsCommandList, rtv: D3D12_CPU_DESCRIPTOR_HANDLE, color: *[4] float32, rect_count: u32, rects: *D3D12_RECT) -> void {
     this.vtable.ClearRenderTargetView(this, rtv, color, rect_count, rects);
 }
 
-ID3D12GraphicsCommandList_ClearUnorderedAccessViewUint :: inline (this: *ID3D12GraphicsCommandList, gpu_handle: D3D12_GPU_DESCRIPTOR_HANDLE, cpu_handle: D3D12_CPU_DESCRIPTOR_HANDLE, resource: *ID3D12Resource, values: *u32, rect_count: u32, rects: *D3D12_RECT) -> void {
+ID3D12GraphicsCommandList_ClearUnorderedAccessViewUint :: inline (this: *ID3D12GraphicsCommandList, gpu_handle: D3D12_GPU_DESCRIPTOR_HANDLE, cpu_handle: D3D12_CPU_DESCRIPTOR_HANDLE, resource: *ID3D12Resource, values: *[4] u32, rect_count: u32, rects: *D3D12_RECT) -> void {
     this.vtable.ClearUnorderedAccessViewUint(this, gpu_handle, cpu_handle, resource, values, rect_count, rects);
 }
 
-ID3D12GraphicsCommandList_ClearUnorderedAccessViewFloat :: inline (this: *ID3D12GraphicsCommandList, gpu_handle: D3D12_GPU_DESCRIPTOR_HANDLE, cpu_handle: D3D12_CPU_DESCRIPTOR_HANDLE, resource: *ID3D12Resource, values: *float32, rect_count: u32, rects: *D3D12_RECT) -> void {
+ID3D12GraphicsCommandList_ClearUnorderedAccessViewFloat :: inline (this: *ID3D12GraphicsCommandList, gpu_handle: D3D12_GPU_DESCRIPTOR_HANDLE, cpu_handle: D3D12_CPU_DESCRIPTOR_HANDLE, resource: *ID3D12Resource, values: *[4] float32, rect_count: u32, rects: *D3D12_RECT) -> void {
     this.vtable.ClearUnorderedAccessViewFloat(this, gpu_handle, cpu_handle, resource, values, rect_count, rects);
 }
 

@@ -477,7 +477,7 @@ impl Types {
     /// The format of a wide `long double` type (through distinct wrappers).
     pub fn wide_float(&self, ty: TypeId) -> Option<crate::wide_float::WideFloat> {
         match self.kind(self.repr(ty)) {
-            TypeKind::WideFloat(fmt) => Some(*fmt),
+            TypeKind::WideFloat(fmt) => Some(fmt.format()),
             _ => None,
         }
     }
@@ -546,7 +546,10 @@ impl Types {
             } => *bits as u64 / 8,
             TypeKind::WideFloat(crate::wide_float::WideFloat::X87) => self.layout.f80_size as u64,
             TypeKind::WideFloat(crate::wide_float::WideFloat::Binary16) => 2,
-            TypeKind::WideFloat(crate::wide_float::WideFloat::Binary128)
+            TypeKind::WideFloat(
+                crate::wide_float::WideFloat::Binary128
+                | crate::wide_float::WideFloat::LongBinary128,
+            )
             | TypeKind::WideInt {
                 ..
             } => 16,
@@ -594,7 +597,10 @@ impl Types {
             TypeKind::WideFloat(crate::wide_float::WideFloat::X87) => self.layout.f80_align as u64,
             TypeKind::WideFloat(crate::wide_float::WideFloat::Binary16) => 2,
             // `__int128` and `__float128` are 16-byte aligned in every C ABI that has them.
-            TypeKind::WideFloat(crate::wide_float::WideFloat::Binary128)
+            TypeKind::WideFloat(
+                crate::wide_float::WideFloat::Binary128
+                | crate::wide_float::WideFloat::LongBinary128,
+            )
             | TypeKind::WideInt {
                 ..
             } => 16,
@@ -684,7 +690,9 @@ impl Types {
             } => format!("float{bits}"),
             TypeKind::WideFloat(crate::wide_float::WideFloat::Binary128) => "float128".into(),
             TypeKind::WideFloat(crate::wide_float::WideFloat::Binary16) => "float16".into(),
-            TypeKind::WideFloat(crate::wide_float::WideFloat::X87) => "long_double".into(),
+            TypeKind::WideFloat(
+                crate::wide_float::WideFloat::X87 | crate::wide_float::WideFloat::LongBinary128,
+            ) => "long_double".into(),
             TypeKind::WideInt {
                 signed,
             } => if *signed {

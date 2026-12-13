@@ -67,7 +67,7 @@
             if code == STATUS_STACK_OVERFLOW {
                 // The kernel gives no address for a guard page it takes for a stack that cannot grow.
                 #if CPU == .X64 stack_pointer := info.ContextRecord.Rsp;
-                else stack_pointer := (cast(*Windows_Api._ARM64_NT_CONTEXT) info.ContextRecord).Sp;
+                else stack_pointer := info.ContextRecord.Sp;
 
                 hit = stack_pointer >= low && stack_pointer < high;
             } else if record.NumberParameters >= 2 {
