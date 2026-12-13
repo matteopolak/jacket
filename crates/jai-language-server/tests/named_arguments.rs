@@ -328,3 +328,22 @@ fn a_procedure_alias_offers_the_aliased_procedures_parameters() {
         ["flag"]
     );
 }
+
+#[test]
+fn overloaded_callees_mark_which_overload_declares_a_parameter() {
+    let items = complete(
+        "f :: (value: int, integer_only := false) {}\nf :: (value: string, string_only := false) {}\nmain :: () { f(|); }",
+    );
+    let detail = |name: &str| {
+        items
+            .iter()
+            .find(|i| i.label == name && i.detail.starts_with("parameter "))
+            .unwrap_or_else(|| panic!("{name} missing"))
+            .detail
+            .clone()
+    };
+
+    assert!(detail("integer_only").ends_with("(overload 1)"));
+    assert!(detail("string_only").ends_with("(overload 2)"));
+    assert!(detail("value").ends_with("(overloads 1, 2)"));
+}

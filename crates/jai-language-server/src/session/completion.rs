@@ -386,7 +386,8 @@ impl Session {
 
         if !parameters.is_empty() {
             // Both alternatives remain useful when a local expression shares a parameter name.
-            list.items.extend(parameters);
+            // The parameters go first, so cutting the list at the limit drops expressions.
+            list.items.splice(0..0, parameters);
 
             if list.items.len() > self.limits.completions {
                 list.items.truncate(self.limits.completions);

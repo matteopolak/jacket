@@ -6,6 +6,8 @@
 
 #import "internal/bindings/windows-api";
 #import "dxgi";
+#import "d3d_common";
+#import "d3d12_shader";
 #import "d3d_compiler";
 
 d3d12 :: #library,system "d3d12"; @native(external)

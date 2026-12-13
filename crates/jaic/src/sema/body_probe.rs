@@ -107,6 +107,7 @@ writes! {
     CachesModuleNames "caches.module_names",
     CachesModuleMisses "caches.module_misses",
     CachesScopeMisses "caches.scope_misses",
+    CachesScopeHits "caches.scope_hits",
     CachesUsingMemberFree "caches.using_member_free",
     SrcFiles "src.files",
     SrcOrigins "src.origins",

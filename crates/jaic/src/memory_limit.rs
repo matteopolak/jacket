@@ -496,7 +496,7 @@ mod sys {
         ) -> i32;
 
         #[cfg(target_os = "linux")]
-        fn sysconf(name: i32) -> isize;
+        fn sysconf(name: i32) -> std::ffi::c_long;
 
         #[cfg(not(target_vendor = "apple"))]
         fn malloc_usable_size(ptr: *mut c_void) -> usize;

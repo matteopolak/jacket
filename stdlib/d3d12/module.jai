@@ -13,3 +13,8 @@
 #load "declarations.jai";
 
 #if INCLUDE_DEBUG_BINDINGS #load "declarations-debug.jai";
+
+// The shared modules' names are exported from here too, so importing this module alone names them.
+#scope_export
+using Common :: #import "d3d_common";
+using Shader :: #import "d3d12_shader";

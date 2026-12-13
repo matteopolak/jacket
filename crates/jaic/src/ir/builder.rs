@@ -6,6 +6,11 @@ use super::{BinOp, BlockId, CmpOp, ConvOp, ForeignId, FuncId, GlobalId, SlotId, 
 
 // Builder
 
+/// Room a block gets with its first instruction. Blocks that get an instruction mostly get a
+/// handful, and growing from the standard first step of four reallocated most of them once or
+/// twice; larger starts saved few more allocations and cost memory in every small block.
+const FIRST_BLOCK_INSTS: usize = 8;
+
 /// Builds one function's IR: appends instructions to the current block and tracks which blocks are terminated.
 ///
 /// Start with [`Builder::new`], emit code, and take the result with [`Builder::finish`].
@@ -16,7 +21,6 @@ pub struct Builder {
     pub func: Func,
     /// The block `push` appends to.
     pub current: BlockId,
-    terminated: crate::fxhash::HashSet<BlockId>,
     /// The last `loc` marker, for `repeat_loc`.
     last_loc: Option<(u32, u32, u32, u32)>,
     /// Bytes remaining in a known live stack allocation. Loads, casts and raw
@@ -79,10 +83,7 @@ impl Builder {
             sig,
             linkage: Linkage::Internal,
             slots: Vec::new(),
-            blocks: vec![Block {
-                insts: Vec::new(),
-                term: Term::Unreachable,
-            }],
+            blocks: vec![Block::new(Vec::new(), Term::Unreachable)],
             vals,
             source_file: 0,
             trace: None,
@@ -100,7 +101,6 @@ impl Builder {
         Self {
             func,
             current: BlockId(0),
-            terminated: crate::fxhash::HashSet::default(),
             last_loc: None,
             object_bytes: crate::fxhash::HashMap::default(),
             param_copies: Vec::new(),
@@ -199,10 +199,9 @@ impl Builder {
 
     /// Appends an empty block and returns its id. The block ends in `Term::Unreachable` until it is terminated, and the current block does not change.
     pub fn new_block(&mut self) -> BlockId {
-        self.func.blocks.push(Block {
-            insts: Vec::new(),
-            term: Term::Unreachable,
-        });
+        self.func
+            .blocks
+            .push(Block::new(Vec::new(), Term::Unreachable));
         BlockId(self.func.blocks.len() as u32 - 1)
     }
 
@@ -213,7 +212,7 @@ impl Builder {
 
     /// True once the current block has been terminated by `terminate`.
     pub fn is_terminated(&self) -> bool {
-        self.terminated.contains(&self.current)
+        self.func.blocks[self.current.0 as usize].terminated
     }
 
     /// Adds a stack slot of `size` bytes. An `align` of 0 becomes 1. Emits nothing; [`Builder::slot_addr`] takes its address.
@@ -295,7 +294,13 @@ impl Builder {
             self.current = dead;
         }
 
-        self.func.blocks[self.current.0 as usize].insts.push(inst);
+        let insts = &mut self.func.blocks[self.current.0 as usize].insts;
+
+        if insts.capacity() == 0 {
+            insts.reserve_exact(FIRST_BLOCK_INSTS);
+        }
+
+        insts.push(inst);
     }
 
     /// Ends the current block with `term`. Does nothing if the block is already terminated, so the first terminator wins.
@@ -304,8 +309,10 @@ impl Builder {
             return;
         }
 
-        self.func.blocks[self.current.0 as usize].term = term;
-        self.terminated.insert(self.current);
+        let block = &mut self.func.blocks[self.current.0 as usize];
+
+        block.term = term;
+        block.terminated = true;
     }
 
     /// Defines an integer constant of class `ty` from the raw bits `value`.
@@ -636,8 +643,8 @@ impl Builder {
         self.elide_param_copies();
 
         // Blocks that were never terminated fall off the end: void return.
-        for (i, block) in self.func.blocks.iter_mut().enumerate() {
-            if !self.terminated.contains(&BlockId(i as u32)) && self.func.sig.returns.is_empty() {
+        if self.func.sig.returns.is_empty() {
+            for block in self.func.blocks.iter_mut().filter(|b| !b.terminated) {
                 block.term = Term::Ret(Vec::new());
             }
         }
@@ -677,6 +684,58 @@ mod tests {
         };
 
         assert_eq!(call.results, returned);
+    }
+
+    #[test]
+    fn a_block_records_that_it_was_terminated() {
+        let mut b = empty("flags");
+        let (closed, open, unreachable) = (b.new_block(), b.new_block(), b.new_block());
+
+        b.jump(closed);
+        b.switch_to(closed);
+        b.terminate(Term::Ret(Vec::new()));
+        // The first terminator wins.
+        b.terminate(Term::Unreachable);
+        b.switch_to(unreachable);
+        b.terminate(Term::Unreachable);
+        b.switch_to(open);
+        b.iconst(Ty::I64, 1);
+
+        assert!(!b.is_terminated());
+        b.switch_to(closed);
+        assert!(b.is_terminated());
+
+        let func = b.finish();
+        let flags: Vec<bool> = func
+            .blocks
+            .iter()
+            .map(super::super::func::Block::terminated)
+            .collect();
+
+        assert_eq!(flags, [true, true, false, true]);
+        // An open block of a function with no results returns; a terminated one is left as it was.
+        assert!(matches!(func.blocks[open.0 as usize].term, Term::Ret(_)));
+        assert!(matches!(
+            func.blocks[unreachable.0 as usize].term,
+            Term::Unreachable
+        ));
+    }
+
+    #[test]
+    fn a_block_gets_room_for_its_first_instructions_at_once() {
+        let mut b = empty("room");
+        let untouched = b.new_block();
+
+        for n in 0..FIRST_BLOCK_INSTS as u64 {
+            b.iconst(Ty::I64, n);
+            assert_eq!(b.func.blocks[0].insts.capacity(), FIRST_BLOCK_INSTS);
+        }
+
+        b.iconst(Ty::I64, 9);
+
+        assert!(b.func.blocks[0].insts.capacity() > FIRST_BLOCK_INSTS);
+        // A block nothing was pushed to takes no memory.
+        assert_eq!(b.func.blocks[untouched.0 as usize].insts.capacity(), 0);
     }
 
     #[test]

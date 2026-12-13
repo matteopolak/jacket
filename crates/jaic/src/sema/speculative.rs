@@ -78,10 +78,11 @@ thread_local! {
 
 /// Memoised lookups: a pure function of the world they are stamped with, so an entry made by a
 /// body that is later abandoned is still true.
-const MEMOS: [usize; 4] = [
+const MEMOS: [usize; 5] = [
     W::CachesModuleNames as usize,
     W::CachesModuleMisses as usize,
     W::CachesScopeMisses as usize,
+    W::CachesScopeHits as usize,
     W::CachesUsingMemberFree as usize,
 ];
 

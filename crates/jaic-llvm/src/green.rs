@@ -499,10 +499,7 @@ impl Body {
     }
 
     fn block(&mut self) -> usize {
-        self.blocks.push(Block {
-            insts: Vec::new(),
-            term: Term::Unreachable,
-        });
+        self.blocks.push(Block::new(Vec::new(), Term::Unreachable));
         self.blocks.len() - 1
     }
 
@@ -809,14 +806,14 @@ fn emit_prologue(
         }
     }
 
-    body.blocks[0] = Block {
-        insts: entry,
-        term: Term::Branch {
+    body.blocks[0] = Block::new(
+        entry,
+        Term::Branch {
             cond: over,
             then_block: BlockId(exhausted as u32),
             else_block: BlockId(push as u32),
         },
-    };
+    );
     body.blocks[exhausted]
         .insts
         .push(Inst::Call(Box::new(CallInst {
@@ -848,14 +845,14 @@ fn emit_prologue(
         a: state,
         b: rewinding,
     });
-    body.blocks[push] = Block {
+    body.blocks[push] = Block::new(
         insts,
-        term: Term::Branch {
+        Term::Branch {
             cond: resuming,
             then_block: BlockId(dispatch as u32),
             else_block: BlockId(store_params as u32),
         },
-    };
+    );
     let mut insts = vec![Inst::Store {
         ty: Ty::Ptr,
         addr: dynamic_top_addr,
@@ -872,10 +869,7 @@ fn emit_prologue(
         }
     }
 
-    body.blocks[store_params] = Block {
-        insts,
-        term: Term::Jump(BlockId(1)),
-    };
+    body.blocks[store_params] = Block::new(insts, Term::Jump(BlockId(1)));
     Frame {
         control,
         top_addr,
@@ -907,10 +901,7 @@ fn emit_unwind_exit(body: &mut Body, fr: &Frame, returns: &[Ty], point: u64) -> 
         .map(|&ty| body.konst(&mut leave_insts, ty, 0))
         .collect();
 
-    body.blocks[leave] = Block {
-        insts: leave_insts,
-        term: Term::Ret(dummies),
-    };
+    body.blocks[leave] = Block::new(leave_insts, Term::Ret(dummies));
     leave
 }
 
@@ -1106,10 +1097,10 @@ fn rewrite_blocks(
                 // a resumed procedure jumps to.
                 let call_block = body.block();
 
-                body.blocks[at] = Block {
-                    insts: std::mem::take(&mut insts),
-                    term: Term::Jump(BlockId(call_block as u32)),
-                };
+                body.blocks[at] = Block::new(
+                    std::mem::take(&mut insts),
+                    Term::Jump(BlockId(call_block as u32)),
+                );
                 body.blocks[start]
                     .insts
                     .splice(0..0, std::mem::take(&mut loads));
@@ -1148,14 +1139,14 @@ fn rewrite_blocks(
                 let leave = emit_unwind_exit(body, fr, returns, point);
                 let next = body.block();
 
-                body.blocks[at] = Block {
-                    insts: std::mem::take(&mut insts),
-                    term: Term::Branch {
+                body.blocks[at] = Block::new(
+                    std::mem::take(&mut insts),
+                    Term::Branch {
                         cond: unwinding,
                         then_block: BlockId(leave as u32),
                         else_block: BlockId(next as u32),
                     },
-                };
+                );
                 at = next;
 
                 for r in results {
@@ -1181,14 +1172,14 @@ fn rewrite_blocks(
                 let (invalid, end) = emit_frame_alloc(body, fr, &mut insts, dst, (size, align));
                 let ready = body.block();
 
-                body.blocks[at] = Block {
-                    insts: std::mem::take(&mut insts),
-                    term: Term::Branch {
+                body.blocks[at] = Block::new(
+                    std::mem::take(&mut insts),
+                    Term::Branch {
                         cond: invalid,
                         then_block: BlockId(exhausted as u32),
                         else_block: BlockId(ready as u32),
                     },
-                };
+                );
                 at = ready;
                 insts.push(Inst::Store {
                     ty: Ty::Ptr,
@@ -1225,10 +1216,7 @@ fn rewrite_blocks(
             });
         }
 
-        body.blocks[at] = Block {
-            insts,
-            term,
-        };
+        body.blocks[at] = Block::new(insts, term);
         body.blocks[start].insts.splice(0..0, loads);
     }
 
@@ -1268,8 +1256,8 @@ fn rewrite(func: &mut Func, may_block: &dyn Fn(&Callee) -> bool, rt: &Runtime) {
     let index = body.val(Ty::I64);
     let saved_top = body.val(Ty::Ptr);
 
-    body.blocks[fr.dispatch] = Block {
-        insts: vec![
+    body.blocks[fr.dispatch] = Block::new(
+        vec![
             Inst::Load {
                 dst: saved_top,
                 ty: Ty::Ptr,
@@ -1286,13 +1274,13 @@ fn rewrite(func: &mut Func, may_block: &dyn Fn(&Callee) -> bool, rt: &Runtime) {
                 addr: fr.base,
             },
         ],
-        term: Term::Switch {
+        Term::Switch {
             value: index,
             ty: Ty::I64,
             cases: resume_points.iter().map(|&(p, b)| (p, b)).collect(),
             default: BlockId(fr.lost as u32),
         },
-    };
+    );
     func.blocks = body.blocks;
     func.vals = body.vals;
     func.slots.clear();

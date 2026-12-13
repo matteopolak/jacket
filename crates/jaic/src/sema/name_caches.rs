@@ -10,6 +10,9 @@ use crate::fxhash::HashMap;
 use crate::intern::Sym;
 use crate::source::ImportSuggestion;
 
+/// The `namespace_generation` an answer holds for, and the answer.
+pub(in crate::sema) type ScopeHit = (u64, crate::few::Few<EntityId>);
+
 /// What an import suggestion is looked up by.
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub(in crate::sema) enum DeclaringKey {
@@ -39,6 +42,10 @@ pub struct NameCaches {
     /// the `namespace_generation` that holds for.
     pub(in crate::sema) scope_misses:
         Probed<HashMap<(ScopeId, Sym), u64>, { W::CachesScopeMisses as usize }>,
+    /// What a lookup starting at a file or module scope found under a name, with the
+    /// `namespace_generation` that holds for. Only answers that nothing but the namespace can change.
+    pub(in crate::sema) scope_hits:
+        Probed<HashMap<(ScopeId, Sym), ScopeHit>, { W::CachesScopeHits as usize }>,
     /// The imports of a scope with many that a lookup has to ask (`Compiler::import_plan`), with
     /// the `namespace_generation` and import count they were made for.
     pub(in crate::sema) import_plans: HashMap<ScopeId, (u64, usize, Arc<[u32]>)>,

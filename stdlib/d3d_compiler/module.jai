@@ -7,3 +7,9 @@
 
 #load "declarations.jai";
 #load "wrappers.jai";
+
+// The shared modules' names are exported from here too, so importing this module alone names them.
+#scope_export
+using Common :: #import "d3d_common";
+using Shader :: #import "d3d11_shader";
+using Shader12 :: #import "d3d12_shader";

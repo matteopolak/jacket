@@ -6,6 +6,8 @@
 //! in a global: if it is, lowering picked a temporary where the language promises storage that
 //! lasts, and the program reads stale stack later. User locals are not tracked here; returning
 //! their address is the program's own mistake.
+use std::cell::Cell;
+
 use super::insts::{Inst, Intrinsic, Term};
 use super::{BinOp, ConvOp, Func, SlotId, Val};
 
@@ -31,9 +33,19 @@ pub struct Escaping {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Root {
     None,
+    /// Not known to point anywhere, and an instruction has already used it that way.
+    Missed,
     Slot(u32),
     Global,
     Out,
+}
+
+/// The temporary whose address a slot holds somewhere in it.
+#[derive(Clone, Copy, Default)]
+struct Hold {
+    temp: Option<u32>,
+    /// A load or copy read the slot before it held anything.
+    missed: bool,
 }
 
 /// The first compiler temporary of `func` (a slot in `temps`) whose address, or an address
@@ -67,15 +79,21 @@ enum Root {
 /// assert_eq!(escaping.map(|e| e.how), Some(Escape::Returned));
 /// ```
 pub fn escaping_temporary(func: &Func, temps: &[SlotId], outs: &[Val]) -> Option<Escaping> {
+    analyze(func, temps, outs).0
+}
+
+/// [`escaping_temporary`] and how many times it read the function's instructions.
+fn analyze(func: &Func, temps: &[SlotId], outs: &[Val]) -> (Option<Escaping>, u32) {
     if temps.is_empty() {
-        return None;
+        return (None, 0);
     }
 
     let mut flow = Flow {
         temp: vec![false; func.slots.len()],
-        root: vec![Root::None; func.vals.len()],
-        holds: vec![None; func.slots.len()],
+        root: vec![Cell::new(Root::None); func.vals.len()],
+        holds: vec![Hold::default(); func.slots.len()],
         changed: false,
+        passes: 0,
     };
 
     for s in temps {
@@ -83,16 +101,19 @@ pub fn escaping_temporary(func: &Func, temps: &[SlotId], outs: &[Val]) -> Option
     }
 
     for out in outs {
-        flow.root[out.0 as usize] = Root::Out;
+        flow.root[out.0 as usize].set(Root::Out);
     }
 
-    // Each pass only adds facts, so this ends after a pass or two.
+    // Each pass only adds facts, and a fact is only missed by an instruction that read its
+    // value or slot before it was known (a use laid out before its definition, a load before
+    // the store it follows), so another pass runs only when that happened.
     loop {
         flow.changed = false;
+        flow.passes += 1;
 
         for inst in func.blocks.iter().flat_map(|b| &b.insts) {
             if let Some(escaping) = flow.inst(inst) {
-                return Some(escaping);
+                return (Some(escaping), flow.passes);
             }
         }
 
@@ -101,7 +122,7 @@ pub fn escaping_temporary(func: &Func, temps: &[SlotId], outs: &[Val]) -> Option
         }
     }
 
-    func.blocks.iter().find_map(|block| match &block.term {
+    let returned = func.blocks.iter().find_map(|block| match &block.term {
         Term::Ret(values) => values.iter().find_map(|&v| {
             flow.temporary(v).map(|s| Escaping {
                 slot: SlotId(s),
@@ -109,7 +130,9 @@ pub fn escaping_temporary(func: &Func, temps: &[SlotId], outs: &[Val]) -> Option
             })
         }),
         _ => None,
-    })
+    });
+
+    (returned, flow.passes)
 }
 
 /// What is known so far about where a function's addresses point.
@@ -117,15 +140,27 @@ struct Flow {
     /// Whether each slot is a compiler temporary.
     temp: Vec<bool>,
     /// What each value points into.
-    root: Vec<Root>,
-    /// The temporary whose address each slot holds somewhere in it.
-    holds: Vec<Option<u32>>,
+    root: Vec<Cell<Root>>,
+    holds: Vec<Hold>,
+    /// A fact arrived that an earlier instruction of this pass had asked for.
     changed: bool,
+    passes: u32,
 }
 
 impl Flow {
+    /// What `v` points into. An unknown answer is remembered, so a later fact for `v` is known
+    /// to arrive too late for this pass.
     fn root(&self, v: Val) -> Root {
-        self.root[v.0 as usize]
+        let at = &self.root[v.0 as usize];
+
+        match at.get() {
+            Root::None => {
+                at.set(Root::Missed);
+                Root::None
+            }
+            Root::Missed => Root::None,
+            known => known,
+        }
     }
 
     /// The temporary `v` points into.
@@ -137,19 +172,24 @@ impl Flow {
     }
 
     /// The temporary whose address the memory at `v` holds.
-    fn held(&self, v: Val) -> Option<u32> {
+    fn held(&mut self, v: Val) -> Option<u32> {
         match self.root(v) {
-            Root::Slot(h) => self.holds[h as usize],
+            Root::Slot(h) => {
+                let hold = &mut self.holds[h as usize];
+
+                hold.missed |= hold.temp.is_none();
+                hold.temp
+            }
             _ => None,
         }
     }
 
     fn set(&mut self, dst: Val, r: Root) {
-        let at = &mut self.root[dst.0 as usize];
+        let at = &self.root[dst.0 as usize];
 
-        if *at == Root::None && r != Root::None {
-            *at = r;
-            self.changed = true;
+        if matches!(at.get(), Root::None | Root::Missed) && r != Root::None {
+            self.changed |= at.get() == Root::Missed;
+            at.set(r);
         }
     }
 
@@ -157,16 +197,19 @@ impl Flow {
     fn wrote(&mut self, to: Val, s: u32) -> Option<Escaping> {
         let how = match self.root(to) {
             Root::Slot(h) => {
-                if self.holds[h as usize].is_none() {
-                    self.holds[h as usize] = Some(s);
-                    self.changed = true;
+                let hold = &mut self.holds[h as usize];
+
+                if hold.temp.is_none() {
+                    hold.temp = Some(s);
+                    self.changed |= hold.missed;
                 }
 
                 return None;
             }
             Root::Global => Escape::Global,
             Root::Out => Escape::ResultMemory,
-            Root::None => return None,
+            // `root` reports `Missed` as `None`.
+            Root::None | Root::Missed => return None,
         };
 
         Some(Escaping {
@@ -283,6 +326,57 @@ mod tests {
     fn temporary(b: &mut Builder) -> (Val, SlotId) {
         let slot = b.slot(16, 8);
         (b.slot_addr(slot), slot)
+    }
+
+    /// How many times the analysis read the instructions of `func`.
+    fn passes(func: &Func, temps: &[SlotId], outs: &[Val]) -> u32 {
+        analyze(func, temps, outs).1
+    }
+
+    #[test]
+    fn a_function_whose_facts_arrive_in_order_is_read_once() {
+        let mut b = builder(vec![], vec![Ty::Ptr]);
+        let (addr, slot) = temporary(&mut b);
+        let local = b.alloca(8, 8);
+
+        b.store(Ty::Ptr, local, addr);
+        let loaded = b.load(Ty::Ptr, local);
+        let element = b.ptr_offset(loaded, 8);
+
+        b.ret(vec![element]);
+        let func = b.finish();
+
+        assert_eq!(passes(&func, &[slot], &[]), 1);
+        assert_eq!(
+            escaping_temporary(&func, &[slot], &[]).map(|e| e.how),
+            Some(Escape::Returned)
+        );
+    }
+
+    #[test]
+    fn a_temporary_stored_in_a_block_laid_out_after_its_load_is_still_found() {
+        // The load sits in a block that comes first in the function but runs after the store
+        // (a loop's exit created before its body), so one read cannot see the stored address.
+        let mut b = builder(vec![], vec![Ty::Ptr]);
+        let (addr, slot) = temporary(&mut b);
+        let local = b.alloca(8, 8);
+        let (exit, body) = (b.new_block(), b.new_block());
+
+        b.terminate(Term::Jump(body));
+        b.switch_to(exit);
+        let loaded = b.load(Ty::Ptr, local);
+
+        b.ret(vec![loaded]);
+        b.switch_to(body);
+        b.store(Ty::Ptr, local, addr);
+        b.terminate(Term::Jump(exit));
+        let func = b.finish();
+
+        assert_eq!(passes(&func, &[slot], &[]), 2);
+        assert_eq!(
+            escaping_temporary(&func, &[slot], &[]).map(|e| e.how),
+            Some(Escape::Returned)
+        );
     }
 
     #[test]

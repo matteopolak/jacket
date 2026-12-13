@@ -381,9 +381,10 @@ impl Session {
         let Ok(range) = doc.index.range(&doc.text, Span::new(start, end)) else {
             return Vec::new();
         };
-        let mut items = BTreeMap::new();
+        let mut items: BTreeMap<String, (CompletionItem, Vec<usize>)> = BTreeMap::new();
+        let overloaded = callables.len() > 1;
 
-        for callable in callables {
+        for (number, callable) in callables.iter().enumerate() {
             for (index, p) in callable.params.iter().enumerate() {
                 let Some(name) = &p.name else {
                     continue;
@@ -399,23 +400,54 @@ impl Session {
                     continue;
                 }
 
-                items.entry(name.clone()).or_insert_with(|| CompletionItem {
-                    label: name.clone(),
-                    kind: CompletionKind::Field,
-                    detail: format!("parameter {}", p.detail),
-                    insert_text: Some(if ctx.has_equals {
-                        name.clone()
-                    } else {
-                        format!("{name} = ")
-                    }),
-                    replace: Some(range),
-                    deprecated: p.deprecated,
-                    ..CompletionItem::default()
-                });
+                items
+                    .entry(name.clone())
+                    .or_insert_with(|| {
+                        (
+                            CompletionItem {
+                                label: name.clone(),
+                                kind: CompletionKind::Field,
+                                detail: format!("parameter {}", p.detail),
+                                insert_text: Some(if ctx.has_equals {
+                                    name.clone()
+                                } else {
+                                    format!("{name} = ")
+                                }),
+                                replace: Some(range),
+                                deprecated: p.deprecated,
+                                ..CompletionItem::default()
+                            },
+                            Vec::new(),
+                        )
+                    })
+                    .1
+                    .push(number + 1);
             }
         }
 
-        items.into_values().take(self.limits.completions).collect()
+        // With several overloads the list is their union; each parameter says which declare it.
+        let items = items.into_values().map(|(mut item, declared)| {
+            if overloaded {
+                let numbers = declared
+                    .iter()
+                    .map(usize::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ");
+
+                item.detail.push_str(&format!(
+                    " (overload{} {numbers})",
+                    if declared.len() > 1 {
+                        "s"
+                    } else {
+                        ""
+                    }
+                ));
+            }
+
+            item
+        });
+
+        items.take(self.limits.completions).collect()
     }
 
     /// The call around `byte`, from the tokens of the document's analysis.

@@ -263,7 +263,10 @@ fn driver_preserves_supplied_source_runtime_and_target_options() {
         jobs: 2,
         verbose: false,
         add_sources: Vec::new(),
-        limits: jaic::ide::lint_compile::CheckLimits::default(),
+        limits: jaic::ide::lint_compile::CheckLimits::new(
+            jaic::ide::lint_compile::CheckLimits::DEFAULT_EVAL_STEPS,
+            0.0,
+        ),
         library: false,
         overlay: std::collections::BTreeMap::new(),
     };

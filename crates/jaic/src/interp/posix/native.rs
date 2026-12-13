@@ -169,7 +169,7 @@ unsafe extern "C" {
     fn host_strerror(code: i32) -> *const std::ffi::c_char;
 
     #[link_name = "sysconf"]
-    fn host_sysconf(name: i32) -> i64;
+    fn host_sysconf(name: i32) -> std::ffi::c_long;
 }
 
 /// The host's `AT_FDCWD`.

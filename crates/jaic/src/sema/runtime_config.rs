@@ -35,6 +35,18 @@ fn merge_values(target: &mut Vec<i64>, values: &[i64]) {
 
 impl Compiler {
     pub(super) fn finish_runtime_storage_entity(&mut self, id: scope::EntityId, values: &[i64]) {
+        // Nearly every declaration reads no runtime storage: it adds no entry, and only passes
+        // on what an earlier use of it recorded.
+        if values.is_empty() {
+            let known = self.out.runtime_storage_dependencies.entities.get(&id);
+
+            if let Some(known) = known.cloned() {
+                self.out.note_runtime_storage_dependencies(&known);
+            }
+
+            return;
+        }
+
         if self.speculative_storage_entity(id, values) {
             return;
         }
@@ -53,6 +65,16 @@ impl Compiler {
     }
 
     pub(super) fn finish_runtime_storage_layout(&mut self, id: StructId, values: &[i64]) {
+        if values.is_empty() {
+            let known = self.out.runtime_storage_dependencies.layouts.get(&id);
+
+            if let Some(known) = known.cloned() {
+                self.out.note_runtime_storage_dependencies(&known);
+            }
+
+            return;
+        }
+
         if self.speculative_storage_layout(id, values) {
             return;
         }
@@ -487,5 +509,68 @@ impl Output {
         if let Some(values) = self.runtime_storage_dependencies.entities.get(&id) {
             merge_values(&mut f.runtime_storage_constants, values);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use crate::sema::{Compiler, Options, VirtualFs};
+
+    fn compile(source: &str) -> Compiler {
+        let mut fs = VirtualFs::default();
+
+        fs.insert("/storage/main.jai", source.as_bytes());
+        let mut options = Options::host();
+
+        options.runtime_support = false;
+        options.stack_trace = false;
+        let mut compiler = Compiler::new(options, Arc::new(fs));
+
+        compiler
+            .compile_program(std::path::Path::new("/storage/main.jai"))
+            .unwrap();
+        compiler
+    }
+
+    #[test]
+    fn declarations_that_read_no_runtime_storage_record_nothing() {
+        let compiler = compile(
+            "Point :: struct { x, y: int; }\n\
+             A :: 1;\n\
+             B :: A + 1;\n\
+             origin: Point;\n\
+             main :: () { p := origin; n := B + p.x; }\n",
+        );
+        let known = &compiler.out.runtime_storage_dependencies;
+
+        assert!(known.entities.is_empty());
+        assert!(known.layouts.is_empty());
+    }
+
+    #[test]
+    fn a_declaration_records_the_size_it_read_and_passes_it_to_the_ones_that_use_it() {
+        let compiler = compile(
+            "Size :: TEMPORARY_STORAGE_SIZE;\n\
+             Twice :: Size * 2;\n\
+             Unrelated :: 3;\n\
+             main :: () {}\n",
+        );
+        let size = compiler.options.temporary_storage_size;
+        let known = &compiler.out.runtime_storage_dependencies;
+        let recorded = |name: &str| {
+            compiler
+                .ns
+                .entities
+                .iter()
+                .position(|e| e.name.as_str() == name)
+                .and_then(|i| known.entities.get(&crate::sema::scope::EntityId(i as u32)))
+                .cloned()
+        };
+
+        assert_eq!(recorded("Size"), Some(vec![size]));
+        assert_eq!(recorded("Twice"), Some(vec![size]));
+        assert_eq!(recorded("Unrelated"), None);
     }
 }

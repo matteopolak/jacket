@@ -11,12 +11,12 @@ use crate::types::TypeKind;
 
 impl Compiler {
     /// Implicitly convert `op` to `to`, or fail with a type mismatch.
-    pub(in crate::sema) fn convert(
+    pub(in crate::sema) fn convert<'a>(
         &mut self,
         f: &mut FnCtx,
         op: Operand,
         to: TypeId,
-        at: impl Into<Site>,
+        at: impl Into<Site<'a>>,
     ) -> Result<Operand> {
         let at = at.into();
         let untyped = matches!(
@@ -48,7 +48,7 @@ impl Compiler {
         f: &mut FnCtx,
         op: Operand,
         to: TypeId,
-        at: Site,
+        at: Site<'_>,
     ) -> Result<Operand> {
         let span = at.span;
 

@@ -70,8 +70,18 @@ impl Exporter<'_> {
             Vec::new()
         };
 
-        for s in stmts {
-            let Some(id) = self.stmt(s) else {
+        for (at, s) in stmts.iter().enumerate() {
+            // `push_context,defer_pop`: the context stays pushed for the rest of the scope,
+            // which is the statement's block.
+            let mut rest_taken = false;
+            let id = match &s.kind {
+                ast::StmtKind::PushContextDefer(defer) => {
+                    rest_taken = true;
+                    Some(self.push_context_defer(defer, s.span, &stmts[at + 1..]))
+                }
+                _ => self.stmt(s),
+            };
+            let Some(id) = id else {
                 continue;
             };
 
@@ -85,6 +95,10 @@ impl Exporter<'_> {
             }
 
             statements.push(id);
+
+            if rest_taken {
+                break;
+            }
         }
 
         // What `using` brings into a struct is a member too, marked as imported.
@@ -101,6 +115,28 @@ impl Exporter<'_> {
         rec.int("block_type", block_type)
             .refs("members", members)
             .refs("statements", statements);
+        self.add(rec)
+    }
+
+    /// A `push_context,defer_pop` statement; its block holds `rest`, the statements of the
+    /// scope after it, which the caller then leaves out of its own list.
+    fn push_context_defer(
+        &mut self,
+        defer: &ast::PushContextDeferStmt,
+        span: Span,
+        rest: &[ast::Stmt],
+    ) -> i64 {
+        let context = self.expr(&defer.context);
+        let scope = self.opt_expr(defer.scope.as_ref());
+        let block = self.block(rest, 1, span);
+        let mut rec = self.node(RecordTag::CodePushContext, node::PUSH_CONTEXT, span);
+
+        rec.ptr("to_push", context)
+            .ptr(SyntaxKey::OriginalContext, context)
+            .int(SyntaxKey::ContextBare, i64::from(defer.bare))
+            .ptr("block", block)
+            .int("push_context_flags", 2 | i64::from(defer.backtick))
+            .ptr(SyntaxKey::Scope, scope);
         self.add(rec)
     }
 
@@ -454,18 +490,7 @@ impl Exporter<'_> {
                     );
                 self.add(rec)
             }
-            S::PushContextDefer(defer) => {
-                let context = self.expr(&defer.context);
-                let scope = self.opt_expr(defer.scope.as_ref());
-                let mut rec = self.node(RecordTag::CodePushContext, node::PUSH_CONTEXT, span);
-
-                rec.ptr("to_push", context)
-                    .ptr(SyntaxKey::OriginalContext, context)
-                    .int(SyntaxKey::ContextBare, i64::from(defer.bare))
-                    .int("push_context_flags", 2 | i64::from(defer.backtick))
-                    .ptr(SyntaxKey::Scope, scope);
-                self.add(rec)
-            }
+            S::PushContextDefer(defer) => self.push_context_defer(defer, span, &[]),
             S::PushContext(boxed) => {
                 let crate::ast::PushContextStmt {
                     context,

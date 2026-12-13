@@ -27,32 +27,43 @@ impl Wrap {
     }
 }
 
-/// Where a conversion applies. `span` is what the diagnostic points at; `extent` is the whole
-/// written expression, parentheses included, which any edit replaces (for `(p).x` the span
-/// starts inside the parentheses, and an edit over it would leave them around the wrap). `atomic`
-/// says the written text reads as one unit, so a prefix or postfix wrap goes around it without
-/// parentheses. Built from the expression, so the parser's reading of the tree decides, not
-/// the text.
+/// Where a conversion applies. `span` is what the diagnostic points at; the written expression,
+/// parentheses included, is what any edit replaces (for `(p).x` the span starts inside the
+/// parentheses, and an edit over it would leave them around the wrap). A suggestion asks whether
+/// the written text reads as one unit, so a prefix or postfix wrap goes around it without
+/// parentheses. Both come from the expression, so the parser's reading of the tree decides, not
+/// the text, and only a conversion that fails measures the tree.
 #[derive(Clone, Copy, Debug)]
-pub(in crate::sema) struct Site {
+pub(in crate::sema) struct Site<'a> {
     pub span: Span,
     pub expression: bool,
-    extent: Span,
-    atomic: bool,
+    written: Written<'a>,
     /// An edit can stand for the value. False for one of several values from a single
     /// expression (`a, b = f();`): wrapping the call would not convert that value alone.
     wrappable: bool,
 }
 
-impl Site {
+/// What a [`Site`] stands for in the source.
+#[derive(Clone, Copy, Debug)]
+enum Written<'a> {
+    /// An expression: its extent and whether it reads as one unit come from the tree.
+    Expr(&'a Expr),
+    /// Text with no expression of its own; it reads as one unit when `atomic`.
+    Text {
+        atomic: bool,
+    },
+}
+
+impl Site<'_> {
     /// A place with no expression of its own (a statement, a name): any wrap puts parentheses
     /// around what it covers.
     pub(in crate::sema) fn opaque(span: Span) -> Self {
         Self {
             span,
             expression: false,
-            extent: span,
-            atomic: false,
+            written: Written::Text {
+                atomic: false,
+            },
             wrappable: true,
         }
     }
@@ -62,15 +73,38 @@ impl Site {
         Self {
             span,
             expression: false,
-            extent: span,
-            atomic: true,
+            written: Written::Text {
+                atomic: true,
+            },
             wrappable: true,
         }
     }
 
+    /// The whole written expression, parentheses included.
+    fn extent(&self) -> Span {
+        match self.written {
+            Written::Expr(e) => e.extent(),
+            Written::Text {
+                ..
+            } => self.span,
+        }
+    }
+
+    /// Whether the written text reads as one unit.
+    fn atomic(&self) -> bool {
+        match self.written {
+            Written::Expr(e) => e.is_atomic_written(),
+            Written::Text {
+                atomic,
+            } => atomic,
+        }
+    }
+}
+
+impl<'a> Site<'a> {
     /// One of the several values `e` gives (a call returning more than one): errors point at
     /// the call, and no edit is offered.
-    pub(in crate::sema) fn one_of(e: &Expr) -> Self {
+    pub(in crate::sema) fn one_of(e: &'a Expr) -> Self {
         Self {
             wrappable: false,
             expression: false,
@@ -79,20 +113,19 @@ impl Site {
     }
 }
 
-impl From<&Expr> for Site {
-    fn from(e: &Expr) -> Self {
+impl<'a> From<&'a Expr> for Site<'a> {
+    fn from(e: &'a Expr) -> Self {
         Self {
             span: e.span,
             expression: true,
-            extent: e.extent(),
-            atomic: e.is_atomic_written(),
+            written: Written::Expr(e),
             wrappable: true,
         }
     }
 }
 
-impl From<&Box<Expr>> for Site {
-    fn from(e: &Box<Expr>) -> Self {
+impl<'a> From<&'a Box<Expr>> for Site<'a> {
+    fn from(e: &'a Box<Expr>) -> Self {
         Self::from(&**e)
     }
 }
@@ -113,13 +146,17 @@ fn trimmed(sources: &SourceMap, span: Span) -> Option<(Span, &str)> {
 }
 
 /// The expression at `span` written inside `wrap`.
-pub(in crate::sema) fn wrapped_text(sources: &SourceMap, at: Site, wrap: &Wrap) -> Option<String> {
+pub(in crate::sema) fn wrapped_text(
+    sources: &SourceMap,
+    at: Site<'_>,
+    wrap: &Wrap,
+) -> Option<String> {
     if !at.wrappable {
         return None;
     }
 
-    let (_, body) = trimmed(sources, at.extent)?;
-    let primary = at.atomic;
+    let (_, body) = trimmed(sources, at.extent())?;
+    let primary = at.atomic();
 
     Some(match wrap {
         Wrap::Cast(ty) if primary => format!("cast({ty}) {body}"),
@@ -141,10 +178,10 @@ pub(in crate::sema) fn wrapped_text(sources: &SourceMap, at: Site, wrap: &Wrap) 
 pub(in crate::sema) fn wrap_suggestion(
     sources: &SourceMap,
     title: impl Into<String>,
-    site: Site,
+    site: Site<'_>,
     wrap: &Wrap,
 ) -> Option<Suggestion> {
-    let (at, _) = trimmed(sources, site.extent)?;
+    let (at, _) = trimmed(sources, site.extent())?;
     let text = wrapped_text(sources, site, wrap)?;
     let action = match wrap {
         Wrap::Cast(ty) => format!("Convert with `cast({ty})`"),
@@ -174,7 +211,7 @@ impl Compiler {
         d: Diagnostic,
         from: TypeId,
         to: TypeId,
-        at: Site,
+        at: Site<'_>,
     ) -> Diagnostic {
         let Some((help, wrap)) = self.ty.conversion_hint(from, to) else {
             return d;

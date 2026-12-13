@@ -46,10 +46,89 @@ impl Compiler {
     }
 
     fn lookup_full_raw(&mut self, scope: ScopeId, name: Sym) -> Result<Found> {
+        // Body scopes hold only declarations, and a name declared as one local is final. The
+        // walk up through them needs none of the machinery of module and file scopes.
+        let mut start = scope;
+
+        loop {
+            let s = self.scope(start);
+
+            if !matches!(s.kind, ScopeKind::Proc | ScopeKind::Block)
+                || !s.usings.is_empty()
+                || !s.imports.is_empty()
+            {
+                break;
+            }
+
+            if let Some(ids) = s.names.get(&name) {
+                if let &[id] = ids.as_slice()
+                    && matches!(self.entity(id).kind, EntityKind::Local { .. })
+                    && self.diag.dependencies.bindings.is_empty()
+                {
+                    return Ok(Found::Entities(Few::one(id)));
+                }
+
+                break;
+            }
+
+            match s.parent {
+                Some(parent) => start = parent,
+                None => break,
+            }
+        }
+
+        // The answer from a file or module scope on only changes with the namespace.
+        let remember = matches!(self.scope(start).kind, ScopeKind::File | ScopeKind::Module)
+            && !self.ed.is_live()
+            && !self.epochs.lookup_without_expansion
+            && self.ns.reexport_visiting.is_empty()
+            && self.diag.dependencies.bindings.is_empty();
+        let generation = self.epochs.namespace_generation;
+
+        if remember
+            && let Some((at, ids)) = self.caches.scope_hits.get(&(start, name))
+            && *at == generation
+        {
+            return Ok(Found::Entities(ids.clone()));
+        }
+
+        let outer = std::mem::replace(&mut self.caches.module_names_unsettled, false);
+        let mut settled = true;
+        let result = self.lookup_from(scope, start, name, &mut settled);
+        let inner = self.caches.module_names_unsettled;
+
+        self.caches.module_names_unsettled = outer || inner;
+
+        if remember
+            && settled
+            && !inner
+            && self.epochs.namespace_generation == generation
+            && let Ok(Found::Entities(ids)) = &result
+            && !ids.is_empty()
+            && !ids.iter().any(|&e| self.entity_is_alias(e))
+        {
+            self.caches
+                .scope_hits
+                .insert((start, name), (generation, ids.clone()));
+        }
+
+        result
+    }
+
+    /// Looks `name` up from `start`, the first scope of the chain from `scope` that is more than
+    /// a plain body scope. `settled` is cleared when something the answer rests on can change
+    /// without the namespace changing.
+    fn lookup_from(
+        &mut self,
+        scope: ScopeId,
+        start: ScopeId,
+        name: Sym,
+        settled: &mut bool,
+    ) -> Result<Found> {
         let mut found: Few<EntityId> = Few::new();
         // Has a scope's own declaration (not an import or a `using`) been collected yet?
         let mut declared = false;
-        let mut current = Some(scope);
+        let mut current = Some(start);
 
         while let Some(sid) = current {
             // A name this scope already binds to a non-procedure is final (another
@@ -114,6 +193,8 @@ impl Compiler {
                 self.scope(sid).kind,
                 ScopeKind::Proc | ScopeKind::Block | ScopeKind::Macro
             );
+
+            *settled &= stable && self.ns.reexport_visiting.is_empty();
             let known_miss = stable
                 && self.caches.scope_misses.get(&key) == Some(&generation)
                 && self.ns.reexport_visiting.is_empty();
@@ -142,6 +223,7 @@ impl Compiler {
                         }
                     } else {
                         cacheable = false;
+                        *settled = false;
                         let entry = entry.clone();
 
                         if let Some(result) = self.merge_using_member(&mut found, &entry, name)? {
@@ -155,6 +237,7 @@ impl Compiler {
                 if matches!(self.scope(sid).kind, ScopeKind::Struct(_)) && self.has_using_field(sid)
                 {
                     cacheable = false;
+                    *settled = false;
 
                     if found.is_empty()
                         && let Some(ids) = self.using_field_constants(sid, name)?
@@ -197,6 +280,8 @@ impl Compiler {
                     };
                     let Some(module) = resolved else {
                         cacheable = false;
+                        *settled = false;
+
                         continue;
                     };
 
@@ -217,6 +302,7 @@ impl Compiler {
                     // once it has, so it must not be remembered.
                     if self.scope(sid).imports[i].is_mapped() {
                         mid_mapping = true;
+                        *settled = false;
                     }
 
                     {

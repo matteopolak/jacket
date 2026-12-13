@@ -372,6 +372,11 @@ impl Diagnostics {
         &self,
         entities: &[EntityId],
     ) -> crate::few::Few<EntityId> {
+        // Nothing is bound to a definition in most programs, so each name stands for itself.
+        if self.dependencies.bindings.is_empty() {
+            return entities.iter().copied().collect();
+        }
+
         let mut result = crate::few::Few::new();
 
         for &entity in entities {

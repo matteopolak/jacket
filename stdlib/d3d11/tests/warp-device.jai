@@ -3,6 +3,7 @@
 // buffer, and a render-target clear read back through a staging texture.
 #import "Basic";
 D3D11 :: #import "d3d11";
+Common :: #import "d3d_common";
 W :: #import "Windows";
 
 check :: (condition: bool, what: string) {
@@ -26,11 +27,11 @@ release :: (object: *void) {
 main :: () {
     device: *D3D11.ID3D11Device;
     immediate: *D3D11.ID3D11DeviceContext;
-    level: D3D11.D3D_FEATURE_LEVEL;
+    level: Common.D3D_FEATURE_LEVEL;
 
     succeeded(D3D11.D3D11CreateDevice(null, .WARP, null, cast(u32) D3D11.D3D11_CREATE_DEVICE_FLAG.BGRA_SUPPORT, null, 0, D3D11.D3D11_SDK_VERSION, *device, *level, *immediate), "D3D11CreateDevice");
     check(device != null && immediate != null, "device and immediate context are not null");
-    check(cast(s32) level >= cast(s32) D3D11.D3D_FEATURE_LEVEL._11_0, "WARP supports feature level 11_0");
+    check(cast(s32) level >= cast(s32) Common.D3D_FEATURE_LEVEL._11_0, "WARP supports feature level 11_0");
     print("device created\n");
 
     // Upload 256 bytes through the initial data, copy to a staging buffer and compare.
@@ -42,7 +43,7 @@ main :: () {
     buffer_desc: D3D11.D3D11_BUFFER_DESC;
     buffer_desc.ByteWidth = SIZE;
     buffer_desc.Usage = .DEFAULT;
-    buffer_desc.BindFlags = cast(u32) D3D11.D3D11_BIND_FLAG.VERTEX_BUFFER;
+    buffer_desc.BindFlags = .VERTEX_BUFFER;
     initial: D3D11.D3D11_SUBRESOURCE_DATA;
     initial.pSysMem = source.data;
 
@@ -53,7 +54,7 @@ main :: () {
     staging_desc := buffer_desc;
     staging_desc.Usage = .STAGING;
     staging_desc.BindFlags = 0;
-    staging_desc.CPUAccessFlags = cast(u32) D3D11.D3D11_CPU_ACCESS_FLAG.READ;
+    staging_desc.CPUAccessFlags = .READ;
     staging: *D3D11.ID3D11Buffer;
 
     succeeded(D3D11.ID3D11Device_CreateBuffer(device, *staging_desc, null, *staging), "CreateBuffer (staging)");
@@ -79,7 +80,7 @@ main :: () {
     texture_desc.Format = .R8G8B8A8_UNORM;
     texture_desc.SampleDesc.Count = 1;
     texture_desc.Usage = .DEFAULT;
-    texture_desc.BindFlags = cast(u32) D3D11.D3D11_BIND_FLAG.RENDER_TARGET;
+    texture_desc.BindFlags = .RENDER_TARGET;
     target: *D3D11.ID3D11Texture2D;
 
     succeeded(D3D11.ID3D11Device_CreateTexture2D(device, *texture_desc, null, *target), "CreateTexture2D (target)");
@@ -94,7 +95,7 @@ main :: () {
     readback_desc := texture_desc;
     readback_desc.Usage = .STAGING;
     readback_desc.BindFlags = 0;
-    readback_desc.CPUAccessFlags = cast(u32) D3D11.D3D11_CPU_ACCESS_FLAG.READ;
+    readback_desc.CPUAccessFlags = .READ;
     readback: *D3D11.ID3D11Texture2D;
 
     succeeded(D3D11.ID3D11Device_CreateTexture2D(device, *readback_desc, null, *readback), "CreateTexture2D (staging)");

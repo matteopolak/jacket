@@ -3,6 +3,7 @@
 // command list, fence signal and wait, and a buffer upload and readback.
 #import "Basic";
 D3D12 :: #import "d3d12";
+Common :: #import "d3d_common";
 DXGI :: #import "dxgi";
 W :: #import "Windows";
 Guid :: #import "internal/windows-guid";
@@ -39,7 +40,7 @@ main :: () {
     device: *D3D12.ID3D12Device;
     device_iid := Guid.guid_from_text(D3D12.ID3D12Device_UUID);
 
-    succeeded(D3D12.D3D12CreateDevice(cast(*W.IUnknown) adapter, D3D12.D3D_FEATURE_LEVEL._11_0, device_iid, cast(**void) *device), "D3D12CreateDevice");
+    succeeded(D3D12.D3D12CreateDevice(cast(*W.IUnknown) adapter, Common.D3D_FEATURE_LEVEL._11_0, device_iid, cast(**void) *device), "D3D12CreateDevice");
     check(device != null, "device is not null");
     print("device created\n");
 

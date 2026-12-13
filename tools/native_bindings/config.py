@@ -5,8 +5,8 @@ These are packaging choices. Public ABI declarations come from the specs.
 from native.provided_libs import EXTERNAL
 
 IMPORTS = {
-    'd3d11': ['Windows', 'dxgi', 'd3d_compiler'], 'd3d12': ['Windows', 'dxgi', 'd3d_compiler'],
-    'd3d_compiler': ['Windows'], 'dxc_compiler': ['Windows'],
+    'd3d11': ['Windows', 'dxgi', 'd3d_common', 'd3d11_shader', 'd3d_compiler'], 'd3d12': ['Windows', 'dxgi', 'd3d_common', 'd3d12_shader', 'd3d_compiler'],
+    'd3d_common': ['Windows'], 'd3d11_shader': ['Windows', 'd3d_common'], 'd3d12_shader': ['Windows', 'd3d_common'], 'd3d_compiler': ['Windows', 'd3d_common', 'd3d11_shader', 'd3d12_shader'], 'dxc_compiler': ['Windows'],
     'dxgi': ['Windows'], 'Linux': ['POSIX'], 'Metal': ['Objective_C'],
     'Objective_C': [], 'macOS': ['POSIX', 'Objective_C'], 'nvidia_aftermath': ['Windows', 'd3d11', 'd3d12', 'Vulkan'],
     'X11': ['POSIX'], 'Android': ['POSIX'],
@@ -177,7 +177,7 @@ TARGETS = {
     'GL': 'OS == .WINDOWS || OS == .LINUX || OS == .MACOS',
     'SDL': 'OS == .WINDOWS || OS == .LINUX || OS == .MACOS',
     'Windows': 'OS == .WINDOWS', 'd3d11': 'OS == .WINDOWS',
-    'd3d12': 'OS == .WINDOWS', 'd3d_compiler': 'OS == .WINDOWS',
+    'd3d12': 'OS == .WINDOWS', 'd3d_common': 'OS == .WINDOWS', 'd3d11_shader': 'OS == .WINDOWS', 'd3d12_shader': 'OS == .WINDOWS', 'd3d_compiler': 'OS == .WINDOWS',
     'dxc_compiler': 'OS == .WINDOWS', 'dxgi': 'OS == .WINDOWS',
     'Linux': 'OS == .LINUX', 'X11': 'OS == .LINUX',
     'POSIX': 'OS == .LINUX || OS == .MACOS || OS == .ANDROID || OS == .IOS',

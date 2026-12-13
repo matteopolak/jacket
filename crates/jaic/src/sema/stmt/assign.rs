@@ -5,14 +5,14 @@ use crate::few::Few;
 use crate::sema::calls::CallArg;
 use crate::sema::convert::Site;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
-use crate::sema::scope::{EntityKind, Found};
+use crate::sema::scope::{EntityKind, EntityState, Found, Resolved};
 use crate::sema::{
     Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast, calls, ir, procs,
 };
 use crate::types::{ArrayKind, TypeKind};
 
 /// A value of a multiple assignment: its type, the value, and where it was written.
-type AssignedValue = (TypeId, ir::Val, Site);
+type AssignedValue<'a> = (TypeId, ir::Val, Site<'a>);
 
 impl Compiler {
     /// `x[i] = v` / `x[i] op= v` through `operator []=` (and `operator []` to
@@ -249,6 +249,44 @@ impl Compiler {
         self.any_accepts(candidates, &by_ptr, span) || self.any_accepts(candidates, &by_value, span)
     }
 
+    /// The type of `expr` when it is just the name of a local of the procedure being checked or of a
+    /// resolved global variable, so that checking it would tell no more. Not in the editor, which records what it checks.
+    fn local_variable_type(&mut self, scope: ScopeId, expr: &ast::Expr) -> Option<TypeId> {
+        let E::Ident(name) = &expr.kind else {
+            return None;
+        };
+
+        if self.ed.is_live() {
+            return None;
+        }
+
+        let &[id] = self.lookup(scope, *name).ok()?.as_slice() else {
+            return None;
+        };
+
+        let entity = self.entity(id);
+
+        match (&entity.kind, &entity.state) {
+            (
+                EntityKind::Local {
+                    ty,
+                    depth,
+                    ..
+                },
+                _,
+            ) if *depth == self.scope(scope).proc_depth => Some(*ty),
+            (
+                EntityKind::Decl {
+                    ..
+                },
+                EntityState::Done(Resolved::Global {
+                    ty, ..
+                }),
+            ) => Some(*ty),
+            _ => None,
+        }
+    }
+
     /// `a op= b` through a user-defined `operator op=` (called with `*a`, or `a` by value).
     fn try_operator_assign(
         &mut self,
@@ -259,16 +297,22 @@ impl Compiler {
         rhs: &ast::Expr,
         span: Span,
     ) -> Result<bool> {
-        let Ok(probe) = self.check_expr_no_emit(scope, target) else {
-            return Ok(false);
+        let target_ty = if let Some(ty) = self.local_variable_type(scope, target) {
+            ty
+        } else {
+            let Ok(probe) = self.check_expr_no_emit(scope, target) else {
+                return Ok(false);
+            };
+
+            probe.ty()
         };
 
-        if !self.ty.overloadable(probe.ty()) {
+        if !self.ty.overloadable(target_ty) {
             return Ok(false);
         }
 
         let text = format!("{}=", calls::binop_text(bin));
-        let candidates = self.operand_operator_candidates(scope, &text, &[probe.ty()])?;
+        let candidates = self.operand_operator_candidates(scope, &text, &[target_ty])?;
 
         if candidates.is_empty()
             || !self.operator_assign_applies(f, scope, &candidates, target, rhs, span)
@@ -817,15 +861,15 @@ impl Compiler {
 
     /// The values of `a, b = source` where one expression gives them all. `None`: it was one
     /// value stored into every target already.
-    fn multi_assign_one_source(
+    fn multi_assign_one_source<'a>(
         &mut self,
         f: &mut FnCtx,
         scope: ScopeId,
         lhs: &[ast::Expr],
-        source: &ast::Expr,
-    ) -> Result<Option<Vec<AssignedValue>>> {
+        source: &'a ast::Expr,
+    ) -> Result<Option<Vec<AssignedValue<'a>>>> {
         let rhs = std::slice::from_ref(source);
-        let mut values: Vec<AssignedValue> = Vec::new();
+        let mut values: Vec<AssignedValue<'_>> = Vec::new();
 
         match self.check_expr(f, scope, &rhs[0], None)? {
             Operand::Multi(v) => {
@@ -880,14 +924,14 @@ impl Compiler {
     }
 
     /// The values of `a, b = x, y`: each checked against its own target.
-    fn multi_assign_paired_values(
+    fn multi_assign_paired_values<'a>(
         &mut self,
         f: &mut FnCtx,
         scope: ScopeId,
         lhs: &[ast::Expr],
-        rhs: &[ast::Expr],
-    ) -> Result<Vec<AssignedValue>> {
-        let mut values: Vec<AssignedValue> = Vec::new();
+        rhs: &'a [ast::Expr],
+    ) -> Result<Vec<AssignedValue<'a>>> {
+        let mut values: Vec<AssignedValue<'_>> = Vec::new();
 
         for (r, l) in rhs.iter().zip(lhs) {
             // The value is checked against its own target's type, so untyped constants,

@@ -1029,7 +1029,27 @@ impl Compiler {
                 };
                 let exists = other_checked.is_ok()
                     && match &e.kind {
-                        E::Ident(name) => !self.lookup(scope, *name)?.is_empty(),
+                        E::Ident(name) => {
+                            let found = !self.lookup(scope, *name)?.is_empty();
+
+                            // A metaprogram may still add the name: the `#if` waits for it.
+                            if !found
+                                && self.epochs.in_static_condition
+                                && self.epochs.code_may_arrive
+                                && !self.epochs.placeholders_final
+                            {
+                                f.type_only = type_only;
+                                self.epochs.placeholder_misses += 1;
+
+                                return err(
+                                    Code::UnknownIdentifier,
+                                    span,
+                                    format!("unknown identifier `{name}`"),
+                                );
+                            }
+
+                            found
+                        }
                         _ => self.check_expr(f, scope, e, None).is_ok(),
                     };
 

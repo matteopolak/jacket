@@ -167,7 +167,16 @@
   "d3d11": {
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },
+  "d3d11_shader": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
   "d3d12": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "d3d12_shader": {
+    "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
+  },
+  "d3d_common": {
     "skip": "foreign bindings to a native library or operating-system API: every procedure is a thin call into C"
   },
   "d3d_compiler": {

@@ -59,6 +59,7 @@ pub(super) fn step(
         None => new_compiler(shared, id)?,
     };
 
+    compiler.epochs.code_may_arrive = shared.borrow_mut().ws(id)?.intercepted;
     compiler.ct.interp.step_budget = *budget;
     compiler.ct.interp.nested_eval = nested;
     // The registry borrow is released while the compiler runs: its

@@ -43,6 +43,8 @@ Module :: struct {
     omit_prefixes: [] string;
     // Functions from a header whose path holds one of these are left out, for headers that another module owns.
     omit_paths: [] string;
+    // Headers whose declarations another module holds, and this one imports: each declaration from one is left out.
+    shared_headers: [] string;
     // Headers whose related integer macros are also written as enums (`Bindings_Generator`'s `infer_macro_enums`).
     infer_macro_enums: [] string;
     // Integer typedefs written as enums of the macros that name their values, as {typedef, macro prefix, header}
@@ -258,31 +260,67 @@ MODULES :: Module.[
         preamble = "#import \"internal/bindings/windows-api\";\ndxgi :: #library,system \"dxgi\"; @native(external)",
     },
     .{
+        // The types of `d3dcommon.h`, which `d3d_compiler`, `d3d11` and `d3d12` all take: one module holds them, so a
+        // `D3D_FEATURE_LEVEL` from one passes to a procedure of another.
+        name = "d3d_common",
+        folder = "mingw_w64/mingw-w64-headers/include",
+        headers = .["d3dcommon.h"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include"],
+        cplusplus = true,
+        com_interfaces = true,
+        omit_prefixes = .["IID_"],
+        preamble = "#import \"internal/bindings/windows-api\";",
+    },
+    .{
+        // The shader reflection types of `d3d11shader.h`, which `d3d11` and `d3d_compiler` both take.
+        name = "d3d11_shader",
+        folder = "mingw_w64/mingw-w64-headers/include",
+        headers = .["d3d11shader.h"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include"],
+        cplusplus = true,
+        com_interfaces = true,
+        shared_headers = .["/d3dcommon.h"],
+        omit_prefixes = .["IID_"],
+        preamble = "#import \"internal/bindings/windows-api\";\n#import \"d3d_common\";",
+    },
+    .{
+        // The shader reflection types of `d3d12shader.h`, which `d3d12` and `d3d_compiler` both take.
+        name = "d3d12_shader",
+        folder = "mingw_w64/mingw-w64-headers/include",
+        headers = .["d3d12shader.h"],
+        system_includes = .["mingw_w64/mingw-w64-headers/include"],
+        cplusplus = true,
+        com_interfaces = true,
+        shared_headers = .["/d3dcommon.h"],
+        omit_prefixes = .["IID_"],
+        preamble = "#import \"internal/bindings/windows-api\";\n#import \"d3d_common\";",
+    },
+    .{
         name = "d3d_compiler",
         folder = "mingw_w64/mingw-w64-headers/include",
         headers = .["d3dcompiler.h"],
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         cplusplus = true,
         com_interfaces = true,
+        // Declared by `d3d_common`, `d3d11_shader` and `d3d12_shader`, which the headers include.
+        shared_headers = .["/d3dcommon.h", "/d3d11shader.h", "/d3d12shader.h"],
         omit_prefixes = .["IID_"],
         // The `D3DCOMPILE_*` macros are the bits of one flags value, as `D3DCOMPILE`.
         infer_macro_enums = .["d3dcompiler.h"],
         library = "d3dcompiler",
-        preamble = "#import \"internal/bindings/windows-api\";\nd3dcompiler :: #library,system \"d3dcompiler\"; @native(external)",
+        preamble = "#import \"internal/bindings/windows-api\";\n#import \"d3d_common\";\n#import \"d3d11_shader\";\n#import \"d3d12_shader\";\nd3dcompiler :: #library,system \"d3dcompiler\"; @native(external)",
     },
     .{
         name = "d3d11",
         // Leaves out the header's C++ helper classes, which add constructors to the records.
         defines = .["D3D11_NO_HELPERS"],
         folder = "mingw_w64/mingw-w64-headers/include",
-        headers = .["d3dcommon.h", "d3d11.h", "d3d11_1.h", "d3d11_2.h", "d3d11_3.h", "d3d11_4.h", "d3d11sdklayers.h", "d3d11shader.h"],
+        headers = .["d3d11.h", "d3d11_1.h", "d3d11_2.h", "d3d11_3.h", "d3d11_4.h", "d3d11sdklayers.h"],
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         cplusplus = true,
         com_interfaces = true,
         // The identifiers are constants named for the interface; the objects are in a static library.
-        // Declared by `d3d_compiler`, which the headers' other users share.
-        omit = .["D3D_SHADER_MACRO", "D3D_INCLUDE_TYPE", "ID3DBlob"],
-        omit_prefixes = .["IID_", "ID3D10Blob", "ID3DInclude", "ID3D10Effect", "ID3D11Linker", "ID3D11Module"],
+        omit_prefixes = .["IID_", "ID3D10Effect"],
         // `d3d11(INCLUDE_DEBUG_BINDINGS)` adds the debug layer's interfaces.
         groups = .[.{ name = "debug", paths = .["d3d11sdklayers.h"] }],
         // The descriptions take these flags as plain integers; each holds the values of the enum of its name.
@@ -295,23 +333,21 @@ MODULES :: Module.[
             .["D3D11_TEXTURE3D_DESC", "MiscFlags", "D3D11_RESOURCE_MISC_FLAG"],
         ],
         library = "d3d11",
-        preamble = "#import \"internal/bindings/windows-api\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d11 :: #library,system \"d3d11\"; @native(external)",
+        preamble = "#import \"internal/bindings/windows-api\";\n#import \"dxgi\";\n#import \"d3d_common\";\n#import \"d3d11_shader\";\n#import \"d3d_compiler\";\nd3d11 :: #library,system \"d3d11\"; @native(external)",
     },
     .{
         name = "d3d12",
         folder = "mingw_w64/mingw-w64-headers/include",
-        headers = .["d3dcommon.h", "d3d12.h", "d3d12sdklayers.h", "d3d12shader.h"],
+        headers = .["d3d12.h", "d3d12sdklayers.h"],
         system_includes = .["mingw_w64/mingw-w64-headers/include"],
         cplusplus = true,
         com_interfaces = true,
         // The identifiers are constants named for the interface; the objects are in a static library.
-        // Declared by `d3d_compiler`, which the headers' other users share.
-        omit = .["D3D_SHADER_MACRO", "D3D_INCLUDE_TYPE", "ID3DBlob"],
-        omit_prefixes = .["IID_", "ID3D10Blob", "ID3DInclude", "ID3D10Effect", "ID3D11Linker", "ID3D11Module"],
+        omit_prefixes = .["IID_", "ID3D10Effect"],
         // `d3d12(INCLUDE_DEBUG_BINDINGS)` adds the debug layer's interfaces.
         groups = .[.{ name = "debug", paths = .["d3d12sdklayers.h"] }],
         library = "d3d12",
-        preamble = "#import \"internal/bindings/windows-api\";\n#import \"dxgi\";\n#import \"d3d_compiler\";\nd3d12 :: #library,system \"d3d12\"; @native(external)",
+        preamble = "#import \"internal/bindings/windows-api\";\n#import \"dxgi\";\n#import \"d3d_common\";\n#import \"d3d12_shader\";\n#import \"d3d_compiler\";\nd3d12 :: #library,system \"d3d12\"; @native(external)",
     },
     .{
         name = "SDL",
@@ -1160,6 +1196,17 @@ omitted_by_prefix :: (module: *Module, name: string) -> bool {
     return false;
 }
 
+// Whether `decl` is from a header that another module declares, which the module imports.
+in_shared_header :: (module: *Module, decl: *B.Declaration) -> bool {
+    if !module.shared_headers.count || !decl.location.file return false;
+
+    location := B.to_string(decl.location);
+
+    for module.shared_headers if contains(location, it) return true;
+
+    return false;
+}
+
 // Whether the module leaves the function `decl` out because the header it is from belongs to another module.
 omitted_by_path :: (module: *Module, decl: *B.Declaration) -> bool {
     if !module.omit_paths.count || !decl.location.file return false;
@@ -1220,6 +1267,11 @@ leave_out :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Declaration)
     }
 
     if !parent && decl.kind == .FUNCTION && array_find(state.module.omit_functions, decl.name) {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return true;
+    }
+
+    if !parent && in_shared_header(state.module, decl) {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return true;
     }

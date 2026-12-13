@@ -155,6 +155,8 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 - A pointer to a struct with an `#as` pointer member passes where its base's pointer is expected.
 - A constant, procedure or type declared in a procedure body can be used above its declaration.
 - A metaprogram gets each body of the program's own sources once in `TYPECHECKED` messages before `TYPECHECKED_ALL_WE_CAN`.
+- `#if #exists(name)` waits for a name a metaprogram adds, and is false only once no more code can arrive.
+- The `Code_Push_Context` of `push_context,defer_pop` has the rest of its scope as its block.
 - A procedure that uses a global another procedure adds with `add_build_string` no longer fails first.
 
 #### Standard library
@@ -169,6 +171,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 
 - `BitBlt(..., .SRCCOPY)` and `CreateProcessA(..., .CREATE_NEW_CONSOLE)` compile.
 - The Direct3D and DXGI modules use the `Windows` module's `BOOL`, and `d3d11` flag members are enums.
+- `d3d11`, `d3d12` and `d3d_compiler` share their `d3dcommon.h` and shader reflection types, so values pass between them.
 
 #### Tools and editors
 

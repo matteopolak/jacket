@@ -669,6 +669,14 @@
     "interpreter_only": true
   },
   {
+    "name": "compiler-exists-waits-for-metaprogram",
+    "interpreter_only": true
+  },
+  {
+    "name": "compiler-push-context-defer-block",
+    "interpreter_only": true
+  },
+  {
     "name": "compiler-typechecked-before-all-we-can",
     "interpreter_only": true
   },

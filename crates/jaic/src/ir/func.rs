@@ -8,6 +8,35 @@ pub struct Block {
     pub insts: Vec<Inst>,
     /// How control leaves the block. `Term::Unreachable` until a terminator is set.
     pub term: Term,
+    /// Whether a builder set `term` on purpose, so that an explicit `Term::Unreachable` differs
+    /// from a block nothing ended.
+    pub(super) terminated: bool,
+}
+
+impl Block {
+    /// A block holding `insts` that ends in `term`.
+    ///
+    /// ```
+    /// use jaic::ir::{Block, Term};
+    ///
+    /// let block = Block::new(Vec::new(), Term::Unreachable);
+    ///
+    /// assert!(block.insts.is_empty());
+    /// assert!(!block.terminated());
+    /// ```
+    pub fn new(insts: Vec<Inst>, term: Term) -> Self {
+        Self {
+            insts,
+            term,
+            terminated: false,
+        }
+    }
+
+    /// Whether a [`Builder`](super::Builder) ended the block with a terminator, as opposed to
+    /// leaving it open.
+    pub fn terminated(&self) -> bool {
+        self.terminated
+    }
 }
 
 /// A stack allocation of `size` bytes, aligned to `align`, whose address `Inst::SlotAddr` takes.

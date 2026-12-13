@@ -256,8 +256,12 @@ impl Compiler {
         }
 
         let scope = self.proc(proc).scope;
+        let resolved = match self.named_type(scope, name) {
+            Some(named) => named,
+            None => self.eval_type(scope, ty),
+        };
 
-        match self.eval_type(scope, ty) {
+        match resolved {
             Ok(ty) => {
                 let is_code = ty == TypeId::CODE;
 
@@ -265,6 +269,33 @@ impl Compiler {
                 is_code
             }
             Err(_) => false,
+        }
+    }
+
+    /// The type `name` stands for in `scope` when it is declared as exactly one type, found
+    /// without evaluating an expression. `None` for anything else (an overload set, a local, a
+    /// name that is declared another way): the caller evaluates it.
+    fn named_type(&mut self, scope: ScopeId, name: Sym) -> Option<Result<TypeId>> {
+        if self.ed.is_live() {
+            return None;
+        }
+
+        let ids = self.lookup(scope, name).ok()?;
+        let [id] = ids[..] else {
+            return None;
+        };
+
+        if matches!(self.entity(id).kind, EntityKind::Local { .. }) {
+            return None;
+        }
+
+        match self.resolve_entity(id) {
+            Ok(Resolved::Const {
+                value: Value::Type(ty),
+                ..
+            }) => Some(Ok(ty)),
+            Ok(_) => None,
+            Err(error) => Some(Err(error)),
         }
     }
 

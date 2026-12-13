@@ -206,3 +206,22 @@ fn fields_reached_through_using_are_offered() {
 
     assert!(!has(&labels, "name"), "{labels:?}");
 }
+
+#[test]
+fn a_call_offers_the_parameters_not_given() {
+    let (mut editor, uri) = Editor::open("scratch/scratch.jai", SCRATCH);
+    let line = line_of(SCRATCH, "weight :=");
+    let at = column_after(SCRATCH, line, "weigh(basket");
+
+    editor.type_at(&uri, 2, line, at, ", ");
+
+    let labels = editor.labels_until(&uri, line, at + 2, |l| has(l, "tare"));
+
+    assert!(has(&labels, "tare"), "{labels:?}");
+    assert_eq!(
+        labels.first().map(String::as_str),
+        Some("tare"),
+        "{labels:?}"
+    );
+    assert!(has(&labels, "basket"), "{labels:?}");
+}

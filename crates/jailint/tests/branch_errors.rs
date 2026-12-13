@@ -22,7 +22,10 @@ fn unknown_names(name: &str, source: &str) -> Vec<String> {
         paths: vec![file],
         import_dirs: Vec::new(),
         add_sources: Vec::new(),
-        limits: jaic::ide::lint_compile::CheckLimits::default(),
+        limits: jaic::ide::lint_compile::CheckLimits::new(
+            jaic::ide::lint_compile::CheckLimits::DEFAULT_EVAL_STEPS,
+            0.0,
+        ),
         library: false,
         overlay: std::collections::BTreeMap::new(),
         stdlib: test_support::repo::stdlib(),

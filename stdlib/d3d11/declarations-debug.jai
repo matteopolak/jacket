@@ -6,6 +6,8 @@
 
 #import "internal/bindings/windows-api";
 #import "dxgi";
+#import "d3d_common";
+#import "d3d11_shader";
 #import "d3d_compiler";
 
 d3d11 :: #library,system "d3d11"; @native(external)

@@ -811,7 +811,7 @@
 "star-base-jai-run-all-tests": "disabled",
 "star-bonk-tests": "pass",
 "star-bunnymark-jai-d3d11-first": "disabled",
-"star-bunnymark-jai-d3d11-src-main": "disabled",
+"star-bunnymark-jai-d3d11-src-main": "pass",
 "star-bureaucrat-example-example": "pass",
 "star-bureaucrat-example-first": "pass",
 "star-bureaucrat-module": "pass",

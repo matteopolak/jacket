@@ -194,6 +194,9 @@ portable = ["stdlib/**"]
 "stdlib/Windows/**" = ["windows"]
 "stdlib/d3d11/**" = ["windows"]
 "stdlib/d3d12/**" = ["windows"]
+"stdlib/d3d12_shader/**" = ["windows"]
+"stdlib/d3d11_shader/**" = ["windows"]
+"stdlib/d3d_common/**" = ["windows"]
 "stdlib/d3d_compiler/**" = ["windows"]
 "stdlib/dxc_compiler/**" = ["windows"]
 "stdlib/dxgi/**" = ["windows"]
@@ -405,7 +408,7 @@ modules = [
     "stdlib/Toolchains/Android", "stdlib/Toolchains/iOS", "stdlib/Toolchains/macOS",
     "stdlib/Linux", "stdlib/Windows", "stdlib/macOS", "stdlib/iOS", "stdlib/Objective_C",
     "stdlib/Objective_C/AppKit", "stdlib/POSIX", "stdlib/X11", "stdlib/Metal", "stdlib/Vulkan",
-    "stdlib/d3d11", "stdlib/d3d12", "stdlib/d3d_compiler", "stdlib/dxc_compiler", "stdlib/dxgi",
+    "stdlib/d3d11", "stdlib/d3d11_shader", "stdlib/d3d12", "stdlib/d3d12_shader", "stdlib/d3d_common", "stdlib/d3d_compiler", "stdlib/dxc_compiler", "stdlib/dxgi",
     "stdlib/nvidia_aftermath", "stdlib/MojoShader", "stdlib/freetype", "stdlib/meshoptimizer",
     "stdlib/stb_image", "stdlib/stb_image_resize", "stdlib/stb_image_write",
     "stdlib/Windows_Registry", "stdlib/Windows_Resources", "stdlib/Windows_Utf8",

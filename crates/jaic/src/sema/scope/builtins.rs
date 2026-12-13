@@ -112,6 +112,12 @@ impl Compiler {
         }
     }
 
+    /// Is the entity declared as `name :: other;`, whose standing as an overload depends on how
+    /// far `other` has been resolved?
+    pub(super) fn entity_is_alias(&self, id: EntityId) -> bool {
+        matches!(&self.entity(id).kind, EntityKind::Decl { decl, .. } if is_alias_decl(decl))
+    }
+
     /// Like `entity_is_overloadable`, but `name :: other_proc;` aliases count too
     /// (resolved on demand; an alias that cannot be resolved yet shadows).
     pub(super) fn overloadable_or_alias(&mut self, id: EntityId) -> bool {

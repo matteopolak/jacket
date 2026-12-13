@@ -27,6 +27,11 @@ pub struct Epochs {
     /// Set while the plain `#if` pass expands an item: lookups then leave other pending items
     /// alone, so evaluating `OS` cannot run a sibling `using x: T` or `#insert` early.
     pub lookup_without_expansion: bool,
+    /// Set when a metaprogram intercepts this workspace: it may still add code, so a
+    /// `#if #exists(name)` of a name nothing declares yet waits for it (`placeholders_final`).
+    pub code_may_arrive: bool,
+    /// Set during the evaluation of a scope-level `#if` condition.
+    pub in_static_condition: bool,
     /// Set by `finish_program`: pending items no longer wait for placeholders.
     pub placeholders_final: bool,
 }

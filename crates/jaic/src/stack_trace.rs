@@ -345,10 +345,7 @@ impl Emit<'_> {
     }
 
     fn block(&mut self, insts: Vec<Inst>, term: Term) -> BlockId {
-        self.func.blocks.push(Block {
-            insts,
-            term,
-        });
+        self.func.blocks.push(Block::new(insts, term));
         BlockId(self.func.blocks.len() as u32 - 1)
     }
 }
@@ -383,10 +380,7 @@ fn instrument_func(
     // The original entry moves to a new block; the new entry finds the previous node.
     let body = std::mem::replace(
         &mut e.func.blocks[0],
-        Block {
-            insts: Vec::new(),
-            term: Term::Unreachable,
-        },
+        Block::new(Vec::new(), Term::Unreachable),
     );
     let body_id = BlockId(e.func.blocks.len() as u32);
 
@@ -406,10 +400,9 @@ fn instrument_func(
     };
     let push_id = BlockId(e.func.blocks.len() as u32);
 
-    e.func.blocks.push(Block {
-        insts: Vec::new(),
-        term: Term::Unreachable,
-    });
+    e.func
+        .blocks
+        .push(Block::new(Vec::new(), Term::Unreachable));
 
     if push_at != 0 {
         for b in (1..original_blocks).chain(std::iter::once(body_id.0 as usize)) {
@@ -429,14 +422,14 @@ fn instrument_func(
     let previous = e.load(&mut entry, Ty::Ptr, top);
     let line_addr = e.offset(&mut entry, node, n.line_number);
 
-    e.func.blocks[0] = Block {
-        insts: entry,
-        term: Term::Jump(if push_at == 0 {
+    e.func.blocks[0] = Block::new(
+        entry,
+        Term::Jump(if push_at == 0 {
             push_id
         } else {
             body_id
         }),
-    };
+    );
 
     let mut dispatch = Vec::new();
     let null = e.iconst(&mut dispatch, Ty::Ptr, 0);
@@ -525,14 +518,14 @@ fn instrument_func(
     e.store_at(&mut nested, Ty::I64, node, n.hash, hash);
     let nested_id = e.block(nested, Term::Jump(link_id));
 
-    e.func.blocks[push_id.0 as usize] = Block {
-        insts: dispatch,
-        term: Term::Branch {
+    e.func.blocks[push_id.0 as usize] = Block::new(
+        dispatch,
+        Term::Branch {
             cond: is_first,
             then_block: first_id,
             else_block: nested_id,
         },
-    };
+    );
 
     // The original code (its entry now lives at `body_id`): record call lines, pop on return.
     let originals = (1..original_blocks).chain(std::iter::once(body_id.0 as usize));

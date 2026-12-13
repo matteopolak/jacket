@@ -42,7 +42,10 @@ fn dead(root: &Path) -> Vec<String> {
         paths: vec![root.join("app")],
         import_dirs: Vec::new(),
         add_sources: Vec::new(),
-        limits: jaic::ide::lint_compile::CheckLimits::default(),
+        limits: jaic::ide::lint_compile::CheckLimits::new(
+            jaic::ide::lint_compile::CheckLimits::DEFAULT_EVAL_STEPS,
+            0.0,
+        ),
         library: false,
         overlay: std::collections::BTreeMap::new(),
         stdlib: root.join("stdlib"),
@@ -317,7 +320,10 @@ fn dead_in_library(root: &Path) -> Vec<String> {
         paths: vec![root.join("stdlib/internal")],
         import_dirs: Vec::new(),
         add_sources: Vec::new(),
-        limits: jaic::ide::lint_compile::CheckLimits::default(),
+        limits: jaic::ide::lint_compile::CheckLimits::new(
+            jaic::ide::lint_compile::CheckLimits::DEFAULT_EVAL_STEPS,
+            0.0,
+        ),
         overlay: std::collections::BTreeMap::new(),
         stdlib: root.join("stdlib"),
         config,

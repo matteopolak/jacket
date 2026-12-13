@@ -84,7 +84,7 @@ pub struct CallArg {
 impl CallArg {
     /// Where a conversion of this argument applies: its expression, or just its span when the
     /// argument was checked before the call and carries no expression.
-    pub(in crate::sema) fn site(&self) -> convert::Site {
+    pub(in crate::sema) fn site(&self) -> convert::Site<'_> {
         match &self.expr {
             Some(e) => e.into(),
             None => convert::Site::opaque(self.span),

@@ -57,6 +57,9 @@ MODULES = {
     'MojoShader': [(NATIVE_LIBS, 'mojoshader')],
     'freetype': [(NATIVE_LIBS, 'freetype')],
     'dxgi': [(SDK_HEADERS, 'mingw_w64')],
+    'd3d_common': [(SDK_HEADERS, 'mingw_w64')],
+    'd3d11_shader': [(SDK_HEADERS, 'mingw_w64')],
+    'd3d12_shader': [(SDK_HEADERS, 'mingw_w64')],
     'd3d_compiler': [(SDK_HEADERS, 'mingw_w64')],
     'd3d11': [(SDK_HEADERS, 'mingw_w64')],
     'd3d12': [(SDK_HEADERS, 'mingw_w64')],
@@ -135,7 +138,7 @@ ANDROID_MODULES = {'Android': 'Android', 'Android_AAudio': 'Android/AAudio', 'An
 HOST_SDK = {'macOS', 'POSIX_macos', 'Metal'}
 
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
-WINDOWS_ONLY = {'dxgi', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler'}
+WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler'}
 
 # The parts of the GL module's declarations that gl_procedures.py merges into `GL`'s own output.
 GL_PARTS = {'GL_WGL', 'GL_GLX'}

@@ -36,6 +36,8 @@ mod checked_operand_types;
 mod cleanroom_variable_constness;
 #[path = "code_flags.rs"]
 mod code_flags;
+#[path = "code_parameters.rs"]
+mod code_parameters;
 #[path = "compile_time_only_code.rs"]
 mod compile_time_only_code;
 #[path = "compile_time_threads.rs"]
@@ -166,6 +168,8 @@ mod module_this;
 mod module_written_defaults;
 #[path = "modules.rs"]
 mod modules;
+#[path = "name_resolution.rs"]
+mod name_resolution;
 #[path = "named_while.rs"]
 mod named_while;
 #[path = "narrow_filters.rs"]

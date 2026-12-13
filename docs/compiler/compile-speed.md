@@ -26,7 +26,13 @@ Choices in the front end:
 - **Library procedure bodies and constant values are parsed on first use** ([parser](parser.md#deferred-bodies-and-values)): most of the standard library a program loads is never used, and generated bindings such as `POSIX` declare tens of thousands of constants and foreign procedures.
 - **Body lowering allocates only what a body uses**: the context slot is made on first use, a name bound to one entity and a one-step member path are kept inline (`few::Few`), and a direct call builds only its result types, not a whole IR signature. `body_allocations.rs` holds the empty program's `jaic-alloc: bodies` to a budget.
 - **A name that is not found skips the cycle report** unless some item has waited on a constant still being computed (`Epochs::items_blocked`); building the list of every import to search cost 1.8% of the `gen-300k` front end.
+- **Compound assignment to a local or a resolved global** (`x += 1`) takes the target's type from the variable instead of checking the target once more to learn it, before it looks for an `operator +=`. On `gen-60k` the front end makes 2.4% fewer allocations for locals (1195 k to 1167 k, 1560 M to 1545 M instructions, wall 302 to 295 ms) and 1.8% fewer for globals (1167 k to 1146 k, 1545 M to 1532 M); on `gen-300k` 2.9% and 2.2% fewer (4949 k to 4807 k to 4703 k, 6355 M to 6279 M to 6214 M instructions).
+- **A conversion site measures its expression only when a suggestion needs it.** `convert::Site` keeps the expression and works out its written extent (parentheses included) and whether it reads as one unit when a wrap suggestion is built, not at each conversion. On `gen-60k` the front end runs 1.9% fewer instructions (1532 M to 1503 M, wall 294 to 288 ms) and on `gen-300k` 2.2% fewer (6214 M to 6075 M, wall 1238 to 1208 ms).
 - **Missing module names are remembered** per `namespace_generation`, so repeated misses don't re-walk re-exports.
+- **A block knows it was terminated** (`Block::terminated`), so `ir::Builder::push` reads a flag of the block it is writing instead of probing a set, and a block's first instruction reserves room for eight (`FIRST_BLOCK_INSTS`) instead of growing from four.
+- **Escape analysis reads a function once** unless a fact arrived after an instruction asked for it (`ir/escapes.rs`): a use laid out before its definition, or a load before the store it follows.
+- **A declaration that read no runtime storage records nothing** (`finish_runtime_storage_entity`), so resolving a name takes no map entry.
+- **A name looked up from a body** walks the plain body scopes without the import, `using` and pending-item checks only module and file scopes need, and a name that is one local is answered there. What a lookup from a file or module scope finds is remembered per `namespace_generation` (`caches.scope_hits`). It is not remembered with the editor attached, during a re-export search, with an unresolved or mapped import, for a `using` member, or when the answer is a `name :: other;` alias, whose standing as an overload depends on how far `other` is resolved. On `gen-60k` the front end runs 4.4% fewer instructions (1632 M to 1560 M, wall 308 to 301 ms) and on `gen-300k` 5.0% fewer (6687 M to 6355 M, wall 1294 to 1249 ms).
 
 ### Parallel lex and parse
 
@@ -55,7 +61,7 @@ Every file of a module writes its own `#import "Basic";` into the module scope, 
 - Scopes with nothing pending (blocks and procedures) skip the "is this name final" pre-check.
 - `warn_declarations_hiding_imports` asks each imported module once per name.
 - `finalize_runtime_configuration` skips its walk over reachable IR when the temporary storage size is the default and nothing was captured at another size.
-- `param_is_code` caches by procedure, type span and name.
+- `param_is_code` caches by procedure, type span and name, and finds the type a plain name stands for by looking it up (one declared type), not by evaluating it as an expression with a thunk context.
 
 ### Lexer and interner
 
@@ -96,13 +102,28 @@ On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `f
 - Queuing `#load`/`#import` from the token stream right after lexing: it only helps the one workload that starves the parse workers and costs a little on the rest.
 - A bump arena for worker allocations: every `dealloc` in the process then compares against the arena range, slowing the other workloads and the serial path, and dropped trees never return memory.
 - Recycling the instruction buffers of finished functions for the next function's blocks (`ir::Builder`): a function must still leave with exactly sized blocks, and that copy cost what the avoided growth saved. Allocation inside `lower_body` is about 14% of a game2d `-check` and spread over dozens of sites, none above 1%; `-timings` prints `jaic-alloc: bodies` to measure a change to it.
-- Keeping `ir::Builder`'s entry slots in a separate buffer and its terminated-block set and allocation extents in dense vectors: instructions did not move, and allocated blocks rose about 4% (a vector made for every builder, a prelude vector and a growing entry buffer per function with slots, against a hash set or map that allocates only when written). The gate counts blocks, so a change here must not raise `jaic-alloc: total`.
+- Keeping `ir::Builder`'s entry slots in a separate buffer and its terminated-block set (now a flag of `Block`) and allocation extents in dense vectors: instructions did not move, and allocated blocks rose about 4% (a vector made for every builder, a prelude vector and a growing entry buffer per function with slots, against a hash set or map that allocates only when written). The gate counts blocks, so a change here must not raise `jaic-alloc: total`.
+- Resolving body-local names from a per-body table filled at declaration: on gen-300k a local is found after 2.0 scopes on average (56% of lookups), so a table saves one scope step and one hash probe per lookup, about 0.3% of the instructions, and has to stay right for backtick declarations (they land in the caller's scope), `using` entries (a scope with one takes the slow path), and code inserted from `#code` (its scopes declare into another scope).
 - Reserving the final `FileId` before parsing: it would make output depend on timing unless ids are reserved when the parent is declared, which leaves holes in the file table. `relocate` is small enough to keep.
 - Cloning a second instance of a file instead of re-parsing it, and a per-thread interner: both cost about what they save.
 - Removing the parse mutex in `split.rs`: more memory, no gain.
 - Queuing a parsed file's imports at the front of the parse queue, and comparing identifiers in the interner with word loads: no change.
 - Overlapping codegen with the front end: nothing in `Program` is final until the workspace completes, because metaprograms can still change it.
 - Reusing objects between builds: not implemented. Source-module identity is insufficient for a library cache (generated specializations can depend on user types and constants, internal symbols contain program indices, and `partition::flat` balances the complete program). Keying the exact LLVM module after lowering keeps names and partitions, but a symbol-renumbering insertion misses every unit, it pays lowering, serialization and hashing on every build, and a prototype did not reach a repeatable 10% wall reduction on both nontrivial applications. A key must cover the compiler and LLVM identities, target/CPU/features, ABI, optimization, check and sanitizer settings, globals, relocations and debug data; reused objects must be copied to each output's retained object paths so macOS debug maps survive. `jaic_native::backend::stamp` checks ABI compatibility only. See [LLVM proof boundaries](../native/llvm-backend.md#additional-facts-proof-boundary).
+
+### Front-end changes measured
+
+`jaic -check -serial_parse` on `tools/benchgen.py --lines 60000 --seed 1` and `--lines 300000 --seed 1`, instructions retired (`/usr/bin/time -l`) and the blocks Rust code requested (`jaic-alloc: total` of `-timings_raw`), median of 3 runs on an Apple M-series Mac. Two runs of the same binary differ by up to 0.5% in instructions, so a step under that is read from the allocations or from timing the function itself.
+
+| Step | gen-60k instructions (M) | gen-300k instructions (M) | gen-60k / gen-300k blocks (k) |
+| --- | ---: | ---: | ---: |
+| before | 1849 | 6435 | 1256 / 4803 |
+| escape analysis reads a function once | 1856 | 6465 | 1256 / 4803 |
+| terminated flag in `Block`, room for eight | 1805 | 6340 | 1232 / 4693 |
+| no entry for a declaration without runtime storage | 1807 | 6298 | 1232 / 4693 |
+| `param_is_code` looks a name up | 1801 | 6287 | 1220 / 4634 |
+
+The escape analysis is 0.6% of a gen-300k check (14,000 calls over 1.7 million instructions, 12 to 57 ms before and 8 to 19 ms after), too small to show in the total. The terminated flag alone takes 1.7% off the instructions; room for eight takes off 1.1% more and 3.5% of the blocks the bodies request, for 1% more bytes. Room for 12 to 32 saves fewer blocks per extra byte and no more instructions.
 
 ## Code generators
 

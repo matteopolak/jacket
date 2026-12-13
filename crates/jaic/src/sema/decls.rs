@@ -992,7 +992,10 @@ impl Compiler {
         expr: &ast::Expr,
         what: Option<&'static str>,
     ) -> Result<bool> {
+        let outer = std::mem::replace(&mut self.epochs.in_static_condition, true);
         let holds = self.static_condition(scope, expr, what);
+
+        self.epochs.in_static_condition = outer;
 
         if self.ed.is_live()
             && let Ok(holds) = holds

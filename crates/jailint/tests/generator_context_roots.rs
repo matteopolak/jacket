@@ -34,7 +34,10 @@ fn module_context_additions_precede_program_finalization() {
         compiler_options: jaic::sema::Options::host(),
         source: None,
         add_sources: Vec::new(),
-        limits: jaic::ide::lint_compile::CheckLimits::default(),
+        limits: jaic::ide::lint_compile::CheckLimits::new(
+            jaic::ide::lint_compile::CheckLimits::DEFAULT_EVAL_STEPS,
+            0.0,
+        ),
         library: false,
         overlay: std::collections::BTreeMap::new(),
     };
@@ -72,7 +75,10 @@ fn context_fix_preserves_lazy_configured_bootstrap_dependencies() {
         compiler_options: jaic::sema::Options::host(),
         source: None,
         add_sources: Vec::new(),
-        limits: jaic::ide::lint_compile::CheckLimits::default(),
+        limits: jaic::ide::lint_compile::CheckLimits::new(
+            jaic::ide::lint_compile::CheckLimits::DEFAULT_EVAL_STEPS,
+            0.0,
+        ),
         library: false,
         overlay: std::collections::BTreeMap::new(),
     };

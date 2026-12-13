@@ -25,8 +25,10 @@ push_copy :: () #expand {
 
             assert(pushed.to_push != null);
 
-            if pushed.block != null {
-                assert((cast(u32) pushed.push_context_flags) == 1);
+            // The deferred form holds the rest of its scope as its block.
+            assert(pushed.block != null);
+
+            if (cast(u32) pushed.push_context_flags) == 1 {
                 found_block = true;
             } else {
                 assert((cast(u32) pushed.push_context_flags) == 3);
