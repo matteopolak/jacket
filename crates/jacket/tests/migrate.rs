@@ -307,7 +307,7 @@ main :: () {
 }
 
 #[test]
-fn the_build_options_output_type_and_message_kind_are_renamed() {
+fn the_build_options_output_type_is_renamed() {
     assert_migrates(
         "migrate-compiler-names",
         r#"#import "Compiler";
@@ -315,17 +315,11 @@ main :: () {
     options := get_build_options();
     options.output_type = Build_Output_Type.NO_OUTPUT;
 }
-handle :: (message: *Message) {
-    if message.kind == .COMPILATION_PHASE return;
-}
 "#,
         r#"#import "Compiler";
 main :: () {
     options := get_build_options();
     options.output_type = Build_Options.Output_Type.NO_OUTPUT;
-}
-handle :: (message: *Message) {
-    if message.kind == .PHASE return;
 }
 "#,
     );

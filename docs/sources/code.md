@@ -464,18 +464,6 @@ https://github.com/creikey/fastcord
 
 Commit: 7944a026437216924ac9a92e1a21b1598a8563bc
 
-## ctzcs/jailib
-
-https://github.com/ctzcs/jailib
-
-Commit: 23d42fcbfe76485717d30f3a99c9beea70b4e99e
-
-## ctzcs/jailibsample
-
-https://github.com/ctzcs/jailibsample
-
-Commit: 25801730dcff2a84318deafe18efcf7006d67f67
-
 ## cuppajoeman/interactive_toolbox_website
 
 https://github.com/cuppajoeman/interactive_toolbox_website
@@ -1063,12 +1051,6 @@ Commit: 9968fed5c737ce85edf5bc36a1f3899e6bf3b1f0
 https://github.com/historybeginsatsumer/jai-numerics
 
 Commit: de6f1a5af0577b1b0e71eb0e5561c0e7593a70a5
-
-## hkmori15/stb_image_jai
-
-https://github.com/hkmori15/stb_image_jai
-
-Commit: 909b2117f28fa788baaa04ed2940778c4a062ebb
 
 ## irvingwash/jai_gltf
 
@@ -1669,18 +1651,6 @@ Commit: b49f3e33e91965f56f1f7d5db03a93d9fe3ebc16
 https://github.com/marvhus/mh-http
 
 Commit: 483e98ed24b1865f4e30fafccb509f0de590afa4
-
-## max3a3/jai-shooter
-
-https://github.com/max3a3/jai-shooter
-
-Commit: d0f9b249acd0d146f9e1aa4b1d3fdbcfc991b613
-
-## max3a3/sdl3_jacket_jai
-
-https://github.com/max3a3/sdl3_jacket_jai
-
-Commit: 671bc33ae6bfccc80a3af5335f97e2053a0f02a4
 
 ## mcourteaux/jai-arithmetic-coding
 
@@ -2647,12 +2617,6 @@ Commit: 92450d385db18e31e34a275bc5cdfbc343e17f88
 https://github.com/valignatev/jai-on-linux
 
 Commit: 56771c84fd19fa306180ef96cb7a3a6f5a11a8cf
-
-## vasiltop/arabic
-
-https://github.com/vasiltop/arabic
-
-Commit: e803bc974d4ce543f9bbc8ff325541ca99d21c0c
 
 ## vasiltop/tlw
 

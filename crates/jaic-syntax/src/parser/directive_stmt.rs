@@ -413,6 +413,12 @@ impl Parser<'_> {
             let cond = self.parse_expr()?;
             // A nested `#assert` in the condition may have taken the comma and message itself.
             let message = if self.eat(P::Comma) {
+                // `message = "..."` names the message argument.
+                if self.kw_at(0) == Some("message") && self.at_n(1, P::Eq) {
+                    self.bump();
+                    self.bump();
+                }
+
                 Some(self.parse_expr()?)
             } else {
                 None

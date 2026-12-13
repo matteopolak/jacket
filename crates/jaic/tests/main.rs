@@ -158,6 +158,8 @@ mod native_check_hook;
 mod never_returns;
 #[path = "nominal_comparisons.rs"]
 mod nominal_comparisons;
+#[path = "older_spellings.rs"]
+mod older_spellings;
 #[path = "operator_filters.rs"]
 mod operator_filters;
 #[path = "operator_home_module.rs"]
@@ -166,6 +168,8 @@ mod operator_home_module;
 mod operator_literal_operands;
 #[path = "operator_visibility.rs"]
 mod operator_visibility;
+#[path = "overload_defaults.rs"]
+mod overload_defaults;
 #[path = "overload_literal_fit.rs"]
 mod overload_literal_fit;
 #[path = "parser_hints.rs"]

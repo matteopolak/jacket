@@ -15,19 +15,17 @@ import re
 import sys
 from multiprocessing import Pool
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from sources.exclusions import load_owners  # noqa: E402
+
 HOST = os.environ.get("JACKET_SOURCES")
 if not HOST:
     sys.exit(
         "JACKET_SOURCES must name the sources folder (it holds repos/, claims/ and inventory/)"
     )
 ROOT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HOST, "repos", "github")
-# Owners of issues on the project (gh api repos/<repo>/issues?state=all) other than the maintainer.
-EXCLUDED_OWNERS = {
-    o.lower()
-    for o in """AregevDev ElectronPie Hkmori15 KremSeb Parranoh PowerUser64
-Sorrow-Scarlet ctzcs fenginsc jthinkthereforejam karriszou leiserfg max3a3 puchura spytheman
-xingxingtie zhylmzr""".split()
-}
+# Owners of issues and pull requests on the project (docs/sources/excluded-owners.tsv, tools/sources/exclusions.py).
+EXCLUDED_OWNERS = set(load_owners())
 
 SKIP = re.compile(r'//[^\n]*|"(?:\\.|[^"\\\n])*"|/\*|#string\s+([A-Za-z_]\w*)')
 TOK = re.compile(

@@ -14,7 +14,6 @@
 {"declaration": "Compiler.Build_Options", "key": "nafonso/netrix", "locator": "build.jai:28", "tier": "code", "date": "2020-08-18"}
 {"declaration": "Compiler.Build_Options", "key": "smari/cavy", "locator": "build.jai:9", "tier": "code", "date": "2021-02-10"}
 {"declaration": "Compiler.Build_Output_Type", "key": "kevinw/jai-shooter", "locator": "first.jai:26", "tier": "code", "date": "2020-11-05"}
-{"declaration": "Compiler.Build_Output_Type", "key": "max3a3/jai-shooter", "locator": "first.jai:26", "tier": "code", "date": "2026-11-12"}
 {"declaration": "Compiler.Build_Output_Type", "key": "nafonso/netrix", "locator": "build.jai:14", "tier": "code", "date": "2020-08-18"}
 {"declaration": "Compiler.Compiler_Message", "key": "kevinw/jai-shooter", "locator": "first.jai:52", "tier": "code", "date": "2020-11-05"}
 {"declaration": "Compiler.Compiler_Message", "key": "nafonso/netrix", "locator": "build.jai:131", "tier": "code", "date": "2020-08-18"}

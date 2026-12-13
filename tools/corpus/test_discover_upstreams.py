@@ -41,8 +41,8 @@ def fake_gh_json(*args):
                 {"fullName": LISTED, "stargazersCount": 0, "pushedAt": "2026-11-20T10:00:00Z", "isFork": False},
             ]
         return [{"fullName": "new/huge", "stargazersCount": 9, "pushedAt": "2026-11-22T10:00:00Z", "isFork": False}]
-    if args[:2] == ("search", "code"):
-        return [{"repository": {"nameWithOwner": n}} for n in ("new/incidental", "new/fork", LISTED)]
+    if args[0] == "api" and args[1].startswith("search/code?"):
+        return {"items": [{"repository": {"full_name": n}} for n in ("new/incidental", "new/fork", LISTED)]}
     path = args[1]
     if "/git/trees/" in path:
         name = path.split("/git/trees/")[0].removeprefix("repos/")
@@ -59,8 +59,9 @@ def fake_gh(*args):
 
 class Discover(unittest.TestCase):
     def run_discover(self):
-        with mock.patch.object(discover, "gh_json", fake_gh_json), mock.patch.object(discover, "gh", fake_gh):
-            return discover.discover(SINCE)
+        with mock.patch.object(discover, "gh_json", fake_gh_json), mock.patch.object(discover, "gh", fake_gh), \
+                mock.patch.object(discover.time, "sleep", lambda _s: None):
+            return discover.discover(SINCE)[0]
 
     def test_substance_rule(self):
         self.assertTrue(discover.has_substance(3, 15))
@@ -80,8 +81,83 @@ class Discover(unittest.TestCase):
         self.assertIn("matteopolak/jacket", known)
 
     def test_links_are_read_from_the_list(self):
-        with mock.patch.object(discover, "gh", fake_gh):
+        with mock.patch.object(discover, "gh", fake_gh), \
+                mock.patch.object(discover.time, "sleep", lambda _s: None):
             self.assertEqual(discover.awesome_links(), {"new/linked", "new/old", "new/gone"})
+
+    def test_code_search_pages_are_paced(self):
+        pauses = []
+        with mock.patch.object(discover, "gh_json", fake_gh_json):
+            names, complete = discover.search_code(pause=pauses.append)
+        self.assertEqual(names, {"new/incidental", "new/fork", LISTED})
+        self.assertTrue(complete)
+        self.assertEqual(pauses, [discover.CODE_SEARCH_INTERVAL] * len(discover.CODE_SIZE_BUCKETS))
+
+    def test_a_stated_rate_limit_is_waited_out(self):
+        pauses, calls = [], []
+
+        def limited(*args):
+            calls.append(args)
+            if len(calls) == 1:
+                raise discover.GhError("gh api search/code failed: gh: try again in 717.7s (HTTP 429)")
+            return fake_gh_json(*args)
+
+        with mock.patch.object(discover, "gh_json", limited):
+            names, complete = discover.search_code(pause=pauses.append)
+        self.assertTrue(complete)
+        self.assertEqual(names, {"new/incidental", "new/fork", LISTED})
+        self.assertEqual(pauses[0], 717.7)
+        self.assertEqual(calls[0], calls[1])
+
+    def test_a_wait_past_the_budget_ends_the_search_with_what_was_found(self):
+        pages = []
+
+        def limited(*args):
+            pages.append(args)
+            if len(pages) == 2:
+                raise discover.GhError("gh: try again in 717s (HTTP 429)")
+            return {"items": [{"repository": {"full_name": f"new/r{i}"}} for i in range(100)]}
+
+        pauses = []
+        with mock.patch.object(discover, "gh_json", limited):
+            names, complete = discover.search_code(pause=pauses.append, budget=600)
+        self.assertFalse(complete)
+        self.assertEqual(len(names), 100)
+        self.assertNotIn(717.0, pauses)
+
+    def test_waits_add_up_to_the_budget(self):
+        def limited(*args):
+            raise discover.GhError("gh: HTTP 429 secondary rate limit")
+
+        pauses = []
+        with mock.patch.object(discover, "gh_json", limited):
+            names, complete = discover.search_code(pause=pauses.append, budget=150)
+        self.assertEqual((names, complete), (set(), False))
+        self.assertEqual(pauses, [60.0, 60.0])
+
+    def test_other_failures_are_not_retried(self):
+        with mock.patch.object(discover, "gh_json", mock.Mock(side_effect=discover.GhError("HTTP 500"))):
+            with self.assertRaises(discover.GhError):
+                discover.search_code(pause=lambda _s: None)
+
+    def test_a_bucket_ends_at_a_page_with_nothing_new(self):
+        queries = []
+
+        def same(*args):
+            queries.append(args[1])
+            return {"items": [{"repository": {"full_name": f"new/r{i}"}} for i in range(100)]}
+
+        with mock.patch.object(discover, "gh_json", same):
+            names, complete = discover.search_code(pause=lambda _s: None)
+        self.assertTrue(complete)
+        self.assertEqual(len(names), 100)
+        self.assertEqual(len(queries), len(discover.CODE_SIZE_BUCKETS) + 1)
+
+    def test_rate_limit_waits(self):
+        self.assertEqual(discover.rate_limit_wait("gh: try again in 717.724824118s (HTTP 429)"), 717.724824118)
+        self.assertEqual(discover.rate_limit_wait("HTTP 403: You have exceeded a secondary rate limit"), 60.0)
+        self.assertEqual(discover.rate_limit_wait("HTTP 403 retry-after: 30"), 30.0)
+        self.assertIsNone(discover.rate_limit_wait("HTTP 404 not found"))
 
     def test_render(self):
         self.assertEqual(discover.render([]), "No new Jai repositories.\n")

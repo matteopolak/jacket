@@ -3,15 +3,19 @@
 
 A repository whose owner has opened an issue or pull request on matteopolak/jacket has used jacket, so its code may
 reflect this standard library. It is cited nowhere. The same goes for a repository that holds a `jacket.toml`.
-`docs/sources/excluded-owners.tsv` lists the owners, one per line: `login<TAB>reason`.
+`docs/sources/excluded-owners.tsv` lists the owners, one per line: `login<TAB>reason`. A line `owner/repo<TAB>reason`
+excludes that one repository; the lines for repositories with a `jacket.toml` are written by `--toml`.
 
     owners = load_owners(path)
     exclusions = Exclusions(owners, extra={"https://github.com/o/r"})
     "https://github.com/ctzcs/jailib" in exclusions    # True
 
-Refresh the list from the issue tracker (needs `gh`), keeping the reason column:
+    problems = citation_problems(cites, exclusions)    # one message per citation of an excluded repository
 
-    PYTHONPATH=tools python3 tools/sources/exclusions.py --refresh
+Refresh the list from the issue tracker (needs `gh`), keeping the reason column and the repository lines, and add the
+repositories under `corpus/upstream` that hold a `jacket.toml`:
+
+    PYTHONPATH=tools python3 tools/sources/exclusions.py --refresh --toml corpus/upstream
 """
 
 from __future__ import annotations
@@ -59,7 +63,8 @@ class Exclusions:
         self.extra = {normalize(u) for u in extra}
 
     def __contains__(self, url: str) -> bool:
-        return normalize(url) in self.extra or owner_of(url) in self.owners
+        url = normalize(url)
+        return url in self.extra or owner_of(url) in self.owners or "/".join(url.split("/")[-2:]) in self.owners
 
 
 def with_jacket_toml(repos: Path) -> list[str]:
@@ -70,6 +75,16 @@ def with_jacket_toml(repos: Path) -> list[str]:
             owner, repo = folder.name.split("--", 1)
             found.append(f"https://github.com/{owner}/{repo}")
     return found
+
+
+def citation_problems(cites, exclusions: Exclusions) -> list[str]:
+    """A message for each citation of a repository (`owner/repo` key) that `exclusions` holds."""
+    return [
+        f"{c.declaration}: `[@{c.key}, {c.locator}]`: a repository owned by someone who used jacket, or one holding a "
+        "`jacket.toml`, is not a source (docs/sources/excluded-owners.tsv)"
+        for c in sorted(set(cites))
+        if "/" in c.key and f"https://github.com/{c.key}" in exclusions
+    ]
 
 
 def tracker_authors() -> list[str]:
@@ -89,11 +104,14 @@ def tracker_authors() -> list[str]:
     return sorted({a for a in out.split() if a.lower() not in NOT_USERS}, key=str.lower)
 
 
-def render(logins, reasons: dict[str, str]) -> str:
-    return "".join(
-        f"{name}\t{reasons.get(name.lower(), REASON)}\n"
-        for name in sorted(logins, key=str.lower)
-    )
+TOML_REASON = "holds a jacket.toml"
+
+
+def render(logins, reasons: dict[str, str], repos=()) -> str:
+    """The file: the logins, then the repositories (`owner/repo`), each with its reason."""
+    rows = {name: reasons.get(name.lower(), REASON) for name in logins}
+    rows |= {r: reasons.get(r.lower(), TOML_REASON) for r in repos}
+    return "".join(f"{name}\t{reason}\n" for name, reason in sorted(rows.items(), key=lambda kv: ("/" in kv[0], kv[0].lower())))
 
 
 def main() -> int:
@@ -101,10 +119,14 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--toml", type=Path, help="folder of `owner--repo` checkouts to scan for a `jacket.toml`")
     args = ap.parse_args()
     if args.refresh:
         old = load_owners() if OWNERS.exists() else {}
-        OWNERS.write_text(render(tracker_authors(), old))
+        repos = {k for k in old if "/" in k}
+        if args.toml:
+            repos |= {u.removeprefix("https://github.com/").lower() for u in with_jacket_toml(args.toml)}
+        OWNERS.write_text(render(tracker_authors(), old, sorted(repos)))
     print(f"{len(load_owners())} excluded owners", file=sys.stderr)
     return 0
 

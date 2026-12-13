@@ -15,6 +15,7 @@ Aligned :: struct {
 #assert size_of(u32) == 4 "u32 is four bytes";
 #assert(size_of(u16) == 2);
 #assert(size_of(u16) == 2, "u16 is two bytes");
+#assert(size_of(u16) == 2, message = "u16 is two bytes");
 
 Checked :: struct(T: Type) {
     #assert size_of(T) == 4 || size_of(T) == 8 "T must be four or eight bytes";

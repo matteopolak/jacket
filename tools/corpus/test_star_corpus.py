@@ -123,7 +123,8 @@ class ReviewGate(unittest.TestCase):
             self.assertNotIn("only", case, case["id"])
 
     def test_no_reviewed_case_borrows_a_pending_repository(self):
-        pending = {d for c in self.cases() if sel.pending(c) for d in sel.directories(c)}
+        # `_modules` is a folder of links to repositories, not a repository: a case reads only the modules it imports.
+        pending = {d for c in self.cases() if sel.pending(c) for d in sel.directories(c)} - {"_modules"}
         for case in self.cases():
             if not sel.pending(case):
                 self.assertFalse(pending & set(sel.directories(case)), case["id"])

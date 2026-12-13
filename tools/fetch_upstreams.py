@@ -14,11 +14,11 @@ import stat
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
-import urllib.parse
+import threading
+import time
 
 from corpus import upstream_manifest
 from repo_output import main_checkout, shared_output_dir, upstream_root
-from toolkit.download import fetch as fetch_url
 from toolkit.repo import ROOT
 
 REPOSITORIES = (
@@ -71,6 +71,20 @@ DEPENDENCIES = (
     "WeirdBirds/Jay_Logger",
     "jatinchowdhury18/clap-jai",
     "jatinchowdhury18/clap-jai-plugin-base",
+    # Submodules of pinned projects, at the commit the consumer records.
+    "tonadr1022/jai-sdl3",
+    "tonadr1022/jai-box2d",
+    "4iwen/jassimp",
+    "4iwen/jai-imgui",
+    "4iwen/toml-jai",
+    "kevinw/sgpu",
+    "kevinw/Jai-Shader-Transpiler",
+    "kevinw/jai-tracy",
+    "tsoding/twitch_irc",
+    "uncrumpled2/jai-toml-c",
+    "WeirdBirds/tracy",
+    "WeirdBirds/sgpu",
+    "overlord-systems/jai-sdl3",
 )
 # Metaprogramming libraries that exercise the Compiler module's node API (typed
 # compiler_get_nodes, compiler_get_code, TYPECHECKED bodies). Few change often, so they
@@ -513,6 +527,50 @@ SUBMODULE_SOURCES = {
     "SogoCZE/jai_parser": ("SogoCZE/Jails", "modules/jai_parser"),
     # jai-format's `modules/jai_parser` submodule (a fork of SogoCZE/jai_parser).
     "OrangeLightning219/jai_parser": ("OrangeLightning219/jai-format", "modules/jai_parser"),
+    "tonadr1022/jai-sdl3": ("tonadr1022/ffarm", "third_party/jai-sdl3"),
+    "tonadr1022/jai-box2d": ("tonadr1022/ffarm", "third_party/box2d"),
+    "4iwen/jassimp": ("4iwen/Voxerra", "modules/jassimp"),
+    "4iwen/jai-imgui": ("4iwen/Voxerra", "modules/jai-imgui"),
+    "4iwen/toml-jai": ("4iwen/Voxerra", "modules/toml-jai"),
+    "kevinw/sgpu": ("kevinw/peel", "modules/sgpu"),
+    "kevinw/Jai-Shader-Transpiler": ("kevinw/peel", "modules/Jai-Shader-Transpiler"),
+    "kevinw/jai-tracy": ("kevinw/peel", "modules/tracy"),
+    "tsoding/twitch_irc": ("tsoding/ditch", "twitch_irc"),
+    "uncrumpled2/jai-toml-c": ("uncrumpled2/uncrumpled-context-switcher", "modules/jai-toml-c"),
+    "WeirdBirds/tracy": ("WeirdBirds/Jay", "modules/tracy"),
+    "WeirdBirds/sgpu": ("WeirdBirds/Jay", "engine/sgpu"),
+    # The modules of toolbox's `tbx` repository, at the commits it records.
+    "jai-toolbox/opengl": ("jai-toolbox/tbx", "opengl"),
+    "jai-toolbox/linear_algebra": ("jai-toolbox/tbx", "linear_algebra"),
+    "jai-toolbox/turns": ("jai-toolbox/tbx", "turns"),
+    "jai-toolbox/geometry": ("jai-toolbox/tbx", "geometry"),
+    "jai-toolbox/camera": ("jai-toolbox/tbx", "camera"),
+    "jai-toolbox/serialize": ("jai-toolbox/tbx", "serialize"),
+    "jai-toolbox/time": ("jai-toolbox/tbx", "time"),
+    "jai-toolbox/model_loading": ("jai-toolbox/tbx", "model_loading"),
+    "jai-toolbox/collision": ("jai-toolbox/tbx", "collision"),
+    "jai-toolbox/rectangle": ("jai-toolbox/tbx", "rectangle"),
+    "jai-toolbox/engine": ("jai-toolbox/tbx", "engine"),
+    "jai-toolbox/math": ("jai-toolbox/tbx", "math"),
+    "jai-toolbox/temporal_binary_switch": ("jai-toolbox/tbx", "temporal_binary_switch"),
+    "jai-toolbox/networked_interpolator": ("jai-toolbox/tbx", "networked_interpolator"),
+    "jai-toolbox/configuration": ("jai-toolbox/tbx", "configuration"),
+    "jai-toolbox/circular_array": ("jai-toolbox/tbx", "circular_array"),
+    "jai-toolbox/frame_profiler": ("jai-toolbox/tbx", "frame_profiler"),
+    "jai-toolbox/section_logger": ("jai-toolbox/tbx", "section_logger"),
+    "jai-toolbox/texture_packing": ("jai-toolbox/tbx", "texture_packing"),
+    "jai-toolbox/json": ("jai-toolbox/tbx", "json"),
+    "jai-toolbox/random": ("jai-toolbox/tbx", "random"),
+    "jai-toolbox/hash_table": ("jai-toolbox/tbx", "hash_table"),
+    "jai-toolbox/ui": ("jai-toolbox/tbx", "ui"),
+    "jai-toolbox/arena": ("jai-toolbox/tbx", "arena"),
+    "jai-toolbox/assets": ("jai-toolbox/tbx", "assets"),
+    "jai-toolbox/physically_based_rendering": ("jai-toolbox/tbx", "physically_based_rendering"),
+    "jai-toolbox/text": ("jai-toolbox/tbx", "text"),
+    "jai-toolbox/file": ("jai-toolbox/tbx", "file"),
+    "jai-toolbox/array": ("jai-toolbox/tbx", "array"),
+    "jai-toolbox/sort": ("jai-toolbox/tbx", "sort"),
+    "overlord-systems/jai-sdl3": ("acgollapalli/Kingdom-Core", "modules/sdl3"),
 }
 # Repositories of which only these path prefixes are taken (plus licenses and READMEs): Tracy's
 # profiler GUI, server and bundled libraries are not needed to build its client library.
@@ -549,6 +607,8 @@ MODULE_LINKS = (
     ("_modules/hyperserve", "rluba--hyperserve"),
     # uniform's build file loads its test runner from its own `modules/stubborn`.
     ("rluba--uniform/modules/stubborn", "rluba--stubborn"),
+    # jai-microz's test program loads the same runner from its own `modules/stubborn`.
+    ("smari--jai-microz/modules/stubborn", "rluba--stubborn"),
     # KodaJai imports its author's modules by name.
     ("_modules/KodaJai", "kujukuju--KodaJai"),
     ("_modules/JaiMath", "kujukuju--JaiMath"),
@@ -575,6 +635,161 @@ MODULE_LINKS = (
     ("_modules/clap-jai-plugin-base", "jatinchowdhury18--clap-jai-plugin-base"),
     ("_modules/Win32", "ostef--Jai-Win32"),
     ("_modules/SDL3", "isaplane--sdl3-jai"),
+    # Submodule mount points of projects whose repositories are pinned.
+    ("4iwen--Voxerra/modules/glfw", "4iwen--jai-glfw"),
+    ("4iwen--Voxerra/modules/jassimp", "4iwen--jassimp"),
+    ("4iwen--Voxerra/modules/jai-imgui", "4iwen--jai-imgui"),
+    ("4iwen--Voxerra/modules/toml-jai", "4iwen--toml-jai"),
+    ("4iwen--Voxerra/modules/jai-imguizmo", "4iwen--jai-imguizmo"),
+    ("AutoLS--TetrisTower/Physics", "yuugura--physics-engine-WHATTTTTT"),
+    ("Breush--lava-jai/bindings", "Breush--lava-jai-bindings"),
+    ("Breush--sloubi-chess/lava", "Breush--lava-jai"),
+    ("DirtHutGames--emberborn-voxel/modules/sgpu", "roeyb1--sgpu"),
+    ("GufNZ--jai_parser/cmd/modules/jaison", "rluba--jaison"),
+    ("GufNZ--jai_parser/cmd/modules/Jai_Parser", "GufNZ--JaiModules-Jai_Parser"),
+    ("IrvingWash--Jai_GLTF/modules/jaison", "rluba--jaison"),
+    ("Jakenv--protonJai/modules/jaison", "rluba--jaison"),
+    ("Jakenv--protonJai/modules/jai-libarchive", "Jakenv--jai-libarchive"),
+    ("WeirdBirds--Jay/engine/Jay_Core", "WeirdBirds--Jay_Core"),
+    ("WeirdBirds--Jay/engine/Jay_ECS", "WeirdBirds--Jay_ECS"),
+    ("WeirdBirds--Jay/engine/Jay_Math", "WeirdBirds--Jay_Math"),
+    ("WeirdBirds--Jay/engine/Jay_Logger", "WeirdBirds--Jay_Logger"),
+    ("WeirdBirds--Jay/engine/Jay_Render", "WeirdBirds--Jay_Render"),
+    ("WeirdBirds--Jay/engine/jai-sdl3", "NickTsaizer--jai-sdl3"),
+    ("WeirdBirds--Jay/engine/Jay_Utils", "WeirdBirds--Jay_Utils"),
+    ("WeirdBirds--Jay/modules/tracy", "WeirdBirds--tracy"),
+    ("WeirdBirds--Jay/engine/sgpu", "WeirdBirds--sgpu"),
+    ("acgollapalli--Kingdom-Core/modules/sdl3", "overlord-systems--jai-sdl3"),
+    ("acgollapalli--Kingdom-Core/modules/jai-crypto", "smari--jai-crypto"),
+    ("candtechsoftware--jai-format/modules/jai_parser", "OrangeLightning219--jai_parser"),
+    ("cjmines--server/src/tbx", "jai-toolbox--tbx"),
+    ("cjmines--server/src/shared", "cjmines--shared"),
+    ("cuppajoeman--jit/src/tbx", "jai-toolbox--tbx"),
+    ("drshapeless--vulkan-jai-binding/XML", "drshapeless--xml-parser"),
+    ("dstasio--Vulkan_Sandbox/modules/slang", "rytc--slang-jai"),
+    ("feather-io--Falcon/modules/Feather", "feather-io--Feather"),
+    ("gorevojd--my-jai-core/my-jai-hash-set", "gorevojd--my-jai-hash-set"),
+    ("gorevojd--my-jai-core/my-jai-name", "gorevojd--my-jai-name"),
+    ("gorevojd--my-jai-core/my-jai-blob", "gorevojd--my-jai-blob"),
+    ("gorevojd--my-jai-core/my-jai-math", "gorevojd--my-jai-math"),
+    ("gorevojd--my-jai-core/my-jai-curve", "gorevojd--my-jai-curve"),
+    ("gorevojd--my-jai-core/my-jai-batcher", "gorevojd--my-jai-batcher"),
+    ("gorevojd--my-jai-core/my-jai-config", "gorevojd--my-jai-config"),
+    ("gorevojd--my-jai-core/my-jai-events", "gorevojd--my-jai-events"),
+    ("gorevojd--my-jai-core/my-jai-reflection", "gorevojd--my-jai-reflection"),
+    ("gorevojd--my-jai-core/my-jai-serializer", "gorevojd--my-jai-serializer"),
+    ("jai-toolbox--mwe_3d_world/src/tbx/opengl", "jai-toolbox--opengl"),
+    ("jai-toolbox--mwe_3d_world/src/tbx/geometry", "jai-toolbox--geometry"),
+    ("jai-toolbox--mwe_3d_world/src/tbx/turns", "jai-toolbox--turns"),
+    ("jai-toolbox--mwe_3d_world/src/tbx/linear_algebra", "jai-toolbox--linear_algebra"),
+    ("jai-toolbox--mwe_3d_world/math", "jai-toolbox--math"),
+    ("jai-toolbox--mwe_3d_world/src/tbx/math", "jai-toolbox--math"),
+    ("jai-toolbox--mwe_3d_world/src/tbx/camera", "jai-toolbox--camera"),
+    ("jai-toolbox--mwe_bsp_loading/src/tbx", "jai-toolbox--tbx"),
+    ("jai-toolbox--mwe_collision/src/tbx", "jai-toolbox--tbx"),
+    ("jai-toolbox--mwe_engine/src/tbx", "jai-toolbox--tbx"),
+    ("jai-toolbox--mwe_lighting/src/tbx", "jai-toolbox--tbx"),
+    ("jai-toolbox--mwe_model_loading/src/tbx", "jai-toolbox--tbx"),
+    ("jai-toolbox--mwe_opengl/src/tbx/opengl", "jai-toolbox--opengl"),
+    ("jai-toolbox--mwe_profiler/src/tbx", "jai-toolbox--tbx"),
+    ("jai-toolbox--mwe_section_logger/src/tbx/section_logger", "jai-toolbox--section_logger"),
+    ("jai-toolbox--mwe_serialize/src/tbx/serialize", "jai-toolbox--serialize"),
+    ("jai-toolbox--mwe_spatial_sound/src/tbx", "jai-toolbox--tbx"),
+    ("jai-toolbox--mwe_ui/src/tbx", "jai-toolbox--tbx"),
+    ("jai-toolbox--tbx/opengl", "jai-toolbox--opengl"),
+    ("jai-toolbox--tbx/linear_algebra", "jai-toolbox--linear_algebra"),
+    ("jai-toolbox--tbx/turns", "jai-toolbox--turns"),
+    ("jai-toolbox--tbx/geometry", "jai-toolbox--geometry"),
+    ("jai-toolbox--tbx/camera", "jai-toolbox--camera"),
+    ("jai-toolbox--tbx/serialize", "jai-toolbox--serialize"),
+    ("jai-toolbox--tbx/time", "jai-toolbox--time"),
+    ("jai-toolbox--tbx/model_loading", "jai-toolbox--model_loading"),
+    ("jai-toolbox--tbx/collision", "jai-toolbox--collision"),
+    ("jai-toolbox--tbx/rectangle", "jai-toolbox--rectangle"),
+    ("jai-toolbox--tbx/engine", "jai-toolbox--engine"),
+    ("jai-toolbox--tbx/math", "jai-toolbox--math"),
+    ("jai-toolbox--tbx/temporal_binary_switch", "jai-toolbox--temporal_binary_switch"),
+    ("jai-toolbox--tbx/networked_interpolator", "jai-toolbox--networked_interpolator"),
+    ("jai-toolbox--tbx/configuration", "jai-toolbox--configuration"),
+    ("jai-toolbox--tbx/circular_array", "jai-toolbox--circular_array"),
+    ("jai-toolbox--tbx/frame_profiler", "jai-toolbox--frame_profiler"),
+    ("jai-toolbox--tbx/section_logger", "jai-toolbox--section_logger"),
+    ("jai-toolbox--tbx/texture_packing", "jai-toolbox--texture_packing"),
+    ("jai-toolbox--tbx/json", "jai-toolbox--json"),
+    ("jai-toolbox--tbx/random", "jai-toolbox--random"),
+    ("jai-toolbox--tbx/hash_table", "jai-toolbox--hash_table"),
+    ("jai-toolbox--tbx/ui", "jai-toolbox--ui"),
+    ("jai-toolbox--tbx/arena", "jai-toolbox--arena"),
+    ("jai-toolbox--tbx/assets", "jai-toolbox--assets"),
+    ("jai-toolbox--tbx/physically_based_rendering", "jai-toolbox--physically_based_rendering"),
+    ("jai-toolbox--tbx/text", "jai-toolbox--text"),
+    ("jai-toolbox--tbx/file", "jai-toolbox--file"),
+    ("jai-toolbox--tbx/array", "jai-toolbox--array"),
+    ("jai-toolbox--tbx/sort", "jai-toolbox--sort"),
+    ("jai-toolbox--tbx_foundry/src/tbx", "jai-toolbox--tbx"),
+    ("jai-toolbox--tbx_light_baker/src/tbx", "jai-toolbox--tbx"),
+    ("jai-toolbox--tbx_light_baker/src/external/xatlas", "Jai-Ports--xatlas"),
+    ("jai-toolbox--tbx_music/src/tbx", "jai-toolbox--tbx"),
+    ("jai-toolbox--tbx_raytracing/src/tbx", "jai-toolbox--tbx"),
+    ("jai-toolbox--tbx_section_logger_visualizer/src/tbx", "jai-toolbox--tbx"),
+    ("kevinw--peel/modules/sgpu", "kevinw--sgpu"),
+    ("kevinw--peel/modules/Jai-Shader-Transpiler", "kevinw--Jai-Shader-Transpiler"),
+    ("kevinw--peel/modules/tracy", "kevinw--jai-tracy"),
+    ("okmatija--Prizm/modules/tracy/tracy", "wolfpld--tracy"),
+    ("olehlo--jai-format/modules/jai_parser", "SogoCZE--jai_parser"),
+    ("tonadr1022--ffarm/third_party/jai-sdl3", "tonadr1022--jai-sdl3"),
+    ("tonadr1022--ffarm/third_party/Vulkan", "tonadr1022--vulkan-jai-binding"),
+    ("tonadr1022--ffarm/third_party/jaison", "rluba--jaison"),
+    ("tonadr1022--ffarm/third_party/box2d", "tonadr1022--jai-box2d"),
+    ("tonadr1022--ffarm/third_party/xml", "tonadr1022--jai-xml"),
+    ("tonadr1022--lol_world/modules/Vulkan", "tonadr1022--vulkan-jai-binding"),
+    ("tonadr1022--lol_world/modules/SDL", "tonadr1022--jai-sdl3"),
+    ("tonadr1022--vulkan-jai-binding/XML", "drshapeless--xml-parser"),
+    ("tsoding--ditch/twitch_irc", "tsoding--twitch_irc"),
+    ("tsoding--ditch/unicode_utils", "rluba--jai-unicode"),
+    ("tsoding--ditch/jason", "rluba--jason"),
+    ("uncrumpled2--uncrumpled-context-switcher/modules/jason", "rluba--jason"),
+    ("uncrumpled2--uncrumpled-context-switcher/modules/jai-toml-c", "uncrumpled2--jai-toml-c"),
+    ("uncrumpled2--uncrumpled-context-switcher/modules/jai-system-hotkey", "uncrumpled2--jai-system-hotkey"),
+    ("valignatev--jai-on-linux/modules/jai-xml", "smari--jai-xml"),
+    # Modules other pinned projects import by name.
+    ("_modules/Utils", "Stuart-Mouse--jai-utils"),
+    ("_modules/Assertive", "dbechrd--jai-assertive"),
+    ("_modules/Code_Format", "Stuart-Mouse--jai-code-format"),
+    ("_modules/Sodium", "isomorphic-tech--jai-sodium"),
+    ("_modules/MetaThreadSafe", "kujukuju--MetaThreadSafe"),
+    ("_modules/mongooseJai", "kujukuju--mongooseJai"),
+    ("_modules/Trivial", "dbechrd--jai-trivial"),
+    ("_modules/IPAddress", "dbechrd--jai-ip-address"),
+    ("_modules/jaison", "rluba--jaison"),
+    ("_modules/jason", "rluba--jason"),
+    ("_modules/Jai_Parser", "GufNZ--JaiModules-Jai_Parser"),
+    ("_modules/Simp_Extended", "spvky--simpe_extended"),
+    ("_modules/LibAV", "0xab3--jai-libav"),
+    ("_modules/ApilaDispatch", "apilatosba--nvidia_sadeg/modules/ApilaDispatch"),
+    ("_modules/Ground", "Tackwin--Ground"),
+    ("_modules/tbx", "jai-toolbox--tbx"),
+    # Pimp's examples load the project by its own folder name, two levels up.
+    ("Pimp", "de-senk--Pimp"),
+    ("jai-toolbox--tbx/proof", "jai-toolbox--proof"),
+    ("jai-toolbox--tbx/graph", "jai-toolbox--graph"),
+    ("_modules/InputBuffer", "spvky--input"),
+    ("_modules/Lead_Sheets", "Stuart-Mouse--lead-sheets"),
+    ("_modules/Reflect", "Stuart-Mouse--jai-reflect"),
+    ("_modules/Units", "GufNZ--JaiModules-Units"),
+    ("_modules/JaiBullet", "kujukuju--JaiBullet"),
+    ("_modules/Netcode", "dbechrd--jai-netcode"),
+    ("_modules/my-jai-events", "gorevojd--my-jai-events"),
+    ("_modules/my-jai-name", "gorevojd--my-jai-name"),
+    ("_modules/my-jai-math", "gorevojd--my-jai-math"),
+    ("_modules/my-jai-core", "gorevojd--my-jai-core"),
+    ("_modules/my-jai-reflection", "gorevojd--my-jai-reflection"),
+    ("_modules/my-jai-serializer", "gorevojd--my-jai-serializer"),
+    ("_modules/my-jai-config", "gorevojd--my-jai-config"),
+    ("_modules/my-jai-curve", "gorevojd--my-jai-curve"),
+    ("_modules/my-jai-batcher", "gorevojd--my-jai-batcher"),
+    ("_modules/my-jai-blob", "gorevojd--my-jai-blob"),
+    ("_modules/my-jai-hash-set", "gorevojd--my-jai-hash-set"),
 )
 
 # Repositories from the GitHub inventory of public Jai code that are neither listed above nor
@@ -916,19 +1131,96 @@ def safe_path(path: str) -> PurePosixPath:
     return p
 
 
-def download(repo: str, revision: str, path: str) -> bytes:
-    safe_path(path)
-    url = f"https://raw.githubusercontent.com/{repo}/{revision}/{urllib.parse.quote(path)}"
-    limit = MAX_FILE_BYTES.get(repo, DEFAULT_MAX_FILE_BYTES)
-    try:
-        return fetch_url(
-            url,
-            timeout=60,
-            headers={"User-Agent": "jai-rust-compatibility-research"},
-            max_bytes=limit,
-        )
-    except ValueError:
-        raise ValueError(f"oversize source: {repo}/{path}") from None
+def read_blobs(cache: Path, oids: list[str]):
+    """Yields the content of each Git object in `oids`, in order, read from `cache` (which holds them
+    after `fetch_missing_blobs`). Nothing is requested from GitHub per file."""
+    if not oids:
+        return
+    with subprocess.Popen(
+        ["git", "--git-dir", str(cache), "cat-file", "--batch"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+    ) as proc:
+
+        def feed() -> None:
+            proc.stdin.write(b"".join(o.encode() + b"\n" for o in oids))
+            proc.stdin.close()
+
+        feeder = threading.Thread(target=feed, daemon=True)
+        feeder.start()
+        for oid in oids:
+            header = proc.stdout.readline().split()
+            if len(header) != 3 or header[1] != b"blob":
+                raise ValueError(f"object missing from the cache: {oid}")
+            data = proc.stdout.read(int(header[2]))
+            proc.stdout.read(1)
+            yield data
+        feeder.join()
+
+
+# Rate limits and transient server errors in a git client's message.
+TRANSIENT_GIT_ERRORS = re.compile(
+    r"\b(429|500|502|503|504)\b|rate limit|too many requests|timed out|could not resolve host|"
+    r"connection (reset|refused)|early eof|unexpected disconnect|remote end hung up",
+    re.IGNORECASE,
+)
+RETRY_FIRST_WAIT = 5.0
+RETRY_MAX_WAIT = 120.0
+RETRY_TOTAL_WAIT = 900.0
+
+
+class Backoff:
+    """One pause shared by every worker: when any git call is rate limited, all of them wait."""
+
+    def __init__(self, clock=time.monotonic, sleep=time.sleep):
+        self.clock, self.sleep = clock, sleep
+        self.lock = threading.Lock()
+        self.resume_at = 0.0
+
+    def wait(self) -> None:
+        delay = self.resume_at - self.clock()
+        while delay > 0:
+            self.sleep(delay)
+            delay = self.resume_at - self.clock()
+
+    def slow_down(self, seconds: float) -> None:
+        with self.lock:
+            self.resume_at = max(self.resume_at, self.clock() + seconds)
+
+
+BACKOFF = Backoff()
+
+
+def retry_after(message: str) -> float | None:
+    """The delay in seconds a git error message asks for ("Retry-After: 30"), if it names one."""
+    found = re.search(r"retry-after:?\s*(\d+)", message, re.IGNORECASE)
+    return float(found.group(1)) if found else None
+
+
+def git_network(args: list[str], backoff: Backoff | None = None, run=None, **options) -> subprocess.CompletedProcess:
+    """Runs a git command that talks to GitHub and returns it with its output captured. A rate limit
+    or transient server error is a wait (the delay GitHub names, else doubling from RETRY_FIRST_WAIT,
+    shared by all workers), not a failure. The command fails once the waits total RETRY_TOTAL_WAIT
+    seconds, or at once for any other error.
+
+    Example: `git_network(["git", "ls-remote", url, "HEAD"], text=True).stdout`."""
+    backoff = backoff or BACKOFF
+    run = run or subprocess.run
+    waited = 0.0
+    delay = RETRY_FIRST_WAIT
+    while True:
+        backoff.wait()
+        result = run(args, capture_output=True, **options)
+        if result.returncode == 0:
+            return result
+        err = result.stderr.decode(errors="replace") if isinstance(result.stderr, bytes) else (result.stderr or "")
+        if not TRANSIENT_GIT_ERRORS.search(err) or waited >= RETRY_TOTAL_WAIT:
+            raise subprocess.CalledProcessError(result.returncode, args, result.stdout, err)
+        pause = min(retry_after(err) or delay, RETRY_MAX_WAIT)
+        print(f"git is rate limited or unreachable; waiting {pause:.0f}s", flush=True)
+        backoff.slow_down(pause)
+        waited += pause
+        delay = min(delay * 2, RETRY_MAX_WAIT)
 
 
 # C-family sources a project builds its own helper libraries from (never prebuilt binaries).
@@ -1072,7 +1364,7 @@ def fetch_missing_blobs(cache: Path, revision: str) -> None:
     ]
     needed = [oid for oid in missing if oid in wanted]
     if needed:
-        subprocess.run(
+        git_network(
             [
                 # Without the noop negotiation the client advertises the commit it holds, and the
                 # server leaves out the blobs it takes the client to have through that commit.
@@ -1081,7 +1373,6 @@ def fetch_missing_blobs(cache: Path, revision: str) -> None:
             ],
             # Bytes, so Windows does not turn each newline into CRLF and git read the CR as part of the id.
             input=("\n".join(needed) + "\n").encode(),
-            check=True,
         )
 
 
@@ -1122,17 +1413,8 @@ def clone_bare(repo: str, cache: Path) -> None:
     CLONE_TIMEOUT seconds, and a partial clone never takes the place of the cache."""
     partial = cache.with_suffix(".partial")
     remove_tree(partial)
-    subprocess.run(
-        [
-            "git",
-            "clone",
-            "--bare",
-            "--filter=blob:none",
-            "--depth=128",
-            f"https://github.com/{repo}.git",
-            str(partial),
-        ],
-        check=True,
+    git_network(
+        ["git", "clone", "--bare", "--filter=blob:none", "--depth=128", f"https://github.com/{repo}.git", str(partial)],
         timeout=CLONE_TIMEOUT,
     )
     partial.rename(cache)
@@ -1140,12 +1422,8 @@ def clone_bare(repo: str, cache: Path) -> None:
 
 def remote_head(repo: str) -> str:
     """The commit `repo`'s default branch points at on GitHub now."""
-    out = subprocess.run(
-        ["git", "ls-remote", f"https://github.com/{repo}.git", "HEAD"],
-        capture_output=True,
-        text=True,
-        check=True,
-        timeout=CLONE_TIMEOUT,
+    out = git_network(
+        ["git", "ls-remote", f"https://github.com/{repo}.git", "HEAD"], text=True, timeout=CLONE_TIMEOUT
     ).stdout
     return out.split()[0]
 
@@ -1159,10 +1437,7 @@ def ensure_commit(repo: str, revision: str) -> Path:
         ["git", "--git-dir", str(cache), "cat-file", "-e", revision + "^{commit}"],
         capture_output=True,
     ).returncode:
-        subprocess.run(
-            ["git", "--git-dir", str(cache), "fetch", "--filter=blob:none", "--depth=128", "origin", revision],
-            check=True,
-        )
+        git_network(["git", "--git-dir", str(cache), "fetch", "--filter=blob:none", "--depth=128", "origin", revision])
     return cache
 
 
@@ -1235,23 +1510,22 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool =
     destination = upstream_root() / key
 
     refused: list[str] = []
-
-    def one(path: str) -> None:
+    stale = []
+    for path in sorted(blobs):
         target = destination.joinpath(*safe_path(path).parts)
-        if target.is_file() and blob_id(target.read_bytes()) == blobs[path]:
-            return
-        data = download(repo, revision, path)
+        if not (target.is_file() and blob_id(target.read_bytes()) == blobs[path]):
+            stale.append(path)
+    # The files come from the cache, which already holds the pinned commit's blobs.
+    for path, data in zip(stale, read_blobs(cache, [blobs[p] for p in stale])):
         if is_forbidden_file(path, data):
             # A binary under a plain name (an executable without a suffix): never written.
             refused.append(path)
-            return
+            continue
         if blob_id(data) != blobs[path]:
-            raise ValueError(f"download differs from the Git object (truncated?): {repo}/{path}")
+            raise ValueError(f"cache object differs from its id: {repo}/{path}")
+        target = destination.joinpath(*safe_path(path).parts)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
-
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        list(pool.map(one, sorted(blobs)))
     remove_unpinned(destination, set(blobs) - set(refused))
     for path in sorted(refused):
         print(f"{repo}: binary content left out: {path}", flush=True)
@@ -1407,7 +1681,7 @@ def main() -> None:
         if wanted is not None and not (
             (upstream / target).exists()
             and (
-                link.startswith("_modules/") or (upstream / link.split("/")[0]).exists()
+                link.startswith("_modules/") or "/" not in link or (upstream / link.split("/")[0]).exists()
             )
         ):
             continue
