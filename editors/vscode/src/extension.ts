@@ -2,7 +2,7 @@ import * as os from "node:os";
 import * as vscode from "vscode";
 import { affects, moveSettings, setting, updateSetting } from "./settings";
 import { type ClientCapabilities, DidOpenTextDocumentNotification, type FeatureState, LanguageClient, type LanguageClientOptions, type ServerOptions, State, type StaticFeature, TransportKind } from "vscode-languageclient/node";
-import { type JaicCommand, type Tools, compilerMissing, runJaic, runProgram } from "./commands";
+import { type JaicCommand, type Tools, compilerMissing, runFile, runJaic, runProgram } from "./commands";
 import { JaiDebugProvider } from "./debug";
 import { debugConfiguration, type ProgramArgument } from "./programLens";
 import { hasPendingOpens, orderPendingOpens } from "./openOrder";
@@ -177,7 +177,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
         await restart(expansions);
       }
     }),
-    ...(["run", "build", "check"] as JaicCommand[]).map((command) =>
+    vscode.commands.registerCommand("jacket.runFile", () => runFile(programTools)),
+    ...(["build", "check"] as JaicCommand[]).map((command) =>
       vscode.commands.registerCommand(`jacket.${command}File`, async () => {
         const compiler = locate(() => findCompiler(settings(), nodeEnvironment(), installed?.dir));
         await runJaic(command, compiler?.path, toolEnvironment());

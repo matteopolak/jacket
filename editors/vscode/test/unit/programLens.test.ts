@@ -7,8 +7,8 @@ const entry: ProgramArgument = { ...alone, file: "/p/app.jai", via: "project", t
 const scripted: ProgramArgument = { ...alone, file: "/p/src/app.jai", via: "script", target: "/p/build.jai" };
 
 describe("the Run lens", () => {
-  it("interprets a file nothing else builds, as Run File does", () => {
-    assert.deepEqual(runInvocation(alone, ["-O1"]), { tool: "jaic", args: ["/p/tool.jai", "-interp", "-O1"], cwd: "/p" });
+  it("builds and runs a file nothing else builds natively, in its folder", () => {
+    assert.deepEqual(runInvocation(alone, ["-O1"]), { tool: "jacket", args: ["run", "/p/tool.jai", "-O1"], cwd: "/p" });
   });
 
   it("runs a project entry through jacket in the project", () => {

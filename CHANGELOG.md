@@ -117,6 +117,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 #### Tools and editors
 
 - The Linux x86-64 archive needs glibc 2.39 (Ubuntu 24.04, Debian 13) or newer; the arm64 archive still needs 2.35.
+- VS Code's *Run* lens and *Run File* build the program natively with `jacket run` and run it, instead of interpreting it.
 - `jaic` and `jacket` commands print a header, rows and a verdict; `-timings` is gone ([jaic CLI](docs/tools/cli.md#output)).
 - VS Code settings and commands are now `jacket.*`; the old `jai.*` settings still work but are deprecated.
 - Hover shows a constant as `NAME : type : value`.

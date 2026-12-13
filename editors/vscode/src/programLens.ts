@@ -1,7 +1,6 @@
 // The "Run" and "Debug" lenses over a program's `main` (`crates/jai-language-server/src/run_lenses.rs`):
 // what each command builds and runs. Pure, so the unit tests can load it without the editor.
 import * as path from "node:path";
-import { jaicArguments } from "./jaicArguments";
 
 /** How the server found the program to be built: the file alone, a `jacket.toml` entry, or a build script that adds it. */
 export type Via = "file" | "project" | "script";
@@ -26,15 +25,13 @@ export interface Invocation {
 }
 
 /**
- * Runs the program. A file nothing else builds is interpreted as "Run File" does; a project entry
- * or a build script goes through `jacket run`, which builds it with the project's settings and runs
- * the executable the build wrote.
+ * Runs the program natively: `jacket run` builds it and runs the executable the build wrote. A file
+ * nothing else builds is built alone in its folder; a project entry or a build script is built with
+ * the project's settings.
  */
 export function runInvocation(program: ProgramArgument, extra: readonly string[]): Invocation {
-  if (program.via === "file") {
-    return { tool: "jaic", args: jaicArguments("run", program.file, extra), cwd: path.dirname(program.file) };
-  }
-  return { tool: "jacket", args: ["run", program.target, ...extra], cwd: program.projectRoot };
+  const cwd = program.via === "file" ? path.dirname(program.file) : program.projectRoot;
+  return { tool: "jacket", args: ["run", program.target, ...extra], cwd };
 }
 
 /** The "jai" launch configuration that debugs the program (see `debug.ts`). */

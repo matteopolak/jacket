@@ -1,5 +1,5 @@
-// "Jacket: Run File", "Build File" and "Check File": `jaic <file> [-interp|-check]` as a task, so the
-// output shows in a terminal and the task can be rerun.
+// "Jacket: Run File" (`jacket run <file>`), "Build File" and "Check File" (`jaic <file> [-check]`) as a
+// task, so the output shows in a terminal and the task can be rerun.
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { type JaicCommand, jaicArguments } from "./jaicArguments";
@@ -61,22 +61,36 @@ async function startTask(invocation: Invocation, tool: { path: string; env: Reco
   await vscode.tasks.executeTask(task);
 }
 
+/** The saved `.jai` file of the active editor, after telling the user why there is none. */
+async function activeJaiFile(): Promise<vscode.TextDocument | undefined> {
+  const document = vscode.window.activeTextEditor?.document;
+  if (!document || document.languageId !== "jai") {
+    void vscode.window.showWarningMessage("Jacket: open a .jai file first.");
+    return undefined;
+  }
+  if (!requireTrust("run, build or check files")) return undefined;
+  if (document.isUntitled) {
+    void vscode.window.showWarningMessage("Jacket: save the file first; the tools work on files on disk.");
+    return undefined;
+  }
+  return document;
+}
+
+/** "Run File": builds the active file natively and runs it, as the Run lens does for a file nothing else builds. */
+export async function runFile(tools: Tools): Promise<void> {
+  const document = await activeJaiFile();
+  if (!document) return;
+  const file = document.uri.fsPath;
+  await runProgram({ uri: document.uri.toString(), file, via: "file", target: file, projectRoot: path.dirname(file) }, tools);
+}
+
 export async function runJaic(
   command: JaicCommand,
   compiler: string | undefined,
   env: Record<string, string>,
 ): Promise<void> {
-  const editor = vscode.window.activeTextEditor;
-  const document = editor?.document;
-  if (!document || document.languageId !== "jai") {
-    void vscode.window.showWarningMessage("Jacket: open a .jai file first.");
-    return;
-  }
-  if (!requireTrust("run, build or check files")) return;
-  if (document.isUntitled) {
-    void vscode.window.showWarningMessage("Jacket: save the file first; jaic works on files on disk.");
-    return;
-  }
+  const document = await activeJaiFile();
+  if (!document) return;
   if (!compiler) {
     compilerMissing();
     return;
@@ -85,5 +99,5 @@ export async function runJaic(
   const file = document.uri.fsPath;
   const extra = setting<string[]>("run.arguments", [], document.uri);
   const invocation: Invocation = { tool: "jaic", args: jaicArguments(command, file, extra), cwd: path.dirname(file) };
-  await startTask(invocation, { path: compiler, env }, document.uri, command, command === "run");
+  await startTask(invocation, { path: compiler, env }, document.uri, command, false);
 }
