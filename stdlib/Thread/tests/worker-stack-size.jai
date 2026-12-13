@@ -1,3 +1,4 @@
+// test: skip_on(.WASM, reason = "needs the Thread module, which has no wasm target (no OS threads)")
 // A worker thread has room for a few megabytes of stack on every host.
 #import "Basic";
 #import "Thread";

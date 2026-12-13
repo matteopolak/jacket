@@ -16,7 +16,7 @@ use super::worker::{absolute_deadline, join_ended_worker};
 use crate::interp::posix::PosixAbi;
 use crate::interp::threads_inline::ThreadFn;
 use crate::interp::word_or_zero;
-use crate::interp::{ExecState, Interp, Program, Res, Trap, Ty, ValueStack, ir};
+use crate::interp::{ExecState, Interp, Program, Res, Trap, Ty, ir};
 
 impl Interp {
     pub(in crate::interp) fn compiler_native_threads_idle(&self) -> bool {
@@ -264,11 +264,14 @@ impl Interp {
         self.require_running_callables(program)?;
         // The scheduler runs this thunk, not C: it gives no thread of C's a way back in.
         self.unseen_thunks.retain(|&t| t != start);
+        // In the program's window when it has one, so addresses of the thread's locals fit its
+        // pointers.
+        let stack = self.new_stack(self.stack_bytes(THREAD_STACK) / 8)?;
         let shared = self.shared();
         let id = {
             let mut s = shared.lock();
             let state = ExecState {
-                stack: ValueStack::heap(THREAD_STACK / 8),
+                stack,
                 ..ExecState::default()
             };
             let mut thread = GThread::new(false, Some(state));

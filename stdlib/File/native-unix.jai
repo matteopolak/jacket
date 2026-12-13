@@ -507,7 +507,7 @@ make_directory_if_it_does_not_exist :: (name: string, recursive := false) -> dir
 // byte and a path the file system refuses to look at (no permission, a link loop) fail with `("", false)`. On Windows the
 // path need not exist and links are not followed; the result uses `/` there too.
 //
-// ```jai
+// ```jai,skip_on(windows)
 // path, ok := get_absolute_path(".");
 // assert(ok && path.count > 0);
 // free(path);

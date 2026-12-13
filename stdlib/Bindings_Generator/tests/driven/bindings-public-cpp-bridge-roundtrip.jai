@@ -25,7 +25,7 @@ main :: () {
     matrix: [2][3] s32;
     for row: 0..1 for column : 0..2 matrix[row][column] = cast(s32) (row * 3 + column + 1);
 
-    assert(G.NativeBridge_sum_matrix(*matrix[0]) == 21);
+    assert(G.NativeBridge_sum_matrix(*matrix) == 21);
     bytes := u8.[65, 0, 66];
 
     assert(G.NativeBridge_message_message(3, bytes.data) == 131);

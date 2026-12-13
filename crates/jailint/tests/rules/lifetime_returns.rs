@@ -115,7 +115,7 @@ fn lifetime_a_literal_whose_address_is_taken_lives_in_the_frame() {
     assert!(
         lints[2]
             .message
-            .contains("the address of the literal `Pair.{3, 4}`"),
+            .contains("the address of the literal `Pair.{ 3, 4 }`"),
         "{}",
         rendered(&lints, &text, &path)
     );

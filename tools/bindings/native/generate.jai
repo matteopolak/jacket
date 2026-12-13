@@ -108,7 +108,7 @@ Module :: struct {
     // `function_macro_types` gives the types of a macro whose body does not, and `function_macro_parameter_types`
     // writes a type in place of one the body gives, as {inferred, written}.
     function_macros: bool;
-    function_macro_types: [] B.Function_Like_Macro_Types;
+    function_macro_types: [] Macro_Types;
     function_macro_parameter_types: [][2] string;
     // A file of `function identifier library` lines: the library each listed function is in, with the identifier it is
     // declared as. `generate.py` writes it from the import definitions of the MinGW-w64 C runtime.
@@ -136,6 +136,13 @@ Module :: struct {
     // with a module parameter. A declaration belongs to the first group that selects it; the others stay in the module's
     // own file. `generate.py` asks for the names with `--groups` and has one run write each group (`--group=NAME`).
     groups: [] Output_Group;
+}
+
+// The types of one function-like macro, as `function_like_macro_types` takes them.
+Macro_Types :: struct {
+    name: string;
+    parameters: [] string;
+    result: string;
 }
 
 // A set of top-level declarations that are written to a file of their own.
@@ -651,7 +658,7 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
 
     if module.function_macros {
         options.bind_function_like_macros = true;
-        for module.function_macro_types array_add(*options.function_like_macro_types, it);
+        for module.function_macro_types array_add(*options.function_like_macro_types, .{ name = it.name, parameters = it.parameters, result = it.result });
         for module.function_macro_parameter_types array_add(*options.function_like_macro_parameter_types, it);
     }
 

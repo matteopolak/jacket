@@ -132,3 +132,42 @@ fn callbacks_handed_to_c_keep_working_across_many_calls() {
         ",
     );
 }
+
+#[test]
+fn a_callback_may_hand_another_callback_to_c_at_compile_time() {
+    // `nested_sort` is reached only through `outer`, which C is calling: its body is lowered
+    // with `outer`'s, so the second `qsort` has nothing left to wait for.
+    check(
+        r"
+        qsort :: (base: *void, count: u64, size: u64, compare: (*void, *void) -> s32 #c_call) #foreign;
+
+        by_value :: (a: *void, b: *void) -> s32 #c_call {
+            x := (cast(*s32) a).*;
+            y := (cast(*s32) b).*;
+            if x < y return -1;
+            if x > y return 1;
+            return 0;
+        }
+
+        nested_sort :: () -> s32 #c_call {
+            values := s32.[3, 1, 2];
+            qsort(values.data, 3, 4, by_value);
+            return values[0];
+        }
+
+        outer :: (a: *void, b: *void) -> s32 #c_call {
+            if nested_sort() != 1 return 0;
+            return by_value(a, b);
+        }
+
+        run :: () -> s64 {
+            values := s32.[2, 1];
+            qsort(values.data, 2, 4, outer);
+            if values[0] != 1 || values[1] != 2 return -1;
+            return 0;
+        }
+        #assert run() == 0;
+        main :: () {}
+        ",
+    );
+}

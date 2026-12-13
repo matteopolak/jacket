@@ -468,6 +468,7 @@ Build_Options :: struct {
 }
 
 // The older name of `Build_Options.Output_Type`.
+// Sources: [@max3a3/jai-shooter, first.jai:26], [@kevinw/jai-shooter, first.jai:26], [@nafonso/netrix, build.jai:14]
 Build_Output_Type :: Build_Options.Output_Type #deprecated;
 
 // Settings of the LLVM backend, found at `Build_Options.llvm_options`.

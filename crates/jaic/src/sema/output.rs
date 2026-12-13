@@ -50,6 +50,90 @@ pub struct Output {
 }
 
 impl Output {
+    /// A read-only global holding the image of an aggregate constant.
+    pub fn const_global(
+        &mut self,
+        size: u64,
+        align: u64,
+        agg: &super::value::Aggregate,
+    ) -> ir::GlobalId {
+        if let Some(g) = crate::sema::speculative::local_const(size, align, agg) {
+            return g;
+        }
+
+        let name = format!("const.{}", self.program.globals.len());
+
+        self.program.add_global(ir::Global {
+            name,
+            size,
+            align,
+            init: agg.bytes.clone(),
+            relocs: agg.relocs.clone(),
+            read_only: true,
+            export: None,
+            section: None,
+        })
+    }
+
+    /// Read-only global holding the text of the note at `place`. Not shared with equal strings,
+    /// so reads of its bytes are reads of that one note.
+    pub fn note_global(
+        &mut self,
+        bytes: &[u8],
+        place: crate::interp::note_watch::NotePlace,
+    ) -> ir::GlobalId {
+        let mut init = bytes.to_vec();
+
+        init.push(0);
+        let name = format!("note.{}", self.program.note_globals.len());
+        let g = self.program.add_global(ir::Global {
+            name,
+            size: init.len() as u64,
+            align: 1,
+            init,
+            relocs: Vec::new(),
+            read_only: true,
+            export: None,
+            section: None,
+        });
+
+        self.program.note_globals.insert(g, place);
+        g
+    }
+
+    /// Read-only global holding the bytes of a string literal.
+    pub fn string_global(&mut self, bytes: &Arc<[u8]>) -> ir::GlobalId {
+        let found = self.strings.get(bytes).copied();
+
+        super::body_probe::lookup(super::body_probe::Lookup::Strings, found.is_some());
+
+        if let Some(g) = found {
+            return g;
+        }
+
+        // A speculative body asks for the global when it is committed.
+        if let Some(g) = crate::sema::speculative::local_string(bytes) {
+            return g;
+        }
+
+        let mut init = bytes.to_vec();
+
+        init.push(0); // keep literals C-compatible
+        let g = self.program.add_global(ir::Global {
+            name: format!("str.{}", self.strings.len()),
+            size: init.len() as u64,
+            align: 1,
+            init,
+            relocs: Vec::new(),
+            read_only: true,
+            export: None,
+            section: None,
+        });
+
+        self.strings.insert(bytes.clone(), g);
+        g
+    }
+
     /// An empty program built for another platform than this compiler's when `cross_target`.
     pub(in crate::sema) fn new(
         cross_target: bool,

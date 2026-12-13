@@ -157,7 +157,7 @@ impl Compiler {
             // Compile-time code with no declaration (a `#run` block) already has its body:
             // made callable, it needs only what it reaches.
             if callable {
-                if let Some(error) = self.lower_reachable_from(function) {
+                if let Some(error) = self.lower_callable(function) {
                     return Err(error);
                 }
 
@@ -219,7 +219,7 @@ impl Compiler {
             let executions = self.ct.executions;
             let lowered = if callable {
                 self.diag.dependencies.begin_body(procedure);
-                let failure = self.lower_reachable_from(function);
+                let failure = self.lower_callable(function);
 
                 self.diag
                     .dependencies

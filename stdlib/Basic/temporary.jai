@@ -53,6 +53,7 @@ temp :: Allocator.{ temporary_allocator_proc, null };
 temporary_allocator :: temp;
 
 // The older name of [temp].
+// Sources: [@davidcolson/photon, modules/uniform/parse.jai:264], [@rluba/jai-date, example.jai:8]
 __temporary_allocator :: temp #deprecated;
 
 // Allocates `size` bytes in temporary storage. They are not cleared, must not be freed, and last until the temporary

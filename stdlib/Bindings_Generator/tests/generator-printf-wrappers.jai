@@ -32,6 +32,7 @@ main :: () {
     ];
 
     for expected assert(contains(text, it), "missing:\n%", it);
+
     assert(!contains(text, "say_list_CFormat"), "a va_list form has no wrapper");
     assert(!contains(text, "pick_CFormat") && !contains(text, "scan_CFormat"), "no format, or a scanf format, is bound as it is");
 
