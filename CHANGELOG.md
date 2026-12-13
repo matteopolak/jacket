@@ -6,12 +6,20 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 
 ### Highlights
 
+- Workspaces share settings and pins across member packages, and `jacket dep add user/repo#Module` takes one module ([workspaces](docs/tools/dependencies.md#workspaces)).
+- `Extensions/Raylib` binds raylib 6.2 on macOS, Linux and Windows, generated from its headers ([raylib](docs/extensions/raylib.md)).
 - Citations in `jacket doc` pages and editor hovers open the cited code line or video time.
 
 ### Fixes
 
+- Unoptimized builds that use `s128` or `u128` are written by Cranelift instead of LLVM.
+- Unoptimized x86-64 builds with `#asm` `pause`, fences, prefetch, `rdtsc`, `rdrand` or `syscall` use Cranelift, not LLVM.
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
+- `SDL` declares its C enums as types, so `.RESIZABLE`, `.ACCELERATED` and `SDL_WindowFlags.SDL_WINDOW_RESIZABLE` work and the C names stay integer constants.
+- `POSIX` declares `clockid_t` as an enum on Linux, Android and macOS, so `clockid_t.MONOTONIC` and `clockid_t.CLOCK_MONOTONIC` both work.
+- Generated bindings type integer parameters with the named values the header defines for them ([native bindings](docs/tools/native-bindings.md)).
 - `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset, so build scripts link where Visual Studio's install records are unreadable.
+- A metaprogram reading `TYPECHECKED` messages no longer fails with `unknown identifier` on a polymorphic struct's anonymous member (focus on Linux).
 
 ## [0.45.0] - 2026-12-07
 

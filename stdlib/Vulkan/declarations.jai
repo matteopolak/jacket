@@ -6929,7 +6929,7 @@ VkSubpassContents :: enum u32 {
     VK_SUBPASS_CONTENTS_MAX_ENUM :: MAX_ENUM;
 }
 
-VkFormatFeatureFlagBits :: enum u32 {
+VkFormatFeatureFlagBits :: enum_flags u32 {
     SAMPLED_IMAGE_BIT :: cast(u32) (1);
     VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT :: SAMPLED_IMAGE_BIT;
     STORAGE_IMAGE_BIT :: cast(u32) (2);
@@ -7018,9 +7018,9 @@ VkFormatFeatureFlagBits :: enum u32 {
     VK_FORMAT_FEATURE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkFormatFeatureFlags :: VkFlags;
+VkFormatFeatureFlags :: VkFormatFeatureFlagBits;
 
-VkImageCreateFlagBits :: enum u32 {
+VkImageCreateFlagBits :: enum_flags u32 {
     SPARSE_BINDING_BIT :: cast(u32) (1);
     VK_IMAGE_CREATE_SPARSE_BINDING_BIT :: SPARSE_BINDING_BIT;
     SPARSE_RESIDENCY_BIT :: cast(u32) (2);
@@ -7083,9 +7083,9 @@ VkImageCreateFlagBits :: enum u32 {
     VK_IMAGE_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkImageCreateFlags :: VkFlags;
+VkImageCreateFlags :: VkImageCreateFlagBits;
 
-VkSampleCountFlagBits :: enum u32 {
+VkSampleCountFlagBits :: enum_flags u32 {
     _1_BIT :: cast(u32) (1);
     VK_SAMPLE_COUNT_1_BIT :: _1_BIT;
     _2_BIT :: cast(u32) (2);
@@ -7104,9 +7104,9 @@ VkSampleCountFlagBits :: enum u32 {
     VK_SAMPLE_COUNT_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkSampleCountFlags :: VkFlags;
+VkSampleCountFlags :: VkSampleCountFlagBits;
 
-VkImageUsageFlagBits :: enum u32 {
+VkImageUsageFlagBits :: enum_flags u32 {
     TRANSFER_SRC_BIT :: cast(u32) (1);
     VK_IMAGE_USAGE_TRANSFER_SRC_BIT :: TRANSFER_SRC_BIT;
     TRANSFER_DST_BIT :: cast(u32) (2);
@@ -7165,18 +7165,18 @@ VkImageUsageFlagBits :: enum u32 {
     VK_IMAGE_USAGE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkImageUsageFlags :: VkFlags;
+VkImageUsageFlags :: VkImageUsageFlagBits;
 
-VkInstanceCreateFlagBits :: enum u32 {
+VkInstanceCreateFlagBits :: enum_flags u32 {
     ENUMERATE_PORTABILITY_BIT_KHR :: cast(u32) (1);
     VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR :: ENUMERATE_PORTABILITY_BIT_KHR;
     FLAG_BITS_MAX_ENUM :: cast(u32) (2147483647);
     VK_INSTANCE_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkInstanceCreateFlags :: VkFlags;
+VkInstanceCreateFlags :: VkInstanceCreateFlagBits;
 
-VkMemoryHeapFlagBits :: enum u32 {
+VkMemoryHeapFlagBits :: enum_flags u32 {
     DEVICE_LOCAL_BIT :: cast(u32) (1);
     VK_MEMORY_HEAP_DEVICE_LOCAL_BIT :: DEVICE_LOCAL_BIT;
     MULTI_INSTANCE_BIT :: cast(u32) (2);
@@ -7189,9 +7189,9 @@ VkMemoryHeapFlagBits :: enum u32 {
     VK_MEMORY_HEAP_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkMemoryHeapFlags :: VkFlags;
+VkMemoryHeapFlags :: VkMemoryHeapFlagBits;
 
-VkMemoryPropertyFlagBits :: enum u32 {
+VkMemoryPropertyFlagBits :: enum_flags u32 {
     DEVICE_LOCAL_BIT :: cast(u32) (1);
     VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT :: DEVICE_LOCAL_BIT;
     HOST_VISIBLE_BIT :: cast(u32) (2);
@@ -7214,9 +7214,9 @@ VkMemoryPropertyFlagBits :: enum u32 {
     VK_MEMORY_PROPERTY_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkMemoryPropertyFlags :: VkFlags;
+VkMemoryPropertyFlags :: VkMemoryPropertyFlagBits;
 
-VkQueueFlagBits :: enum u32 {
+VkQueueFlagBits :: enum_flags u32 {
     GRAPHICS_BIT :: cast(u32) (1);
     VK_QUEUE_GRAPHICS_BIT :: GRAPHICS_BIT;
     COMPUTE_BIT :: cast(u32) (2);
@@ -7239,9 +7239,9 @@ VkQueueFlagBits :: enum u32 {
     VK_QUEUE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkQueueFlags :: VkFlags;
+VkQueueFlags :: VkQueueFlagBits;
 
-VkShaderStageFlagBits :: enum u32 {
+VkShaderStageFlagBits :: enum_flags u32 {
     VERTEX_BIT :: cast(u32) (1);
     VK_SHADER_STAGE_VERTEX_BIT :: VERTEX_BIT;
     TESSELLATION_CONTROL_BIT :: cast(u32) (2);
@@ -7298,10 +7298,10 @@ VkShaderStageFlagBits :: enum u32 {
     VK_SHADER_STAGE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkShaderStageFlags :: VkFlags;
+VkShaderStageFlags :: VkShaderStageFlagBits;
 VkDeviceCreateFlags :: VkFlags;
 
-VkDeviceQueueCreateFlagBits :: enum u32 {
+VkDeviceQueueCreateFlagBits :: enum_flags u32 {
     PROTECTED_BIT :: cast(u32) (1);
     VK_DEVICE_QUEUE_CREATE_PROTECTED_BIT :: PROTECTED_BIT;
     INTERNALLY_SYNCHRONIZED_BIT_KHR :: cast(u32) (4);
@@ -7310,9 +7310,9 @@ VkDeviceQueueCreateFlagBits :: enum u32 {
     VK_DEVICE_QUEUE_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkDeviceQueueCreateFlags :: VkFlags;
+VkDeviceQueueCreateFlags :: VkDeviceQueueCreateFlagBits;
 
-VkPipelineStageFlagBits :: enum u32 {
+VkPipelineStageFlagBits :: enum_flags u32 {
     TOP_OF_PIPE_BIT :: cast(u32) (1);
     VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT :: TOP_OF_PIPE_BIT;
     DRAW_INDIRECT_BIT :: cast(u32) (2);
@@ -7385,18 +7385,18 @@ VkPipelineStageFlagBits :: enum u32 {
     VK_PIPELINE_STAGE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkPipelineStageFlags :: VkFlags;
+VkPipelineStageFlags :: VkPipelineStageFlagBits;
 
-VkMemoryMapFlagBits :: enum u32 {
+VkMemoryMapFlagBits :: enum_flags u32 {
     PLACED_BIT_EXT :: cast(u32) (1);
     VK_MEMORY_MAP_PLACED_BIT_EXT :: PLACED_BIT_EXT;
     FLAG_BITS_MAX_ENUM :: cast(u32) (2147483647);
     VK_MEMORY_MAP_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkMemoryMapFlags :: VkFlags;
+VkMemoryMapFlags :: VkMemoryMapFlagBits;
 
-VkImageAspectFlagBits :: enum u32 {
+VkImageAspectFlagBits :: enum_flags u32 {
     COLOR_BIT :: cast(u32) (1);
     VK_IMAGE_ASPECT_COLOR_BIT :: COLOR_BIT;
     DEPTH_BIT :: cast(u32) (2);
@@ -7433,9 +7433,9 @@ VkImageAspectFlagBits :: enum u32 {
     VK_IMAGE_ASPECT_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkImageAspectFlags :: VkFlags;
+VkImageAspectFlags :: VkImageAspectFlagBits;
 
-VkSparseImageFormatFlagBits :: enum u32 {
+VkSparseImageFormatFlagBits :: enum_flags u32 {
     SINGLE_MIPTAIL_BIT :: cast(u32) (1);
     VK_SPARSE_IMAGE_FORMAT_SINGLE_MIPTAIL_BIT :: SINGLE_MIPTAIL_BIT;
     ALIGNED_MIP_SIZE_BIT :: cast(u32) (2);
@@ -7446,37 +7446,37 @@ VkSparseImageFormatFlagBits :: enum u32 {
     VK_SPARSE_IMAGE_FORMAT_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkSparseImageFormatFlags :: VkFlags;
+VkSparseImageFormatFlags :: VkSparseImageFormatFlagBits;
 
-VkSparseMemoryBindFlagBits :: enum u32 {
+VkSparseMemoryBindFlagBits :: enum_flags u32 {
     METADATA_BIT :: cast(u32) (1);
     VK_SPARSE_MEMORY_BIND_METADATA_BIT :: METADATA_BIT;
     FLAG_BITS_MAX_ENUM :: cast(u32) (2147483647);
     VK_SPARSE_MEMORY_BIND_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkSparseMemoryBindFlags :: VkFlags;
+VkSparseMemoryBindFlags :: VkSparseMemoryBindFlagBits;
 
-VkFenceCreateFlagBits :: enum u32 {
+VkFenceCreateFlagBits :: enum_flags u32 {
     SIGNALED_BIT :: cast(u32) (1);
     VK_FENCE_CREATE_SIGNALED_BIT :: SIGNALED_BIT;
     FLAG_BITS_MAX_ENUM :: cast(u32) (2147483647);
     VK_FENCE_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkFenceCreateFlags :: VkFlags;
+VkFenceCreateFlags :: VkFenceCreateFlagBits;
 VkSemaphoreCreateFlags :: VkFlags;
 
-VkQueryPoolCreateFlagBits :: enum u32 {
+VkQueryPoolCreateFlagBits :: enum_flags u32 {
     RESET_BIT_KHR :: cast(u32) (1);
     VK_QUERY_POOL_CREATE_RESET_BIT_KHR :: RESET_BIT_KHR;
     FLAG_BITS_MAX_ENUM :: cast(u32) (2147483647);
     VK_QUERY_POOL_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkQueryPoolCreateFlags :: VkFlags;
+VkQueryPoolCreateFlags :: VkQueryPoolCreateFlagBits;
 
-VkQueryPipelineStatisticFlagBits :: enum u32 {
+VkQueryPipelineStatisticFlagBits :: enum_flags u32 {
     INPUT_ASSEMBLY_VERTICES_BIT :: cast(u32) (1);
     VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_VERTICES_BIT :: INPUT_ASSEMBLY_VERTICES_BIT;
     INPUT_ASSEMBLY_PRIMITIVES_BIT :: cast(u32) (2);
@@ -7509,9 +7509,9 @@ VkQueryPipelineStatisticFlagBits :: enum u32 {
     VK_QUERY_PIPELINE_STATISTIC_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkQueryPipelineStatisticFlags :: VkFlags;
+VkQueryPipelineStatisticFlags :: VkQueryPipelineStatisticFlagBits;
 
-VkQueryResultFlagBits :: enum u32 {
+VkQueryResultFlagBits :: enum_flags u32 {
     _64_BIT :: cast(u32) (1);
     VK_QUERY_RESULT_64_BIT :: _64_BIT;
     WAIT_BIT :: cast(u32) (2);
@@ -7526,9 +7526,9 @@ VkQueryResultFlagBits :: enum u32 {
     VK_QUERY_RESULT_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkQueryResultFlags :: VkFlags;
+VkQueryResultFlags :: VkQueryResultFlagBits;
 
-VkBufferCreateFlagBits :: enum u32 {
+VkBufferCreateFlagBits :: enum_flags u32 {
     SPARSE_BINDING_BIT :: cast(u32) (1);
     VK_BUFFER_CREATE_SPARSE_BINDING_BIT :: SPARSE_BINDING_BIT;
     SPARSE_RESIDENCY_BIT :: cast(u32) (2);
@@ -7551,9 +7551,9 @@ VkBufferCreateFlagBits :: enum u32 {
     VK_BUFFER_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkBufferCreateFlags :: VkFlags;
+VkBufferCreateFlags :: VkBufferCreateFlagBits;
 
-VkBufferUsageFlagBits :: enum u32 {
+VkBufferUsageFlagBits :: enum_flags u32 {
     TRANSFER_SRC_BIT :: cast(u32) (1);
     VK_BUFFER_USAGE_TRANSFER_SRC_BIT :: TRANSFER_SRC_BIT;
     TRANSFER_DST_BIT :: cast(u32) (2);
@@ -7618,9 +7618,9 @@ VkBufferUsageFlagBits :: enum u32 {
     VK_BUFFER_USAGE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkBufferUsageFlags :: VkFlags;
+VkBufferUsageFlags :: VkBufferUsageFlagBits;
 
-VkImageViewCreateFlagBits :: enum u32 {
+VkImageViewCreateFlagBits :: enum_flags u32 {
     FRAGMENT_DENSITY_MAP_DYNAMIC_BIT_EXT :: cast(u32) (1);
     VK_IMAGE_VIEW_CREATE_FRAGMENT_DENSITY_MAP_DYNAMIC_BIT_EXT :: FRAGMENT_DENSITY_MAP_DYNAMIC_BIT_EXT;
     DESCRIPTOR_BUFFER_CAPTURE_REPLAY_BIT_EXT :: cast(u32) (4);
@@ -7631,9 +7631,9 @@ VkImageViewCreateFlagBits :: enum u32 {
     VK_IMAGE_VIEW_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkImageViewCreateFlags :: VkFlags;
+VkImageViewCreateFlags :: VkImageViewCreateFlagBits;
 
-VkAccessFlagBits :: enum u32 {
+VkAccessFlagBits :: enum_flags u32 {
     INDIRECT_COMMAND_READ_BIT :: cast(u32) (1);
     VK_ACCESS_INDIRECT_COMMAND_READ_BIT :: INDIRECT_COMMAND_READ_BIT;
     INDEX_READ_BIT :: cast(u32) (2);
@@ -7708,9 +7708,9 @@ VkAccessFlagBits :: enum u32 {
     VK_ACCESS_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkAccessFlags :: VkFlags;
+VkAccessFlags :: VkAccessFlagBits;
 
-VkDependencyFlagBits :: enum u32 {
+VkDependencyFlagBits :: enum_flags u32 {
     BY_REGION_BIT :: cast(u32) (1);
     VK_DEPENDENCY_BY_REGION_BIT :: BY_REGION_BIT;
     DEVICE_GROUP_BIT :: cast(u32) (4);
@@ -7731,9 +7731,9 @@ VkDependencyFlagBits :: enum u32 {
     VK_DEPENDENCY_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkDependencyFlags :: VkFlags;
+VkDependencyFlags :: VkDependencyFlagBits;
 
-VkCommandPoolCreateFlagBits :: enum u32 {
+VkCommandPoolCreateFlagBits :: enum_flags u32 {
     TRANSIENT_BIT :: cast(u32) (1);
     VK_COMMAND_POOL_CREATE_TRANSIENT_BIT :: TRANSIENT_BIT;
     RESET_COMMAND_BUFFER_BIT :: cast(u32) (2);
@@ -7744,27 +7744,27 @@ VkCommandPoolCreateFlagBits :: enum u32 {
     VK_COMMAND_POOL_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkCommandPoolCreateFlags :: VkFlags;
+VkCommandPoolCreateFlags :: VkCommandPoolCreateFlagBits;
 
-VkCommandPoolResetFlagBits :: enum u32 {
+VkCommandPoolResetFlagBits :: enum_flags u32 {
     RELEASE_RESOURCES_BIT :: cast(u32) (1);
     VK_COMMAND_POOL_RESET_RELEASE_RESOURCES_BIT :: RELEASE_RESOURCES_BIT;
     FLAG_BITS_MAX_ENUM :: cast(u32) (2147483647);
     VK_COMMAND_POOL_RESET_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkCommandPoolResetFlags :: VkFlags;
+VkCommandPoolResetFlags :: VkCommandPoolResetFlagBits;
 
-VkQueryControlFlagBits :: enum u32 {
+VkQueryControlFlagBits :: enum_flags u32 {
     PRECISE_BIT :: cast(u32) (1);
     VK_QUERY_CONTROL_PRECISE_BIT :: PRECISE_BIT;
     FLAG_BITS_MAX_ENUM :: cast(u32) (2147483647);
     VK_QUERY_CONTROL_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkQueryControlFlags :: VkFlags;
+VkQueryControlFlags :: VkQueryControlFlagBits;
 
-VkCommandBufferUsageFlagBits :: enum u32 {
+VkCommandBufferUsageFlagBits :: enum_flags u32 {
     ONE_TIME_SUBMIT_BIT :: cast(u32) (1);
     VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT :: ONE_TIME_SUBMIT_BIT;
     RENDER_PASS_CONTINUE_BIT :: cast(u32) (2);
@@ -7775,18 +7775,18 @@ VkCommandBufferUsageFlagBits :: enum u32 {
     VK_COMMAND_BUFFER_USAGE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkCommandBufferUsageFlags :: VkFlags;
+VkCommandBufferUsageFlags :: VkCommandBufferUsageFlagBits;
 
-VkCommandBufferResetFlagBits :: enum u32 {
+VkCommandBufferResetFlagBits :: enum_flags u32 {
     RELEASE_RESOURCES_BIT :: cast(u32) (1);
     VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT :: RELEASE_RESOURCES_BIT;
     FLAG_BITS_MAX_ENUM :: cast(u32) (2147483647);
     VK_COMMAND_BUFFER_RESET_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkCommandBufferResetFlags :: VkFlags;
+VkCommandBufferResetFlags :: VkCommandBufferResetFlagBits;
 
-VkEventCreateFlagBits :: enum u32 {
+VkEventCreateFlagBits :: enum_flags u32 {
     DEVICE_ONLY_BIT :: cast(u32) (1);
     VK_EVENT_CREATE_DEVICE_ONLY_BIT :: DEVICE_ONLY_BIT;
     DEVICE_ONLY_BIT_KHR :: cast(u32) (1);
@@ -7795,11 +7795,11 @@ VkEventCreateFlagBits :: enum u32 {
     VK_EVENT_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkEventCreateFlags :: VkFlags;
+VkEventCreateFlags :: VkEventCreateFlagBits;
 VkBufferViewCreateFlags :: VkFlags;
 VkShaderModuleCreateFlags :: VkFlags;
 
-VkPipelineCacheCreateFlagBits :: enum u32 {
+VkPipelineCacheCreateFlagBits :: enum_flags u32 {
     EXTERNALLY_SYNCHRONIZED_BIT :: cast(u32) (1);
     VK_PIPELINE_CACHE_CREATE_EXTERNALLY_SYNCHRONIZED_BIT :: EXTERNALLY_SYNCHRONIZED_BIT;
     INTERNALLY_SYNCHRONIZED_MERGE_BIT_KHR :: cast(u32) (8);
@@ -7810,9 +7810,9 @@ VkPipelineCacheCreateFlagBits :: enum u32 {
     VK_PIPELINE_CACHE_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkPipelineCacheCreateFlags :: VkFlags;
+VkPipelineCacheCreateFlags :: VkPipelineCacheCreateFlagBits;
 
-VkPipelineCreateFlagBits :: enum u32 {
+VkPipelineCreateFlagBits :: enum_flags u32 {
     CREATE_DISABLE_OPTIMIZATION_BIT :: cast(u32) (1);
     VK_PIPELINE_CREATE_DISABLE_OPTIMIZATION_BIT :: CREATE_DISABLE_OPTIMIZATION_BIT;
     CREATE_ALLOW_DERIVATIVES_BIT :: cast(u32) (2);
@@ -7904,9 +7904,9 @@ VkPipelineCreateFlagBits :: enum u32 {
     VK_PIPELINE_CREATE_FLAG_BITS_MAX_ENUM :: CREATE_FLAG_BITS_MAX_ENUM;
 }
 
-VkPipelineCreateFlags :: VkFlags;
+VkPipelineCreateFlags :: VkPipelineCreateFlagBits;
 
-VkPipelineLayoutCreateFlagBits :: enum u32 {
+VkPipelineLayoutCreateFlagBits :: enum_flags u32 {
     INDEPENDENT_SETS_BIT_EXT :: cast(u32) (2);
     VK_PIPELINE_LAYOUT_CREATE_INDEPENDENT_SETS_BIT_EXT :: INDEPENDENT_SETS_BIT_EXT;
     NO_TASK_SHADER_BIT_KHR :: cast(u32) (4);
@@ -7915,9 +7915,9 @@ VkPipelineLayoutCreateFlagBits :: enum u32 {
     VK_PIPELINE_LAYOUT_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkPipelineLayoutCreateFlags :: VkFlags;
+VkPipelineLayoutCreateFlags :: VkPipelineLayoutCreateFlagBits;
 
-VkPipelineShaderStageCreateFlagBits :: enum u32 {
+VkPipelineShaderStageCreateFlagBits :: enum_flags u32 {
     ALLOW_VARYING_SUBGROUP_SIZE_BIT :: cast(u32) (1);
     VK_PIPELINE_SHADER_STAGE_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT :: ALLOW_VARYING_SUBGROUP_SIZE_BIT;
     REQUIRE_FULL_SUBGROUPS_BIT :: cast(u32) (2);
@@ -7930,9 +7930,9 @@ VkPipelineShaderStageCreateFlagBits :: enum u32 {
     VK_PIPELINE_SHADER_STAGE_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkPipelineShaderStageCreateFlags :: VkFlags;
+VkPipelineShaderStageCreateFlags :: VkPipelineShaderStageCreateFlagBits;
 
-VkSamplerCreateFlagBits :: enum u32 {
+VkSamplerCreateFlagBits :: enum_flags u32 {
     SUBSAMPLED_BIT_EXT :: cast(u32) (1);
     VK_SAMPLER_CREATE_SUBSAMPLED_BIT_EXT :: SUBSAMPLED_BIT_EXT;
     SUBSAMPLED_COARSE_RECONSTRUCTION_BIT_EXT :: cast(u32) (2);
@@ -7947,9 +7947,9 @@ VkSamplerCreateFlagBits :: enum u32 {
     VK_SAMPLER_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkSamplerCreateFlags :: VkFlags;
+VkSamplerCreateFlags :: VkSamplerCreateFlagBits;
 
-VkDescriptorPoolCreateFlagBits :: enum u32 {
+VkDescriptorPoolCreateFlagBits :: enum_flags u32 {
     FREE_DESCRIPTOR_SET_BIT :: cast(u32) (1);
     VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT :: FREE_DESCRIPTOR_SET_BIT;
     UPDATE_AFTER_BIND_BIT :: cast(u32) (2);
@@ -7968,10 +7968,10 @@ VkDescriptorPoolCreateFlagBits :: enum u32 {
     VK_DESCRIPTOR_POOL_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkDescriptorPoolCreateFlags :: VkFlags;
+VkDescriptorPoolCreateFlags :: VkDescriptorPoolCreateFlagBits;
 VkDescriptorPoolResetFlags :: VkFlags;
 
-VkDescriptorSetLayoutCreateFlagBits :: enum u32 {
+VkDescriptorSetLayoutCreateFlagBits :: enum_flags u32 {
     UPDATE_AFTER_BIND_POOL_BIT :: cast(u32) (2);
     VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT :: UPDATE_AFTER_BIND_POOL_BIT;
     PUSH_DESCRIPTOR_BIT :: cast(u32) (1);
@@ -7996,9 +7996,9 @@ VkDescriptorSetLayoutCreateFlagBits :: enum u32 {
     VK_DESCRIPTOR_SET_LAYOUT_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkDescriptorSetLayoutCreateFlags :: VkFlags;
+VkDescriptorSetLayoutCreateFlags :: VkDescriptorSetLayoutCreateFlagBits;
 
-VkColorComponentFlagBits :: enum u32 {
+VkColorComponentFlagBits :: enum_flags u32 {
     R_BIT :: cast(u32) (1);
     VK_COLOR_COMPONENT_R_BIT :: R_BIT;
     G_BIT :: cast(u32) (2);
@@ -8011,9 +8011,9 @@ VkColorComponentFlagBits :: enum u32 {
     VK_COLOR_COMPONENT_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkColorComponentFlags :: VkFlags;
+VkColorComponentFlags :: VkColorComponentFlagBits;
 
-VkCullModeFlagBits :: enum u32 {
+VkCullModeFlagBits :: enum_flags u32 {
     NONE :: cast(u32) (0);
     VK_CULL_MODE_NONE :: NONE;
     FRONT_BIT :: cast(u32) (1);
@@ -8026,9 +8026,9 @@ VkCullModeFlagBits :: enum u32 {
     VK_CULL_MODE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkCullModeFlags :: VkFlags;
+VkCullModeFlags :: VkCullModeFlagBits;
 
-VkPipelineColorBlendStateCreateFlagBits :: enum u32 {
+VkPipelineColorBlendStateCreateFlagBits :: enum_flags u32 {
     RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT :: cast(u32) (1);
     VK_PIPELINE_COLOR_BLEND_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT :: RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_EXT;
     RASTERIZATION_ORDER_ATTACHMENT_ACCESS_BIT_ARM :: cast(u32) (1);
@@ -8037,9 +8037,9 @@ VkPipelineColorBlendStateCreateFlagBits :: enum u32 {
     VK_PIPELINE_COLOR_BLEND_STATE_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkPipelineColorBlendStateCreateFlags :: VkFlags;
+VkPipelineColorBlendStateCreateFlags :: VkPipelineColorBlendStateCreateFlagBits;
 
-VkPipelineDepthStencilStateCreateFlagBits :: enum u32 {
+VkPipelineDepthStencilStateCreateFlagBits :: enum_flags u32 {
     RASTERIZATION_ORDER_ATTACHMENT_DEPTH_ACCESS_BIT_EXT :: cast(u32) (1);
     VK_PIPELINE_DEPTH_STENCIL_STATE_CREATE_RASTERIZATION_ORDER_ATTACHMENT_DEPTH_ACCESS_BIT_EXT :: RASTERIZATION_ORDER_ATTACHMENT_DEPTH_ACCESS_BIT_EXT;
     RASTERIZATION_ORDER_ATTACHMENT_STENCIL_ACCESS_BIT_EXT :: cast(u32) (2);
@@ -8052,7 +8052,7 @@ VkPipelineDepthStencilStateCreateFlagBits :: enum u32 {
     VK_PIPELINE_DEPTH_STENCIL_STATE_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkPipelineDepthStencilStateCreateFlags :: VkFlags;
+VkPipelineDepthStencilStateCreateFlags :: VkPipelineDepthStencilStateCreateFlagBits;
 VkPipelineDynamicStateCreateFlags :: VkFlags;
 VkPipelineInputAssemblyStateCreateFlags :: VkFlags;
 VkPipelineMultisampleStateCreateFlags :: VkFlags;
@@ -8061,7 +8061,7 @@ VkPipelineTessellationStateCreateFlags :: VkFlags;
 VkPipelineVertexInputStateCreateFlags :: VkFlags;
 VkPipelineViewportStateCreateFlags :: VkFlags;
 
-VkAttachmentDescriptionFlagBits :: enum u32 {
+VkAttachmentDescriptionFlagBits :: enum_flags u32 {
     MAY_ALIAS_BIT :: cast(u32) (1);
     VK_ATTACHMENT_DESCRIPTION_MAY_ALIAS_BIT :: MAY_ALIAS_BIT;
     RESOLVE_SKIP_TRANSFER_FUNCTION_BIT_KHR :: cast(u32) (2);
@@ -8072,9 +8072,9 @@ VkAttachmentDescriptionFlagBits :: enum u32 {
     VK_ATTACHMENT_DESCRIPTION_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkAttachmentDescriptionFlags :: VkFlags;
+VkAttachmentDescriptionFlags :: VkAttachmentDescriptionFlagBits;
 
-VkFramebufferCreateFlagBits :: enum u32 {
+VkFramebufferCreateFlagBits :: enum_flags u32 {
     IMAGELESS_BIT :: cast(u32) (1);
     VK_FRAMEBUFFER_CREATE_IMAGELESS_BIT :: IMAGELESS_BIT;
     IMAGELESS_BIT_KHR :: cast(u32) (1);
@@ -8083,9 +8083,9 @@ VkFramebufferCreateFlagBits :: enum u32 {
     VK_FRAMEBUFFER_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkFramebufferCreateFlags :: VkFlags;
+VkFramebufferCreateFlags :: VkFramebufferCreateFlagBits;
 
-VkRenderPassCreateFlagBits :: enum u32 {
+VkRenderPassCreateFlagBits :: enum_flags u32 {
     TRANSFORM_BIT_QCOM :: cast(u32) (2);
     VK_RENDER_PASS_CREATE_TRANSFORM_BIT_QCOM :: TRANSFORM_BIT_QCOM;
     PER_LAYER_FRAGMENT_DENSITY_BIT_VALVE :: cast(u32) (4);
@@ -8094,9 +8094,9 @@ VkRenderPassCreateFlagBits :: enum u32 {
     VK_RENDER_PASS_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkRenderPassCreateFlags :: VkFlags;
+VkRenderPassCreateFlags :: VkRenderPassCreateFlagBits;
 
-VkSubpassDescriptionFlagBits :: enum u32 {
+VkSubpassDescriptionFlagBits :: enum_flags u32 {
     PER_VIEW_ATTRIBUTES_BIT_NVX :: cast(u32) (1);
     VK_SUBPASS_DESCRIPTION_PER_VIEW_ATTRIBUTES_BIT_NVX :: PER_VIEW_ATTRIBUTES_BIT_NVX;
     PER_VIEW_POSITION_X_ONLY_BIT_NVX :: cast(u32) (2);
@@ -8129,9 +8129,9 @@ VkSubpassDescriptionFlagBits :: enum u32 {
     VK_SUBPASS_DESCRIPTION_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkSubpassDescriptionFlags :: VkFlags;
+VkSubpassDescriptionFlags :: VkSubpassDescriptionFlagBits;
 
-VkStencilFaceFlagBits :: enum u32 {
+VkStencilFaceFlagBits :: enum_flags u32 {
     FACE_FRONT_BIT :: cast(u32) (1);
     VK_STENCIL_FACE_FRONT_BIT :: FACE_FRONT_BIT;
     FACE_BACK_BIT :: cast(u32) (2);
@@ -8145,7 +8145,7 @@ VkStencilFaceFlagBits :: enum u32 {
     VK_STENCIL_FACE_FLAG_BITS_MAX_ENUM :: FACE_FLAG_BITS_MAX_ENUM;
 }
 
-VkStencilFaceFlags :: VkFlags;
+VkStencilFaceFlags :: VkStencilFaceFlagBits;
 
 VkExtent2D :: struct {
     width: u32 #align 4;
@@ -9618,7 +9618,7 @@ VkTessellationDomainOrigin :: enum u32 {
     VK_TESSELLATION_DOMAIN_ORIGIN_MAX_ENUM :: MAX_ENUM;
 }
 
-VkSubgroupFeatureFlagBits :: enum u32 {
+VkSubgroupFeatureFlagBits :: enum_flags u32 {
     BASIC_BIT :: cast(u32) (1);
     VK_SUBGROUP_FEATURE_BASIC_BIT :: BASIC_BIT;
     VOTE_BIT :: cast(u32) (2);
@@ -9651,9 +9651,9 @@ VkSubgroupFeatureFlagBits :: enum u32 {
     VK_SUBGROUP_FEATURE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkSubgroupFeatureFlags :: VkFlags;
+VkSubgroupFeatureFlags :: VkSubgroupFeatureFlagBits;
 
-VkPeerMemoryFeatureFlagBits :: enum u32 {
+VkPeerMemoryFeatureFlagBits :: enum_flags u32 {
     COPY_SRC_BIT :: cast(u32) (1);
     VK_PEER_MEMORY_FEATURE_COPY_SRC_BIT :: COPY_SRC_BIT;
     COPY_DST_BIT :: cast(u32) (2);
@@ -9674,9 +9674,9 @@ VkPeerMemoryFeatureFlagBits :: enum u32 {
     VK_PEER_MEMORY_FEATURE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkPeerMemoryFeatureFlags :: VkFlags;
+VkPeerMemoryFeatureFlags :: VkPeerMemoryFeatureFlagBits;
 
-VkMemoryAllocateFlagBits :: enum u32 {
+VkMemoryAllocateFlagBits :: enum_flags u32 {
     DEVICE_MASK_BIT :: cast(u32) (1);
     VK_MEMORY_ALLOCATE_DEVICE_MASK_BIT :: DEVICE_MASK_BIT;
     DEVICE_ADDRESS_BIT :: cast(u32) (2);
@@ -9695,10 +9695,10 @@ VkMemoryAllocateFlagBits :: enum u32 {
     VK_MEMORY_ALLOCATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkMemoryAllocateFlags :: VkFlags;
+VkMemoryAllocateFlags :: VkMemoryAllocateFlagBits;
 VkCommandPoolTrimFlags :: VkFlags;
 
-VkExternalMemoryHandleTypeFlagBits :: enum u32 {
+VkExternalMemoryHandleTypeFlagBits :: enum_flags u32 {
     OPAQUE_FD_BIT :: cast(u32) (1);
     VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_FD_BIT :: OPAQUE_FD_BIT;
     OPAQUE_WIN32_BIT :: cast(u32) (2);
@@ -9753,9 +9753,9 @@ VkExternalMemoryHandleTypeFlagBits :: enum u32 {
     VK_EXTERNAL_MEMORY_HANDLE_TYPE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkExternalMemoryHandleTypeFlags :: VkFlags;
+VkExternalMemoryHandleTypeFlags :: VkExternalMemoryHandleTypeFlagBits;
 
-VkExternalMemoryFeatureFlagBits :: enum u32 {
+VkExternalMemoryFeatureFlagBits :: enum_flags u32 {
     DEDICATED_ONLY_BIT :: cast(u32) (1);
     VK_EXTERNAL_MEMORY_FEATURE_DEDICATED_ONLY_BIT :: DEDICATED_ONLY_BIT;
     EXPORTABLE_BIT :: cast(u32) (2);
@@ -9772,9 +9772,9 @@ VkExternalMemoryFeatureFlagBits :: enum u32 {
     VK_EXTERNAL_MEMORY_FEATURE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkExternalMemoryFeatureFlags :: VkFlags;
+VkExternalMemoryFeatureFlags :: VkExternalMemoryFeatureFlagBits;
 
-VkExternalFenceHandleTypeFlagBits :: enum u32 {
+VkExternalFenceHandleTypeFlagBits :: enum_flags u32 {
     OPAQUE_FD_BIT :: cast(u32) (1);
     VK_EXTERNAL_FENCE_HANDLE_TYPE_OPAQUE_FD_BIT :: OPAQUE_FD_BIT;
     OPAQUE_WIN32_BIT :: cast(u32) (2);
@@ -9795,9 +9795,9 @@ VkExternalFenceHandleTypeFlagBits :: enum u32 {
     VK_EXTERNAL_FENCE_HANDLE_TYPE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkExternalFenceHandleTypeFlags :: VkFlags;
+VkExternalFenceHandleTypeFlags :: VkExternalFenceHandleTypeFlagBits;
 
-VkExternalFenceFeatureFlagBits :: enum u32 {
+VkExternalFenceFeatureFlagBits :: enum_flags u32 {
     EXPORTABLE_BIT :: cast(u32) (1);
     VK_EXTERNAL_FENCE_FEATURE_EXPORTABLE_BIT :: EXPORTABLE_BIT;
     IMPORTABLE_BIT :: cast(u32) (2);
@@ -9810,9 +9810,9 @@ VkExternalFenceFeatureFlagBits :: enum u32 {
     VK_EXTERNAL_FENCE_FEATURE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkExternalFenceFeatureFlags :: VkFlags;
+VkExternalFenceFeatureFlags :: VkExternalFenceFeatureFlagBits;
 
-VkFenceImportFlagBits :: enum u32 {
+VkFenceImportFlagBits :: enum_flags u32 {
     TEMPORARY_BIT :: cast(u32) (1);
     VK_FENCE_IMPORT_TEMPORARY_BIT :: TEMPORARY_BIT;
     TEMPORARY_BIT_KHR :: cast(u32) (1);
@@ -9821,9 +9821,9 @@ VkFenceImportFlagBits :: enum u32 {
     VK_FENCE_IMPORT_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkFenceImportFlags :: VkFlags;
+VkFenceImportFlags :: VkFenceImportFlagBits;
 
-VkSemaphoreImportFlagBits :: enum u32 {
+VkSemaphoreImportFlagBits :: enum_flags u32 {
     TEMPORARY_BIT :: cast(u32) (1);
     VK_SEMAPHORE_IMPORT_TEMPORARY_BIT :: TEMPORARY_BIT;
     TEMPORARY_BIT_KHR :: cast(u32) (1);
@@ -9832,9 +9832,9 @@ VkSemaphoreImportFlagBits :: enum u32 {
     VK_SEMAPHORE_IMPORT_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkSemaphoreImportFlags :: VkFlags;
+VkSemaphoreImportFlags :: VkSemaphoreImportFlagBits;
 
-VkExternalSemaphoreHandleTypeFlagBits :: enum u32 {
+VkExternalSemaphoreHandleTypeFlagBits :: enum_flags u32 {
     OPAQUE_FD_BIT :: cast(u32) (1);
     VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_OPAQUE_FD_BIT :: OPAQUE_FD_BIT;
     OPAQUE_WIN32_BIT :: cast(u32) (2);
@@ -9863,9 +9863,9 @@ VkExternalSemaphoreHandleTypeFlagBits :: enum u32 {
     VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkExternalSemaphoreHandleTypeFlags :: VkFlags;
+VkExternalSemaphoreHandleTypeFlags :: VkExternalSemaphoreHandleTypeFlagBits;
 
-VkExternalSemaphoreFeatureFlagBits :: enum u32 {
+VkExternalSemaphoreFeatureFlagBits :: enum_flags u32 {
     EXPORTABLE_BIT :: cast(u32) (1);
     VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT :: EXPORTABLE_BIT;
     IMPORTABLE_BIT :: cast(u32) (2);
@@ -9878,7 +9878,7 @@ VkExternalSemaphoreFeatureFlagBits :: enum u32 {
     VK_EXTERNAL_SEMAPHORE_FEATURE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkExternalSemaphoreFeatureFlags :: VkFlags;
+VkExternalSemaphoreFeatureFlags :: VkExternalSemaphoreFeatureFlagBits;
 VkDescriptorUpdateTemplateCreateFlags :: VkFlags;
 
 VkBindBufferMemoryInfo :: struct {
@@ -10565,7 +10565,7 @@ VkSamplerReductionMode :: enum u32 {
     VK_SAMPLER_REDUCTION_MODE_MAX_ENUM :: MAX_ENUM;
 }
 
-VkResolveModeFlagBits :: enum u32 {
+VkResolveModeFlagBits :: enum_flags u32 {
     NONE :: cast(u32) (0);
     VK_RESOLVE_MODE_NONE :: NONE;
     SAMPLE_ZERO_BIT :: cast(u32) (1);
@@ -10597,9 +10597,9 @@ VkResolveModeFlagBits :: enum u32 {
     VK_RESOLVE_MODE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkResolveModeFlags :: VkFlags;
+VkResolveModeFlags :: VkResolveModeFlagBits;
 
-VkSemaphoreWaitFlagBits :: enum u32 {
+VkSemaphoreWaitFlagBits :: enum_flags u32 {
     ANY_BIT :: cast(u32) (1);
     VK_SEMAPHORE_WAIT_ANY_BIT :: ANY_BIT;
     ANY_BIT_KHR :: cast(u32) (1);
@@ -10608,9 +10608,9 @@ VkSemaphoreWaitFlagBits :: enum u32 {
     VK_SEMAPHORE_WAIT_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkSemaphoreWaitFlags :: VkFlags;
+VkSemaphoreWaitFlags :: VkSemaphoreWaitFlagBits;
 
-VkDescriptorBindingFlagBits :: enum u32 {
+VkDescriptorBindingFlagBits :: enum_flags u32 {
     UPDATE_AFTER_BIND_BIT :: cast(u32) (1);
     VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT :: UPDATE_AFTER_BIND_BIT;
     UPDATE_UNUSED_WHILE_PENDING_BIT :: cast(u32) (2);
@@ -10631,7 +10631,7 @@ VkDescriptorBindingFlagBits :: enum u32 {
     VK_DESCRIPTOR_BINDING_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkDescriptorBindingFlags :: VkFlags;
+VkDescriptorBindingFlags :: VkDescriptorBindingFlagBits;
 
 VkConformanceVersion :: struct {
     major: u8 #align 1;
@@ -11220,7 +11220,7 @@ VkFlags64 :: u64;
 VkPrivateDataSlot_T :: struct {} // Native incomplete type; pointers only.
 VkPrivateDataSlot :: *VkPrivateDataSlot_T;
 
-VkToolPurposeFlagBits :: enum u32 {
+VkToolPurposeFlagBits :: enum_flags u32 {
     VALIDATION_BIT :: cast(u32) (1);
     VK_TOOL_PURPOSE_VALIDATION_BIT :: VALIDATION_BIT;
     PROFILING_BIT :: cast(u32) (2);
@@ -11249,16 +11249,16 @@ VkToolPurposeFlagBits :: enum u32 {
     VK_TOOL_PURPOSE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkToolPurposeFlags :: VkFlags;
+VkToolPurposeFlags :: VkToolPurposeFlagBits;
 
-VkPrivateDataSlotCreateFlagBits :: enum u32 {
+VkPrivateDataSlotCreateFlagBits :: enum_flags u32 {
     BASE_OBJECT_HANDLE_BIT_NV :: cast(u32) (1);
     VK_PRIVATE_DATA_SLOT_CREATE_BASE_OBJECT_HANDLE_BIT_NV :: BASE_OBJECT_HANDLE_BIT_NV;
     FLAG_BITS_MAX_ENUM :: cast(u32) (2147483647);
     VK_PRIVATE_DATA_SLOT_CREATE_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkPrivateDataSlotCreateFlags :: VkFlags;
+VkPrivateDataSlotCreateFlags :: VkPrivateDataSlotCreateFlagBits;
 VkPipelineStageFlags2 :: VkFlags64;
 // Flag bits for VkPipelineStageFlagBits2
 VkPipelineStageFlagBits2 :: VkFlags64;
@@ -11266,7 +11266,7 @@ VkAccessFlags2 :: VkFlags64;
 // Flag bits for VkAccessFlagBits2
 VkAccessFlagBits2 :: VkFlags64;
 
-VkSubmitFlagBits :: enum u32 {
+VkSubmitFlagBits :: enum_flags u32 {
     PROTECTED_BIT :: cast(u32) (1);
     VK_SUBMIT_PROTECTED_BIT :: PROTECTED_BIT;
     PROTECTED_BIT_KHR :: cast(u32) (1);
@@ -11275,12 +11275,12 @@ VkSubmitFlagBits :: enum u32 {
     VK_SUBMIT_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkSubmitFlags :: VkFlags;
+VkSubmitFlags :: VkSubmitFlagBits;
 VkFormatFeatureFlags2 :: VkFlags64;
 // Flag bits for VkFormatFeatureFlagBits2
 VkFormatFeatureFlagBits2 :: VkFlags64;
 
-VkPipelineCreationFeedbackFlagBits :: enum u32 {
+VkPipelineCreationFeedbackFlagBits :: enum_flags u32 {
     VALID_BIT :: cast(u32) (1);
     VK_PIPELINE_CREATION_FEEDBACK_VALID_BIT :: VALID_BIT;
     APPLICATION_PIPELINE_CACHE_HIT_BIT :: cast(u32) (2);
@@ -11297,9 +11297,9 @@ VkPipelineCreationFeedbackFlagBits :: enum u32 {
     VK_PIPELINE_CREATION_FEEDBACK_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkPipelineCreationFeedbackFlags :: VkFlags;
+VkPipelineCreationFeedbackFlags :: VkPipelineCreationFeedbackFlagBits;
 
-VkRenderingFlagBits :: enum u32 {
+VkRenderingFlagBits :: enum_flags u32 {
     CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT :: cast(u32) (1);
     VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT :: CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT;
     SUSPENDING_BIT :: cast(u32) (2);
@@ -11330,7 +11330,7 @@ VkRenderingFlagBits :: enum u32 {
     VK_RENDERING_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkRenderingFlags :: VkFlags;
+VkRenderingFlags :: VkRenderingFlagBits;
 
 VkPhysicalDeviceVulkan13Features :: struct {
     sType: VkStructureType #align 8;
@@ -12038,19 +12038,19 @@ VkLineRasterizationMode :: enum u32 {
     VK_LINE_RASTERIZATION_MODE_MAX_ENUM :: MAX_ENUM;
 }
 
-VkMemoryUnmapFlagBits :: enum u32 {
+VkMemoryUnmapFlagBits :: enum_flags u32 {
     RESERVE_BIT_EXT :: cast(u32) (1);
     VK_MEMORY_UNMAP_RESERVE_BIT_EXT :: RESERVE_BIT_EXT;
     FLAG_BITS_MAX_ENUM :: cast(u32) (2147483647);
     VK_MEMORY_UNMAP_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkMemoryUnmapFlags :: VkFlags;
+VkMemoryUnmapFlags :: VkMemoryUnmapFlagBits;
 VkBufferUsageFlags2 :: VkFlags64;
 // Flag bits for VkBufferUsageFlagBits2
 VkBufferUsageFlagBits2 :: VkFlags64;
 
-VkHostImageCopyFlagBits :: enum u32 {
+VkHostImageCopyFlagBits :: enum_flags u32 {
     MEMCPY_BIT :: cast(u32) (1);
     VK_HOST_IMAGE_COPY_MEMCPY_BIT :: MEMCPY_BIT;
     // VK_HOST_IMAGE_COPY_MEMCPY is a legacy alias
@@ -12065,7 +12065,7 @@ VkHostImageCopyFlagBits :: enum u32 {
     VK_HOST_IMAGE_COPY_FLAG_BITS_MAX_ENUM :: FLAG_BITS_MAX_ENUM;
 }
 
-VkHostImageCopyFlags :: VkFlags;
+VkHostImageCopyFlags :: VkHostImageCopyFlagBits;
 VkPipelineCreateFlags2 :: VkFlags64;
 // Flag bits for VkPipelineCreateFlagBits2
 VkPipelineCreateFlagBits2 :: VkFlags64;

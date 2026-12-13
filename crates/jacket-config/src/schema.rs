@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::pattern::PathPattern;
+pub use crate::workspace::Workspace;
 
 /// The settings of a `jacket.toml`: one field per table, each empty when the table is absent.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
@@ -53,6 +54,9 @@ pub struct Config {
     /// without a table (`crate::profile`).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub profile: BTreeMap<String, crate::profile::Profile>,
+    /// `[workspace]`: the member packages of a repository, and the settings they share.
+    #[serde(default, skip_serializing_if = "Workspace::is_empty")]
+    pub workspace: Workspace,
 }
 
 /// One `[dependencies]` entry: where the module comes from and what was asked for. The
@@ -92,6 +96,10 @@ pub struct Dependency {
     /// it is shared, so it is removed with the last package that needs it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shared: bool,
+    /// `{ workspace = true }`: take this entry from `[workspace.dependencies]`. The other keys
+    /// may not be set, except `version`, which narrows the pinned one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub workspace: bool,
 }
 
 /// `[resolver]`: the release-age policy and the experimental shared-dependency mode.
@@ -150,6 +158,10 @@ pub struct Package {
     /// More module folders searched for this package's files only.
     #[serde(default, skip_serializing_if = "is_empty_strings")]
     pub import_path: Strings,
+    /// `false` keeps a workspace member internal: the workspace's own files import it, but
+    /// `jacket dep add` refuses it and no list of the repository's modules shows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub publish: Option<bool>,
 }
 
 impl Package {
@@ -971,7 +983,27 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
             "resolver",
             "package",
             "profile",
+            "workspace",
         ],
+        "workspace" => &[
+            "members",
+            "package",
+            "toolchain",
+            "lint",
+            "format",
+            "experimental",
+            "output",
+            "postgres",
+            "test",
+            "doc",
+            "resolver",
+            "target",
+            "profile",
+            "dependencies",
+        ],
+        inherited if inherited.starts_with("workspace.") => {
+            known_keys(&inherited["workspace.".len()..])
+        }
         "resolver" => &["min-release-age", "release-age-jitter", "seed", "dedupe"],
         "package" => &[
             "name",
@@ -980,6 +1012,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
             "jacket-version",
             "platforms",
             "import-path",
+            "publish",
         ],
         dependency if dependency.starts_with("dependencies.") => &[
             "git",
@@ -992,6 +1025,7 @@ pub fn known_keys(table: &str) -> &'static [&'static str] {
             "tag-prefix",
             "min-release-age",
             "shared",
+            "workspace",
         ],
         "project" => &["entry", "import-path"],
         "toolchain" => &["version"],
@@ -1209,6 +1243,7 @@ pub fn tables() -> Vec<String> {
         "resolver",
         "package",
         "profile.<name>",
+        "workspace",
     ]
     .map(String::from)
     .to_vec()

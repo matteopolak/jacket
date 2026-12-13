@@ -45,8 +45,21 @@ Module :: struct {
     omit_paths: [] string;
     // Headers whose related integer macros are also written as enums (`Bindings_Generator`'s `infer_macro_enums`).
     infer_macro_enums: [] string;
+    // Integer typedefs written as enums of the macros that name their values, as {typedef, macro prefix, header}
+    // (`Bindings_Generator`'s `typedef_enums_from_macros`).
+    typedef_enums_from_macros: [][3] string;
     // C enums whose values are bits to combine are written as `enum_flags`.
     bit_enums_are_flags: bool;
+    // C enums are enums, and each member is also an untyped integer constant under its C name, as C programs use them
+    // (`Bindings_Generator`'s `enum_values_as_constants`).
+    enum_constants: bool;
+    // Integer parameters written as another type, as {function, parameter, type}: a parameter the header takes as a plain
+    // integer that holds the values of an enum or `enum_flags` the module declares.
+    parameter_types: [][3] string;
+    // The same for members of records, as {record, member, type}; a `*` in the record's name stands for any text.
+    member_types: [][3] string;
+    // Typedefs of an integer written as an enum the module declares, as {typedef, enum}.
+    typedef_types: [][2] string;
     // The headers are in the macOS SDK, which the `sdk` pin names.
     host_sdk: bool;
     // Headers whose path holds one of these are bound although they are system headers, as the umbrella header's own.
@@ -241,7 +254,24 @@ MODULES :: Module.[
     },
     .{
         name = "SDL",
-        c_enums = true,
+        enum_constants = true,
+        bit_enums_are_flags = true,
+        // The `SDL_INIT_*` macros are the flags of `SDL_Init`, which the headers take as an integer.
+        typedef_enums_from_macros = .[.["SDL_InitFlags", "SDL_INIT_", "/sdl.h"]],
+        // The last value of each (`SDL_NUM_SCANCODES`) hides the prefix the others share.
+        enum_prefixes = .[.["SDL_Scancode", "SDL_SCANCODE_"], .["SDL_SystemCursor", "SDL_SYSTEM_CURSOR_"], .["SDL_LogPriority", "SDL_LOG_PRIORITY_"]],
+        parameter_types = .[
+            .["SDL_Init", "flags", "SDL_InitFlags"],
+            .["SDL_InitSubSystem", "flags", "SDL_InitFlags"],
+            .["SDL_QuitSubSystem", "flags", "SDL_InitFlags"],
+            .["SDL_WasInit", "flags", "SDL_InitFlags"],
+            .["SDL_CreateWindow", "flags", "SDL_WindowFlags"],
+            .["SDL_CreateWindowAndRenderer", "window_flags", "SDL_WindowFlags"],
+            .["SDL_CreateRenderer", "flags", "SDL_RendererFlags"],
+        ],
+        // The `type` of an event is one of `SDL_EventType`, and `SDL_Keycode` is the keys' enum.
+        member_types = .[.["SDL_*Event", "type", "SDL_EventType"]],
+        typedef_types = .[.["SDL_Keycode", "SDL_KeyCode"]],
         folder = "sdl2-runtime-headers/include/SDL2",
         headers = .["SDL.h"],
         // Their members depend on the windowing system: `SDL_syswm` declares them for each.
@@ -252,7 +282,7 @@ MODULES :: Module.[
     .{
         // The window handles of `SDL_GetWindowWMInfo`, read once per windowing system (`declarations/syswm-<os>.jai`).
         name = "SDL_syswm",
-        c_enums = true,
+        enum_constants = true,
         folder = "sdl2-runtime-headers/include/SDL2",
         // The header alone is staged in a folder of its own (`generate.py`), so that the SDL headers it includes are system headers and stay unbound.
         headers = .["@sdl_syswm/SDL_syswm.h"],
@@ -343,6 +373,8 @@ MODULES :: Module.[
         omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
         infer_macro_enums = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
         renames = .[.["stat", "stat_t"], .["sigaction", "sigaction_t"]],
+        // `linux/hdlc/ioctl.h` also defines `CLOCK_*` (modes of a serial line), so the headers alone do not place them.
+        typedef_enums_from_macros = .[.["clockid_t", "CLOCK_", "/time.h"]],
         omit_functions = .["pipe", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit", "acos", "asin", "atan", "atan2", "ceil", "cos", "exp", "floor", "isinf", "isnan", "ldexp", "pow", "sin", "sqrt", "tan"],
         bound_paths = .["/usr/include/"],
         headers = .["@sdk/usr/include/stdlib.h", "@sdk/usr/include/stdio.h", "@sdk/usr/include/string.h", "@sdk/usr/include/strings.h", "@sdk/usr/include/unistd.h", "@sdk/usr/include/fcntl.h", "@sdk/usr/include/sys/stat.h", "@sdk/usr/include/sys/types.h", "@sdk/usr/include/sys/mman.h", "@sdk/usr/include/dirent.h", "@sdk/usr/include/signal.h", "@sdk/usr/include/pthread.h", "@sdk/usr/include/dlfcn.h", "@sdk/usr/include/errno.h", "@sdk/usr/include/time.h", "@sdk/usr/include/sys/time.h", "@sdk/usr/include/sys/socket.h", "@sdk/usr/include/netinet/in.h", "@sdk/usr/include/netinet/tcp.h", "@sdk/usr/include/arpa/inet.h", "@sdk/usr/include/netdb.h", "@sdk/usr/include/poll.h", "@sdk/usr/include/sys/select.h", "@sdk/usr/include/sys/wait.h", "@sdk/usr/include/sys/resource.h", "@sdk/usr/include/sys/ioctl.h", "@sdk/usr/include/termios.h", "@sdk/usr/include/sys/uio.h", "@sdk/usr/include/sys/un.h", "@sdk/usr/include/semaphore.h", "@sdk/usr/include/spawn.h", "@sdk/usr/include/sched.h", "@sdk/usr/include/locale.h", "@sdk/usr/include/wchar.h", "@sdk/usr/include/ctype.h", "@sdk/usr/include/setjmp.h", "@sdk/usr/include/sys/syscall.h", "@sdk/usr/include/sys/utsname.h", "@sdk/usr/include/sys/param.h", "@sdk/usr/include/libgen.h", "@sdk/usr/include/glob.h", "@sdk/usr/include/fnmatch.h", "@sdk/usr/include/ifaddrs.h", "@sdk/usr/include/net/if.h", "@sdk/usr/include/sys/mount.h", "@sdk/usr/include/sys/statvfs.h", "@sdk/usr/include/utime.h", "@sdk/usr/include/regex.h", "@sdk/usr/include/fts.h", "@sdk/usr/include/sys/file.h", "@sdk/usr/include/sys/random.h", "@sdk/usr/include/sys/sem.h", "@sdk/usr/include/sys/shm.h", "@sdk/usr/include/sys/msg.h", "@sdk/usr/include/sys/ipc.h", "@sdk/usr/include/net/route.h", "@sdk/usr/include/netinet/ip.h", "@sdk/usr/include/netinet/udp.h", "@sdk/usr/include/netinet/ip_icmp.h", "@sdk/usr/include/netinet/in_systm.h", "@sdk/usr/include/netinet/ip6.h", "@sdk/usr/include/sys/cdefs.h", "@sdk/usr/include/sys/times.h", "@sdk/usr/include/pwd.h", "@sdk/usr/include/grp.h", "@sdk/usr/include/langinfo.h", "@sdk/usr/include/iconv.h", "@sdk/usr/include/inttypes.h", "@sdk/usr/include/stdint.h", "@sdk/usr/include/limits.h", "@sdk/usr/include/math.h", "@sdk/usr/include/complex.h", "@sdk/usr/include/fenv.h", "@sdk/usr/include/assert.h", "@sdk/usr/include/getopt.h", "@sdk/usr/include/nl_types.h", "@sdk/usr/include/paths.h", "@sdk/usr/include/malloc.h", "@sdk/usr/include/sys/xattr.h", "@sdk/usr/include/sys/queue.h", "@sdk/usr/include/sys/reboot.h", "@sdk/usr/include/sys/ptrace.h", "@sdk/usr/include/utmpx.h", "@sdk/usr/include/syslog.h", "@sdk/usr/include/search.h", "@sdk/usr/include/err.h", "@sdk/usr/include/sysexits.h", "@sdk/usr/include/ar.h", "@sdk/usr/include/tar.h", "@sdk/usr/include/cpio.h", "@sdk/usr/include/ftw.h", "@sdk/usr/include/sys/epoll.h", "@sdk/usr/include/sys/inotify.h", "@sdk/usr/include/sys/eventfd.h", "@sdk/usr/include/sys/signalfd.h", "@sdk/usr/include/sys/timerfd.h", "@sdk/usr/include/sys/prctl.h", "@sdk/usr/include/sys/sendfile.h", "@sdk/usr/include/sys/auxv.h", "@sdk/usr/include/sys/sysinfo.h", "@sdk/usr/include/sys/statfs.h", "@sdk/usr/include/sys/vfs.h", "@sdk/usr/include/sys/fsuid.h", "@sdk/usr/include/sys/personality.h", "@sdk/usr/include/mntent.h", "@sdk/usr/include/pty.h", "@sdk/usr/include/execinfo.h", "@sdk/usr/include/ucontext.h", "@sdk/usr/include/sys/ucontext.h", "@sdk/usr/include/sys/user.h", "@sdk/usr/include/sys/mtio.h", "@sdk/usr/include/sys/klog.h", "@sdk/usr/include/sys/timex.h", "@sdk/usr/include/sys/quota.h", "@sdk/usr/include/sys/swap.h", "@sdk/usr/include/sys/vt.h", "@sdk/usr/include/sys/pidfd.h", "@sdk/usr/include/sys/sysmacros.h", "@sdk/usr/include/sys/signal.h", "@sdk/usr/include/sys/ttydefaults.h", "@sdk/usr/include/net/ethernet.h", "@sdk/usr/include/net/if_arp.h", "@sdk/usr/include/netinet/if_ether.h", "@sdk/usr/include/netinet/icmp6.h", "@sdk/usr/include/netinet/ether.h", "@sdk/usr/include/netpacket/packet.h", "@sdk/usr/include/elf.h", "@sdk/usr/include/endian.h", "@sdk/usr/include/byteswap.h", "@sdk/usr/include/lastlog.h", "@sdk/usr/include/utmp.h", "@sdk/usr/include/resolv.h", "@sdk/usr/include/threads.h", "@sdk/usr/include/uchar.h", "@sdk/usr/include/wctype.h", "@sdk/usr/include/sys/system_properties.h", "@sdk/usr/include/sys/capability.h", "@sdk/usr/include/sys/cachectl.h", "@sdk/usr/include/sys/hwprobe.h", "@sdk/usr/include/sys/thread_properties.h", "@sdk/usr/include/sys/procfs.h", "@sdk/usr/include/sys/errno.h", "@sdk/usr/include/sys/fcntl.h", "@sdk/usr/include/sys/poll.h", "@sdk/usr/include/sys/unistd.h", "@sdk/usr/include/sys/endian.h", "@sdk/usr/include/sys/sysconf.h", "@sdk/usr/include/sys/limits.h", "@sdk/usr/include/sys/ifunc.h", "@sdk/usr/include/net/if_packet.h", "@sdk/usr/include/netinet/in6.h", "@sdk/usr/include/stdio_ext.h", "@sdk/usr/include/error.h", "@sdk/usr/include/link.h", "@sdk/usr/include/termio.h", "@sdk/usr/include/wait.h", "@sdk/usr/include/syscall.h", "@sdk/usr/include/xlocale.h", "@sdk/usr/include/memory.h", "@sdk/usr/include/alloca.h", "@sdk/usr/include/features.h", "@sdk/usr/include/android/api-level.h", "@sdk/usr/include/android/versioning.h", "@sdk/usr/include/sys/reg.h"],
@@ -481,6 +513,14 @@ MODULES :: Module.[
         preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n}\nvulkan :: #library,system \"vulkan\"; @native(external)",
     },
     .{
+        name = "Raylib",
+        c_enums = true,
+        folder = "raylib/src",
+        headers = .["raylib.h", "rlgl.h"],
+        library = "libraylib",
+        preamble = "libraylib :: #library,system \"raylib\";",
+    },
+    .{
         name = "Curl",
         enum_prefixes = .[.["CURLcode", "CURLE_"]],
         folder = "curl/include",
@@ -548,6 +588,11 @@ main :: () {
         options.auto_detect_enum_prefixes = false;
     }
 
+    if module.enum_constants options.enum_values_as_constants = true;
+
+    // Integer types that the headers give named values are written as enums, in every module.
+    options.infer_integer_enums = true;
+
     if module.typed_enums {
         options.c_enum_emulation = true;
         options.strip_enum_prefixes = false;
@@ -556,6 +601,7 @@ main :: () {
 
     for module.bound_paths array_add(*options.path_fragments_to_treat_as_non_system_paths, it);
     for module.infer_macro_enums array_add(*options.infer_macro_enums, it);
+    for module.typedef_enums_from_macros array_add(*options.typedef_enums_from_macros, it);
 
     options.bit_enums_are_flags = module.bit_enums_are_flags;
     for module.enum_prefixes array_add(*options.strip_enum_value_prefixes, it);
@@ -901,6 +947,13 @@ adjust_parameters :: (state: *Visit_State, decl: *B.Declaration) {
             if entry.default_value != "-" && !argument.expression argument.expression = B.create_literal(entry.default_value);
         }
 
+        for entry: state.module.parameter_types {
+            if entry[0] != decl.name || entry[1] != argument.name continue;
+
+            assert(is_plain_integer(argument.type), "% of % is not an integer", entry[1], entry[0]);
+            rename_type(state, argument, entry[2]);
+        }
+
         for entry: state.metadata_parameters {
             if entry[0] != decl.name || entry[1] != argument.name || !is_plain_integer(argument.type) continue;
 
@@ -934,6 +987,17 @@ is_optional_argument :: (function: *B.Declaration, argument: *B.Declaration, dat
     return false;
 }
 
+// Whether `name` matches `pattern`, in which a `*` stands for any text.
+matches_pattern :: (pattern: string, name: string) -> bool {
+    star := find_index_from_left(pattern, #char "*");
+    if star < 0 return pattern == name;
+
+    prefix := slice(pattern, 0, star);
+    suffix := slice(pattern, star + 1, pattern.count - star - 1);
+
+    return name.count >= prefix.count + suffix.count && begins_with(name, prefix) && ends_with(name, suffix);
+}
+
 omitted_by_prefix :: (module: *Module, name: string) -> bool {
     for module.omit_prefixes if begins_with(name, it) return true;
 
@@ -950,6 +1014,24 @@ omitted_by_path :: (module: *Module, decl: *B.Declaration) -> bool {
     for module.omit_paths if contains(location, it) return true;
 
     return false;
+}
+
+// Writes the integer members of records and the integer typedefs that the module's `member_types` and `typedef_types`
+// name as the enums it declares. `parent` is the record of a member, and null for a typedef.
+apply_enum_types :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Declaration) {
+    if parent && decl.kind == .DECLARATION {
+        for state.module.member_types {
+            if it[1] != decl.name || !matches_pattern(it[0], parent.name) continue;
+
+            assert(is_plain_integer(decl.type), "% of % is not an integer", it[1], parent.name);
+            rename_type(state, decl, it[2]);
+        }
+    }
+
+    if !parent && decl.kind == .TYPEDEF for state.module.typedef_types if it[0] == decl.name {
+        assert(is_plain_integer(decl.type), "% is not an integer", it[0]);
+        rename_type(state, decl, it[1]);
+    }
 }
 
 visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
@@ -1014,6 +1096,8 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
     if !parent && (decl.kind == .STRUCT || decl.kind == .DECLARATION) for state.module.renames if it[0] == decl.name decl.output_name = it[1];
 
     if !parent && decl.kind == .FUNCTION adjust_parameters(state, decl);
+
+    apply_enum_types(state, decl, parent);
 
     if parent return .RECURSE;
 

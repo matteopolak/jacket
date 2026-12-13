@@ -1,6 +1,6 @@
 """The released toolchain that `wiki.py record` times.
 
-The wiki's numbers come from published release archives only: they are built with profile-guided optimization and
+`wiki.py record --release` times a published release: its archives are built with profile-guided optimization and
 are the same bytes on every machine, so a result can be repeated and compared. `jaic(tag, platform)` downloads
 `jacket-<platform>.tar.gz` (`.zip` on Windows) of the release, checks it against the release's `SHA256SUMS` and
 returns the `jaic` inside, which uses the standard library shipped beside it.

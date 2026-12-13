@@ -183,6 +183,11 @@ seed = "k3v9q2xh"
 name = "my_lib"
 jacket-version = ">=0.40"
 
+[workspace]                     # several packages in one repository; see dependencies.md#workspaces
+members = ["modules/*"]         # each folder holds a jacket.toml
+[workspace.lint]                # tables here apply to every member; a member's own keys win
+max-nesting = 4
+
 [postgres]                      # read by Extensions/Postgres
 managed = true
 
@@ -190,6 +195,8 @@ managed = true
 parse-threads = 4
 codegen-units = 4
 ```
+
+In a [workspace](dependencies.md#workspaces) the member's file is read with its root's `[workspace.*]` tables under it, and `-p NAME` runs a command from one member.
 
 Settings apply in this order: command-line flags, then `jacket.toml`, then defaults. `jacket config show` prints the effective settings and where each came from.
 

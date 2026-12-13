@@ -193,14 +193,15 @@ is_zero_default :: ($T: Type) -> bool {
 // assert(p.x == 1 && p.y == 2);
 // ```
 //
-// - initialized: set to `false` to skip setting the default; the bytes are then whatever the allocator returned.
+// - initialize: set to `false` to skip setting the default; the bytes are then whatever the allocator returned.
+// - initialized: deprecated, use `initialize`. It is the last parameter, so positional calls never reach it.
 // Sources: [@jblow-2014-10-31-demo-base-language-compile-time-execution, 0:21:33], [@demonkingswarn/dix, module.jai:60], [@dinkelspiel/lavender, src/compositor/layout.jai:67]
-New :: ($T: Type, $initialized := true) -> *T {
+New :: ($T: Type, $initialize := true, $initialized := true @deprecated ) -> *T {
     memory := cast(*T) alloc(size_of(T));
 
     assert(memory != null);
     assert(cast(u64) memory % align_of(T) == 0, "allocator returned storage with insufficient alignment");
-    #if initialized Initialize(memory);
+    #if initialize && initialized Initialize(memory);
 
     return memory;
 }

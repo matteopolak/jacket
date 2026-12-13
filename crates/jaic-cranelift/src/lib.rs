@@ -16,6 +16,7 @@ mod inst;
 mod intrinsics;
 mod isa;
 mod unwind;
+mod wide_int;
 
 use std::path::{Path, PathBuf};
 
@@ -223,7 +224,7 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
                 id,
                 name: format!("{helper:?}"),
                 alignment: 16,
-                code: code.to_vec(),
+                code: code.into_owned(),
                 relocs: Vec::new(),
                 debug: None,
                 unwind: None,
@@ -472,9 +473,11 @@ fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst)
         },
         Inst::Intrinsic(call) => match call.op {
             Intrinsic::Wide(..) => "`float16`, `float128` and `long double` arithmetic".to_string(),
-            Intrinsic::WideInt(..) => "`s128` and `u128` arithmetic".to_string(),
+            Intrinsic::WideInt(op, _) if !wide_int::supported(op, arch) => {
+                "`s128` and `u128` division and float conversions on a target without the runtime routines"
+                    .to_string()
+            }
             Intrinsic::StringCompare(..) => format!("the `#asm` SIMD operation {:?}", call.op),
-            Intrinsic::CpuId | Intrinsic::X86Xgetbv if arch.is_x86_64() => return None,
             Intrinsic::CpuId
             | Intrinsic::X86Xgetbv
             | Intrinsic::X86Timestamp {
@@ -486,7 +489,11 @@ fn uncompilable(program: &Program, arch: jaic::abi::Arch, inst: &jaic::ir::Inst)
             | Intrinsic::X86Fence(_)
             | Intrinsic::X86Pause
             | Intrinsic::X86Prefetch(_)
-            | Intrinsic::Syscall => format!("the `#asm` instruction {:?}", call.op),
+            | Intrinsic::Syscall
+                if !arch.is_x86_64() =>
+            {
+                format!("the `#asm` instruction {:?}", call.op)
+            }
             _ => return None,
         },
         _ => return None,

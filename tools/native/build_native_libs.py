@@ -314,7 +314,9 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
         obj = tmp / f'{unit.stem}.{suffix}'
         # C++ units (meshoptimizer) need no exceptions or RTTI, so no C++ runtime library links in.
         command = [*cxx, *cxx_flags] if unit.suffix == '.cpp' else compiler
-        subprocess.run([*command, *flags, '-c', str(unit), '-o', str(obj)], check=True)
+        # Flags one unit needs on one OS: raylib's GLFW unit is Objective-C on macOS.
+        unit_flags = lib.get('unit_cflags', {}).get(unit.relative_to(src).as_posix() if unit.is_relative_to(src) else '', {}).get(plat.split('-')[0], [])
+        subprocess.run([*command, *flags, *unit_flags, '-c', str(unit), '-o', str(obj)], check=True)
         objects.append(obj)
     return objects
 

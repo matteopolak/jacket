@@ -7706,7 +7706,6 @@ blkcnt_t :: u64;
 blksize_t :: u64;
 caddr_t :: __kernel_caddr_t;
 clock_t :: s64;
-clockid_t :: s32;
 fsblkcnt_t :: u64;
 fsfilcnt_t :: u64;
 mode_t :: u32;
@@ -16390,6 +16389,14 @@ IN :: enum u32 {
 }
 
 INADDR :: enum u32 {
+    ANY :: cast(u32) (0);
+    INADDR_ANY :: ANY;
+    BROADCAST :: cast(u32) (0xffffffff);
+    INADDR_BROADCAST :: BROADCAST;
+    NONE :: cast(u32) (0xffffffff);
+    INADDR_NONE :: NONE;
+    DUMMY :: cast(u32) (0xc0000008);
+    INADDR_DUMMY :: DUMMY;
     LOOPBACK :: cast(u32) (0x7f000001);
     INADDR_LOOPBACK :: LOOPBACK;
     UNSPEC_GROUP :: cast(u32) (0xe0000000);
@@ -16494,6 +16501,9 @@ AI :: enum_flags u32 {
     AI_NUMERICHOST :: NUMERICHOST;
     NUMERICSERV :: cast(u32) (0x00000008); // prevent service name resolution
     AI_NUMERICSERV :: NUMERICSERV;
+    // valid flags for addrinfo (not a standard def, apps should not use it)
+    MASK :: cast(u32) (1039);
+    AI_MASK :: MASK;
 
     ALL :: cast(u32) (0x00000100); // IPv6 and IPv4-mapped (with AI_V4MAPPED)
     AI_ALL :: ALL;
@@ -16740,11 +16750,20 @@ IPOPT :: enum u32 {
     IPOPT_RA :: RA;
 }
 
+// For IPv6 transition related ICMP errors.
 ICMP :: enum u32 {
+    // For IPv6 transition related ICMP errors.
+    V6ADVLENMIN :: cast(u32) (68);
+    ICMP_V6ADVLENMIN :: V6ADVLENMIN;
+
     MINLEN :: cast(u32) (8); // abs minimum
     ICMP_MINLEN :: MINLEN;
+    TSLEN :: cast(u32) (20); // timestamp
+    ICMP_TSLEN :: TSLEN;
     MASKLEN :: cast(u32) (12); // address mask
     ICMP_MASKLEN :: MASKLEN;
+    ADVLENMIN :: cast(u32) (36); // min
+    ICMP_ADVLENMIN :: ADVLENMIN;
 
     UNREACH :: cast(u32) (3); // dest unreachable, codes:
     ICMP_UNREACH :: UNREACH;
@@ -17208,6 +17227,8 @@ NS :: enum s32 {
     NS_MAXLABELS :: MAXLABELS;
     MAXNNAME :: cast(s32) (256);
     NS_MAXNNAME :: MAXNNAME;
+    MAXPADDR :: cast(s32) (40);
+    NS_MAXPADDR :: MAXPADDR;
     HFIXEDSZ :: cast(s32) (12);
     NS_HFIXEDSZ :: HFIXEDSZ;
     QFIXEDSZ :: cast(s32) (4);
@@ -17283,6 +17304,8 @@ NS :: enum s32 {
     NS_KEY_RESERVED11 :: KEY_RESERVED11;
     KEY_SIGNATORYMASK :: cast(s32) (0x000F);
     NS_KEY_SIGNATORYMASK :: KEY_SIGNATORYMASK;
+    KEY_RESERVED_BITMASK :: cast(s32) (11504);
+    NS_KEY_RESERVED_BITMASK :: KEY_RESERVED_BITMASK;
     KEY_RESERVED_BITMASK2 :: cast(s32) (0xFFFF);
     NS_KEY_RESERVED_BITMASK2 :: KEY_RESERVED_BITMASK2;
 
@@ -17350,6 +17373,33 @@ NS :: enum s32 {
     NS_OPT_NSID :: OPT_NSID;
     OPT_PADDING :: cast(s32) (12);
     NS_OPT_PADDING :: OPT_PADDING;
+}
+
+clockid_t :: enum s32 {
+    REALTIME :: cast(s32) (0x0);
+    CLOCK_REALTIME :: REALTIME;
+    MONOTONIC :: cast(s32) (1);
+    CLOCK_MONOTONIC :: MONOTONIC;
+    PROCESS_CPUTIME_ID :: cast(s32) (2);
+    CLOCK_PROCESS_CPUTIME_ID :: PROCESS_CPUTIME_ID;
+    THREAD_CPUTIME_ID :: cast(s32) (3);
+    CLOCK_THREAD_CPUTIME_ID :: THREAD_CPUTIME_ID;
+    MONOTONIC_RAW :: cast(s32) (4);
+    CLOCK_MONOTONIC_RAW :: MONOTONIC_RAW;
+    REALTIME_COARSE :: cast(s32) (5);
+    CLOCK_REALTIME_COARSE :: REALTIME_COARSE;
+    MONOTONIC_COARSE :: cast(s32) (6);
+    CLOCK_MONOTONIC_COARSE :: MONOTONIC_COARSE;
+    BOOTTIME :: cast(s32) (7);
+    CLOCK_BOOTTIME :: BOOTTIME;
+    REALTIME_ALARM :: cast(s32) (8);
+    CLOCK_REALTIME_ALARM :: REALTIME_ALARM;
+    BOOTTIME_ALARM :: cast(s32) (9);
+    CLOCK_BOOTTIME_ALARM :: BOOTTIME_ALARM;
+    SGI_CYCLE :: cast(s32) (10);
+    CLOCK_SGI_CYCLE :: SGI_CYCLE;
+    TAI :: cast(s32) (11);
+    CLOCK_TAI :: TAI;
 }
 
 re_guts :: struct {} // Native incomplete type; pointers only.

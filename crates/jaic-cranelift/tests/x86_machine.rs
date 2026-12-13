@@ -110,6 +110,150 @@ fn cpuid_runs_and_matches_the_c_driver() {
     assert!(checked(&mut std::process::Command::new(exe)).contains("CPUID hardware registers"));
 }
 
+/// Every x86-64 machine instruction of the ISA fixture is in the object for each x86-64 target,
+/// and the whole fixture compiles (no instruction is left to LLVM).
+#[test]
+fn every_machine_instruction_is_in_the_object_for_x86_64_targets() {
+    if !toolchain::require_all(&["llvm-objdump"]) {
+        return;
+    }
+
+    let dir = TempDir::new("cranelift-x86-machine-all");
+
+    for (source, instructions) in [
+        (
+            include_str!("../../../tests/compiler/semantics/x86-machine.jai"),
+            &[
+                "mfence",
+                "lfence",
+                "sfence",
+                "pause",
+                "prefetcht0",
+                "prefetcht1",
+                "prefetcht2",
+                "prefetchnta",
+                "rdtsc",
+                "rdtscp",
+                "rdrand",
+                "rdseed",
+            ][..],
+        ),
+        (
+            include_str!("../../../tests/compiler/semantics/x86-syscall.jai"),
+            &["syscall"][..],
+        ),
+    ] {
+        let c = program(source);
+
+        for target in [
+            "x86_64-apple-darwin",
+            "x86_64-unknown-linux-gnu",
+            "x86_64-pc-windows-msvc",
+        ] {
+            let path = dir.join(format!("{}-{target}.o", instructions[0]));
+
+            object(&c, target, &path);
+            let disassembly = checked(
+                toolchain::command("llvm-objdump")
+                    .args(["-d", "--x86-asm-syntax=intel"])
+                    .arg(&path),
+            );
+
+            for instruction in instructions {
+                assert!(
+                    disassembly
+                        .lines()
+                        .any(|line| line.split_whitespace().any(|word| word == *instruction)),
+                    "{target}: missing {instruction}: {disassembly}"
+                );
+            }
+        }
+    }
+}
+
+/// The operand sizes of `rdrand` and `rdseed` and the hints of the prefetches are the ones the
+/// fixture names, not a neighbouring form.
+#[test]
+fn random_widths_and_prefetch_hints_are_the_requested_ones() {
+    if !toolchain::require_all(&["llvm-objdump"]) {
+        return;
+    }
+
+    let c = program(include_str!(
+        "../../../tests/compiler/semantics/x86-machine.jai"
+    ));
+    let dir = TempDir::new("cranelift-x86-machine-forms");
+
+    for target in ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"] {
+        let path = dir.join(format!("{target}.o"));
+
+        object(&c, target, &path);
+        let disassembly = checked(
+            toolchain::command("llvm-objdump")
+                .args(["-d", "--x86-asm-syntax=intel"])
+                .arg(&path),
+        );
+        let has = |text: &str| disassembly.lines().any(|line| line.contains(text));
+
+        for form in [
+            "rdrand\tax",
+            "rdrand\teax",
+            "rdrand\trax",
+            "rdseed\tax",
+            "rdseed\teax",
+            "rdseed\trax",
+            "prefetcht0\tbyte ptr [r",
+            "prefetcht1\tbyte ptr [r",
+            "prefetcht2\tbyte ptr [r",
+            "prefetchnta\tbyte ptr [r",
+            "setb\tdl",
+        ] {
+            assert!(has(form), "{target}: missing {form:?}: {disassembly}");
+        }
+    }
+}
+
+/// The instructions run: the C driver (`x86-machine-driver.c`) calls each fixture function after
+/// checking, with the real CPUID, that the CPU has the instruction.
+#[cfg(any(target_arch = "x86_64", target_os = "macos"))]
+#[test]
+fn machine_instructions_run_and_match_the_c_driver() {
+    if !toolchain::require_all(&["clang"]) {
+        return;
+    }
+
+    let root = test_support::repo::root();
+    let c = program(include_str!(
+        "../../../tests/compiler/semantics/x86-machine.jai"
+    ));
+    let target = if cfg!(target_os = "macos") {
+        "x86_64-apple-darwin"
+    } else if cfg!(windows) {
+        "x86_64-pc-windows-msvc"
+    } else {
+        "x86_64-unknown-linux-gnu"
+    };
+    let dir = TempDir::new("cranelift-x86-machine-run");
+    let obj = dir.join("machine.o");
+    let exe = dir.join(format!("machine{}", std::env::consts::EXE_SUFFIX));
+
+    object(&c, target, &obj);
+    let mut driver = toolchain::command("clang");
+
+    if cfg!(target_os = "macos") {
+        driver.args(["-arch", "x86_64"]);
+    }
+
+    driver
+        .args(["-std=c11", "-O0"])
+        .arg(root.join("tests/compiler/semantics/x86-machine-driver.c"))
+        .arg(&obj)
+        .arg("-o")
+        .arg(&exe);
+    checked(&mut driver);
+    assert!(checked(&mut std::process::Command::new(exe)).contains("CPUID TSC="));
+}
+
 /// Linux objects carry `.eh_frame`, which glibc's `backtrace` reads to walk the stack; macOS ones
 /// do not (its `backtrace` follows frame pointers).
 #[test]
@@ -171,4 +315,37 @@ fn cpuid_is_unsupported_off_x86_64() {
         "{error}"
     );
     assert!(error.to_string().contains("CpuId"), "{error}");
+}
+
+/// The other x86-64 instructions are unsupported off x86-64 too, each reported at its function.
+#[test]
+fn machine_instructions_are_unsupported_off_x86_64() {
+    for source in [
+        include_str!("../../../tests/compiler/semantics/x86-machine.jai"),
+        include_str!("../../../tests/compiler/semantics/x86-syscall.jai"),
+    ] {
+        let c = program(source);
+        let dir = TempDir::new("cranelift-machine-arm");
+        let error = jaic_cranelift::emit_objects(
+            &c.out.program,
+            &jaic_native::Options {
+                target: Some("aarch64-unknown-linux-gnu".parse().unwrap()),
+                ..Default::default()
+            },
+            &dir.join("machine.o"),
+        )
+        .expect_err("arm64 has none of these instructions");
+
+        assert!(
+            matches!(
+                error,
+                jaic_cranelift::Error::Unsupported {
+                    place: Some(_),
+                    ..
+                }
+            ),
+            "{error}"
+        );
+        assert!(error.to_string().contains("`#asm` instruction"), "{error}");
+    }
 }

@@ -28,13 +28,12 @@ from pathlib import Path
 from fetch_upstreams import link_folder
 from stdlib.case_capabilities import user_deferred_reason
 import corpus.upstream_sandbox as usb
-from repo_output import host_platform
 from toolkit.process import NEW_GROUP, stop_tree
 from toolkit.repo import ROOT
-from repo_output import output_dir
+from repo_output import host_platform, output_dir, upstream_root
 from toolkit.cli import add_jaic_argument
 
-UPSTREAM = Path(os.environ["JAIC_UPSTREAM_ROOT"]).resolve() if os.environ.get("JAIC_UPSTREAM_ROOT") else ROOT / "corpus/upstream"
+UPSTREAM = upstream_root()
 CHECKS = ROOT / "tools/corpus/upstream-smoke.json"
 WINDOWS = sys.platform == "win32"
 STDLIB = ROOT / "stdlib"  # replaced by $JAIC_STDLIB in main()

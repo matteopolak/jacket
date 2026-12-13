@@ -599,6 +599,7 @@ pub(super) fn export_code_in(
         code,
         compound_members: Vec::new(),
         imported_members: Vec::new(),
+        unbound_params: 0,
         code_args: Vec::new(),
         own,
         out: &mut out,

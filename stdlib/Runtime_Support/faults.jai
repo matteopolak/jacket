@@ -18,7 +18,7 @@ __arithmetic_overflow :: (left: s64, right: s64, type_code: u16, line_number: s6
     report_location(filename, line_number);
     write_string("arithmetic overflow computing ", true);
     if (type_code & 0x4000) != 0 write_number(left, 10, true);
-    else write_nonnegative_number(cast(u64) left, 10, true);
+    else write_nonnegative_number(cast,no_check(u64) left, 10, true);
 
     operation := (type_code >> 7) & 3;
 
@@ -27,7 +27,7 @@ __arithmetic_overflow :: (left: s64, right: s64, type_code: u16, line_number: s6
     else if operation == 3 write_string(" * ", true);
     else write_string(" ? ", true);
     if (type_code & 0x4000) != 0 write_number(right, 10, true);
-    else write_nonnegative_number(cast(u64) right, 10, true);
+    else write_nonnegative_number(cast,no_check(u64) right, 10, true);
 
     write_string(" as ", true);
     if (type_code & 0x4000) != 0 write_string("s", true);

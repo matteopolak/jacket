@@ -173,11 +173,15 @@ impl fmt::Display for At {
     }
 }
 
-/// A parsed `<spec>`: `user/repo`, a host path or a URL, with an optional `@<what>`.
+/// A parsed `<spec>`: `user/repo`, a host path or a URL, with an optional `#Module` and an
+/// optional `@<what>`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Spec {
     /// The repository.
     pub git: Source,
+    /// The module of the repository to take (`user/repo#Module`); none takes the repository's
+    /// own module.
+    pub module: Option<String>,
     /// What follows the `@`.
     pub at: Option<At>,
 }
@@ -197,10 +201,29 @@ pub fn parse(spec: &str) -> Result<Spec, String> {
         None => (spec, None),
     };
 
+    let (git, module) = split_module(git);
+
     Ok(Spec {
         git: Source::parse(git)?,
+        module: module.map(str::to_string),
         at: at.map(At::parse).transpose()?,
     })
+}
+
+/// Splits a trailing `#Module` off a repository. `#` is not part of any address, and a module
+/// is a bare folder name.
+fn split_module(git: &str) -> (&str, Option<&str>) {
+    match git.rsplit_once('#') {
+        Some((repo, module))
+            if !repo.is_empty()
+                && !module.is_empty()
+                && !module.contains(['/', '\\', '@', ':'])
+                && !module.chars().any(char::is_whitespace) =>
+        {
+            (repo, Some(module))
+        }
+        _ => (git, None),
+    }
 }
 
 #[cfg(test)]
@@ -236,10 +259,41 @@ mod tests {
                 parse(spec).unwrap(),
                 Spec {
                     git: Source::parse(git).unwrap(),
+                    module: None,
                     at: at.map(|a| At::parse(a).unwrap())
                 },
                 "{spec}"
             );
+        }
+    }
+
+    #[test]
+    fn a_module_follows_the_repository_and_precedes_the_version() {
+        for (spec, repo, module, at) in [
+            ("a/b#Mod", "a/b", Some("Mod"), None),
+            ("a/b#Mod@^1.2", "a/b", Some("Mod"), Some("^1.2")),
+            ("host.io/a/b#Mod", "host.io/a/b", Some("Mod"), None),
+            (
+                "git@github.com:a/b.git#Mod",
+                "git@github.com:a/b.git",
+                Some("Mod"),
+                None,
+            ),
+            (
+                "git@github.com:a/b.git",
+                "git@github.com:a/b.git",
+                None,
+                None,
+            ),
+            ("https://host.io/a/b", "https://host.io/a/b", None, None),
+            ("../local/repo#Mod", "../local/repo", Some("Mod"), None),
+            ("C:/dir/repo", "C:/dir/repo", None, None),
+        ] {
+            let parsed = parse(spec).unwrap();
+
+            assert_eq!(parsed.git, Source::parse(repo).unwrap(), "{spec}");
+            assert_eq!(parsed.module.as_deref(), module, "{spec}");
+            assert_eq!(parsed.at.as_ref().map(At::as_str), at, "{spec}");
         }
     }
 

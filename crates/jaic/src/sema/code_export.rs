@@ -90,6 +90,10 @@ pub(super) struct Exporter<'a> {
     compound_members: Vec<i64>,
     /// The names a struct body brings in with `using`, for the body block that is next built.
     imported_members: Vec<(Sym, Span)>,
+    /// How many polymorphic struct bodies enclose what is being exported. Their parameters are
+    /// unbound here, so a type written in one is not evaluated (an anonymous struct would be
+    /// made in this scope, without the parameters its members name).
+    unbound_params: usize,
     /// The code each parameter of the macro being expanded stands for, innermost last: what
     /// an `#insert` of that parameter expands to.
     code_args: Vec<(Sym, i64)>,
@@ -150,6 +154,10 @@ fn assign_op(op: ast::AssignOp) -> i64 {
 
 impl Exporter<'_> {
     fn eval_type(&mut self, expr: &ast::Expr) -> Option<TypeId> {
+        if self.unbound_params > 0 {
+            return None;
+        }
+
         let scope = self.scope;
         let c = self.c.as_deref_mut()?;
         let ast::ExprKind::Ident(name) = &expr.kind else {

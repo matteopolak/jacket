@@ -104,6 +104,11 @@ class StaticInline(unittest.TestCase):
         self.assertEqual(function_macros.c_type('unsigned int'), 'u32')
         self.assertEqual(function_macros.c_type('NSUInteger'), 'NSUInteger')
 
+    def test_compound_literal_macros_are_record_constants(self):
+        text = '#define RED CLITERAL(Color){ 230, 41, 55, 255 }   // Red\n#define GOLD (Color){ 255, 203, 0, 255 }\n#define PI 3.14\n'
+        self.assertEqual(function_macros.record_constants(text),
+                         ['RED :: Color.{ 230, 41, 55, 255 };', 'GOLD :: Color.{ 255, 203, 0, 255 };'])
+
 
 if __name__ == '__main__':
     unittest.main()

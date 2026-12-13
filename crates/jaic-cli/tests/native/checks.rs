@@ -12,7 +12,7 @@ use super::{build_and_run, exe_path, jaic, repo_root};
 fn arithmetic_overflow_checks() {
     let dir = TempDir::new("native-overflow");
     // (name, mode, body of main, run succeeds, stdout, text stderr must contain)
-    let cases: [(&str, &str, &str, bool, &str, &str); 8] = [
+    let cases: [(&str, &str, &str, bool, &str, &str); 9] = [
         (
             "off",
             "OFF",
@@ -52,6 +52,14 @@ fn arithmetic_overflow_checks() {
             false,
             "",
             "70000 * 70000 as u32",
+        ),
+        (
+            "fatal-u64-high-bit",
+            "FATAL",
+            "x: u64 = 0xffff_ffff_ffff_ffff; y: u64 = 2; print(\"%\\n\", x + y);",
+            false,
+            "",
+            "arithmetic overflow computing 18446744073709551615 + 2 as u64",
         ),
         (
             "in-range",

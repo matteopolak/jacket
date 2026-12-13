@@ -3,6 +3,11 @@
 
 /// What `key` of `table` (`lint.portability`, `dependencies.jaison`) is for.
 pub(crate) fn describe(table: &str, key: &str) -> Option<&'static str> {
+    // A workspace table is described as the table it applies to members as.
+    let table = match table.strip_prefix("workspace.") {
+        Some(inherited) if !inherited.is_empty() => inherited,
+        _ => table,
+    };
     let table = if table.starts_with("dependencies.") {
         "dependencies.<name>"
     } else if table.starts_with("test.profile.") {
@@ -45,6 +50,86 @@ pub(crate) fn describe_table(table: &str) -> Option<&'static str> {
 }
 
 const DOCS: &[(&str, &str, &str)] = &[
+    (
+        "",
+        "workspace",
+        "Several packages in one repository, and the settings they share.",
+    ),
+    (
+        "workspace",
+        "members",
+        "Member folders relative to this file; `*` matches within one path part (`modules/*`). Each holds a `jacket.toml`.",
+    ),
+    (
+        "workspace",
+        "package",
+        "`version`, `jacket-version` and `platforms` of every member; a member's own value wins.",
+    ),
+    (
+        "workspace",
+        "toolchain",
+        "`[toolchain]` of every member; a member's own keys win.",
+    ),
+    (
+        "workspace",
+        "lint",
+        "`[lint]` of every member; a member's own keys win.",
+    ),
+    (
+        "workspace",
+        "format",
+        "`[format]` of every member; a member's own keys win.",
+    ),
+    (
+        "workspace",
+        "experimental",
+        "`[experimental]` of every member; a member's own keys win.",
+    ),
+    (
+        "workspace",
+        "output",
+        "`[output]` of every member; a member's own keys win.",
+    ),
+    (
+        "workspace",
+        "postgres",
+        "`[postgres]` of every member; a member's own keys win.",
+    ),
+    (
+        "workspace",
+        "test",
+        "`[test]` of every member; a member's own keys win.",
+    ),
+    (
+        "workspace",
+        "doc",
+        "`[doc]` of every member; a member's own keys win.",
+    ),
+    (
+        "workspace",
+        "resolver",
+        "`[resolver]` of every member; a member's own keys win.",
+    ),
+    (
+        "workspace",
+        "target",
+        "Named build targets every member can select; a member's own table of the same name wins key by key.",
+    ),
+    (
+        "workspace",
+        "profile",
+        "Build profiles every member can select; a member's own table of the same name wins key by key.",
+    ),
+    (
+        "workspace",
+        "dependencies",
+        "Dependencies pinned once, as one submodule under the root. A member writes `name = { workspace = true }` to use one.",
+    ),
+    (
+        "dependencies.<name>",
+        "workspace",
+        "`true` takes this entry from `[workspace.dependencies]`. Only `version` may also be set, to narrow the pinned one.",
+    ),
     (
         "",
         "project",
@@ -182,6 +267,11 @@ const DOCS: &[(&str, &str, &str)] = &[
         "package",
         "import-path",
         "More module folders searched for this package's files only.",
+    ),
+    (
+        "package",
+        "publish",
+        "`false` keeps a workspace member internal: the workspace imports it, `jacket dep add` refuses it and module lists leave it out.",
     ),
     (
         "dependencies.<name>",

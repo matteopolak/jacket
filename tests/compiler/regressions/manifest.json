@@ -661,6 +661,10 @@
     "interpreter_only": true
   },
   {
+    "name": "compiler-typechecked-polymorph-anonymous-member",
+    "interpreter_only": true
+  },
+  {
     "name": "compiler-typechecked-polymorph-static-if",
     "interpreter_only": true
   },

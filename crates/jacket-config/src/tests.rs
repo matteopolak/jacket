@@ -264,7 +264,7 @@ fn known_keys_match_the_structs() {
         (
             "package",
             "name = \"a\"\nversion = \"1\"\nmodule = \"src\"\njacket-version = \">=0.40\"\n\
-             platforms = [\"macos\"]\nimport-path = [\"x\"]\n",
+             platforms = [\"macos\"]\nimport-path = [\"x\"]\npublish = false\n",
         ),
         ("postgres", "managed = true\nmanaged-version = \"17.6.0\"\n"),
         ("output", "dir = \"t\"\nmax-size = \"1 GiB\"\n"),
@@ -315,7 +315,7 @@ fn known_keys_match_the_structs() {
     tops.push("target");
     let config = parse(
         "[dependencies.d]\ngit = \"a/b\"\nversion = \"^1\"\ntag = \"t\"\nrev = \"r\"\npath = \"p\"\n\
-         module = \"m\"\nscheme = \"semver\"\ntag-prefix = \"v\"\nmin-release-age = \"0\"\nshared = true\n",
+         module = \"m\"\nscheme = \"semver\"\ntag-prefix = \"v\"\nmin-release-age = \"0\"\nshared = true\nworkspace = true\n",
     )
     .unwrap();
     let value = toml::Value::try_from(&config).unwrap();
@@ -331,6 +331,31 @@ fn known_keys_match_the_structs() {
     known.sort_unstable();
     assert_eq!(keys, known, "[dependencies.<name>]");
     tops.push("dependencies");
+    let config = parse(
+        "[workspace]\nmembers = [\"a\"]\n[workspace.package]\nversion = \"1\"\n[workspace.toolchain]\nversion = \"1\"\n\
+         [workspace.lint]\nmax-nesting = 1\n[workspace.format]\nindent-width = 1\n[workspace.experimental]\nserial-parse = true\n\
+         [workspace.output]\ndir = \"t\"\n[workspace.postgres]\nmanaged = true\n[workspace.test]\njobs = 1\n[workspace.doc]\nurl = \"u\"\n\
+         [workspace.resolver]\nseed = \"k\"\n[workspace.target.pico]\ntriple = \"t\"\n[workspace.profile.ci]\nopt-level = 3\n\
+         [workspace.dependencies.d]\ngit = \"a/b\"\n",
+    )
+    .unwrap();
+    let value = toml::Value::try_from(&config).unwrap();
+    let mut keys: Vec<&str> = value["workspace"]
+        .as_table()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    let mut known = schema::known_keys("workspace").to_vec();
+
+    keys.sort_unstable();
+    known.sort_unstable();
+    assert_eq!(keys, known, "[workspace]");
+    assert_eq!(
+        schema::known_keys("workspace.lint"),
+        schema::known_keys("lint")
+    );
+    tops.push("workspace");
     let config = parse(
         "[profile.ci]\ninherits = \"release\"\nopt-level = 3\nruntime-checks = true\n\
          debug-info = false\nstrip = true\nbackend = \"llvm\"\njaic-flags = [\"-no_inline\"]\n",

@@ -10,8 +10,8 @@ Inferred_Macro_Group :: struct {
     values: [..] s64;
 }
 
-// The group of each grouped macro, by macro name. The collection is the caller's to free.
-gr_infer_macro_groups :: (generator: *Generator, options: *Generate_Bindings_Options) -> [..] Inferred_Macro_Group {
+// The group of each grouped macro, by macro name; the macros in `restating` are no group's. The collection is the caller's to free.
+gr_infer_macro_groups :: (generator: *Generator, options: *Generate_Bindings_Options, restating: *Convention_Claims) -> [..] Inferred_Macro_Group {
     groups: [..] Inferred_Macro_Group;
     if !options.infer_macro_enums.count return groups;
 
@@ -19,15 +19,14 @@ gr_infer_macro_groups :: (generator: *Generator, options: *Generate_Bindings_Opt
 
     defer GR_Table.deinit(*known);
 
-    for declaration: generator.global_scope.members {
-        if declaration.kind != .MACRO_DEFINITION continue;
-        if declaration.macro_value_result == .NEEDS_CHECKING check_macro_value(declaration);
-        if declaration.macro_value_result == .KEEP GR_Table.table_set(*known, declaration.name, declaration);
-    }
+    gr_known_macros(generator, *known);
 
     for declaration: generator.global_scope.members {
         if declaration.kind != .MACRO_DEFINITION || declaration.macro_value_result != .KEEP continue;
         if !gr_macro_from_listed_header(declaration, options) continue;
+
+        found, _ := GR_Table.table_find(restating, declaration);
+        if found continue;
 
         prefix := gr_macro_prefix(declaration.name);
         if !prefix.count continue;
@@ -64,6 +63,166 @@ gr_infer_macro_groups :: (generator: *Generator, options: *Generate_Bindings_Opt
     return groups;
 }
 
+// Fills `known` with the macros that keep a value, by name.
+gr_known_macros :: (generator: *Generator, known: *GR_Table.Table(string, *Declaration)) {
+    for declaration: generator.global_scope.members {
+        if declaration.kind != .MACRO_DEFINITION continue;
+        if declaration.macro_value_result == .NEEDS_CHECKING check_macro_value(declaration);
+        if declaration.macro_value_result == .KEEP GR_Table.table_set(known, declaration.name, declaration);
+    }
+}
+
+// An integer typedef that `typedef_enums_from_macros` writes as an enum, and the macros that are its members.
+Typedef_Macro_Enum :: struct {
+    typedef: *Declaration;
+    // Set when the header already declares the typedef as a C enum: its members only keep their names.
+    existing: *Enum;
+    // For `existing`: the names the macros give its values, such as `CLOCK_MONOTONIC` for `_CLOCK_MONOTONIC`.
+    aliases: [..] Enum_Value_Alias;
+    members: [..] *Declaration;
+    // The values of `members`, which say whether the enum is flags, and for a typedef the headers do not declare, its
+    // integer type.
+    values: [..] s64;
+    // For a typedef the headers do not declare: the enum's name.
+    name: string;
+    // Set when the typedef names the bits of a C enum, as `VkQueueFlags` does for `VkQueueFlagBits`: the typedef is that
+    // enum, written as flags.
+    bits: *Enum;
+}
+
+// The typedefs named by the options' `typedef_enums_from_macros`, each with the macros of its header under its
+// prefix whose values are integers that fit the typedef's type. A typedef that is not an integer type, or that has
+// no such macro, is left as it is. A typedef the header declares as a C enum is listed with no members. With
+// `infer_integer_enums`, the typedefs that the headers' conventions give values follow (`gr_infer_integer_enums`). The
+// collection is the caller's to free with `gr_free_typedef_macro_enums`.
+gr_typedef_macro_enums :: (generator: *Generator, options: *Generate_Bindings_Options, groups: [..] Inferred_Macro_Group, restating: *Convention_Claims) -> [..] Typedef_Macro_Enum {
+    result: [..] Typedef_Macro_Enum;
+    if !options.typedef_enums_from_macros.count && !options.infer_integer_enums return result;
+
+    known: GR_Table.Table(string, *Declaration);
+
+    defer GR_Table.deinit(*known);
+
+    gr_known_macros(generator, *known);
+
+    for rule: options.typedef_enums_from_macros {
+        typedef: *Declaration;
+        declared: *Enum;
+
+        for declaration: generator.global_scope.members {
+            if declaration.kind == .TYPEDEF && declaration.name == rule[0] typedef = declaration;
+            if declaration.kind == .ENUM && declaration.name == rule[0] declared = cast(*Enum) declaration;
+        }
+
+        if typedef && !declared {
+            type := gm_underlying(typedef.type);
+            if type && type.type_of_enum declared = type.type_of_enum;
+        }
+
+        if declared {
+            entry: Typedef_Macro_Enum;
+            entry.typedef = cast(*Declaration) declared;
+            entry.existing = declared;
+
+            for value: declared.enumerates {
+                name := value.name;
+                for 1..name.count if name.count > 1 && name[0] == #char "_" name = GR_String.slice(name, 1, name.count - 1);
+
+                if name == value.name || !GR_String.begins_with(name, rule[1]) continue;
+
+                found, macro := GR_Table.table_find(*known, name);
+                if found && macro array_add(*entry.aliases, Enum_Value_Alias.{ value = value, name = name });
+            }
+
+            array_add(*result, entry);
+            continue;
+        }
+
+        if !typedef {
+            standalone := gr_standalone_macro_enum(rule, generator, *known);
+            if standalone.members.count array_add(*result, standalone);
+            else gr_free_typedef_macro_enum(standalone);
+
+            continue;
+        }
+
+        type := gm_underlying(typedef.type);
+        if !type || type.number_flags & .FLOAT || type.pointer_to continue;
+        if !(type.number_flags & ._8BIT) && !(type.number_flags & ._16BIT) && !(type.number_flags & ._32BIT) && !(type.number_flags & ._64BIT) continue;
+
+        entry: Typedef_Macro_Enum;
+        entry.typedef = typedef;
+
+        for declaration: generator.global_scope.members {
+            if declaration.kind != .MACRO_DEFINITION || declaration.macro_value_result != .KEEP continue;
+            if !GR_String.begins_with(declaration.name, rule[1]) || declaration.name.count == rule[1].count continue;
+            if !declaration.location.file || !GR_String.contains(to_string(declaration.location), rule[2]) continue;
+
+            value, ok := gr_macro_integer(declaration, *known, 0);
+            if !ok || !gr_value_fits(value, type) continue;
+
+            array_add(*entry.members, declaration);
+            array_add(*entry.values, value);
+        }
+
+        if entry.members.count array_add(*result, entry);
+        else gr_free_typedef_macro_enum(entry);
+    }
+
+    gr_infer_integer_enums(generator, options, *known, groups, restating, *result);
+
+    return result;
+}
+
+// The enum that `rule` of `typedef_enums_from_macros` writes when the headers declare no typedef of its name: the
+// macros of the header under the prefix whose values are integers that an enum of 32 bits holds.
+gr_standalone_macro_enum :: (rule: [3] string, generator: *Generator, known: *GR_Table.Table(string, *Declaration)) -> Typedef_Macro_Enum {
+    entry: Typedef_Macro_Enum;
+    entry.name = rule[0];
+
+    for declaration: generator.global_scope.members {
+        if declaration.kind != .MACRO_DEFINITION || declaration.macro_value_result != .KEEP continue;
+        if !GR_String.begins_with(declaration.name, rule[1]) || declaration.name.count == rule[1].count continue;
+        if !declaration.location.file || !GR_String.contains(to_string(declaration.location), rule[2]) continue;
+
+        value, ok := gr_macro_integer(declaration, known, 0);
+        if !ok || value < -0x80000000 || value > 0xffffffff continue;
+
+        array_add(*entry.members, declaration);
+        array_add(*entry.values, value);
+    }
+
+    return entry;
+}
+
+gr_free_typedef_macro_enum :: (enumeration: Typedef_Macro_Enum) {
+    array_free(enumeration.members);
+    array_free(enumeration.aliases);
+    array_free(enumeration.values);
+}
+
+gr_free_typedef_macro_enums :: (enums: [..] Typedef_Macro_Enum) {
+    for enumeration: enums gr_free_typedef_macro_enum(enumeration);
+
+    array_free(enums);
+}
+
+// Whether `value` is in the range of the integer type `type`.
+gr_value_fits :: (value: s64, type: *CType) -> bool {
+    bits := type.size * 8;
+
+    if type.number_flags & .SIGNED {
+        if bits >= 64 return true;
+
+        return value >= -(1 << (bits - 1)) && value < (1 << (bits - 1));
+    }
+
+    if value < 0 return false;
+    if bits >= 64 return true;
+
+    return value < (1 << bits);
+}
+
 gr_free_macro_groups :: (groups: [..] Inferred_Macro_Group) {
     for group: groups {
         array_free(group.members);
@@ -84,12 +243,15 @@ gr_macro_from_listed_header :: (declaration: *Declaration, options: *Generate_Bi
 }
 
 // The name up to and including its first `_`, or an empty string for a name that has no such prefix: a leading
-// `_` marks a name the header keeps for itself, and `NO_` and `NOT_` say what is absent, so the macros under them
-// are not one family (and an enum called `NO` would take the name of a constant other modules declare).
+// `_` marks a name the header keeps for itself, `NO_` and `NOT_` say what is absent, so the macros under them
+// are not one family (and an enum called `NO` would take the name of a constant other modules declare), and a
+// single letter (`T_A`, `C_IN`) would name an enum `T` or `C`.
 gr_macro_prefix :: (name: string) -> string {
     if name.count < 4 || name[0] == #char "_" return "";
 
     for 1..name.count - 2 if name[it] == #char "_" {
+        if it < 2 return "";
+
         prefix := GR_String.slice(name, 0, it + 1);
 
         if prefix == "NO_" || prefix == "NOT_" return "";
@@ -107,8 +269,9 @@ gr_single_bit :: (value: s64) -> bool {
 
 // Whether the values of `group` are the bits of a flags type: at least three single bits, every other value zero or
 // a combination of those bits, and at most a quarter as many combinations as single bits (a sequence such as
-// 1, 2, 3, 4, 5 has many combinations and is not flags).
-gr_group_is_flags :: (group: *Inferred_Macro_Group) -> bool {
+// 1, 2, 3, 4, 5 has many combinations and is not flags). With `own_bits`, a combination may add bits of its own, as
+// `SDL_WINDOW_FULLSCREEN_DESKTOP` adds 0x1000 to `SDL_WINDOW_FULLSCREEN`; it must still include one of the single bits.
+gr_group_is_flags :: (group: *Inferred_Macro_Group, own_bits := false) -> bool {
     bits: s64;
     single := 0;
     combined := 0;
@@ -121,14 +284,15 @@ gr_group_is_flags :: (group: *Inferred_Macro_Group) -> bool {
     if single < 3 return false;
 
     for value: group.values {
-        if value < 0 || value & ~bits return false;
+        if value < 0 || (value & ~bits && !(own_bits && value & bits)) return false;
         if value && !gr_single_bit(value) combined += 1;
     }
 
     return combined * 4 <= single;
 }
 
-// Marks the C enum `enumeration` as flags when its values, all integer literals, are bits to combine.
+// Marks the C enum `enumeration` as flags when its values, all integer literals, are bits to combine. An enum named
+// for its flags (`SDL_WindowFlags`) may have combinations that add bits of their own.
 gr_infer_flag_enum :: (enumeration: *Enum) {
     if enumeration.flags & .IS_ENUM_FLAGS || enumeration.enumerates.count < 3 return;
 
@@ -146,7 +310,7 @@ gr_infer_flag_enum :: (enumeration: *Enum) {
         else return;
     }
 
-    if gr_group_is_flags(*group) enumeration.flags |= .IS_ENUM_FLAGS;
+    if gr_group_is_flags(*group, GR_String.ends_with(enumeration.name, "Flags") || GR_String.ends_with(enumeration.name, "_flags")) enumeration.flags |= .IS_ENUM_FLAGS;
 }
 
 // Whether the values of `group` fit the integer type an enum of it is written with.
@@ -179,11 +343,13 @@ gr_macro_integer :: (declaration: *Declaration, known: *GR_Table.Table(string, *
 
     literal := cast(*Literal) declaration.expression;
 
-    // A macro kept as its value because the value needs its C type's width has no tokens left to read.
+    // A macro kept as its value, because the value needs its C type's width or has no Jai spelling, has no tokens left to
+    // read: its value is the literal.
     if literal.literal_kind != .MACRO {
-        if !gme_unsigned_top_bit(literal, declaration.type) return 0, false;
         if literal.literal_kind == .INTEGER return literal.int_value, true;
-        return cast,no_check(s64) literal.uint_value, true;
+        if literal.literal_kind == .UNSIGNED_INTEGER return cast,no_check(s64) literal.uint_value, true;
+
+        return 0, false;
     }
 
     text := raw_string_from_macro_tokens(literal.macro_value);

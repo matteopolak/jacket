@@ -32,6 +32,7 @@ packages=(
   libxcursor-dev
   libxfixes-dev
   libxi-dev
+  libxinerama-dev
   libxkbcommon-dev
   libxrandr-dev
   libxss-dev

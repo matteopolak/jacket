@@ -3,7 +3,8 @@ use std::collections::BTreeSet;
 
 use jacket_config::Dependency;
 
-use super::commands::{module_folders, moved, path_of, say, short, source_of, url_of};
+use super::adopt::module_folders;
+use super::commands::{moved, path_of, say, short, source_of, url_of};
 use super::dedupe;
 use super::git::Submodule;
 use super::resolve::{self, Asked, Reading};

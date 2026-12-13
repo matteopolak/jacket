@@ -1067,8 +1067,6 @@ vtable :: (obj: *IDXGIFactory1) -> *IDXGIFactory1_VTable {
     return obj.vtable;
 }
 
-DXGI_USAGE :: u32;
-
 DXGI_SWAP_EFFECT :: enum u32 {
     DISCARD :: cast(u32) (0);
     DXGI_SWAP_EFFECT_DISCARD :: DISCARD;
@@ -2761,6 +2759,23 @@ DXGI_OUTPUT_DESC1 :: struct {
     MinLuminance: float32;
     MaxLuminance: float32;
     MaxFullFrameLuminance: float32;
+}
+
+DXGI_USAGE :: enum_flags u32 {
+    SHADER_INPUT :: cast(u32) (0x10);
+    DXGI_USAGE_SHADER_INPUT :: SHADER_INPUT;
+    RENDER_TARGET_OUTPUT :: cast(u32) (0x20);
+    DXGI_USAGE_RENDER_TARGET_OUTPUT :: RENDER_TARGET_OUTPUT;
+    BACK_BUFFER :: cast(u32) (0x40);
+    DXGI_USAGE_BACK_BUFFER :: BACK_BUFFER;
+    SHARED :: cast(u32) (0x80);
+    DXGI_USAGE_SHARED :: SHARED;
+    READ_ONLY :: cast(u32) (0x100);
+    DXGI_USAGE_READ_ONLY :: READ_ONLY;
+    DISCARD_ON_PRESENT :: cast(u32) (0x200);
+    DXGI_USAGE_DISCARD_ON_PRESENT :: DISCARD_ON_PRESENT;
+    UNORDERED_ACCESS :: cast(u32) (0x400);
+    DXGI_USAGE_UNORDERED_ACCESS :: UNORDERED_ACCESS;
 }
 
 #scope_file

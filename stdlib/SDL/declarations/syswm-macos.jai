@@ -35,8 +35,41 @@ SDL_SysWMinfo :: struct {
 
 _NSWindow :: struct {} // Native incomplete type; pointers only.
 NSWindow :: _NSWindow;
+
 // These are the various supported windowing subsystems
-SDL_SYSWM_TYPE :: u32;
+SDL_SYSWM_TYPE :: enum u32 {
+    UNKNOWN :: cast(u32) (0);
+    SDL_SYSWM_UNKNOWN :: UNKNOWN;
+    WINDOWS :: cast(u32) (1);
+    SDL_SYSWM_WINDOWS :: WINDOWS;
+    X11 :: cast(u32) (2);
+    SDL_SYSWM_X11 :: X11;
+    DIRECTFB :: cast(u32) (3);
+    SDL_SYSWM_DIRECTFB :: DIRECTFB;
+    COCOA :: cast(u32) (4);
+    SDL_SYSWM_COCOA :: COCOA;
+    UIKIT :: cast(u32) (5);
+    SDL_SYSWM_UIKIT :: UIKIT;
+    WAYLAND :: cast(u32) (6);
+    SDL_SYSWM_WAYLAND :: WAYLAND;
+    MIR :: cast(u32) (7); // no longer available, left for API/ABI compatibility. Remove in 2.1!
+    SDL_SYSWM_MIR :: MIR;
+    WINRT :: cast(u32) (8);
+    SDL_SYSWM_WINRT :: WINRT;
+    ANDROID :: cast(u32) (9);
+    SDL_SYSWM_ANDROID :: ANDROID;
+    VIVANTE :: cast(u32) (10);
+    SDL_SYSWM_VIVANTE :: VIVANTE;
+    OS2 :: cast(u32) (11);
+    SDL_SYSWM_OS2 :: OS2;
+    HAIKU :: cast(u32) (12);
+    SDL_SYSWM_HAIKU :: HAIKU;
+    KMSDRM :: cast(u32) (13);
+    SDL_SYSWM_KMSDRM :: KMSDRM;
+    RISCOS :: cast(u32) (14);
+    SDL_SYSWM_RISCOS :: RISCOS;
+}
+
 SDL_SYSWM_UNKNOWN :: 0;
 SDL_SYSWM_WINDOWS :: 1;
 SDL_SYSWM_X11 :: 2;
@@ -44,7 +77,7 @@ SDL_SYSWM_DIRECTFB :: 3;
 SDL_SYSWM_COCOA :: 4;
 SDL_SYSWM_UIKIT :: 5;
 SDL_SYSWM_WAYLAND :: 6;
-SDL_SYSWM_MIR :: 7; // no longer available, left for API/ABI compatibility. Remove in 2.1!
+SDL_SYSWM_MIR :: 7;
 SDL_SYSWM_WINRT :: 8;
 SDL_SYSWM_ANDROID :: 9;
 SDL_SYSWM_VIVANTE :: 10;

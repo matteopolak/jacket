@@ -24,6 +24,7 @@ class NativeProvisioning(unittest.TestCase):
             "libxcursor-dev",
             "libxfixes-dev",
             "libxi-dev",
+            "libxinerama-dev",
             "libxss-dev",
             "libwayland-dev",
             "libxkbcommon-dev",

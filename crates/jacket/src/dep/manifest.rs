@@ -1,5 +1,5 @@
 //! Edits to `jacket.toml` that keep the rest of the file as it is: comments, order and spacing.
-//! Only the `[dependencies]` entries and `[resolver] seed` are ever touched.
+//! Only the dependency entries (`[dependencies]`, or `[workspace.dependencies]` in a workspace) and `[resolver] seed` are ever touched.
 use jacket_config::Dependency;
 
 fn quote(text: &str) -> String {
@@ -110,22 +110,27 @@ fn join(lines: &[String], text: &str) -> String {
 
 /// Sets `name`'s entry under `[dependencies]`, replacing its line or adding one. An entry
 /// written as its own `[dependencies.name]` table is an error: the file would have two.
-pub fn set_dependency(text: &str, name: &str, entry: &Dependency) -> Result<String, String> {
+pub fn set_dependency(
+    text: &str,
+    table: &str,
+    name: &str,
+    entry: &Dependency,
+) -> Result<String, String> {
     let lines: Vec<&str> = text.lines().collect();
 
     if lines
         .iter()
-        .any(|l| header(l).is_some_and(|h| h == format!("dependencies.{name}")))
+        .any(|l| header(l).is_some_and(|h| h == format!("{table}.{name}")))
     {
         return Err(format!(
-            "`[dependencies.{name}]` is written as its own table; rewrite it as `{name} = {{ ... }}` under `[dependencies]` first"
+            "`[{table}.{name}]` is written as its own table; rewrite it as `{name} = {{ ... }}` under `[{table}]` first"
         ));
     }
 
     let line = format!("{} = {}", key(name), inline(entry));
     let mut out: Vec<String> = lines.iter().map(ToString::to_string).collect();
 
-    if let Some((from, to)) = table_span(&lines, "dependencies") {
+    if let Some((from, to)) = table_span(&lines, table) {
         if let Some(at) = entry_line(&lines, from, to, name) {
             out[at] = line;
         } else {
@@ -142,7 +147,7 @@ pub fn set_dependency(text: &str, name: &str, entry: &Dependency) -> Result<Stri
             out.push(String::new());
         }
 
-        out.push("[dependencies]".into());
+        out.push(format!("[{table}]"));
         out.push(line);
     }
 
@@ -150,9 +155,9 @@ pub fn set_dependency(text: &str, name: &str, entry: &Dependency) -> Result<Stri
 }
 
 /// Removes `name`'s entry; `false` when there was none.
-pub fn remove_dependency(text: &str, name: &str) -> (String, bool) {
+pub fn remove_dependency(text: &str, table: &str, name: &str) -> (String, bool) {
     let lines: Vec<&str> = text.lines().collect();
-    let Some((from, to)) = table_span(&lines, "dependencies") else {
+    let Some((from, to)) = table_span(&lines, table) else {
         return (text.to_string(), false);
     };
     let Some(at) = entry_line(&lines, from, to, name) else {
@@ -207,7 +212,7 @@ mod tests {
     #[test]
     fn an_entry_is_added_under_a_new_table_at_the_end() {
         let text = "[project]\nentry = [\"main.jai\"]\n";
-        let out = set_dependency(text, "jaison", &entry("a/jaison", "v1")).unwrap();
+        let out = set_dependency(text, "dependencies", "jaison", &entry("a/jaison", "v1")).unwrap();
 
         assert_eq!(
             out,
@@ -218,33 +223,52 @@ mod tests {
     #[test]
     fn an_entry_joins_its_table_keeps_comments_and_replaces_in_place() {
         let text = "[dependencies]\n# json\njaison = { git = \"a/jaison\", tag = \"v1\" }\n\n[lint]\nmax-nesting = 3\n";
-        let out = set_dependency(text, "utf8", &entry("a/utf8", "v2")).unwrap();
+        let out = set_dependency(text, "dependencies", "utf8", &entry("a/utf8", "v2")).unwrap();
 
         assert_eq!(
             out,
             "[dependencies]\n# json\njaison = { git = \"a/jaison\", tag = \"v1\" }\nutf8 = { git = \"a/utf8\", tag = \"v2\" }\n\n[lint]\nmax-nesting = 3\n"
         );
-        let again = set_dependency(&out, "jaison", &entry("a/jaison", "v3")).unwrap();
+        let again =
+            set_dependency(&out, "dependencies", "jaison", &entry("a/jaison", "v3")).unwrap();
 
         assert!(again.contains("jaison = { git = \"a/jaison\", tag = \"v3\" }"));
         assert_eq!(again.matches("jaison").count(), 2, "{again}");
     }
 
     #[test]
+    fn workspace_entries_go_under_their_own_table() {
+        let text = "[workspace]\nmembers = [\"a\"]\n";
+        let out = set_dependency(
+            text,
+            "workspace.dependencies",
+            "json",
+            &entry("a/json", "v1"),
+        )
+        .unwrap();
+
+        assert_eq!(
+            out,
+            "[workspace]\nmembers = [\"a\"]\n\n[workspace.dependencies]\njson = { git = \"a/json\", tag = \"v1\" }\n"
+        );
+        assert!(remove_dependency(&out, "workspace.dependencies", "json").1);
+    }
+
+    #[test]
     fn a_dependency_written_as_its_own_table_is_refused() {
         let text = "[dependencies.jaison]\ngit = \"a/jaison\"\n";
 
-        assert!(set_dependency(text, "jaison", &entry("a/jaison", "v1")).is_err());
+        assert!(set_dependency(text, "dependencies", "jaison", &entry("a/jaison", "v1")).is_err());
     }
 
     #[test]
     fn removing_drops_one_line_only() {
         let text = "[dependencies]\na = { git = \"x/a\" }\nb = { git = \"x/b\" }\n";
-        let (out, found) = remove_dependency(text, "a");
+        let (out, found) = remove_dependency(text, "dependencies", "a");
 
         assert!(found);
         assert_eq!(out, "[dependencies]\nb = { git = \"x/b\" }\n");
-        assert!(!remove_dependency(text, "zzz").1);
+        assert!(!remove_dependency(text, "dependencies", "zzz").1);
     }
 
     #[test]
