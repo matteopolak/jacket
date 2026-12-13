@@ -4,8 +4,8 @@ use std::sync::Arc;
 use super::expr::mk;
 use super::{PResult, Parser};
 use crate::ast::{
-    Block, CodeBody, DirectiveKind, Expr, ExprKind, Ident, InsertExpr, Notes, RunBody, ScopeValue,
-    Stmt, StmtKind, TypeModifier, UnknownDirective,
+    BakeKind, Block, CodeBody, DirectiveKind, Expr, ExprKind, Ident, InsertExpr, Notes, RunBody,
+    ScopeValue, Stmt, StmtKind, TypeModifier, UnknownDirective,
 };
 use crate::diagnostics::Code;
 use crate::lexer::{P, Tok};
@@ -43,6 +43,7 @@ raw_enum! {
         ProcedureName = "procedure_name",
         BakeArguments = "bake_arguments",
         BakeConstants = "bake_constants",
+        DynamicSpecialize = "dynamic_specialize",
         ProcedureOfCall = "procedure_of_call",
         Bytes = "bytes",
         Exists = "exists",
@@ -102,8 +103,9 @@ impl Parser<'_> {
             Directive::Char => self.parse_char(),
             Directive::Location => self.parse_optional_operand(start, ExprKind::Location),
             Directive::ProcedureName => self.parse_optional_operand(start, ExprKind::ProcedureName),
-            Directive::BakeArguments => self.parse_bake(false),
-            Directive::BakeConstants => self.parse_bake(true),
+            Directive::BakeArguments => self.parse_bake(BakeKind::Arguments),
+            Directive::BakeConstants => self.parse_bake(BakeKind::Constants),
+            Directive::DynamicSpecialize => self.parse_bake(BakeKind::DynamicSpecialize),
             Directive::ProcedureOfCall => self.parse_operand(start, ExprKind::ProcedureOfCall),
             Directive::Bytes => self.parse_operand(start, ExprKind::Bytes),
             Directive::Exists => self.parse_exists(),
@@ -591,8 +593,8 @@ impl Parser<'_> {
         ))
     }
 
-    /// `#bake_arguments f(a = 1)` / `#bake_constants f(T = int)`.
-    fn parse_bake(&mut self, constants: bool) -> PResult<Expr> {
+    /// `#bake_arguments f(a = 1)`, `#bake_constants f(T = int)` or `#dynamic_specialize P(n = 2)`.
+    fn parse_bake(&mut self, kind: BakeKind) -> PResult<Expr> {
         let start = self.bump();
         let operand = self.parse_unary()?;
         let span = start.to(operand.span);
@@ -606,7 +608,7 @@ impl Parser<'_> {
                 ExprKind::Bake {
                     callee,
                     args,
-                    constants,
+                    kind,
                 },
                 span,
             )),

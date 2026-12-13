@@ -111,9 +111,9 @@ impl Compiler {
             && refs.iter().all(|r| match &r.what {
                 IdeWhat::Type(ty) => {
                     !matches!(self.ty.types.kind(*ty), TypeKind::Distinct(_))
-                        && !ide
+                        && ide
                             .type_name(r.span)
-                            .is_some_and(|id| self.entity(id).span != Span::NONE)
+                            .is_none_or(|id| self.entity(id).span == Span::NONE)
                         && builtin_type(*ty)
                 }
                 IdeWhat::Member(_) => ide.receiver_type(r.span).is_some_and(builtin_type),

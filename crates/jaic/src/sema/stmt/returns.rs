@@ -29,8 +29,8 @@ impl Compiler {
                     Operand::Multi(vals) if values.len() == 1 => {
                         ops.extend(vals.into_iter().take(frame.result_slots.len()));
                     }
-                    // `return f();` of a macro without results.
-                    Operand::Void if values.len() == 1 => {}
+                    // `return f();` or `return v;` of a `void` value: nothing to return.
+                    op if values.len() == 1 && op.ty() == TypeId::VOID => {}
                     other => ops.push(other),
                 }
             }
@@ -219,8 +219,8 @@ impl Compiler {
 
                     continue;
                 }
-                // `return f();` of a procedure without results.
-                Operand::Void if values.len() == 1 => {}
+                // `return f();` or `return v;` of a `void` value: nothing to return.
+                op if values.len() == 1 && op.ty() == TypeId::VOID => {}
                 other => ops.push(other),
             }
 

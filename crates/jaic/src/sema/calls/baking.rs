@@ -43,6 +43,23 @@ impl Compiler {
         scope
     }
 
+    /// A baked parameter's default, read for its type: `$loc := #caller_location` is a
+    /// `Source_Code_Location`, not a `#caller_location` written outside a default.
+    pub(crate) fn baked_default_operand(
+        &mut self,
+        def_scope: ScopeId,
+        d: &ast::Expr,
+    ) -> Result<Operand> {
+        if matches!(d.kind, E::CallerLocation) {
+            let file = self.scope_file(def_scope);
+            let mut f = self.thunk_ctx(ir::FuncOrigin::ConstInit, file);
+
+            return self.location_operand(&mut f, d.span);
+        }
+
+        self.eval_const(def_scope, d, None)
+    }
+
     /// The value of a defaulted baked parameter. A declared type naming earlier bindings
     /// (`$compare: (T, T) -> bool = ...`) is read in a scope holding them.
     pub(crate) fn baked_default(

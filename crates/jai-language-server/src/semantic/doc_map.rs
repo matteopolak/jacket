@@ -100,6 +100,52 @@ impl DocMap {
         Place::Checked(doc.wrapping_sub_signed(self.growth_before(before)))
     }
 
+    /// The parts of the compile that hold the document bytes `doc`, in document order: ranges
+    /// of the checked text (`None`) and of replaced blocks' segment files.
+    pub(crate) fn parts(
+        &self,
+        doc: std::ops::Range<usize>,
+    ) -> Vec<(Option<FileId>, std::ops::Range<usize>)> {
+        let mut parts = Vec::new();
+        let (mut at, mut growth) = (doc.start, 0);
+
+        for r in &self.runs {
+            if r.doc.1 < at {
+                growth += r.growth();
+                continue;
+            }
+
+            if r.doc.0 > doc.end {
+                break;
+            }
+
+            if at < r.doc.0 {
+                parts.push((
+                    None,
+                    at.wrapping_sub_signed(growth)..r.doc.0.wrapping_sub_signed(growth),
+                ));
+            }
+
+            let (start, end) = (at.max(r.doc.0), doc.end.min(r.doc.1));
+
+            parts.push((
+                Some(r.segment),
+                start.wrapping_sub_signed(r.shift)..end.wrapping_sub_signed(r.shift),
+            ));
+            at = end;
+            growth += r.growth();
+        }
+
+        if at < doc.end || parts.is_empty() {
+            parts.push((
+                None,
+                at.wrapping_sub_signed(growth)..doc.end.wrapping_sub_signed(growth),
+            ));
+        }
+
+        parts
+    }
+
     /// Record that the block now at `block` (document offsets, after the edit) is held by
     /// `segment`, and that the document grew by `growth` bytes inside it, or in front of the
     /// first run after it if it is new. `at` locates the block in the document before the
@@ -210,6 +256,35 @@ mod tests {
         assert_eq!(map.segment_to_doc(SEG, 37), Some(40));
         assert_eq!(map.segment_to_doc(FileId(1), 37), None);
         assert_eq!(map.to_compile(49), Place::Checked(41));
+    }
+
+    #[test]
+    fn a_range_is_split_into_the_checked_text_and_the_replaced_blocks() {
+        let mut map = DocMap::default();
+
+        // Checked blocks 30..40 and 7..12; the first grew by 5 and the second by 3.
+        map.replace((30, 45), 5, SEG);
+        map.replace((7, 15), 3, FileId(8));
+
+        // doc: 0..7 checked, 7..15 block 8, 15..33 checked (12..30), 33..48 block 9 (replaced
+        // when the document was 3 bytes shorter in front of it), then checked from 40.
+        assert_eq!(
+            map.parts(0..60),
+            [
+                (None, 0..7),
+                (Some(FileId(8)), 7..15),
+                (None, 12..30),
+                (Some(SEG), 30..45),
+                (None, 40..52),
+            ]
+        );
+        assert_eq!(
+            map.parts(10..20),
+            [(Some(FileId(8)), 10..15), (None, 12..17)]
+        );
+        assert_eq!(map.parts(20..21), [(None, 17..18)]);
+        assert_eq!(map.parts(50..55), [(None, 42..47)]);
+        assert_eq!(DocMap::default().parts(3..9), [(None, 3..9)]);
     }
 
     #[test]

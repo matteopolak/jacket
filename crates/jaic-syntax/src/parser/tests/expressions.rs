@@ -422,7 +422,14 @@ fn inferred_members_and_directive_primaries() {
     assert!(matches!(
         value("x := #bake_arguments f(a = 1);").kind,
         ExprKind::Bake {
-            constants: false,
+            kind: crate::ast::BakeKind::Arguments,
+            ..
+        }
+    ));
+    assert!(matches!(
+        value("x := #dynamic_specialize P(n = 1);").kind,
+        ExprKind::Bake {
+            kind: crate::ast::BakeKind::DynamicSpecialize,
             ..
         }
     ));

@@ -113,36 +113,37 @@ impl<T> OwnedLog<T> {
         }
     }
 
-    /// Removes the facts `owner` recorded and returns them; the others keep their order.
+    /// Removes the facts `owner` recorded and returns them; the others keep their order. The
+    /// facts before the owner's first stretch stay where they are, so taking back what was
+    /// recorded last (a body checked again, then edited again) costs only its own facts.
     pub fn retract(&mut self, owner: Owner) -> Vec<T> {
-        let mut removed = Vec::new();
+        let Some(first) = self.runs.iter().position(|&(o, _)| o == owner) else {
+            return Vec::new();
+        };
+        let len = self.items.len();
+        let tail = self.runs.split_off(first);
+        let (mut run, mut at) = (0, tail[0].1);
+        let removed = self
+            .items
+            .extract_if(tail[0].1.., |_| {
+                while tail.get(run + 1).is_some_and(|&(_, start)| start <= at) {
+                    run += 1;
+                }
 
-        if self.runs.iter().all(|&(o, _)| o != owner) {
-            return removed;
-        }
+                at += 1;
+                tail[run].0 == owner
+            })
+            .collect();
+        let mut gone = 0;
 
-        let mut kept_items = Vec::with_capacity(self.items.len());
-        let mut kept_runs: Vec<(Owner, usize)> = Vec::new();
-        let mut items = std::mem::take(&mut self.items).into_iter();
-
-        for (i, &(o, start)) in self.runs.iter().enumerate() {
-            let end = self.runs.get(i + 1).map_or(usize::MAX, |&(_, next)| next);
-            let run = items.by_ref().take(end.saturating_sub(start));
-
+        for (i, &(o, start)) in tail.iter().enumerate() {
             if o == owner {
-                removed.extend(run);
-                continue;
+                gone += tail.get(i + 1).map_or(len, |&(_, next)| next) - start;
+            } else if self.runs.last().is_none_or(|&(last, _)| last != o) {
+                self.runs.push((o, start - gone));
             }
-
-            if kept_runs.last().is_none_or(|&(last, _)| last != o) {
-                kept_runs.push((o, kept_items.len()));
-            }
-
-            kept_items.extend(run);
         }
 
-        self.items = kept_items;
-        self.runs = kept_runs;
         removed
     }
 
@@ -502,6 +503,27 @@ mod tests {
         assert_eq!(&log[..], ['c', 'e', 'f']);
         log.retract(body(1));
         assert_eq!(&log[..], ['c', 'e']);
+    }
+
+    #[test]
+    fn retracting_an_owner_joins_the_stretches_around_it() {
+        let mut log = OwnedLog::default();
+
+        for (owner, item) in [(2, 'a'), (1, 'b'), (2, 'c'), (1, 'd'), (3, 'e'), (1, 'f')] {
+            log.push(body(owner), item);
+        }
+
+        assert_eq!(log.retract(body(1)), ['b', 'd', 'f']);
+        assert_eq!(&log[..], ['a', 'c', 'e']);
+        assert_eq!(log.of(body(2)).collect::<Vec<_>>(), [&'a', &'c']);
+        assert_eq!(log.count_before(body(2), 2), 2);
+        assert_eq!(log.count_before(body(3), 3), 1);
+
+        // What is recorded next for the last owner joins its stretch.
+        log.push(body(3), 'g');
+        assert_eq!(log.retract(body(3)), ['e', 'g']);
+        assert_eq!(log.retract(body(2)), ['a', 'c']);
+        assert!(log.is_empty());
     }
 
     #[test]

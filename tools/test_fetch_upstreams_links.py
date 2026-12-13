@@ -8,6 +8,27 @@ from unittest import mock
 import fetch_upstreams
 
 
+class RemoveTreeTests(unittest.TestCase):
+    def test_read_only_files_are_removed_where_the_system_refuses_to_delete_them(self):
+        # Git writes its packs read-only, and Windows will not delete a read-only file.
+        with tempfile.TemporaryDirectory() as folder:
+            tree = Path(folder) / 'cache.partial'
+            (tree / 'objects').mkdir(parents=True)
+            pack = tree / 'objects' / 'a.pack'
+            pack.write_text('x')
+            pack.chmod(0o444)
+            real_remove = os.remove
+
+            def refuse_read_only(path, *args, **kwargs):
+                if not os.access(path, os.W_OK):
+                    raise PermissionError(errno.EACCES, 'read-only', path)
+                real_remove(path, *args, **kwargs)
+
+            with mock.patch.object(os, 'remove', refuse_read_only), mock.patch.object(os, 'unlink', refuse_read_only):
+                fetch_upstreams.remove_tree(tree)
+            self.assertFalse(tree.exists())
+
+
 class LinkFolderTests(unittest.TestCase):
     def test_a_relative_symlink_is_made_where_allowed(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -143,8 +164,10 @@ class PinnedBlobsTests(unittest.TestCase):
         run.assert_called_once()
         self.assertEqual(
             run.call_args.kwargs["input"],
-            f"{self.TREE['a.jai']}\n{self.TREE['big.dat']}\n",
+            f"{self.TREE['a.jai']}\n{self.TREE['big.dat']}\n".encode(),
         )
+        # Bytes, not text: a text pipe writes CRLF on Windows and git reads the CR as part of the id.
+        self.assertFalse(run.call_args.kwargs.get("text"))
         self.assertIn("--stdin", run.call_args.args[0])
         size_read = next(i for i, args in enumerate(calls) if "-l" in args)
         self.assertEqual(calls[0][0], "ls-tree")

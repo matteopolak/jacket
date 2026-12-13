@@ -216,7 +216,7 @@ impl Compiler {
                         .expr
                         .as_ref()
                         .and_then(|e| self.counted_array_type(type_scope, t, e)),
-                    (None, Some(d)) => Some(self.eval_const(def_scope, d, None)?.ty()),
+                    (None, Some(d)) => Some(self.baked_default_operand(def_scope, d)?.ty()),
                     _ => None,
                 };
                 // An unfinished argument (the one completion asks about) binds nothing.
@@ -264,7 +264,7 @@ impl Compiler {
                     .filter(|&dt| self.is_scalar_constant_type(dt) || self.is_view_type(dt)),
                 // `$flag := true` is a `bool`: an untyped parameter has the type of its default.
                 (None, Some(d)) => self
-                    .eval_const(def_scope, d, None)
+                    .baked_default_operand(def_scope, d)
                     .ok()
                     .map(|op| match op {
                         Operand::Const {

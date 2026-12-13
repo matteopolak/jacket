@@ -162,23 +162,36 @@ impl Session {
         let text = &doc.text;
         let first = doc.index.byte(text, range.start);
         let last = doc.index.byte(text, range.end);
-        let Some(((types, calls, expansions, loop_names), shift)) =
-            self.checked_decorations(uri, |a, f, shift| {
-                let within = shift.to_old_bytes(first..last);
+        let Some((parts, placement)) = self.checked_parts(uri, first..last, |a, f, within| {
+            let expansions = a
+                .compiler
+                .ide_expansions(f)
+                .into_iter()
+                .filter(|e| e.span.start <= within.end && within.start <= e.span.end)
+                .collect::<Vec<_>>();
+            let loops = a.compiler.ide_loop_hints(f, within.clone());
 
-                (
-                    (
-                        a.compiler.ide_declared_type_labels(f, within.clone()),
-                        a.compiler.ide_calls(f, within.clone()),
-                        a.compiler.ide_expansions(f),
-                        a.compiler.ide_loop_hints(f, within),
-                    ),
-                    shift.clone(),
-                )
-            })
-        else {
+            (
+                a.compiler.ide_declared_type_labels(f, within.clone()),
+                a.compiler.ide_calls(f, within),
+                expansions,
+                loops
+                    .into_iter()
+                    .map(move |(at, label, before)| (f, at, label, before)),
+            )
+        }) else {
             return Ok(Vec::new());
         };
+        let (mut types, mut calls, mut expansions, mut loop_names) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+
+        for (t, c, e, l) in parts {
+            types.extend(t);
+            calls.extend(c);
+            expansions.extend(e);
+            loop_names.extend(l);
+        }
+
         let mut hints: Vec<(usize, InlayHint)> = Vec::new();
         let mut hint = |at: usize, label: String, kind, left, right, tooltip| {
             if at < first || at > last || at > text.len() || !text.is_char_boundary(at) {
@@ -202,7 +215,7 @@ impl Session {
         let inferred = inferred_name_ends(&doc.ide_syntax().lexed.tokens, first..last);
 
         for (span, ty) in types {
-            let Some((_, end)) = shift.to_new_range(span.start as usize, span.end as usize) else {
+            let Some((_, end)) = placement.to_doc_range(span) else {
                 continue;
             };
 
@@ -233,8 +246,8 @@ impl Session {
         }
 
         // The names and types of a `for` loop, placed so it reads `for v: T, i: s64: xs`.
-        for (at, label, before) in loop_names {
-            let Some(at) = shift.to_new(at as usize) else {
+        for (part, at, label, before) in loop_names {
+            let Some(at) = placement.to_doc(part, at) else {
                 continue;
             };
 
@@ -253,9 +266,7 @@ impl Session {
             let ambiguous = ambiguous_params(&signature.params);
 
             for arg in &call.args {
-                let Some((s, e)) =
-                    shift.to_new_range(arg.span.start as usize, arg.span.end as usize)
-                else {
+                let Some((s, e)) = placement.to_doc_range(arg.span) else {
                     continue;
                 };
 
@@ -295,8 +306,7 @@ impl Session {
                 continue;
             }
 
-            let old = span_of(e);
-            let Some((start, end)) = shift.to_new_range(old.start, old.end) else {
+            let Some((start, end)) = placement.to_doc_range(e.span) else {
                 continue;
             };
             let span = crate::analysis::Span::new(start, end);

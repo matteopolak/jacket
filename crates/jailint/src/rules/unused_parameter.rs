@@ -300,7 +300,14 @@ fn variant_in_unloaded_file(cx: &Cx, name: &str, sig: &Signature) -> bool {
     };
     let cached = cx.run.variants.borrow().get(dir).cloned();
     let variants = cached.unwrap_or_else(|| {
-        let v = Rc::new(load_variants(dir));
+        let loaded = cx
+            .compiler
+            .src
+            .files
+            .iter()
+            .filter_map(|f| f.path.as_file())
+            .collect();
+        let v = Rc::new(load_variants(dir, &loaded));
 
         cx.run
             .variants
@@ -421,7 +428,11 @@ impl RunState {
     }
 }
 
-fn load_variants(dir: &Path) -> Variants {
+/// The definitions in the files around `dir`, but for those at a path in `loaded` (as the
+/// compiler spelled it): a file the program loads holds no variant, and a large program's own
+/// files took a second to parse again on its first lint. One loaded under another spelling is
+/// read, and `variant_in_unloaded_file` leaves it out by its resolved path.
+fn load_variants(dir: &Path, loaded: &jaic::fxhash::HashSet<&Path>) -> Variants {
     let mut dirs = vec![dir.to_path_buf()];
 
     if let Some(up) = dir.parent() {
@@ -434,7 +445,8 @@ fn load_variants(dir: &Path) -> Variants {
 
     for d in dirs {
         let files = jaic::paths::jai_files_in(&d).into_iter().filter(|p| {
-            p.file_name()
+            !loaded.contains(p.as_path())
+                && p.file_name()
                 .and_then(|n| n.to_str())
                 .is_some_and(|n| !n.ends_with(".fixed.jai"))
                 && p.metadata().is_ok_and(|m| m.len() <= MAX_FILE_SIZE)
@@ -543,4 +555,32 @@ fn top_level(list: &[jaic::ast::Stmt], defs: &mut HashMap<String, Vec<Signature>
 /// Some note is one a metaprogram may look for; `@jailint_allow(...)` is for this linter.
 fn read_by_tools(notes: &[jaic::ast::Note]) -> bool {
     notes.iter().any(|n| !n.text.starts_with("jailint_allow"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_the_program_loads_are_not_read_for_variants() {
+        // A variant must be in a file the program does not load, so reading the loaded ones
+        // (a large program's own siblings, parsed again on every lint) finds nothing it keeps.
+        let root = test_support::TempDir::new("unused-parameter-variants");
+        let dir = root.join("program");
+
+        std::fs::create_dir(&dir).unwrap();
+        let loaded = dir.join("loaded.jai");
+        let other = dir.join("other.jai");
+
+        std::fs::write(&loaded, "f :: (a: int) {}\n").unwrap();
+        std::fs::write(&other, "f :: (a: int) {}\n").unwrap();
+
+        let skip = jaic::fxhash::HashSet::from_iter([loaded.as_path()]);
+        let found: Vec<PathBuf> = load_variants(&dir, &skip)
+            .into_iter()
+            .map(|(path, _)| path)
+            .collect();
+
+        assert_eq!(found, [other]);
+    }
 }

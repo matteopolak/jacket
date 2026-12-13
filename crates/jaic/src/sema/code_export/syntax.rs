@@ -319,7 +319,8 @@ impl Exporter<'_> {
     }
 
     /// Quoted code has no prior checking pass. Infer standalone expressions in their
-    /// captured scope, without executing #run/#insert or borrowing another code's facts.
+    /// captured scope, without executing #run/#insert or borrowing another code's facts. A
+    /// polymorph's `#modify` still runs, so a call whose return type it picks has that type.
     fn check_quoted_expression(&mut self, e: &ast::Expr) {
         let Some(code) = self.code.filter(|_| self.procedure.is_none()) else {
             return;
@@ -383,7 +384,10 @@ impl Exporter<'_> {
 
         f.expression_code = Some(code);
         let scope = self.scope;
+        let quoted = std::mem::replace(&mut c.ed.quoted_probe, true);
         let _ = c.probing_types(|c| c.check_expr(&mut f, scope, e, None));
+
+        c.ed.quoted_probe = quoted;
     }
 
     pub(super) fn expr(&mut self, e: &ast::Expr) -> i64 {

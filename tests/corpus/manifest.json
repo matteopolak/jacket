@@ -4535,6 +4535,20 @@
         "check": "`Twice` has more than one member that converts to `Base`",
         "code": "convert-ambiguous-member"
       }
+    },
+    {
+      "id": "dynamic-specialize-not-a-struct",
+      "source": "negative/dynamic-specialize-not-a-struct.jai",
+      "sha256": "5f3487d2dcad6ff3d18bdc07fef134eed916b159fc087de01a71cf79b97bd3a8",
+      "suite": "negative",
+      "feature": "#dynamic_specialize needs a polymorphic struct",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "#dynamic_specialize needs a polymorphic struct, found a procedure",
+        "code": "call-dynamic-specialize"
+      }
     }
   ]
 }
