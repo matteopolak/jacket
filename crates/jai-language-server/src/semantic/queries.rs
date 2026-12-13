@@ -980,6 +980,12 @@ impl Analysis {
         found
     }
 
+    /// Whether bodies were replaced in this compile since its last full check: what the
+    /// compile-time code it would make reads is then missing (a finished compile runs none).
+    pub(crate) fn has_replaced_bodies(&self) -> bool {
+        self.edits.is_some()
+    }
+
     /// The procedures the scope at `offset` gives the bare name written there, by an ordinary
     /// scope lookup that does not use the compile's recorded references: an independent answer
     /// to compare `definition` with. `None` when the position is not a plain name the compile
@@ -1137,13 +1143,23 @@ impl Analysis {
 
         let mut receivers: Vec<jaic::ide::IdeReceiver> = Vec::new();
 
-        for scope in scopes {
-            if let Some(receiver) = self
-                .compiler
-                .ide_receiver_at(scope, Some((file, at)), &names)
-                && !receivers.contains(&receiver)
-            {
-                receivers.push(receiver);
+        // The constraint's members lead (`$T/interface I`); the instances' own follow, for the
+        // members a body uses that `I` does not declare.
+        for viewed in [true, false] {
+            for &scope in &scopes {
+                let found = if viewed {
+                    self.compiler
+                        .ide_receiver_at(scope, Some((file, at)), &names)
+                } else {
+                    self.compiler
+                        .ide_instance_receiver_at(scope, Some((file, at)), &names)
+                };
+
+                if let Some(receiver) = found
+                    && !receivers.contains(&receiver)
+                {
+                    receivers.push(receiver);
+                }
             }
         }
 

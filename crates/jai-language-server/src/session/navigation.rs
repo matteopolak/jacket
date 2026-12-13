@@ -49,8 +49,11 @@ impl Session {
         }
 
         {
+            let edited = std::cell::Cell::new(false);
             let (mut found, shift) = self
                 .with_semantic_at(uri, &doc.text, byte, |a, path, at| {
+                    edited.set(a.has_replaced_bodies());
+
                     let definitions = a.definition(path, at, through_aliases);
                     let builtin = a
                         .at(path, at)
@@ -61,9 +64,16 @@ impl Session {
                 .unwrap_or_default();
 
             // The compile left library bodies unchecked, and with them the generic instances
-            // that read a note from there: check them once for this question.
-            if found.is_empty() && self.may_compile() && in_note(&doc.text, byte) {
-                found = self.note_readers_unskipped(uri, &doc.text, byte);
+            // that read a note from there: check them once for this question. Bodies replaced
+            // since the check (a completion's trial text, a typed edit) leave out the reads of
+            // compile-time code they would make, which a finished compile no longer runs.
+            if (found.is_empty() || edited.get()) && self.may_compile() && in_note(&doc.text, byte)
+            {
+                let complete = self.note_readers_unskipped(uri, &doc.text, byte);
+
+                if !complete.is_empty() {
+                    found = complete;
+                }
             }
 
             let locations: Vec<Location> = found
@@ -482,9 +492,13 @@ impl Session {
     }
 }
 
-/// Whether `byte` is in a note: the name after an `@`, or what stands in the parentheses that
-/// follow one (`@json(default)`).
+/// Whether `byte` is in a note: the `@`, the name after it, or what stands in the parentheses
+/// that follow one (`@json(default)`).
 fn in_note(text: &str, byte: usize) -> bool {
+    if text[byte.min(text.len())..].starts_with('@') {
+        return true;
+    }
+
     let line_start = text[..byte].rfind('\n').map_or(0, |i| i + 1);
     let before = &text[line_start..byte.min(text.len())];
     let word = |c: char| c.is_alphanumeric() || c == '_';

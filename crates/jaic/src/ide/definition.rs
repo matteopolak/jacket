@@ -651,6 +651,26 @@ impl Compiler {
         self.ide_narrow_decls(spans)
     }
 
+    /// The constants of `t`'s struct scopes named `name`: those declared in its body and the
+    /// parameters of a polymorphic struct (bound to the values of the instance).
+    pub(super) fn struct_constant_entities(&self, t: TypeId, name: Sym) -> Vec<EntityId> {
+        let mut out = self.struct_scope_entities(t, name);
+
+        for s in self.struct_scopes_of(t) {
+            if let Some(ids) = self.scope(s).names.get(&name) {
+                for &id in ids {
+                    if matches!(&self.entity(id).kind, EntityKind::Const { .. })
+                        && !out.contains(&id)
+                    {
+                        out.push(id);
+                    }
+                }
+            }
+        }
+
+        out
+    }
+
     /// The entities named `name` in the scopes of the struct `t` (a polymorphic struct has one
     /// per instance; they all declare the same names).
     pub(super) fn struct_scope_entities(&self, t: TypeId, name: Sym) -> Vec<EntityId> {

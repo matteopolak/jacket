@@ -146,6 +146,8 @@ mod loaded_fragments;
 mod long_polymorph_names;
 #[path = "macro_overflow_hang.rs"]
 mod macro_overflow_hang;
+#[path = "member_completion_receivers.rs"]
+mod member_completion_receivers;
 #[path = "members.rs"]
 mod members;
 #[path = "module_alias_uses.rs"]
@@ -232,6 +234,8 @@ mod run_lenses;
 mod sandbox_unavailable;
 #[path = "saved_configuration.rs"]
 mod saved_configuration;
+#[path = "scope_diagnostics.rs"]
+mod scope_diagnostics;
 #[path = "scope_values.rs"]
 mod scope_values;
 #[path = "semantic.rs"]

@@ -600,10 +600,11 @@ impl Session {
                 // Names that fit the expected type come first; the order within each group is
                 // the usual one.
                 // Names of a `Scope` value are ordered by how near their scope is.
+                // Within one nearness, names every call site declares come before the rest.
                 let near = if name.near == 0 {
                     String::new()
                 } else {
-                    format!("{:04}", name.near)
+                    format!("{:04}{}", name.near, u8::from(name.partial))
                 };
                 let fit = match &fitting {
                     Some(set) if set.contains(&name.name) => "0",
@@ -899,15 +900,15 @@ fn starts_statement(lexed: &Lexed, start: usize) -> bool {
 
 /// A completion's `sortText` prefix. Editors order equally good matches by it (else by label,
 /// where `_` sorts before letters): named arguments (`!`) first, then locals of the enclosing
-/// declaration, the rest of this file, everything else, names of a `Scope` value (`0`, then by nearness), members only some receivers have (`|`), compiler internals (`__`) and last
+/// declaration, the rest of this file, everything else, names of a `Scope` value (`0`, then by nearness, those only some call sites declare after the rest at each nearness), other members only some receivers have (`|`), compiler internals (`__`) and last
 /// auto-imports (`~`).
 fn rank(name: &IdeName, keyword: bool, here: Option<u32>, local: std::ops::Range<usize>) -> char {
     let in_file = here == Some(name.decl.file.0) && name.decl != jaic::source::Span::NONE;
 
     match () {
         () if keyword => '3',
-        () if name.partial => '|',
         () if name.near != 0 => '0',
+        () if name.partial => '|',
         // Strictly after the declaration's start: the declaration itself is a file name.
         () if in_file
             && local.start < name.decl.start as usize

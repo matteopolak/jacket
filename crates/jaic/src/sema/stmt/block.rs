@@ -176,7 +176,17 @@ impl Compiler {
             return Err(error);
         }
 
-        self.ed.error(&error);
+        // An error in a macro body goes up to the call that expands it, which reports it there
+        // (`at_macro_call`): recorded here too, one problem would be two.
+        let in_macro_body = f.macros.last().is_some_and(|m| {
+            error.span.file == m.body.file
+                && m.body.start <= error.span.start
+                && error.span.end <= m.body.end
+        });
+
+        if !in_macro_body {
+            self.ed.error(&error);
+        }
 
         if failed.is_none() {
             *failed = Some(error);

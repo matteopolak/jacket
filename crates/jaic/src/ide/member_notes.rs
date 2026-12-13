@@ -58,6 +58,13 @@ impl Compiler {
         for (scope, horizon) in sites {
             for name in self.ide_members(IdeReceiver::Scope(scope, horizon)) {
                 if let Some(&at) = index.get(&name.name) {
+                    // A name ranks by the innermost scope that declares it at any call site.
+                    let kept = &mut found[at].0;
+
+                    if name.near != 0 && (kept.near == 0 || name.near < kept.near) {
+                        kept.near = name.near;
+                    }
+
                     found[at].1 += 1;
                 } else {
                     index.insert(name.name.clone(), found.len());
@@ -188,25 +195,36 @@ impl Compiler {
             return;
         }
 
-        let receiver = match base {
-            Operand::Module(m) => Some(IdeReceiver::Module(*m)),
-            Operand::Type(t) => Some(IdeReceiver::Type(*t)),
+        let mut receivers: Vec<IdeReceiver> = Vec::new();
+
+        match base {
+            Operand::Module(m) => receivers.push(IdeReceiver::Module(*m)),
+            Operand::Type(t) => receivers.push(IdeReceiver::Type(*t)),
             Operand::Const {
                 value: Value::Scope(scope),
                 ..
-            } => Some(IdeReceiver::Scope(*scope, self.ns.entities.len() as u32)),
+            } => receivers.push(IdeReceiver::Scope(*scope, self.ns.entities.len() as u32)),
             other => {
-                let ty = other.ty();
-                let ty = self.ide_constrained_view(ty);
+                let actual = other.ty();
+                let viewed = self.ide_constrained_view(actual);
 
-                (ty != TypeId::VOID).then_some(IdeReceiver::Value(ty))
+                // The body is written against the constraint, but it may use members that only
+                // the instance has (a marker interface declares none of the fields it needs):
+                // the constraint's members lead, the instance's follow.
+                for ty in [viewed, actual] {
+                    let receiver = IdeReceiver::Value(ty);
+
+                    if ty != TypeId::VOID && !receivers.contains(&receiver) {
+                        receivers.push(receiver);
+                    }
+                }
             }
-        };
+        }
 
-        if let Some(receiver) = receiver
-            && let Some(ide) = self.ed.facts_mut()
-        {
-            ide.note_receiver_set(span, receiver);
+        if let Some(ide) = self.ed.facts_mut() {
+            for receiver in receivers {
+                ide.note_receiver_set(span, receiver);
+            }
         }
 
         if matches!(base, Operand::Module(_) | Operand::Type(_)) {
@@ -272,7 +290,21 @@ impl Compiler {
                         _ => *e,
                     }
                 });
-                self.ed.facts()?.enum_decls.get(&(e, name)).copied()
+
+                // Recorded as the enum was declared, unless it was made while the editor's
+                // facts were set aside (a probe of a call's types): its member entities then.
+                self.ed
+                    .facts()?
+                    .enum_decls
+                    .get(&(e, name))
+                    .copied()
+                    .or_else(|| {
+                        let entities = self.ty.enum_member_entities.get(&e)?;
+
+                        let (_, id) = entities.iter().find(|(n, _)| *n == name)?;
+
+                        Some(self.entity(*id).span)
+                    })
             }
             _ => None,
         }

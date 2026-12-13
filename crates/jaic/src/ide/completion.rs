@@ -516,6 +516,28 @@ impl Compiler {
         at: Option<(FileId, u32)>,
         names: &[Sym],
     ) -> Option<IdeReceiver> {
+        self.ide_receiver_viewed(scope, at, names, true)
+    }
+
+    /// [`Compiler::ide_receiver_at`] with the type the instance in `scope` holds, where the
+    /// other sees a constrained parameter through its constraint (`$T/interface I`): the
+    /// members the body uses beyond what `I` declares are the instance's.
+    pub fn ide_instance_receiver_at(
+        &mut self,
+        scope: ScopeId,
+        at: Option<(FileId, u32)>,
+        names: &[Sym],
+    ) -> Option<IdeReceiver> {
+        self.ide_receiver_viewed(scope, at, names, false)
+    }
+
+    fn ide_receiver_viewed(
+        &mut self,
+        scope: ScopeId,
+        at: Option<(FileId, u32)>,
+        names: &[Sym],
+        constrained: bool,
+    ) -> Option<IdeReceiver> {
         let (first, rest) = names.split_first()?;
         let mut from = scope;
 
@@ -554,7 +576,8 @@ impl Compiler {
         };
 
         // A local of a constrained polymorphic parameter is seen as its constraint.
-        if rest.is_empty()
+        if constrained
+            && rest.is_empty()
             && let IdeReceiver::Value(t) = recv
             && let Some(inst) = self.ide_instance_of_scope(from)
         {
@@ -569,7 +592,7 @@ impl Compiler {
                     } else {
                         // A constant of the struct reached through a value (`context.Alias`).
                         let id = *self
-                            .struct_scope_entities(self.ide_deref(t), *name)
+                            .struct_constant_entities(self.ide_deref(t), *name)
                             .first()?;
                         self.ide_entity_receiver(id)?
                     }
@@ -578,7 +601,7 @@ impl Compiler {
                     // A type or constant declared in the struct (`Outer.Inner`) is the receiver;
                     // else a field named through its struct, or `Enum.MEMBER.`.
                     let nested = self
-                        .struct_scope_entities(self.ide_deref(t), *name)
+                        .struct_constant_entities(self.ide_deref(t), *name)
                         .first()
                         .and_then(|&id| self.ide_entity_receiver(id));
 
@@ -1035,6 +1058,8 @@ impl Compiler {
                             out.push(field("allocator", "Allocator"));
                         }
                     }
+                    // `code.type`: the type of the expression a `Code` value holds.
+                    TypeKind::Code => out.push(field("type", "Type")),
                     TypeKind::Any => {
                         out.push(field("type", "*Type_Info"));
                         out.push(field("value_pointer", "*void"));

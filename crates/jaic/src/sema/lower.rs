@@ -379,6 +379,8 @@ pub struct MacroFrame {
     pub for_body: Option<ForBody>,
     /// The macro being expanded.
     pub proc: ProcId,
+    /// The macro's body.
+    pub body: Span,
 }
 
 #[derive(Clone)]

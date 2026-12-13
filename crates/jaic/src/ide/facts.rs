@@ -1194,7 +1194,8 @@ pub struct IdeName {
     /// The declaration carries `#deprecated`: completion marks it (`tags: [1]`).
     pub deprecated: bool,
     /// Offered, but not for every receiver the member name was checked with (a name only some
-    /// call sites of a macro declare): completion lists it after the rest.
+    /// call sites of a macro declare): completion lists it after the rest, or for a `Scope` value
+    /// after the names every call site declares at the same nearness.
     pub partial: bool,
     /// How near the scope that declares a name of a `Scope` value is, smaller first: blocks
     /// from the innermost out, parameters, file names, imports. `0` when names are not ranked

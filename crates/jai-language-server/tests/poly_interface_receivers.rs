@@ -1,6 +1,7 @@
 //! The body of a procedure with a `$T/interface I` or `$T/I` parameter is written against `I`:
-//! hover shows the declared type, completion offers the members of `I`, and go to definition of
-//! a member lands on the member of `I`, however the value of type `T` was reached.
+//! hover shows the declared type, completion offers the members of `I` and then the members the
+//! instances add, and go to definition of a member lands on the member of `I`, however the value
+//! of type `T` was reached.
 use test_support::lsp::{at, at_offset, cursor, file_uri, lean_session, open, uri};
 
 const SHAPES: &str = "Has_Position :: struct { x, y: float; }
@@ -47,17 +48,41 @@ fn hover_shows_the_declared_type() {
 }
 
 #[test]
-fn completion_offers_the_interface_members_only() {
-    for r in RESTRICTIONS {
-        let l = labels(&program(r, "return thing.|x;"));
+fn completion_offers_the_interface_members_and_the_instances_own() {
+    let l = labels(&program("interface Has_Position", "return thing.|x;"));
 
-        assert!(
-            l.contains(&"x".to_string()) && l.contains(&"y".to_string()),
-            "{r}: {l:?}"
-        );
-        assert!(!l.contains(&"name".to_string()), "{r}: {l:?}");
-        assert!(!l.contains(&"mass".to_string()), "{r}: {l:?}");
+    for name in ["x", "y", "name", "mass"] {
+        assert!(l.contains(&name.to_string()), "{name}: {l:?}");
     }
+
+    // `$T/Has_Position` is no interface: `T` is a `Has_Position`, nothing more is known of it.
+    let l = labels(&program("Has_Position", "return thing.|x;"));
+
+    assert!(
+        l.contains(&"x".to_string()) && l.contains(&"y".to_string()),
+        "{l:?}"
+    );
+    assert!(!l.contains(&"name".to_string()), "{l:?}");
+}
+
+/// A marker interface declares none of the fields its body uses; they are the instances'.
+#[test]
+fn a_marker_interface_still_completes_the_fields_the_body_uses() {
+    let l = labels(
+        "Marker :: struct { IsShape :: true; }
+Ship :: struct { IsShape :: true; name: string; }
+Rock :: struct { IsShape :: true; mass: float; }
+reach :: (thing: $T/interface Marker) { v := thing.|mass; }
+main :: () { reach(Ship.{}); reach(Rock.{}); }
+",
+    );
+
+    assert!(
+        l.contains(&"IsShape".to_string())
+            && l.contains(&"name".to_string())
+            && l.contains(&"mass".to_string()),
+        "{l:?}"
+    );
 }
 
 #[test]
@@ -65,8 +90,10 @@ fn completion_follows_copies_and_pointers() {
     for r in RESTRICTIONS {
         let l = labels(&program(r, "t := thing; return t.|x;"));
 
+        // Only an `interface` leaves the body free to use what the instances add.
         assert!(
-            l.contains(&"y".to_string()) && !l.contains(&"name".to_string()),
+            l.contains(&"y".to_string())
+                && l.contains(&"name".to_string()) == r.starts_with("interface"),
             "{r}: {l:?}"
         );
     }
@@ -77,7 +104,7 @@ fn completion_follows_copies_and_pointers() {
     ));
 
     assert!(
-        l.contains(&"y".to_string()) && !l.contains(&"name".to_string()),
+        l.contains(&"y".to_string()) && l.contains(&"name".to_string()),
         "{l:?}"
     );
 }

@@ -635,6 +635,7 @@ impl Compiler {
             caller_macro_depth: f.macros.len(),
             for_body: f.pending_for_body.take(),
             proc,
+            body: body.span,
         });
         // Backticks inside this expansion refer to its caller, not to a running `` `defer ``.
         let saved_backtick = f.backtick_scope.take();

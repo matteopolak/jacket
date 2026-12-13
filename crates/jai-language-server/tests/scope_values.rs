@@ -86,6 +86,29 @@ fn partial_names_sort_after_the_names_every_call_site_has() {
     assert!(key("depth") < key("only_first"), "{items:#?}");
 }
 
+/// The macro of `TWO_SITES` with a file-level name beside it.
+const TWO_SITES_AND_A_GLOBAL: &str = "global_count := 1;\n\
+report :: (c := #scope_caller) #expand {\n    x := c.|depth;\n}\n\
+first :: () {\n    depth := 1;\n    only_first := 1;\n    report();\n}\n\
+second :: () {\n    depth := 2;\n    report();\n}\n";
+
+#[test]
+fn a_local_only_some_call_sites_declare_sorts_before_file_names() {
+    let items = items(TWO_SITES_AND_A_GLOBAL);
+    let key = |label: &str| {
+        let item = items
+            .iter()
+            .find(|i| i.label == label)
+            .unwrap_or_else(|| panic!("{label} missing: {items:#?}"));
+
+        item.sort_text.clone().unwrap_or_else(|| item.label.clone())
+    };
+
+    assert!(key("depth") < key("only_first"), "{items:#?}");
+    assert!(key("only_first") < key("global_count"), "{items:#?}");
+    assert!(key("only_first") < key("first"), "{items:#?}");
+}
+
 const DISAGREE: &str = "report :: (c := #scope_caller) #expand {\n    x := c.foo;\n}\n\
 first :: () {\n    foo := 1;\n    report();\n}\n\
 second :: () {\n    foo := 2.0;\n    report();\n}\n";
