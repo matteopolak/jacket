@@ -19,7 +19,7 @@ pub enum Operation by name {
     DestroyWorkspace = "compiler_destroy_workspace",
     CurrentWorkspace = "get_current_workspace",
     Name = "get_name",
-    GetOptions = "get_build_options",
+    GetOptions = "get_build_options" | "get_build_options_unowned",
     SetOptions = "set_build_options",
     SetOptionsDuringCompile = "set_build_options_dc",
     AddFile = "add_build_file",

@@ -92,6 +92,7 @@ impl Resolver<'_> {
         let S::Return {
             values,
             backtick: false,
+            ..
         } = &returned.kind
         else {
             return None;

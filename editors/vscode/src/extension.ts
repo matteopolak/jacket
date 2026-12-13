@@ -11,7 +11,7 @@ import { LimitPopups, type LimitNotice } from "./limitPopups";
 import { limitSettings, vscodeLimitUi } from "./limitUi";
 import { underlineRelatedNotes } from "./relatedNotesUi";
 import { toolEnvironment as configuredEnvironment } from "./toolEnvironment";
-import type { ProgramStatus } from "./programs";
+import { ACTION_COMMAND, type Action, type ProgramStatus } from "./programs";
 import { ProgramsStatusBar } from "./programsUi";
 import { acceptedKey, probeVersion, staleMessage, staleToolchain } from "./pathVersion";
 import { withToolFolder } from "./testProcess";
@@ -88,8 +88,8 @@ function locate<T>(find: () => T): T | undefined {
 
 export async function activate(context: vscode.ExtensionContext): Promise<{ client: () => LanguageClient | undefined }> {
   extensionContext = context;
-  log = vscode.window.createOutputChannel("Jai", { log: true });
-  serverOutput = vscode.window.createOutputChannel("Jai Language Server", { log: true });
+  log = vscode.window.createOutputChannel("jacket", { log: true });
+  serverOutput = vscode.window.createOutputChannel("jacket Language Server", { log: true });
   toolchain = new ToolchainManager(context, log);
   const expansions = new ExpansionDocuments(() => client);
   const tests = new JacketTests({ log, jacket: findJacketTool });
@@ -106,6 +106,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<{ clie
     vscode.commands.registerCommand("jai.showOutput", () => log.show()),
     programs,
     vscode.commands.registerCommand("jai.showPrograms", () => programs.show()),
+    vscode.commands.registerCommand(ACTION_COMMAND, (action: Action) => programs.run(action)),
     vscode.commands.registerCommand("jai.downloadToolchain", async () => {
       const result = await toolchain.download();
       if (result) {
@@ -285,7 +286,7 @@ async function startServer(expansions: ExpansionDocuments): Promise<void> {
       executeCommand: async (command, args, next) => expansions.handle(command, await next(command, args)),
     },
   };
-  const next = new LanguageClient("jai", "Jai Language Server", serverOptions, clientOptions);
+  const next = new LanguageClient("jai", "jacket", serverOptions, clientOptions);
   next.onNotification("jai/compileTimeLimit", (notice: LimitNotice) => void limitPopups.notice(notice));
   next.onNotification("jai/updateAvailable", (update: UpdateAvailable) => void offerUpdate(update, server.source));
   next.onNotification("jai/programs", (status: ProgramStatus) => programs.running(status));

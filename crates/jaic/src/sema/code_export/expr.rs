@@ -292,6 +292,7 @@ impl Exporter<'_> {
                 let resolved = self
                     .resolve_call(callee, plain.len())
                     .map(|p| self.instance_called_at(p, span));
+                let overloads = self.call_overloads(callee);
                 let callee = self.expr(callee);
                 let (unsorted, sorted) = self.args(&plain);
                 let change_values: Vec<i64> = changes.iter().map(|a| self.expr(&a.value)).collect();
@@ -317,6 +318,10 @@ impl Exporter<'_> {
                     )
                     .refs("arguments_unsorted", unsorted)
                     .refs("arguments_sorted", sorted.iter().copied());
+
+                if !overloads.is_empty() {
+                    rec.refs("overloads", overloads);
+                }
 
                 if !change_values.is_empty() {
                     rec.ptr(SyntaxKey::ContextArguments, change_list)

@@ -200,7 +200,13 @@ impl Exporter<'_> {
 
         c.meta.export.resolved_headers.insert((p, own), id);
         let info = c.proc(p);
-        let (name, lit, span, is_poly) = (info.name, info.lit.clone(), info.span, info.is_poly);
+        let (name, lit, span, is_poly, generic) = (
+            info.name,
+            info.lit.clone(),
+            info.span,
+            info.is_poly,
+            info.generic,
+        );
 
         // Called ordinary procedures and polymorph instances both need a body
         // event once lowered, regardless of where their declarations live.
@@ -255,7 +261,13 @@ impl Exporter<'_> {
         }
 
         let notes = self.notes(&notes);
+        let source = generic.map(|g| self.resolved_header(g));
         let mut rec = self.node(RecordTag::CodeProcedureHeader, node::PROCEDURE_HEADER, span);
+
+        if let Some(source) = source {
+            rec.ptr("polymorph_source_header", source);
+        }
+
 
         rec.refs("arguments", arguments)
             .refs("returns", returns)
@@ -318,23 +330,28 @@ impl Exporter<'_> {
         }
     }
 
-    /// The procedure a call to `callee` with `args` resolves to: the one candidate, or the
-    /// first whose parameter count fits the arguments.
-    pub(super) fn resolve_call(&mut self, callee: &ast::Expr, args: usize) -> Option<ProcId> {
+    /// The procedures the name `callee` stands for, when it is a plain name that no local
+    /// variable shadows: more than one when the name is an overload set.
+    fn call_candidates(&mut self, callee: &ast::Expr) -> Vec<ProcId> {
         let ast::ExprKind::Ident(name) = &callee.kind else {
-            return None;
+            return Vec::new();
         };
         let name = *name;
 
         if self.locals.iter().any(|(n, _)| *n == name) {
-            return None;
+            return Vec::new();
         }
 
         let scope = self.scope;
-        let c = self.c.as_deref_mut()?;
+        let Some(c) = self.c.as_deref_mut() else {
+            return Vec::new();
+        };
+        let Ok(found) = c.lookup(scope, name) else {
+            return Vec::new();
+        };
         let mut procs = Vec::new();
 
-        for id in c.lookup(scope, name).ok()? {
+        for id in found {
             if matches!(c.entity(id).kind, EntityKind::Builtin(_)) {
                 continue;
             }
@@ -351,6 +368,27 @@ impl Exporter<'_> {
                 _ => {}
             }
         }
+
+        procs
+    }
+
+    /// The headers of every procedure a call to the overload set `callee` may reach, for the
+    /// call's `overloads`; empty when `callee` names at most one procedure.
+    pub(super) fn call_overloads(&mut self, callee: &ast::Expr) -> Vec<i64> {
+        let procs = self.call_candidates(callee);
+
+        if procs.len() <= 1 {
+            return Vec::new();
+        }
+
+        procs.into_iter().map(|p| self.resolved_header(p)).collect()
+    }
+
+    /// The procedure a call to `callee` with `args` resolves to: the one candidate, or the
+    /// first whose parameter count fits the arguments.
+    pub(super) fn resolve_call(&mut self, callee: &ast::Expr, args: usize) -> Option<ProcId> {
+        let procs = self.call_candidates(callee);
+        let c = self.c.as_deref()?;
 
         if procs.len() <= 1 {
             return procs.first().copied();

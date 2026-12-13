@@ -48,6 +48,8 @@ FormatStruct :: struct {
     end_string := "}";
     indentation_width: s32 = 4;
     use_newlines_if_long_form := false;
+    // How many levels of nested structs print with these same settings: 0 for none, -1 for all of them.
+    recursive_long_form_depth: s32 = 0;
 }
 
 // Print settings for one array: the separator and brackets, and how many elements to show before the output is cut with

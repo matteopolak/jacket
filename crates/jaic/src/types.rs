@@ -26,8 +26,9 @@ pub enum ArrayKind {
 pub struct ProcType {
     pub params: Vec<TypeId>,
     pub returns: Vec<TypeId>,
-    /// Last parameter is a Jai variadic (`..T`, received as `[] T`).
-    pub variadic: bool,
+    /// The position of the Jai variadic parameter (`..T`, received as `[] T`), if any: a
+    /// parameter after it takes its default.
+    pub variadic: Option<usize>,
     /// C-style varargs (`..` with `#c_call`/`#foreign`).
     pub c_varargs: bool,
     pub c_call: bool,
@@ -118,6 +119,8 @@ pub struct Field {
     pub as_: bool,
     /// Declared after `#overlay(f)`: shares another field's storage.
     pub overlay: bool,
+    /// Declared after `#place`: stored over another field, so a positional literal gives it no value.
+    pub placed: bool,
     /// The member's notes with where each is written (a note's place lets an editor compile
     /// watch which compile-time code reads it through type info).
     pub notes: Vec<crate::ast::Note>,
@@ -126,6 +129,12 @@ pub struct Field {
 }
 
 impl Field {
+    /// Whether a positional struct literal gives this member a value: not when it shares another
+    /// member's storage or holds nothing.
+    pub fn takes_literal_value(&self) -> bool {
+        !self.overlay && !self.placed && self.ty != TypeId::VOID
+    }
+
     /// Whether the containing struct converts to this member's type, by value and through a
     /// pointer: members marked `#as` or `using` do.
     pub fn converts(&self) -> bool {

@@ -459,6 +459,45 @@ fn imported_files_are_part_of_the_program() {
     assert!(is_noted(&codes), "{codes:?}");
 }
 
+/// With no `jacket.toml`, a `main.jai` in a subfolder is an entry of its own and what it loads
+/// is part of its program; only a file nothing loads is noted.
+#[test]
+fn subfolder_projects_without_a_config_are_programs() {
+    let dir = project(
+        "unreached-subfolders",
+        &[
+            ("gen/main.jai", "#load \"part.jai\";\nmain :: () {}\n"),
+            ("gen/part.jai", "part :: () {}\n"),
+            (
+                "examples/basics/main.jai",
+                "#load \"basics.jai\";\nmain :: () {}\n",
+            ),
+            ("examples/basics/basics.jai", "basics :: () {}\n"),
+            ("examples/other/main.jai", "main :: () {}\n"),
+            ("helper.jai", "helper :: () {}\n"),
+        ],
+    );
+    let mut json = start(&dir);
+
+    settle(&mut json);
+
+    for file in [
+        "gen/main.jai",
+        "gen/part.jai",
+        "examples/basics/main.jai",
+        "examples/basics/basics.jai",
+        "examples/other/main.jai",
+    ] {
+        let codes = closed_codes(&mut json, &dir.join(file)).unwrap_or_default();
+
+        assert!(!is_noted(&codes), "{file}: {codes:?}");
+    }
+
+    let codes = closed_codes(&mut json, &dir.join("helper.jai")).expect("helper.jai");
+
+    assert!(is_noted(&codes), "{codes:?}");
+}
+
 /// Without an entry there is no program to be left out of.
 #[test]
 fn a_workspace_without_entries_notes_nothing() {

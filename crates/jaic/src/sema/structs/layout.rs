@@ -409,6 +409,7 @@ impl Compiler {
                         using: d.using,
                         as_: d.as_,
                         overlay: false,
+                        placed: false,
                         notes: d.notes,
                         span: d.span,
                     });
@@ -448,6 +449,7 @@ impl Compiler {
         let mut nodes = vec![zero; fields.len() + 1];
         let mut cursor = 0;
         let mut overlay = None;
+        let mut placed = false;
         let mut targets: HashMap<Vec<Sym>, (usize, u64, Vec<AnchorNote>)> = HashMap::default();
 
         for item in layout {
@@ -457,6 +459,7 @@ impl Compiler {
                     let overlaid = overlay.take();
 
                     field.overlay = overlaid.is_some();
+                    field.placed = std::mem::take(&mut placed);
                     nodes[index + 1] = OffsetNode {
                         dependency: Some(overlaid.unwrap_or(if is_union {
                             0
@@ -522,6 +525,7 @@ impl Compiler {
 
                     if matches!(item, LayoutItem::Place(..)) {
                         cursor = node;
+                        placed = true;
                     } else {
                         overlay = Some(node);
                     }

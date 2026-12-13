@@ -229,15 +229,15 @@ impl Compiler {
         };
         let mut params: Vec<String> = proc.params.iter().map(|&t| self.ty.types.name(t)).collect();
 
-        if proc.variadic
-            && let Some(last) = proc.params.last()
+        if let Some(at) = proc.variadic
+            && let Some(variadic) = proc.params.get(at)
             && let TypeKind::Array {
                 elem, ..
-            } = self.ty.types.kind(*last)
+            } = self.ty.types.kind(*variadic)
         {
             let elem = *elem;
 
-            if let Some(slot) = params.last_mut() {
+            if let Some(slot) = params.get_mut(at) {
                 *slot = format!("..{}", self.ty.types.name(elem));
             }
         }

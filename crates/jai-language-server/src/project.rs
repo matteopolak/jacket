@@ -8,7 +8,9 @@
 //!    the one on disk): `[project] entry` names the entry files, `import-path` adds module folders; paths are relative to its
 //!    folder.
 //! 2. Otherwise the workspace folder holding the document, with the entry files inferred
-//!    (`jacket_config::INFERRED_ENTRIES`: all that exist are tried as entries).
+//!    (`jacket_config::INFERRED_ENTRIES`: all that exist are tried as entries). Where no
+//!    `jacket.toml` covers a subfolder, its `build.jai`, `first.jai` or `main.jai` is an entry
+//!    too, unless another entry loads it.
 //! 3. A document no entry reaches belongs to the program of the file that `#load`s it, walking
 //!    up the loads among the files under the enclosing stdlib tree or the project folder
 //!    (`auto_import.rs` `loader_chain`); a file nothing loads is its own entry.
@@ -83,6 +85,8 @@ mod tests {
             ("a.jai", "#load \"deep/b.jai\";"),
             ("deep/b.jai", ""),
             ("lone.jai", ""),
+            ("sub/main.jai", "#load \"helper.jai\";"),
+            ("sub/helper.jai", ""),
             ("Thing/module.jai", "#load \"part.jai\";"),
             ("Thing/part.jai", ""),
         ] {
@@ -110,6 +114,8 @@ mod tests {
             "a.jai",
             "main.jai",
             "lone.jai",
+            "sub/main.jai",
+            "sub/helper.jai",
             "Thing/part.jai",
         ] {
             let file = dir.join(name);

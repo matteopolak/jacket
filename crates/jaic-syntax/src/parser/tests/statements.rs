@@ -345,7 +345,7 @@ fn scope_flags_and_directives() {
     );
 
     assert!(
-        matches!(&stmts[0].kind, StmtKind::Return { backtick: true, values } if values.len() == 1)
+        matches!(&stmts[0].kind, StmtKind::Return { backtick: true, values, .. } if values.len() == 1)
     );
     assert!(matches!(
         &stmts[1].kind,
@@ -372,13 +372,34 @@ fn scope_flags_and_directives() {
 }
 
 #[test]
+fn return_macro_constant_flag() {
+    let stmts = body_of("return,macro_constant 5;\nreturn,macro_constant;\nreturn 6;");
+
+    assert!(matches!(
+        &stmts[0].kind,
+        StmtKind::Return { values, backtick: false, macro_constant: true } if values.len() == 1
+    ));
+    assert!(matches!(
+        &stmts[1].kind,
+        StmtKind::Return { values, macro_constant: true, .. } if values.is_empty()
+    ));
+    assert!(matches!(
+        &stmts[2].kind,
+        StmtKind::Return {
+            macro_constant: false,
+            ..
+        }
+    ));
+}
+
+#[test]
 fn return_defer_using_push_context() {
     let stmts = body_of(
         "return a, b;\nreturn x = 1;\n`return 1;\ndefer free(p);\n`defer { a(); }\nusing x;\nusing,only(a, b) y;\nusing,except(c) z;\npush_context ctx { f(); }",
     );
 
     assert!(
-        matches!(&stmts[0].kind, StmtKind::Return { values, backtick: false } if values.len() == 2)
+        matches!(&stmts[0].kind, StmtKind::Return { values, backtick: false, .. } if values.len() == 2)
     );
     assert!(matches!(&stmts[1].kind, StmtKind::Return { values, .. } if values[0].name.is_some()));
     assert!(matches!(

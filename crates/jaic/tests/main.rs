@@ -146,6 +146,8 @@ mod machine_intrinsics;
 mod meta_op_names;
 #[path = "mixed_comparisons.rs"]
 mod mixed_comparisons;
+#[path = "module_this.rs"]
+mod module_this;
 #[path = "module_written_defaults.rs"]
 mod module_written_defaults;
 #[path = "modules.rs"]
@@ -176,6 +178,8 @@ mod overload_defaults;
 mod overload_literal_fit;
 #[path = "parser_hints.rs"]
 mod parser_hints;
+#[path = "placed_literal_members.rs"]
+mod placed_literal_members;
 #[path = "placeholder_dependencies.rs"]
 mod placeholder_dependencies;
 #[path = "pointer_subscript.rs"]
@@ -192,6 +196,8 @@ mod polymorph_hints;
 mod polymorphic_type_values;
 #[path = "prelude_entry.rs"]
 mod prelude_entry;
+#[path = "procedure_type_defaults.rs"]
+mod procedure_type_defaults;
 #[path = "program_file_checks.rs"]
 mod program_file_checks;
 #[path = "program_parameter_origin.rs"]
@@ -228,6 +234,8 @@ mod storage_aliases;
 mod struct_arguments;
 #[path = "struct_default_overrides.rs"]
 mod struct_default_overrides;
+#[path = "struct_using_module.rs"]
+mod struct_using_module;
 #[path = "symmetric_procedures.rs"]
 mod symmetric_procedures;
 #[path = "target_architecture.rs"]

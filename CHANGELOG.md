@@ -36,6 +36,19 @@ The language server checks on worker threads and stays responsive. Linux release
 - A `#code` argument picks the `Code` overload, and a `Code` parameter's default runs when the call leaves it out.
 - A braced literal argument picks the struct overload over a `Code` one.
 - Threads get an 8 MiB stack on every system, so deep recursion on a macOS worker thread no longer crashes.
+- A procedure type's parameter can default to `#caller_location`, as in `#type (text: string, loc := #caller_location) -> bool`.
+- A call through a procedure value can leave out a defaulted parameter that follows a variadic one.
+- `#this` at the top level of a file names the module, as in `This_Module :: #this;`.
+- `return,macro_constant` parses in a macro, and `Code_Return.return_flags` reports `.MACRO_CONSTANT`.
+- `#import "math"` finds `Math` when no module has that exact spelling, so projects written on a case-insensitive filesystem build.
+- `xxHash` has `native_XXH64`.
+- `Code_Procedure_Call.overloads` lists the headers of every candidate when a call names an overload set.
+- `Code_Procedure_Header.polymorph_source_header` points an instance of a polymorphic procedure to the header it was made from.
+- `using` a module inside a struct body makes the module's names visible to the struct, including with `,only(...)`.
+- `FormatStruct.recursive_long_form_depth` applies a struct's print settings to the structs nested in it.
+- `Windows_Utf8` has `wide_to_utf8_new`, which returns the converted string alone.
+- A positional struct literal gives no value to a member written after `#place`.
+- A positional struct literal gives no value to a `void` member.
 
 #### Standard library
 

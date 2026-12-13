@@ -123,11 +123,7 @@ fn the_first_open_asks_and_checks_only_open_files_until_the_answer() {
 
     assert_eq!(
         titles,
-        [
-            "Everything, tests included",
-            "Programs, not tests",
-            "Only open files"
-        ]
+        ["All programs and tests", "Programs only", "Open files only"]
     );
     let out = settle(&mut json);
 
@@ -165,7 +161,7 @@ fn the_answer_is_applied_and_kept_for_the_next_session() {
     let (mut json, _) = start(dir.path(), &store, json!({}));
 
     settle(&mut json);
-    let mut out = answer(&mut json, "Programs, not tests");
+    let mut out = answer(&mut json, "Programs only");
 
     out.extend(settle(&mut json));
 
@@ -188,7 +184,7 @@ fn set_indexing_changes_the_choice_and_keeps_it() {
     let store = TempDir::new("jailsp-indexing-store");
     let (mut json, _) = start(dir.path(), &store, json!({}));
 
-    answer(&mut json, "Programs, not tests");
+    answer(&mut json, "Programs only");
     settle(&mut json);
     let mut out = send(
         &mut json,

@@ -239,6 +239,12 @@ impl Sources<'_> {
             }
         }
 
+        for folder in folders {
+            for path in self.nested_entries(index, folder, &entries) {
+                entries.insert(path);
+            }
+        }
+
         let mut fallback = BTreeSet::new();
 
         for path in open {
@@ -288,6 +294,54 @@ impl Sources<'_> {
                 })
         });
         (entries, tests)
+    }
+
+    /// The inferred entries (`jacket_config::INFERRED_ENTRIES`, but a library's `module.jai`)
+    /// below `folder` that no config covers and no other entry loads: a subfolder holding its
+    /// own program. A folder under a `jacket.toml` project is that project's, and so is a file
+    /// an entry in `known` or another of these loads.
+    fn nested_entries(
+        &self,
+        index: &mut Index,
+        folder: &Path,
+        known: &BTreeSet<PathBuf>,
+    ) -> Vec<PathBuf> {
+        let names = jacket_config::INFERRED_ENTRIES
+            .iter()
+            .filter(|name| **name != "module.jai")
+            .filter_map(|name| Path::new(name).file_name())
+            .collect::<BTreeSet<_>>();
+        let mut found = Vec::new();
+
+        for file in self.project_files(index, folder) {
+            let candidate = file.file_name().is_some_and(|name| names.contains(name))
+                && file.parent().is_some_and(|dir| dir != folder)
+                && !known.contains(&file)
+                && self.config(index, &file).is_none();
+
+            if candidate {
+                found.push(file);
+            }
+        }
+
+        // Dropping one that is loaded leaves what it loads to its loader, so a pair of
+        // files that load each other cannot both go.
+        let mut dropped: BTreeSet<PathBuf> = BTreeSet::new();
+
+        for file in &found {
+            let owned = known.iter().chain(&found).any(|owner| {
+                owner != file
+                    && !dropped.contains(owner)
+                    && self.closure(index, owner).contains(file)
+            });
+
+            if owned {
+                dropped.insert(file.clone());
+            }
+        }
+
+        found.retain(|file| !dropped.contains(file));
+        found
     }
 
     /// The project of `file`: its config, base folder and entry files (those that exist, or

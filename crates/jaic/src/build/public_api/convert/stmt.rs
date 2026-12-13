@@ -129,12 +129,13 @@ impl Convert<'_, '_> {
                 }
             }
             "RETURN" => {
-                let backtick = self.num(at, ty, "return_flags")? & 1 != 0;
+                let flags = self.num(at, ty, "return_flags")?;
 
                 self.word("return");
                 StmtKind::Return {
                     values: self.arguments(at, ty, "arguments_unsorted")?,
-                    backtick,
+                    backtick: flags & 1 != 0,
+                    macro_constant: flags & 4 != 0,
                 }
             }
             "DEFER" => {

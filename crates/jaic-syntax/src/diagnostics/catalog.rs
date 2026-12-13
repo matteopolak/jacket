@@ -820,7 +820,7 @@ catalog! {
         CannotInferType2 = "cannot-infer-type-2", Error,
             "cannot infer `.<…>` for type <…>";
         UsedOutsideStruct = "used-outside-struct", Error,
-            "#this used outside of a struct or procedure";
+            "#this used outside of a module, struct or procedure";
         ProcedureTypeParameter = "procedure-type-parameter", Error,
             "procedure type parameter needs a type";
         ProcedureTypeResult = "procedure-type-result", Error,

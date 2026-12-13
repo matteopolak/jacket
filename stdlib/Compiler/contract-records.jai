@@ -458,7 +458,7 @@ Build_Options :: struct {
         debug_for_expansions := false;
 
         // The folders `#import` searches for modules.
-        import_path: [] string;
+        import_path: [..] string;
     }
 
     // Folders added to `import_path` when the options are set. It reads as empty: `import_path` lists every folder.
@@ -884,6 +884,9 @@ Code_Procedure_Call :: struct {
     // The arguments in the order of the procedure's parameters.
     arguments_sorted: [] *Code_Node;
     resolved_procedure_expression: *Code_Node;
+    // For a call of a name that has several overloads: the headers of every candidate. Null for
+    // any other call.
+    overloads: *[] *Code_Node;
     // For a call of a `#expand` macro: a block holding one declaration per argument, then the
     // statements of the macro's body. Null for any other call.
     macro_expansion_block: *Code_Block;
@@ -1052,6 +1055,8 @@ Code_Return :: struct {
         IS_BACKTICKED :: 0x1;
         // The `return` a quick lambda's body gets.
         AUTO_INSERTED_FOR_QUICK_LAMBDA :: 0x2;
+        // Written `return,macro_constant`: the macro's result is a compile-time constant.
+        MACRO_CONSTANT :: 0x4;
     }
 }
 
@@ -1206,6 +1211,8 @@ Code_Procedure_Header :: struct {
     library_identifier: *Code_Ident;
     modify_directives: [] *Code_Directive_Modify;
     deprecation_string: string;
+    // For an instance of a polymorphic procedure: the header it was made from. Null otherwise.
+    polymorph_source_header: *Code_Procedure_Header;
     body_or_null: *Code_Procedure_Body;
     procedure_flags: Procedure_Flags;
     notes: [] *Code_Note;

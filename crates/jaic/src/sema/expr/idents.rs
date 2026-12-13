@@ -858,7 +858,8 @@ impl Compiler {
             }))
     }
 
-    /// `#this`: the innermost enclosing struct type or, inside a procedure body, the procedure.
+    /// `#this`: the innermost enclosing struct type or, inside a procedure body, the procedure;
+    /// outside both, the module the code is in.
     pub(super) fn check_this(&mut self, scope: ScopeId, span: Span) -> Result<Operand> {
         let mut s = Some(scope);
 
@@ -870,6 +871,9 @@ impl Compiler {
                         return Ok(Operand::Procs(vec![p]));
                     }
                 }
+                ScopeKind::Module | ScopeKind::File => {
+                    return Ok(Operand::Module(self.scope(sid).module));
+                }
                 _ => {}
             }
 
@@ -879,7 +883,7 @@ impl Compiler {
         err(
             Code::UsedOutsideStruct,
             span,
-            "#this used outside of a struct or procedure",
+            "#this used outside of a module, struct or procedure",
         )
     }
 
@@ -893,13 +897,14 @@ impl Compiler {
         // `#cpp_method` procedures use the C calling convention with the object as first argument.
         let c_call = header.uses_c_abi();
         let mut params = Vec::new();
-        let mut variadic = false;
+        let mut variadic = None;
         let mut c_varargs = false;
 
         for p in &header.params {
             // `(s: string, start := 0) -> s64`: a parameter may take its default's type.
             let ty = match (&p.ty, &p.default) {
                 (Some(t), _) => self.eval_type_in(f, scope, t)?,
+                (None, Some(d)) if let Some(ty) = self.caller_default_type(d)? => ty,
                 (None, Some(d)) => {
                     let op = self.check_expr_no_emit(scope, d)?;
                     self.settle_untyped(op, None).ty()
@@ -925,7 +930,7 @@ impl Compiler {
                     continue;
                 }
 
-                variadic = true;
+                variadic = Some(params.len());
                 params.push(self.ty.types.array(ty, ArrayKind::View));
             } else {
                 params.push(ty);

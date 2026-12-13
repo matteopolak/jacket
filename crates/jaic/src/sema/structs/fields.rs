@@ -4,7 +4,7 @@ use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::sema::TypeState;
 use crate::sema::lower::Operand;
-use crate::sema::scope::{EntityKind, Resolved, ScopeKind};
+use crate::sema::scope::{EntityKind, Resolved, ScopeKind, UsingEntry};
 use crate::sema::{Arc, Compiler, Result, ScopeId, Span, Sym, TypeId, Value, ast, err};
 
 impl Compiler {
@@ -169,6 +169,20 @@ impl Compiler {
                             path,
                             filter: filter.clone(),
                         }));
+                        continue;
+                    }
+
+                    // `using Some_Module;` makes the module's names visible inside the struct.
+                    if let Operand::Module(m) = self.eval_const(scope, value, None)? {
+                        let entry = self.filter_using_entry(
+                            scope,
+                            UsingEntry::Module(m, None),
+                            filter,
+                            stmt.span,
+                        )?;
+
+                        self.push_using(scope, entry);
+
                         continue;
                     }
 

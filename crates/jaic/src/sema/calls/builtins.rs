@@ -545,7 +545,7 @@ impl Compiler {
         header: &ast::ProcHeader,
     ) -> TypeId {
         let mut params = Vec::new();
-        let mut variadic = false;
+        let mut variadic = None;
 
         for p in &header.params {
             let mut ty = match (&p.ty, &p.default) {
@@ -573,7 +573,7 @@ impl Compiler {
             };
 
             if p.variadic {
-                variadic = true;
+                variadic = Some(params.len());
                 ty = self.ty.types.array(ty, ArrayKind::View);
             }
 
@@ -609,13 +609,14 @@ impl Compiler {
     /// or run code too early. Type info lists such a procedure by name with this type.
     pub(in crate::sema) fn header_shape_type(&mut self, proc: ProcId) -> TypeId {
         let header = self.proc(proc).lit.header.clone();
-        let mut variadic = false;
+        let mut variadic = None;
         let params = header
             .params
             .iter()
-            .map(|p| {
+            .enumerate()
+            .map(|(i, p)| {
                 if p.variadic {
-                    variadic = true;
+                    variadic = Some(i);
                     self.ty.types.array(TypeId::POLY_PARAM, ArrayKind::View)
                 } else {
                     TypeId::POLY_PARAM

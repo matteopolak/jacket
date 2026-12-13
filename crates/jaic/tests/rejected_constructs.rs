@@ -603,6 +603,32 @@ fn caller_location_outside_a_default_is_rejected() {
 }
 
 #[test]
+fn caller_location_in_a_procedure_type_default_is_accepted() {
+    let found = rejections(
+        "Report :: #type (message: string, loc := #caller_location) -> bool;
+        Holder :: struct { report: Report; error: #type (code: s64, loc := #caller_location) -> bool; }
+        main :: () { h: Holder; }",
+        &[],
+        Code::CallerLocationOutsideDefault,
+    );
+
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn caller_location_default_is_filled_in_for_a_call_through_a_procedure_type() {
+    let found = rejections(
+        "Holder :: struct { error: #type (text: string, args: ..Any, loc := #caller_location) -> bool; }
+        report :: (text: string, args: ..Any, loc := #caller_location) -> bool { return loc.line_number > 0; }
+        main :: () { h: Holder; h.error = report; h.error(\"x\"); }",
+        &[],
+        Code::CallerLocationOutsideDefault,
+    );
+
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
 fn several_values_in_a_code_argument_are_rejected() {
     let text = rejected_in_the_program_and_in_a_module(
         Code::MultiValueInCodeArgument,

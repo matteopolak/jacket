@@ -395,6 +395,10 @@ impl Exporter<'_> {
             }
         }
 
+        let source = resolved
+            .as_ref()
+            .and_then(|(p, _)| self.c.as_deref()?.proc(*p).generic)
+            .map(|generic| self.resolved_header(generic));
         let mut rec = self.node(RecordTag::CodeProcedureHeader, node::PROCEDURE_HEADER, span);
         let foreign_name = match h.foreign.as_ref().map(|f| &f.name) {
             Some(ast::ForeignName::Named(n)) => n.as_bytes().to_vec(),
@@ -481,6 +485,11 @@ impl Exporter<'_> {
             .int("procedure_flags", flags)
             .refs("notes", notes)
             .int("serial", header_id);
+
+        if let Some(source) = source {
+            rec.ptr("polymorph_source_header", source);
+        }
+
         *self.r.get_mut(header_id).unwrap() = rec;
         self.sub.push(header_id);
         let sub = self.sub[start..].to_vec();

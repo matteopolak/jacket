@@ -43,6 +43,7 @@ fn returned(s: &Stmt) -> Option<Sym> {
     let S::Return {
         values,
         backtick: false,
+        ..
     } = &single(s).kind
     else {
         return None;
@@ -226,6 +227,7 @@ impl Resolver<'_> {
         let S::Return {
             values,
             backtick: false,
+            ..
         } = &statement.kind
         else {
             return None;

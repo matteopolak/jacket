@@ -115,6 +115,8 @@ pub struct JsonSession {
     /// The last `jai/programs` notification's parameters, for a client that asked for them
     /// (`initializationOptions.programStatus`); `None` for any other.
     program_status: Option<serde_json::Value>,
+    /// When `program_status` was last sent.
+    program_status_at: Option<std::time::Instant>,
     /// The `indexing` setting decides which programs are checked, rather than the user's choice
     /// for the project (see `indexing.rs`).
     indexing_from_setting: bool,

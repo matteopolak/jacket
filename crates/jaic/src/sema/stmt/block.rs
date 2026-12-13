@@ -568,6 +568,7 @@ impl Compiler {
             S::Return {
                 values,
                 backtick,
+                ..
             } => {
                 let backtick = *backtick || f.caller_code_macros == Some(f.macros.len());
 

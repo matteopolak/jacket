@@ -630,11 +630,10 @@ impl Compiler {
         args: &[CallArg],
         span: Span,
     ) -> Result<Vec<Slot>> {
-        let last = pt.params.len().checked_sub(1);
         let mut params: Vec<SlotParam> = (0..pt.params.len())
             .map(|i| SlotParam {
                 name: info.and_then(|info| info.names.get(i).copied().flatten().map(|n| n.name)),
-                variadic: pt.variadic && Some(i) == last,
+                variadic: pt.variadic == Some(i),
             })
             .collect();
 
@@ -727,10 +726,8 @@ impl Compiler {
             values.push(ctx);
         }
 
-        let last = pt.params.len().checked_sub(1);
-
         for (i, &param_ty) in pt.params.iter().enumerate() {
-            let pack = pt.variadic && Some(i) == last;
+            let pack = pt.variadic == Some(i);
             let (value, anchor) = match &slots[i] {
                 Slot::Variadic(list) => (
                     self.variadic_pack(f, param_ty, &args, list, span)?,
@@ -745,6 +742,19 @@ impl Compiler {
                         .as_ref()
                         .and_then(|info| info.defaults[i].as_ref().map(|d| (d.clone(), info.scope)))
                     {
+                        Some((default, _)) if matches!(default.kind, E::CallerLocation) => {
+                            let op = self.location_operand(f, span)?;
+                            let op = self.convert(f, op, param_ty, &default)?;
+
+                            (
+                                if self.is_memory_type(param_ty) {
+                                    self.address_of(f, op, span)?.1
+                                } else {
+                                    self.rvalue(f, op, span)?.1
+                                },
+                                None,
+                            )
+                        }
                         Some((default, scope)) => {
                             let arg = CallArg {
                                 name: None,

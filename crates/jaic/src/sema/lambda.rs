@@ -56,6 +56,7 @@ pub(super) fn lambda_lit(header: &ast::ProcHeader, body: &ast::Expr) -> Arc<ast:
                         value: body.clone(),
                     }],
                     backtick: false,
+                    macro_constant: false,
                 },
                 span: body.span,
                 notes: crate::ast::Notes::default(),

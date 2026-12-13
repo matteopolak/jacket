@@ -44,6 +44,30 @@ pub(super) fn module_file_in(fs: &dyn FileSystem, dir: &Path, name: &str) -> Opt
     fs.is_file(&entry).then_some(entry)
 }
 
+/// The entry file of the one module under `dir` whose name is `name` up to case. Two modules
+/// that differ only in case leave the name ambiguous, so none is chosen.
+fn module_file_ignoring_case(fs: &dyn FileSystem, dir: &Path, name: &str) -> Option<PathBuf> {
+    let wanted = name.to_lowercase();
+    let mut found: Option<String> = None;
+
+    for (entry, is_dir) in fs.list_dir(dir) {
+        let Some(module) = module_listed(fs, dir, &entry, is_dir) else {
+            continue;
+        };
+
+        if module.to_lowercase() != wanted {
+            continue;
+        }
+
+        match &found {
+            Some(other) if *other != module => return None,
+            _ => found = Some(module),
+        }
+    }
+
+    module_file_in(fs, dir, &found?)
+}
+
 /// The module a directory listing entry is, if it is one: `Name.jai`, or a folder `Name` with a
 /// `module.jai`.
 pub(crate) fn module_listed(
@@ -127,6 +151,16 @@ pub fn find_module_in(
     let roots = search_roots(import_paths, packages, from_dir);
 
     if let Some(entry) = roots.iter().find_map(|dir| module_file_in(fs, dir, name)) {
+        return Some(entry);
+    }
+
+    // No root has the name as spelled: a program written where file names ignore case (macOS,
+    // Windows) spells a module as the file system answers it, so the first root with exactly one
+    // module of that name up to case supplies it.
+    if let Some(entry) = roots
+        .iter()
+        .find_map(|dir| module_file_ignoring_case(fs, dir, name))
+    {
         return Some(entry);
     }
 
@@ -255,6 +289,37 @@ mod tests {
                 PathBuf::from("/std"),
             ]
         );
+    }
+
+    /// A name that no root has as spelled finds the module that differs from it only in case, as
+    /// a case-insensitive file system does; an exact match anywhere wins, and two candidates
+    /// that differ only in case match nothing.
+    #[test]
+    fn module_names_fall_back_to_a_match_without_case() {
+        let mut fs = VirtualFs::default();
+
+        for file in [
+            "/project/src/render.jai",
+            "/std/POSIX/module.jai",
+            "/std/Math/module.jai",
+            "/std/Exact/module.jai",
+            "/project/src/exact.jai",
+            "/project/src/Twin.jai",
+            "/project/src/TWIN.jai",
+        ] {
+            fs.insert(file, b"".to_vec());
+        }
+
+        let paths = [PathBuf::from("/project/src"), PathBuf::from("/std")];
+        let find = |name: &str| find_module_in(&fs, &paths, &[], name, Path::new("/project"));
+
+        assert_eq!(find("Render"), Some("/project/src/render.jai".into()));
+        assert_eq!(find("Posix"), Some("/std/POSIX/module.jai".into()));
+        assert_eq!(find("math"), Some("/std/Math/module.jai".into()));
+        assert_eq!(find("Exact"), Some("/std/Exact/module.jai".into()));
+        assert_eq!(find("exact"), Some("/project/src/exact.jai".into()));
+        assert_eq!(find("twin"), None);
+        assert_eq!(find("Missing"), None);
     }
 
     /// A package's own folders come after its `modules` folder and before the program's, and
