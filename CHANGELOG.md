@@ -1,15 +1,15 @@
 # Changelog
 
-## [Unreleased]
+## [0.46.0] - 2026-12-13
 
 A faster language server on worker threads, wider language and library coverage from the open-source corpus, and cleaner extension APIs. Errors are clearer and many bugs are fixed.
 
 ### Highlights
 
-- `jailsp` compiles on worker threads, so inlay hints arrive about 70 ms after an edit in a 150,000-line project.
+- `jailsp` compiles on worker threads, so inlay hints update 14 ms after a keystroke in a 150,000-line project.
 - Linux x86-64 releases include the TPDE backend: a 60,000-line build takes 365 ms, 35% less than LLVM ([TPDE](docs/native/tpde-backend.md)).
 - Workspaces share settings and pins across member packages ([workspaces](docs/tools/dependencies.md#workspaces)).
-- New directives: `#dynamic_specialize`, `$loc := #caller_location` defaults, and `#from` for distinct integer types.
+- New directives: `#dynamic_specialize` and `$loc := #caller_location` defaults.
 - `#deprecated`, `#place` and prefix `<<p` warn at each use and name the replacement.
 - The bindings generator binds function-like macros, printf-style functions and named integer values as enums.
 - `Extensions/Raylib` binds raylib 6.2 on macOS, Linux and Windows ([raylib](docs/extensions/raylib.md)).
@@ -24,7 +24,7 @@ A faster language server on worker threads, wider language and library coverage 
 
 - `-backend tpde` ships in Linux x86-64 releases: a 60,000-line build takes 365 ms, 35% less than LLVM ([TPDE](docs/native/tpde-backend.md)).
 - Unoptimized builds with `s128`, `u128` or x86 `#asm` use Cranelift instead of falling back to LLVM.
-- `#dynamic_specialize`, `$loc := #caller_location` defaults, and `#from` give a distinct integer type other integers.
+- `#dynamic_specialize` and `$loc := #caller_location` defaults are supported.
 - A procedure type's parameter can default to `#caller_location`; a call can omit a defaulted parameter after a variadic one.
 - `#deprecated` declarations, `#place` and prefix `<<p` warn at each use and name the replacement.
 - `#deprecated` after a parameter's default warns where a call passes an argument for it.
@@ -194,7 +194,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 - `jailsp` lints finish under frequent diagnostics pulls.
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
 - The Neovim plugin indents as `jaifmt` does. (#102, @gamesh411)
-- `jailsp` hover, completion and go to definition on a `$T/interface I` or `$T/I` parameter use `I`, not its instances.
+- `jailsp` hover and go to definition on a `$T/interface I` or `$T/I` parameter use `I`, not its instances; completion on `$T/interface I` lists `I`'s members first, then those its instances add.
 - VS Code turns off word-based suggestions for Jai, so completion after `.` lists only enum members from `jailsp`.
 - VS Code highlights references faster in large files.
 
