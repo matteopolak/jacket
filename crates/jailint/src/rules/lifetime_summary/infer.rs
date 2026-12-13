@@ -1,11 +1,10 @@
 //! Return provenance, read effects and invalidation inference for one selected body.
 use super::{
-    Event, HashMap, HashSet, ProcId, Resolver, Span, Summary, chain, guaranteed, insert,
-    returning_blocks,
+    Event, HashSet, Procs, Resolver, Span, Summary, chain, guaranteed, insert, returning_blocks,
 };
 
 impl Resolver<'_> {
-    pub(super) fn infer(&mut self, prior: &Summary, all: &HashMap<ProcId, Summary>) -> Summary {
+    pub(super) fn infer(&mut self, prior: &Summary, all: &Procs) -> Summary {
         self.refresh_context(all);
         let body = self.body;
         let live = returning_blocks(body, all, self.targets);

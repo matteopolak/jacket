@@ -161,7 +161,7 @@ impl Compiler {
 
             // A sketch that ran away (compile-time code generating without end) is dropped.
             if ide.refs.len() - refs > MAX_SKETCH_REFS {
-                ide.truncate_refs(refs);
+                ide.refs.truncate(refs);
             }
         }
 
@@ -451,7 +451,7 @@ impl Compiler {
                 ide.errors.truncate(errors);
 
                 if ide.refs.len() - refs > MAX_SKETCH_REFS {
-                    ide.truncate_refs(refs);
+                    ide.refs.truncate(refs);
                 }
             }
 

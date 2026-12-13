@@ -4,7 +4,7 @@
 //! normal return, so a caller that frees `n` has left `r.item` dangling. The body says it: no
 //! declaration note is needed.
 use super::{
-    Effect, Event, HashMap, HashSet, Kind, LifetimeArgument, Path, ProcId, Resolver, Root, Summary,
+    Effect, Event, HashMap, HashSet, Kind, LifetimeArgument, Path, Procs, Resolver, Root,
     returning_blocks, value,
 };
 
@@ -17,7 +17,7 @@ impl Resolver<'_> {
     /// effects, `unknown` the parameters it writes through in ways it cannot follow.
     pub(super) fn infer_retains(
         &self,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         writes: &[(Effect, Vec<super::Site>)],
         unknown: &HashSet<usize>,
     ) -> HashMap<Path, usize> {
@@ -89,7 +89,7 @@ impl Resolver<'_> {
 
     /// What one event leaves in the fields of this body's parameters: a store of a parameter,
     /// or a call that does so with one of this body's parameters as the stored value.
-    fn retained_by(&self, event: &Event, all: &HashMap<ProcId, Summary>) -> Vec<(Path, usize)> {
+    fn retained_by(&self, event: &Event, all: &Procs) -> Vec<(Path, usize)> {
         match event {
             Event::Store {
                 place,
@@ -165,7 +165,7 @@ impl Resolver<'_> {
         dest: &Path,
         formal: usize,
         args: &[LifetimeArgument],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> Option<(Path, usize)> {
         let dest = self.substitute(dest, args, all, &mut HashSet::default(), 0)?;
         let arg = args.iter().find(|a| a.formal == formal)?;
@@ -189,7 +189,7 @@ impl Resolver<'_> {
     pub(in crate::rules) fn retained<'a>(
         &self,
         event: &'a Event,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> Vec<(Path, &'a LifetimeArgument)> {
         let Event::Call {
             callee,

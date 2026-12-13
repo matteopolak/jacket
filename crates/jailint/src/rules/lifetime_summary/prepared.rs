@@ -5,8 +5,8 @@ use std::rc::Rc;
 use jaic::sema::Compiler;
 
 use super::{
-    Def, Event, HashMap, HashSet, LifetimeBody, LifetimeOperand, Places, ProcId, Resolver, Summary,
-    allocator_context, allocators, interfaces, observable, returning_blocks,
+    Def, Event, HashMap, HashSet, LifetimeBody, LifetimeOperand, Places, ProcId, Procs, Resolver,
+    Summary, allocator_context, allocators, interfaces, observable, returning_blocks,
 };
 
 pub(in crate::rules) struct Core<'a> {
@@ -37,7 +37,7 @@ impl<'a> Prepared<'a> {
     pub(crate) fn build(
         compiler: &'a Compiler,
         body: &'a LifetimeBody,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         targets: &super::super::lifetime_targets::Universe,
     ) -> Self {
         let mut places = Places::new(compiler, body);
@@ -319,7 +319,7 @@ impl<'a> Resolver<'a> {
         compiler: &'c Compiler,
         id: ProcId,
         body: &'c LifetimeBody,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         targets: &'a super::super::lifetime_targets::Universe,
         allocators: &'a allocators::Allocators,
     ) -> Self {
@@ -334,7 +334,7 @@ impl<'a> Resolver<'a> {
         compiler: &'a Compiler,
         body: &'a LifetimeBody,
         prepared: &Prepared<'a>,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         targets: &'a super::super::lifetime_targets::Universe,
         allocators: &'a allocators::Allocators,
     ) -> Self {
@@ -348,12 +348,12 @@ impl<'a> Resolver<'a> {
             may_field_origins: std::cell::RefCell::new(HashMap::default()),
             field_origins: std::cell::RefCell::new(HashMap::default()),
             observable_calls: observable::Calls::build(compiler, body, all),
-            ordering_base: all.get(&body.procedure).and_then(|s| s.ordering),
+            ordering_base: all.get(body.procedure).and_then(|s| s.ordering),
             rounded_address_base: None,
             comparisons: std::cell::OnceCell::new(),
             return_cuts: std::cell::RefCell::new(HashMap::default()),
             return_contracts: all
-                .get(&body.procedure)
+                .get(body.procedure)
                 .map(|s| s.returns.clone())
                 .unwrap_or_default(),
             core: Rc::clone(&prepared.core),

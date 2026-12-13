@@ -352,10 +352,10 @@ impl Analysis {
         offset: usize,
         chain: &[&str],
     ) -> bool {
-        let Some(file) = self.file(path) else {
+        let Some((file, at)) = self.at(path, offset) else {
             return false;
         };
-        let Some(scope) = self.compiler.ide_scope_at(file, offset as u32) else {
+        let Some(scope) = self.compiler.ide_scope_at(file, at) else {
             return false;
         };
         let names: Vec<jaic::intern::Sym> =

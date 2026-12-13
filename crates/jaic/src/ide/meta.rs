@@ -201,8 +201,7 @@ impl Compiler {
             return Vec::new();
         }
 
-        let text = self.src.sources.get(file).text.clone();
-        let mut callees = crate::parser::parse_callees_ide(file, &text, opens);
+        let mut callees = self.ide_callees(file, opens);
         let mut out = Vec::new();
 
         for &open in opens {
@@ -238,10 +237,58 @@ impl Compiler {
             return None;
         }
 
-        let text = self.src.sources.get(file).text.clone();
-        let callee = crate::parser::parse_callee_ide(file, &text, open)?;
+        let callee = self.ide_callees(file, &[open]).remove(&open)?;
 
         self.ide_call_target_of(file, open, &callee)
+    }
+
+    /// The callee of each call whose `(` is at one of `opens` in `file`, as an editor's parse
+    /// reads it: a call in a procedure body from that body alone (the innermost), so the cost
+    /// is the body's, and the others from the whole file.
+    fn ide_callees(
+        &self,
+        file: FileId,
+        opens: &[u32],
+    ) -> crate::fxhash::HashMap<u32, crate::ast::Expr> {
+        let text = self.src.sources.get(file).text.clone();
+        let bodies: Vec<Span> = (self.pr.iter())
+            .filter_map(|(_, p)| p.lit.body_span())
+            .filter(|span| span.file == file)
+            .collect();
+        let mut in_bodies: crate::fxhash::HashMap<(u32, u32), Vec<u32>> =
+            crate::fxhash::HashMap::default();
+        let mut rest = Vec::new();
+
+        for &open in opens {
+            let body = (bodies.iter())
+                .filter(|span| span.start < open && open < span.end)
+                .min_by_key(|span| span.end - span.start);
+
+            match body {
+                Some(span) => in_bodies
+                    .entry((span.start, span.end))
+                    .or_default()
+                    .push(open),
+                None => rest.push(open),
+            }
+        }
+
+        let mut callees = if rest.is_empty() {
+            crate::fxhash::HashMap::default()
+        } else {
+            crate::parser::parse_callees_ide(file, &text, &rest)
+        };
+
+        for ((start, end), opens) in in_bodies {
+            callees.extend(crate::parser::parse_block_callees_ide(
+                file,
+                &text,
+                start as usize..end as usize,
+                &opens,
+            ));
+        }
+
+        callees
     }
 
     /// Whether the call at `open` is in code this compile skipped (an `#if` arm the target does

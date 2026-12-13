@@ -421,17 +421,6 @@ fn accumulator_sections<'a>(
                 .collect(),
         ),
         (
-            "assigned",
-            ide.assigned_sites()
-                .map(|(e, spans)| {
-                    let mut spans: Vec<String> = spans.iter().map(span).collect();
-
-                    spans.sort_unstable();
-                    format!("{e:?} {}", spans.join(","))
-                })
-                .collect(),
-        ),
-        (
             "type_names",
             ide.type_names
                 .keys()

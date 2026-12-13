@@ -88,7 +88,7 @@ impl Session {
     /// requests may not compile and the cache holds none for these inputs. Only then is a kept
     /// answer worth more than a new one.
     fn decorations_lack_compile(&self, uri: &DocumentUri) -> bool {
-        self.environment.is_some() && !self.may_compile() && self.holds_compile(uri).is_none()
+        self.environment.is_some() && !self.may_compile() && !self.holds_compile(uri)
     }
 
     /// A kept answer about `uri` as it is now, by `pick`, when its compile is gone. One made
@@ -115,10 +115,9 @@ impl Session {
     }
 
     /// Keeps an answer about `uri`, by `store`, when it came from a compile of its program as
-    /// it stands with its spans where they are. An answer made while bodies replaced in it
-    /// were not settled is not kept: it may be one that waits for the settle.
+    /// it stands.
     fn keep(&self, uri: &DocumentUri, store: impl FnOnce(&mut Kept)) {
-        if self.holds_compile(uri) != Some(false) {
+        if !self.holds_compile(uri) {
             return;
         }
 

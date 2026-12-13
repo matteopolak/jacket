@@ -120,7 +120,7 @@ impl Compiler {
         }
 
         // A named argument of a call or `#bake_constants` naming a declared parameter.
-        for &(u, d) in &ide.member_uses {
+        for &(u, d) in ide.member_uses.iter() {
             if u != d
                 && (wanted
                     .iter()

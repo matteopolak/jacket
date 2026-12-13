@@ -504,6 +504,21 @@ fn typing_in_a_body_and_deleting_it_again() {
     });
 }
 
+/// Deleting the only call to a library procedure leaves the compile as one that never called it:
+/// the library bodies only that call needed are not checked.
+#[test]
+fn deleting_the_last_call_to_a_library_procedure() {
+    on_big_stack(|| {
+        let mut r = Replay::start(&files(), &["main.jai"], false);
+
+        r.check("opened");
+        r.set("main.jai", &MAIN.replace("    print(\"%\\n\", w);\n", ""));
+        r.check("print deleted");
+        r.set("main.jai", MAIN);
+        r.check("print back");
+    });
+}
+
 #[test]
 fn compile_time_code_edits() {
     on_big_stack(|| {

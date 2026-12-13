@@ -93,19 +93,18 @@ fn open_calls<'a>(
 pub(super) enum Work {
     Compile(Box<Job>),
     /// The lints of these groups of files (`Analysis::warm_lints`), on an analysis lent to the
-    /// worker; it comes back, linted as far as it got, whether stopped or not.
+    /// worker and settled first; it comes back, linted as far as it got, whether stopped or
+    /// not.
     Lint(Box<Analysis>, Vec<(jailint::config::Config, Vec<PathBuf>)>),
-    /// The spans of an analysis whose bodies were replaced, moved to the text now (`settle`).
-    Settle(Box<Analysis>),
 }
 
 /// What a worker did.
 pub(super) enum Output {
     /// `None`: stopped before it was done.
     Compiled(Option<Box<Compiled>>),
-    Linted(Box<Analysis>),
-    /// Whether its spans could be moved: if not, it answers for no text.
-    Settled(Box<Analysis>, bool),
+    /// Whether its spans could be moved to the text now (`settle`): if not, it answers for no
+    /// text.
+    Linted(Box<Analysis>, bool),
 }
 
 /// A finished job.
@@ -367,16 +366,13 @@ fn run(work: Work, stop: &Arc<Stop>) -> Output {
             Output::Compiled(compiled.filter(|_| !stop.requested()).map(Box::new))
         }
         Work::Lint(mut analysis, groups) => {
-            if !stop.requested() {
+            let settled = super::cache::settle(&mut analysis);
+
+            if settled && !stop.requested() {
                 under(stop, || analysis.warm_lints(&groups));
             }
 
-            Output::Linted(analysis)
-        }
-        Work::Settle(mut analysis) => {
-            let settled = super::cache::settle(&mut analysis);
-
-            Output::Settled(analysis, settled)
+            Output::Linted(analysis, settled)
         }
     }
 }

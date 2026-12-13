@@ -41,6 +41,12 @@ fn code_declares(code: &[u8], name: &str) -> bool {
 /// no entity to resolve the call to: this reads the tokens for the name `add_build_string`, the
 /// documented way a metaprogram adds source.
 fn adds_declaration(text: &str, name: &str) -> bool {
+    // Only a file that names both is lexed: the neighbours of a program are mostly its own
+    // files, which call no `add_build_string`.
+    if !(text.contains("add_build_string") && text.contains(name)) {
+        return false;
+    }
+
     let Ok(tokens) = crate::lexer::lex(FileId(u32::MAX), text) else {
         return false;
     };
@@ -241,6 +247,10 @@ impl Compiler {
     /// level (outside `#scope_file`), best ranked first (`ModuleRanking`) and jaic's `Extensions/` modules
     /// (named by that path) last. At most [`MAX_IMPORTS`].
     fn imports_declaring(&self, name: &str) -> Vec<ImportSuggestion> {
+        if self.caches.unseen.get() {
+            return Vec::new();
+        }
+
         let key = DeclaringKey::Name(name.to_string());
 
         if let Some(found) = self.caches.declaring_imports.borrow().get(&key) {
@@ -266,6 +276,10 @@ impl Compiler {
         text: &str,
         tys: &[TypeId],
     ) -> Vec<ImportSuggestion> {
+        if self.caches.unseen.get() {
+            return Vec::new();
+        }
+
         let mut names = Vec::new();
         let mut homes = Vec::new();
 

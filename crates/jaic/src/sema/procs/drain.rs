@@ -1,5 +1,6 @@
 //! Draining queued bodies and lowering everything reachable from a root.
 use super::model::{BodyState, ProcTarget};
+use crate::fxhash::HashSet;
 use crate::ide::Recorder;
 use crate::sema::ProcState;
 #[cfg(debug_assertions)]
@@ -91,6 +92,12 @@ impl Compiler {
     /// struct whose constant is being evaluated); it stays queued, so the final `drain_bodies`
     /// reports its error. Returns the first such error.
     pub fn drain_bodies_lenient(&mut self) -> Option<Box<Diagnostic>> {
+        self.drain_lenient(false)
+    }
+
+    /// `drain_bodies_lenient`; `between` notices a stop only between bodies, never inside one,
+    /// and leaves the bodies it did not reach queued.
+    fn drain_lenient(&mut self, between: bool) -> Option<Box<Diagnostic>> {
         let mut first: Option<Box<Diagnostic>>;
         let mut retry = Vec::new();
         // Failed after their compile-time code ran: not tried again within this call.
@@ -116,6 +123,11 @@ impl Compiler {
             first = None;
 
             while let Some(id) = self.pr.body_queue.pop() {
+                if between && crate::interrupt::should_stop() {
+                    self.pr.body_queue.push(id);
+                    break;
+                }
+
                 if self.proc(id).body_state != BodyState::Queued {
                     continue;
                 }
@@ -149,7 +161,13 @@ impl Compiler {
                 );
                 let traps = self.ct.traps;
 
-                match self.lower_body(id) {
+                let lowered = if between {
+                    crate::interrupt::shielded(|| self.lower_body(id))
+                } else {
+                    self.lower_body(id)
+                };
+
+                match lowered {
                     Ok(()) => {
                         progress |= (id.0 as usize) < existing;
                         self.pr.lenient_failures.remove(&id);
@@ -183,7 +201,7 @@ impl Compiler {
                 }
             }
 
-            if retry.is_empty() || !progress {
+            if retry.is_empty() || !progress || (between && crate::interrupt::fired()) {
                 break;
             }
 
@@ -285,22 +303,31 @@ impl Compiler {
             .find(|&id| self.proc(id).needs_body())
     }
 
-    /// Whether the body of `id` is left unchecked (`Options::defer_library_bodies`): it is a
-    /// library procedure that is not generic, not a macro and not made for a call (an instance
-    /// is checked where it was asked for).
+    /// Whether the body of `id` is left unchecked (`Options::defer_library_bodies`).
     pub(in crate::sema) fn defers_body(&self, id: ProcId) -> bool {
+        self.options.defer_library_bodies && self.library_body(id)
+    }
+
+    /// Whether `id` is a library procedure that is not generic, not a macro and not made for a
+    /// call (an instance is checked where it was asked for): its body is checked only when
+    /// something uses it, and may be left unchecked until then (`defers_body`).
+    pub(crate) fn library_body(&self, id: ProcId) -> bool {
         let p = self.proc(id);
 
-        self.options.defer_library_bodies
-            && !p.is_poly
-            && !p.is_macro
-            && p.bindings.is_none()
-            && self.is_library_file(p.span.file)
+        !p.is_poly && !p.is_macro && p.bindings.is_none() && self.is_library_file(p.span.file)
     }
 
     /// Check every body left unchecked and what they reach: the lints read the bodies of what
-    /// the code they check calls. Failures are the library's, which no answer shows.
+    /// the code they check calls. Failures are the library's, which no answer shows. A stop
+    /// takes effect between bodies: what was lowered is kept, and the rest is left queued for
+    /// the next call.
     pub fn lower_deferred_bodies(&mut self) {
+        if !self.bodies_deferred() {
+            return;
+        }
+
+        // Lowering only adds to what the editor recorded.
+        let index = self.ide_index_mark(None);
         let was = std::mem::replace(&mut self.options.defer_library_bodies, false);
         let pending: Vec<ProcId> = self
             .pr
@@ -308,16 +335,48 @@ impl Compiler {
             .filter(|&id| self.proc(id).body_state == BodyState::Deferred)
             .collect();
 
-        for id in pending {
+        for &id in &pending {
             self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
             self.pr.promoted_bodies += 1;
             self.pr.deferred_bodies -= 1;
             self.pr.body_queue.push(id);
         }
 
-        let _ = self.drain_bodies_lenient();
+        // Their failures are the library's, which no answer shows.
+        let unseen = self.caches.unseen.replace(true);
+        let _ = self.drain_lenient(true);
+
+        self.caches.unseen.set(unseen);
+
+        // Stopped: those it did not try are deferred again.
+        if crate::interrupt::fired() {
+            let untried: HashSet<ProcId> = pending
+                .into_iter()
+                .filter(|&id| {
+                    self.proc(id).body_state == BodyState::Queued
+                        && !self.pr.lenient_failures.contains_key(&id)
+                })
+                .collect();
+
+            self.pr.body_queue.retain(|id| !untried.contains(id));
+
+            for &id in &untried {
+                self.pr.procs[id.0 as usize].body_state = BodyState::Deferred;
+                self.pr.promoted_bodies -= 1;
+                self.pr.deferred_bodies += 1;
+            }
+        }
 
         self.options.defer_library_bodies = was;
+        self.ide_index_follow(index, []);
+    }
+
+    /// Whether a body is left unchecked (`BodyState::Deferred`): `lower_deferred_bodies` has
+    /// work to do.
+    pub fn bodies_deferred(&self) -> bool {
+        self.pr
+            .ids()
+            .any(|id| self.proc(id).body_state == BodyState::Deferred)
     }
 
     /// Lower the queued bodies reachable from IR function `root` (calls, procedure addresses,
@@ -348,7 +407,6 @@ impl Compiler {
         mut work: Vec<ir::FuncId>,
         mut global_work: Vec<u32>,
     ) -> (Option<Box<Diagnostic>>, crate::fxhash::HashSet<ir::FuncId>) {
-        use crate::fxhash::HashSet;
         let mut first = None;
         let (mut funcs, mut globals) = (HashSet::default(), HashSet::default());
 

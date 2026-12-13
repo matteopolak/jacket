@@ -28,7 +28,7 @@ use std::rc::Rc;
 
 use jaic::ast::walk::Node;
 use jaic::fxhash::HashMap;
-use jaic::lexer::{P, Tok, Token};
+use jaic::lexer::{P, Tok};
 use jaic::sema::Compiler;
 use jaic::sema::scope::EntityKind;
 use jaic::source::FileId;
@@ -224,25 +224,64 @@ fn eligible(cx: &Cx, p: &ProcSite) -> bool {
     calls > 0
 }
 
-/// The name at `span` is called: a `(` is the next token.
+/// The name at `span` is called: a `(` is the next token. Read from the text after the name
+/// rather than the tokens of its file: the callers are spread over the program's files, and
+/// lexing those on every pass was most of a lint's time in a large program.
 fn is_callee(cx: &Cx, span: jaic::source::Span) -> bool {
-    let called = |tokens: &[Token]| {
-        let next = tokens.partition_point(|t| t.span.start < span.end);
-
-        matches!(
-            tokens.get(next).map(|t| &t.tok),
-            Some(Tok::Punct(P::LParen))
-        )
-    };
-
     if span.file == cx.file {
-        return called(cx.tokens);
+        let next = cx.tokens.partition_point(|t| t.span.start < span.end);
+
+        return matches!(
+            cx.tokens.get(next).map(|t| &t.tok),
+            Some(Tok::Punct(P::LParen))
+        );
     }
 
-    let Some(tokens) = cx.run.tokens(cx.compiler, span.file) else {
-        return false;
-    };
-    called(&tokens)
+    cx.compiler
+        .src
+        .sources
+        .try_get(span.file)
+        .and_then(|source| source.text.as_bytes().get(span.end as usize..))
+        .is_some_and(|rest| rest.get(after_trivia(rest)) == Some(&b'('))
+}
+
+/// Where the first token of `text` starts: past whitespace (a no-break space too) and line and
+/// nested block comments, as the lexer skips them.
+fn after_trivia(text: &[u8]) -> usize {
+    let mut at = 0;
+
+    loop {
+        match text.get(at..).unwrap_or_default() {
+            [b' ' | b'\t' | b'\r' | b'\n' | 0x0b | 0x0c, ..] => at += 1,
+            [0xc2, 0xa0, ..] => at += 2,
+            [b'/', b'/', rest @ ..] => {
+                at += 2 + rest.iter().position(|&c| c == b'\n').unwrap_or(rest.len());
+            }
+            [b'/', b'*', ..] => {
+                let mut nesting = 0;
+
+                loop {
+                    match text.get(at..).unwrap_or_default() {
+                        [] => return at,
+                        [b'/', b'*', ..] => {
+                            nesting += 1;
+                            at += 2;
+                        }
+                        [b'*', b'/', ..] => {
+                            nesting -= 1;
+                            at += 2;
+
+                            if nesting == 0 {
+                                break;
+                            }
+                        }
+                        _ => at += 1,
+                    }
+                }
+            }
+            _ => return at,
+        }
+    }
 }
 
 /// A procedure's parameter names in order (`""` for an unnamed one).
@@ -371,8 +410,6 @@ pub(crate) struct RunState {
     variants: RefCell<HashMap<PathBuf, Rc<Variants>>>,
     /// Resolved paths.
     canon: jaic::paths::CanonCache,
-    /// The tokens of the other files of the program, lexed when a rule asks.
-    lexed: RefCell<HashMap<FileId, Option<Rc<[Token]>>>>,
 }
 
 impl RunState {
@@ -413,18 +450,6 @@ impl RunState {
     pub(super) fn summaries(&self, compiler: &Compiler) -> std::sync::Arc<super::lifetime_summary::Summaries> {
         self.lifetimes
             .get(compiler, &self.lifetime_files, self.lifetime_entry_module)
-    }
-
-    /// The tokens of `file`, which must lex.
-    pub(crate) fn tokens(&self, compiler: &Compiler, file: FileId) -> Option<Rc<[Token]>> {
-        self.lexed
-            .borrow_mut()
-            .entry(file)
-            .or_insert_with(|| {
-                let text = &compiler.src.sources.try_get(file)?.text;
-                jaic::lexer::lex(file, text).ok().map(Rc::from)
-            })
-            .clone()
     }
 }
 
@@ -582,5 +607,15 @@ mod tests {
             .collect();
 
         assert_eq!(found, [other]);
+    }
+
+    #[test]
+    fn the_next_token_is_found_past_comments() {
+        let next = |text: &str| text.as_bytes()[after_trivia(text.as_bytes())..].first().copied();
+
+        assert_eq!(next(" \t\u{b}\n(x)"), Some(b'('));
+        assert_eq!(next("\u{a0}// call\n /* a /* nested */ one */ (x)"), Some(b'('));
+        assert_eq!(next(" /* unclosed"), None);
+        assert_eq!(next(" + f(x)"), Some(b'+'));
     }
 }

@@ -1,8 +1,7 @@
 //! May provenance follows all recorded definitions, including loop-carried list
 //! cursors. It never upgrades an ambiguous value into a guaranteed origin.
 use super::{
-    Def, Effect, HashMap, HashSet, Kind, Path, ProcId, Projection, Resolver, Root, Step, Summary,
-    Val, value,
+    Def, Effect, HashSet, Kind, Path, Procs, Projection, Resolver, Root, Step, Summary, Val, value,
 };
 
 impl Resolver<'_> {
@@ -10,7 +9,7 @@ impl Resolver<'_> {
         &self,
         summary: &Summary,
         args: &[super::LifetimeArgument],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> Vec<(Effect, Vec<super::Site>)> {
         let mut out = Vec::new();
 
@@ -81,7 +80,7 @@ impl Resolver<'_> {
     fn possible_value(
         &self,
         v: Val,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         seen: &mut HashSet<Val>,
         depth: usize,
     ) -> HashSet<Path> {
@@ -151,7 +150,7 @@ impl Resolver<'_> {
     fn possible_location(
         &self,
         p: usize,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         seen: &mut HashSet<Val>,
         depth: usize,
     ) -> HashSet<Path> {

@@ -7,7 +7,7 @@ use crate::fxhash::{HashMap, HashSet};
 use crate::ir::{self, Val};
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::{Compiler, EntityId, ProcId, ScopeId};
-use crate::source::Span;
+use crate::source::{FileId, Span};
 use crate::types::{ArrayKind, TypeId, TypeKind};
 
 mod addresses;
@@ -412,6 +412,8 @@ pub struct LifetimeBody {
     pub address_casts: Vec<LifetimeAddressCast>,
     /// Global addresses used by this body; immutable relocations live in `lifetime_globals`.
     pub globals: Vec<(Val, ir::GlobalId)>,
+    /// The files whose spans it holds (see `held_files`).
+    pub(crate) files: Box<[FileId]>,
 }
 
 /// Mutable only while this `FnCtx` is being checked; discarded on error.
@@ -759,6 +761,7 @@ impl LifetimeBody {
             + self.address_casts.capacity() * std::mem::size_of::<LifetimeAddressCast>()
             + self.slot_aliases.capacity() * std::mem::size_of::<(Val, Val)>()
             + self.stack_places.capacity() * std::mem::size_of::<Val>()
+            + self.files.len() * std::mem::size_of::<FileId>()
             + self.blocks.capacity() * std::mem::size_of::<LifetimeBlock>()
             + self
                 .blocks
@@ -800,7 +803,7 @@ impl Compiler {
         use crate::ide::Recorder;
 
         if self.ed.facts().is_some_and(|i| i.lint) && !self.ed.sketching() {
-            self.ed.facts_mut().unwrap().lifetime_bodies.remove(&id);
+            self.ed.facts_mut().unwrap().forget_lifetime_body(id);
             f.lifetimes = Some(Box::<LifetimeRecording>::default());
         }
     }
@@ -892,62 +895,54 @@ impl Compiler {
                 }
             }
 
-            let ids = facts
-                .lifetime_files
-                .entry(syntax.header.span.file)
-                .or_default();
+            let mut body = crate::ide::lifetimes::LifetimeBody {
+                procedure: id,
+                generation: NEXT_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+                syntax: syntax.clone(),
+                context_types: record.context_types,
+                macro_owners: record.macro_owners,
+                blocks: record.blocks,
+                source_ranges: record.source_ranges,
+                slot_aliases: slot_aliases(&f.b.func),
+                stack_places: stack_places(&f.b.func, record.stack_subplaces),
+                globals,
+                address_casts: addresses::capture(&f.b.func),
+                boolean_branches,
+                controls: controls::capture(&f.b.func),
+                comparisons: f
+                    .b
+                    .func
+                    .blocks
+                    .iter()
+                    .flat_map(|b| &b.insts)
+                    .filter_map(|inst| {
+                        let ir::Inst::Cmp {
+                            dst,
+                            op,
+                            ty,
+                            a,
+                            b,
+                        } = *inst
+                        else {
+                            return None;
+                        };
 
-            if !ids.contains(&id) {
-                ids.push(id);
-            }
-
-            facts.lifetime_bodies.insert(
-                id,
-                crate::ide::lifetimes::LifetimeBody {
-                    procedure: id,
-                    generation: NEXT_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-                    syntax: syntax.clone(),
-                    context_types: record.context_types,
-                    macro_owners: record.macro_owners,
-                    blocks: record.blocks,
-                    source_ranges: record.source_ranges,
-                    slot_aliases: slot_aliases(&f.b.func),
-                    stack_places: stack_places(&f.b.func, record.stack_subplaces),
-                    globals,
-                    address_casts: addresses::capture(&f.b.func),
-                    boolean_branches,
-                    controls: controls::capture(&f.b.func),
-                    comparisons: f
-                        .b
-                        .func
-                        .blocks
-                        .iter()
-                        .flat_map(|b| &b.insts)
-                        .filter_map(|inst| {
-                            let ir::Inst::Cmp {
-                                dst,
-                                op,
-                                ty,
-                                a,
-                                b,
-                            } = *inst
-                            else {
-                                return None;
-                            };
-
-                            Some(LifetimeComparison {
-                                ty,
-                                value: dst,
-                                left: a,
-                                right: b,
-                                op,
-                                left_constant: constants.get(&a).copied(),
-                                right_constant: constants.get(&b).copied(),
-                            })
+                        Some(LifetimeComparison {
+                            ty,
+                            value: dst,
+                            left: a,
+                            right: b,
+                            op,
+                            left_constant: constants.get(&a).copied(),
+                            right_constant: constants.get(&b).copied(),
                         })
-                        .collect(),
-                },
-            );
+                    })
+                    .collect(),
+                files: Box::default(),
+            };
+
+            body.files = body.held_files();
+            facts.keep_lifetime_body(body);
         }
     }
 }

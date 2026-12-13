@@ -4,7 +4,7 @@ use jaic::ast::{BinOp, Expr, ExprKind as E, StmtKind as S};
 use jaic::intern::Sym;
 use jaic::types::TypeKind;
 
-use super::{Def, Event, HashMap, HashSet, ProcId, Resolver, Summary, Val, value};
+use super::{Def, Event, HashSet, Procs, Resolver, Val, value};
 
 fn identifier(e: &Expr, name: Sym) -> bool {
     matches!(e.kind,E::Ident(n) if n==name)
@@ -49,7 +49,7 @@ fn round_up(e: &Expr, address: Sym, alignment: Sym) -> bool {
 }
 
 impl Resolver<'_> {
-    pub(super) fn rounded_address(&self, all: &HashMap<ProcId, Summary>) -> Option<usize> {
+    pub(super) fn rounded_address(&self, all: &Procs) -> Option<usize> {
         let sig = self.compiler.pr.procs[self.body.procedure.0 as usize]
             .sig
             .as_ref()?;
@@ -151,7 +151,7 @@ impl Resolver<'_> {
     pub(super) fn integer_address_source(
         &self,
         integer: Val,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         seen: &mut HashSet<Val>,
         depth: usize,
     ) -> Option<Val> {
@@ -191,7 +191,7 @@ impl Resolver<'_> {
     pub(super) fn adjusted_pointer(
         &self,
         v: Val,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         seen: &mut HashSet<Val>,
         depth: usize,
     ) -> bool {
@@ -219,7 +219,7 @@ impl Resolver<'_> {
         &self,
         event: &Event,
         index: usize,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> bool {
         self.call_targets(event).procedures.iter().any(|p| {
             all.get(p)

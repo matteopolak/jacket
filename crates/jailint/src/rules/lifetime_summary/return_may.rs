@@ -1,6 +1,6 @@
 //! Mixed return origins remain may contracts, so callers retain the temporary risk.
 use super::{
-    Def, Event, HashMap, HashSet, LifetimeArgument, Path, ProcId, Projection, Resolver, Root, Step,
+    Def, Event, HashMap, HashSet, LifetimeArgument, Path, Procs, Projection, Resolver, Root, Step,
     Summary, TypeId, Val,
 };
 
@@ -10,7 +10,7 @@ impl Resolver<'_> {
         value: Val,
         ty: TypeId,
         projections: &[Projection],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         depth: usize,
     ) -> bool {
         if depth > 24 {
@@ -39,7 +39,7 @@ impl Resolver<'_> {
         value: Val,
         ty: TypeId,
         projections: &[Projection],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         depth: usize,
     ) -> bool {
         let Some(steps) = steps(projections) else {
@@ -157,7 +157,7 @@ impl Resolver<'_> {
         &self,
         path: &Path,
         args: &[LifetimeArgument],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         depth: usize,
     ) -> bool {
         if path.root == Root::Temporary {
@@ -200,7 +200,7 @@ impl Resolver<'_> {
     pub(super) fn infer_may_returns(
         &self,
         next: &mut Summary,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         live: &super::flow::Live,
     ) {
         next.may_returns.clear();

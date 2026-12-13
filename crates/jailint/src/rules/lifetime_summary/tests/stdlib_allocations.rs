@@ -186,7 +186,7 @@ fn builtin_cleanup_contracts_release_backing_storage_in_every_checked_instance()
             continue;
         }
 
-        let Some(summary) = all.procs.get(&ProcId(i as u32)) else {
+        let Some(summary) = all.procs.get(ProcId(i as u32)) else {
             continue;
         };
 

@@ -113,7 +113,6 @@ tests/compiler/regressions/backtick-defer-names.jai:76..84 Some(P(New@stdlib/Bas
 P(open_thing@tests/compiler/regressions/backtick-defer-names.jai:49)
 ## macro_returners (0)
 ## selected_polymorphs (0)
-## assigned (0)
 ## type_names (2)
 tests/compiler/regressions/backtick-defer-names.jai:29..32 E(int@-)
 tests/compiler/regressions/backtick-defer-names.jai:80..83 E(int@-)

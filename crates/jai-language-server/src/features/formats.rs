@@ -44,10 +44,14 @@ impl Session {
         }
 
         let formats = self
-            .checked_decorations(uri, |a, f, shift| {
+            .checked(uri, |a, placement| {
                 let mut formats = std::collections::BTreeSet::new();
+                let calls = placement
+                    .parts(within.clone())
+                    .into_iter()
+                    .flat_map(|(part, range)| a.compiler.ide_calls(part, range));
 
-                for call in a.compiler.ide_calls(f, shift.to_old_bytes(within.clone())) {
+                for call in calls {
                     let Some(param) = call.format_param else {
                         continue;
                     };
@@ -57,9 +61,7 @@ impl Session {
                         .iter()
                         .filter(|arg| !arg.named && arg.param == param)
                     {
-                        if let Some((start, _)) =
-                            shift.to_new_range(arg.span.start as usize, arg.span.end as usize)
-                        {
+                        if let Some((start, _)) = placement.to_doc_range(arg.span) {
                             formats.insert(start);
                         }
                     }

@@ -58,8 +58,8 @@ impl Session {
     /// A lens over each costly evaluation written in the document.
     pub(crate) fn cost_code_lenses(&self, uri: &DocumentUri) -> Result<Vec<CodeLens>, Error> {
         self.document(uri)?;
-        let found = self.checked(uri, |a, file| {
-            let path = a.compiler.src.sources.get(file).path.to_string();
+        let found = self.checked(uri, |a, placement| {
+            let path = a.compiler.src.sources.get(placement.file).path.to_string();
             let hint = self.check_limits.hint_steps;
             let own: Vec<EvalCost> = a
                 .evaluation_costs()

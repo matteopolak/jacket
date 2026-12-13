@@ -101,7 +101,7 @@ struct Model {
     exposed: HashSet<usize>,
     blocks: Rc<Vec<Block>>,
     forward: Vec<Vec<usize>>,
-    chains: HashMap<(Span, usize), Vec<Span>>,
+    chains: HashMap<(Span, usize), Vec<(Span, bool)>>,
 }
 
 const UNKNOWN: u8 = 1;

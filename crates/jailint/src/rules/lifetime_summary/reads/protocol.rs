@@ -68,6 +68,10 @@ pub(in crate::rules::lifetime_summary) fn solve<'a>(
     use super::super::{Event, Resolver, Root, acyclic};
 
     for component in components.iter().filter(|c| wanted(c)) {
+        if jaic::interrupt::should_stop() {
+            return;
+        }
+
         let once = acyclic(component, graph);
         let mut resolvers = super::HashMap::default();
 
@@ -141,7 +145,7 @@ pub(in crate::rules::lifetime_summary) fn solve<'a>(
                     }
                 }
 
-                let summary = all.procs.get_mut(id).unwrap();
+                let summary = std::sync::Arc::make_mut(all.procs.get_mut(id).unwrap());
 
                 queries.retain(|n| {
                     !summary.may_read_formals.contains(n)

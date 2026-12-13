@@ -1,14 +1,12 @@
 //! Resolve a store through a private, singly assigned local pointer to its stack owner.
-use super::{
-    Def, HashMap, HashSet, ProcId, Projection, Resolver, Root, Step, Summary, TypeId, Val,
-};
+use super::{Def, HashSet, Procs, Projection, Resolver, Root, Step, TypeId, Val};
 
 impl Resolver<'_> {
     pub(in crate::rules) fn local_destination(
         &mut self,
         value: Val,
         ty: TypeId,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> Option<usize> {
         let p = self.places.place(value, ty);
         self.local_destination_of(p, all)
@@ -17,7 +15,7 @@ impl Resolver<'_> {
     pub(in crate::rules) fn local_destination_of(
         &mut self,
         p: usize,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> Option<usize> {
         let (root, projections) = &self.places.paths[p];
         let slot = self.places.root_of(p);

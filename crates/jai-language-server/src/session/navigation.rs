@@ -53,8 +53,8 @@ impl Session {
                 .with_semantic_at(uri, &doc.text, byte, |a, path, at| {
                     let definitions = a.definition(path, at, through_aliases);
                     let builtin = a
-                        .file(path)
-                        .is_some_and(|file| a.compiler.ide_builtin_reference(file, at as u32));
+                        .at(path, at)
+                        .is_some_and(|(file, at)| a.compiler.ide_builtin_reference(file, at));
 
                     (!definitions.is_empty() || builtin).then_some(definitions)
                 })

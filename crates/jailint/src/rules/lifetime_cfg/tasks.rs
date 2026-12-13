@@ -177,7 +177,7 @@ impl Builder {
                     None::<jaic::fxhash::HashSet<Vec<crate::rules::lifetime_summary::Step>>>;
 
                 for proc in targets.procedures {
-                    let Some(s) = summaries.procs.get(&proc) else {
+                    let Some(s) = summaries.procs.get(proc) else {
                         registration.opaque = true;
                         continue;
                     };

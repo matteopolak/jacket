@@ -143,14 +143,14 @@ impl Session {
 
         Ok(self
             .with_semantic_at(uri, &doc.text, byte, |analysis, path, at| {
-                let file = analysis.file(path)?;
+                let (file, at) = analysis.at(path, at)?;
                 let facts = analysis.compiler.ed.facts()?;
 
-                if facts.refs_at(file, at as u32).is_empty() {
+                if facts.refs_at(file, at).is_empty() {
                     return None;
                 }
 
-                Some(analysis.compiler.ide_builtin_reference(file, at as u32))
+                Some(analysis.compiler.ide_builtin_reference(file, at))
             })
             .is_some_and(|(builtin, _)| builtin))
     }

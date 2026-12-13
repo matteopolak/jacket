@@ -63,7 +63,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `gate.py` | Fail when the compiler allocates or executes noticeably more than the committed baseline says it should. | CI |
 | `http_compare.py` | Compares HTTP servers under load: `benchmarks/compare/http`. | tools |
 | `library_compare.py` | Runs the library comparison benchmarks (`benchmarks/compare/<name>/benches`) with `jacket bench`. | tools |
-| `lsp_typing.py` | Typing in a procedure body of a generated program, as an editor does: after each keystroke it asks for the | CI |
+| `lsp_editor.py` | An editor session on a generated program, timed request by request. | CI |
 | `main.py` | One benchmark harness for the compiler, the language server, the linter and the formatter. | CI, tools |
 | `request_latency.py` | Edit-to-response benchmark for every registered LSP request. | just |
 | `typing_latency.py` | Completion latency while typing: a three-letter prefix of an in-scope identifier, one `didChange` per | - |

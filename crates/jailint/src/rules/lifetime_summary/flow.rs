@@ -1,5 +1,5 @@
 //! Control-flow fixed points and witness cuts for summaries.
-use super::{Effect, Event, HashMap, HashSet, LifetimeBody, MAX_CHAIN, ProcId, Summary};
+use super::{Effect, Event, HashMap, HashSet, LifetimeBody, MAX_CHAIN, ProcId, Procs};
 
 /// The blocks that are reachable from the entry and from which a normal return is reachable.
 pub(super) struct Live(Vec<bool>);
@@ -16,7 +16,7 @@ impl Live {
 
 pub(super) fn returning_blocks(
     body: &LifetimeBody,
-    all: &HashMap<ProcId, Summary>,
+    all: &Procs,
     targets: &crate::rules::lifetime_targets::Universe,
 ) -> Live {
     let stopped: Vec<_> = body

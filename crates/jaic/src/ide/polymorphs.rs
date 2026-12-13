@@ -107,6 +107,22 @@ impl Compiler {
         }
     }
 
+    /// The running owner uses procedure `id` (calls it, or takes it as a value): an instance it
+    /// selected, or a library procedure whose body is checked only for those that use it
+    /// (`Compiler::library_body`).
+    pub(crate) fn ide_note_proc_use(&mut self, id: ProcId) {
+        self.ide_note_polymorph(id);
+
+        let file = self.proc(id).span.file;
+
+        // Asked first: `ide_on_demand` reads what it found.
+        if self.ed.facts().is_some() && !self.ide_wants(file) && self.ide_on_demand(id) {
+            let facts = self.ed.facts_mut().unwrap();
+
+            facts.needed_bodies.insert(facts.owner, id);
+        }
+    }
+
     /// The bodies of the polymorphic procedures the program declares (not their instances).
     /// What they contain depends on the types a caller picks, so a branch no instance took
     /// is not dead.

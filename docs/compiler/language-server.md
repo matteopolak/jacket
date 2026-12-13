@@ -38,7 +38,7 @@ A big compile is hundreds of MiB, so `semantic::Cache` keeps two compiles plus a
 
 ### Requests without a compile
 
-Inlay hints, semantic identifier classes, format-string classifications and interpolation modes use `checked_decorations` to retain the last checked facts during edits. It queues the background check and maps complete unchanged spans through `semantic::Shift`; spans crossing an edit are omitted. `Shift::between` finds each edited stretch: past the common prefix and suffix it diffs the lines (Myers, at most `MAX_LINE_EDITS` line edits, else one stretch), so the code between two separate edits keeps its facts. Span ends stay before text inserted at their boundary, while spans after the insertion move with their source. Hint source checks use the current text, and callee queries map current positions back to the checked text. A comment edit therefore does not replace the document with syntax-only colours and closing-brace hints.
+Inlay hints, semantic identifier classes, format-string classifications and interpolation modes use `Session::checked` to retain the last checked facts during edits. It queues the background check and maps complete unchanged spans through `semantic::Shift`; spans crossing an edit are omitted. `Shift::between` finds each edited stretch: past the common prefix and suffix it diffs the lines (Myers, at most `MAX_LINE_EDITS` line edits, else one stretch), so the code between two separate edits keeps its facts. Span ends stay before text inserted at their boundary, while spans after the insertion move with their source. Hint source checks use the current text, and callee queries map current positions back to the checked text. A comment edit therefore does not replace the document with syntax-only colours and closing-brace hints.
 
 Handlers query the compile through `with_semantic` (exact text or nothing), `with_semantic_at` and `on_older_compile` (the last compile, for hover, definition, signature help and completion), so a new handler gets the rule by using them. `Session::background()` is the guard that lets a compile happen (diagnostics, `warm_pending`, rename). Tests: `tests/no_compile_in_requests.rs`; latency: `tools/bench/typing_latency.py` (`--immediate` types a key right after Enter).
 
@@ -136,12 +136,14 @@ cargo nextest run -p jai-language-server --test scale
 
 `JAILSP_ENFORCE_SCALE_BUDGET=1` requires the pinned corpus and enforces the unchanged budget. Missing optional corpus may skip only in the registered parent; unavailable confinement fails. CI installs bubblewrap on Linux and builds the debug worker before the same scale suite. Change the wrapper and worker together, run `PYTHONPATH=tools python3 -m unittest tools/lsp/test_scale_sandbox.py`, and run the full protected case through the launcher. As with other bench compiler binaries, direct manual worker execution is unsupported; no cryptographic launch attestation is claimed.
 
-## Typing budget
+## Editor session budget
 
-`tools/bench/lsp_typing.py` types into a procedure body of generated programs and asks, after each keystroke, for what an editor asks while the user types (folding, hover, inlay hints, semantic tokens, completion, symbols). It fails when any compile of the program starts while typing, since an edit inside one body rechecks only that body, or when the server's peak memory passes `--base-mib` plus `--mib-per-kloc` for each thousand lines. It checks counts and memory, not times, which shared runners make noisy; the request times are printed for reading. CI runs it on the debug `jailsp` over 3,000 lines, 25,000 lines and 60,000 lines in 12 files:
+`tools/bench/lsp_editor.py` works in generated programs as an editor does: it opens a file, types in a procedure body and asks after each keystroke for what an editor asks (inlay hints, semantic tokens, folding, symbols, code actions, highlights, hover, definition), changes a local's type (adding or removing a lint) and a procedure's result type, writes an unknown name and then a half-written statement into a body and takes each out, saves, and uses hover, definition, references, highlights, rename, signature help, completion and workspace symbols. For each edit it times how long until what the editor shows is current: the inlay hints, the published lints and errors, and all of them together. It prints the server's memory idle, while typing and at its peak, and each action's median, 95th and 99th percentile and slowest answer against `--target-ms` (10 ms). It fails when any compile of the program starts while typing, since an edit inside one body rechecks only that body, when a navigation request answers nothing, when the server's peak memory passes `--base-mib` plus `--mib-per-kloc` for each thousand lines, or when an action named in `--enforce` misses the target at the 95th percentile.
+
+CI runs it on the debug `jailsp` for counts and memory over 3,000 lines, 25,000 lines and 60,000 lines in 12 files. The performance gate's editor job runs it on the release `jailsp` over 25,000 lines in 6 files and 150,000 lines in 36, writes the tables to the job summary and enforces the actions that already meet the target:
 
 ```sh
 cargo build -p jai-language-server --bin jailsp
-PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_typing.py --server target/debug/jailsp \
-  --base-mib 350 --mib-per-kloc 12 3000 25000 60000x12
+PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_editor.py --server target/debug/jailsp \
+  --rounds 2 --base-mib 350 --mib-per-kloc 12 3000 25000 60000x12
 ```

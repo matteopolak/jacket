@@ -1,7 +1,7 @@
 //! Allocating storage is separate from returning it: void helpers and heap copies
 //! can allocate temporary scratch without handing that scratch to their callers.
 use super::allocator_context::Selection;
-use super::{Event, HashMap, ProcId, Resolver, Root, Summary};
+use super::{Event, Procs, Resolver, Root, Summary};
 
 impl Resolver<'_> {
     // Direct calls of a known allocator provider obey the same ALLOCATE protocol
@@ -28,7 +28,7 @@ impl Resolver<'_> {
         &self,
         event: &Event,
         site: (usize, usize),
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         next: &mut Summary,
     ) {
         match event {

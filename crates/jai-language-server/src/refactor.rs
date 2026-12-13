@@ -249,10 +249,16 @@ impl<'a> Cx<'a> {
         self.types
             .get_or_init(|| {
                 self.session
-                    .checked(self.uri, |a, f| a.compiler.ide_declared_types(f))
+                    .checked(self.uri, |a, placement| {
+                        placement
+                            .parts(0..usize::MAX)
+                            .into_iter()
+                            .flat_map(|(part, _)| a.compiler.ide_declared_types(part))
+                            .filter_map(|(span, ty)| Some((placement.to_doc_range(span)?.0, ty)))
+                            .collect::<Vec<_>>()
+                    })
                     .unwrap_or_default()
                     .into_iter()
-                    .map(|(span, ty)| (span.start as usize, ty))
                     .collect()
             })
             .get(&at)

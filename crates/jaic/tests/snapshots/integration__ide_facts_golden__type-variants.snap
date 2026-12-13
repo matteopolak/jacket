@@ -103,7 +103,6 @@ examples/type-variants/main.jai:275..289 Some(P(consume@examples/type-variants/m
 ## expanded_macros (0)
 ## macro_returners (0)
 ## selected_polymorphs (0)
-## assigned (0)
 ## type_names (11)
 examples/type-variants/main.jai:112..118 E(Handle@examples/type-variants/main.jai:18)
 examples/type-variants/main.jai:123..126 E(int@-)

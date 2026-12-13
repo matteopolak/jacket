@@ -121,8 +121,10 @@ impl Cx<'_> {
     /// The members of the enum or struct at `at`.
     fn members(&self, at: usize, as_type: bool) -> Option<jaic::ide::meta::IdeMembers> {
         self.session
-            .checked(self.uri, |a, f| {
-                a.compiler.ide_members_at(f, at as u32, as_type)
+            .checked(self.uri, |a, placement| {
+                let (f, at) = placement.at(at)?;
+
+                a.compiler.ide_members_at(f, at, as_type)
             })
             .flatten()
     }

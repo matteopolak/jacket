@@ -1,8 +1,5 @@
 //! Logical-entry return contracts and selector substitution.
-use super::{
-    Def, HashMap, HashSet, LifetimeArgument, Path, ProcId, Resolver, Root, Selector, Summary, Val,
-    value,
-};
+use super::{Def, HashSet, LifetimeArgument, Path, Procs, Resolver, Root, Selector, Val, value};
 
 impl Resolver<'_> {
     pub(in crate::rules) fn stored_address(
@@ -44,7 +41,7 @@ impl Resolver<'_> {
     pub(super) fn swap_effect(
         &self,
         event: &super::Event,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         facts: &crate::rules::lifetime_movement::facts::Facts,
         site: crate::rules::lifetime_movement::facts::Site,
     ) -> Option<super::Effect> {
@@ -91,11 +88,7 @@ impl Resolver<'_> {
 
     /// Writing a built-in descriptor count changes its logical extent. A by-value
     /// descriptor's header is private to the callee and must not shrink the caller's view.
-    pub(super) fn count_effect(
-        &self,
-        event: &super::Event,
-        all: &HashMap<ProcId, Summary>,
-    ) -> Option<super::Effect> {
+    pub(super) fn count_effect(&self, event: &super::Event, all: &Procs) -> Option<super::Effect> {
         let super::Event::Store {
             place,
             ty,
@@ -141,7 +134,7 @@ impl Resolver<'_> {
         &self,
         selector: Selector,
         args: &[LifetimeArgument],
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
     ) -> Selector {
         match selector {
             Selector::Formal(formal) => {
@@ -170,18 +163,14 @@ impl Resolver<'_> {
         }
     }
 
-    pub(crate) fn element(
-        &self,
-        value: Val,
-        all: &HashMap<ProcId, Summary>,
-    ) -> Option<(Path, Selector)> {
+    pub(crate) fn element(&self, value: Val, all: &Procs) -> Option<(Path, Selector)> {
         self.element_inner(value, all, &mut HashSet::default())
     }
 
     fn element_inner(
         &self,
         v: Val,
-        all: &HashMap<ProcId, Summary>,
+        all: &Procs,
         seen: &mut HashSet<Val>,
     ) -> Option<(Path, Selector)> {
         if seen.len() >= 24 || !seen.insert(v) {
