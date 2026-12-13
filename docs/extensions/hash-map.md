@@ -53,7 +53,7 @@ Import it namespaced:
 Map :: #import "Extensions/Hash_Map";
 
 ages: Map.Map(string, int);
-defer Map.deinit(*ages);
+defer Map.free(*ages);
 
 previous, replaced := Map.insert(*ages, "ada", 36);  // 0, false
 value := Map.find(*ages, "ada");                     // *int, null when missing

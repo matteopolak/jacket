@@ -403,6 +403,8 @@ impl Session {
         );
         let path = path.as_path();
 
+        self.semantic.borrow().stdlib.touched(path);
+
         // A program that left no facts is checked again when what it read changed.
         self.checked_unbuilt
             .borrow_mut()

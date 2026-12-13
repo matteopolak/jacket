@@ -37,10 +37,10 @@
     typing_edits_the_focused_editor :: () {
         app: Editor_App;
 
-        defer free_text_edit(*app.edit);
+        defer free(*app.edit);
         ui := headless(.{ width = 400, height = 300 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         // Without focus, typing does nothing.
         type(*ui, *app, "ignored");
@@ -62,10 +62,10 @@
     movement_by_character_word_and_line :: () {
         app: Editor_App;
 
-        defer free_text_edit(*app.edit);
+        defer free(*app.edit);
         ui := headless(.{ width = 400, height = 300 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         set_contents(*app.edit, "alpha beta\n  gamma delta");
         focused_editor(*ui, *app);
@@ -104,10 +104,10 @@
     selection_and_replacement :: () {
         app: Editor_App;
 
-        defer free_text_edit(*app.edit);
+        defer free(*app.edit);
         ui := headless(.{ width = 400, height = 300 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         set_contents(*app.edit, "one two three");
         focused_editor(*ui, *app);
@@ -138,10 +138,10 @@
     unicode_is_moved_and_deleted_by_grapheme :: () {
         app: Editor_App;
 
-        defer free_text_edit(*app.edit);
+        defer free(*app.edit);
         ui := headless(.{ width = 400, height = 300 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         // a, e with a combining accent, a flag, b.
         set_contents(*app.edit, "aé🇩🇪b");
@@ -164,10 +164,10 @@
     undo_and_redo_follow_the_typing :: () {
         app: Editor_App;
 
-        defer free_text_edit(*app.edit);
+        defer free(*app.edit);
         ui := headless(.{ width = 400, height = 300 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         focused_editor(*ui, *app);
         type(*ui, *app, "abc");
@@ -190,10 +190,10 @@
     enter_keeps_indentation :: () {
         app: Editor_App;
 
-        defer free_text_edit(*app.edit);
+        defer free(*app.edit);
         ui := headless(.{ width = 400, height = 300 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         set_contents(*app.edit, "    indented");
         focused_editor(*ui, *app);
@@ -209,10 +209,10 @@
     clipboard_copy_cut_and_paste :: () {
         app: Editor_App;
 
-        defer free_text_edit(*app.edit);
+        defer free(*app.edit);
         ui := headless(.{ width = 400, height = 300 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         ui.hooks.clipboard_set = test_clipboard_set;
         ui.hooks.clipboard_get = test_clipboard_get;
@@ -240,10 +240,10 @@
     the_view_scrolls_to_keep_the_caret_visible :: () {
         app: Editor_App;
 
-        defer free_text_edit(*app.edit);
+        defer free(*app.edit);
         ui := headless(.{ width = 400, height = 100 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         builder: String_Builder;
         for 0..99 print_to_builder(*builder, "line %\n", it);
@@ -283,7 +283,7 @@
 #if OS != .WASM {
     malformed_text_hit_testing_progresses :: () {
         ui := headless();
-        defer free_ui(*ui);
+        defer free(*ui);
         assert(index_at_x(*ui.text, "a\xFFb", .{ size = 10 }, 1000) == 3);
     } @test
 }

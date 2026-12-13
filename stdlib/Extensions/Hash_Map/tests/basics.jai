@@ -18,7 +18,7 @@ check :: (condition: bool, what: string, loc := #caller_location) {
 basic_operations :: () {
     map: Map.Map(s64, s64);
 
-    defer Map.deinit(*map);
+    defer Map.free(*map);
 
     check(map.count == 0, "starts empty");
     check(!Map.contains(*map, 1), "empty map has no key");
@@ -81,7 +81,7 @@ growth :: () {
     COUNT :: 50000;
     map: Map.Map(s64, s64);
 
-    defer Map.deinit(*map);
+    defer Map.free(*map);
 
     for 0..COUNT - 1 {
         _, replaced := Map.insert(*map, it * 3, it);
@@ -109,7 +109,7 @@ growth :: () {
 
     reserved: Map.Map(s64, s64);
 
-    defer Map.deinit(*reserved);
+    defer Map.free(*reserved);
     Map.reserve(*reserved, 1000);
     capacity := reserved.capacity;
 
@@ -124,17 +124,17 @@ growth :: () {
 
     check(reserved.capacity == capacity && reserved.count == 1000, "reuse after clear");
 
-    Map.deinit(*reserved);
-    check(reserved.count == 0 && reserved.capacity == 0 && reserved.control == null, "deinit frees");
+    Map.free(*reserved);
+    check(reserved.count == 0 && reserved.capacity == 0 && reserved.control == null, "free frees");
     Map.insert(*reserved, 1, 1);
-    check(Map.contains(*reserved, 1), "usable after deinit");
+    check(Map.contains(*reserved, 1), "usable after free");
 }
 
 // Inserting and removing the same few keys forever must not grow the map.
 churn :: () {
     map: Map.Map(s64, s64);
 
-    defer Map.deinit(*map);
+    defer Map.free(*map);
 
     for 0..99 Map.insert(*map, 1000000 + it, it);
 
@@ -168,7 +168,7 @@ churn :: () {
         return 0;
     });
 
-    defer Map.deinit(*clumped);
+    defer Map.free(*clumped);
 
     for round: 0..299 {
         for i: 0..19 Map.insert(*clumped, round * 20 + i, i);
@@ -188,7 +188,7 @@ churn :: () {
 string_keys :: () {
     map: Map.Map(string, s64);
 
-    defer Map.deinit(*map);
+    defer Map.free(*map);
 
     for 0..9999 {
         key := tprint("key-%", it);
@@ -218,7 +218,7 @@ string_keys :: () {
 string_lengths :: () {
     map: Map.Map(string, s64);
 
-    defer Map.deinit(*map);
+    defer Map.free(*map);
     defer for map free(it_index);
 
     expected := 0;
@@ -290,7 +290,7 @@ case_insensitive_equal :: (a: string, b: string) -> bool {
 custom_functions :: () {
     map: Map.Map(string, s64, case_insensitive_hash, case_insensitive_equal);
 
-    defer Map.deinit(*map);
+    defer Map.free(*map);
 
     Map.insert(*map, "Hello", 1);
     Map.insert(*map, "HELLO", 2);
@@ -307,7 +307,7 @@ custom_functions :: () {
         return 5;
     });
 
-    defer Map.deinit(*all_same);
+    defer Map.free(*all_same);
 
     for 0..499 Map.insert(*all_same, it, it * 2);
 
@@ -332,7 +332,7 @@ iteration :: () {
     COUNT :: 5000;
     map: Map.Map(s64, s64);
 
-    defer Map.deinit(*map);
+    defer Map.free(*map);
 
     for 0..COUNT - 1 Map.insert(*map, it, it * 10);
     for 0..COUNT - 1 if it % 3 == 0 Map.delete(*map, it);
@@ -431,7 +431,7 @@ remove_while_iterating :: () {
     COUNT :: 4000;
     map: Map.Map(s64, s64);
 
-    defer Map.deinit(*map);
+    defer Map.free(*map);
 
     for 0..COUNT - 1 Map.insert(*map, it, it);
 
@@ -481,7 +481,7 @@ struct_values :: () {
         return a.x == b.x && a.y == b.y;
     });
 
-    defer Map.deinit(*map);
+    defer Map.free(*map);
 
     Map.insert(*map, .{ 1, 2 }, "a");
     Map.insert(*map, .{ 2, 1 }, "b");
@@ -491,8 +491,20 @@ struct_values :: () {
     check(Map.get(*map, .{ 3, 3 }) == "", "get zero for a string value");
 }
 
+// An unqualified `free(*map)` must reach the map's overload, not Basic's `free(*void)`.
+free_overload :: () {
+    map: Map.Map(s64, s64);
+
+    Map.insert(*map, 1, 1);
+    free(*map);
+    check(map.capacity == 0 && map.control == null, "free(*map) releases the map");
+    free(*map);
+    check(map.count == 0, "free on a freed map is harmless");
+}
+
 main :: () {
     basic_operations();
+    free_overload();
     growth();
     churn();
     string_keys();

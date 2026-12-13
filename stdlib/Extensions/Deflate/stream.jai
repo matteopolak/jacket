@@ -1,8 +1,31 @@
 #scope_module
 
+// The messages of `Deflate_Error`; `classify` maps each to its kind.
+TRUNCATED :: "unexpected end of data";
+OUTPUT_FULL :: "output is too small";
+OUTPUT_LIMIT :: "output exceeds the limit";
+OUT_OF_MEMORY :: "out of memory";
+ADLER_MISMATCH :: "adler32 checksum mismatch";
+CRC_MISMATCH :: "crc32 checksum mismatch";
+SIZE_MISMATCH :: "gzip size mismatch";
+UNSUPPORTED_GZIP_METHOD :: "unsupported gzip compression method";
+UNSUPPORTED_ZLIB_METHOD :: "unsupported zlib compression method";
+UNSUPPORTED_ZLIB_DICTIONARY :: "zlib preset dictionaries are not supported";
+TRAILING :: "trailing bytes after stream";
+
+classify :: (message: string) -> Deflate_Error_Kind {
+    if message == TRUNCATED return .TRUNCATED;
+    if message == OUTPUT_FULL || message == OUTPUT_LIMIT || message == OUT_OF_MEMORY return .TOO_LARGE;
+    if message == ADLER_MISMATCH || message == CRC_MISMATCH || message == SIZE_MISMATCH return .CHECKSUM;
+    if message == UNSUPPORTED_GZIP_METHOD || message == UNSUPPORTED_ZLIB_METHOD || message == UNSUPPORTED_ZLIB_DICTIONARY return .UNSUPPORTED;
+    if message == TRAILING return .TRAILING_DATA;
+
+    return .CORRUPT;
+}
+
 // Decodes one dynamic block header into the tables.
 read_dynamic_tables :: (s: *Inflater) -> string {
-    if !need_bits(s, 14) return "unexpected end of data";
+    if !need_bits(s, 14) return TRUNCATED;
 
     literal_count := cast(s64) take_bits(s, 5) + 257;
     distance_count := cast(s64) take_bits(s, 5) + 1;
@@ -13,7 +36,7 @@ read_dynamic_tables :: (s: *Inflater) -> string {
     code_length_lengths: [19] u8;
 
     for i: 0..code_length_count - 1 {
-        if !need_bits(s, 3) return "unexpected end of data";
+        if !need_bits(s, 3) return TRUNCATED;
         code_length_lengths[CODE_LENGTH_ORDER[i]] = cast(u8) take_bits(s, 3);
     }
 
@@ -66,13 +89,13 @@ read_dynamic_tables :: (s: *Inflater) -> string {
     while filled < total {
         if !need_bits(s, 7) {
             // Near the end of the input fewer bits may remain; the symbol itself decides.
-            if s.nbits == 0 return "unexpected end of data";
+            if s.nbits == 0 return TRUNCATED;
         }
 
         entry := code_table[s.bits & 127];
         length := cast(s64) (entry >> 8);
 
-        if length == 0 || length > s.nbits return "unexpected end of data";
+        if length == 0 || length > s.nbits return TRUNCATED;
 
         symbol := entry & 255;
 
@@ -90,15 +113,15 @@ read_dynamic_tables :: (s: *Inflater) -> string {
 
         if symbol == 16 {
             if filled == 0 return "repeat with no previous length";
-            if !need_bits(s, 2) return "unexpected end of data";
+            if !need_bits(s, 2) return TRUNCATED;
 
             value = lengths[filled - 1];
             repeat = 3 + cast(s64) take_bits(s, 2);
         } else if symbol == 17 {
-            if !need_bits(s, 3) return "unexpected end of data";
+            if !need_bits(s, 3) return TRUNCATED;
             repeat = 3 + cast(s64) take_bits(s, 3);
         } else {
-            if !need_bits(s, 7) return "unexpected end of data";
+            if !need_bits(s, 7) return TRUNCATED;
             repeat = 11 + cast(s64) take_bits(s, 7);
         }
 
@@ -121,7 +144,7 @@ read_dynamic_tables :: (s: *Inflater) -> string {
 
 inflate_blocks :: (s: *Inflater) -> string {
     while true {
-        if !need_bits(s, 3) return "unexpected end of data";
+        if !need_bits(s, 3) return TRUNCATED;
 
         final := take_bits(s, 1);
         kind := take_bits(s, 2);
@@ -136,7 +159,7 @@ inflate_blocks :: (s: *Inflater) -> string {
             s.bits = 0;
             s.nbits = 0;
 
-            if s.ip + 4 > s.size return "unexpected end of data";
+            if s.ip + 4 > s.size return TRUNCATED;
 
             length := cast(s64) le16(s.data + s.ip);
             complement := cast(s64) le16(s.data + s.ip + 2);
@@ -144,7 +167,7 @@ inflate_blocks :: (s: *Inflater) -> string {
             s.ip += 4;
 
             if length != (~complement & 0xFFFF) return "stored block length check failed";
-            if s.ip + length > s.size return "unexpected end of data";
+            if s.ip + length > s.size return TRUNCATED;
 
             error := grow_output(s, s.o + length);
             if error.count return error;
@@ -181,9 +204,9 @@ stream_position :: (s: *Inflater) -> s64 {
 
 // Parses the gzip header; returns the offset of the DEFLATE data, or -1 with `error` set.
 parse_gzip_header :: (data: [] u8) -> s64, string {
-    if data.count < 18 return -1, "unexpected end of data";
+    if data.count < 18 return -1, TRUNCATED;
     if data[0] != 0x1F || data[1] != 0x8B return -1, "bad gzip magic";
-    if data[2] != 8 return -1, "unsupported gzip compression method";
+    if data[2] != 8 return -1, UNSUPPORTED_GZIP_METHOD;
 
     flags := data[3];
     if flags & 0xE0 return -1, "bad gzip flags";
@@ -191,10 +214,10 @@ parse_gzip_header :: (data: [] u8) -> s64, string {
     at: s64 = 10;
 
     if flags & 4 {
-        if at + 2 > data.count return -1, "unexpected end of data";
+        if at + 2 > data.count return -1, TRUNCATED;
 
         at += 2 + cast(s64) le16(data.data + at);
-        if at > data.count return -1, "unexpected end of data";
+        if at > data.count return -1, TRUNCATED;
     }
 
     for 0..1 {
@@ -203,13 +226,13 @@ parse_gzip_header :: (data: [] u8) -> s64, string {
         if !(flags & mask) continue;
 
         while at < data.count && data[at] != 0 at += 1;
-        if at >= data.count return -1, "unexpected end of data";
+        if at >= data.count return -1, TRUNCATED;
 
         at += 1;
     }
 
     if flags & 2 {
-        if at + 2 > data.count return -1, "unexpected end of data";
+        if at + 2 > data.count return -1, TRUNCATED;
 
         header: [] u8;
         header.data = data.data;
@@ -229,15 +252,15 @@ inflate_container :: (s: *Inflater, input: [] u8, container: Deflate_Container) 
     s.size = input.count;
 
     if container == .ZLIB {
-        if input.count < 2 return "unexpected end of data";
+        if input.count < 2 return TRUNCATED;
 
         cmf := cast(u32) input[0];
         flg := cast(u32) input[1];
 
         if (cmf * 256 + flg) % 31 != 0 return "bad zlib header";
-        if (cmf & 15) != 8 return "unsupported zlib compression method";
+        if (cmf & 15) != 8 return UNSUPPORTED_ZLIB_METHOD;
         if (cmf >> 4) > 7 return "bad zlib window size";
-        if flg & 0x20 return "zlib preset dictionaries are not supported";
+        if flg & 0x20 return UNSUPPORTED_ZLIB_DICTIONARY;
 
         s.ip = 2;
     } else if container == .GZIP {
@@ -256,14 +279,14 @@ inflate_container :: (s: *Inflater, input: [] u8, container: Deflate_Container) 
     result.count = s.o;
 
     if container == .ZLIB {
-        if end + 4 > input.count return "unexpected end of data";
+        if end + 4 > input.count return TRUNCATED;
 
-        if be32(input.data + end) != adler32_update(result, 1) return "adler32 checksum mismatch";
+        if be32(input.data + end) != adler32_update(result, 1) return ADLER_MISMATCH;
     } else if container == .GZIP {
-        if end + 8 > input.count return "unexpected end of data";
+        if end + 8 > input.count return TRUNCATED;
 
-        if le32(input.data + end) != crc32_update(result, 0) return "crc32 checksum mismatch";
-        if le32(input.data + end + 4) != cast(u32) (s.o & 0xFFFFFFFF) return "gzip size mismatch";
+        if le32(input.data + end) != crc32_update(result, 0) return CRC_MISMATCH;
+        if le32(input.data + end + 4) != cast(u32) (s.o & 0xFFFFFFFF) return SIZE_MISMATCH;
     }
 
     s.consumed = end + (ifx container == .GZIP then 8 else ifx container == .ZLIB then 4 else 0);

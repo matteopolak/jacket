@@ -70,6 +70,8 @@ pub struct JsonSession {
     signature_kind: MarkupKind,
     /// The client pulls diagnostics (`textDocument/diagnostic`): none are pushed to it.
     pull_diagnostics: bool,
+    /// A pull may carry the reports of the other open documents (`relatedDocumentSupport`).
+    related_documents: bool,
     /// It can also be told to pull again (`workspace/diagnostic/refresh`).
     refresh_diagnostics: bool,
     refreshes: u64,

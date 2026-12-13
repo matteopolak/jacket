@@ -18,7 +18,7 @@ format_range_text :: (src: string, from: s64, to: s64, config: Format_Config) ->
     result: Format_Result;
 
     if from < 0 || to < from || to > src.count {
-        result.error = tprint("range %:% is outside the text (% bytes)", from, to, src.count);
+        result.error = .{ kind = .RANGE, message = tprint("range %:% is outside the text (% bytes)", from, to, src.count) };
         return result;
     }
 
@@ -28,7 +28,7 @@ format_range_text :: (src: string, from: s64, to: s64, config: Format_Config) ->
 
     if lexed.error.count {
         line, column := line_and_column(src, lexed.error_offset);
-        result.error = tprint("%:%: %", line, column, lexed.error);
+        result.error = .{ kind = .SYNTAX, message = lexed.error, line = line, column = column };
         return result;
     }
 
@@ -70,7 +70,19 @@ format_range_text :: (src: string, from: s64, to: s64, config: Format_Config) ->
     formatted := format_text(piece, config);
 
     if !formatted.ok {
-        result.error = tprint("in the range: %", formatted.error);
+        // The piece was formatted on its own: move its position back into `src`.
+        start_line, start_column := line_and_column(src, region_start);
+
+        result.error = formatted.error;
+
+        if result.error.line > 0 {
+            if result.error.line == 1 result.error.column += start_column - 1;
+
+            result.error.line += start_line - 1;
+        }
+
+        result.error.message = tprint("in the range: %", result.error.message);
+
         return result;
     }
 

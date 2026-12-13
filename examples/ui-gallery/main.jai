@@ -87,7 +87,7 @@ main :: () {
     if args.count >= 3 && args[1] == "--screenshot" {
         ui := headless(.{ width = 720, height = 440, scale = 2, system_fonts = true });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         frame(*ui, *gallery, build);
 

@@ -19,11 +19,9 @@ archive_limits :: () -> Target.Archive_Limits {
 archive_read_all :: (bytes: [] u8, format: Target.Archive_Format) -> entries: int, ok: bool {
     archive, error := Target.read_archive(bytes, format, archive_limits());
 
-    defer Target.free_archive(*error);
-
     if error.kind != .NONE return 0, false;
 
-    defer Target.free_archive(*archive);
+    defer Target.free(*archive);
 
     for archive.entries {
         assert(it.size >= 0 && it.compressed_size >= 0, "entry sizes are not negative");
@@ -32,11 +30,9 @@ archive_read_all :: (bytes: [] u8, format: Target.Archive_Format) -> entries: in
         data, read_error := Target.read_entry(*archive, it_index);
         failed := read_error.kind != .NONE;
 
-        Target.free_archive(*read_error);
-
         if !failed {
             assert(data.bytes.count == it.size || it.kind != .FILE, "a read entry has the size the index states");
-            Target.free_archive(*data);
+            Target.free(*data);
         }
     }
 
@@ -78,7 +74,6 @@ fuzz_archive_damaged :: (r: *Rng) {
     format := cast(Target.Archive_Format) below(r, 3);
     bytes, error := Target.encode_archive(items, format, archive_limits());
 
-    defer Target.free_archive(*error);
     if error.kind != .NONE return;
 
     defer free(bytes.data);
@@ -119,17 +114,13 @@ fuzz_archive_round_trip :: (r: *Rng) {
     format := cast(Target.Archive_Format) below(r, 3);
     bytes, error := Target.encode_archive(items, format, archive_limits());
 
-    defer Target.free_archive(*error);
-
     assert(error.kind == .NONE, "items with plain names encode");
     defer free(bytes.data);
 
     archive, read_error := Target.read_archive(bytes, format, archive_limits());
 
-    defer Target.free_archive(*read_error);
-
     assert(read_error.kind == .NONE, "what was written reads");
-    defer Target.free_archive(*archive);
+    defer Target.free(*archive);
 
     assert(archive.entries.count == items.count, "every entry comes back");
 
@@ -143,9 +134,8 @@ fuzz_archive_round_trip :: (r: *Rng) {
 
         data, data_error := Target.read_entry(*archive, it_index);
 
-        defer Target.free_archive(*data_error);
         assert(data_error.kind == .NONE, "the payload reads");
-        defer Target.free_archive(*data);
+        defer Target.free(*data);
 
         assert(data.bytes.count == it.data.count, "the payload has its size");
         expected := it.data;
@@ -254,16 +244,14 @@ fuzz_archive_extract :: (r: *Rng) {
 
     bytes, error := Target.encode_archive(items, format, archive_limits());
 
-    defer Target.free_archive(*error);
     if error.kind != .NONE return;
 
     defer free(bytes.data);
     archive, read_error := Target.read_archive(bytes, format, archive_limits());
 
-    defer Target.free_archive(*read_error);
     if read_error.kind != .NONE return;
 
-    defer Target.free_archive(*archive);
+    defer Target.free(*archive);
     assert(archive.entries.count == items.count, "every entry is indexed");
 
     extract_remove(EXTRACT_JAIL);
@@ -274,7 +262,6 @@ fuzz_archive_extract :: (r: *Rng) {
     limits.max_ratio = 1 << 40;
     result := Target.extract(*archive, EXTRACT_DEST, limits);
 
-    defer Target.free_archive(*result);
     jail := extract_tree(EXTRACT_JAIL);
     dest := extract_tree(EXTRACT_DEST);
 

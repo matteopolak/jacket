@@ -37,10 +37,10 @@ Config_Doc_Section :: struct {
 // Validates the whole file once and reads `[format]` and `[doc.format]`. `[doc.format]` values
 // keep their source text (a later pass applies them to code blocks), so they are checked here
 // but stored raw.
-parse_config_into :: (text: string, config: *Format_Config) -> bool, string {
+parse_config_into :: (text: string, config: *Format_Config) -> Format_Error {
     file, error := Toml.from_toml(Config_File, text);
 
-    if error.kind != .NONE return false, tprint("line %: %", error.line, error.message);
+    if error.kind != .NONE return .{ kind = .CONFIG, message = error.message, line = error.line };
 
     defer Toml.free(*file, Toml.Toml_Decoded);
 
@@ -57,7 +57,7 @@ parse_config_into :: (text: string, config: *Format_Config) -> bool, string {
             entry := format[next_format];
             next_format += 1;
 
-            return false, tprint("line %: %", config_line(text, entry.start), unknown_setting_message(ifx entry.header then tprint("format.%", entry.path) else entry.path));
+            return .{ kind = .CONFIG, message = unknown_setting_message(ifx entry.header then tprint("format.%", entry.path) else entry.path), line = config_line(text, entry.start) };
         }
 
         entry := docs[next_docs];
@@ -65,13 +65,13 @@ parse_config_into :: (text: string, config: *Format_Config) -> bool, string {
         next_docs += 1;
 
         if entry.header || !is_doc_format_key(entry.path) {
-            return false, tprint("line %: %", config_line(text, entry.start), unknown_setting_message(tprint("doc.format.%", entry.path)));
+            return .{ kind = .CONFIG, message = unknown_setting_message(tprint("doc.format.%", entry.path)), line = config_line(text, entry.start) };
         }
 
         raw := slice(text, entry.value, entry.end - entry.value);
-        ok, message := check_setting_text(entry.path, raw, config_line(text, entry.start));
+        failure := check_setting_text(entry.path, raw, config_line(text, entry.start));
 
-        if !ok return false, message;
+        if failure.kind != .NONE return failure;
 
         array_add(*config.doc_format, Doc_Setting.{ copy_string(entry.path), copy_string(raw) });
     }
@@ -85,7 +85,7 @@ parse_config_into :: (text: string, config: *Format_Config) -> bool, string {
     config.root = root;
     file.format.settings = .{};
 
-    return true, "";
+    return .{};
 }
 
 config_line :: (text: string, offset: int) -> int {
@@ -96,34 +96,34 @@ config_line :: (text: string, offset: int) -> int {
 
 // Decodes `key = text` as a `[format]` table. The key is one of the settings, so what
 // comes back is that setting alone, validated by the schema.
-decode_setting :: (key: string, text: string, line: int) -> Config_Section, bool, string {
+decode_setting :: (key: string, text: string, line: int) -> Config_Section, Format_Error {
     section, error := Toml.from_toml(Config_Section, tprint("% = %\n", key, text));
 
-    if error.kind != .NONE return section, false, tprint("line %: %", line, error.message);
+    if error.kind != .NONE return section, .{ kind = .CONFIG, message = error.message, line = line };
 
-    return section, true, "";
+    return section, .{};
 }
 
-check_setting_text :: (key: string, text: string, line: int) -> bool, string {
-    section, ok, message := decode_setting(key, text, line);
+check_setting_text :: (key: string, text: string, line: int) -> Format_Error {
+    section, failure := decode_setting(key, text, line);
 
     defer Toml.free(*section, Toml.Toml_Decoded);
 
-    return ok, message;
+    return failure;
 }
 
 // Sets one `[format]` setting from `key = text`, the value written as in the file. `key` is one of
 // FORMAT_KEYS.
-apply_setting_text :: (config: *Format_Config, key: string, text: string, line: int) -> bool, string {
-    section, ok, message := decode_setting(key, text, line);
+apply_setting_text :: (config: *Format_Config, key: string, text: string, line: int) -> Format_Error {
+    section, failure := decode_setting(key, text, line);
 
     defer Toml.free(*section, Toml.Toml_Decoded);
 
-    if !ok return false, message;
+    if failure.kind != .NONE return failure;
 
     move_setting(config, *section.settings, key);
 
-    return true, "";
+    return .{};
 }
 
 // Copies the setting `key` from a decoded section: the member of Format_Config with that name.
@@ -147,14 +147,14 @@ move_setting :: (config: *Format_Config, from: *Format_Config, key: string) {
 }
 
 // Records the `[doc.format]` setting `key` (one of DOC_FORMAT_KEYS) after checking its value.
-apply_doc_key :: (config: *Format_Config, key: string, value: string, line_number: int) -> bool, string {
-    ok, message := check_setting_text(key, value, line_number);
+apply_doc_key :: (config: *Format_Config, key: string, value: string, line_number: int) -> Format_Error {
+    failure := check_setting_text(key, value, line_number);
 
-    if !ok return false, message;
+    if failure.kind != .NONE return failure;
 
     array_add(*config.doc_format, Doc_Setting.{ copy_string(key), copy_string(value) });
 
-    return true, "";
+    return .{};
 }
 
 is_doc_format_key :: (key: string) -> bool {
@@ -166,12 +166,6 @@ doc_example_config :: (config: Format_Config) -> Format_Config {
     inner := config;
     for config.doc_format apply_setting_text(*inner, it.key, it.value, 0);
     return inner;
-}
-
-// `line 0: message` -> `message`, for settings that did not come from a file.
-without_line_prefix :: (message: string) -> string {
-    if begins_with(message, "line 0: ") return slice(message, 8, message.count - 8);
-    return message;
 }
 
 FORMAT_KEYS :: string.["indent-width", "case-indent", "case-body-indent", "max-blank-lines", "max-width", "brace-style", "blank-lines-between-items", "blank-line-after-declarations", "blank-lines-around-blocks", "blank-line-between-cases", "blank-line-before-comments", "blank-line-after-guards", "blank-line-before-return", "format-doc-examples", "ignore"];
@@ -219,7 +213,7 @@ unknown_setting_message :: (key: string) -> string {
 // Is `path` (absolute) ignored by `config`? Globs are relative to the config's directory:
 // `*` matches within one path component, `**` across components, `?` one character.
 // A glob that matches a directory also ignores everything under it.
-is_ignored :: (config: Format_Config, path: string) -> bool {
+config_ignores :: (config: Format_Config, path: string) -> bool {
     if !config.ignore.count || !config.root.count return false;
 
     root := config.root;
@@ -243,27 +237,27 @@ glob_path_match :: (glob: string, relative: string) -> bool {
     while pattern.count && pattern[pattern.count - 1] == #char "/" pattern.count -= 1;
 
     if !pattern.count return false;
-    if glob_match(pattern, relative) return true;
+    if match_glob(pattern, relative) return true;
 
     for *relative {
-        if it.* == #char "/" && glob_match(pattern, slice(relative, 0, it_index)) return true;
+        if it.* == #char "/" && match_glob(pattern, slice(relative, 0, it_index)) return true;
     }
 
     return false;
 }
 
-glob_match :: (pattern: string, text: string) -> bool {
+match_glob :: (pattern: string, text: string) -> bool {
     if !pattern.count return !text.count;
 
     if begins_with(pattern, "**") {
         rest := slice(pattern, 2, pattern.count - 2);
         if rest.count && rest[0] == #char "/" {
             // `**/x` also matches `x` at the top.
-            if glob_match(slice(rest, 1, rest.count - 1), text) return true;
+            if match_glob(slice(rest, 1, rest.count - 1), text) return true;
         }
 
         for i: 0..text.count {
-            if glob_match(rest, slice(text, i, text.count - i)) return true;
+            if match_glob(rest, slice(text, i, text.count - i)) return true;
         }
 
         return false;
@@ -274,7 +268,7 @@ glob_match :: (pattern: string, text: string) -> bool {
         rest := slice(pattern, 1, pattern.count - 1);
 
         for i: 0..text.count {
-            if glob_match(rest, slice(text, i, text.count - i)) return true;
+            if match_glob(rest, slice(text, i, text.count - i)) return true;
             if i < text.count && text[i] == #char "/" break;
         }
 
@@ -289,7 +283,7 @@ glob_match :: (pattern: string, text: string) -> bool {
         return false;
     }
 
-    return glob_match(slice(pattern, 1, pattern.count - 1), slice(text, 1, text.count - 1));
+    return match_glob(slice(pattern, 1, pattern.count - 1), slice(text, 1, text.count - 1));
 }
 
 #scope_file

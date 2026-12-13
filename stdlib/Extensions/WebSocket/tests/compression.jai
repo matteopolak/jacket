@@ -8,7 +8,7 @@ main :: () {
 
     {
         push_allocator(tally_proc, *tally);
-        packed := D.deflate_sync(cast([] u8) "hello hello hello");
+        packed := D.deflate(cast([] u8) "hello hello hello", .MESSAGE);
 
         defer free(packed.data);
 
@@ -62,7 +62,7 @@ main :: () {
         source := NewArray(4096, u8);
 
         defer free(source.data);
-        bomb := D.deflate_sync(source);
+        bomb := D.deflate(source, .MESSAGE);
 
         defer free(bomb.data);
         wire: [..] u8;
@@ -89,16 +89,16 @@ main :: () {
 
             defer free(sent.data);
             assert(sent.count < text.count / 4, "window bits % stored the message: % of %", bits, sent.count, text.count);
-            plain, ok := D.inflate_sync(sent, .[], 4000, bits);
+            plain, failure := D.inflate(sent, .MESSAGE, .{ max_output = 4000, window_bits = bits });
 
-            assert(ok && cast(string) plain == cast(string) text);
+            assert(failure.kind == .NONE && cast(string) plain == cast(string) text);
             free(plain.data);
         }
 
         // Failed inflation and every truncated/corrupted stream release allocations.
         for i: 0..packed.count {
-            plain, ok := D.inflate_sync(.{ i, packed.data }, .[], 64);
-            if ok free(plain.data);
+            plain, failure := D.inflate(.{ i, packed.data }, .MESSAGE, .{ max_output = 64 });
+            if failure.kind == .NONE free(plain.data);
         }
     }
 

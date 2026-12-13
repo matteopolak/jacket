@@ -279,13 +279,22 @@ impl JsonSession {
                 let target = uri(&p.text_document.uri)?;
                 let (version, diagnostics) = self.pulled(&target)?;
 
-                document_report(
-                    target.as_str(),
-                    false,
-                    version,
-                    &diagnostics,
-                    p.previous_result_id.as_deref(),
-                )
+                // The other open documents ride along, and a client reads them only from a full
+                // report, so a pull that carries them is never answered `unchanged`.
+                let related = self.related_reports(&target);
+                let previous = if related.is_some() {
+                    None
+                } else {
+                    p.previous_result_id.as_deref()
+                };
+                let mut report =
+                    document_report(target.as_str(), false, version, &diagnostics, previous);
+
+                if let Some(related) = related {
+                    report["relatedDocuments"] = related;
+                }
+
+                report
             }
             Request::WorkspaceDiagnostic => self.workspace_diagnostics(params)?,
             Request::Source => self.source(params)?,
@@ -320,6 +329,11 @@ impl JsonSession {
         self.pull_diagnostics = params
             .pointer("/capabilities/textDocument/diagnostic")
             .is_some_and(Value::is_object);
+        self.related_documents = self.pull_diagnostics
+            && params
+                .pointer("/capabilities/textDocument/diagnostic/relatedDocumentSupport")
+                .and_then(Value::as_bool)
+                == Some(true);
         // Helix writes the capability `workspace.diagnostic`, the specification `diagnostics`.
         self.refresh_diagnostics = self.pull_diagnostics
             && ["diagnostics", "diagnostic"].iter().any(|name| {
@@ -529,6 +543,30 @@ impl JsonSession {
             )),
             None => Err(fail(ErrorCode::InvalidParams, "Unknown command")),
         }
+    }
+
+    /// The reports of the open documents other than `target`, for a client that applies them
+    /// (`relatedDocumentSupport`). An edit in one file changes the errors of the files that load
+    /// it, and a client that pulls only the file it edited, like Neovim for its open buffers,
+    /// learns that from here. `None` when there are none or the client does not take them.
+    fn related_reports(&self, target: &DocumentUri) -> Option<Value> {
+        if !self.related_documents {
+            return None;
+        }
+
+        let related: serde_json::Map<String, Value> = self
+            .session
+            .publications()
+            .into_iter()
+            .filter(|(other, ..)| other != target.as_str())
+            .map(|(other, _, diagnostics)| {
+                let report = document_report(&other, false, None, &diagnostics, None);
+
+                (other, report)
+            })
+            .collect();
+
+        (!related.is_empty()).then_some(Value::Object(related))
     }
 
     fn workspace_diagnostics(&mut self, params: Value) -> Result<Value, Failure> {

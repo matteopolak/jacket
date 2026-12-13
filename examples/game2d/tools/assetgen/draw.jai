@@ -115,7 +115,7 @@ encode_canvas :: (canvas: Canvas) -> [] u8 {
         image.pixels[it_index * 4 + 3] = cast(u8) (clamp(it.w, 0, 1) * 255 + 0.5);
     }
 
-    return encode_png(image, 9);
+    return encode_image(image, .PNG, .{ level = 9 });
 }
 
 draw_cell :: (sheet: *Canvas, cell: Cell, cx: s64, cy: s64) {

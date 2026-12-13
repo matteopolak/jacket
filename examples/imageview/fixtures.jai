@@ -23,16 +23,16 @@ generate_fixtures :: (root: string) {
     assert(make_directory_if_it_does_not_exist(root));
     image := make_fixture_picture();
 
-    defer Image.deinit(*image);
+    defer Image.free(*image);
     assert(export_picture(image, tprint("%/gradient.png", root)));
     assert(export_picture(image, tprint("%/gradient.jpg", root)));
     assert(Write.stbi_write_bmp(temp_c_string(tprint("%/checker.bmp", root)), 64, 32, 4, image.pixels.data) != 0);
     assert(Write.stbi_write_tga(temp_c_string(tprint("%/alpha.tga", root)), 64, 32, 4, image.pixels.data) != 0);
-    qoi := Image.encode_qoi(image);
+    qoi := Image.encode_image(image, .QOI);
 
     defer array_free(qoi);
     assert(write_entire_file(tprint("%/gradient.qoi", root), string.{ qoi.count, qoi.data }));
-    ppm := Image.encode_ppm(image);
+    ppm := Image.encode_image(image, .PNM);
 
     defer array_free(ppm);
     assert(write_entire_file(tprint("%/gradient.ppm", root), string.{ ppm.count, ppm.data }));

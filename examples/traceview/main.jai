@@ -58,7 +58,7 @@ main :: () {
     app := App.{ trace = trace, selected = cli.selected, baseline = cli.compare };
     app.search.single_line = true;
     set_contents(*app.search, cli.search);
-    defer free_text_edit(*app.search);
+    defer free(*app.search);
 
     if cli.smoke {
         if !smoke(*app, cli.output) exit(1);

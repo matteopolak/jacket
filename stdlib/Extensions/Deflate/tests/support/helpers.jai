@@ -211,16 +211,17 @@ hex :: (text: string) -> [] u8 {
 
 // Runs inflate under the tracking allocator and returns whether it succeeded; whatever it
 // returned is freed inside the tracked scope.
-inflate_tracked :: (data: [] u8, container: Deflate_Container) -> ok: bool, outstanding: int, error: string {
+inflate_tracked :: (data: [] u8, container: Deflate_Container) -> ok: bool, outstanding: int, error: Deflate_Error {
     tally: Tally;
     ok: bool;
-    error: string;
+    error: Deflate_Error;
 
     {
         push_allocator(tally_proc, *tally);
 
         output: [] u8;
-        output, ok, error = inflate(data, container);
+        output, error = inflate(data, container);
+        ok = error.kind == .NONE;
 
         if ok free(output.data);
     }

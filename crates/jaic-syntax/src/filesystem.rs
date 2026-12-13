@@ -59,6 +59,21 @@ pub trait FileSystem {
     fn stamp(&self, _path: &Path) -> Option<u64> {
         None
     }
+
+    /// A number that is the same for as long as nothing under the standard library changed and
+    /// differs between two states of it, in every file system of the process, or `None` when
+    /// this one cannot say (the library's index is then checked by [`Self::stamp`] of each of
+    /// its files). A server that sees every change of the library names one, so a compile does
+    /// not count every library file as read to reuse the index.
+    fn stdlib_epoch(&self) -> Option<u64> {
+        None
+    }
+
+    /// The same files without recording what is asked of it, for work that is not part of one
+    /// compile's inputs (building the library's index), or `None` when nothing is recorded.
+    fn untracked(&self) -> Option<std::sync::Arc<dyn FileSystem + Send + Sync>> {
+        None
+    }
 }
 
 /// A [`FileSystem::stamp`] of `bytes`.

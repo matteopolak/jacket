@@ -665,20 +665,33 @@ impl Session {
     /// Starts the lints of the closed files of `root`, just indexed, on its kept compile: they
     /// are made while the workers have nothing else to do, so it need not be compiled again
     /// for them. One program at a time, so they hold no more than one compile beyond those
-    /// kept; the others' lints come later (`lint_closed_files`), as do all of them when
-    /// compiles are made on this thread.
+    /// kept; the others' lints come later (`lint_closed_files`). Compiled on this thread, they
+    /// are made at once, in a span input stops.
     pub(super) fn lint_beside(&self, root: &Path) {
-        let busy = {
-            let cache = self.semantic.borrow();
+        let on_workers = self.semantic.borrow().on_workers();
 
-            !cache.on_workers() || cache.spare_lent()
-        };
-
-        if busy || !self.lints_wait(root) {
+        if !self.lints_wait(root) {
             return;
         }
 
-        self.at_priority(crate::semantic::Priority::Spare, || self.lint_program(root));
+        if on_workers {
+            if self.semantic.borrow().spare_lent() {
+                return;
+            }
+
+            self.at_priority(crate::semantic::Priority::Spare, || self.lint_program(root));
+
+            return;
+        }
+
+        // Compiled on this thread, it is the compile the snapshot was just taken from that is
+        // kept; the lints made later would compile the program again.
+        jaic::interrupt::arm();
+        let linted = self.at_priority(crate::semantic::Priority::Idle, || self.lint_program(root));
+
+        if !jaic::interrupt::disarm() && linted {
+            self.linted_inline.borrow_mut().push(root.to_path_buf());
+        }
     }
 
     /// Whether the snapshot of `root` is fresh and waits for its lints.
@@ -712,14 +725,16 @@ impl Session {
 
     /// Whether `lint_closed_files` has something to do.
     pub(crate) fn closed_lints_pending(&self) -> bool {
-        !self.unlinted_programs().is_empty()
+        !self.linted_inline.borrow().is_empty() || !self.unlinted_programs().is_empty()
     }
 
     /// Lints the closed files of one program whose snapshot has none yet, with what the
     /// workers do given to anything else first (`Priority::Spare`): the programs whose lints
     /// were added, for their files' diagnostics to go out again.
     pub(crate) fn lint_closed_files(&self) -> Vec<PathBuf> {
-        let back = self.take_lints_back();
+        let mut back = self.take_lints_back();
+
+        back.extend(self.linted_inline.take());
 
         if !back.is_empty() {
             return back;

@@ -6,12 +6,13 @@
 #load "support/helpers.jai";
 
 round_trip :: (data: [] u8, container: Deflate_Container, level: s32, label: string) -> int {
-    packed := deflate(data, container, level);
-    output, ok, error := inflate(packed, container);
+    packed := deflate(data, container, .{ level = level });
+    output, error := inflate(packed, container);
+    ok := error.kind == .NONE;
 
     message := "";
 
-    if !ok message = tprint("% level % %: inflate failed: %", label, level, container, error);
+    if !ok message = tprint("% level % %: inflate failed: %", label, level, container, error_text(error));
     else if !same_bytes(output, data) message = tprint("% level % %: output differs", label, level, container);
 
     check(message.count == 0, message);
@@ -21,7 +22,8 @@ round_trip :: (data: [] u8, container: Deflate_Container, level: s32, label: str
     // inflate_into must agree and fit exactly.
     if ok {
         exact := NewArray(data.count, u8);
-        written, ok2 := inflate_into(packed, exact, container);
+        written, error_ok2 := inflate_into(packed, exact, container);
+        ok2 := error_ok2.kind == .NONE;
 
         check(ok2 && written == data.count && same_bytes(exact, data), tprint("% level % %: inflate_into", label, level, container));
         free(exact.data);
@@ -77,7 +79,7 @@ main :: () {
     run_input(twice, "period equal to the window", s32.[1, 6, 9]);
 
     for level: s32.[1, 6, 9] {
-        packed := deflate(twice, .RAW, level);
+        packed := deflate(twice, .RAW, .{ level = level });
         check(packed.count < 33500, tprint("level % finds the match at distance 32768 (% bytes)", level, packed.count));
     }
 
@@ -101,9 +103,9 @@ main :: () {
     round_trip(wide, .ZLIB, 99, "clamped high");
 
     // Level 0 stores; the others shrink compressible data, and 9 is no worse than 1.
-    stored := deflate(wide, .RAW, 0);
-    fast := deflate(wide, .RAW, 1);
-    best := deflate(wide, .RAW, 9);
+    stored := deflate(wide, .RAW, .{ level = 0 });
+    fast := deflate(wide, .RAW, .{ level = 1 });
+    best := deflate(wide, .RAW, .{ level = 9 });
 
     check(stored.count > wide.count, "level 0 stores");
     check(fast.count < wide.count / 2, "level 1 compresses text");

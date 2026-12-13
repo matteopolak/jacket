@@ -112,7 +112,8 @@ prepare :: () {
     prose = make_prose();
 
     for pattern, index: PATTERNS {
-        re, ok, error := Regex.compile(pattern);
+        re, error := Regex.compile(pattern);
+        ok := error.kind == .NONE;
 
         assert(ok, "Jacket could not compile %", pattern);
         compiled[index].jacket = re;
@@ -442,9 +443,11 @@ search_ing__rematch :: (b: *Bench) {
 compile_email__jacket :: (b: *Bench) {
     prepare();
     over(b, EMAIL_PATTERN.count, () {
-        re, ok := Regex.compile(black_box(EMAIL_PATTERN));
+        re, error_ok := Regex.compile(black_box(EMAIL_PATTERN));
+        ok := error_ok.kind == .NONE;
+
         black_box(re);
-        Regex.free_regex(*re);
+        Regex.free(*re);
         require_count(cast(int) ok, 1);
     });
 } @bench

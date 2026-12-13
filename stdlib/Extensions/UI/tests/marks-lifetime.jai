@@ -14,10 +14,10 @@
     editor_marks_are_retained_for_painting :: () {
         ui := headless(.{ width = 200, height = 100 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
         edit: Text_Edit;
 
-        defer free_text_edit(*edit);
+        defer free(*edit);
         set_contents(*edit, "abc");
         frame(*ui, *edit, build_local_marks);
         found := false;

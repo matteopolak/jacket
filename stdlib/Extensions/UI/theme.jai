@@ -48,7 +48,7 @@ Theme :: struct {
 // ```jai
 // #import "Math";
 // ui := headless(.{ theme = .LIGHT });
-// defer free_ui(*ui);
+// defer free(*ui);
 // assert(ui.theme.background == default_theme(.LIGHT).background);
 // ```
 default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
@@ -96,7 +96,7 @@ default_theme :: (mode: Theme_Mode = .DARK) -> Theme {
 // ```jai
 // #import "Math";
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_ui(*ui);
 // custom := default_theme();
 // custom.accent = hex(0xFF5500);
@@ -112,7 +112,7 @@ set_theme :: (theme: Theme) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_ui(*ui);
 // accent := theme().accent;
 // pop_ui();

@@ -1,11 +1,11 @@
 // A source formatter for Jai: indentation, spacing, brace placement and blank lines. It is text
 // in, text out, with no file access of its own. [format_source] formats, [parse_config] reads the
-// `[format]` section of a `jacket.toml`, and [format_find_config] finds the right one for a file.
+// `[format]` section of a `jacket.toml`, and [find_config] finds the right one for a file.
 //
 // ```jai
 // text := "main::()  {\nx:=1;\n}\n";
-// formatted, ok, error := format_source(text);
-// assert(ok);
+// formatted, error := format_source(text);
+// assert(error.kind == .NONE);
 // assert(formatted == "main :: () {\n    x := 1;\n}\n");
 // ```
 //
@@ -20,20 +20,20 @@ Brace_Style :: enum u8 {
 
 // The formatter's settings, which are the keys of the `[format]` table in `jacket.toml`. The
 // defaults are what you get with no config. Lines are never rewrapped; `max_width` only feeds
-// [format_count_long_lines].
+// [count_long_lines].
 //
 // ```jai
 // config: Format_Config;
 // config.indent_width = 2;
-// formatted, ok := format_source("main :: () {\nx := 1;\n}\n", config);
-// assert(ok && formatted == "main :: () {\n  x := 1;\n}\n");
+// formatted, error := format_source("main :: () {\nx := 1;\n}\n", config);
+// assert(error.kind == .NONE && formatted == "main :: () {\n  x := 1;\n}\n");
 // ```
 Format_Config :: struct @toml(default,rename_all=kebab-case) {
     indent_width := 4; @toml(range=1..16,message="indent-width~must~be~an~integer~from~1~to~16")
     case_indent := -1; @toml(range=0..16,message="case-indent~must~be~an~integer~from~0~to~16") // `case` lines inside `if x == {`; -1: indent_width
     case_body_indent := -1; @toml(range=0..16,message="case-body-indent~must~be~an~integer~from~0~to~16") // statements under a `case`; -1: indent_width
     max_blank_lines := 2; @toml(range=0..100,message="max-blank-lines~must~be~an~integer~from~0~to~100")
-    max_width := 100; @toml(range=10..10000,message="max-width~must~be~an~integer~from~10~to~10000") // only reported (format_count_long_lines); lines are never rewrapped
+    max_width := 100; @toml(range=10..10000,message="max-width~must~be~an~integer~from~10~to~10000") // only reported (count_long_lines); lines are never rewrapped
     brace_style := Brace_Style.SAME_LINE; @toml(message="brace-style~must~be~\"same_line\"~or~\"preserve\"")
     blank_lines_between_items := true; @toml(message="blank-lines-between-items~must~be~true~or~false") // a blank line around multi-line file-level items and import groups
     blank_line_after_declarations := false; @toml(message="blank-line-after-declarations~must~be~true~or~false") // in code blocks: a blank line after a run of declarations
@@ -43,7 +43,7 @@ Format_Config :: struct @toml(default,rename_all=kebab-case) {
     blank_line_after_guards := false; @toml(message="blank-line-after-guards~must~be~true~or~false") // in code blocks: a blank line after a one-line `if`, `for` or `while`
     blank_line_before_return := false; @toml(message="blank-line-before-return~must~be~true~or~false") // in code blocks: a blank line above a `return`
     format_doc_examples := true; @toml(message="format-doc-examples~must~be~true~or~false") // format the ```jai blocks in `//` comments
-    ignore: [..] string; @toml(message="ignore~must~be~an~array~of~quoted~globs") // globs relative to `root`, for format_is_ignored
+    ignore: [..] string; @toml(message="ignore~must~be~an~array~of~quoted~globs") // globs relative to `root`, for is_ignored
     doc_format: [..] Doc_Setting; @toml(skip) // `[doc.format]`: overrides for the examples in doc comments, in file order
     root: string; @toml(skip) // directory of the config file; set by whoever read it
 }
@@ -57,55 +57,92 @@ Doc_Setting :: struct {
 // The config file the command-line tool looks for, upward from each file (its `[format]` section).
 JACKET_CONFIG_FILE_NAME :: "jacket.toml";
 
-// Formats Jai source. On success `result` is newly allocated (free it with `free`); on failure
-// it is empty and `error` (temporary storage) says why, with a `line:column:` prefix when it
-// points at the input: text that does not lex, unbalanced brackets, or the internal token check.
+// What went wrong. `.NONE` is success.
+Format_Error_Kind :: enum u8 {
+    NONE;
+    SYNTAX; // the text does not lex, or its brackets do not balance
+    TOO_DEEP; // brackets nest past the limit the compiler also refuses
+    RANGE; // the byte range is outside the text
+    INTERNAL; // formatting would have changed the token stream; no text is returned
+    CONFIG; // a `[format]` setting is unknown or has a bad value
+}
+
+// The outcome of formatting or reading a config. `message` is in temporary storage until the next
+// reset; the value owns nothing. `line` and `column` are 1-based and 0 when the error has no
+// position; for `.CONFIG`, `line` is the line of the config text.
+Format_Error :: struct {
+    kind: Format_Error_Kind;
+    message: string;
+    line: int;
+    column: int;
+}
+
+// One line describing `error`, led by its position as `line:column:` for source text or `line N:`
+// for a config.
 //
 // ```jai
-// formatted, ok, error := format_source("f::(a:int)->int{return a;}\n");
+// _, error := format_source("f :: () {");
+// assert(error.kind != .NONE && error_text(error).count > 0);
+// ```
+error_text :: (error: Format_Error) -> string {
+    if error.kind == .NONE return "no error";
+
+    if error.kind == .CONFIG && error.line > 0 return tprint("line %: %", error.line, error.message);
+
+    if error.line > 0 return tprint("%:%: %", error.line, error.column, error.message);
+
+    return error.message;
+}
+
+// Formats Jai source. On success the result is newly allocated (free it with `free`); on failure
+// it is empty and `error` says why, with its position when it points at the input: text that
+// does not lex, unbalanced brackets, or the internal token check.
 //
-// assert(ok);
+// ```jai
+// formatted, error := format_source("f::(a:int)->int{return a;}\n");
+//
+// assert(error.kind == .NONE);
 // assert(formatted == "f :: (a: int) -> int {\n    return a;\n}\n");
 //
-// _, ok, error = format_source("f :: () {");
-// assert(!ok && error.count > 0);
+// _, error = format_source("f :: () {");
+// assert(error.kind == .SYNTAX);
 // ```
-format_source :: (text: string, config: Format_Config = .{}) -> result: string, ok: bool, error: string {
+format_source :: (text: string, config := Format_Config.{}) -> string, Format_Error {
     formatted := format_text(text, config);
-    if !formatted.ok return "", false, formatted.error;
-    return formatted.output, true, "";
+    if !formatted.ok return "", formatted.error;
+    return formatted.output, .{};
 }
 
 // Formats only the top-level statements that the byte range `from` to `to` touches, and returns
 // the whole text with everything outside them untouched. The range snaps outward to whole
 // statements (and to the lines they share with their neighbours); an empty range selects the
 // statement it sits in, and a range that touches none, or sits after a `// jaifmt: off`, changes
-// nothing.
+// nothing. A range outside the text is `.RANGE`.
 //
 // ```jai
 // text := "a::1;\nb  ::  2;\nc  ::  3;\n";
-// formatted, ok, error := format_range(text, 8, 8);
-// assert(ok && formatted == "a::1;\nb :: 2;\nc  ::  3;\n");
+// formatted, error := format_range(text, 8, 8);
+// assert(error.kind == .NONE && formatted == "a::1;\nb :: 2;\nc  ::  3;\n");
 // ```
-format_range :: (text: string, from: s64, to: s64, config: Format_Config = .{}) -> result: string, ok: bool, error: string {
+format_range :: (text: string, from: s64, to: s64, config := Format_Config.{}) -> string, Format_Error {
     formatted := format_range_text(text, from, to, config);
-    if !formatted.ok return "", false, formatted.error;
-    return formatted.output, true, "";
-}
+    if !formatted.ok return "", formatted.error;
+    return formatted.output, .{};
+} @TempAllocates(1)
 
 // Parses a complete TOML 1.1 jacket.toml and consumes its `[format]`/`[doc.format]` settings.
-// Other tables are validated and ignored; without a `[format]` section the result is the default config. Bad values are errors,
-// reported as `line N: ...`, and so is an unknown key, with the nearest known one named.
+// Other tables are validated and ignored; without a `[format]` section the result is the default config. Bad values are `.CONFIG` errors
+// with the line, and so is an unknown key, with the nearest known one named.
 //
 // ```jai
-// config, ok, error := parse_config("[format]\nindent-width = 2\nbrace-style = \"preserve\"\n");
-// assert(ok);
+// config, error := parse_config("[format]\nindent-width = 2\nbrace-style = \"preserve\"\n");
+// assert(error.kind == .NONE);
 // assert(config.indent_width == 2 && config.brace_style == .PRESERVE);
 // ```
-parse_config :: (text: string) -> config: Format_Config, ok: bool, error: string {
+parse_config :: (text: string) -> Format_Config, Format_Error {
     config: Format_Config;
-    ok, error := parse_config_into(text, *config);
-    return config, ok, error;
+    error := parse_config_into(text, *config);
+    return config, error;
 }
 
 // Sets one setting from `key=value`, the value written as in the TOML file (`4`, `true`,
@@ -115,15 +152,15 @@ parse_config :: (text: string) -> config: Format_Config, ok: bool, error: string
 //
 // ```jai
 // config: Format_Config;
-// ok, error := format_apply_setting(*config, "indent-width=8");
+// error := apply_setting(*config, "indent-width=8");
 //
-// assert(ok && config.indent_width == 8);
-// ok, error = format_apply_setting(*config, "colour=red");
-// assert(!ok);
+// assert(error.kind == .NONE && config.indent_width == 8);
+// error = apply_setting(*config, "colour=red");
+// assert(error.kind == .CONFIG);
 // ```
-format_apply_setting :: (config: *Format_Config, assignment: string) -> ok: bool, error: string {
+apply_setting :: (config: *Format_Config, assignment: string) -> Format_Error {
     split := find_index_from_left(assignment, #char "=");
-    if split < 0 return false, tprint("`%` is not key=value", assignment);
+    if split < 0 return .{ kind = .CONFIG, message = tprint("`%` is not key=value", assignment) };
 
     key := trim(slice(assignment, 0, split));
     value := trim(slice(assignment, split + 1, assignment.count - split - 1));
@@ -134,20 +171,14 @@ format_apply_setting :: (config: *Format_Config, assignment: string) -> ok: bool
 
     if begins_with(key, "doc.format.") {
         name := slice(key, 11, key.count - 11);
-        if !is_doc_format_key(name) return false, tprint("unknown setting `%`", key);
+        if !is_doc_format_key(name) return .{ kind = .CONFIG, message = tprint("unknown setting `%`", key) };
 
-        ok, message := apply_doc_key(config, name, value, 0);
-        if !ok return false, without_line_prefix(message);
-
-        return true, "";
+        return apply_doc_key(config, name, value, 0);
     }
 
-    if !known return false, tprint("unknown setting `%`", key);
+    if !known return .{ kind = .CONFIG, message = tprint("unknown setting `%`", key) };
 
-    ok, message := apply_setting_text(config, key, value, 0);
-    if !ok return false, without_line_prefix(message);
-
-    return true, "";
+    return apply_setting_text(config, key, value, 0);
 }
 
 // Whether `before` and `after` are the same program as far as the compiler can tell: the same
@@ -155,47 +186,46 @@ format_apply_setting :: (config: *Format_Config, assignment: string) -> ok: bool
 // already checks its own output with this.
 //
 // ```jai
-// ok, why := format_tokens_equivalent("x:=1;", "x := 1;");
-// assert(ok);
-// ok, why = format_tokens_equivalent("x := 1;", "x := 2;");
-// assert(!ok && why.count > 0);
+// assert(tokens_equivalent("x:=1;", "x := 1;"));
+// assert(!tokens_equivalent("x := 1;", "x := 2;"));
 // ```
-format_tokens_equivalent :: (before: string, after: string) -> ok: bool, why: string {
-    ok, why := check_equivalent(before, after);
-    return ok, why;
+tokens_equivalent :: (before: string, after: string) -> bool {
+    equivalent, _ := check_equivalent(before, after);
+    return equivalent;
 }
 
 // Is `path` ignored by `config.ignore`? Globs are relative to `config.root`: `*` and `?` stay
 // within a path component, `**` crosses components, and a matched directory covers its contents.
 //
 // ```jai
-// config, ok := parse_config("[format]\nignore = [\"vendor\", \"**/generated_*.jai\"]\n");
+// config, _ := parse_config("[format]\nignore = [\"vendor\", \"**/generated_*.jai\"]\n");
 // config.root = "/project";
-// assert(format_is_ignored(config, "/project/vendor/lib/a.jai"));
-// assert(format_is_ignored(config, "/project/src/deep/generated_x.jai"));
-// assert(!format_is_ignored(config, "/project/src/main.jai"));
+// assert(is_ignored(config, "/project/vendor/lib/a.jai"));
+// assert(is_ignored(config, "/project/src/deep/generated_x.jai"));
+// assert(!is_ignored(config, "/project/src/main.jai"));
 // ```
-format_is_ignored :: (config: Format_Config, path: string) -> bool {
-    return is_ignored(config, path);
+is_ignored :: (config: Format_Config, path: string) -> bool {
+    return config_ignores(config, path);
 }
 
-// Whether the glob `pattern` matches the path `text`, with the rules of [format_is_ignored].
+// Whether the glob `pattern` matches the path `text`, with the rules of [is_ignored].
 //
 // ```jai
-// assert(format_glob_match("src/*.jai", "src/a.jai"));
-// assert(!format_glob_match("src/*.jai", "src/deep/a.jai"));
-// assert(format_glob_match("**/a.jai", "src/deep/a.jai"));
+// assert(glob_match("src/*.jai", "src/a.jai"));
+// assert(!glob_match("src/*.jai", "src/deep/a.jai"));
+// assert(glob_match("**/a.jai", "src/deep/a.jai"));
 // ```
-format_glob_match :: (pattern: string, text: string) -> bool {
+glob_match :: (pattern: string, text: string) -> bool {
     return glob_path_match(pattern, text);
 }
 
-// Reads the file at `path` for `format_find_config`: its text, and whether it could be read.
+// Reads the file at `path` for [find_config]: its text, and whether it could be read.
 Format_File_Reader :: #type (path: string) -> text: string, ok: bool;
 
-// The settings for files in `directory`, from the nearest jacket.toml at or above it (up to
-// `stop`), with `read` supplying file contents. `file` is the `jacket.toml` that was used, or ""
-// for the defaults.
+// The settings for files in `directory`: the `[format]` of the nearest jacket.toml in it or one
+// of its parents (up to and including `stop`; "" goes to the top), else the defaults, with `read`
+// supplying file contents. `file` is the `jacket.toml` that was used, or "" for the defaults, and
+// `config.root` is its directory. When that file cannot be parsed the error is `.CONFIG`.
 //
 // ```jai
 // reader :: (path: string) -> string, bool {
@@ -203,32 +233,58 @@ Format_File_Reader :: #type (path: string) -> text: string, ok: bool;
 //     return "", false;
 // }
 //
-// config, file, ok := format_find_config("/project/src", reader);
+// config, file, error := find_config("/project/src", reader);
 //
-// assert(ok && file == "/project/jacket.toml" && config.indent_width == 2);
+// assert(error.kind == .NONE && file == "/project/jacket.toml" && config.indent_width == 2);
 // ```
-format_find_config :: (directory: string, read: Format_File_Reader, stop := "") -> config: Format_Config, file: string, ok: bool, error: string {
-    config, file, ok, error := find_config(directory, read, stop);
-    return config, file, ok, error;
+find_config :: (directory: string, read: Format_File_Reader, stop := "") -> config: Format_Config, file: string, Format_Error {
+    current := directory;
+
+    for 1..directory.count + 1 {
+        candidate := tprint("%/%", ifx current == "/" then "" else current, JACKET_CONFIG_FILE_NAME);
+        text, found := read(candidate);
+
+        if found {
+            config, error := parse_config(text);
+            config.root = copy_string(current);
+            return config, candidate, error;
+        }
+
+        if current == stop break;
+
+        parent := parent_directory(current);
+        if !parent.count || parent == current break;
+
+        current = parent;
+    }
+
+    return .{}, "", .{};
 }
 
 // `a/b/c` -> `a/b`; `/a` -> `/`; `a` -> "".
 //
 // ```jai
-// assert(format_parent_directory("a/b/c") == "a/b");
-// assert(format_parent_directory("/a") == "/");
+// assert(parent_directory("a/b/c") == "a/b");
+// assert(parent_directory("/a") == "/");
 // ```
-format_parent_directory :: (path: string) -> string {
-    return parent_directory_of(path);
+parent_directory :: (path: string) -> string {
+    end := path.count;
+    while end > 1 && path[end - 1] == #char "/" end -= 1;
+
+    slash := find_index_from_right(slice(path, 0, end), #char "/");
+    if slash < 0 return "";
+    if slash == 0 return "/";
+
+    return slice(path, 0, slash);
 }
 
 // Lines in `text` longer than `max_width` code points.
 //
 // ```jai
-// assert(format_count_long_lines("short\na much longer line\n", 10) == 1);
+// assert(count_long_lines("short\na much longer line\n", 10) == 1);
 // ```
-format_count_long_lines :: (text: string, max_width: int) -> int {
-    return count_long_lines(text, max_width);
+count_long_lines :: (text: string, max_width: int) -> int {
+    return long_line_count(text, max_width);
 }
 
 #scope_module
@@ -240,5 +296,4 @@ Toml :: #import "Extensions/Toml";
 #load "lexer.jai";
 #load "config.jai";
 #load "format.jai";
-#load "project.jai";
 #load "range.jai";

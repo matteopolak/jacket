@@ -95,13 +95,13 @@ make_repetitive :: (size: int) -> [] u8 {
 }
 
 inflate_case :: (b: *Bench, input: [] u8) {
-    packed := deflate(input, .ZLIB, 6);
+    packed := deflate(input, .ZLIB, .{ level = 6 });
 
     defer free(packed.data);
     set_bytes(b, input.count);
 
     for b {
-        out, _, error := inflate(black_box(packed));
+        out, error := inflate(black_box(packed));
         assert(!error.count, "%", error);
         black_box(out);
         free(out.data);
@@ -109,7 +109,7 @@ inflate_case :: (b: *Bench, input: [] u8) {
 }
 
 inflate_into_case :: (b: *Bench, input: [] u8) {
-    packed := deflate(input, .ZLIB, 6);
+    packed := deflate(input, .ZLIB, .{ level = 6 });
 
     defer free(packed.data);
     scratch := NewArray(input.count, u8);
@@ -118,7 +118,7 @@ inflate_into_case :: (b: *Bench, input: [] u8) {
     set_bytes(b, input.count);
 
     for b {
-        written, _, error := inflate_into(black_box(packed), scratch);
+        written, error := inflate_into(black_box(packed), scratch);
         assert(!error.count, "%", error);
         black_box(written);
         black_box(scratch);
@@ -126,7 +126,7 @@ inflate_into_case :: (b: *Bench, input: [] u8) {
 }
 
 stb_decode_case :: (b: *Bench, input: [] u8) {
-    packed := deflate(input, .ZLIB, 6);
+    packed := deflate(input, .ZLIB, .{ level = 6 });
 
     defer free(packed.data);
     set_bytes(b, input.count);
@@ -176,7 +176,7 @@ deflate_1_case :: (b: *Bench, input: [] u8) {
     set_bytes(b, input.count);
 
     for b {
-        out := deflate(black_box(input), .ZLIB, 1);
+        out := deflate(black_box(input), .ZLIB, .{ level = 1 });
         black_box(out);
         free(out.data);
     }
@@ -186,7 +186,7 @@ deflate_6_case :: (b: *Bench, input: [] u8) {
     set_bytes(b, input.count);
 
     for b {
-        out := deflate(black_box(input), .ZLIB, 6);
+        out := deflate(black_box(input), .ZLIB, .{ level = 6 });
         black_box(out);
         free(out.data);
     }
@@ -196,7 +196,7 @@ deflate_9_case :: (b: *Bench, input: [] u8) {
     set_bytes(b, input.count);
 
     for b {
-        out := deflate(black_box(input), .ZLIB, 9);
+        out := deflate(black_box(input), .ZLIB, .{ level = 9 });
         black_box(out);
         free(out.data);
     }

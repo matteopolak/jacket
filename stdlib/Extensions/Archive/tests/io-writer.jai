@@ -40,6 +40,6 @@
 
         require(failure.kind == .NONE && archive.entries.count == 1);
         expect(archive.entries[0].name == "a.txt");
-        free_archive(*archive);
+        free(*archive);
     } @test
 }

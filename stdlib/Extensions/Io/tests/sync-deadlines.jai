@@ -14,7 +14,7 @@ main :: () {
         assert(Io.wait(*group) == .NONE);
         channel := Io.make_channel(int, 0);
 
-        defer Io.free_channel(channel);
+        defer Io.free(channel);
         Io.with_deadline(1, #code {
             assert(Io.send(channel, 7) == .TIMED_OUT);
             _, error := Io.recv(channel);

@@ -212,7 +212,7 @@ smoke_gpu :: (smoke: *Smoke, cli: Cli) -> bool {
 
     if cli.smoke_frame.count {
         image := Image.{ width = SMOKE_WIDTH, height = SMOKE_HEIGHT, format = .RGBA8, pixels = pixels };
-        png := encode_png(image);
+        png := encode_image(image, .PNG);
 
         defer array_free(png);
 

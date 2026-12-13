@@ -24,7 +24,9 @@ main :: () {
     ];
 
     for assignments {
-        ok, error := format_apply_setting(*config, it);
+        failure_ok := apply_setting(*config, it);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
         assert(ok, error);
     }
 
@@ -45,12 +47,16 @@ main :: () {
     assert(config.ignore.count == 1 && config.ignore[0] == "vendor");
 
     // A later setting does not disturb the earlier ones, and one that fails changes nothing.
-    ok, error := format_apply_setting(*config, "indent-width=8");
+    failure_ok := apply_setting(*config, "indent-width=8");
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
 
     assert(ok, error);
     assert(config.indent_width == 8 && config.case_indent == 3 && config.max_width == 120);
 
-    ok, error = format_apply_setting(*config, "max-width=5");
+    failure_ok = apply_setting(*config, "max-width=5");
+    ok = failure_ok.kind == .NONE;
+    error = error_text(failure_ok);
 
     assert(!ok);
     assert(config.max_width == 120);

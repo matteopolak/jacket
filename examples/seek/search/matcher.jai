@@ -19,10 +19,11 @@ make_matcher :: (options: Options) -> Matcher, error: string {
         return matcher, "";
     }
 
-    flags: Regex.Options;
+    flags: Regex.Regex_Options;
     flags.case_insensitive = options.ignore_case;
 
-    regex, ok, failure := Regex.compile(options.pattern, flags);
+    regex, failure := Regex.compile(options.pattern, flags);
+    ok := failure.kind == .NONE;
 
     if !ok return .{}, tprint("bad pattern: % (at byte %)", failure.message, failure.offset);
 
@@ -38,7 +39,7 @@ clone_matcher :: (matcher: *Matcher) -> Matcher {
     clone.needle = copy_string(matcher.needle);
     clone.folded = type_of(clone.folded).{};
 
-    if !matcher.fixed && matcher.regex.engine clone.regex = Regex.clone(*matcher.regex);
+    if !matcher.fixed && matcher.regex.engine clone.regex = Regex.copy(*matcher.regex);
 
     return clone;
 }
@@ -47,7 +48,7 @@ free_matcher :: (matcher: *Matcher) {
     free(matcher.needle);
     array_free(matcher.folded);
 
-    if !matcher.fixed && matcher.regex.engine Regex.free_regex(*matcher.regex);
+    if !matcher.fixed && matcher.regex.engine Regex.free(*matcher.regex);
 
     matcher.* = .{};
 }

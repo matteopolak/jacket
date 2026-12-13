@@ -1,16 +1,47 @@
-// Decode one ICO directory entry (largest area by default) into owned RGBA8 pixels. Supports
-// PNG payloads and uncompressed 24/32-bit DIBs with an AND mask. Free with deinit.
-// Unsupported palette/compressed DIBs fail explicitly; entry offsets are checked before access.
+// Decodes the largest entry of an ICO file into owned RGBA8 pixels. Supports PNG payloads and
+// uncompressed 24/32-bit DIBs with an AND mask. Palette and compressed DIBs fail with `.UNSUPPORTED`;
+// entry offsets are checked before access. Use [decode_ico_entry] for a particular entry.
 //
 // ```jai
 // Icons :: #import "Ico_File";
 // bytes := Icons.create_ico_file(1, 1, 4, u8.[0, 0, 255, 255].data);
 // defer free(bytes);
-// image, ok := decode_ico(cast([] u8) bytes);
-// defer deinit(*image);
-// assert(ok && image.width == 256);
+// image, error := decode_ico(cast([] u8) bytes);
+// defer free(*image);
+// assert(error.kind == .NONE && image.width == 256);
 // ```
-decode_ico :: (data: [] u8, entry: s64 = -1) -> image: Image, ok: bool, error: string {
+decode_ico :: (data: [] u8) -> Image, Image_Error {
+    image, ok, message := ico_decode(data, -1);
+    if !ok return .{}, classify(message);
+
+    return image, .{};
+}
+
+// Decodes ICO directory entry `index` (counting from 0). An index past the last entry fails with
+// `.CORRUPT`. See [decode_ico].
+//
+// ```jai
+// Icons :: #import "Ico_File";
+// bytes := Icons.create_ico_file(1, 1, 4, u8.[0, 0, 255, 255].data);
+// defer free(bytes);
+// image, error := decode_ico_entry(cast([] u8) bytes, 0);
+// defer free(*image);
+// assert(error.kind == .NONE && image.width == 256);
+//
+// _, missing := decode_ico_entry(cast([] u8) bytes, 5);
+// assert(missing.kind == .CORRUPT);
+// ```
+decode_ico_entry :: (data: [] u8, index: s64) -> Image, Image_Error {
+    if index < 0 return .{}, .{ .CORRUPT, "ICO entry out of range" };
+
+    image, ok, message := ico_decode(data, index);
+    if !ok return .{}, classify(message);
+
+    return image, .{};
+}
+
+#scope_module
+ico_decode :: (data: [] u8, entry: s64) -> image: Image, ok: bool, error: string {
     if data.count < 6 return .{}, false, "truncated ICO header";
     if ico_word(data, 0) != 0 || ico_word(data, 2) != 1 return .{}, false, "not an ICO";
 
@@ -42,7 +73,13 @@ decode_ico :: (data: [] u8, entry: s64 = -1) -> image: Image, ok: bool, error: s
     if offset > data.count || length > data.count - offset return .{}, false, "ICO payload out of range";
 
     payload := [] u8.{ length, data.data + offset };
-    if detect_image_format(payload) == .PNG return decode_image_as(payload, .RGBA8, 256 * 256);
+    if detect_image_format(payload) == .PNG {
+        png, failure := decode_image_as(payload, .RGBA8, .{ max_pixels = 256 * 256 });
+        if failure.kind != .NONE return .{}, false, failure.message;
+
+        return png, true, "";
+    }
+
     if payload.count < 40 || ico_dword(payload, 0) != 40 return .{}, false, "unsupported ICO DIB header";
 
     w := ico_dword(payload, 4);

@@ -28,9 +28,11 @@ main :: () {
         check(read_ok, it.name, "read input");
         if !read_ok continue;
 
-        image, ok, error := Image.decode_ico(cast([] u8) data, it.entry);
+        image, failure_ok := Image.decode_ico_entry(cast([] u8) data, it.entry);
+        ok := failure_ok.kind == .NONE;
+        error := Image.error_text(failure_ok);
 
-        defer Image.deinit(*image);
+        defer Image.free(*image);
         check(ok == (it.required == 1), it.name, "acceptance policy");
         print("RESULT % % %\n", it.name, ok, error);
 

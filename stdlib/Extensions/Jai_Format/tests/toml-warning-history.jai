@@ -3,7 +3,9 @@
 #import "Extensions/Jai_Format";
 
 rejects :: (text: string, message: string) {
-    _, ok, error := parse_config(text);
+    _, failure_ok := parse_config(text);
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
 
     assert(!ok && error == message, error);
 }
@@ -20,10 +22,14 @@ main :: () {
     rejects("[format]\nindent-width = 2\nindent-widht = 3\n[doc.format]\ncolour = 1\n", "line 3: unknown setting `format.indent-widht`; did you mean `format.indent-width`?");
     rejects("[doc.format]\nmax-width = 80\nmax-widht = 3\n[format]\ncolour = 1\n", "line 3: unknown setting `doc.format.max-widht`; did you mean `doc.format.max-width`?");
 
-    config, ok, error := parse_config("[format.extra]\n");
+    config, failure_ok := parse_config("[format.extra]\n");
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
 
     assert(!ok, error);
-    config, ok, error = parse_config("[format]\nindent-width=2\n[doc.format]\nmax-width=80\n[project]\nx=1\n");
+    config, failure_ok = parse_config("[format]\nindent-width=2\n[doc.format]\nmax-width=80\n[project]\nx=1\n");
+    ok = failure_ok.kind == .NONE;
+    error = error_text(failure_ok);
     assert(ok && config.indent_width == 2 && config.doc_format.count == 1, error);
     assert(config.doc_format[0].key == "max-width" && config.doc_format[0].value == "80");
     print("ok\n");

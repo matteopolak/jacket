@@ -10,7 +10,10 @@ main :: () {
     config: Format_Config;
 
     if set.config_text {
-        parsed, ok, error := parse_config(options.config_text);
+        parsed, failure_ok := parse_config(options.config_text);
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
+
         if !ok fail("%: %", JACKET_CONFIG_FILE_NAME, error);
 
         config = parsed;
@@ -19,7 +22,10 @@ main :: () {
     source, read_ok := read_standard_input();
     if !read_ok fail("%: cannot read standard input", options.name);
 
-    formatted, ok, error := format_source(source, config);
+    formatted, failure_ok := format_source(source, config);
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
+
     if !ok fail("%:%", options.name, error);
 
     write_string(formatted);

@@ -17,11 +17,11 @@
     diagnostic_underlines_draw_a_wave :: () {
         app: Squiggle_App;
 
-        defer free_text_edit(*app.edit);
+        defer free(*app.edit);
         set_contents(*app.edit, "abc");
         ui := headless(.{ width = 200, height = 100 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
         frame(*ui, *app, squiggle_build);
         count := 0;
         low: float = 1000;

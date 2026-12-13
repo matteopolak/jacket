@@ -67,6 +67,18 @@ The language server checks on worker threads and stays responsive. Linux release
 - Http: redesigned API: `get_text`, `get_json`, `free` for memory, `close` for responses and servers, typed `register_handler`.
 - WebSocket: redesigned API: `read`, `write`, `close`, `free` and `parse` replace the `ws_` forms; options hold the client; `Ws_Frame_Options`.
 - Web: redesigned API: `free` replaces `deinit`, `Site_Writer` with `init`, `as_string` for `to_string`, `check_links` takes a `Link_Check`.
+- Hash_Map: redesigned API: `free` replaces `deinit`, and `GROUP_SIZE` is private.
+- Deflate: redesigned API: `inflate` and `deflate` take options and return `Deflate_Error`; `.MESSAGE` replaces the `_sync` forms.
+- Regex: redesigned API: `compile` returns `Regex_Error`, `free` and `copy` replace `free_regex` and `clone`, `replace` takes a limit.
+- Jai_Format: redesigned API: `format_source` and `parse_config` return `Format_Error`, and the `format_` prefix is gone from `find_config`, `is_ignored` and `apply_setting`.
+- Archive: `free` replaces `free_archive`; entries are read by name or index with `find_entry`; `error_text` added.
+- Archive: `read_archive` finds the format by default, `for` visits entries, and `Archive_Error` owns nothing.
+- Image: redesigned API: decoders return `Image_Error` and take `Decode_Options`, `free` replaces `deinit`, `decode_ico_entry` and `Turn`.
+- Image: `encode_image` replaces the per-format encoders, `read_image_info` reads every format, and `Decode_Options.format` forces a decoder.
+- UI: redesigned API: `free` replaces `free_ui`, `free_draw_list`, `free_text_system` and `free_text_edit`; `close` replaces `destroy_renderer`.
+- UI: generic types get UI names (`UI_Rect`, `Node_Style`, `Layout_Axis` and others); font and atlas internals are private.
+- Io: redesigned API: `free` replaces `free_channel` and `free_line_reader`; `error_text` renders an `Io_Error`.
+- Io: the scheduler's `Fiber`, `Fiber_State`, `Spawn_Entry` and `Local_Entry` types are private.
 
 #### Bindings
 

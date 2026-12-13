@@ -14,21 +14,28 @@ counting :: (w: s32, h: s32) -> Image {
 main :: () {
     // crop
     image := counting(4, 3);
-    cropped, ok := crop(image, 1, 1, 2, 2);
+    cropped, failure_ok := crop(image, 1, 1, 2, 2);
+    ok := failure_ok.kind == .NONE;
 
     check(ok && cropped.width == 2 && cropped.height == 2 && same_bytes(cropped.pixels, u8.[5, 6, 9, 10]), "crop");
-    _, ok = crop(image, 3, 0, 2, 1);
+    _, failure_ok = crop(image, 3, 0, 2, 1);
+    ok = failure_ok.kind == .NONE;
     check(!ok, "crop past the right edge");
-    _, ok = crop(image, 0, 0, 5, 1);
+    _, failure_ok = crop(image, 0, 0, 5, 1);
+    ok = failure_ok.kind == .NONE;
     check(!ok, "crop too wide");
-    _, ok = crop(image, -1, 0, 1, 1);
+    _, failure_ok = crop(image, -1, 0, 1, 1);
+    ok = failure_ok.kind == .NONE;
     check(!ok, "crop at a negative origin");
-    _, ok = crop(image, 0, 0, 0, 1);
+    _, failure_ok = crop(image, 0, 0, 0, 1);
+    ok = failure_ok.kind == .NONE;
     check(!ok, "crop of zero width");
     whole: Image;
-    whole, ok = crop(image, 0, 0, 4, 3);
+    whole, failure_ok = crop(image, 0, 0, 4, 3);
+    ok = failure_ok.kind == .NONE;
     check(ok && same_bytes(whole.pixels, image.pixels), "crop of everything");
-    _, ok = crop(image, 2147483647, 0, 2147483647, 1);
+    _, failure_ok = crop(image, 2147483647, 0, 2147483647, 1);
+    ok = failure_ok.kind == .NONE;
     check(!ok, "crop does not overflow");
 
     // flips
@@ -48,21 +55,21 @@ main :: () {
     check(same_bytes(rgb.pixels, u8.[15, 16, 17, 12, 13, 14, 9, 10, 11, 6, 7, 8, 3, 4, 5, 0, 1, 2]), "flip_vertical on rgb");
 
     // rotation: 3 wide, 2 tall, [0 1 2 / 3 4 5]
-    rotated := rotate_90(counting(3, 2), true);
+    rotated := rotate_90(counting(3, 2), .CLOCKWISE);
 
     check(rotated.width == 2 && rotated.height == 3 && same_bytes(rotated.pixels, u8.[3, 0, 4, 1, 5, 2]), "rotate clockwise");
-    rotated = rotate_90(counting(3, 2), false);
+    rotated = rotate_90(counting(3, 2), .COUNTER_CLOCKWISE);
     check(rotated.width == 2 && rotated.height == 3 && same_bytes(rotated.pixels, u8.[2, 5, 1, 4, 0, 3]), "rotate counter-clockwise");
 
     for format: ALL_FORMATS {
         original := random_image(5, 3, format, 9);
-        a := rotate_90(original, true);
-        b := rotate_90(a, true);
-        c := rotate_90(b, true);
-        d := rotate_90(c, true);
+        a := rotate_90(original, .CLOCKWISE);
+        b := rotate_90(a, .CLOCKWISE);
+        c := rotate_90(b, .CLOCKWISE);
+        d := rotate_90(c, .CLOCKWISE);
 
         check(same_bytes(d.pixels, original.pixels) && d.width == 5 && d.height == 3, "four turns");
-        e := rotate_90(a, false);
+        e := rotate_90(a, .COUNTER_CLOCKWISE);
 
         check(same_bytes(e.pixels, original.pixels), "a turn and back");
     }
@@ -160,8 +167,8 @@ main :: () {
         for value, i: result.pixels if value != cast,trunc(u8) (37 + (i % bpp) * 50) bad += 1;
 
         check(bad == 0, tprint("flat image stays flat: % % %", format, filter, size));
-        deinit(*result);
-        deinit(*flat);
+        free(*result);
+        free(*flat);
     }
 
     // Invalid requests.

@@ -12,11 +12,11 @@ convert_luma :: inline (r: s32, g: s32, b: s32) -> u8 {
 //
 // ```jai
 // rgb := make_image(1, 1, .RGB8);
-// defer deinit(*rgb);
+// defer free(*rgb);
 // rgb.pixels[0], rgb.pixels[1], rgb.pixels[2] = 255, 255, 255;
 //
 // gray := convert(rgb, .GRAY8);
-// defer deinit(*gray);
+// defer free(*gray);
 // assert(gray.pixels[0] == 255);
 // ```
 convert :: (image: Image, format: Pixel_Format) -> Image {

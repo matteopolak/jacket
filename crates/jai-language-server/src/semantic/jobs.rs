@@ -32,6 +32,7 @@ pub(super) struct Job {
     pub(super) os: Option<TargetOs>,
     pub(super) parses: SharedParseReuse,
     pub(super) canonical: Arc<CanonCache>,
+    pub(super) stdlib: Arc<super::overlay::StdlibWatch>,
     pub(super) mode: Mode,
     /// Which closed files' syntax diagnostics are made beside the compile.
     pub(super) syntax: Option<SyntaxOf>,
@@ -52,6 +53,7 @@ impl Job {
             Reuse {
                 parses: &self.parses,
                 canonical: &self.canonical,
+                stdlib: &self.stdlib,
             },
             self.mode,
         )

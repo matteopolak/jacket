@@ -104,7 +104,7 @@ Input_State :: struct {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -127,7 +127,7 @@ send_mouse_move :: (ui: *UI_State, x: float, y: float) {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -154,7 +154,7 @@ send_mouse_down :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
 //
 // ```jai
 // ui := headless(.{ width = 320, height = 200 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // count := 0;
 // build := (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
@@ -182,7 +182,7 @@ send_mouse_up :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
 //
 // ```jai
 // ui := headless(.{ width = 200, height = 100 });
-// defer free_ui(*ui);
+// defer free(*ui);
 // build := (u: *UI_State) {
 //     for scroll(.{ height = 100 }) {
 //         for 0..29 label(tprint("line %", it));
@@ -206,10 +206,10 @@ send_scroll :: (ui: *UI_State, dx: float, dy: float) {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "hi");
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // build := (e: *Text_Edit) {
 //     for column() {
 //         text_field(e);
@@ -234,9 +234,9 @@ send_key :: (ui: *UI_State, key: Key_Code, mods: Modifiers = .{}, repeat: bool =
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // build := (e: *Text_Edit) {
 //     for column() {
 //         text_field(e);
@@ -270,7 +270,7 @@ send_command :: (ui: *UI_State, action: u16) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // send_composition(*ui, "かな");
 // send_composition(*ui, "仮名", commit = true);
 // ```

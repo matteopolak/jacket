@@ -10,13 +10,13 @@
 ```jai
 #import "Extensions/Deflate";
 
-packed := deflate(bytes, .ZLIB, 6);                       // level 0 (stored) to 9
-unpacked, ok, error := inflate(packed, .ZLIB);            // max_output defaults to 1 GiB
-written, ok2, error2 := inflate_into(packed, buffer);     // no allocation
+packed := deflate(bytes, .ZLIB, .{ level = 9 });          // level 0 (stored) to 9, default 6
+unpacked, error := inflate(packed, .ZLIB);                // max_output defaults to 1 GiB
+written, error2 := inflate_into(packed, buffer);          // no allocation
 crc := crc32(bytes);                                      // crc32(more, crc) continues
 ```
 
-Results use `context.allocator` and belong to the caller. Errors are static strings such as `bad zlib header` and `output exceeds the limit`.
+Results use `context.allocator` and belong to the caller. A `Deflate_Error` has a `kind` (`.NONE` on success, else `.CORRUPT`, `.TRUNCATED`, `.CHECKSUM`, `.TOO_LARGE`, `.TRAILING_DATA`, `.UNSUPPORTED` or `.INVALID_OPTIONS`) and a literal `message` such as `bad zlib header`; `error_text(error)` renders it. An error owns nothing.
 
 ## Framing
 
@@ -25,23 +25,21 @@ Results use `context.allocator` and belong to the caller. Errors are static stri
 | `.RAW` | Bare blocks |
 | `.ZLIB` | A header and Adler-32. PNG's IDAT uses it |
 | `.GZIP` | One member with a CRC-32 and size trailer |
+| `.MESSAGE` | A sync-flushed protocol message, described [below](#sync-flushed-protocol-messages) |
 
-`inflate` checks headers and trailers and ignores bytes after the stream. Zlib preset dictionaries are not supported.
-
-To reject trailing bytes, use `inflate_complete(packed, .GZIP, max_output)`. It requires the whole input to be a valid stream, checks every member checksum before returning success and decodes every concatenated gzip member under one aggregate output bound. A malformed later member discards the whole result. Use it for bounded protocol payloads.
+`inflate` requires the whole input to be one valid stream, checks every checksum before returning any output and decodes concatenated gzip members under one `max_output`. A malformed later member discards the whole result, so it suits bounded protocol payloads. `.{ ignore_trailing = true }` stops after the first stream and ignores the bytes after it. Zlib preset dictionaries are not supported.
 
 ## Sync-flushed protocol messages
 
-`deflate_sync(data, level = 6, dictionary = .[])` writes raw blocks that end at a sync-flush boundary, with the final four bytes omitted. [WebSocket permessage-deflate](websocket.md) uses this form.
-
-`inflate_sync(data, dictionary, max_output, window_bits = 15)` restores that boundary and requires the complete message to end there.
+`.MESSAGE` is raw blocks that end at a sync-flush boundary, with the final four bytes omitted. [WebSocket permessage-deflate](websocket.md) uses this form. `deflate` writes it and `inflate` restores the boundary and requires the complete message to end there. Only these calls take `dictionary` and `window_bits`.
 
 ```jai
-plain, ok := inflate_sync(packed, .[], 1024);
+packed := deflate(data, .MESSAGE, .{ dictionary = history, window_bits = 15 });
+plain, error := inflate(packed, .MESSAGE, .{ dictionary = history, max_output = 1024 });
 ```
 
 - Free successful outputs, and compressed results, with `free(plain.data)`.
-- Errors are static strings, and a failure returns no allocated result.
+- A failure returns no allocated result.
 - A dictionary is borrowed. The encoder uses its last 32 KiB; the decoder requires it to fit the selected window.
 - The output budget excludes history.
 - Matches beyond the negotiated 8 to 15 bit window are rejected in both decoder paths.
@@ -65,7 +63,7 @@ jacket bench --path stdlib/Extensions/Deflate
 
 - Encoder tuning: `settings_for`, `BLOCK_TOKENS`, `WINDOW`. Judge ratio and speed on a real corpus, not only generated inputs.
 - New container or option: `stream.jai` and the head and tail of `compress`. The public API lives only in `module.jai`, because fuzz discovery reads it.
-- Sync API: it shares the ordinary encoder and block decoder, so change `compress_blocks`, `inflate_blocks` and `module.jai`. `tests/sync.jai` covers history, boundaries and output limits.
+- `.MESSAGE`: it shares the ordinary encoder and block decoder, so change `compress_blocks`, `inflate_blocks` and `module.jai`. `tests/sync.jai` covers history, boundaries and output limits.
 - Decoder tables: an entry is `kind | value << 16 | codelen << 5 | total_bits`. Keep every index the `#no_abc` loop uses inside the table, and keep `FAST_OUTPUT_ROOM` at least as large as the longest write of `copy_match`.
 - `cast(T) x << n` shifts in `x`'s type before casting. Parenthesize.
 - `deflate_benches` emits one procedure per generated input and operation; extend that matrix for new workloads. Decompression cases prepare compressed input and scratch storage before the `for b` loop. Both native stb reference operations are separate cases.

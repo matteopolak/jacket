@@ -6,8 +6,8 @@
     pair_width_drawing_and_hit_testing_agree :: () {
         ui := headless();
 
-        defer free_ui(*ui);
-        free_text_system(*ui.text);
+        defer free(*ui);
+        free(*ui.text);
 
         #if OS == .MACOS {
             expect(load_font(*ui.text, "/System/Library/Fonts/Supplemental/Arial.ttf"));

@@ -110,7 +110,7 @@ open_file :: (path: string, mode := File_Mode.READ) -> Io_File, Io_Error {
 // if error == .NONE {
 //     defer close(*input);
 //     lines := make_line_reader(reader_of(*input));
-//     defer free_line_reader(*lines);
+//     defer free(*lines);
 //     line, read_error := read_line(*lines);
 // }
 // ```

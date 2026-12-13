@@ -34,7 +34,7 @@ bitmap_load :: (bitmap: *Bitmap, filepath: string) -> bool {
 // ```jai
 // #import "Extensions/Image";
 //
-// png := encode_png(make_image(2, 2, .RGB8));
+// png := encode_image(make_image(2, 2, .RGB8), .PNG);
 // defer free(png.data);
 //
 // bitmap: Bitmap;

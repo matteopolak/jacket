@@ -24,7 +24,7 @@
         app: Counter;
         ui := headless(.{ width = 320, height = 200 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         frame(*ui, *app, counter_build);
         expect_equal(app.count, 0);
@@ -49,7 +49,7 @@
         app: Counter;
         ui := headless(.{ width = 320, height = 200 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         frame(*ui, *app, counter_build);
 
@@ -74,7 +74,7 @@
     columns_stack_children_with_gaps_and_padding :: () {
         ui := headless(.{ width = 200, height = 100 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         app: Counter;
 
@@ -94,7 +94,7 @@
     grow_shares_leftover_space :: () {
         ui := headless(.{ width = 300, height = 100 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         build :: (app: *int) {
             for row(.{ gap = 10 }) {
@@ -121,7 +121,7 @@
     scroll_containers_clip_and_scroll :: () {
         ui := headless(.{ width = 200, height = 100 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         build :: (app: *int) {
             for scroll(.{ grow = 1 }) {
@@ -159,7 +159,7 @@
     nodes_keep_their_state_between_frames_by_key :: () {
         ui := headless(.{ width = 200, height = 100 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         Item :: struct {
             id: int;
@@ -196,7 +196,7 @@
     layout_dump_lists_the_tree :: (t: *Test) {
         ui := headless(.{ width = 200, height = 60 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         app: Counter;
 
@@ -207,7 +207,7 @@
     split_panes_follow_the_divider_position :: () {
         ui := headless(.{ width = 400, height = 100 });
 
-        defer free_ui(*ui);
+        defer free(*ui);
 
         Panes :: struct {
             position: float = 100;
@@ -257,8 +257,8 @@
         ui := headless(.{ width = 400, height = 300 });
 
         defer {
-            free_ui(*ui);
-            free_text_edit(*app.edit);
+            free(*ui);
+            free(*app.edit);
             for warnings.messages free(it);
             array_free(warnings.messages);
         }

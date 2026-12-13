@@ -4,7 +4,7 @@
 // Map :: #import "Extensions/Hash_Map";
 //
 // ages: Map.Map(string, int);
-// defer Map.deinit(*ages);
+// defer Map.free(*ages);
 //
 // Map.insert(*ages, "ada", 36);
 // age := Map.get(*ages, "ada");
@@ -17,18 +17,15 @@
 // loops instead (wasm targets always do), which gives the same answers.
 #module_parameters(SCALAR_GROUPS := false);
 
-// How many slots a group holds. A map has at least this many.
-GROUP_SIZE :: 16;
-
 // A hash map from `Key` to `Value`. Strings and anything `Hash.get_hash` handles work as keys
 // out of the box; pass `hash` and `equal` for other types. The zero value is an empty map that
-// allocates on the first insert; free it with [deinit].
+// allocates on the first insert; free it with [free].
 //
 // ```jai
 // Hash_Map :: #import "Extensions/Hash_Map";
 //
 // map: Hash_Map.Map(string, int);
-// defer Hash_Map.deinit(*map);
+// defer Hash_Map.free(*map);
 //
 // Hash_Map.insert(*map, "one", 1);
 // assert(map.count == 1 && Hash_Map.get(*map, "one") == 1);
@@ -81,7 +78,7 @@ Map :: struct(Key: Type, Value: Type, hash: (Key) -> u32 = null, equal: (Key, Ke
 // Hash_Map :: #import "Extensions/Hash_Map";
 //
 // map: Hash_Map.Map(string, int);
-// defer Hash_Map.deinit(*map);
+// defer Hash_Map.free(*map);
 //
 // _, replaced := Hash_Map.insert(*map, "a", 1);
 // assert(!replaced);
@@ -116,7 +113,7 @@ insert :: (map: *Map, key: map.Key, value: map.Value) -> (previous: map.Value, r
 // Hash_Map :: #import "Extensions/Hash_Map";
 //
 // map: Hash_Map.Map(string, int);
-// defer Hash_Map.deinit(*map);
+// defer Hash_Map.free(*map);
 //
 // Hash_Map.insert(*map, "hits", 1);
 // hits := Hash_Map.find(*map, "hits");
@@ -136,7 +133,7 @@ find :: (map: *Map, key: map.Key) -> *map.Value {
 // Hash_Map :: #import "Extensions/Hash_Map";
 //
 // map: Hash_Map.Map(string, int);
-// defer Hash_Map.deinit(*map);
+// defer Hash_Map.free(*map);
 //
 // Hash_Map.insert(*map, "a", 1);
 // assert(Hash_Map.get(*map, "a") == 1);
@@ -155,7 +152,7 @@ get :: (map: *Map, key: map.Key, default: map.Value = .{}) -> map.Value {
 // Hash_Map :: #import "Extensions/Hash_Map";
 //
 // counts: Hash_Map.Map(string, int);
-// defer Hash_Map.deinit(*counts);
+// defer Hash_Map.free(*counts);
 //
 // for word: string.["a", "b", "a"] {
 //     count := Hash_Map.entry(*counts, word);
@@ -183,7 +180,7 @@ entry :: (map: *Map, key: map.Key) -> (value: *map.Value, added: bool) {
 // Hash_Map :: #import "Extensions/Hash_Map";
 //
 // map: Hash_Map.Map(string, int);
-// defer Hash_Map.deinit(*map);
+// defer Hash_Map.free(*map);
 //
 // Hash_Map.insert(*map, "a", 1);
 // value, removed := Hash_Map.delete(*map, "a");
@@ -208,7 +205,7 @@ delete :: (map: *Map, key: map.Key) -> (value: map.Value, removed: bool) {
 // Hash_Map :: #import "Extensions/Hash_Map";
 //
 // map: Hash_Map.Map(string, int);
-// defer Hash_Map.deinit(*map);
+// defer Hash_Map.free(*map);
 //
 // Hash_Map.insert(*map, "a", 1);
 // assert(Hash_Map.contains(*map, "a") && !Hash_Map.contains(*map, "b"));
@@ -223,7 +220,7 @@ contains :: (map: *Map, key: map.Key) -> bool {
 // Hash_Map :: #import "Extensions/Hash_Map";
 //
 // map: Hash_Map.Map(int, int);
-// defer Hash_Map.deinit(*map);
+// defer Hash_Map.free(*map);
 //
 // Hash_Map.reserve(*map, 1000);
 // capacity := map.capacity;
@@ -247,7 +244,7 @@ reserve :: (map: *Map, expected_count: s64) {
 // Hash_Map :: #import "Extensions/Hash_Map";
 //
 // map: Hash_Map.Map(int, int);
-// defer Hash_Map.deinit(*map);
+// defer Hash_Map.free(*map);
 //
 // Hash_Map.insert(*map, 1, 1);
 // Hash_Map.clear(*map);
@@ -268,10 +265,10 @@ clear :: (map: *Map) {
 //
 // map: Hash_Map.Map(int, int);
 // Hash_Map.insert(*map, 1, 1);
-// Hash_Map.deinit(*map);
+// Hash_Map.free(*map);
 // assert(map.count == 0 && map.capacity == 0);
 // ```
-deinit :: (map: *Map) {
+free :: (map: *Map) {
     if map.control map.allocator.proc(.FREE, 0, block_size(map), map.control, map.allocator.data);
 
     map.control = null;
@@ -289,7 +286,7 @@ deinit :: (map: *Map) {
 // Hash_Map :: #import "Extensions/Hash_Map";
 //
 // map: Hash_Map.Map(int, int);
-// defer Hash_Map.deinit(*map);
+// defer Hash_Map.free(*map);
 //
 // for 1..5 Hash_Map.insert(*map, it, it * 10);
 // for value, key: map if key % 2 == 0 remove value;
@@ -378,6 +375,10 @@ for_expansion :: (map: *$T/Map, body: Code, flags: For_Flags) #expand {
 
 #scope_file
 #import "Basic";
+
+// How many slots a group holds. A map has at least this many.
+GROUP_SIZE :: 16;
+
 Hash :: #import "Hash";
 SIMD :: #import "Extensions/SIMD";
 

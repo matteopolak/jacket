@@ -45,7 +45,7 @@ main :: () {
     // Word counting: `entry` adds a zero value for a new key and returns a pointer to it.
     counts: Map.Map(string, int);
 
-    defer Map.deinit(*counts);
+    defer Map.free(*counts);
 
     text := "the cat and the hat and the bat";
     words := split(text, " ");
@@ -78,7 +78,7 @@ main :: () {
     // Custom hash and equality: "Key" and "key" are one entry.
     folded: Map.Map(string, int, hash_ignore_case, equal_ignore_case);
 
-    defer Map.deinit(*folded);
+    defer Map.free(*folded);
 
     Map.insert(*folded, "Key", 1);
     expect(Map.get(*folded, "key") == 1, "lookup ignores ASCII case");
@@ -91,7 +91,7 @@ main :: () {
     // Many keys through growth, then reserve and clear.
     big: Map.Map(string, int);
 
-    defer Map.deinit(*big);
+    defer Map.free(*big);
 
     Map.reserve(*big, 500);
     for i: 0..499 Map.insert(*big, tprint("item-%", i), i);

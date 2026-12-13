@@ -239,24 +239,24 @@ format_document :: (ed: *Editor) {
     doc := active_document(ed);
     if !doc return;
 
-    config, _, ok, error := editor_format_config(doc.path);
+    config, _, failure := editor_format_config(doc.path);
 
-    if !ok {
-        set_status(ed, error);
+    if failure.kind != .NONE {
+        set_status(ed, Fmt.error_text(failure));
         return;
     }
 
-    if Fmt.format_is_ignored(config, doc.path) {
+    if Fmt.is_ignored(config, doc.path) {
         set_status(ed, "File ignored by formatter config");
         return;
     }
 
-    formatted, success, problem := Fmt.format_source(contents(*doc.edit), config);
+    formatted, problem := Fmt.format_source(contents(*doc.edit), config);
 
     defer free(formatted);
 
-    if !success {
-        set_status(ed, problem);
+    if problem.kind != .NONE {
+        set_status(ed, Fmt.error_text(problem));
         return;
     }
 
@@ -361,7 +361,7 @@ read_format_file :: (path: string) -> string, bool {
     return copy_string(source,, temp), ok;
 }
 
-editor_format_config :: (path: string) -> Fmt.Format_Config, string, bool, string {
+editor_format_config :: (path: string) -> Fmt.Format_Config, string, Fmt.Format_Error {
     push_allocator(temp);
-    return Fmt.format_find_config(parent_directory(path), read_format_file);
+    return Fmt.find_config(parent_directory(path), read_format_file);
 }

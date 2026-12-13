@@ -9,7 +9,7 @@ smoke :: (root: string) {
     assert(app.cache.entries.count == 9);
     ui := headless(.{ width = 1000, height = 700 });
 
-    defer free_ui(*ui);
+    defer free(*ui);
     frame(*ui, *app, build);
     frame(*ui, *app, build);
     assert(app.cache.used > 0 && app.cache.used <= app.cache.cap);
@@ -50,7 +50,7 @@ smoke :: (root: string) {
     if !renderer {
         print("skip: GPU grid/zoom PNG readback and pixel checks (no adapter)\n");
     } else {
-        defer destroy_renderer(renderer);
+        defer close(renderer);
         grid := render_to_image(renderer, *ui, rgb(0, 0, 0));
 
         defer array_free(grid.pixels);
@@ -124,7 +124,7 @@ smoke :: (root: string) {
 
 save_render :: (render: Rendered_Image, path: string) {
     image := Image.Image.{ cast(s32) render.width, cast(s32) render.height, .RGBA8, render.pixels };
-    png := Image.encode_png(image);
+    png := Image.encode_image(image, .PNG);
     defer array_free(png);
     assert(write_entire_file(path, string.{ png.count, png.data }));
 }

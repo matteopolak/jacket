@@ -18,7 +18,7 @@ connect_client :: (address: string) -> Client, Io.Io_Error {
 
 close_client :: (client: *Client) {
     Io.close(client.stream);
-    Io.free_line_reader(*client.reader);
+    Io.free(*client.reader);
 }
 
 // Sends one request and returns its reply: one line, or for SCAN every row up to END. The lines

@@ -33,8 +33,8 @@ set_status :: (app: *Viewer, message: string) {
 close_viewer :: (app: *Viewer) {
     free_cache(*app.cache);
     release_picture(*app.picture);
-    free_text_edit(*app.open_path);
-    free_text_edit(*app.export_path);
+    free(*app.open_path);
+    free(*app.export_path);
     free(app.status);
 }
 
@@ -99,7 +99,7 @@ rotate_image :: (app: *Viewer) {
 
     turned := Image.rotate_90(app.picture.image);
 
-    Image.deinit(*app.picture.image);
+    Image.free(*app.picture.image);
     app.picture.image = turned;
     // Rotation turns this into a still so animation cannot restore an unrotated frame.
     array_free(app.picture.frames);

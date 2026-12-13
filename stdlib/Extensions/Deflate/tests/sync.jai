@@ -3,17 +3,20 @@
 
 main :: () {
     input := cast([] u8) "hello hello hello";
-    packed := deflate_sync(input);
+    packed := deflate(input, .MESSAGE);
 
     defer free(packed.data);
-    plain, ok := inflate_sync(packed, .[], 1024);
+    plain, error_ok := inflate(packed, .MESSAGE, .{ max_output = 1024 });
+    ok := error_ok.kind == .NONE;
 
     assert(ok && cast(string) plain == cast(string) input);
     free(plain.data);
-    _, ok = inflate_sync(packed, .[], 2);
+    _, error_ok = inflate(packed, .MESSAGE, .{ max_output = 2 });
+    ok = error_ok.kind == .NONE;
     assert(!ok);
     // zlib Z_SYNC_FLUSH, second message depends on the first message's dictionary.
-    plain, ok = inflate_sync(u8.[0xCA, 0x40, 0x17, 0, 0], input, 1024);
+    plain, error_ok = inflate(u8.[0xCA, 0x40, 0x17, 0, 0], .MESSAGE, .{ dictionary = input, max_output = 1024 });
+    ok = error_ok.kind == .NONE;
     assert(ok && cast(string) plain == "hello hello hello");
     free(plain.data);
     data := NewArray(2048, u8);
@@ -22,17 +25,19 @@ main :: () {
     for i: 0..1023 data[i] = cast(u8) ((i * 71 + i / 256) % 256);
 
     memcpy(data.data + 1024, data.data, 1024);
-    seeded := deflate_sync(input, 6, input);
+    seeded := deflate(input, .MESSAGE, .{ level = 6, dictionary = input });
 
     defer free(seeded.data);
     assert(seeded.count < packed.count);
-    plain, ok = inflate_sync(seeded, input, 1024);
+    plain, error_ok = inflate(seeded, .MESSAGE, .{ dictionary = input, max_output = 1024 });
+    ok = error_ok.kind == .NONE;
     assert(ok && cast(string) plain == cast(string) input);
     free(plain.data);
-    large := deflate_sync(data);
+    large := deflate(data, .MESSAGE);
 
     defer free(large.data);
-    _, valid := inflate_sync(large, .[], 2048, 8);
+    _, error_valid := inflate(large, .MESSAGE, .{ max_output = 2048, window_bits = 8 });
+    valid := error_valid.kind == .NONE;
 
     assert(!valid);
 
@@ -43,11 +48,12 @@ main :: () {
         defer free(repeated.data);
         for *repeated it.* = cast,trunc(u8) ((it_index % 100) * 37 + (it_index % 100) / 7);
 
-        narrow := deflate_sync(repeated, 6, .[], bits);
+        narrow := deflate(repeated, .MESSAGE, .{ level = 6, window_bits = bits });
 
         defer free(narrow.data);
         assert(narrow.count < repeated.count / 4, "window bits % stored the message: % of %", bits, narrow.count, repeated.count);
-        plain, ok = inflate_sync(narrow, .[], 4000, bits);
+        plain, error_ok = inflate(narrow, .MESSAGE, .{ max_output = 4000, window_bits = bits });
+        ok = error_ok.kind == .NONE;
         assert(ok && cast(string) plain == cast(string) repeated);
         free(plain.data);
     }
@@ -61,10 +67,11 @@ main :: () {
     memcpy(far.data + 300, far.data, 300);
     memcpy(far.data + 600, far.data, 600);
 
-    small := deflate_sync(far, 6, .[], 8);
+    small := deflate(far, .MESSAGE, .{ level = 6, window_bits = 8 });
 
     defer free(small.data);
-    plain, ok = inflate_sync(small, .[], 1200, 8);
+    plain, error_ok = inflate(small, .MESSAGE, .{ max_output = 1200, window_bits = 8 });
+    ok = error_ok.kind == .NONE;
     assert(ok && cast(string) plain == cast(string) far);
     free(plain.data);
 }

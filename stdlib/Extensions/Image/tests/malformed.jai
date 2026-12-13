@@ -22,12 +22,13 @@ attempt :: (data: [] u8, max_pixels: s64, tally: *Tally) -> bool {
 
     {
         push_allocator(tally_proc, tally);
-        image, decoded := decode_image(data, max_pixels);
+        image, failure_decoded := decode_image(data, .{ max_pixels = max_pixels });
+        decoded := failure_decoded.kind == .NONE;
 
         ok = decoded;
 
         if decoded {
-            deinit(*image);
+            free(*image);
         } else if image.pixels.count != 0 || image.width != 0 {
             ok = true; // reported below: a failure must return an empty image
             tally.outstanding += 1000000;
@@ -80,10 +81,10 @@ main :: () {
     // Our own output in each format.
     for format: ALL_FORMATS {
         source := random_image(11, 6, format, 8);
-        png := encode_png(source, 6);
-        qoi := encode_qoi(source);
-        bmp := encode_bmp(source);
-        ppm := encode_ppm(source);
+        png := encode_image(source, .PNG, .{ level = 6 });
+        qoi := encode_image(source, .QOI);
+        bmp := encode_image(source, .BMP);
+        ppm := encode_image(source, .PNM);
 
         sweep(png, tprint("png %", format), true);
         sweep(qoi, tprint("qoi %", format), true);
@@ -94,7 +95,7 @@ main :: () {
         array_free(qoi);
         array_free(bmp);
         array_free(ppm);
-        deinit(*source);
+        free(*source);
     }
 
     // Text PNM, which has no fixed length.
@@ -104,10 +105,10 @@ main :: () {
 
     // max_pixels is checked before anything is allocated.
     source := random_image(10, 10, .RGB8, 1);
-    png := encode_png(source);
-    qoi := encode_qoi(source);
-    bmp := encode_bmp(source);
-    ppm := encode_ppm(source);
+    png := encode_image(source, .PNG);
+    qoi := encode_image(source, .QOI);
+    bmp := encode_image(source, .BMP);
+    ppm := encode_image(source, .PNM);
     files: [..][] u8;
 
     array_add(*files, png);
@@ -163,7 +164,7 @@ main :: () {
         be32(*header, 8000);
         put_all(*header, 8, 0, 0, 0, 0);
         chunk(*b, "IHDR", header.bytes);
-        stream := deflate(bytes_of("not much data"), .ZLIB, 6);
+        stream := deflate(bytes_of("not much data"), .ZLIB, .{ level = 6 });
 
         chunk(*b, "IDAT", stream);
         chunk(*b, "IEND", .[]);

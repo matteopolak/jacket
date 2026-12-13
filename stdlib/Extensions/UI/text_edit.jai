@@ -5,11 +5,11 @@
 // pointer and keyboard input into calls on it. Cursor movement is by grapheme cluster, by word and
 // by line, and vertical movement keeps its column as a goal x position.
 
-// A piece of text being edited. Zero is empty; release it with `free_text_edit`.
+// A piece of text being edited. Zero is empty; release it with `free`.
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "hello");
 // move_caret(*edit, 5);
 // insert_text(*edit, " world");
@@ -97,9 +97,9 @@ Editor_Options :: struct {
 // ```jai
 // edit: Text_Edit;
 // set_contents(*edit, "text");
-// free_text_edit(*edit);
+// free(*edit);
 // ```
-free_text_edit :: (edit: *Text_Edit) {
+free :: (edit: *Text_Edit) {
     free(edit.composition.data);
     free_buffer(*edit.buffer);
     edit.* = .{};
@@ -112,7 +112,7 @@ free_text_edit :: (edit: *Text_Edit) {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "one\ntwo");
 // assert(contents(*edit) == "one\ntwo");
 // ```
@@ -134,7 +134,7 @@ set_contents :: (edit: *Text_Edit, text: string) {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "abc");
 // assert(contents(*edit) == "abc");
 // ```
@@ -148,7 +148,7 @@ contents :: (edit: *Text_Edit) -> string {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "abc");
 // assert(!has_selection(*edit));
 // select_all(*edit);
@@ -164,7 +164,7 @@ has_selection :: (edit: *Text_Edit) -> bool {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "hello world");
 // move_caret(*edit, 6);
 // move_caret(*edit, 11, extend = true);
@@ -181,7 +181,7 @@ selection_range :: (edit: *Text_Edit) -> start: int, end: int {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "hello world");
 // move_caret(*edit, 6);
 // move_caret(*edit, 11, extend = true);
@@ -198,7 +198,7 @@ selected_text :: (edit: *Text_Edit) -> string {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "ab\ncd");
 // move_caret(*edit, 4);
 // line, column := caret_position(*edit);
@@ -217,7 +217,7 @@ caret_position :: (edit: *Text_Edit) -> line: int, column: int {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "abc");
 // move_caret(*edit, 100); // clamped
 // assert(edit.cursor == 3);
@@ -235,7 +235,7 @@ move_caret :: (edit: *Text_Edit, offset: int, extend: bool = false) {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "abc");
 // select_all(*edit);
 // assert(selected_text(*edit) == "abc");
@@ -253,7 +253,7 @@ select_all :: (edit: *Text_Edit) {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "hello");
 // select_all(*edit);
 // insert_text(*edit, "bye"); // replaces the selection
@@ -285,7 +285,7 @@ insert_text :: (edit: *Text_Edit, text: string) {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "hello world");
 // move_caret(*edit, 5);
 // move_caret(*edit, 11, extend = true);
@@ -310,12 +310,12 @@ delete_selection :: (edit: *Text_Edit) -> bool {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "one two");
 // assert(offset_by(*edit, 0, .WORD, 1) == 3);
 // assert(offset_by(*edit, 0, .DOCUMENT, 1) == 7);
 // ```
-Unit :: enum u8 {
+Edit_Unit :: enum u8 {
     CHARACTER; // one grapheme cluster
     WORD;
     LINE; // to the start or end of the line
@@ -331,12 +331,12 @@ Unit :: enum u8 {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "ab cd");
 // assert(offset_by(*edit, 0, .CHARACTER, 1) == 1);
 // assert(offset_by(*edit, 5, .WORD, -1) == 3);
 // ```
-offset_by :: (edit: *Text_Edit, from: int, unit: Unit, direction: int) -> int {
+offset_by :: (edit: *Text_Edit, from: int, unit: Edit_Unit, direction: int) -> int {
     buffer := *edit.buffer;
 
     if unit == .DOCUMENT return ifx direction < 0 then 0 else buffer.length;
@@ -396,14 +396,14 @@ offset_by :: (edit: *Text_Edit, from: int, unit: Unit, direction: int) -> int {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "one two");
 // move_by(*edit, .WORD, 1);
 // assert(edit.cursor == 3);
 // move_by(*edit, .DOCUMENT, 1, extend = true);
 // assert(selected_text(*edit) == " two");
 // ```
-move_by :: (edit: *Text_Edit, unit: Unit, direction: int, extend: bool = false) {
+move_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int, extend: bool = false) {
     // With a selection, a plain left or right collapses to that side of it.
     if !extend && has_selection(edit) && unit == .CHARACTER {
         start, end := selection_range(edit);
@@ -422,13 +422,13 @@ move_by :: (edit: *Text_Edit, unit: Unit, direction: int, extend: bool = false) 
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "one two");
 // move_caret(*edit, 7);
 // delete_by(*edit, .WORD, -1);
 // assert(contents(*edit) == "one ");
 // ```
-delete_by :: (edit: *Text_Edit, unit: Unit, direction: int) {
+delete_by :: (edit: *Text_Edit, unit: Edit_Unit, direction: int) {
     if delete_selection(edit) return;
 
     target := offset_by(edit, edit.cursor, unit, direction);
@@ -453,12 +453,12 @@ delete_by :: (edit: *Text_Edit, unit: Unit, direction: int) {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "abcd\nef");
 // move_caret(*edit, 3);
 //
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // move_vertically(*ui, *edit, 1, .{});
 // line, column := caret_position(*edit);
 // assert(line == 1);
@@ -495,7 +495,7 @@ move_vertically :: (ui: *UI_State, edit: *Text_Edit, lines: int, style: Text_Sty
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "hello world");
 // select_word_at(*edit, 8);
 // assert(selected_text(*edit) == "world");
@@ -521,7 +521,7 @@ select_word_at :: (edit: *Text_Edit, offset: int) {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "one\ntwo\nthree");
 // select_line_at(*edit, 5);
 // assert(selected_text(*edit) == "two\n");
@@ -539,7 +539,7 @@ select_line_at :: (edit: *Text_Edit, offset: int) {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // insert_text(*edit, "typed");
 // assert(undo_edit(*edit));
 // assert(contents(*edit) == "");
@@ -561,7 +561,7 @@ undo_edit :: (edit: *Text_Edit) -> bool {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // insert_text(*edit, "typed");
 // undo_edit(*edit);
 // assert(redo_edit(*edit));
@@ -583,7 +583,7 @@ redo_edit :: (edit: *Text_Edit) -> bool {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "    indented");
 // move_caret(*edit, 12);
 // insert_newline(*edit);
@@ -611,7 +611,7 @@ insert_newline :: (edit: *Text_Edit) {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // set_contents(*edit, "ab");
 // move_caret(*edit, 2);
 // insert_tab(*edit, 4);
@@ -648,9 +648,9 @@ Key_Result :: struct {
 //
 // ```jai
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 //
 // event: Input_Event;
 // event.kind = .TEXT;
@@ -723,9 +723,9 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
 
     if event.key == {
         case .ARROW_LEFT;
-            move_by(edit, ifx line_unit then Unit.LINE else (ifx word then Unit.WORD else Unit.CHARACTER), -1, extend);
+            move_by(edit, ifx line_unit then Edit_Unit.LINE else (ifx word then Edit_Unit.WORD else Edit_Unit.CHARACTER), -1, extend);
         case .ARROW_RIGHT;
-            move_by(edit, ifx line_unit then Unit.LINE else (ifx word then Unit.WORD else Unit.CHARACTER), 1, extend);
+            move_by(edit, ifx line_unit then Edit_Unit.LINE else (ifx word then Edit_Unit.WORD else Edit_Unit.CHARACTER), 1, extend);
         case .ARROW_UP;
             if mac && mods.super move_by(edit, .DOCUMENT, -1, extend);
             else if edit.single_line move_by(edit, .DOCUMENT, -1, extend);
@@ -739,17 +739,17 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
         case .PAGE_DOWN;
             move_vertically(ui, edit, page_lines, style, extend);
         case .HOME;
-            move_by(edit, ifx mods.ctrl then Unit.DOCUMENT else Unit.LINE, -1, extend);
+            move_by(edit, ifx mods.ctrl then Edit_Unit.DOCUMENT else Edit_Unit.LINE, -1, extend);
         case .END;
-            move_by(edit, ifx mods.ctrl then Unit.DOCUMENT else Unit.LINE, 1, extend);
+            move_by(edit, ifx mods.ctrl then Edit_Unit.DOCUMENT else Edit_Unit.LINE, 1, extend);
         case .BACKSPACE;
             if options.read_only return result;
 
-            delete_by(edit, ifx line_unit then Unit.LINE else (ifx word then Unit.WORD else Unit.CHARACTER), -1);
+            delete_by(edit, ifx line_unit then Edit_Unit.LINE else (ifx word then Edit_Unit.WORD else Edit_Unit.CHARACTER), -1);
         case .DELETE;
             if options.read_only return result;
 
-            delete_by(edit, ifx word then Unit.WORD else Unit.CHARACTER, 1);
+            delete_by(edit, ifx word then Edit_Unit.WORD else Edit_Unit.CHARACTER, 1);
         case .ENTER;
             if edit.single_line {
                 result.submitted = true;
@@ -797,9 +797,9 @@ handle_key :: (ui: *UI_State, edit: *Text_Edit, event: Input_Event, style: Text_
 //
 // ```jai,no_run
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // copy_selection(*ui, *edit); // puts the selection on the clipboard
 // ```
 copy_selection :: (ui: *UI_State, edit: *Text_Edit) {
@@ -814,9 +814,9 @@ copy_selection :: (ui: *UI_State, edit: *Text_Edit) {
 //
 // ```jai,no_run
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // cut_selection(*ui, *edit); // copies the selection, then deletes it
 // ```
 cut_selection :: (ui: *UI_State, edit: *Text_Edit) {
@@ -832,9 +832,9 @@ cut_selection :: (ui: *UI_State, edit: *Text_Edit) {
 //
 // ```jai,no_run
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // paste_clipboard(*ui, *edit); // inserts the clipboard text at the caret
 // ```
 paste_clipboard :: (ui: *UI_State, edit: *Text_Edit) {
@@ -871,10 +871,10 @@ paste_clipboard :: (ui: *UI_State, edit: *Text_Edit) {
 //
 // ```jai
 // doc: Text_Edit;
-// defer free_text_edit(*doc);
+// defer free(*doc);
 // set_contents(*doc, "first line\nsecond line");
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // build := (e: *Text_Edit) {
 //     for column() {
 //         text_editor(e, .{ line_numbers = true });
@@ -899,9 +899,9 @@ text_editor :: (edit: *Text_Edit, options: Editor_Options = .{}, loc := #caller_
 //
 // ```jai
 // name: Text_Edit;
-// defer free_text_edit(*name);
+// defer free(*name);
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // build := (e: *Text_Edit) {
 //     for column() {
 //         changed, submitted := text_field(e, .{ placeholder = "Your name" });
@@ -933,9 +933,9 @@ text_field :: (edit: *Text_Edit, options: Editor_Options = .{}, loc := #caller_l
 //
 // ```jai,no_run
 // edit: Text_Edit;
-// defer free_text_edit(*edit);
+// defer free(*edit);
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // node := find_role(*ui, .TEXT_EDITOR);
 // first, last, line_height := visible_lines(*ui, *edit, node, .{});
 // ```
@@ -955,7 +955,7 @@ visible_lines :: (ui: *UI_State, edit: *Text_Edit, node: *Node, options: Editor_
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_ui(*ui);
 // wake_in(*ui, 0.5); // ask for a frame in half a second
 // pop_ui();
@@ -980,14 +980,14 @@ editor_text_style :: (ui: *UI_State, options: Editor_Options) -> Text_Style {
     return .{ font = options.font, size = size, color = ui.theme.text };
 }
 
-edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Role, loc: Source_Code_Location) -> changed: bool, submitted: bool {
+edit_widget :: (edit: *Text_Edit, options: Editor_Options, role: Node_Role, loc: Source_Code_Location) -> changed: bool, submitted: bool {
     ui := context.ui;
     t := *ui.theme;
     field := role == .TEXT_FIELD;
     style := editor_text_style(ui, options);
     metrics := font_metrics(*ui.text, style.font, style.size);
 
-    layout: Style;
+    layout: Node_Style;
     layout.grow = options.grow;
     layout.clip = true;
 
@@ -1111,7 +1111,7 @@ editor_gutter :: (ui: *UI_State, edit: *Text_Edit, options: Editor_Options, styl
     return digits * glyph_advance(*ui.text, #char "0", style) + GUTTER_PADDING;
 }
 
-keep_caret_visible :: (ui: *UI_State, edit: *Text_Edit, inner: Rect, gutter: float, style: Text_Style, metrics: Font_Metrics, field: bool) {
+keep_caret_visible :: (ui: *UI_State, edit: *Text_Edit, inner: UI_Rect, gutter: float, style: Text_Style, metrics: Font_Metrics, field: bool) {
     if inner.w <= 0 || inner.h <= 0 return;
 
     line := line_of_offset(*edit.buffer, edit.cursor);

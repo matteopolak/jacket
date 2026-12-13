@@ -16,7 +16,7 @@ expect :: (condition: bool, what: string, loc := #caller_location) {
 main :: () {
     m: Map.Map(s64, s64);
 
-    defer Map.deinit(*m);
+    defer Map.free(*m);
 
     N :: 10000;
 

@@ -238,7 +238,7 @@ paint_terminal :: (ui: *UI_State, node: *Node) {
         for x: 0..app.grid.cols - 1 {
             at := y * app.grid.cols + x;
             c := visible_cell(app, at);
-            rect := Rect.{ node.rect.x + x * app.cell_w, node.rect.y + y * app.cell_h, app.cell_w, app.cell_h };
+            rect := UI_Rect.{ node.rect.x + x * app.cell_w, node.rect.y + y * app.cell_h, app.cell_w, app.cell_h };
             fg := hex(ifx c.attr.inverse then c.attr.bg else c.attr.fg);
 
             if c.width == 0 continue;

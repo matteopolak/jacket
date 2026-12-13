@@ -34,7 +34,9 @@ compare_all :: () {
     for fixture: jpeg_fixtures {
         if !fixture.reference.count continue;
 
-        image, ok, error := decode_image(jpeg_bytes(fixture.jpeg));
+        image, failure_ok := decode_image(jpeg_bytes(fixture.jpeg));
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
 
         check(ok, tprint("% decodes (%)", fixture.name, error));
         if !ok continue;
@@ -63,7 +65,7 @@ compare_all :: () {
             worst = max(worst, largest);
         }
 
-        deinit(*image);
+        free(*image);
     }
 
     check(decoded >= 23, "most fixtures were compared");
@@ -77,7 +79,9 @@ refusals :: () {
         for fixture: jpeg_fixtures {
             if fixture.name != name continue;
 
-            image, ok, error := decode_image(jpeg_bytes(fixture.jpeg));
+            image, failure_ok := decode_image(jpeg_bytes(fixture.jpeg));
+            ok := failure_ok.kind == .NONE;
+            error := error_text(failure_ok);
 
             check(!ok, tprint("% is refused", name));
             check(error == REFUSED[it * 2 + 1], tprint("% says why (%)", name, error));
@@ -92,16 +96,20 @@ pixel_limit :: () {
 
         bytes := jpeg_bytes(fixture.jpeg);
 
-        _, ok, error := decode_image(bytes, 37 * 23 - 1);
+        _, failure_ok := decode_image(bytes, .{ max_pixels = 37 * 23 - 1 });
+        ok := failure_ok.kind == .NONE;
+        error := error_text(failure_ok);
 
         check(!ok && error == "image is larger than the pixel limit", "one pixel over the limit is refused");
 
-        image, fits, _ := decode_image(bytes, 37 * 23);
+        image, failure_fits := decode_image(bytes, .{ max_pixels = 37 * 23 });
+        fits := failure_fits.kind == .NONE;
 
         check(fits, "exactly the limit is accepted");
-        if fits deinit(*image);
+        if fits free(*image);
 
-        _, ok2, _ := decode_image(bytes, 0);
+        _, failure_ok2 := decode_image(bytes, .{ max_pixels = 0 });
+        ok2 := failure_ok2.kind == .NONE;
 
         check(!ok2, "a zero limit refuses everything");
     }
@@ -109,17 +117,21 @@ pixel_limit :: () {
 
 not_jpeg :: () {
     empty: [] u8;
-    _, ok, _ := decode_image(empty);
+    _, failure_ok := decode_image(empty);
+    ok := failure_ok.kind == .NONE;
 
     check(!ok, "empty input is refused");
 
     soi := u8.[0xFF, 0xD8, 0xFF, 0xD9];
-    _, ok2, error2 := decode_image(soi);
+    _, failure_ok2 := decode_image(soi);
+    ok2 := failure_ok2.kind == .NONE;
+    error2 := error_text(failure_ok2);
 
     check(!ok2 && error2 == "JPEG has no frame header", "SOI then EOI has no frame");
 
     junk := u8.[0xFF, 0xD8, 0xFF, 0x00, 0x12, 0x34];
-    _, ok3, _ := decode_image(junk);
+    _, failure_ok3 := decode_image(junk);
+    ok3 := failure_ok3.kind == .NONE;
 
     check(!ok3, "junk after SOI is refused");
 }

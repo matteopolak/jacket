@@ -77,7 +77,7 @@ main :: () {
 
         ui := headless(.{ width = 1100, height = 760, system_fonts = true });
 
-        defer free_ui(*ui);
+        defer free(*ui);
         frame(*ui, app, build);
         if !write_screenshot(*ui, cli.screenshot) exit(1);
 

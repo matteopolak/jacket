@@ -39,56 +39,91 @@ JAI
 
 main :: () {
     // Defaults: 4 spaces, braces on the same line.
-    formatted, ok, error := format_source(SOURCE);
+    formatted, failure_ok := format_source(SOURCE);
+    ok := failure_ok.kind == .NONE;
+    error := error_text(failure_ok);
 
     assert(ok, error);
     assert(begins_with(formatted, "main :: () {\n    x := add(1, 2);\n"), formatted);
-    again, again_ok := format_source(formatted);
+    again, failure_again_ok := format_source(formatted);
+    again_ok := failure_again_ok.kind == .NONE;
 
     assert(again_ok && again == formatted);
-    equivalent, why := format_tokens_equivalent(SOURCE, formatted);
+    assert(tokens_equivalent(SOURCE, formatted), "the formatted text has other tokens");
 
-    assert(equivalent, why);
-
-    config, config_ok, config_error := parse_config("[format]\nindent-width = 2 # browser setting\n");
+    config, failure_config_ok := parse_config("[format]\nindent-width = 2 # browser setting\n");
+    config_ok := failure_config_ok.kind == .NONE;
+    config_error := error_text(failure_config_ok);
 
     assert(config_ok, config_error);
-    two, two_ok := format_source(SOURCE, config);
+    two, failure_two_ok := format_source(SOURCE, config);
+    two_ok := failure_two_ok.kind == .NONE;
 
     assert(two_ok && two == EXPECTED_TWO_SPACES, two);
 
-    _, bad_ok, bad_error := parse_config("[format]\nindent-width = wide\n");
+    _, failure_bad_ok := parse_config("[format]\nindent-width = wide\n");
+    bad_ok := failure_bad_ok.kind == .NONE;
+    bad_error := error_text(failure_bad_ok);
 
     assert(!bad_ok && bad_error == "line 2: invalid number", bad_error);
 
-    refused, refused_ok, refused_error := format_source("f :: () { x := (1; }\n");
+    refused, failure_refused_ok := format_source("f :: () { x := (1; }\n");
+    refused_ok := failure_refused_ok.kind == .NONE;
+    refused_error := error_text(failure_refused_ok);
 
     assert(!refused_ok && refused == "" && contains(refused_error, "unbalanced"), refused_error);
 
     // Input nested past the compiler's limit is refused, not formatted by recursing without bound.
-    refused_deep, refused_deep_ok, refused_deep_error := format_source(nested_blocks(1100));
+    refused_deep, failure_refused_deep_ok := format_source(nested_blocks(1100));
+    refused_deep_ok := failure_refused_deep_ok.kind == .NONE;
+    refused_deep_error := error_text(failure_refused_deep_ok);
 
     assert(!refused_deep_ok && refused_deep == "" && contains(refused_deep_error, "nested too deeply"), refused_deep_error);
 
-    _, shallow_ok, shallow_error := format_source(nested_blocks(900));
+    _, failure_shallow_ok := format_source(nested_blocks(900));
+    shallow_ok := failure_shallow_ok.kind == .NONE;
+    shallow_error := error_text(failure_shallow_ok);
 
     assert(shallow_ok, shallow_error);
 
-    assert(format_count_long_lines("short\nthis line is long\n", 10) == 1);
+    assert(count_long_lines("short\nthis line is long\n", 10) == 1);
 
     // The nearest jacket.toml above a directory, found through the caller's file reader.
-    found, file, found_ok := format_find_config("/proj/src/deep", memory_files);
+    found, file, failure_found_ok := find_config("/proj/src/deep", memory_files);
+    found_ok := failure_found_ok.kind == .NONE;
 
     assert(found_ok && file == "/proj/jacket.toml" && found.indent_width == 3 && found.root == "/proj");
 
-    _, stopped_file, stopped_ok := format_find_config("/proj/src/deep", memory_files, "/proj/src");
+    _, stopped_file, failure_stopped_ok := find_config("/proj/src/deep", memory_files, "/proj/src");
+    stopped_ok := failure_stopped_ok.kind == .NONE;
 
     assert(stopped_ok && stopped_file == "");
 
-    _, broken_file, broken_ok, broken_error := format_find_config("/bad/x", memory_files);
+    _, broken_file, failure_broken_ok := find_config("/bad/x", memory_files);
+    broken_ok := failure_broken_ok.kind == .NONE;
+    broken_error := error_text(failure_broken_ok);
 
     assert(!broken_ok && broken_file == "/bad/jacket.toml" && begins_with(broken_error, "line 2:"), broken_error);
-    assert(format_parent_directory("/a/b/c") == "/a/b" && format_parent_directory("/a") == "/" && format_parent_directory("a") == "");
+    assert(failure_broken_ok.kind == .CONFIG && failure_broken_ok.line == 2);
+
+    // Each way to fail has its kind and, where the input has one, its position.
+    _, unclosed := format_source("a := 1;\nf :: () {");
+
+    assert(unclosed.kind == .SYNTAX && unclosed.line > 0, error_text(unclosed));
+    assert(begins_with(error_text(unclosed), tprint("%:%:", unclosed.line, unclosed.column)));
+
+    _, outside := format_range("a := 1;\n", 0, 100);
+
+    assert(outside.kind == .RANGE && outside.line == 0);
+
+    _, deep := format_source(nested_blocks(1100));
+
+    assert(deep.kind == .TOO_DEEP && deep.line == 1);
+
+    unknown := apply_setting(*config, "colour=red");
+
+    assert(unknown.kind == .CONFIG && error_text(unknown) == unknown.message);
+    assert(parent_directory("/a/b/c") == "/a/b" && parent_directory("/a") == "/" && parent_directory("a") == "");
     print("ok\n");
 }
 

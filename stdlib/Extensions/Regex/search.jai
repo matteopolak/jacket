@@ -22,8 +22,8 @@ Engine :: struct {
 }
 
 // Builds the engine for `pattern`. The parse tree, the programs and the engine itself are allocated from a pool of their own
-// (`Engine.pool`), so `free_regex` can give them all back at once.
-build_engine :: (pattern: string, options: Options) -> *Engine, bool, Error {
+// (`Engine.pool`), so `free` can give them all back at once.
+build_engine :: (pattern: string, options: Regex_Options) -> *Engine, bool, Regex_Error {
     pool := New(Memory_Pool.Pool);
 
     Memory_Pool.set_allocators(pool);
@@ -50,21 +50,21 @@ build_engine :: (pattern: string, options: Options) -> *Engine, bool, Error {
 }
 
 // Parses the pattern and compiles both programs into an engine, allocating all of it from `pool`.
-build_programs :: (pool: *Memory_Pool.Pool, pattern: string, options: Options) -> *Engine, bool, Error {
+build_programs :: (pool: *Memory_Pool.Pool, pattern: string, options: Regex_Options) -> *Engine, bool, Regex_Error {
     push_allocator(Memory_Pool.pool_allocator_proc, pool);
 
     parsed := parse_pattern(pattern, options);
-    if !parsed.ok return null, false, .{ parsed.error, parsed.offset };
+    if !parsed.ok return null, false, .{ parsed.kind, parsed.error, parsed.offset };
 
     engine := New(Engine);
     engine.pattern = pattern;
     ok: bool;
     message: string;
     engine.program, ok, message = compile_program(*parsed, false);
-    if !ok return null, false, .{ message, 0 };
+    if !ok return null, false, .{ .TOO_LARGE, message, 0 };
 
     engine.reverse, ok, message = compile_program(*parsed, true);
-    if !ok return null, false, .{ message, 0 };
+    if !ok return null, false, .{ .TOO_LARGE, message, 0 };
 
     return engine, true, .{};
 }
@@ -102,8 +102,8 @@ fixed_length :: (program: *Program) -> int {
 }
 
 // The captures of the match at `s..e` of `text`, with newly allocated slots.
-captures_of :: (engine: *Engine, text: string, s: int, e: int) -> Captures {
-    caps: Captures;
+captures_of :: (engine: *Engine, text: string, s: int, e: int) -> Regex_Captures {
+    caps: Regex_Captures;
     caps.text = text;
     caps.names = engine.program.names;
     caps.slots = NewArray(engine.program.slot_count, int);
@@ -187,7 +187,7 @@ is_meta :: (c: u8) -> bool {
 }
 
 // Appends `replacement` to `builder` with `$n`, `${name}` and `$$` replaced from `caps`.
-expand_replacement :: (builder: *String_Builder, caps: Captures, replacement: string) {
+expand_replacement :: (builder: *String_Builder, caps: Regex_Captures, replacement: string) {
     i := 0;
     while i < replacement.count {
         c := replacement[i];

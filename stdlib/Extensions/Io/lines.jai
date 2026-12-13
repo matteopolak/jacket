@@ -6,7 +6,7 @@
 DEFAULT_LINE_LIMIT :: 64 * 1024;
 
 // Reads lines from `source`. Make one with [make_line_reader], read with [read_line] and give its
-// buffer back with [free_line_reader]. It does not close `source`.
+// buffer back with [free]. It does not close `source`.
 //
 // ```jai
 // Io :: #import "Extensions/Io";
@@ -18,7 +18,7 @@ DEFAULT_LINE_LIMIT :: 64 * 1024;
 //     Io.close(far);
 //
 //     lines := Io.make_line_reader(Io.reader_of(near));
-//     defer Io.free_line_reader(*lines);
+//     defer Io.free(*lines);
 //     first, _ := Io.read_line(*lines);
 //     second, _ := Io.read_line(*lines);
 //     assert(first == "a" && second == "b");
@@ -50,7 +50,7 @@ Line_Reader :: struct {
 //     Io.shutdown_write(far);
 //
 //     lines := Io.make_line_reader(Io.reader_of(near), limit = 1024);
-//     defer Io.free_line_reader(*lines);
+//     defer Io.free(*lines);
 //
 //     line, error := Io.read_line(*lines);
 //     assert(error == .NONE && line == "one");
@@ -76,10 +76,10 @@ make_line_reader :: (source: Reader, limit := DEFAULT_LINE_LIMIT) -> Line_Reader
 //     defer Io.close(far);
 //
 //     lines := Io.make_line_reader(Io.reader_of(near));
-//     Io.free_line_reader(*lines);
+//     Io.free(*lines);
 // });
 // ```
-free_line_reader :: (reader: *Line_Reader) {
+free :: (reader: *Line_Reader) {
     array_reset(*reader.buffer);
     reader.* = .{};
 }
@@ -107,7 +107,7 @@ free_line_reader :: (reader: *Line_Reader) {
 //     Io.shutdown_write(far);
 //
 //     lines := Io.make_line_reader(Io.reader_of(near));
-//     defer Io.free_line_reader(*lines);
+//     defer Io.free(*lines);
 //
 //     whole := 0;
 //

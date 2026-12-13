@@ -10,10 +10,10 @@ expect_failure :: (stream: [] u8, container: Deflate_Container, label: string, w
 
     check(!ok, tprint("%: was accepted", label));
     check(outstanding == 0, tprint("%: leaked % blocks", label, outstanding));
-    check(error.count > 0 || ok, tprint("%: no error message", label));
+    check(error.message.count > 0 || ok, tprint("%: no error message", label));
 
     if wanted.count && !ok {
-        check(error == wanted, tprint("%: error was \"%\", wanted \"%\"", label, error, wanted));
+        check(error.message == wanted, tprint("%: error was \"%\", wanted \"%\"", label, error.message, wanted));
     }
 
     // inflate_into must fail the same way and never write past its buffer.
@@ -24,7 +24,8 @@ expect_failure :: (stream: [] u8, container: Deflate_Container, label: string, w
     window.data = guard.data + 16;
     window.count = 32;
 
-    _, ok2 := inflate_into(stream, window, container);
+    _, error_ok2 := inflate_into(stream, window, container);
+    ok2 := error_ok2.kind == .NONE;
 
     check(!ok2, tprint("%: inflate_into accepted it", label));
 
@@ -314,7 +315,7 @@ sweeps :: () {
     for data: inputs {
         for container: Deflate_Container.[.RAW, .ZLIB, .GZIP] {
             for level: s32.[0, 1, 6] {
-                stream := deflate(data, container, level);
+                stream := deflate(data, container, .{ level = level });
 
                 // Every proper prefix is incomplete. The step keeps the interpreter run short.
                 step := max(1, stream.count / 300);

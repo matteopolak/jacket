@@ -126,7 +126,7 @@ connect_pair :: (server_config: *Tls.Tls_Config, client_config: *Tls.Tls_Config,
     if pair.server.error.kind != .NONE Io.close(pair.server.tcp);
 
     Io.close(job.listener);
-    Io.free_channel(job.results);
+    Io.free(job.results);
 
     return pair;
 }

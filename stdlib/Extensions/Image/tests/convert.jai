@@ -82,8 +82,8 @@ main :: () {
 
         check(bad == 0, tprint("% to %: % wrong bytes", from, to, bad));
 
-        deinit(*source);
-        deinit(*result);
+        free(*source);
+        free(*result);
     }
 
     // Anchors: white stays white, primaries get their Rec. 709 weights.

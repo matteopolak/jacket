@@ -104,7 +104,7 @@ paint_flame :: (ui: *UI_State, node: *Node) {
 
     for box: boxes {
         span := current.spans[box.span];
-        rect := Rect.{ node.rect.x + cast(float) box.x * node.rect.w, node.rect.y + cast(float) box.depth * 28, cast(float) box.width * node.rect.w, 26 };
+        rect := UI_Rect.{ node.rect.x + cast(float) box.x * node.rect.w, node.rect.y + cast(float) box.depth * 28, cast(float) box.width * node.rect.w, 26 };
         color := rgb(cast(u8) (100 + span.zone * 37 % 130), cast(u8) (80 + span.zone * 19 % 110), 65);
 
         draw_rect(ui, rect, color, 2);

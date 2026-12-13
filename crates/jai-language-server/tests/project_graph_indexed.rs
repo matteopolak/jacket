@@ -579,10 +579,10 @@ fn test_files_follow_the_configured_test_paths() {
     assert!(is_noted(&unlisted), "{unlisted:?}");
 }
 
-/// Indexing ends without waiting for the lints of closed files: they come after, as the last of
-/// the work nobody waits for, beside what the compile found.
+/// The lints of a program's closed files are made from the compile its check just used, so
+/// what indexing ends with already has them, and the work after it changes nothing.
 #[test]
-fn closed_file_lints_come_after_indexing() {
+fn closed_file_lints_come_with_the_check() {
     let dir = project(
         "indexed-lints-after",
         &[
@@ -611,13 +611,12 @@ fn closed_file_lints_come_after_indexing() {
     assert!(!json.indexing_pending(), "indexing did not finish");
     let indexed = closed_codes(&mut json, &file).expect("ready.jai is part of the program");
 
-    assert!(json.has_background_work(), "the lints are still to come");
-    settle(&mut json);
-    let linted = closed_codes(&mut json, &file).unwrap();
-
-    assert!(linted.len() > indexed.len(), "{indexed:?} then {linted:?}");
     assert!(
-        indexed.iter().all(|code| linted.contains(code)),
-        "{indexed:?} then {linted:?}"
+        indexed.iter().any(|(_, code)| code == "bool_comparison"),
+        "{indexed:?}"
     );
+    settle(&mut json);
+    let settled = closed_codes(&mut json, &file).unwrap();
+
+    assert_eq!(indexed, settled);
 }

@@ -166,7 +166,7 @@ run_smoke :: (gpu_frame: bool = false) {
     check(ed.search_marks.count == 2, "plain search finds two matches");
 
     ed.search_regex = true;
-    free_text_edit(*ed.search_query);
+    free(*ed.search_query);
     ed.search_query.single_line = true;
     set_contents(*ed.search_query, "[0-9]+");
     step(*ui, *ed);
@@ -235,7 +235,7 @@ run_smoke :: (gpu_frame: bool = false) {
             print("skip  no GPU adapter, screenshot not taken\n");
         }
 
-        free_ui(*gpu);
+        free(*gpu);
     } else {
         print("skip  GPU frame (set EDITOR_SMOKE_GPU=1 to enable)\n");
     }
@@ -243,7 +243,7 @@ run_smoke :: (gpu_frame: bool = false) {
     // Real font metrics exercise the shared kerning/caret path without needing a GPU.
     metrics := headless();
 
-    free_text_system(*metrics.text);
+    free(*metrics.text);
 
     #if OS == .MACOS {
         loaded_font := load_font(*metrics.text, "/System/Library/Fonts/Supplemental/Arial.ttf");
@@ -260,11 +260,11 @@ run_smoke :: (gpu_frame: bool = false) {
     check(draw_text(*metrics, 0, 0, "AV", style) == width && index_at_x(*metrics.text, "AV", style, width) == 2, "kerning drawing and caret hit testing agree");
     style.font = .MONO;
     check(pair_kerning(*metrics.text, #char "A", #char "V", style) == 0, "monospace excludes pair kerning");
-    free_ui(*metrics);
+    free(*metrics);
 
     language_smoke(*ui, *ed, root);
 
-    free_ui(*ui);
+    free(*ui);
     close_editor(*ed);
     free(clipboard_text.data);
 

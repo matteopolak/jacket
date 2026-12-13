@@ -5,7 +5,7 @@
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // draw_rect(*ui, .{ 0, 0, 10, 10 }, rgb(255, 0, 0));
 // assert(ui.draw.cmds[0].kind == .RECT);
 // ```
@@ -20,14 +20,14 @@ Draw_Kind :: enum u8 {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // draw_rect(*ui, .{ 5, 5, 20, 10 }, rgb(0, 255, 0), radius = 4);
 // cmd := ui.draw.cmds[0];
 // assert(cmd.rect.w == 20 && cmd.radius == 4);
 // ```
 Draw_Cmd :: struct {
     kind: Draw_Kind;
-    rect: Rect;
+    rect: UI_Rect;
     color: Color;
     border_color: Color;
     radius: float;
@@ -40,12 +40,12 @@ Draw_Cmd :: struct {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // assert(ui.draw.cmds.count == 0);
 // ```
 Draw_List :: struct {
     cmds: [..] Draw_Cmd;
-    clips: [..] Rect;
+    clips: [..] UI_Rect;
 }
 
 // Release the display list.
@@ -54,9 +54,9 @@ Draw_List :: struct {
 //
 // ```jai
 // list: Draw_List;
-// free_draw_list(*list);
+// free(*list);
 // ```
-free_draw_list :: (list: *Draw_List) {
+free :: (list: *Draw_List) {
     array_free(list.cmds);
     array_free(list.clips);
 }
@@ -67,7 +67,7 @@ free_draw_list :: (list: *Draw_List) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // draw_rect(*ui, .{ 0, 0, 10, 10 }, rgb(255, 0, 0));
 // reset_draw_list(*ui.draw);
 // assert(ui.draw.cmds.count == 0);
@@ -88,11 +88,11 @@ reset_draw_list :: (list: *Draw_List) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // draw_rect(*ui, .{ 10, 10, 100, 40 }, rgb(40, 40, 60), radius = 6, border = 1, border_color = rgb(90, 90, 120));
 // assert(ui.draw.cmds.count == 1);
 // ```
-draw_rect :: (ui: *UI_State, rect: Rect, color: Color, radius: float = 0, border: float = 0, border_color: Color = .{}) {
+draw_rect :: (ui: *UI_State, rect: UI_Rect, color: Color, radius: float = 0, border: float = 0, border_color: Color = .{}) {
     if rect.w <= 0 || rect.h <= 0 return;
     if color.w <= 0 && (border <= 0 || border_color.w <= 0) return;
 
@@ -109,7 +109,7 @@ draw_rect :: (ui: *UI_State, rect: Rect, color: Color, radius: float = 0, border
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // width := draw_text(*ui, 10, 10, "hello", .{ size = 10 });
 // assert(width == 30);
 // ```
@@ -128,7 +128,7 @@ draw_text :: (ui: *UI_State, x: float, y: float, text: string, style: Text_Style
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // width := draw_text_baseline(*ui, 10, 30, "hello", .{ size = 10 });
 // assert(width == 30);
 // ```
@@ -158,7 +158,7 @@ draw_text_baseline :: (ui: *UI_State, x: float, baseline: float, text: string, s
         if glyph.visible {
             px := round_half_up(pen * scale + glyph.left);
             py := round_half_up(baseline * scale - glyph.top);
-            rect := Rect.{ px / scale, py / scale, glyph.width / scale, glyph.height / scale };
+            rect := UI_Rect.{ px / scale, py / scale, glyph.width / scale, glyph.height / scale };
             array_add(*ui.draw.cmds, .{ kind = .GLYPH, rect = rect, color = style.color, uv = .{ glyph.u0, glyph.v0, glyph.u1, glyph.v1 } });
         }
 
@@ -175,12 +175,12 @@ draw_text_baseline :: (ui: *UI_State, x: float, baseline: float, text: string, s
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_clip(*ui, .{ 0, 0, 50, 50 });
 // draw_rect(*ui, .{ 0, 0, 100, 100 }, rgb(255, 255, 255));
 // pop_clip(*ui);
 // ```
-push_clip :: (ui: *UI_State, rect: Rect) {
+push_clip :: (ui: *UI_State, rect: UI_Rect) {
     current := rect;
     if ui.draw.clips.count current = intersect(current, ui.draw.clips[ui.draw.clips.count - 1]);
 
@@ -194,7 +194,7 @@ push_clip :: (ui: *UI_State, rect: Rect) {
 //
 // ```jai
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // push_clip(*ui, .{ 0, 0, 50, 50 });
 // pop_clip(*ui);
 // ```
@@ -204,7 +204,7 @@ pop_clip :: (ui: *UI_State) {
     pop(*ui.draw.clips);
 
     // With no clip left the rectangle covers the window.
-    rect := Rect.{ 0, 0, ui.size.x, ui.size.y };
+    rect := UI_Rect.{ 0, 0, ui.size.x, ui.size.y };
     if ui.draw.clips.count rect = ui.draw.clips[ui.draw.clips.count - 1];
 
     array_add(*ui.draw.cmds, .{ kind = .CLIP, rect = rect });
@@ -249,12 +249,12 @@ paint_node :: (ui: *UI_State, node: *Node) {
 // ```jai
 // Raster :: #import "Extensions/Image";
 // image := Raster.make_image(2, 2, .RGBA8);
-// defer Raster.deinit(*image);
+// defer Raster.free(*image);
 // ui := headless();
-// defer free_ui(*ui);
+// defer free(*ui);
 // draw_image(*ui, .{ 0, 0, 20, 20 }, image);
 // ```
-draw_image :: (ui: *UI_State, rect: Rect, image: Image) {
+draw_image :: (ui: *UI_State, rect: UI_Rect, image: Image) {
     if rect.w <= 0 || rect.h <= 0 || image.width <= 0 || image.height <= 0 return;
     if image.format != .RGBA8 || image.pixels.count != cast(s64) image.width * image.height * 4 return;
     array_add(*ui.draw.cmds, .{ kind = .IMAGE, rect = rect, image = image, color = .{ 1, 1, 1, 1 }, uv = .{ 0, 0, 1, 1 } });

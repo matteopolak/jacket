@@ -260,6 +260,9 @@ pub struct Session {
     /// the check read: they are checked again only when one of those changes.
     checked_unbuilt:
         RefCell<std::collections::BTreeMap<std::path::PathBuf, crate::semantic::Reads>>,
+    /// Programs whose closed files were linted right after their check: their diagnostics go
+    /// out again with the others' (`lint_closed_files`).
+    linted_inline: RefCell<Vec<std::path::PathBuf>>,
     entries: RefCell<indexing::EntryMemo>,
     index_counts: std::cell::Cell<indexing::IndexCounts>,
     /// `indexing_pending`'s last answer, which stands while a document is parsed.
@@ -342,6 +345,7 @@ impl Session {
             builds_skipped: std::cell::Cell::new(false),
             workspace_index: RefCell::default(),
             checked_unbuilt: RefCell::default(),
+            linted_inline: RefCell::default(),
             entries: RefCell::default(),
             index_counts: std::cell::Cell::default(),
             indexing_was: Cell::new(false),

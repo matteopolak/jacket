@@ -36,8 +36,8 @@ PNG_HEADER_END :: 8 + 25;
 image_resources_and_budgets :: () {
     image := Raster.make_image(2, 2, .RGBA8);
 
-    defer Raster.deinit(*image);
-    png := Raster.encode_png(image);
+    defer Raster.free(*image);
+    png := Raster.encode_image(image, .PNG);
 
     defer free(png.data);
     bytes := cast(string) png;

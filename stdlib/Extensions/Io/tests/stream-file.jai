@@ -35,7 +35,7 @@ main :: () {
         defer Io.close(*input);
         lines := Io.make_line_reader(Io.reader_of(*input));
 
-        defer Io.free_line_reader(*lines);
+        defer Io.free(*lines);
         Io.with_deadline(5, #code {
             _, timed := Io.read_line(*lines);
             assert(timed == .TIMED_OUT);

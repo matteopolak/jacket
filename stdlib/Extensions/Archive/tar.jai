@@ -99,7 +99,7 @@ tar_index :: (a: *Archive) -> Archive_Error {
                 error = parse_pax(payload.bytes, target, at + 512, kind == #char "x");
             }
 
-            free_archive(*payload);
+            free(*payload);
             if error.kind != .NONE return error;
         } else {
             e := tar_entry(h, pending, global, size, mtime);

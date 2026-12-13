@@ -21,6 +21,12 @@
            &key diagnostics &allow-other-keys)
   (setq jai-eglot-tests--published diagnostics))
 
+;; A project with a folder makes jailsp ask what to check in the background; nobody answers in
+;; a batch run, which keeps only the open files checked.
+(cl-defmethod eglot-handle-request
+  (_server (_method (eql window/showMessageRequest)) &rest _)
+  nil)
+
 (defun jai-eglot-tests--wait (what predicate)
   "Wait up to 60 seconds for PREDICATE to return non-nil, naming WHAT on failure."
   (let ((deadline (+ (float-time) 60)))
@@ -85,6 +91,124 @@
 (defun jai-eglot-tests--on-line-10 (line)
   "Non-nil when LINE is the zero-based line of `missing_name;'."
   (= line 9))
+
+(defun jai-eglot-tests--project (files main)
+  "Open FILES, an alist of names and texts, with Eglot on the one named MAIN.
+All of them are visited before the server starts, so it manages each.  Returns an alist
+of names and buffers."
+  (let* ((jailsp (or (getenv "JAILSP")
+                     (error "JAILSP is not set: build jailsp and point JAILSP at it")))
+         (dir (make-temp-file "jai-eglot" t))
+         (jai-server-program (expand-file-name jailsp))
+         (eglot-sync-connect t)
+         (eglot-autoshutdown t)
+         buffers)
+    (with-temp-file (expand-file-name "jacket.toml" dir)
+      (insert (format "[project]\nentry = [\"%s\"]\n" main)))
+    (dolist (file files)
+      (with-temp-file (expand-file-name (car file) dir) (insert (cdr file)))
+      (push (cons (car file) (find-file-noselect (expand-file-name (car file) dir)))
+            buffers))
+    (with-current-buffer (cdr (assoc main buffers))
+      (call-interactively #'eglot)
+      (jai-eglot-tests--wait "jailsp to connect" #'eglot-current-server))
+    buffers))
+
+(defun jai-eglot-tests--messages (buffer)
+  "The messages of the Flymake errors of BUFFER (lints are warnings)."
+  (with-current-buffer buffer
+    (mapcar #'flymake-diagnostic-text
+            (cl-remove-if-not
+             (lambda (d) (>= (flymake--severity (flymake-diagnostic-type d)) 3))
+             (flymake-diagnostics)))))
+
+(defun jai-eglot-tests--hints (buffer)
+  "The labels of the inlay hints the server gives for all of BUFFER, joined."
+  (with-current-buffer buffer
+    (let ((hints (jsonrpc-request
+                  (eglot-current-server) :textDocument/inlayHint
+                  (list :textDocument (eglot--TextDocumentIdentifier)
+                        :range (list :start (list :line 0 :character 0)
+                                     :end (list :line 1000 :character 0))))))
+      (mapconcat (lambda (hint)
+                   (let ((label (plist-get hint :label)))
+                     (if (stringp label)
+                         label
+                       (mapconcat (lambda (part) (plist-get part :value)) label ""))))
+                 hints " "))))
+
+;; Eglot sends an edit, and Flymake checks a buffer again, only once the editor is idle, which
+;; never happens in a batch run (there is no command loop to be idle in).  Eglot also does not
+;; offer to refresh pulled diagnostics, so a file that did not change is checked again only when
+;; asked.  The tests do what idling or asking would: send the edit, then check the buffer.
+(defun jai-eglot-tests--recheck (buffer)
+  "Send the edits made in BUFFER to the server and ask Flymake to check BUFFER again."
+  (with-current-buffer buffer
+    (eglot--signal-textDocument/didChange)
+    (flymake-start nil t)))
+
+(defun jai-eglot-tests--replace-buffer (buffer text)
+  "Replace everything in BUFFER with TEXT, without saving, and send the edit."
+  (with-current-buffer buffer
+    (let ((inhibit-modification-hooks nil))
+      (erase-buffer)
+      (insert text))
+    (should (buffer-modified-p)))
+  (with-current-buffer buffer (eglot--signal-textDocument/didChange)))
+
+(ert-deftest jai-eglot-unsaved-edit-reports-and-clears-an-unknown-name ()
+  (let* ((text "add :: (a: int, b: int) -> int {\n    return a + b;\n}\n\nmain :: () {\n    total := add(1, 2);\n    again := total;\n}\n")
+         (buffer (cdar (jai-eglot-tests--project (list (cons "main.jai" text)) "main.jai"))))
+    (with-current-buffer buffer
+      (goto-char (point-min))
+      ;; `again := total;' loses its `l'.
+      (search-forward "again := tota")
+      (delete-char 1)
+      (should (buffer-modified-p))
+      (jai-eglot-tests--recheck buffer)
+      (jai-eglot-tests--wait
+       "the unknown identifier error"
+       (lambda ()
+         (cl-some (lambda (m) (string-match-p "unknown identifier" m))
+                  (jai-eglot-tests--messages buffer))))
+      (insert "l")
+      (should (buffer-modified-p))
+      (jai-eglot-tests--recheck buffer)
+      (jai-eglot-tests--wait
+       "the error to clear"
+       (lambda ()
+         (not (cl-some (lambda (m) (string-match-p "unknown identifier" m))
+                       (jai-eglot-tests--messages buffer)))))
+      (should (equal (buffer-string) text)))))
+
+(ert-deftest jai-eglot-unsaved-change-in-a-loaded-file-reaches-the-loader ()
+  (let* ((lib "value :: () -> int {\n    return 1;\n}\n")
+         (changed "value :: () -> string {\n    return \"a\";\n}\n")
+         (main "#load \"lib.jai\";\n\nmain :: () {\n    got := value();\n    n: int = value();\n}\n")
+         (buffers (jai-eglot-tests--project
+                   (list (cons "lib.jai" lib) (cons "main.jai" main)) "main.jai"))
+         (lib-buffer (cdr (assoc "lib.jai" buffers)))
+         (main-buffer (cdr (assoc "main.jai" buffers))))
+    (jai-eglot-tests--wait
+     "the s64 hint on `got'"
+     (lambda () (string-match-p "s64" (jai-eglot-tests--hints main-buffer))))
+    (should (null (jai-eglot-tests--messages main-buffer)))
+    (jai-eglot-tests--replace-buffer lib-buffer changed)
+    (jai-eglot-tests--wait
+     "the string hint on `got'"
+     (lambda () (string-match-p "string" (jai-eglot-tests--hints main-buffer))))
+    (jai-eglot-tests--recheck main-buffer)
+    (jai-eglot-tests--wait
+     "the type error on `n'"
+     (lambda () (jai-eglot-tests--messages main-buffer)))
+    (jai-eglot-tests--replace-buffer lib-buffer lib)
+    (jai-eglot-tests--wait
+     "the hint to go back to s64"
+     (lambda () (not (string-match-p "string" (jai-eglot-tests--hints main-buffer)))))
+    (jai-eglot-tests--recheck main-buffer)
+    (jai-eglot-tests--wait
+     "the type error to clear"
+     (lambda () (null (jai-eglot-tests--messages main-buffer))))))
 
 (provide 'jai-eglot-tests)
 ;;; jai-eglot-tests.el ends here

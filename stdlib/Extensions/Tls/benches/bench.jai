@@ -97,7 +97,7 @@ connect :: (tls: bool, server_config: *Tls.Tls_Config, client_config: *Tls.Tls_C
 
     Io.recv(job.done);
     Io.close(job.listener);
-    Io.free_channel(job.done);
+    Io.free(job.done);
 
     pair.tcps[1] = job.tcp;
     pair.streams[0] = client_stream;
@@ -231,7 +231,7 @@ tls_case :: (b: *Bench, variant: int) {
             address, _ := Io.local_address(listener);
             job := Shaker.{ listener, *server_config, iteration_count(b), Io.make_channel(bool, 1) };
 
-            defer Io.free_channel(job.done);
+            defer Io.free(job.done);
             Io.spawn(shake_server, *job);
 
             for b {
@@ -256,7 +256,7 @@ tls_case :: (b: *Bench, variant: int) {
 
             job := Transfer.{ pair.sender, iteration_count(b) * bytes, outgoing, Io.make_channel(bool, 1) };
 
-            defer Io.free_channel(job.done);
+            defer Io.free(job.done);
             Io.spawn(send_bytes, *job);
 
             for b {

@@ -17,10 +17,12 @@ Case :: struct {
 
 // The same notation as the expected column.
 describe :: (pattern: string, text: string) -> string {
-    re, ok := Regex.compile(pattern);
+    re, error_ok := Regex.compile(pattern);
+    ok := error_ok.kind == .NONE;
+
     if !ok return "E";
 
-    defer Regex.free_regex(*re);
+    defer Regex.free(*re);
     builder: String_Builder;
 
     for caps: Regex.captures_all(*re, text) {

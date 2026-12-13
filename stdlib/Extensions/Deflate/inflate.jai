@@ -237,15 +237,15 @@ take_bits :: inline (s: *Inflater, count: s64) -> u32 {
 // Makes room for `needed` bytes of output, or says why not.
 grow_output :: (s: *Inflater, needed: s64) -> string {
     if needed <= s.cap return "";
-    if !s.growable return "output is too small";
-    if needed > s.max_output return "output exceeds the limit";
+    if !s.growable return OUTPUT_FULL;
+    if needed > s.max_output return OUTPUT_LIMIT;
 
     new_cap := max(s.cap * 2, needed);
     if new_cap < 4096 new_cap = 4096;
     if new_cap > s.max_output new_cap = s.max_output;
 
     memory := realloc(s.out, new_cap, s.cap);
-    if !memory return "out of memory";
+    if !memory return OUT_OF_MEMORY;
 
     s.out = memory;
     s.cap = new_cap;
@@ -360,7 +360,7 @@ inflate_codes :: (s: *Inflater) -> string #no_abc {
 
         if (e & ENTRY_KIND) == ENTRY_SUB {
             if nbits < LITERAL_ROOT {
-                error = "unexpected end of data";
+                error = TRUNCATED;
                 break;
             }
 
@@ -373,7 +373,7 @@ inflate_codes :: (s: *Inflater) -> string #no_abc {
         total: s64 = e & 31;
 
         if total > nbits {
-            error = "unexpected end of data";
+            error = TRUNCATED;
             break;
         }
 
@@ -421,7 +421,7 @@ inflate_codes :: (s: *Inflater) -> string #no_abc {
 
         if (d & ENTRY_KIND) == ENTRY_SUB {
             if nbits < DISTANCE_ROOT {
-                error = "unexpected end of data";
+                error = TRUNCATED;
                 break;
             }
 
@@ -433,7 +433,7 @@ inflate_codes :: (s: *Inflater) -> string #no_abc {
         dtotal: s64 = d & 31;
 
         if dtotal > nbits {
-            error = "unexpected end of data";
+            error = TRUNCATED;
             break;
         }
 

@@ -43,7 +43,8 @@ main :: () {
         // stb's streams decode here.
         for quality: s32.[1, 5, 8, 9] {
             packed := stb_compress(data, quality);
-            output, ok, error := inflate(packed, .ZLIB);
+            output, error := inflate(packed, .ZLIB);
+            ok := error.kind == .NONE;
 
             check(ok, tprint("%: stb quality % stream failed: %", label, quality, error));
             check(ok && same_bytes(output, data), tprint("%: stb quality % stream differs", label, quality));
@@ -55,7 +56,7 @@ main :: () {
 
         // Ours decode there. stb does not check the checksum, so compare the bytes themselves.
         for level: s32.[0, 1, 4, 6, 9] {
-            packed := deflate(data, .ZLIB, level);
+            packed := deflate(data, .ZLIB, .{ level = level });
 
             length: s32;
             output := stbi_zlib_decode_malloc(packed.data, cast(s32) packed.count, *length);

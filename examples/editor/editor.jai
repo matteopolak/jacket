@@ -119,7 +119,7 @@ close_editor :: (ed: *Editor) {
     free(ed.hover);
     free(ed.back_path);
     free(*ed.completions, Json_Decoded);
-    free_text_edit(*ed.completion_filter);
+    free(*ed.completion_filter);
     ed.config.sidebar_width = ed.sidebar;
     ed.config.last_root = ed.root;
     save_config(ed.config, ed.config_file);
@@ -135,8 +135,8 @@ close_editor :: (ed: *Editor) {
 
     array_free(ed.expanded);
     array_free(ed.search_marks);
-    free_text_edit(*ed.search_query);
-    free_text_edit(*ed.quick_open_path);
+    free(*ed.search_query);
+    free(*ed.quick_open_path);
     free(ed.config_file.data);
     free(ed.root.data);
     free(ed.status.data);
@@ -456,14 +456,15 @@ update_search :: (ed: *Editor, doc: *Document) {
     mark_color := with_alpha(current_ui().theme.warning, 0.35);
 
     if ed.search_regex {
-        re, ok := Re.compile(query);
+        re, error_ok := Re.compile(query);
+        ok := error_ok.kind == .NONE;
 
         if !ok {
             ed.search_error = copy_string("invalid regex");
             return;
         }
 
-        defer Re.free_regex(*re);
+        defer Re.free(*re);
         found := Re.find_all(*re, text);
 
         defer array_free(found);
@@ -522,7 +523,7 @@ close_document_data :: (doc: *Document) {
     free(doc.lsp_text);
     free(*doc.diagnostics, Json_Decoded);
     array_free(doc.diagnostic_marks);
-    free_text_edit(*doc.edit);
+    free(*doc.edit);
     free(doc.path.data);
     free(doc.name.data);
     free(doc);

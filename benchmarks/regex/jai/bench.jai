@@ -100,7 +100,8 @@ bench_runtime :: (pattern: string, id: string) {
 
     for 1..20 {
         t := now();
-        re, ok, error := Regex.compile(pattern);
+        re, error := Regex.compile(pattern);
+        ok := error.kind == .NONE;
         dt := now() - t;
 
         if !ok {
@@ -108,11 +109,11 @@ bench_runtime :: (pattern: string, id: string) {
             return;
         }
 
-        Regex.free_regex(*re);
+        Regex.free(*re);
         if dt < best_compile best_compile = dt;
     }
 
-    re, _, _ := Regex.compile(pattern);
+    re, _ := Regex.compile(pattern);
     count := 0;
     best: float64 = 1.0e30;
 
@@ -126,7 +127,7 @@ bench_runtime :: (pattern: string, id: string) {
         if dt < best best = dt;
     }
 
-    Regex.free_regex(*re);
+    Regex.free(*re);
     report("jai-runtime", id, count, 0, best, best_compile * 1000000.0);
 }
 
@@ -137,14 +138,14 @@ bench_runtime_captures :: (pattern: string, id: string) {
 
     for 1..20 {
         t := now();
-        re, _, _ := Regex.compile(pattern);
+        re, _ := Regex.compile(pattern);
         dt := now() - t;
 
-        Regex.free_regex(*re);
+        Regex.free(*re);
         if dt < best_compile best_compile = dt;
     }
 
-    re, _, _ := Regex.compile(pattern);
+    re, _ := Regex.compile(pattern);
     count := 0;
     check: u64;
     best: float64 = 1.0e30;
@@ -169,7 +170,7 @@ bench_runtime_captures :: (pattern: string, id: string) {
         if dt < best best = dt;
     }
 
-    Regex.free_regex(*re);
+    Regex.free(*re);
     report("jai-runtime", id, count, check, best, best_compile * 1000000.0);
 }
 

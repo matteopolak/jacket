@@ -7,7 +7,7 @@
 //
 // Every call takes [Archive_Limits], so a hostile archive fails with `.LIMIT` instead of exhausting
 // memory. Entry names are owned by the [Archive]; the input bytes or source must outlive it. Free
-// archives, owned payloads and errors with [free_archive].
+// archives and owned payloads with [free]; errors own nothing.
 //
 // ```jai
 // #import "Extensions/Archive";
@@ -19,7 +19,7 @@
 //
 // a, e := read_archive(bytes, .ZIP);
 // assert(e.kind == .NONE);
-// defer free_archive(*a);
+// defer free(*a);
 // assert(a.entries.count == 1 && a.entries[0].name == "a.txt");
 // ```
 
@@ -36,6 +36,7 @@ Archive_Format :: enum {
     ZIP;
     TAR;
     TAR_GZIP; // a TAR stream compressed with gzip
+    AUTO; // when reading: ZIP, gzip or TAR, from the first bytes
 }
 
 // What an entry is. ZIP archives hold only files and directories; TAR also holds links.
@@ -50,7 +51,7 @@ Archive_Format :: enum {
 // defer free(bytes.data);
 //
 // archive, read_error := read_archive(bytes, .TAR);
-// defer free_archive(*archive);
+// defer free(*archive);
 // assert(archive.entries[1].kind == .SYMLINK && archive.entries[1].link == "docs/");
 // ```
 Archive_Kind :: enum {
@@ -70,7 +71,7 @@ Archive_Kind :: enum {
 // defer free(bytes.data);
 //
 // archive, read_error := read_archive(bytes, .ZIP);
-// defer free_archive(*archive);
+// defer free(*archive);
 // entry := archive.entries[0];
 // assert(entry.method == .DEFLATE && entry.compressed_size < entry.size);
 // ```
@@ -83,7 +84,6 @@ Archive_Method :: enum u16 {
 //
 // ```jai
 // _, error := read_archive(cast([] u8) "not an archive", .ZIP);
-// defer free_archive(*error);
 // assert(error.kind == .INVALID);
 // ```
 Archive_Error_Kind :: enum {
@@ -98,19 +98,18 @@ Archive_Error_Kind :: enum {
 }
 
 // The outcome of an operation; `kind` is `.NONE` on success. `entry` names the entry that failed,
-// when there is one; release it with [free_archive].
+// when there is one. The name lives in temporary storage, so copy it to keep it past the next reset.
 //
 // ```jai
 // items := Archive_Item.[.{ name = "big.bin", data = cast([] u8) "12345" }];
 // _, error := encode_archive(items, .ZIP, .{ max_entry = 4 });
-// defer free_archive(*error);
 // assert(error.kind == .LIMIT && error.entry == "big.bin");
 // ```
 Archive_Error :: struct {
     kind: Archive_Error_Kind;
     message: string; // static
     offset: s64; // byte position in the archive where it went wrong, when known
-    entry: string; // owned; free_archive releases it
+    entry: string; // temporary storage; copy it to keep it
 }
 
 // Bounds applied while indexing, reading, writing and extracting, to contain hostile input.
@@ -124,7 +123,6 @@ Archive_Error :: struct {
 // defer free(bytes.data);
 //
 // _, error := read_archive(bytes, .ZIP, .{ max_entries = 1 });
-// defer free_archive(*error);
 // assert(error.kind == .LIMIT);
 // ```
 Archive_Limits :: struct {
@@ -155,7 +153,7 @@ Archive_Limits :: struct {
 // }
 //
 // archive, error := read_archive(Archive_Source.{ data = *bytes, size = bytes.count, read_at = read_at }, .TAR);
-// defer free_archive(*archive);
+// defer free(*archive);
 // assert(error.kind == .NONE && archive.entries[0].name == "a.txt");
 // ```
 Archive_Source :: struct {
@@ -172,7 +170,7 @@ Archive_Source :: struct {
 // defer free(bytes.data);
 //
 // archive, _ := read_archive(bytes, .TAR);
-// defer free_archive(*archive);
+// defer free(*archive);
 // entry := archive.entries[0];
 // assert(entry.kind == .FILE && entry.size == 5 && entry.mtime == 1700000000);
 // ```
@@ -192,7 +190,7 @@ Archive_Entry :: struct {
 }
 
 // An open archive from [read_archive]: the entry index plus what is needed to read payloads. Release
-// it with [free_archive].
+// it with [free].
 //
 // ```jai
 // items := Archive_Item.[.{ name = "a.txt", data = cast([] u8) "a" }, .{ name = "b.txt", data = cast([] u8) "b" }];
@@ -200,7 +198,7 @@ Archive_Entry :: struct {
 // defer free(bytes.data);
 //
 // archive, _ := read_archive(bytes, .ZIP);
-// defer free_archive(*archive);
+// defer free(*archive);
 // for archive.entries assert(it.size == 1);
 // ```
 Archive :: struct {
@@ -215,8 +213,8 @@ Archive :: struct {
     total: s64;
 }
 
-// The bytes of one entry from [read_entry]. When `owned` they were allocated and [free_archive]
-// releases them; otherwise they borrow the archive's input. Calling [free_archive] is safe either way.
+// The bytes of one entry from [read_entry]. When `owned` they were allocated and [free]
+// releases them; otherwise they borrow the archive's input. Calling [free] is safe either way.
 //
 // ```jai
 // items := Archive_Item.[.{ name = "a.txt", data = cast([] u8) "hi" }];
@@ -224,9 +222,9 @@ Archive :: struct {
 // defer free(bytes.data);
 //
 // archive, _ := read_archive(bytes, .ZIP);
-// defer free_archive(*archive);
+// defer free(*archive);
 // data, _ := read_entry(*archive, 0);
-// defer free_archive(*data);
+// defer free(*data);
 // assert(!data.owned && cast(string) data.bytes == "hi"); // stored, so borrowed
 // ```
 Archive_Data :: struct {
@@ -262,7 +260,7 @@ Archive_Item :: struct {
 //
 // Only the headers are read; payloads are checked when [read_entry] or [copy_entry] reads them.
 // `bytes` must outlive the archive. A `.TAR_GZIP` archive is inflated into a buffer the archive owns,
-// bounded by `limits`. On error the archive is empty and needs no freeing; free the error.
+// bounded by `limits`. On error the archive is empty and needs no freeing.
 //
 // ```jai
 // items := Archive_Item.[.{ name = "a.txt", data = cast([] u8) "hi" }];
@@ -270,10 +268,10 @@ Archive_Item :: struct {
 // defer free(bytes.data);
 //
 // archive, error := read_archive(bytes, .TAR);
-// defer free_archive(*archive);
+// defer free(*archive);
 // assert(error.kind == .NONE && archive.entries.count == 1);
 // ```
-read_archive :: (bytes: [] u8, format: Archive_Format, limits := Archive_Limits.{}) -> Archive, Archive_Error {
+read_archive :: (bytes: [] u8, format := Archive_Format.AUTO, limits := Archive_Limits.{}) -> Archive, Archive_Error {
     a: Archive;
     a.bytes = bytes;
     a.source.size = bytes.count;
@@ -285,7 +283,7 @@ read_archive :: (bytes: [] u8, format: Archive_Format, limits := Archive_Limits.
 
 // Indexes the archive in a seekable `source`, reading only headers. See [Archive_Source] for an
 // example. A `.TAR_GZIP` source is read whole and inflated, since gzip cannot be read by offset.
-read_archive :: (source: Archive_Source, format: Archive_Format, limits := Archive_Limits.{}) -> Archive, Archive_Error {
+read_archive :: (source: Archive_Source, format := Archive_Format.AUTO, limits := Archive_Limits.{}) -> Archive, Archive_Error {
     a: Archive;
     a.source = source;
     a.format = format;
@@ -297,7 +295,7 @@ read_archive :: (source: Archive_Source, format: Archive_Format, limits := Archi
 // Returns the payload of entry `index`, checked against its size and, for ZIP, its CRC.
 //
 // A stored entry of an archive read from bytes borrows them; a deflated entry, or any entry read
-// through an [Archive_Source], is a new buffer. Free the result with [free_archive] in both cases.
+// through an [Archive_Source], is a new buffer. Free the result with [free] in both cases.
 // An index out of range fails with `.INVALID`, a payload that does not match with `.CHECKSUM`. To
 // avoid holding a large entry in memory, use [copy_entry].
 //
@@ -307,13 +305,12 @@ read_archive :: (source: Archive_Source, format: Archive_Format, limits := Archi
 // defer free(bytes.data);
 //
 // archive, _ := read_archive(bytes, .ZIP);
-// defer free_archive(*archive);
+// defer free(*archive);
 // data, error := read_entry(*archive, 0);
-// defer free_archive(*data);
+// defer free(*data);
 // assert(error.kind == .NONE && data.owned && cast(string) data.bytes == "compressed text text text");
 //
 // _, out_of_range := read_entry(*archive, 5);
-// defer free_archive(*out_of_range);
 // assert(out_of_range.kind == .INVALID);
 // ```
 read_entry :: (a: *Archive, index: s64) -> Archive_Data, Archive_Error {
@@ -323,23 +320,115 @@ read_entry :: (a: *Archive, index: s64) -> Archive_Data, Archive_Error {
     input, error := region(a, e.offset, e.compressed_size);
 
     if error.kind != .NONE {
-        error.entry = copy_string(e.name);
+        error.entry = copy_string(e.name,, temp);
         return .{}, error;
     }
 
     if e.method == .DEFLATE {
-        output, ok, message := Deflate.inflate_complete(input.bytes, .RAW, e.size);
-        free_archive(*input);
-        if !ok return .{}, problem(.INVALID, message, e.offset, e.name);
+        output, failure := Deflate.inflate(input.bytes, .RAW, .{ max_output = e.size });
+        free(*input);
+        if failure.kind != .NONE return .{}, problem(.INVALID, failure.message, e.offset, e.name);
         input = .{ output, true };
     }
 
     if input.bytes.count != e.size || (e.zip && Deflate.crc32(input.bytes) != e.crc) {
-        free_archive(*input);
+        free(*input);
         return .{}, problem(.CHECKSUM, "entry size or CRC mismatch", e.offset, e.name);
     }
 
     return input, .{};
+}
+
+// `for entry, index: archive {...}` visits every entry in order; `for *entry: archive` gives pointers.
+//
+// ```jai
+// items := Archive_Item.[.{ name = "a.txt", data = cast([] u8) "a" }, .{ name = "b.txt", data = cast([] u8) "bb" }];
+// bytes, _ := encode_archive(items, .ZIP);
+// defer free(bytes.data);
+//
+// archive, _ := read_archive(bytes);
+// defer free(*archive);
+// total: s64;
+// for entry: archive total += entry.size;
+// assert(total == 3);
+// ```
+for_expansion :: (a: *Archive, body: Code, flags: For_Flags) #expand {
+    for *entry, position: a.entries {
+        `it_index := position;
+
+        #if (flags & .POINTER) != 0 {
+            `it := entry;
+        } else {
+            `it := entry.*;
+        }
+
+        #insert body;
+    }
+}
+
+// Returns the index of the entry called `name`, or -1 when there is none. When several entries share
+// a name, the last one is found, as extraction would leave it.
+//
+// ```jai
+// items := Archive_Item.[.{ name = "a.txt", data = cast([] u8) "a" }, .{ name = "b.txt", data = cast([] u8) "b" }];
+// bytes, _ := encode_archive(items, .ZIP);
+// defer free(bytes.data);
+//
+// archive, _ := read_archive(bytes, .ZIP);
+// defer free(*archive);
+// assert(find_entry(*archive, "b.txt") == 1 && find_entry(*archive, "c.txt") == -1);
+// ```
+find_entry :: (a: *Archive, name: string) -> s64 {
+    for < a.entries if it.name == name return it_index;
+
+    return -1;
+}
+
+// Returns the payload of the entry called `name`. A name that is not in the archive fails with
+// `.INVALID`. See the index form for what is checked and how to free the result.
+//
+// ```jai
+// items := Archive_Item.[.{ name = "a.txt", data = cast([] u8) "hi" }];
+// bytes, _ := encode_archive(items, .ZIP);
+// defer free(bytes.data);
+//
+// archive, _ := read_archive(bytes, .ZIP);
+// defer free(*archive);
+// data, error := read_entry(*archive, "a.txt");
+// defer free(*data);
+// assert(error.kind == .NONE && cast(string) data.bytes == "hi");
+// ```
+read_entry :: (a: *Archive, name: string) -> Archive_Data, Archive_Error {
+    index := find_entry(a, name);
+    if index < 0 return .{}, problem(.INVALID, "no entry with that name", 0, name);
+
+    return read_entry(a, index);
+}
+
+// Writes the payload of the entry called `name` to `writer`. A name that is not in the archive fails
+// with `.INVALID`.
+//
+// ```jai
+// items := Archive_Item.[.{ name = "a.txt", data = cast([] u8) "hello" }];
+// bytes, _ := encode_archive(items, .ZIP);
+// defer free(bytes.data);
+// archive, _ := read_archive(bytes, .ZIP);
+// defer free(*archive);
+//
+// count_bytes :: (data: *void, bytes: [] u8) -> bool {
+//     (cast(*int) data).* += bytes.count;
+//     return true;
+// }
+//
+// total: int;
+// error := copy_entry(*archive, "a.txt", .{ data = *total, write_proc = count_bytes });
+// assert(error.kind == .NONE && total == 5);
+// ```
+copy_entry :: (a: *Archive, name: string, writer: Archive_Writer) -> Archive_Error {
+    index := find_entry(a, name);
+    if index < 0 return problem(.INVALID, "no entry with that name", 0, name);
+
+    return copy_entry(a, index, writer);
 }
 
 // Writes the payload of entry `index` to `writer`, checking its CRC as it goes.
@@ -353,7 +442,7 @@ read_entry :: (a: *Archive, index: s64) -> Archive_Data, Archive_Error {
 // bytes, _ := encode_archive(items, .ZIP);
 // defer free(bytes.data);
 // archive, _ := read_archive(bytes, .ZIP);
-// defer free_archive(*archive);
+// defer free(*archive);
 //
 // count_bytes :: (data: *void, bytes: [] u8) -> bool {
 //     (cast(*int) data).* += bytes.count;
@@ -372,7 +461,7 @@ copy_entry :: (a: *Archive, index: s64, writer: Archive_Writer) -> Archive_Error
         value, error := read_entry(a, index);
         if error.kind != .NONE return error;
 
-        defer free_archive(*value);
+        defer free(*value);
         if !writer.write_proc(writer.data, value.bytes) return problem(.IO, "entry write failed", e.offset, e.name);
 
         return .{};
@@ -388,7 +477,7 @@ copy_entry :: (a: *Archive, index: s64, writer: Archive_Writer) -> Archive_Error
         error := fetch_at(a, e.offset + at, chunk);
 
         if error.kind != .NONE {
-            error.entry = copy_string(e.name);
+            error.entry = copy_string(e.name,, temp);
             return error;
         }
 
@@ -408,10 +497,10 @@ copy_entry :: (a: *Archive, index: s64, writer: Archive_Writer) -> Archive_Error
 //
 // ```jai
 // archive: Archive;
-// free_archive(*archive);
+// free(*archive);
 // assert(archive.entries.count == 0);
 // ```
-free_archive :: (a: *Archive) {
+free :: (a: *Archive) {
     for a.entries {
         free(it.name);
         free(it.link);
@@ -424,7 +513,7 @@ free_archive :: (a: *Archive) {
 }
 
 // Frees the bytes of `data` when it owns them, then clears it. See [Archive_Data].
-free_archive :: (data: *Archive_Data) {
+free :: (data: *Archive_Data) {
     if data.owned && data.bytes.data free(data.bytes.data);
     data.* = .{};
 }
@@ -459,11 +548,18 @@ Archive_Writer :: struct {
     write_proc: Archive_Write_Proc;
 }
 
-// Frees the entry name of `error`, then clears it. Safe on an error with no name or on success. See
-// [Archive_Error].
-free_archive :: (error: *Archive_Error) {
-    if error.entry.data free(error.entry);
-    error.* = .{};
+// One line describing `error`: the message, led by the entry name when there is one.
+//
+// ```jai
+// items := Archive_Item.[.{ name = "big.bin", data = cast([] u8) "12345" }];
+// _, error := encode_archive(items, .ZIP, .{ max_entry = 4 });
+// assert(error_text(error) == "big.bin: entry size limit");
+// ```
+error_text :: (error: Archive_Error) -> string {
+    if error.kind == .NONE return "no error";
+    if error.entry.count return tprint("%: %", error.entry, error.message);
+
+    return error.message;
 }
 
 #load "zip.jai";
@@ -481,7 +577,7 @@ Map :: #import "Extensions/Hash_Map";
 
 problem :: (kind: Archive_Error_Kind, message: string, offset: s64 = 0, entry := "") -> Archive_Error {
     owned_entry: string;
-    if entry.count owned_entry = copy_string(entry);
+    if entry.count owned_entry = copy_string(entry,, temp);
     return .{ kind, message, offset, owned_entry };
 }
 
@@ -499,6 +595,16 @@ open_index :: (initial: Archive) -> Archive, Archive_Error {
 
     if !a.bytes.data && a.source.size && !a.source.read_at return .{}, problem(.IO, "missing read-at callback");
 
+    if a.format == .AUTO {
+        head: [512] u8;
+        count := min(head.count, a.source.size);
+
+        error = fetch_at(*a, 0, slice(head, 0, count));
+        if error.kind != .NONE return .{}, error;
+
+        a.format = sniff_format(slice(head, 0, count));
+    }
+
     if a.format == .TAR_GZIP {
         input, failure := region(*a, 0, a.source.size);
         if failure.kind != .NONE return .{}, failure;
@@ -506,10 +612,10 @@ open_index :: (initial: Archive) -> Archive, Archive_Error {
         cap := min(a.limits.max_total, a.limits.max_archive);
         if a.source.size <= cap / a.limits.max_ratio cap = a.source.size * a.limits.max_ratio;
 
-        data, ok, message := Deflate.inflate_complete(input.bytes, .GZIP, cap);
+        data, inflated := Deflate.inflate(input.bytes, .GZIP, .{ max_output = cap });
 
-        free_archive(*input);
-        if !ok return .{}, problem(.INVALID, message);
+        free(*input);
+        if inflated.kind != .NONE return .{}, problem(.INVALID, inflated.message);
 
         a.owned = data;
         a.bytes = data;
@@ -520,11 +626,19 @@ open_index :: (initial: Archive) -> Archive, Archive_Error {
     else error = tar_index(*a);
 
     if error.kind != .NONE {
-        free_archive(*a);
+        free(*a);
         return .{}, error;
     }
 
     return a, .{};
+}
+
+// ZIP starts with `PK`, gzip with 0x1f 0x8b; anything else is read as TAR.
+sniff_format :: (head: [] u8) -> Archive_Format {
+    if head.count >= 2 && head[0] == #char "P" && head[1] == #char "K" return .ZIP;
+    if head.count >= 2 && head[0] == 0x1f && head[1] == 0x8b return .TAR_GZIP;
+
+    return .TAR;
 }
 
 fits :: (size: s64, offset: s64, count: s64) -> bool {

@@ -5,10 +5,11 @@
 
 #load "support/helpers.jai";
 
-expect_inflate :: (stream: [] u8, container: Deflate_Container, expected: [] u8, label: string) {
-    output, ok, error := inflate(stream, container);
+expect_inflate :: (stream: [] u8, container: Deflate_Container, expected: [] u8, label: string, options := Inflate_Options.{}) {
+    output, error := inflate(stream, container, options);
+    ok := error.kind == .NONE;
 
-    check(ok, tprint("%: failed: %", label, error));
+    check(ok, tprint("%: failed: %", label, error_text(error)));
 
     if ok {
         check(same_bytes(output, expected), tprint("%: wrong output", label));
@@ -83,7 +84,7 @@ streams :: () {
     expect_inflate(hello, .ZLIB, bytes_of("hello"), "zlib hello");
 
     // The encoder produces the same bytes for "hello".
-    ours := deflate(bytes_of("hello"), .ZLIB, 6);
+    ours := deflate(bytes_of("hello"), .ZLIB, .{ level = 6 });
 
     check(same_bytes(ours, hello), "deflate of hello matches the reference stream");
 
@@ -117,12 +118,16 @@ streams :: () {
     for gzip array_add(*extra, it);
     for 0..9 array_add(*extra, 0xAA);
 
-    expect_inflate(extra, .GZIP, bytes_of("hello gzip"), "gzip with trailing bytes");
+    expect_inflate(extra, .GZIP, bytes_of("hello gzip"), "gzip with trailing bytes ignored on request", .{ ignore_trailing = true });
+
+    _, error := inflate(extra, .GZIP);
+
+    check(error.kind != .NONE, "gzip with trailing bytes is rejected by default");
 }
 
 // The gzip header fields: FEXTRA, FNAME, FCOMMENT and FHCRC, alone and together.
 gzip_headers :: () {
-    body := deflate(bytes_of("header test"), .RAW, 6);
+    body := deflate(bytes_of("header test"), .RAW, .{ level = 6 });
     payload := bytes_of("header test");
 
     for flags: 0..15 {
@@ -179,7 +184,8 @@ gzip_headers :: () {
 
             damaged[header.count - 1] ^= 0x40;
 
-            _, ok := inflate(damaged, .GZIP);
+            _, error_ok := inflate(damaged, .GZIP);
+            ok := error_ok.kind == .NONE;
 
             check(!ok, "a wrong header checksum is rejected");
         }

@@ -233,10 +233,10 @@ parse :: (c: *Ws_Codec, bytes: [] u8) -> used: s64, event: Ws_Event {
         c.state.fragmented = false;
         if c.state.compressed {
             window_bits := ifx c.role == .SERVER then c.compression.client_max_window_bits else c.compression.server_max_window_bits;
-            output, ok, why := Deflate.inflate_sync(c.state.message, c.state.dictionary, c.limits.max_message_size, window_bits);
+            output, failure := Deflate.inflate(c.state.message, .MESSAGE, .{ dictionary = c.state.dictionary, max_output = c.limits.max_message_size, window_bits = window_bits });
 
-            if !ok {
-                c.state.error = .{ .COMPRESSION, why, c.state.offset - c.state.length };
+            if failure.kind != .NONE {
+                c.state.error = .{ .COMPRESSION, failure.message, c.state.offset - c.state.length };
                 return used, .{ kind = .ERROR, error = c.state.error };
             }
 
@@ -334,7 +334,7 @@ ws_frame :: (out: *[..] u8, opcode: Ws_Opcode, data: [] u8, options := Ws_Frame_
 ws_deflate :: (role: Ws_Role, settings: Ws_Deflate, data: [] u8, history: [] u8) -> [] u8 {
     bits := ifx role == .CLIENT then settings.client_max_window_bits else settings.server_max_window_bits;
 
-    return Deflate.deflate_sync(data, 6, history, bits);
+    return Deflate.deflate(data, .MESSAGE, .{ dictionary = history, window_bits = bits });
 }
 
 // Releases the codec's buffers and resets every field, `role` and `limits` included, so the

@@ -33,7 +33,7 @@ smoke :: (frame_path: string) {
         smoke_input_and_resize();
         ui := headless(.{ width = 500, height = 240, system_fonts = true });
 
-        defer free_ui(*ui);
+        defer free(*ui);
         frame(*ui, *app, build_terminal);
         frame(*ui, *app, build_terminal);
         check(ui.draw.cmds.count > 320, "offscreen display list includes backgrounds and glyphs");
@@ -52,7 +52,7 @@ smoke :: (frame_path: string) {
                 image := render_to_image(renderer, *ui, rgb(22, 26, 34));
 
                 defer array_free(image.pixels);
-                defer destroy_renderer(renderer);
+                defer close(renderer);
                 check(image.pixels.count == 500 * 240 * 4, "GPU readback size");
                 at := (170 * 500 + 300) * 4;
 

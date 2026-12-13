@@ -2,7 +2,7 @@
 smoke :: (app: *App, output: string) -> bool {
     ui := headless(.{ width = 1100, height = 800 });
 
-    defer free_ui(*ui);
+    defer free(*ui);
     frame(*ui, app, build);
     timeline_node := find_label(*ui, "Frame timeline");
     if !timeline_node || !find_label(*ui, "Flame view") return false;
@@ -34,7 +34,7 @@ smoke :: (app: *App, output: string) -> bool {
     frame(*ui, app, build);
     renderer := create_offscreen_renderer(1100, 800);
     if renderer {
-        defer destroy_renderer(renderer);
+        defer close(renderer);
         image := render_to_image(renderer, *ui, ui.theme.background);
 
         defer array_free(image.pixels);
@@ -58,7 +58,7 @@ smoke :: (app: *App, output: string) -> bool {
         }
 
         picture := Images.Image.{ cast(s32) image.width, cast(s32) image.height, .RGBA8, image.pixels };
-        png := Images.encode_png(picture);
+        png := Images.encode_image(picture, .PNG);
 
         defer array_free(png);
         if !write_entire_file(output, png.data, png.count) return false;

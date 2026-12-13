@@ -193,11 +193,13 @@ check_pack :: (smoke: *Smoke, pack: *Assets, path: string, loose: *Assets) -> bo
         from_disk, disk_ok := asset_bytes(loose, name);
 
         // PNG's compressed representation may change while the image stays identical.
-        left, left_ok := Image_IO.decode_image_as(from_pack, .RGBA8);
-        right, right_ok := Image_IO.decode_image_as(from_disk, .RGBA8);
+        left, failure_left_ok := Image_IO.decode_image_as(from_pack, .RGBA8);
+        left_ok := failure_left_ok.kind == .NONE;
+        right, failure_right_ok := Image_IO.decode_image_as(from_disk, .RGBA8);
+        right_ok := failure_right_ok.kind == .NONE;
 
-        defer Image_IO.deinit(*left);
-        defer Image_IO.deinit(*right);
+        defer Image_IO.free(*left);
+        defer Image_IO.free(*right);
         same := packed_ok && disk_ok && left_ok && right_ok && left.width == right.width && left.height == right.height && left.pixels.count == right.pixels.count;
         if same for byte, index: left.pixels if byte != right.pixels[index] same = false;
 
@@ -282,7 +284,7 @@ smoke_render :: (smoke: *Smoke, cli: Cli, assets: *Assets) -> Renderer, bool {
         hashes[pass] = XXH64_of(string.{ frame.stride * frame.height, frame.data.data });
 
         check(smoke, frame.width == VIEW_W * 2 && frame.height == VIEW_H * 2, "the frame is % x %", frame.width, frame.height);
-        deinit(*frame);
+        free(*frame);
     }
 
     check(smoke, lit_pixels > 2000, "the frame has content: % lit pixels", lit_pixels);

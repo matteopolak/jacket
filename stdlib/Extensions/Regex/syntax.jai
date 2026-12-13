@@ -61,6 +61,7 @@ Parsed :: struct {
     ok: bool;
     error: string;
     offset: int; // where in the pattern the error is
+    kind: Regex_Error_Kind;
 }
 
 MAX_REPEAT :: 0xFFFF_FFFF; // as in Rust; big counts still fail as too large a program
@@ -68,7 +69,7 @@ MAX_NESTING :: 250;
 
 // Parses `pattern` with `flags` into a tree; on an error, `ok` is false and `error` and `offset`
 // say what and where.
-parse_pattern :: (pattern: string, flags: Options) -> Parsed {
+parse_pattern :: (pattern: string, flags: Regex_Options) -> Parsed {
     p: Parser;
     p.pattern = pattern;
     p.flags = flags;
@@ -91,14 +92,15 @@ parse_pattern :: (pattern: string, flags: Options) -> Parsed {
 Parser :: struct {
     pattern: string;
     pos: int;
-    flags: Options;
+    flags: Regex_Options;
     depth: int;
     out: Parsed;
 }
 
-fail :: (p: *Parser, offset: int, message: string) -> *Node {
+fail :: (p: *Parser, offset: int, message: string, kind := Regex_Error_Kind.SYNTAX) -> *Node {
     if p.out.ok {
         p.out.ok = false;
+        p.out.kind = kind;
         p.out.error = message;
         p.out.offset = offset;
     }
@@ -288,7 +290,7 @@ parse_count :: (p: *Parser) -> int {
         p.pos += 1;
 
         if value > MAX_REPEAT {
-            fail(p, start, tprint("repetition count is too large (the limit is %)", MAX_REPEAT));
+            fail(p, start, tprint("repetition count is too large (the limit is %)", MAX_REPEAT), .TOO_LARGE);
             return 0;
         }
     }
@@ -431,7 +433,7 @@ parse_group :: (p: *Parser) -> *Node {
     open := p.pos;
 
     p.pos += 1;
-    if p.depth >= MAX_NESTING return fail(p, open, "pattern nests groups too deeply");
+    if p.depth >= MAX_NESTING return fail(p, open, "pattern nests groups too deeply", .TOO_LARGE);
 
     name := "";
     capturing := true;
@@ -439,7 +441,7 @@ parse_group :: (p: *Parser) -> *Node {
 
     if peek(p) == #char "?" {
         p.pos += 1;
-        if peek_is(p, "<=") || peek_is(p, "<!") return fail(p, open, "look-around is not supported: matching runs in linear time");
+        if peek_is(p, "<=") || peek_is(p, "<!") return fail(p, open, "look-around is not supported: matching runs in linear time", .UNSUPPORTED);
 
         if peek_is(p, "P<") || peek(p) == #char "<" {
             if peek(p) == #char "P" p.pos += 1;
@@ -495,8 +497,8 @@ parse_group :: (p: *Parser) -> *Node {
                         p.pos += 1;
                         continue;
                     case;
-                        if c == #char "=" || c == #char "!" return fail(p, open, "look-around is not supported: matching runs in linear time");
-                        if c == #char "P" && p.pos + 1 < p.pattern.count && (p.pattern[p.pos + 1] == #char "=" || p.pattern[p.pos + 1] == #char ">") return fail(p, p.pos, "backreferences are not supported");
+                        if c == #char "=" || c == #char "!" return fail(p, open, "look-around is not supported: matching runs in linear time", .UNSUPPORTED);
+                        if c == #char "P" && p.pos + 1 < p.pattern.count && (p.pattern[p.pos + 1] == #char "=" || p.pattern[p.pos + 1] == #char ">") return fail(p, p.pos, "backreferences are not supported", .UNSUPPORTED);
 
                         return fail(p, p.pos, tprint("unrecognized flag `%`", slice(p.pattern, p.pos, 1)));
                 }
@@ -674,12 +676,12 @@ parse_escape :: (p: *Parser) -> *Node {
 
             return look_node(ifx u then Look.WORD else .WORD_ASCII);
         case #char "Z";
-            return fail(p, start, "`\\Z` is not supported; use `\\z` for the end of the text");
+            return fail(p, start, "`\\Z` is not supported; use `\\z` for the end of the text", .UNSUPPORTED);
     }
 
     if is_digit(c) {
-        if c == #char "0" return fail(p, start, "octal escapes are not supported; use `\\x00`");
-        return fail(p, start, "backreferences are not supported");
+        if c == #char "0" return fail(p, start, "octal escapes are not supported; use `\\x00`", .UNSUPPORTED);
+        return fail(p, start, "backreferences are not supported", .UNSUPPORTED);
     }
 
     if c == #char "d" || c == #char "D" || c == #char "s" || c == #char "S" || c == #char "w" || c == #char "W" || c == #char "p" || c == #char "P" {
@@ -826,7 +828,7 @@ parse_class :: (p: *Parser) -> [..] Char_Range, bool {
     empty: [..] Char_Range;
 
     if p.depth >= MAX_NESTING {
-        fail(p, open, "pattern nests classes too deeply");
+        fail(p, open, "pattern nests classes too deeply", .TOO_LARGE);
         return empty, false;
     }
 

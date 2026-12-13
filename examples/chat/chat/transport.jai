@@ -69,7 +69,7 @@ link_close :: (link: *Link) {
 
     if link.owns_config Tls.tls_config_free(*link.config);
 
-    Io.free_line_reader(*link.reader);
+    Io.free(*link.reader);
     link.connected = false;
 }
 
