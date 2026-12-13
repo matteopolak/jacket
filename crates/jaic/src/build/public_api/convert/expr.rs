@@ -110,10 +110,7 @@ impl Convert<'_, '_> {
             "BLOCK" => ExprKind::Block(Box::new(self.block_node(at, ty)?)),
             "STRUCT" => ExprKind::Struct(Arc::new(self.structure(at, ty)?)),
             "ENUM" => ExprKind::Enum(Arc::new(self.enumeration(at, ty)?)),
-            "DIRECTIVE_EXISTS" => {
-                self.word("#exists");
-                ExprKind::Exists(Box::new(self.child(at, ty, "query_expression")?), None)
-            }
+            "DIRECTIVE_GET_SCOPE" | "DIRECTIVE_EXISTS" => self.query_directive(at, name, ty)?,
             "DIRECTIVE_BAKE" => {
                 let kind = if self.enum_is(at, ty, "bake_type", "CONSTANTS_BAKE")? {
                     ast::BakeKind::Constants
@@ -833,6 +830,60 @@ impl Convert<'_, '_> {
         })
     }
 
+    /// A `DIRECTIVE_GET_SCOPE` or `DIRECTIVE_EXISTS` node.
+    fn query_directive(&mut self, at: u64, name: &str, ty: TypeId) -> R<ExprKind> {
+        if name == "DIRECTIVE_GET_SCOPE" {
+            return Ok(ExprKind::ScopeValue(self.scope_value(at, ty)?));
+        }
+
+        self.word("#exists");
+        Ok(ExprKind::Exists(
+            Box::new(self.child(at, ty, "query_expression")?),
+            None,
+        ))
+    }
+
+    /// A `DIRECTIVE_GET_SCOPE` node: `#scope_current`, `#scope_caller`, `#scope_ident(x)`,
+    /// `#scope_parent(x)` or `#scope_make(parent)`.
+    fn scope_value(&mut self, at: u64, ty: TypeId) -> R<ScopeValue> {
+        let kind = self.num(at, ty, "get_scope_type")?;
+        let name = match kind {
+            0 => "scope_current",
+            1 => "scope_ident",
+            6 => "scope_parent",
+            7 => "scope_caller",
+            8 => "scope_make",
+            _ => return Err(Trap::new("this scope directive has no source form here")),
+        };
+
+        self.word(&format!("#{name}"));
+
+        if matches!(kind, 0 | 7) {
+            return Ok(if kind == 0 {
+                ScopeValue::Current
+            } else {
+                ScopeValue::Caller
+            });
+        }
+
+        self.word("(");
+        let operand = self.child(at, ty, "argument")?;
+
+        self.word(")");
+
+        Ok(match kind {
+            1 => match operand.kind {
+                ExprKind::Ident(ident) => ScopeValue::Ident(ast::Ident {
+                    name: ident,
+                    span: operand.span,
+                }),
+                _ => return Err(Trap::new("#scope_ident needs a name")),
+            },
+            6 => ScopeValue::Parent(Box::new(operand)),
+            _ => ScopeValue::Make(Box::new(operand)),
+        })
+    }
+
     /// A `PLACEHOLDER` node in value position: `#procedure_of_call` or an unknown directive.
     fn placeholder(&mut self, at: u64) -> R<ExprKind> {
         if !self.attribute(at, SyntaxKey::AsmKind)?.is_empty() {
@@ -850,39 +901,6 @@ impl Convert<'_, '_> {
             let call = self.extra(at, SyntaxKey::DirectiveArgs)?;
 
             return Ok(ExprKind::ProcedureOfCall(Box::new(self.expr(call)?)));
-        }
-
-        match name.as_str() {
-            "scope_caller" | "scope_current" => {
-                self.word(&format!("#{name}"));
-
-                return Ok(ExprKind::ScopeValue(if name == "scope_caller" {
-                    ScopeValue::Caller
-                } else {
-                    ScopeValue::Current
-                }));
-            }
-            "scope_ident" | "scope_parent" | "scope_make" => {
-                self.word(&format!("#{name}"));
-                self.word("(");
-                let operand = self.extra(at, SyntaxKey::DirectiveArgs)?;
-                let operand = self.expr(operand)?;
-
-                self.word(")");
-
-                return Ok(ExprKind::ScopeValue(match name.as_str() {
-                    "scope_ident" => match operand.kind {
-                        ExprKind::Ident(ident) => ScopeValue::Ident(ast::Ident {
-                            name: ident,
-                            span: operand.span,
-                        }),
-                        _ => return Err(Trap::new("#scope_ident needs a name")),
-                    },
-                    "scope_parent" => ScopeValue::Parent(Box::new(operand)),
-                    _ => ScopeValue::Make(Box::new(operand)),
-                }));
-            }
-            _ => {}
         }
 
         let span = self.word(&format!("#{name}"));

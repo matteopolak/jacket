@@ -148,6 +148,28 @@ impl Convert<'_, '_> {
         })
     }
 
+    /// A `DIRECTIVE_BIND_SCOPE` statement: `#scope_bind(scope)(names)`.
+    pub(super) fn scope_bind(&mut self, at: u64, ty: TypeId) -> R<ScopeBindStmt> {
+        self.word("#scope_bind");
+        self.word("(");
+        let scope = self.child(at, ty, "scope_argument")?;
+
+        self.word(")");
+        self.word("(");
+        let names = self
+            .list(at, ty, "idents")?
+            .into_iter()
+            .map(|name| self.ident_name(name))
+            .collect::<R<_>>()?;
+
+        self.word(")");
+
+        Ok(ScopeBindStmt {
+            scope,
+            names,
+        })
+    }
+
     /// A `PLACEHOLDER` statement: `#placeholder`, a generic directive, or an expression.
     pub(super) fn directive_stmt(&mut self, at: u64, name: &str, ty: TypeId) -> R<StmtKind> {
         let directive = self.attribute(at, SyntaxKey::DirectiveName)?;
@@ -162,28 +184,6 @@ impl Convert<'_, '_> {
                     .map(|name| self.ident_name(name))
                     .collect::<R<_>>()?,
             ));
-        }
-
-        if directive == "scope_bind" {
-            self.word("#scope_bind");
-            self.word("(");
-            let scope = self.extra(at, SyntaxKey::DirectiveArgs)?;
-            let scope = self.expr(scope)?;
-
-            self.word(")");
-            self.word("(");
-            let names = self
-                .extra_list(at, SyntaxKey::Operands)?
-                .into_iter()
-                .map(|name| self.ident_name(name))
-                .collect::<R<_>>()?;
-
-            self.word(")");
-
-            return Ok(StmtKind::ScopeBind(Box::new(ScopeBindStmt {
-                scope,
-                names,
-            })));
         }
 
         if GENERIC_DIRECTIVES.contains(&directive.as_str()) {

@@ -135,3 +135,23 @@ run_command :: (args: ..string, working_directory := "", capture_and_return_outp
 
     return result, "", "", timed_out;
 }
+
+// `run_command` with the answer in the order older programs read it: whether the program ran to its end, its exit code, and
+// its output and error text. `success` is `false` when the program could not be started, was killed by a signal or by the
+// timeout; `exit_code` is then `-1`. The arguments and the output strings are those of `run_command`, and the caller frees
+// the strings the same way.
+//
+// ```jai,only(linux, macos)
+// success, exit_code, out, err := os_run_command("/bin/sh", "-c", "printf copper; exit 3", capture_and_return_output = true);
+// assert(success && exit_code == 3 && out == "copper");
+// free(out);
+// free(err);
+// ```
+// Sources: [@nafonso/netrix, build.jai:142], [@onelivesleft/jai-cookbook, compiling/windows_application.jai:249], [@kevinw/jai-shooter, first.jai:80]
+os_run_command :: (args: ..string, working_directory := "", capture_and_return_output := false, print_captured_output := false, timeout_ms := -1, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED) -> (success: bool, exit_code: s32, output_string := "", error_string := "") {
+    result, output, errors, timed_out := run_command(..args, working_directory = working_directory, capture_and_return_output = capture_and_return_output, print_captured_output = print_captured_output, timeout_ms = timeout_ms, arg_quoting = arg_quoting);
+
+    if timed_out || result.type != .EXITED return false, -1, output, errors;
+
+    return true, result.exit_code, output, errors;
+}

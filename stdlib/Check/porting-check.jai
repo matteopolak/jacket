@@ -44,9 +44,10 @@ check_c_porting :: (tc: Typechecked(Code_Procedure_Body), options: Porting_Check
                 // Inspect operand types: an explicit intermediate cast widens an
                 // operand before addition. The result node need not be typed to
                 // recognize an addition that still has two small operands. A literal
-                // operand has a known value, so `x + 1` is not a sum of two unknowns.
+                // operand has a known value, so `x + 1` is not a sum of two unknowns,
+                // and an explicit cast that widens its operand is the intermediate cast.
                 if porting_small_integer(binary.left) && porting_small_integer(binary.right)
-                    && binary.left.kind != .LITERAL && binary.right.kind != .LITERAL
+                    && !porting_known_or_widened(binary.left) && !porting_known_or_widened(binary.right)
                     porting_error(node, "small integer addition requires an explicit intermediate integer cast for C promotion semantics");
             }
         }
@@ -109,6 +110,22 @@ porting_small_integer :: (node: *Code_Node) -> bool {
     if !node return false;
     type := porting_base_type(node.type);
     return type != null && type.type == .INTEGER && type.runtime_size > 0 && type.runtime_size < 4;
+}
+
+// Whether `node` is a literal, or an explicit cast of a literal or of a smaller integer: an operand whose value is known
+// or that the program already widened.
+porting_known_or_widened :: (node: *Code_Node) -> bool {
+    if node.kind == .LITERAL return true;
+    if node.kind != .CAST return false;
+
+    cast_node := cast(*Code_Cast) node;
+    if (cast_node.cast_flags & .IS_IMPLICIT) != 0 || !cast_node.expression return false;
+    if cast_node.expression.kind == .LITERAL return true;
+
+    from := porting_base_type(cast_node.expression.type);
+    to := porting_base_type(node.type);
+
+    return from != null && to != null && from.type == .INTEGER && to.runtime_size > from.runtime_size;
 }
 
 porting_implicit_array :: (node: *Code_Node) -> bool {

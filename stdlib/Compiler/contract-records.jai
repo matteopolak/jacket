@@ -141,11 +141,19 @@ Message_Debug_Dump :: struct {
 // Sources: [@corruptmemory/jai-wayland, first.jai:295], [@rubenbala/uppies, build.jai:133], [@corruptmemory/understanding-graphics-apis, first.jai:207]
 Message_Complete :: struct {
     using #as base: Message;
-    error_code: enum u8 {
-        NONE :: 0;
-        COMPILATION_FAILED :: 1;
-    };
+    error_code: Completion_Error_Code;
 }
+
+// Whether the build of a workspace succeeded, as `Message_Complete.error_code` says.
+// Sources: [@nafonso/netrix, build.jai:132]
+Completion_Error_Code :: enum u8 {
+    NONE :: 0;
+    COMPILATION_FAILED :: 1;
+}
+
+// The older name of `Message_Complete`.
+// Sources: [@nafonso/netrix, build.jai:132]
+Compiler_Message_Complete :: Message_Complete;
 
 // Timings and counts of a build, sent once per workspace when `Intercept_Flags` asks for the report.
 // Sources: [@valigo-2025-02-02-jai-metaprogramming-detecting-implicit, 0:29:43], [@valigo-2024-12-28-metaprogramming-jai-implementing-odins-return-as, 2:01:26], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:49:15]
@@ -706,6 +714,8 @@ Code_Node :: struct {
         PUSH_CONTEXT :: 39;
         NOTE :: 40;
         DIRECTIVE_PLACE :: 41;
+        DIRECTIVE_SET_SCOPE :: 42;
+        // The older name of `DIRECTIVE_SET_SCOPE`.
         DIRECTIVE_SCOPE :: 42;
         DIRECTIVE_LIBRARY :: 43;
         DIRECTIVE_LOCATION :: 44;
@@ -722,6 +732,8 @@ Code_Node :: struct {
         DIRECTIVE_EXISTS :: 55;
         DIRECTIVE_POKE_NAME :: 56;
         DIRECTIVE_OVERLAY :: 58;
+        DIRECTIVE_GET_SCOPE :: 59;
+        DIRECTIVE_BIND_SCOPE :: 60;
     }
 }
 
@@ -1388,8 +1400,8 @@ Code_Directive_Overlay :: struct {
 }
 
 // A scope directive such as `#scope_file`. `scope_type` says which.
-// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:308], [@gufnz/jaimodules-ast_utils, module.jai:105], [@acoto87/jai-modules, meta/module.jai:151]
-Code_Directive_Scope :: struct {
+// Sources: [@gufnz/jaimodules-jai_parser, parser.jai:331], [@stuart-mouse/jai-code-format, module.jai:832]
+Code_Directive_Set_Scope :: struct {
     using #as base: Code_Node;
     scope_type: Scope_Type;
 
@@ -1398,6 +1410,42 @@ Code_Directive_Scope :: struct {
         FILE :: 1;
         INTERNAL :: 2;
     }
+}
+
+// The older name of `Code_Directive_Set_Scope`.
+// Sources: [@electro593/just-an-idea, server/src/modules/Ast_Visitor.jai:308], [@gufnz/jaimodules-ast_utils, module.jai:105], [@acoto87/jai-modules, meta/module.jai:151]
+Code_Directive_Scope :: Code_Directive_Set_Scope;
+
+// A scope value: `#scope_current`, `#scope_caller`, `#scope_ident(x)`, `#scope_parent(x)` or `#scope_make(parent)`.
+// `get_scope_type` says which and `argument` holds the operand, which is null for `#scope_current` and `#scope_caller`.
+// Sources: [@gufnz/jaimodules-jai_parser, parser.jai:330], [@stuart-mouse/jai-code-format, module.jai:833]
+Code_Directive_Get_Scope :: struct {
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_GET_SCOPE };
+    get_scope_type: Get_Scope_Type;
+    argument: *Code_Node;
+    // Filled in by the compiler, not part of the written code.
+    result: *Code_Block;
+
+    Get_Scope_Type :: enum u32 {
+        CURRENT :: 0;
+        IDENT :: 1;
+        ARGUMENTS :: 2;
+        RETURNS :: 3;
+        CONSTANTS :: 4;
+        BODY :: 5;
+        PARENT :: 6;
+        CALLER :: 7;
+        MAKE :: 8;
+        UNINITIALIZED :: 9;
+    }
+}
+
+// `#scope_bind(scope_argument)(idents)`: makes the named local variables visible in the scope `scope_argument` gives.
+// Sources: [@gufnz/jaimodules-jai_parser, parser.jai:315], [@stuart-mouse/jai-code-format, module.jai:834]
+Code_Directive_Bind_Scope :: struct {
+    using #as base: Code_Node = .{ kind = .DIRECTIVE_BIND_SCOPE };
+    scope_argument: *Code_Node;
+    idents: [] *Code_Ident;
 }
 
 // A `#through` directive.

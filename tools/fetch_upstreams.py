@@ -661,7 +661,7 @@ MODULE_LINKS = (
     ("WeirdBirds--Jay/engine/sgpu", "WeirdBirds--sgpu"),
     ("acgollapalli--Kingdom-Core/modules/sdl3", "overlord-systems--jai-sdl3"),
     ("acgollapalli--Kingdom-Core/modules/jai-crypto", "smari--jai-crypto"),
-    ("candtechsoftware--jai-format/modules/jai_parser", "OrangeLightning219--jai_parser"),
+    ("candtechsoftware--jai-format/modules/jai_parser", "SogoCZE--jai_parser"),
     ("cjmines--server/src/tbx", "jai-toolbox--tbx"),
     ("cjmines--server/src/shared", "cjmines--shared"),
     ("cuppajoeman--jit/src/tbx", "jai-toolbox--tbx"),

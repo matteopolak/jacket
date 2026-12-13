@@ -11,5 +11,11 @@ main :: () {
     pointer: *Message = *message;
 
     assert((cast(*Compiler_Message) pointer).kind == COMPLETE);
+
+    complete: Compiler_Message_Complete;
+    complete.kind = COMPLETE;
+    complete.error_code = Completion_Error_Code.COMPILATION_FAILED;
+    assert(complete.error_code != .NONE);
+    assert((cast(*Message_Complete) *complete).error_code == .COMPILATION_FAILED);
     print("ok\n");
 }

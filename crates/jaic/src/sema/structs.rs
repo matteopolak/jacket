@@ -10,6 +10,7 @@ mod literals;
 mod members;
 mod model;
 mod poly;
+pub(in crate::sema) use poly::DeferredModify;
 mod using_members;
 
 pub(crate) use self::literals::write_agg;

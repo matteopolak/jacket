@@ -12416,7 +12416,7 @@ VkColorSpaceKHR :: enum u32 {
     VK_COLOR_SPACE_MAX_ENUM_KHR :: COLOR_SPACE_MAX_ENUM_KHR;
 }
 
-VkSurfaceTransformFlagBitsKHR :: enum u32 {
+VkSurfaceTransformFlagBitsKHR :: enum_flags u32 {
     IDENTITY_BIT_KHR :: cast(u32) (1);
     VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR :: IDENTITY_BIT_KHR;
     ROTATE_90_BIT_KHR :: cast(u32) (2);
@@ -12439,9 +12439,9 @@ VkSurfaceTransformFlagBitsKHR :: enum u32 {
     VK_SURFACE_TRANSFORM_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkSurfaceTransformFlagsKHR :: VkFlags;
+VkSurfaceTransformFlagsKHR :: VkSurfaceTransformFlagBitsKHR;
 
-VkCompositeAlphaFlagBitsKHR :: enum u32 {
+VkCompositeAlphaFlagBitsKHR :: enum_flags u32 {
     OPAQUE_BIT_KHR :: cast(u32) (1);
     VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR :: OPAQUE_BIT_KHR;
     PRE_MULTIPLIED_BIT_KHR :: cast(u32) (2);
@@ -12454,7 +12454,7 @@ VkCompositeAlphaFlagBitsKHR :: enum u32 {
     VK_COMPOSITE_ALPHA_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkCompositeAlphaFlagsKHR :: VkFlags;
+VkCompositeAlphaFlagsKHR :: VkCompositeAlphaFlagBitsKHR;
 
 VkSurfaceCapabilitiesKHR :: struct {
     minImageCount: u32 #align 4;
@@ -12482,7 +12482,7 @@ PFN_vkGetPhysicalDeviceSurfacePresentModesKHR :: #type (physicalDevice: VkPhysic
 VkSwapchainKHR_T :: struct {} // Native incomplete type; pointers only.
 VkSwapchainKHR :: *VkSwapchainKHR_T;
 
-VkSwapchainCreateFlagBitsKHR :: enum u32 {
+VkSwapchainCreateFlagBitsKHR :: enum_flags u32 {
     SPLIT_INSTANCE_BIND_REGIONS_BIT_KHR :: cast(u32) (1);
     VK_SWAPCHAIN_CREATE_SPLIT_INSTANCE_BIND_REGIONS_BIT_KHR :: SPLIT_INSTANCE_BIND_REGIONS_BIT_KHR;
     PROTECTED_BIT_KHR :: cast(u32) (2);
@@ -12505,9 +12505,9 @@ VkSwapchainCreateFlagBitsKHR :: enum u32 {
     VK_SWAPCHAIN_CREATE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkSwapchainCreateFlagsKHR :: VkFlags;
+VkSwapchainCreateFlagsKHR :: VkSwapchainCreateFlagBitsKHR;
 
-VkDeviceGroupPresentModeFlagBitsKHR :: enum u32 {
+VkDeviceGroupPresentModeFlagBitsKHR :: enum_flags u32 {
     LOCAL_BIT_KHR :: cast(u32) (1);
     VK_DEVICE_GROUP_PRESENT_MODE_LOCAL_BIT_KHR :: LOCAL_BIT_KHR;
     REMOTE_BIT_KHR :: cast(u32) (2);
@@ -12520,7 +12520,7 @@ VkDeviceGroupPresentModeFlagBitsKHR :: enum u32 {
     VK_DEVICE_GROUP_PRESENT_MODE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkDeviceGroupPresentModeFlagsKHR :: VkFlags;
+VkDeviceGroupPresentModeFlagsKHR :: VkDeviceGroupPresentModeFlagBitsKHR;
 
 VkSwapchainCreateInfoKHR :: struct {
     sType: VkStructureType #align 8;
@@ -12613,7 +12613,7 @@ VkDisplayModeKHR_T :: struct {} // Native incomplete type; pointers only.
 VkDisplayModeKHR :: *VkDisplayModeKHR_T;
 VkDisplayModeCreateFlagsKHR :: VkFlags;
 
-VkDisplayPlaneAlphaFlagBitsKHR :: enum u32 {
+VkDisplayPlaneAlphaFlagBitsKHR :: enum_flags u32 {
     OPAQUE_BIT_KHR :: cast(u32) (1);
     VK_DISPLAY_PLANE_ALPHA_OPAQUE_BIT_KHR :: OPAQUE_BIT_KHR;
     GLOBAL_BIT_KHR :: cast(u32) (2);
@@ -12626,7 +12626,7 @@ VkDisplayPlaneAlphaFlagBitsKHR :: enum u32 {
     VK_DISPLAY_PLANE_ALPHA_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkDisplayPlaneAlphaFlagsKHR :: VkFlags;
+VkDisplayPlaneAlphaFlagsKHR :: VkDisplayPlaneAlphaFlagBitsKHR;
 VkDisplaySurfaceCreateFlagsKHR :: VkFlags;
 
 VkDisplayModeParametersKHR :: struct {
@@ -12721,7 +12721,7 @@ VkQueryResultStatusKHR :: enum s32 {
     VK_QUERY_RESULT_STATUS_MAX_ENUM_KHR :: MAX_ENUM_KHR;
 }
 
-VkVideoCodecOperationFlagBitsKHR :: enum u32 {
+VkVideoCodecOperationFlagBitsKHR :: enum_flags u32 {
     NONE_KHR :: cast(u32) (0);
     VK_VIDEO_CODEC_OPERATION_NONE_KHR :: NONE_KHR;
     ENCODE_H264_BIT_KHR :: cast(u32) (65536);
@@ -12742,9 +12742,9 @@ VkVideoCodecOperationFlagBitsKHR :: enum u32 {
     VK_VIDEO_CODEC_OPERATION_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoCodecOperationFlagsKHR :: VkFlags;
+VkVideoCodecOperationFlagsKHR :: VkVideoCodecOperationFlagBitsKHR;
 
-VkVideoChromaSubsamplingFlagBitsKHR :: enum u32 {
+VkVideoChromaSubsamplingFlagBitsKHR :: enum_flags u32 {
     INVALID_KHR :: cast(u32) (0);
     VK_VIDEO_CHROMA_SUBSAMPLING_INVALID_KHR :: INVALID_KHR;
     MONOCHROME_BIT_KHR :: cast(u32) (1);
@@ -12759,9 +12759,9 @@ VkVideoChromaSubsamplingFlagBitsKHR :: enum u32 {
     VK_VIDEO_CHROMA_SUBSAMPLING_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoChromaSubsamplingFlagsKHR :: VkFlags;
+VkVideoChromaSubsamplingFlagsKHR :: VkVideoChromaSubsamplingFlagBitsKHR;
 
-VkVideoComponentBitDepthFlagBitsKHR :: enum u32 {
+VkVideoComponentBitDepthFlagBitsKHR :: enum_flags u32 {
     INVALID_KHR :: cast(u32) (0);
     VK_VIDEO_COMPONENT_BIT_DEPTH_INVALID_KHR :: INVALID_KHR;
     _8_BIT_KHR :: cast(u32) (1);
@@ -12774,9 +12774,9 @@ VkVideoComponentBitDepthFlagBitsKHR :: enum u32 {
     VK_VIDEO_COMPONENT_BIT_DEPTH_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoComponentBitDepthFlagsKHR :: VkFlags;
+VkVideoComponentBitDepthFlagsKHR :: VkVideoComponentBitDepthFlagBitsKHR;
 
-VkVideoCapabilityFlagBitsKHR :: enum u32 {
+VkVideoCapabilityFlagBitsKHR :: enum_flags u32 {
     PROTECTED_CONTENT_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_CAPABILITY_PROTECTED_CONTENT_BIT_KHR :: PROTECTED_CONTENT_BIT_KHR;
     SEPARATE_REFERENCE_IMAGES_BIT_KHR :: cast(u32) (2);
@@ -12785,9 +12785,9 @@ VkVideoCapabilityFlagBitsKHR :: enum u32 {
     VK_VIDEO_CAPABILITY_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoCapabilityFlagsKHR :: VkFlags;
+VkVideoCapabilityFlagsKHR :: VkVideoCapabilityFlagBitsKHR;
 
-VkVideoSessionCreateFlagBitsKHR :: enum u32 {
+VkVideoSessionCreateFlagBitsKHR :: enum_flags u32 {
     PROTECTED_CONTENT_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_SESSION_CREATE_PROTECTED_CONTENT_BIT_KHR :: PROTECTED_CONTENT_BIT_KHR;
     ALLOW_ENCODE_PARAMETER_OPTIMIZATIONS_BIT_KHR :: cast(u32) (2);
@@ -12804,20 +12804,20 @@ VkVideoSessionCreateFlagBitsKHR :: enum u32 {
     VK_VIDEO_SESSION_CREATE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoSessionCreateFlagsKHR :: VkFlags;
+VkVideoSessionCreateFlagsKHR :: VkVideoSessionCreateFlagBitsKHR;
 
-VkVideoSessionParametersCreateFlagBitsKHR :: enum u32 {
+VkVideoSessionParametersCreateFlagBitsKHR :: enum_flags u32 {
     QUANTIZATION_MAP_COMPATIBLE_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_SESSION_PARAMETERS_CREATE_QUANTIZATION_MAP_COMPATIBLE_BIT_KHR :: QUANTIZATION_MAP_COMPATIBLE_BIT_KHR;
     FLAG_BITS_MAX_ENUM_KHR :: cast(u32) (2147483647);
     VK_VIDEO_SESSION_PARAMETERS_CREATE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoSessionParametersCreateFlagsKHR :: VkFlags;
+VkVideoSessionParametersCreateFlagsKHR :: VkVideoSessionParametersCreateFlagBitsKHR;
 VkVideoBeginCodingFlagsKHR :: VkFlags;
 VkVideoEndCodingFlagsKHR :: VkFlags;
 
-VkVideoCodingControlFlagBitsKHR :: enum u32 {
+VkVideoCodingControlFlagBitsKHR :: enum_flags u32 {
     RESET_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_CODING_CONTROL_RESET_BIT_KHR :: RESET_BIT_KHR;
     ENCODE_RATE_CONTROL_BIT_KHR :: cast(u32) (2);
@@ -12828,7 +12828,7 @@ VkVideoCodingControlFlagBitsKHR :: enum u32 {
     VK_VIDEO_CODING_CONTROL_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoCodingControlFlagsKHR :: VkFlags;
+VkVideoCodingControlFlagsKHR :: VkVideoCodingControlFlagBitsKHR;
 
 VkQueueFamilyQueryResultStatusPropertiesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -12984,7 +12984,7 @@ PFN_vkCmdBeginVideoCodingKHR :: #type (commandBuffer: VkCommandBuffer, pBeginInf
 PFN_vkCmdEndVideoCodingKHR :: #type (commandBuffer: VkCommandBuffer, pEndCodingInfo: *VkVideoEndCodingInfoKHR) -> void #c_call;
 PFN_vkCmdControlVideoCodingKHR :: #type (commandBuffer: VkCommandBuffer, pCodingControlInfo: *VkVideoCodingControlInfoKHR) -> void #c_call;
 
-VkVideoDecodeCapabilityFlagBitsKHR :: enum u32 {
+VkVideoDecodeCapabilityFlagBitsKHR :: enum_flags u32 {
     DPB_AND_OUTPUT_COINCIDE_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_DECODE_CAPABILITY_DPB_AND_OUTPUT_COINCIDE_BIT_KHR :: DPB_AND_OUTPUT_COINCIDE_BIT_KHR;
     DPB_AND_OUTPUT_DISTINCT_BIT_KHR :: cast(u32) (2);
@@ -12993,9 +12993,9 @@ VkVideoDecodeCapabilityFlagBitsKHR :: enum u32 {
     VK_VIDEO_DECODE_CAPABILITY_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoDecodeCapabilityFlagsKHR :: VkFlags;
+VkVideoDecodeCapabilityFlagsKHR :: VkVideoDecodeCapabilityFlagBitsKHR;
 
-VkVideoDecodeUsageFlagBitsKHR :: enum u32 {
+VkVideoDecodeUsageFlagBitsKHR :: enum_flags u32 {
     DEFAULT_KHR :: cast(u32) (0);
     VK_VIDEO_DECODE_USAGE_DEFAULT_KHR :: DEFAULT_KHR;
     TRANSCODING_BIT_KHR :: cast(u32) (1);
@@ -13008,7 +13008,7 @@ VkVideoDecodeUsageFlagBitsKHR :: enum u32 {
     VK_VIDEO_DECODE_USAGE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoDecodeUsageFlagsKHR :: VkFlags;
+VkVideoDecodeUsageFlagsKHR :: VkVideoDecodeUsageFlagBitsKHR;
 VkVideoDecodeFlagsKHR :: VkFlags;
 
 VkVideoDecodeCapabilitiesKHR :: struct {
@@ -14007,7 +14007,7 @@ StdVideoEncodeH264SliceHeader :: struct {
     pWeightTable: *StdVideoEncodeH264WeightTable;
 }
 
-VkVideoEncodeH264CapabilityFlagBitsKHR :: enum u32 {
+VkVideoEncodeH264CapabilityFlagBitsKHR :: enum_flags u32 {
     HRD_COMPLIANCE_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_H264_CAPABILITY_HRD_COMPLIANCE_BIT_KHR :: HRD_COMPLIANCE_BIT_KHR;
     PREDICTION_WEIGHT_TABLE_GENERATED_BIT_KHR :: cast(u32) (2);
@@ -14034,9 +14034,9 @@ VkVideoEncodeH264CapabilityFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_H264_CAPABILITY_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeH264CapabilityFlagsKHR :: VkFlags;
+VkVideoEncodeH264CapabilityFlagsKHR :: VkVideoEncodeH264CapabilityFlagBitsKHR;
 
-VkVideoEncodeH264StdFlagBitsKHR :: enum u32 {
+VkVideoEncodeH264StdFlagBitsKHR :: enum_flags u32 {
     SEPARATE_COLOR_PLANE_FLAG_SET_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_H264_STD_SEPARATE_COLOR_PLANE_FLAG_SET_BIT_KHR :: SEPARATE_COLOR_PLANE_FLAG_SET_BIT_KHR;
     QPPRIME_Y_ZERO_TRANSFORM_BYPASS_FLAG_SET_BIT_KHR :: cast(u32) (2);
@@ -14081,9 +14081,9 @@ VkVideoEncodeH264StdFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_H264_STD_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeH264StdFlagsKHR :: VkFlags;
+VkVideoEncodeH264StdFlagsKHR :: VkVideoEncodeH264StdFlagBitsKHR;
 
-VkVideoEncodeH264RateControlFlagBitsKHR :: enum u32 {
+VkVideoEncodeH264RateControlFlagBitsKHR :: enum_flags u32 {
     ATTEMPT_HRD_COMPLIANCE_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_H264_RATE_CONTROL_ATTEMPT_HRD_COMPLIANCE_BIT_KHR :: ATTEMPT_HRD_COMPLIANCE_BIT_KHR;
     REGULAR_GOP_BIT_KHR :: cast(u32) (2);
@@ -14098,7 +14098,7 @@ VkVideoEncodeH264RateControlFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_H264_RATE_CONTROL_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeH264RateControlFlagsKHR :: VkFlags;
+VkVideoEncodeH264RateControlFlagsKHR :: VkVideoEncodeH264RateControlFlagBitsKHR;
 
 VkVideoEncodeH264CapabilitiesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -15983,7 +15983,7 @@ StdVideoEncodeH265ReferenceInfo :: struct {
     TemporalId: u8;
 }
 
-VkVideoEncodeH265CapabilityFlagBitsKHR :: enum u32 {
+VkVideoEncodeH265CapabilityFlagBitsKHR :: enum_flags u32 {
     HRD_COMPLIANCE_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_H265_CAPABILITY_HRD_COMPLIANCE_BIT_KHR :: HRD_COMPLIANCE_BIT_KHR;
     PREDICTION_WEIGHT_TABLE_GENERATED_BIT_KHR :: cast(u32) (2);
@@ -16012,9 +16012,9 @@ VkVideoEncodeH265CapabilityFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_H265_CAPABILITY_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeH265CapabilityFlagsKHR :: VkFlags;
+VkVideoEncodeH265CapabilityFlagsKHR :: VkVideoEncodeH265CapabilityFlagBitsKHR;
 
-VkVideoEncodeH265StdFlagBitsKHR :: enum u32 {
+VkVideoEncodeH265StdFlagBitsKHR :: enum_flags u32 {
     SEPARATE_COLOR_PLANE_FLAG_SET_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_H265_STD_SEPARATE_COLOR_PLANE_FLAG_SET_BIT_KHR :: SEPARATE_COLOR_PLANE_FLAG_SET_BIT_KHR;
     SAMPLE_ADAPTIVE_OFFSET_ENABLED_FLAG_SET_BIT_KHR :: cast(u32) (2);
@@ -16061,9 +16061,9 @@ VkVideoEncodeH265StdFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_H265_STD_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeH265StdFlagsKHR :: VkFlags;
+VkVideoEncodeH265StdFlagsKHR :: VkVideoEncodeH265StdFlagBitsKHR;
 
-VkVideoEncodeH265CtbSizeFlagBitsKHR :: enum u32 {
+VkVideoEncodeH265CtbSizeFlagBitsKHR :: enum_flags u32 {
     _16_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_H265_CTB_SIZE_16_BIT_KHR :: _16_BIT_KHR;
     _32_BIT_KHR :: cast(u32) (2);
@@ -16074,9 +16074,9 @@ VkVideoEncodeH265CtbSizeFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_H265_CTB_SIZE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeH265CtbSizeFlagsKHR :: VkFlags;
+VkVideoEncodeH265CtbSizeFlagsKHR :: VkVideoEncodeH265CtbSizeFlagBitsKHR;
 
-VkVideoEncodeH265TransformBlockSizeFlagBitsKHR :: enum u32 {
+VkVideoEncodeH265TransformBlockSizeFlagBitsKHR :: enum_flags u32 {
     _4_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_H265_TRANSFORM_BLOCK_SIZE_4_BIT_KHR :: _4_BIT_KHR;
     _8_BIT_KHR :: cast(u32) (2);
@@ -16089,9 +16089,9 @@ VkVideoEncodeH265TransformBlockSizeFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_H265_TRANSFORM_BLOCK_SIZE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeH265TransformBlockSizeFlagsKHR :: VkFlags;
+VkVideoEncodeH265TransformBlockSizeFlagsKHR :: VkVideoEncodeH265TransformBlockSizeFlagBitsKHR;
 
-VkVideoEncodeH265RateControlFlagBitsKHR :: enum u32 {
+VkVideoEncodeH265RateControlFlagBitsKHR :: enum_flags u32 {
     ATTEMPT_HRD_COMPLIANCE_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_H265_RATE_CONTROL_ATTEMPT_HRD_COMPLIANCE_BIT_KHR :: ATTEMPT_HRD_COMPLIANCE_BIT_KHR;
     REGULAR_GOP_BIT_KHR :: cast(u32) (2);
@@ -16106,7 +16106,7 @@ VkVideoEncodeH265RateControlFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_H265_RATE_CONTROL_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeH265RateControlFlagsKHR :: VkFlags;
+VkVideoEncodeH265RateControlFlagsKHR :: VkVideoEncodeH265RateControlFlagBitsKHR;
 
 VkVideoEncodeH265CapabilitiesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -16398,7 +16398,7 @@ StdVideoDecodeH264ReferenceInfo :: struct {
     PicOrderCnt: [2] s32;
 }
 
-VkVideoDecodeH264PictureLayoutFlagBitsKHR :: enum u32 {
+VkVideoDecodeH264PictureLayoutFlagBitsKHR :: enum_flags u32 {
     PROGRESSIVE_KHR :: cast(u32) (0);
     VK_VIDEO_DECODE_H264_PICTURE_LAYOUT_PROGRESSIVE_KHR :: PROGRESSIVE_KHR;
     INTERLACED_INTERLEAVED_LINES_BIT_KHR :: cast(u32) (1);
@@ -16409,7 +16409,7 @@ VkVideoDecodeH264PictureLayoutFlagBitsKHR :: enum u32 {
     VK_VIDEO_DECODE_H264_PICTURE_LAYOUT_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoDecodeH264PictureLayoutFlagsKHR :: VkFlags;
+VkVideoDecodeH264PictureLayoutFlagsKHR :: VkVideoDecodeH264PictureLayoutFlagBitsKHR;
 
 VkVideoDecodeH264ProfileInfoKHR :: struct {
     sType: VkStructureType #align 8;
@@ -16719,7 +16719,7 @@ VkPerformanceCounterStorageKHR :: enum u32 {
     VK_PERFORMANCE_COUNTER_STORAGE_MAX_ENUM_KHR :: MAX_ENUM_KHR;
 }
 
-VkPerformanceCounterDescriptionFlagBitsKHR :: enum u32 {
+VkPerformanceCounterDescriptionFlagBitsKHR :: enum_flags u32 {
     PERFORMANCE_IMPACTING_BIT_KHR :: cast(u32) (1);
     VK_PERFORMANCE_COUNTER_DESCRIPTION_PERFORMANCE_IMPACTING_BIT_KHR :: PERFORMANCE_IMPACTING_BIT_KHR;
     CONCURRENTLY_IMPACTED_BIT_KHR :: cast(u32) (2);
@@ -16734,13 +16734,13 @@ VkPerformanceCounterDescriptionFlagBitsKHR :: enum u32 {
     VK_PERFORMANCE_COUNTER_DESCRIPTION_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkPerformanceCounterDescriptionFlagsKHR :: VkFlags;
+VkPerformanceCounterDescriptionFlagsKHR :: VkPerformanceCounterDescriptionFlagBitsKHR;
 
-VkAcquireProfilingLockFlagBitsKHR :: enum u32 {
+VkAcquireProfilingLockFlagBitsKHR :: enum_flags u32 {
     VK_ACQUIRE_PROFILING_LOCK_FLAG_BITS_MAX_ENUM_KHR :: cast(u32) (2147483647);
 }
 
-VkAcquireProfilingLockFlagsKHR :: VkFlags;
+VkAcquireProfilingLockFlagsKHR :: VkAcquireProfilingLockFlagBitsKHR;
 
 VkPhysicalDevicePerformanceQueryFeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -17352,7 +17352,7 @@ VkVideoEncodeTuningModeKHR :: enum u32 {
     VK_VIDEO_ENCODE_TUNING_MODE_MAX_ENUM_KHR :: MAX_ENUM_KHR;
 }
 
-VkVideoEncodeFlagBitsKHR :: enum u32 {
+VkVideoEncodeFlagBitsKHR :: enum_flags u32 {
     INTRA_REFRESH_BIT_KHR :: cast(u32) (4);
     VK_VIDEO_ENCODE_INTRA_REFRESH_BIT_KHR :: INTRA_REFRESH_BIT_KHR;
     WITH_QUANTIZATION_DELTA_MAP_BIT_KHR :: cast(u32) (1);
@@ -17363,9 +17363,9 @@ VkVideoEncodeFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeFlagsKHR :: VkFlags;
+VkVideoEncodeFlagsKHR :: VkVideoEncodeFlagBitsKHR;
 
-VkVideoEncodeCapabilityFlagBitsKHR :: enum u32 {
+VkVideoEncodeCapabilityFlagBitsKHR :: enum_flags u32 {
     PRECEDING_EXTERNALLY_ENCODED_BYTES_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_CAPABILITY_PRECEDING_EXTERNALLY_ENCODED_BYTES_BIT_KHR :: PRECEDING_EXTERNALLY_ENCODED_BYTES_BIT_KHR;
     INSUFFICIENT_BITSTREAM_BUFFER_RANGE_DETECTION_BIT_KHR :: cast(u32) (2);
@@ -17378,9 +17378,9 @@ VkVideoEncodeCapabilityFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_CAPABILITY_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeCapabilityFlagsKHR :: VkFlags;
+VkVideoEncodeCapabilityFlagsKHR :: VkVideoEncodeCapabilityFlagBitsKHR;
 
-VkVideoEncodeRateControlModeFlagBitsKHR :: enum u32 {
+VkVideoEncodeRateControlModeFlagBitsKHR :: enum_flags u32 {
     DEFAULT_KHR :: cast(u32) (0);
     VK_VIDEO_ENCODE_RATE_CONTROL_MODE_DEFAULT_KHR :: DEFAULT_KHR;
     DISABLED_BIT_KHR :: cast(u32) (1);
@@ -17393,9 +17393,9 @@ VkVideoEncodeRateControlModeFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_RATE_CONTROL_MODE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeRateControlModeFlagsKHR :: VkFlags;
+VkVideoEncodeRateControlModeFlagsKHR :: VkVideoEncodeRateControlModeFlagBitsKHR;
 
-VkVideoEncodeFeedbackFlagBitsKHR :: enum u32 {
+VkVideoEncodeFeedbackFlagBitsKHR :: enum_flags u32 {
     BITSTREAM_BUFFER_OFFSET_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_FEEDBACK_BITSTREAM_BUFFER_OFFSET_BIT_KHR :: BITSTREAM_BUFFER_OFFSET_BIT_KHR;
     BITSTREAM_BYTES_WRITTEN_BIT_KHR :: cast(u32) (2);
@@ -17420,9 +17420,9 @@ VkVideoEncodeFeedbackFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_FEEDBACK_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeFeedbackFlagsKHR :: VkFlags;
+VkVideoEncodeFeedbackFlagsKHR :: VkVideoEncodeFeedbackFlagBitsKHR;
 
-VkVideoEncodeUsageFlagBitsKHR :: enum u32 {
+VkVideoEncodeUsageFlagBitsKHR :: enum_flags u32 {
     DEFAULT_KHR :: cast(u32) (0);
     VK_VIDEO_ENCODE_USAGE_DEFAULT_KHR :: DEFAULT_KHR;
     TRANSCODING_BIT_KHR :: cast(u32) (1);
@@ -17437,9 +17437,9 @@ VkVideoEncodeUsageFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_USAGE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeUsageFlagsKHR :: VkFlags;
+VkVideoEncodeUsageFlagsKHR :: VkVideoEncodeUsageFlagBitsKHR;
 
-VkVideoEncodeContentFlagBitsKHR :: enum u32 {
+VkVideoEncodeContentFlagBitsKHR :: enum_flags u32 {
     DEFAULT_KHR :: cast(u32) (0);
     VK_VIDEO_ENCODE_CONTENT_DEFAULT_KHR :: DEFAULT_KHR;
     CAMERA_BIT_KHR :: cast(u32) (1);
@@ -17452,7 +17452,7 @@ VkVideoEncodeContentFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_CONTENT_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeContentFlagsKHR :: VkFlags;
+VkVideoEncodeContentFlagsKHR :: VkVideoEncodeContentFlagBitsKHR;
 VkVideoEncodeRateControlFlagsKHR :: VkFlags;
 
 VkVideoEncodeInfoKHR :: struct {
@@ -17590,7 +17590,7 @@ VkAccelerationStructureTypeKHR :: enum u32 {
     VK_ACCELERATION_STRUCTURE_TYPE_MAX_ENUM_KHR :: MAX_ENUM_KHR;
 }
 
-VkAddressCommandFlagBitsKHR :: enum u32 {
+VkAddressCommandFlagBitsKHR :: enum_flags u32 {
     PROTECTED_BIT_KHR :: cast(u32) (1);
     VK_ADDRESS_COMMAND_PROTECTED_BIT_KHR :: PROTECTED_BIT_KHR;
     FULLY_BOUND_BIT_KHR :: cast(u32) (2);
@@ -17607,18 +17607,18 @@ VkAddressCommandFlagBitsKHR :: enum u32 {
     VK_ADDRESS_COMMAND_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkAddressCommandFlagsKHR :: VkFlags;
+VkAddressCommandFlagsKHR :: VkAddressCommandFlagBitsKHR;
 
-VkConditionalRenderingFlagBitsEXT :: enum u32 {
+VkConditionalRenderingFlagBitsEXT :: enum_flags u32 {
     INVERTED_BIT_EXT :: cast(u32) (1);
     VK_CONDITIONAL_RENDERING_INVERTED_BIT_EXT :: INVERTED_BIT_EXT;
     FLAG_BITS_MAX_ENUM_EXT :: cast(u32) (2147483647);
     VK_CONDITIONAL_RENDERING_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkConditionalRenderingFlagsEXT :: VkFlags;
+VkConditionalRenderingFlagsEXT :: VkConditionalRenderingFlagBitsEXT;
 
-VkAccelerationStructureCreateFlagBitsKHR :: enum u32 {
+VkAccelerationStructureCreateFlagBitsKHR :: enum_flags u32 {
     DEVICE_ADDRESS_CAPTURE_REPLAY_BIT_KHR :: cast(u32) (1);
     VK_ACCELERATION_STRUCTURE_CREATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT_KHR :: DEVICE_ADDRESS_CAPTURE_REPLAY_BIT_KHR;
     DESCRIPTOR_BUFFER_CAPTURE_REPLAY_BIT_EXT :: cast(u32) (8);
@@ -17629,7 +17629,7 @@ VkAccelerationStructureCreateFlagBitsKHR :: enum u32 {
     VK_ACCELERATION_STRUCTURE_CREATE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkAccelerationStructureCreateFlagsKHR :: VkFlags;
+VkAccelerationStructureCreateFlagsKHR :: VkAccelerationStructureCreateFlagBitsKHR;
 
 VkDeviceAddressRangeKHR :: struct {
     address: VkDeviceAddress #align 8;
@@ -18050,7 +18050,7 @@ PFN_vkGetPipelineKeyKHR :: #type (device: VkDevice, pPipelineCreateInfo: *VkPipe
 PFN_vkGetPipelineBinaryDataKHR :: #type (device: VkDevice, pInfo: *VkPipelineBinaryDataInfoKHR, pPipelineBinaryKey: *VkPipelineBinaryKeyKHR, pPipelineBinaryDataSize: *u64, pPipelineBinaryData: *void) -> VkResult #c_call;
 PFN_vkReleaseCapturedPipelineDataKHR :: #type (device: VkDevice, pInfo: *VkReleaseCapturedPipelineDataInfoKHR, pAllocator: *VkAllocationCallbacks) -> VkResult #c_call;
 
-VkPresentScalingFlagBitsKHR :: enum u32 {
+VkPresentScalingFlagBitsKHR :: enum_flags u32 {
     ONE_TO_ONE_BIT_KHR :: cast(u32) (1);
     VK_PRESENT_SCALING_ONE_TO_ONE_BIT_KHR :: ONE_TO_ONE_BIT_KHR;
     ASPECT_RATIO_STRETCH_BIT_KHR :: cast(u32) (2);
@@ -18067,9 +18067,9 @@ VkPresentScalingFlagBitsKHR :: enum u32 {
     VK_PRESENT_SCALING_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkPresentScalingFlagsKHR :: VkFlags;
+VkPresentScalingFlagsKHR :: VkPresentScalingFlagBitsKHR;
 
-VkPresentGravityFlagBitsKHR :: enum u32 {
+VkPresentGravityFlagBitsKHR :: enum_flags u32 {
     MIN_BIT_KHR :: cast(u32) (1);
     VK_PRESENT_GRAVITY_MIN_BIT_KHR :: MIN_BIT_KHR;
     MAX_BIT_KHR :: cast(u32) (2);
@@ -18086,7 +18086,7 @@ VkPresentGravityFlagBitsKHR :: enum u32 {
     VK_PRESENT_GRAVITY_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkPresentGravityFlagsKHR :: VkFlags;
+VkPresentGravityFlagsKHR :: VkPresentGravityFlagBitsKHR;
 
 VkSurfacePresentModeKHR :: struct {
     sType: VkStructureType #align 8;
@@ -20033,7 +20033,7 @@ VkVideoEncodeAV1RateControlGroupKHR :: enum u32 {
     VK_VIDEO_ENCODE_AV1_RATE_CONTROL_GROUP_MAX_ENUM_KHR :: MAX_ENUM_KHR;
 }
 
-VkVideoEncodeAV1CapabilityFlagBitsKHR :: enum u32 {
+VkVideoEncodeAV1CapabilityFlagBitsKHR :: enum_flags u32 {
     PER_RATE_CONTROL_GROUP_MIN_MAX_Q_INDEX_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_AV1_CAPABILITY_PER_RATE_CONTROL_GROUP_MIN_MAX_Q_INDEX_BIT_KHR :: PER_RATE_CONTROL_GROUP_MIN_MAX_Q_INDEX_BIT_KHR;
     GENERATE_OBU_EXTENSION_HEADER_BIT_KHR :: cast(u32) (2);
@@ -20050,9 +20050,9 @@ VkVideoEncodeAV1CapabilityFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_AV1_CAPABILITY_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeAV1CapabilityFlagsKHR :: VkFlags;
+VkVideoEncodeAV1CapabilityFlagsKHR :: VkVideoEncodeAV1CapabilityFlagBitsKHR;
 
-VkVideoEncodeAV1StdFlagBitsKHR :: enum u32 {
+VkVideoEncodeAV1StdFlagBitsKHR :: enum_flags u32 {
     UNIFORM_TILE_SPACING_FLAG_SET_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_AV1_STD_UNIFORM_TILE_SPACING_FLAG_SET_BIT_KHR :: UNIFORM_TILE_SPACING_FLAG_SET_BIT_KHR;
     SKIP_MODE_PRESENT_UNSET_BIT_KHR :: cast(u32) (2);
@@ -20065,9 +20065,9 @@ VkVideoEncodeAV1StdFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_AV1_STD_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeAV1StdFlagsKHR :: VkFlags;
+VkVideoEncodeAV1StdFlagsKHR :: VkVideoEncodeAV1StdFlagBitsKHR;
 
-VkVideoEncodeAV1SuperblockSizeFlagBitsKHR :: enum u32 {
+VkVideoEncodeAV1SuperblockSizeFlagBitsKHR :: enum_flags u32 {
     _64_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_AV1_SUPERBLOCK_SIZE_64_BIT_KHR :: _64_BIT_KHR;
     _128_BIT_KHR :: cast(u32) (2);
@@ -20076,9 +20076,9 @@ VkVideoEncodeAV1SuperblockSizeFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_AV1_SUPERBLOCK_SIZE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeAV1SuperblockSizeFlagsKHR :: VkFlags;
+VkVideoEncodeAV1SuperblockSizeFlagsKHR :: VkVideoEncodeAV1SuperblockSizeFlagBitsKHR;
 
-VkVideoEncodeAV1RateControlFlagBitsKHR :: enum u32 {
+VkVideoEncodeAV1RateControlFlagBitsKHR :: enum_flags u32 {
     REGULAR_GOP_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_AV1_RATE_CONTROL_REGULAR_GOP_BIT_KHR :: REGULAR_GOP_BIT_KHR;
     TEMPORAL_LAYER_PATTERN_DYADIC_BIT_KHR :: cast(u32) (2);
@@ -20091,7 +20091,7 @@ VkVideoEncodeAV1RateControlFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_AV1_RATE_CONTROL_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeAV1RateControlFlagsKHR :: VkFlags;
+VkVideoEncodeAV1RateControlFlagsKHR :: VkVideoEncodeAV1RateControlFlagBitsKHR;
 
 VkPhysicalDeviceVideoEncodeAV1FeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -20744,7 +20744,7 @@ PFN_vkCmdPushDescriptorSetWithTemplate2KHR :: #type (commandBuffer: VkCommandBuf
 PFN_vkCmdSetDescriptorBufferOffsets2EXT :: #type (commandBuffer: VkCommandBuffer, pSetDescriptorBufferOffsetsInfo: *VkSetDescriptorBufferOffsetsInfoEXT) -> void #c_call;
 PFN_vkCmdBindDescriptorBufferEmbeddedSamplers2EXT :: #type (commandBuffer: VkCommandBuffer, pBindDescriptorBufferEmbeddedSamplersInfo: *VkBindDescriptorBufferEmbeddedSamplersInfoEXT) -> void #c_call;
 
-VkAddressCopyFlagBitsKHR :: enum u32 {
+VkAddressCopyFlagBitsKHR :: enum_flags u32 {
     DEVICE_LOCAL_BIT_KHR :: cast(u32) (1);
     VK_ADDRESS_COPY_DEVICE_LOCAL_BIT_KHR :: DEVICE_LOCAL_BIT_KHR;
     SPARSE_BIT_KHR :: cast(u32) (2);
@@ -20755,7 +20755,7 @@ VkAddressCopyFlagBitsKHR :: enum u32 {
     VK_ADDRESS_COPY_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkAddressCopyFlagsKHR :: VkFlags;
+VkAddressCopyFlagsKHR :: VkAddressCopyFlagBitsKHR;
 
 VkCopyMemoryIndirectCommandKHR :: struct {
     srcAddress: VkDeviceAddress #align 8;
@@ -20808,7 +20808,7 @@ VkPhysicalDeviceCopyMemoryIndirectPropertiesKHR :: struct {
 PFN_vkCmdCopyMemoryIndirectKHR :: #type (commandBuffer: VkCommandBuffer, pCopyMemoryIndirectInfo: *VkCopyMemoryIndirectInfoKHR) -> void #c_call;
 PFN_vkCmdCopyMemoryToImageIndirectKHR :: #type (commandBuffer: VkCommandBuffer, pCopyMemoryToImageIndirectInfo: *VkCopyMemoryToImageIndirectInfoKHR) -> void #c_call;
 
-VkVideoEncodeIntraRefreshModeFlagBitsKHR :: enum u32 {
+VkVideoEncodeIntraRefreshModeFlagBitsKHR :: enum_flags u32 {
     NONE_KHR :: cast(u32) (0);
     VK_VIDEO_ENCODE_INTRA_REFRESH_MODE_NONE_KHR :: NONE_KHR;
     PER_PICTURE_PARTITION_BIT_KHR :: cast(u32) (1);
@@ -20823,7 +20823,7 @@ VkVideoEncodeIntraRefreshModeFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_INTRA_REFRESH_MODE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodeIntraRefreshModeFlagsKHR :: VkFlags;
+VkVideoEncodeIntraRefreshModeFlagsKHR :: VkVideoEncodeIntraRefreshModeFlagBitsKHR;
 
 VkVideoEncodeIntraRefreshCapabilitiesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -21028,7 +21028,7 @@ VkDeviceFaultVendorBinaryHeaderVersionKHR :: enum u32 {
     VK_DEVICE_FAULT_VENDOR_BINARY_HEADER_VERSION_MAX_ENUM_KHR :: MAX_ENUM_KHR;
 }
 
-VkDeviceFaultFlagBitsKHR :: enum u32 {
+VkDeviceFaultFlagBitsKHR :: enum_flags u32 {
     DEVICE_LOST_KHR :: cast(u32) (1);
     VK_DEVICE_FAULT_FLAG_DEVICE_LOST_KHR :: DEVICE_LOST_KHR;
     MEMORY_ADDRESS_KHR :: cast(u32) (2);
@@ -21045,7 +21045,7 @@ VkDeviceFaultFlagBitsKHR :: enum u32 {
     VK_DEVICE_FAULT_FLAG_BITS_MAX_ENUM_KHR :: BITS_MAX_ENUM_KHR;
 }
 
-VkDeviceFaultFlagsKHR :: VkFlags;
+VkDeviceFaultFlagsKHR :: VkDeviceFaultFlagBitsKHR;
 
 VkPhysicalDeviceFaultFeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -21188,7 +21188,7 @@ VkVideoDecodeAV1InlineSessionParametersInfoKHR :: struct {
     pStdSequenceHeader: *StdVideoAV1SequenceHeader;
 }
 
-VkVideoEncodePerPartitionFeedbackFlagBitsKHR :: enum u32 {
+VkVideoEncodePerPartitionFeedbackFlagBitsKHR :: enum_flags u32 {
     STATUS_BIT_KHR :: cast(u32) (1);
     VK_VIDEO_ENCODE_PER_PARTITION_FEEDBACK_STATUS_BIT_KHR :: STATUS_BIT_KHR;
     BITSTREAM_BUFFER_OFFSET_BIT_KHR :: cast(u32) (2);
@@ -21199,7 +21199,7 @@ VkVideoEncodePerPartitionFeedbackFlagBitsKHR :: enum u32 {
     VK_VIDEO_ENCODE_PER_PARTITION_FEEDBACK_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkVideoEncodePerPartitionFeedbackFlagsKHR :: VkFlags;
+VkVideoEncodePerPartitionFeedbackFlagsKHR :: VkVideoEncodePerPartitionFeedbackFlagBitsKHR;
 
 VkPhysicalDeviceVideoEncodeFeedback2FeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -21339,7 +21339,7 @@ VkAccelerationStructureTrianglesOpacityMicromapKHR :: struct {
     micromap: VkAccelerationStructureKHR;
 }
 
-VkRenderingAttachmentFlagBitsKHR :: enum u32 {
+VkRenderingAttachmentFlagBitsKHR :: enum_flags u32 {
     INPUT_ATTACHMENT_FEEDBACK_BIT_KHR :: cast(u32) (1);
     VK_RENDERING_ATTACHMENT_INPUT_ATTACHMENT_FEEDBACK_BIT_KHR :: INPUT_ATTACHMENT_FEEDBACK_BIT_KHR;
     RESOLVE_SKIP_TRANSFER_FUNCTION_BIT_KHR :: cast(u32) (2);
@@ -21350,9 +21350,9 @@ VkRenderingAttachmentFlagBitsKHR :: enum u32 {
     VK_RENDERING_ATTACHMENT_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkRenderingAttachmentFlagsKHR :: VkFlags;
+VkRenderingAttachmentFlagsKHR :: VkRenderingAttachmentFlagBitsKHR;
 
-VkResolveImageFlagBitsKHR :: enum u32 {
+VkResolveImageFlagBitsKHR :: enum_flags u32 {
     SKIP_TRANSFER_FUNCTION_BIT_KHR :: cast(u32) (1);
     VK_RESOLVE_IMAGE_SKIP_TRANSFER_FUNCTION_BIT_KHR :: SKIP_TRANSFER_FUNCTION_BIT_KHR;
     ENABLE_TRANSFER_FUNCTION_BIT_KHR :: cast(u32) (2);
@@ -21361,7 +21361,7 @@ VkResolveImageFlagBitsKHR :: enum u32 {
     VK_RESOLVE_IMAGE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkResolveImageFlagsKHR :: VkFlags;
+VkResolveImageFlagsKHR :: VkResolveImageFlagBitsKHR;
 
 VkPhysicalDeviceMaintenance10FeaturesKHR :: struct {
     sType: VkStructureType #align 8;
@@ -21570,7 +21570,7 @@ VkDebugReportObjectTypeEXT :: enum u32 {
     VK_DEBUG_REPORT_OBJECT_TYPE_MAX_ENUM_EXT :: MAX_ENUM_EXT;
 }
 
-VkDebugReportFlagBitsEXT :: enum u32 {
+VkDebugReportFlagBitsEXT :: enum_flags u32 {
     INFORMATION_BIT_EXT :: cast(u32) (1);
     VK_DEBUG_REPORT_INFORMATION_BIT_EXT :: INFORMATION_BIT_EXT;
     WARNING_BIT_EXT :: cast(u32) (2);
@@ -21585,7 +21585,7 @@ VkDebugReportFlagBitsEXT :: enum u32 {
     VK_DEBUG_REPORT_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkDebugReportFlagsEXT :: VkFlags;
+VkDebugReportFlagsEXT :: VkDebugReportFlagBitsEXT;
 PFN_vkDebugReportCallbackEXT :: #type (flags: VkDebugReportFlagsEXT, objectType: VkDebugReportObjectTypeEXT, object: u64, location: u64, messageCode: s32, pLayerPrefix: *u8, pMessage: *u8, pUserData: *void) -> VkBool32 #c_call;
 
 VkDebugReportCallbackCreateInfoEXT :: struct {
@@ -21815,7 +21815,7 @@ VkPhysicalDeviceCornerSampledImageFeaturesNV :: struct {
     cornerSampledImage: VkBool32;
 }
 
-VkExternalMemoryHandleTypeFlagBitsNV :: enum u32 {
+VkExternalMemoryHandleTypeFlagBitsNV :: enum_flags u32 {
     OPAQUE_WIN32_BIT_NV :: cast(u32) (1);
     VK_EXTERNAL_MEMORY_HANDLE_TYPE_OPAQUE_WIN32_BIT_NV :: OPAQUE_WIN32_BIT_NV;
     OPAQUE_WIN32_KMT_BIT_NV :: cast(u32) (2);
@@ -21828,9 +21828,9 @@ VkExternalMemoryHandleTypeFlagBitsNV :: enum u32 {
     VK_EXTERNAL_MEMORY_HANDLE_TYPE_FLAG_BITS_MAX_ENUM_NV :: FLAG_BITS_MAX_ENUM_NV;
 }
 
-VkExternalMemoryHandleTypeFlagsNV :: VkFlags;
+VkExternalMemoryHandleTypeFlagsNV :: VkExternalMemoryHandleTypeFlagBitsNV;
 
-VkExternalMemoryFeatureFlagBitsNV :: enum u32 {
+VkExternalMemoryFeatureFlagBitsNV :: enum_flags u32 {
     DEDICATED_ONLY_BIT_NV :: cast(u32) (1);
     VK_EXTERNAL_MEMORY_FEATURE_DEDICATED_ONLY_BIT_NV :: DEDICATED_ONLY_BIT_NV;
     EXPORTABLE_BIT_NV :: cast(u32) (2);
@@ -21841,7 +21841,7 @@ VkExternalMemoryFeatureFlagBitsNV :: enum u32 {
     VK_EXTERNAL_MEMORY_FEATURE_FLAG_BITS_MAX_ENUM_NV :: FLAG_BITS_MAX_ENUM_NV;
 }
 
-VkExternalMemoryFeatureFlagsNV :: VkFlags;
+VkExternalMemoryFeatureFlagsNV :: VkExternalMemoryFeatureFlagBitsNV;
 
 VkExternalImageFormatPropertiesNV :: struct {
     imageFormatProperties: VkImageFormatProperties #align 8;
@@ -21940,7 +21940,7 @@ VkPipelineViewportWScalingStateCreateInfoNV :: struct {
 PFN_vkCmdSetViewportWScalingNV :: #type (commandBuffer: VkCommandBuffer, firstViewport: u32, viewportCount: u32, pViewportWScalings: *VkViewportWScalingNV) -> void #c_call;
 PFN_vkReleaseDisplayEXT :: #type (physicalDevice: VkPhysicalDevice, display: VkDisplayKHR) -> VkResult #c_call;
 
-VkSurfaceCounterFlagBitsEXT :: enum u32 {
+VkSurfaceCounterFlagBitsEXT :: enum_flags u32 {
     VBLANK_BIT_EXT :: cast(u32) (1);
     VK_SURFACE_COUNTER_VBLANK_BIT_EXT :: VBLANK_BIT_EXT;
     // VK_SURFACE_COUNTER_VBLANK_EXT is a legacy alias
@@ -21950,7 +21950,7 @@ VkSurfaceCounterFlagBitsEXT :: enum u32 {
     VK_SURFACE_COUNTER_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkSurfaceCounterFlagsEXT :: VkFlags;
+VkSurfaceCounterFlagsEXT :: VkSurfaceCounterFlagBitsEXT;
 
 VkSurfaceCapabilities2EXT :: struct {
     sType: VkStructureType #align 8;
@@ -22212,7 +22212,7 @@ VkDebugUtilsMessengerEXT_T :: struct {} // Native incomplete type; pointers only
 VkDebugUtilsMessengerEXT :: *VkDebugUtilsMessengerEXT_T;
 VkDebugUtilsMessengerCallbackDataFlagsEXT :: VkFlags;
 
-VkDebugUtilsMessageSeverityFlagBitsEXT :: enum u32 {
+VkDebugUtilsMessageSeverityFlagBitsEXT :: enum_flags u32 {
     VERBOSE_BIT_EXT :: cast(u32) (1);
     VK_DEBUG_UTILS_MESSAGE_SEVERITY_VERBOSE_BIT_EXT :: VERBOSE_BIT_EXT;
     INFO_BIT_EXT :: cast(u32) (16);
@@ -22225,7 +22225,7 @@ VkDebugUtilsMessageSeverityFlagBitsEXT :: enum u32 {
     VK_DEBUG_UTILS_MESSAGE_SEVERITY_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkDebugUtilsMessageTypeFlagBitsEXT :: enum u32 {
+VkDebugUtilsMessageTypeFlagBitsEXT :: enum_flags u32 {
     GENERAL_BIT_EXT :: cast(u32) (1);
     VK_DEBUG_UTILS_MESSAGE_TYPE_GENERAL_BIT_EXT :: GENERAL_BIT_EXT;
     VALIDATION_BIT_EXT :: cast(u32) (2);
@@ -22238,8 +22238,8 @@ VkDebugUtilsMessageTypeFlagBitsEXT :: enum u32 {
     VK_DEBUG_UTILS_MESSAGE_TYPE_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkDebugUtilsMessageTypeFlagsEXT :: VkFlags;
-VkDebugUtilsMessageSeverityFlagsEXT :: VkFlags;
+VkDebugUtilsMessageTypeFlagsEXT :: VkDebugUtilsMessageTypeFlagBitsEXT;
+VkDebugUtilsMessageSeverityFlagsEXT :: VkDebugUtilsMessageSeverityFlagBitsEXT;
 VkDebugUtilsMessengerCreateFlagsEXT :: VkFlags;
 
 VkDebugUtilsLabelEXT :: struct {
@@ -22462,7 +22462,7 @@ VkGpaDeviceClockModeAMD :: enum u32 {
     VK_GPA_DEVICE_CLOCK_MODE_MAX_ENUM_AMD :: MAX_ENUM_AMD;
 }
 
-VkGpaSqShaderStageFlagBitsAMD :: enum u32 {
+VkGpaSqShaderStageFlagBitsAMD :: enum_flags u32 {
     PS_BIT_AMD :: cast(u32) (1);
     VK_GPA_SQ_SHADER_STAGE_PS_BIT_AMD :: PS_BIT_AMD;
     VS_BIT_AMD :: cast(u32) (2);
@@ -22481,7 +22481,7 @@ VkGpaSqShaderStageFlagBitsAMD :: enum u32 {
     VK_GPA_SQ_SHADER_STAGE_FLAG_BITS_MAX_ENUM_AMD :: FLAG_BITS_MAX_ENUM_AMD;
 }
 
-VkGpaSqShaderStageFlagsAMD :: VkFlags;
+VkGpaSqShaderStageFlagsAMD :: VkGpaSqShaderStageFlagBitsAMD;
 VkGpaPerfBlockPropertiesFlagsAMD :: VkFlags;
 VkPhysicalDeviceGpaPropertiesFlagsAMD :: VkFlags;
 
@@ -22614,7 +22614,7 @@ VkTensorViewCreateFlagsARM :: VkFlags64;
 // Flag bits for VkTensorViewCreateFlagBitsARM
 VkTensorViewCreateFlagBitsARM :: VkFlags64;
 
-VkSpirvResourceTypeFlagBitsEXT :: enum u32 {
+VkSpirvResourceTypeFlagBitsEXT :: enum_flags u32 {
     ALL_EXT :: cast(u32) (2147483647);
     VK_SPIRV_RESOURCE_TYPE_ALL_EXT :: ALL_EXT;
     SAMPLER_BIT_EXT :: cast(u32) (1);
@@ -22641,7 +22641,7 @@ VkSpirvResourceTypeFlagBitsEXT :: enum u32 {
     VK_SPIRV_RESOURCE_TYPE_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkSpirvResourceTypeFlagsEXT :: VkFlags;
+VkSpirvResourceTypeFlagsEXT :: VkSpirvResourceTypeFlagBitsEXT;
 
 VkHostAddressRangeEXT :: struct {
     address: *void #align 8;
@@ -23322,7 +23322,7 @@ VkAccelerationStructureMemoryRequirementsTypeNV :: enum u32 {
     VK_ACCELERATION_STRUCTURE_MEMORY_REQUIREMENTS_TYPE_MAX_ENUM_NV :: MAX_ENUM_NV;
 }
 
-VkGeometryFlagBitsKHR :: enum u32 {
+VkGeometryFlagBitsKHR :: enum_flags u32 {
     OPAQUE_BIT_KHR :: cast(u32) (1);
     VK_GEOMETRY_OPAQUE_BIT_KHR :: OPAQUE_BIT_KHR;
     NO_DUPLICATE_ANY_HIT_INVOCATION_BIT_KHR :: cast(u32) (2);
@@ -23335,11 +23335,11 @@ VkGeometryFlagBitsKHR :: enum u32 {
     VK_GEOMETRY_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkGeometryFlagsKHR :: VkFlags;
+VkGeometryFlagsKHR :: VkGeometryFlagBitsKHR;
 VkGeometryFlagsNV :: VkGeometryFlagsKHR;
 VkGeometryFlagBitsNV :: VkGeometryFlagBitsKHR;
 
-VkGeometryInstanceFlagBitsKHR :: enum u32 {
+VkGeometryInstanceFlagBitsKHR :: enum_flags u32 {
     TRIANGLE_FACING_CULL_DISABLE_BIT_KHR :: cast(u32) (1);
     VK_GEOMETRY_INSTANCE_TRIANGLE_FACING_CULL_DISABLE_BIT_KHR :: TRIANGLE_FACING_CULL_DISABLE_BIT_KHR;
     TRIANGLE_FLIP_FACING_BIT_KHR :: cast(u32) (2);
@@ -23376,11 +23376,11 @@ VkGeometryInstanceFlagBitsKHR :: enum u32 {
     VK_GEOMETRY_INSTANCE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkGeometryInstanceFlagsKHR :: VkFlags;
+VkGeometryInstanceFlagsKHR :: VkGeometryInstanceFlagBitsKHR;
 VkGeometryInstanceFlagsNV :: VkGeometryInstanceFlagsKHR;
 VkGeometryInstanceFlagBitsNV :: VkGeometryInstanceFlagBitsKHR;
 
-VkBuildAccelerationStructureFlagBitsKHR :: enum u32 {
+VkBuildAccelerationStructureFlagBitsKHR :: enum_flags u32 {
     ALLOW_UPDATE_BIT_KHR :: cast(u32) (1);
     VK_BUILD_ACCELERATION_STRUCTURE_ALLOW_UPDATE_BIT_KHR :: ALLOW_UPDATE_BIT_KHR;
     ALLOW_COMPACTION_BIT_KHR :: cast(u32) (2);
@@ -23435,7 +23435,7 @@ VkBuildAccelerationStructureFlagBitsKHR :: enum u32 {
     VK_BUILD_ACCELERATION_STRUCTURE_FLAG_BITS_MAX_ENUM_KHR :: FLAG_BITS_MAX_ENUM_KHR;
 }
 
-VkBuildAccelerationStructureFlagsKHR :: VkFlags;
+VkBuildAccelerationStructureFlagsKHR :: VkBuildAccelerationStructureFlagBitsKHR;
 VkBuildAccelerationStructureFlagBitsNV :: VkBuildAccelerationStructureFlagBitsKHR;
 VkBuildAccelerationStructureFlagsNV :: VkBuildAccelerationStructureFlagsKHR;
 
@@ -23701,11 +23701,11 @@ PFN_vkGetMemoryHostPointerPropertiesEXT :: #type (device: VkDevice, handleType: 
 PFN_vkCmdWriteBufferMarkerAMD :: #type (commandBuffer: VkCommandBuffer, pipelineStage: VkPipelineStageFlagBits, dstBuffer: VkBuffer, dstOffset: VkDeviceSize, marker: u32) -> void #c_call;
 PFN_vkCmdWriteBufferMarker2AMD :: #type (commandBuffer: VkCommandBuffer, stage: VkPipelineStageFlags2, dstBuffer: VkBuffer, dstOffset: VkDeviceSize, marker: u32) -> void #c_call;
 
-VkPipelineCompilerControlFlagBitsAMD :: enum u32 {
+VkPipelineCompilerControlFlagBitsAMD :: enum_flags u32 {
     VK_PIPELINE_COMPILER_CONTROL_FLAG_BITS_MAX_ENUM_AMD :: cast(u32) (2147483647);
 }
 
-VkPipelineCompilerControlFlagsAMD :: VkFlags;
+VkPipelineCompilerControlFlagsAMD :: VkPipelineCompilerControlFlagBitsAMD;
 
 VkPipelineCompilerControlCreateInfoAMD :: struct {
     sType: VkStructureType #align 8;
@@ -23856,7 +23856,7 @@ PFN_vkCmdSetCheckpointNV :: #type (commandBuffer: VkCommandBuffer, pCheckpointMa
 PFN_vkGetQueueCheckpointDataNV :: #type (queue: VkQueue, pCheckpointDataCount: *u32, pCheckpointData: *VkCheckpointDataNV) -> void #c_call;
 PFN_vkGetQueueCheckpointData2NV :: #type (queue: VkQueue, pCheckpointDataCount: *u32, pCheckpointData: *VkCheckpointData2NV) -> void #c_call;
 
-VkPresentStageFlagBitsEXT :: enum u32 {
+VkPresentStageFlagBitsEXT :: enum_flags u32 {
     QUEUE_OPERATIONS_END_BIT_EXT :: cast(u32) (1);
     VK_PRESENT_STAGE_QUEUE_OPERATIONS_END_BIT_EXT :: QUEUE_OPERATIONS_END_BIT_EXT;
     REQUEST_DEQUEUED_BIT_EXT :: cast(u32) (2);
@@ -23869,9 +23869,9 @@ VkPresentStageFlagBitsEXT :: enum u32 {
     VK_PRESENT_STAGE_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkPresentStageFlagsEXT :: VkFlags;
+VkPresentStageFlagsEXT :: VkPresentStageFlagBitsEXT;
 
-VkPastPresentationTimingFlagBitsEXT :: enum u32 {
+VkPastPresentationTimingFlagBitsEXT :: enum_flags u32 {
     ALLOW_PARTIAL_RESULTS_BIT_EXT :: cast(u32) (1);
     VK_PAST_PRESENTATION_TIMING_ALLOW_PARTIAL_RESULTS_BIT_EXT :: ALLOW_PARTIAL_RESULTS_BIT_EXT;
     ALLOW_OUT_OF_ORDER_RESULTS_BIT_EXT :: cast(u32) (2);
@@ -23880,9 +23880,9 @@ VkPastPresentationTimingFlagBitsEXT :: enum u32 {
     VK_PAST_PRESENTATION_TIMING_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkPastPresentationTimingFlagsEXT :: VkFlags;
+VkPastPresentationTimingFlagsEXT :: VkPastPresentationTimingFlagBitsEXT;
 
-VkPresentTimingInfoFlagBitsEXT :: enum u32 {
+VkPresentTimingInfoFlagBitsEXT :: enum_flags u32 {
     PRESENT_AT_RELATIVE_TIME_BIT_EXT :: cast(u32) (1);
     VK_PRESENT_TIMING_INFO_PRESENT_AT_RELATIVE_TIME_BIT_EXT :: PRESENT_AT_RELATIVE_TIME_BIT_EXT;
     PRESENT_AT_NEAREST_REFRESH_CYCLE_BIT_EXT :: cast(u32) (2);
@@ -23891,7 +23891,7 @@ VkPresentTimingInfoFlagBitsEXT :: enum u32 {
     VK_PRESENT_TIMING_INFO_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkPresentTimingInfoFlagsEXT :: VkFlags;
+VkPresentTimingInfoFlagsEXT :: VkPresentTimingInfoFlagBitsEXT;
 
 VkPhysicalDevicePresentTimingFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -24164,11 +24164,11 @@ VkPhysicalDeviceSubgroupSizeControlFeaturesEXT :: VkPhysicalDeviceSubgroupSizeCo
 VkPhysicalDeviceSubgroupSizeControlPropertiesEXT :: VkPhysicalDeviceSubgroupSizeControlProperties;
 VkPipelineShaderStageRequiredSubgroupSizeCreateInfoEXT :: VkPipelineShaderStageRequiredSubgroupSizeCreateInfo;
 
-VkShaderCorePropertiesFlagBitsAMD :: enum u32 {
+VkShaderCorePropertiesFlagBitsAMD :: enum_flags u32 {
     VK_SHADER_CORE_PROPERTIES_FLAG_BITS_MAX_ENUM_AMD :: cast(u32) (2147483647);
 }
 
-VkShaderCorePropertiesFlagsAMD :: VkFlags;
+VkShaderCorePropertiesFlagsAMD :: VkShaderCorePropertiesFlagBitsAMD;
 
 VkPhysicalDeviceShaderCoreProperties2AMD :: struct {
     sType: VkStructureType #align 8;
@@ -24551,16 +24551,16 @@ VkIndirectCommandsTokenTypeNV :: enum u32 {
     VK_INDIRECT_COMMANDS_TOKEN_TYPE_MAX_ENUM_NV :: MAX_ENUM_NV;
 }
 
-VkIndirectStateFlagBitsNV :: enum u32 {
+VkIndirectStateFlagBitsNV :: enum_flags u32 {
     FRONTFACE_BIT_NV :: cast(u32) (1);
     VK_INDIRECT_STATE_FLAG_FRONTFACE_BIT_NV :: FRONTFACE_BIT_NV;
     BITS_MAX_ENUM_NV :: cast(u32) (2147483647);
     VK_INDIRECT_STATE_FLAG_BITS_MAX_ENUM_NV :: BITS_MAX_ENUM_NV;
 }
 
-VkIndirectStateFlagsNV :: VkFlags;
+VkIndirectStateFlagsNV :: VkIndirectStateFlagBitsNV;
 
-VkIndirectCommandsLayoutUsageFlagBitsNV :: enum u32 {
+VkIndirectCommandsLayoutUsageFlagBitsNV :: enum_flags u32 {
     EXPLICIT_PREPROCESS_BIT_NV :: cast(u32) (1);
     VK_INDIRECT_COMMANDS_LAYOUT_USAGE_EXPLICIT_PREPROCESS_BIT_NV :: EXPLICIT_PREPROCESS_BIT_NV;
     INDEXED_SEQUENCES_BIT_NV :: cast(u32) (2);
@@ -24571,7 +24571,7 @@ VkIndirectCommandsLayoutUsageFlagBitsNV :: enum u32 {
     VK_INDIRECT_COMMANDS_LAYOUT_USAGE_FLAG_BITS_MAX_ENUM_NV :: FLAG_BITS_MAX_ENUM_NV;
 }
 
-VkIndirectCommandsLayoutUsageFlagsNV :: VkFlags;
+VkIndirectCommandsLayoutUsageFlagsNV :: VkIndirectCommandsLayoutUsageFlagBitsNV;
 
 VkPhysicalDeviceDeviceGeneratedCommandsPropertiesNV :: struct {
     sType: VkStructureType #align 8;
@@ -24870,7 +24870,7 @@ PFN_vkSetPrivateDataEXT :: #type (device: VkDevice, objectType: VkObjectType, ob
 PFN_vkGetPrivateDataEXT :: #type (device: VkDevice, objectType: VkObjectType, objectHandle: u64, privateDataSlot: VkPrivateDataSlot, pData: *u64) -> void #c_call;
 VkPhysicalDevicePipelineCreationCacheControlFeaturesEXT :: VkPhysicalDevicePipelineCreationCacheControlFeatures;
 
-VkDeviceDiagnosticsConfigFlagBitsNV :: enum u32 {
+VkDeviceDiagnosticsConfigFlagBitsNV :: enum_flags u32 {
     ENABLE_SHADER_DEBUG_INFO_BIT_NV :: cast(u32) (1);
     VK_DEVICE_DIAGNOSTICS_CONFIG_ENABLE_SHADER_DEBUG_INFO_BIT_NV :: ENABLE_SHADER_DEBUG_INFO_BIT_NV;
     ENABLE_RESOURCE_TRACKING_BIT_NV :: cast(u32) (2);
@@ -24883,7 +24883,7 @@ VkDeviceDiagnosticsConfigFlagBitsNV :: enum u32 {
     VK_DEVICE_DIAGNOSTICS_CONFIG_FLAG_BITS_MAX_ENUM_NV :: FLAG_BITS_MAX_ENUM_NV;
 }
 
-VkDeviceDiagnosticsConfigFlagsNV :: VkFlags;
+VkDeviceDiagnosticsConfigFlagsNV :: VkDeviceDiagnosticsConfigFlagBitsNV;
 
 VkPhysicalDeviceDiagnosticsConfigFeaturesNV :: struct {
     sType: VkStructureType #align 8;
@@ -24963,7 +24963,7 @@ VkPhysicalDeviceShaderSplitBarrierPropertiesEXT :: struct {
     splitBarrierReservedSharedMemory: u32;
 }
 
-VkTileShadingRenderPassFlagBitsQCOM :: enum u32 {
+VkTileShadingRenderPassFlagBitsQCOM :: enum_flags u32 {
     ENABLE_BIT_QCOM :: cast(u32) (1);
     VK_TILE_SHADING_RENDER_PASS_ENABLE_BIT_QCOM :: ENABLE_BIT_QCOM;
     PER_TILE_EXECUTION_BIT_QCOM :: cast(u32) (2);
@@ -24972,7 +24972,7 @@ VkTileShadingRenderPassFlagBitsQCOM :: enum u32 {
     VK_TILE_SHADING_RENDER_PASS_FLAG_BITS_MAX_ENUM_QCOM :: FLAG_BITS_MAX_ENUM_QCOM;
 }
 
-VkTileShadingRenderPassFlagsQCOM :: VkFlags;
+VkTileShadingRenderPassFlagsQCOM :: VkTileShadingRenderPassFlagBitsQCOM;
 
 VkPhysicalDeviceTileShadingFeaturesQCOM :: struct {
     sType: VkStructureType #align 8;
@@ -25185,7 +25185,7 @@ PFN_vkGetImageViewOpaqueCaptureDescriptorDataEXT :: #type (device: VkDevice, pIn
 PFN_vkGetSamplerOpaqueCaptureDescriptorDataEXT :: #type (device: VkDevice, pInfo: *VkSamplerCaptureDescriptorDataInfoEXT, pData: *void) -> VkResult #c_call;
 PFN_vkGetAccelerationStructureOpaqueCaptureDescriptorDataEXT :: #type (device: VkDevice, pInfo: *VkAccelerationStructureCaptureDescriptorDataInfoEXT, pData: *void) -> VkResult #c_call;
 
-VkGraphicsPipelineLibraryFlagBitsEXT :: enum u32 {
+VkGraphicsPipelineLibraryFlagBitsEXT :: enum_flags u32 {
     VERTEX_INPUT_INTERFACE_BIT_EXT :: cast(u32) (1);
     VK_GRAPHICS_PIPELINE_LIBRARY_VERTEX_INPUT_INTERFACE_BIT_EXT :: VERTEX_INPUT_INTERFACE_BIT_EXT;
     PRE_RASTERIZATION_SHADERS_BIT_EXT :: cast(u32) (2);
@@ -25198,7 +25198,7 @@ VkGraphicsPipelineLibraryFlagBitsEXT :: enum u32 {
     VK_GRAPHICS_PIPELINE_LIBRARY_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkGraphicsPipelineLibraryFlagsEXT :: VkFlags;
+VkGraphicsPipelineLibraryFlagsEXT :: VkGraphicsPipelineLibraryFlagBitsEXT;
 
 VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -25490,7 +25490,7 @@ VkCopyCommandTransformInfoQCOM :: struct {
 
 VkPhysicalDeviceImageRobustnessFeaturesEXT :: VkPhysicalDeviceImageRobustnessFeatures;
 
-VkImageCompressionFlagBitsEXT :: enum u32 {
+VkImageCompressionFlagBitsEXT :: enum_flags u32 {
     DEFAULT_EXT :: cast(u32) (0);
     VK_IMAGE_COMPRESSION_DEFAULT_EXT :: DEFAULT_EXT;
     FIXED_RATE_DEFAULT_EXT :: cast(u32) (1);
@@ -25503,9 +25503,9 @@ VkImageCompressionFlagBitsEXT :: enum u32 {
     VK_IMAGE_COMPRESSION_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkImageCompressionFlagsEXT :: VkFlags;
+VkImageCompressionFlagsEXT :: VkImageCompressionFlagBitsEXT;
 
-VkImageCompressionFixedRateFlagBitsEXT :: enum u32 {
+VkImageCompressionFixedRateFlagBitsEXT :: enum_flags u32 {
     NONE_EXT :: cast(u32) (0);
     VK_IMAGE_COMPRESSION_FIXED_RATE_NONE_EXT :: NONE_EXT;
     _1BPC_BIT_EXT :: cast(u32) (1);
@@ -25560,7 +25560,7 @@ VkImageCompressionFixedRateFlagBitsEXT :: enum u32 {
     VK_IMAGE_COMPRESSION_FIXED_RATE_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkImageCompressionFixedRateFlagsEXT :: VkFlags;
+VkImageCompressionFixedRateFlagsEXT :: VkImageCompressionFixedRateFlagBitsEXT;
 
 VkPhysicalDeviceImageCompressionControlFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -25714,14 +25714,14 @@ VkDeviceAddressBindingTypeEXT :: enum u32 {
     VK_DEVICE_ADDRESS_BINDING_TYPE_MAX_ENUM_EXT :: MAX_ENUM_EXT;
 }
 
-VkDeviceAddressBindingFlagBitsEXT :: enum u32 {
+VkDeviceAddressBindingFlagBitsEXT :: enum_flags u32 {
     INTERNAL_OBJECT_BIT_EXT :: cast(u32) (1);
     VK_DEVICE_ADDRESS_BINDING_INTERNAL_OBJECT_BIT_EXT :: INTERNAL_OBJECT_BIT_EXT;
     FLAG_BITS_MAX_ENUM_EXT :: cast(u32) (2147483647);
     VK_DEVICE_ADDRESS_BINDING_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkDeviceAddressBindingFlagsEXT :: VkFlags;
+VkDeviceAddressBindingFlagsEXT :: VkDeviceAddressBindingFlagBitsEXT;
 
 VkPhysicalDeviceAddressBindingReportFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -25820,14 +25820,14 @@ VkPhysicalDevicePipelinePropertiesFeaturesEXT :: struct {
 
 PFN_vkGetPipelinePropertiesEXT :: #type (device: VkDevice, pPipelineInfo: *VkPipelineInfoKHR, pPipelineProperties: *VkBaseOutStructure) -> VkResult #c_call;
 
-VkFrameBoundaryFlagBitsEXT :: enum u32 {
+VkFrameBoundaryFlagBitsEXT :: enum_flags u32 {
     FRAME_END_BIT_EXT :: cast(u32) (1);
     VK_FRAME_BOUNDARY_FRAME_END_BIT_EXT :: FRAME_END_BIT_EXT;
     FLAG_BITS_MAX_ENUM_EXT :: cast(u32) (2147483647);
     VK_FRAME_BOUNDARY_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkFrameBoundaryFlagsEXT :: VkFlags;
+VkFrameBoundaryFlagsEXT :: VkFrameBoundaryFlagBitsEXT;
 
 VkPhysicalDeviceFrameBoundaryFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -25908,7 +25908,7 @@ VkPhysicalDevicePrimitivesGeneratedQueryFeaturesEXT :: struct {
 VkPhysicalDeviceGlobalPriorityQueryFeaturesEXT :: VkPhysicalDeviceGlobalPriorityQueryFeatures;
 VkQueueFamilyGlobalPriorityPropertiesEXT :: VkQueueFamilyGlobalPriorityProperties;
 
-VkVideoEncodeRgbModelConversionFlagBitsVALVE :: enum u32 {
+VkVideoEncodeRgbModelConversionFlagBitsVALVE :: enum_flags u32 {
     RGB_IDENTITY_BIT_VALVE :: cast(u32) (1);
     VK_VIDEO_ENCODE_RGB_MODEL_CONVERSION_RGB_IDENTITY_BIT_VALVE :: RGB_IDENTITY_BIT_VALVE;
     YCBCR_IDENTITY_BIT_VALVE :: cast(u32) (2);
@@ -25923,9 +25923,9 @@ VkVideoEncodeRgbModelConversionFlagBitsVALVE :: enum u32 {
     VK_VIDEO_ENCODE_RGB_MODEL_CONVERSION_FLAG_BITS_MAX_ENUM_VALVE :: FLAG_BITS_MAX_ENUM_VALVE;
 }
 
-VkVideoEncodeRgbModelConversionFlagsVALVE :: VkFlags;
+VkVideoEncodeRgbModelConversionFlagsVALVE :: VkVideoEncodeRgbModelConversionFlagBitsVALVE;
 
-VkVideoEncodeRgbRangeCompressionFlagBitsVALVE :: enum u32 {
+VkVideoEncodeRgbRangeCompressionFlagBitsVALVE :: enum_flags u32 {
     FULL_RANGE_BIT_VALVE :: cast(u32) (1);
     VK_VIDEO_ENCODE_RGB_RANGE_COMPRESSION_FULL_RANGE_BIT_VALVE :: FULL_RANGE_BIT_VALVE;
     NARROW_RANGE_BIT_VALVE :: cast(u32) (2);
@@ -25934,9 +25934,9 @@ VkVideoEncodeRgbRangeCompressionFlagBitsVALVE :: enum u32 {
     VK_VIDEO_ENCODE_RGB_RANGE_COMPRESSION_FLAG_BITS_MAX_ENUM_VALVE :: FLAG_BITS_MAX_ENUM_VALVE;
 }
 
-VkVideoEncodeRgbRangeCompressionFlagsVALVE :: VkFlags;
+VkVideoEncodeRgbRangeCompressionFlagsVALVE :: VkVideoEncodeRgbRangeCompressionFlagBitsVALVE;
 
-VkVideoEncodeRgbChromaOffsetFlagBitsVALVE :: enum u32 {
+VkVideoEncodeRgbChromaOffsetFlagBitsVALVE :: enum_flags u32 {
     COSITED_EVEN_BIT_VALVE :: cast(u32) (1);
     VK_VIDEO_ENCODE_RGB_CHROMA_OFFSET_COSITED_EVEN_BIT_VALVE :: COSITED_EVEN_BIT_VALVE;
     MIDPOINT_BIT_VALVE :: cast(u32) (2);
@@ -25945,7 +25945,7 @@ VkVideoEncodeRgbChromaOffsetFlagBitsVALVE :: enum u32 {
     VK_VIDEO_ENCODE_RGB_CHROMA_OFFSET_FLAG_BITS_MAX_ENUM_VALVE :: FLAG_BITS_MAX_ENUM_VALVE;
 }
 
-VkVideoEncodeRgbChromaOffsetFlagsVALVE :: VkFlags;
+VkVideoEncodeRgbChromaOffsetFlagsVALVE :: VkVideoEncodeRgbChromaOffsetFlagBitsVALVE;
 
 VkPhysicalDeviceVideoEncodeRgbConversionFeaturesVALVE :: struct {
     sType: VkStructureType #align 8;
@@ -26091,7 +26091,7 @@ VkAccelerationStructureBuildTypeKHR :: enum u32 {
     VK_ACCELERATION_STRUCTURE_BUILD_TYPE_MAX_ENUM_KHR :: MAX_ENUM_KHR;
 }
 
-VkBuildMicromapFlagBitsEXT :: enum u32 {
+VkBuildMicromapFlagBitsEXT :: enum_flags u32 {
     PREFER_FAST_TRACE_BIT_EXT :: cast(u32) (1);
     VK_BUILD_MICROMAP_PREFER_FAST_TRACE_BIT_EXT :: PREFER_FAST_TRACE_BIT_EXT;
     PREFER_FAST_BUILD_BIT_EXT :: cast(u32) (2);
@@ -26102,16 +26102,16 @@ VkBuildMicromapFlagBitsEXT :: enum u32 {
     VK_BUILD_MICROMAP_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkBuildMicromapFlagsEXT :: VkFlags;
+VkBuildMicromapFlagsEXT :: VkBuildMicromapFlagBitsEXT;
 
-VkMicromapCreateFlagBitsEXT :: enum u32 {
+VkMicromapCreateFlagBitsEXT :: enum_flags u32 {
     DEVICE_ADDRESS_CAPTURE_REPLAY_BIT_EXT :: cast(u32) (1);
     VK_MICROMAP_CREATE_DEVICE_ADDRESS_CAPTURE_REPLAY_BIT_EXT :: DEVICE_ADDRESS_CAPTURE_REPLAY_BIT_EXT;
     FLAG_BITS_MAX_ENUM_EXT :: cast(u32) (2147483647);
     VK_MICROMAP_CREATE_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkMicromapCreateFlagsEXT :: VkFlags;
+VkMicromapCreateFlagsEXT :: VkMicromapCreateFlagBitsEXT;
 
 VkMicromapUsageEXT :: struct {
     count: u32 #align 4;
@@ -27096,7 +27096,7 @@ VkOpticalFlowSessionBindingPointNV :: enum u32 {
     VK_OPTICAL_FLOW_SESSION_BINDING_POINT_MAX_ENUM_NV :: MAX_ENUM_NV;
 }
 
-VkOpticalFlowGridSizeFlagBitsNV :: enum u32 {
+VkOpticalFlowGridSizeFlagBitsNV :: enum_flags u32 {
     UNKNOWN_NV :: cast(u32) (0);
     VK_OPTICAL_FLOW_GRID_SIZE_UNKNOWN_NV :: UNKNOWN_NV;
     _1X1_BIT_NV :: cast(u32) (1);
@@ -27111,9 +27111,9 @@ VkOpticalFlowGridSizeFlagBitsNV :: enum u32 {
     VK_OPTICAL_FLOW_GRID_SIZE_FLAG_BITS_MAX_ENUM_NV :: FLAG_BITS_MAX_ENUM_NV;
 }
 
-VkOpticalFlowGridSizeFlagsNV :: VkFlags;
+VkOpticalFlowGridSizeFlagsNV :: VkOpticalFlowGridSizeFlagBitsNV;
 
-VkOpticalFlowUsageFlagBitsNV :: enum u32 {
+VkOpticalFlowUsageFlagBitsNV :: enum_flags u32 {
     UNKNOWN_NV :: cast(u32) (0);
     VK_OPTICAL_FLOW_USAGE_UNKNOWN_NV :: UNKNOWN_NV;
     INPUT_BIT_NV :: cast(u32) (1);
@@ -27130,9 +27130,9 @@ VkOpticalFlowUsageFlagBitsNV :: enum u32 {
     VK_OPTICAL_FLOW_USAGE_FLAG_BITS_MAX_ENUM_NV :: FLAG_BITS_MAX_ENUM_NV;
 }
 
-VkOpticalFlowUsageFlagsNV :: VkFlags;
+VkOpticalFlowUsageFlagsNV :: VkOpticalFlowUsageFlagBitsNV;
 
-VkOpticalFlowSessionCreateFlagBitsNV :: enum u32 {
+VkOpticalFlowSessionCreateFlagBitsNV :: enum_flags u32 {
     ENABLE_HINT_BIT_NV :: cast(u32) (1);
     VK_OPTICAL_FLOW_SESSION_CREATE_ENABLE_HINT_BIT_NV :: ENABLE_HINT_BIT_NV;
     ENABLE_COST_BIT_NV :: cast(u32) (2);
@@ -27147,16 +27147,16 @@ VkOpticalFlowSessionCreateFlagBitsNV :: enum u32 {
     VK_OPTICAL_FLOW_SESSION_CREATE_FLAG_BITS_MAX_ENUM_NV :: FLAG_BITS_MAX_ENUM_NV;
 }
 
-VkOpticalFlowSessionCreateFlagsNV :: VkFlags;
+VkOpticalFlowSessionCreateFlagsNV :: VkOpticalFlowSessionCreateFlagBitsNV;
 
-VkOpticalFlowExecuteFlagBitsNV :: enum u32 {
+VkOpticalFlowExecuteFlagBitsNV :: enum_flags u32 {
     DISABLE_TEMPORAL_HINTS_BIT_NV :: cast(u32) (1);
     VK_OPTICAL_FLOW_EXECUTE_DISABLE_TEMPORAL_HINTS_BIT_NV :: DISABLE_TEMPORAL_HINTS_BIT_NV;
     FLAG_BITS_MAX_ENUM_NV :: cast(u32) (2147483647);
     VK_OPTICAL_FLOW_EXECUTE_FLAG_BITS_MAX_ENUM_NV :: FLAG_BITS_MAX_ENUM_NV;
 }
 
-VkOpticalFlowExecuteFlagsNV :: VkFlags;
+VkOpticalFlowExecuteFlagsNV :: VkOpticalFlowExecuteFlagBitsNV;
 
 VkPhysicalDeviceOpticalFlowFeaturesNV :: struct {
     sType: VkStructureType #align 8;
@@ -27299,7 +27299,7 @@ VkDepthClampModeEXT :: enum u32 {
     VK_DEPTH_CLAMP_MODE_MAX_ENUM_EXT :: MAX_ENUM_EXT;
 }
 
-VkShaderCreateFlagBitsEXT :: enum u32 {
+VkShaderCreateFlagBitsEXT :: enum_flags u32 {
     LINK_STAGE_BIT_EXT :: cast(u32) (1);
     VK_SHADER_CREATE_LINK_STAGE_BIT_EXT :: LINK_STAGE_BIT_EXT;
     DESCRIPTOR_HEAP_BIT_EXT :: cast(u32) (1024);
@@ -27330,7 +27330,7 @@ VkShaderCreateFlagBitsEXT :: enum u32 {
     VK_SHADER_CREATE_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkShaderCreateFlagsEXT :: VkFlags;
+VkShaderCreateFlagsEXT :: VkShaderCreateFlagBitsEXT;
 
 VkPhysicalDeviceShaderObjectFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -27949,7 +27949,7 @@ VkDataGraphTOSALevelARM :: enum u32 {
     VK_DATA_GRAPH_TOSALEVEL_MAX_ENUM_ARM :: TOSALEVEL_MAX_ENUM_ARM;
 }
 
-VkDataGraphTOSAQualityFlagBitsARM :: enum u32 {
+VkDataGraphTOSAQualityFlagBitsARM :: enum_flags u32 {
     TOSA_QUALITY_ACCELERATED_ARM :: cast(u32) (1);
     VK_DATA_GRAPH_TOSA_QUALITY_ACCELERATED_ARM :: TOSA_QUALITY_ACCELERATED_ARM;
     TOSA_QUALITY_CONFORMANT_ARM :: cast(u32) (2);
@@ -27962,7 +27962,7 @@ VkDataGraphTOSAQualityFlagBitsARM :: enum u32 {
     VK_DATA_GRAPH_TOSAQUALITY_FLAG_BITS_MAX_ENUM_ARM :: TOSAQUALITY_FLAG_BITS_MAX_ENUM_ARM;
 }
 
-VkDataGraphTOSAQualityFlagsARM :: VkFlags;
+VkDataGraphTOSAQualityFlagsARM :: VkDataGraphTOSAQualityFlagBitsARM;
 
 VkDataGraphTOSANameQualityARM :: struct {
     name: [128] u8 #align 4;
@@ -28309,7 +28309,7 @@ VkClusterAccelerationStructureOpModeNV :: enum u32 {
     VK_CLUSTER_ACCELERATION_STRUCTURE_OP_MODE_MAX_ENUM_NV :: MAX_ENUM_NV;
 }
 
-VkClusterAccelerationStructureAddressResolutionFlagBitsNV :: enum u32 {
+VkClusterAccelerationStructureAddressResolutionFlagBitsNV :: enum_flags u32 {
     NONE_NV :: cast(u32) (0);
     VK_CLUSTER_ACCELERATION_STRUCTURE_ADDRESS_RESOLUTION_NONE_NV :: NONE_NV;
     INDIRECTED_DST_IMPLICIT_DATA_BIT_NV :: cast(u32) (1);
@@ -28328,18 +28328,18 @@ VkClusterAccelerationStructureAddressResolutionFlagBitsNV :: enum u32 {
     VK_CLUSTER_ACCELERATION_STRUCTURE_ADDRESS_RESOLUTION_FLAG_BITS_MAX_ENUM_NV :: FLAG_BITS_MAX_ENUM_NV;
 }
 
-VkClusterAccelerationStructureAddressResolutionFlagsNV :: VkFlags;
+VkClusterAccelerationStructureAddressResolutionFlagsNV :: VkClusterAccelerationStructureAddressResolutionFlagBitsNV;
 
-VkClusterAccelerationStructureClusterFlagBitsNV :: enum u32 {
+VkClusterAccelerationStructureClusterFlagBitsNV :: enum_flags u32 {
     ALLOW_DISABLE_OPACITY_MICROMAPS_NV :: cast(u32) (1);
     VK_CLUSTER_ACCELERATION_STRUCTURE_CLUSTER_ALLOW_DISABLE_OPACITY_MICROMAPS_NV :: ALLOW_DISABLE_OPACITY_MICROMAPS_NV;
     FLAG_BITS_MAX_ENUM_NV :: cast(u32) (2147483647);
     VK_CLUSTER_ACCELERATION_STRUCTURE_CLUSTER_FLAG_BITS_MAX_ENUM_NV :: FLAG_BITS_MAX_ENUM_NV;
 }
 
-VkClusterAccelerationStructureClusterFlagsNV :: VkFlags;
+VkClusterAccelerationStructureClusterFlagsNV :: VkClusterAccelerationStructureClusterFlagBitsNV;
 
-VkClusterAccelerationStructureGeometryFlagBitsNV :: enum u32 {
+VkClusterAccelerationStructureGeometryFlagBitsNV :: enum_flags u32 {
     CULL_DISABLE_BIT_NV :: cast(u32) (1);
     VK_CLUSTER_ACCELERATION_STRUCTURE_GEOMETRY_CULL_DISABLE_BIT_NV :: CULL_DISABLE_BIT_NV;
     NO_DUPLICATE_ANYHIT_INVOCATION_BIT_NV :: cast(u32) (2);
@@ -28350,9 +28350,9 @@ VkClusterAccelerationStructureGeometryFlagBitsNV :: enum u32 {
     VK_CLUSTER_ACCELERATION_STRUCTURE_GEOMETRY_FLAG_BITS_MAX_ENUM_NV :: FLAG_BITS_MAX_ENUM_NV;
 }
 
-VkClusterAccelerationStructureGeometryFlagsNV :: VkFlags;
+VkClusterAccelerationStructureGeometryFlagsNV :: VkClusterAccelerationStructureGeometryFlagBitsNV;
 
-VkClusterAccelerationStructureIndexFormatFlagBitsNV :: enum u32 {
+VkClusterAccelerationStructureIndexFormatFlagBitsNV :: enum_flags u32 {
     _8BIT_NV :: cast(u32) (1);
     VK_CLUSTER_ACCELERATION_STRUCTURE_INDEX_FORMAT_8BIT_NV :: _8BIT_NV;
     _16BIT_NV :: cast(u32) (2);
@@ -28363,7 +28363,7 @@ VkClusterAccelerationStructureIndexFormatFlagBitsNV :: enum u32 {
     VK_CLUSTER_ACCELERATION_STRUCTURE_INDEX_FORMAT_FLAG_BITS_MAX_ENUM_NV :: FLAG_BITS_MAX_ENUM_NV;
 }
 
-VkClusterAccelerationStructureIndexFormatFlagsNV :: VkFlags;
+VkClusterAccelerationStructureIndexFormatFlagsNV :: VkClusterAccelerationStructureIndexFormatFlagBitsNV;
 
 VkPhysicalDeviceClusterAccelerationStructureFeaturesNV :: struct {
     sType: VkStructureType #align 8;
@@ -28696,7 +28696,7 @@ VkPartitionedAccelerationStructureOpTypeNV :: enum u32 {
     VK_PARTITIONED_ACCELERATION_STRUCTURE_OP_TYPE_MAX_ENUM_NV :: MAX_ENUM_NV;
 }
 
-VkPartitionedAccelerationStructureInstanceFlagBitsNV :: enum u32 {
+VkPartitionedAccelerationStructureInstanceFlagBitsNV :: enum_flags u32 {
     TRIANGLE_FACING_CULL_DISABLE_BIT_NV :: cast(u32) (1);
     VK_PARTITIONED_ACCELERATION_STRUCTURE_INSTANCE_FLAG_TRIANGLE_FACING_CULL_DISABLE_BIT_NV :: TRIANGLE_FACING_CULL_DISABLE_BIT_NV;
     TRIANGLE_FLIP_FACING_BIT_NV :: cast(u32) (2);
@@ -28711,7 +28711,7 @@ VkPartitionedAccelerationStructureInstanceFlagBitsNV :: enum u32 {
     VK_PARTITIONED_ACCELERATION_STRUCTURE_INSTANCE_FLAG_BITS_MAX_ENUM_NV :: BITS_MAX_ENUM_NV;
 }
 
-VkPartitionedAccelerationStructureInstanceFlagsNV :: VkFlags;
+VkPartitionedAccelerationStructureInstanceFlagsNV :: VkPartitionedAccelerationStructureInstanceFlagBitsNV;
 
 VkPhysicalDevicePartitionedAccelerationStructureFeaturesNV :: struct {
     sType: VkStructureType #align 8;
@@ -28843,7 +28843,7 @@ VkIndirectCommandsTokenTypeEXT :: enum u32 {
     VK_INDIRECT_COMMANDS_TOKEN_TYPE_MAX_ENUM_EXT :: MAX_ENUM_EXT;
 }
 
-VkIndirectCommandsInputModeFlagBitsEXT :: enum u32 {
+VkIndirectCommandsInputModeFlagBitsEXT :: enum_flags u32 {
     VULKAN_INDEX_BUFFER_EXT :: cast(u32) (1);
     VK_INDIRECT_COMMANDS_INPUT_MODE_VULKAN_INDEX_BUFFER_EXT :: VULKAN_INDEX_BUFFER_EXT;
     DXGI_INDEX_BUFFER_EXT :: cast(u32) (2);
@@ -28852,9 +28852,9 @@ VkIndirectCommandsInputModeFlagBitsEXT :: enum u32 {
     VK_INDIRECT_COMMANDS_INPUT_MODE_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkIndirectCommandsInputModeFlagsEXT :: VkFlags;
+VkIndirectCommandsInputModeFlagsEXT :: VkIndirectCommandsInputModeFlagBitsEXT;
 
-VkIndirectCommandsLayoutUsageFlagBitsEXT :: enum u32 {
+VkIndirectCommandsLayoutUsageFlagBitsEXT :: enum_flags u32 {
     EXPLICIT_PREPROCESS_BIT_EXT :: cast(u32) (1);
     VK_INDIRECT_COMMANDS_LAYOUT_USAGE_EXPLICIT_PREPROCESS_BIT_EXT :: EXPLICIT_PREPROCESS_BIT_EXT;
     UNORDERED_SEQUENCES_BIT_EXT :: cast(u32) (2);
@@ -28863,7 +28863,7 @@ VkIndirectCommandsLayoutUsageFlagBitsEXT :: enum u32 {
     VK_INDIRECT_COMMANDS_LAYOUT_USAGE_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkIndirectCommandsLayoutUsageFlagsEXT :: VkFlags;
+VkIndirectCommandsLayoutUsageFlagsEXT :: VkIndirectCommandsLayoutUsageFlagBitsEXT;
 
 VkPhysicalDeviceDeviceGeneratedCommandsFeaturesEXT :: struct {
     sType: VkStructureType #align 8;
@@ -29410,7 +29410,7 @@ VkDataGraphPipelineNodeConnectionTypeARM :: enum u32 {
     VK_DATA_GRAPH_PIPELINE_NODE_CONNECTION_TYPE_MAX_ENUM_ARM :: MAX_ENUM_ARM;
 }
 
-VkDataGraphOpticalFlowGridSizeFlagBitsARM :: enum u32 {
+VkDataGraphOpticalFlowGridSizeFlagBitsARM :: enum_flags u32 {
     UNKNOWN_ARM :: cast(u32) (0);
     VK_DATA_GRAPH_OPTICAL_FLOW_GRID_SIZE_UNKNOWN_ARM :: UNKNOWN_ARM;
     _1X1_BIT_ARM :: cast(u32) (1);
@@ -29425,9 +29425,9 @@ VkDataGraphOpticalFlowGridSizeFlagBitsARM :: enum u32 {
     VK_DATA_GRAPH_OPTICAL_FLOW_GRID_SIZE_FLAG_BITS_MAX_ENUM_ARM :: FLAG_BITS_MAX_ENUM_ARM;
 }
 
-VkDataGraphOpticalFlowGridSizeFlagsARM :: VkFlags;
+VkDataGraphOpticalFlowGridSizeFlagsARM :: VkDataGraphOpticalFlowGridSizeFlagBitsARM;
 
-VkDataGraphOpticalFlowCreateFlagBitsARM :: enum u32 {
+VkDataGraphOpticalFlowCreateFlagBitsARM :: enum_flags u32 {
     ENABLE_HINT_BIT_ARM :: cast(u32) (1);
     VK_DATA_GRAPH_OPTICAL_FLOW_CREATE_ENABLE_HINT_BIT_ARM :: ENABLE_HINT_BIT_ARM;
     ENABLE_COST_BIT_ARM :: cast(u32) (2);
@@ -29438,9 +29438,9 @@ VkDataGraphOpticalFlowCreateFlagBitsARM :: enum u32 {
     VK_DATA_GRAPH_OPTICAL_FLOW_CREATE_FLAG_BITS_MAX_ENUM_ARM :: FLAG_BITS_MAX_ENUM_ARM;
 }
 
-VkDataGraphOpticalFlowCreateFlagsARM :: VkFlags;
+VkDataGraphOpticalFlowCreateFlagsARM :: VkDataGraphOpticalFlowCreateFlagBitsARM;
 
-VkDataGraphOpticalFlowImageUsageFlagBitsARM :: enum u32 {
+VkDataGraphOpticalFlowImageUsageFlagBitsARM :: enum_flags u32 {
     UNKNOWN_ARM :: cast(u32) (0);
     VK_DATA_GRAPH_OPTICAL_FLOW_IMAGE_USAGE_UNKNOWN_ARM :: UNKNOWN_ARM;
     INPUT_BIT_ARM :: cast(u32) (1);
@@ -29455,9 +29455,9 @@ VkDataGraphOpticalFlowImageUsageFlagBitsARM :: enum u32 {
     VK_DATA_GRAPH_OPTICAL_FLOW_IMAGE_USAGE_FLAG_BITS_MAX_ENUM_ARM :: FLAG_BITS_MAX_ENUM_ARM;
 }
 
-VkDataGraphOpticalFlowImageUsageFlagsARM :: VkFlags;
+VkDataGraphOpticalFlowImageUsageFlagsARM :: VkDataGraphOpticalFlowImageUsageFlagBitsARM;
 
-VkDataGraphOpticalFlowExecuteFlagBitsARM :: enum u32 {
+VkDataGraphOpticalFlowExecuteFlagBitsARM :: enum_flags u32 {
     DISABLE_TEMPORAL_HINTS_BIT_ARM :: cast(u32) (1);
     VK_DATA_GRAPH_OPTICAL_FLOW_EXECUTE_DISABLE_TEMPORAL_HINTS_BIT_ARM :: DISABLE_TEMPORAL_HINTS_BIT_ARM;
     INPUT_UNCHANGED_BIT_ARM :: cast(u32) (2);
@@ -29472,7 +29472,7 @@ VkDataGraphOpticalFlowExecuteFlagBitsARM :: enum u32 {
     VK_DATA_GRAPH_OPTICAL_FLOW_EXECUTE_FLAG_BITS_MAX_ENUM_ARM :: FLAG_BITS_MAX_ENUM_ARM;
 }
 
-VkDataGraphOpticalFlowExecuteFlagsARM :: VkFlags;
+VkDataGraphOpticalFlowExecuteFlagsARM :: VkDataGraphOpticalFlowExecuteFlagBitsARM;
 
 VkPhysicalDeviceDataGraphOpticalFlowFeaturesARM :: struct {
     sType: VkStructureType #align 8;
@@ -29589,14 +29589,14 @@ VkPhysicalDeviceComputeOccupancyPriorityFeaturesNV :: struct {
 
 PFN_vkCmdSetComputeOccupancyPriorityNV :: #type (commandBuffer: VkCommandBuffer, pParameters: *VkComputeOccupancyPriorityParametersNV) -> void #c_call;
 
-VkCooperativeMatrixFlagBitsEXT :: enum u32 {
+VkCooperativeMatrixFlagBitsEXT :: enum_flags u32 {
     SATURATING_ACCUMULATION_BIT_EXT :: cast(u32) (1);
     VK_COOPERATIVE_MATRIX_SATURATING_ACCUMULATION_BIT_EXT :: SATURATING_ACCUMULATION_BIT_EXT;
     FLAG_BITS_MAX_ENUM_EXT :: cast(u32) (2147483647);
     VK_COOPERATIVE_MATRIX_FLAG_BITS_MAX_ENUM_EXT :: FLAG_BITS_MAX_ENUM_EXT;
 }
 
-VkCooperativeMatrixFlagsEXT :: VkFlags;
+VkCooperativeMatrixFlagsEXT :: VkCooperativeMatrixFlagBitsEXT;
 
 VkCooperativeMatrixProperties2EXT :: struct {
     sType: VkStructureType #align 8;

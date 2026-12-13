@@ -158,6 +158,13 @@ get_subexpressions :: (node: *C.Code_Node, pointers: *[..] *C.Code_Node) {
 
             add(pointers, n.expression);
             add(pointers, n.scope_redirection);
+        case .DIRECTIVE_GET_SCOPE;
+            add(pointers, (cast(*C.Code_Directive_Get_Scope) node).argument);
+        case .DIRECTIVE_BIND_SCOPE;
+            n := cast(*C.Code_Directive_Bind_Scope) node;
+
+            add(pointers, n.scope_argument);
+            for n.idents add(pointers, it);
         case .DIRECTIVE_OVERLAY;
             n := cast(*C.Code_Directive_Overlay) node;
 

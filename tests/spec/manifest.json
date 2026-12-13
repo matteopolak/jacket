@@ -367,6 +367,16 @@
     "diagnostic_contains": "expected expression, found `;`"
   },
   {
+    "name": "negative/directives-insert-code-twice",
+    "mode": "check-fail",
+    "diagnostic_contains": "`count` is already declared in this scope"
+  },
+  {
+    "name": "negative/directives-insert-duplicate-string",
+    "mode": "check-fail",
+    "diagnostic_contains": "`Limit` is already declared in this scope"
+  },
+  {
     "name": "negative/directives-insert-non-constant",
     "mode": "check-fail",
     "diagnostic_contains": "cannot use local `text` in a compile-time expression: its value is only known at runtime"
@@ -375,6 +385,11 @@
     "name": "negative/directives-insert-recursion",
     "mode": "check-fail",
     "diagnostic_contains": "macro expansion is too deeply nested"
+  },
+  {
+    "name": "negative/directives-insert-string-site",
+    "mode": "check-fail",
+    "diagnostic_contains": "directives-insert-string-site.jai:6:13: note: this text is produced by the `#insert` here"
   },
   {
     "name": "negative/directives-insert-type-check",
@@ -1031,6 +1046,11 @@
     "diagnostic_contains": "has no exported member `private_in_root`"
   },
   {
+    "name": "negative/scope-values-before-declaration",
+    "mode": "check-fail",
+    "diagnostic_contains": "`later` is not declared in the given `Scope` or any scope enclosing it"
+  },
+  {
     "name": "negative/scope-values-bind-unknown",
     "mode": "check-fail",
     "diagnostic_contains": "`missing` is not declared here, so there is nothing to bind"
@@ -1051,6 +1071,36 @@
     "diagnostic_contains": "this needs a `Scope`, but this is s64"
   },
   {
+    "name": "negative/scope-values-enclosing-local",
+    "mode": "check-fail",
+    "diagnostic_contains": "cannot access local `value` of an enclosing procedure"
+  },
+  {
+    "name": "negative/scope-values-ident-unknown",
+    "mode": "check-fail",
+    "diagnostic_contains": "`missing` is not declared in this scope or any scope enclosing it"
+  },
+  {
+    "name": "negative/scope-values-insert-target-constant",
+    "mode": "check-fail",
+    "diagnostic_contains": "#insert,scope(...) needs a Code or a Scope value"
+  },
+  {
+    "name": "negative/scope-values-insert-target-local",
+    "mode": "check-fail",
+    "diagnostic_contains": "#insert,scope(...) needs a Code or a Scope value"
+  },
+  {
+    "name": "negative/scope-values-macro-local-in-target",
+    "mode": "check-fail",
+    "diagnostic_contains": "unknown identifier `hidden`"
+  },
+  {
+    "name": "negative/scope-values-make-from-number",
+    "mode": "check-fail",
+    "diagnostic_contains": "this needs a `Scope`, but this is s64"
+  },
+  {
     "name": "negative/scope-values-member-unknown",
     "mode": "check-fail",
     "diagnostic_contains": "`missing` is not declared in the given `Scope` or any scope enclosing it"
@@ -1061,6 +1111,11 @@
     "diagnostic_contains": "cannot access local `value` of an enclosing procedure"
   },
   {
+    "name": "negative/scope-values-returned",
+    "mode": "check-fail",
+    "diagnostic_contains": "a `Scope` exists only at compile time"
+  },
+  {
     "name": "negative/scope-values-runtime-value",
     "mode": "check-fail",
     "diagnostic_contains": "a `Scope` exists only at compile time"
@@ -1069,6 +1124,11 @@
     "name": "negative/scope-values-scope-not-open",
     "mode": "check-fail",
     "diagnostic_contains": "this scope is not open here"
+  },
+  {
+    "name": "negative/scope-values-struct-member",
+    "mode": "check-fail",
+    "diagnostic_contains": "a `Scope` exists only at compile time"
   },
   {
     "name": "negative/scopes-block-confined",

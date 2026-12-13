@@ -86,6 +86,92 @@ assign_nine :: (filter_code: Code) #expand {
     };
 }
 
+// A different scope for each instantiation of a polymorphic procedure.
+read_x :: (caller := #scope_caller) -> int #expand {
+    return caller.x;
+}
+
+poly_by_type :: (v: $T) -> int {
+    x := 5;
+    #if T == int x = 7;
+    return read_x();
+}
+
+poly_by_value :: ($T: Type, v: T) -> int {
+    x := cast(int) v + 100;
+    return read_x();
+}
+
+poly_modify :: (v: $T) -> int #modify {
+    return T == int || T == string;
+} {
+    x := 9;
+    return read_x();
+}
+
+// A `#scope_caller` default through several macro levels: each level passes its own caller on or
+// lets the next level default to the level above.
+level_0 :: (s := #scope_caller) -> int #expand {
+    return s.depth;
+}
+
+level_1 :: (s := #scope_caller) -> int #expand {
+    return level_0(s);
+}
+
+level_2 :: (s := #scope_caller) -> int #expand {
+    depth := 1000;
+    return level_1(s) + level_0();
+}
+
+level_3 :: () -> int #expand {
+    depth := 77;
+    return level_2();
+}
+
+// `#scope_caller` inside a `for_expansion` and inside the loop body it inserts.
+Bag :: struct {
+    count: int;
+}
+
+for_expansion :: (bag: *Bag, body: Code, flags: For_Flags, iterators: Scope, body_scope: Scope) #expand {
+    depth := 1000;
+
+    for step: 0..bag.count - 1 {
+        it := step;
+        it_index := step;
+        #scope_bind(iterators)(it, it_index);
+        #insert,scope(body_scope) body;
+    }
+}
+
+sum_depth :: (s := #scope_caller) -> int #expand {
+    return s.depth + s.it;
+}
+
+// Code is inserted where the scope says, not where the macro that inserts it is declared.
+insert_into :: (target: Scope, body: Code) #expand {
+    x := 100;
+    #insert,scope(target) body;
+}
+
+insert_via :: (target: Scope, body: Code) #expand {
+    x := 300;
+    insert_into(target, body);
+}
+
+insert_nested :: (a: Scope, b: Scope, body: Code) #expand {
+    x := 200;
+    insert_via(a, body);
+    insert_via(b, body);
+}
+
+// A name bound into a scope replaces the earlier ones for the lookups that follow it.
+rebind :: (s := #scope_caller) #expand {
+    q := 1;
+    #scope_bind(s)(q);
+}
+
 main :: () {
     // Scope values.
     total := 4;
@@ -184,6 +270,83 @@ main :: () {
 
     assign_nine(#code {});
     assert(target == 9, "a Code parameter can be the target scope");
+
+    // Polymorphic procedures: the scope is the instance's own.
+    assert(poly_by_type(1) == 7 && poly_by_type(1.0) == 5, "a scope per instantiation");
+    assert(poly_by_value(int, 1) == 101 && poly_by_value(float32, 2) == 102, "a scope per baked value");
+    assert(poly_modify(1) == 9 && poly_modify("a") == 9, "a scope in a procedure with #modify");
+
+    // Several macro levels.
+    depth := 1;
+
+    assert(level_1() == 1, "level 1 passes the caller on");
+    assert(level_2() == 1001, "level 2 passes the caller on and defaults to its own");
+    assert(level_3() == 1077, "an expansion inside a macro names that macro's body");
+
+    // for_expansion.
+    bag := Bag.{ count = 3 };
+
+    depth = 10;
+    bag_sum := 0;
+
+    for bag bag_sum += sum_depth();
+
+    assert(bag_sum == 33, "a loop body reads its caller's scope, not the for_expansion's");
+
+    inner_sum := 0;
+
+    for bag for bag inner_sum += sum_depth();
+
+    assert(inner_sum == 99, "nested loops over the same type bind their own iterators");
+
+    // Target scope against caller shadowing, several levels deep.
+    x := 1;
+    order_seen := 0;
+
+    {
+        here :: #scope_current;
+        x := 2;
+
+        {
+            x := 3;
+
+            insert_into(here, #code order_seen = order_seen * 10 + x);
+            insert_into(#scope_current, #code order_seen = order_seen * 10 + x);
+            insert_nested(here, here, #code order_seen = order_seen * 10 + x);
+            insert_nested(#scope_current, here, #code order_seen = order_seen * 10 + x);
+        }
+    }
+
+    assert(order_seen == 232232, "a target scope wins over the caller and over every macro level between");
+
+    // Inserting through the scope and inserting inline agree when nothing is shadowed.
+    inline_total := 0;
+    scoped_total := 0;
+
+    for 1..3 {
+        #insert #code inline_total += it;
+        #insert,scope() #code scoped_total += it;
+    }
+
+    assert(inline_total == 6 && scoped_total == inline_total, "scope() equals an inline insert without shadowing");
+
+    // A deferred statement in inserted code runs when the insertion ends, once per insertion.
+    log := 0;
+
+    for 1..3 {
+        insert_into(#scope_current, #code {
+            defer log = log * 10 + 1;
+            log = log * 10 + 2;
+        });
+    }
+
+    assert(log == 212121, "defer in inserted code");
+
+    // A later binding of a name replaces the earlier one.
+    q := 5;
+
+    rebind();
+    assert(q == 1, "a bound name replaces the same name already in the scope");
 
     print("ok\n");
 }

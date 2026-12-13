@@ -106,7 +106,14 @@ impl Parser<'_> {
         if self.at(P::EqEq) {
             self.bump();
             let header = start.to(self.span());
-            let cases = self.parse_cases()?;
+
+            // The cases are compiled only when chosen, as the branches of `#if` are.
+            self.static_if_depth += 1;
+            let cases = self.parse_cases();
+
+            self.static_if_depth -= 1;
+
+            let cases = cases?;
 
             return Ok(stmt(
                 StmtKind::StaticSwitch(Box::new(SwitchStmt {

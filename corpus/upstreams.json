@@ -2712,7 +2712,7 @@
       "file_count": 83,
       "cases": [
         {"id": "star-uppies-build", "path": "rubenbala--uppies/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-uppies-src-main", "path": "rubenbala--uppies/src/main.jai", "mode": "check", "args": ["-add", "APP_RELEASE :: false; APP_BUNDLE :: false; APP_VERSION :: \"1.0.2\";"], "review": "pending", "disabled": "jaic-gap: render/vulkan/renderer_vulkan.jai:666 assigns `.OPAQUE_BIT_KHR` to a `VkFlags` (u32) field; the bindings need the `Vk*Flags` types to be the matching `Vk*FlagBits` enum_flags (a bindings-generator change). render/emoji_macos.jai:113 also passes `false` for a `Boolean` (u8) parameter."}
+        {"id": "star-uppies-src-main", "path": "rubenbala--uppies/src/main.jai", "mode": "check", "args": ["-add", "APP_RELEASE :: false; APP_BUNDLE :: false; APP_VERSION :: \"1.0.2\";"], "review": "pending", "disabled": "jaic-gap: platform/platform_macos.jai:547 calls `CF.cfstring_from_string`, which our macOS module does not declare."}
       ]
     },
     {
@@ -2806,8 +2806,8 @@
       "selection": "recent-source",
       "file_count": 36,
       "cases": [
-        {"id": "star-6502-simulator-first", "disabled": "jaic-gap: src/engine/widgets.jai:315 writes into the enum names from type info during a `#run`, which jaic reports as a write to read-only memory; decide whether type info names are writable at compile time.", "path": "QuattroMusic--6502-Simulator/first.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-add", "DEBUG :: true;"], "copy": ["QuattroMusic--6502-Simulator"], "setup": [["perl", "-pi", "-e", "s/(\"base must to be a power of two\")\\s*$/$1;\\n/", "src/utils.jai"], ["perl", "-pi", "-e", "s/#place r; data: u32;/#place r; data: u32 = 0;/", "first.jai"], ["bash", "-c", "grep -rlw Swap src first.jai | xargs perl -pi -e 's/\\bSwap\\(/swap(/g'"], ["perl", "-pi", "-e", "s/#if wrap if/#if wrap != 0 if/", "src/engine/rendering.jai"], ["perl", "-pi", "-e", "s/for row: start_row \\.\\. cast\\(s64, end_row\\)/for row: cast(s64, start_row) .. cast(s64, end_row)/; s/for cursor_start_row \\.\\. \\(/for cast(s64, cursor_start_row) .. (/", "src/gui.jai"], ["perl", "-pi", "-e", "s/then 0x8000 else 0xFFFC/then cast(u16) 0x8000 else cast(u16) 0xFFFC/", "src/6502.jai"], ["bash", "-c", "grep -rl clipboard_ src | xargs perl -pi -e 's/\\bclipboard_get_text\\(vp\\.window\\)/os_clipboard_get_text()/g; s/\\bclipboard_set_text\\(vp\\.window, /os_clipboard_set_text(/g'"]]},
-        {"id": "star-6502-simulator-build", "disabled": "jaic-gap: src/6502.jai:5 `general_text: Col = .{240, 240, 220, 255};` with `Col :: struct { r, g, b, a: u8; #place r; data: u32; }` (first.jai:178); jaic counts the overlaid `data` as a fifth positional value and reports not enough values (checked on Windows); the program is Windows-only.", "path": "QuattroMusic--6502-Simulator/build.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"]}
+        {"id": "star-6502-simulator-first", "disabled": "upstream-broken: a #run writes enum member names into type info, which is read-only", "path": "QuattroMusic--6502-Simulator/first.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-add", "DEBUG :: true;"], "copy": ["QuattroMusic--6502-Simulator"], "setup": [["perl", "-pi", "-e", "s/(\"base must to be a power of two\")\\s*$/$1;\\n/", "src/utils.jai"], ["perl", "-pi", "-e", "s/#place r; data: u32;/#place r; data: u32 = 0;/", "first.jai"], ["bash", "-c", "grep -rlw Swap src first.jai | xargs perl -pi -e 's/\\bSwap\\(/swap(/g'"], ["perl", "-pi", "-e", "s/#if wrap if/#if wrap != 0 if/", "src/engine/rendering.jai"], ["perl", "-pi", "-e", "s/for row: start_row \\.\\. cast\\(s64, end_row\\)/for row: cast(s64, start_row) .. cast(s64, end_row)/; s/for cursor_start_row \\.\\. \\(/for cast(s64, cursor_start_row) .. (/", "src/gui.jai"], ["perl", "-pi", "-e", "s/then 0x8000 else 0xFFFC/then cast(u16) 0x8000 else cast(u16) 0xFFFC/", "src/6502.jai"], ["bash", "-c", "grep -rl clipboard_ src | xargs perl -pi -e 's/\\bclipboard_get_text\\(vp\\.window\\)/os_clipboard_get_text()/g; s/\\bclipboard_set_text\\(vp\\.window, /os_clipboard_set_text(/g'"]]},
+        {"id": "star-6502-simulator-build", "disabled": "jaic-gap: the +Check plugin of the build reports the sums of two `u8` operands at src/intrinsics.jai:6, :18, :220 and :234 (`(engine.A & 0xF) + (data & 0xF)`); the program is Windows-only (checked with -os windows).", "path": "QuattroMusic--6502-Simulator/build.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"]}
       ]
     },
     {
@@ -2875,7 +2875,7 @@
       "selection": "recent-source",
       "file_count": 15,
       "cases": [
-        {"id": "star-jai-wasm-first", "path": "tsoding--jai-wasm/first.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: main.jai:20:21: error[unknown-identifier]: unknown identifier `Context`", "copy": ["tsoding--jai-wasm"]},
+        {"id": "star-jai-wasm-first", "path": "tsoding--jai-wasm/first.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: first.jai:80 asserts `OS == .LINUX` in its `#run`; the build program only runs on Linux.", "copy": ["tsoding--jai-wasm"]},
         {"id": "star-jai-wasm-main", "path": "tsoding--jai-wasm/main.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -2924,7 +2924,7 @@
       "selection": "recent-source",
       "file_count": 103,
       "cases": [
-        {"id": "star-netrix-build", "path": "nafonso--netrix/build.jai", "mode": "check", "disabled": "jaic-gap: build.jai:132 uses `Compiler_Message_Complete` and `Completion_Error_Code`, the older names of `Message_Complete` and its error code, which our Compiler lacks."},
+        {"id": "star-netrix-build", "path": "nafonso--netrix/build.jai", "mode": "check", "disabled": "jaic-gap: build.jai:64 lists `libs/`, which the repository snapshot does not contain (`file_list` fails), and the build then compiles src/menus/menu.jai:1, which imports module `Render` (Dynamic_Font is in Simp); our stdlib does not provide `Render`."},
         {"id": "star-netrix-src-main", "path": "nafonso--netrix/src/main.jai", "mode": "check", "args": ["-I", "modules"], "disabled": "unpinned-dependency: src/menus/menu.jai:1 imports module \"Render\", which our stdlib does not provide (Dynamic_Font is in Simp); compile path needs -I modules."}
       ]
     },
@@ -3165,7 +3165,7 @@
       "file_count": 24,
       "cases": [
         {"id": "star-jai-cookbook-examples-bar", "path": "onelivesleft--jai-cookbook/examples/bar.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
-        {"id": "star-jai-cookbook-compiling-generate-code-for-tags", "path": "onelivesleft--jai-cookbook/compiling/generate_code_for_tags.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "jaic-gap: ../examples/foo.jai:5:9: error[unknown-identifier]: unknown identifier `tag_code`; generate_code_for_tags.jai:59 handles the message kind `.COMPILATION_PHASE`, which our Message kinds name `.PHASE`, so `tag_code` is never added"},
+        {"id": "star-jai-cookbook-compiling-generate-code-for-tags", "path": "onelivesleft--jai-cookbook/compiling/generate_code_for_tags.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"]},
         {"id": "star-jai-cookbook-examples-make-constructors-example", "path": "onelivesleft--jai-cookbook/examples/make_constructors_example.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "jaic-gap: ../compiling/make_constructors.jai:35:26: error[call-mismatch]: `to_lower` takes a `u8` where the call passes a `string`; line 16 also reads `expressions` on a `Typechecked(Code_Declaration)`, which has the single member `expression`"}
       ]
     },
@@ -3393,7 +3393,7 @@
       "selection": "recent-source",
       "file_count": 42,
       "cases": [
-        {"id": "star-jai-shooter-first", "path": "kevinw--jai-shooter/first.jai", "mode": "check", "disabled": "unpinned-dependency: `Render` is not on a module search root; src/render.jai sits beside the importing file."},
+        {"id": "star-jai-shooter-first", "path": "kevinw--jai-shooter/first.jai", "mode": "check", "disabled": "unpinned-dependency: src/main.jai:5 imports module `Render`, which our stdlib does not provide."},
         {"id": "star-jai-shooter-src-main", "path": "kevinw--jai-shooter/src/main.jai", "mode": "check", "disabled": "unpinned-dependency: `Render` is not on a module search root; src/render.jai sits beside the importing file."}
       ]
     },
@@ -3580,7 +3580,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "star-cavy-build", "path": "smari--Cavy/build.jai", "mode": "check", "disabled": "jaic-gap: build.jai:9 reads `Build_Options.modules_search_path_array` (also used by star-netrix-build), which our Build_Options lacks; it also needs the author Socket/Datetime libraries in lib/ (not in the repo)."},
+        {"id": "star-cavy-build", "path": "smari--Cavy/build.jai", "mode": "check", "disabled": "unpinned-dependency: src/config.jai:60 `#import \"Any\"` (no such module in our stdlib); needs the author Socket and Datetime libraries in lib/ (not in the repo)."},
         {"id": "star-cavy-src-main", "path": "smari--Cavy/src/main.jai", "mode": "check", "disabled": "unpinned-dependency: src/config.jai:60 `#import \"Any\"` (no such module in our stdlib); needs the author Datetime library (unpinned)."}
       ]
     },
@@ -3603,7 +3603,7 @@
       "selection": "recent-source",
       "file_count": 12,
       "cases": [
-        {"id": "star-harfbuzz-build", "path": "filippocrocchini--Harfbuzz/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: curl_download.jai:10:18: error[unknown-identifier]: unknown identifier `Context`", "copy": ["filippocrocchini--Harfbuzz"]},
+        {"id": "star-harfbuzz-build", "path": "filippocrocchini--Harfbuzz/build.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: curl_download.jai:70 frees the string `curl_easy_strerror` returns, which curl owns; the build also downloads freetype-2.12.1 from the network.", "copy": ["filippocrocchini--Harfbuzz"]},
         {"id": "star-harfbuzz-examples-simple", "path": "filippocrocchini--Harfbuzz/examples/simple.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
         {"id": "star-harfbuzz-examples-with-freetype", "disabled": "unpinned-dependency: imports module `freetype-2.12.1`, which no pinned repository provides; the standard library module is named `freetype`.", "path": "filippocrocchini--Harfbuzz/examples/with_freetype.jai", "mode": "check", "review": "pending", "args": ["-os", "windows", "-cpu", "x64"]}
       ]
@@ -4161,7 +4161,7 @@
       "file_count": 223,
       "cases": [
         {"id": "recent-jai-modules-angle-generate", "path": "constantitus--jai_modules/ANGLE/generate.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-jai-modules-angle-module", "path": "recent-jai-modules-angle-module.jai", "mode": "check", "review": "pending", "copy": [], "link": ["constantitus--jai_modules"], "files": {"recent-jai-modules-angle-module.jai": "tools/corpus/upstream-drivers/recent-jai-modules-angle-module.jai"}, "disabled": "jaic-gap: module.jai:37:5: error[unnamed-library-directive]: `#library` needs a name here (`#library,system,link_always \"Foundation\";`, written for iOS and macOS)"}
+        {"id": "recent-jai-modules-angle-module", "path": "recent-jai-modules-angle-module.jai", "mode": "check", "review": "pending", "copy": [], "link": ["constantitus--jai_modules"], "files": {"recent-jai-modules-angle-module.jai": "tools/corpus/upstream-drivers/recent-jai-modules-angle-module.jai"}}
       ]
     },
     {
@@ -4869,7 +4869,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "recent-metathreadsafe-example-main", "path": "kujukuju--MetaThreadSafe/example/main.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../module.jai:874:61: error[no-member]: type `Code_Compound_Declaration` has no member `notes`", "args": ["-I", "../../_modules"]},
+        {"id": "recent-metathreadsafe-example-main", "path": "kujukuju--MetaThreadSafe/example/main.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: for_expansion_example.jai:7:16 and :14:5 report `Calling a non-thread safe function ... Without a locked mutex` from the example's own thread-safety plugin; not checked whether the example expects these", "args": ["-I", "../../_modules"]},
         {"id": "recent-metathreadsafe-module", "disabled": "upstream-broken: module.jai:711 names `Code_Node.Location`, a nested type that `Code_Node` does not declare", "path": "kujukuju--MetaThreadSafe/module.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -4900,7 +4900,7 @@
       "selection": "recent-source",
       "file_count": 71,
       "cases": [
-        {"id": "recent-gpu-rhi-build", "path": "lalishansh--GPU-RHI/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: modules/GPU/vulkan.jai:132 assigns `.ERROR_BIT_EXT | .WARNING_BIT_EXT` to a `VkFlags` (u32) field; the bindings need the `Vk*Flags` types to be the matching `Vk*FlagBits` enum_flags, which is a bindings-generator change."}
+        {"id": "recent-gpu-rhi-build", "path": "lalishansh--GPU-RHI/build.jai", "mode": "check", "review": "pending", "disabled": "needs-native-lib: modules/GPU/slang_reflect.jai:63 loads `mac/libslang` at compile time, which this repository does not ship."}
       ]
     },
     {
@@ -5374,7 +5374,7 @@
       "selection": "recent-source",
       "file_count": 36,
       "cases": [
-        {"id": "recent-negative-zero-build", "path": "spvky--negative-zero/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../spvky--input/module.jai:22:29: error[struct-contains-itself-use]: struct `Context` contains itself (use a pointer)", "args": ["-I", "../_modules"]}
+        {"id": "recent-negative-zero-build", "path": "spvky--negative-zero/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -7316,7 +7316,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-3d-world-build", "path": "jai-toolbox--mwe_3d_world/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: the project builds against its own commit of the opengl module; the pinned one (the commit jai-toolbox/tbx records) imports `tbx/assets`, which this project does not provide."}
+        {"id": "inventory-jai-toolbox-mwe-3d-world-build", "path": "jai-toolbox--mwe_3d_world/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: the project builds against its own commit of the opengl module; the pinned one (the commit jai-toolbox/tbx records) imports `tbx/virtual_gpu_rendering/shaders/glsl_builtins`, a submodule whose repository is not public."}
       ]
     },
     {
@@ -7371,7 +7371,7 @@
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
-        {"id": "inventory-jai-toolbox-mwe-opengl-build", "path": "jai-toolbox--mwe_opengl/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: the project builds against its own commit of the opengl module; the pinned one (the commit jai-toolbox/tbx records) imports `tbx/assets`, which this project does not provide."}
+        {"id": "inventory-jai-toolbox-mwe-opengl-build", "path": "jai-toolbox--mwe_opengl/build.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: the project builds against its own commit of the opengl module; the pinned one (the commit jai-toolbox/tbx records) imports `tbx/virtual_gpu_rendering/shaders/glsl_builtins`, a submodule whose repository is not public."}
       ]
     },
     {
@@ -8435,7 +8435,7 @@
       "selection": "recent-source",
       "file_count": 15,
       "cases": [
-        {"id": "inventory-spvky-divine-baby-first", "path": "spvky--divine-baby/first.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: ../spvky--input/module.jai:22:29: error[struct-contains-itself-use]: struct `Context` contains itself (use a pointer)"}
+        {"id": "inventory-spvky-divine-baby-first", "path": "spvky--divine-baby/first.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -8446,7 +8446,7 @@
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
-        {"id": "inventory-spvky-entities-module", "path": "inventory-spvky-entities-module.jai", "mode": "check", "copy": [], "link": ["spvky--entities"], "files": {"inventory-spvky-entities-module.jai": "tools/corpus/upstream-drivers/inventory-spvky-entities-module.jai"}, "review": "pending", "disabled": "jaic-gap: <#insert at spvky--entities/module.jai>:1:1: error[already-declared-scope]: `Entity` is already declared in this scope"}
+        {"id": "inventory-spvky-entities-module", "path": "inventory-spvky-entities-module.jai", "mode": "check", "copy": [], "link": ["spvky--entities"], "files": {"inventory-spvky-entities-module.jai": "tools/corpus/upstream-drivers/inventory-spvky-entities-module.jai"}, "review": "pending", "disabled": "upstream-broken: module.jai: entity_manager_alias_string formats ENTITY_ALIAS, not ENTITY_MANAGER_ALIAS, so both #insert strings declare `Entity` and `Entity_Manager` is never declared"}
       ]
     },
     {
@@ -8457,7 +8457,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "inventory-spvky-input-module", "path": "inventory-spvky-input-module.jai", "mode": "check", "copy": [], "link": ["spvky--input"], "files": {"inventory-spvky-input-module.jai": "tools/corpus/upstream-drivers/inventory-spvky-input-module.jai"}, "review": "pending", "disabled": "jaic-gap: spvky--input/module.jai:22:29: error[struct-contains-itself-use]: struct `Context` contains itself (use a pointer)"}
+        {"id": "inventory-spvky-input-module", "path": "inventory-spvky-input-module.jai", "mode": "check", "copy": [], "link": ["spvky--input"], "files": {"inventory-spvky-input-module.jai": "tools/corpus/upstream-drivers/inventory-spvky-input-module.jai"}, "review": "pending"}
       ]
     },
     {
@@ -8742,7 +8742,7 @@
       "selection": "recent-source",
       "file_count": 50,
       "cases": [
-        {"id": "inventory-gufnz-jai-parser-module", "path": "GufNZ--jai_parser/module.jai", "mode": "check", "review": "pending", "args": ["-I", "cmd/modules"], "disabled": "jaic-gap: ../GufNZ--JaiModules-Jai_Parser/parser.jai:301:2: error[unknown-identifier]: unknown identifier `Code_Directive_Bind_Scope`"}
+        {"id": "inventory-gufnz-jai-parser-module", "path": "GufNZ--jai_parser/module.jai", "mode": "check", "review": "pending", "args": ["-I", "cmd/modules"]}
       ]
     },
     {
@@ -8786,7 +8786,7 @@
       "selection": "recent-source",
       "file_count": 16,
       "cases": [
-        {"id": "inventory-candtechsoftware-jai-format-first", "path": "candtechsoftware--jai-format/first.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: module.jai:2067:10: error[unknown-identifier]: unknown identifier `Directive_Scope`"}
+        {"id": "inventory-candtechsoftware-jai-format-first", "path": "candtechsoftware--jai-format/first.jai", "mode": "check", "review": "pending"}
       ]
     },
     {

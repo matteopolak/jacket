@@ -172,7 +172,7 @@ impl Convert<'_, '_> {
                     span,
                 }
             }
-            "DIRECTIVE_SCOPE" => StmtKind::Scope(match self.num(at, ty, "scope_type")? {
+            "DIRECTIVE_SET_SCOPE" => StmtKind::Scope(match self.num(at, ty, "scope_type")? {
                 0 => {
                     self.word("#scope_export");
                     ScopeKind::Export
@@ -187,6 +187,7 @@ impl Convert<'_, '_> {
                 }
                 _ => return Err(Trap::new("unknown scope directive")),
             }),
+            "DIRECTIVE_BIND_SCOPE" => StmtKind::ScopeBind(Box::new(self.scope_bind(at, ty)?)),
             "DIRECTIVE_THROUGH" => {
                 self.word("#through");
                 StmtKind::Through

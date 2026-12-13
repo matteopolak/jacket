@@ -2694,6 +2694,20 @@
       }
     },
     {
+      "id": "add-context-polymorphic-modify-rejected",
+      "source": "negative/add-context-polymorphic-modify-rejected.jai",
+      "sha256": "0564f124ee610029380fd813e0e7d90f23441d8b5fe589e8812253e4cde89a65",
+      "suite": "negative",
+      "feature": "#modify of a polymorphic struct behind an #add_context pointer",
+      "kind": "negative",
+      "target": "host",
+      "dependencies": [],
+      "negative": {
+        "check": "#modify rejected the arguments to `Buffer`: too large",
+        "code": "modify-rejected-arguments"
+      }
+    },
+    {
       "id": "char-directive-two-characters",
       "source": "negative/char-directive-two-characters.jai",
       "sha256": "2731e1551141516c8a6dfd1996b483e029206f4ae1c60b517be7bb6b6f1d5ad2",

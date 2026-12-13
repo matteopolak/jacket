@@ -1,5 +1,6 @@
 //! Expanding pending declarations and plain static ifs.
 use super::model::{EntityKind, EntityState, PendingState, ScopeId};
+use crate::diagnostics::Code;
 use crate::sema::Epochs;
 use crate::sema::{Compiler, Result, ast};
 
@@ -112,6 +113,19 @@ impl Compiler {
                     && !spent
                     && self.ct.executions == executions
                     && self.epochs.waits_for_placeholder(misses)
+                {
+                    self.scope_mut(scope).pending[i].state = PendingState::Waiting;
+                    return Ok(());
+                }
+
+                // A name nothing declares yet may be added by a metaprogram (`add_build_string`
+                // after `TYPECHECKED_ALL_WE_CAN`): the item waits until `finish_program`, which
+                // reports the name when no more code can arrive.
+                if let Err(e) = &result
+                    && !spent
+                    && !self.epochs.placeholders_final
+                    && self.ct.executions == executions
+                    && e.code == Code::UnknownIdentifier
                 {
                     self.scope_mut(scope).pending[i].state = PendingState::Waiting;
                     return Ok(());

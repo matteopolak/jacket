@@ -443,7 +443,7 @@ impl Compiler {
 
     /// Where `span` stands in a real file: a span in text an `#insert` produced stands at the
     /// `#insert`.
-    fn insert_origin(&self, mut span: Span) -> Span {
+    pub(in crate::sema) fn insert_origin(&self, mut span: Span) -> Span {
         while let Some(&site) = self.src.insert_sites.get(&span.file) {
             span = site;
         }

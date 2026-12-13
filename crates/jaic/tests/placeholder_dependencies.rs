@@ -30,6 +30,10 @@ fn undeclared_names_and_unfulfilled_placeholders_keep_diagnostics() {
     for (source, expected) in [
         ("main :: () { absent(); }", "unknown identifier"),
         (
+            "#insert absent; main :: () {}",
+            "unknown identifier `absent`",
+        ),
+        (
             "#placeholder Value; main :: () { x := Value; }",
             "#placeholder",
         ),

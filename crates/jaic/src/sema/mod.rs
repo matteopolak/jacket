@@ -915,10 +915,28 @@ impl Compiler {
 
     /// `d` as text for the user, with a "did you mean" help line where one applies.
     pub fn render(&self, d: &Diagnostic) -> String {
-        match self.with_name_suggestion(d) {
+        let d = self.with_insert_site(d);
+
+        match self.with_name_suggestion(&d) {
             Some(d) => d.render(&self.src.sources),
             None => d.render(&self.src.sources),
         }
+    }
+
+    /// `d`, with a note at the `#insert` that produced the text it points into: the text of an
+    /// inserted string has no place in a file of its own.
+    fn with_insert_site(&self, d: &Diagnostic) -> Diagnostic {
+        let site = self.insert_origin(d.span);
+
+        if site.file == d.span.file
+            || site == Span::NONE
+            || d.notes.iter().any(|(at, _)| *at == site)
+        {
+            return d.clone();
+        }
+
+        d.clone()
+            .with_note(site, "this text is produced by the `#insert` here")
     }
 }
 

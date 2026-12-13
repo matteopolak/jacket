@@ -601,7 +601,11 @@ impl Exporter<'_> {
                 self.add(rec)
             }
             S::Scope(scope) => {
-                let mut rec = self.node(RecordTag::CodeDirectiveScope, node::DIRECTIVE_SCOPE, span);
+                let mut rec = self.node(
+                    RecordTag::CodeDirectiveSetScope,
+                    node::DIRECTIVE_SET_SCOPE,
+                    span,
+                );
 
                 rec.int(
                     "scope_type",
@@ -711,12 +715,13 @@ impl Exporter<'_> {
                     .iter()
                     .map(|name| self.name_ident(name.name, name.span))
                     .collect::<Vec<_>>();
-                let names = self.node_list(&names, span);
-                let mut rec = self.node(RecordTag::CodeNode, node::PLACEHOLDER, span);
+                let mut rec = self.node(
+                    RecordTag::CodeDirectiveBindScope,
+                    node::DIRECTIVE_BIND_SCOPE,
+                    span,
+                );
 
-                rec.str(SyntaxKey::DirectiveName, b"scope_bind")
-                    .ptr(SyntaxKey::DirectiveArgs, scope)
-                    .ptr(SyntaxKey::Operands, names);
+                rec.ptr("scope_argument", scope).refs("idents", names);
                 self.add(rec)
             }
             S::Directive(directive) => {

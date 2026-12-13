@@ -18,6 +18,10 @@ The `#insert` directive places a code value at the point where it appears, and t
 
 The directive can also take code produced by a `#run` expression, combined with a format string. Formatting placeholders are processed in a string that `#insert` assembles. [@jblow-stream-2025-03-29-buying-melania-coin, 1:15:35] [@valigo-2025-10-15-test-runner-from-scratch-advanced, 1:10:24]
 
+### Names a metaprogram adds later
+
+An `#insert` whose operand names something no source declares yet waits as long as a metaprogram can still add code. A metaprogram that adds the name with `add_build_string` after the `TYPECHECKED_ALL_WE_CAN` phase message satisfies it, as in `#insert tag_code;`. The unknown name is reported only once no more code can arrive. [@onelivesleft/jai-cookbook, compiling/generate_code_for_tags.jai:59]
+
 ### Placement
 
 The directive works in data scopes, and it is also valid inside a struct dereference, as in `x.(#insert y)`. Inside a struct body, it generates struct members, and it can turn code describing a struct into an actual struct. An expression can also be inserted into the body of `main`. [@jblow-stream-2020-12-03-programming-compiler-improvementing-also-chai, 3:39:08] [@jblow-stream-2021-07-11-someday-we-will-have-created-enough, 1:17:14] [@judah-2023-04-14-jai-w-judah-001-insert-run, 0:22:45] [@valigo-2025-02-27-opengl-loader-library-jai-from-scratch, 2:27:21] [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:36:27]

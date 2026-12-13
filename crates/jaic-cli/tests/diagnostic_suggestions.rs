@@ -100,3 +100,38 @@ fn a_diagnostic_without_suggestions_keeps_its_plain_help() {
     );
     assert!(!output.contains(" ~ "), "{output}");
 }
+
+const MACRO_TYPO: &str = "#import \"Basic\";\nshow :: () #expand {\n    counter := 1;\n    print(\"%\\n\", countr);\n}\nmain :: () {\n    show();\n}\n";
+
+#[test]
+fn a_misspelling_in_a_macro_body_is_corrected_where_it_is_written() {
+    let rich = check("macro-replacement", MACRO_TYPO, "unicode");
+
+    assert_in_order(
+        &rich,
+        &[
+            "help: a similar name exists: `counter`",
+            " 4 ~     print(\"%\\n\", counter);",
+        ],
+    );
+    assert!(!rich.contains("`show()`"), "{rich}");
+    assert!(!rich.contains("exists: `show`"), "{rich}");
+}
+
+#[test]
+fn an_unknown_scope_member_in_a_macro_body_is_corrected_where_it_is_written() {
+    let plain = check(
+        "macro-scope-member",
+        "#import \"Basic\";\nshow :: (caller := #scope_caller) #expand {\n    print(\"%\\n\", caller.countr);\n}\nmain :: () {\n    counter := 1;\n    show();\n}\n",
+        "",
+    );
+
+    assert_in_order(
+        &plain,
+        &[
+            "error[scope-member-unknown]",
+            "help: a similar name exists: `counter`",
+        ],
+    );
+    assert!(!plain.contains("exists: `show`"), "{plain}");
+}

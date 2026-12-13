@@ -105,7 +105,17 @@ impl Compiler {
             // `,scope(s)` a `Scope`, whose end is then the end of the insertion.
             let mut scope_target = None;
             let code_scope = match target {
-                Some(t) => match self.eval_const(scope, t, None)? {
+                Some(t) => match self.eval_const(scope, t, None).map_err(|error| {
+                    if error.code == Code::LocalNotAccessible {
+                        Box::new(Diagnostic::new(
+                            Code::InsertScope,
+                            t.span,
+                            "#insert,scope(...) needs a Code or a Scope value",
+                        ))
+                    } else {
+                        error
+                    }
+                })? {
                     Operand::Const {
                         value: Value::Code(other),
                         ..
@@ -334,7 +344,16 @@ impl Compiler {
                         format!("`{name}` is already declared in this scope"),
                     )
                     .with_label("declared again here")
-                    .with_note(previous.span, format!("`{name}` is first declared here"))
+                    .with_note(
+                        previous.span,
+                        if previous.span == new.span {
+                            format!(
+                                "`{name}` was declared by an earlier insertion of the same Code"
+                            )
+                        } else {
+                            format!("`{name}` is first declared here")
+                        },
+                    )
                     .with_note(at, "this Code is inserted here"),
                 ));
             }

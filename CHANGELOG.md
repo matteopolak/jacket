@@ -6,7 +6,7 @@ The language server checks on worker threads and stays responsive. Linux release
 
 ### Highlights
 
-- `jailsp` compiles on worker threads, so inlay hints update about 25 ms after an edit.
+- `jailsp` compiles on worker threads, so inlay hints arrive about 70 ms after an edit in a 150,000-line project.
 - `jailsp` asks on a project's first open which programs to check in the background, and completes `#import` parameters. (#99, @zhylmzr)
 - `-backend tpde-direct` compiles x86-64 Linux programs with TPDE straight from jaic's IR ([TPDE](docs/native/tpde-direct.md)).
 - Linux releases (x86-64 and arm64) include the TPDE backend: `jaic -backend tpde` ([TPDE](docs/native/tpde-backend.md)).
@@ -23,6 +23,9 @@ The language server checks on worker threads and stays responsive. Linux release
 
 #### Language and compiler
 
+- `#add_context` accepts a pointer to a polymorphic struct whose `#modify` runs compile-time code; the block runs once `Context` is complete.
+- An `#insert` of a name a metaprogram adds later waits for it instead of reporting an unknown identifier at once.
+- Metaprograms see `#scope_bind` and the `#scope_*` values as `Code_Directive_Bind_Scope` and `Code_Directive_Get_Scope` nodes, and `Code_Directive_Set_Scope` is the new name of `Code_Directive_Scope`.
 - An assignment can be the value of another, as in `end = p += 1;` or `-(a = b)`.
 - A note runs to whitespace but keeps bracketed groups whole, so `@note(a b)` is one note.
 - `*Thing.{...}` builds a fresh value each time it runs instead of sharing one.

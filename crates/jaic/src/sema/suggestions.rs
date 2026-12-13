@@ -102,7 +102,14 @@ impl Compiler {
     }
 
     fn suggest_unknown_identifier(&self, d: &Diagnostic, scope: ScopeId) -> Option<Diagnostic> {
-        let span = d.span;
+        // An error inside a macro body is reported at the call; the name is where the
+        // innermost expansion note points.
+        let span = d
+            .notes
+            .iter()
+            .rev()
+            .find(|(_, note)| note.starts_with("in the expansion of"))
+            .map_or(d.span, |&(span, _)| span);
         let wanted = self.src.sources.snippet(span);
 
         if wanted.is_empty() {

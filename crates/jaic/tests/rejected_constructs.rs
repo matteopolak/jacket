@@ -241,6 +241,7 @@ fn an_unnamed_library_statement_in_a_static_if_is_accepted() {
     for main in [
         "#if true { #library,link_always \"libm\"; } main :: () { }",
         "#if false { #library,system,link_always \"ws2_32\"; } else { #library,link_always \"libm\"; } main :: () { }",
+        "MODE :: 1; #if MODE == { case 1; #library,link_always \"libm\"; case 2; #library,system,link_always \"Foundation\"; } main :: () { }",
     ] {
         let found = rejections(main, &[], Code::UnnamedLibrary);
 

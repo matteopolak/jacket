@@ -49,7 +49,7 @@ NOT_RUN = [
     (
         r"^(bindings-(anonymous-members|array-recovery|configured-sdk-version|enum-printers)|codex-(dump|export)|"
         r"generator-(model-(enum-scope|helpers|record-edges|typedefs)|modifiers|platform-macro-cause|run-(failures|libraries|pipeline)))\.jai$",
-        "stop on an assertion with the libclang this host has; each is listed in TODO.md to fix",
+        "stop on an assertion with the libclang this host has; each is tracked in the Jacket project to fix",
     ),
 ]
 

@@ -620,21 +620,23 @@ impl Exporter<'_> {
                 .ptr(SyntaxKey::DirectiveArgs, operand);
                 rec
             }
-            // No public node describes it: a placeholder that prints and reads back as itself.
             E::ScopeValue(which) => {
-                let (name, operand) = match which {
-                    ast::ScopeValue::Caller => ("scope_caller", 0),
-                    ast::ScopeValue::Current => ("scope_current", 0),
-                    ast::ScopeValue::Ident(name) => {
-                        ("scope_ident", self.name_ident(name.name, name.span))
-                    }
-                    ast::ScopeValue::Parent(e) => ("scope_parent", self.expr(e)),
-                    ast::ScopeValue::Make(e) => ("scope_make", self.expr(e)),
-                };
-                let mut rec = self.node(RecordTag::CodeNode, node::PLACEHOLDER, span);
+                use ast::ScopeValue as V;
 
-                rec.str(SyntaxKey::DirectiveName, name.as_bytes())
-                    .ptr(SyntaxKey::DirectiveArgs, operand);
+                let (kind, operand) = match which {
+                    V::Current => (0, 0),
+                    V::Ident(name) => (1, self.name_ident(name.name, name.span)),
+                    V::Parent(e) => (6, self.expr(e)),
+                    V::Caller => (7, 0),
+                    V::Make(e) => (8, self.expr(e)),
+                };
+                let mut rec = self.node(
+                    RecordTag::CodeDirectiveGetScope,
+                    node::DIRECTIVE_GET_SCOPE,
+                    span,
+                );
+
+                rec.int("get_scope_type", kind).ptr("argument", operand);
                 rec
             }
             E::ProcedureOfCall(call) => {

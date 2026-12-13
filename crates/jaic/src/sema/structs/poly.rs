@@ -13,7 +13,92 @@ use crate::sema::{
 };
 use crate::types::{ArrayKind, LayoutState, StructInfo, TypeKind};
 
+/// The `#modify` of a polymorphic struct instantiated during the layout of `Context`, with the
+/// arguments the instance was made from.
+#[derive(Clone)]
+pub(in crate::sema) struct DeferredModify {
+    lit: Arc<ast::StructLit>,
+    def_scope: ScopeId,
+    name: Sym,
+    params: Vec<(Sym, Value, TypeId)>,
+    arguments: Vec<crate::sema::InstanceKeyValue>,
+    span: Span,
+}
+
 impl Compiler {
+    /// Is the type of `Context` being laid out right now?
+    fn context_layout_in_progress(&self) -> bool {
+        self.ty
+            .context_type
+            .and_then(|ty| self.ty.types.as_struct(ty))
+            .is_some_and(|s| {
+                self.ty.types.struct_info(s).layout == LayoutState::InProgress
+                    || self.ty.members_collecting.contains(&s)
+            })
+    }
+
+    /// The arguments of an instance as its cache key holds them.
+    fn instance_arguments(
+        &self,
+        bindings: &[(Sym, Value, TypeId)],
+    ) -> Vec<crate::sema::InstanceKeyValue> {
+        bindings
+            .iter()
+            .map(|(_, value, ty)| crate::sema::instance_key_value(&self.ty.types, value, *ty))
+            .collect()
+    }
+
+    /// Runs the `#modify` blocks of the instances made during the layout of `Context`. An
+    /// instance was made from the arguments as written, so a block that rejects them, or
+    /// rewrites them to others, is an error at the use that made the instance.
+    ///
+    /// The queue is taken for the run, since compile-time code asks for `Context` too. A block
+    /// that fails stays queued with the ones after it, so the next `settle` reports it again if
+    /// the first report was dropped.
+    pub(in crate::sema) fn run_deferred_struct_modifies(&mut self) -> Result<()> {
+        if self.ty.deferred_modifies.is_empty() || self.context_layout_in_progress() {
+            return Ok(());
+        }
+
+        let queue = std::mem::take(&mut self.ty.deferred_modifies);
+
+        for (index, item) in queue.iter().enumerate() {
+            let result = self.run_deferred_struct_modify(item);
+
+            if result.is_err() {
+                let later = self.ty.deferred_modifies.split_off(0);
+
+                self.ty.deferred_modifies = queue[index..].to_vec();
+                self.ty.deferred_modifies.extend(later);
+
+                return result;
+            }
+        }
+
+        Ok(())
+    }
+
+    fn run_deferred_struct_modify(&mut self, item: &DeferredModify) -> Result<()> {
+        let Some(block) = &item.lit.modify else {
+            return Ok(());
+        };
+        let name = item.name;
+        let modified =
+            self.run_struct_modify(item.def_scope, name, block, item.params.clone(), item.span)?;
+
+        if self.instance_arguments(&modified) != item.arguments {
+            return err(
+                Code::ModifyRejectedArguments,
+                item.span,
+                format!(
+                    "#modify of `{name}` changes its arguments, which `Context` already holds as written"
+                ),
+            );
+        }
+
+        Ok(())
+    }
+
     /// Creates the struct type for `lit`, named `name` and written in `parent`, with `bindings` declared as constants in the struct's own scope. `poly` is set for an instance of a polymorphic struct: the struct and the argument values.
     pub fn new_struct_type(
         &mut self,
@@ -562,7 +647,25 @@ impl Compiler {
         if let Some(block) = &lit.modify {
             let baked = self.ty.poly_structs[ps.0 as usize].baked.len();
             let params = bindings.split_off(baked);
-            let modified = self.run_struct_modify(def_scope, name, block, params, span)?;
+            // During the layout of `Context` the block cannot run (compile-time code needs the
+            // `Context` being laid out), and a pointer member needs no more than the instance
+            // to exist: the block runs when `Context` is complete.
+            let layout_in_progress = self.context_layout_in_progress();
+            let modified = if layout_in_progress {
+                let arguments = self.instance_arguments(&params);
+
+                self.ty.deferred_modifies.push(DeferredModify {
+                    lit: lit.clone(),
+                    def_scope,
+                    name,
+                    params: params.clone(),
+                    arguments,
+                    span,
+                });
+                params
+            } else {
+                self.run_struct_modify(def_scope, name, block, params, span)?
+            };
 
             key = modified
                 .iter()

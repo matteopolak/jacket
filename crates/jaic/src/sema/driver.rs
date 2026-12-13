@@ -258,7 +258,8 @@ impl Compiler {
     pub fn settle(&mut self) -> Result<()> {
         self.expand_all()?;
         self.apply_pokes()?;
-        self.run_top_level()
+        self.run_top_level()?;
+        self.run_deferred_struct_modifies()
     }
 
     /// Load sources that compile-time code added to this compiler's own

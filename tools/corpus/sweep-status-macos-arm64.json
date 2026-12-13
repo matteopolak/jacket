@@ -586,6 +586,7 @@
 "recent-jai-microz-test": "disabled",
 "recent-jai-modules-angle-bindings": "disabled",
 "recent-jai-modules-angle-generate": "pass",
+"recent-jai-modules-angle-module": "pass",
 "recent-jai-modules-assimp-generate": "pass",
 "recent-jai-modules-assimp-module": "disabled",
 "recent-jai-modules-cast-syntax": "disabled",

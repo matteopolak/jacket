@@ -45,6 +45,10 @@ pub struct TypeState {
         HashMap<crate::types::StructId, (u64, Box<crate::diagnostics::Diagnostic>)>,
     /// The `#Context` type, once it is known.
     pub context_type: Option<TypeId>,
+    /// `#modify` blocks of polymorphic structs instantiated during the layout of `Context`: the
+    /// instance exists with the arguments as written, and the block runs once `Context` is
+    /// complete (`run_deferred_struct_modifies`).
+    pub(in crate::sema) deferred_modifies: Vec<super::structs::DeferredModify>,
     /// `Type_Info` globals per type.
     pub infos: Probed<HashMap<TypeId, ir::GlobalId>, { W::TyInfos as usize }>,
     /// `Type_Info` globals whose descriptor could not be built yet (`type_info_global`).
@@ -140,6 +144,7 @@ impl TypeState {
             field_using_order: Probed::default(),
             layout_failures: HashMap::default(),
             context_type: None,
+            deferred_modifies: Vec::new(),
             infos: Probed::default(),
             failed_infos: Probed::default(),
             defer_infos: false,

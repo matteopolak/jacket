@@ -28,6 +28,8 @@ A modify block can change the value of a polymorph variable by re-declaring it i
 
 The directive can also be applied to structs. In a polymorphic struct, the modify block is plain code whose `true` or `false` result admits or refuses the polymorph. A struct's modify block receives types as its parameters, while a lambda's receives type infos. The block runs before the struct exists, so it cannot inspect the struct as its constructor. [@nwcpp-northwest-c-2024-10-22-productive-programming-jai-programming-language, 0:29:28] [@valigo-2025-11-05-systems-programming-linux-jai-test-runner, 2:23:08] [@jblow-2018-01-11-constant-modify-structs, 1:31:06] [@jblow-stream-2019-01-29-compiler-debugging-maybe-optimization-1, 2:09:19]
 
+A struct that `#add_context` names through a pointer, as in `#add_context buffer: *Buffer(Action);`, needs only the instance to exist during the layout of `Context`, so its `#modify` block runs once `Context` is complete. The block can reject the arguments or accept them as written; a block that changes them is an error there.
+
 ## Constraints
 
 A modify block constrains a polymorphic procedure or struct by inspecting its type parameters and deciding whether the constraints hold. Several modify checks may be chained, and they run in sequence. [@judah-2024-04-22-jai-w-judah-003-modify, 0:09:57] [@jblow-stream-2023-03-29-programming-language-q, 1:02:46] [@judah-2024-04-22-jai-w-judah-003-modify, 0:06:38]

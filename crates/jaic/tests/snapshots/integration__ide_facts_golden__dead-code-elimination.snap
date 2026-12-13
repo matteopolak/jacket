@@ -42,8 +42,8 @@ tests/compiler/regressions/dead-code-elimination.jai:1721..1729 Member(`COMPLETE
 tests/compiler/regressions/dead-code-elimination.jai:1744..1746 Entity(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1614)) bool decl=false
 tests/compiler/regressions/dead-code-elimination.jai:1756..1772 Type(T(Message_Complete)) Type decl=false
 tests/compiler/regressions/dead-code-elimination.jai:1774..1781 Entity(E(message@tests/compiler/regressions/dead-code-elimination.jai:1653)) *Message decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1783..1793 Member(`error_code`) enum decl=false
-tests/compiler/regressions/dead-code-elimination.jai:1798..1802 Member(`NONE`) enum decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1783..1793 Member(`error_code`) Completion_Error_Code decl=false
+tests/compiler/regressions/dead-code-elimination.jai:1798..1802 Member(`NONE`) Completion_Error_Code decl=false
 tests/compiler/regressions/dead-code-elimination.jai:1844..1866 Procs([P(compiler_end_intercept@stdlib/Compiler/workspace.jai)]) (compile-time entity) decl=false
 tests/compiler/regressions/dead-code-elimination.jai:1867..1868 Entity(E(w@tests/compiler/regressions/dead-code-elimination.jai:1353)) s64 decl=false
 tests/compiler/regressions/dead-code-elimination.jai:1883..1885 Entity(E(ok@tests/compiler/regressions/dead-code-elimination.jai:1614)) bool decl=false
@@ -147,12 +147,12 @@ tests/compiler/regressions/dead-code-elimination.jai:1704..1729 bool false false
 tests/compiler/regressions/dead-code-elimination.jai:1720..1729 Kind true false
 tests/compiler/regressions/dead-code-elimination.jai:1744..1746 bool false false
 tests/compiler/regressions/dead-code-elimination.jai:1750..1781 *Message_Complete false false
-tests/compiler/regressions/dead-code-elimination.jai:1750..1793 enum false false
+tests/compiler/regressions/dead-code-elimination.jai:1750..1793 Completion_Error_Code false false
 tests/compiler/regressions/dead-code-elimination.jai:1750..1802 bool false false
 tests/compiler/regressions/dead-code-elimination.jai:1755..1772 Type false false
 tests/compiler/regressions/dead-code-elimination.jai:1756..1772 Type false false
 tests/compiler/regressions/dead-code-elimination.jai:1774..1781 *Message false false
-tests/compiler/regressions/dead-code-elimination.jai:1797..1802 enum true false
+tests/compiler/regressions/dead-code-elimination.jai:1797..1802 Completion_Error_Code true false
 tests/compiler/regressions/dead-code-elimination.jai:1844..1866 (compile-time entity) false false
 tests/compiler/regressions/dead-code-elimination.jai:1844..1869 void false false
 tests/compiler/regressions/dead-code-elimination.jai:1867..1868 s64 false false

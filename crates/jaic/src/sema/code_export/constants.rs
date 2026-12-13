@@ -76,11 +76,13 @@ pub(super) mod node {
     pub(crate) const ASM: i64 = 34;
     pub(crate) const DIRECTIVE_BAKE: i64 = 35;
     pub(crate) const DIRECTIVE_PLACE: i64 = 41;
-    pub(crate) const DIRECTIVE_SCOPE: i64 = 42;
+    pub(crate) const DIRECTIVE_SET_SCOPE: i64 = 42;
     pub(crate) const DIRECTIVE_MODIFY: i64 = 36;
     pub(crate) const DIRECTIVE_THROUGH: i64 = 29;
     pub(crate) const DIRECTIVE_COMPILE_TIME: i64 = 47;
     pub(crate) const DIRECTIVE_PROCEDURE_NAME: i64 = 53;
     pub(crate) const DIRECTIVE_OVERLAY: i64 = 58;
+    pub(crate) const DIRECTIVE_GET_SCOPE: i64 = 59;
+    pub(crate) const DIRECTIVE_BIND_SCOPE: i64 = 60;
     pub(crate) const DIRECTIVE_INSERT: i64 = 52;
 }

@@ -774,29 +774,6 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
             Basic.append(builder, name);
             Basic.append(builder, syntax_string(node, .FLAGS));
             args := syntax_child(node, .DIRECTIVE_ARGS);
-            if args && name == "scope_bind" {
-                // `#scope_bind(scope)(names)`.
-                Basic.append(builder, "(");
-                if !print_node(builder, args, true, bodies, next) return false;
-
-                Basic.append(builder, ")(");
-                names := syntax_child(node, .OPERANDS);
-                if names && !print_node(builder, names, true, bodies, next) return false;
-
-                Basic.append(builder, ")");
-
-                return true;
-            }
-
-            if args && (name == "scope_ident" || name == "scope_parent" || name == "scope_make") {
-                // `#scope_ident(x)`, `#scope_parent(x)`, `#scope_make(x)`.
-                Basic.append(builder, "(");
-                if !print_node(builder, args, true, bodies, next) return false;
-
-                Basic.append(builder, ")");
-
-                return true;
-            }
 
             if args {
                 Basic.append(builder, " ");
@@ -922,12 +899,55 @@ expression_inner :: (builder: *Basic.String_Builder, node: *C.Code_Node, skip: b
         case .DIRECTIVE_THROUGH;
             Basic.append(builder, "#through");
             return true;
-        case .DIRECTIVE_SCOPE;
-            n := cast(*C.Code_Directive_Scope) node;
+        case .DIRECTIVE_SET_SCOPE;
+            n := cast(*C.Code_Directive_Set_Scope) node;
             if n.scope_type == .EXPORT Basic.append(builder, "#scope_export");
             else if n.scope_type == .FILE Basic.append(builder, "#scope_file");
             else if n.scope_type == .INTERNAL Basic.append(builder, "#scope_module");
             else return false;
+
+            return true;
+        case .DIRECTIVE_GET_SCOPE;
+            n := cast(*C.Code_Directive_Get_Scope) node;
+            name: string;
+
+            if n.get_scope_type == {
+                case .CURRENT; name = "scope_current";
+                case .IDENT; name = "scope_ident";
+                case .ARGUMENTS; name = "scope_arguments";
+                case .RETURNS; name = "scope_returns";
+                case .CONSTANTS; name = "scope_constants";
+                case .BODY; name = "scope_body";
+                case .PARENT; name = "scope_parent";
+                case .CALLER; name = "scope_caller";
+                case .MAKE; name = "scope_make";
+                case; return false;
+            }
+
+            Basic.append(builder, "#");
+            Basic.append(builder, name);
+
+            if n.argument {
+                Basic.append(builder, "(");
+                if !print_node(builder, n.argument, true, bodies, next) return false;
+                Basic.append(builder, ")");
+            }
+
+            return true;
+        case .DIRECTIVE_BIND_SCOPE;
+            n := cast(*C.Code_Directive_Bind_Scope) node;
+
+            Basic.append(builder, "#scope_bind(");
+            if !print_node(builder, n.scope_argument, true, bodies, next) return false;
+
+            Basic.append(builder, ")(");
+
+            for n.idents {
+                if it_index > 0 Basic.append(builder, ", ");
+                if !print_node(builder, it, true, bodies, next) return false;
+            }
+
+            Basic.append(builder, ")");
 
             return true;
         case .USING;

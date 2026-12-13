@@ -30,7 +30,6 @@ node_modules/
 # Local notes, settings and scratch, never committed
 .claude/
 /AGENTS.md
-/TODO.md
 /BUGS.md
 /bugs/
 /CLEANROOM.md
