@@ -57,6 +57,7 @@ JOBS = {
     "sanitizers": "code",
     # Not a job of its own: the macOS leg of `sanitizers`.
     "sanitizers-macos": "sanitizers-macos",
+    "tpde": "tpde",
     "sdl3": "sdl3",
     "clipboard-linux": "clipboard",
     "nix": "nix",
@@ -316,6 +317,11 @@ def windows_cross_matrix(full):
     ]
 
 
+def tpde_matrix(full):
+    """The legs of `tpde`: Linux x64 always, Linux arm64 in the full tier too (TPDE writes both)."""
+    return [dict(X64)] + ([dict(ARM)] if full else [])
+
+
 # Areas too costly to run whenever the workflow or an action changes.
 OWN_PATHS_ONLY = {"sdl3"}
 
@@ -328,6 +334,19 @@ INPUT_JOB = {"sanitizers-macos": "sanitizers"}
 # generation, the driver, the sweep and its inputs, the toolchain); Linux ASan runs on every push,
 # and nightly/manual runs do both.
 NARROW = {
+    # TPDE is C++ built by cmake: it runs for the code that feeds it (tpde-sys, the lowering, the
+    # backend crates and the driver), not for every change to a crate the compiler depends on.
+    "tpde": [
+        *job_inputs.CHECKOUT_INPUTS,
+        "crates/tpde-sys/**",
+        "crates/jaic-llvm/**",
+        "crates/jaic-native/**",
+        "crates/jaic-backend/**",
+        "crates/jaic-cli/**",
+        "tools/native/vendor_tpde.py",
+        "Cargo.lock",
+        "rust-toolchain.toml",
+    ],
     "sanitizers-macos": [
         *job_inputs.CHECKOUT_INPUTS,
         "crates/jaic-llvm/**",
@@ -539,6 +558,7 @@ def main():
     runtime = "stdlib-runtime" in selected_jobs(results, env.get("JOBS", ""))
     lines.append("stdlib_platforms=" + json.dumps(stdlib_platforms(full) if runtime else []))
     macos_asan = "sanitizers-macos" in selected_jobs(results, env.get("JOBS", ""))
+    lines.append("tpde_matrix=" + json.dumps(tpde_matrix(full)))
     lines.append("sanitizer_matrix=" + json.dumps(sanitizer_matrix(full, macos_asan)))
     lines.append("windows_stdlib_matrix=" + json.dumps(windows_stdlib_matrix(full)))
     lines.append("windows_native_matrix=" + json.dumps(windows_native_matrix(full)))

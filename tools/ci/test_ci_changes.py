@@ -565,6 +565,32 @@ class JobSelection(unittest.TestCase):
         )
 
 
+class TpdeJob(unittest.TestCase):
+    def test_it_runs_for_tpde_the_lowering_the_backend_crates_and_the_driver(self):
+        for path in [
+            "crates/tpde-sys/CMakeLists.txt",
+            "crates/tpde-sys/vendor/tpde/src/x.cpp",
+            "crates/jaic-llvm/src/tpde.rs",
+            "crates/jaic-native/src/backend.rs",
+            "crates/jaic-backend/Cargo.toml",
+            "crates/jaic-cli/tests/native.rs",
+            "Cargo.lock",
+        ]:
+            with self.subTest(path=path):
+                self.assertTrue(selects("tpde", path))
+
+    def test_it_skips_what_does_not_feed_tpde(self):
+        for path in ["stdlib/Hash/module.jai", "crates/jailint/src/lib.rs", "crates/jaic-syntax/src/lib.rs"]:
+            with self.subTest(path=path):
+                self.assertFalse(selects("tpde", path))
+
+    def test_arm64_joins_in_the_full_tier(self):
+        self.assertEqual([leg["runner"] for leg in ci_changes.tpde_matrix(False)], ["ubuntu-24.04"])
+        self.assertEqual(
+            [leg["runner"] for leg in ci_changes.tpde_matrix(True)], ["ubuntu-24.04", "ubuntu-24.04-arm"]
+        )
+
+
 class SanitizerModes(unittest.TestCase):
     def test_full_macos_modes_cover_every_existing_sweep_once(self):
         expected = Counter({

@@ -81,7 +81,7 @@ if (TARGET LLVM)
     target_link_libraries(tpde_encodegen PRIVATE LLVM)
 else ()
     llvm_map_components_to_libnames(ENCODEGEN_LLVM_LIBS core codegen irreader irprinter passes mc support
-        targetparser asmparser asmprinter bitreader bitstreamreader x86 aarch64)
+        targetparser asmparser asmprinter bitreader bitstreamreader X86 AArch64)
     target_link_libraries(tpde_encodegen PRIVATE ${ENCODEGEN_LLVM_LIBS})
 endif ()
 

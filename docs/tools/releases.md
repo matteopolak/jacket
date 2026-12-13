@@ -43,10 +43,10 @@ nix develop     # then cargo build -p jaic-cli --locked
 Each platform job:
 
 1. Downloads the pinned official LLVM (static libraries). Intel macOS uses conda-forge's `llvmdev` ([LLVM setup](llvm-setup.md)).
-2. Builds `jaic-cli` (`lazy-llvm`), the backend library `jaic-backend` (static LLVM inside), `jailsp` and `jailint` through `tools/dev/build_pgo.py --llvm lazy` and strips symbols.
+2. Builds `jaic-cli` (`lazy-llvm`), the backend library `jaic-backend` (static LLVM inside), `jailsp` and `jailint` through `tools/dev/build_pgo.py --llvm lazy` and strips symbols. The Linux legs (`tpde: true` in the matrix) add `--tpde`: `jaic-backend` is built with its `tpde` feature, so `-backend tpde` works in the archive ([TPDE backend](../native/tpde-backend.md)). That needs `cmake` (installed by the job) and the `clang`/`clang++` of the LLVM release it links, which the archive already holds. TPDE is built from source in each run; nothing is cached.
 3. Builds `jaifmt` with the packaged `jaic` and packages the tools, the backend library beside `jaic` (`libjaic_backend.dylib`, `.so` or `jaic_backend.dll`; [lazy backend](../compiler/lazy-backend.md)), `stdlib/`, `native-libs/<platform>/` ([native libraries](native-libs.md)), `README.md`, `CHANGELOG.md`, `LICENSE`, `LICENSE-EXCEPTION`, `THIRD_PARTY.md` ([third-party material](../third-party.md), with its links pointing at the repository on the web) and `THIRD_PARTY_RUST.txt` (the license texts of the Rust crates linked into the tools, from `tools/ci/rust_notices.py`).
 4. Windows only: builds the crash runtime into the packaged `stdlib/`.
-5. Smoke-tests the package from outside the checkout ([release smoke tests](release-smoke.md)), so an archive missing a tool or library fails before anything is published.
+5. Smoke-tests the package from outside the checkout ([release smoke tests](release-smoke.md)), so an archive missing a tool or library fails before anything is published. On Linux that includes `release_smoke.py tpde --require`: the archive's `jaic` compiles and runs hello with `-backend tpde`.
 
 `publish` downloads an allowlist of platform archives, the VSIX and compressed docs bundle. It excludes the Pages `artifact.tar` and `pgo-training-*` diagnostic artifacts, writes `toolchain-manifest.json` and `SHA256SUMS`, and creates or updates the release; the store (Marketplace and Open VSX), Neovim mirror, Homebrew, Scoop and Zulip announcement ([community chat](community-chat.md)) jobs follow. `release-meta` computes the version, tag, dry-run and publishing gates once, and every job's `if:` reads those outputs (a new publishing rule belongs there).
 
@@ -67,7 +67,7 @@ Our Rust code is built with profile-guided optimisation (`tools/dev/build_pgo.py
 - A failed step prints the last 16 KiB of its output (`--verbose` prints all). Any failed step (non-zero exit or timeout) stops the build before the optimised rebuild, so a broken workload can't ship a profile that misses code.
 - The `jailint` training lints `LINT_TRAINING_PATHS` (generic containers, format and parsing modules, time and compression code), a subset of the stdlib: the whole of it is too slow on the Intel macOS runner and bindings and generated code add volume, not coverage. The second lint step runs the examples and compiler regressions with `--allow-incomplete`, because some regression programs deliberately do not compile fully.
 - To check process cleanup on Windows: `gh workflow run ci.yml --ref my-branch -f jobs=docs -f tier=fast -F pgo_processes=true` (runs `tools/ci/check_native_python.py` and the focused Python tests, without building the compiler).
-- Locally: `PYTHONPATH=tools python3 tools/dev/build_pgo.py --jobs 4`. Options: `--llvm dynamic|static|lazy|none`, `--bolt`, `--target`, `--out`, `--profile`. Tests: `tools/dev/test_build_pgo.py`.
+- Locally: `PYTHONPATH=tools python3 tools/dev/build_pgo.py --jobs 4`. Options: `--llvm dynamic|static|lazy|none`, `--tpde` (Linux; TPDE into the code generator), `--bolt`, `--target`, `--out`, `--profile`. Tests: `tools/dev/test_build_pgo.py`.
 
 ## Release token
 
