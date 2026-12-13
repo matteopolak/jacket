@@ -439,8 +439,7 @@ AutomationEventList :: struct {
     events: *AutomationEvent; // Events entries
 }
 
-// ---------------------------------------------------------------------------------- Enumerators
-// Definition ----------------------------------------------------------------------------------
+// Enumerators Definition
 // System/Window config flags NOTE: Every bit registers one state (use it with bit masks) By default
 // all flags are set to 0
 ConfigFlags :: u32;
@@ -1033,9 +1032,7 @@ GetTouchY :: () -> s32 #c_call #foreign libraylib;
 GetTouchPosition :: (index: s32) -> Vector2 #c_call #foreign libraylib;
 GetTouchPointId :: (index: s32) -> s32 #c_call #foreign libraylib;
 GetTouchPointCount :: () -> s32 #c_call #foreign libraylib;
-// ------------------------------------------------------------------------------------ Gestures and
-// Touch Handling Functions (Module: rgestures)
-// ------------------------------------------------------------------------------------
+// Gestures and Touch Handling Functions (Module: rgestures)
 SetGesturesEnabled :: (flags: u32) -> void #c_call #foreign libraylib;
 IsGestureDetected :: (gesture: u32) -> bool #c_call #foreign libraylib;
 GetGestureDetected :: () -> s32 #c_call #foreign libraylib;
@@ -1044,17 +1041,13 @@ GetGestureDragVector :: () -> Vector2 #c_call #foreign libraylib;
 GetGestureDragAngle :: () -> float32 #c_call #foreign libraylib;
 GetGesturePinchVector :: () -> Vector2 #c_call #foreign libraylib;
 GetGesturePinchAngle :: () -> float32 #c_call #foreign libraylib;
-// ------------------------------------------------------------------------------------ Camera
-// System Functions (Module: rcamera)
-// ------------------------------------------------------------------------------------
+// Camera System Functions (Module: rcamera)
 UpdateCamera :: (camera: *Camera, mode: s32) -> void #c_call #foreign libraylib;
 UpdateCameraPro :: (camera: *Camera, movement: Vector3, rotation: Vector3, zoom: float32) -> void #c_call #foreign libraylib;
-// ------------------------------------------------------------------------------------ Basic Shapes
-// Drawing Functions (Module: shapes)
-// ------------------------------------------------------------------------------------ Set texture
-// and rectangle to be used on shapes drawing NOTE: It can be useful when using basic shapes and one
-// single font, defining a font char white rectangle would allow drawing everything in a single draw
-// call
+// Basic Shapes Drawing Functions (Module: shapes)
+// Set texture and rectangle to be used on shapes drawing NOTE: It can be useful when using basic
+// shapes and one single font, defining a font char white rectangle would allow drawing everything
+// in a single draw call
 SetShapesTexture :: (texture: Texture2D, rec: Rectangle) -> void #c_call #foreign libraylib;
 GetShapesTexture :: () -> Texture2D #c_call #foreign libraylib;
 GetShapesTextureRectangle :: () -> Rectangle #c_call #foreign libraylib;
@@ -1415,9 +1408,7 @@ GetRayCollisionBox :: (ray: Ray, box: BoundingBox) -> RayCollision #c_call #fore
 GetRayCollisionMesh :: (ray: Ray, mesh: Mesh, transform: Matrix) -> RayCollision #c_call #foreign libraylib;
 GetRayCollisionTriangle :: (ray: Ray, p1: Vector3, p2: Vector3, p3: Vector3) -> RayCollision #c_call #foreign libraylib;
 GetRayCollisionQuad :: (ray: Ray, p1: Vector3, p2: Vector3, p3: Vector3, p4: Vector3) -> RayCollision #c_call #foreign libraylib;
-// ------------------------------------------------------------------------------------ Audio
-// Loading and Playing Functions (Module: audio)
-// ------------------------------------------------------------------------------------
+// Audio Loading and Playing Functions (Module: audio)
 AudioCallback :: #type (bufferData: *void, frames: u32) -> void #c_call;
 // Audio device management functions
 InitAudioDevice :: () -> void #c_call #foreign libraylib;
@@ -1676,9 +1667,7 @@ rlViewport :: (x: s32, y: s32, width: s32, height: s32) -> void #c_call #foreign
 rlSetClipPlanes :: (nearPlane: float64, farPlane: float64) -> void #c_call #foreign libraylib;
 rlGetCullDistanceNear :: () -> float64 #c_call #foreign libraylib;
 rlGetCullDistanceFar :: () -> float64 #c_call #foreign libraylib;
-// ------------------------------------------------------------------------------------ Functions
-// Declaration - Vertex level operations
-// ------------------------------------------------------------------------------------
+// Functions Declaration - Vertex level operations
 rlBegin :: (mode: s32) -> void #c_call #foreign libraylib;
 rlEnd :: () -> void #c_call #foreign libraylib;
 rlVertex2i :: (x: s32, y: s32) -> void #c_call #foreign libraylib;
@@ -1751,10 +1740,8 @@ rlCheckErrors :: () -> void #c_call #foreign libraylib;
 rlSetBlendMode :: (mode: s32) -> void #c_call #foreign libraylib;
 rlSetBlendFactors :: (glSrcFactor: s32, glDstFactor: s32, glEquation: s32) -> void #c_call #foreign libraylib;
 rlSetBlendFactorsSeparate :: (glSrcRGB: s32, glDstRGB: s32, glSrcAlpha: s32, glDstAlpha: s32, glEqRGB: s32, glEqAlpha: s32) -> void #c_call #foreign libraylib;
-// ------------------------------------------------------------------------------------ Functions
-// Declaration - rlgl functionality
-// ------------------------------------------------------------------------------------ rlgl
-// initialization functions
+// Functions Declaration - rlgl functionality
+// rlgl initialization functions
 rlglInit :: (width: s32, height: s32) -> void #c_call #foreign libraylib;
 rlglClose :: () -> void #c_call #foreign libraylib;
 rlLoadExtensions :: (loader: *void) -> void #c_call #foreign libraylib;

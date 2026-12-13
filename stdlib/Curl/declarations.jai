@@ -2758,7 +2758,7 @@ curl_mime_subparts :: (part: *curl_mimepart, subparts: *curl_mime) -> CURLcode #
 curl_mime_headers :: (part: *curl_mimepart, headers: *curl_slist, take_ownership: s32) -> CURLcode #c_call #foreign libcurl;
 
 CURLformoption :: enum u32 {
-    // ******* the first one is unused ***********
+    // the first one is unused
     NOTHING :: cast(u32) (0);
     CURLFORM_NOTHING :: NOTHING;
     COPYNAME :: cast(u32) (1);
@@ -2824,8 +2824,6 @@ curl_forms :: struct {
 // FormInfo is not complete (or error) CURL_FORMADD_MEMORY if a curl_httppost struct cannot be
 // allocated CURL_FORMADD_MEMORY if some allocation for string copying failed.
 // CURL_FORMADD_ILLEGAL_ARRAY if an illegal option is used in an array
-//
-// *************************************************************************
 CURLFORMcode :: enum u32 {
     OK :: cast(u32) (0); // 1st, no error
     CURL_FORMADD_OK :: OK;
@@ -3294,8 +3292,7 @@ curl_share_init :: () -> *CURLSH #c_call #foreign libcurl;
 curl_share_setopt :: (sh: *CURLSH, option: CURLSHoption, varargs_0: ..Any) -> CURLSHcode #c_call #foreign libcurl;
 curl_share_cleanup :: (sh: *CURLSH) -> CURLSHcode #c_call #foreign libcurl;
 
-// ************************************************************************** Structures for
-// querying information about the curl library at runtime.
+// Structures for querying information about the curl library at runtime.
 CURLversion :: enum u32 {
     FIRST :: cast(u32) (0); // 7.10
     CURLVERSION_FIRST :: FIRST;

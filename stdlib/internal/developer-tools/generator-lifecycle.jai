@@ -17,8 +17,8 @@ typedef __INT16_TYPE__ GM_Lifecycle_S16;
 typedef __UINT16_TYPE__ GM_Lifecycle_U16;
 typedef __INT32_TYPE__ GM_Lifecycle_S32;
 typedef __UINT32_TYPE__ GM_Lifecycle_U32;
-typedef __INT64_TYPE__ GM_Lifecycle_S64;
-typedef __UINT64_TYPE__ GM_Lifecycle_U64;
+__extension__ typedef __INT64_TYPE__ GM_Lifecycle_S64;
+__extension__ typedef __UINT64_TYPE__ GM_Lifecycle_U64;
 #ifdef __SIZEOF_INT128__
 __extension__ typedef __int128 GM_Lifecycle_S128;
 __extension__ typedef unsigned __int128 GM_Lifecycle_U128;

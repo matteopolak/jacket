@@ -313,7 +313,6 @@ RECENT_REPOSITORIES = (
     "dstasio/Vulkan_Sandbox",
     "Electro593/just-an-idea",
     "ElianCordoba/Jai-Raylib-Hot-Module-Reload",
-    "evocn/graphics",
     "fda0/mati-engine",
     "feather-io/Falcon",
     "feather-io/Feather",
@@ -482,7 +481,7 @@ SUBMODULE_REVISIONS = {
     # rluba/jai-tracy's `tracy` submodule (Tracy v0.11.1): libtracy is built from its client sources.
     "wolfpld/tracy": "30997d5ca6bb632cc10807a1da8a6d3de0aeeb3c",
     # jai-format's `modules/jai_parser` submodule (a fork of SogoCZE/jai_parser).
-    "OrangeLightning219/jai_parser": "7745b7960f3af8f090e089fceb89a28ead151c40",
+    "OrangeLightning219/jai_parser": "67919fa143b0359993dc3319de980321773080a0",
 }
 # Repositories of which only these path prefixes are taken (plus licenses and READMEs): Tracy's
 # profiler GUI, server and bundled libraries are not needed to build its client library.
@@ -767,7 +766,6 @@ INVENTORY_REPOSITORIES = (
     "lungsin/jai-color-space",
     "lungsin/jai-quine",
     "lungsin/we-have-splitwise-at-home",
-    "m13silva/YAML-jai",
     "max3a3/sdl3_jacket_jai",
     "michaelsmiller/jai-chem",
     "michaelsmiller/mystery",
@@ -1076,6 +1074,17 @@ def remote_head(repo: str) -> str:
     return out.split()[0]
 
 
+def pin_revision(repo: str, pinned: dict | None, update: bool) -> str | None:
+    """The commit to pin `repo` at: its manifest pin, or with `update` the default branch's head.
+    A dependency held at a consumer's submodule commit goes to that commit on update.
+    `None`: a new repository with no fixed commit, which takes the cache's head."""
+    if update:
+        return SUBMODULE_REVISIONS.get(repo) or remote_head(repo)
+    if pinned:
+        return pinned["revision"]
+    return SUBMODULE_REVISIONS.get(repo)
+
+
 def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool = False) -> dict:
     key = repo.replace("/", "--")
     cache = cache_dir(repo)
@@ -1083,12 +1092,7 @@ def fetch(repo: str, since: datetime, pinned: dict | None = None, update: bool =
     if not cache.exists():
         clone_bare(repo, cache)
     # Existing manifest pins win even on a machine with no cache, unless `update` moves them.
-    if update and repo not in SUBMODULE_REVISIONS:
-        revision = remote_head(repo)
-    elif pinned:
-        revision = pinned["revision"]
-    else:
-        revision = SUBMODULE_REVISIONS.get(repo) or git(cache, "rev-parse", "HEAD")
+    revision = pin_revision(repo, pinned, update) or git(cache, "rev-parse", "HEAD")
     if not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise ValueError(f"invalid revision: {revision}")
     if subprocess.run(

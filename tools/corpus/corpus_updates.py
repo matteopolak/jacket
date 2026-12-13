@@ -33,7 +33,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from corpus import select_upstream_cases
-from fetch_upstreams import cache_dir, clone_bare, remote_head, select_paths
+from fetch_upstreams import SUBMODULE_REVISIONS, cache_dir, clone_bare, remote_head, select_paths
 from repo_output import output_dir
 from toolkit import github
 from toolkit.github import LookupFailed
@@ -71,7 +71,8 @@ class Row:
 
 
 def pinned_revisions(manifest: Path = MANIFEST) -> dict[str, str]:
-    """repository -> pinned commit, for every repository with files in the corpus.
+    """repository -> pinned commit, for every repository with files in the corpus that follows its default branch.
+    Dependencies held at a consumer's submodule commit (`SUBMODULE_REVISIONS`) stay where they are.
 
     >>> import json, tempfile
     >>> from pathlib import Path
@@ -84,7 +85,7 @@ def pinned_revisions(manifest: Path = MANIFEST) -> dict[str, str]:
     ['a/b']
     """
     projects = json.loads(manifest.read_text())["projects"]
-    return {p["repository"]: p["revision"] for p in projects if p.get("selection") != "stale-excluded"}
+    return {p["repository"]: p["revision"] for p in projects if p.get("selection") != "stale-excluded" and p["repository"] not in SUBMODULE_REVISIONS}
 
 
 def token() -> str:
@@ -298,17 +299,25 @@ def covering_cases(repos: list[str], cases: list[dict]) -> list[dict]:
     return [c for c in cases if "disabled" not in c and wanted & set(select_upstream_cases.repositories([c]))]
 
 
-def sweep_command(jaic: str, cases_file: Path | None, results: Path | None = None) -> str:
-    """The command that runs a case file inside the sandbox.
+def sweep_args(jaic: str, results: Path | None = None) -> list[str]:
+    """The arguments that run the sweep over the upstream cases (the case file comes from the environment).
+
+    >>> sweep_args("target/release/jaic", Path("r.json"))[-4:]
+    ['target/release/jaic', '--results', 'r.json', 'upstream']
+    """
+    parts = ["python3", "tools/differential/jaic_sweep.py", "--jaic", jaic]
+    if results:
+        parts += ["--results", str(results)]
+    return parts + ["upstream"]
+
+
+def sweep_command(jaic: str, cases_file: Path, results: Path | None = None) -> str:
+    """The shell command that runs a case file inside the sandbox.
 
     >>> sweep_command("target/release/jaic", Path("c.json"))
     'JAIC_UPSTREAM_CASES=c.json python3 tools/differential/jaic_sweep.py --jaic target/release/jaic upstream'
     """
-    parts = [f"JAIC_UPSTREAM_CASES={cases_file}"] if cases_file else []
-    parts += ["python3", "tools/differential/jaic_sweep.py", "--jaic", jaic]
-    if results:
-        parts += ["--results", str(results)]
-    return " ".join(parts + ["upstream"])
+    return " ".join([f"JAIC_UPSTREAM_CASES={cases_file}", *sweep_args(jaic, results)])
 
 
 def run_sweep(jaic: str, cases: list[dict], label: str) -> dict[str, str]:
@@ -318,7 +327,7 @@ def run_sweep(jaic: str, cases: list[dict], label: str) -> dict[str, str]:
     cases_file, results = folder / "cases.json", folder / f"{label}.json"
     cases_file.write_text(json.dumps(cases, indent=1))
     results.unlink(missing_ok=True)
-    subprocess.run(sweep_command(jaic, cases_file, results).split(), cwd=ROOT, check=False,
+    subprocess.run(sweep_args(jaic, results), cwd=ROOT, check=False,
                    env={**os.environ, "JAIC_UPSTREAM_CASES": str(cases_file)})
     if not results.exists():
         raise SystemExit(f"the sweep wrote no results ({results})")
@@ -336,7 +345,7 @@ def outcome_changes(before: dict[str, str], after: dict[str, str]) -> tuple[list
     return failing, passing
 
 
-def pull(repos: list[str], all_changed: bool, sweep: bool, jaic: str | None) -> int:
+def pull(repos: list[str], all_changed: bool, sweep: bool, jaic: str | None, jobs: int = 4) -> int:
     if sweep and not jaic:
         raise SystemExit("--sweep needs --jaic PATH")
     pins = pinned_revisions()
@@ -351,7 +360,7 @@ def pull(repos: list[str], all_changed: bool, sweep: bool, jaic: str | None) -> 
     cases = covering_cases(repos, select_upstream_cases.load())
     before = run_sweep(jaic, cases, "before") if sweep and cases else {}
     subprocess.run([sys.executable, str(ROOT / "tools/fetch_upstreams.py"), "--only", *repos, "--update",
-                    "--keep-going"], cwd=ROOT, check=True)
+                    "--keep-going", "--jobs", str(jobs)], cwd=ROOT, check=True)
     now = pinned_revisions()
     for repo in repos:
         print(f"{repo}: {pins[repo][:12]} -> {now[repo][:12]}")
@@ -386,6 +395,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--all-changed", action="store_true", help="every repository whose pinned files changed")
     p.add_argument("--sweep", action="store_true", help="run the covering cases before and after")
     p.add_argument("--jaic", help="the jaic the sweep runs")
+    p.add_argument("--jobs", type=int, default=4, help="repositories fetched at once (default 4)")
     args = parser.parse_args(argv)
     try:
         if args.command == "status":
@@ -396,7 +406,7 @@ def main(argv: list[str] | None = None) -> int:
             return diff(args.repo, args.stat)
         if not args.repos and not args.all_changed:
             parser.error("pull needs repositories or --all-changed")
-        return pull(args.repos, args.all_changed, args.sweep, args.jaic)
+        return pull(args.repos, args.all_changed, args.sweep, args.jaic, args.jobs)
     except LookupFailed as error:
         print(error, file=sys.stderr)
         return 3

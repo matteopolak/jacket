@@ -19,26 +19,24 @@ LZ4_MEMORY_USAGE_MIN :: 10;
 LZ4_MEMORY_USAGE_DEFAULT :: 14;
 LZ4_MEMORY_USAGE_MAX :: 20;
 LZ4_MAX_INPUT_SIZE :: 0x7E000000; // 2 113 929 216 bytes
-// -************************************************************ Private Definitions
-// ************************************************************* Do not use these definitions
-// directly. They are only exposed to allow static allocation of `LZ4_stream_t` and
-// `LZ4_streamDecode_t`. Accessing members will expose user code to API and/or ABI break in future
-// versions of the library. ************************************************************
+// Private Definitions
+// Do not use these definitions directly. They are only exposed to allow static allocation of
+// `LZ4_stream_t` and `LZ4_streamDecode_t`. Accessing members will expose user code to API and/or
+// ABI break in future versions of the library.
 LZ4_HASHLOG :: LZ4_MEMORY_USAGE - 2;
 LZ4_HASHTABLESIZE :: 1 << LZ4_MEMORY_USAGE;
 LZ4_HASH_SIZE_U32 :: 1 << LZ4_HASHLOG; // required as macro for static allocation
 LZ4_STREAM_MINSIZE :: (1 << (LZ4_MEMORY_USAGE)) + 32; // static size, for inter-version compatibility
 LZ4_STREAMDECODE_MINSIZE :: 32;
-// --- Useful constants ---
+// Useful constants
 LZ4HC_CLEVEL_MIN :: 2;
 LZ4HC_CLEVEL_DEFAULT :: 9;
 LZ4HC_CLEVEL_OPT_MIN :: 10;
 LZ4HC_CLEVEL_MAX :: 12;
-// -****************************************************************** PRIVATE DEFINITIONS : Do not
-// use these definitions directly. They are merely exposed to allow static allocation of
-// `LZ4_streamHC_t`. Declare an `LZ4_streamHC_t` directly, rather than any type below. Even then,
-// only do so in the context of static linking, as definitions may change between versions.
-// ******************************************************************
+// PRIVATE DEFINITIONS : Do not use these definitions directly. They are merely exposed to allow
+// static allocation of `LZ4_streamHC_t`. Declare an `LZ4_streamHC_t` directly, rather than any type
+// below. Even then, only do so in the context of static linking, as definitions may change between
+// versions.
 LZ4HC_DICTIONARY_LOGSIZE :: 16;
 LZ4HC_MAXD :: 1 << LZ4HC_DICTIONARY_LOGSIZE;
 LZ4HC_MAXD_MASK :: LZ4HC_MAXD - 1;
@@ -48,7 +46,7 @@ LZ4HC_HASH_MASK :: LZ4HC_HASHTABLESIZE - 1;
 LZ4_STREAMHC_MINSIZE :: 262200; // static size, for inter-version compatibility
 LZ4_versionNumber :: () -> s32 #c_call #foreign liblz4;
 LZ4_versionString :: () -> *u8 #c_call #foreign liblz4;
-// -************************************ Simple Functions ************************************
+// Simple Functions
 // LZ4_compress_default() : Compresses 'srcSize' bytes from buffer 'src' into already allocated
 // 'dst' buffer of size 'dstCapacity'. Compression is guaranteed to succeed if 'dstCapacity' >=
 // LZ4_compressBound(srcSize). It also runs faster, so it's a recommended setting. If the function
@@ -164,8 +162,7 @@ LZ4_stream_u :: union {
     internal_donotuse: LZ4_stream_t_internal;
 }
 
-// -********************************************* Streaming Compression Functions
-// *********************************************
+// Streaming Compression Functions
 LZ4_stream_t :: LZ4_stream_u;
 LZ4_createStream :: () -> *LZ4_stream_t #c_call #foreign liblz4;
 LZ4_freeStream :: (streamPtr: *LZ4_stream_t) -> s32 #c_call #foreign liblz4;
@@ -271,8 +268,7 @@ LZ4_streamDecode_u :: union {
     internal_donotuse: LZ4_streamDecode_t_internal;
 }
 
-// -********************************************** Streaming Decompression Functions Bufferless
-// synchronous API **********************************************
+// Streaming Decompression Functions Bufferless synchronous API
 LZ4_streamDecode_t :: LZ4_streamDecode_u;
 LZ4_createStreamDecode :: () -> *LZ4_streamDecode_t #c_call #foreign liblz4;
 LZ4_freeStreamDecode :: (LZ4_stream: *LZ4_streamDecode_t) -> s32 #c_call #foreign liblz4;
@@ -436,7 +432,7 @@ LZ4_decompress_fast_usingDict :: (src: *u8, dst: *u8, originalSize: s32, dictSta
 // with LZ4_initStream(), or LZ4_resetStream(). Consider switching to LZ4_initStream(), invoking
 // LZ4_resetStream() will trigger deprecation warnings in the future.
 LZ4_resetStream :: (streamPtr: *LZ4_stream_t) -> void #c_call #foreign liblz4;
-// -************************************ Block Compression ************************************
+// Block Compression
 // LZ4_compress_HC() : Compress data from `src` into `dst`, using the powerful but slower "HC"
 // algorithm. `dst` must be already allocated. Compression is guaranteed to succeed if `dstCapacity
 // >= LZ4_compressBound(srcSize)` (see "lz4.h") Max supported `srcSize` value is LZ4_MAX_INPUT_SIZE
@@ -464,8 +460,7 @@ LZ4_streamHC_u :: union {
     internal_donotuse: LZ4HC_CCtx_internal;
 }
 
-// -************************************ Streaming Compression Bufferless synchronous API
-// ************************************
+// Streaming Compression Bufferless synchronous API
 LZ4_streamHC_t :: LZ4_streamHC_u;
 // LZ4_createStreamHC() and LZ4_freeStreamHC() : These functions create and release memory for LZ4
 // HC streaming state. Newly created states are automatically initialized. A same state can be used

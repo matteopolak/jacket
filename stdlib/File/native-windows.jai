@@ -68,7 +68,7 @@ file_open :: (name: string, for_writing := false, keep_existing_content := false
         }
 
         file.handle = Windows_Api.CreateFileW(path, access, Windows_Api.FILE_SHARE_READ | Windows_Api.FILE_SHARE_WRITE | Windows_Api.FILE_SHARE_DELETE,
-                                   null, creation, Windows_Api.FILE_ATTRIBUTE_NORMAL, null);
+                                   null, cast(u32) creation, Windows_Api.FILE_ATTRIBUTE_NORMAL, null);
     }
 
     ok := is_valid(file);

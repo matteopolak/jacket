@@ -221,13 +221,22 @@ gm_cpp_base :: (record: *Struct, cur: CXCursor) -> bool {
     return true;
 }
 
+// An Objective-C type parameter such as `T` in `@interface Box<T>`: libclang reports it as its own type kind, or as a
+// typedef whose declaration is the parameter, depending on its version.
+gm_is_objc_type_param :: (native: CXType) -> bool {
+    if native.kind == .ObjCTypeParam return true;
+    if native.kind != .Typedef return false;
+
+    return clang_getTypeDeclaration(native).kind == .TemplateTypeParameter;
+}
+
 gm_public_type :: (native: CXType, cur: CXCursor, accurate: bool, argument_index: int, substitute_children: [] CXCursor) -> *CType {
     if substitute_children.count < 0 || (substitute_children.count > 0 && !substitute_children.data) {
         gm_input_error("malformed type-construction child view");
         return null;
     }
 
-    if native.kind == .ObjCTypeParam return gm_objc_parameter_type(native, cur, accurate, argument_index, substitute_children);
+    if gm_is_objc_type_param(native) return gm_objc_parameter_type(native, cur, accurate, argument_index, substitute_children);
 
     if (native.kind == .Elaborated || native.kind == .Unexposed) && substitute_children.count > 0 && !accurate {
         result := gm_elaborated_type(native, substitute_children, cur);
@@ -373,7 +382,7 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
         return gm_apply_qualifiers(record.type, native);
     }
 
-    if native.kind == .ObjCTypeParam return gm_objc_parameter_type(native, cur, !use_supplied, 0, supplied);
+    if gm_is_objc_type_param(native) return gm_objc_parameter_type(native, cur, !use_supplied, 0, supplied);
 
     // A protocol qualifier or type arguments, as in `id<Protocol>` or `NSArray<NSString *>`, do not change the layout:
     // the type is the one they qualify.

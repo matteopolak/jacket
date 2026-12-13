@@ -267,10 +267,16 @@ gr_single_bit :: (value: s64) -> bool {
     return value > 0 && (value & (value - 1)) == 0;
 }
 
+// Whether `name` says its values are flags: it ends in `Flags` or `_flags`.
+gr_named_for_flags :: (name: string) -> bool {
+    return GR_String.ends_with(name, "Flags") || GR_String.ends_with(name, "_flags");
+}
+
 // Whether the values of `group` are the bits of a flags type: at least three single bits, every other value zero or
 // a combination of those bits, and at most a quarter as many combinations as single bits (a sequence such as
-// 1, 2, 3, 4, 5 has many combinations and is not flags). With `own_bits`, a combination may add bits of its own, as
-// `SDL_WINDOW_FULLSCREEN_DESKTOP` adds 0x1000 to `SDL_WINDOW_FULLSCREEN`; it must still include one of the single bits.
+// 1, 2, 3, 4, 5 has many combinations and is not flags). With `own_bits`, which a name for flags earns, two single bits
+// are enough and a combination may add bits of its own, as `SDL_WINDOW_FULLSCREEN_DESKTOP` adds 0x1000 to
+// `SDL_WINDOW_FULLSCREEN`; it must still include one of the single bits.
 gr_group_is_flags :: (group: *Inferred_Macro_Group, own_bits := false) -> bool {
     bits: s64;
     single := 0;
@@ -281,7 +287,7 @@ gr_group_is_flags :: (group: *Inferred_Macro_Group, own_bits := false) -> bool {
         bits |= value;
     }
 
-    if single < 3 return false;
+    if single < (ifx own_bits then 2 else 3) return false;
 
     for value: group.values {
         if value < 0 || (value & ~bits && !(own_bits && value & bits)) return false;
@@ -310,7 +316,7 @@ gr_infer_flag_enum :: (enumeration: *Enum) {
         else return;
     }
 
-    if gr_group_is_flags(*group, GR_String.ends_with(enumeration.name, "Flags") || GR_String.ends_with(enumeration.name, "_flags")) enumeration.flags |= .IS_ENUM_FLAGS;
+    if gr_group_is_flags(*group, gr_named_for_flags(enumeration.name)) enumeration.flags |= .IS_ENUM_FLAGS;
 }
 
 // Whether the values of `group` fit the integer type an enum of it is written with.

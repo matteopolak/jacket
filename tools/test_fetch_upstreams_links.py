@@ -92,3 +92,18 @@ class RemoveUnpinnedTests(unittest.TestCase):
             self.assertFalse((repo / 'vendor').exists())
             self.assertTrue((repo / 'modules' / 'dep').is_symlink())
             self.assertEqual((other / 'module.jai').read_text(), 'dep')
+
+
+class PinRevisionTests(unittest.TestCase):
+    def test_an_update_moves_a_pin_to_the_head_but_a_submodule_dependency_to_its_consumers_commit(self):
+        held, head, old = "a" * 40, "b" * 40, {"revision": "c" * 40}
+        with (
+            mock.patch.object(fetch_upstreams, "SUBMODULE_REVISIONS", {"o/held": held}),
+            mock.patch.object(fetch_upstreams, "remote_head", return_value=head),
+        ):
+            self.assertEqual(fetch_upstreams.pin_revision("o/free", old, True), head)
+            self.assertEqual(fetch_upstreams.pin_revision("o/held", old, True), held)
+            self.assertEqual(fetch_upstreams.pin_revision("o/held", old, False), old["revision"])
+            self.assertEqual(fetch_upstreams.pin_revision("o/free", old, False), old["revision"])
+            self.assertEqual(fetch_upstreams.pin_revision("o/held", None, False), held)
+            self.assertIsNone(fetch_upstreams.pin_revision("o/free", None, False))

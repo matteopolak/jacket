@@ -276,7 +276,6 @@ userenv :: #system_library "userenv"; @native(external)
 
 GetUserProfileDirectoryW :: (token: Windows_Api.HANDLE, path: *u16, count: *u32) -> s32 #foreign userenv;
 ConvertSidToStringSidW :: (sid: *void, text: **u16) -> s32 #foreign advapi32;
-RegCloseKey :: (key: *void) -> s32 #foreign advapi32; @FreesArgument
 
 temporary_text :: (text: *u16, count: s64) -> string, bool {
     result, ok := Text.utf8_text(text, count);
@@ -331,7 +330,7 @@ account_profile :: (username: string) -> string, bool {
     key: Windows_Api.HKEY;
     if Windows_Api.RegOpenKeyExW(Windows_Api.HKEY_LOCAL_MACHINE, key_name, 0, Windows_Api.KEY_READ, *key) != 0 return "", false;
 
-    defer assert(RegCloseKey(key) == 0, "profile registry cleanup failed");
+    defer assert(Windows_Api.RegCloseKey(key) == 0, "profile registry cleanup failed");
     value_name := Text.utf16_path("ProfileImagePath");
 
     defer free(value_name);

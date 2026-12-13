@@ -10,7 +10,7 @@ acquire :: () -> Arguments, bool #no_context {
     if !wide || count < 0 return .{}, false;
 
     defer {
-        released := LocalFree(wide);
+        released := Windows_Api.LocalFree(wide);
         if released c_abort();
     }
 
@@ -47,6 +47,3 @@ release :: (arguments: *Arguments) #no_context {
 #scope_file
 #import "internal/libc";
 #if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api";
-
-kernel32 :: #system_library "kernel32"; @native(external)
-LocalFree :: (memory: *void) -> *void #foreign kernel32; @MaybeFreesArgument

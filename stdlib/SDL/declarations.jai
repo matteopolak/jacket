@@ -4716,7 +4716,6 @@ SDL_AudioSpec :: struct {
     userdata: *void; // < Userdata passed to callback (ignored for NULL callbacks).
 }
 
-//
 SDL_AudioCVT :: struct #no_padding {
     needed: s32 #align 1; // < Set to 1 if conversion possible
     src_format: SDL_AudioFormat #align 1; // < Source audio format
@@ -16646,7 +16645,6 @@ SDL_HapticUpdateEffect :: (haptic: *SDL_Haptic, effect: s32, data: *SDL_HapticEf
 SDL_HapticRunEffect :: (haptic: *SDL_Haptic, effect: s32, iterations: Uint32) -> s32 #c_call #foreign SDL2;
 // Stop the haptic effect on its associated haptic device.
 //
-// *
 //
 // - haptic: the SDL_Haptic device to stop the effect on.
 // - effect: the ID of the haptic effect to stop.

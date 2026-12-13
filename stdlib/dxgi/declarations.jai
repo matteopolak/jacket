@@ -1171,7 +1171,6 @@ DXGI_SHARED_RESOURCE :: struct {
     Handle: HANDLE #align 8;
 }
 
-__mingw_uuidof :: () -> *GUID #c_call #foreign dxgi "_Z14__mingw_uuidofI11IDXGIObjectERK5_GUIDv";
 CreateDXGIFactory :: (riid: *IID, factory: **void) -> HRESULT #c_call #foreign dxgi;
 
 CreateDXGIFactory :: (riid: IID, factory: **void) -> HRESULT {

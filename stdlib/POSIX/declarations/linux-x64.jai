@@ -1850,15 +1850,15 @@ IPPROTO_DSTOPTS :: 60;
 IPPROTO_MH :: 135;
 IN_CLASSA_NET :: cast(u32) (0xff000000);
 IN_CLASSA_NSHIFT :: 24;
-IN_CLASSA_HOST :: 0xffffffff & ~IN_CLASSA_NET;
+IN_CLASSA_HOST :: 16777215;
 IN_CLASSA_MAX :: 128;
 IN_CLASSB_NET :: cast(u32) (0xffff0000);
 IN_CLASSB_NSHIFT :: 16;
-IN_CLASSB_HOST :: 0xffffffff & ~IN_CLASSB_NET;
+IN_CLASSB_HOST :: 65535;
 IN_CLASSB_MAX :: 65536;
 IN_CLASSC_NET :: cast(u32) (0xffffff00);
 IN_CLASSC_NSHIFT :: 8;
-IN_CLASSC_HOST :: 0xffffffff & ~IN_CLASSC_NET;
+IN_CLASSC_HOST :: 255;
 // Address to accept any incoming messages.
 INADDR_ANY :: cast(u32) 0x00000000;
 // Address to send to all hosts.
@@ -21365,6 +21365,8 @@ IN_1 :: enum u32 {
     IN_CLASSA_NET :: CLASSA_NET;
     CLASSA_NSHIFT :: cast(u32) (24);
     IN_CLASSA_NSHIFT :: CLASSA_NSHIFT;
+    CLASSA_HOST :: cast(u32) (16777215);
+    IN_CLASSA_HOST :: CLASSA_HOST;
     CLASSA_MAX :: cast(u32) (128);
     IN_CLASSA_MAX :: CLASSA_MAX;
 
@@ -21372,6 +21374,8 @@ IN_1 :: enum u32 {
     IN_CLASSB_NET :: CLASSB_NET;
     CLASSB_NSHIFT :: cast(u32) (16);
     IN_CLASSB_NSHIFT :: CLASSB_NSHIFT;
+    CLASSB_HOST :: cast(u32) (65535);
+    IN_CLASSB_HOST :: CLASSB_HOST;
     CLASSB_MAX :: cast(u32) (65536);
     IN_CLASSB_MAX :: CLASSB_MAX;
 
@@ -21379,6 +21383,8 @@ IN_1 :: enum u32 {
     IN_CLASSC_NET :: CLASSC_NET;
     CLASSC_NSHIFT :: cast(u32) (8);
     IN_CLASSC_NSHIFT :: CLASSC_NSHIFT;
+    CLASSC_HOST :: cast(u32) (255);
+    IN_CLASSC_HOST :: CLASSC_HOST;
 
     // Network number for local host loopback.
     LOOPBACKNET :: cast(u32) (127);

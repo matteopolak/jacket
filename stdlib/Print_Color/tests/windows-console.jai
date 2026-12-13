@@ -10,7 +10,7 @@
     Keep :: #import "Print_Color"(SAVE_RESTORE_ON_WINDOWS = false);
     Save :: #import "Print_Color"(SAVE_RESTORE_ON_WINDOWS = true);
 
-    open_wide :: (name: string, access: u32, share: u32, creation: W.FILE_CREATION_DISPOSITION) -> W.HANDLE {
+    open_wide :: (name: string, access: u32, share: u32, creation: u32) -> W.HANDLE {
         wide: [64] u16;
         for 0..name.count - 1 wide[it] = name[it];
         return W.CreateFileW(wide.data, access, share, null, creation, 0, null);

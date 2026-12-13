@@ -220,7 +220,7 @@
             else creation = .OPEN_ALWAYS;
         }
 
-        handle := Windows_Api.CreateFileW(wide, access, FILE_SHARE_ALL, null, creation, Windows_Api.FILE_ATTRIBUTE_NORMAL | Windows_Api.FILE_FLAG_OVERLAPPED, null);
+        handle := Windows_Api.CreateFileW(wide, access, FILE_SHARE_ALL, null, cast(u32) creation, Windows_Api.FILE_ATTRIBUTE_NORMAL | Windows_Api.FILE_FLAG_OVERLAPPED, null);
 
         if handle == Windows_Api.INVALID_HANDLE_VALUE {
             error := win_error();

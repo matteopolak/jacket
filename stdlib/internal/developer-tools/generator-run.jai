@@ -342,7 +342,7 @@ gr_write_typedef_enum :: (generator: *Generator, owner: *Generator_Session.Sessi
         enumeration.type = ifx gr_group_has_negative(*group) then generator.type_def_s32 else generator.type_def_u32;
     }
 
-    if gr_group_is_flags(*group) enumeration.flags |= .IS_ENUM_FLAGS;
+    if gr_group_is_flags(*group, gr_named_for_flags(enumeration.output_name)) enumeration.flags |= .IS_ENUM_FLAGS;
 
     enumeration.flags |= .ALIAS_ORIGINAL_NAMES;
 

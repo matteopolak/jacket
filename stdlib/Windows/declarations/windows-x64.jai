@@ -9167,23 +9167,23 @@ R2_MERGEPENNOT :: 14;
 R2_MERGEPEN :: 15;
 R2_WHITE :: 16;
 R2_LAST :: 16;
-SRCCOPY :: cast(u32) 0x00CC0020;
-SRCPAINT :: cast(u32) 0x00EE0086;
-SRCAND :: cast(u32) 0x008800C6;
-SRCINVERT :: cast(u32) 0x00660046;
-SRCERASE :: cast(u32) 0x00440328;
-NOTSRCCOPY :: cast(u32) 0x00330008;
-NOTSRCERASE :: cast(u32) 0x001100A6;
-MERGECOPY :: cast(u32) 0x00C000CA;
-MERGEPAINT :: cast(u32) 0x00BB0226;
-PATCOPY :: cast(u32) 0x00F00021;
-PATPAINT :: cast(u32) 0x00FB0A09;
-PATINVERT :: cast(u32) 0x005A0049;
-DSTINVERT :: cast(u32) 0x00550009;
-BLACKNESS :: cast(u32) 0x00000042;
-WHITENESS :: cast(u32) 0x00FF0062;
-NOMIRRORBITMAP :: cast(u32) (0x80000000);
-CAPTUREBLT :: cast(u32) 0x40000000;
+SRCCOPY :: 13369376;
+SRCPAINT :: 15597702;
+SRCAND :: 8913094;
+SRCINVERT :: 6684742;
+SRCERASE :: 4457256;
+NOTSRCCOPY :: 3342344;
+NOTSRCERASE :: 1114278;
+MERGECOPY :: 12583114;
+MERGEPAINT :: 12255782;
+PATCOPY :: 15728673;
+PATPAINT :: 16452105;
+PATINVERT :: 5898313;
+DSTINVERT :: 5570569;
+BLACKNESS :: 66;
+WHITENESS :: 16711778;
+NOMIRRORBITMAP :: 2147483648;
+CAPTUREBLT :: 1073741824;
 GDI_ERROR :: cast(u32) (0xffffffff);
 ERROR :: 0x0;
 NULLREGION :: 1;
@@ -25186,7 +25186,7 @@ FindFirstVolumeW :: (lpszVolumeName: LPWSTR, cchBufferLength: u32) -> HANDLE #c_
 FindNextChangeNotification :: (hChangeHandle: HANDLE) -> WINBOOL #c_call #foreign kernel32;
 FindNextVolumeW :: (hFindVolume: HANDLE, lpszVolumeName: LPWSTR, cchBufferLength: u32) -> WINBOOL #c_call #foreign kernel32;
 FindVolumeClose :: (hFindVolume: HANDLE) -> WINBOOL #c_call #foreign kernel32;
-CreateFileW :: (lpFileName: LPCWSTR, dwDesiredAccess: u32, share_mode: u32, lpSecurityAttributes: LPSECURITY_ATTRIBUTES = null, creation: FILE_CREATION_DISPOSITION = OPEN_EXISTING, flags_and_attributes: u32 = 0, hTemplateFile: HANDLE = null) -> HANDLE #c_call #foreign kernel32;
+CreateFileW :: (lpFileName: LPCWSTR, dwDesiredAccess: u32, share_mode: u32, lpSecurityAttributes: LPSECURITY_ATTRIBUTES = null, creation: u32 = OPEN_EXISTING, flags_and_attributes: u32 = 0, hTemplateFile: HANDLE = null) -> HANDLE #c_call #foreign kernel32;
 GetFileSize :: (hFile: HANDLE, lpFileSizeHigh: LPDWORD) -> u32 #c_call #foreign kernel32;
 CompareFileTime :: (lpFileTime1: *FILETIME, lpFileTime2: *FILETIME) -> s32 #c_call #foreign kernel32;
 DeleteVolumeMountPointW :: (lpszVolumeMountPoint: LPCWSTR) -> WINBOOL #c_call #foreign kernel32;
@@ -25293,7 +25293,7 @@ SetFileAttributesA :: (lpFileName: LPCSTR, dwFileAttributes: u32) -> WINBOOL #c_
 SetFileAttributesW :: (lpFileName: LPCWSTR, dwFileAttributes: u32) -> WINBOOL #c_call #foreign kernel32;
 SetFilePointerEx :: (hFile: HANDLE, liDistanceToMove: LARGE_INTEGER, lpNewFilePointer: PLARGE_INTEGER = null, dwMoveMethod: SET_FILE_POINTER_MOVE_METHOD) -> WINBOOL #c_call #foreign kernel32;
 UnlockFileEx :: (hFile: HANDLE, dwReserved: u32, nNumberOfBytesToUnlockLow: u32, nNumberOfBytesToUnlockHigh: u32, lpOverlapped: LPOVERLAPPED) -> WINBOOL #c_call #foreign kernel32;
-WriteFile :: (hFile: HANDLE, lpBuffer: LPCVOID = null, nNumberOfBytesToWrite: u32, lpNumberOfBytesWritten: LPDWORD = null, lpOverlapped: LPOVERLAPPED = null) -> WINBOOL #c_call #foreign kernel32;
+WriteFile :: (hFile: HANDLE, lpBuffer: LPCVOID = null, nNumberOfBytesToWrite: u32, lpNumberOfBytesWritten: LPDWORD = null, lpOverlapped: LPOVERLAPPED = null) -> WINBOOL #c_call #foreign kernel32; @WritesOutput(0)
 GetTempPathA :: (nBufferLength: u32, lpBuffer: LPSTR = null) -> u32 #c_call #foreign kernel32;
 GetTempPathW :: (nBufferLength: u32, lpBuffer: LPWSTR = null) -> u32 #c_call #foreign kernel32;
 GetDiskSpaceInformationA :: (rootPath: LPCSTR = null, diskSpaceInfo: *DISK_SPACE_INFORMATION) -> HRESULT #c_call #foreign kernel32;
@@ -25555,7 +25555,7 @@ NeedCurrentDirectoryForExePathA :: (ExeName: LPCSTR) -> WINBOOL #c_call #foreign
 NeedCurrentDirectoryForExePathW :: (ExeName: LPCWSTR) -> WINBOOL #c_call #foreign kernel32;
 GetEnvironmentStrings :: () -> LPCH #c_call #foreign kernel32;
 GetEnvironmentStringsW :: () -> LPWCH #c_call #foreign kernel32;
-GetStdHandle :: (nStdHandle: STD_HANDLE) -> HANDLE #c_call #foreign kernel32;
+GetStdHandle :: (nStdHandle: STD_HANDLE) -> HANDLE #c_call #foreign kernel32; @ReturnsStandardHandle
 ExpandEnvironmentStringsA :: (lpSrc: LPCSTR, lpDst: LPSTR = null, nSize: u32) -> u32 #c_call #foreign kernel32;
 ExpandEnvironmentStringsW :: (lpSrc: LPCWSTR, lpDst: LPWSTR = null, nSize: u32) -> u32 #c_call #foreign kernel32;
 FreeEnvironmentStringsA :: (penv: LPCH) -> WINBOOL #c_call #foreign kernel32;
@@ -25781,7 +25781,7 @@ PMEMORY_PRIORITY_INFORMATION :: *_MEMORY_PRIORITY_INFORMATION;
 IsProcessCritical :: (hProcess: HANDLE, Critical: PBOOL) -> WINBOOL #c_call #foreign kernel32;
 SetProtectedPolicy :: (PolicyGuid: LPCGUID, PolicyValue: u64, OldPolicyValue: PULONG_PTR = null) -> WINBOOL #c_call #foreign kernel32;
 QueryProtectedPolicy :: (PolicyGuid: LPCGUID, PolicyValue: PULONG_PTR) -> WINBOOL #c_call #foreign kernel32;
-CreateProcessA :: (lpApplicationName: LPCSTR, lpCommandLine: LPSTR, lpProcessAttributes: LPSECURITY_ATTRIBUTES, lpThreadAttributes: LPSECURITY_ATTRIBUTES, bInheritHandles: WINBOOL, dwCreationFlags: u32, lpEnvironment: LPVOID, lpCurrentDirectory: LPCSTR, lpStartupInfo: LPSTARTUPINFOA, lpProcessInformation: LPPROCESS_INFORMATION) -> WINBOOL #c_call #foreign kernel32;
+CreateProcessA :: (lpApplicationName: LPCSTR, lpCommandLine: LPSTR, lpProcessAttributes: LPSECURITY_ATTRIBUTES, lpThreadAttributes: LPSECURITY_ATTRIBUTES, bInheritHandles: WINBOOL, dwCreationFlags: Creation_Flags, lpEnvironment: LPVOID, lpCurrentDirectory: LPCSTR, lpStartupInfo: LPSTARTUPINFOA, lpProcessInformation: LPPROCESS_INFORMATION) -> WINBOOL #c_call #foreign kernel32;
 CreateProcessW :: (lpApplicationName: LPCWSTR = null, lpCommandLine: LPWSTR = null, lpProcessAttributes: LPSECURITY_ATTRIBUTES = null, lpThreadAttributes: LPSECURITY_ATTRIBUTES = null, bInheritHandles: WINBOOL, dwCreationFlags: u32, lpEnvironment: LPVOID = null, lpCurrentDirectory: LPCWSTR = null, lpStartupInfo: LPSTARTUPINFOW, lpProcessInformation: LPPROCESS_INFORMATION) -> WINBOOL #c_call #foreign kernel32;
 GetThreadIdealProcessorEx :: (hThread: HANDLE, lpIdealProcessor: PPROCESSOR_NUMBER) -> WINBOOL #c_call #foreign kernel32;
 GetCurrentProcessorNumberEx :: (ProcNumber: PPROCESSOR_NUMBER) -> void #c_call #foreign kernel32;
@@ -26335,7 +26335,7 @@ _InterlockedAnd16 :: (Destination: *s16, Value: s16) -> s16 #c_call #foreign ker
 _InterlockedOr16 :: (Destination: *s16, Value: s16) -> s16 #c_call #foreign kernel32;
 _InterlockedXor16 :: (Destination: *s16, Value: s16) -> s16 #c_call #foreign kernel32;
 LocalAlloc :: (uFlags: u32, uBytes: SIZE_T) -> HLOCAL #c_call #foreign kernel32;
-LocalFree :: (hMem: HLOCAL = null) -> HLOCAL #c_call #foreign kernel32;
+LocalFree :: (hMem: HLOCAL = null) -> HLOCAL #c_call #foreign kernel32; @MaybeFreesArgument
 WinMain :: (hInstance: HINSTANCE, hPrevInstance: HINSTANCE, lpCmdLine: LPSTR, nShowCmd: s32) -> s32 #c_call #foreign kernel32;
 wWinMain :: (hInstance: HINSTANCE, hPrevInstance: HINSTANCE, lpCmdLine: LPWSTR, nShowCmd: s32) -> s32 #c_call #foreign kernel32;
 GlobalFlags :: (hMem: HGLOBAL) -> u32 #c_call #foreign kernel32;
@@ -26370,7 +26370,7 @@ GlobalReAlloc :: (hMem: HGLOBAL, dwBytes: SIZE_T, uFlags: u32) -> HGLOBAL #c_cal
 GlobalSize :: (hMem: HGLOBAL) -> SIZE_T #c_call #foreign kernel32;
 GlobalLock :: (hMem: HGLOBAL) -> LPVOID #c_call #foreign kernel32;
 GlobalUnlock :: (hMem: HGLOBAL) -> WINBOOL #c_call #foreign kernel32;
-GlobalFree :: (hMem: HGLOBAL = null) -> HGLOBAL #c_call #foreign kernel32;
+GlobalFree :: (hMem: HGLOBAL = null) -> HGLOBAL #c_call #foreign kernel32; @MaybeFreesArgument
 LocalReAlloc :: (hMem: HLOCAL = null, uBytes: SIZE_T, uFlags: u32) -> HLOCAL #c_call #foreign kernel32;
 GetProcessAffinityMask :: (hProcess: HANDLE, lpProcessAffinityMask: PDWORD_PTR, lpSystemAffinityMask: PDWORD_PTR) -> WINBOOL #c_call #foreign kernel32;
 SetProcessAffinityMask :: (hProcess: HANDLE, dwProcessAffinityMask: u64) -> WINBOOL #c_call #foreign kernel32;
@@ -29235,7 +29235,7 @@ AddFontResourceA :: (unknown0: LPCSTR) -> s32 #c_call #foreign gdi32;
 AddFontResourceW :: (unknown0: LPCWSTR) -> s32 #c_call #foreign gdi32;
 AnimatePalette :: (hPal: HPALETTE, iStartIndex: u32, cEntries: u32, ppe: *PALETTEENTRY) -> WINBOOL #c_call #foreign gdi32;
 Arc :: (hdc: HDC, x1: s32, y1: s32, x2: s32, y2: s32, x3: s32, y3: s32, x4: s32, y4: s32) -> WINBOOL #c_call #foreign gdi32;
-BitBlt :: (hdc: HDC, x: s32, y: s32, cx: s32, cy: s32, hdcSrc: HDC = null, x1: s32, y1: s32, rop: u32) -> WINBOOL #c_call #foreign gdi32;
+BitBlt :: (hdc: HDC, x: s32, y: s32, cx: s32, cy: s32, hdcSrc: HDC = null, x1: s32, y1: s32, rop: ROP) -> WINBOOL #c_call #foreign gdi32;
 CancelDC :: (hdc: HDC) -> WINBOOL #c_call #foreign gdi32;
 Chord :: (hdc: HDC, x1: s32, y1: s32, x2: s32, y2: s32, x3: s32, y3: s32, x4: s32, y4: s32) -> WINBOOL #c_call #foreign gdi32;
 ChoosePixelFormat :: (hdc: HDC, ppfd: *PIXELFORMATDESCRIPTOR) -> s32 #c_call #foreign gdi32;
@@ -29558,7 +29558,7 @@ SetPixel :: (hdc: HDC, x: s32, y: s32, color: COLORREF) -> COLORREF #c_call #for
 SetPixelV :: (hdc: HDC, x: s32, y: s32, color: COLORREF) -> WINBOOL #c_call #foreign gdi32;
 SetPixelFormat :: (hdc: HDC, format: s32, ppfd: *PIXELFORMATDESCRIPTOR) -> WINBOOL #c_call #foreign gdi32;
 SetPolyFillMode :: (hdc: HDC, mode: CREATE_POLYGON_RGN_MODE) -> s32 #c_call #foreign gdi32;
-StretchBlt :: (hdcDest: HDC, xDest: s32, yDest: s32, wDest: s32, hDest: s32, hdcSrc: HDC = null, xSrc: s32, ySrc: s32, wSrc: s32, hSrc: s32, rop: u32) -> WINBOOL #c_call #foreign gdi32;
+StretchBlt :: (hdcDest: HDC, xDest: s32, yDest: s32, wDest: s32, hDest: s32, hdcSrc: HDC = null, xSrc: s32, ySrc: s32, wSrc: s32, hSrc: s32, rop: ROP) -> WINBOOL #c_call #foreign gdi32;
 SetRectRgn :: (hrgn: HRGN, left: s32, top: s32, right: s32, bottom: s32) -> WINBOOL #c_call #foreign gdi32;
 StretchDIBits :: (hdc: HDC, xDest: s32, yDest: s32, DestWidth: s32, DestHeight: s32, xSrc: s32, ySrc: s32, SrcWidth: s32, SrcHeight: s32, lpBits: *void = null, lpbmi: *BITMAPINFO, iUsage: DIB_USAGE, rop: u32) -> s32 #c_call #foreign gdi32;
 SetROP2 :: (hdc: HDC, rop2: R2_MODE) -> s32 #c_call #foreign gdi32;
@@ -31442,7 +31442,7 @@ IsWindow :: (hWnd: HWND = null) -> WINBOOL #c_call #foreign user32;
 IsMenu :: (hMenu: HMENU) -> WINBOOL #c_call #foreign user32;
 IsChild :: (hWndParent: HWND, hWnd: HWND) -> WINBOOL #c_call #foreign user32;
 DestroyWindow :: (hWnd: HWND) -> WINBOOL #c_call #foreign user32;
-ShowWindow :: (hWnd: HWND, nCmdShow: SHOW_WINDOW_CMD) -> WINBOOL #c_call #foreign user32;
+ShowWindow :: (hWnd: HWND, nCmdShow: s32) -> WINBOOL #c_call #foreign user32;
 AnimateWindow :: (hWnd: HWND, dwTime: u32, dwFlags: u32) -> WINBOOL #c_call #foreign user32;
 UpdateLayeredWindow :: (hWnd: HWND, hdcDst: HDC = null, pptDst: *POINT = null, psize: *SIZE = null, hdcSrc: HDC = null, pptSrc: *POINT = null, crKey: COLORREF, pblend: *BLENDFUNCTION = null, dwFlags: UPDATE_LAYERED_WINDOW_FLAGS) -> WINBOOL #c_call #foreign user32;
 
@@ -33891,8 +33891,8 @@ CONSOLE_READCONSOLE_CONTROL :: _CONSOLE_READCONSOLE_CONTROL;
 PCONSOLE_READCONSOLE_CONTROL :: *_CONSOLE_READCONSOLE_CONTROL;
 ReadConsoleA :: (console_input: HANDLE, buffer: LPVOID, number_of_chars_to_read: u32, number_of_chars_read: LPDWORD, input_control: PCONSOLE_READCONSOLE_CONTROL) -> WINBOOL #c_call #foreign kernel32;
 ReadConsoleW :: (console_input: HANDLE, buffer: LPVOID, number_of_chars_to_read: u32, number_of_chars_read: LPDWORD, input_control: PCONSOLE_READCONSOLE_CONTROL) -> WINBOOL #c_call #foreign kernel32;
-WriteConsoleA :: (console_output: HANDLE, buffer: *void, number_of_chars_to_write: u32, number_of_chars_written: LPDWORD, reserved: LPVOID) -> WINBOOL #c_call #foreign kernel32;
-WriteConsoleW :: (console_output: HANDLE, buffer: *void, number_of_chars_to_write: u32, number_of_chars_written: LPDWORD, reserved: LPVOID) -> WINBOOL #c_call #foreign kernel32;
+WriteConsoleA :: (console_output: HANDLE, buffer: *void, number_of_chars_to_write: u32, number_of_chars_written: LPDWORD, reserved: LPVOID) -> WINBOOL #c_call #foreign kernel32; @WritesOutput(0)
+WriteConsoleW :: (console_output: HANDLE, buffer: *void, number_of_chars_to_write: u32, number_of_chars_written: LPDWORD, reserved: LPVOID) -> WINBOOL #c_call #foreign kernel32; @WritesOutput(0)
 PHANDLER_ROUTINE :: #type (ctrl_type: u32) -> WINBOOL #c_call;
 SetConsoleCtrlHandler :: (handler_routine: PHANDLER_ROUTINE, add: WINBOOL) -> WINBOOL #c_call #foreign kernel32;
 CreatePseudoConsole :: (size: COORD, input: HANDLE, output: HANDLE, flags: u32, pc: *HPCON) -> HRESULT #c_call #foreign kernel32;
@@ -34205,7 +34205,7 @@ RegSetKeyValueW :: (hKey: HKEY, lpSubKey: LPCWSTR = null, lpValueName: LPCWSTR =
 InitiateShutdownA :: (lpMachineName: LPSTR = null, lpMessage: LPSTR = null, dwGracePeriod: u32, dwShutdownFlags: u32, dwReason: u32) -> u32 #c_call #foreign advapi32;
 InitiateShutdownW :: (lpMachineName: LPWSTR = null, lpMessage: LPWSTR = null, dwGracePeriod: u32, dwShutdownFlags: u32, dwReason: u32) -> u32 #c_call #foreign advapi32;
 CheckForHiberboot :: (pHiberboot: PBOOLEAN, bClearFlag: BOOLEAN) -> u32 #c_call #foreign advapi32;
-RegCloseKey :: (hKey: HKEY) -> s32 #c_call #foreign advapi32;
+RegCloseKey :: (hKey: HKEY) -> s32 #c_call #foreign advapi32; @FreesArgument
 RegCreateKeyExA :: (hKey: HKEY, lpSubKey: LPCSTR, Reserved: u32, lpClass: LPSTR = null, dwOptions: u32, samDesired: REGSAM, lpSecurityAttributes: LPSECURITY_ATTRIBUTES = null, phkResult: PHKEY, lpdwDisposition: LPDWORD = null) -> s32 #c_call #foreign advapi32;
 RegCreateKeyExW :: (hKey: HKEY, lpSubKey: LPCWSTR, Reserved: u32, lpClass: LPWSTR = null, dwOptions: u32, samDesired: REGSAM, lpSecurityAttributes: LPSECURITY_ATTRIBUTES = null, phkResult: PHKEY, lpdwDisposition: LPDWORD = null) -> s32 #c_call #foreign advapi32;
 RegDeleteKeyExA :: (hKey: HKEY, lpSubKey: LPCSTR, samDesired: REGSAM, Reserved: u32) -> s32 #c_call #foreign advapi32;
@@ -60115,6 +60115,40 @@ PROCESS_AFFINITY_AUTO_UPDATE_FLAGS :: enum u32 {
     PROCESS_AFFINITY_ENABLE_AUTO_UPDATE :: 1;
 }
 
+Creation_Flags :: enum_flags u32 {
+    DEBUG_PROCESS :: 0x1;
+    DEBUG_ONLY_THIS_PROCESS :: 0x2;
+    CREATE_SUSPENDED :: 0x4;
+    DETACHED_PROCESS :: 0x8;
+    CREATE_NEW_CONSOLE :: 0x10;
+    NORMAL_PRIORITY_CLASS :: 0x20;
+    IDLE_PRIORITY_CLASS :: 0x40;
+    HIGH_PRIORITY_CLASS :: 0x80;
+    REALTIME_PRIORITY_CLASS :: 0x100;
+    CREATE_NEW_PROCESS_GROUP :: 0x200;
+    CREATE_UNICODE_ENVIRONMENT :: 0x400;
+    CREATE_SEPARATE_WOW_VDM :: 0x800;
+    CREATE_SHARED_WOW_VDM :: 0x1000;
+    CREATE_FORCEDOS :: 0x2000;
+    BELOW_NORMAL_PRIORITY_CLASS :: 0x4000;
+    ABOVE_NORMAL_PRIORITY_CLASS :: 0x8000;
+    INHERIT_PARENT_AFFINITY :: 0x10000;
+    INHERIT_CALLER_PRIORITY :: 0x20000;
+    CREATE_PROTECTED_PROCESS :: 0x40000;
+    EXTENDED_STARTUPINFO_PRESENT :: 0x80000;
+    PROCESS_MODE_BACKGROUND_BEGIN :: 0x100000;
+    PROCESS_MODE_BACKGROUND_END :: 0x200000;
+    CREATE_SECURE_PROCESS :: 0x400000;
+    CREATE_BREAKAWAY_FROM_JOB :: 0x1000000;
+    CREATE_PRESERVE_CODE_AUTHZ_LEVEL :: 0x2000000;
+    CREATE_DEFAULT_ERROR_MODE :: 0x4000000;
+    CREATE_NO_WINDOW :: 0x8000000;
+    PROFILE_USER :: 0x10000000;
+    PROFILE_KERNEL :: 0x20000000;
+    PROFILE_SERVER :: 0x40000000;
+    CREATE_IGNORE_SYSTEM_DEFAULT :: 0x80000000;
+}
+
 PROCESS_NAME_FORMAT :: enum u32 {
     PROCESS_NAME_WIN32 :: 0;
     PROCESS_NAME_NATIVE :: 1;
@@ -60196,6 +60230,26 @@ RGN_COMBINE_MODE :: enum s32 {
     RGN_COPY :: 5;
     RGN_MIN :: 1;
     RGN_MAX :: 5;
+}
+
+ROP :: enum_flags u32 {
+    BLACKNESS :: 0x42;
+    NOTSRCERASE :: 0x1100a6;
+    NOTSRCCOPY :: 0x330008;
+    SRCERASE :: 0x440328;
+    DSTINVERT :: 0x550009;
+    PATINVERT :: 0x5a0049;
+    SRCINVERT :: 0x660046;
+    SRCAND :: 0x8800c6;
+    MERGEPAINT :: 0xbb0226;
+    MERGECOPY :: 0xc000ca;
+    SRCCOPY :: 0xcc0020;
+    SRCPAINT :: 0xee0086;
+    PATCOPY :: 0xf00021;
+    PATPAINT :: 0xfb0a09;
+    WHITENESS :: 0xff0062;
+    CAPTUREBLT :: 0x40000000;
+    NOMIRRORBITMAP :: 0x80000000;
 }
 
 RPC_STATUS :: enum s32 {

@@ -187,7 +187,8 @@ fn encode_path(path: &str) -> String {
 }
 
 /// The citations of `doc`'s source lines that the catalogue knows, as (start, end, Markdown
-/// link) edits in source order. Fenced code is skipped.
+/// link) edits in source order. Each link is labelled `[1]`, `[2]`, … in that order, so a
+/// hover stays short. Fenced code is skipped.
 pub(crate) fn edits(doc: &str) -> Vec<(usize, usize, String)> {
     edits_in(doc, catalogue())
 }
@@ -234,12 +235,10 @@ fn edits_in(doc: &str, catalogue: &Catalogue<'_>) -> Vec<(usize, usize, String)>
             };
 
             if let Some(url) = catalogue.url(key, location) {
-                let label = &line[open + 1..close];
-
                 out.push((
                     start + open,
                     start + close + 1,
-                    format!("[{label}](<{url}>)"),
+                    format!("[[{}]](<{url}>)", out.len() + 1),
                 ));
             }
 
@@ -318,8 +317,19 @@ mod tests {
         assert_eq!(&doc[*start..*end], "[@tsoding/markut, a.jai:1]");
         assert_eq!(
             link,
-            "[@tsoding/markut, a.jai:1](<https://github.com/tsoding/markut/blob/abc123/a.jai#L1>)"
+            "[[1]](<https://github.com/tsoding/markut/blob/abc123/a.jai#L1>)"
         );
+    }
+
+    #[test]
+    fn citations_are_numbered_in_order_across_source_lines() {
+        let doc = "Sources: [@tsoding/markut, a.jai:1], [@someone/elsewhere, b.jai:2]\nFormat sources: [@spec-dwarfstd-dwarf5]\n";
+        let labels: Vec<String> = edits_in(doc, &fixture())
+            .into_iter()
+            .map(|(_, _, link)| link[..link.find("](").unwrap() + 1].to_owned())
+            .collect();
+
+        assert_eq!(labels, ["[[1]]", "[[2]]", "[[3]]"]);
     }
 
     #[test]

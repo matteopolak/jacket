@@ -2358,8 +2358,7 @@ Android_App :: struct {
     // This is non-zero when the application's NativeActivity is being destroyed and waiting for the
     // app thread to complete.
     destroyRequested: s32;
-    // ------------------------------------------------- Below are "private" implementation of the glue
-    // code.
+    // Below are "private" implementation of the glue code.
     mutex: pthread_mutex_t;
     cond: pthread_cond_t;
     msgread: s32;
@@ -7510,7 +7509,6 @@ acamera_metadata_enum_acamera_request_available_dynamic_range_profiles_map :: en
     DOLBY_VISION_8B_HDR_OEM_PO :: cast(u32) (2048);
     ACAMERA_REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES_MAP_DOLBY_VISION_8B_HDR_OEM_PO :: DOLBY_VISION_8B_HDR_OEM_PO;
 
-    //
     MAX :: cast(u32) (4096);
     ACAMERA_REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES_MAP_MAX :: MAX;
 }

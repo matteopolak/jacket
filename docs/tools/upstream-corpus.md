@@ -90,12 +90,12 @@ PYTHONPATH=tools python3 tools/corpus/corpus_updates.py status --json
 PYTHONPATH=tools python3 tools/corpus/corpus_updates.py diff owner/repo --stat
 PYTHONPATH=tools python3 tools/corpus/corpus_updates.py diff owner/repo
 PYTHONPATH=tools python3 tools/corpus/corpus_updates.py pull owner/repo
-PYTHONPATH=tools python3 tools/corpus/corpus_updates.py pull --all-changed --sweep --jaic target/release/jaic
+PYTHONPATH=tools python3 tools/corpus/corpus_updates.py pull --all-changed --jobs 8 --sweep --jaic target/release/jaic
 ```
 
-- `status` lists each repository that moved with its commits behind, the number of changed pinned files (the files `fetch_upstreams.py` would pin: a binary or vendored base module does not count), the date of its newest commit and a compare link. Deleted or private repositories are marked `missing`.
+- `status` lists each repository that moved with its commits behind, the number of changed pinned files (the files `fetch_upstreams.py` would pin: a binary or vendored base module does not count), the date of its newest commit and a compare link. Deleted or private repositories are marked `missing`. Dependencies held at a consumer's submodule commit (`SUBMODULE_REVISIONS` in `fetch_upstreams.py`) are not listed; when the consumer's gitlink moves, change the commit there and run `fetch_upstreams.py --only OWNER/REPO --update`.
 - `diff` shows only the pinned files between the pin and the head, from the fetcher's bare cache; `corpus/upstream` is not touched.
-- `pull` runs `fetch_upstreams.py --only ... --update`, then lists the cases of `tools/upstream-cases.json` that read those repositories and the sandboxed sweep command for them. With `--sweep` it runs those cases before and after the move and prints the cases that newly fail and newly pass. Commit `corpus/upstreams.json` when the result is acceptable.
+- `pull` runs `fetch_upstreams.py --only ... --update`, then lists the cases of `tools/upstream-cases.json` that read those repositories and the sandboxed sweep command for them. `--jobs` fetches that many repositories at once (default 4). With `--sweep` it runs those cases before and after the move and prints the cases that newly fail and newly pass. Commit `corpus/upstreams.json` when the result is acceptable.
 - `status` covers pinned repositories only; new ones are found by the searches under "Adding projects".
 
 ## Adding projects
