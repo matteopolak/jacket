@@ -108,7 +108,7 @@ class JaicDialect:
     def backend_used(self, run: Run) -> str:
         """The code generator that built what `run` compiled with `-verbose` ('' when it says none).
 
-        >>> JaicDialect().backend_used(Run(1, 1, 1, 0, '', '  Backend llvm 23.1.5 (fallback: no -o)\\n'))
+        >>> JaicDialect().backend_used(Run(1, 1, 1, 0, '', '  Backend llvm X.Y.Z (fallback: no -o)\\n'))
         'llvm'
         """
         match = self.BACKEND_LINE.search(run.stderr)
@@ -119,7 +119,7 @@ class JaicDialect:
     def fallback_reason(self, run: Run) -> str:
         """Why another code generator than the one asked for wrote the build ('' when none did).
 
-        >>> JaicDialect().fallback_reason(Run(1, 1, 1, 0, '', '  Backend llvm 23.1.5 (fallback: no -o)\\n'))
+        >>> JaicDialect().fallback_reason(Run(1, 1, 1, 0, '', '  Backend llvm X.Y.Z (fallback: no -o)\\n'))
         'no -o'
         """
         match = self.FALLBACK_LINE.search(run.stderr)

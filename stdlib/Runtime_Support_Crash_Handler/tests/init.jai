@@ -21,7 +21,8 @@ worker :: (thread: *T.Thread) -> s64 {
     assert(P.sigaltstack(null, *current) == 0 && current.ss_sp != null && current.ss_size >= 65536);
     state.stack = current.ss_sp;
     T.signal(state.ready);
-    assert(T.wait_for(state.release, 5000) == .SUCCESS);
+    // The release comes once all four are ready, which `main` waits up to 5 s for each.
+    assert(T.wait_for(state.release, 30000) == .SUCCESS);
 
     return 0;
 }

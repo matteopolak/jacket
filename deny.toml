@@ -15,6 +15,9 @@ ignore = [
     # serde_json and drop these entries once it is.
     "RUSTSEC-2026-0649",
     "RUSTSEC-2026-0650",
+    # A bool-keyed map read from JSON text: nothing here deserializes into one. Fixed in 1.0.156,
+    # which is not 14 days old yet either.
+    "RUSTSEC-2026-0659",
 ]
 
 [licenses]
@@ -25,13 +28,15 @@ version = 2
 # whose exception waives its notice and patent terms for code compiled with it. foldhash, the
 # hasher cranelift-codegen turns on in hashbrown, is "Zlib", which asks only that notices stay.
 # TPDE's instruction encoders (fadec, disarm), vendored in tpde-sys, are "BSD-3-Clause": notices
-# stay and their authors' names may not endorse the product.
+# stay and their authors' names may not endorse the product. libloading, which jaic-native opens
+# native libraries with, is "ISC": MIT's terms in fewer words.
 allow = [
     "MIT",
     "Apache-2.0",
     "Apache-2.0 WITH LLVM-exception",
     "Unicode-3.0",
     "Zlib",
+    "ISC",
     "BSD-3-Clause",
     "AGPL-3.0-or-later",
 ]
@@ -49,6 +54,8 @@ highlight = "all"
 skip = [
     # gimli 0.33, which cranelift-codegen uses, is on hashbrown 0.16; the rest of the tree is on 0.17.
     { crate = "hashbrown@0.16.1", reason = "gimli 0.33 (cranelift-codegen) still uses it" },
+    # serde 1.0.229, on syn 3, was yanked; 1.0.230 is newer than the dependency age policy allows.
+    { crate = "syn@2.0.119", reason = "serde_derive 1.0.228 still uses it" },
 ]
 
 [sources]

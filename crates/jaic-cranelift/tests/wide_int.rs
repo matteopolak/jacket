@@ -1,6 +1,6 @@
 //! `s128` and `u128` division and float conversions in Cranelift's objects for the x86-64 targets
 //! that call compiler-rt for them: its routines take and return 128-bit values, which need LLVM's
-//! calling convention. (Windows takes them from Runtime_Support instead.)
+//! calling convention. (Windows takes them from `Runtime_Support` instead.)
 use std::sync::Arc;
 
 use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};

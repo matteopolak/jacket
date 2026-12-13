@@ -42,7 +42,7 @@ main :: () {
 
     check(initialized == 0);
     defer S.SDL_Quit();
-    window := S.SDL_CreateWindow("binding ABI test", 0, 0, 64, 64, cast(u32) S.SDL_WINDOW_HIDDEN);
+    window := S.SDL_CreateWindow("binding ABI test", 0, 0, 64, 64, .HIDDEN);
 
     check(window != null);
     defer S.SDL_DestroyWindow(window);
