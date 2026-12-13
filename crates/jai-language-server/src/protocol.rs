@@ -4,6 +4,7 @@ mod helpers;
 mod methods;
 mod notifications;
 mod params;
+mod programs;
 mod progress;
 mod request_id;
 mod requests;
@@ -107,6 +108,9 @@ pub struct JsonSession {
     update_message: std::cell::RefCell<Option<serde_json::Value>>,
     /// How long each step of the loop took (`jai/stats`).
     steps: steps::Steps,
+    /// The last `jai/programs` notification's parameters, for a client that asked for them
+    /// (`initializationOptions.programStatus`); `None` for any other.
+    program_status: Option<serde_json::Value>,
 }
 
 /// A newer release than the running server, as `update_check` reports it. Both are versions such

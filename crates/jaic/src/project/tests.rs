@@ -54,6 +54,21 @@ fn directives_with_flags_and_targets() {
 }
 
 #[test]
+fn directives_with_the_string_in_parentheses() {
+    let text = "#import(\"Basic\"); #load(\"a/b.jai\"); #import,file(\"c.jai\");";
+    let found = directive_links(Path::new("/p/a.jai"), text);
+
+    assert_eq!(found.len(), 3);
+    assert!(
+        matches!(&found[0].source, LinkSource::Import(ImportSource::Module(n)) if &**n == "Basic")
+    );
+    assert!(matches!(&found[1].source, LinkSource::Load(p) if p == "a/b.jai"));
+    assert_eq!(found[1].target.as_deref(), Some(Path::new("/p/a/b.jai")));
+    assert_eq!(&text[found[1].string.clone()], "\"a/b.jai\"");
+    assert_eq!(found[2].target.as_deref(), Some(Path::new("/p/c.jai")));
+}
+
+#[test]
 fn closure_follows_loads_and_cycles() {
     let dir = fixture(
         "closure",

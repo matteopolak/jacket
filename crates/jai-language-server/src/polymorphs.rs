@@ -271,7 +271,7 @@ impl Session {
         let Some(env) = &self.environment else {
             return Vec::new();
         };
-        let mut roots = self.workspace_entry_set(env).as_ref().clone();
+        let mut roots = self.checked_entries(env).as_ref().clone();
 
         if roots.is_empty() {
             roots.insert(PathBuf::from(uri.path()));

@@ -1,0 +1,111 @@
+// The VS Code side of `programs.ts`: the status bar item, and the menu it opens.
+import * as vscode from "vscode";
+import type { LanguageClient } from "vscode-languageclient/node";
+import { type Action, type Button, type MenuItem, type ProgramStatus, type ServerState, menu, statusBar } from "./programs";
+
+type ActionButton = vscode.QuickInputButton & { action: Action };
+type PickItem = vscode.QuickPickItem & { action?: Action; buttons?: ActionButton[] };
+
+export class ProgramsStatusBar implements vscode.Disposable {
+  private readonly item = vscode.window.createStatusBarItem("jai.programs", vscode.StatusBarAlignment.Left);
+  private state: ServerState = { kind: "starting" };
+  private picker: vscode.QuickPick<PickItem> | undefined;
+
+  constructor(private readonly client: () => LanguageClient | undefined) {
+    this.item.name = "Jai";
+    this.item.command = "jai.showPrograms";
+    this.render();
+    this.item.show();
+  }
+
+  starting(): void {
+    this.set({ kind: "starting" });
+  }
+
+  /** The server answered `initialize`. One without `jai/programs` (an older jailsp) sends no status. */
+  started(): void {
+    if (this.state.kind === "starting") this.running({ checking: false, programs: [] });
+  }
+
+  stopped(): void {
+    this.set({ kind: "stopped" });
+  }
+
+  running(status: ProgramStatus): void {
+    this.set({ kind: "running", status });
+  }
+
+  /** Opens the menu; it stays open while a program's button is pressed, and follows the server. */
+  show(): void {
+    this.picker?.dispose();
+    const picker = vscode.window.createQuickPick<PickItem>();
+    picker.title = "Jai";
+    picker.placeholder = "Open a program's entry file";
+    picker.items = this.items();
+    picker.onDidTriggerItemButton((event) => void this.run((event.button as ActionButton).action));
+    picker.onDidAccept(() => {
+      const action = picker.selectedItems[0]?.action;
+      picker.hide();
+      if (action) void this.run(action);
+    });
+    picker.onDidHide(() => {
+      picker.dispose();
+      if (this.picker === picker) this.picker = undefined;
+    });
+    this.picker = picker;
+    picker.show();
+  }
+
+  dispose(): void {
+    this.picker?.dispose();
+    this.item.dispose();
+  }
+
+  private set(state: ServerState): void {
+    const programs = (s: ServerState) => JSON.stringify(s.kind === "running" ? s.status.programs : s.kind);
+    const changed = programs(state) !== programs(this.state);
+    this.state = state;
+    this.render();
+    // Rebuilding the items moves the selection: only when what they show changed.
+    if (this.picker && changed) this.picker.items = this.items();
+  }
+
+  private render(): void {
+    const { text, tooltip } = statusBar(this.state);
+    this.item.text = text;
+    this.item.tooltip = tooltip;
+  }
+
+  private items(): PickItem[] {
+    const relative = (uri: string) => vscode.workspace.asRelativePath(vscode.Uri.parse(uri));
+    return menu(this.state, relative).map((item: MenuItem): PickItem => {
+      if (item.separator) return { label: item.label, kind: vscode.QuickPickItemKind.Separator };
+      return {
+        label: item.label,
+        description: item.description,
+        action: item.action,
+        buttons: item.buttons?.map((button: Button): ActionButton => ({ iconPath: new vscode.ThemeIcon(button.icon), tooltip: button.tooltip, action: button.action })),
+      };
+    });
+  }
+
+  private async run(action: Action): Promise<void> {
+    switch (action.kind) {
+      case "open":
+        await vscode.window.showTextDocument(vscode.Uri.parse(action.uri));
+        return;
+      case "reload":
+        await this.client()?.sendNotification("jai/reloadPrograms", action.uri ? { uri: action.uri } : {});
+        return;
+      case "unload":
+        await this.client()?.sendNotification("jai/unloadProgram", { uri: action.uri });
+        return;
+      case "restart":
+        await vscode.commands.executeCommand("jai.restartServer");
+        return;
+      case "log":
+        await vscode.commands.executeCommand("jai.showOutput");
+        return;
+    }
+  }
+}

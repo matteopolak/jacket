@@ -55,14 +55,16 @@ LIBRARIES = {
     'libmediandk': 'mediandk', 'libcamera2ndk': 'camera2ndk',
 }
 PARAMETERS = {
-    'd3d11': '''#module_parameters(
-    // Includes the debug-layer interfaces.
+    'd3d11': '''#module_parameters()(
+    // Accepted so a program written for another binding of this API imports unchanged. The debug-layer interfaces
+    // are always present.
     INCLUDE_DEBUG_BINDINGS := false
-)();''',
-    'd3d12': '''#module_parameters(
-    // Includes the debug-layer interfaces.
+);''',
+    'd3d12': '''#module_parameters()(
+    // Accepted so a program written for another binding of this API imports unchanged. The debug-layer interfaces
+    // are always present.
     INCLUDE_DEBUG_BINDINGS := false
-)();''',
+);''',
     'dxc_compiler': '''#module_parameters(
     // Nintendo platform support; no declaration depends on it yet.
     NINTENDO_SUPPORT := false

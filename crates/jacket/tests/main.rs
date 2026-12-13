@@ -47,6 +47,8 @@ mod doc_import_dir;
 mod doc_module_identity;
 #[path = "doc_theme.rs"]
 mod doc_theme;
+#[path = "exact_subtests.rs"]
+mod exact_subtests;
 #[path = "explain.rs"]
 mod explain;
 #[path = "fmt_passthrough.rs"]

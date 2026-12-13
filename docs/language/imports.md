@@ -31,6 +31,8 @@ A quoted module name after `#import` imports that module, and the compiler resol
 Math :: #import "Math";
 ```
 
+`#import` and `#load` also accept the string in parentheses: `#import("Math");`, `#load("draw.jai");`. [@ksnnacar/enet-jai, examples/example.jai:3]
+
 ### Import parameters
 
 A parenthesized list after the module name holds module parameters, and a second parenthesized list holds program parameters. The second list can also hold `MEMORY_DEBUGGER=true`, which enables the memory debugger. An empty first list is written `()`, which imports the module with no module parameters. [@jblow-stream-2021-07-02-making-thing, 1:00:26] [@jblow-stream-2022-01-01-making-value-people, 2:07:33] [@jblow-stream-2022-01-01-making-value-people, 1:10:18]

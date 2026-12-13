@@ -170,6 +170,8 @@ mod polymorph_instances;
 mod prelude_entry;
 #[path = "print_like.rs"]
 mod print_like;
+#[path = "program_status.rs"]
+mod program_status;
 #[path = "project_graph_changes.rs"]
 mod project_graph_changes;
 #[path = "project_graph_indexed.rs"]

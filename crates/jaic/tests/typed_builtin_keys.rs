@@ -20,7 +20,13 @@ fn jai_enum(source: &str, name: &str) -> Vec<(String, i64)> {
     let mut next = 0;
     let mut members = Vec::new();
 
-    for item in source[open..close].split(';') {
+    let body: String = source[open..close]
+        .lines()
+        .map(|line| line.split("//").next().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    for item in body.split(';') {
         let item = item.trim();
 
         if item.is_empty() {
@@ -28,7 +34,19 @@ fn jai_enum(source: &str, name: &str) -> Vec<(String, i64)> {
         }
 
         let (member, value) = match item.split_once("::") {
-            Some((member, value)) => (member.trim(), value.trim().parse().unwrap()),
+            Some((member, value)) => {
+                let value = value.trim();
+                // A value that is a name is another name of an earlier member.
+                let value = value.parse().unwrap_or_else(|_| {
+                    members
+                        .iter()
+                        .find(|(name, _)| *name == normalize(value))
+                        .unwrap_or_else(|| panic!("{name}: unknown value {value}"))
+                        .1
+                });
+
+                (member.trim(), value)
+            }
             None => (item, next),
         };
 

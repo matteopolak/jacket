@@ -194,6 +194,10 @@ pub(super) enum Notification {
     /// The client's answer to workspace trust: `{ "trusted": true }` allows the workspace's
     /// compile-time code to run, `false` withholds it.
     SetTrusted,
+    /// `{ "uri": entry }` checks that program again from its files; with no `uri`, every one.
+    ReloadPrograms,
+    /// `{ "uri": entry }` stops checking that program while nobody asks (`jai/programs`).
+    UnloadProgram,
 }
 
 impl Notification {
@@ -218,6 +222,8 @@ impl Notification {
             Self::DidChangeWatchedFiles,
         ),
         ("jai/setTrusted", Self::SetTrusted),
+        ("jai/reloadPrograms", Self::ReloadPrograms),
+        ("jai/unloadProgram", Self::UnloadProgram),
     ];
 
     pub(super) fn parse(method: &str) -> Option<Self> {

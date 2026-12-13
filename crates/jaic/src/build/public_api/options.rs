@@ -313,6 +313,20 @@ fn get(cx: &Call, interp: &mut Interp, ws: i64, at: u64) -> Result<TypeId, Trap>
             | crate::target::TargetCpu::Wasm => crate::builtin_keys::CpuTag::Custom as u64,
         };
 
+        let folders: Vec<String> = {
+            let mut registry = cx.shared.borrow_mut();
+            let settings = registry.workspace_settings(ws).map_err(Trap::new)?.clone();
+
+            crate::build::registry::import_search_path(
+                &settings,
+                &registry.env.options.import_paths,
+            )
+            .iter()
+            .map(|folder| folder.display().to_string())
+            .collect()
+        };
+
+        put_strings(interp, cx.field(ty, at, "import_path")?.0, &folders)?;
         cx.set_number(interp, ty, at, "os_target", os)?;
         cx.set_number(interp, ty, at, "cpu_target", cpu)?;
         // What the command line asked for (`-o`, `-O2`, `-no_debug_info`...).

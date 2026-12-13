@@ -437,6 +437,15 @@ impl Cache {
         }
     }
 
+    /// Drop the compiles of the program `root`, kept or under way.
+    pub(crate) fn forget_program(&mut self, root: &Path) {
+        self.retire(|_, a| a.root == root);
+
+        if let Some(workers) = &mut self.workers {
+            workers.stop_program(root);
+        }
+    }
+
     /// Drop the lints found so far (their settings changed); the compiles stay, but those lent
     /// for their lints go.
     pub(crate) fn forget_lints(&mut self) {

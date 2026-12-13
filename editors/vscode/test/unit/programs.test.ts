@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { type ProgramStatus, type ServerState, menu, statusBar } from "../../src/programs";
+
+const running = (status: ProgramStatus): ServerState => ({ kind: "running", status });
+const relative = (uri: string) => uri.replace("file:///w/", "");
+const status: ProgramStatus = {
+  checking: false,
+  programs: [
+    { uri: "file:///w/main.jai", unloaded: false },
+    { uri: "file:///w/tools/my%20build.jai", unloaded: true },
+  ],
+};
+
+describe("status bar", () => {
+  it("spins while the server starts or checks", () => {
+    assert.equal(statusBar({ kind: "starting" }).text, "$(sync~spin) Jai");
+    assert.equal(statusBar(running({ ...status, checking: true })).text, "$(sync~spin) Jai");
+    assert.equal(statusBar(running(status)).text, "$(check) Jai");
+    assert.equal(statusBar({ kind: "stopped" }).text, "$(circle-slash) Jai");
+  });
+
+  it("counts the programs, and the unloaded ones apart", () => {
+    assert.equal(statusBar(running(status)).tooltip, "Jai: up to date (1 program, 1 unloaded)");
+    assert.equal(statusBar(running({ checking: true, programs: [] })).tooltip, "Jai: checking");
+  });
+});
+
+describe("menu", () => {
+  it("lists the programs with their buttons, then what applies to all", () => {
+    const items = menu(running(status), relative);
+
+    assert.deepEqual(
+      items.map((i) => i.label),
+      ["Programs", "$(file-code) main.jai", "$(file-code) my build.jai", "", "$(refresh) Check All Programs Again", "$(debug-restart) Restart Language Server", "$(output) Show Output"],
+    );
+    assert.deepEqual(items[1].action, { kind: "open", uri: "file:///w/main.jai" });
+    assert.deepEqual(
+      items[1].buttons?.map((b) => b.action),
+      [
+        { kind: "reload", uri: "file:///w/main.jai" },
+        { kind: "unload", uri: "file:///w/main.jai" },
+      ],
+    );
+    assert.equal(items[2].description, "tools/my%20build.jai · unloaded");
+    assert.deepEqual(
+      items[2].buttons?.map((b) => b.tooltip),
+      ["Load"],
+    );
+    assert.deepEqual(items[4].action, { kind: "reload" });
+  });
+
+  it("offers a restart and the output while the server is not running", () => {
+    assert.deepEqual(
+      menu({ kind: "stopped" }, relative).map((i) => i.action?.kind),
+      ["restart", "log"],
+    );
+  });
+});

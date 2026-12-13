@@ -155,12 +155,82 @@ mod tests {
     }
 
     #[test]
-    fn a_note_runs_to_the_next_whitespace() {
+    fn a_note_runs_to_whitespace_or_a_separator() {
         let t = kinds("@short=j @range(1,64) @tag; x");
 
         assert!(matches!(&t[0], Tok::Note(n) if &**n == "short=j"));
         assert!(matches!(&t[1], Tok::Note(n) if &**n == "range(1,64)"));
-        assert!(matches!(&t[2], Tok::Note(n) if &**n == "tag;"));
+        assert!(matches!(&t[2], Tok::Note(n) if &**n == "tag"));
+        assert_eq!(t[3], Tok::Punct(P::Semi));
+        assert_eq!(t[4], Tok::Ident(Sym::intern("x")));
+    }
+
+    #[test]
+    fn ordinary_notes_keep_their_text() {
+        let t = kinds("@Sill:NoStorage @a.b @k=\"v\" @x:y=1.5 @$Null @v1 @opts(must_exist=false)");
+        let text: Vec<&str> = t
+            .iter()
+            .filter_map(|t| match t {
+                Tok::Note(n) => Some(&**n),
+                _ => None,
+            })
+            .collect();
+
+        assert_eq!(
+            text,
+            [
+                "Sill:NoStorage",
+                "a.b",
+                "k=\"v\"",
+                "x:y=1.5",
+                "$Null",
+                "v1",
+                "opts(must_exist=false)"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_note_stops_at_an_unmatched_closing_bracket() {
+        let t = kinds("f :: ($T: Type, $x := true @deprecated) -> *T");
+
+        let at = t
+            .iter()
+            .position(|t| matches!(t, Tok::Note(n) if &**n == "deprecated"))
+            .unwrap();
+
+        assert_eq!(t[at + 1], Tok::Punct(P::RParen));
+        assert_eq!(t[at + 2], Tok::Punct(P::Arrow));
+
+        let t = kinds("@a) @b] @c}");
+
+        assert!(matches!(&t[0], Tok::Note(n) if &**n == "a"));
+        assert_eq!(t[1], Tok::Punct(P::RParen));
+        assert!(matches!(&t[2], Tok::Note(n) if &**n == "b"));
+        assert_eq!(t[3], Tok::Punct(P::RBracket));
+        assert!(matches!(&t[4], Tok::Note(n) if &**n == "c"));
+        assert_eq!(t[5], Tok::Punct(P::RBrace));
+    }
+
+    #[test]
+    fn a_note_stops_at_a_comma_or_semicolon_outside_brackets() {
+        let t = kinds("(@a, @b(1, 2), @c;");
+
+        assert!(matches!(&t[1], Tok::Note(n) if &**n == "a"));
+        assert_eq!(t[2], Tok::Punct(P::Comma));
+        assert!(matches!(&t[3], Tok::Note(n) if &**n == "b(1, 2)"));
+        assert_eq!(t[4], Tok::Punct(P::Comma));
+        assert!(matches!(&t[5], Tok::Note(n) if &**n == "c"));
+        assert_eq!(t[6], Tok::Punct(P::Semi));
+    }
+
+    #[test]
+    fn a_bracketed_note_group_holds_spaces_and_nests() {
+        let t = kinds("@note(hello world) @a([x] {y}) @b[1, 2]{3 4} x");
+
+        assert!(matches!(&t[0], Tok::Note(n) if &**n == "note(hello world)"));
+        assert!(matches!(&t[1], Tok::Note(n) if &**n == "a([x] {y})"));
+        assert!(matches!(&t[2], Tok::Note(n) if &**n == "b[1, 2]{3 4}"));
         assert_eq!(t[3], Tok::Ident(Sym::intern("x")));
     }
 
@@ -175,7 +245,14 @@ mod tests {
 
     #[test]
     fn a_note_parenthesis_must_close_on_its_line() {
-        for text in ["@note(", "@note(a b\nc)", "@note(\"a)"] {
+        for text in [
+            "@note(",
+            "@note(a b\nc)",
+            "@note(\"a)",
+            "@a(",
+            "@a([x}",
+            "@a{ b",
+        ] {
             let error = lex(FileId(0), text).unwrap_err();
 
             assert_eq!(

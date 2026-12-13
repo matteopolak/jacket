@@ -3123,7 +3123,7 @@
       "target": "host",
       "dependencies": [],
       "negative": {
-        "check": "a note's `(` is not closed on its line",
+        "check": "a note's bracket is not closed on its line",
         "code": "lex-unterminated-note"
       }
     },

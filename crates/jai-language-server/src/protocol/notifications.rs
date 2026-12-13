@@ -59,6 +59,31 @@ impl JsonSession {
 
                 Ok(messages)
             }
+            Notification::ReloadPrograms => {
+                let entry = match &params["uri"] {
+                    Value::Null => None,
+                    uri => Some(folder_path(uri).ok_or_else(|| {
+                        fail(
+                            ErrorCode::InvalidParams,
+                            "jai/reloadPrograms needs a file `uri` or none",
+                        )
+                    })?),
+                };
+
+                self.session.reload_programs(entry.as_deref());
+                Ok(self.edited(true))
+            }
+            Notification::UnloadProgram => {
+                let Some(entry) = folder_path(&params["uri"]) else {
+                    return Err(fail(
+                        ErrorCode::InvalidParams,
+                        "jai/unloadProgram needs a file `uri`",
+                    ));
+                };
+
+                self.session.unload_program(&entry);
+                Ok(self.edited(true))
+            }
             Notification::DidChangeWorkspaceFolders => {
                 self.did_change_workspace_folders(&params["event"]);
                 Ok(vec![])

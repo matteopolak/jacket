@@ -206,10 +206,10 @@ impl Session {
         let Some(env) = self.environment.as_ref() else {
             return Vec::new();
         };
-        // Only the workspace's programs: an inferred entry that another entry's program
-        // already includes (a file a build metaprogram compiles) is part of that program,
-        // not a program of its own.
-        let programs = self.workspace_entry_set(env);
+        // Only the workspace's programs, but those unloaded: an inferred entry that another
+        // entry's program already includes (a file a build metaprogram compiles) is part of
+        // that program, not a program of its own.
+        let programs = self.checked_entries(env);
         let sources = self.sources(env);
         let mut index = self.index.borrow_mut();
         let path = Path::new(uri.path());

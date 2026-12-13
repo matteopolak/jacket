@@ -345,6 +345,9 @@ impl JsonSession {
                 .and_then(Value::as_bool)
                 == Some(true),
         );
+        self.program_status = (params["initializationOptions"]["programStatus"].as_bool()
+            == Some(true))
+        .then_some(Value::Null);
         self.configure(&params["initializationOptions"]);
         self.queue_update_message(&params["initializationOptions"]);
 

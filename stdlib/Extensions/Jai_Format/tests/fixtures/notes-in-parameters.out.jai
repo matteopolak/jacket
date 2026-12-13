@@ -1,4 +1,4 @@
-f :: (a: int, b := 1 @deprecated ) {}
+f :: (a: int, b := 1 @deprecated) {}
 
 g :: (a: int,
   b := 1 @deprecated

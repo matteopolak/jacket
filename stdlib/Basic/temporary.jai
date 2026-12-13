@@ -33,7 +33,7 @@ Overflow_Page :: struct {
 }
 
 // The byte freed temporary storage is filled with by [set_temporary_storage_mark] when Basic's
-// `TEMP_ALLOCATOR_OVERWRITE_MEMORY` parameter is on, so a stale pointer reads garbage.
+// `TEMP_ALLOCATOR_OVERWRITE_MEMORY` or `TEMP_ALLOCATOR_POISON_FREED_MEMORY` parameter is on, so a stale pointer reads garbage.
 // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:31:26], [@raphael-luba-2023-11-17-jai-compiler-figuring-out-wasm-situation, 1:47:15], [@jblow-stream-2023-09-12-super-morning-o-bros, 0:04:48]
 SET_STORAGE_MARK_STAMP :: 0xda;
 // The temporary allocator: a scratch heap that is never freed piece by piece. Everything in it goes away together when
@@ -238,7 +238,7 @@ free_pages_down_to :: (ts: *Temporary_Storage_Paged_Alloc, page: *Overflow_Page)
         ts.overflow_pages = top.next;
         allocator := top.allocator;
 
-        #if TEMP_ALLOCATOR_OVERWRITE_MEMORY memset(cast(*u8) top + align_forward(size_of(Overflow_Page), 32), Fill.OVERFLOW_FREE_FILL_BYTE, top.size);
+        #if FILL_FREED_STORAGE memset(cast(*u8) top + align_forward(size_of(Overflow_Page), 32), Fill.OVERFLOW_FREE_FILL_BYTE, top.size);
         allocator_call(allocator, .FREE, 0, get_size_including_overflow_page_header(top.size), top);
     }
 
@@ -274,7 +274,7 @@ set_temporary_storage_mark :: inline (state: Temporary_Storage_State, loc := #ca
     ts := cast(*Temporary_Storage_Paged_Alloc) context.temporary_storage;
     if !ts return;
 
-    #if TEMP_ALLOCATOR_OVERWRITE_MEMORY {
+    #if FILL_FREED_STORAGE {
         assert(state.current_page_bytes_occupied >= 0);
         end := ifx ts.overflow_pages == state.top_overflow_page then ts.current_page_bytes_occupied else -1;
 
@@ -318,7 +318,7 @@ reset_temporary_storage :: (_ts: *Temporary_Storage) {
 
     ts := cast(*Temporary_Storage_Paged_Alloc) _ts;
 
-    #if TEMP_ALLOCATOR_OVERWRITE_MEMORY {
+    #if FILL_FREED_STORAGE {
         end := ifx ts.overflow_pages == null then ts.current_page_bytes_occupied else -1;
         free_pages_down_to(ts, null);
         if end < 0 end = ts.size;
@@ -347,5 +347,8 @@ reset_temporary_storage :: () {
 
 #scope_file
 Fill :: #import "internal/temporary-fill";
+
+// Whether storage that is given up is overwritten, as either parameter asks.
+FILL_FREED_STORAGE :: TEMP_ALLOCATOR_OVERWRITE_MEMORY || TEMP_ALLOCATOR_POISON_FREED_MEMORY;
 
 TEMPORARY_ALIGNMENT :: 8;

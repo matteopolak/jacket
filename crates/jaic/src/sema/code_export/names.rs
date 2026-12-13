@@ -182,6 +182,20 @@ impl Exporter<'_> {
             return h;
         }
 
+        // The header is shared by every body that calls `p`, so its nodes (its notes) are no
+        // body's subexpressions: counted in the first caller's, they made that body larger
+        // than an identical one exported after it.
+        let outer = std::mem::take(&mut self.sub);
+        let id = self.new_resolved_header(p, own);
+
+        self.sub = outer;
+        id
+    }
+
+    fn new_resolved_header(&mut self, p: ProcId, own: bool) -> i64 {
+        let Some(c) = self.c.as_deref_mut() else {
+            return 0;
+        };
         let id = self.r.reserve(RecordTag::CodeProcedureHeader);
 
         c.meta.export.resolved_headers.insert((p, own), id);

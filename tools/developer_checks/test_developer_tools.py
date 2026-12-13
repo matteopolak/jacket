@@ -48,6 +48,12 @@ class Listing(unittest.TestCase):
         for needs in suite.NEEDS.values():
             self.assertLessEqual(set(needs), listed)
 
+    def test_every_iprof_driven_program_is_a_case(self):
+        # The rest are inputs a program adds to the workspaces it builds (`*-input.jai`).
+        driven = dev_common.ROOT / "stdlib/Iprof/tests/driven"
+        programs = {path.stem for path in driven.glob("*.jai") if not path.stem.endswith("-input")}
+        self.assertEqual(programs - set(suite.CASES), set(), "add it to CASES in check_developer_tools.py")
+
     def test_a_check_runs_once_however_many_tests_need_it(self):
         calls = []
         with mock.patch.object(suite, "_done", set()), mock.patch.object(suite.importlib, "import_module") as load:

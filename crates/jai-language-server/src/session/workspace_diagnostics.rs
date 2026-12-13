@@ -110,6 +110,13 @@ impl WorkspaceDiagnostics {
         }
     }
 
+    /// The program `root`'s snapshot is taken again.
+    pub(super) fn invalidate_program(&mut self, root: &Path) {
+        if let Some(snapshot) = self.roots.get_mut(root) {
+            snapshot.stale = true;
+        }
+    }
+
     pub(super) fn invalidate_all(&mut self) {
         for snapshot in self.roots.values_mut() {
             snapshot.stale = true;
@@ -319,7 +326,7 @@ impl Session {
         }
 
         let env = self.environment.as_ref()?;
-        Some(self.workspace_entry_set(env).iter().cloned().collect())
+        Some(self.checked_entries(env).iter().cloned().collect())
     }
 
     pub(super) fn workspace_diagnostics_pending(&self) -> bool {
