@@ -62,6 +62,11 @@ impl LineIndex {
         })
     }
 
+    /// The line `byte` is on.
+    pub(crate) fn line(&self, byte: usize) -> u32 {
+        self.0.line_of(byte) as u32
+    }
+
     pub(crate) fn line_range(&self, line: usize) -> Option<(usize, usize)> {
         self.0.line_range(line)
     }

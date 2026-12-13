@@ -100,22 +100,6 @@ examples/type-variants/main.jai:245..291 Some(P(exit@stdlib/Basic/filesystem.jai
 examples/type-variants/main.jai:275..289 Some(P(consume@examples/type-variants/main.jai:104))
 ## for_expansions (0)
 ## loop_hints (0)
-## ainfo (15)
-examples/type-variants/main.jai:140..155 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-examples/type-variants/main.jai:150..155 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: Some(E(value@examples/type-variants/main.jai:105)) }
-examples/type-variants/main.jai:189..190 AInfo { iv: Interval { lo: 5, hi: 5 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-examples/type-variants/main.jai:207..208 AInfo { iv: Interval { lo: 3, hi: 3 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-examples/type-variants/main.jai:207..212 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
-examples/type-variants/main.jai:207..216 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: None }
-examples/type-variants/main.jai:211..212 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: Some(E(a@examples/type-variants/main.jai:177)) }
-examples/type-variants/main.jai:215..216 AInfo { iv: Interval { lo: 2, hi: 2 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-examples/type-variants/main.jai:237..239 AInfo { iv: Interval { lo: 13, hi: 13 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-examples/type-variants/main.jai:250..289 AInfo { iv: Interval { lo: -2147483648, hi: 2147483647 }, range: Interval { lo: -2147483648, hi: 2147483647 }, unsigned: false, local: None }
-examples/type-variants/main.jai:261..272 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-examples/type-variants/main.jai:261..289 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-examples/type-variants/main.jai:271..272 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: Some(E(b@examples/type-variants/main.jai:196)) }
-examples/type-variants/main.jai:275..289 AInfo { iv: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, range: Interval { lo: -9223372036854775808, hi: 9223372036854775807 }, unsigned: false, local: None }
-examples/type-variants/main.jai:283..288 AInfo { iv: Interval { lo: 0, hi: 4294967295 }, range: Interval { lo: 0, hi: 4294967295 }, unsigned: true, local: Some(E(child@examples/type-variants/main.jai:222)) }
 ## expanded_macros (0)
 ## macro_returners (0)
 ## selected_polymorphs (0)

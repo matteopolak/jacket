@@ -313,9 +313,12 @@ pub fn classify(word: &str) -> Lexeme {
     }
 }
 
-/// Whether `name` is a reserved word.
+/// Whether `name` is a reserved word. Asked of every identifier an editor colours, so it is
+/// one lookup rather than a pass over [`WORDS`].
 pub fn is_reserved(name: &str) -> bool {
-    WORDS.iter().any(|w| w.reserved && w.name == name)
+    static RESERVED: std::sync::OnceLock<crate::fxhash::HashSet<&str>> = std::sync::OnceLock::new();
+
+    RESERVED.get_or_init(|| reserved().collect()).contains(name)
 }
 
 /// Whether `c` can continue an identifier: the lexer takes every non-ASCII character as one.

@@ -1,5 +1,6 @@
 //! Semantic tokens.
 use std::collections::BTreeMap;
+use std::ops::Range;
 
 use jaic::fxhash::{HashMap, HashSet};
 use jaic::ide::meta::IdeClass;
@@ -18,7 +19,15 @@ impl Session {
         uri: &DocumentUri,
         range: crate::Range,
     ) -> Result<Vec<SemanticToken>, Error> {
-        let mut tokens = self.semantic_tokens(uri)?;
+        let (uri, doc) = self.document_entry(uri)?;
+        let mut tokens = if let Some(kept) = self.kept_tokens(uri) {
+            kept
+        } else {
+            let start = doc.index.byte(&doc.text, range.start);
+            let end = doc.index.byte(&doc.text, range.end);
+
+            self.classify_tokens(uri, start..end)?
+        };
 
         tokens.retain(|t| range.start <= t.position && t.position < range.end);
         Ok(tokens)
@@ -34,20 +43,26 @@ impl Session {
             return Ok(kept);
         }
 
-        let tokens = self.classify_tokens(uri)?;
+        let tokens = self.classify_tokens(uri, 0..usize::MAX)?;
 
         self.keep_tokens(uri, &tokens);
         Ok(tokens)
     }
 
-    fn classify_tokens(&self, uri: &DocumentUri) -> Result<Vec<SemanticToken>, Error> {
+    /// The semantic tokens of the pieces that touch `within` (byte offsets).
+    fn classify_tokens(
+        &self,
+        uri: &DocumentUri,
+        within: Range<usize>,
+    ) -> Result<Vec<SemanticToken>, Error> {
         let (uri, doc) = self.document_entry(uri)?;
+        let touches = |span: Span| span.start <= within.end && span.end >= within.start;
         let text = doc.text.as_str();
         let analysis = &self
             .analysis_for(uri)
             .expect("opened document has analysis");
         let classes: BTreeMap<usize, (usize, IdeClass)> = if self.environment.is_some() {
-            self.identifier_classes(uri)
+            self.identifier_classes(uri, within.clone())
                 .into_iter()
                 .map(|(span, class)| (span.start, (span.end, class)))
                 .collect()
@@ -79,8 +94,9 @@ impl Session {
         let hole_tokens: Vec<crate::analysis::Token> = sites
             .iter()
             .flat_map(|s| s.holes.iter().flat_map(|h| h.tokens.iter().copied()))
+            .filter(|t| touches(t.span))
             .collect();
-        let format_calls = self.format_calls(uri);
+        let format_calls = self.format_calls(uri, within.clone());
         let mut cuts: Vec<(Span, SemanticTokenKind)> = format_calls
             .iter()
             .flat_map(|c| c.specs.iter().map(|s| s.span))
@@ -107,16 +123,26 @@ impl Session {
         // The first row declared at each token (a row per token would be a scan per token).
         let mut declared: HashMap<Span, usize> = HashMap::default();
 
-        declared.reserve(analysis.rows.len());
-
         for (at, row) in analysis.rows.iter().enumerate() {
-            declared.entry(row.selection).or_insert(at);
+            if touches(row.selection) {
+                declared.entry(row.selection).or_insert(at);
+            }
         }
 
         // (span, kind, declaration, readonly, expand)
         let mut pieces: Vec<(Span, SemanticTokenKind, bool, bool, bool)> = Vec::new();
 
-        for token in analysis.tokens.iter().chain(&hole_tokens) {
+        let first = analysis
+            .tokens
+            .partition_point(|t| t.span.end < within.start);
+        let last = analysis
+            .tokens
+            .partition_point(|t| t.span.start <= within.end);
+
+        for token in analysis.tokens[first..last.max(first)]
+            .iter()
+            .chain(&hole_tokens)
+        {
             let row = declared.get(&token.span).map(|&at| &analysis.rows[at]);
             let declaration = row.is_some();
             let readonly = row.is_some_and(|row| row.readonly);
@@ -227,7 +253,9 @@ impl Session {
         }
 
         // Code in the Jai code blocks of comments.
-        let fences = Self::fence_tokens(text);
+        let mut fences = Self::fence_tokens(text);
+
+        fences.retain(|(span, _)| touches(*span));
         let fenced: HashSet<usize> = fences.iter().map(|(span, _)| span.start).collect();
 
         if !fences.is_empty() {
@@ -241,7 +269,9 @@ impl Session {
 
         // Links in doc comments, colored like what they name (a comment has no token of its own).
         if self.environment.is_some() {
-            let links = self.doc_link_tokens(uri);
+            let mut links = self.doc_link_tokens(uri);
+
+            links.retain(|(span, ..)| touches(*span));
 
             if !links.is_empty() {
                 pieces.extend(
@@ -254,43 +284,136 @@ impl Session {
         }
 
         let mut output = vec![];
+        let mut positions = Positions::new(text, &doc.index);
 
         for (span, kind, declaration, readonly, expand) in pieces {
-            let first = doc.index.position(text, span.start)?.line as usize;
-            let last = doc.index.position(text, span.end)?.line as usize;
+            let (mut line, mut column) = positions.at(span.start)?;
 
-            for line in first..=last {
-                let Some((start, end)) = doc.index.line_range(line) else {
-                    break;
-                };
+            if !text.is_char_boundary(span.end) {
+                return Err(Error::Position("byte position is outside a UTF-8 boundary"));
+            }
+
+            // A piece longer than its line (a block comment, a multiline string) is a token
+            // per line.
+            while let Some((start, end)) = doc.index.line_range(line as usize) {
                 let start = start.max(span.start);
                 let end = end.min(span.end);
 
-                if start >= end {
-                    continue;
+                if start < end {
+                    if output.len() >= self.limits.tokens {
+                        return Err(Error::Limit("semantic token line budget exceeded"));
+                    }
+
+                    output.push(SemanticToken {
+                        position: crate::Position {
+                            line,
+                            character: column,
+                        },
+                        length: jaic::source::utf16_len(&text[start..end]),
+                        kind,
+                        declaration,
+                        readonly,
+                        expand,
+                        deprecated: kind != SemanticTokenKind::Operator
+                            && deprecated.contains(&span.start),
+                        documentation: fenced.contains(&span.start),
+                    });
                 }
 
-                if output.len() >= self.limits.tokens {
-                    return Err(Error::Limit("semantic token line budget exceeded"));
+                line += 1;
+                column = 0;
+
+                if doc
+                    .index
+                    .line_range(line as usize)
+                    .is_none_or(|(next, _)| next >= span.end)
+                {
+                    break;
                 }
-
-                let position = doc.index.position(text, start)?;
-                let length = jaic::source::utf16_len(&text[start..end]);
-
-                output.push(SemanticToken {
-                    position,
-                    length,
-                    kind,
-                    declaration,
-                    readonly,
-                    expand,
-                    deprecated: kind != SemanticTokenKind::Operator
-                        && deprecated.contains(&span.start),
-                    documentation: fenced.contains(&span.start),
-                });
             }
         }
 
         Ok(output)
+    }
+}
+
+/// The line and UTF-16 column of offsets in a text, each found from the one before: in order,
+/// a token's costs the text between them, not a search of the lines.
+struct Positions<'a> {
+    text: &'a str,
+    index: &'a crate::position::LineIndex,
+    line: u32,
+    /// The last offset asked for, and its column.
+    byte: usize,
+    column: u32,
+}
+
+impl<'a> Positions<'a> {
+    fn new(text: &'a str, index: &'a crate::position::LineIndex) -> Self {
+        Self {
+            text,
+            index,
+            line: 0,
+            byte: 0,
+            column: 0,
+        }
+    }
+
+    fn at(&mut self, byte: usize) -> Result<(u32, u32), Error> {
+        if byte < self.byte || !self.text.is_char_boundary(byte) {
+            let position = self.index.position(self.text, byte)?;
+
+            (self.line, self.byte, self.column) = (position.line, byte, position.character);
+
+            return Ok((position.line, position.character));
+        }
+
+        while let Some((start, _)) = self.index.line_range(self.line as usize + 1)
+            && start <= byte
+        {
+            (self.line, self.byte, self.column) = (self.line + 1, start, 0);
+        }
+
+        let (_, end) = self
+            .index
+            .line_range(self.line as usize)
+            .expect("the line reached is in the text");
+        let counted = byte.min(end);
+
+        if self.byte < counted {
+            self.column += jaic::source::utf16_len(&self.text[self.byte..counted]);
+        }
+
+        self.byte = byte;
+        Ok((self.line, self.column))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Positions;
+    use crate::position::LineIndex;
+
+    #[test]
+    fn positions_in_order_are_the_index_positions() {
+        let text = "a é\r\nßx 😀 y\n\n  zz\r\n";
+        let index = LineIndex::new(text);
+        let mut positions = Positions::new(text, &index);
+        let bytes: Vec<usize> = (0..=text.len())
+            .filter(|&b| text.is_char_boundary(b))
+            .collect();
+
+        // In order, with repeats, and after a step back.
+        for &byte in bytes.iter().chain(&bytes[2..]).chain(&[2, 2, 0]) {
+            let expected = index.position(text, byte).unwrap();
+
+            assert_eq!(
+                positions.at(byte).unwrap(),
+                (expected.line, expected.character),
+                "at {byte}"
+            );
+        }
+
+        assert!(positions.at(3).is_err(), "inside `é`");
     }
 }

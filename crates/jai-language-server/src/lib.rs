@@ -90,8 +90,11 @@ pub struct Limits {
     /// The deepest bracket nesting plus the longest run of prefix operators a document may have
     /// before it is left unparsed (its tokens are still kept).
     pub recursive_tokens: usize,
-    /// Most results of one completion or workspace-symbol query.
+    /// Most results of one workspace-symbol query.
     pub symbols: usize,
+    /// Most items of one completion list. A list cut short is marked incomplete, so the editor
+    /// asks again as more is typed; every item costs time to describe and send.
+    pub completions: usize,
     /// Declarations recorded per document for navigation (symbols, rename, highlights).
     pub rows: usize,
     /// Most changes in one `didChange`.
@@ -112,6 +115,7 @@ impl Default for Limits {
             tokens: 64_000_000,
             recursive_tokens: 96,
             symbols: 1024,
+            completions: 200,
             rows: 4_000_000,
             edits: 4096,
             cancelled_requests: 128,

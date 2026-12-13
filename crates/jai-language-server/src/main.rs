@@ -186,7 +186,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
             output.write_all(&jai_language_server::framing::encode(&message))?;
         }
 
-        if session.services_waiting() {
+        if session.services_waiting() && !session.parsing() {
             for message in session.timed("service arrivals", JsonSession::service_arrivals)? {
                 output.write_all(&jai_language_server::framing::encode(&message))?;
             }
@@ -203,8 +203,10 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
 
         output.flush()?;
         // While the workspace's files are scanned on a thread, a publication, the lints and a
-        // compile would read the project here instead: they wait for the scan's wake.
-        let ready = !blocked && !session.scanning();
+        // compile would read the project here instead: they wait for the scan's wake. So they
+        // do for a document's parse, and the warm-up with them.
+        let parsing = session.parsing();
+        let ready = !blocked && !session.scanning() && !parsing;
         // What an edit leaves to do waits until `DIAGNOSTICS_DEBOUNCE` after the last edit, so
         // a burst of keystrokes costs one compile and the requests that follow each are
         // answered first. Other input (hovers, pings) does not put it off.
@@ -274,7 +276,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
             // and completion above do not: a client may hold the acknowledgement back until it
             // has more output to read, and the diagnostics are that output.
             input.recv().unwrap_or(Event::Input(Ok(Input::end())))
-        } else if warm_needed || (ready && session.has_background_work()) {
+        } else if (warm_needed && !parsing) || (ready && session.has_background_work()) {
             // Idle after a message: do the work requests left for later one piece at a time,
             // then read the indexes completion will want, unless input is waiting.
             jaic::interrupt::request(false);

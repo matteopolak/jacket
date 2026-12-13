@@ -2,9 +2,11 @@
 //! Joins union states; only a sole DEAD state is a must proof. Copies transfer provenance
 //! at their actual control-flow position, never through a mutable checker-wide alias table.
 use std::collections::{BTreeMap, VecDeque};
+use std::ops::ControlFlow;
 use std::rc::Rc;
 
 use jaic::fxhash::{HashMap, HashSet};
+use jaic::ide::IdeFacts;
 use jaic::ide::lifetimes::{LifetimeBody, LifetimeEvent as Event, LifetimeOperand};
 use jaic::ir::Val;
 use jaic::sema::procs::BodyState;
@@ -35,12 +37,10 @@ fn dead(cx: &Cx, state: u8) -> bool {
     }
 }
 
-pub(super) use build::Built;
-use build::shared;
+use build::Procedure;
 mod iteration;
 mod tasks;
 mod witness;
-pub(super) use iteration::check as check_iteration;
 
 use super::lifetime_movement::{
     Action, Mutation, Selector,
@@ -199,101 +199,226 @@ fn unallowed_addresses(
         .collect()
 }
 
-pub(super) fn check(cx: &Cx, out: &mut Vec<Finding>, resizable_only: bool) {
-    let Some(facts) = cx.compiler.ed.facts() else {
-        return;
-    };
-    let mut cfgs = 0;
-    let mut solved = 0;
-    let mut sweep_blocks = 0;
-    let mut checked = HashSet::default();
-    let contracts = cx
-        .compiler
-        .pr
-        .procs
-        .iter()
-        .filter(|p| p.span.file == cx.file && !p.is_poly && !p.lit.has_body())
-        .count();
-    let mut rejected = BTreeMap::<&str, usize>::new();
-    let mut rejected_candidates = BTreeMap::<&str, usize>::new();
+/// What the rules that read lifetime CFGs found in one file.
+#[derive(Default)]
+pub(crate) struct Findings {
+    pub(crate) resources: resources::Reports,
+    pub(crate) pointer_lifetime: Vec<Finding>,
+    pub(crate) pointer_into_resizable: Vec<Finding>,
+    pub(crate) remove_in_for: Vec<Finding>,
+}
 
-    for site in &cx.procs {
-        for &id in cx.compiler.ide_procs_with_header(site.header.span).iter() {
-            let proc = &cx.compiler.pr.procs[id.0 as usize];
-
-            if proc.is_poly || proc.is_macro {
-                continue;
-            }
-
-            if !proc.lit.has_body() {
-                continue;
-            }
-
-            if !checked.insert(id) {
-                continue;
-            }
-
-            if !facts.lifetime_bodies.contains_key(&id) {
-                let reason = if proc.body_state == BodyState::Done {
-                    "missing-sidecar"
-                } else if proc.body_state == BodyState::NotNeeded && proc.bindings.is_some() {
-                    "unselected-overload-instance"
-                } else {
-                    "failed-or-unchecked"
-                };
-
-                *rejected.entry(reason).or_default() += 1;
-            }
-        }
+/// The findings in `cx`'s file of the rules that read lifetime CFGs and are on there, worked
+/// out once per file. Each procedure's CFG is built once, read by each of those rules in turn
+/// and dropped, so the pass holds one procedure's CFG at a time.
+pub(crate) fn findings(cx: &Cx) -> Rc<Findings> {
+    if let Some(found) = cx.run.cfg_findings.borrow().get(&cx.file) {
+        return found.clone();
     }
 
-    let mut bytes = 0;
+    let found = Rc::new(pass(cx));
+
+    cx.run
+        .cfg_findings
+        .borrow_mut()
+        .insert(cx.file, found.clone());
+    found
+}
+
+fn pass(cx: &Cx) -> Findings {
+    let mut found = Findings::default();
+    let Some(facts) = cx.compiler.ed.facts() else {
+        return found;
+    };
     let summaries = &*cx.run.summaries(cx.compiler);
     // Hash iteration order must not affect the order of diagnostics.
-    let mut selected: Vec<_> = facts
+    let mut bodies: Vec<_> = facts
         .lifetime_bodies_in(cx.file)
         .filter(|b| cx.checks(b.syntax.header.span.start as usize))
         .collect();
 
-    selected.sort_by_key(|b| b.procedure.0);
-    checked.extend(selected.iter().map(|body| body.procedure));
-    let bodies = checked.len();
+    bodies.sort_by_key(|b| b.procedure.0);
+    let on = |rule: &super::RuleInfo| cx.rules.contains(&rule.name);
+    let mut resources = [
+        &super::use_after_free::INFO,
+        &super::double_free::INFO,
+        &super::returned_local_address::INFO,
+        &super::temp_storage_escape::INFO,
+    ]
+    .into_iter()
+    .any(on)
+    .then(|| resources::Resources::new(cx, facts, &bodies));
+    let mut lifetimes =
+        on(&super::pointer_lifetime::INFO).then(|| Lifetimes::new(cx, facts, &bodies, false));
+    let mut resizable =
+        on(&super::pointer_into_resizable::INFO).then(|| Lifetimes::new(cx, facts, &bodies, true));
+    let iteration = on(&super::remove_in_for::INFO);
 
-    for body in selected {
+    for body in bodies {
         if jaic::interrupt::should_stop() {
-            return;
+            break;
         }
+
+        let procedure = Procedure::new(body, summaries);
+        let mut read = || {
+            if let Some(resources) = &mut resources {
+                resources.body(cx, &procedure)?;
+            }
+
+            if let Some(lifetimes) = &mut lifetimes {
+                lifetimes.body(cx, &procedure)?;
+            }
+
+            if let Some(resizable) = &mut resizable {
+                resizable.body(cx, &procedure)?;
+            }
+
+            if iteration {
+                iteration::body(cx, &procedure, &mut found.remove_in_for)?;
+            }
+
+            ControlFlow::Continue(())
+        };
+
+        if read().is_break() {
+            break;
+        }
+    }
+
+    if let Some(resources) = resources {
+        found.resources = resources.finish(cx);
+    }
+
+    if let Some(lifetimes) = lifetimes {
+        found.pointer_lifetime = lifetimes.finish(cx);
+    }
+
+    if let Some(resizable) = resizable {
+        found.pointer_into_resizable = resizable.finish(cx);
+    }
+
+    found
+}
+
+/// `pointer_lifetime`, or with `resizable_only` `pointer_into_resizable`, over the procedures
+/// of a file, one at a time (see [`findings`]).
+struct Lifetimes {
+    resizable_only: bool,
+    out: Vec<Finding>,
+    bodies: usize,
+    contracts: usize,
+    cfgs: usize,
+    solved: usize,
+    sweep_blocks: usize,
+    bytes: usize,
+    rejected: BTreeMap<&'static str, usize>,
+    rejected_candidates: BTreeMap<&'static str, usize>,
+}
+
+impl Lifetimes {
+    fn new(cx: &Cx, facts: &IdeFacts, selected: &[&LifetimeBody], resizable_only: bool) -> Self {
+        let mut checked = HashSet::default();
+        let contracts = cx
+            .compiler
+            .pr
+            .procs
+            .iter()
+            .filter(|p| p.span.file == cx.file && !p.is_poly && !p.lit.has_body())
+            .count();
+        let mut rejected = BTreeMap::new();
+
+        for site in &cx.procs {
+            for &id in cx.compiler.ide_procs_with_header(site.header.span).iter() {
+                let proc = &cx.compiler.pr.procs[id.0 as usize];
+
+                if proc.is_poly || proc.is_macro {
+                    continue;
+                }
+
+                if !proc.lit.has_body() {
+                    continue;
+                }
+
+                if !checked.insert(id) {
+                    continue;
+                }
+
+                if !facts.lifetime_bodies.contains_key(&id) {
+                    let reason = if proc.body_state == BodyState::Done {
+                        "missing-sidecar"
+                    } else if proc.body_state == BodyState::NotNeeded && proc.bindings.is_some() {
+                        "unselected-overload-instance"
+                    } else {
+                        "failed-or-unchecked"
+                    };
+
+                    *rejected.entry(reason).or_default() += 1;
+                }
+            }
+        }
+
+        checked.extend(selected.iter().map(|body| body.procedure));
+
+        Self {
+            resizable_only,
+            out: Vec::new(),
+            bodies: checked.len(),
+            contracts,
+            cfgs: 0,
+            solved: 0,
+            sweep_blocks: 0,
+            bytes: 0,
+            rejected,
+            rejected_candidates: BTreeMap::new(),
+        }
+    }
+
+    fn body<'a>(&mut self, cx: &Cx<'a>, procedure: &Procedure<'a>) -> ControlFlow<()> {
+        let Self {
+            resizable_only,
+            out,
+            cfgs,
+            solved,
+            sweep_blocks,
+            bytes,
+            rejected,
+            rejected_candidates,
+            ..
+        } = self;
+        let resizable_only = *resizable_only;
+        let (body, summaries) = (procedure.body, procedure.summaries);
 
         let proc = &cx.compiler.pr.procs[body.procedure.0 as usize];
         let Some(syntax) = body.syntax.body() else {
-            continue;
+            return ControlFlow::Continue(());
         };
 
         if syntax.span.file != cx.file {
-            continue;
+            return ControlFlow::Continue(());
         }
 
         if proc.body_state != BodyState::Done || !std::sync::Arc::ptr_eq(&proc.lit, &body.syntax) {
             *rejected.entry("failed-or-obsolete").or_default() += 1;
-            continue;
+            return ControlFlow::Continue(());
         }
 
-        bytes += body.vector_bytes();
-        let defs = Prepared::for_body(cx.compiler, body, summaries);
-        let built = shared(cx, body, &defs, summaries);
+        *bytes += body.vector_bytes();
+        let defs = procedure.prepared(cx);
+        let built = procedure.built(cx);
 
         if jaic::interrupt::fired() {
-            return;
+            return ControlFlow::Break(());
         }
 
         let mut places = built.places.clone();
         let cells = built.cells.clone();
         let chains = built.chains.clone();
         let blocks = built.blocks.clone();
+
         let mut names = HashMap::default();
         let mut allowed_addresses = HashSet::default();
         let mut derived_addresses = HashSet::default();
-        let mut resolver = Resolver::for_prepared(cx.compiler, body, &defs, summaries);
+        let mut resolver = Resolver::for_prepared(cx.compiler, body, defs, summaries);
 
         for event in body.blocks.iter().flat_map(|b| &b.events) {
             match event {
@@ -385,7 +510,7 @@ pub(super) fn check(cx: &Cx, out: &mut Vec<Finding>, resizable_only: bool) {
         let exposed =
             unallowed_addresses(body, &mut places, &allowed_addresses, &derived_addresses);
 
-        cfgs += 1;
+        *cfgs += 1;
         let forward = copy_targets(cells.ids.len(), &blocks);
         let model = Model {
             places,
@@ -400,7 +525,7 @@ pub(super) fn check(cx: &Cx, out: &mut Vec<Finding>, resizable_only: bool) {
 
         for (origin, block) in model.blocks.iter().enumerate() {
             if jaic::interrupt::should_stop() {
-                return;
+                return ControlFlow::Break(());
             }
 
             if let Op::Borrow(_, region, _)
@@ -445,33 +570,45 @@ pub(super) fn check(cx: &Cx, out: &mut Vec<Finding>, resizable_only: bool) {
                     }
                 }
 
-                solved += usize::from(solve(
+                *solved += usize::from(solve(
                     cx,
                     &model,
                     (&graph, &observed),
                     origin,
                     &name,
                     out,
-                    (resizable_only, &mut sweep_blocks),
+                    (resizable_only, sweep_blocks),
                 ));
             }
         }
+
+        ControlFlow::Continue(())
     }
 
-    if jacket_config::env::LIFETIME_STATS.is_set() {
-        let rank = |map: BTreeMap<&'static str, usize>| {
-            let mut pairs: Vec<_> = map.into_iter().collect();
+    fn finish(self, cx: &Cx) -> Vec<Finding> {
+        if jacket_config::env::LIFETIME_STATS.is_set() {
+            let rank = |map: BTreeMap<&'static str, usize>| {
+                let mut pairs: Vec<_> = map.into_iter().collect();
 
-            pairs.sort_by_key(|(reason, count)| (std::cmp::Reverse(*count), *reason));
-            pairs
-        };
+                pairs.sort_by_key(|(reason, count)| (std::cmp::Reverse(*count), *reason));
+                pairs
+            };
 
-        eprintln!(
-            "lifetime-stats file={} bodies={bodies} contracts={contracts} cfgs={cfgs} candidates={solved} sweep_blocks={sweep_blocks} sidecar_bytes={bytes} rejected={:?} rejected_candidates={:?}",
-            cx.compiler.src.sources.get(cx.file).path,
-            rank(rejected),
-            rank(rejected_candidates)
-        );
+            eprintln!(
+                "lifetime-stats file={} bodies={} contracts={} cfgs={} candidates={} sweep_blocks={} sidecar_bytes={} rejected={:?} rejected_candidates={:?}",
+                cx.compiler.src.sources.get(cx.file).path,
+                self.bodies,
+                self.contracts,
+                self.cfgs,
+                self.solved,
+                self.sweep_blocks,
+                self.bytes,
+                rank(self.rejected),
+                rank(self.rejected_candidates)
+            );
+        }
+
+        self.out
     }
 }
 

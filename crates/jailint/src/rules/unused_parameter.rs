@@ -347,19 +347,14 @@ fn canonical(cx: &Cx, path: &Path) -> PathBuf {
         .unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// A file's lowered lifetime CFGs by procedure.
-type Cfgs = HashMap<jaic::sema::ProcId, Rc<super::lifetime_cfg::Built>>;
-
 /// What the rules remember across the files of one lint run. A run makes its own, so nothing
 /// a rule learned about the file system outlives it (a file edited between runs is read anew).
 #[derive(Default)]
 pub(crate) struct RunState {
-    pub(super) resource_reports:
-        RefCell<HashMap<FileId, Rc<super::lifetime_cfg::resources::Reports>>>,
+    /// What the rules that read lifetime CFGs found, by file.
+    pub(super) cfg_findings: RefCell<HashMap<FileId, Rc<super::lifetime_cfg::Findings>>>,
     /// The lifetime summaries, shared with the other passes over the same compile.
     pub(super) lifetimes: super::lifetime_summary::ProgramSummaries,
-    /// The lowered CFGs of the file the lifetime rules are checking, by procedure.
-    pub(super) cfgs: RefCell<(Option<FileId>, Cfgs)>,
     pub(crate) lifetime_entry_module: Option<jaic::sema::ModuleId>,
     pub(crate) lifetime_files: jaic::fxhash::HashSet<FileId>,
     /// The program's unreachable declarations (`unreachable_declaration`), worked out once for
@@ -385,12 +380,10 @@ impl RunState {
         }
     }
 
-    /// The lifetime summaries of the program, built when first asked for.
     /// Drop what this run worked out for `file`'s procedures, so a pass over it starts over.
     #[cfg(debug_assertions)]
     pub(crate) fn forget_file(&self, file: FileId) {
-        self.resource_reports.borrow_mut().remove(&file);
-        *self.cfgs.borrow_mut() = Default::default();
+        self.cfg_findings.borrow_mut().remove(&file);
     }
 
     /// The version of the program's lifetime summaries, and whether the summary of a

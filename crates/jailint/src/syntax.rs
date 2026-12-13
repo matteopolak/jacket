@@ -32,6 +32,8 @@ pub(crate) struct Cx<'a> {
     pub doc_links: Vec<crate::rules::broken_doc_link::Broken>,
     /// The compile finished without errors (otherwise some code went unchecked).
     pub complete: bool,
+    /// The names of the rules the pass runs over the file.
+    pub rules: Vec<&'static str>,
     /// The configured nesting limit (`excessive_nesting`).
     pub max_nesting: usize,
     /// The configured complexity limit (`cognitive_complexity`).
@@ -119,6 +121,7 @@ impl<'a> Cx<'a> {
             doc_links: Vec::new(),
             complete: true,
             lifetime_mode: jacket_config::LifetimeMode::Must,
+            rules: Vec::new(),
             max_nesting: crate::config::DEFAULT_MAX_NESTING,
             max_complexity: crate::config::DEFAULT_MAX_COMPLEXITY,
             max_arguments: crate::config::DEFAULT_MAX_ARGUMENTS,

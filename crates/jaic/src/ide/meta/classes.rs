@@ -1,6 +1,9 @@
 //! Declared types, token classes and reference targets.
-use super::{IdeClass, Target};
+use std::ops::Range;
+
+use super::{IdeClass, Target, touches};
 use crate::ast;
+use crate::fxhash::HashMap;
 use crate::ide::{IdeRef, IdeWhat};
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved};
 use crate::sema::{Compiler, Value, scope};
@@ -12,27 +15,38 @@ impl Compiler {
     /// Inferred types of declarations `x := value` in `file`: (name span, type), spelled in
     /// full so an edit can write them into the code.
     pub fn ide_declared_types(&self, file: FileId) -> Vec<(Span, String)> {
-        self.declared_types(file, Types::full_name)
+        self.declared_types(file, 0..u32::MAX, Types::full_name)
     }
 
-    /// [`Self::ide_declared_types`] spelled to label the code, as inlay hints do: a type whose
-    /// name would be cut short is named by its polymorphic struct alone.
-    pub fn ide_declared_type_labels(&self, file: FileId) -> Vec<(Span, String)> {
-        self.declared_types(file, Types::label)
+    /// [`Self::ide_declared_types`] of the names that touch `within` (byte offsets), spelled to
+    /// label the code, as inlay hints do: a type whose name would be cut short is named by its
+    /// polymorphic struct alone.
+    pub fn ide_declared_type_labels(
+        &self,
+        file: FileId,
+        within: Range<u32>,
+    ) -> Vec<(Span, String)> {
+        self.declared_types(file, within, Types::label)
     }
 
     fn declared_types(
         &self,
         file: FileId,
+        within: Range<u32>,
         spell: fn(&Types, TypeId) -> String,
     ) -> Vec<(Span, String)> {
         let Some(ide) = self.ed.facts() else {
             return Vec::new();
         };
         let mut out: Vec<(Span, String)> = Vec::new();
-        let mut conflicting = Vec::new();
+        // Where each name is in `out`; `None` once two checks gave it different types.
+        let mut at: HashMap<Span, Option<usize>> = HashMap::default();
 
-        for r in ide.refs.iter().filter(|r| r.decl && r.span.file == file) {
+        for r in ide
+            .refs
+            .iter()
+            .filter(|r| r.decl && r.span.file == file && touches(r.span, &within))
+        {
             let IdeWhat::Entity(e) = r.what else {
                 continue;
             };
@@ -44,14 +58,19 @@ impl Compiler {
             };
             let name = spell(&self.ty.types, ty);
 
-            match out.iter().find(|(s, _)| *s == r.span) {
-                Some((_, n)) if *n != name => conflicting.push(r.span),
+            match at.get(&r.span) {
+                Some(Some(i)) if out[*i].1 != name => {
+                    at.insert(r.span, None);
+                }
                 Some(_) => {}
-                None => out.push((r.span, name)),
+                None => {
+                    at.insert(r.span, Some(out.len()));
+                    out.push((r.span, name));
+                }
             }
         }
 
-        out.retain(|(s, _)| !conflicting.contains(s));
+        out.retain(|(s, _)| at[s].is_some());
         out
     }
 
@@ -125,15 +144,16 @@ impl Compiler {
         })
     }
 
-    /// How to color each recorded identifier of `file`. Declarations the checker has not needed
-    /// yet are resolved first: an alias such as `Mod :: #import "Module";` is a module only once
-    /// it is, so the color would otherwise depend on which requests were made before.
-    pub fn ide_classes(&mut self, file: FileId) -> Vec<(Span, IdeClass)> {
+    /// How to color each recorded identifier of `file` that touches `within` (byte offsets).
+    /// Declarations they name that the checker has not needed yet are resolved first: an alias
+    /// such as `Mod :: #import "Module";` is a module only once it is, so the color would
+    /// otherwise depend on which requests were made before.
+    pub fn ide_classes(&mut self, file: FileId, within: Range<u32>) -> Vec<(Span, IdeClass)> {
         let pending: Vec<EntityId> = match self.ed.facts() {
             Some(ide) => ide
                 .refs
                 .iter()
-                .filter(|r| r.span.file == file)
+                .filter(|r| r.span.file == file && touches(r.span, &within))
                 .filter_map(|r| match r.what {
                     IdeWhat::Entity(e)
                         if matches!(self.entity(e).state, EntityState::Unresolved) =>
@@ -155,7 +175,11 @@ impl Compiler {
         };
         let mut out = Vec::new();
 
-        for r in ide.refs.iter().filter(|r| r.span.file == file) {
+        for r in ide
+            .refs
+            .iter()
+            .filter(|r| r.span.file == file && touches(r.span, &within))
+        {
             let class = match &r.what {
                 IdeWhat::Entity(e) => match self.ide_class_of_entity(*e) {
                     Some(c) => c,

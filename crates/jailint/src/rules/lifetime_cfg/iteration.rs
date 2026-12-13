@@ -1,136 +1,131 @@
 //! Follow selected cursor edges. A break/return cannot reach the step, while an explicit
 //! user index write repairs (or makes unknown) the cursor before its next advance.
-use super::{BodyState, Cx, Finding, HashSet, Op, Span, VecDeque, finding, shared};
+use std::ops::ControlFlow;
+
+use super::{BodyState, Cx, Finding, HashSet, Op, Procedure, Span, VecDeque, finding};
 use crate::rules::lifetime_movement::Action;
-use crate::rules::lifetime_summary::Prepared;
 
-pub(in crate::rules) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    let Some(facts) = cx.compiler.ed.facts() else {
-        return;
-    };
-    let summaries = &*cx.run.summaries(cx.compiler);
-    let mut bodies: Vec<_> = facts
-        .lifetime_bodies_in(cx.file)
-        .filter(|b| cx.checks(b.syntax.header.span.start as usize))
-        .collect();
+/// `remove_in_for` over the procedures of a file, one at a time (see [`super::findings`]).
+pub(super) fn body<'a>(
+    cx: &Cx<'a>,
+    procedure: &Procedure<'a>,
+    out: &mut Vec<Finding>,
+) -> ControlFlow<()> {
+    let body = procedure.body;
+    let proc = &cx.compiler.pr.procs[body.procedure.0 as usize];
 
-    bodies.sort_by_key(|b| b.procedure.0);
+    if proc.body_state != BodyState::Done || !std::sync::Arc::ptr_eq(&proc.lit, &body.syntax) {
+        return ControlFlow::Continue(());
+    }
 
-    for body in bodies {
-        let proc = &cx.compiler.pr.procs[body.procedure.0 as usize];
+    let blocks = &procedure.built(cx).blocks;
 
-        if proc.body_state != BodyState::Done || !std::sync::Arc::ptr_eq(&proc.lit, &body.syntax) {
+    if jaic::interrupt::fired() {
+        return ControlFlow::Break(());
+    }
+
+    for (start, b) in blocks.iter().enumerate() {
+        let Op::Iteration {
+            region,
+            index,
+            reverse: false,
+            name,
+            index_name,
+            span,
+            advance: false,
+        } = b.op
+        else {
             continue;
-        }
+        };
+        let mut seen = HashSet::default();
+        let mut queue = VecDeque::from([(start, None)]);
+        let mut bad = HashSet::default();
 
-        let prepared = Prepared::for_body(cx.compiler, body, summaries);
-        let blocks = &shared(cx, body, &prepared, summaries).blocks;
-
-        if jaic::interrupt::fired() {
-            return;
-        }
-
-        for (start, b) in blocks.iter().enumerate() {
-            let Op::Iteration {
-                region,
-                index,
-                reverse: false,
-                name,
-                index_name,
-                span,
-                advance: false,
-            } = b.op
-            else {
+        while let Some((at, removed)) = queue.pop_front() {
+            if !seen.insert((at, removed)) {
                 continue;
-            };
-            let mut seen = HashSet::default();
-            let mut queue = VecDeque::from([(start, None)]);
-            let mut bad = HashSet::default();
-
-            while let Some((at, removed)) = queue.pop_front() {
-                if !seen.insert((at, removed)) {
-                    continue;
-                }
-
-                let mut removed = removed;
-
-                match blocks[at].op {
-                    Op::IndexWrite(p) if p == index => {
-                        removed = None;
-                    }
-                    Op::Iteration {
-                        index: p,
-                        advance: true,
-                        ..
-                    } if p == index => {
-                        if let Some(call) = removed {
-                            bad.insert(call);
-                        }
-
-                        continue;
-                    }
-                    Op::IterationMutation(r, m, call)
-                        if r == region
-                            && matches!(
-                                m.action,
-                                Action::Ordered | Action::Unordered | Action::UnknownRemoval
-                            ) =>
-                    {
-                        removed = Some(call);
-                    }
-                    _ => {}
-                }
-
-                queue.extend(blocks[at].next.iter().map(|&next| (next, removed)));
             }
 
-            let mut bad: Vec<Span> = bad.into_iter().collect();
+            let mut removed = removed;
 
-            bad.sort_unstable_by_key(|s| (s.file.0, s.start, s.end));
+            match blocks[at].op {
+                Op::IndexWrite(p) if p == index => {
+                    removed = None;
+                }
+                Op::Iteration {
+                    index: p,
+                    advance: true,
+                    ..
+                } if p == index => {
+                    if let Some(call) = removed {
+                        bad.insert(call);
+                    }
 
-            for call in bad {
-                let at = if call.file == cx.file {
-                    call
-                } else {
                     continue;
-                };
-                let source = cx.src(call);
-                let procedure = source.split('(').next().unwrap_or("the call");
-                let array = cx.src(span);
-                let mut report = finding(
-                    at,
-                    format!("`{procedure}` changes `{array}` while this `for` walks it"),
-                    Some(format!(
-                        "the element moved into the freed slot is skipped; use `remove {name};` (or loop backwards with `for < {array}`)"
-                    )),
-                );
-
-                report.secondary.push((
-                    span,
-                    "this collection's cursor advances after removal".into(),
-                ));
-
-                if standalone_current(cx, call, name, index_name) {
-                    report.fix = Some(crate::Fix {
-                        title: format!("use `remove {name}`"),
-                        edits: vec![crate::Edit {
-                            start: at.start as usize,
-                            end: at.end as usize,
-                            text: format!("remove {name}"),
-                        }],
-                        machine_applicable: false,
-                    });
                 }
-
-                if !out
-                    .iter()
-                    .any(|f| f.start == report.start && f.end == report.end)
+                Op::IterationMutation(r, m, call)
+                    if r == region
+                        && matches!(
+                            m.action,
+                            Action::Ordered | Action::Unordered | Action::UnknownRemoval
+                        ) =>
                 {
-                    out.push(report);
+                    removed = Some(call);
                 }
+                _ => {}
+            }
+
+            queue.extend(blocks[at].next.iter().map(|&next| (next, removed)));
+        }
+
+        let mut bad: Vec<Span> = bad.into_iter().collect();
+
+        bad.sort_unstable_by_key(|s| (s.file.0, s.start, s.end));
+
+        for call in bad {
+            let at = if call.file == cx.file {
+                call
+            } else {
+                continue;
+            };
+            let source = cx.src(call);
+            let procedure = source.split('(').next().unwrap_or("the call");
+            let array = cx.src(span);
+            let mut report = finding(
+                at,
+                format!("`{procedure}` changes `{array}` while this `for` walks it"),
+                Some(format!(
+                    "the element moved into the freed slot is skipped; use `remove {name};` (or loop backwards with `for < {array}`)"
+                )),
+            );
+
+            report.secondary.push((
+                span,
+                "this collection's cursor advances after removal".into(),
+            ));
+
+            if standalone_current(cx, call, name, index_name) {
+                report.fix = Some(crate::Fix {
+                    title: format!("use `remove {name}`"),
+                    edits: vec![crate::Edit {
+                        start: at.start as usize,
+                        end: at.end as usize,
+                        text: format!("remove {name}"),
+                    }],
+                    machine_applicable: false,
+                });
+            }
+
+            if !out
+                .iter()
+                .any(|f| f.start == report.start && f.end == report.end)
+            {
+                out.push(report);
             }
         }
     }
+
+    ControlFlow::Continue(())
 }
 
 // Syntax supplies an edit range only; loop membership and cursor reachability come from CFG.

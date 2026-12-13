@@ -156,13 +156,14 @@ impl Compiler {
 
         let file = self.read_source(path, span)?;
         let text = self.src.sources.get(file).text.clone();
+        let platform = self.library_platform(path);
         let shared;
         let own;
-        let ast = if let Some(parsed) = self.ed.parse(path, file, &text) {
+        let ast = if let Some(parsed) = self.ed.parse(path, file, platform, &text) {
             shared = parsed;
             &shared.file
         } else {
-            own = match self.library_platform(path) {
+            own = match platform {
                 Some(target) => crate::parser::parse_file_for_target(file, &text, target),
                 None => crate::parser::parse_file(file, &text),
             }

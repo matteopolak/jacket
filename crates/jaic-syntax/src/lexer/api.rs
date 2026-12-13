@@ -1,4 +1,6 @@
 //! The lexing entry points, comments and bracket matching.
+use std::sync::Arc;
+
 use super::scan::Lexer;
 use super::{Tok, Token};
 use crate::diagnostics::Diagnostic;
@@ -38,7 +40,7 @@ pub fn lex_stoppable(
 /// `CPU` tests against it are decided while lexing, and the body of a branch they rule out is
 /// stepped over byte by byte instead of becoming tokens. The `{` and `}` stay, so the parser
 /// sees an empty branch.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct PlatformTarget {
     /// A member name of [`OS_TAGS`].
     pub os: &'static str,
@@ -90,6 +92,23 @@ pub fn lex_for_target(
     let mut lx = Lexer::new(file, text, expected_tokens(text));
 
     lx.platform = Some(target);
+    lx.run()?;
+    Ok(lx.out)
+}
+
+/// `lex` of `text[range]`, a run of whole tokens that lexing all of `text` made, the first of
+/// them `newline_before` as `newline` says: the same tokens, without lexing the rest. No
+/// file-level `#if` is decided (see [`PlatformTarget`]), so `range` must hold none, as a
+/// procedure body or a constant's value does not.
+pub(crate) fn lex_within(
+    file: FileId,
+    text: &str,
+    range: std::ops::Range<usize>,
+    newline: bool,
+) -> Result<Vec<Token>, Diagnostic> {
+    let mut lx = Lexer::within(file, text, range.clone(), expected_tokens(&text[range]));
+
+    lx.newline = newline;
     lx.run()?;
     Ok(lx.out)
 }
@@ -160,25 +179,62 @@ pub fn lex_with_trivia(file: FileId, text: &str) -> (Vec<Token>, Vec<Comment>, V
 /// snippets): the tokens without the end marker, the comments and the lexical errors, as
 /// `lex_with_trivia` returns them.
 pub struct Lexed {
-    pub tokens: Vec<Token>,
+    pub tokens: Tokens,
     pub comments: Vec<Comment>,
     pub errors: Vec<Diagnostic>,
+}
+
+/// A lexing's tokens without the end marker, in a list that a parse of the same tokens can
+/// share rather than copy: a 25k-line file's are 10 MB.
+#[derive(Clone)]
+pub struct Tokens {
+    all: Arc<Vec<Token>>,
+    len: usize,
+}
+
+impl Tokens {
+    /// `all`'s tokens, leaving out an end marker at the end.
+    pub fn new(all: Arc<Vec<Token>>) -> Self {
+        let len = all.len() - usize::from(all.last().is_some_and(|t| t.tok == Tok::Eof));
+
+        Self {
+            all,
+            len,
+        }
+    }
+}
+
+impl std::ops::Deref for Tokens {
+    type Target = [Token];
+
+    fn deref(&self) -> &[Token] {
+        &self.all[..self.len]
+    }
 }
 
 impl Lexed {
     /// Lexes `text` with the editor's error recovery, dropping the end marker.
     pub fn new(file: FileId, text: &str) -> Self {
-        let (mut tokens, comments, errors) = lex_with_trivia(file, text);
-
-        if tokens.last().is_some_and(|t| t.tok == Tok::Eof) {
-            tokens.pop();
-        }
+        let (tokens, comments, errors) = lex_with_trivia(file, text);
 
         Self {
-            tokens,
+            tokens: Tokens::new(Arc::new(tokens)),
             comments,
             errors,
         }
+    }
+
+    /// Whether `byte` lies in a string literal or a comment, as one of [`lexical_regions`] of a
+    /// text without lexical errors: looked up, where those are made by lexing the text again.
+    pub fn opaque_at(&self, byte: u32) -> bool {
+        let token = self.tokens.partition_point(|t| t.span.start <= byte);
+        let comment = self.comments.partition_point(|c| c.span.start <= byte);
+
+        token.checked_sub(1).is_some_and(|i| {
+            matches!(self.tokens[i].tok, Tok::Str(_)) && byte < self.tokens[i].span.end
+        }) || comment
+            .checked_sub(1)
+            .is_some_and(|i| byte < self.comments[i].span.end)
     }
 }
 

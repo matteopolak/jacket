@@ -1,4 +1,5 @@
 //! Lower selected events into common storage, resource and logical-element operations.
+use std::cell::OnceCell;
 use std::rc::Rc;
 
 use super::super::lifetime_summary::Site as SummarySite;
@@ -9,34 +10,46 @@ use super::{
 };
 
 /// One procedure's lowered CFG with the places, cells and call chains its operations name.
-pub(in crate::rules) struct Built {
+pub(super) struct Built {
     pub(super) blocks: Rc<Vec<Block>>,
     pub(super) places: Places,
     pub(super) cells: Cells,
     pub(super) chains: HashMap<(Span, usize), Vec<Span>>,
 }
 
-/// The CFG of `body`, built by the first rule that asks and reused by the rest of that
-/// file's rules. Only the current file's CFGs are kept, so a run holds one file's at a time.
-/// After a stop request (`jaic::interrupt`) the CFG may be incomplete; the caller must check
-/// `jaic::interrupt::fired()` before using it.
-pub(super) fn shared(
-    cx: &Cx,
-    body: &LifetimeBody,
-    prepared: &Prepared<'_>,
-    summaries: &Summaries,
-) -> Rc<Built> {
-    let key = body.procedure;
+/// One procedure's prepared definitions and CFG, made when the first rule asks and read by
+/// every rule after it (see `super::findings`).
+pub(super) struct Procedure<'a> {
+    pub(super) body: &'a LifetimeBody,
+    pub(super) summaries: &'a Summaries,
+    prepared: OnceCell<Prepared<'a>>,
+    built: OnceCell<Built>,
+}
 
-    {
-        let mut kept = cx.run.cfgs.borrow_mut();
-
-        if kept.0 != Some(cx.file) {
-            *kept = (Some(cx.file), HashMap::default());
-        } else if let Some(built) = kept.1.get(&key) {
-            return built.clone();
+impl<'a> Procedure<'a> {
+    pub(super) fn new(body: &'a LifetimeBody, summaries: &'a Summaries) -> Self {
+        Self {
+            body,
+            summaries,
+            prepared: OnceCell::new(),
+            built: OnceCell::new(),
         }
     }
+
+    pub(super) fn prepared(&self, cx: &Cx<'a>) -> &Prepared<'a> {
+        self.prepared
+            .get_or_init(|| Prepared::for_body(cx.compiler, self.body, self.summaries))
+    }
+
+    /// The CFG. After a stop request (`jaic::interrupt`) it may be incomplete; the caller
+    /// must check `jaic::interrupt::fired()` before using it.
+    pub(super) fn built(&self, cx: &Cx<'a>) -> &Built {
+        self.built
+            .get_or_init(|| cfg(cx, self.body, self.prepared(cx), self.summaries))
+    }
+}
+
+fn cfg(cx: &Cx, body: &LifetimeBody, prepared: &Prepared<'_>, summaries: &Summaries) -> Built {
     let mut places = Places::new(cx.compiler, body);
     let mut cells = Cells::default();
     let mut chains = HashMap::default();
@@ -60,19 +73,12 @@ pub(super) fn shared(
         );
     }
 
-    let built = Rc::new(Built {
+    Built {
         blocks: Rc::new(blocks),
         places,
         cells,
         chains,
-    });
-
-    // A CFG cut short by a stop request must not be reused: callers see the stop and leave.
-    if !jaic::interrupt::fired() {
-        cx.run.cfgs.borrow_mut().1.insert(key, built.clone());
     }
-
-    built
 }
 
 fn build(

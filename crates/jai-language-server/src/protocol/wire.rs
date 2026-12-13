@@ -301,8 +301,13 @@ impl serde::Serialize for DiagnosticWire<'_> {
     }
 }
 
-/// The symbols of a document as the protocol writes them, serialized straight to text.
-pub(super) struct SymbolsWire<'a>(pub(super) &'a [DocumentSymbol]);
+/// The symbols of a document as the protocol writes them.
+pub(super) fn encode_symbols(symbols: &[DocumentSymbol]) -> String {
+    serde_json::to_string(&SymbolsWire(symbols)).expect("an outline has only string keys")
+}
+
+/// Symbols serialized straight to text.
+struct SymbolsWire<'a>(&'a [DocumentSymbol]);
 
 impl serde::Serialize for SymbolsWire<'_> {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -694,15 +699,7 @@ pub(super) fn semantic_tokens_wire(tokens: &[SemanticToken]) -> Vec<u32> {
 /// The one edit turning the integer array `old` into `new`: where it starts, how many integers
 /// it removes and the integers it puts there (what lies between the common start and end).
 pub(super) fn token_edit<'a>(old: &[u32], new: &'a [u32]) -> (usize, usize, &'a [u32]) {
-    let prefix = old.iter().zip(new).take_while(|(a, b)| a == b).count();
-    let room = old.len().min(new.len()) - prefix;
-    let suffix = old
-        .iter()
-        .rev()
-        .zip(new.iter().rev())
-        .take(room)
-        .take_while(|(a, b)| a == b)
-        .count();
+    let (prefix, suffix) = crate::semantic::common_ends(old, new);
 
     (
         prefix,

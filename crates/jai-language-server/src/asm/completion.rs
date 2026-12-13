@@ -62,7 +62,7 @@ impl Session {
                         continue;
                     }
 
-                    if items.len() >= self.limits.symbols {
+                    if items.len() >= self.limits.completions {
                         incomplete = true;
                         break;
                     }
@@ -127,7 +127,7 @@ impl Session {
                 }
 
                 for name in self.asm_scope_names(uri, text, block) {
-                    if !name.name.starts_with(prefix) || items.len() >= self.limits.symbols {
+                    if !name.name.starts_with(prefix) || items.len() >= self.limits.completions {
                         continue;
                     }
 

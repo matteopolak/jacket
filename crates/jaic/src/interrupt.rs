@@ -116,3 +116,14 @@ pub fn armed() -> bool {
 pub fn fired() -> bool {
     with(|stop| stop.0.load(Relaxed) & FIRED != 0)
 }
+
+/// Runs `f` where no stop takes effect, with the armed span as it was afterwards: for work
+/// that is quick but leaves what it changed half done when cut off. A stop asked for meanwhile
+/// is noticed after it.
+pub fn shielded<T>(f: impl FnOnce() -> T) -> T {
+    let held = with(|stop| stop.0.fetch_and(!(ARMED | FIRED), Relaxed) & (ARMED | FIRED));
+    let out = f();
+
+    with(|stop| stop.0.fetch_or(held, Relaxed));
+    out
+}

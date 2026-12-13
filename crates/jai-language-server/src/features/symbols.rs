@@ -72,16 +72,20 @@ impl Session {
         let analysis = &self
             .analysis_for(uri)
             .expect("opened document has analysis");
-        let line = |byte: usize| doc.index.position(text, byte).map(|p| p.line);
+        let line = |byte: usize| doc.index.line(byte);
         let mut out = Vec::new();
         let mut open = Vec::new();
 
-        for token in &analysis.tokens {
+        for token in analysis
+            .tokens
+            .iter()
+            .filter(|t| t.kind == TokenKind::Punctuation)
+        {
             match token.spelling(text) {
                 "{" | ".{" | "(" | "[" | ".[" => open.push(token.span.start),
                 "}" | ")" | "]" => {
                     if let Some(start) = open.pop() {
-                        let (a, b) = (line(start)?, line(token.span.start)?);
+                        let (a, b) = (line(start), line(token.span.start));
 
                         if b > a + 1 || (b > a && token.spelling(text) == "}") {
                             out.push(FoldingRange {
@@ -108,7 +112,7 @@ impl Session {
                 continue;
             }
 
-            let l = line(token.span.start)?;
+            let l = line(token.span.start);
 
             run = match run {
                 Some((a, b)) if l == b + 1 || l == b => Some((a, l)),
@@ -214,10 +218,14 @@ impl Session {
             .unwrap_or_default()
     }
 
-    fn recorded_identifier_classes(&self, uri: &DocumentUri) -> Vec<(Span, IdeClass)> {
+    fn recorded_identifier_classes(
+        &self,
+        uri: &DocumentUri,
+        within: std::ops::Range<usize>,
+    ) -> Vec<(Span, IdeClass)> {
         self.checked_decorations(uri, |a, f, shift| {
             a.compiler
-                .ide_classes(f)
+                .ide_classes(f, shift.to_old_bytes(within))
                 .into_iter()
                 .filter_map(|(span, class)| {
                     let (start, end) =
@@ -245,9 +253,14 @@ impl Session {
         .unwrap_or_default()
     }
 
-    /// Classes of the identifiers the check recorded in the document, by span.
-    pub(crate) fn identifier_classes(&self, uri: &DocumentUri) -> Vec<(Span, IdeClass)> {
-        let classes = self.recorded_identifier_classes(uri);
+    /// Classes of the identifiers the check recorded in the document that touch `within` (byte
+    /// offsets), by span.
+    pub(crate) fn identifier_classes(
+        &self,
+        uri: &DocumentUri,
+        within: std::ops::Range<usize>,
+    ) -> Vec<(Span, IdeClass)> {
+        let classes = self.recorded_identifier_classes(uri, within.clone());
         // A callee the check recorded nothing for: its call is still being typed. Asking for the
         // call's target here, not leaving it to a signature help or completion request that may
         // never come, keeps the color from depending on which requests were made.
@@ -256,16 +269,18 @@ impl Session {
         };
         let text = doc.text.as_str();
         let known: HashSet<usize> = classes.iter().map(|(s, _)| s.start).collect();
-        let callees: Vec<(Span, u32)> = analysis
-            .tokens
-            .windows(2)
-            .filter(|w| {
-                w[0].kind == TokenKind::Ident
-                    && w[1].kind == TokenKind::Punctuation
-                    && w[1].spelling(text) == "("
-                    && !known.contains(&w[0].span.start)
+        let tokens = &analysis.tokens;
+        let from = tokens.partition_point(|t| t.span.end < within.start).max(1);
+        let to = tokens.partition_point(|t| t.span.start <= within.end);
+        let callees: Vec<(Span, u32)> = (from..to.max(from))
+            .filter(|&at| {
+                tokens[at - 1].kind == TokenKind::Ident
+                    && tokens[at].kind == TokenKind::Punctuation
+                    && tokens[at].spelling(text) == "("
+                    && !known.contains(&tokens[at - 1].span.start)
+                    && !cast_modifier(text, &tokens[..at])
             })
-            .map(|w| (w[0].span, w[1].span.start as u32))
+            .map(|at| (tokens[at - 1].span, tokens[at].span.start as u32))
             .collect();
 
         if callees.is_empty() {
@@ -301,10 +316,55 @@ impl Session {
         // Resolving a callee checks the code around it and records what it found, even when it
         // is no procedure (`Shape(1, ` names a type; a top-level `#run` body is checked this
         // way too), so the classes are asked for again.
-        let mut classes = self.recorded_identifier_classes(uri);
+        let mut classes = self.recorded_identifier_classes(uri, within);
         let known: HashSet<usize> = classes.iter().map(|(s, _)| s.start).collect();
 
         classes.extend(found.into_iter().filter(|(s, _)| !known.contains(&s.start)));
         classes
+    }
+}
+
+/// Whether the last of `tokens` names a modifier of a cast (`trunc` in `cast,trunc(u8)`), which
+/// is no call.
+fn cast_modifier(text: &str, tokens: &[crate::analysis::Token]) -> bool {
+    let mut at = tokens.len() - 1;
+
+    while at >= 2 && tokens[at - 1].spelling(text) == "," {
+        at -= 2;
+
+        if tokens[at].spelling(text) == "cast" {
+            return true;
+        }
+    }
+
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cast_modifier;
+
+    fn ends_in_modifier(text: &str) -> bool {
+        let analysis = crate::analysis::Analysis::build(
+            text,
+            &jaic::parser::Syntax::new(jaic::source::FileId(0), text),
+            &crate::DocumentUri::from_path(std::path::Path::new("/a.jai")).unwrap(),
+            crate::Limits::default(),
+        );
+        let tokens = &analysis.tokens;
+        let open = tokens
+            .iter()
+            .rposition(|t| t.spelling(text) == "(")
+            .unwrap();
+
+        cast_modifier(text, &tokens[..open])
+    }
+
+    #[test]
+    fn a_cast_modifier_is_no_callee() {
+        assert!(ends_in_modifier("x := cast,trunc(u8) y;"));
+        assert!(ends_in_modifier("x := cast,trunc,no_check(u8) y;"));
+        assert!(!ends_in_modifier("x := f(a, g(b));"));
+        assert!(!ends_in_modifier("x := g(b);"));
     }
 }

@@ -15,12 +15,13 @@
 
 use std::cell::RefCell;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use pulldown_cmark::{
     BrokenLink, CodeBlockKind, CowStr, Event, LinkType, Options, Parser, Tag, TagEnd,
 };
 
-use crate::lexer::{Comment, CommentKind, Lexed, P, Tok, Token};
+use crate::lexer::{Comment, CommentKind, Lexed, P, Tok};
 use crate::source::{FileId, line_start};
 
 /// The most lines a doc comment shows.
@@ -54,9 +55,16 @@ struct Body<'t> {
 /// A file's tokens and comments, lexed once.
 struct Trivia {
     /// Kept alive here, so a caller's text at the same address is this text.
-    text: std::sync::Arc<str>,
-    tokens: Vec<Token>,
-    comments: Vec<Comment>,
+    text: Arc<str>,
+    lexed: Arc<Lexed>,
+}
+
+impl std::ops::Deref for Trivia {
+    type Target = Lexed;
+
+    fn deref(&self) -> &Lexed {
+        &self.lexed
+    }
 }
 
 thread_local! {
@@ -70,18 +78,31 @@ const KEPT_BYTES: usize = 4 << 20;
 
 /// `text` lexed, reusing a recent lexing on this thread when the text is the same.
 fn trivia(text: &str) -> Rc<Trivia> {
-    trivia_of(text, None)
+    trivia_of(text, None, None)
 }
 
 /// Lex `text` now unless a recent lexing on this thread is of the same text, and keep this
 /// allocation of it: a lookup of the same allocation later (any of the `&str` functions of this
 /// module given `&text`) finds it by address, without comparing the text. A file's text is
 /// shared this way between the compiler and the editor, and compared once.
-pub fn share(text: &std::sync::Arc<str>) {
-    trivia_of(text, Some(text));
+pub fn share(text: &Arc<str>) {
+    trivia_of(text, Some(text), None);
 }
 
-fn trivia_of(text: &str, shared: Option<&std::sync::Arc<str>>) -> Rc<Trivia> {
+/// [`share`] with the text's lexing made already (`Lexed::new` of it, as the editor's parse of
+/// an open file has it), so the lookups on this thread find it without lexing the text again.
+pub fn share_lexed(text: &Arc<str>, lexed: &Arc<Lexed>) {
+    trivia_of(text, Some(text), Some(lexed));
+}
+
+/// Drops this thread's lexing of `text`, which an edit replaced: an open file's every version
+/// would otherwise stay until the kept text passed [`KEPT_BYTES`], several versions of a large
+/// file's tokens.
+pub fn forget(text: &str) {
+    LAST.with_borrow_mut(|kept| kept.retain(|found| *found.text != *text));
+}
+
+fn trivia_of(text: &str, shared: Option<&Arc<str>>, lexed: Option<&Arc<Lexed>>) -> Rc<Trivia> {
     LAST.with(|kept| {
         let mut kept = kept.borrow_mut();
         // The kept text is alive, so the same address and length is the same text.
@@ -102,8 +123,7 @@ fn trivia_of(text: &str, shared: Option<&std::sync::Arc<str>>) -> Rc<Trivia> {
             {
                 found = Rc::new(Trivia {
                     text: shared.clone(),
-                    tokens: found.tokens.clone(),
-                    comments: found.comments.clone(),
+                    lexed: lexed.unwrap_or(&found.lexed).clone(),
                 });
             }
 
@@ -112,11 +132,11 @@ fn trivia_of(text: &str, shared: Option<&std::sync::Arc<str>>) -> Rc<Trivia> {
             return found;
         }
 
-        let lexed = Lexed::new(FileId(0), text);
         let found = Rc::new(Trivia {
             text: shared.cloned().unwrap_or_else(|| text.into()),
-            tokens: lexed.tokens,
-            comments: lexed.comments,
+            lexed: lexed
+                .cloned()
+                .unwrap_or_else(|| Arc::new(Lexed::new(FileId(0), text))),
         });
 
         kept.insert(0, Rc::clone(&found));
@@ -382,9 +402,12 @@ impl Trivia {
 pub struct Docs(Rc<Trivia>);
 
 impl Docs {
-    /// Lexes `text` once.
-    pub fn new(text: &str) -> Self {
-        Self(trivia(text))
+    /// From `text`'s lexing (`Lexed::new` of it).
+    pub fn new(text: &str, lexed: &Arc<Lexed>) -> Self {
+        Self(Rc::new(Trivia {
+            text: text.into(),
+            lexed: lexed.clone(),
+        }))
     }
 
     /// [`above`] for this text.
@@ -1193,7 +1216,19 @@ pub struct Site {
 /// The links in the doc comments of `text`: comment runs and blocks directly above a
 /// declaration line, and trailing comments.
 pub fn sites(text: &str) -> Vec<Site> {
-    let t = trivia(text);
+    sites_in(&trivia(text))
+}
+
+/// [`sites`] of a text lexed already (`lexed` is `Lexed::new` of it).
+pub fn sites_of(text: &str, lexed: &Arc<Lexed>) -> Vec<Site> {
+    sites_in(&Trivia {
+        text: text.into(),
+        lexed: lexed.clone(),
+    })
+}
+
+fn sites_in(t: &Trivia) -> Vec<Site> {
+    let text = &*t.text;
     let mut out = Vec::new();
 
     for (i, token) in t.tokens.iter().enumerate() {
@@ -1205,18 +1240,25 @@ pub fn sites(text: &str) -> Vec<Site> {
             continue;
         }
 
-        let line_end = text[start..].find('\n').map_or(text.len(), |n| start + n);
-        let declares = declaration_line(text[start..line_end].trim());
         let run = t.sites_run(line);
+        let trailing = t
+            .comment_after(start)
+            .filter(|c| c.kind == CommentKind::Line);
 
-        if !run.is_empty() {
-            collect_sites(&t, &run, start, declares, &mut out);
+        // Most lines have no comment: what the line declares is not worth working out.
+        if run.is_empty() && trailing.is_none() {
+            continue;
         }
 
-        if let Some(c) = t.comment_after(start)
-            && c.kind == CommentKind::Line
-        {
-            collect_sites(&t, &[c], start, declares, &mut out);
+        let line_end = text[start..].find('\n').map_or(text.len(), |n| start + n);
+        let declares = declaration_line(text[start..line_end].trim());
+
+        if !run.is_empty() {
+            collect_sites(t, &run, start, declares, &mut out);
+        }
+
+        if let Some(c) = trailing {
+            collect_sites(t, &[c], start, declares, &mut out);
         }
     }
 

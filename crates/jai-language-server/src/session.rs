@@ -1,13 +1,16 @@
 use std::borrow::Cow;
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use jaic::ide::{IdeLayout, IdeName};
 use jaic::parser::Syntax;
 
+use self::parsing::Parse;
 use crate::analysis::{Span, Token};
+use crate::exports::FileScan;
 use crate::semantic::{self, Environment};
 use crate::{DocumentUri, Limits, analysis::Analysis, position::LineIndex};
 
@@ -18,38 +21,92 @@ pub(crate) struct Document {
     /// Whether `text` has an `#asm` block anywhere, worked out on first use.
     pub(crate) asm: OnceCell<bool>,
     /// The links in `text`'s doc comments, found on first use.
-    pub(crate) sites: OnceCell<Vec<jaic::docs::Site>>,
-    /// `text` lexed and parsed, on first use or when the edit that made it needed it.
+    sites: OnceCell<Vec<jaic::docs::Site>>,
+    /// `text` lexed and parsed.
     syntax: OnceCell<Syntax>,
     /// `ide_text()` lexed and parsed, when it is not `text` (there is lexical damage).
     ide_syntax: OnceCell<Syntax>,
     pub(crate) lexical_damage: Vec<Span>,
+    /// The parse of `text` is being made on a thread (see `Session::parsing`): nothing reads
+    /// the document until it is taken in.
+    pub(crate) parsing: bool,
+    /// The outline made with the parse, until `Session::rebuild` takes it.
+    outline: Cell<Option<Analysis>>,
+    /// The names `text` exports, found on first use (or with the parse, on its thread).
+    scan: OnceCell<Arc<FileScan>>,
+    /// The outline as the protocol writes it, made on first use or ahead on a thread (see
+    /// `Session::document_symbols_text`).
+    symbols: OnceCell<Arc<str>>,
 }
 
 impl Document {
-    pub(crate) fn new(
-        version: i32,
-        text: String,
-        index: LineIndex,
-        syntax: OnceCell<Syntax>,
-        lexical_damage: Vec<Span>,
-    ) -> Self {
+    /// `text`, of which nothing is made yet.
+    pub(crate) fn new(version: i32, text: String, index: LineIndex) -> Self {
         Self {
             version,
             text,
             index,
             asm: OnceCell::new(),
             sites: OnceCell::new(),
-            syntax,
+            syntax: OnceCell::new(),
             ide_syntax: OnceCell::new(),
-            lexical_damage,
+            lexical_damage: Vec::new(),
+            parsing: false,
+            outline: Cell::new(None),
+            scan: OnceCell::new(),
+            symbols: OnceCell::new(),
         }
+    }
+
+    /// `text`, whose parse is being made on a thread.
+    pub(crate) fn waiting(version: i32, text: String, index: LineIndex) -> Self {
+        Self {
+            parsing: true,
+            ..Self::new(version, text, index)
+        }
+    }
+
+    /// `text` with its parse.
+    pub(crate) fn parsed(version: i32, text: String, index: LineIndex, parse: Parse) -> Self {
+        let mut document = Self::new(version, text, index);
+
+        document.take(parse);
+        document
+    }
+
+    /// Takes in the parse of `text`.
+    pub(crate) fn take(&mut self, parse: Parse) {
+        // The doc comment lookups on this thread (hover, completion, the code in comments) read
+        // this lexing rather than lexing the text again.
+        jaic::docs::share_lexed(&Arc::from(self.text.as_str()), &parse.syntax.lexed);
+        self.syntax = OnceCell::from(parse.syntax);
+        self.ide_syntax = parse.ide_syntax.map_or_else(OnceCell::new, OnceCell::from);
+        self.lexical_damage = parse.damage;
+        self.outline.set(Some(parse.analysis));
+        self.sites = parse.sites.map_or_else(OnceCell::new, OnceCell::from);
+        self.scan = parse.scan.map_or_else(OnceCell::new, OnceCell::from);
+        self.parsing = false;
+    }
+
+    /// The outline made with the parse, once.
+    pub(crate) fn take_outline(&self) -> Option<Analysis> {
+        self.outline.take()
     }
 
     /// `text`'s tokens, comments and tree, shared by the requests on this version.
     pub(crate) fn syntax(&self) -> &Syntax {
+        debug_assert!(
+            !self.parsing,
+            "a document was read before its parse came in"
+        );
         self.syntax
             .get_or_init(|| Syntax::new(jaic::source::FileId(0), &self.text))
+    }
+
+    /// The names `text` exports.
+    pub(crate) fn scan(&self) -> &Arc<FileScan> {
+        self.scan
+            .get_or_init(|| Arc::new(crate::exports::scan_syntax(&self.text, self.syntax())))
     }
 
     /// `ide_text()`'s tokens, comments and tree.
@@ -78,7 +135,8 @@ impl Document {
     }
 
     pub(crate) fn sites(&self) -> &[jaic::docs::Site] {
-        self.sites.get_or_init(|| jaic::docs::sites(&self.text))
+        self.sites
+            .get_or_init(|| jaic::docs::sites_of(&self.text, &self.syntax().lexed))
     }
 }
 
@@ -111,6 +169,8 @@ type Unreached = BTreeMap<(PathBuf, u8), Vec<(usize, usize)>>;
 pub struct Session {
     pub(crate) limits: Limits,
     pub(crate) documents: BTreeMap<DocumentUri, Document>,
+    /// Parses the open documents on a thread once compiles go to workers.
+    pub(crate) parses: parsing::Parses,
     pub(crate) analyses: BTreeMap<DocumentUri, Rc<Analysis>>,
     /// Last analysis of each document that parsed, with the text it was built from: completion
     /// keeps offering its names while the text being typed does not parse.
@@ -165,11 +225,12 @@ pub struct Session {
     /// Bumped by anything that can change a compile's inputs: an open document, a file on
     /// disk, the workspace folders.
     generation: std::cell::Cell<u64>,
-    /// The last `compile_inputs` answer, with the generation, document and text it was for:
-    /// working them out reads folders and copies every open document, which a burst of
-    /// requests on one version would otherwise repeat.
+    /// The last `compile_inputs` answers, the newest last, with the generation, document and
+    /// text each was for: working them out reads folders and copies every open document,
+    /// which a burst of requests on one version would otherwise repeat. Two, as completion
+    /// asks about the document's own text and its placeholder copy in turn.
     /// The text is `None` when it was the document's own.
-    inputs: RefCell<Option<InputsMemo>>,
+    inputs: RefCell<Vec<InputsMemo>>,
     /// Filesystem-proven identities of open documents, invalidated with every input change.
     open_file_identities: RefCell<Option<Vec<(PathBuf, DocumentUri)>>>,
     /// The code each other target's compile skipped too (by file and target, byte ranges), for
@@ -184,8 +245,9 @@ pub struct Session {
     /// diagnostics check and the compiles made while input is quiet.
     background: std::cell::Cell<u32>,
     /// The text a request wanted compiled but had no compile for: compiled by `warm_pending`
-    /// once input is quiet, so the next request finds it.
-    compile_pending: RefCell<Option<(DocumentUri, String)>>,
+    /// once input is quiet, so the next request finds it. `None` for the document's own text,
+    /// as it is by then.
+    compile_pending: RefCell<Option<(DocumentUri, Option<String>)>>,
     /// The answer being made used a compile of older text (see `stale`).
     stale_used: std::cell::Cell<bool>,
     /// A request skipped running the project's build files, so its inputs are not kept.
@@ -193,6 +255,8 @@ pub struct Session {
     workspace_index: RefCell<indexing::WorkspaceIndex>,
     entries: RefCell<indexing::EntryMemo>,
     index_counts: std::cell::Cell<indexing::IndexCounts>,
+    /// `indexing_pending`'s last answer, which stands while a document is parsed.
+    indexing_was: Cell<bool>,
     workspace_diagnostics: RefCell<workspace_diagnostics::WorkspaceDiagnostics>,
     /// The lints each document's last full publication had, with the text they were for: the
     /// next compile's publication carries them (see `Session::carried_lints`).
@@ -227,6 +291,7 @@ impl Session {
         Self {
             limits,
             documents: BTreeMap::new(),
+            parses: parsing::Parses::default(),
             analyses: BTreeMap::new(),
             parsed: BTreeMap::new(),
             environment: None,
@@ -264,6 +329,7 @@ impl Session {
             workspace_index: RefCell::default(),
             entries: RefCell::default(),
             index_counts: std::cell::Cell::default(),
+            indexing_was: Cell::new(false),
             workspace_diagnostics: RefCell::default(),
             published_lints: RefCell::default(),
             kept_decorations: RefCell::default(),
@@ -315,6 +381,7 @@ mod documents;
 pub use documents::Stage;
 mod indexing;
 mod navigation;
+mod parsing;
 mod symbols;
 mod tokens;
 #[cfg(test)]

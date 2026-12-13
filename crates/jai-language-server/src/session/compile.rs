@@ -18,8 +18,17 @@ impl Session {
         let mut analyses: BTreeMap<DocumentUri, Rc<Analysis>> = BTreeMap::new();
 
         for (uri, document) in &self.documents {
+            // Its parse is on a thread: the last analysis stands until it comes in.
+            if document.parsing {
+                analyses.extend(self.analysis_for(uri).map(|a| (uri.clone(), a.clone())));
+                continue;
+            }
+
+            let outline = document.take_outline();
             let kept = self.analysis_for(uri).filter(|a| {
-                a.loads.is_empty() && a.key == crate::semantic::text_key(&document.text)
+                outline.is_none()
+                    && a.loads.is_empty()
+                    && a.key == crate::semantic::text_key(&document.text)
             });
 
             if let Some(kept) = kept {
@@ -27,14 +36,17 @@ impl Session {
                 continue;
             }
 
-            let mut analysis = Analysis::build(
-                &document.ide_text(),
-                document.ide_syntax(),
-                uri,
-                self.limits,
-            );
+            let mut analysis = outline.unwrap_or_else(|| {
+                let mut analysis = Analysis::build(
+                    &document.ide_text(),
+                    document.ide_syntax(),
+                    uri,
+                    self.limits,
+                );
 
-            analysis.key = crate::semantic::text_key(&document.text);
+                analysis.key = crate::semantic::text_key(&document.text);
+                analysis
+            });
 
             for span in &document.lexical_damage {
                 let end = document.text[span.start..span.end]
@@ -52,6 +64,8 @@ impl Session {
             analyses.insert(uri.clone(), Rc::new(analysis));
         }
 
+        let mut replaced = Vec::new();
+
         for (uri, analysis) in &analyses {
             let known = self
                 .parsed
@@ -64,13 +78,25 @@ impl Session {
                     text: Rc::from(self.documents[uri].text.as_str()),
                 };
 
-                self.parsed.insert(uri.clone(), parsed);
+                replaced.extend(self.parsed.insert(uri.clone(), parsed).map(|p| p.analysis));
             }
         }
 
-        self.parsed
-            .retain(|uri, _| self.documents.contains_key(uri));
-        self.analyses = analyses;
+        let documents = &self.documents;
+
+        replaced.extend(
+            self.parsed
+                .extract_if(.., |uri, _| !documents.contains_key(uri))
+                .map(|(_, p)| p.analysis),
+        );
+        replaced.extend(std::mem::replace(&mut self.analyses, analyses).into_values());
+
+        // A large file's outline takes the loop milliseconds to free.
+        for analysis in replaced {
+            if let Ok(analysis) = Rc::try_unwrap(analysis) {
+                self.parses.free(analysis);
+            }
+        }
     }
 
     /// A warning on each of `loads` (in `text`) whose file nothing can read: no open document
@@ -134,13 +160,18 @@ impl Session {
         // a document moves the generation on.
         let own = self.is_own_text(uri, text);
 
-        if let Some((generation, last, last_text, inputs)) = &*self.inputs.borrow()
-            && *generation == self.generation.get()
-            && last == uri
-            && match last_text {
-                None => own,
-                Some(last_text) => last_text == text,
-            }
+        if let Some((.., inputs)) =
+            self.inputs
+                .borrow()
+                .iter()
+                .find(|(generation, last, last_text, _)| {
+                    *generation == self.generation.get()
+                        && last == uri
+                        && match last_text {
+                            None => own,
+                            Some(last_text) => last_text == text,
+                        }
+                })
         {
             return Some(inputs.clone());
         }
@@ -151,7 +182,13 @@ impl Session {
             return Some(inputs);
         }
 
-        *self.inputs.borrow_mut() = Some((
+        let mut memo = self.inputs.borrow_mut();
+
+        if memo.len() == 2 {
+            memo.remove(0);
+        }
+
+        memo.push((
             self.generation.get(),
             uri.clone(),
             (!own).then(|| text.to_string()),
@@ -173,13 +210,19 @@ impl Session {
             .iter()
             .map(|(u, d)| {
                 let view = if u == uri {
+                    // An edit whose lines lex clean leaves a clean text clean, so the copy needs no
+                    // lexing of its own.
                     let damage = if text == d.text {
                         d.lexical_damage.clone()
+                    } else if crate::lexical_recovery::lexes_clean(&d.text, &d.syntax().lexed, text)
+                        == Some(true)
+                    {
+                        Vec::new()
                     } else {
                         crate::lexical_recovery::update(
                             &d.text,
                             text,
-                            &jaic::parser::Syntax::new(jaic::source::FileId(0), text),
+                            &jaic::lexer::Lexed::new(jaic::source::FileId(0), text),
                             &d.lexical_damage,
                         )
                     };
@@ -192,12 +235,36 @@ impl Session {
                 (PathBuf::from(u.path()), Arc::from(view.as_bytes()))
             })
             .collect();
-        // The open document no other open document loads, compiled from the project's entry
-        // file (which may load it, or build it from a metaprogram), so the files of the program
-        // that are not open are checked too.
-        let open_root = self.root(uri);
 
         self.run_unrecorded_builds(uri, &files);
+        // Which program the document is in does not hang on its text: the last answer's, for
+        // the same document and generation, holds unless a build has run since (which drops
+        // that answer) or was put off.
+        let placed = self
+            .inputs
+            .borrow()
+            .iter()
+            .find(|m| m.0 == self.generation.get() && m.1 == *uri && !self.builds_skipped.get())
+            .map(|m| (m.3.1.clone(), m.3.2.clone()));
+        let (root, dirs) = match placed {
+            Some(placed) => placed,
+            None => self.place(environment, uri, &files),
+        };
+
+        Some((Arc::new(files), root, dirs))
+    }
+
+    /// The program `uri` is compiled in: its root and import folders. The open document no
+    /// other open document loads is compiled from the project's entry file (which may load
+    /// it, or build it from a metaprogram), so the files of the program that are not open are
+    /// checked too.
+    fn place(
+        &self,
+        environment: &semantic::Environment,
+        uri: &DocumentUri,
+        files: &BTreeMap<PathBuf, Arc<[u8]>>,
+    ) -> (PathBuf, Vec<PathBuf>) {
+        let open_root = self.root(uri);
         let root = match self.project_root(uri) {
             Some(entry) if environment.fs.is_file(&entry) || files.contains_key(&entry) => entry,
             _ => PathBuf::from(open_root.path()),
@@ -211,7 +278,7 @@ impl Session {
         };
         let dirs = self.import_dirs(&root);
 
-        Some((Arc::new(files), root, dirs))
+        (root, dirs)
     }
 
     /// Run `query` on the type-checked program containing `uri`, its text replaced by `text`.
@@ -318,8 +385,9 @@ impl Session {
     /// Compile on worker threads from now on (see `semantic::Cache::use_workers`): `wake` is
     /// called on a worker after each compile, and `collect_compiles` then keeps it. The
     /// stdlib's module index is read on a thread of its own too, which calls `wake` once done,
-    /// and so are the workspace's files scanned.
-    pub fn compile_on_workers(&self, wake: Arc<dyn Fn() + Send + Sync>) {
+    /// and so are the workspace's files scanned and the open documents parsed.
+    pub fn compile_on_workers(&mut self, wake: Arc<dyn Fn() + Send + Sync>) {
+        self.parses.use_thread(wake.clone(), self.limits);
         self.stdlib_reader.borrow_mut().use_thread(wake.clone());
         self.workspace_scanner.borrow_mut().use_thread(wake.clone());
         self.semantic.borrow_mut().use_workers(wake);
@@ -364,8 +432,10 @@ impl Session {
         self.stale_used.set(true);
         let mut pending = self.compile_pending.borrow_mut();
 
-        if pending.is_none() || !self.is_own_text(uri, text) {
-            *pending = Some((uri.clone(), text.to_string()));
+        if !self.is_own_text(uri, text) {
+            *pending = Some((uri.clone(), Some(text.to_string())));
+        } else if pending.is_none() {
+            *pending = Some((uri.clone(), None));
         }
     }
 
@@ -427,7 +497,7 @@ impl Session {
         let mut index = self.index.borrow_mut();
 
         index.record_builds(cache.recorded.clone());
-        *self.inputs.borrow_mut() = None;
+        self.inputs.borrow_mut().clear();
     }
 
     /// Like `with_semantic` for a question about `byte` of `uri`, `query` given the offset in

@@ -10,5 +10,5 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
-    super::lifetime_cfg::check_iteration(cx, out);
+    out.extend(super::lifetime_cfg::findings(cx).remove_in_for.iter().cloned());
 }

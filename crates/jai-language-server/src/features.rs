@@ -170,7 +170,7 @@ impl Session {
     }
 
     fn calls(&self, uri: &DocumentUri) -> Vec<IdeCallInfo> {
-        self.checked(uri, |a, f| a.compiler.ide_calls(f))
+        self.checked(uri, |a, f| a.compiler.ide_calls(f, 0..u32::MAX))
             .unwrap_or_default()
     }
 
@@ -218,8 +218,24 @@ impl jaic::sema::FileSystem for OpenFiles<'_> {
 
 /// Where the names end that a declaration without a written type introduces (`x := 1`, both
 /// names of `a, b := f()`), read from the tokens so it holds wherever the text stopped parsing.
-fn inferred_name_ends(tokens: &[jaic::lexer::Token]) -> HashSet<u32> {
-    ide_facts::inferred_name_spans(tokens)
+fn inferred_name_ends(
+    tokens: &[jaic::lexer::Token],
+    within: std::ops::Range<usize>,
+) -> HashSet<u32> {
+    use jaic::lexer::{P, Tok};
+
+    // The names that end in `within`, with the rest of their `a, b :=` after it.
+    let from = tokens.partition_point(|t| (t.span.end as usize) < within.start);
+    let mut to = tokens.partition_point(|t| (t.span.start as usize) <= within.end);
+
+    while tokens
+        .get(to)
+        .is_some_and(|t| matches!(t.tok, Tok::Ident(_) | Tok::Punct(P::Comma)))
+    {
+        to += 1;
+    }
+
+    ide_facts::inferred_name_spans(&tokens[from.min(to)..(to + 1).min(tokens.len())])
         .iter()
         .map(|s| s.end)
         .collect()
@@ -414,7 +430,8 @@ mod tests {
     #[test]
     fn inferred_declarations() {
         let text = "f :: () {\n    x := 1;\n    a, b := g(\",\");\n    y : int = 1;\n    x = 2;\n}\nS :: struct { z := 3; }\n";
-        let ends = inferred_name_ends(&jaic::lexer::lex_ide(FileId(0), text).0);
+        let tokens = jaic::lexer::lex_ide(FileId(0), text).0;
+        let ends = inferred_name_ends(&tokens, 0..text.len());
         let end =
             |name: &str, n: usize| (text.match_indices(name).nth(n).unwrap().0 + name.len()) as u32;
 
@@ -422,5 +439,10 @@ mod tests {
         assert!(ends.contains(&end("b", 0)) && ends.contains(&end("z", 0)));
         assert!(!ends.contains(&end("y", 0)));
         assert_eq!(ends.len(), 4);
+
+        // Asked about `a` alone, its `:=` past the range still counts.
+        let a = end("a", 0) as usize;
+
+        assert!(inferred_name_ends(&tokens, a..a).contains(&(a as u32)));
     }
 }

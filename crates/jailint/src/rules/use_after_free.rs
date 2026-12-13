@@ -12,7 +12,8 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     out.extend(
-        super::lifetime_cfg::resources::reports(cx)
+        super::lifetime_cfg::findings(cx)
+            .resources
             .use_after_free
             .iter()
             .cloned(),

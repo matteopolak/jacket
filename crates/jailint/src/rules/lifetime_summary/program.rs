@@ -158,6 +158,14 @@ impl ProgramSummaries {
             entry_module,
         };
 
+        // A stopped pass is thrown away, whatever it reads: solving anything for it is waste,
+        // and a rule asks once per call it looks at.
+        if jaic::interrupt::fired()
+            && let Some((_, held)) = &*self.0.held.borrow()
+        {
+            return held.clone();
+        }
+
         let moved = self.0.moved.borrow().clone();
         let updated = match &*self.0.held.borrow() {
             Some((built, held)) if *built == now && held.unchanged(compiler, &moved) => {

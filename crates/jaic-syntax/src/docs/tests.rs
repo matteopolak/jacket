@@ -13,6 +13,17 @@ fn lexings_of_many_files_are_kept_for_the_next_lookup() {
     }
 }
 
+#[test]
+fn a_forgotten_lexing_is_dropped() {
+    let text: Arc<str> = Arc::from("// Old.\nold :: () {}\n");
+    let lexed = Arc::new(Lexed::new(FileId(0), &text));
+
+    share_lexed(&text, &lexed);
+    assert_eq!(Arc::strong_count(&lexed), 2);
+    forget(&text);
+    assert_eq!(Arc::strong_count(&lexed), 1);
+}
+
 fn doc(text: &str, name: &str) -> Option<String> {
     declaration(text, text.find(name).unwrap())
 }
@@ -259,5 +270,40 @@ fn a_comment_above_an_export_line_documents_the_exported_procedure() {
     assert_eq!(
         doc(text, "stop ::").unwrap(),
         "The C `abort`: stops in a loop."
+    );
+}
+
+#[test]
+fn aliases_are_told_from_the_bytes_after_the_name() {
+    let long = format!("{}.hello", "Inner".repeat(80));
+    let cases = [
+        ("hello :: Impl.hello;", Some(vec!["Impl", "hello"])),
+        (
+            "hello ::\n    // what it names\n    Impl.hello;",
+            Some(vec!["Impl", "hello"]),
+        ),
+        (
+            "hello :: Impl.hello; x := \"unterminated",
+            Some(vec!["Impl", "hello"]),
+        ),
+        ("hello :: Impl.hello(); /* open", None),
+        ("hello :: /* \"; */ Impl;", Some(vec!["Impl"])),
+        ("hello :: 1;", None),
+        ("hello :: \"Impl;", None),
+    ];
+
+    for (text, expected) in cases {
+        let found = alias_target(text, 0);
+        let expected = expected.map(|p| p.into_iter().map(String::from).collect::<Vec<_>>());
+
+        assert_eq!(found, expected, "{text:?}");
+    }
+
+    // A path longer than the bytes read first is read from the whole file's lexing.
+    let text = format!("x := 1;\nhello :: {long};");
+
+    assert_eq!(
+        alias_target(&text, 8).map(|p| p.join(".")),
+        Some(long.clone())
     );
 }

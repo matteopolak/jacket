@@ -96,12 +96,25 @@ pub(crate) fn is_ident_char(c: u8) -> bool {
 impl<'a> Lexer<'a> {
     /// A lexer over `text` with room for `tokens` tokens.
     pub(super) fn new(file: FileId, text: &'a str, tokens: usize) -> Self {
-        crate::work::visit(text.len());
+        Self::within(file, text, 0..text.len(), tokens)
+    }
+
+    /// A lexer over `text[range]`, whose spans are offsets into `text`, with room for
+    /// `tokens` tokens.
+    pub(super) fn within(
+        file: FileId,
+        text: &'a str,
+        range: std::ops::Range<usize>,
+        tokens: usize,
+    ) -> Self {
+        crate::work::visit(range.len());
+        let text = &text[..range.end];
+
         Lexer {
             file,
             text,
             src: text.as_bytes(),
-            at: 0,
+            at: range.start,
             out: Vec::with_capacity(tokens),
             newline: true,
             regions: None,

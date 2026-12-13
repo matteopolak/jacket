@@ -12,7 +12,7 @@ use crate::ast::{self, BinOp};
 use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
 use crate::intern::Sym;
-use crate::parser::{SharedParse, SharedParseReuse};
+use crate::parser::{PlatformTarget, SharedParse, SharedParseReuse};
 use crate::sema::{EntityId, ProcId, Result};
 use crate::source::{FileId, Span};
 use crate::types::TypeId;
@@ -298,20 +298,24 @@ impl Recorder for Editor {
         }
     }
 
-    fn parse(&mut self, path: &Path, file: FileId, text: &Arc<str>) -> Option<Arc<SharedParse>> {
+    fn parse(
+        &mut self,
+        path: &Path,
+        file: FileId,
+        platform: Option<PlatformTarget>,
+        text: &Arc<str>,
+    ) -> Option<Arc<SharedParse>> {
         let facts = self.facts.as_mut()?;
-        // An open document's tree is this compile's own, so an edit can move its spans in
-        // place (`Compiler::ide_rebase_file`); the documents are few and parse in moments.
+        // An open document's tree is this compile's own, parsed in full, so an edit can move
+        // its spans in place (`Compiler::ide_rebase_file`); the documents are few and parse in
+        // moments.
         let open = facts.files.iter().any(|f| f == path);
-        let shared = if let Some((reuse, compile)) = self.parse_reuse.as_ref().filter(|_| !open) {
-            reuse.parse(*compile, path, file, text)
+        let shared = if open {
+            crate::parser::parse_shared(file, None, text)
+        } else if let Some((reuse, compile)) = &self.parse_reuse {
+            reuse.parse(*compile, path, file, platform, text)
         } else {
-            let parsed = crate::parser::parse_file_ide(file, text);
-
-            Arc::new(SharedParse {
-                file: parsed.file,
-                diagnostics: parsed.diagnostics,
-            })
+            crate::parser::parse_shared(file, platform, text)
         };
 
         if open {

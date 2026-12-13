@@ -357,6 +357,7 @@ impl JsonSession {
             return Vec::new();
         }
 
+        self.session.land_parses(true);
         self.publications_now()
     }
 

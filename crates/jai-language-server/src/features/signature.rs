@@ -47,7 +47,7 @@ impl Session {
 
             if let Some(call) = a
                 .compiler
-                .ide_calls(file)
+                .ide_calls(file, start as u32..start as u32)
                 .into_iter()
                 .find(|c| c.span.start as usize == start && open < c.span.end as usize)
             {

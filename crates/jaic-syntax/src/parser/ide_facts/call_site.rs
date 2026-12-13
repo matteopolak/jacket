@@ -42,19 +42,30 @@ pub struct CallSite {
 /// written: at the start of an argument, in the name before its `=`, or in a name not followed
 /// by anything else. `None` inside comments and literals, at lexical errors, and inside
 /// brackets nested in the arguments.
-pub fn call_at(text: &str, tokens: &[Token], lex_errors: &[Span], byte: u32) -> Option<CallSite> {
+/// `lexed`, `text`'s lexing when the caller has it, saves lexing the text again to find its
+/// comments and literals.
+pub fn call_at(
+    text: &str,
+    tokens: &[Token],
+    lex_errors: &[Span],
+    lexed: Option<&crate::lexer::Lexed>,
+    byte: u32,
+) -> Option<CallSite> {
     // Comments and literals are opaque, commas and brackets included. The prefix also finds a
     // literal or comment not closed yet.
     let file = tokens
         .first()
         .map_or(crate::source::FileId(0), |t| t.span.file);
-    let regions = crate::lexer::lexical_regions(file, text)
-        .or_else(|_| crate::lexer::lexical_regions(file, &text[..byte as usize]))
-        .ok()?;
+    let opaque = match lexed.filter(|l| l.errors.is_empty()) {
+        Some(lexed) => lexed.opaque_at(byte),
+        None => crate::lexer::lexical_regions(file, text)
+            .or_else(|_| crate::lexer::lexical_regions(file, &text[..byte as usize]))
+            .ok()?
+            .iter()
+            .any(|s| s.start <= byte && byte < s.end),
+    };
 
-    if regions.iter().any(|s| s.start <= byte && byte < s.end)
-        || lex_errors.iter().any(|e| e.start <= byte && byte <= e.end)
-    {
+    if opaque || lex_errors.iter().any(|e| e.start <= byte && byte <= e.end) {
         return None;
     }
 

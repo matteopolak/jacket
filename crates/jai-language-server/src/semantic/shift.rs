@@ -137,6 +137,18 @@ impl Shift {
         move_range(self.hunks.iter().map(|h| h.flipped()), start, end)
     }
 
+    /// The byte offsets of the old text that what lies between `new.start` and `new.end` (in
+    /// the current text) came from, an edit at either end included: a query asked about part of
+    /// a document keeps what may move into it. An end past `u32::MAX` stays open.
+    pub(crate) fn to_old_bytes(&self, new: std::ops::Range<usize>) -> std::ops::Range<u32> {
+        let at = |offset: usize| match u32::try_from(offset) {
+            Ok(u32::MAX) | Err(_) => u32::MAX,
+            Ok(_) => u32::try_from(self.to_old_or_edit(offset)).unwrap_or(u32::MAX),
+        };
+
+        at(new.start)..at(new.end)
+    }
+
     /// Like `to_new`, an offset inside an edit staying where it is.
     pub(crate) fn to_new_or_same(&self, old: usize) -> usize {
         self.to_new(old).unwrap_or(old)
@@ -170,14 +182,38 @@ fn move_range(
 
 /// The lengths of the longest common prefix of `old` and `new` and of the longest common
 /// suffix of what follows it.
-pub(super) fn common_ends(old: &[u8], new: &[u8]) -> (usize, usize) {
-    let prefix = old.iter().zip(new).take_while(|(a, b)| a == b).count();
-    let room = old.len().min(new.len()) - prefix;
-    let suffix = old
+pub(crate) fn common_ends<T: PartialEq>(old: &[T], new: &[T]) -> (usize, usize) {
+    // A block at a time: a document is hundreds of kilobytes, and comparing slices of bytes or
+    // integers is a `memcmp`.
+    const BLOCK: usize = 128;
+    let room = old.len().min(new.len());
+    let mut prefix = 0;
+
+    while prefix + BLOCK <= room && old[prefix..prefix + BLOCK] == new[prefix..prefix + BLOCK] {
+        prefix += BLOCK;
+    }
+
+    prefix += old[prefix..room]
+        .iter()
+        .zip(&new[prefix..room])
+        .take_while(|(a, b)| a == b)
+        .count();
+    let room = room - prefix;
+    let (old_end, new_end) = (old.len(), new.len());
+    let mut suffix = 0;
+
+    while suffix + BLOCK <= room
+        && old[old_end - suffix - BLOCK..old_end - suffix]
+            == new[new_end - suffix - BLOCK..new_end - suffix]
+    {
+        suffix += BLOCK;
+    }
+
+    suffix += old[..old_end - suffix]
         .iter()
         .rev()
-        .zip(new.iter().rev())
-        .take(room)
+        .zip(new[..new_end - suffix].iter().rev())
+        .take(room - suffix)
         .take_while(|(a, b)| a == b)
         .count();
 

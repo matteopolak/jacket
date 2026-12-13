@@ -10,8 +10,9 @@
 //! - Each thread keeps a cache of the symbols it has seen (`LOCAL`), so after warm-up an intern is
 //!   one hash lookup in a thread-local table, as it was when the interner was per thread.
 //! - A spelling is hashed once. The shards and the caches are the same open-addressing `Table`,
-//!   which stores each hash, so neither a miss in the cache nor a hit in a shard hashes again,
-//!   and growing a table moves entries without touching the spellings.
+//!   which stores 32 bits of each hash beside the symbol, so neither a miss in the cache nor a
+//!   hit in a shard hashes again, and growing a table moves entries without touching the
+//!   spellings. An entry is 8 bytes: its spelling is read through the symbol.
 //!
 //! **Publication.** A slot is written before its shard unlocks, and a thread gets a `Sym` only
 //! from that shard (under the lock), from its own cache (filled from the shard), or from another
@@ -104,9 +105,21 @@ const FREE: u32 = u32::MAX;
 
 #[derive(Clone, Copy)]
 struct Entry {
-    hash: u64,
-    text: &'static str,
+    /// The spelling's hash folded to 32 bits, enough to place it and to skip most mismatches.
+    tag: u32,
     sym: Sym,
+}
+
+impl Entry {
+    const FREE: Entry = Entry {
+        tag: 0,
+        sym: Sym(FREE),
+    };
+}
+
+/// `hash` folded to an entry's tag.
+fn tag(hash: u64) -> u32 {
+    (hash ^ (hash >> 32)) as u32
 }
 
 /// Spellings to symbols: open addressing with linear probing, at most half full.
@@ -123,9 +136,9 @@ impl Table {
         }
     }
 
-    fn find(&self, hash: u64, text: &str) -> Option<Entry> {
+    fn find(&self, tag: u32, text: &str) -> Option<Entry> {
         let mask = self.entries.len().checked_sub(1)?;
-        let mut at = self.home(hash);
+        let mut at = self.home(tag);
 
         loop {
             let entry = &self.entries[at];
@@ -134,7 +147,7 @@ impl Table {
                 return None;
             }
 
-            if entry.hash == hash && entry.text == text {
+            if entry.tag == tag && entry.sym.as_str() == text {
                 return Some(*entry);
             }
 
@@ -142,11 +155,11 @@ impl Table {
         }
     }
 
-    /// Where probing for `hash` starts. The multiply spreads the whole hash into the top bits,
-    /// which the index takes: the low bits of `FxHasher` alone cluster badly under linear probing.
-    fn home(&self, hash: u64) -> usize {
-        (hash.wrapping_mul(0x9e37_79b9_7f4a_7c15) >> (64 - self.entries.len().trailing_zeros()))
-            as usize
+    /// Where probing for `tag` starts. The multiply spreads the whole tag into the top bits,
+    /// which the index takes: low bits alone cluster badly under linear probing.
+    fn home(&self, tag: u32) -> usize {
+        (u64::from(tag).wrapping_mul(0x9e37_79b9_7f4a_7c15)
+            >> (64 - self.entries.len().trailing_zeros())) as usize
     }
 
     /// Adds an entry whose spelling is not in the table.
@@ -161,7 +174,7 @@ impl Table {
 
     fn place(&mut self, entry: Entry) {
         let mask = self.entries.len() - 1;
-        let mut at = self.home(entry.hash);
+        let mut at = self.home(entry.tag);
 
         while self.entries[at].sym.0 != FREE {
             at = (at + 1) & mask;
@@ -171,13 +184,8 @@ impl Table {
     }
 
     fn grow(&mut self) {
-        let free = Entry {
-            hash: 0,
-            text: "",
-            sym: Sym(FREE),
-        };
         let capacity = (self.entries.len() * 2).max(64);
-        let old = std::mem::replace(&mut self.entries, vec![free; capacity]);
+        let old = std::mem::replace(&mut self.entries, vec![Entry::FREE; capacity]);
 
         for entry in old.into_iter().filter(|entry| entry.sym.0 != FREE) {
             self.place(entry);
@@ -206,7 +214,7 @@ impl Sym {
         let hash = BuildHasherDefault::<FxHasher>::new().hash_one(text);
 
         LOCAL.with_borrow_mut(|local| {
-            if let Some(entry) = local.find(hash, text) {
+            if let Some(entry) = local.find(tag(hash), text) {
                 return entry.sym;
             }
 
@@ -255,7 +263,7 @@ fn global(hash: u64, text: &str) -> Entry {
         .lock()
         .unwrap_or_else(PoisonError::into_inner);
 
-    if let Some(entry) = shard.table.find(hash, text) {
+    if let Some(entry) = shard.table.find(tag(hash), text) {
         return entry;
     }
 
@@ -273,8 +281,7 @@ fn global(hash: u64, text: &str) -> Entry {
         .store(spelling.as_ptr().cast_mut(), Ordering::Relaxed);
     slot.len.store(spelling.len() as u32, Ordering::Relaxed);
     let entry = Entry {
-        hash,
-        text: spelling,
+        tag: tag(hash),
         sym: Sym(index),
     };
 

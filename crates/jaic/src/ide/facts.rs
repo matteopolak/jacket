@@ -190,7 +190,8 @@ pub struct IdeFacts {
     /// and whether any evaluation ran it.
     pub(crate) static_branches: Contributions<Span, bool>,
     /// What each checked integer or bool expression of the recorded files can evaluate to
-    /// (see `reachability.rs`), for the last evaluation of it.
+    /// (see `reachability.rs`), for the last evaluation of it, while its body is checked (see
+    /// `forget_values`).
     pub(crate) ainfo_notes: Contributions<Span, (u64, Option<super::AInfo>)>,
     /// Counts the notes in `ainfo_notes`, so the latest one is known whoever made it.
     ainfo_clock: u64,
@@ -586,13 +587,6 @@ impl IdeFacts {
             .and_then(|(_, info)| *info)
     }
 
-    /// Every expression with an evaluation to report.
-    pub(crate) fn ainfo_sites(&self) -> impl Iterator<Item = (Span, super::AInfo)> + '_ {
-        self.ainfo_notes
-            .keys()
-            .filter_map(|&s| self.ainfo(s).map(|info| (s, info)))
-    }
-
     /// Records that the running owner evaluated the expression at `span` to `info` (`None`: it
     /// could not), replacing what it and the other owners noted before.
     pub(crate) fn note_ainfo(&mut self, span: Span, info: Option<super::AInfo>) {
@@ -601,6 +595,13 @@ impl IdeFacts {
             .record(self.owner, span, (self.ainfo_clock, info), |old, new| {
                 *old = new;
             });
+    }
+
+    /// Drops what `owner` noted of the values of its expressions: only its own check reads
+    /// them (the children of an expression being noted, and `Compiler::warn_unreachable` at
+    /// the end of a body), so a body's are kept only while it is checked.
+    pub(crate) fn forget_values(&mut self, owner: Owner) {
+        self.ainfo_notes.retract(owner);
     }
 
     /// Where `local` was assigned, over every owner.

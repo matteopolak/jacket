@@ -32,6 +32,8 @@ pub enum RebaseRefused {
     /// The compile records no editor facts, or did not keep the file's tree (it is not an open
     /// document, or another compile shares the tree).
     NoTree,
+    /// Some span has no place in the text now (a debug build asserts there is none).
+    Lost,
 }
 
 /// Where each span of the edited file and its segments is in the text now.
@@ -454,11 +456,14 @@ impl Compiler {
             rebase.first_lost
         );
 
+        if rebase.lost != 0 {
+            return Err(RebaseRefused::Lost);
+        }
+
         self.src.sources.replace_text(file, text);
 
-        // A span left in a segment now reads an empty text; release builds keep the text, so
-        // a missed span reads stale text rather than failing.
-        #[cfg(debug_assertions)]
+        // A span a walk missed, left in a segment, now reads an empty text, so a test that
+        // compares answers finds it.
         for segment in segments {
             self.src.sources.retire_segment(segment);
         }

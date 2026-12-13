@@ -41,7 +41,7 @@ mod stdlib_reader;
 mod stdlib_store;
 mod workspace_scanner;
 
-pub(crate) use stdlib_reader::StdlibReader;
+pub(crate) use stdlib_reader::{StdlibReader, Wake};
 use workspace_scanner::Scans;
 pub(crate) use workspace_scanner::WorkspaceScanner;
 
@@ -633,18 +633,28 @@ impl Sources<'_> {
             document,
         }) = self.open.get(path)
         {
+            let kept = index.open.get(path);
+
+            // An open document's scan is its own, made once: the one kept is it or is not.
+            if let (Some(document), Some((_, scan))) = (document, kept)
+                && Arc::ptr_eq(document.scan(), scan)
+            {
+                return scan.clone();
+            }
+
             let h = hash(text);
 
-            if let Some((seen, scan)) = index.open.get(path)
+            if document.is_none()
+                && let Some((seen, scan)) = kept
                 && *seen == h
             {
                 return scan.clone();
             }
 
-            let scan = Arc::new(match document {
-                Some(document) => exports::scan_syntax(text, document.syntax()),
-                None => exports::scan(text),
-            });
+            let scan = match document {
+                Some(document) => document.scan().clone(),
+                None => Arc::new(exports::scan(text)),
+            };
 
             index.note_loads(path, &scan);
             index.open.insert(path.to_path_buf(), (h, scan.clone()));

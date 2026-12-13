@@ -280,6 +280,26 @@ mod tests {
         );
 
         assert!(completion.contains("\"label\":\"count\""), "{completion}");
+        // An empty prefix lists the nearest names first and stops at the completion limit, so
+        // the standard library's are asked for by a prefix, as a reader types one.
+        send(
+            &mut bridge,
+            concat!(
+                r#"{"jsonrpc":"2.0","method":"textDocument/didChange","params":{"#,
+                r#""textDocument":{"uri":"file:///jai-script/main.jai","version":2},"#,
+                r#""contentChanges":[{"range":{"start":{"line":4,"character":4},"#,
+                r#""end":{"line":4,"character":4}},"text":"pri"}]}}"#,
+            ),
+        );
+        let completion = send(
+            &mut bridge,
+            concat!(
+                r#"{"jsonrpc":"2.0","id":5,"method":"textDocument/completion","params":{"#,
+                r#""textDocument":{"uri":"file:///jai-script/main.jai"},"#,
+                r#""position":{"line":4,"character":7}}}"#,
+            ),
+        );
+
         assert!(completion.contains("\"label\":\"print\""), "{completion}");
     }
 

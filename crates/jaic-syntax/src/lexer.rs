@@ -12,9 +12,10 @@ mod value_map;
 
 use std::sync::Arc;
 
+pub(crate) use self::api::lex_within;
 pub use self::api::{
-    CPU_TAGS, Comment, CommentKind, Lexed, OS_TAGS, PlatformTarget, lex, lex_for_target, lex_ide,
-    lex_ide_line_strings, lex_stoppable, lex_with_trivia, lexical_regions,
+    CPU_TAGS, Comment, CommentKind, Lexed, OS_TAGS, PlatformTarget, Tokens, lex, lex_for_target,
+    lex_ide, lex_ide_line_strings, lex_stoppable, lex_with_trivia, lexical_regions,
 };
 pub use self::floats::{FloatLiteralPrecision, float_literal_precision, has_big_float32_exponent};
 pub use self::here::{LANGUAGE_TAGS, here_string_tag, names_language};
@@ -368,5 +369,18 @@ mod tests {
         let lexed = lex_stoppable(FileId(0), &text, &mut || false);
 
         assert!(lexed.is_ok_and(|tokens| tokens.is_some_and(|t| t.len() > 8)));
+    }
+
+    #[test]
+    fn opaque_bytes_are_the_lexical_regions() {
+        let text = "// a\nx := \"s\" + f(/* b */ 1);\ny :: #string END\nbody\nEND\n/* c /* d */ */";
+        let lexed = Lexed::new(FileId(0), text);
+        let regions = lexical_regions(FileId(0), text).unwrap();
+
+        for byte in 0..=text.len() as u32 {
+            let inside = regions.iter().any(|s| s.start <= byte && byte < s.end);
+
+            assert_eq!(lexed.opaque_at(byte), inside, "at {byte}");
+        }
     }
 }

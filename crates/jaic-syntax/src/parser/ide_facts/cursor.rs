@@ -76,19 +76,24 @@ pub fn cursor_context_in(text: &str, offset: u32, lexed: &Lexed) -> CursorContex
         errors,
     } = lexed;
 
-    if let Some(c) = comments.iter().find(|c| {
-        c.span.start < offset
-            && (offset < c.span.end
+    // Comments and tokens are in order and apart: only the last to start before the cursor can
+    // hold it.
+    if let Some(c) = comments[..comments.partition_point(|c| c.span.start < offset)]
+        .last()
+        .filter(|c| {
+            offset < c.span.end
                 || (offset == c.span.end
-                    && (!c.terminated || c.kind == crate::lexer::CommentKind::Line)))
-    }) {
+                    && (!c.terminated || c.kind == crate::lexer::CommentKind::Line))
+        })
+    {
         return CursorContext::Comment(c.span);
     }
 
-    let literal = tokens
-        .iter()
+    let literal = tokens[..tokens.partition_point(|t| t.span.start < offset)]
+        .last()
         .filter(|t| matches!(t.tok, Tok::Str(_)))
         .map(|t| (t.span, true))
+        .into_iter()
         .chain(errors.iter().filter_map(|e| {
             // An unclosed literal stops at its line's end; so does a bad escape's error.
             (text.as_bytes().get(e.span.start as usize) == Some(&b'"')).then_some((e.span, false))
@@ -114,9 +119,9 @@ pub fn cursor_context_in(text: &str, offset: u32, lexed: &Lexed) -> CursorContex
     }
 
     // The name the cursor is in or at the end of, else the position between tokens.
-    let hit = tokens.iter().position(|t| {
-        matches!(t.tok, Tok::Ident(_)) && t.span.start <= offset && offset <= t.span.end
-    });
+    let near = tokens.partition_point(|t| t.span.end < offset);
+    let hit = (near..tokens.len().min(near + 2))
+        .find(|&i| matches!(tokens[i].tok, Tok::Ident(_)) && tokens[i].span.start <= offset);
     let first = hit.unwrap_or_else(|| tokens.partition_point(|t| t.span.end <= offset));
     let word = hit.map_or(
         Span {

@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use jaic::ide::{IdeCall, IdeKind, IdeName};
-use jaic::lexer::Lexed;
+use jaic::lexer::{Lexed, P, Tok};
 use jaic::parser::ide_facts::{self, CursorContext};
 
 use super::{Completions, Session, contains, enclosing_declaration_start};
@@ -91,20 +91,28 @@ impl Session {
         chain: &[&str],
         prefix: String,
     ) -> Option<Completions> {
+        // Only matching candidates reach the client, and no more than it is sent: describing
+        // every name in scope, and resolving aliases, reads declarations and documentation the
+        // prefix and the limit would discard.
+        let lower = prefix.to_lowercase();
+        let matches = |name: &str| name.to_lowercase().starts_with(&lower);
         let ask_at = |a: &mut semantic::Analysis, path: &Path, at: usize| {
-            let mut names = a.complete(path, at, chain)?;
+            let mut names = if chain.is_empty() {
+                // One past the limit tells the list is cut.
+                a.visible(path, at, &matches, self.limits.completions + 1)?
+            } else {
+                let mut names = a.complete(path, at, chain)?;
 
-            // A receiver with no members may be a stand-in left by a failed attempt: what the
-            // check recorded for the member name has the rest.
-            if names.is_empty() && !chain.is_empty() {
-                return None;
-            }
+                // A receiver with no members may be a stand-in left by a failed attempt: what
+                // the check recorded for the member name has the rest.
+                if names.is_empty() {
+                    return None;
+                }
 
-            // Only matching candidates reach the client. Resolving aliases for every visible
-            // name scans declarations and documentation that the prefix will discard.
-            let lower = prefix.to_lowercase();
+                names.retain(|name| matches(&name.name));
+                names
+            };
 
-            names.retain(|name| name.name.to_lowercase().starts_with(&lower));
             a.forward_docs(&mut names);
             a.shift_to(path, text, &mut names);
             let files = a.decl_files(&names);
@@ -197,8 +205,9 @@ impl Session {
     /// The visible names whose type fits the one the position expects (a parameter, a typed
     /// declaration, a return value, a condition), or `None` when no type is expected there. The
     /// word being typed is replaced by a placeholder `.NAME`, for which the compiler records
-    /// the type its context expected.
-    fn fitting_names(&self, uri: &DocumentUri, text: &str, start: usize) -> Ranking {
+    /// the type its context expected. Only the names the list can hold are looked at: those
+    /// that start with `lower` (in lower case), up to the limit.
+    fn fitting_names(&self, uri: &DocumentUri, text: &str, start: usize, lower: &str) -> Ranking {
         const PLACEHOLDER: &str = "__jailsp_member";
         let ident = jaic::lexicon::is_identifier_char;
         let tail = start
@@ -207,13 +216,15 @@ impl Session {
                 .unwrap_or(text.len() - start);
         let candidate = format!("{}.{PLACEHOLDER}{}", &text[..start], &text[tail..]);
 
-        if self.may_compile() {
-            return Ranking::Known(
-                self.with_semantic(uri, &candidate, |a, path| a.complete_fitting(path, start)),
-            );
-        }
+        let matches = |name: &str| name.to_lowercase().starts_with(lower);
+        let cap = self.limits.completions;
+        let ask = |a: &mut semantic::Analysis, path: &Path| {
+            a.complete_fitting(path, start, &matches, cap)
+        };
 
-        let ask = |a: &mut semantic::Analysis, path: &Path| a.complete_fitting(path, start);
+        if self.may_compile() {
+            return Ranking::Known(self.with_semantic(uri, &candidate, ask));
+        }
 
         if let Some(fitting) = self.with_cached_semantic(uri, &candidate, ask) {
             return Ranking::Known(fitting);
@@ -245,27 +256,26 @@ impl Session {
     /// document's own text, which requests can now answer from; `None` when nothing was
     /// compiled (a compile stopped by newer input, or still on a worker, is asked for again).
     pub fn warm_pending(&self) -> Option<bool> {
-        let (uri, text) = self.compile_pending.borrow_mut().take()?;
-
-        if !self.documents.contains_key(&uri) {
-            return None;
-        }
-
+        let (uri, probe) = self.compile_pending.borrow_mut().take()?;
+        let document = self.document(&uri).ok()?;
+        // The document's own text is compiled as it is now: the text it had when asked is
+        // older, and no request will ask about it again.
+        let text = probe.as_deref().unwrap_or(&document.text);
         let _background = self.background();
 
         jaic::interrupt::arm();
-        let _ = self.with_semantic(&uri, &text, |_, _| Some(()));
+        let _ = self.with_semantic(&uri, text, |_, _| Some(()));
 
         if jaic::interrupt::disarm() || self.compiles_waiting() {
-            *self.compile_pending.borrow_mut() = Some((uri, text));
+            *self.compile_pending.borrow_mut() = Some((uri, probe));
             return None;
         }
 
-        Some(self.document(&uri).is_ok_and(|d| d.text == text))
+        Some(document.text == text)
     }
 
     /// The completion items at `position`. A `jacket.toml` gets manifest completion. Fails when
-    /// the document is not open; a list cut at [`Limits::symbols`](crate::Limits::symbols) is
+    /// the document is not open; a list cut at [`Limits::completions`](crate::Limits::completions) is
     /// marked incomplete.
     pub fn completion(
         &self,
@@ -308,8 +318,8 @@ impl Session {
             // Both alternatives remain useful when a local expression shares a parameter name.
             list.items.extend(parameters);
 
-            if list.items.len() > self.limits.symbols {
-                list.items.truncate(self.limits.symbols);
+            if list.items.len() > self.limits.completions {
+                list.items.truncate(self.limits.completions);
                 list.is_incomplete = true;
             }
         }
@@ -443,8 +453,9 @@ impl Session {
                     .then(IdeCall::unknown),
                 ty: None,
             });
+            let start = byte - prefix.len();
             let member = {
-                let before = &doc.text.as_bytes()[..byte - prefix.len()];
+                let before = &doc.text.as_bytes()[..start];
                 before.ends_with(b".") && !before.ends_with(b"..")
             };
             let all = names.into_iter().map(|n| (n, false));
@@ -458,10 +469,11 @@ impl Session {
                 .find(|(_, path)| path.as_str() == uri.path())
                 .map(|(id, _)| *id);
             let declaration_start = enclosing_declaration_start(&doc.text, byte);
-            let ranking = if member || in_hole {
+            // A statement's first word has no type expected of it: no compile asks which.
+            let ranking = if member || in_hole || starts_statement(lexed, start) {
                 Ranking::Known(None)
             } else {
-                self.fitting_names(uri, &doc.text, byte - prefix.len())
+                self.fitting_names(uri, &doc.text, start, &lower)
             };
             let unranked = matches!(ranking, Ranking::Pending);
 
@@ -477,12 +489,6 @@ impl Session {
                 }
 
                 let rank = rank(&name, keyword, here, declaration_start..byte);
-
-                if items.len() >= self.limits.symbols {
-                    incomplete = true;
-                    break;
-                }
-
                 let kind = match name.kind {
                     _ if keyword => CompletionKind::Keyword,
                     IdeKind::Variable => CompletionKind::Variable,
@@ -521,6 +527,14 @@ impl Session {
             }
 
             let mut items: Vec<CompletionItem> = items.into_values().collect();
+
+            // A list cut short keeps its best: what is near the cursor, then keywords and
+            // imports, as the client would order them.
+            if items.len() > self.limits.completions {
+                items.sort_unstable_by(|a, b| a.sort_text.cmp(&b.sort_text));
+                items.truncate(self.limits.completions);
+                incomplete = true;
+            }
 
             // A short list carries its documentation; a long one waits for the client to
             // ask about the item it highlights.
@@ -600,7 +614,7 @@ impl Session {
                 };
                 let name = row.name.as_str();
 
-                if visible && name.starts_with(prefix) && items.len() < self.limits.symbols {
+                if visible && name.starts_with(prefix) && items.len() < self.limits.completions {
                     let kind = match row.kind {
                         SymbolKind::Function => CompletionKind::Function,
                         SymbolKind::Struct => CompletionKind::Struct,
@@ -616,14 +630,14 @@ impl Session {
                         detail: Self::source_detail(text, row).into(),
                         ..CompletionItem::default()
                     });
-                } else if visible && items.len() >= self.limits.symbols {
+                } else if visible && items.len() >= self.limits.completions {
                     incomplete = true;
                 }
             }
         }
 
         for name in jaic::lexicon::reserved() {
-            if name.starts_with(prefix) && items.len() < self.limits.symbols {
+            if name.starts_with(prefix) && items.len() < self.limits.completions {
                 items.entry(name.into()).or_insert(CompletionItem {
                     label: name.into(),
                     kind: CompletionKind::Keyword,
@@ -657,6 +671,20 @@ impl Session {
         items.extend(auto);
         incomplete
     }
+}
+
+/// Whether a word at `start` is a statement's first: no token before it, or `;`, `{` or `}`.
+fn starts_statement(lexed: &Lexed, start: usize) -> bool {
+    let before = lexed
+        .tokens
+        .partition_point(|t| t.span.end as usize <= start);
+
+    before.checked_sub(1).is_none_or(|at| {
+        matches!(
+            lexed.tokens[at].tok,
+            Tok::Punct(P::Semi | P::LBrace | P::RBrace)
+        )
+    })
 }
 
 /// A completion's `sortText` prefix. Editors order equally good matches by it (else by label,

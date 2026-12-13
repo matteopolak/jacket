@@ -263,7 +263,7 @@ impl Session {
     /// The inputs of a compile may have changed.
     pub(super) fn touch(&self) {
         self.generation.set(self.generation.get() + 1);
-        *self.inputs.borrow_mut() = None;
+        self.inputs.borrow_mut().clear();
         *self.open_file_identities.borrow_mut() = None;
     }
 
@@ -342,7 +342,9 @@ impl Session {
         self.polymorph_index
             .borrow_mut()
             .invalidate(path, created_or_deleted);
-        self.stdlib_reader.borrow_mut().changed(path);
+        self.stdlib_reader
+            .borrow_mut()
+            .changed(path, created_or_deleted);
         let mut index = self.index.borrow_mut();
 
         if created_or_deleted {

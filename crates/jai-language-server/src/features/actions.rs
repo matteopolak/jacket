@@ -164,12 +164,14 @@ impl Session {
         let last = doc.index.byte(text, range.end);
         let Some(((types, calls, expansions, loop_names), shift)) =
             self.checked_decorations(uri, |a, f, shift| {
+                let within = shift.to_old_bytes(first..last);
+
                 (
                     (
-                        a.compiler.ide_declared_type_labels(f),
-                        a.compiler.ide_calls(f),
+                        a.compiler.ide_declared_type_labels(f, within.clone()),
+                        a.compiler.ide_calls(f, within.clone()),
                         a.compiler.ide_expansions(f),
-                        a.compiler.ide_loop_hints(f),
+                        a.compiler.ide_loop_hints(f, within),
                     ),
                     shift.clone(),
                 )
@@ -197,7 +199,7 @@ impl Session {
                 ));
             }
         };
-        let inferred = inferred_name_ends(&doc.ide_syntax().lexed.tokens);
+        let inferred = inferred_name_ends(&doc.ide_syntax().lexed.tokens, first..last);
 
         for (span, ty) in types {
             let Some((_, end)) = shift.to_new_range(span.start as usize, span.end as usize) else {

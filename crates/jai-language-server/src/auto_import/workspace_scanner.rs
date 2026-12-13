@@ -121,7 +121,7 @@ mod tests {
     use crate::{Environment, Limits, Session};
 
     fn names(scan: &FileScan) -> Vec<&str> {
-        scan.decls.iter().map(|d| d.name.as_str()).collect()
+        scan.exports().map(|d| d.name.as_str()).collect()
     }
 
     #[test]

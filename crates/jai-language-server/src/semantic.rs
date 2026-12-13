@@ -35,7 +35,7 @@ pub(crate) use self::parses::{note_parse, parse_error};
 pub(crate) use self::queries::CheckFinding;
 pub(crate) use self::queries::EvalCost;
 pub(crate) use self::queries::LimitKind;
-pub(crate) use self::shift::Shift;
+pub(crate) use self::shift::{Shift, common_ends};
 
 /// Where the language server finds modules: a file system for everything that is not an open
 /// document, and compiler options for a main file (import paths, Preload, target). A clone

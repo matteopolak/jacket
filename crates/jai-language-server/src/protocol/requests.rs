@@ -11,14 +11,14 @@ use super::params::{
     WorkspaceSymbolParams,
 };
 use super::wire::{
-    SymbolsWire, capabilities, code_action_wire, code_lens_wire, document_report, edit_wire,
+    capabilities, code_action_wire, code_lens_wire, document_report, edit_wire, encode_symbols,
     expansion_wire, folding_wire, hierarchy_call_wire, hierarchy_item_wire, hover_kind, hover_wire,
     inlay_wire, locations_wire, selection_wire, semantic_tokens_wire, signature_kind,
     signature_wire, symbol_information_wire, token_edit, workspace_edit_wire,
 };
 use super::{JsonSession, Lifecycle};
 use crate::DocumentUri;
-use crate::completion_wire::completion_wire;
+use crate::completion_wire::CompletionWire;
 
 impl JsonSession {
     pub(super) fn request(&mut self, method: &str, params: Value) -> Result<Reply, Failure> {
@@ -60,9 +60,13 @@ impl JsonSession {
             }
             Request::Completion => {
                 let (document, position) = at(params)?;
-                let list = self.session.completion(&document, position);
+                let list = self
+                    .session
+                    .completion(&document, position)
+                    .map_err(domain)?;
+                let text = serde_json::to_string(&CompletionWire(&list)).map_err(internal)?;
 
-                completion_wire(&list.map_err(domain)?)
+                return Ok(Reply::Raw(text));
             }
             Request::CompletionResolve => self.resolve_completion(params),
             Request::Definition => {
@@ -443,13 +447,12 @@ impl JsonSession {
     }
 
     fn document_symbols(&mut self, params: Value) -> Result<Reply, Failure> {
-        let symbols = self
+        let text = self
             .session
-            .document_symbols(&document(params)?)
+            .document_symbols_text(&document(params)?, encode_symbols)
             .map_err(domain)?;
-        let text = serde_json::to_string(&SymbolsWire(&symbols)).map_err(internal)?;
 
-        Ok(Reply::Raw(text))
+        Ok(Reply::Raw(text.to_string()))
     }
 
     /// The documentation of an item whose list left it out.

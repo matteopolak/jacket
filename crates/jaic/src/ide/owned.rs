@@ -2,6 +2,7 @@
 //! running: a procedure body, a declaration being resolved, a struct being laid out. Each unit
 //! can then take its facts back (`retract`) and check again, and readers see the facts of all
 //! units together, as they would had nothing been tagged.
+use std::collections::hash_map::Entry;
 use std::hash::Hash;
 use std::ops::Deref;
 
@@ -192,7 +193,7 @@ impl<T> OwnedLog<T> {
 /// the key, which is the order the facts arrived in.
 #[derive(Debug)]
 pub struct Contributions<K, V> {
-    by_key: HashMap<K, Vec<(Owner, V)>>,
+    by_key: HashMap<K, Few<(Owner, V)>>,
     /// The keys each owner has a contribution to, to take them back.
     by_owner: HashMap<Owner, Vec<K>>,
 }
@@ -210,14 +211,23 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
     /// `owner` records `new` for `key`: its first contribution to it, or `merge(old, new)` of
     /// the one it made before.
     pub fn record(&mut self, owner: Owner, key: K, new: V, merge: impl FnOnce(&mut V, V)) {
-        let list = self.by_key.entry(key).or_default();
+        match self.by_key.entry(key) {
+            Entry::Vacant(at) => {
+                at.insert(Few::One((owner, new)));
+            }
+            Entry::Occupied(mut at) => {
+                let list = at.get_mut();
 
-        if let Some((_, old)) = list.iter_mut().find(|(o, _)| *o == owner) {
-            merge(old, new);
-        } else {
-            list.push((owner, new));
-            self.by_owner.entry(owner).or_default().push(key);
+                if let Some((_, old)) = list.as_mut_slice().iter_mut().find(|(o, _)| *o == owner) {
+                    merge(old, new);
+                    return;
+                }
+
+                list.push((owner, new));
+            }
         }
+
+        self.by_owner.entry(owner).or_default().push(key);
     }
 
     /// What each owner that recorded `key` contributed, in the order they began to.
@@ -225,14 +235,14 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
         self.by_key
             .get(key)
             .into_iter()
-            .flat_map(|list| list.iter().map(|(_, v)| v))
+            .flat_map(|list| list.as_slice().iter().map(|(_, v)| v))
     }
 
     /// Every contribution, for a change that applies to all of them.
     pub fn values_mut(&mut self) -> impl Iterator<Item = &mut V> {
         self.by_key
             .values_mut()
-            .flat_map(|list| list.iter_mut().map(|(_, v)| v))
+            .flat_map(|list| list.as_mut_slice().iter_mut().map(|(_, v)| v))
     }
 
     /// Every key with a contribution.
@@ -252,12 +262,17 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
     /// Removes the contributions `owner` made.
     pub fn retract(&mut self, owner: Owner) {
         for key in self.by_owner.remove(&owner).unwrap_or_default() {
-            if let Some(list) = self.by_key.get_mut(&key) {
-                list.retain(|(o, _)| *o != owner);
-
-                if list.is_empty() {
-                    self.by_key.remove(&key);
+            let gone = match self.by_key.get_mut(&key) {
+                None => false,
+                Some(Few::One((o, _))) => *o == owner,
+                Some(Few::Many(list)) => {
+                    list.retain(|(o, _)| *o != owner);
+                    list.is_empty()
                 }
+            };
+
+            if gone {
+                self.by_key.remove(&key);
             }
         }
     }
@@ -306,7 +321,7 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
         }
 
         for list in self.by_key.values_mut() {
-            for (_, v) in list {
+            for (_, v) in list.as_mut_slice() {
                 value(cx, v);
             }
         }
@@ -315,7 +330,7 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
             return;
         }
 
-        let lists: Vec<(K, Vec<(Owner, V)>)> = moved
+        let lists: Vec<(K, Few<(Owner, V)>)> = moved
             .iter()
             .filter_map(|(old, new)| Some((*new, self.by_key.remove(old)?)))
             .collect();
@@ -331,6 +346,43 @@ impl<K: Hash + Eq + Copy, V> Contributions<K, V> {
                 if let Some(new) = moved.get(k) {
                     *k = *new;
                 }
+            }
+        }
+    }
+}
+
+/// The contributions to one key: nearly always one owner's, kept in place rather than in a
+/// list of its own, which would cost an allocation for each key.
+#[derive(Debug)]
+pub enum Few<T> {
+    One(T),
+    Many(Vec<T>),
+}
+
+impl<T> Few<T> {
+    fn as_slice(&self) -> &[T] {
+        match self {
+            Self::One(one) => std::slice::from_ref(one),
+            Self::Many(many) => many,
+        }
+    }
+
+    fn as_mut_slice(&mut self) -> &mut [T] {
+        match self {
+            Self::One(one) => std::slice::from_mut(one),
+            Self::Many(many) => many,
+        }
+    }
+
+    fn push(&mut self, item: T) {
+        match self {
+            Self::Many(many) => many.push(item),
+            Self::One(_) => {
+                let Self::One(first) = std::mem::replace(self, Self::Many(Vec::new())) else {
+                    unreachable!("matched above")
+                };
+
+                *self = Self::Many(vec![first, item]);
             }
         }
     }
@@ -411,7 +463,7 @@ impl<T: Hash + Eq + Copy> OwnedSet<T> {
 }
 
 impl<'a, T: Hash + Eq + Copy> IntoIterator for &'a OwnedSet<T> {
-    type IntoIter = std::collections::hash_map::Keys<'a, T, Vec<(Owner, ())>>;
+    type IntoIter = std::collections::hash_map::Keys<'a, T, Few<(Owner, ())>>;
     type Item = &'a T;
 
     fn into_iter(self) -> Self::IntoIter {
