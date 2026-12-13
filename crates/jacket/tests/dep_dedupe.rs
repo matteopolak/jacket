@@ -1098,6 +1098,7 @@ fn a_nested_checkout_that_fails_leaves_an_add_and_an_update_undone() {
 
 /// A world where `alpha` v1.0.0 shares `qlib` from one repository and v1.1.0 asks for the same
 /// name from another.
+#[cfg(unix)]
 fn moved_repository() -> World {
     let mut world = World::new(true);
 

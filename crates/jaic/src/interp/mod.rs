@@ -179,7 +179,7 @@ pub struct Interp {
     foreign_plans: Vec<Option<std::sync::Arc<foreign::ForeignPlan>>>,
     /// How many of the program's libraries `load_required_libraries` has looked at.
     libraries_loaded: usize,
-    libraries: HashMap<usize, Option<native::Library>>,
+    libraries: HashMap<usize, Result<Option<native::Library>, String>>,
     windows: windows_native::NativeWindows,
     /// What compile-time calls to the C library of another POSIX OS than the host's keep.
     #[cfg(unix)]

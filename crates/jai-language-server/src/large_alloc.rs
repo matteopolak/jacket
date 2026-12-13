@@ -26,6 +26,7 @@ const GRANULE: usize = 16 * 1024;
 /// directly, all others go to [`System`].
 pub struct LargeBlocksToOs;
 
+// The C allocators' own trimming calls, which no system-call crate wraps.
 #[cfg(target_os = "macos")]
 unsafe extern "C" {
     fn malloc_zone_pressure_relief(zone: *mut c_void, goal: usize) -> usize;
@@ -162,11 +163,10 @@ unsafe impl GlobalAlloc for LargeBlocksToOs {
 
         if !fresh.is_null() {
             // SAFETY: both blocks are valid for the smaller of the two sizes and cannot overlap
-            // (`fresh` is new); `ptr` is then released as the caller's old block, once.
-            unsafe {
-                std::ptr::copy_nonoverlapping(ptr, fresh, layout.size().min(new_size));
-                self.dealloc(ptr, layout);
-            }
+            // (`fresh` is new).
+            unsafe { std::ptr::copy_nonoverlapping(ptr, fresh, layout.size().min(new_size)) };
+            // SAFETY: `ptr` is the caller's old block with `layout`, released once.
+            unsafe { self.dealloc(ptr, layout) };
         }
 
         fresh
@@ -181,47 +181,46 @@ mod tests {
     fn blocks_keep_their_contents_across_the_size_classes() {
         let a = LargeBlocksToOs;
         let sizes = [64, LARGE - 1, LARGE, 3 * LARGE + 5, 64, LARGE * 8];
+        let mut layout = Layout::from_size_align(sizes[0], 8).unwrap();
+        // SAFETY: the layout has a non-zero size.
+        let mut at = unsafe { a.alloc(layout) };
 
-        // SAFETY: every block is allocated, resized and freed through `a` with the layout it was
-        // last given, and only the bytes within the current size are read or written.
-        unsafe {
-            let mut layout = Layout::from_size_align(sizes[0], 8).unwrap();
-            let mut at = a.alloc(layout);
+        assert!(!at.is_null());
 
-            assert!(!at.is_null());
+        for (round, &size) in sizes.iter().enumerate() {
+            let fill = (round + 1) as u8;
 
-            for (round, &size) in sizes.iter().enumerate() {
-                let fill = (round + 1) as u8;
+            if round > 0 {
+                // The bytes both sizes have must survive the move.
+                let keep = layout.size().min(size);
 
-                if round > 0 {
-                    // The bytes both sizes have must survive the move.
-                    let keep = layout.size().min(size);
+                // SAFETY: `at` was allocated through `a` with `layout`; `size` is non-zero.
+                at = unsafe { a.realloc(at, layout, size) };
+                assert!(!at.is_null());
+                layout = Layout::from_size_align(size, 8).unwrap();
+                // SAFETY: the block holds `size` bytes, `keep` of them written before the move.
+                let kept = unsafe { std::slice::from_raw_parts(at, keep) };
 
-                    at = a.realloc(at, layout, size);
-                    assert!(!at.is_null());
-                    layout = Layout::from_size_align(size, 8).unwrap();
-                    assert!(
-                        std::slice::from_raw_parts(at, keep)
-                            .iter()
-                            .all(|&b| b == round as u8)
-                    );
-                }
-
-                std::ptr::write_bytes(at, fill, size);
+                assert!(kept.iter().all(|&b| b == round as u8));
             }
 
-            a.dealloc(at, layout);
-            // Large blocks arrive zeroed and page aligned enough for big alignments.
-            let layout = Layout::from_size_align(LARGE * 2, 4096).unwrap();
-            let zeroed = a.alloc_zeroed(layout);
-
-            assert_eq!(zeroed as usize % 4096, 0);
-            assert!(
-                std::slice::from_raw_parts(zeroed, layout.size())
-                    .iter()
-                    .all(|&b| b == 0)
-            );
-            a.dealloc(zeroed, layout);
+            // SAFETY: the block holds `size` writable bytes.
+            unsafe { std::ptr::write_bytes(at, fill, size) };
         }
+
+        // SAFETY: `at` was last allocated through `a` with `layout`.
+        unsafe { a.dealloc(at, layout) };
+        // Large blocks arrive zeroed and page aligned enough for big alignments.
+        let layout = Layout::from_size_align(LARGE * 2, 4096).unwrap();
+        // SAFETY: the layout has a non-zero size.
+        let zeroed = unsafe { a.alloc_zeroed(layout) };
+
+        assert_eq!(zeroed as usize % 4096, 0);
+        // SAFETY: the block holds `layout.size()` initialized (zeroed) bytes.
+        let bytes = unsafe { std::slice::from_raw_parts(zeroed, layout.size()) };
+
+        assert!(bytes.iter().all(|&b| b == 0));
+        // SAFETY: `zeroed` was allocated through `a` with `layout`.
+        unsafe { a.dealloc(zeroed, layout) };
     }
 }

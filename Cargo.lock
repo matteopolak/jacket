@@ -1220,6 +1220,7 @@ dependencies = [
  "jaic-llvm",
  "jaic-syntax",
  "jaic-toolchain",
+ "windows-sys",
 ]
 
 [[package]]

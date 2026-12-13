@@ -200,14 +200,13 @@ fn write_report(current: Current, what: &str, out: &mut Report<8192>) {
     // thread's state and the program it points at) is alive, and the fault interrupted that
     // call on this thread.
     let (symbol, state, program) = unsafe {
-        let bytes = std::slice::from_raw_parts(current.symbol.0, current.symbol.1);
-
         (
-            std::str::from_utf8(bytes).unwrap_or("?"),
+            std::slice::from_raw_parts(current.symbol.0, current.symbol.1),
             &*current.state,
             &*current.program,
         )
     };
+    let symbol = std::str::from_utf8(symbol).unwrap_or("?");
     let at = |loc: Option<(u32, u32, u32)>| {
         loc.and_then(|(file, line, col)| {
             let path = program.file_paths.get(file as usize)?;
@@ -367,20 +366,9 @@ mod sys {
 
     unsafe extern "C" {
         fn sigaction(sig: c_int, act: *const SigAction, old: *mut SigAction) -> c_int;
-        fn write(fd: c_int, buf: *const c_void, count: usize) -> isize;
+        // `rustix` has no `_exit` outside its runtime support: async-signal-safe and final.
         fn _exit(status: c_int) -> !;
-        fn pause() -> c_int;
-        fn getrlimit(resource: c_int, limit: *mut [u64; 2]) -> c_int;
-        fn setrlimit(resource: c_int, limit: *const [u64; 2]) -> c_int;
-
-        #[cfg(target_os = "linux")]
-        fn prctl(option: c_int, arg: u64, a3: u64, a4: u64, a5: u64) -> c_int;
     }
-
-    #[cfg(target_os = "linux")]
-    const PR_SET_DUMPABLE: c_int = 4;
-
-    const RLIMIT_CORE: c_int = 4;
 
     const SIGNALS: [c_int; 4] = [SIGSEGV, SIGBUS, SIGILL, SIGFPE];
 
@@ -391,21 +379,23 @@ mod sys {
         let handler: extern "C" fn(c_int, *mut c_void, *mut c_void) = on_signal;
 
         for (i, &sig) in SIGNALS.iter().enumerate() {
-            // SAFETY: plain C calls on properly laid out structs; `PREVIOUS` is written once,
-            // before the handler that reads it is in place.
-            unsafe {
-                let mut action: SigAction = std::mem::zeroed();
+            // SAFETY: an all-zero `sigaction` (no handler, empty mask, no flags) is valid.
+            let mut action: SigAction = unsafe { std::mem::zeroed() };
 
-                action.handler = handler as usize;
-                // The fault may be a native stack overflow: run on the alternate stack Rust
-                // sets up for its threads.
-                action.flags = SA_SIGINFO | SA_ONSTACK;
-                let mut old: SigAction = std::mem::zeroed();
+            action.handler = handler as usize;
+            // The fault may be a native stack overflow: run on the alternate stack Rust sets up
+            // for its threads.
+            action.flags = SA_SIGINFO | SA_ONSTACK;
+            // SAFETY: as above.
+            let mut old: SigAction = unsafe { std::mem::zeroed() };
 
-                if sigaction(sig, std::ptr::null(), &raw mut old) == 0 {
-                    (*std::ptr::addr_of_mut!(PREVIOUS))[i] = Some(old);
-                    sigaction(sig, &raw const action, std::ptr::null_mut());
-                }
+            // SAFETY: `old` is a properly laid out `sigaction` for the call to fill.
+            if unsafe { sigaction(sig, std::ptr::null(), &raw mut old) } == 0 {
+                // SAFETY: `PREVIOUS` is written only here, and `install` runs once (`ONCE`),
+                // before the handler that reads it is in place.
+                unsafe { (*std::ptr::addr_of_mut!(PREVIOUS))[i] = Some(old) };
+                // SAFETY: `action` is a properly laid out `sigaction` naming `on_signal`.
+                unsafe { sigaction(sig, &raw const action, std::ptr::null_mut()) };
             }
         }
     }
@@ -435,15 +425,14 @@ mod sys {
         // Not during a foreign call: put the previous action back and let the fault repeat
         // under it.
         if let Some(i) = SIGNALS.iter().position(|&s| s == sig) {
-            // SAFETY: as in `install`; `PREVIOUS` is no longer written.
-            unsafe {
-                if let Some(old) = (*std::ptr::addr_of!(PREVIOUS))[i] {
-                    sigaction(sig, &raw const old, std::ptr::null_mut())
-                } else {
-                    let default: SigAction = std::mem::zeroed();
-                    sigaction(sig, &raw const default, std::ptr::null_mut())
-                };
-            }
+            // SAFETY: `PREVIOUS` was written before this handler was installed and is no longer
+            // written.
+            let previous = unsafe { (*std::ptr::addr_of!(PREVIOUS))[i] };
+            // SAFETY: an all-zero `sigaction` is the default action.
+            let action = previous.unwrap_or_else(|| unsafe { std::mem::zeroed() });
+
+            // SAFETY: `action` is a properly laid out `sigaction`.
+            unsafe { sigaction(sig, &raw const action, std::ptr::null_mut()) };
         }
     }
 
@@ -471,14 +460,11 @@ mod sys {
 
     pub(super) fn write_stderr(mut bytes: &[u8]) {
         while !bytes.is_empty() {
-            // SAFETY: writes the initialized bytes of a live slice.
-            let n = unsafe { write(2, bytes.as_ptr().cast(), bytes.len()) };
-
-            if n <= 0 {
-                return;
+            // A raw `write` system call: async-signal-safe.
+            match rustix::io::write(rustix::stdio::stderr(), bytes) {
+                Ok(0) | Err(_) => return,
+                Ok(n) => bytes = &bytes[n..],
             }
-
-            bytes = &bytes[n as usize..];
         }
     }
 
@@ -487,19 +473,16 @@ mod sys {
         // still stops every thread to stream the whole image, which on a process with many threads
         // outlasts the caller's patience. A process that is not dumpable is never dumped.
         #[cfg(target_os = "linux")]
-        // SAFETY: plain C call; clears the dumpable flag of this process.
-        unsafe {
-            prctl(PR_SET_DUMPABLE, 0, 0, 0, 0);
-        }
-        let mut limit = [0u64; 2];
-
-        // SAFETY: plain C calls on a `struct rlimit` (two 64-bit fields on both platforms).
-        unsafe {
-            if getrlimit(RLIMIT_CORE, &raw mut limit) == 0 {
-                limit[0] = 0;
-                setrlimit(RLIMIT_CORE, &raw const limit);
-            }
-        }
+        let _ =
+            rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable);
+        let limit = rustix::process::getrlimit(rustix::process::Resource::Core);
+        let _ = rustix::process::setrlimit(
+            rustix::process::Resource::Core,
+            rustix::process::Rlimit {
+                current: Some(0),
+                ..limit
+            },
+        );
     }
 
     pub(super) fn exit_now(status: i32) -> ! {
@@ -510,78 +493,39 @@ mod sys {
     /// Block this thread until the process ends.
     pub(super) fn wait_forever() -> ! {
         loop {
-            // SAFETY: `pause` is async-signal-safe and only suspends the calling thread.
-            unsafe {
-                pause();
-            }
+            rustix::event::pause();
         }
     }
 }
 
 #[cfg(windows)]
 mod sys {
-    use std::ffi::c_void;
-
-    const EXCEPTION_ACCESS_VIOLATION: u32 = 0xC000_0005;
-    const EXCEPTION_IN_PAGE_ERROR: u32 = 0xC000_0006;
-    const EXCEPTION_ILLEGAL_INSTRUCTION: u32 = 0xC000_001D;
-    const EXCEPTION_INT_DIVIDE_BY_ZERO: u32 = 0xC000_0094;
-    const EXCEPTION_PRIV_INSTRUCTION: u32 = 0xC000_0096;
-    const EXCEPTION_STACK_OVERFLOW: u32 = 0xC000_00FD;
-    const EXCEPTION_CONTINUE_SEARCH: i32 = 0;
-    const STD_ERROR_HANDLE: u32 = 0xFFFF_FFF4;
-
-    #[repr(C)]
-    struct ExceptionRecord {
-        code: u32,
-        flags: u32,
-        record: *const ExceptionRecord,
-        address: *const c_void,
-        parameter_count: u32,
-        information: [usize; 15],
-    }
-
-    #[repr(C)]
-    struct ExceptionPointers {
-        record: *const ExceptionRecord,
-        context: *mut c_void,
-    }
-
-    type Handler = unsafe extern "system" fn(*mut ExceptionPointers) -> i32;
-
-    #[link(name = "kernel32")]
-    unsafe extern "system" {
-        fn AddVectoredExceptionHandler(first: u32, handler: Handler) -> *mut c_void;
-        fn GetStdHandle(which: u32) -> *mut c_void;
-
-        fn WriteFile(
-            file: *mut c_void,
-            buffer: *const c_void,
-            length: u32,
-            written: *mut u32,
-            overlapped: *mut c_void,
-        ) -> i32;
-
-        fn GetCurrentProcess() -> *mut c_void;
-        fn TerminateProcess(process: *mut c_void, code: u32) -> i32;
-        fn Sleep(milliseconds: u32);
-    }
+    use windows_sys::Win32::Foundation::{
+        EXCEPTION_ACCESS_VIOLATION, EXCEPTION_ILLEGAL_INSTRUCTION, EXCEPTION_IN_PAGE_ERROR,
+        EXCEPTION_INT_DIVIDE_BY_ZERO, EXCEPTION_PRIV_INSTRUCTION, EXCEPTION_STACK_OVERFLOW,
+    };
+    use windows_sys::Win32::Storage::FileSystem::WriteFile;
+    use windows_sys::Win32::System::Console::{GetStdHandle, STD_ERROR_HANDLE};
+    use windows_sys::Win32::System::Diagnostics::Debug::{
+        AddVectoredExceptionHandler, EXCEPTION_CONTINUE_SEARCH, EXCEPTION_POINTERS,
+    };
+    use windows_sys::Win32::System::Threading::{
+        GetCurrentProcess, INFINITE, Sleep, TerminateProcess,
+    };
 
     pub(super) fn install() {
         // SAFETY: registers a handler with the documented signature.
-        unsafe {
-            AddVectoredExceptionHandler(1, on_exception);
-        }
+        unsafe { AddVectoredExceptionHandler(1, Some(on_exception)) };
     }
 
-    unsafe extern "system" fn on_exception(pointers: *mut ExceptionPointers) -> i32 {
+    unsafe extern "system" fn on_exception(pointers: *mut EXCEPTION_POINTERS) -> i32 {
         // SAFETY: Windows passes valid exception pointers.
-        let record = unsafe { &*(*pointers).record };
+        let record = unsafe { &*(*pointers).ExceptionRecord };
 
-        let address = record.address as usize;
+        let address = record.ExceptionAddress as usize;
 
-        let target = if record.parameter_count >= 2 {
-            record.information[1]
+        let target = if record.NumberParameters >= 2 {
+            record.ExceptionInformation[1]
         } else {
             0
         };
@@ -590,7 +534,7 @@ mod sys {
 
         let what = {
             use std::fmt::Write;
-            let _ = match record.code {
+            let _ = match record.ExceptionCode {
                 EXCEPTION_ACCESS_VIOLATION | EXCEPTION_IN_PAGE_ERROR => {
                     write!(
                         text,
@@ -614,35 +558,35 @@ mod sys {
 
     pub(super) fn write_stderr(bytes: &[u8]) {
         let mut written = 0u32;
+        // SAFETY: GetStdHandle has no preconditions.
+        let stderr = unsafe { GetStdHandle(STD_ERROR_HANDLE) };
 
-        // SAFETY: writes the initialized bytes of a live slice to the standard error handle.
+        // SAFETY: writes the initialized bytes of a live slice; a missing handle fails the call.
         unsafe {
             WriteFile(
-                GetStdHandle(STD_ERROR_HANDLE),
-                bytes.as_ptr().cast(),
+                stderr,
+                bytes.as_ptr(),
                 bytes.len() as u32,
                 &raw mut written,
                 std::ptr::null_mut(),
-            );
-        }
+            )
+        };
     }
 
     pub(super) fn skip_core_dump() {
     }
 
     pub(super) fn exit_now(status: i32) -> ! {
-        // SAFETY: ends this process.
-        unsafe {
-            TerminateProcess(GetCurrentProcess(), status as u32);
-        }
+        // SAFETY: GetCurrentProcess has no preconditions; terminating this process ends it.
+        unsafe { TerminateProcess(GetCurrentProcess(), status as u32) };
         std::process::abort()
     }
 
     /// Block this thread until the process ends.
     pub(super) fn wait_forever() -> ! {
         loop {
-            // SAFETY: suspends the calling thread (0xFFFFFFFF is INFINITE).
-            unsafe { Sleep(u32::MAX) }
+            // SAFETY: suspends the calling thread.
+            unsafe { Sleep(INFINITE) }
         }
     }
 }
@@ -758,22 +702,15 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn skipping_the_core_dump_makes_the_process_undumpable() {
-        unsafe extern "C" {
-            fn prctl(option: i32, arg: u64, a3: u64, a4: u64, a5: u64) -> i32;
-        }
+        use rustix::process::{DumpableBehavior, dumpable_behavior, set_dumpable_behavior};
 
-        const PR_GET_DUMPABLE: i32 = 3;
-        const PR_SET_DUMPABLE: i32 = 4;
-        // SAFETY: plain C calls reading and restoring this process's dumpable flag.
-        unsafe {
-            let before = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);
+        let before = dumpable_behavior().unwrap();
 
-            skip_core_dump();
-            let after = prctl(PR_GET_DUMPABLE, 0, 0, 0, 0);
+        skip_core_dump();
+        let after = dumpable_behavior().unwrap();
 
-            prctl(PR_SET_DUMPABLE, before as u64, 0, 0, 0);
-            assert_eq!(after, 0);
-        }
+        set_dumpable_behavior(before).unwrap();
+        assert_eq!(after, DumpableBehavior::NotDumpable);
     }
 
     #[test]

@@ -176,8 +176,15 @@ mod tests {
         assert_eq!(from_f64(false, -1.0), 0);
         assert_eq!(from_f64(false, f64::NAN), 0);
         assert_eq!(from_f64(true, 1e40), i128::MAX as u128);
-        assert_eq!(to_f64(false, u128::MAX), 2f64.powi(128));
-        assert_eq!(to_f64(true, MIN), -(2f64.powi(127)));
+        // 2^128 and -2^127, written out: `powi`'s precision is unspecified.
+        assert_eq!(
+            to_f64(false, u128::MAX),
+            340_282_366_920_938_463_463_374_607_431_768_211_456.0
+        );
+        assert_eq!(
+            to_f64(true, MIN),
+            -170_141_183_460_469_231_731_687_303_715_884_105_728.0
+        );
         assert_eq!(compare(true, MIN, 0), Ordering::Less);
         assert_eq!(compare(false, MIN, 0), Ordering::Greater);
     }

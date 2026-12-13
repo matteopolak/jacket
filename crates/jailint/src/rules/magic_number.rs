@@ -218,7 +218,8 @@ fn allowed(cx: &Cx, value: f64) -> bool {
 }
 
 fn power_of_two(v: f64) -> bool {
-    v >= 1.0 && v < 2f64.powi(64) && (v as u64).is_power_of_two()
+    // 2^64 from a shift: exact, where `powi`'s precision is unspecified.
+    v >= 1.0 && v < (1u128 << 64) as f64 && (v as u64).is_power_of_two()
 }
 
 /// `e` is compared with a byte read from a `string` and `value` is a character `#char` can

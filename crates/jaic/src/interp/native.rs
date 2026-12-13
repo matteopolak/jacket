@@ -437,6 +437,31 @@ impl Library {
         error == windows::NO_MATCH
     }
 
+    /// Open a library a foreign call names: `Ok(None)` when it does not exist (its symbols are
+    /// then unavailable, as on every host), or why one that exists cannot be loaded.
+    pub(super) fn open_for_call(
+        name: &str,
+        system: bool,
+        base_dir: &str,
+    ) -> Result<Option<Library>, String> {
+        #[cfg(all(windows, any(target_arch = "x86_64", target_arch = "aarch64")))]
+        {
+            match Self::open_checked(name, system, base_dir) {
+                Ok(library) => Ok(Some(library)),
+                Err(error) if Self::is_absent(&error) => Ok(None),
+                Err(error) => Err(error),
+            }
+        }
+        #[cfg(not(all(windows, any(target_arch = "x86_64", target_arch = "aarch64"))))]
+        {
+            match Self::open(name, system, base_dir) {
+                Some(library) => Ok(Some(library)),
+                // The driver knows why this one is missing (a library it did not build).
+                None => missing_library(name).map_or(Ok(None), |note| Err(note.to_owned())),
+            }
+        }
+    }
+
     /// Preserve concrete Windows import-provider errors for required-library diagnostics.
     pub(super) fn open_checked(
         name: &str,

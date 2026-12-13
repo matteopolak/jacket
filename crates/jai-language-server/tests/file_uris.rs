@@ -196,7 +196,7 @@ fn native_windows_drive_uri_resolves_production_print() {
         Limits::default(),
         Environment {
             services: None,
-            fs: std::rc::Rc::new(jaic::sema::NativeFs),
+            fs: std::sync::Arc::new(jaic::sema::NativeFs),
             options: Arc::new(move |_| {
                 let mut o = jaic::sema::Options::host();
 

@@ -26,5 +26,8 @@ jaic-toolchain = { path = "../jaic-toolchain" }
 jaic-llvm = { path = "../jaic-llvm", optional = true }
 jai-language-server = { path = "../jai-language-server", optional = true }
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_Memory"] }
+
 [lints]
 workspace = true

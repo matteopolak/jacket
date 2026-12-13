@@ -211,25 +211,22 @@ pub fn load_from(path: &Path) -> Result<Backend, String> {
     // SAFETY: the symbols have the signatures declared above in every library built from these
     // sources; the stamp is checked before the emit function is used, and `emit` stays valid while
     // `library` is kept in the `Backend`.
-    let (theirs, emit, version) = unsafe {
-        let stamp = *library
-            .get::<StampFn>(STAMP_SYMBOL.as_bytes())
-            .map_err(not_ours)?;
-        let emit = *library
-            .get::<EmitFn>(EMIT_SYMBOL.as_bytes())
-            .map_err(not_ours)?;
-        let version = *library
-            .get::<StampFn>(VERSION_SYMBOL.as_bytes())
-            .map_err(not_ours)?;
-        let read = |f: StampFn| {
-            let mut len = 0;
-            let bytes = f(&raw mut len);
+    let stamp_fn = *unsafe { library.get::<StampFn>(STAMP_SYMBOL.as_bytes()) }.map_err(not_ours)?;
+    // SAFETY: as above.
+    let emit = *unsafe { library.get::<EmitFn>(EMIT_SYMBOL.as_bytes()) }.map_err(not_ours)?;
+    // SAFETY: as above.
+    let version =
+        *unsafe { library.get::<StampFn>(VERSION_SYMBOL.as_bytes()) }.map_err(not_ours)?;
+    let read = |f: StampFn| {
+        let mut len = 0;
+        // SAFETY: a stamp function only writes the length through the pointer it is given.
+        let bytes = unsafe { f(&raw mut len) };
+        // SAFETY: a stamp function returns `len` bytes of static data.
+        let bytes = unsafe { std::slice::from_raw_parts(bytes, len) };
 
-            String::from_utf8_lossy(std::slice::from_raw_parts(bytes, len)).into_owned()
-        };
-
-        (read(stamp), emit, read(version))
+        String::from_utf8_lossy(bytes).into_owned()
     };
+    let (theirs, version) = (read(stamp_fn), read(version));
 
     if theirs != stamp() {
         return Err(format!(
