@@ -15,7 +15,7 @@ takes_user :: (user: User) -> string {
 
 main :: () {
     Io.io_run(() {
-        config, error := Pg.parse_url(environment_variable("DATABASE_URL"));
+        config, error := Pg.parse_config(environment_variable("DATABASE_URL"));
 
         assert(error.kind == .NONE);
         db:, error = Pg.connect(config);
@@ -36,7 +36,7 @@ main :: () {
         for rows count += ifx takes_user(it) then 1;
 
         assert(rows.error.kind == .NONE && count == 2);
-        Pg.free_rows(*rows);
+        Pg.free(*rows);
 
         same:, found:, error = Pg.query_opt(db, "update users set score = score where id = % returning *", 2);
 

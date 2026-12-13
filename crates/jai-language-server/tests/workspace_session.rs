@@ -1,9 +1,9 @@
 //! A fixed-seed slice of the workspace work checker (see docs/tools/lsp-fuzzing.md). The example
 //! `workspace_fuzz` runs the same checker over `examples/`, corpus projects and many seeds.
 //!
-//! The slice checks W3 to W6 (diagnostics need one program compile, progress moves forward and
-//! ends, answers equal a fresh server's, nothing hangs). W1 and W2, how much a step re-checks, are
-//! reported by the example and not enforced here until invalidation is made precise.
+//! The slice checks W1 to W6: a step re-checks only the programs that read what changed (W1, W2),
+//! diagnostics need one program compile, progress moves forward and ends, answers equal a fresh
+//! server's, and nothing hangs.
 use std::path::Path;
 
 use checker::{Config, Seeded, Source};
@@ -17,7 +17,6 @@ fn generated_workspaces_stay_consistent() {
     let config = Config {
         steps: 10,
         latency_every: 0,
-        scope: false,
         ..Config::default()
     };
     let mut problems = Vec::new();

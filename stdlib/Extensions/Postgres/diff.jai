@@ -207,14 +207,14 @@ sql_type_of_text :: (text: string, refs: [] Enum_Ref) -> string {
     if type == "float32" return "real";
     if type == "float64" return "double precision";
     if type == "string" return "text";
-    if type == "Uuid" return "uuid";
+    if type == "Sql_Uuid" return "uuid";
     if type == "Timestamp" return "timestamptz";
     if type == "Local_Timestamp" return "timestamp";
-    if type == "Date" return "date";
-    if type == "Time" return "time";
-    if type == "Interval" return "interval";
+    if type == "Sql_Date" return "date";
+    if type == "Sql_Time" return "time";
+    if type == "Sql_Interval" return "interval";
     if type == "Numeric" return "numeric";
-    if type == "Json_Raw" || begins_with(type, "Json(") return "jsonb";
+    if type == "Json_Raw" || begins_with(type, "Sql_Json(") return "jsonb";
 
     for refs if it.type_name == type return qualified(it.schema, it.name);
 
@@ -400,7 +400,7 @@ snake_case :: (name: string) -> string {
     return to_lower_copy(name,, temp);
 }
 
-// Spaces and the module prefix taken out, so `Pg.Nullable( Pg.Uuid )` and `Nullable(Uuid)` agree.
+// Spaces and the module prefix taken out, so `Pg.Nullable( Pg.Sql_Uuid )` and `Nullable(Sql_Uuid)` agree.
 normal_type :: (text: string) -> string {
     builder: String_Builder;
     builder.allocator = temp;
@@ -687,8 +687,8 @@ compare_column :: (p: *Proposal_Builder, relation: Catalog_Relation, column: Cat
     if problem return;
 
     // A json column's Jai type comes from its `Json_Columns` mapping, not from the database: any
-    // `Json(...)` on both sides is the same column type.
-    both_json := begins_with(normal_type(expected), "Json(") && begins_with(inner, "Json(");
+    // `Sql_Json(...)` on both sides is the same column type.
+    both_json := begins_with(normal_type(expected), "Sql_Json(") && begins_with(inner, "Sql_Json(");
 
     if normal_type(expected) != inner && !both_json {
         sql := sql_type_of_text(inner, p.refs);

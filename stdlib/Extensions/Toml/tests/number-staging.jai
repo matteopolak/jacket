@@ -22,7 +22,7 @@ rejected_allocations :: (text: string) -> int {
 
         assert(error.kind == .RANGE && error.span.start == 2);
         assert(toml_error_path(*error) == "$[\"x\"]");
-        free_toml(*doc);
+        free(*doc);
     }
 
     return stats.allocations;

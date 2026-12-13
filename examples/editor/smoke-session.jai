@@ -343,7 +343,7 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     stale, _ := from_json(Json_Value, "{\"id\":999999,\"result\":{\"contents\":\"stale hover\"}}");
 
     receive_language(ed, *stale);
-    free_json(*stale);
+    free(*stale, Json_Decoded);
     check(ed.hover.count == 0, "late response for an old document version is discarded");
     // Unsaved incremental replacement removes the error, including shifted UTF-16 columns.
     select_all(*doc.edit);

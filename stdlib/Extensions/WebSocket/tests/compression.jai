@@ -16,22 +16,22 @@ main :: () {
             codec: Ws_Codec;
             codec.role = .CLIENT;
             codec.compression.enabled = true;
-            defer ws_free(*codec);
+            defer free(*codec);
             wire: [..] u8;
 
             defer array_free(wire);
-            assert(ws_frame(*wire, .TEXT, .{ split, packed.data }, false, false, .{}, true).kind == .NONE);
+            assert(ws_frame(*wire, .TEXT, .{ split, packed.data }, .{ final = false, compressed = true }).kind == .NONE);
             assert(ws_frame(*wire, .PING, cast([] u8) "control").kind == .NONE);
             assert(ws_frame(*wire, .CONTINUATION, .{ packed.count - split, packed.data + split }).kind == .NONE);
-            used, event := ws_parse(*codec, wire);
+            used, event := parse(*codec, wire);
 
             assert(event.kind == .PING);
-            _, event = ws_parse(*codec, .{ wire.count - used, wire.data + used });
+            _, event = parse(*codec, .{ wire.count - used, wire.data + used });
             assert(event.kind == .MESSAGE && cast(string) event.data == "hello hello hello");
             wire.count = 0;
             // The second zlib message refers to the previous message's history.
-            assert(ws_frame(*wire, .TEXT, u8.[0xCA, 0x40, 0x17, 0, 0], true, false, .{}, true).kind == .NONE);
-            _, event = ws_parse(*codec, wire);
+            assert(ws_frame(*wire, .TEXT, u8.[0xCA, 0x40, 0x17, 0, 0], .{ compressed = true }).kind == .NONE);
+            _, event = parse(*codec, wire);
             assert(event.kind == .MESSAGE && cast(string) event.data == "hello hello hello");
         }
 
@@ -40,25 +40,25 @@ main :: () {
             codec.role = .CLIENT;
             codec.compression.enabled = true;
             codec.compression.server_no_context_takeover = no_context == 1;
-            defer ws_free(*codec);
+            defer free(*codec);
             wire: [..] u8;
 
             defer array_free(wire);
-            ws_frame(*wire, .TEXT, packed, true, false, .{}, true);
-            _, event := ws_parse(*codec, wire);
+            ws_frame(*wire, .TEXT, packed, .{ compressed = true });
+            _, event := parse(*codec, wire);
 
             assert(event.kind == .MESSAGE);
             wire.count = 0;
-            ws_frame(*wire, .TEXT, u8.[0xCA, 0x40, 0x17, 0, 0], true, false, .{}, true);
-            _, event = ws_parse(*codec, wire);
+            ws_frame(*wire, .TEXT, u8.[0xCA, 0x40, 0x17, 0, 0], .{ compressed = true });
+            _, event = parse(*codec, wire);
             assert((event.kind == .MESSAGE) == (no_context == 0));
         }
 
         codec: Ws_Codec;
         codec.role = .CLIENT;
         codec.compression.enabled = true;
-        codec.options.max_message_size = 16;
-        defer ws_free(*codec);
+        codec.limits.max_message_size = 16;
+        defer free(*codec);
         source := NewArray(4096, u8);
 
         defer free(source.data);
@@ -68,8 +68,8 @@ main :: () {
         wire: [..] u8;
 
         defer array_free(wire);
-        ws_frame(*wire, .BINARY, bomb, true, false, .{}, true);
-        _, event := ws_parse(*codec, wire);
+        ws_frame(*wire, .BINARY, bomb, .{ compressed = true });
+        _, event := parse(*codec, wire);
 
         assert(event.kind == .ERROR);
 

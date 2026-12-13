@@ -20,7 +20,7 @@ repeated_fields_get_exact_capacity :: () {
         array_add(*value.numbers, 1, 300, 70000, -1);
         value.tail = 9;
 
-        write_error: Proto.Error;
+        write_error: Proto.Protobuf_Error;
         bytes, write_error = Proto.encode(value);
         require(write_error.kind == .NONE);
     }
@@ -28,7 +28,7 @@ repeated_fields_get_exact_capacity :: () {
     for borrow: bool.[false, true] {
         decoded, error := Proto.decode(Api.List, bytes, .{ borrow = borrow });
 
-        defer Proto.free(*decoded);
+        defer Proto.free(*decoded, Proto.Protobuf_Decoded);
         print("borrow % items %/% names %/% numbers %/%\n", borrow, decoded.items.count, decoded.items.allocated, decoded.names.count, decoded.names.allocated, decoded.numbers.count, decoded.numbers.allocated);
         require(error.kind == .NONE);
         expect_equal(decoded.items.count, 3);
@@ -48,7 +48,7 @@ split_occurrences_all_arrive :: () {
 
     decoded, error := Proto.decode(Api.List, bytes);
 
-    defer Proto.free(*decoded);
+    defer Proto.free(*decoded, Proto.Protobuf_Decoded);
     print("items %/%\n", decoded.items.count, decoded.items.allocated);
     require(error.kind == .NONE);
     expect_equal(decoded.items.count, 2);
@@ -77,7 +77,7 @@ long_tags_and_lengths_are_counted :: () {
 
         for 1..5 array_add(*value.far, .{ name = name });
 
-        write_error: Proto.Error;
+        write_error: Proto.Protobuf_Error;
         bytes, write_error = Proto.encode(value);
         require(write_error.kind == .NONE);
     }
@@ -89,7 +89,7 @@ long_tags_and_lengths_are_counted :: () {
 
     decoded, error := Proto.decode(Api.List, bytes);
 
-    defer Proto.free(*decoded);
+    defer Proto.free(*decoded, Proto.Protobuf_Decoded);
     print("counted % far %/%\n", counted, decoded.far.count, decoded.far.allocated);
     require(error.kind == .NONE);
     expect_equal(counted, 5);

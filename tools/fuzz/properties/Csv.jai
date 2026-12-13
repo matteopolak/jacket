@@ -37,13 +37,13 @@ csv_random_text :: (r: *Rng, options: Target.Csv_Options) -> string {
 csv_summary :: (input: string, options: Target.Csv_Options, bytewise: bool) -> string {
     reader := Target.csv_reader(.{ input.count, input.data }, options);
 
-    defer Target.csv_reader_free(*reader);
+    defer Target.free(*reader);
     reader.core.bytewise = bytewise;
 
     builder: String_Builder;
 
     for 1..1000 {
-        fields, present, error := Target.csv_next(*reader);
+        fields, present, error := Target.next(*reader);
 
         if error.kind != .NONE {
             print_to_builder(*builder, "error % % %:%", error.kind, error.offset, error.line, error.column);
@@ -92,7 +92,7 @@ fuzz_csv_round_trip :: (r: *Rng) {
             array_add(*fields, text);
         }
 
-        error := Target.csv_write_record(*builder, fields, options);
+        error := Target.write_csv(*builder, fields, options);
 
         assert(error.kind == .NONE, "a record with fields writes");
         array_add(*rows, fields);
@@ -101,10 +101,10 @@ fuzz_csv_round_trip :: (r: *Rng) {
     text := builder_to_string(*builder,, temp);
     reader := Target.csv_reader(.{ text.count, text.data }, options);
 
-    defer Target.csv_reader_free(*reader);
+    defer Target.free(*reader);
 
     for row: rows {
-        fields, present, error := Target.csv_next(*reader);
+        fields, present, error := Target.next(*reader);
 
         assert(error.kind == .NONE && present, "a written record reads back");
         assert(fields.count == row.count, "field count survives");
@@ -112,7 +112,7 @@ fuzz_csv_round_trip :: (r: *Rng) {
         for row assert(fields[it_index] == it, "field survives");
     }
 
-    _, present, error := Target.csv_next(*reader);
+    _, present, error := Target.next(*reader);
 
     assert(!present && error.kind == .NONE, "nothing follows the last record");
 }

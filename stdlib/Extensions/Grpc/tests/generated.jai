@@ -12,7 +12,7 @@ unary :: (call: *Api.fixture.Echo.Unary_Server, state: *void) -> G.Status {
     message, kind := Api.fixture.Echo.Unary_Server.receive(call);
     if kind != .MESSAGE return .{ code = .INTERNAL };
 
-    defer P.free(*message);
+    defer P.free(*message, P.Protobuf_Decoded);
 
     return Api.fixture.Echo.Unary_Server.send(call, message);
 }
@@ -49,7 +49,7 @@ bidi :: (call: *Api.fixture.Echo.Bidi_Server, _state: *void) -> G.Status {
         if kind == .END break;
         if kind != .MESSAGE return .{ code = .INTERNAL };
 
-        defer P.free(*message);
+        defer P.free(*message, P.Protobuf_Decoded);
         status := Api.fixture.Echo.Bidi_Server.send(call, message);
         if status.code != .OK return status;
     }
@@ -69,12 +69,12 @@ exercise :: (base: string, _server: *Server) {
     defer G.close_channel(*channel);
     response, status := Api.fixture.Echo.Unary_call(*channel, Api.fixture.Payload.{ data = u8.[1, 2, 3] });
 
-    defer P.free(*response);
+    defer P.free(*response, P.Protobuf_Decoded);
     defer G.free_status(*status);
     assert(status.code == .OK && response.data.count == 3 && response.data[2] == 3);
     local_response, local_status := Api.fixture.Echo.Reject_call(*channel, Api.fixture.Payload.{ data = u8.[1, 2, 3] }, .{ max_message = 1 });
 
-    defer P.free(*local_response);
+    defer P.free(*local_response, P.Protobuf_Decoded);
     defer G.free_status(*local_status);
     assert(local_status.code == .RESOURCE_EXHAUSTED && local_status.cause == .LIMIT, "true local terminal failures survive convenience finish");
     client, opened := Api.fixture.Echo.Bidi_open(*channel);
@@ -86,7 +86,7 @@ exercise :: (base: string, _server: *Server) {
     assert(sent.code == .OK);
     value, kind := Api.fixture.Echo.Bidi_Client.receive(*client);
 
-    defer P.free(*value);
+    defer P.free(*value, P.Protobuf_Decoded);
     assert(kind == .MESSAGE && value.data.count == 1 && value.data[0] == 4);
     large := NewArray(600 * 1024 + 3, u8);
 
@@ -95,14 +95,14 @@ exercise :: (base: string, _server: *Server) {
 
     early, early_status := Api.fixture.Immediate.Unary_call(*channel, Api.fixture.Payload.{ data = large });
 
-    defer P.free(*early);
+    defer P.free(*early, P.Protobuf_Decoded);
     defer G.free_status(*early_status);
     assert(early_status.code == .OK && early.data.count == 3 && early.data[0] == 9 && early.data[2] == 7, "an early successful response preserves its actual payload");
     assert(early_status.metadata.count == 1 && early_status.metadata[0].value == "kept");
 
     rejected, rejection := Api.fixture.Echo.Reject_call(*channel, Api.fixture.Payload.{ data = large });
 
-    defer P.free(*rejected);
+    defer P.free(*rejected, P.Protobuf_Decoded);
     defer G.free_status(*rejection);
     assert(rejection.code == .INVALID_ARGUMENT && rejection.message == "rejected before upload", "unary convenience preserves early remote status after blocked upload stops");
     assert(rejection.metadata.count == 1 && rejection.metadata[0].name == "x-rejected" && rejection.metadata[0].value == "kept");
@@ -112,7 +112,7 @@ exercise :: (base: string, _server: *Server) {
     assert(large_sent.code == .OK);
     large_value, large_kind := Api.fixture.Echo.Bidi_Client.receive(*client);
 
-    defer P.free(*large_value);
+    defer P.free(*large_value, P.Protobuf_Decoded);
     assert(large_kind == .MESSAGE && large_value.data.count == large.count);
     for large_value.data assert(it == cast(u8) (it_index % 251));
 

@@ -3,7 +3,7 @@
 // ```jai,ignore
 // rows, error := Pg.query(db, "select id, email from users where id = %", user_id);
 // for rows print("% %\n", it.id, it.email);
-// Pg.free_rows(*rows);
+// Pg.free(*rows);
 // ```
 //
 // `query`, `query_one`, `query_opt`, `execute`, `query_scalar` and `query_as` are macros: each
@@ -21,7 +21,7 @@ Row :: struct($shape: string) {
 }
 
 // The result of `query`: it owns the received data, and `for rows` hands out one row at a time.
-// Strings and byte slices in a row point into that data and stay valid until `free_rows`.
+// Strings and byte slices in a row point into that data and stay valid until `free`.
 Rows :: struct(T: Type) {
     result: Result;
     // For a hand-written row type (`query_as`): the column behind each field, in field order.
@@ -31,7 +31,7 @@ Rows :: struct(T: Type) {
 }
 
 // Every row decoded and copied, with the strings, arrays and documents it points to, into one
-// block from `allocator`. The rows stay valid after `free_rows`; `array_free(items)` frees all of
+// block from `allocator`. The rows stay valid after `free`; `array_free(items)` frees all of
 // it (with `temp`, nothing needs freeing). Check `rows.error` afterwards.
 //
 // - rows: the rows to decode; they are read from the start.
@@ -39,7 +39,7 @@ Rows :: struct(T: Type) {
 //
 // ```jai,ignore
 // users := Pg.fetch_all(*rows);   // or Pg.fetch_all(*rows, temp)
-// Pg.free_rows(*rows);
+// Pg.free(*rows);
 // ```
 //
 // Not run: it needs a PostgreSQL server.
@@ -217,9 +217,8 @@ copy_into_code :: (T: Type) -> string {
 // Frees the result data of `rows`.
 //
 // - rows: the rows to release; they are reset.
-free_rows :: (rows: *Rows($T)) {
-    free_result(*rows.result);
-    free_error(*rows.error);
+free :: (rows: *Rows) {
+    free(*rows.result);
     rows.* = .{};
 }
 
@@ -284,7 +283,7 @@ query_one :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json
 
     if result.row_count != 1 {
         count := result.row_count;
-        free_result(*result);
+        free(*result);
 
         if count == 0 return value, make_error(.NOT_FOUND, "no rows");
 
@@ -316,7 +315,7 @@ query_opt :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json
     if error.kind != .NONE return value, false, error;
 
     if result.row_count == 0 {
-        free_result(*result);
+        free(*result);
         return value, false, .{};
     }
 
@@ -348,7 +347,7 @@ execute :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json_O
 
     count := result.rows_affected;
 
-    free_result(*result);
+    free(*result);
 
     return count, .{};
 } @Interpolates("sql")
@@ -362,12 +361,12 @@ execute :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := Json_O
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
 //
 // ```jai,ignore
-// p := Pg.pipeline_enter(c);
+// p := Pg.begin_pipeline(c);
 // users := Pg.queue(p, "select id, name from users where id = $1", id);
 // count := Pg.queue_execute(p, "update users set seen = now() where id = $1", id);
 // rows, error := Pg.take(p, users);
 // changed, error = Pg.take(p, count);
-// Pg.pipeline_exit(p);
+// Pg.end_pipeline(p);
 // ```
 //
 // Not run: it needs a PostgreSQL server.
@@ -449,13 +448,13 @@ for_expansion :: (stream: *Row_Stream($T), body: Code, flags: For_Flags) #expand
     `it_index := -1;
 
     defer {
-        free_result(*rows.result);
+        free(*rows.result);
         end_stream(stream.pipeline, stream.error);
     }
 
     while stream.pipeline {
         if row >= rows.result.row_count {
-            free_result(*rows.result);
+            free(*rows.result);
             rows.result = .{};
             row = 0;
 
@@ -509,7 +508,7 @@ query_scalar :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := J
 
     if result.row_count != 1 {
         count := result.row_count;
-        free_result(*result);
+        free(*result);
 
         if count == 0 return value, make_error(.NOT_FOUND, "no rows");
 
@@ -523,7 +522,7 @@ query_scalar :: (db: $D, $sql: string, args: ..Any, plan := Plan.AUTO, json := J
 } @Interpolates("sql")
 
 // `query` into your own struct. The columns are matched to fields by name, and checked: a column
-// that can be NULL needs a `Nullable` field, the types must be assignable, and a `Json(T)` field
+// that can be NULL needs a `Nullable` field, the types must be assignable, and a `Sql_Json(T)` field
 // says which type a json column holds. `project_file` is as for `execute`.
 //
 // - T: the struct each row is read into.
@@ -598,15 +597,15 @@ start_stream :: (c: *Connection, pipeline: **Pipeline, sql: string, params: [] P
     if batch < 1 return make_error(.USAGE, "batch must be at least 1, not %", batch);
     if c && c.pipeline.active return make_error(.USAGE, "the connection is already in pipeline mode");
 
-    p, error := pipeline_enter(c);
+    p, error := begin_pipeline(c);
     if error.kind != .NONE return error;
 
     error = queue_encoded(p, sql, "", params, argument_error, result_format);
-    if error.kind == .NONE error = pipeline_sync(p);
-    if error.kind == .NONE && !pipeline_chunked_rows(p, batch) error = make_error(.USAGE, "the statement's rows could not be asked for in batches");
+    if error.kind == .NONE error = sync(p);
+    if error.kind == .NONE && !chunk_rows(p, batch) error = make_error(.USAGE, "the statement's rows could not be asked for in batches");
 
     if error.kind != .NONE {
-        pipeline_abandon(p);
+        close(p);
         return error;
     }
 
@@ -618,7 +617,7 @@ start_stream :: (c: *Connection, pipeline: **Pipeline, sql: string, params: [] P
 // The next rows of a stream into `out`; false once the statement is over (`out` may still hold its
 // last rows).
 next_batch :: (p: *Pipeline, out: *Result) -> bool, Pg_Error {
-    item, error := pipeline_next_result(p);
+    item, error := next_result(p);
     if error.kind != .NONE return false, error;
 
     if item.kind == .ROWS || item.kind == .RESULT {
@@ -631,12 +630,12 @@ next_batch :: (p: *Pipeline, out: *Result) -> bool, Pg_Error {
     if item.kind == .ERROR {
         failure := item.error;
         item.error = .{};
-        free_pipeline_result(*item);
+        free(*item);
 
         return false, failure;
     }
 
-    free_pipeline_result(*item);
+    free(*item);
 
     return false, make_error(.PROTOCOL, "the stream's statement ended without a result");
 }
@@ -647,14 +646,14 @@ end_stream :: (p: *Pipeline, error: *Pg_Error) {
     if !p return;
 
     if p.head < p.steps.count && p.steps[p.head] == .SYNC && !p.chunk_rows {
-        item, failure := pipeline_next_result(p);
-        free_pipeline_result(*item);
+        item, failure := next_result(p);
+        free(*item);
 
-        if failure.kind == .NONE && pipeline_exit(p).kind == .NONE return;
+        if failure.kind == .NONE && end_pipeline(p).kind == .NONE return;
         if error.kind == .NONE error.* = failure;
     }
 
-    pipeline_abandon(p);
+    close(p);
 }
 
 // A result moved into temporary storage, so a value read from it outlives the result's owner.
@@ -679,7 +678,7 @@ detach_to_temp :: (result: *Result) -> Result {
     if result.values.count memcpy(detached.values.data, result.values.data, result.values.count * size_of(Value_Span));
     if result.data.count memcpy(detached.data.data, result.data.data, result.data.count);
 
-    free_result(result);
+    free(result);
 
     return detached;
 }

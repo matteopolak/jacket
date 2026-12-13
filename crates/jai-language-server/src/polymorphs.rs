@@ -74,7 +74,11 @@ impl Index {
         // A new file can satisfy an import that failed, under a spelling the compile may not
         // have asked about: every summary is stale, though none is dropped.
         for snapshot in self.programs.values_mut() {
-            snapshot.stale |= topology || snapshot.reads.reads_content(path);
+            snapshot.stale |= if topology {
+                snapshot.reads.concerns(path)
+            } else {
+                snapshot.reads.reads_content(path)
+            };
         }
     }
 

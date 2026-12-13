@@ -8,5 +8,5 @@ Value :: struct {
 
 main :: () {
     value: Value;
-    Json.free_json(*value);
+    Json.free(*value, Json.Json_Decoded);
 }

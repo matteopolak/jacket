@@ -1,7 +1,7 @@
 // WebSocket (RFC 6455) framing and messages with bounded permessage-deflate (RFC 7692), plus a
 // connection type for servers (`ws_upgrade`) and clients (`ws_connect`). The codec is sans-IO: feed
-// it bytes with [ws_parse] and build frames with [ws_frame]. Event bytes belong to the codec until
-// the next parse; release it with [ws_free].
+// it bytes with [parse] and build frames with [ws_frame]. Event bytes belong to the codec until
+// the next parse; release it with [free].
 //
 // ```jai
 // #import "Extensions/WebSocket";
@@ -11,8 +11,8 @@
 // assert(ws_frame(*frame, .TEXT, cast([] u8) "hi").kind == .NONE);
 //
 // codec := Ws_Codec.{ role = .CLIENT };
-// defer ws_free(*codec);
-// used, event := ws_parse(*codec, frame);
+// defer free(*codec);
+// used, event := parse(*codec, frame);
 // assert(used == frame.count && event.kind == .MESSAGE);
 // assert(event.data.count == 2);
 // ```
@@ -40,11 +40,11 @@ Ws_Error_Kind :: enum {
     NONE;
     PROTOCOL; // the peer broke the framing rules
     UTF8; // a text message or close reason is not valid UTF-8
-    LIMIT; // a frame or message exceeds [Ws_Options]
+    LIMIT; // a frame or message exceeds [Ws_Limits]
     COMPRESSION; // a compressed message did not inflate
     HANDSHAKE; // the upgrade request, response or extension offer was invalid
     TRANSPORT; // the underlying connection failed
-    TIMED_OUT; // a [Ws_Config] timeout elapsed
+    TIMED_OUT; // a [Ws_Options] timeout elapsed
     CLOSED; // the connection is closing or already disposed
 }
 
@@ -56,8 +56,20 @@ Ws_Error :: struct {
     offset: s64;
 }
 
+// A one-line description of an error, for logs.
+//
+// ```jai
+// assert(error_text(Ws_Error.{}) == "no error");
+// assert(error_text(Ws_Error.{ .LIMIT, "frame exceeds limit", 12 }) == "LIMIT at byte 12: frame exceeds limit");
+// ```
+error_text :: (error: Ws_Error) -> string {
+    if error.kind == .NONE return "no error";
+
+    return tprint("% at byte %: %", error.kind, error.offset, error.message);
+}
+
 // Size limits for incoming data and for [ws_frame]. Exceeding one fails with `.LIMIT`.
-Ws_Options :: struct {
+Ws_Limits :: struct {
     max_frame_size: s64 = 16 << 20;
     max_message_size: s64 = 64 << 20; // after decompression
 }
@@ -74,7 +86,7 @@ Ws_Deflate :: struct {
     client_max_window_bits: int = 15;
 }
 
-// What [ws_parse] and [ws_read] found.
+// What [parse] and [read] found.
 Ws_Event_Kind :: enum {
     NEED_MORE; // the input ended mid-frame; feed more bytes
     MESSAGE; // a complete text or binary message
@@ -94,34 +106,32 @@ Ws_Event :: struct {
     error: Ws_Error;
 }
 
-// An incremental frame parser for one direction of a connection. Set `role`, `options` and
-// `compression` before the first [ws_parse]; the other fields are its state. Release it with
-// [ws_free].
+// How [ws_frame] writes a frame. `.{}` is a final, unmasked, uncompressed frame, which is what a
+// server sends.
+//
+// ```jai
+// out: [..] u8;
+// defer array_free(out);
+// options := Ws_Frame_Options.{ masked = true, key = .[1, 2, 3, 4] }; // a client's frame
+// assert(ws_frame(*out, .TEXT, cast([] u8) "hi", options).kind == .NONE);
+// assert(out.count == 8 && out[1] == 0x82);
+// ```
+Ws_Frame_Options :: struct {
+    final := true; // false: a fragment, to be followed by `.CONTINUATION` frames
+    compressed: bool; // the data is a permessage-deflate message (see [ws_deflate])
+    masked: bool; // XOR the data with `key`, as every frame a client sends must be
+    key: [4] u8;
+    limits: Ws_Limits;
+}
+
+// An incremental frame parser for one direction of a connection. Set `role`, `limits` and
+// `compression` before the first [parse]; the other fields are its state. Release it with
+// [free].
 Ws_Codec :: struct {
     role: Ws_Role;
-    options: Ws_Options;
+    limits: Ws_Limits;
     compression: Ws_Deflate;
-    header: [14] u8;
-    header_count: int;
-    header_size: int = 2;
-    length: s64;
-    received: s64;
-    offset: s64;
-    opcode: Ws_Opcode;
-    message_opcode: Ws_Opcode;
-    final: bool;
-    masked: bool;
-    compressed: bool;
-    fragmented: bool;
-    delivered: bool;
-    closed: bool;
-    utf_remaining: int;
-    utf_low: u8 = 0x80;
-    utf_high: u8 = 0xBF;
-    message: [..] u8;
-    control: [..] u8;
-    dictionary: [..] u8;
-    error: Ws_Error;
+    state: Codec_State; // the parser's position; leave it alone
 }
 
 // Parses frames from `bytes` until one message or control frame is complete, and returns how many
@@ -134,149 +144,156 @@ Ws_Codec :: struct {
 // defer array_free(frame);
 // ws_frame(*frame, .PING, cast([] u8) "p");
 // codec := Ws_Codec.{ role = .CLIENT };
-// defer ws_free(*codec);
-// used, event := ws_parse(*codec, array_view(frame, 0, 1));
+// defer free(*codec);
+// used, event := parse(*codec, array_view(frame, 0, 1));
 // assert(used == 1 && event.kind == .NEED_MORE);
-// used, event = ws_parse(*codec, array_view(frame, 1));
+// used, event = parse(*codec, array_view(frame, 1));
 // assert(event.kind == .PING && cast(string) event.data == "p");
 // ```
-ws_parse :: (c: *Ws_Codec, bytes: [] u8) -> used: s64, event: Ws_Event {
-    if c.error.kind != .NONE return 0, .{ kind = .ERROR, error = c.error };
-    if c.closed return 0, .{ kind = .CLOSE };
+parse :: (c: *Ws_Codec, bytes: [] u8) -> used: s64, event: Ws_Event {
+    if c.state.error.kind != .NONE return 0, .{ kind = .ERROR, error = c.state.error };
+    if c.state.closed return 0, .{ kind = .CLOSE };
 
-    if c.delivered {
-        c.message.count = 0;
-        c.delivered = false;
+    if c.state.delivered {
+        c.state.message.count = 0;
+        c.state.delivered = false;
     }
 
     while used < bytes.count {
-        if c.header_count < c.header_size {
-            c.header[c.header_count] = bytes[used];
-            c.header_count += 1;
+        if c.state.header_count < c.state.header_size {
+            c.state.header[c.state.header_count] = bytes[used];
+            c.state.header_count += 1;
             used += 1;
-            c.offset += 1;
-            if c.header_count == 2 {
-                tag := c.header[1] & 127;
+            c.state.offset += 1;
+            if c.state.header_count == 2 {
+                tag := c.state.header[1] & 127;
 
-                c.header_size = 2 + (ifx tag == 126 then 2 else ifx tag == 127 then 8 else 0) + (ifx c.header[1] & 128 then 4 else 0);
+                c.state.header_size = 2 + (ifx tag == 126 then 2 else ifx tag == 127 then 8 else 0) + (ifx c.state.header[1] & 128 then 4 else 0);
                 // Reject invalid short headers before waiting for extended lengths or keys.
-                c.error = check_header(c);
-                if c.error.kind != .NONE return used, .{ kind = .ERROR, error = c.error };
+                c.state.error = check_header(c);
+                if c.state.error.kind != .NONE return used, .{ kind = .ERROR, error = c.state.error };
             }
 
-            if c.header_count < c.header_size continue;
+            if c.state.header_count < c.state.header_size continue;
 
-            c.error = begin_frame(c);
-            if c.error.kind != .NONE return used, .{ kind = .ERROR, error = c.error };
+            c.state.error = begin_frame(c);
+            if c.state.error.kind != .NONE return used, .{ kind = .ERROR, error = c.state.error };
         }
 
-        control := cast(u8) c.opcode >= 8;
-        into := *c.message;
+        control := cast(u8) c.state.opcode >= 8;
+        into := *c.state.message;
 
-        if control into = *c.control;
+        if control into = *c.state.control;
 
-        count := min(bytes.count - used, c.length - c.received);
+        count := min(bytes.count - used, c.state.length - c.state.received);
         start := into.count;
 
         array_reserve(into, start + count);
 
         for i: 0..count - 1 {
             byte := bytes[used + i];
-            if c.masked byte ^= c.header[c.header_size - 4 + ((c.received + i) & 3)];
+            if c.state.masked byte ^= c.state.header[c.state.header_size - 4 + ((c.state.received + i) & 3)];
 
             into.data[start + i] = byte;
 
-            if !control && !c.compressed && c.message_opcode == .TEXT && !utf_byte(c, byte) {
-                c.error = .{ .UTF8, "invalid text UTF-8", c.offset + i };
-                return used + i + 1, .{ kind = .ERROR, error = c.error };
+            if !control && !c.state.compressed && c.state.message_opcode == .TEXT && !utf_byte(c, byte) {
+                c.state.error = .{ .UTF8, "invalid text UTF-8", c.state.offset + i };
+                return used + i + 1, .{ kind = .ERROR, error = c.state.error };
             }
         }
 
         into.count += count;
         used += count;
-        c.offset += count;
-        c.received += count;
-        if c.received != c.length continue;
+        c.state.offset += count;
+        c.state.received += count;
+        if c.state.received != c.state.length continue;
 
-        c.header_count = 0;
-        c.header_size = 2;
+        c.state.header_count = 0;
+        c.state.header_size = 2;
 
         if control {
-            event.opcode = c.opcode;
-            event.data = c.control;
-            if c.opcode == .PING event.kind = .PING;
-            else if c.opcode == .PONG event.kind = .PONG;
+            event.opcode = c.state.opcode;
+            event.data = c.state.control;
+            if c.state.opcode == .PING event.kind = .PING;
+            else if c.state.opcode == .PONG event.kind = .PONG;
             else {
                 event.kind = .CLOSE;
-                c.error = check_close(c.control, c.offset - c.length);
-                if c.error.kind != .NONE return used, .{ kind = .ERROR, error = c.error };
+                c.state.error = check_close(c.state.control, c.state.offset - c.state.length);
+                if c.state.error.kind != .NONE return used, .{ kind = .ERROR, error = c.state.error };
 
-                c.closed = true;
-                if c.control.count >= 2 event.code = ((cast(u16) c.control[0]) << 8) | cast(u16) c.control[1];
+                c.state.closed = true;
+                if c.state.control.count >= 2 event.code = ((cast(u16) c.state.control[0]) << 8) | cast(u16) c.state.control[1];
             }
 
             return used, event;
         }
 
-        if !c.final continue;
+        if !c.state.final continue;
 
-        c.fragmented = false;
-        if c.compressed {
+        c.state.fragmented = false;
+        if c.state.compressed {
             window_bits := ifx c.role == .SERVER then c.compression.client_max_window_bits else c.compression.server_max_window_bits;
-            output, ok, why := Deflate.inflate_sync(c.message, c.dictionary, c.options.max_message_size, window_bits);
+            output, ok, why := Deflate.inflate_sync(c.state.message, c.state.dictionary, c.limits.max_message_size, window_bits);
 
             if !ok {
-                c.error = .{ .COMPRESSION, why, c.offset - c.length };
-                return used, .{ kind = .ERROR, error = c.error };
+                c.state.error = .{ .COMPRESSION, why, c.state.offset - c.state.length };
+                return used, .{ kind = .ERROR, error = c.state.error };
             }
 
-            c.message.count = 0;
-            append_data(*c.message, output);
+            c.state.message.count = 0;
+            append_data(*c.state.message, output);
             free(output.data);
 
-            if c.message_opcode == .TEXT {
-                for c.message if !utf_byte(c, it) {
-                    c.error = .{ .UTF8, "invalid decompressed text UTF-8", c.offset };
-                    return used, .{ kind = .ERROR, error = c.error };
+            if c.state.message_opcode == .TEXT {
+                for c.state.message if !utf_byte(c, it) {
+                    c.state.error = .{ .UTF8, "invalid decompressed text UTF-8", c.state.offset };
+                    return used, .{ kind = .ERROR, error = c.state.error };
                 }
             }
 
             no_context := ifx c.role == .SERVER then c.compression.client_no_context_takeover else c.compression.server_no_context_takeover;
             if !no_context {
                 bits := ifx c.role == .SERVER then c.compression.client_max_window_bits else c.compression.server_max_window_bits;
-                retain_history(*c.dictionary, c.message, bits);
+                retain_history(*c.state.dictionary, c.state.message, bits);
             }
         }
 
-        if c.utf_remaining != 0 {
-            c.error = .{ .UTF8, "incomplete text UTF-8", c.offset };
-            return used, .{ kind = .ERROR, error = c.error };
+        if c.state.utf_remaining != 0 {
+            c.state.error = .{ .UTF8, "incomplete text UTF-8", c.state.offset };
+            return used, .{ kind = .ERROR, error = c.state.error };
         }
 
-        c.delivered = true;
+        c.state.delivered = true;
 
-        return used, .{ kind = .MESSAGE, opcode = c.message_opcode, data = c.message };
+        return used, .{ kind = .MESSAGE, opcode = c.state.message_opcode, data = c.state.message };
     }
 
     return used, .{};
 }
 
-// Appends one frame to `out`, masked with `key` when `masked` is set. A client must mask every
-// frame with a fresh unpredictable key. Fails with `.PROTOCOL` for a reserved opcode, a control
-// frame that is fragmented, compressed or over 125 bytes, or an invalid close payload, and with
-// `.LIMIT` past `options.max_frame_size`; nothing is appended then.
+// Appends one frame to `out`. A client must mask every frame with a fresh unpredictable key (see
+// [Ws_Frame_Options]). Fails with `.PROTOCOL` for a reserved opcode, a control frame that is
+// fragmented, compressed or over 125 bytes, or an invalid close payload, and with `.LIMIT` past
+// `options.limits.max_frame_size`; nothing is appended then.
 //
 // ```jai
 // out: [..] u8;
 // defer array_free(out);
 // assert(ws_frame(*out, .TEXT, cast([] u8) "hi").kind == .NONE);
 // assert(out.count == 4 && out[0] == 0x81 && out[1] == 2);
-// assert(ws_frame(*out, .PING, .[], final = false).kind == .PROTOCOL);
+// assert(ws_frame(*out, .PING, .[], .{ final = false }).kind == .PROTOCOL);
 // ```
-ws_frame :: (out: *[..] u8, opcode: Ws_Opcode, data: [] u8, final := true, masked := false, key: [4] u8 = .{}, compressed := false, options := Ws_Options.{}) -> Ws_Error {
+ws_frame :: (out: *[..] u8, opcode: Ws_Opcode, data: [] u8, options := Ws_Frame_Options.{}) -> Ws_Error {
+    final := options.final;
+    masked := options.masked;
+    key := options.key;
+    compressed := options.compressed;
+    limits := options.limits;
+
     op := cast(u8) opcode;
+
     if op != 0 && op != 1 && op != 2 && op != 8 && op != 9 && op != 10 return .{ .PROTOCOL, "reserved opcode", 0 };
-    if data.count > options.max_frame_size || options.max_frame_size < 0 return .{ .LIMIT, "frame exceeds limit", 0 };
+    if data.count > limits.max_frame_size || limits.max_frame_size < 0 return .{ .LIMIT, "frame exceeds limit", 0 };
     if op >= 8 && (!final || data.count > 125 || compressed) return .{ .PROTOCOL, "invalid control frame", 0 };
     if compressed && op != 1 && op != 2 return .{ .PROTOCOL, "invalid compression bit", 0 };
 
@@ -320,22 +337,47 @@ ws_deflate :: (role: Ws_Role, settings: Ws_Deflate, data: [] u8, history: [] u8)
     return Deflate.deflate_sync(data, 6, history, bits);
 }
 
-// Releases the codec's buffers and resets every field, `role` and `options` included, so the
+// Releases the codec's buffers and resets every field, `role` and `limits` included, so the
 // codec must be set up again before reuse. Event data from it is invalid afterwards.
 //
 // ```jai
 // codec := Ws_Codec.{ role = .CLIENT };
-// ws_free(*codec);
+// free(*codec);
 // assert(codec.role == .SERVER);
 // ```
-ws_free :: (c: *Ws_Codec) {
-    array_free(c.message);
-    array_free(c.control);
-    array_free(c.dictionary);
+free :: (c: *Ws_Codec) {
+    array_free(c.state.message);
+    array_free(c.state.control);
+    array_free(c.state.dictionary);
     c.* = .{};
 }
 
 #scope_module
+
+Codec_State :: struct {
+    header: [14] u8;
+    header_count: int;
+    header_size: int = 2;
+    length: s64;
+    received: s64;
+    offset: s64;
+    opcode: Ws_Opcode;
+    message_opcode: Ws_Opcode;
+    final: bool;
+    masked: bool;
+    compressed: bool;
+    fragmented: bool;
+    delivered: bool;
+    closed: bool;
+    utf_remaining: int;
+    utf_low: u8 = 0x80;
+    utf_high: u8 = 0xBF;
+    message: [..] u8;
+    control: [..] u8;
+    dictionary: [..] u8;
+    error: Ws_Error;
+}
+
 #import "Basic";
 Deflate :: #import "Extensions/Deflate";
 
@@ -347,78 +389,78 @@ append_data :: (out: *[..] u8, data: [] u8) {
 }
 
 check_header :: (c: *Ws_Codec) -> Ws_Error {
-    first := c.header[0];
+    first := c.state.header[0];
     op := first & 15;
 
-    if first & 48 || (op != 0 && op != 1 && op != 2 && op != 8 && op != 9 && op != 10) return .{ .PROTOCOL, "reserved bits or opcode", c.offset - 2 };
-    if (c.header[1] & 128 != 0) != (c.role == .SERVER) return .{ .PROTOCOL, "incorrect masking for role", c.offset - 1 };
-    if op >= 8 && (!(first & 128) || (c.header[1] & 127) > 125 || first & 64) return .{ .PROTOCOL, "invalid control frame", c.offset - 2 };
-    if first & 64 && (!c.compression.enabled || op == 0) return .{ .PROTOCOL, "unexpected compression bit", c.offset - 2 };
-    if op < 8 && ((op == 0) != c.fragmented) return .{ .PROTOCOL, "invalid continuation sequence", c.offset - 2 };
+    if first & 48 || (op != 0 && op != 1 && op != 2 && op != 8 && op != 9 && op != 10) return .{ .PROTOCOL, "reserved bits or opcode", c.state.offset - 2 };
+    if (c.state.header[1] & 128 != 0) != (c.role == .SERVER) return .{ .PROTOCOL, "incorrect masking for role", c.state.offset - 1 };
+    if op >= 8 && (!(first & 128) || (c.state.header[1] & 127) > 125 || first & 64) return .{ .PROTOCOL, "invalid control frame", c.state.offset - 2 };
+    if first & 64 && (!c.compression.enabled || op == 0) return .{ .PROTOCOL, "unexpected compression bit", c.state.offset - 2 };
+    if op < 8 && ((op == 0) != c.state.fragmented) return .{ .PROTOCOL, "invalid continuation sequence", c.state.offset - 2 };
 
     return .{};
 }
 
 begin_frame :: (c: *Ws_Codec) -> Ws_Error {
-    tag := c.header[1] & 127;
+    tag := c.state.header[1] & 127;
     size: u64 = tag;
 
     if tag >= 126 {
         size = 0;
         width := ifx tag == 126 then 2 else 8;
-        for i: 0..width - 1 size = (size << 8) | cast(u64) c.header[2 + i];
-        if (tag == 126 && size < 126) || (tag == 127 && (size < 65536 || c.header[2] & 128)) return .{ .PROTOCOL, "noncanonical frame length", c.offset - c.header_size };
+        for i: 0..width - 1 size = (size << 8) | cast(u64) c.state.header[2 + i];
+        if (tag == 126 && size < 126) || (tag == 127 && (size < 65536 || c.state.header[2] & 128)) return .{ .PROTOCOL, "noncanonical frame length", c.state.offset - c.state.header_size };
     }
 
-    if c.options.max_frame_size < 0 || size > cast(u64) c.options.max_frame_size return .{ .LIMIT, "frame exceeds limit", c.offset - c.header_size };
+    if c.limits.max_frame_size < 0 || size > cast(u64) c.limits.max_frame_size return .{ .LIMIT, "frame exceeds limit", c.state.offset - c.state.header_size };
 
-    c.opcode = cast(Ws_Opcode) (c.header[0] & 15);
-    c.final = (c.header[0] & 128) != 0;
-    c.masked = (c.header[1] & 128) != 0;
-    c.length = cast(s64) size;
-    c.received = 0;
-    if cast(u8) c.opcode >= 8 {
-        c.control.count = 0;
+    c.state.opcode = cast(Ws_Opcode) (c.state.header[0] & 15);
+    c.state.final = (c.state.header[0] & 128) != 0;
+    c.state.masked = (c.state.header[1] & 128) != 0;
+    c.state.length = cast(s64) size;
+    c.state.received = 0;
+    if cast(u8) c.state.opcode >= 8 {
+        c.state.control.count = 0;
         return .{};
     }
 
-    if c.options.max_message_size < 0 || c.length > c.options.max_message_size - c.message.count return .{ .LIMIT, "message exceeds limit", c.offset - c.header_size };
+    if c.limits.max_message_size < 0 || c.state.length > c.limits.max_message_size - c.state.message.count return .{ .LIMIT, "message exceeds limit", c.state.offset - c.state.header_size };
 
-    if c.opcode != .CONTINUATION {
-        c.message_opcode = c.opcode;
-        c.compressed = (c.header[0] & 64) != 0;
-        c.utf_remaining = 0;
+    if c.state.opcode != .CONTINUATION {
+        c.state.message_opcode = c.state.opcode;
+        c.state.compressed = (c.state.header[0] & 64) != 0;
+        c.state.utf_remaining = 0;
     }
 
-    c.fragmented = !c.final;
+    c.state.fragmented = !c.state.final;
 
     return .{};
 }
 
 utf_byte :: (c: *Ws_Codec, byte: u8) -> bool {
-    if c.utf_remaining > 0 {
-        if byte < c.utf_low || byte > c.utf_high return false;
+    if c.state.utf_remaining > 0 {
+        if byte < c.state.utf_low || byte > c.state.utf_high return false;
 
-        c.utf_remaining -= 1;
-        c.utf_low = 0x80;
-        c.utf_high = 0xBF;
+        c.state.utf_remaining -= 1;
+        c.state.utf_low = 0x80;
+        c.state.utf_high = 0xBF;
 
         return true;
     }
 
-    c.utf_low = 0x80;
-    c.utf_high = 0xBF;
+    c.state.utf_low = 0x80;
+    c.state.utf_high = 0xBF;
     if byte < 0x80 return true;
 
-    if byte >= 0xC2 && byte <= 0xDF c.utf_remaining = 1;
+    if byte >= 0xC2 && byte <= 0xDF c.state.utf_remaining = 1;
     else if byte >= 0xE0 && byte <= 0xEF {
-        c.utf_remaining = 2;
-        if byte == 0xE0 c.utf_low = 0xA0;
-        if byte == 0xED c.utf_high = 0x9F;
+        c.state.utf_remaining = 2;
+        if byte == 0xE0 c.state.utf_low = 0xA0;
+        if byte == 0xED c.state.utf_high = 0x9F;
     } else if byte >= 0xF0 && byte <= 0xF4 {
-        c.utf_remaining = 3;
-        if byte == 0xF0 c.utf_low = 0x90;
-        if byte == 0xF4 c.utf_high = 0x8F;
+        c.state.utf_remaining = 3;
+        if byte == 0xF0 c.state.utf_low = 0x90;
+        if byte == 0xF4 c.state.utf_high = 0x8F;
     } else return false;
 
     return true;
@@ -433,7 +475,7 @@ check_close :: (data: [] u8, offset: s64) -> Ws_Error {
 
     c: Ws_Codec;
     for i: 2..data.count - 1 if !utf_byte(*c, data[i]) return .{ .UTF8, "invalid close reason", offset + i };
-    if c.utf_remaining != 0 return .{ .UTF8, "incomplete close reason", offset + data.count };
+    if c.state.utf_remaining != 0 return .{ .UTF8, "incomplete close reason", offset + data.count };
 
     return .{};
 }

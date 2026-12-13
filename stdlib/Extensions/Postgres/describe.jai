@@ -1,6 +1,6 @@
 // Describing a statement against a live server: its parameter and column types, which columns can
 // be NULL, and which tables, views, types and functions it depends on. This is the work of the
-// describe service (describe_service.jai) and of the pg tool; the macros only read the answers.
+// describe service (Tool/describe_service.jai) and of the pg tool; the macros only read the answers.
 //
 // Requests and answers are JSON (`Json_Value`), so the service protocol can grow fields without
 // breaking an older client. See docs/postgres/typed-queries.md.
@@ -36,7 +36,7 @@ Describe_Request :: struct {
 describe_answer :: (db: *Connection, request: Describe_Request) -> string {
     answer := describe_value(db, request);
     text := Json_Module.to_json(answer);
-    Json_Module.free_json(*answer);
+    Json_Module.free(*answer, Json_Module.Json_Decoded);
 
     return text;
 }
@@ -63,9 +63,7 @@ describe_value :: (db: *Connection, request: Describe_Request) -> Json_Value {
     info, describe_error := describe_statement(db, request.sql);
 
     if describe_error.kind != .NONE {
-        rolled_back := execute_script(db, "rollback; deallocate all");
-
-        free_error(*rolled_back);
+        execute_script(db, "rollback; deallocate all");
 
         if describe_error.kind == .SERVER {
             refused := sql_error_answer(db, request.sql, describe_error);
@@ -95,16 +93,14 @@ describe_value :: (db: *Connection, request: Describe_Request) -> Json_Value {
         array_add(*entry.columns, entry_column);
     }
 
-    rolled_back := execute_script(db, "rollback; deallocate all");
-
-    free_error(*rolled_back);
+    execute_script(db, "rollback; deallocate all");
 
     dependencies(db, request.sql, used_setup, info, *types, *entry);
 
-    free_statement_info(*info);
+    free(*info);
 
-    json_set(*answer, "kind", json_string("ok"));
-    json_set(*answer, "entry", entry_to_json(entry));
+    set(*answer, "kind", json_string("ok"));
+    set(*answer, "entry", entry_to_json(entry));
     add_stale(*answer, stale, request.migrations);
 
     return answer;
@@ -130,10 +126,7 @@ begin_with_setup :: (db: *Connection, request: Describe_Request, stale: *Migrati
 
         message := tprint("a migration newer than the schema database failed: %", error_text(error));
 
-        free_error(*error);
-        abandoned := execute_script(db, "rollback");
-
-        free_error(*abandoned);
+        execute_script(db, "rollback");
 
         return make_error(.USAGE, "%", message);
     }
@@ -160,10 +153,7 @@ begin_with_setup :: (db: *Connection, request: Describe_Request, stale: *Migrati
     from_server := error.kind == .SERVER;
     original := copy_string(error.message,, temp);
 
-    free_error(*error);
     abandoned := execute_script(db, "rollback");
-
-    free_error(*abandoned);
 
     if !from_server return make_error(.USAGE, "%", message);
 
@@ -176,7 +166,6 @@ begin_with_setup :: (db: *Connection, request: Describe_Request, stale: *Migrati
 
         if error.kind != .NONE {
             abandoned = execute_script(db, "rollback");
-            free_error(*abandoned);
 
             return error;
         }
@@ -205,11 +194,11 @@ failure_json :: (failure: Migration_Failure, folder: string) -> Json_Value {
     object := json_object();
     file := ifx failure.file then failure.file else migration_file(folder, failure.name);
 
-    json_set(*object, "name", json_string(failure.name));
-    json_set(*object, "file", json_string(file));
-    json_set(*object, "line", json_int(failure.line));
-    json_set(*object, "column", json_int(failure.column));
-    json_set(*object, "message", json_string(failure.message));
+    set(*object, "name", json_string(failure.name));
+    set(*object, "file", json_string(file));
+    set(*object, "line", json_int(failure.line));
+    set(*object, "column", json_int(failure.column));
+    set(*object, "message", json_string(failure.message));
 
     return object;
 }
@@ -218,8 +207,8 @@ failure_json :: (failure: Migration_Failure, folder: string) -> Json_Value {
 migration_error_answer :: (failure: Migration_Failure, folder: string) -> Json_Value {
     answer := json_object();
 
-    json_set(*answer, "kind", json_string("migration_error"));
-    json_set(*answer, "migration", failure_json(failure, folder));
+    set(*answer, "kind", json_string("migration_error"));
+    set(*answer, "migration", failure_json(failure, folder));
 
     return answer;
 }
@@ -228,20 +217,19 @@ migration_error_answer :: (failure: Migration_Failure, folder: string) -> Json_V
 add_stale :: (answer: *Json_Value, stale: Migration_Failure, folder: string) {
     if !stale.name return;
 
-    json_set(answer, "stale_schema", failure_json(stale, folder));
+    set(answer, "stale_schema", failure_json(stale, folder));
 }
 
 abandon :: (db: *Connection, error: Pg_Error) -> Json_Value {
-    rolled_back := execute_script(db, "rollback; deallocate all");
-    free_error(*rolled_back);
+    execute_script(db, "rollback; deallocate all");
 
     return failure_answer(error);
 }
 
 failure_answer :: (error: Pg_Error) -> Json_Value {
     answer := json_object();
-    json_set(*answer, "kind", json_string("error"));
-    json_set(*answer, "message", json_string(error_text(error)));
+    set(*answer, "kind", json_string("error"));
+    set(*answer, "message", json_string(error_text(error)));
 
     return answer;
 }
@@ -264,22 +252,22 @@ sql_error_answer :: (db: *Connection, sql: string, error: Pg_Error) -> Json_Valu
     answer := json_object();
     details := json_object();
 
-    json_set(*details, "code", json_string(sqlstate_text(error.code)));
-    json_set(*details, "message", json_string(error.message));
+    set(*details, "code", json_string(sqlstate_text(error.code)));
+    set(*details, "message", json_string(error.message));
 
     fields := error_fields(error);
 
-    if fields.detail json_set(*details, "detail", json_string(fields.detail));
-    if fields.hint json_set(*details, "hint", json_string(fields.hint));
-    if fields.position > 0 json_set(*details, "position", json_int(fields.position));
+    if fields.detail set(*details, "detail", json_string(fields.detail));
+    if fields.hint set(*details, "hint", json_string(fields.hint));
+    if fields.position > 0 set(*details, "position", json_int(fields.position));
 
-    json_set(*details, "byte", json_int(byte_of_character(sql, fields.position)));
+    set(*details, "byte", json_int(byte_of_character(sql, fields.position)));
 
     suggestion := suggest_name(db, error);
-    if suggestion json_set(*details, "suggestion", json_string(suggestion));
+    if suggestion set(*details, "suggestion", json_string(suggestion));
 
-    json_set(*answer, "kind", json_string("sql_error"));
-    json_set(*answer, "error", details);
+    set(*answer, "kind", json_string("sql_error"));
+    set(*answer, "error", details);
 
     return answer;
 }
@@ -306,7 +294,6 @@ suggest_name :: (db: *Connection, error: Pg_Error) -> string {
     names, query_error := query_dynamic(db, query);
 
     if query_error.kind != .NONE {
-        free_error(*query_error);
         return "";
     }
 
@@ -328,7 +315,7 @@ suggest_name :: (db: *Connection, error: Pg_Error) -> string {
 
     result := copy_string(best,, temp);
 
-    free_result(*names);
+    free(*names);
 
     return result;
 }
@@ -445,7 +432,7 @@ resolve_types :: (db: *Connection, info: Statement_Info) -> Described_Types, Pg_
             if type.category == #char "A" && type.element_oid array_add_if_missing(*wanted, type.element_oid);
         }
 
-        free_result(*result);
+        free(*result);
     }
 
     return types, .{};
@@ -546,7 +533,7 @@ load_attributes :: (db: *Connection, columns: [] Column) -> Table_Attributes, Pg
         array_add(*attributes.rows, attribute);
     }
 
-    free_result(*result);
+    free(*result);
 
     return attributes, .{};
 }
@@ -567,16 +554,13 @@ explain_plan :: (db: *Connection, sql: string, parameters: s64, columns: s64) ->
     // the transaction.
     error := execute_script(db, "set local plan_cache_mode = force_generic_plan; savepoint jacket_explain");
     if error.kind != .NONE {
-        free_error(*error);
         return plan;
     }
 
     error = execute_script(db, tprint("prepare jacket_describe as %", sql));
 
     if error.kind != .NONE {
-        free_error(*error);
-        rolled_back := execute_script(db, "rollback to savepoint jacket_explain");
-        free_error(*rolled_back);
+        execute_script(db, "rollback to savepoint jacket_explain");
 
         return plan;
     }
@@ -593,9 +577,7 @@ explain_plan :: (db: *Connection, sql: string, parameters: s64, columns: s64) ->
     result, explain_error := query_dynamic(db, builder_to_string(*builder));
 
     if explain_error.kind != .NONE {
-        free_error(*explain_error);
-        rolled_back := execute_script(db, "rollback to savepoint jacket_explain");
-        free_error(*rolled_back);
+        execute_script(db, "rollback to savepoint jacket_explain");
 
         return plan;
     }
@@ -604,54 +586,54 @@ explain_plan :: (db: *Connection, sql: string, parameters: s64, columns: s64) ->
     document, parse_error := Json_Module.from_json(Json_Value, text);
 
     if parse_error.kind != .NONE {
-        free_result(*result);
+        free(*result);
         return plan;
     }
 
-    root := json_at(*document, 0);
+    root := at(*document, 0);
     top: *Json_Value;
 
-    if root top = json_get(root, "Plan");
+    if root top = get(root, "Plan");
 
     if top {
         plan.found = true;
-        outputs := json_get(top, "Output");
+        outputs := get(top, "Output");
 
-        if outputs for 0..json_count(outputs) - 1 {
+        if outputs for 0..count(outputs) - 1 {
             array_add(*plan.outputs, copy_string(string_member_at(outputs, it)));
         }
 
         collect_nullable_aliases(top, false, *plan.nullable_aliases);
     }
 
-    free_result(*result);
+    free(*result);
 
     return plan;
 }
 
 string_member :: (object: *Json_Value, key: string) -> string {
-    member := json_get(object, key);
+    member := get(object, key);
     if !member return "";
 
-    text, _ := json_as_string(member);
+    text, _ := as_string(member);
 
     return text;
 }
 
 int_member :: (object: *Json_Value, key: string) -> s64 {
-    member := json_get(object, key);
+    member := get(object, key);
     if !member return 0;
 
-    value, _ := json_as_s64(member);
+    value, _ := as_s64(member);
 
     return value;
 }
 
 string_member_at :: (array: *Json_Value, index: s64) -> string {
-    item := json_at(array, index);
+    item := at(array, index);
     if !item return "";
 
-    text, _ := json_as_string(item);
+    text, _ := as_string(item);
 
     return text;
 }
@@ -666,12 +648,12 @@ collect_nullable_aliases :: (node: *Json_Value, nullable: bool, aliases: *[..] s
     }
 
     join := string_member(node, "Join Type");
-    children := json_get(node, "Plans");
+    children := get(node, "Plans");
 
     if !children return;
 
-    for 0..json_count(children) - 1 {
-        child := json_at(children, it);
+    for 0..count(children) - 1 {
+        child := at(children, it);
         side := string_member(child, "Parent Relationship");
 
         below := nullable;
@@ -874,7 +856,6 @@ split_arguments :: (text: string) -> [] string {
 dependencies :: (db: *Connection, sql: string, setup: string, info: Statement_Info, types: *Described_Types, entry: *Query_Entry) {
     error := execute_script(db, "begin");
     if error.kind != .NONE {
-        free_error(*error);
         return;
     }
 
@@ -882,16 +863,13 @@ dependencies :: (db: *Connection, sql: string, setup: string, info: Statement_In
         error = execute_script(db, setup);
 
         if error.kind != .NONE {
-            free_error(*error);
-            rolled_back := execute_script(db, "rollback");
-            free_error(*rolled_back);
+            execute_script(db, "rollback");
             return;
         }
     }
 
     defer {
-        rolled_back := execute_script(db, "rollback");
-        free_error(*rolled_back);
+        execute_script(db, "rollback");
     }
 
     keys: [..] string;
@@ -934,7 +912,6 @@ dependencies :: (db: *Connection, sql: string, setup: string, info: Statement_In
     error = execute_script(db, builder_to_string(*builder));
 
     if error.kind != .NONE {
-        free_error(*error);
         finish_dependencies(db, keys, entry, false);
         return;
     }
@@ -944,7 +921,6 @@ dependencies :: (db: *Connection, sql: string, setup: string, info: Statement_In
     result, query_error := query_dynamic(db, DEPENDENCY_QUERY);
 
     if query_error.kind != .NONE {
-        free_error(*query_error);
         finish_dependencies(db, keys, entry, false);
         return;
     }
@@ -954,7 +930,7 @@ dependencies :: (db: *Connection, sql: string, setup: string, info: Statement_In
         add_key(*keys, key);
     }
 
-    free_result(*result);
+    free(*result);
     finish_dependencies(db, keys, entry, true);
 }
 
@@ -977,7 +953,6 @@ refine_from_body :: (db: *Connection, entry: *Query_Entry) {
     result, error := query_dynamic(db, "select pg_get_function_sqlbody(p.oid) from pg_proc p where p.proname = 'jacket_q' and p.pronamespace = pg_my_temp_schema()");
 
     if error.kind != .NONE {
-        free_error(*error);
         return;
     }
 
@@ -985,7 +960,7 @@ refine_from_body :: (db: *Connection, entry: *Query_Entry) {
     start := find_index_from_left(body, "SELECT ");
 
     if start < 0 {
-        free_result(*result);
+        free(*result);
         return;
     }
 
@@ -1008,7 +983,7 @@ refine_from_body :: (db: *Connection, entry: *Query_Entry) {
         }
     }
 
-    free_result(*result);
+    free(*result);
 }
 
 // Where the select list ends: the first top-level ` FROM `, or the end of the text.
@@ -1096,7 +1071,6 @@ finish_dependencies :: (db: *Connection, keys: [] string, entry: *Query_Entry, c
     prints, error := fingerprints(db, sorted);
 
     if error.kind != .NONE {
-        free_error(*error);
         entry.deps_complete = false;
         return;
     }
@@ -1178,7 +1152,7 @@ fingerprints :: (db: *Connection, keys: [] string) -> [] string, Pg_Error {
         if row < prints.count prints[row] = copy_string(text_cell(*result, row, 1),, temp);
     }
 
-    free_result(*result);
+    free(*result);
 
     return prints, .{};
 }
@@ -1216,8 +1190,8 @@ fingerprints_answer :: (db: *Connection, request: Describe_Request) -> string {
     too_old := server_too_old(db, request);
 
     if too_old {
-        json_set(*answer, "kind", json_string("error"));
-        json_set(*answer, "message", json_string(too_old));
+        set(*answer, "kind", json_string("error"));
+        set(*answer, "message", json_string(too_old));
 
         return Json_Module.to_json(answer);
     }
@@ -1225,9 +1199,8 @@ fingerprints_answer :: (db: *Connection, request: Describe_Request) -> string {
     error := apply_search_path(db, request.search_path);
 
     if error.kind != .NONE {
-        json_set(*answer, "kind", json_string("error"));
-        json_set(*answer, "message", json_string(error_text(error)));
-        free_error(*error);
+        set(*answer, "kind", json_string("error"));
+        set(*answer, "message", json_string(error_text(error)));
 
         return Json_Module.to_json(answer);
     }
@@ -1241,17 +1214,15 @@ fingerprints_answer :: (db: *Connection, request: Describe_Request) -> string {
         error = begin_with_setup(db, request, *stale, *used_setup);
 
         if error.kind != .NONE {
-            json_set(*answer, "kind", json_string("error"));
-            json_set(*answer, "message", json_string(error_text(error)));
-            free_error(*error);
+            set(*answer, "kind", json_string("error"));
+            set(*answer, "message", json_string(error_text(error)));
 
             return Json_Module.to_json(answer);
         }
 
         // Fingerprints of a schema that is not the project's would pass a stale entry as good.
         if stale.name {
-            rolled_back := execute_script(db, "rollback");
-            free_error(*rolled_back);
+            execute_script(db, "rollback");
 
             return Json_Module.to_json(migration_error_answer(stale, request.migrations));
         }
@@ -1260,25 +1231,23 @@ fingerprints_answer :: (db: *Connection, request: Describe_Request) -> string {
     prints, fail := fingerprints(db, request.keys);
 
     if request.setup {
-        rolled_back := execute_script(db, "rollback");
-        free_error(*rolled_back);
+        execute_script(db, "rollback");
     }
 
     if fail.kind != .NONE {
-        json_set(*answer, "kind", json_string("error"));
-        json_set(*answer, "message", json_string(error_text(fail)));
-        free_error(*fail);
+        set(*answer, "kind", json_string("error"));
+        set(*answer, "message", json_string(error_text(fail)));
 
         return Json_Module.to_json(answer);
     }
 
-    json_set(*answer, "kind", json_string("ok"));
-    json_set(*answer, "server_major", json_int(db.server_version / VERSION_MAJOR));
+    set(*answer, "kind", json_string("ok"));
+    set(*answer, "server_major", json_int(db.server_version / VERSION_MAJOR));
 
     object := json_object();
-    for request.keys json_set(*object, it, json_string(prints[it_index]));
+    for request.keys set(*object, it, json_string(prints[it_index]));
 
-    json_set(*answer, "fingerprints", object);
+    set(*answer, "fingerprints", object);
 
     return Json_Module.to_json(answer);
 }
@@ -1290,7 +1259,7 @@ fingerprints_answer :: (db: *Connection, request: Describe_Request) -> string {
 migration_error_text :: (failure: Migration_Failure, folder: string) -> string {
     answer := migration_error_answer(failure, folder);
     text := Json_Module.to_json(answer);
-    Json_Module.free_json(*answer);
+    Json_Module.free(*answer, Json_Module.Json_Decoded);
 
     return text;
 }

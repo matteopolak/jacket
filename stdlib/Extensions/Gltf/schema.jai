@@ -33,10 +33,10 @@ check_shape :: (value: *Json_Value, path: string, used: *Table(string, bool), op
             if e.kind != .NONE return e;
         }
 
-        offset := json_get(value, "byteOffset");
-        component := json_get(value, "componentType");
-        view := json_get(value, "bufferView");
-        count := json_get(value, "count");
+        offset := get(value, "byteOffset");
+        component := get(value, "componentType");
+        view := get(value, "bufferView");
+        count := get(value, "count");
 
         if offset && component && count && !view return failure(.INVALID, "accessor byteOffset requires bufferView", path);
     }

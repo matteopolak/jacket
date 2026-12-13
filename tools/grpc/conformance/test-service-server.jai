@@ -33,7 +33,7 @@ empty :: (call: *$T) -> G.Status {
     request, kind := read_message(call, Api.grpc.testing.Empty);
     if kind != .MESSAGE return .{ code = .INTERNAL };
 
-    defer P.free(*request);
+    defer P.free(*request, P.Protobuf_Decoded);
 
     return write_message(call, Api.grpc.testing.Empty.{});
 }
@@ -45,7 +45,7 @@ unary :: (call: *$T) -> G.Status {
     request, kind := read_message(call, Api.grpc.testing.SimpleRequest);
     if kind != .MESSAGE return .{ code = .INTERNAL };
 
-    defer P.free(*request);
+    defer P.free(*request, P.Protobuf_Decoded);
     if request.expect_compressed && request.expect_compressed.value != compressed_request(call) return .{ code = .INVALID_ARGUMENT };
     if request.response_status return result(call, request.response_status);
     if request.response_size < 0 || request.response_size > 4 * 1024 * 1024 return .{ code = .INVALID_ARGUMENT };
@@ -73,7 +73,7 @@ input_stream :: (call: *$T) -> G.Status {
         if kind == .END break;
         if kind != .MESSAGE return .{ code = .INTERNAL };
 
-        defer P.free(*request);
+        defer P.free(*request, P.Protobuf_Decoded);
         if request.expect_compressed && request.expect_compressed.value != compressed_request(call) return .{ code = .INVALID_ARGUMENT };
         if request.payload total += cast(s32) request.payload.body.count;
     }
@@ -90,7 +90,7 @@ output_stream :: (call: *$T, bidi: bool) -> G.Status {
         if kind == .END return result(call);
         if kind != .MESSAGE return .{ code = .INTERNAL };
 
-        defer P.free(*request);
+        defer P.free(*request, P.Protobuf_Decoded);
         if request.response_status return result(call, request.response_status);
 
         for request.response_parameters {
@@ -150,8 +150,7 @@ Raw_Route :: struct {
     mode: int;
 }
 
-raw_route :: (request: *Http.Request, data: *void) -> Http.Response {
-    route := cast(*Raw_Route) data;
+raw_route :: (request: *Http.Request, route: *Raw_Route) -> Http.Response {
     return G.serve_call(request, route.method, raw_handler, *route.mode, .{ compression = .GZIP });
 }
 
@@ -170,7 +169,7 @@ serve :: (control: *Control) {
 
     Http.stop(server);
     Http.wait(server);
-    Http.close_server(*server);
+    Http.close(*server);
 }
 
 main :: () {
@@ -180,7 +179,7 @@ main :: () {
     assert(args.count == 4, "supply raw/typed, ready-file and stop-file");
     app: Http.App;
 
-    defer Http.free_app(*app);
+    defer Http.free(*app);
     handlers := Api.grpc.testing.TestService.Handlers.{ options = .{ compression = .GZIP }, EmptyCall = Empty, UnaryCall = Unary, StreamingInputCall = Input, StreamingOutputCall = Output, FullDuplexCall = Bidi };
     routes := Raw_Route.[.{ Api.grpc.testing.TestService.EmptyCall, 0 }, .{ Api.grpc.testing.TestService.UnaryCall, 1 }, .{ Api.grpc.testing.TestService.StreamingInputCall, 2 }, .{ Api.grpc.testing.TestService.StreamingOutputCall, 3 }, .{ Api.grpc.testing.TestService.FullDuplexCall, 4 }];
 

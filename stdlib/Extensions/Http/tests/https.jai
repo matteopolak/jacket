@@ -179,9 +179,8 @@ round_trips :: (base: string, server: *Server) {
     response, error := send(*plain, .{ url = tprint("%/ping", base), timeout = 5000 });
 
     check(error.kind == .TLS, "the system roots do not trust the test CA: % %", error.kind, error_text(error));
-    check(contains(error.detail, "certificate"), "and it says so: %", error.detail);
+    check(contains(error.message, "certificate"), "and it says so: %", error.message);
     check(response.status == 0, "no response");
-    free_error(*error);
 }
 
 // 2. What a client does when the server's certificate is not good.
@@ -197,8 +196,7 @@ certificate_failures :: (base: string, server: *Server) {
 
     response, error := send(*api, .{ url = tprint("%/ping", base), timeout = 5000 });
 
-    check(error.kind == .TLS && contains(error.detail, "trusted"), "an untrusted CA: % %", error.kind, error_text(error));
-    free_error(*error);
+    check(error.kind == .TLS && contains(error.message, "trusted"), "an untrusted CA: % %", error.kind, error_text(error));
 
     // Switching the check off connects.
     unchecked := make_client_config("", "", verify = false);
@@ -220,8 +218,7 @@ certificate_failures :: (base: string, server: *Server) {
 
     response, error = send(*api, .{ url = tprint("%/ping", base), timeout = 5000 });
 
-    check(error.kind == .TLS && contains(error.detail, "tls_config_init"), "an uninitialised config: %", error_text(error));
-    free_error(*error);
+    check(error.kind == .TLS && contains(error.message, "tls_config_init"), "an uninitialised config: %", error_text(error));
 
     // Plain HTTP to a TLS server: the server drops the connection, the client reports a failure.
     plain_url := tprint("http://%/ping", slice(base, 8, base.count - 8));
@@ -231,7 +228,6 @@ certificate_failures :: (base: string, server: *Server) {
     response, error = send(*api, .{ url = plain_url, timeout = 5000 });
 
     check(error.kind == .TRANSPORT || error.kind == .TIMED_OUT, "http to an https port: % %", error.kind, error_text(error));
-    free_error(*error);
 }
 
 wrong_name_app: App;
@@ -251,8 +247,7 @@ wrong_name :: (base: string, server: *Server) {
 
     _, error := send(*api, .{ url = tprint("%/ping", base), timeout = 5000 });
 
-    check(error.kind == .TLS && contains(error.detail, "Common Name"), "a certificate for another name: % %", error.kind, error_text(error));
-    free_error(*error);
+    check(error.kind == .TLS && contains(error.message, "Common Name"), "a certificate for another name: % %", error.kind, error_text(error));
 }
 
 expired_app: App;
@@ -269,8 +264,7 @@ expired :: (base: string, server: *Server) {
 
     _, error := send(*api, .{ url = tprint("%/ping", base), timeout = 5000 });
 
-    check(error.kind == .TLS && contains(error.detail, "expired"), "an expired certificate: % %", error.kind, error_text(error));
-    free_error(*error);
+    check(error.kind == .TLS && contains(error.message, "expired"), "an expired certificate: % %", error.kind, error_text(error));
 }
 
 client_auth_app: App;
@@ -297,7 +291,6 @@ client_certificates :: (base: string, server: *Server) {
     _, error := send(*api, .{ url = tprint("%/ping", base), timeout = 5000 });
 
     check(error.kind != .NONE, "a client with no certificate is refused");
-    free_error(*error);
 }
 
 // 5. ALPN.
@@ -316,7 +309,6 @@ alpn :: (base: string, server: *Server) {
     _, error := send(*api, .{ url = tprint("%/ping", base), timeout = 5000 });
 
     check(error.kind == .TLS, "a client that only offers h2: % %", error.kind, error_text(error));
-    free_error(*error);
 
     // No ALPN at all means HTTP/1.1.
     api.tls = *none;
@@ -441,8 +433,6 @@ crowd_client :: (crowd: *Crowd) {
 
         if error.kind != .NONE {
             crowd.failures += 1;
-
-            free_error(*error);
 
             continue;
         }
@@ -885,7 +875,7 @@ cross_release_entry :: (shared: *Cross_Release) {
 
         stop(server);
         wait(server);
-        close_server(*server);
+        close(*server);
     } else if role == 1 {
         wait_for(*shared.base_ready);
 

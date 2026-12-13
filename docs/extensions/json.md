@@ -1,6 +1,6 @@
 # Json
 
-`Extensions/Json` provides `to_json`, `from_json` and `free_json`, modelled on serde_json. Encoders and decoders for your types are generated at compile time from `Type_Info`. It builds for wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json).
+`Extensions/Json` provides `to_json`, `from_json` and `free(*value, Json_Decoded)`, modelled on serde_json. Encoders and decoders for your types are generated at compile time from `Type_Info`. It builds for wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json).
 
 ## Compared with other libraries
 
@@ -11,7 +11,7 @@
 | String escapes | decoded | decoded | not decoded |
 | Errors with offset, line, column and path | yes | no | no |
 | Surrogate pairs | yes | no | no |
-| Absent told apart from `null` | yes (`Json_Maybe`) | no | no |
+| Absent told apart from `null` | yes (`Json_Field`) | no | no |
 | Tagged unions | yes ([Variant](variant.md)) | no | no |
 | Maps, `flatten` | yes | no | no |
 | Depth and size limits | yes | no | no |
@@ -49,28 +49,28 @@ User :: struct @json(rename_all=camelCase) {
 text := to_json(user);                          // pretty = true indents
 user, error := from_json(User, text);           // error.kind == .NONE on success
 value, error2 := from_json(Json_Value, text);   // untyped tree
-free_json(*user);                               // values, Json_Value, Json_Error
+free(*user, Json_Decoded);                      // a Json_Value is freed with free(*value)
 ```
 
-- `from_json($T, text, options)` returns `T, Json_Error`. The error has `kind`, `message`, `offset`, `line`, `column` and `path` (`tags[2]`); `json_path_text(error)` renders the path as jsonpath (`$.tags[2]`).
+- `from_json($T, text, options)` returns `T, Json_Error`. The error has `kind`, `message`, `offset`, `line`, `column` and `path` (`tags[2]`) and owns nothing: `message` and `path` live in temporary storage, so there is nothing to free. `error_text(error)` renders it on one line; `json_path_text(error)` renders the path as jsonpath (`$.tags[2]`).
 - `write_json(*builder, value)` encodes into a builder.
 - Integers are exact over their range, `.OUT_OF_RANGE` otherwise. 128-bit integers are not supported.
 - Floats print as the shortest round-trip string and decode correctly rounded. NaN and infinity encode as `null`.
 - Supported types: strings, bools, enums (by name), arrays, pointers, nested and recursive structs, `Hash_Table` with string keys, `Json_Value` and `Variant`.
 - Parsing is strict RFC 8259: no BOM, trailing commas, lone surrogates or bad UTF-8.
 - A failed decode frees what it allocated and returns a default `T`.
-- `free_json` is generated per type (`generate_freer`). It skips fields that still hold their declared default and resets what it frees, so a second call is harmless. Call it only on decoded values.
+- `free(*value, Json_Decoded)` is generated per type (`generate_freer`). The marker is the second argument because `free(*value)` for a struct of yours would reach `Basic`'s `free(*void)`. It skips fields that still hold their declared default and resets what it frees, so a second call is harmless. Call it only on decoded values.
 - `Json_Source { data, fill }` supplies a document in pieces, gathered into one buffer before decoding. `Io.read_json` and the HTTP client's `read_json` build one, because Json does not import Io.
 
 `Json_Options` has `max_depth` (256), `max_size` (1 GiB) and the [runtime options](#runtime-options).
 
 ### Untyped trees
 
-`Json_Value` is the untyped tree. Build it with `json_null`, `json_bool`, `json_int` and the like, `json_push` and `json_set`. Read it with `json_get`, `json_at`, `json_count` and `json_as_*`. `json_remove` removes every member of a key and keeps the order.
+`Json_Value` is the untyped tree. Build it with `json_null`, `json_bool`, `json_int` and the like, `push` and `set`. Read it with `get`, `at`, `count` and `as_s64`, `as_string` and the other `as_*`. `erase` removes every member of a key and keeps the order.
 
-`from_json($T, *tree, options)` decodes a parsed `Json_Value` (the whole document or one member from `json_get`) into `T`, with the same notes, options, errors and paths as text. Errors report offset 0, line 1, column 1.
+`from_json($T, *tree, options)` decodes a parsed `Json_Value` (the whole document or one member from `get`) into `T`, with the same notes, options, errors and paths as text. Errors report offset 0, line 1, column 1.
 
-`to_json_value(value)` returns the tree that parsing `to_json` would give, with invalid UTF-8 as U+FFFD. Use it to edit a value or store it with `json_set`.
+`to_json_value(value)` returns the tree that parsing `to_json` would give, with invalid UTF-8 as U+FFFD. Use it to edit a value or store it with `set`.
 
 The tree must outlive a `borrow` result and must not change while decoding.
 
@@ -102,12 +102,13 @@ Member notes go after the member's `;`, struct notes before `{`. Mistakes are co
 | `missing_fields_default` | `false` | a missing field keeps its initializer instead of `.MISSING_FIELD` |
 | `duplicate_keys` | `.ERROR` | `.LAST` keeps the last value of a repeated key |
 | `borrow` | `false` | strings without escapes (and `Json_Value` keys and numbers) are slices of the input |
+| `scan` | `.AUTO` | which scanning path decodes; every path gives the same result |
 
-`borrow` results point into the input, which must outlive them. Do not pass them to `free_json`; decode into an arena or `temp` (`from_json(T, text, .{ borrow = true },, temp)`) and reset that.
+`borrow` results point into the input, which must outlive them. Do not pass them to `free(*value, Json_Decoded)`; decode into an arena or `temp` (`from_json(T, text, .{ borrow = true },, temp)`) and reset that.
 
 ### Missing, null and set
 
-`Json_Maybe(T)` has a `value` and a `state` of `.MISSING`, `.NULL` or `.SET`, telling a missing key, a `null` and a value apart. Encoding omits a `.MISSING` member.
+`Json_Field(T)` has a `value` and a `state` of `.MISSING`, `.NULL` or `.SET`, telling a missing key, a `null` and a value apart. Encoding omits a `.MISSING` member.
 
 ## Variants
 
@@ -141,7 +142,7 @@ page, error2 := from_param(int, "42");
 
 The generated code is straight-line per struct and field, with no runtime type switch. Keys match by length, then by word compares against constants. Floats print with Schubfach and parse with Eisel-Lemire.
 
-Vector scans (`Extensions/SIMD`) speed up escaping and string scanning. Texts of at least `json_index_min_size` (256 bytes) get a simdjson-style stage 1 index of string extents. Any anomaly falls back to the scalar reader, so errors are identical on every path. The switches are `json_use_simd` (true), `json_index_min_size` and `json_index_stats`.
+Vector scans (`Extensions/SIMD`) speed up escaping and string scanning. Texts of at least 256 bytes get a simdjson-style stage 1 index of string extents. Any anomaly falls back to the scalar reader, so errors are identical on every path. `Json_Options.scan` picks the path (`.AUTO`, `.SCALAR`, `.VECTOR` or `.INDEXED`) for tests and benchmarks that compare them, and `index_stats()` counts how the index fared.
 
 `jacket bench --path stdlib/Extensions/Json` has a case per document, operation and scan mode. Fetch the real-world inputs first with `PYTHONPATH=tools python3 tools/dev/json_bench_data.py` (`tools/portable/build_portable.py data` runs it too).
 
@@ -152,7 +153,7 @@ The attribute names and encoding rules are modelled on [serde](https://serde.rs)
 ## Changing it
 
 - **Runtime option.** Add the field to `Json_Options`, copy it onto `Json_Reader` in `reader_init`, and test `r.<field>` in the code `generate_decoder` emits.
-- **Wrapper type** (like `Json_Maybe` or `Variant`). Add an `is_*` helper, cases in `emit_encode`, `emit_decode` and `emit_free`, and the top-level checks in the generators. Variant code is in `variant.jai`.
+- **Wrapper type** (like `Json_Field` or `Variant`). Add an `is_*` helper, cases in `emit_encode`, `emit_decode` and `emit_free`, and the top-level checks in the generators. Variant code is in `variant.jai`.
 - **Attribute.** Parse it in `collect_leaves` (`generate.jai`), carry it on `Leaf`, and emit it in both generators. A new owning type needs `emit_free`, or failed decodes leak (`tests/leaks.jai`).
 - **Query field kinds** need a `Pair_Kind` and a case in `generate_pair_kinds`.
 - **Writer.** A reserved window is valid only until the next append; write at most what you reserved, then `builder_commit`. `tests/encode.jai` pins output text exactly.

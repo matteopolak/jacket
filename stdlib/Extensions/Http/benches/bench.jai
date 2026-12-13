@@ -59,13 +59,14 @@ as_string :: (data: *u8, count: int) -> string {
 }
 
 // Parses the stream `repeat` times in reads of 4 KiB; returns the messages ended.
-run :: (stream: string, repeat: int, require_host: bool) -> int {
+run :: (stream: string, repeat: int, require_host: bool, scalar := false) -> int {
     parser: Parser;
     limits: Limits;
     limits.require_host = require_host;
+    limits.scalar_scan = scalar;
     limits.max_body_size = -1;
-    parser_init(*parser, .REQUEST, limits);
-    defer parser_free(*parser);
+    init(*parser, .REQUEST, limits);
+    defer free(*parser);
 
     ends := 0;
     keep: u64;
@@ -110,12 +111,10 @@ browser_scalar :: (b: *Bench) {
     stream := make_stream(BROWSER, 200);
 
     defer free(stream);
-    http_use_simd = false;
-    defer http_use_simd = true;
     set_bytes(b, stream.count);
 
     for b {
-        ends := run(black_box(stream), 1, true);
+        ends := run(black_box(stream), 1, true, true);
         assert(ends >= 0);
         black_box(ends);
     }
@@ -125,8 +124,6 @@ browser_vector :: (b: *Bench) {
     stream := make_stream(BROWSER, 200);
 
     defer free(stream);
-    http_use_simd = true;
-    defer http_use_simd = true;
     set_bytes(b, stream.count);
 
     for b {
@@ -140,12 +137,10 @@ headers_scalar :: (b: *Bench) {
     stream := make_large_headers(20);
 
     defer free(stream);
-    http_use_simd = false;
-    defer http_use_simd = true;
     set_bytes(b, stream.count);
 
     for b {
-        ends := run(black_box(stream), 1, true);
+        ends := run(black_box(stream), 1, true, true);
         assert(ends >= 0);
         black_box(ends);
     }
@@ -155,8 +150,6 @@ headers_vector :: (b: *Bench) {
     stream := make_large_headers(20);
 
     defer free(stream);
-    http_use_simd = true;
-    defer http_use_simd = true;
     set_bytes(b, stream.count);
 
     for b {
@@ -170,12 +163,10 @@ chunked_64k_scalar :: (b: *Bench) {
     stream := make_chunked(256, 65536);
 
     defer free(stream);
-    http_use_simd = false;
-    defer http_use_simd = true;
     set_bytes(b, stream.count);
 
     for b {
-        ends := run(black_box(stream), 1, true);
+        ends := run(black_box(stream), 1, true, true);
         assert(ends >= 0);
         black_box(ends);
     }
@@ -185,8 +176,6 @@ chunked_64k_vector :: (b: *Bench) {
     stream := make_chunked(256, 65536);
 
     defer free(stream);
-    http_use_simd = true;
-    defer http_use_simd = true;
     set_bytes(b, stream.count);
 
     for b {
@@ -200,12 +189,10 @@ chunked_100_scalar :: (b: *Bench) {
     stream := make_chunked(40000, 100);
 
     defer free(stream);
-    http_use_simd = false;
-    defer http_use_simd = true;
     set_bytes(b, stream.count);
 
     for b {
-        ends := run(black_box(stream), 1, true);
+        ends := run(black_box(stream), 1, true, true);
         assert(ends >= 0);
         black_box(ends);
     }
@@ -215,8 +202,6 @@ chunked_100_vector :: (b: *Bench) {
     stream := make_chunked(40000, 100);
 
     defer free(stream);
-    http_use_simd = true;
-    defer http_use_simd = true;
     set_bytes(b, stream.count);
 
     for b {

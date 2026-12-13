@@ -30,7 +30,7 @@ pub use self::cache::{CompileKind, CompileRecord, CompileWork};
 pub(crate) use self::closed_syntax::{ClosedSyntax, SyntaxOf};
 pub(crate) use self::edited::Placement;
 pub(crate) use self::jobs::Priority;
-pub(crate) use self::overlay::Reads;
+pub(crate) use self::overlay::{Reads, meaning_stamp};
 pub(crate) use self::parses::text_key;
 pub(crate) use self::parses::{note_parse, parse_error};
 pub(crate) use self::queries::CheckFinding;

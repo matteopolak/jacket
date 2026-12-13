@@ -108,6 +108,9 @@ pub(crate) struct Index {
     /// instead of reading the metaprogram's text.
     pub(crate) builds: BTreeMap<PathBuf, crate::semantic::BuildFacts>,
     source_graphs_dirty: BTreeSet<PathBuf>,
+    /// The dirty files that appeared or went away: a build that listed a folder above one may
+    /// have found a different file.
+    source_graphs_topology: BTreeSet<PathBuf>,
     pub(crate) stale_source_graphs: BTreeMap<PathBuf, BTreeSet<PathBuf>>,
     /// The build files run to see what they build, with a hash of everything they were run
     /// from: a metaprogram is run again only after that changes.
@@ -273,6 +276,7 @@ impl Index {
     /// `path` was created or deleted: listings of the folders above it are stale too.
     pub(crate) fn created_or_deleted(&mut self, path: &Path) {
         self.changed(path);
+        self.source_graphs_topology.insert(path.to_path_buf());
         self.warm = false;
         self.warming.clear();
         // A folder of modules may have appeared or gone.

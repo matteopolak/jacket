@@ -110,7 +110,7 @@ run_fiber :: (b: *Bench, tls: bool, work: (b: *Bench, db: *Pg.Connection)) {
     fiber_tls = tls;
 
     Io.io_run(() {
-        config, config_error := Pg.parse_url(url_for(fiber_tls));
+        config, config_error := Pg.parse_config(url_for(fiber_tls));
 
         require_pg(config_error);
 
@@ -165,7 +165,7 @@ point_select__jacket :: (b: *Bench) {
             item.note, error = Pg.get(*result, 0, 5, string);
             require_pg(error);
             black_box(item);
-            Pg.free_result(*result);
+            Pg.free(*result);
         }
     });
 } @bench
@@ -187,7 +187,7 @@ point_select_prepared__jacket :: (b: *Bench) {
             item.note, error = Pg.get(*result, 0, 5, string);
             require_pg(error);
             black_box(item);
-            Pg.free_result(*result);
+            Pg.free(*result);
         }
     });
 } @bench
@@ -204,7 +204,7 @@ point_select_tls__jacket :: (b: *Bench) {
 
             require_pg(name_error);
             black_box(name);
-            Pg.free_result(*result);
+            Pg.free(*result);
         }
     });
 } @bench
@@ -258,7 +258,7 @@ bulk_insert__jacket :: (b: *Bench) {
             for row: 0..ROWS - 1 {
                 result, error := Pg.query_binary(db, INSERT_SINK, row, "name-value", row % 100, row * 1.5);
                 require_pg(error);
-                Pg.free_result(*result);
+                Pg.free(*result);
             }
 
             require_pg(Pg.execute_script(db, "commit"));
@@ -274,34 +274,34 @@ bulk_insert_pipeline__jacket :: (b: *Bench) {
         for b {
             require_pg(Pg.execute_script(db, "truncate sink"));
 
-            p, error := Pg.pipeline_enter(db);
+            p, error := Pg.begin_pipeline(db);
 
             require_pg(error);
 
             for row: 0..ROWS - 1 {
-                require_pg(Pg.pipeline_query_binary(p, INSERT_SINK, row, "name-value", row % 100, row * 1.5));
+                require_pg(Pg.query_binary(p, INSERT_SINK, row, "name-value", row % 100, row * 1.5));
 
                 // A sync every 200 rows sends the batch and lets its answers be read, so they
                 // never fill the socket.
                 if row % 200 == 199 {
-                    require_pg(Pg.pipeline_sync(p));
+                    require_pg(Pg.sync(p));
                     drain(p);
                 }
             }
 
-            require_pg(Pg.pipeline_exit(p));
+            require_pg(Pg.end_pipeline(p));
         }
     });
 } @bench
 
 drain :: (p: *Pg.Pipeline) {
     while p.queued > 0 {
-        item, error := Pg.pipeline_next_result(p);
+        item, error := Pg.next_result(p);
 
         require_pg(error);
         done := item.kind == .SYNC;
 
-        Pg.free_pipeline_result(*item);
+        Pg.free(*item);
         if done break;
     }
 }
@@ -406,7 +406,7 @@ wide_fetch__jacket :: (b: *Bench) {
             }
 
             black_box(rows);
-            Pg.free_result(*result);
+            Pg.free(*result);
             reset_temporary_storage();
         }
     });

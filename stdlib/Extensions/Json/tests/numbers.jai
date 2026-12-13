@@ -6,6 +6,7 @@
 #import "Basic";
 #import "Random";
 #import "Extensions/Json";
+#load "scan.inc";
 
 failures := 0;
 
@@ -16,13 +17,13 @@ check :: (condition: bool, what: string, loc := #caller_location) {
 }
 
 parse64 :: (text: string) -> float64, bool {
-    value, error := from_json(float64, text);
+    value, error := scanned(float64, text);
 
     return value, error.kind == .NONE;
 }
 
 parse32 :: (text: string) -> float32, bool {
-    value, error := from_json(float32, text);
+    value, error := scanned(float32, text);
 
     return value, error.kind == .NONE;
 }
@@ -522,44 +523,44 @@ shortest_matches_exact :: (count: int) {
 }
 
 integers :: () {
-    value, error := from_json(s64, "-9223372036854775808");
+    value, error := scanned(s64, "-9223372036854775808");
 
     check(error.kind == .NONE && value == -9223372036854775807 - 1, "s64 min");
-    _, error = from_json(s64, "-9223372036854775809");
+    _, error = scanned(s64, "-9223372036854775809");
     check(error.kind == .OUT_OF_RANGE, "below s64 min");
-    _, error = from_json(s64, "9223372036854775808");
+    _, error = scanned(s64, "9223372036854775808");
     check(error.kind == .OUT_OF_RANGE, "above s64 max");
 
-    big, error2 := from_json(u64, "18446744073709551615");
+    big, error2 := scanned(u64, "18446744073709551615");
 
     check(error2.kind == .NONE && big == 18446744073709551615, "u64 max");
-    _, error2 = from_json(u64, "18446744073709551616");
+    _, error2 = scanned(u64, "18446744073709551616");
     check(error2.kind == .OUT_OF_RANGE, "above u64 max");
-    _, error2 = from_json(u64, "-1");
+    _, error2 = scanned(u64, "-1");
     check(error2.kind == .OUT_OF_RANGE, "negative u64");
-    zero, error3 := from_json(u8, "-0");
+    zero, error3 := scanned(u8, "-0");
 
     check(error3.kind == .NONE && zero == 0, "-0 is 0");
-    _, error3 = from_json(u8, "256");
+    _, error3 = scanned(u8, "256");
     check(error3.kind == .OUT_OF_RANGE, "u8 range");
-    _, error3 = from_json(s8, "-129");
+    _, error3 = scanned(s8, "-129");
     check(error3.kind == .OUT_OF_RANGE, "s8 range");
-    _, error3 = from_json(s32, "1e3");
+    _, error3 = scanned(s32, "1e3");
     check(error3.kind == .TYPE, "an exponent is not an integer");
-    f, error4 := from_json(float64, "12");
+    f, error4 := scanned(float64, "12");
 
     check(error4.kind == .NONE && f == 12, "an integer reads as a float");
-    _, error4 = from_json(float64, "\"12\"");
+    _, error4 = scanned(float64, "\"12\"");
     check(error4.kind == .TYPE, "a string is not a number");
-    _, error4 = from_json(float64, "01");
+    _, error4 = scanned(float64, "01");
     check(error4.kind != .NONE, "leading zero");
-    _, error4 = from_json(float64, "1.");
+    _, error4 = scanned(float64, "1.");
     check(error4.kind != .NONE, "dangling point");
-    _, error4 = from_json(float64, ".5");
+    _, error4 = scanned(float64, ".5");
     check(error4.kind != .NONE, "no leading digit");
-    _, error4 = from_json(float64, "+1");
+    _, error4 = scanned(float64, "+1");
     check(error4.kind != .NONE, "plus sign");
-    _, error4 = from_json(float64, "1e");
+    _, error4 = scanned(float64, "1e");
     check(error4.kind != .NONE, "dangling exponent");
 }
 
@@ -570,8 +571,7 @@ FULL_SWEEP :: false;
 
 main :: () {
     for pass: 0..1 {
-        json_use_simd = pass == 1;
-        json_index_min_size = 0;
+        test_scan = ifx pass == 1 then Json_Scan.INDEXED else Json_Scan.SCALAR;
 
         printing();
         parsing();

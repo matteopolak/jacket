@@ -1,8 +1,7 @@
 // test: skip_on(.WASM, reason = "native RPC/HTTP scheduler")
 #load "support/server_support.jai";
 
-answer :: (request: *Request, data: *void) -> Response {
-    count := cast(*int) data;
+answer :: (request: *Request, count: *int) -> Response {
     count.* += 1;
     return text(tprint("% %", request.path, count.*));
 }
@@ -17,7 +16,7 @@ mark :: (request: *Request, next: Next) -> Response {
 main :: () {
     app: App;
 
-    defer free_app(*app);
+    defer free(*app);
     use(*app, mark);
     first := 10;
     second := 20;
@@ -45,11 +44,13 @@ main :: () {
     assert(first == 11 && second == 21);
     invalid: App;
 
-    defer free_app(*invalid);
+    defer free(*invalid);
     register_handler(*invalid, .GET, "/first", answer, *first);
     register_handler(*invalid, .GET, "/first", answer, *second);
     register_handler(*invalid, .GET, "invalid path", answer, *second);
-    register_handler(*invalid, .GET, "/missing", null, *second);
+    missing: (request: *Request, data: *int) -> Response;
+
+    register_handler(*invalid, .GET, "/missing", missing, *second);
     assert(invalid.setup_errors.count == 3);
     finish();
 }

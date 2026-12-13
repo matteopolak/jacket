@@ -23,13 +23,13 @@ build :: (count: int, repeat_from: int, repeat_of: int) -> Toml_Value, [] Toml_V
 main :: () {
     for count: int.[1, 2, 16, 17, 100, 127, 128, 129, 1000, 20000] {
         root, values := build(count, -1, -1);
-        text, error := write_toml(*root, .{ max_nodes = 1 << 24 });
+        text, error := to_toml(*root, .{ max_nodes = 1 << 24 });
 
         assert(error.kind == .NONE, tprint("% unique keys: %", count, error.message));
         doc, read := parse_toml(text, .{ max_nodes = 1 << 24 });
 
         assert(read.kind == .NONE && doc.root.members.count == count);
-        free_toml(*doc);
+        free(*doc);
         free(text);
         array_free(root.members);
         free(values.data);
@@ -38,7 +38,7 @@ main :: () {
 
         for repeat: int.[count - 1, count / 2, 1] {
             bad, bad_values := build(count, repeat, 0);
-            _, duplicate := write_toml(*bad, .{ max_nodes = 1 << 24 });
+            _, duplicate := to_toml(*bad, .{ max_nodes = 1 << 24 });
 
             assert(duplicate.kind == .OUTPUT && duplicate.message == "duplicate constructed table key", tprint("% duplicate at %: %", count, repeat, duplicate.message));
             assert(toml_error_path(*duplicate) == tprint("$[\"k%\"]", 0), toml_error_path(*duplicate));
@@ -49,7 +49,7 @@ main :: () {
 
     // A node quota smaller than the table still reports the limit, not a duplicate past it.
     wide, wide_values := build(500, 400, 0);
-    _, limited := write_toml(*wide, .{ max_nodes = 100 });
+    _, limited := to_toml(*wide, .{ max_nodes = 100 });
 
     assert(limited.kind == .LIMIT, limited.message);
     array_free(wide.members);

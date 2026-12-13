@@ -168,9 +168,9 @@ pooling :: (base: string, server: *Server) {
     check(http_statistics().idle_connections == 1, "and it is kept: % idle", http_statistics().idle_connections);
 
     // Concurrent requests need their own connections; afterwards at most max_idle_per_host stay.
-    saved := client_settings.max_idle_per_host;
+    saved := api.max_idle_per_host;
 
-    client_settings.max_idle_per_host = 2;
+    api.max_idle_per_host = 2;
 
     group: Io.Wait_Group;
 
@@ -182,7 +182,7 @@ pooling :: (base: string, server: *Server) {
 
     check(http_statistics().idle_connections == 2, "idle connections are capped at max_idle_per_host: %", http_statistics().idle_connections);
 
-    client_settings.max_idle_per_host = saved;
+    api.max_idle_per_host = saved;
 
     close_idle_connections();
     check(http_statistics().idle_connections == 0, "close_idle_connections");
@@ -194,14 +194,14 @@ pooling :: (base: string, server: *Server) {
     free(text.data);
     check(http_statistics().idle_connections == 1, "one idle again");
 
-    client_settings.idle_timeout = 60;
+    api.idle_timeout = 60;
     Io.sleep(120);
 
     text, error = fetch_text(tprint("%/text", base));
     free(text.data);
     check(http_statistics().connections_opened == opened + 2, "a connection that idled too long is not reused: % opened", http_statistics().connections_opened - opened);
 
-    client_settings.idle_timeout = 30_000;
+    api.idle_timeout = 30_000;
 }
 
 // The state and read buffer of a response are recycled per scheduler: sequential requests reuse
@@ -265,9 +265,9 @@ response_memory :: (base: string, server: *Server) {
     check(buffers_after == buffers_before + 1, "closing an unread big response returned its buffer: % to %", buffers_before, buffers_after);
 
     // The pools are capped (64 each), also when more responses than that are open at once.
-    saved := client_settings.max_open_responses;
+    saved := api.max_open_responses;
 
-    client_settings.max_open_responses = 1000;
+    api.max_open_responses = 1000;
 
     for 1..100 {
         response, failure := get(*api, tprint("%/big", base));
@@ -279,7 +279,7 @@ response_memory :: (base: string, server: *Server) {
 
     array_reset(*held);
 
-    client_settings.max_open_responses = saved;
+    api.max_open_responses = saved;
 
     statistics = http_statistics();
     kept = statistics.body_sources_free;
@@ -312,19 +312,19 @@ json_calls :: (base: string, server: *Server) {
     user, decode_error := read_json(*response, User);
 
     check(decode_error.kind == .NONE && user.id == 1 && user.name == "Ada", "post then read_json: % %", user.name, error_text(decode_error));
-    free_json(*user);
+    free(*user, Json_Decoded);
     close(*response);
 
     response, error = get(*api, tprint("%/users/1", base));
     user, decode_error = read_json(*response, User);
     check(decode_error.kind == .NONE && user.name == "Ada", "get then read_json: %", error_text(decode_error));
-    free_json(*user);
+    free(*user, Json_Decoded);
     close(*response);
 
     response, error = put(*api, tprint("%/users/1", base), New_User.{ "Ada Lovelace" });
     user, decode_error = read_json(*response, User);
     check(decode_error.kind == .NONE && user.name == "Ada Lovelace", "put then read_json: %", error_text(decode_error));
-    free_json(*user);
+    free(*user, Json_Decoded);
     close(*response);
 
     // A 404 is a response; error_for_status turns it into an error with the problem's title and
@@ -335,9 +335,8 @@ json_calls :: (base: string, server: *Server) {
     status_error := error_for_status(*response);
 
     check(status_error.kind == .STATUS && status_error.status == 404, "error_for_status: %", error_text(status_error));
-    check(status_error.title == "Not Found" && status_error.detail == "No user with id 99", "title and detail from the problem: % / %", status_error.title, status_error.detail);
+    check(status_error.title == "Not Found" && status_error.message == "No user with id 99", "title and detail from the problem: % / %", status_error.title, status_error.message);
     check(contains(status_error.body, "\"status\":404"), "the body is kept: %", status_error.body);
-    free_error(*status_error);
     close(*response);
 
     response, error = get(*api, tprint("%/users/1", base));
@@ -353,8 +352,7 @@ json_calls :: (base: string, server: *Server) {
 
     response, error = post(*api, tprint("%/users", base), New_User.{ "" });
     status_error = error_for_status(*response);
-    check(status_error.kind == .STATUS && status_error.status == 400 && status_error.detail == "name is required", "a 400 from the handler: %", error_text(status_error));
-    free_error(*status_error);
+    check(status_error.kind == .STATUS && status_error.status == 400 && status_error.message == "name is required", "a 400 from the handler: %", error_text(status_error));
     close(*response);
 
     // A reply that is not the JSON asked for.
@@ -362,13 +360,11 @@ json_calls :: (base: string, server: *Server) {
     user, decode_error = read_json(*response, User);
     check(decode_error.kind == .DECODE && decode_error.status == 200, "not JSON: %", error_text(decode_error));
     check(decode_error.json.kind != .NONE, "the JSON error is attached");
-    free_error(*decode_error);
     close(*response);
 
     response, error = get(*api, tprint("%/text", base));
     user, decode_error = read_json(*response, User);
     check(decode_error.kind == .DECODE, "text where JSON was expected: %", error_text(decode_error));
-    free_error(*decode_error);
     close(*response);
 
     response, error = post(*api, tprint("%/users", base), New_User.{ "Grace" });
@@ -416,8 +412,6 @@ json_calls :: (base: string, server: *Server) {
     _, read_error := read_text(*response);
 
     check(read_error.kind == .BODY, "and reading it says so: %", error_text(read_error));
-    free_error(*error);
-    free_error(*read_error);
     close(*response);
 }
 
@@ -542,7 +536,7 @@ body_readers :: (base: string, server: *Server) {
         quoted, json_error := read_json(*response, string);
 
         check(json_error.kind == .NONE && quoted == "quoted", "% read_json: % %", name, quoted, error_text(json_error));
-        free_json(*quoted);
+        free(*quoted, Json_Decoded);
         close(*response);
 
         framed.replies[0] = framing_replies(kind);
@@ -581,7 +575,6 @@ body_readers :: (base: string, server: *Server) {
         _, after_error := read_text(*response);
 
         check(after_error.kind == .BODY, "% read_text after read_some to the end: %", name, error_text(after_error));
-        free_error(*after_error);
         close(*response);
 
         // The body can be read once.
@@ -591,23 +584,19 @@ body_readers :: (base: string, server: *Server) {
 
         _, second_error := read_text(*response);
 
-        check(second_error.kind == .BODY && contains(second_error.detail, "already read"), "% a second read_text is an error: %", name, error_text(second_error));
-        free_error(*second_error);
+        check(second_error.kind == .BODY && contains(second_error.message, "already read"), "% a second read_text is an error: %", name, error_text(second_error));
 
         _, second_bytes := read_bytes(*response);
 
         check(second_bytes.kind == .BODY, "% a second read_bytes: %", name, error_text(second_bytes));
-        free_error(*second_bytes);
 
         _, second_json := read_json(*response, string);
 
         check(second_json.kind == .BODY, "% a second read_json: %", name, error_text(second_json));
-        free_error(*second_json);
 
         _, second_some := read_some(*response, piece);
 
         check(second_some.kind == .BODY, "% read_some after a whole read: %", name, error_text(second_some));
-        free_error(*second_some);
 
         // close is safe after the end, and again.
         close(*response);
@@ -617,7 +606,6 @@ body_readers :: (base: string, server: *Server) {
         _, closed_error := read_text(*response);
 
         check(closed_error.kind == .BODY, "% reading a closed response: %", name, error_text(closed_error));
-        free_error(*closed_error);
 
         // The connection went back to the pool when the body ended, but not for read until close.
         Io.close(framed.listener);
@@ -666,12 +654,10 @@ large_bodies :: (base: string, server: *Server) {
     _, too_large := read_bytes(*response);
 
     check(too_large.kind == .TOO_LARGE, "read_bytes over the limit: %", error_text(too_large));
-    free_error(*too_large);
 
     _, after := read_text(*response);
 
     check(after.kind == .BODY, "the connection is gone after that: %", error_text(after));
-    free_error(*after);
     close(*response);
 
     // read_json refuses it the same way, before decoding anything.
@@ -680,7 +666,6 @@ large_bodies :: (base: string, server: *Server) {
     _, json_too_large := read_json(*response, User);
 
     check(json_too_large.kind == .TOO_LARGE, "read_json over the limit: %", error_text(json_too_large));
-    free_error(*json_too_large);
     close(*response);
 
     // Streamed, the same body is fine, and the limit does not count.
@@ -825,9 +810,9 @@ unread_responses :: (base: string, server: *Server) {
     // 6. Abandoned responses are bounded: past the limit the oldest is closed.
     close_idle_connections();
 
-    saved := client_settings.max_open_responses;
+    saved := api.max_open_responses;
 
-    client_settings.max_open_responses = 3;
+    api.max_open_responses = 3;
 
     abandoned: [5] Client_Response;
 
@@ -837,8 +822,7 @@ unread_responses :: (base: string, server: *Server) {
 
     _, evicted := read_text(*abandoned[0]);
 
-    check(evicted.kind == .BODY && contains(evicted.detail, "max_open_responses"), "the oldest was closed, and says why: %", error_text(evicted));
-    free_error(*evicted);
+    check(evicted.kind == .BODY && contains(evicted.message, "max_open_responses"), "the oldest was closed, and says why: %", error_text(evicted));
 
     newest, newest_error := read_bytes(*abandoned[4]);
 
@@ -849,7 +833,7 @@ unread_responses :: (base: string, server: *Server) {
 
     check(http_statistics().open_responses == 0, "all closed: %", http_statistics().open_responses);
 
-    client_settings.max_open_responses = saved;
+    api.max_open_responses = saved;
     close_idle_connections();
 }
 
@@ -895,8 +879,7 @@ redirects :: (base: string, server: *Server) {
 
     // Too many.
     raw, error = send(*api, .{ url = tprint("%/loop", base), max_redirects = 4 });
-    check(error.kind == .REDIRECTS && contains(error.detail, "more than 4 redirects"), "a redirect loop: %", error_text(error));
-    free_error(*error);
+    check(error.kind == .REDIRECTS && contains(error.message, "more than 4 redirects"), "a redirect loop: %", error_text(error));
 
     // The answers in between are released, and one connection served the whole chain.
     close_idle_connections();
@@ -918,7 +901,6 @@ redirects :: (base: string, server: *Server) {
     close_idle_connections();
 
     raw, error = send(*api, .{ url = tprint("%/loop", base), max_redirects = 4 });
-    free_error(*error);
     check(http_statistics().open_responses == 0, "a failed redirect chain holds nothing: %", http_statistics().open_responses);
 }
 
@@ -932,7 +914,6 @@ failures_of_transport :: (base: string, server: *Server) {
 
     check(error.kind == .TIMED_OUT, "timeout: %", error_text(error));
     check(elapsed >= 100 && elapsed < 500, "after about 150 ms: % ms", elapsed);
-    free_error(*error);
 
     // The client is usable afterwards.
     text, text_error := fetch_text(tprint("%/text", base));
@@ -960,37 +941,29 @@ failures_of_transport :: (base: string, server: *Server) {
     // still verifies request deadlines.
     response, error = send(*api, .{ url = refused_url, timeout = 0 });
     check(error.kind == .TRANSPORT && error.transport == .CONNECTION_REFUSED, "a refused connection: % %", error_text(error), error.transport);
-    free_error(*error);
 
     // URLs.
     // https is a scheme like http: a closed port refuses the connection before any TLS starts.
     response, error = send(*api, .{ url = tprint("https%", slice(refused_url, 4, refused_url.count - 4)), timeout = 0 });
     check(error.kind == .TRANSPORT && error.transport == .CONNECTION_REFUSED, "https to a closed port: % %", error_text(error), error.transport);
-    free_error(*error);
 
     response, error = send(*api, .{ url = "ftp://example.com/" });
-    check(error.kind == .INVALID_URL && contains(error.detail, "scheme `ftp`") && contains(error.detail, "http or https"), "other schemes: %", error_text(error));
-    free_error(*error);
+    check(error.kind == .INVALID_URL && contains(error.message, "scheme `ftp`") && contains(error.message, "http or https"), "other schemes: %", error_text(error));
 
     response, error = send(*api, .{ url = "example.com/path" });
-    check(error.kind == .INVALID_URL && contains(error.detail, "not an absolute URL"), "no scheme: %", error_text(error));
-    free_error(*error);
+    check(error.kind == .INVALID_URL && contains(error.message, "not an absolute URL"), "no scheme: %", error_text(error));
 
     response, error = send(*api, .{ method = .OTHER, url = "http://localhost/" });
-    check(error.kind == .INVALID_METHOD && contains(error.detail, ".OTHER"), "the other method: %", error_text(error));
-    free_error(*error);
+    check(error.kind == .INVALID_METHOD && contains(error.message, ".OTHER"), "the other method: %", error_text(error));
 
     response, error = send(*api, .{ url = "http:///path" });
-    check(error.kind == .INVALID_URL && contains(error.detail, "names no host"), "no host: %", error_text(error));
-    free_error(*error);
+    check(error.kind == .INVALID_URL && contains(error.message, "names no host"), "no host: %", error_text(error));
 
     response, error = send(*api, .{ url = "http://localhost:99999/" });
-    check(error.kind == .INVALID_URL && contains(error.detail, "the port"), "bad port: %", error_text(error));
-    free_error(*error);
+    check(error.kind == .INVALID_URL && contains(error.message, "the port"), "bad port: %", error_text(error));
 
     response, error = send(*api, .{ url = "http://no-such-host.invalid/", timeout = 3000 });
     check(error.kind == .TRANSPORT || error.kind == .TIMED_OUT, "an unknown host: %", error_text(error));
-    free_error(*error);
 }
 
 // A stale pooled connection: the server closes it while idle, and the next request still works.
@@ -1017,7 +990,6 @@ stale :: (base: string, server: *Server) {
 
     close(*post_response);
     check(post_error.kind == .TRANSPORT, "a POST on a stale connection fails instead of repeating: %", error_text(post_error));
-    free_error(*post_error);
 }
 
 // Servers made by hand, for responses our own server does not give.
@@ -1112,24 +1084,20 @@ scripted :: (base: string, server: *Server) {
 
     text, read_error = read_text(*response);
     check(read_error.kind == .TRANSPORT, "a body shorter than its Content-Length: %", error_text(read_error));
-    free_error(*read_error);
 
     _, again_error := read_text(*response);
 
     check(again_error.kind == .BODY, "and the body stays failed: %", error_text(again_error));
-    free_error(*again_error);
     close(*response);
     check(http_statistics().open_responses == 0, "a failed read holds nothing: %", http_statistics().open_responses);
 
     response, send_error = send(*api, .{ url = url });
-    check(send_error.kind == .TRANSPORT && contains(send_error.detail, "not valid HTTP"), "garbage: %", error_text(send_error));
+    check(send_error.kind == .TRANSPORT && contains(send_error.message, "not valid HTTP"), "garbage: %", error_text(send_error));
     check(response.status == 0 && contains(response.reason, "not valid HTTP"), "the failure response says why: %", response.reason);
-    free_error(*send_error);
     close(*response);
 
     response, send_error = send(*api, .{ url = url });
     check(send_error.kind == .TRANSPORT, "two different Content-Lengths: %", error_text(send_error));
-    free_error(*send_error);
     close(*response);
 
     // A chunked body has no length to check first: read_json stops once it passes the limit.
@@ -1139,7 +1107,6 @@ scripted :: (base: string, server: *Server) {
     _, limit_error := read_json(*response, [] int);
 
     check(limit_error.kind == .TOO_LARGE, "a chunked body over the limit: %", error_text(limit_error));
-    free_error(*limit_error);
     close(*response);
 
     Io.close(script.listener);
@@ -1194,8 +1161,8 @@ main :: () {
 
     run_server(*quick, stale);
 
-    free_app(*quick);
-    free_app(*app);
+    free(*quick);
+    free(*app);
 
     finish();
 }

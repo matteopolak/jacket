@@ -90,24 +90,13 @@ json_some_text :: (r: *Rng) -> string {
 fuzz_json_simd_agrees :: (r: *Rng) {
     text := json_some_text(r);
 
-    saved_simd := Target.json_use_simd;
-    saved_min := Target.json_index_min_size;
+    scalar, scalar_error := Target.from_json(Target.Json_Value, text, .{ scan = .SCALAR });
 
-    defer Target.json_use_simd = saved_simd;
-    defer Target.json_index_min_size = saved_min;
-    Target.json_index_min_size = 0;
+    defer Target.free(*scalar, Target.Json_Decoded);
 
-    Target.json_use_simd = false;
-    scalar, scalar_error := Target.from_json(Target.Json_Value, text);
+    vector, vector_error := Target.from_json(Target.Json_Value, text, .{ scan = .INDEXED });
 
-    defer Target.free_json(*scalar);
-    defer Target.free_json(*scalar_error);
-
-    Target.json_use_simd = true;
-    vector, vector_error := Target.from_json(Target.Json_Value, text);
-
-    defer Target.free_json(*vector);
-    defer Target.free_json(*vector_error);
+    defer Target.free(*vector, Target.Json_Decoded);
 
     assert(scalar_error.kind == vector_error.kind, "simd and scalar agree on failure");
     assert(scalar_error.offset == vector_error.offset && scalar_error.message == vector_error.message, "simd and scalar agree on the error");
@@ -123,8 +112,7 @@ fuzz_json_tree_round_trip :: (r: *Rng) {
 
     value, error := Target.from_json(Target.Json_Value, text);
 
-    defer Target.free_json(*value);
-    defer Target.free_json(*error);
+    defer Target.free(*value, Target.Json_Decoded);
     if error.kind != .NONE return;
 
     compact := Target.to_json(value,, temp);
@@ -132,16 +120,14 @@ fuzz_json_tree_round_trip :: (r: *Rng) {
 
     again, again_error := Target.from_json(Target.Json_Value, compact);
 
-    defer Target.free_json(*again);
-    defer Target.free_json(*again_error);
+    defer Target.free(*again, Target.Json_Decoded);
 
     assert(again_error.kind == .NONE, "printed document parses");
     assert(Target.to_json(again,, temp) == compact, "compact round trip");
 
     from_pretty, pretty_error := Target.from_json(Target.Json_Value, pretty);
 
-    defer Target.free_json(*from_pretty);
-    defer Target.free_json(*pretty_error);
+    defer Target.free(*from_pretty, Target.Json_Decoded);
 
     assert(pretty_error.kind == .NONE, "pretty document parses");
     assert(Target.to_json(from_pretty,, temp) == compact, "pretty round trip");
@@ -156,8 +142,7 @@ fuzz_json_string_round_trip :: (r: *Rng) {
     defer free(encoded);
     decoded, error := Target.from_json(string, encoded);
 
-    defer Target.free_json(*decoded);
-    defer Target.free_json(*error);
+    defer Target.free(*decoded, Target.Json_Decoded);
 
     assert(error.kind == .NONE, "encoded string parses");
     assert(decoded == input || !is_valid(input), "string round trip");
@@ -197,15 +182,13 @@ fuzz_json_typed :: (r: *Rng) {
 
     record, error := Target.from_json(Json_Record, text, options);
 
-    defer Target.free_json(*record);
-    defer Target.free_json(*error);
+    defer Target.free(*record, Target.Json_Decoded);
     if error.kind != .NONE return;
 
     encoded := Target.to_json(record,, temp);
     back, back_error := Target.from_json(Json_Record, encoded, options);
 
-    defer Target.free_json(*back);
-    defer Target.free_json(*back_error);
+    defer Target.free(*back, Target.Json_Decoded);
 
     assert(back_error.kind == .NONE, "encoded record decodes");
     assert(Target.to_json(back,, temp) == encoded, "record encoding is a fixed point");

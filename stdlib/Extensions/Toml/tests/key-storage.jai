@@ -28,7 +28,7 @@ count_parse :: (text: string) -> Key_Stats {
         push_allocator(count_keys, *stats);
         doc, error := parse_toml(text);
         assert(error.kind == .NONE, error.message);
-        free_toml(*doc);
+        free(*doc);
     }
 
     return stats;
@@ -63,7 +63,7 @@ main :: () {
     complete, complete_error := parse_toml(nested);
 
     assert(complete_error.kind == .NONE, complete_error.message);
-    free_toml(*complete);
+    free(*complete);
 
     for cut: 0..nested.count {
         tally: Tally;
@@ -71,7 +71,7 @@ main :: () {
         {
             push_allocator(tally_proc, *tally);
             doc := parse_toml(slice(nested, 0, cut), .{ record_statements = true });
-            free_toml(*doc);
+            free(*doc);
         }
 
         assert(tally.outstanding == 0, tprint("truncation leak at %", cut));
@@ -84,7 +84,7 @@ main :: () {
             push_allocator(tally_proc, *tally);
             doc, error := parse_toml(nested, .{ max_retained_bytes = budget });
             if error.kind == .NONE assert(doc.retained_bytes <= budget);
-            free_toml(*doc);
+            free(*doc);
         }
 
         assert(tally.outstanding == 0, tprint("budget leak at %", budget));

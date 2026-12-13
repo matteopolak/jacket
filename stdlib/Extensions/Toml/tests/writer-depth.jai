@@ -30,7 +30,7 @@ Empty :: struct {
 }
 
 compare :: (value: *$T) {
-    text, error := toml_encode(value);
+    text, error := to_toml(value.*);
 
     assert(error.kind == .NONE, error.message);
     defer free(text);
@@ -38,11 +38,11 @@ compare :: (value: *$T) {
     doc, parse_error := parse_toml(text);
 
     assert(parse_error.kind == .NONE, text);
-    defer free_toml(*doc);
+    defer free(*doc);
 
     for depth: 0..7 {
-        dom, dom_error := write_toml(doc.root, .{ max_depth = depth });
-        typed, typed_error := toml_encode(value, .{ max_depth = depth });
+        dom, dom_error := to_toml(doc.root, .{ max_depth = depth });
+        typed, typed_error := to_toml(value.*, .{ max_depth = depth });
 
         assert(dom_error.kind == typed_error.kind, tprint("depth % of\n%DOM %, typed %", depth, text, dom_error.kind, typed_error.kind));
         if dom_error.kind == .NONE assert(dom == typed, tprint("depth %: % != %", depth, dom, typed));
@@ -99,6 +99,6 @@ main :: () {
 
     compare(*root);
     // `root.mid.deep` holds `inner`, so this frees it too.
-    free_toml_value(*root);
+    free(*root, Toml_Decoded);
     print("ok\n");
 }

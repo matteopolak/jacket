@@ -11,5 +11,5 @@ handler :: (request: *Http.Request) -> Http.Response {
 main :: () {
     app: Http.App;
     Http.post(*app, "/", handler);
-    Http.free_app(*app);
+    Http.free(*app);
 }

@@ -8,6 +8,7 @@
 #import "Basic";
 #import "String";
 #import "Extensions/Json";
+#load "scan.inc";
 
 #load "fixtures/suite_cases.jai";
 
@@ -26,13 +27,13 @@ run_suite :: () {
     rejected_i := 0;
 
     for SUITE_CASES {
-        value, error := from_json(Json_Value, it.text);
+        value, error := scanned(Json_Value, it.text);
         accepted := error.kind == .NONE;
 
         if accepted {
             // What was accepted must survive a round trip through the encoder.
             again := to_json(value);
-            second, error2 := from_json(Json_Value, again);
+            second, error2 := scanned(Json_Value, again);
             check(error2.kind == .NONE && to_json(second,, temp) == again, tprint("% does not round trip", it.name));
         }
 
@@ -52,14 +53,13 @@ run_suite :: () {
         }
     }
 
-    print("simd %: y accepted %/95, n rejected %/188, i accepted %, i rejected %\n", json_use_simd, accepted_y, rejected_n, accepted_i, rejected_i);
+    print("simd %: y accepted %/95, n rejected %/188, i accepted %, i rejected %\n", test_scan != .SCALAR, accepted_y, rejected_n, accepted_i, rejected_i);
     check(accepted_y == 95 && rejected_n == 188 && accepted_i == 10 && rejected_i == 25, "case counts");
 }
 
 main :: () {
     for pass: 0..1 {
-        json_use_simd = pass == 1;
-        json_index_min_size = 0;
+        test_scan = ifx pass == 1 then Json_Scan.INDEXED else Json_Scan.SCALAR;
         run_suite();
     }
 

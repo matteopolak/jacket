@@ -34,8 +34,8 @@ same_error :: (a: *Toml_Error, b: *Toml_Error, what: string) {
 check_bytes :: (doc: *Toml_Document, value: *$T, size: int) {
     for limit: 0..size + 1 {
         options := Toml_Options.{ max_output_bytes = limit };
-        dom, dom_error := write_toml(doc.root, options);
-        typed, typed_error := toml_encode(value, options);
+        dom, dom_error := to_toml(doc.root, options);
+        typed, typed_error := to_toml(value.*, options);
         what := tprint("max_output_bytes = %", limit);
 
         if limit >= size {
@@ -53,8 +53,8 @@ check_bytes :: (doc: *Toml_Document, value: *$T, size: int) {
 check_depth :: (doc: *Toml_Document, value: *$T, depth: int) {
     for limit: depth - 1..depth {
         options := Toml_Options.{ max_depth = limit };
-        dom, dom_error := write_toml(doc.root, options);
-        typed, typed_error := toml_encode(value, options);
+        dom, dom_error := to_toml(doc.root, options);
+        typed, typed_error := to_toml(value.*, options);
         what := tprint("max_depth = %", limit);
 
         if limit >= depth {
@@ -81,7 +81,7 @@ main :: () {
     array_add(*value.rows, Leaf.{ 10 });
     defer array_free(value.rows);
 
-    text, error := toml_encode(*value);
+    text, error := to_toml(value);
 
     assert(error.kind == .NONE, error.message);
     defer free(text);
@@ -89,7 +89,7 @@ main :: () {
     doc, parse_error := parse_toml(text);
 
     assert(parse_error.kind == .NONE, parse_error.message);
-    defer free_toml(*doc);
+    defer free(*doc);
 
     check_bytes(*doc, *value, text.count);
     check_depth(*doc, *value, 3);
@@ -100,7 +100,7 @@ main :: () {
     array_add(*grid.grid, empty);
     defer array_free(grid.grid);
 
-    grid_text, grid_error := toml_encode(*grid);
+    grid_text, grid_error := to_toml(grid);
 
     assert(grid_error.kind == .NONE, grid_error.message);
     defer free(grid_text);
@@ -108,7 +108,7 @@ main :: () {
     grid_doc, grid_parse := parse_toml(grid_text);
 
     assert(grid_parse.kind == .NONE, grid_parse.message);
-    defer free_toml(*grid_doc);
+    defer free(*grid_doc);
 
     check_bytes(*grid_doc, *grid, grid_text.count);
     check_depth(*grid_doc, *grid, 2);

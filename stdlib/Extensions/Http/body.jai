@@ -36,7 +36,7 @@
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/size", declared);
 //
@@ -79,7 +79,7 @@ Body :: struct {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/count", count_bytes);
 //
@@ -131,7 +131,7 @@ read :: (body: *Body, buffer: [] u8) -> int, Http_Error {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/shout", shout);
 //
@@ -219,7 +219,7 @@ read_all :: (body: *Body) -> [] u8, Http_Error {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/sum", sum);
 //

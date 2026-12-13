@@ -126,7 +126,8 @@ Every module that has the operation overloads these verbs on its own types, so c
 
 | Verb | Meaning |
 | --- | --- |
-| `free(*value)` | Releases everything the value owns and zeroes it. |
+| `free(*value)` | Releases everything the value owns and zeroes it. The memory is gone when it returns. |
+| `close(*value)` | Shuts down a live or reusable resource: a pool that waits for borrowed connections, a listener, a server, a connection. Its memory may be released later. A resource that needs both gets `close`, then `free`. |
 | `copy(value)` | A deep copy that owns its memory; the caller frees it. A shallow, borrowing copy is a plain assignment. |
 | `to_string(value)` | The value as text, in `context.allocator`. |
 | `append(*builder, value)` | Writes the text form to a `String_Builder`; `to_string` is `append` into a fresh builder. |
@@ -243,7 +244,7 @@ These are the ideas the rules above come from, in the form that applies to Jai. 
 
 1. Can the common task be done in one call with no setup?
 2. Does `.{}` work for every options struct?
-3. Is there one error shape, and is every owning type released by an overload of `free`?
+3. Is there one error shape, and is every owning type released by an overload of `free` that really frees, and every live resource shut down by `close`?
 4. Is every parameter, field and overload used by something real?
 5. Does every public name read well after `#import`, and none of them appear in a module's private files?
 6. Would a reader know, from the comment alone, who frees what and how long a borrow lasts?

@@ -176,7 +176,7 @@ check_schemas :: (db: *Pg.Connection, schemas: [] string) {
         return;
     }
 
-    defer Pg.free_result(*columns);
+    defer Pg.free(*columns);
 
     for row: 0..columns.row_count - 1 {
         auto_release_temp();
@@ -213,13 +213,12 @@ check_column :: (db: *Pg.Connection, schema: string, table: string, column: stri
     if error.kind != .NONE {
         print("cannot read %: %\n", check.label, Pg.error_text(error));
         total_failures += 1;
-        Pg.free_error(*error);
         return;
     }
 
     oid := probe.columns[0].type_oid;
 
-    Pg.free_result(*probe);
+    Pg.free(*probe);
 
     if !check_oid(*check, cast(Pg.Oid) oid) array_add(*unsupported_columns, sprint("% (type %)", check.label, oid));
 }
@@ -240,13 +239,13 @@ check_oid :: (check: *Check, oid: Pg.Oid) -> bool {
         case .FLOAT8; check_type(check, float64, "float8");
         case .BPCHAR; check_type(check, string, "bpchar");
         case .VARCHAR; check_type(check, string, "varchar");
-        case .DATE; check_type(check, Pg.Date, "date");
-        case .TIME; check_type(check, Pg.Time, "time");
+        case .DATE; check_type(check, Pg.Sql_Date, "date");
+        case .TIME; check_type(check, Pg.Sql_Time, "time");
         case .TIMESTAMP; check_type(check, Pg.Local_Timestamp, "timestamp");
         case .TIMESTAMPTZ; check_type(check, Pg.Timestamp, "timestamptz");
-        case .INTERVAL; check_type(check, Pg.Interval, "interval");
+        case .INTERVAL; check_type(check, Pg.Sql_Interval, "interval");
         case .NUMERIC; check_type(check, Pg.Numeric, "numeric");
-        case .UUID; check_type(check, Pg.Uuid, "uuid");
+        case .UUID; check_type(check, Pg.Sql_Uuid, "uuid");
         case .JSON; check_json_column(check, "json");
         case .JSONB; check_json_column(check, "jsonb");
 
@@ -264,12 +263,12 @@ check_oid :: (check: *Check, oid: Pg.Oid) -> bool {
         case .FLOAT4_ARRAY; check_type(check, [] Pg.Nullable(float32), "float4[]");
         case .FLOAT8_ARRAY; check_type(check, [] Pg.Nullable(float64), "float8[]");
         case .TIMESTAMP_ARRAY; check_type(check, [] Pg.Nullable(Pg.Local_Timestamp), "timestamp[]");
-        case .DATE_ARRAY; check_type(check, [] Pg.Nullable(Pg.Date), "date[]");
-        case .TIME_ARRAY; check_type(check, [] Pg.Nullable(Pg.Time), "time[]");
+        case .DATE_ARRAY; check_type(check, [] Pg.Nullable(Pg.Sql_Date), "date[]");
+        case .TIME_ARRAY; check_type(check, [] Pg.Nullable(Pg.Sql_Time), "time[]");
         case .TIMESTAMPTZ_ARRAY; check_type(check, [] Pg.Nullable(Pg.Timestamp), "timestamptz[]");
-        case .INTERVAL_ARRAY; check_type(check, [] Pg.Nullable(Pg.Interval), "interval[]");
+        case .INTERVAL_ARRAY; check_type(check, [] Pg.Nullable(Pg.Sql_Interval), "interval[]");
         case .NUMERIC_ARRAY; check_type(check, [] Pg.Nullable(Pg.Numeric), "numeric[]");
-        case .UUID_ARRAY; check_type(check, [] Pg.Nullable(Pg.Uuid), "uuid[]");
+        case .UUID_ARRAY; check_type(check, [] Pg.Nullable(Pg.Sql_Uuid), "uuid[]");
         // json arrays keep each element's text, which the cast from jsonb[] does not.
         case .JSON_ARRAY;
             check.exact_text = false;
@@ -309,8 +308,8 @@ check_type :: (check: *Check, $T: Type, sql_type: string) {
     text_result, text_error := Pg.query_dynamic(db, check.select_sql);
     binary_result, binary_error := Pg.query_binary(db, check.select_sql);
 
-    defer Pg.free_result(*text_result);
-    defer Pg.free_result(*binary_result);
+    defer Pg.free(*text_result);
+    defer Pg.free(*binary_result);
 
     if text_error.kind != .NONE || binary_error.kind != .NONE {
         fail(check, 0, "", tprint("fetch failed: % / %", Pg.error_text(text_error), Pg.error_text(binary_error)));
@@ -368,9 +367,6 @@ check_value :: (check: *Check, text_result: *Pg.Result, binary_result: *Pg.Resul
             fail(check, row, original, tprint("decode failed: text: % / binary: %", Pg.error_text(text_error), Pg.error_text(binary_error)));
         }
 
-        Pg.free_error(*text_error);
-        Pg.free_error(*binary_error);
-
         return;
     }
 
@@ -390,11 +386,10 @@ check_value :: (check: *Check, text_result: *Pg.Result, binary_result: *Pg.Resul
 
     sent, error := Pg.query_dynamic(check.db, sql, from_binary, original);
 
-    defer Pg.free_result(*sent);
+    defer Pg.free(*sent);
 
     if error.kind != .NONE {
         fail(check, row, original, tprint("the server refused the value sent back (%): %", from_binary, Pg.error_text(error)));
-        Pg.free_error(*error);
         return;
     }
 
@@ -414,7 +409,6 @@ get_or :: (result: *Pg.Result, column: s64, $T: Type, default: T) -> T {
     value, error := Pg.get(result, 0, column, T);
 
     if error.kind != .NONE {
-        Pg.free_error(*error);
         return default;
     }
 
@@ -459,7 +453,7 @@ check_json_column :: (check: *Check, kind: string) {
 
     result, error := Pg.query_dynamic(check.db, check.select_sql);
 
-    defer Pg.free_result(*result);
+    defer Pg.free(*result);
 
     if error.kind != .NONE {
         fail(check, 0, "", tprint("fetch failed: %", Pg.error_text(error)));
@@ -499,10 +493,9 @@ check_json_text :: (db: *Pg.Connection, kind: string, text: string, label: strin
 
     text_result, error := Pg.query_dynamic(db, sql, text);
 
-    defer Pg.free_result(*text_result);
+    defer Pg.free(*text_result);
 
     if error.kind == .SERVER {
-        Pg.free_error(*error);
         return .REJECTED;
     }
 
@@ -513,7 +506,7 @@ check_json_text :: (db: *Pg.Connection, kind: string, text: string, label: strin
 
     binary_result, binary_error := Pg.query_binary(db, sql, text);
 
-    defer Pg.free_result(*binary_result);
+    defer Pg.free(*binary_result);
 
     if binary_error.kind != .NONE {
         fail(*check, 0, text, tprint("binary fetch failed: %", Pg.error_text(binary_error)));
@@ -536,16 +529,14 @@ check_json_text :: (db: *Pg.Connection, kind: string, text: string, label: strin
         return .FAILED;
     }
 
-    from_text, text_error := Pg.get(*text_result, 0, 0, Pg.Json(Json.Json_Value));
-    from_binary, from_binary_error := Pg.get(*binary_result, 0, 0, Pg.Json(Json.Json_Value));
+    from_text, text_error := Pg.get(*text_result, 0, 0, Pg.Sql_Json(Json.Json_Value));
+    from_binary, from_binary_error := Pg.get(*binary_result, 0, 0, Pg.Sql_Json(Json.Json_Value));
 
     if text_error.kind != .NONE || from_binary_error.kind != .NONE {
         // json keeps the text of a lone surrogate escape ("\ud83d"), which no Json_Value string
         // can hold: such a document is read as Json_Raw.
         if contains(text_error.message, "unpaired surrogate") && contains(from_binary_error.message, "unpaired surrogate") {
             unpaired_surrogates += 1;
-            Pg.free_error(*text_error);
-            Pg.free_error(*from_binary_error);
             return .CHECKED;
         }
 
@@ -562,14 +553,14 @@ check_json_text :: (db: *Pg.Connection, kind: string, text: string, label: strin
     // The document, written back by the client.
     echo, echo_error := Pg.query_dynamic(db, sql, Pg.json(from_text.value));
 
-    defer Pg.free_result(*echo);
+    defer Pg.free(*echo);
 
     if echo_error.kind != .NONE {
         fail(*check, 0, text, tprint("the server refused the document sent back: %", Pg.error_text(echo_error)));
         return .FAILED;
     }
 
-    again, again_error := Pg.get(*echo, 0, 0, Pg.Json(Json.Json_Value));
+    again, again_error := Pg.get(*echo, 0, 0, Pg.Sql_Json(Json.Json_Value));
 
     if again_error.kind != .NONE || !json_same(*from_text.value, *again.value) {
         fail(*check, 0, text, tprint("the document sent back reads as %", get_or(*echo, 0, string, "")));
@@ -581,11 +572,10 @@ check_json_text :: (db: *Pg.Connection, kind: string, text: string, label: strin
     compare := "select $1::jsonb = $2::jsonb, $1::jsonb::text = $2::jsonb::text";
     sent, compare_error := Pg.query_dynamic(db, compare, Pg.json(from_text.value), text);
 
-    defer Pg.free_result(*sent);
+    defer Pg.free(*sent);
 
     if compare_error.kind == .SERVER && kind == "json" {
         json_without_jsonb += 1;
-        Pg.free_error(*compare_error);
         return .CHECKED;
     }
 

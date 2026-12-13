@@ -35,7 +35,7 @@ imports_and_tree :: () {
     value.envelope = New(Tree.demo.model.Envelope);
     value.envelope.item = New(Tree.demo.model.Item);
     value.envelope.item.id = 17;
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     bytes, ee := Proto.encode(value);
 
     require(ee.kind == .NONE);
@@ -43,11 +43,11 @@ imports_and_tree :: () {
     copy, error := Proto.decode(Tree.demo.api.Request, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*copy);
+    defer Proto.free(*copy, Proto.Protobuf_Decoded);
     expect(Proto.equal(value, copy));
     public_user: Single.demo.api.PublicUser;
     public_user.item = New(Single.demo.model.Item);
-    defer Proto.free(*public_user);
+    defer Proto.free(*public_user, Proto.Protobuf_Decoded);
     expect(public_user.item.id == 0);
     search: Search.Local;
 
@@ -96,7 +96,7 @@ well_known_round_trip :: () {
     value.time = New(Known.google.protobuf.Timestamp);
     value.time.seconds = 123;
     value.time.nanos = 4;
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     bytes, ee := Proto.encode(value);
 
     require(ee.kind == .NONE);
@@ -104,7 +104,7 @@ well_known_round_trip :: () {
     decoded, error := Proto.decode(Known.Event, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*decoded);
+    defer Proto.free(*decoded, Proto.Protobuf_Decoded);
     expect(Proto.equal(value, decoded));
     any := Known.google.protobuf.Any_.{ type_url = "demo", value = u8.[1, 2] };
     encoded, ae := Proto.encode(any);
@@ -134,7 +134,7 @@ well_known_round_trip :: () {
     back, be := Proto.decode(Known.google.protobuf.Value, dbytes);
 
     require(be.kind == .NONE);
-    defer Proto.free(*back);
+    defer Proto.free(*back, Proto.Protobuf_Decoded);
     expect(Proto.equal(dynamic, back));
 } @test
 

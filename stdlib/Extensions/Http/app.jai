@@ -19,7 +19,7 @@
 // app.config.address = "127.0.0.1:3000";
 // app.config.log_requests = true;
 // app.config.max_body_size = 5 * 1024 * 1024;
-// free_app(*app);
+// free(*app);
 // ```
 Server_Config :: struct {
     // Where to listen: `":8080"`, `"127.0.0.1:3000"`, `"[::1]:8080"`. Port 0 picks a free one.
@@ -97,7 +97,7 @@ Error_Handler :: #type (error: Http_Error, request: *Request) -> Response;
 // A web application: its routes, middleware, settings and shared state. A zeroed `App` is a working one. Add routes with
 // `get`, `post` and the other verbs, then serve it with `serve` or `start`, or drive it in memory with `test_client`. Routes
 // are added before serving and not changed while the app serves; the handlers run on the scheduler threads. The app owns
-// the router, groups and setup errors it builds: release them with `free_app` after the servers have stopped. Strings you
+// the router, groups and setup errors it builds: release them with `free` after the servers have stopped. Strings you
 // store in its fields (`config.address`, ...) are yours and are not copied.
 //
 // ```jai,skip_on(wasm)
@@ -107,7 +107,7 @@ Error_Handler :: #type (error: Http_Error, request: *Request) -> Response;
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/hello", hello);
 //
@@ -164,11 +164,11 @@ App :: struct {
 //     group(*app, "/admin");
 //     assert(app.groups.count == 1);
 //
-//     free_app(*app);
+//     free(*app);
 //     assert(app.groups.count == 0 && app.setup_errors.count == 0);
 // }
 // ```
-free_app :: (app: *App) {
+free :: (app: *App) {
     router_free(*app.router);
 
     for app.groups {
@@ -198,7 +198,7 @@ free_app :: (app: *App) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/hello", hello);
 //     use(*app, add_header);
@@ -236,7 +236,7 @@ shutdown :: (app: *App) {
 // ```jai,skip_on(wasm)
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     v1 := group(*app, "/v1");
 //     assert(v1.app == *app);
@@ -267,7 +267,7 @@ Group :: struct(PREFIX: string) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin", guard);
 //     get(admin, "/stats", stats); // GET /admin/stats
@@ -306,7 +306,7 @@ group :: (app: *App, $prefix: string, middleware: ..Middleware) -> *Group(prefix
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     v1 := group(*app, "/v1");
 //     users := group(v1, "/users");
@@ -348,7 +348,7 @@ group :: (parent: *Group($P), $prefix: string, middleware: ..Middleware) -> *Gro
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     use(admin, add_header);
@@ -389,7 +389,7 @@ use :: (group: *Group($P), middleware: Middleware) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/users/{id}", find_user);
 //
@@ -417,7 +417,7 @@ get :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #call
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     get(admin, "/thing", ok); // GET /admin/thing
@@ -447,7 +447,7 @@ get :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $loc 
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/items", add);
 //
@@ -474,7 +474,7 @@ post :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #cal
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     post(admin, "/thing", ok); // POST /admin/thing
@@ -499,7 +499,7 @@ post :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $loc
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     put(*app, "/items/{id}", replace);
 //
@@ -526,7 +526,7 @@ put :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #call
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     put(admin, "/thing", ok); // PUT /admin/thing
@@ -551,7 +551,7 @@ put :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $loc 
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     patch(*app, "/items/{id}", touch);
 //
@@ -576,7 +576,7 @@ patch :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #ca
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     patch(admin, "/thing", ok); // PATCH /admin/thing
@@ -602,7 +602,7 @@ patch :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $lo
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     delete(*app, "/items/{id}", discard);
 //
@@ -626,7 +626,7 @@ delete :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #c
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     delete(admin, "/thing", ok); // DELETE /admin/thing
@@ -655,7 +655,7 @@ delete :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $l
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     head(*app, "/file", probe);
 //
@@ -680,7 +680,7 @@ head :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #cal
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     head(admin, "/thing", ok); // HEAD /admin/thing
@@ -706,7 +706,7 @@ head :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $loc
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     options(*app, "/things", choices);
 //
@@ -732,7 +732,7 @@ options :: (app: *App, $template: string, $handler: $H, max_body := 0, $loc := #
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     admin := group(*app, "/admin");
 //     options(admin, "/thing", ok); // OPTIONS /admin/thing
@@ -752,16 +752,37 @@ options :: (group: *Group($P), $template: string, $handler: $H, max_body := 0, $
 // each route. The state must outlive serving; middleware and normal route matching
 // still apply. Invalid/conflicting paths are reported by start like other routes.
 //
-// ```jai,ignore
-// register_handler(*app, .POST, "/example.Service/Method", callback, *service);
+// ```jai,skip_on(wasm)
+// Counter :: struct {
+//     calls: int;
+// }
+//
+// count :: (request: *Request, counter: *Counter) -> Response {
+//     counter.calls += 1;
+//     return text(tprint("%", counter.calls));
+// }
+//
+// main :: () {
+//     app: App;
+//     defer free(*app);
+//     counter: Counter;
+//
+//     register_handler(*app, .GET, "/count", count, *counter);
+//
+//     api := test_client(*app);
+//     response, _ := get(api, "/count");
+//     defer close(*response);
+//
+//     assert(response.status == 200 && counter.calls == 1);
+// }
 // ```
-register_handler :: (app: *App, method: Method, path: string, handler: Context_Handler, data: *void, max_body: s64 = 0) {
+register_handler :: (app: *App, method: Method, path: string, handler: (request: *Request, data: *$T) -> Response, data: *T, max_body: s64 = 0) {
     if !handler {
         array_add(*app.setup_errors, copy_string("route callback is null"));
         return;
     }
 
-    register_route(app, method, path, null, .[], max_body, handler, data);
+    register_route(app, method, path, null, .[], max_body, cast(Context_Handler) handler, data);
 }
 
 #scope_module

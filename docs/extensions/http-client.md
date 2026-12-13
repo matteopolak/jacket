@@ -4,6 +4,17 @@ An HTTP/1.1 client for fibers, with a per-scheduler connection pool, timeouts, r
 
 The client shares `#import "Extensions/Http"` with the [server](http-server.md) and [codec](http-codec.md) and is not available on wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json). `examples/http/client.jai` is a full program.
 
+For one request, `get_text` and `get_json` need no client and no response to free. A status outside 2xx is a `.STATUS` error:
+
+```jai
+text, error := get_text("https://example.com/hello");
+defer free(text);
+
+user, error2 := get_json("https://example.com/users/1", User);
+```
+
+A `Client` holds what requests share:
+
 ```jai
 api: Client;                                   // zeroed works: TCP, 30 s, no base URL
 api.base_url = "http://localhost:8080";
@@ -14,7 +25,7 @@ defer close(*response);
 
 if response.status != 200 return;              // a 404 is a response, not an error
 user, error2 := read_json(*response, User);    // the body, once
-free_json(*user);
+free(*user, Json_Decoded);
 
 created := post(*api, "/users", New_User.{ name = "Ada" });   // struct body is sent as JSON
 ```
@@ -57,7 +68,7 @@ The pool belongs to a scheduler. The client reuses the newest idle connection to
 `https://` runs TLS over whatever link the transport returns.
 
 - The default config uses system roots, checks the host name and offers `h2` and `http/1.1` through ALPN. Set `client.tls = *config` to change it; a custom config offers HTTP/2 only if its `alpn` lists `h2`.
-- `client_settings.http2 = false` stops the client offering `h2` whatever the config lists.
+- `client.http2 = false` stops the client offering `h2` whatever the config lists.
 - `Client_Response.http2` says which protocol answered.
 - A peer that closes without close_notify ends a read-until-close body normally. A cut-off sized body is `.TRANSPORT`.
 
@@ -80,11 +91,11 @@ Free a custom `client.tls` config with `release_tls_config(*config)`, not `Tls.t
 `client_upgrade(*client, absolute_http_url, headers)` performs one GET switch on the calling Io fiber, with HTTP/1.1-only ALPN, no redirect and no replay:
 
 ```jai,ignore
-reply, link, pending, error := client_upgrade(*api, url, headers);
+upgrade, error := client_upgrade(*api, url, headers);
 ```
 
 - The caller supplies the `Upgrade` and `Connection` headers. A successful response must select an offered protocol and contain `Connection: upgrade`.
-- The connection leaves HTTP ownership at once, including bytes received with the head, and never enters the idle pool. Free `pending`, close the returned link once and close `reply`. On failure no link is returned; close the reply and free the error as usual.
+- The connection leaves HTTP ownership at once, including bytes received with the head, and never enters the idle pool. `close(*upgrade)` releases the reply, closes the link and frees `pending`; zero a field you took out. On failure no link is returned and `upgrade.response` holds the reply.
 - Wrap the call in `Io.with_deadline` to bound the handshake. Higher protocols validate their own response headers, as [WebSocket](websocket.md) does.
 
 ## Changing it
@@ -92,7 +103,7 @@ reply, link, pending, error := client_upgrade(*api, url, headers);
 - HTTPS lives in `checkout`, `tls_config_of`, `default_tls_ready` and `tls_failure` in `client.jai`.
 - `Body_Source` touches the connection only through its `Io.Reader` and `close(link)`. `fill_pending` is the one place that reads and parses. A new reader goes over it, calls `readable(response)` first, sets `source.done` at the end, and keeps `source.reading` set while it can block.
 - A `Client_Response` is shared by value. Copies point at one `Body_Source`, and `expect.jai` relies on that.
-- `client_settings` (`max_idle_per_host`, `idle_timeout`, `user_agent`, `max_open_responses`) is a plain global. Set it before starting threads.
+- `max_idle_per_host`, `idle_timeout`, `user_agent`, `max_open_responses` and `http2` are fields of `Client`. The connection pool is shared by the clients of a scheduler; each client's limits apply to the connections it returns to it.
 - When changing buffering or source ownership, change the early handoff in `converse` and the detach logic in `client_upgrade` together.
 - Tests: `stdlib/Extensions/Http/tests/client.jai` and `https.jai`.
 - To test a transport failure phase, inject a `Transport` whose writer accepts the request and whose reader returns the intended `Io_Error`. Keep wall-clock timeout tests separate, since a deadline can expire while connecting, writing or reading.

@@ -12,7 +12,7 @@ custom_maps :: () {
     value, error := Proto.decode(Custom.Bag, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*value);
+    defer Proto.free(*value, Proto.Protobuf_Decoded);
     expect_equal(value.items.count, 1);
     expect_equal(get(*value.items, "a"), "c");
     encoded := Proto.encode(value);
@@ -21,6 +21,6 @@ custom_maps :: () {
     again, ae := Proto.decode(Custom.Bag, encoded);
 
     require(ae.kind == .NONE);
-    defer Proto.free(*again);
+    defer Proto.free(*again, Proto.Protobuf_Decoded);
     expect(Proto.equal(value, again));
 } @test

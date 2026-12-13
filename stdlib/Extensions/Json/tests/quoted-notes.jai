@@ -26,7 +26,7 @@ quoted_note_names :: () {
     value, error := Json.from_json(Named, text);
 
     require(error.kind == .NONE);
-    defer Json.free_json(*value);
+    defer Json.free(*value, Json.Json_Decoded);
     expect_equal(value.value, "ok");
     empty := Json.to_json(Empty_Key.{ "yes" });
 

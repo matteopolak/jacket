@@ -3,7 +3,7 @@
 // Three places can say how strict decoding is, from least to most specific:
 //
 //   1. the connection (`Config.json_options`), copied into each result;
-//   2. a `Json_Columns` entry, which rides along in the column's type as `Json(T, OPTIONS)`
+//   2. a `Json_Columns` entry, which rides along in the column's type as `Sql_Json(T, OPTIONS)`
 //      (schema.jai);
 //   3. one query (`Pg.query(db, "...", json = .{ unknown_fields = .DENY })`), kept in the result's
 //      `json_query`.
@@ -32,7 +32,7 @@ Json_Options :: struct {
     max_size := 1 << 30; // bytes of text
 }
 
-// A `Json_Columns` entry's three options as the second parameter of `Json(T, OPTIONS)`: two bits
+// A `Json_Columns` entry's three options as the second parameter of `Sql_Json(T, OPTIONS)`: two bits
 // each, in the order of the enums.
 //
 // - options: the options to pack. `max_depth` and `max_size` are not part of it.

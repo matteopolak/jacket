@@ -61,13 +61,13 @@ encode_field :: inline (w: *Writer, value: $T, $kind: Scalar, $tag: s64, force :
 }
 
 // Sizes an explicitly present scalar.
-size_optional :: inline (value: Optional($T), $kind: Scalar, $tag: s64, cache: *[..] u32) -> s64 {
+size_optional :: inline (value: Protobuf_Optional($T), $kind: Scalar, $tag: s64, cache: *[..] u32) -> s64 {
     if !value.has return 0;
     return size_field(value.value, kind, tag, cache, true);
 }
 
 // Writes an explicitly present scalar.
-encode_optional :: inline (w: *Writer, value: Optional($T), $kind: Scalar, $tag: s64) {
+encode_optional :: inline (w: *Writer, value: Protobuf_Optional($T), $kind: Scalar, $tag: s64) {
     if value.has encode_field(w, value.value, kind, tag, true);
 }
 
@@ -207,7 +207,7 @@ read_field :: inline (r: *Reader, value: *$T, $kind: Scalar, wire: u64, path: st
 }
 
 // Reads an explicitly present scalar, setting presence only after success.
-read_optional :: inline (r: *Reader, value: *Optional($T), $kind: Scalar, wire: u64, path: string) -> bool {
+read_optional :: inline (r: *Reader, value: *Protobuf_Optional($T), $kind: Scalar, wire: u64, path: string) -> bool {
     // The absent payload may be a static schema default, so never free it.
     #if kind == .STRING || kind == .RAW_STRING || kind == .BYTES {
         item: T;
@@ -317,7 +317,7 @@ equal_field :: inline (a: $T, b: T, $kind: Scalar) -> bool {
 }
 
 // Compares explicit presence, ignoring the payload when absent.
-equal_optional :: inline (a: Optional($T), b: Optional(T), $kind: Scalar) -> bool {
+equal_optional :: inline (a: Protobuf_Optional($T), b: Protobuf_Optional(T), $kind: Scalar) -> bool {
     return a.has == b.has && (!a.has || equal_field(a.value, b.value, kind));
 }
 

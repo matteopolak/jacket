@@ -93,7 +93,7 @@ impl WorkspaceDiagnostics {
 
         for snapshot in self.roots.values_mut() {
             in_program |= snapshot.files.remove(path).is_some();
-            let hit = topology
+            let hit = topology && snapshot.dependencies.concerns(path)
                 || path.extension().is_some_and(|e| e == "toml")
                 || snapshot.dependencies.reads_content(path);
 

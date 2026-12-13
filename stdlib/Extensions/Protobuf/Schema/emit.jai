@@ -91,7 +91,7 @@ proto_map_type :: (s: *proto_Schema, f: *proto_Field) -> string {
     k := proto_field_type(f.map_entry.fields[0]);
     v := proto_field_type(f.map_entry.fields[1]);
 
-    if s.options.map == .ARRAY return proto_schema_format("[..] proto_r.Map_Entry(%, %)", k, v);
+    if s.options.map == .ARRAY return proto_schema_format("[..] proto_r.Protobuf_Map_Entry(%, %)", k, v);
     if s.options.map == .HASH_MAP return proto_schema_format("proto_m.Map(%, %)", k, v);
     if s.options.map == .TABLE return proto_schema_format("proto_m.Table(%, %)", k, v);
 
@@ -125,7 +125,7 @@ proto_emit_node :: (s: *proto_Schema, b: *String_Builder, node: *proto_Node) {
         if it.map_entry append(b, proto_map_type(s, it));
         else {
             if it.repeated append(b, "[..] ");
-            if it.optional && !proto_is_message(it) proto_emit(b, "proto_r.Optional(%)", proto_field_type(it));
+            if it.optional && !proto_is_message(it) proto_emit(b, "proto_r.Protobuf_Optional(%)", proto_field_type(it));
             else append(b, proto_field_type(it));
         }
 
@@ -650,7 +650,7 @@ proto_map_mode :: (s: *proto_Schema) -> string {
     return "ARRAY";
 }
 
-// Schema defaults live in the Optional payload; presence remains false.
+// Schema defaults live in the Protobuf_Optional payload; presence remains false.
 proto_emit_default :: (b: *String_Builder, f: *proto_Field) {
     value := proto_default_value(f);
     if value.count proto_emit(b, " = .{value = %}", value);
@@ -838,7 +838,7 @@ proto_emit_service :: (_s: *proto_Schema, b: *String_Builder, service: *proto_Se
             proto_emit(b, "status = %_Client.send(*client, request); proto_g.free_status(*status);\n", name);
             proto_emit(b, "status = %_Client.close_send(*client); proto_g.free_status(*status);\n", name);
             proto_emit(b, "response, kind := %_Client.receive(*client); final := %_Client.finish(*client);\n", name, name);
-            append(b, "if final.code != .OK || kind != .MESSAGE { proto_r.free(*response); return .{}, final; } return response, final; }\n");
+            append(b, "if final.code != .OK || kind != .MESSAGE { proto_r.free(*response, proto_r.Protobuf_Decoded); return .{}, final; } return response, final; }\n");
         }
     }
 
@@ -849,9 +849,9 @@ proto_emit_service :: (_s: *proto_Schema, b: *String_Builder, service: *proto_Se
 
     for method: service.methods {
         name := method.jai;
-        proto_emit(b, "%_serve :: (request: *proto_h.Request, data: *void) -> proto_h.Response {\n", name);
+        proto_emit(b, "%_serve :: (request: *proto_h.Request, handlers: *Handlers) -> proto_h.Response {\n", name);
         proto_emit(b, "invoke :: (raw: *proto_g.Call, data: *void) -> proto_g.Status { handlers := cast(*Handlers) data; if !handlers.% return .{ code = .UNIMPLEMENTED }; typed := %_Server.{ raw }; return handlers.%(*typed, handlers.state); }\n", name, name, name);
-        proto_emit(b, "handlers := cast(*Handlers) data; return proto_g.serve_call(request, %, invoke, data, handlers.options); }\n", name);
+        proto_emit(b, "return proto_g.serve_call(request, %, invoke, handlers, handlers.options); }\n", name);
     }
 
     append(b, "register :: (app: *proto_h.App, handlers: *Handlers) {\n");

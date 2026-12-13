@@ -35,13 +35,13 @@ Time per iteration; the ratio is to jacket, lower is faster. Apple M5, 16 GB, ma
 Pg :: #import "Extensions/Postgres";
 
 Io.io_run(() {
-    config, error := Pg.parse_url("postgres://app@localhost/app_dev?sslmode=require");
+    config, error := Pg.parse_config("postgres://app@localhost/app_dev?sslmode=require");
     db:, error = Pg.connect(config);
     if error.kind != .NONE { print("%\n", Pg.error_text(error)); return; }
     defer Pg.close(db);
 
     result:, error = Pg.query_dynamic(db, "select id, name from users where id > $1", 10);
-    defer Pg.free_result(*result);
+    defer Pg.free(*result);
     for row: 0..result.row_count - 1 {
         id := Pg.get(*result, row, 0, s64);
         name := Pg.get(*result, row, "name", Pg.Nullable(string));
@@ -58,7 +58,7 @@ Io.io_run(() {
 - **TLS.** The client sends `SSLRequest` and then handshakes, or uses `ssl_direct` with ALPN `postgresql`. `VERIFY_FULL` checks the host name by libpq's rules (`tls_name.jai`). `ssl_mode = .ALLOW` and `.PREFER` retry the other way, as libpq does.
 - **Startup.** The client asks for `max_protocol_version` (default 3.0; `.LATEST` is 3.2) and accepts a downgrade down to `min_protocol_version`. It sets `client_encoding=UTF8`, `DateStyle=ISO` and `IntervalStyle=postgres`, which the text decoders rely on.
 - **Authentication.** SCRAM verifies the server's signature before accepting `AuthenticationOk`. `-PLUS` binds to the server certificate hash. Cleartext passwords go only over TLS or with `allow_cleartext_password`. The PBKDF2 step is cached per process, so pool reconnects do not repeat it.
-- **Errors.** `Pg_Error.kind` says where an error came from: `CONFIG`, `IO`, `TIMED_OUT`, `CANCELED`, `CLOSED`, `TLS`, `AUTH`, `PROTOCOL`, `SERVER`, `DECODE`, `USAGE` or `NOT_FOUND`. It is 40 bytes, because hot calls return it by value. The other server fields come from `Pg.error_fields(error)`. `code` is a `Sqlstate` enum (`error.code == .UNIQUE_VIOLATION`). Free with `free_error`. A failure that leaves the stream out of step sets `connection.broken`.
+- **Errors.** `Pg_Error.kind` says where an error came from: `CONFIG`, `IO`, `TIMED_OUT`, `CANCELED`, `CLOSED`, `TLS`, `AUTH`, `PROTOCOL`, `SERVER`, `DECODE`, `USAGE` or `NOT_FOUND`. It is 40 bytes, because hot calls return it by value. The other server fields come from `Pg.error_fields(error)`. `code` is a `Sqlstate` enum (`error.code == .UNIQUE_VIOLATION`). An error owns nothing: its text lives in temporary storage and stays valid up to the next `reset_temporary_storage`, so there is nothing to free. A failure that leaves the stream out of step sets `connection.broken`.
 
 ## Queries
 
@@ -77,11 +77,11 @@ Io.io_run(() {
 
 ### Results
 
-`Result` copies rows into one buffer. `get(*result, row, column, T)` decodes on demand, and everything it returns stays valid until `free_result`.
+`Result` copies rows into one buffer. `get(*result, row, column, T)` decodes on demand, and everything it returns stays valid until `free`.
 
 NULL into a non-`Nullable` type, or a value that does not fit, is a `.DECODE` error, never a silent zero.
 
-- **JSON.** `json` and `jsonb` columns decode into `Json(T)` through the [Json](json.md) generated decoder, into `Json_Raw`, or into `string`. `result.json_options` (from `Config.json_options`) controls strictness. Decode errors name the column and jsonpath.
+- **JSON.** `json` and `jsonb` columns decode into `Sql_Json(T)` through the [Json](json.md) generated decoder, into `Json_Raw`, or into `string`. `result.json_options` (from `Config.json_options`) controls strictness. Decode errors name the column and jsonpath.
 - **Enums.** A Jai enum maps to a Postgres enum by label. Labels that are not plain names are spelled like `__in_20progress`. `enum_member_name` and `enum_label` convert. [`generate`](../postgres/schema.md) writes these from the catalog.
 
 ### Statement cache
@@ -94,17 +94,17 @@ NULL into a non-`Nullable` type, or a value that does not fit, is a `.DECODE` er
 
 ## Transactions
 
-`transaction(pool_or_connection, [data,] body, isolation, retries, read_only)` runs `body(tx, data) -> Pg_Error` between `BEGIN` and `COMMIT`.
+`transaction(pool_or_connection, [data,] body, options)` runs `body(tx, data) -> Pg_Error` between `BEGIN` and `COMMIT`.
 
 - A body error, or a statement that failed while the body ignored it, rolls back.
-- `40001` and `40P01` rerun the body up to `retries` times.
+- `40001` and `40P01` rerun the body up to `options.retries` times. `Transaction_Options` also sets `isolation` and `read_only`; `.{}` is a read-write transaction at the server's isolation level.
 - It takes a procedure rather than `#code`, so two transactions in a scope do not collide.
 
 ```jai
 error := Pg.transaction(pool, user_id, (tx: *Pg.Connection, id: s64) -> Pg.Pg_Error {
     _, error := Pg.query_dynamic(tx, "update users set seen = now() where id = $1", id);
     return error;
-}, .SERIALIZABLE, retries = 3);
+}, .{ isolation = .SERIALIZABLE, retries = 3 });
 ```
 
 ## Pool
@@ -119,10 +119,10 @@ error := Pg.transaction(pool, user_id, (tx: *Pg.Connection, id: s64) -> Pg.Pg_Er
 
 `pipeline.jai` follows libpq's pipeline mode.
 
-1. `pipeline_enter`.
-2. Queue statements with `pipeline_query` and friends.
-3. `pipeline_sync`.
-4. Read with `pipeline_next_result`, which returns `.RESULT`, `.ERROR`, `.ABORTED` or `.SYNC`.
+1. `begin_pipeline`.
+2. Queue statements with `query_dynamic` and friends.
+3. `sync`.
+4. Read with `next_result`, which returns `.RESULT`, `.ERROR`, `.ABORTED` or `.SYNC`.
 
 After an error, the server skips to the next sync point. A pipeline writes before it reads, so read results every few hundred KB of queued statements, or both sides can block. Synchronous calls fail with `USAGE` while a pipeline is active.
 
@@ -145,7 +145,7 @@ A call under `Io.with_deadline` or `Io.cancel` returns `TIMED_OUT` or `CANCELED`
 ## Settings
 
 - `Config` holds `host` and `hosts`, `port`, `user` (default `$USER`), `password`, `database`, `application_name`, `options`, `ssl_*` (mode, roots, client cert and key, CRL, SNI, TLS version range), `channel_binding`, protocol versions, `connect_timeout` (10 s), `cancel_timeout` (2 s), `statement_cache`, `statement_timeout`, `target_session_attrs`, `load_balance_hosts`, `require_auth`, `passfile`, `parameters`, `on_notice` and `json_options`. The source of truth is `config.jai`.
-- `parse_url` and `parse_conninfo(text, use_environment := false)` read libpq URIs and `host=db port=5432` strings with libpq's keywords and error texts, including the `PG*` environment variables and `~/.postgresql` files. Free with `free_config`.
+- `parse_config(text, use_environment := false)` reads libpq URIs and `host=db port=5432` strings with libpq's keywords and error texts, including the `PG*` environment variables and `~/.postgresql` files. Free with `free`.
 - `Pool_Config` takes milliseconds, and a negative value turns a limit off: `max_size` 10, `min_idle` 0, `idle_timeout` 10 min, `max_lifetime` 30 min, `health_check_after` 30 s and `acquire_timeout` 30 s.
 - Notices (`RAISE NOTICE`) go to `connection.on_notice`, which logs by default. Set `Config.on_notice` to catch notices during login.
 - `#import "Extensions/Postgres"(TLS = false)` leaves out Tls and mbedTLS, for Unix-socket or cleartext programs.

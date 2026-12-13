@@ -15,7 +15,7 @@ removed, error := Pg.delete(db, User, where = #code it.id == row.id);
 
 | Call | Returns |
 | --- | --- |
-| `select(db, T, where?, order_by?, desc?, limit?, offset?, from_sql?, fields?)` | `Rows(T), Pg_Error` (with `fields = "id, email"`, `Rows(Partial(T, ...))`) |
+| `select(db, T, where?, order_by?, direction?, limit?, offset?, from_sql?, fields?)` | `Rows(T), Pg_Error` (with `fields = "id, email"`, `Rows(Partial(T, ...))`) |
 | `for each(db, T, *error, where?, ...)` | a loop over `T` that selects only the columns the body reads |
 | `insert(db, value)` | the stored row (`returning`); fields marked `@pg_default` or `@pg_generated` are left out |
 | `insert_many(db, values)` | stored rows, one `insert` each |
@@ -60,7 +60,7 @@ for Pg.each(db, User, *error, where = #code it.score >= min) print("%\n", it.ema
 // select "id", "email" from "public"."users" where ("score" >= $1 ::int8 )
 ```
 
-- **Inside json.** Reading only top-level keys of a `Json(S)` column fetches a smaller document with just those keys.
+- **Inside json.** Reading only top-level keys of a `Sql_Json(S)` column fetches a smaller document with just those keys.
 - **To-one relation.** `it.author.email` adds a scalar subquery to the select. `it` becomes an `Orm_Item` that `using`s `T` as `it.orm_row`, with one member per relation read. Only one level is supported.
 - **Has-many.** `for post: it.posts` loads the related rows for all parents with one more query. `strategy = .LATERAL` does it in the same statement. That pays off when the server is far away and each parent has few children.
 
@@ -76,11 +76,11 @@ The query runs when the loop starts. A failure goes to `error` and the body neve
 
   ```jai
   posts, error := Pg.load_many(db, users, "posts");         // posts.items[i] belongs to users[i]
-  defer Pg.free_loaded(*posts);
+  defer Pg.free(*posts);
   authors, error := Pg.load_one(db, posts_list, "author");  // authors.items[i]: Nullable(User)
   ```
 
-  Keys go in as one array parameter, rows come back once, and a hash table hands them out. Everything lives until `free_loaded`. Multi-column keys match pairs through `unnest`. A null key gives an empty list or a null item.
+  Keys go in as one array parameter, rows come back once, and a hash table hands them out. Everything lives until `free`. Multi-column keys match pairs through `unnest`. A null key gives an empty list or a null item.
 
 ## Bulk loading (COPY)
 
@@ -93,7 +93,7 @@ stored, error := Pg.copy_many(db, users);
 count, error := Pg.copy_out(db, "copy (select email from users) to stdout (format csv)", write_piece, user_data);
 copied, error := Pg.copy_out(db, "copy users (email, score) to stdout (format binary)", User_Row, .["email", "score"]);
 for copied.rows print("% %\n", it.email, it.score);
-Pg.free_copy_rows(*copied);
+Pg.free(*copied);
 ```
 
 The callback form of `copy_out` hands each piece to you as it arrives, in any format. The row form decodes a binary COPY into `Copy_Rows(Row)`. All of them also take a `*Pool`.
@@ -106,7 +106,7 @@ The callback form of `copy_out` hands each piece to you as it arrives, in any fo
 Things to watch:
 
 - Binary COPY casts nothing. Member types must match columns exactly: `s32` for `int4`, `s64` for `int8`, `[] string` for `text[]` (not `varchar[]`). Generated structs always match.
-- A `Json(T)` member goes as `jsonb` unless it has `@pg_json`, which `generate` writes on `json` columns.
+- A `Sql_Json(T)` member goes as `jsonb` unless it has `@pg_json`, which `generate` writes on `json` columns.
 - Arrays of enums are refused.
 
 ## Settings and environment

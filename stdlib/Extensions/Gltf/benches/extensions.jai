@@ -43,7 +43,7 @@ typed_materials :: (b: *Bench) {
             black_box(strength);
             black_box(coat);
             assert(e1.kind == .NONE && e2.kind == .NONE && e3.kind == .NONE);
-            free_json(*coat);
+            free(*coat, Json_Decoded);
         }
     }
 } @bench

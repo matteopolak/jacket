@@ -162,7 +162,7 @@ reads_bodies :: () {
 
     expect_equal(missing.kind, Client_Error_Kind.STATUS);
     expect_equal(missing.status, 404);
-    expect_equal(missing.detail, "No note with id 42");
+    expect_equal(missing.message, "No note with id 42");
 
     list := get(api, "/notes");
 

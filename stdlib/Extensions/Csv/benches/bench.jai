@@ -65,11 +65,11 @@ count_fields :: (data: string, options: Csv_Options, size: int) -> int {
     if size > 0 reader = csv_reader(Csv_Source.{ *pieces, next_piece }, options);
     else reader = csv_reader(cast([] u8) black_box(data), options);
 
-    defer csv_reader_free(*reader);
+    defer free(*reader);
     count := 0;
 
     while true {
-        row, ok, error := csv_next(*reader);
+        row, ok, error := next(*reader);
 
         assert(error.kind == .NONE);
         if !ok break;
@@ -127,18 +127,18 @@ read_typed :: (b: *Bench) {
         count := 0;
 
         while true {
-            row, ok, error := csv_next(*reader);
+            row, ok, error := next(*reader);
 
             assert(error.kind == .NONE);
             if !ok break;
 
             count += row.id;
             black_box(row);
-            csv_row_free(*row);
+            free(*row, Csv_Decoded);
         }
 
         black_box(count);
-        csv_reader_free(*reader);
+        free(*reader);
     }
 } @bench @samples(10)
 
@@ -154,7 +154,7 @@ read_typed_borrowed :: (b: *Bench) {
         count := 0;
 
         while true {
-            row, ok, error := csv_next(*reader,, temp);
+            row, ok, error := next(*reader,, temp);
 
             assert(error.kind == .NONE);
             if !ok break;
@@ -165,7 +165,7 @@ read_typed_borrowed :: (b: *Bench) {
         }
 
         black_box(count);
-        csv_reader_free(*reader);
+        free(*reader);
     }
 } @bench @samples(10)
 

@@ -18,7 +18,7 @@
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     use(*app, describe);
 //     get(*app, "/search", hello);
@@ -75,7 +75,7 @@ Middleware :: #type (request: *Request, next: Next) -> Response;
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/greet", greet);
 //
@@ -104,7 +104,7 @@ header :: (request: *Request, name: string) -> string, bool {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/list", page);
 //
@@ -147,7 +147,7 @@ query_param :: (request: *Request, name: string) -> string, bool {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     counter: Counter;
 //     app.state = *counter;
@@ -174,7 +174,7 @@ app_state :: (request: *Request, $T: Type) -> *T {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/me", whoami);
 //
@@ -207,7 +207,7 @@ peer_text :: (request: *Request) -> string {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/pot", teapot);
 //
@@ -649,7 +649,7 @@ error_text :: (error: Http_Error) -> string {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     use(*app, require_token);
 //     get(*app, "/", hello);
@@ -683,7 +683,7 @@ error_response :: (request: *Request, error: Http_Error) -> Response {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     use(*app, gone_away);
 //

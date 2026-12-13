@@ -40,7 +40,7 @@ Stream_Producer :: #type (stream: *Stream, data: *void);
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/events", events);
 //
@@ -83,7 +83,7 @@ Stream :: struct {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/greeting", greeting);
 //
@@ -132,7 +132,7 @@ stream_response :: (produce: Stream_Producer, data: *void, content_type: string,
 //     assert(type == "text/css; charset=utf-8"); // chosen from the extension
 //
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/", page);
 //
@@ -172,7 +172,7 @@ file_response :: (path: string, content_type := "", status := 200) -> Response {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/hi", hi);
 //
@@ -242,7 +242,7 @@ send_chunk :: (stream: *Stream, data: [] u8) -> bool {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/ticks", ticks);
 //

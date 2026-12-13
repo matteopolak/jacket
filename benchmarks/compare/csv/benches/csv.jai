@@ -40,7 +40,7 @@ pool: Flat_Pool;
 prepared := false;
 
 // What the writers append: the first WRITE_ROWS records, decoded once by Csv.
-written: [..][] string;
+written: [..] Csv_Record;
 written_text: string;
 
 // A library that rejects the input or disagrees with the other would make its benchmark measure a
@@ -94,7 +94,7 @@ jacket_count :: (input: string) -> int, int {
     fields := 0;
 
     while true {
-        row, ok, error := csv_next(*reader);
+        row, ok, error := next(*reader);
 
         require(error.kind == .NONE, "Csv rejected the benchmark file");
         if !ok break;
@@ -103,7 +103,7 @@ jacket_count :: (input: string) -> int, int {
         fields += row.count;
     }
 
-    csv_reader_free(*reader);
+    free(*reader);
 
     return records, fields;
 }
@@ -148,14 +148,14 @@ jaicsv_typed :: (input: string) -> [..] Row, bool {
 
 write_jacket :: (builder: *String_Builder) {
     for written {
-        error := csv_write_record(builder, it, .{ line_ending = .LF });
+        error := write_csv(builder, it.fields, .{ line_ending = .LF });
         require(error.kind == .NONE, "Csv rejected a record to write");
     }
 }
 
 write_jaicsv :: (builder: *String_Builder) {
     for record: written {
-        for field, index: record {
+        for field, index: record.fields {
             if index append(builder, #char ",");
             jaicsv.append_csv_escaped(builder, field);
         }
@@ -178,14 +178,14 @@ check :: (text: string) {
     typed_reader := csv_reader(Row, cast([] u8) text, .{ header = true });
 
     for jaicsv_rows {
-        row, ok, error := csv_next(*typed_reader);
+        row, ok, error := next(*typed_reader);
 
         require(ok && error.kind == .NONE, "Csv could not read a typed row");
         require(row.id == it.id && row.name == it.name && row.value == it.value && row.note == it.note, "the libraries disagree on a typed row");
-        csv_row_free(*row);
+        free(*row, Csv_Decoded);
     }
 
-    csv_reader_free(*typed_reader);
+    free(*typed_reader);
     reset_temporary_storage();
 }
 
@@ -203,13 +203,13 @@ prepare :: () {
     reader := csv_reader(cast([] u8) quoted_text, .{ header = true });
 
     for 0..WRITE_ROWS - 1 {
-        row, ok, error := csv_next(*reader);
+        row, ok, error := next(*reader);
 
         require(ok && error.kind == .NONE, "Csv could not read a record to write");
-        array_add(*written, csv_record_copy(row));
+        array_add(*written, copy(row));
     }
 
-    csv_reader_free(*reader);
+    free(*reader);
 
     jacket_builder: String_Builder;
     jaicsv_builder: String_Builder;
@@ -249,7 +249,7 @@ typed_jacket :: (b: *Bench, text: string, borrow: bool) {
         count := 0;
 
         while true {
-            row, ok, error := csv_next(*reader);
+            row, ok, error := next(*reader);
 
             require(error.kind == .NONE, "Csv rejected a typed row");
             if !ok break;

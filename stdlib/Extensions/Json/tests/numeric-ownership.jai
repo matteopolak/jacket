@@ -29,12 +29,10 @@ main :: () {
             wide, error := from_json(float64, "1.00000000000000011102230246251565404236316680908203125");
 
             assert(error.kind == .NONE && wide == 1.0);
-            free_json(*error);
 
             narrow, error32 := from_json(float32, "1.0000000596046447753906250000000000000000001");
 
             assert(error32.kind == .NONE && (cast,force(u32) narrow) == 0x3f800001);
-            free_json(*error32);
 
             subnormal := to_json(cast,force(float64) cast(u64) 1);
 
@@ -47,14 +45,12 @@ main :: () {
             _, bad := from_json(float64, "1e999999");
 
             assert(bad.kind == .OUT_OF_RANGE);
-            free_json(*bad);
 
             object, object_error := from_json(Json_Value, "{\"\":1}");
 
             assert(object_error.kind == .NONE);
             assert(object.members.count == 1 && object.members[0].key == "" && object.members[0].value.text == "1");
-            free_json(*object);
-            free_json(*object_error);
+            free(*object, Json_Decoded);
 
             table, table_error := from_json(Table(string, int), "{\"\":1}");
 
@@ -62,8 +58,7 @@ main :: () {
             entry := table_find_pointer(*table, "");
 
             assert(entry != null && entry.* == 1);
-            free_json(*table);
-            free_json(*table_error);
+            free(*table, Json_Decoded);
         }
     }
 

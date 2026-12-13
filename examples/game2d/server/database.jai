@@ -39,7 +39,7 @@ Database :: struct {
 
 // Connects once, makes sure the tables exist and remembers how to make pools. Runs on a fiber.
 database_open :: (db: *Database, url: string, pool_size: int) -> string {
-    config, parse_error := Pg.parse_url(url);
+    config, parse_error := Pg.parse_config(url);
 
     if parse_error.kind != .NONE return tprint("bad database url: %", Pg.error_text(parse_error));
 
@@ -105,7 +105,7 @@ database_failed :: (error: Pg.Pg_Error) -> Http_Error {
 scalar :: (connection: *Pg.Connection, sql: string, fallback: s64, args: ..Any) -> s64, Http_Error {
     result, error := Pg.query_dynamic(connection, sql, ..args);
 
-    defer Pg.free_result(*result);
+    defer Pg.free(*result);
 
     if error.kind != .NONE return fallback, database_failed(error);
     if result.row_count == 0 return fallback, .{};

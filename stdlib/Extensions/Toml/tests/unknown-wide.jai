@@ -22,7 +22,7 @@ main :: () {
         config, error := from_toml(Config, text);
 
         assert(error.kind == .NONE, tprint("% keys: %", size, error.message));
-        free_toml_value(*config);
+        free(*config, Toml_Decoded);
         free(text);
 
         // Every key is found again, the first, the last and one in the middle.
@@ -32,7 +32,7 @@ main :: () {
 
             assert(error.kind == .DUPLICATE, tprint("% keys, repeat %: %", size, repeat, error.kind));
             assert(toml_error_path(*error) == tprint("$[\"k%\"]", repeat), toml_error_path(*error));
-            free_toml_value(*config);
+            free(*config, Toml_Decoded);
             free(text);
         }
     }

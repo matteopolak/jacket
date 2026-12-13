@@ -43,8 +43,8 @@ time_json_allocation_balance :: () {
             if e.kind == .NONE {
                 s := Leak_Json.to_json(v);
                 free(s);
-                Leak_Json.free_json(*v);
-            } else Leak_Json.free_json(*e);
+                Leak_Json.free(*v, Leak_Json.Json_Decoded);
+            }
         }
     }
 

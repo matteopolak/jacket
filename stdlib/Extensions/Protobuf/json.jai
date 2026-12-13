@@ -38,7 +38,6 @@ Json_Any :: struct(T: Type) {
             value, error := decode(T, bytes);
 
             defer T.proto_free(*value);
-            defer json_free_error(*error);
 
             if error.kind != .NONE return json_write_fail(out, .BAD_VALUE, "an Any holds bytes that don't decode as its type");
 
@@ -61,7 +60,6 @@ Json_Any :: struct(T: Type) {
             encoded, error := encode(value);
 
             if error.kind != .NONE {
-                json_free_error(*error);
                 ok = Json.json_fail(*input.r, .INVALID_VALUE, "an Any's message doesn't encode");
             } else result.* = encoded;
         }
@@ -90,7 +88,7 @@ Well_Known :: enum u8 {
 Json_Out :: struct {
     w: Json.Json_Writer;
     options: Json_Options;
-    error: Error;
+    error: Protobuf_Error;
 }
 
 // The state of a running from_json, for Any codecs.
@@ -104,7 +102,7 @@ Json_In :: struct {
 // The proto3 JSON of a generated message, allocated with context.allocator. Fails with
 // `.BAD_VALUE` for a value JSON can't express (a Timestamp out of range, a NaN in a Value) and
 // `.UNKNOWN_TYPE` for an Any whose type isn't in `options.registry`.
-to_json :: (value: $T, options := Json_Options.{}) -> string, Error {
+to_json :: (value: $T, options := Json_Options.{}) -> string, Protobuf_Error {
     builder: String_Builder;
     error := write_json(*builder, value, options);
 
@@ -117,7 +115,7 @@ to_json :: (value: $T, options := Json_Options.{}) -> string, Error {
 }
 
 // Appends the proto3 JSON of a message to a builder. On failure part of it may be written.
-write_json :: (builder: *String_Builder, value: $T, options := Json_Options.{}) -> Error {
+write_json :: (builder: *String_Builder, value: $T, options := Json_Options.{}) -> Protobuf_Error {
     o: Json_Out;
 
     o.options = options;
@@ -133,7 +131,7 @@ write_json :: (builder: *String_Builder, value: $T, options := Json_Options.{}) 
 
 // Decodes a message from its proto3 JSON. A failure releases everything and returns a zero
 // value; the error's `message` says what was wrong and `path` where.
-from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Error {
+from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Protobuf_Error {
     value: T;
     error := merge_json(*value, text, options);
     if error.kind != .NONE T.proto_free(*value);
@@ -142,7 +140,7 @@ from_json :: ($T: Type, text: string, options := Json_Options.{}) -> T, Error {
 
 // Merges proto3 JSON into a message: present scalars replace, repeated fields append, messages
 // merge and map keys replace. On failure the merged prefix stays owned by value.
-merge_json :: (value: *$T, text: string, options := Json_Options.{}) -> Error {
+merge_json :: (value: *$T, text: string, options := Json_Options.{}) -> Protobuf_Error {
     i: Json_In;
 
     i.options = options;
@@ -165,7 +163,7 @@ merge_json :: (value: *$T, text: string, options := Json_Options.{}) -> Error {
     if ok return .{};
 
     e := Json.json_reader_error(*i.r);
-    kind: Error_Kind = .BAD_JSON;
+    kind: Protobuf_Error_Kind = .BAD_JSON;
 
     if e.kind == .OUT_OF_RANGE || e.kind == .INVALID_VALUE kind = .BAD_VALUE;
     else if e.kind == .UNKNOWN_FIELD kind = .UNKNOWN_FIELD;
@@ -190,14 +188,8 @@ Json_Flags :: enum_flags u8 {
 
 // ---- writing ----
 
-json_free_error :: (error: *Error) {
-    Basic.free(error.path);
-    Basic.free(error.message);
-    error.* = .{};
-}
-
-json_write_fail :: (o: *Json_Out, kind: Error_Kind, message: string) -> bool {
-    if o.error.kind == .NONE o.error = .{ kind = kind, message = copy_string(message) };
+json_write_fail :: (o: *Json_Out, kind: Protobuf_Error_Kind, message: string) -> bool {
+    if o.error.kind == .NONE o.error = .{ kind = kind, message = copy_string(message,, temp) };
     return false;
 }
 
@@ -207,10 +199,8 @@ json_write_path :: (o: *Json_Out, name: string, index: s64 = -1) -> bool {
     if index >= 0 prefix = tprint("%[%]", name, index);
 
     old := o.error.path;
-    if old.count o.error.path = sprint("%.%", prefix, old);
-    else o.error.path = copy_string(prefix);
-
-    Basic.free(old);
+    if old.count o.error.path = tprint("%.%", prefix, old);
+    else o.error.path = copy_string(prefix,, temp);
 
     return false;
 }
@@ -659,7 +649,7 @@ json_takes_null :: ($T: Type, $flags: Json_Flags) -> bool {
 }
 
 // A singular, optional or repeated field.
-json_get :: (i: *Json_In, value: *$T, $flags: Json_Flags, names: [] string) -> bool {
+get :: (i: *Json_In, value: *$T, $flags: Json_Flags, names: [] string) -> bool {
     r := *i.r;
     info :: #run type_info(T);
 
@@ -799,8 +789,6 @@ json_get_extension :: (i: *Json_In, v: *$E, extension: Extension(E, $T, $kind)) 
     error := set(v, extension, item);
     if error.kind == .NONE return true;
 
-    json_free_error(*error);
-
     return Json.json_fail(r, .INVALID_VALUE, "the extension's message doesn't encode");
 }
 
@@ -821,8 +809,6 @@ json_get_extension :: (i: *Json_In, v: *$E, extension: Repeated_Extension(E, $T,
 
     error := set(v, extension, values);
     if error.kind == .NONE return true;
-
-    json_free_error(*error);
 
     return Json.json_fail(r, .INVALID_VALUE, "the extension's message doesn't encode");
 }
@@ -1141,7 +1127,6 @@ json_read_float :: (i: *Json_In, out: *$T) -> bool {
     #if T == float32 ok = Json.json_read_float32(*sub, out);
     else ok = Json.json_read_float64(*sub, out);
 
-    if sub.error.message.data Basic.free(sub.error.message);
     if !ok || sub.pos != text.count return Json.json_fail_at(r, .INVALID_VALUE, tprint("`%` isn't a number", text), start);
 
     return true;
@@ -1307,7 +1292,7 @@ json_read_any_body :: (i: *Json_In, v: *$T) -> bool {
 json_read_special :: (i: *Json_In, v: *$T, $kind: Well_Known) -> bool {
     r := *i.r;
 
-    #if kind == .WRAPPER return json_get(i, *v.value, 0, .[]);
+    #if kind == .WRAPPER return get(i, *v.value, 0, .[]);
     else #if kind == .TIMESTAMP || kind == .DURATION {
         Json.json_peek(r);
         start := r.pos;
@@ -1703,7 +1688,7 @@ json_parse_duration :: (text: string, seconds: *s64, nanos: *s32) -> bool {
 // ---- compile time: the code for one message ----
 
 json_is_optional :: (info: *Type_Info) -> bool {
-    return info.type == .STRUCT && (cast(*Type_Info_Struct) info).polymorph_source_struct == type_info(Optional);
+    return info.type == .STRUCT && (cast(*Type_Info_Struct) info).polymorph_source_struct == type_info(Protobuf_Optional);
 }
 
 // A oneof: an Extensions/Variant, known by its `which` tag and `case_infos` constant.
@@ -1887,7 +1872,7 @@ json_plan :: (T: Type) -> [..] Json_Plan, s64 {
 
         json_plan_member(*plan, member, member.name);
 
-        is_entry_array := type.type == .ARRAY && (cast(*Type_Info_Array) type).element_type.type == .STRUCT && (cast(*Type_Info_Struct) (cast(*Type_Info_Array) type).element_type).polymorph_source_struct == type_info(Map_Entry);
+        is_entry_array := type.type == .ARRAY && (cast(*Type_Info_Array) type).element_type.type == .STRUCT && (cast(*Type_Info_Struct) (cast(*Type_Info_Array) type).element_type).polymorph_source_struct == type_info(Protobuf_Map_Entry);
 
         if (type.type == .STRUCT && !json_is_optional(type)) || is_entry_array {
             plan[plan.count - 1].is_map = true;
@@ -2030,7 +2015,7 @@ json_reader_code :: (T: Type, in_any: bool) -> string {
         } else {
             print(*b, "if !json_seen(i, seen.data, %, key) return false;\n", it_index);
             if it.is_map print(*b, "ok = json_get_map(i, *v.%, T.%, T, %, %);\n", it.access, it.entry, it.flags, it.names);
-            else print(*b, "ok = json_get(i, *v.%, %, %);\n", it.access, it.flags, it.names);
+            else print(*b, "ok = get(i, *v.%, %, %);\n", it.access, it.flags, it.names);
         }
 
         print(*b, "if !ok { Json.json_path_key(r, %); return false; }\n", json_jai_literal(it.json, false,, temp));

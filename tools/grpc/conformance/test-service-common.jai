@@ -16,7 +16,6 @@ read_message :: (call: *$T, $Message: Type) -> Message, G.Receive_Kind {
         defer if bytes.data free(bytes.data);
         message, error := P.decode(Message, bytes);
         if error.kind != .NONE {
-            P.free(*error);
             return .{}, .ERROR;
         }
 
@@ -28,7 +27,6 @@ write_message :: (call: *$T, message: $M, compressed := false) -> G.Status {
     #if T == G.Call {
         bytes, error := P.encode(message);
         if error.kind != .NONE {
-            P.free(*error);
             return .{ code = .INTERNAL };
         }
 

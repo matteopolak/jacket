@@ -155,8 +155,6 @@ open_call :: (channel: *Channel, method: Method, options := Call_Options.{}) -> 
         result := rpc_transport_status(failure);
         if rpc_remaining(options.deadline_ms) == 0 result = .{ code = .DEADLINE_EXCEEDED, cause = .DEADLINE };
 
-        Http.free_error(*failure);
-
         return .{}, result;
     }
 
@@ -212,9 +210,7 @@ send_bytes :: (call: *Call, message: [] u8, options := Send_Options.{}) -> Statu
     });
 
     if error.kind != .NONE {
-        result := rpc_write_error(state, error);
-        Http.free_error(*error);
-        return result;
+        return rpc_write_error(state, error);
     }
 
     state.sent += 1;
@@ -243,7 +239,6 @@ send :: (call: *Call, message: $T, options := Send_Options.{}) -> Status {
 
     bytes, failure := Proto.encode(message);
     if failure.kind != .NONE {
-        Proto.free(*failure);
         return rpc_fail(state, .INTERNAL, .PROTOCOL);
     }
 
@@ -285,9 +280,7 @@ close_send :: (call: *Call) -> Status {
     });
 
     if error.kind != .NONE {
-        result := rpc_write_error(state, error);
-        Http.free_error(*error);
-        return result;
+        return rpc_write_error(state, error);
     }
 
     state.send_closed = true;
@@ -435,7 +428,7 @@ receive_bytes :: (call: *Call) -> message: [] u8, kind: Receive_Kind {
 //     reply, kind := receive(*call, Api.echo.Say);
 //     if kind == .MESSAGE {
 //         print("%\n", reply.text);
-//         P.free(*reply);
+//         P.free(*reply, P.Protobuf_Decoded);
 //     }
 // }
 // ```
@@ -446,7 +439,6 @@ receive :: (call: *Call, $T: Type) -> value: T, kind: Receive_Kind {
     defer if bytes.data free(bytes.data);
     value, error := Proto.decode(T, bytes);
     if error.kind != .NONE {
-        Proto.free(*error);
         state := cast(*Call_State) call.state;
         discard := rpc_fail(state, .INTERNAL, .PROTOCOL);
 
@@ -734,7 +726,6 @@ rpc_exchange_status :: (state: *Call_State, error: Http.Client_Error) -> Status 
 
 rpc_record_transport :: (state: *Call_State, error: *Http.Client_Error) {
     status := rpc_exchange_status(state, error.*);
-    Http.free_error(error);
     discard := rpc_terminal(state, status);
     free_status(*discard);
 }

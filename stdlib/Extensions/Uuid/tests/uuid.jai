@@ -145,7 +145,7 @@ uuid_conformance :: () {
         decoded, error := J.from_json(Record, encoded);
 
         assert(error.kind == .NONE && decoded.id == a);
-        J.free_json(*decoded);
+        J.free(*decoded, J.Json_Decoded);
         free(encoded);
 
         for text: string.["{\"id\":\"bad\"}", "{\"id\":3}", "{\"id\":\"\\u0035df41881-3aed-3515-88a7-2f4a814cf09e\"}"] {
@@ -155,8 +155,7 @@ uuid_conformance :: () {
                 assert(err.kind == .NONE && record.id == a);
             } else assert(err.kind != .NONE);
 
-            J.free_json(*record);
-            J.free_json(*err);
+            J.free(*record, J.Json_Decoded);
         }
     }
 

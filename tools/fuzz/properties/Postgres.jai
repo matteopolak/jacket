@@ -46,7 +46,7 @@ fake_connection :: (server: *Fake_Server) -> Target.Connection {
 
 // The parts of a connection a call may have filled in.
 free_fake_connection :: (c: *Target.Connection, server: *Fake_Server) {
-    for c.notifications Target.free_notification(*it);
+    for c.notifications Target.free(*it);
 
     array_free(c.notifications);
 
@@ -223,12 +223,12 @@ get_every_way :: (result: *Target.Result, row: s64, column: s64) {
     Target.get(result, row, column, float64);
     Target.get(result, row, column, string);
     Target.get(result, row, column, [] u8);
-    Target.get(result, row, column, Target.Uuid);
+    Target.get(result, row, column, Target.Sql_Uuid);
     Target.get(result, row, column, Target.Timestamp);
     Target.get(result, row, column, Target.Local_Timestamp);
-    Target.get(result, row, column, Target.Date);
-    Target.get(result, row, column, Target.Time);
-    Target.get(result, row, column, Target.Interval);
+    Target.get(result, row, column, Target.Sql_Date);
+    Target.get(result, row, column, Target.Sql_Time);
+    Target.get(result, row, column, Target.Sql_Interval);
     Target.get(result, row, column, Target.Numeric);
     Target.get(result, row, column, Target.Json_Raw);
     Target.get(result, row, column, Target.Nullable(s64));
@@ -241,7 +241,7 @@ get_every_way :: (result: *Target.Result, row: s64, column: s64) {
     Target.get(result, row, column, [] Target.Nullable(s32));
     Target.get(result, row, column, [] Target.Numeric);
     Target.get(result, row, column, [] Target.Timestamp);
-    Target.get(result, row, column, [] Target.Uuid);
+    Target.get(result, row, column, [] Target.Sql_Uuid);
     Target.get(result, row, column, [][] u8);
 }
 
@@ -266,10 +266,9 @@ run_query_case :: (q: *Query_Case) {
 
     if q.error.kind == .NONE {
         for row: 0..result.row_count - 1 for column : 0..result.columns.count - 1 get_every_way(*result, row, column);
-        Target.free_result(*result);
+        Target.free(*result);
     }
 
-    Target.free_error(*q.error);
 }
 
 piece_size :: (r: *Rng) -> s64 {
@@ -483,18 +482,16 @@ round_trip :: (value: $T, binary_result := false) -> T, sent: bool, Target.Pg_Er
         c := fake_connection(*probe);
         result, error := Target.query_dynamic(*c, "select $1", s.value);
 
-        Target.free_result(*result);
+        Target.free(*result);
         params, ok := sent_params(probe.sent);
 
         free_fake_connection(*c, *probe);
 
         // A value the client refuses to send (a string with a zero byte, say) is an error.
         if error.kind == .USAGE {
-            Target.free_error(*error);
             return;
         }
 
-        Target.free_error(*error);
         assert(ok && params.count == 1, "the client sent one parameter");
 
         s.sent = true;
@@ -520,7 +517,7 @@ round_trip :: (value: $T, binary_result := false) -> T, sent: bool, Target.Pg_Er
             });
         }
 
-        Target.free_result(*result);
+        Target.free(*result);
     }
 
     s: State;
@@ -613,12 +610,12 @@ fuzz_pg_round_trip_scalars :: (r: *Rng) {
         case 6; check_round_trip(gen(r, string), "string");
         case 7; check_round_trip(random_bytes(r), "bytea");
         case 8; check_round_trip(Target.Numeric.{ numeric_text(r) }, "numeric");
-        case 9; check_round_trip(gen(r, Target.Uuid), "uuid");
+        case 9; check_round_trip(gen(r, Target.Sql_Uuid), "uuid");
         case 10; check_round_trip(Target.Timestamp.{ gen(r, s64) }, "timestamptz");
         case 11; check_round_trip(Target.Local_Timestamp.{ gen(r, s64) }, "timestamp");
-        case 12; check_round_trip(Target.Date.{ gen(r, s32) }, "date");
-        case 13; check_round_trip(Target.Time.{ below(r, Target.MICROSECONDS_PER_DAY + 1) }, "time");
-        case 14; check_round_trip(gen(r, Target.Interval), "interval");
+        case 12; check_round_trip(Target.Sql_Date.{ gen(r, s32) }, "date");
+        case 13; check_round_trip(Target.Sql_Time.{ below(r, Target.MICROSECONDS_PER_DAY + 1) }, "time");
+        case 14; check_round_trip(gen(r, Target.Sql_Interval), "interval");
         case; check_round_trip(gen(r, u8) % 128 == 0, "bool");
     }
 }
@@ -631,8 +628,8 @@ fuzz_pg_round_trip_arrays :: (r: *Rng) {
         case 3; check_round_trip(gen(r, [] float64), "[] float64");
         case 4; check_round_trip(gen(r, [] bool), "[] bool");
         case 5; check_round_trip(gen(r, [] string), "[] string");
-        case 6; check_round_trip(gen(r, [] Target.Uuid), "[] uuid");
-        case 7; check_round_trip(gen(r, [] Target.Date), "[] date");
+        case 6; check_round_trip(gen(r, [] Target.Sql_Uuid), "[] uuid");
+        case 7; check_round_trip(gen(r, [] Target.Sql_Date), "[] date");
         case;
             values := NewArray(below(r, 5), Target.Numeric,, temp);
             for *values it.* = .{ numeric_text(r) };
@@ -652,9 +649,9 @@ Copy_Fuzz_Row :: struct {
     bytes: [] u8;
     n: Target.Numeric;
     at: Target.Timestamp;
-    day: Target.Date;
-    span: Target.Interval;
-    id: Target.Uuid;
+    day: Target.Sql_Date;
+    span: Target.Sql_Interval;
+    id: Target.Sql_Uuid;
     list: [] s64;
     maybe: Target.Nullable(string);
 }
@@ -713,7 +710,7 @@ run_copy_out_case :: (q: *Copy_Case) {
 
         q.rows = rows;
     });
-    if q.error.kind == .NONE Target.free_copy_rows(*copied);
+    if q.error.kind == .NONE Target.free(*copied);
 }
 
 // Any COPY data: an error or rows, never a crash.
@@ -726,7 +723,6 @@ fuzz_pg_copy_out_random :: (r: *Rng) {
     q := Copy_Case.{ reply = out };
 
     on_fiber(run_copy_out_case, *q);
-    Target.free_error(*q.error);
 }
 
 // The same with the signature and header in place, so the fields are reached.
@@ -765,7 +761,6 @@ fuzz_pg_copy_out_fields :: (r: *Rng) {
     q := Copy_Case.{ reply = out };
 
     on_fiber(run_copy_out_case, *q);
-    Target.free_error(*q.error);
 }
 
 // Rows written with copy_in come back the same through copy_out.
@@ -781,8 +776,8 @@ fuzz_pg_copy_round_trip :: (r: *Rng) {
         it.n = .{ numeric_text(r) };
         it.at = .{ gen(r, s64) };
         it.day = .{ gen(r, s32) };
-        it.span = gen(r, Target.Interval);
-        it.id = gen(r, Target.Uuid);
+        it.span = gen(r, Target.Sql_Interval);
+        it.id = gen(r, Target.Sql_Uuid);
         it.list = gen(r, [] s64);
         if chance(r, 2) it.maybe = .{ value = gen(r, string) };
         else it.maybe.null = true;
@@ -836,7 +831,6 @@ fuzz_pg_copy_round_trip :: (r: *Rng) {
 
     // A string with a zero byte cannot be sent as text: the client refuses it.
     if s.error.kind == .USAGE {
-        Target.free_error(*s.error);
         return;
     }
 

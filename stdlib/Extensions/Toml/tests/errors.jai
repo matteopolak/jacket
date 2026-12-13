@@ -37,7 +37,7 @@ main :: () {
 
     assert(negative_limit.kind == .LIMIT);
     root: Toml_Value;
-    _, negative_output := write_toml(*root, .{ max_output_bytes = -1 });
+    _, negative_output := to_toml(*root, .{ max_output_bytes = -1 });
 
     assert(negative_output.kind == .LIMIT);
     print("ok\n");

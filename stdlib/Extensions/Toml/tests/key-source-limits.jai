@@ -53,12 +53,12 @@ check_ledger :: (text: string, budget: int, expect_success: bool = false) {
 
         if error.kind == .NONE {
             assert(doc.retained_bytes == ledger.live && ledger.live <= budget);
-            for doc.root.members assert(toml_get(doc.root, it.key) == it.value);
+            for doc.root.members assert(get(doc.root, it.key) == it.value);
         }
     }
 
-    free_toml(*doc);
-    free_toml(*doc);
+    free(*doc);
+    free(*doc);
     assert(ledger.live == 0 && ledger.sizes.count == 0);
     assert(ledger.zero_allocations == ledger.zero_frees);
     deinit(*ledger.sizes);
@@ -97,7 +97,7 @@ main :: () {
 
         assert(error.kind == .NONE && ledger.zero_allocations == 1);
         assert(doc.retained_bytes == ledger.live);
-        free_toml(*doc);
+        free(*doc);
     }
 
     assert(ledger.live == 0 && ledger.sizes.count == 0 && ledger.zero_frees == 1);

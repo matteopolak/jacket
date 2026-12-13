@@ -11,7 +11,7 @@ main :: () {
     for valid {
         doc, error := parse_toml(it);
         assert(error.kind == .NONE, error.message);
-        free_toml(*doc);
+        free(*doc);
     }
 
     invalid := string.[
@@ -22,7 +22,7 @@ main :: () {
         doc, error := parse_toml(it);
         assert(error.kind == .DUPLICATE, it);
         assert(error.related.start == find_index_from_left(it, "b.y"));
-        free_toml(*doc);
+        free(*doc);
     }
 
     _, duplicate := parse_toml("[a.b]\n[a]\n[a]\n");

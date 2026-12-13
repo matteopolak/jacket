@@ -282,6 +282,7 @@ impl Session {
     /// Sets the client's workspace folders, where projects without a `jacket.toml` are inferred.
     /// Duplicates are dropped, and every compile's inputs count as changed.
     pub fn set_workspace_folders(&mut self, folders: Vec<PathBuf>) {
+        self.checked_unbuilt.borrow_mut().clear();
         self.workspace_diagnostics.borrow_mut().invalidate_all();
         self.polymorph_index.borrow_mut().clear();
         self.call_graphs.borrow_mut().clear();
@@ -356,7 +357,35 @@ impl Session {
         seen
     }
 
+    /// Whether `path`, a settings file, now says what the compiles that read it saw: only its
+    /// comments or blank lines changed.
+    fn settings_say_the_same(&self, path: &Path) -> bool {
+        let Some(env) = self.environment.as_ref() else {
+            return false;
+        };
+        let key = self.key(env, path);
+        let text = match self.open_file_uri(path) {
+            Some(uri) => self.document_text(&uri).ok().map(|t| t.as_bytes().to_vec()),
+            None => env.fs.read(path),
+        };
+        let Some(text) = text else {
+            return false;
+        };
+        let now = crate::semantic::meaning_stamp(&key, &text);
+        let seen = self.semantic.borrow().stamps_of(&key);
+
+        !seen.is_empty() && seen.iter().all(|stamp| *stamp == Some(now))
+    }
+
     fn inputs_changed(&mut self, path: &Path, created_or_deleted: bool, disk: bool) {
+        if !created_or_deleted
+            && path.extension().is_some_and(|e| e == "toml")
+            && !self.semantic.borrow().compiles_waiting()
+            && self.settings_say_the_same(path)
+        {
+            return;
+        }
+
         if disk && !created_or_deleted && self.disk_change_is_invisible(path) {
             return;
         }
@@ -373,6 +402,11 @@ impl Session {
             |env| self.key(env, path),
         );
         let path = path.as_path();
+
+        // A program that left no facts is checked again when what it read changed.
+        self.checked_unbuilt
+            .borrow_mut()
+            .retain(|_, reads| !created_or_deleted && !reads.reads_content(path));
 
         // The reads it checks are recorded under canonical keys.
         self.workspace_diagnostics

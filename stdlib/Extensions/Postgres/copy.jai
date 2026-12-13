@@ -3,7 +3,7 @@
 // Sends `rows` through `sql`, a `copy <table> (<columns>) from stdin (format binary)` statement,
 // and returns how many rows the server stored. Each row sends the members named in `columns`, in
 // that order, or every member when `columns` is empty. The columns' types must match the members'
-// binary forms exactly (an `s32` for `int4`, an `s64` for `int8`): COPY casts nothing. A `Json(T)`
+// binary forms exactly (an `s32` for `int4`, an `s64` for `int8`): COPY casts nothing. A `Sql_Json(T)`
 // member goes as `jsonb` unless it has the `@pg_json` note, which sends it as `json`.
 //
 // - c: the connection to run on.
@@ -108,7 +108,7 @@ copy_out :: (pool: *Pool, sql: string, proc: Copy_Out_Proc, user_data: *void = n
 }
 
 // The rows of a binary COPY. Strings, byte slices and what arrays and numerics hold belong to
-// `result`: free them all with `free_copy_rows`.
+// `result`: free them all with `free`.
 Copy_Rows :: struct(Row: Type) {
     rows: [] Row;
     result: Result;
@@ -117,9 +117,9 @@ Copy_Rows :: struct(Row: Type) {
 // Frees the rows of a binary COPY and everything they point to.
 //
 // - copied: the rows to free. It is empty afterwards.
-free_copy_rows :: (copied: *Copy_Rows($Row)) {
+free :: (copied: *Copy_Rows) {
     array_free(copied.rows);
-    free_result(*copied.result);
+    free(*copied.result);
     copied.* = .{};
 }
 
@@ -137,7 +137,7 @@ free_copy_rows :: (copied: *Copy_Rows($Row)) {
 // ```jai,ignore
 // copied, error := Pg.copy_out(db, "copy users (email, score) to stdout (format binary)", User_Row, .["email", "score"]);
 // for copied.rows print("% %\n", it.email, it.score);
-// Pg.free_copy_rows(*copied);
+// Pg.free(*copied);
 // ```
 //
 // Not run: it needs a PostgreSQL server.
@@ -168,7 +168,7 @@ copy_out :: (c: *Connection, sql: string, $Row: Type, columns: [] string = .[]) 
     }
 
     if error.kind != .NONE {
-        free_copy_rows(*copied);
+        free(*copied);
         return .{}, error;
     }
 

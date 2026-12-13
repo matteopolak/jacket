@@ -1,7 +1,7 @@
 // A failed from_json frees everything it allocated, wherever it fails. A tracking allocator counts
 // the blocks still outstanding after decoding a valid document cut off at every byte, with every
 // byte replaced in turn, and followed by trailing data, in the scalar and the vector paths. It
-// also checks free_json on the values that decoded.
+// also checks free on the values that decoded.
 //
 //     jaic stdlib/Extensions/Json/tests/leaks.jai -interp
 
@@ -9,6 +9,7 @@
 #import "String";
 #import "Hash_Table";
 #import "Extensions/Json";
+#load "scan.inc";
 
 failures := 0;
 
@@ -33,7 +34,7 @@ Node :: struct {
 
 Config :: struct {
     title: string;
-    nick := "guest"; @json(default) // absent from the document: free_json must leave the literal alone
+    nick := "guest"; @json(default) // absent from the document: free must leave the literal alone
     tags: [..] string;
     view: [] string;
     fixed: [2] string;
@@ -72,17 +73,16 @@ decode_and_release :: (text: string, label: string, expectation: Expectation) {
     {
         push_allocator(tally_proc, *tally);
 
-        value, error := from_json(Config, text);
+        value, error := scanned(Config, text);
 
         succeeded = error.kind == .NONE;
         kind = error.kind;
         offset = error.offset;
 
         if succeeded {
-            free_json(*value);
+            free(*value, Json_Decoded);
         } else {
             default_result = value.title.count == 0 && value.tags.count == 0 && value.leaves.count == 0 && value.link == null && value.by_name.count == 0 && value.extra.kind == .NULL && value.nick == "guest";
-            free_json(*error);
         }
     }
 
@@ -146,11 +146,10 @@ shapes :: () {
     {
         push_allocator(tally_proc, *tally);
 
-        node, error := from_json(Node, deep_text, Json_Options.{ max_depth = 20 });
+        node, error := scanned(Node, deep_text, Json_Options.{ max_depth = 20 });
 
         limit_kind = error.kind;
-        free_json(*error);
-        free_json(*node);
+        free(*node, Json_Decoded);
     }
 
     free(deep_text);
@@ -165,35 +164,32 @@ shapes :: () {
     {
         push_allocator(tally_proc, *tally);
 
-        _, error := from_json(Wrapped, "[{\"label\": \"a\", \"values\": [1]}, {\"label\": \"b\", \"values\": [x]}]");
+        _, error := scanned(Wrapped, "[{\"label\": \"a\", \"values\": [1]}, {\"label\": \"b\", \"values\": [x]}]");
 
         bad_wrapped = error.kind != .NONE;
-        free_json(*error);
 
-        _, error2 := from_json([] string, "[\"a\", \"b\", 4]");
+        _, error2 := scanned([] string, "[\"a\", \"b\", 4]");
 
         bad_view = error2.kind != .NONE;
-        free_json(*error2);
 
-        pointer, error3 := from_json(*Leaf, "{\"label\": \"p\", \"values\": [1, \"2\"]}");
+        pointer, error3 := scanned(*Leaf, "{\"label\": \"p\", \"values\": [1, \"2\"]}");
 
         bad_pointer = error3.kind != .NONE && pointer == null;
-        free_json(*error3);
 
-        ok_wrapped, error4 := from_json(Wrapped, "[{\"label\": \"a\", \"values\": [1]}]");
+        ok_wrapped, error4 := scanned(Wrapped, "[{\"label\": \"a\", \"values\": [1]}]");
 
         good_wrapped = error4.kind == .NONE && ok_wrapped.items.count == 1;
-        free_json(*ok_wrapped);
+        free(*ok_wrapped, Json_Decoded);
 
-        ok_pointer, error5 := from_json(*Leaf, "{\"label\": \"p\", \"values\": [1]}");
+        ok_pointer, error5 := scanned(*Leaf, "{\"label\": \"p\", \"values\": [1]}");
 
         good_pointer = error5.kind == .NONE && ok_pointer != null;
-        free_json(*ok_pointer);
+        free(*ok_pointer, Json_Decoded);
 
-        ok_names, error6 := from_json([] string, "[\"a\", \"b\"]");
+        ok_names, error6 := scanned([] string, "[\"a\", \"b\"]");
 
         good_view = error6.kind == .NONE && ok_names.count == 2;
-        free_json(*ok_names);
+        free(*ok_names, Json_Decoded);
     }
 
     check(bad_wrapped, "a bad transparent element");
@@ -207,15 +203,15 @@ shapes :: () {
 
 // A field that keeps its declared default is not freed, and a freed value can be freed again.
 defaults :: () {
-    value, error := from_json(Config, "{\"title\": \"t\", \"tags\": [], \"view\": [], \"fixed\": [\"\", \"\"], \"leaves\": [], \"link\": null, \"by_name\": {}, \"lists\": {}, \"matrix\": [], \"extra\": null, \"inner\": {\"label\": \"\", \"values\": []}, \"count\": 1}");
+    value, error := scanned(Config, "{\"title\": \"t\", \"tags\": [], \"view\": [], \"fixed\": [\"\", \"\"], \"leaves\": [], \"link\": null, \"by_name\": {}, \"lists\": {}, \"matrix\": [], \"extra\": null, \"inner\": {\"label\": \"\", \"values\": []}, \"count\": 1}");
 
     check(error.kind == .NONE && value.nick == "guest", "the default survives");
-    free_json(*value);
+    free(*value, Json_Decoded);
     check(value.nick == "guest" && value.title.count == 0, "freeing keeps the default");
-    free_json(*value);
+    free(*value, Json_Decoded);
 }
 
-// `free_json` is one overload set: a decoded value of any type, a Json_Value and a Json_Error each
+// `free` is one overload set: a decoded value of any type, a Json_Value and a Json_Error each
 // leave nothing allocated and are reset, and freeing twice is harmless.
 free_each_kind :: () {
     tally: Tally;
@@ -225,38 +221,34 @@ free_each_kind :: () {
     {
         push_allocator(tally_proc, *tally);
 
-        typed, typed_error := from_json(Config, DOCUMENT);
-        untyped, untyped_error := from_json(Json_Value, "{\"k\": [1, \"two\", {\"three\": null}], \"s\": \"text\"}");
-        _, failure := from_json(Config, "{\"title\": 5}");
+        typed, typed_error := scanned(Config, DOCUMENT);
+        untyped, untyped_error := scanned(Json_Value, "{\"k\": [1, \"two\", {\"three\": null}], \"s\": \"text\"}");
+        _, failure := scanned(Config, "{\"title\": 5}");
 
         had_error_text = typed_error.kind == .NONE && untyped_error.kind == .NONE && failure.message.count > 0 && failure.path.count > 0;
 
-        free_json(*typed);
-        free_json(*untyped);
-        free_json(*failure);
+        free(*typed, Json_Decoded);
+        free(*untyped, Json_Decoded);
 
         typed_cleared = typed.title.count == 0 && typed.tags.count == 0 && typed.link == null;
         untyped_cleared = untyped.kind == .NULL && untyped.members.count == 0;
         error_cleared = failure.kind == .NONE && failure.message.count == 0 && failure.path.count == 0;
 
-        free_json(*typed);
-        free_json(*untyped);
-        free_json(*failure);
+        free(*typed, Json_Decoded);
+        free(*untyped, Json_Decoded);
     }
 
     check(had_error_text, "the values decoded and the error has a message and a path");
-    check(typed_cleared, "free_json on a decoded struct resets it");
-    check(untyped_cleared, "free_json on a Json_Value resets it");
-    check(error_cleared, "free_json on a Json_Error resets it");
-    check(tally.outstanding == 0, tprint("free_json left % blocks allocated", tally.outstanding));
+    check(typed_cleared, "free on a decoded struct resets it");
+    check(untyped_cleared, "free on a Json_Value resets it");
+    check(tally.outstanding == 0, tprint("free left % blocks allocated", tally.outstanding));
 }
 
 main :: () {
     free_each_kind();
 
     for pass: 0..1 {
-        json_use_simd = pass == 1;
-        json_index_min_size = 0;
+        test_scan = ifx pass == 1 then Json_Scan.INDEXED else Json_Scan.SCALAR;
 
         sweep();
         shapes();

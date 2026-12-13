@@ -210,10 +210,10 @@ test_trim :: () {
     check(d.ends == 1 && p.head.headers.count == 61, "the big request");
     check(p.bytes.allocated > 4096, "its head storage grew");
 
-    parser_trim(p, 1 << 20);
+    trim(p, 1 << 20);
     check(p.bytes.allocated > 4096, "a limit above the size frees nothing");
 
-    parser_trim(p, 4096);
+    trim(p, 4096);
     check(p.bytes.allocated == 0, "a limit below the size frees the head storage");
 
     drive(d, "GET /small HTTP/1.1\r\nHost: a\r\n\r\n");
@@ -225,7 +225,7 @@ test_trim :: () {
 
     used := p.bytes.allocated;
 
-    parser_trim(p, 1);
+    trim(p, 1);
     check(p.bytes.allocated == used && p.bytes.count > 0, "a message in progress is left alone");
 
     drive(d, "\r\n");
@@ -305,42 +305,42 @@ test_responses :: () {
 test_eof :: () {
     p: Parser;
 
-    parser_init(*p, .REQUEST);
-    defer parser_free(*p);
+    init(*p, .REQUEST);
+    defer free(*p);
 
     check(parse_eof(*p).kind == .CLOSED, "closing before anything is clean");
 
     data := as_bytes("GET / HTT");
     used, event := parse(*p, data);
 
-    check(event.kind == .NEED_MORE && !parser_idle(*p), "half a request line");
+    check(event.kind == .NEED_MORE && !idle(*p), "half a request line");
     check(parse_eof(*p).kind == .ERROR && p.error.kind == .UNEXPECTED_EOF, "closing inside it is an error");
 
     q: Parser;
 
-    parser_init(*q, .REQUEST);
-    defer parser_free(*q);
+    init(*q, .REQUEST);
+    defer free(*q);
     data = as_bytes("GET / HTTP/1.1\r\nHost: a\r\n\r\n\r\n");
     used, event = parse(*q, data);
     used, event = parse(*q, advance(data, used));
     check(event.kind == .END, "the request ended");
     used, event = parse(*q, advance(data, 27));
-    check(event.kind == .NEED_MORE && parser_idle(*q), "leading empty lines are skipped");
+    check(event.kind == .NEED_MORE && idle(*q), "leading empty lines are skipped");
     check(parse_eof(*q).kind == .CLOSED, "closing between requests is clean");
 
     // After an error the parser stays failed.
     r: Parser;
 
-    parser_init(*r, .REQUEST);
-    defer parser_free(*r);
+    init(*r, .REQUEST);
+    defer free(*r);
     used, event = parse(*r, as_bytes("BAD\r\n"));
     check(event.kind == .ERROR, "garbage");
     used, event = parse(*r, as_bytes("GET / HTTP/1.1\r\n\r\n"));
     check(event.kind == .ERROR && used == 0, "stays failed");
 
-    parser_reset(*r);
+    reset(*r);
     used, event = parse(*r, as_bytes("GET / HTTP/1.0\r\n\r\n"));
-    check(event.kind == .HEAD, "parser_reset starts over");
+    check(event.kind == .HEAD, "reset starts over");
 }
 
 test_limits :: () {
@@ -588,8 +588,8 @@ test_error_offsets :: () {
         for piece: int.[0, 1, 3, 7] {
             parser: Parser;
 
-            parser_init(*parser, .REQUEST);
-            defer parser_free(*parser);
+            init(*parser, .REQUEST);
+            defer free(*parser);
 
             at := 0;
 
@@ -617,8 +617,8 @@ test_limit_before_stray_line_end :: () {
     for piece: int.[0, 1, 4, 30] {
         parser: Parser;
 
-        parser_init(*parser, .REQUEST, .{ max_line_size = 20 });
-        defer parser_free(*parser);
+        init(*parser, .REQUEST, .{ max_line_size = 20 });
+        defer free(*parser);
 
         at := 0;
 
@@ -644,8 +644,8 @@ test_close_body_limit :: () {
     for piece: int.[0, 1, 5, 9] {
         parser: Parser;
 
-        parser_init(*parser, .RESPONSE, .{ max_body_size = 8 });
-        defer parser_free(*parser);
+        init(*parser, .RESPONSE, .{ max_body_size = 8 });
+        defer free(*parser);
 
         body: [..] u8;
 
@@ -726,17 +726,15 @@ test_simd_parity :: () {
     ];
 
     for texts {
-        http_use_simd = true;
         vector := observe_every_cut(request_run(), it, "vector scan");
 
         defer free(vector);
 
-        http_use_simd = false;
-        scalar := observe_every_cut(request_run(), it, "scalar scan");
+        scalar_run := request_run();
+        scalar_run.limits.scalar_scan = true;
+        scalar := observe_every_cut(scalar_run, it, "scalar scan");
 
         defer free(scalar);
-
-        http_use_simd = true;
 
         check(vector == scalar, tprint("vector and scalar scans differ for %", it));
     }

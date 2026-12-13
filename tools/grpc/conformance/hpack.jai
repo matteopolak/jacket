@@ -52,8 +52,8 @@ story :: (path: string) {
     doc, error := J.from_json(J.Json_Value, text);
 
     assert(error.kind == .NONE);
-    defer J.free_json(*doc);
-    cases := J.json_get(*doc, "cases");
+    defer J.free(*doc, J.Json_Decoded);
+    cases := J.get(*doc, "cases");
 
     assert(cases && cases.kind == .ARRAY);
     decoder: Hpack_Decoder;
@@ -65,21 +65,21 @@ story :: (path: string) {
     defer hpack_encoder_free(*encoder);
 
     for *case: cases.items {
-        limit := J.json_get(case, "header_table_size");
+        limit := J.get(case, "header_table_size");
         if limit && limit.kind != .NULL {
-            size, valid := J.json_as_s64(limit);
+            size, valid := J.as_s64(limit);
             assert(valid && size >= 0);
             decoder.limit = size;
             hpack_encoder_limit(*encoder, size);
         }
 
-        headers := J.json_get(case, "headers");
+        headers := J.get(case, "headers");
 
         assert(headers && headers.kind == .ARRAY);
         block: Hpack_Block;
 
         defer hpack_block_free(*block);
-        wire := J.json_get(case, "wire");
+        wire := J.get(case, "wire");
         decoded := true;
         detail := "";
 
@@ -140,6 +140,6 @@ main :: () {
     paths, error := J.from_json([] string, text);
 
     assert(error.kind == .NONE);
-    defer J.free_json(*paths);
+    defer J.free(*paths, J.Json_Decoded);
     for paths story(it);
 }

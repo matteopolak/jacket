@@ -21,7 +21,7 @@ check :: (text: string, kind: Toml_Error_Kind, path: string) {
 
     assert(error.kind == kind, tprint("% gave %: %", text, error.kind, error.message));
     assert(toml_error_path(*error) == path, tprint("% path %", text, toml_error_path(*error)));
-    free_toml_value(*config);
+    free(*config, Toml_Decoded);
 }
 
 main :: () {

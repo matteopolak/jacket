@@ -245,7 +245,7 @@ The app also has `app.state`, `app.on_error` and `app.json_options`.
 
 ## Route callbacks with independent state
 
-`register_handler(app, method, path, callback, data)` registers a callback taking `(*Request, *void) -> Response`, without extractors. It uses the same router and app middleware as typed routes. The route stores a borrowed `data` pointer. This lets several generated services carry independent state without replacing `App.state`.
+`register_handler(app, method, path, callback, data)` registers a callback taking `(*Request, *T) -> Response`, with the `*T` you pass, without extractors. It uses the same router and app middleware as typed routes. The route stores a borrowed `data` pointer. This lets several generated services carry independent state without replacing `App.state`.
 
 ```jai,ignore
 register_handler(*app, .POST, "/example.Service/Method", dispatch, *service);
@@ -264,7 +264,7 @@ register_handler(*app, .POST, "/example.Service/Method", dispatch, *service);
 
 - `stop` begins shutdown.
 - `wait` waits for connections and internal fibers to release their server references. It keeps the handle available for diagnostics.
-- `close_server(*server)` performs stop and wait, frees the handle and clears the pointer. Repeating close on the cleared pointer is safe. Other aliases must not be used afterwards.
+- `close(*server)` performs stop and wait, frees the handle and clears the pointer. Repeating `close` on the cleared pointer is safe. Other aliases must not be used afterwards.
 - Keep the caller-owned App, route state and TLS configurations alive until close returns.
 - Cooperative handlers must observe cancellation. Close cannot preempt CPU work that does not yield.
 - The ordinary `serve` convenience owns and closes its handles.

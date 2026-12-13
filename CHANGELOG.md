@@ -52,13 +52,21 @@ The language server checks on worker threads and stays responsive. Linux release
 
 #### Standard library
 
+- Postgres: redesigned API: `free` replaces the `free_*` names, `close` shuts down pools, listeners and pipelines, `parse_config` replaces `parse_url`.
 - `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
+- `Extensions/Json`: redesigned API; `free_json` is `free`, `json_get` is `get`, `Json_Maybe` is `Json_Field`.
+- `Extensions/Toml`: redesigned API; `free_toml` is `free`, `toml_decode` is `from_toml`, `toml_get` is `get`.
+- `Extensions/Csv`: redesigned API; `from_csv` and `to_csv` read and write documents, and `csv_next` is `next`.
+- `Extensions/Protobuf`: redesigned API; `free(*message, Protobuf_Decoded)` replaces `free(*value)`, `Error` is `Protobuf_Error`.
 - `String_Builder.flags` reports `.INITIALIZED`, and `Type_Info_Tag` has `SCOPE`.
 - `Thread` makes `atomic_swap` and `atomic_read` available, and `quick_sort` takes a caller-supplied value for the comparison.
 - `get_absolute_path` returns a path that does not exist yet instead of failing.
 - Extracting an archive refuses an entry whose name ends in a slash.
 - `Text_Buffer` steps back over a stray byte as a character of its own.
 - `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset when Visual Studio's install records are unreadable.
+- Http: redesigned API: `get_text`, `get_json`, `free` for memory, `close` for responses and servers, typed `register_handler`.
+- WebSocket: redesigned API: `read`, `write`, `close`, `free` and `parse` replace the `ws_` forms; options hold the client; `Ws_Frame_Options`.
+- Web: redesigned API: `free` replaces `deinit`, `Site_Writer` with `init`, `as_string` for `to_string`, `check_links` takes a `Link_Check`.
 
 #### Bindings
 

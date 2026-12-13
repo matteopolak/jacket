@@ -126,7 +126,7 @@ append_json_string :: (builder: *String_Builder, text: string) #no_abc {
     scalar_until := 0;
 
     while i < text.count {
-        if simd_enabled() && i >= scalar_until {
+        if VECTOR_SCANS && i >= scalar_until {
             // Sixteen bytes at a time while none needs attention: below 0x20, a quote, a
             // backslash, or 0x80 and up (which may or may not be valid UTF-8). After a byte
             // of 0x80 or more the next sixteen bytes are handled one by one, since text with
@@ -255,6 +255,8 @@ Json_Writer :: struct {
     frames: *Inline_Stack(Build_Frame, BUILD_INLINE_FRAMES); // in a tree, the arrays and objects being built (kept by `to_json_value`, so a text writer stays small)
 }
 
+#scope_module
+
 // An array or object being built in a tree, and the key of the member whose value comes next.
 Build_Frame :: struct {
     value: Json_Value;
@@ -264,8 +266,6 @@ Build_Frame :: struct {
 // How many frames a tree writer keeps inline. Documents nest a few levels, so encoding one
 // allocates no frames; deeper ones spill to the heap.
 BUILD_INLINE_FRAMES :: 16;
-
-#scope_module
 
 // The tree builder's half of the writer: each value the encoder writes becomes a `Json_Value`
 // that is added to the array or object being built, or is the root.
@@ -376,7 +376,6 @@ tree_literal :: (quoted: string) -> string {
     text, ok := json_read_string(*r);
 
     if !ok {
-        free_json(*r.error);
 
         return "";
     }
@@ -927,7 +926,7 @@ json_item :: inline (w: *Json_Writer, first: *bool) {
 // w: Json_Writer;
 // w.builder = *builder;
 // value, _ := from_json(Json_Value, "{\"a\": [1, null]}");
-// defer free_json(*value);
+// defer free(*value, Json_Decoded);
 // json_write_value(*w, *value);
 // assert(builder_to_string(*builder,, temp) == "{\"a\":[1,null]}");
 // ```

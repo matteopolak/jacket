@@ -8,7 +8,6 @@ const CARRIERS: &[(&str, &str)] = &[
     ("internal/thread/lifecycle.jai", "release_thread_state"),
     ("internal/bindings/native/module.jai", "release"),
     ("Extensions/Regex/program.jai", "free_trie"),
-    ("Extensions/Http/test_client.jai", "free_test_client"),
     ("Extensions/Io/ownership.jai", "release_owned"),
     ("Extensions/Tls/config.jai", "release_native"),
     ("Extensions/Tls/stream.jai", "release_stream"),

@@ -10,7 +10,7 @@
 
 // The types an `Any` argument is sent to a typed encoder for. Each name is written into the
 // dispatch code by `plain_cases`, so the list is the only place to add one.
-PLAIN_TYPES :: string.["s64", "string", "s32", "bool", "float64", "s16", "s8", "u8", "u16", "u32", "u64", "float32", "Uuid", "Timestamp", "Local_Timestamp", "Date", "Time", "Interval", "Numeric", "Json_Raw"];
+PLAIN_TYPES :: string.["s64", "string", "s32", "bool", "float64", "s16", "s8", "u8", "u16", "u32", "u64", "float32", "Sql_Uuid", "Timestamp", "Local_Timestamp", "Sql_Date", "Sql_Time", "Sql_Interval", "Numeric", "Json_Raw"];
 
 // The OID of the binary form `put_scalar` writes for a `T`, or 0 when it writes none.
 scalar_oid :: ($T: Type) -> Oid {
@@ -27,17 +27,17 @@ scalar_oid :: ($T: Type) -> Oid {
         else return .FLOAT8;
     } else #if type_info(T).type == .STRING {
         return .TEXT;
-    } else #if T == Uuid {
+    } else #if T == Sql_Uuid {
         return .UUID;
     } else #if T == Timestamp {
         return .TIMESTAMPTZ;
     } else #if T == Local_Timestamp {
         return .TIMESTAMP;
-    } else #if T == Date {
+    } else #if T == Sql_Date {
         return .DATE;
-    } else #if T == Time {
+    } else #if T == Sql_Time {
         return .TIME;
-    } else #if T == Interval {
+    } else #if T == Sql_Interval {
         return .INTERVAL;
     } else #if T == Numeric {
         return .NUMERIC;
@@ -75,13 +75,13 @@ put_scalar :: (out: *[..] u8, value: *$T) -> string {
         if contains_zero(value.*) return "a string parameter holds a zero byte, which Postgres text cannot store";
 
         put_bytes(out, value.*);
-    } else #if T == Uuid {
+    } else #if T == Sql_Uuid {
         put_bytes(out, cast([] u8) value.bytes);
-    } else #if T == Timestamp || T == Local_Timestamp || T == Time {
+    } else #if T == Timestamp || T == Local_Timestamp || T == Sql_Time {
         put_u64(out, cast,no_check(u64) (cast(*s64) value).*);
-    } else #if T == Date {
+    } else #if T == Sql_Date {
         put_u32(out, cast,no_check(u32) (cast(*s32) value).*);
-    } else #if T == Interval {
+    } else #if T == Sql_Interval {
         put_u64(out, cast,no_check(u64) value.microseconds);
         put_u32(out, cast,no_check(u32) value.days);
         put_u32(out, cast,no_check(u32) value.months);
@@ -104,7 +104,7 @@ put_scalar :: (out: *[..] u8, value: *$T) -> string {
     return "";
 }
 
-// The document text of a `Json(T)` or a `Json_Raw`, written by the `write` the `Json` carries.
+// The document text of a `Sql_Json(T)` or a `Json_Raw`, written by the `write` the `Json` carries.
 json_text_of :: (value: *$T) -> string, string {
     #if T == Json_Raw {
         return value.text, "";
@@ -140,7 +140,7 @@ is_unsigned_64 :: ($T: Type) -> bool {
     return info.type == .INTEGER && info.runtime_size == 8 && !(cast(*Type_Info_Integer) info).signed;
 }
 
-// A `json` or `jsonb` document: a `Json(T)` or a `Json_Raw`.
+// A `json` or `jsonb` document: a `Sql_Json(T)` or a `Json_Raw`.
 is_json_value :: ($T: Type) -> bool {
     return is_json(T) || T == Json_Raw;
 }

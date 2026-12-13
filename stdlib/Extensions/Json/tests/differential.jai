@@ -10,6 +10,7 @@
 #import "Random";
 #import "String";
 #import "Extensions/Json";
+#load "scan.inc";
 
 #load "fixtures/suite_cases.jai";
 
@@ -31,11 +32,10 @@ Outcome :: struct {
 }
 
 run :: (text: string, simd: bool) -> Outcome {
-    json_use_simd = simd;
-    json_index_min_size = 0;
+    test_scan = ifx simd then Json_Scan.INDEXED else Json_Scan.SCALAR;
 
     outcome: Outcome;
-    value, error := from_json(Json_Value, text);
+    value, error := scanned(Json_Value, text);
 
     if error.kind == .NONE {
         outcome.ok = true;
@@ -67,11 +67,11 @@ same :: (text: string, label: string) {
     }
 
     // The typed decoder reads through the same reader.
-    json_use_simd = false;
-    typed_a, error_a := from_json([..] Fuzz_Target, text);
+    test_scan = ifx false then Json_Scan.INDEXED else Json_Scan.SCALAR;
+    typed_a, error_a := scanned([..] Fuzz_Target, text);
 
-    json_use_simd = true;
-    typed_b, error_b := from_json([..] Fuzz_Target, text);
+    test_scan = ifx true then Json_Scan.INDEXED else Json_Scan.SCALAR;
+    typed_b, error_b := scanned([..] Fuzz_Target, text);
 
     check(error_a.kind == error_b.kind && error_a.offset == error_b.offset && error_a.path == error_b.path && error_a.message == error_b.message, tprint("% typed errors differ", label));
 
@@ -230,10 +230,10 @@ main :: () {
 
         text := builder_to_string(*builder);
 
-        before_stats := json_index_stats.unindexable;
+        before_stats := index_stats().unindexable;
 
         same(text, "valid");
-        check(json_index_stats.unindexable == before_stats, tprint("a valid text was not indexed: %", text));
+        check(index_stats().unindexable == before_stats, tprint("a valid text was not indexed: %", text));
 
         for 1..3 {
             text = damage(text);
@@ -283,8 +283,8 @@ main :: () {
         same(builder_to_string(*builder), "boundary");
     }
 
-    json_use_simd = true;
-    stats := json_index_stats;
+    test_scan = ifx true then Json_Scan.INDEXED else Json_Scan.SCALAR;
+    stats := index_stats();
 
     print("% texts compared; indexed %, unindexable %, reparsed %\n", compared, stats.parsed, stats.unindexable, stats.reparsed);
     #if OS != .WASM check(stats.parsed > 500 && stats.reparsed > 500 && stats.unindexable > 20, "the index paths were exercised");

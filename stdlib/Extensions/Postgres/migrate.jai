@@ -138,8 +138,7 @@ migrate_reporting :: (c: *Connection, migrations: [] Migration, failure: *Migrat
     if error.kind != .NONE return 0, error;
 
     defer {
-        unlock := execute_script(c, "select pg_advisory_unlock(hashtext('jacket_migrations'))");
-        free_error(*unlock);
+        execute_script(c, "select pg_advisory_unlock(hashtext('jacket_migrations'))");
     }
 
     status:, error = migration_status(c, migrations);
@@ -186,7 +185,7 @@ migration_status :: (c: *Connection, migrations: [] Migration) -> [] Migration_S
 
     if error.kind != .NONE return .[], error;
 
-    defer free_result(*result);
+    defer free(*result);
 
     status := NewArray(migrations.count, Migration_Status, initialize = true,, temp);
     newest_applied := -1;
@@ -356,7 +355,6 @@ apply_migration :: (c: *Connection, migration: Migration, index: s64, failure: *
         if error.kind != .NONE {
             rollback := execute_script(c, "rollback");
 
-            free_error(*rollback);
             failure.* = migration_failure(migration.name, index, migration.sql, migration.sql, error);
 
             // Most errors in a utility statement (`alter table nope ...`) carry no position: run
@@ -365,10 +363,7 @@ apply_migration :: (c: *Connection, migration: Migration, index: s64, failure: *
                 begun := execute_script(c, "begin");
                 if begun.kind == .NONE failure.* = locate_failing_statement(c, migration.name, index, migration.sql, error.message, failure.*);
 
-                free_error(*begun);
-
                 rollback = execute_script(c, "rollback");
-                free_error(*rollback);
             }
 
             return failed_migration(migration, error);
@@ -392,7 +387,7 @@ apply_migration :: (c: *Connection, migration: Migration, index: s64, failure: *
 record_migration :: (c: *Connection, migration: Migration, started: Apollo_Time) -> Pg_Error {
     duration := to_milliseconds(current_time_monotonic() - started);
     result, error := query_dynamic(c, "insert into jacket_migrations (version, name, sha256, duration_ms) values ($1, $2, $3, $4)", migration.version, migration.name, migration.sha256, duration);
-    free_result(*result);
+    free(*result);
     return error;
 }
 
@@ -403,7 +398,6 @@ failed_migration :: (migration: Migration, error: Pg_Error) -> Pg_Error {
     named := make_error(.SERVER, "migration % failed: %", migration.name, error.message);
     named.code = error.code;
     named.owner.position = error_fields(error).position;
-    free_error(*error);
 
     return named;
 }
@@ -564,7 +558,6 @@ locate_failing_statement :: (c: *Connection, name: string, index: s64, whole: st
     marked := execute_script(c, "savepoint locate_failing_statement");
 
     if marked.kind != .NONE {
-        free_error(*marked);
         return failure;
     }
 
@@ -588,13 +581,10 @@ locate_failing_statement :: (c: *Connection, name: string, index: s64, whole: st
             }
         }
 
-        free_error(*attempt);
         break;
     }
 
-    undone := execute_script(c, "rollback to savepoint locate_failing_statement");
-
-    free_error(*undone);
+    execute_script(c, "rollback to savepoint locate_failing_statement");
 
     return located;
 }

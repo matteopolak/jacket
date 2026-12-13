@@ -11,7 +11,13 @@
 // In a filter, `it.<field>` is a column, literals stay literals, and any other expression is a
 // parameter, evaluated where the filter was written. See docs/postgres/orm.md.
 
-// The rows of `T`'s table that pass `where`, in `order_by` order (`desc` for descending), at most
+// The direction of `order_by` in `select` and `each`.
+Order :: enum u8 {
+    ASCENDING;
+    DESCENDING;
+}
+
+// The rows of `T`'s table that pass `where`, in `order_by` order (`direction = .DESCENDING` to reverse it), at most
 // `limit` of them (-1: all) after skipping `offset`. `from_sql` replaces the table with a query of
 // your own that returns its columns, with `%name` / `%(expression)` parameters:
 // `from_sql = "select * from users_visible_to(%viewer)"`. `fields = "id, email"` selects only
@@ -21,14 +27,14 @@
 // - T: the table struct.
 // - where: the filter. Every row by default.
 // - order_by: the sort key. No order by default.
-// - desc: sort descending.
+// - direction: `.DESCENDING` to reverse the order; `.ASCENDING` by default.
 // - limit: the most rows to return. -1 for all.
 // - offset: how many rows to skip first.
 // - from_sql: a query to select from instead of the table.
 // - fields: the comma-separated columns to select. All by default.
 // - call: the code of the call, which lets the query text be checked while compiling. Leave the default.
-select :: (db: $D, $T: Type, $where: Code = EVERY_ROW, $order_by: Code = NO_ORDER, $desc := false, $limit := -1, $offset := 0, $from_sql := "", $fields := "", $call := #caller_code) -> Rows(#insert #run orm_select_row(fields)), Pg_Error #expand {
-    #insert #run orm_statement_code(T, .SELECT, where, order_by, where, desc, limit, offset, from_sql, fields, call);
+select :: (db: $D, $T: Type, $where: Code = EVERY_ROW, $order_by: Code = NO_ORDER, $direction := Order.ASCENDING, $limit := -1, $offset := 0, $from_sql := "", $fields := "", $call := #caller_code) -> Rows(#insert #run orm_select_row(fields)), Pg_Error #expand {
+    #insert #run orm_statement_code(T, .SELECT, where, order_by, where, direction == .DESCENDING, limit, offset, from_sql, fields, call);
 }
 
 // Some fields of a table struct, with their types and notes: the rows of `select(..., fields = ...)`.
@@ -107,7 +113,7 @@ insert_many :: (db: $D, values: [] $T, $call := #caller_code) -> [] T, Pg_Error 
 // - error: set to the failure, if any, once the loop starts.
 // - where: the filter. Every row by default.
 // - order_by: the sort key. No order by default.
-// - desc: sort descending.
+// - direction: `.DESCENDING` to reverse the order; `.ASCENDING` by default.
 // - limit: the most rows to read. -1 for all.
 // - offset: how many rows to skip first.
 // - from_sql: a query to select from instead of the table.
@@ -120,7 +126,7 @@ insert_many :: (db: $D, values: [] $T, $call := #caller_code) -> [] T, Pg_Error 
 // ```
 //
 // Not run: it needs a PostgreSQL server.
-each :: (db: $D, $T: Type, error: *Pg_Error, $where: Code = EVERY_ROW, $order_by: Code = NO_ORDER, $desc := false, $limit := -1, $offset := 0, $from_sql := "", $strategy := Orm_Strategy.PRELOAD, $call := #caller_code) -> Orm_Each(D, T, where, order_by, desc, limit, offset, from_sql, strategy, call) {
+each :: (db: $D, $T: Type, error: *Pg_Error, $where: Code = EVERY_ROW, $order_by: Code = NO_ORDER, $direction := Order.ASCENDING, $limit := -1, $offset := 0, $from_sql := "", $strategy := Orm_Strategy.PRELOAD, $call := #caller_code) -> Orm_Each(D, T, where, order_by, direction == .DESCENDING, limit, offset, from_sql, strategy, call) {
     if error error.* = .{};
     return .{ db = db, error = error };
 }
@@ -167,20 +173,20 @@ load_one :: (db: $D, parents: [] $T, $relation: string, $call := #caller_code) -
 // Frees what `load_many` returned.
 //
 // - loaded: the loaded rows. They are zeroed.
-free_loaded :: (loaded: *Loaded_Many($Item)) {
+free :: (loaded: *Loaded_Many) {
     array_free(loaded.items);
     array_free(loaded.rows);
-    free_result(*loaded.result);
+    free(*loaded.result);
     loaded.* = .{};
 }
 
 // Frees what `load_one` returned.
 //
 // - loaded: the loaded rows. They are zeroed.
-free_loaded :: (loaded: *Loaded_One($Item)) {
+free :: (loaded: *Loaded_One) {
     array_free(loaded.items);
     array_free(loaded.rows);
-    free_result(*loaded.result);
+    free(*loaded.result);
     loaded.* = .{};
 }
 
@@ -653,7 +659,7 @@ orm_load_code :: (T: Type, name: string, kind: Orm_Relation_Kind, target: string
 
     append(*builder, #string DONE
 if orm_error.kind != .NONE {
-    free_rows(*orm_rows);
+    free(*orm_rows);
     return orm_loaded, orm_error;
 }
 orm_found := NewArray(orm_rows.result.row_count, Orm_Target);
@@ -661,7 +667,7 @@ for * orm_found {
     orm_read_error := read_row(*orm_rows, it_index, it);
     if orm_read_error.kind != .NONE {
         array_free(orm_found);
-        free_rows(*orm_rows);
+        free(*orm_rows);
         return orm_loaded, orm_read_error;
     }
 }
@@ -737,7 +743,7 @@ DONE);
 }
 
 // A value sent as a json document (for `contains`).
-orm_json_value :: (value: $V) -> Json(V) {
+orm_json_value :: (value: $V) -> Sql_Json(V) {
     return .{ value = value };
 }
 
@@ -785,12 +791,12 @@ parameter_cast :: (T: Type) -> string {
         case; // Other members deliberately do nothing.
     }
 
-    if info == type_info(Uuid) return "uuid";
+    if info == type_info(Sql_Uuid) return "uuid";
     if info == type_info(Timestamp) return "timestamptz";
     if info == type_info(Local_Timestamp) return "timestamp";
-    if info == type_info(Date) return "date";
-    if info == type_info(Time) return "time";
-    if info == type_info(Interval) return "interval";
+    if info == type_info(Sql_Date) return "date";
+    if info == type_info(Sql_Time) return "time";
+    if info == type_info(Sql_Interval) return "interval";
     if info == type_info(Numeric) return "numeric";
 
     return "";
@@ -1035,7 +1041,7 @@ orm_relation :: (T: Type, name: string) -> Orm_Relation, problem: string {
     return relation, "";
 }
 
-// `it.settings.theme`: a key of a `Json(T)` column, by `T`'s json names. A string leaf is read as
+// `it.settings.theme`: a key of a `Sql_Json(T)` column, by `T`'s json names. A string leaf is read as
 // text (`->>`); any other leaf is cast from its text. `as_document` keeps the leaf a jsonb
 // document (`->` all the way), for the jsonb operators.
 orm_json_path :: (sql: *Orm_Sql, node: *Code_Node, member: *Type_Info_Struct_Member, path: [] string, as_document := false) {
@@ -1064,7 +1070,7 @@ orm_json_path :: (sql: *Orm_Sql, node: *Code_Node, member: *Type_Info_Struct_Mem
     }
 }
 
-// The json keys of `path` after its column `path[0]`, and the type at its end. A `Json_Maybe`'s
+// The json keys of `path` after its column `path[0]`, and the type at its end. A `Json_Field`'s
 // `value` is the key itself, so it adds no key.
 orm_json_keys :: (sql: *Orm_Sql, node: *Code_Node, member: *Type_Info_Struct_Member, path: [] string) -> [] string, *Type_Info, bool {
     info := member.type;
@@ -1090,7 +1096,7 @@ orm_json_keys :: (sql: *Orm_Sql, node: *Code_Node, member: *Type_Info_Struct_Mem
         }
 
         if maybe && name == "state" {
-            orm_fail(sql, node, "compare a Json_Maybe's state with .MISSING, .NULL or .SET");
+            orm_fail(sql, node, "compare a Json_Field's state with .MISSING, .NULL or .SET");
             return .[], null, false;
         }
 
@@ -1127,18 +1133,18 @@ orm_json_access :: (sql: *Orm_Sql, column: string, keys: [] string, as_document:
     append(*sql.builder, ")");
 }
 
-// The value type of a `Json_Maybe(T)`, or null for any other type.
+// The value type of a `Json_Field(T)`, or null for any other type.
 json_maybe_value :: (info: *Type_Info) -> *Type_Info {
     if !info || info.type != .STRUCT return null;
 
     struct_info := cast(*Type_Info_Struct) info;
-    if !begins_with(struct_info.name, "Json_Maybe") || struct_info.members.count != 2 return null;
+    if !begins_with(struct_info.name, "Json_Field") || struct_info.members.count != 2 return null;
     if struct_info.members[0].name != "state" || struct_info.members[1].name != "value" return null;
 
     return struct_info.members[1].type;
 }
 
-// `it.settings.beta.state == .MISSING` (or `.NULL`, `.SET`, or `!=`) for a `Json_Maybe` field. A
+// `it.settings.beta.state == .MISSING` (or `.NULL`, `.SET`, or `!=`) for a `Json_Field` field. A
 // row whose column is SQL null has none of the three states. Returns false when `binary` is not
 // such a comparison.
 orm_maybe_state :: (sql: *Orm_Sql, binary: *Code_Binary_Operator) -> bool {
@@ -1162,7 +1168,7 @@ orm_maybe_state :: (sql: *Orm_Sql, binary: *Code_Binary_Operator) -> bool {
     if !ok return true;
 
     if !json_maybe_value(info) || !keys.count {
-        orm_fail(sql, side, "only a Json_Maybe field inside a json column has a state");
+        orm_fail(sql, side, "only a Json_Field field inside a json column has a state");
         return true;
     }
 
@@ -1184,7 +1190,7 @@ orm_maybe_state :: (sql: *Orm_Sql, binary: *Code_Binary_Operator) -> bool {
             orm_json_access(sql, path[0], keys, true);
             append(*sql.builder, "::jsonb) <> 'null'");
         case;
-            orm_fail(sql, state_node, tprint("Json_Maybe has no state .%", state));
+            orm_fail(sql, state_node, tprint("Json_Field has no state .%", state));
             return true;
     }
 
@@ -1932,7 +1938,7 @@ orm_each_code :: (T: Type, where: Code, order_by: Code, desc: bool, limit: s64, 
                 print_to_builder(*builder, "    #if orm_is_nullable(Orm_F%) %: Orm_F%; else %: Nullable(Orm_F%);\n", it_index, orm_relation_alias(entry), it_index, orm_relation_alias(entry), it_index);
             } else if entry.pruned {
                 nullable := orm_is_nullable(orm_member_type(T, entry.name));
-                print_to_builder(*builder, "    %: %Json(Orm_Doc%)%;\n", entry.name, ifx nullable then "Nullable(" else "", it_index, ifx nullable then ")" else "");
+                print_to_builder(*builder, "    %: %Sql_Json(Orm_Doc%)%;\n", entry.name, ifx nullable then "Nullable(" else "", it_index, ifx nullable then ")" else "");
             } else {
                 print_to_builder(*builder, "    %: #run orm_member_type(T, %);\n", entry.name, jai_string(entry.name,, temp));
             }
@@ -2016,7 +2022,7 @@ orm_each_code :: (T: Type, where: Code, order_by: Code, desc: bool, limit: s64, 
 if orm_error.kind != .NONE {
     if q.error q.error.* = orm_error;
 } else {
-    defer free_rows(*orm_rows);
+    defer free(*orm_rows);
     orm_failed := false;
 JAI);
 
@@ -2030,7 +2036,7 @@ JAI);
 
         for preload {
             name := orm_read_entry(entries[it]).name;
-            print_to_builder(*builder, "    orm_many_%1: Loaded_Many(Orm_M%2);\n    defer free_loaded(*orm_many_%1);\n", it, it);
+            print_to_builder(*builder, "    orm_many_%1: Loaded_Many(Orm_M%2);\n    defer free(*orm_many_%1);\n", it, it);
             print_to_builder(*builder, "    if !orm_failed {\n        orm_load_error: Pg_Error;\n        orm_many_%1, orm_load_error = orm_load_many_as(q.db, orm_parents, %2, Orm_M%1, %3);\n", it, jai_string(name,, temp), jai_string(orm_project_file(call),, temp));
             append(*builder, "        if orm_load_error.kind != .NONE {\n            if q.error q.error.* = orm_load_error;\n            orm_failed = true;\n        }\n    }\n");
         }
@@ -2368,7 +2374,7 @@ orm_member_type :: (T: Type, name: string) -> Type {
     return get_type(member.type);
 }
 
-// The struct a json column holds: `Settings` for `Nullable(Json(Settings))`.
+// The struct a json column holds: `Settings` for `Nullable(Sql_Json(Settings))`.
 orm_json_document_type :: (T: Type, column: string) -> Type {
     info := member_of(T, column).type;
     if is_nullable_info(info) info = nullable_value_type(info);
@@ -2498,7 +2504,7 @@ orm_insert_code :: (T: Type, call: Code) -> string {
 EVERY_ROW :: #code true;
 
 // The rows `parents` have through the has-many relation `relation` (a `@pg_has_many` note of
-// `T`), in one query: `items[i]` belongs to `parents[i]`. Free it with `free_loaded`; the items
+// `T`), in one query: `items[i]` belongs to `parents[i]`. Free it with `free`; the items
 // read from its result.
 //
 // ```jai,ignore

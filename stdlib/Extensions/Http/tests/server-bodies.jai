@@ -351,7 +351,7 @@ run_with :: (config: Server_Config, test: Server_Test) {
     get(*local, "/missing-file", missing_file);
 
     run_server(*local, test);
-    free_app(*local);
+    free(*local);
 }
 
 main :: () {

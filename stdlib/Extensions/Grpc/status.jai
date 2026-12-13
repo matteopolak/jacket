@@ -308,9 +308,5 @@ valid_status_details :: (bytes: string, code: Status_Code) -> bool {
         } else if !Proto.skip_unknown(*reader, tag) break;
     }
 
-    valid := reader.error.kind == .NONE && (!found || cast,trunc(u32) value == cast(u32) code);
-
-    Proto.free(*reader.error);
-
-    return valid;
+    return reader.error.kind == .NONE && (!found || cast,trunc(u32) value == cast(u32) code);
 }

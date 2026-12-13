@@ -5,6 +5,7 @@
 
 #import "Basic";
 #import "Extensions/Json";
+#load "scan.inc";
 #import "Extensions/Variant";
 
 failures := 0;
@@ -50,7 +51,7 @@ encode :: (value: $T) -> string {
 }
 
 decode :: ($T: Type, text: string) -> T {
-    value, error := from_json(T, text);
+    value, error := scanned(T, text);
 
     check(error.kind == .NONE, tprint("decoding % failed: %", text, error.message));
 
@@ -58,7 +59,7 @@ decode :: ($T: Type, text: string) -> T {
 }
 
 failure :: ($T: Type, text: string) -> Json_Error {
-    _, error := from_json(T, text);
+    _, error := scanned(T, text);
 
     check(error.kind != .NONE, tprint("decoding % should have failed", text));
 
@@ -84,8 +85,8 @@ untagged :: () {
 
     again := decode(Maybe_Number, "\"x\"");
 
-    free_json(*again);
-    check(again.which == .NONE, "free_json resets to the void case");
+    free(*again, Json_Decoded);
+    check(again.which == .NONE, "free resets to the void case");
 }
 
 tagged :: () {
@@ -141,11 +142,9 @@ tagged :: () {
     check(failure(Holder, "{\"external\":\"none\",\"internal\":{\"kind\":\"none\"},\"adjacent\":{\"t\":\"circle\"},\"loose\":null}").kind == .MISSING_FIELD, "adjacent: another case needs its content");
     check(failure(Holder, "{\"external\":\"none\",\"internal\":{\"kind\":\"circle\"},\"adjacent\":{\"t\":\"none\"},\"loose\":null}").kind == .MISSING_FIELD, "internal: another case needs its fields");
 
-    strict, error := from_json(Holder, "{\"external\":\"none\",\"internal\":{\"kind\":\"none\",\"extra\":1},\"adjacent\":{\"t\":\"none\"},\"loose\":null}", .{ deny_unknown_fields = true });
+    _, error := scanned(Holder, "{\"external\":\"none\",\"internal\":{\"kind\":\"none\",\"extra\":1},\"adjacent\":{\"t\":\"none\"},\"loose\":null}", .{ deny_unknown_fields = true });
 
     check(error.kind == .UNKNOWN_FIELD, "internal: unknown members are refused when asked");
-    free_json(*error);
-    free_json(*strict);
 }
 
 late :: () {
@@ -170,18 +169,16 @@ leaks :: () {
 
         a := decode(Holder, "{\"external\":{\"circle\":{\"radius\":1}},\"internal\":{\"kind\":\"none\"},\"adjacent\":null,\"loose\":null}");
 
-        free_json(*a);
+        free(*a, Json_Decoded);
 
         // A failure after a void case was read, and one before it.
-        _, error := from_json(Holder, "{\"external\":\"none\",\"internal\":null,\"adjacent\":{\"t\":\"none\"},\"loose\":5}");
+        _, error := scanned(Holder, "{\"external\":\"none\",\"internal\":null,\"adjacent\":{\"t\":\"none\"},\"loose\":5}");
 
         check(error.kind != .NONE, "a bad untagged value fails");
-        free_json(*error);
 
-        _, error2 := from_json(Holder, "{\"external\":\"circle\"}");
+        _, error2 := scanned(Holder, "{\"external\":\"circle\"}");
 
         check(error2.kind == .UNKNOWN_VARIANT, "a bare tag of a case with a payload");
-        free_json(*error2);
     }
 
     check(tally.outstanding == 0, tprint("left % blocks allocated", tally.outstanding));
@@ -189,8 +186,7 @@ leaks :: () {
 
 main :: () {
     for pass: 0..1 {
-        json_use_simd = pass == 1;
-        json_index_min_size = 0;
+        test_scan = ifx pass == 1 then Json_Scan.INDEXED else Json_Scan.SCALAR;
 
         untagged();
         tagged();

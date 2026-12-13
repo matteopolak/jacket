@@ -469,7 +469,7 @@ test_read_json :: () {
 
         check_person(person, tprint("step %", step));
 
-        free_json(*person);
+        free(*person, Json_Decoded);
         Io.close(far);
     }
 
@@ -478,7 +478,7 @@ test_read_json :: () {
 
     assert(direct_error.kind == .NONE);
     check_person(direct, "from_json");
-    free_json(*direct);
+    free(*direct, Json_Decoded);
 
     // A file.
     make_scratch();
@@ -496,7 +496,7 @@ test_read_json :: () {
     assert(file_error.kind == .NONE, "file: %", error_text(file_error));
     check_person(from_file, "file");
 
-    free_json(*from_file);
+    free(*from_file, Json_Decoded);
     Io.close(*file);
 
     // A socket.
@@ -512,7 +512,7 @@ test_read_json :: () {
     assert(socket_error.kind == .NONE, "socket: %", error_text(socket_error));
     check_person(from_socket, "socket");
 
-    free_json(*from_socket);
+    free(*from_socket, Json_Decoded);
     Io.close(pair.server);
     Io.close(pair.listener);
 
@@ -528,8 +528,6 @@ test_read_json :: () {
 
     assert(streamed_error.kind == .TYPE && streamed_error.kind == text_error.kind && streamed_error.offset == text_error.offset && streamed_error.path == text_error.path, "a type error: %", error_text(streamed_error));
 
-    free_json(*streamed_error);
-    free_json(*text_error);
     Io.close(far);
 
     // A reader that fails: a read that times out is a .READ error that says why, and nothing leaks.
@@ -545,7 +543,6 @@ test_read_json :: () {
     });
     assert(read_error.kind == .READ && read_error.message == "reading failed: TIMED_OUT", "a failing reader: % %", read_error.kind, read_error.message);
 
-    free_json(*read_error);
     Io.close(near);
     Io.close(far);
 
@@ -558,7 +555,6 @@ test_read_json :: () {
 
     assert(limit_error.kind == .LIMIT, "the size limit: %", error_text(limit_error));
 
-    free_json(*limit_error);
     Io.close(far);
 
     // An empty stream is a syntax error, not a crash.
@@ -569,7 +565,6 @@ test_read_json :: () {
 
     assert(empty_error.kind == .SYNTAX, "an empty stream: %", error_text(empty_error));
 
-    free_json(*empty_error);
     Io.close(far);
 }
 

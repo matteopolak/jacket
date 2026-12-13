@@ -92,8 +92,8 @@ observe :: (run: Run, input: string, cut: Cut, error: *Parse_Error = null) -> st
 observe_at :: (run: Run, input: string, positions: [] int, error: *Parse_Error = null) -> string {
     parser: Parser;
 
-    parser_init(*parser, run.kind, run.limits);
-    defer parser_free(*parser);
+    init(*parser, run.kind, run.limits);
+    defer free(*parser);
 
     parser.response_to = run.response_to;
 
@@ -229,13 +229,13 @@ Driver :: struct {
 
 make_driver :: (kind: Parser_Kind, limits := Limits.{}) -> *Driver {
     d := New(Driver);
-    parser_init(*d.parser, kind, limits);
+    init(*d.parser, kind, limits);
 
     return d;
 }
 
 free_driver :: (d: *Driver) {
-    parser_free(*d.parser);
+    free(*d.parser);
     array_reset(*d.body);
     free(d);
 }

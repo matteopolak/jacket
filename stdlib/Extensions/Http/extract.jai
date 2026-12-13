@@ -23,7 +23,7 @@
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/users/{id}", find_user);
 //
@@ -60,7 +60,7 @@ Path :: struct(NAME: string, T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/users/{user}/posts/{post}", get_post);
 //
@@ -87,7 +87,7 @@ Params :: struct(T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/files/{path...}", file);
 //
@@ -121,7 +121,7 @@ Rest :: struct(NAME: string) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/search", search);
 //
@@ -165,7 +165,7 @@ Query :: struct(T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/users", create);
 //
@@ -198,7 +198,7 @@ Json :: struct(T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     post(*app, "/signup", signup);
 //
@@ -232,7 +232,7 @@ Form :: struct(T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/next", count);
 //
@@ -265,7 +265,7 @@ Header :: struct(NAME: string, T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     get(*app, "/trace", trace);
 //
@@ -307,7 +307,7 @@ Header_Optional :: struct(NAME: string, T: Type) {
 //
 // main :: () {
 //     app: App;
-//     defer free_app(*app);
+//     defer free(*app);
 //
 //     counter: Counter;
 //     app.state = *counter;

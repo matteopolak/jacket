@@ -289,7 +289,6 @@ fetch_one :: (job: Job) {
     response, error := get(*api, job.path);
 
     defer close(*response);
-    defer free_error(*error);
 
     if job.path == "/head-name" || job.path == "/head-value" {
         check(error.kind == .TRANSPORT && response.status == 0, "malformed initial fields fail the head: %", job.path);
@@ -413,7 +412,6 @@ exchange_not_replayed :: () {
     check(terminal.kind == .RESET && terminal.code == cast(u32) H2_Error.REFUSED_STREAM && terminal.not_processed, "the refusal is reported, not hidden");
 
     close_exchange(*exchange);
-    free_error(*head_error);
     close_http2_channel(*channel);
 
     total := 0;

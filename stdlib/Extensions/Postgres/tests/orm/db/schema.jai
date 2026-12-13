@@ -15,7 +15,7 @@ Mood :: enum {
 Settings :: struct {
     theme: string;
     font_size := 14; @json(default)
-    beta: Json_Maybe(bool);
+    beta: Json_Field(bool);
 }
 
 User :: struct @pg_table(public.users) @pg_has_many(posts:Post:author_id:id) {
@@ -23,7 +23,7 @@ User :: struct @pg_table(public.users) @pg_has_many(posts:Post:author_id:id) {
     email: string;
     display_name: Pg.Nullable(string);
     created_at: Pg.Timestamp; @pg_default
-    settings: Pg.Nullable(Pg.Json(Settings));
+    settings: Pg.Nullable(Pg.Sql_Json(Settings));
     mood: Mood; @pg_default
     score: s32; @pg_default
     tags: [] string; @pg_default

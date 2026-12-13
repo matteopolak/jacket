@@ -5,11 +5,11 @@
 invalid :: (wire: [] u8, kind: Ws_Error_Kind = .PROTOCOL) {
     codec: Ws_Codec;
     codec.role = .CLIENT;
-    defer ws_free(*codec);
-    _, event := ws_parse(*codec, wire);
+    defer free(*codec);
+    _, event := parse(*codec, wire);
 
     assert(event.kind == .ERROR && event.error.kind == kind);
-    _, again := ws_parse(*codec, .[]);
+    _, again := parse(*codec, .[]);
 
     assert(again.kind == .ERROR && again.error.offset == event.error.offset);
 }
@@ -40,11 +40,11 @@ main :: () {
             for second: 0..255 {
                 codec: Ws_Codec;
                 codec.role = .CLIENT;
-                codec.options = .{ max_frame_size = 256, max_message_size = 256 };
+                codec.limits = .{ max_frame_size = 256, max_message_size = 256 };
                 wire := u8.[cast(u8) first, cast(u8) second, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
-                ws_parse(*codec, wire);
-                ws_free(*codec);
+                parse(*codec, wire);
+                free(*codec);
             }
         }
     }

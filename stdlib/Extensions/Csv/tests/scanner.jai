@@ -39,7 +39,7 @@ outcome :: (reader: *Csv_Reader) -> string {
     builder: String_Builder;
 
     while true {
-        row, ok, error := csv_next(reader);
+        row, ok, error := next(reader);
 
         if !ok {
             print_to_builder(*builder, "end % at % line % column %", cast(int) error.kind, error.offset, error.line, error.column);
@@ -57,7 +57,7 @@ outcome :: (reader: *Csv_Reader) -> string {
 slice_outcome :: (text: string, options: Csv_Options, bytewise := false) -> string {
     reader := csv_reader(cast([] u8) text, options);
 
-    defer csv_reader_free(*reader);
+    defer free(*reader);
     reader.bytewise = bytewise;
 
     return outcome(*reader);
@@ -67,7 +67,7 @@ chunk_outcome :: (text: string, options: Csv_Options, size: int, bytewise := fal
     feed := Feed.{ text = text, size = size };
     reader := csv_reader(Csv_Source.{ *feed, feed_fill }, options);
 
-    defer csv_reader_free(*reader);
+    defer free(*reader);
     reader.bytewise = bytewise;
 
     return outcome(*reader);
@@ -79,7 +79,7 @@ failing_outcome :: (text: string, options: Csv_Options, size: int, fail_after: i
     feed := Feed.{ text = text, size = size, fail_after = fail_after };
     reader := csv_reader(Csv_Source.{ *feed, feed_fill }, options);
 
-    defer csv_reader_free(*reader);
+    defer free(*reader);
     reader.bytewise = bytewise;
 
     return outcome(*reader);
@@ -195,10 +195,10 @@ serialize :: (records: [][] string, ending: string, quote_all: bool, final_endin
 expect_records :: (text: string, records: [][] string) {
     reader := csv_reader(cast([] u8) text);
 
-    defer csv_reader_free(*reader);
+    defer free(*reader);
 
     for record: records {
-        row, ok, error := csv_next(*reader);
+        row, ok, error := next(*reader);
 
         if !ok || error.kind != .NONE || row.count != record.count {
             print("record mismatch in %\n", text);
@@ -215,7 +215,7 @@ expect_records :: (text: string, records: [][] string) {
         }
     }
 
-    _, ok, error := csv_next(*reader);
+    _, ok, error := next(*reader);
 
     expect(!ok && error.kind == .NONE);
 }
@@ -247,7 +247,7 @@ straddling_blocks :: () {
                 reader := csv_reader(Csv_Source.{ *feed, feed_fill });
 
                 expect_records_from(*reader, records);
-                csv_reader_free(*reader);
+                free(*reader);
             }
         }
     }
@@ -255,14 +255,14 @@ straddling_blocks :: () {
 
 expect_records_from :: (reader: *Csv_Reader, records: [][] string) {
     for record: records {
-        row, ok, error := csv_next(reader);
+        row, ok, error := next(reader);
 
         require(ok && error.kind == .NONE && row.count == record.count);
 
         for field, i: record expect_equal(row[i], field);
     }
 
-    _, ok, error := csv_next(reader);
+    _, ok, error := next(reader);
 
     expect(!ok && error.kind == .NONE);
 }
@@ -282,7 +282,7 @@ long_fields_and_delimiter_blocks :: () {
 
     commas := repeat(#char ",", 200);
 
-    row, ok, error := csv_next(*csv_reader(cast([] u8) commas));
+    row, ok, error := next(*csv_reader(cast([] u8) commas));
 
     expect(ok && error.kind == .NONE && row.count == 201);
 
@@ -290,15 +290,15 @@ long_fields_and_delimiter_blocks :: () {
         text := tprint("%%\n%\n", repeat(#char "a", lead), commas, commas);
         reader := csv_reader(cast([] u8) text);
 
-        defer csv_reader_free(*reader);
+        defer free(*reader);
 
-        first, first_ok, first_error := csv_next(*reader);
+        first, first_ok, first_error := next(*reader);
 
         require(first_ok && first_error.kind == .NONE);
         expect_equal(first.count, 201);
         expect_equal(first[0].count, lead);
 
-        second, second_ok, second_error := csv_next(*reader);
+        second, second_ok, second_error := next(*reader);
 
         require(second_ok && second_error.kind == .NONE);
         expect_equal(second.count, 201);
@@ -316,37 +316,37 @@ error_positions :: () {
         text := tprint("a,q%\"", run);
         reader := csv_reader(cast([] u8) text);
 
-        _, ok, error := csv_next(*reader);
+        _, ok, error := next(*reader);
 
         expect(!ok && error.kind == .QUOTE);
         expect_equal(error.offset, 3 + pad);
         expect_equal(error.line, 1);
         expect_equal(error.column, 4 + pad);
-        csv_reader_free(*reader);
+        free(*reader);
 
         // Data after a closing quote, after a CRLF inside the quotes.
         text = tprint("\"a\r\n%\"b", run);
         reader = csv_reader(cast([] u8) text);
 
-        _, ok, error = csv_next(*reader);
+        _, ok, error = next(*reader);
 
         expect(!ok && error.kind == .QUOTE);
         expect_equal(error.offset, pad + 5);
         expect_equal(error.line, 2);
         expect_equal(error.column, pad + 2);
-        csv_reader_free(*reader);
+        free(*reader);
 
         // An unterminated quote at the end.
         text = tprint("\"%\r", run);
         reader = csv_reader(cast([] u8) text);
 
-        _, ok, error = csv_next(*reader);
+        _, ok, error = next(*reader);
 
         expect(!ok && error.kind == .QUOTE);
         expect_equal(error.offset, pad + 2);
         expect_equal(error.line, 2);
         expect_equal(error.column, 1);
-        csv_reader_free(*reader);
+        free(*reader);
 
         expect_same_everywhere(tprint("%\r\n%\"", run, run));
         expect_same_everywhere(tprint("\"%\"\"\r\n%\"\"\"", run, run));
@@ -522,9 +522,9 @@ long_record_window_shrinks :: () {
         feed := Feed.{ text = document, size = size };
         reader := csv_reader(Csv_Source.{ *feed, feed_fill });
 
-        defer csv_reader_free(*reader);
+        defer free(*reader);
 
-        fields, present, error := csv_next(*reader);
+        fields, present, error := next(*reader);
 
         expect(present && error.kind == .NONE);
         expect_equal(fields[0].count, 100000);
@@ -533,7 +533,7 @@ long_record_window_shrinks :: () {
         rows := 0;
 
         while true {
-            fields, present, error = csv_next(*reader);
+            fields, present, error = next(*reader);
             if !present break;
 
             expect(error.kind == .NONE && fields.count == 2);
@@ -578,9 +578,9 @@ long_records_grow_the_window :: () {
             feed := Feed.{ text = text, size = size };
             reader := csv_reader(Csv_Source.{ *feed, feed_fill });
 
-            defer csv_reader_free(*reader);
+            defer free(*reader);
 
-            fields, present, error := csv_next(*reader);
+            fields, present, error := next(*reader);
 
             expect(present && error.kind == .NONE);
             expect(reader.record_scanned);
@@ -589,7 +589,7 @@ long_records_grow_the_window :: () {
             feed2 := Feed.{ text = text, size = size };
             second := csv_reader(Csv_Source.{ *feed2, feed_fill });
 
-            defer csv_reader_free(*second);
+            defer free(*second);
 
             expect_equal(outcome(*second), want);
         }
@@ -621,20 +621,20 @@ typed_error_after_quoted_break :: () {
     text := "1,\"q\r\nr\",x\n";
     slice := csv_reader(Triple, cast([] u8) text);
 
-    defer csv_reader_free(*slice);
+    defer free(*slice);
     feed := Feed.{ text = text, size = 3 };
     chunked := csv_reader(Triple, Csv_Source.{ *feed, feed_fill });
 
-    defer csv_reader_free(*chunked);
+    defer free(*chunked);
 
-    _, present, error := csv_next(*slice);
+    _, present, error := next(*slice);
 
     expect(!present && error.kind == .TYPE);
     expect_equal(error.offset, 9);
     expect_equal(error.line, 2);
     expect_equal(error.column, 4);
 
-    _, present, error = csv_next(*chunked);
+    _, present, error = next(*chunked);
 
     expect(!present && error.kind == .TYPE);
     expect_equal(error.offset, 9);
@@ -658,16 +658,16 @@ typed_outcome :: (text: string, options: Csv_Options, size: int, bytewise: bool)
     if size > 0 reader = csv_reader(Quad, Csv_Source.{ *feed, feed_fill }, options);
     else reader = csv_reader(Quad, cast([] u8) text, options);
 
-    defer csv_reader_free(*reader);
+    defer free(*reader);
     reader.bytewise = bytewise;
     rows := 0;
 
     while true {
-        row, ok, error := csv_next(*reader);
+        row, ok, error := next(*reader);
 
         if !ok return tprint("% rows, % at % line % column % (%)", rows, error.kind, error.offset, error.line, error.column, error.column_name);
 
-        csv_row_free(*row);
+        free(*row, Csv_Decoded);
         rows += 1;
     }
 

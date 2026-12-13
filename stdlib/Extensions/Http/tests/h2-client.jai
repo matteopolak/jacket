@@ -246,7 +246,7 @@ http1_client :: (base: string, server: *Server) {
 }
 
 // `http2 = false` on the server: it does not pick h2 even for a client that offers it, so the client
-// falls back to HTTP/1.1 instead of being refused. And `client_settings.http2 = false` on the client
+// falls back to HTTP/1.1 instead of being refused. And `api.http2 = false` on the client
 // does the same against a server that would speak h2.
 switched_off :: (base: string, server: *Server) {
     config := client_config(string.["h2", "http/1.1"]);
@@ -281,19 +281,19 @@ client_off :: (base: string, server: *Server) {
 
     close_all();
 
-    client_settings.http2 = false;
+    api.http2 = false;
 
     reply = get_path(*api, "/ping");
 
-    check(reply.status == 200 && reply.body == "pong" && !reply.http2, "client_settings.http2 = false: HTTP/1.1 even though the config lists h2: % '%'", reply.status, reply.body);
+    check(reply.status == 200 && reply.body == "pong" && !reply.http2, "api.http2 = false: HTTP/1.1 even though the config lists h2: % '%'", reply.status, reply.body);
 
     close_all();
 
-    client_settings.http2 = true;
+    api.http2 = true;
 }
 
 // Freeing a config closes the idle HTTP/2 connection made with it, and the `h2`-less copy that
-// `client_settings.http2 = false` makes of it.
+// `api.http2 = false` makes of it.
 released_config :: (base: string, server: *Server) {
     config := client_config(string.["h2", "http/1.1"]);
 
@@ -307,14 +307,14 @@ released_config :: (base: string, server: *Server) {
     check(reply.status == 200 && reply.http2, "an HTTP/2 request");
     check(http_statistics().idle_connections == 1, "the connection is pooled: %", http_statistics().idle_connections);
 
-    client_settings.http2 = false;
+    api.http2 = false;
 
     reply = get_path(*api, "/ping");
 
     check(reply.status == 200 && !reply.http2, "an HTTP/1.1 request through the copy of the config");
     check(http_statistics().idle_connections == 2, "both connections are pooled: %", http_statistics().idle_connections);
 
-    client_settings.http2 = true;
+    api.http2 = true;
 
     release_tls_config(*config);
 

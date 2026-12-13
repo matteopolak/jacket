@@ -42,7 +42,7 @@ measure :: (b: *Bench, value: $T, operation: int, borrow: bool = false, skip_utf
             decoded, de := Proto.decode(T, black_box(encoded), .{ borrow = borrow, skip_utf8 = skip_utf8 });
             assert(de.kind == .NONE);
             black_box(decoded);
-            Proto.free(*decoded);
+            Proto.free(*decoded, Proto.Protobuf_Decoded);
         } else {
             black_box(Proto.size(black_box(value)));
         }
@@ -144,7 +144,7 @@ measure_json :: (b: *Bench, value: $T, plain: $P, operation: int) {
             decoded, de := Proto.from_json(T, black_box(text));
             assert(de.kind == .NONE);
             black_box(decoded);
-            Proto.free(*decoded);
+            Proto.free(*decoded, Proto.Protobuf_Decoded);
         } else if operation == 2 {
             out := Json.to_json(black_box(plain));
             black_box(out);
@@ -153,7 +153,7 @@ measure_json :: (b: *Bench, value: $T, plain: $P, operation: int) {
             decoded, de := Json.from_json(P, black_box(plain_text));
             assert(de.kind == .NONE);
             black_box(decoded);
-            Json.free_json(*decoded);
+            Json.free(*decoded, Json.Json_Decoded);
         }
     }
 }
@@ -294,7 +294,7 @@ protobuf_case :: (b: *Bench, kind: int, operation: int, borrow: bool = false, sk
         if operation < 3 measure(b, logs, operation, borrow, skip_utf8);
         else {
             plain := plain_logs(logs);
-            defer Json.free_json(*plain);
+            defer Json.free(*plain, Json.Json_Decoded);
             measure_json(b, logs, plain, operation - 3);
         }
     } else if kind == 4 {
@@ -305,12 +305,12 @@ protobuf_case :: (b: *Bench, kind: int, operation: int, borrow: bool = false, sk
     } else {
         spans := spans_workload();
 
-        defer Proto.free(*spans);
+        defer Proto.free(*spans, Proto.Protobuf_Decoded);
 
         if operation < 3 measure(b, spans, operation, borrow, skip_utf8);
         else {
             plain := plain_spans(spans);
-            defer Json.free_json(*plain);
+            defer Json.free(*plain, Json.Json_Decoded);
             measure_json(b, spans, plain, operation - 3);
         }
     }

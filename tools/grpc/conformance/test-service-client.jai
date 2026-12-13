@@ -73,7 +73,7 @@ expect_payload :: (payload: *Api.grpc.testing.Payload, size: s32) {
 
 expect_end :: (call: *$T, $Message: Type) {
     value, kind := read_message(call, Message);
-    if kind == .MESSAGE P.free(*value);
+    if kind == .MESSAGE P.free(*value, P.Protobuf_Decoded);
     assert(kind == .END);
     ok(complete(call));
 }
@@ -88,7 +88,7 @@ empty_unary :: (channel: *G.Channel) {
     response, kind := read_message(*call, Api.grpc.testing.Empty);
 
     assert(kind == .MESSAGE);
-    P.free(*response);
+    P.free(*response, P.Protobuf_Decoded);
     expect_end(*call, Api.grpc.testing.Empty);
 }
 
@@ -141,7 +141,7 @@ unary_request :: (channel: *G.Channel, compressed: bool, expect_compressed: bool
     G.free_status(*half_status);
     response, kind := read_message(*call, Api.grpc.testing.SimpleResponse);
 
-    defer if kind == .MESSAGE P.free(*response);
+    defer if kind == .MESSAGE P.free(*response, P.Protobuf_Decoded);
 
     if expected == .OK {
         assert(kind == .MESSAGE);
@@ -191,7 +191,7 @@ input_stream :: (channel: *G.Channel, compression_test: bool, probe := false) {
     G.free_status(*half_status);
     response, kind := read_message(*call, Api.grpc.testing.StreamingInputCallResponse);
 
-    defer if kind == .MESSAGE P.free(*response);
+    defer if kind == .MESSAGE P.free(*response, P.Protobuf_Decoded);
 
     if probe {
         final := complete(*call);
@@ -207,7 +207,7 @@ receive_payload :: (call: *$T, expected: s32, compression: bool = false, check_c
     response, kind := read_message(call, Api.grpc.testing.StreamingOutputCallResponse);
 
     assert(kind == .MESSAGE);
-    defer P.free(*response);
+    defer P.free(*response, P.Protobuf_Decoded);
     expect_payload(response.payload, expected);
     if check_compression assert(compressed_request(call) == compression);
 }
@@ -399,7 +399,7 @@ scaling :: (channel: *G.Channel) {
 
         assert(kind == .MESSAGE && response.peer_socket_address.count > 0);
         peers[i] = copy_string(response.peer_socket_address);
-        P.free(*response);
+        P.free(*response, P.Protobuf_Decoded);
     }
 
     defer for peers free(it);
@@ -430,7 +430,7 @@ negative_reset :: (channel: *G.Channel) {
 
     defer G.free_status(*closed);
     response, kind := read_message(*call, Api.grpc.testing.SimpleResponse);
-    if kind == .MESSAGE P.free(*response);
+    if kind == .MESSAGE P.free(*response, P.Protobuf_Decoded);
 
     final := complete(*call);
 
@@ -537,7 +537,7 @@ soak_rpc :: (channel: *G.Channel) -> bool, G.Status_Code {
     defer G.free_status(*half_status);
     response, kind := read_message(*call, Api.grpc.testing.SimpleResponse);
 
-    defer if kind == .MESSAGE P.free(*response);
+    defer if kind == .MESSAGE P.free(*response, P.Protobuf_Decoded);
     valid := kind == .MESSAGE && response.payload && response.payload.body.count == 314159;
     if valid for response.payload.body if it != 0 valid = false;
 

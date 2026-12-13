@@ -39,7 +39,7 @@ POINT_BLOCKS :: 5;
 SHAPE_BLOCKS :: 28;
 
 // Encodes `source` into a tree under the tracking allocator, compares it with the text encoding
-// and frees it there, since free_json releases through context.allocator.
+// and frees it there, since free releases through context.allocator.
 encode_counted :: (source: $T) -> blocks: s64, same: bool, outstanding: s64 {
     tally: Tally;
     same: bool;
@@ -50,7 +50,7 @@ encode_counted :: (source: $T) -> blocks: s64, same: bool, outstanding: s64 {
         tree := to_json_value(source);
 
         same = to_json(tree,, temp) == to_json(source,, temp);
-        free_json(*tree);
+        free(*tree, Json_Decoded);
     }
 
     return tally.allocations, same, tally.outstanding;
@@ -98,7 +98,7 @@ deep :: () {
             tree := to_json_value(nodes[0]);
 
             same = to_json(tree,, temp) == to_json(nodes[0],, temp);
-            free_json(*tree);
+            free(*tree, Json_Decoded);
         }
 
         check(same, tprint("a chain of % levels encodes to the text's tree", levels));

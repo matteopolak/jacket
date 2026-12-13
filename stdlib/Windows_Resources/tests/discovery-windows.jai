@@ -21,7 +21,7 @@ main :: () {
 
     defer free_buffers(*builder);
 
-    assert(CSV.csv_write_record(*builder, values, .{ line_ending = .LF }).kind == .NONE);
+    assert(CSV.write_csv(*builder, values, .{ line_ending = .LF }).kind == .NONE);
 
     path := sprint("%/windows-discovery.csv", args[1]);
 
