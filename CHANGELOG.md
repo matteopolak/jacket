@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Citations in standard library docs are links in `jacket doc` pages and editor hovers: code opens at the cited line, videos at the cited time.
+
 ## [0.45.0] - 2026-12-07
 
 The standard library and the new language reference cite public sources: 877 repositories, 6.9M lines of Jai and 4,023 hours of transcribed video. The git history was rewritten.

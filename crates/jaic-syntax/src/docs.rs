@@ -1071,9 +1071,10 @@ fn fenced_in(t: &Trivia, run: &[&Comment], out: &mut Vec<(usize, usize)>) {
     }
 }
 
-/// `doc` as Markdown for display: untagged code fences become `jai`, and links `resolve`
-/// gives a URL for become Markdown links to it (the rest stay as written). An `@experimental`
-/// line reads as *Experimental*.
+/// `doc` as Markdown for display: untagged code fences become `jai`, links `resolve` gives a
+/// URL for become Markdown links to it (the rest stay as written), and the citations of a
+/// `Sources:` line link to what they cite ([`crate::citations`]). An `@experimental` line
+/// reads as *Experimental*.
 pub fn markdown(doc: &str, resolve: &dyn Fn(&[String]) -> Option<String>) -> String {
     rewrite(&noted(doc), resolve, true)
 }
@@ -1114,7 +1115,17 @@ fn rewrite(doc: &str, resolve: &dyn Fn(&[String]) -> Option<String>, fences: boo
         }
     }
 
+    let citations = crate::citations::edits(doc);
+
     for link in links(doc) {
+        let cited = citations
+            .iter()
+            .any(|&(s, e, _)| link.whole.0 < e && s < link.whole.1);
+
+        if cited {
+            continue;
+        }
+
         if let Some(url) = resolve(&link.names) {
             let label = &doc[link.label.0..link.label.1];
 
@@ -1122,6 +1133,7 @@ fn rewrite(doc: &str, resolve: &dyn Fn(&[String]) -> Option<String>, fences: boo
         }
     }
 
+    edits.extend(citations);
     edits.sort_by_key(|e| e.0);
     let mut out = String::with_capacity(doc.len());
     let mut at = 0;

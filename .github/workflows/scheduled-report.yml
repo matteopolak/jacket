@@ -1,0 +1,71 @@
+name: scheduled report
+# Rewrites the wiki's Scheduled checks page (tools/ci/scheduled_report.py, docs/tools/scheduled-checks.md):
+# the latest scheduled run of every timer workflow and the tool pins behind upstream. It runs when one of
+# those workflows finishes, daily as a fallback, and by hand.
+on:
+  workflow_run:
+    # The `name:` of every workflow with a `schedule:` trigger (test_scheduled_report.py checks the list).
+    workflows:
+      - compiler checks
+      - determinism
+      - differential
+      - fuzzing
+      - fuzzing (weekly)
+      - lsp-compare
+      - mutants
+      - rust coverage
+      - sanitizers
+      - upstream corpus
+      - websocket interop
+    types: [completed]
+  schedule:
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+env:
+  # tools/ holds the folders the Python scripts import from (`from toolkit.repo import ROOT`).
+  PYTHONPATH: ${{ github.workspace }}/tools
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+jobs:
+  report:
+    # Only runs a timer started count; a push or manual run of those workflows changes nothing here.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.event == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            tools
+            .github
+            rust-toolchain.toml
+            flake.lock
+      - name: Check out the wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          if ! git -c http.extraheader="$auth" clone --depth 1 "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/wiki"; then
+            echo "::error::The wiki has no pages yet: create the first page in the repository's Wiki tab, then rerun."
+            exit 1
+          fi
+      - name: Write the page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/scheduled_report.py --out "$RUNNER_TEMP/wiki"
+      - name: Push it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}/wiki
+        run: |
+          git add Scheduled-checks.md
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Scheduled checks"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" push -q origin HEAD

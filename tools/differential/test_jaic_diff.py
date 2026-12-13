@@ -1,3 +1,5 @@
+import contextlib
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -94,6 +96,12 @@ class InterpCompileErrorTests(unittest.TestCase):
 
 
 class TimeBudgetTests(unittest.TestCase):
+    def test_a_relative_keep_directory_is_made_absolute(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.chdir(d):
+            work = diff.work_dir("kept")
+            self.assertTrue(work.is_absolute())
+            self.assertTrue((Path(d) / "kept").is_dir())
+
     def test_no_deadline_runs_every_case(self):
         run = diff.within_budget(lambda c: c * 2, None)
         self.assertEqual([run(c) for c in range(3)], [0, 2, 4])

@@ -367,6 +367,20 @@ def describe(v, case, results):
         print_diff(results)
 
 
+def work_dir(keep: str | None) -> Path:
+    """The absolute directory for programs and build outputs: `keep`, or a new temporary one.
+
+    Backends run from other directories (the sandbox's /workspace), so a relative path would
+    name files that are not there.
+
+    >>> work_dir("target/x").is_absolute()
+    True
+    """
+    work = Path(keep).resolve() if keep else Path(tempfile.mkdtemp(prefix="jaic_diff-"))
+    work.mkdir(parents=True, exist_ok=True)
+    return work
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("sets", nargs="+")
@@ -387,8 +401,7 @@ def main():
     # generated programs need none, so CI does not build them for those.
     if any(not (s == "corpus" or s.startswith("gen:")) for s in a.sets):
         sweep.use_native_libs()
-    work = Path(a.keep) if a.keep else Path(tempfile.mkdtemp(prefix="jaic_diff-"))
-    work.mkdir(parents=True, exist_ok=True)
+    work = work_dir(a.keep)
     runner = Runner(a.jaic, backends, work, a.wasm, a.timeout, a.memory_limit)
     started = time.monotonic()
     todo = [c for s in a.sets for c in cases(s, work / "programs", a.gen_size) if a.filter in c.id]

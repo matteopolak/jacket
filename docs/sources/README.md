@@ -6,7 +6,7 @@ Doc comments of the standard library and the [language reference](../language/in
 // Sources: [@tsoding/markut, src/main.jai:40], [@jblow-stream-2019-06-12-color-animation-editor, 1:02:03]
 ```
 
-Each `[@key, location]` is a key from this folder and a place inside that source. At most three are listed, most important first (see [Manifests](#manifests)). The language reference puts the same citations at the end of each rule.
+Each `[@key, location]` is a key from this folder and a place inside that source. `jacket doc` pages and editor hovers show each one as a link to that place: code opens at the line at the catalogued commit, a video at the cited time, a post or spec at its page (`jaic_syntax::citations` reads the `## key` entries below). At most three are listed, most important first (see [Manifests](#manifests)). The language reference puts the same citations at the end of each rule.
 
 ## Keys
 

@@ -42,7 +42,11 @@ interface LspLocation {
 }
 
 export const BUNDLE_FILES = [
+  'LICENSE-EXCEPTION.txt',
+  'LICENSE.txt',
   'README.md',
+  'THIRD_PARTY.md',
+  'THIRD_PARTY_RUST.txt',
   'build-metadata.json',
   'engine.mjs',
   'examples.json',
@@ -137,7 +141,7 @@ export async function inspectAssets(directory: string): Promise<BuildMetadata> {
   assert.deepEqual(
     entries.filter((name) => !name.includes('/')),
     BUNDLE_FILES,
-    'The bundle holds exactly the Wasm module, its glue, the formatter driver, metadata, README and the examples index',
+    'The bundle holds exactly the Wasm module, its glue, the formatter driver, metadata, README, licenses and the examples index',
   );
   const examples = await bundleExamples(directory);
   for (const name of nested)

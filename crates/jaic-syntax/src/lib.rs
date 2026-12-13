@@ -7,6 +7,7 @@
 pub mod macros;
 
 pub mod ast;
+pub mod citations;
 pub mod diagnostics;
 pub mod doc_comments;
 pub mod docs;

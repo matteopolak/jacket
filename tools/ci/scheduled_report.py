@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Write the wiki's Scheduled checks page: the latest scheduled run of every workflow that runs on a timer,
+and the tool pins that are behind upstream (check_pin_updates.py).
+
+Usage (from the repository root, with `tools/` on `PYTHONPATH`):
+
+    python3 tools/ci/scheduled_report.py                 # print the page
+    python3 tools/ci/scheduled_report.py --out WIKI_DIR  # write WIKI_DIR/Scheduled-checks.md
+
+The workflows are the ones under .github/workflows with a `schedule:` trigger, so a new timer shows up
+without a change here. Needs `GITHUB_REPOSITORY` (owner/name) and a token in `GITHUB_TOKEN` or `GH_TOKEN`.
+Exit status: 0 written, 3 GitHub or an upstream answer could not be read.
+"""
+
+import argparse
+import os
+import re
+import sys
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+import check_pin_updates as pins
+from toolkit import github
+from toolkit.github import LookupFailed
+from toolkit.repo import ROOT
+
+PAGE = "Scheduled-checks.md"
+WORKFLOWS = ROOT / ".github" / "workflows"
+# The workflow that writes the page, which runs on a timer too.
+SELF = "scheduled-report.yml"
+# Failed jobs listed per workflow before the rest are counted.
+SHOWN_JOBS = 5
+
+
+@dataclass(frozen=True)
+class Workflow:
+    file: str
+    name: str
+
+
+@dataclass(frozen=True)
+class Run:
+    workflow: Workflow
+    result: str
+    when: str
+    url: str
+    failed: tuple[str, ...]
+
+
+def scheduled_workflows(directory: Path = WORKFLOWS) -> list[Workflow]:
+    """The workflows in `directory` with a `schedule:` trigger, by name, apart from this report's own."""
+    found = []
+    for path in sorted(directory.glob("*.yml")):
+        if path.name == SELF:
+            continue
+        text = path.read_text()
+        if not re.search(r"^\s+schedule:\s*$", text, re.MULTILINE):
+            continue
+        name = re.search(r"^name:\s*(.+?)\s*$", text, re.MULTILINE)
+        found.append(Workflow(path.name, name.group(1).strip("'\"") if name else path.stem))
+    return sorted(found, key=lambda w: w.name.lower())
+
+
+def result_of(run: dict) -> str:
+    """`passed`, `failed`, `cancelled`, `running` ... for a workflow run as the API gives it."""
+    if run.get("status") != "completed":
+        return "running"
+    return {"success": "passed", "failure": "failed", "timed_out": "timed out"}.get(
+        run.get("conclusion") or "", run.get("conclusion") or "unknown")
+
+
+def latest_run(repo: str, workflow: Workflow) -> Run | None:
+    """The newest scheduled run of `workflow`, with the jobs that failed in it; None if it never ran."""
+    try:
+        runs = github.get(f"/repos/{repo}/actions/workflows/{workflow.file}/runs?event=schedule&per_page=1")
+    except github.NotFound:
+        # Not on the default branch yet.
+        return None
+    if not runs.get("workflow_runs"):
+        return None
+    run = runs["workflow_runs"][0]
+    failed: tuple[str, ...] = ()
+    if run.get("conclusion") in ("failure", "timed_out"):
+        jobs = github.get(f"/repos/{repo}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
+        failed = tuple(j["name"] for j in jobs.get("jobs", []) if j.get("conclusion") in ("failure", "timed_out"))
+    return Run(workflow, result_of(run), run["created_at"][:10], run["html_url"], failed)
+
+
+def jobs_text(failed: tuple[str, ...]) -> str:
+    shown = ", ".join(failed[:SHOWN_JOBS])
+    rest = len(failed) - SHOWN_JOBS
+    return f"{shown} and {rest} more" if rest > 0 else shown
+
+
+def page(runs: list[Run], never: list[Workflow], behind: list[pins.Row], now: datetime, sha: str) -> str:
+    """The page text. Failures come first; the rest are by name."""
+    order = {"failed": 0, "timed out": 0, "cancelled": 1, "running": 2}
+    runs = sorted(runs, key=lambda r: (order.get(r.result, 3), r.workflow.name.lower()))
+    lines = ["# Scheduled checks", "",
+             f"The latest scheduled run of each workflow that runs on a timer, as of {now:%Y-%m-%d %H:%M} UTC "
+             f"(commit `{sha[:9]}`). This page is rewritten by the `scheduled report` workflow; do not edit it.",
+             "", "| Workflow | Result | Run | Failed jobs |", "| --- | --- | --- | --- |"]
+    lines += [f"| {r.workflow.name} | {r.result} | [{r.when}]({r.url}) | {jobs_text(r.failed)} |" for r in runs]
+    lines += [f"| {w.name} | not run yet | | |" for w in never]
+    lines += ["", "## Tool pins", ""]
+    if behind:
+        lines += ["These pins are behind the latest stable upstream release "
+                  "([how to move one](https://github.com/matteopolak/jacket/blob/main/docs/tools/pin-updates.md)):",
+                  "", "| Pin | Pinned | Latest | File |", "| --- | --- | --- | --- |"]
+        lines += [f"| {r.name} | `{r.pinned}` | {r.latest} | `{r.where}` |" for r in behind]
+    else:
+        lines.append("Every pin is current.")
+    return "\n".join(lines) + "\n"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--out", type=Path, help=f"write {PAGE} into this folder (a wiki checkout)")
+    args = parser.parse_args()
+    repo = os.environ.get("GITHUB_REPOSITORY")
+    if not repo:
+        raise SystemExit("GITHUB_REPOSITORY is not set (owner/name)")
+    now = datetime.now(timezone.utc)
+    runs, never = [], []
+    try:
+        for workflow in scheduled_workflows():
+            run = latest_run(repo, workflow)
+            if run:
+                runs.append(run)
+            else:
+                never.append(workflow)
+        behind = pins.gather(now)
+    except LookupFailed as error:
+        print(error, file=sys.stderr)
+        return 3
+    text = page(runs, never, behind, now, os.environ.get("GITHUB_SHA", "local"))
+    if args.out:
+        (args.out / PAGE).write_text(text)
+    else:
+        print(text, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
