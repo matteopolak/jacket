@@ -322,6 +322,7 @@ impl Parser<'_> {
             } else if ["if", "while", "for", "return", "defer", "using"]
                 .iter()
                 .any(|k| self.at_kw(k))
+                || (self.at(P::Backtick) && matches!(self.kw_at(1), Some("return" | "defer")))
             {
                 let saved = std::mem::replace(&mut self.in_code_stmt, true);
                 let stmt = self.parse_stmt();

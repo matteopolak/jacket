@@ -61,6 +61,19 @@ regrow_contents :: (contents: *void, size: s64, prefix: s64) -> *void {
     return result;
 }
 
+// Whether `contents` is a block that [obtain_contents] made from the malloc region `region`, judged without
+// reading anything that malloc does not own: `region` must be a live malloc block large enough to hold the words
+// before `contents`.
+#if OS == .MACOS {
+    is_block_of_region :: (contents: *void, region: *void) -> bool {
+        if !c_malloc_zone_from_ptr(region) return false;
+
+        distance := cast(u64) contents - cast(u64) region;
+
+        return c_malloc_size(region) >= distance && region_of(contents) == region;
+    }
+}
+
 #scope_file
 #import "internal/libc";
 

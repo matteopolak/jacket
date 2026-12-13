@@ -8874,9 +8874,9 @@ stat_t :: struct {
     st_mtim: timespec;
     st_ctim: timespec;
     __pad3: [3] s64;
-    #overlay (st_atim.tv_sec) st_atime: time_t;
-    #overlay (st_mtim.tv_sec) st_mtime: time_t;
-    #overlay (st_ctim.tv_sec) st_ctime: time_t;
+    #overlay (st_atim) st_atime: timespec;
+    #overlay (st_mtim) st_mtime: timespec;
+    #overlay (st_ctim) st_ctime: timespec;
     #overlay (st_atim.tv_nsec) st_atimensec: s64;
     #overlay (st_mtim.tv_nsec) st_mtimensec: s64;
     #overlay (st_ctim.tv_nsec) st_ctimensec: s64;
@@ -8901,9 +8901,9 @@ stat64 :: struct {
     st_mtim: timespec;
     st_ctim: timespec;
     __pad3: [3] s64;
-    #overlay (st_atim.tv_sec) st_atime: time_t;
-    #overlay (st_mtim.tv_sec) st_mtime: time_t;
-    #overlay (st_ctim.tv_sec) st_ctime: time_t;
+    #overlay (st_atim) st_atime: timespec;
+    #overlay (st_mtim) st_mtime: timespec;
+    #overlay (st_ctim) st_ctime: timespec;
     #overlay (st_atim.tv_nsec) st_atimensec: s64;
     #overlay (st_mtim.tv_nsec) st_mtimensec: s64;
     #overlay (st_ctim.tv_nsec) st_ctimensec: s64;
@@ -12260,7 +12260,7 @@ utmpx :: struct {
     ut_tv: timeval;
     ut_addr_v6: [4] s32;
     unused: [20] u8;
-    #overlay (ut_tv.tv_sec) ut_time: s64;
+    #overlay (ut_tv) ut_time: timeval;
 }
 
 // Does nothing.
@@ -15028,7 +15028,7 @@ utmp :: struct {
     ut_tv: timeval;
     ut_addr_v6: [4] s32;
     unused: [20] u8;
-    #overlay (ut_tv.tv_sec) ut_time: s64;
+    #overlay (ut_tv) ut_time: timeval;
 }
 
 utmpname :: (__path: *u8) -> s32 #c_call #foreign libc;

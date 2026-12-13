@@ -417,10 +417,15 @@ invoke_map :: (size: u64, offset: *u64) -> *void {
         if size > 0x7fff_ffff_ffff_ffff return null;
     }
 
+    if !reserve_mapped_range() return null;
+
     public_offset: Boundary_Size;
     result := active_config.memory_map(cast(Boundary_Size) size, *public_offset);
 
     offset.* = cast,no_check(u64) public_offset;
+
+    if result record_mapped_range(result, size);
+    else cancel_mapped_range();
 
     return result;
 }
@@ -443,6 +448,9 @@ callback_unmap :: (address: *void, size: u64, offset: u64, full: u64) #c_call {
 }
 
 invoke_unmap :: (address: *void, size: u64, offset: u64, full: u64) {
+    // A call with a release size gives the whole range back; one without only drops pages of a range still held.
+    if full != 0 forget_mapped_range(address);
+
     active_config.memory_unmap(address, cast(Boundary_Size) size, cast,no_check(Boundary_Size) offset, cast(Boundary_Size) full);
 }
 

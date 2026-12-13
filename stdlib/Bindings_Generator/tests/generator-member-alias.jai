@@ -23,6 +23,10 @@ main :: () {
     assert(contains(text, "#assert(offset_of(times, \"times_nanos\") == 16);"), "the alias is checked at the offset of the member it names");
     assert(contains(text, "#assert(offset_of(action, \"act_handler\") == 0);"), "the alias of a union member is at the union");
     assert(contains(text, "#overlay (conf_u.buffer) conf_buffer: *u8 #align 4;"), "in a packed record the alias is as aligned as the record");
+    assert(contains(text, "#overlay (mtim) mtime: timestamp;"), "the seconds of a timestamp name the timestamp");
+    assert(contains(text, "#assert(offset_of(file_info, \"mtime\") == 8);"), "the timestamp alias is checked at the timestamp");
+    assert(!contains(text, "#overlay (mtim.tv_sec)"), "no alias is left over the seconds alone");
+    assert(contains(text, "#overlay (born.tv_sec) born_time: s32;"), "the seconds of an unnamed timestamp stay the seconds");
     assert(!contains(text, "#overlay (taken_u.whole) whole"), "a member of that name is kept");
     assert(!contains(text, "unknown_member"), "a path that names no member is not an alias");
     assert(!contains(text, "unknown_record"), "a path from no member is not an alias");

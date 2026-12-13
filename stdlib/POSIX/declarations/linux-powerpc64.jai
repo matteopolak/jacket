@@ -11085,9 +11085,9 @@ stat_t :: struct {
     __glibc_reserved4: u64;
     __glibc_reserved5: u64;
     __glibc_reserved6: u64;
-    #overlay (st_atim.tv_sec) st_atime: s64;
-    #overlay (st_mtim.tv_sec) st_mtime: s64;
-    #overlay (st_ctim.tv_sec) st_ctime: s64;
+    #overlay (st_atim) st_atime: timespec;
+    #overlay (st_mtim) st_mtime: timespec;
+    #overlay (st_ctim) st_ctime: timespec;
 }
 
 stat64 :: struct {
@@ -11108,9 +11108,9 @@ stat64 :: struct {
     __glibc_reserved4: u64;
     __glibc_reserved5: u64;
     __glibc_reserved6: u64;
-    #overlay (st_atim.tv_sec) st_atime: s64;
-    #overlay (st_mtim.tv_sec) st_mtime: s64;
-    #overlay (st_ctim.tv_sec) st_ctime: s64;
+    #overlay (st_atim) st_atime: timespec;
+    #overlay (st_mtim) st_mtime: timespec;
+    #overlay (st_ctim) st_ctime: timespec;
 }
 
 fcntl :: (__fd: s32, __cmd: s32, varargs_0: ..Any) -> s32 #c_call #foreign libc;

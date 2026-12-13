@@ -19,6 +19,8 @@ Message :: struct {
         IMPORT :: 2;
         FAILED_IMPORT :: 3;
         PHASE :: 4;
+        // The older name of `PHASE`.
+        COMPILATION_PHASE :: 4;
         TYPECHECKED :: 5;
         COMPLETE :: 6;
         DEBUG_DUMP :: 7;
@@ -26,6 +28,10 @@ Message :: struct {
         PERFORMANCE_REPORT :: 9;
     }
 }
+
+// The older name of [Message].
+// Sources: [@kevinw/jai-shooter, first.jai:52], [@nafonso/netrix, build.jai:131]
+Compiler_Message :: Message;
 
 // A source file was loaded.
 // Sources: [@irvingwash/mechjet, build.jai:220], [@ivo-balbaert/the_way_to_jai, examples/30/30.5_compiler_intercept.jai:32], [@jai-toolbox/rename, module.jai:47]
@@ -118,7 +124,7 @@ Message_Typechecked :: struct {
 // A type checked item and the nodes inside it.
 // Sources: [@tsoding-daily-2026-06-13-ctags-vs-etags, 0:10:05], [@orangelightning219/jai-format, tests/tests.jai:77], [@evocn/graphics, modules/ctags/module.jai:49]
 Typechecked :: struct(T: Type) {
-    expression: *T;
+    using expression: *T;
     subexpressions: [] *Code_Node;
 }
 
@@ -379,6 +385,13 @@ Build_Options :: struct {
     write_added_strings := false;
     interactive_bytecode_debugger := false;
     enable_bytecode_inliner := true;
+    // Merges identical compile-time procedures. jaic reads it and does not need it, so either value builds the same program.
+    enable_bytecode_deduplication := true;
+    // `RELEASE` when the LLVM stage optimizes, `DEBUG` when it does not. Changing it changes the LLVM settings to match, unless the same record also changes them; `set_optimization_level` picks exact settings.
+    optimization_level: enum u32 {
+        DEBUG :: 0;
+        RELEASE :: 1;
+    };
 
     // The arguments of the command line after the `-` that ends the compiler's own arguments.
     compile_time_command_line: [] string;
@@ -445,6 +458,9 @@ Build_Options :: struct {
         // The folders `#import` searches for modules.
         import_path: [] string;
     }
+
+    // Folders added to `import_path` when the options are set. It reads as empty: `import_path` lists every folder.
+    modules_search_path_array: [..] string;
 
     Backend :: enum u32 {
         LLVM :: 0;

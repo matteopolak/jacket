@@ -74,6 +74,12 @@ https://github.com/acoto87/jai-modules
 
 Commit: 473a627ef90e5024d966afb43f5abcbc41763bb4
 
+## acoto87/war1-jai
+
+https://github.com/acoto87/war1-jai
+
+Commit: 18c1c8faa35e22154d70bc38ede7af7403cafea3
+
 ## ahmedqarmout2/raylib-jai
 
 https://github.com/ahmedqarmout2/raylib-jai
@@ -157,6 +163,12 @@ Commit: 5d5632d2ee1a484fe7856278d36a0f0d7e5c7b41
 https://github.com/arnaudvalensi/squirrel-whisperer
 
 Commit: a9fe5d3a0fa861ce4bcb2b7f3fdd0a501b822a58
+
+## asmvik/spaced
+
+https://github.com/asmvik/spaced
+
+Commit: ceebeaad778eab19b52593270953394dcf7c9610
 
 ## asu4net/stb_image_jai
 
@@ -734,6 +746,12 @@ https://github.com/dsvdiniz/habit-tracker
 
 Commit: 0d5c7bd9f7296d1306483d0babc46d1be1657036
 
+## easierbycode/jai-sandbox
+
+https://github.com/easierbycode/jai-sandbox
+
+Commit: 9746227f17a769ccbea92b5bbf89750af3a6908b
+
 ## electro593/jai-json
 
 https://github.com/electro593/jai-json
@@ -1291,6 +1309,12 @@ Commit: c731cdc9afae8babc542050f99cbdb8dfebb288b
 https://github.com/jordandiazdiaz/collision3d_project
 
 Commit: 18acd8ba45026e5e75254a51e400dbf5b9082f88
+
+## judah-caruso/bare-metal-jai
+
+https://github.com/judah-caruso/bare-metal-jai
+
+Commit: 852c9c16bd7e30b5d8e66295683d18fad942b543
 
 ## judah-caruso/base.jai
 

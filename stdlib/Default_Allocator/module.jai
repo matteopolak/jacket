@@ -2,6 +2,7 @@
 //
 // - [allocator_proc] is the allocator procedure; call it directly or wrap it in an `Allocator`.
 // - [usable_size] and [is_this_yours] ask about an allocation.
+// - Where the C allocator backs it (not x64), `.IS_THIS_YOURS` is available on macOS only, answered with `malloc_zone_from_ptr`; other systems have no check that is safe for any pointer, so the capability is not advertised.
 //
 // ```jai
 // memory := cast(*u8) allocator_proc(.ALLOCATE, 16, 0, null, null);
