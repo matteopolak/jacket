@@ -15,7 +15,7 @@ get_ios_target_triple :: (cpu := CPU_Tag.ARM64, simulator := false) -> string {
 // The path of the iOS SDK, or of the simulator's SDK. Empty when it was not found.
 // Sources: [@constantitus/jai_modules, fadec/generate.jai:158], [@constantitus/jai_modules, dr_wav/generate.jai:87]
 get_ios_sdk_path :: (simulator := false) -> string {
-    path := apple_sdk_path(ifx simulator then "iphonesimulator" else "iphoneos");
+    path, _ := apple_sdk_path(ifx simulator then "iphonesimulator" else "iphoneos");
     return path;
 }
 

@@ -10,6 +10,7 @@ on:
       - compiler checks
       - determinism
       - differential
+      - discover upstreams
       - fuzzing
       - fuzzing (weekly)
       - lsp-compare

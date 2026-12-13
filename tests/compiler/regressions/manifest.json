@@ -702,6 +702,43 @@
   },
   {
     "name": "custom-link-library-lists",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "POSIX imports"
+    ],
+    "required_os": [
+      "linux",
+      "macos"
+    ],
+    "interpreter_only": true
+  },
+  {
+    "name": "long-double-shortest-print",
+    "required_cpu": "x64"
+  },
+  {
+    "name": "long-double-to-float16",
+    "required_cpu": "x64"
+  },
+  {
+    "name": "module-code-parameter-context-import",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "native threads"
+    ]
+  },
+  {
+    "name": "build-options-import-path",
+    "interpreter_only": true
+  },
+  {
+    "name": "typechecked-polymorphic-body-instances-only",
     "interpreter_only": true
   },
   {

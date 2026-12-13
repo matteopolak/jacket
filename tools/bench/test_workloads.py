@@ -38,7 +38,7 @@ class CopyInTests(unittest.TestCase):
 
 class SetupToolTests(unittest.TestCase):
     def forbear(self):
-        project = workloads.CorpusProject('gabrielmfern--forbear', ('forbear-build',))
+        project = workloads.CorpusProject('gabrielmfern--forbear', ('forbear-tests',))
         return project
 
     def test_a_workload_whose_setup_tools_are_missing_is_unavailable_with_the_reason(self):

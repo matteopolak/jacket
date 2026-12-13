@@ -23,7 +23,10 @@ export function playgroundContract(
     result.exitCode === null &&
     errors.length > 0 &&
     ['compile', 'runtime'].includes(result.failurePhase ?? '');
-  const hasDiagnostic = (text: string) => errors.some((d) => d.message.includes(text));
+  // The rendered diagnostic is what the command line prints: its `error[code]` header and
+  // notes count, as they do for a native run.
+  const hasDiagnostic = (text: string) =>
+    errors.some((d) => d.message.includes(text)) || (result.rendered ?? '').includes(text);
   if (test.mode === 'check-fail') {
     if (!test.diagnostic_contains?.trim())
       return { pass: false, output, why: 'missing precise diagnostic' };

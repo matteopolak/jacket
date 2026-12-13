@@ -58,7 +58,7 @@ class PageTests(unittest.TestCase):
         self.assertIn("Every pin is current.", report.page([], [], [], NOW, "abc"))
 
     def test_corpus_updates_list_repositories_with_changed_pinned_files(self):
-        import corpus_updates as cu
+        from corpus import corpus_updates as cu
 
         rows = [cu.Row("o/new", "1" * 40, "moved", "2" * 40, "main", "2026-12-01T00:00:00Z", 3, 2, ["a.jai"],
                        "https://example.test/compare"),

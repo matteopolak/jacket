@@ -130,7 +130,7 @@ dfa_init :: (d: *Dfa, program: *Program, reverse: bool, state_limit := DEFAULT_S
     d.state_limit = state_limit;
     for *d.starts it.* = UNKNOWN;
 
-    init(*d.known, 64);
+    expand(*d.known, 64);
     d.mark_a = NewArray(program.insts.count, u32);
     d.mark_b = NewArray(program.insts.count, u32);
     // State 0 is dead: no instructions, every transition back to itself.

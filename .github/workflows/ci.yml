@@ -1458,6 +1458,8 @@ jobs:
           leg: ${{ strategy.job-index }}
           font: 'false'
           apt-packages: cmake
+          # `ci_native_deps.sh full` runs the audio harness against a device on Linux.
+          alsa: 'true'
       - uses: ./.github/actions/rust-cache
       - uses: ./.github/actions/native-libs-cache
         with:

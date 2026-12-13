@@ -372,8 +372,8 @@ def all_workloads() -> list[Workload]:
         project('open-jai-drawing-board', 'withlang-dev--open-jai/examples/33',
                 single('33.13_drawing_board.jai', *CHECK_BUILD, Mode.OPTIMIZED)),
         project('forbear', 'gabrielmfern--forbear', {
-            Mode.CHECK: Plan('build.jai'), Mode.BUILD: own_output('build.jai')},
-            setup=('forbear-build',)),
+            Mode.CHECK: Plan('tests.jai'), Mode.BUILD: Plan('tests.jai')},
+            setup=('forbear-tests',)),
         *compile_time,
         program('compile-time', Category.COMPILE_TIME, MICRO_PROGRAMS, CHECK_BUILD),
         program('stdlib-imports', Category.STDLIB, COMPILE_PROGRAMS),

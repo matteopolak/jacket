@@ -21,7 +21,7 @@ main :: () {
     assert(G.NativeBridge_bump(shared) == 27 && shared.* == 27);
     values := s32.[2, 3, 4];
 
-    assert(G.NativeBridge_sum_array(values.data) == 9);
+    assert(G.NativeBridge_sum_array(*values) == 9);
     matrix: [2][3] s32;
     for row: 0..1 for column : 0..2 matrix[row][column] = cast(s32) (row * 3 + column + 1);
 

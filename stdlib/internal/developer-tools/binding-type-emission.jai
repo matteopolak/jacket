@@ -102,10 +102,12 @@ print_typedef :: (builder: *String_Builder, def: *Typedef) {
 
         if def.from.count {
             append(*fragment, " #from(");
+
             for def.from {
                 if it_index append(*fragment, ", ");
                 append(*fragment, it);
             }
+
             append(*fragment, ")");
         }
 

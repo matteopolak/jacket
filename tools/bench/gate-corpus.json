@@ -23,7 +23,7 @@
   {"path": "colinbellino--sokol-jai/examples/math.jai"},
   {"path": "contextfreecode--jai-comparisons/multi.jai"},
   {"path": "dbechrd--jai-assertive/module.jai"},
-  {"path": "isomorphic-tech--jai-imgui/tests/modules/sdl3/module.jai"},
+  {"path": "isomorphic-tech--jai-imgui/examples/modules/sdl3/module.jai"},
   {"path": "isomorphic-tech--jai-sdl3/tests/callbacks.jai"},
   {"path": "isomorphic-tech--jai-sodium/module.jai"},
   {"path": "isomorphic-tech--jai-sqlite/module.jai"},
