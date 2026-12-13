@@ -108,6 +108,11 @@ pub(super) struct Item {
     pub file: String,
     pub line: usize,
     pub docs: String,
+    /// Where `docs` are written when that is not `file`: the file below `stdlib` of the
+    /// declaration an alias names, and the line of its comment. Empty and 0 when `docs` are the
+    /// item's own.
+    pub docs_file: String,
+    pub docs_line: usize,
     pub value: String,
     pub scope: Vec<String>,
     pub overloads: Vec<Overload>,
@@ -440,6 +445,8 @@ fn item_of(i: &Value, stdlib: &Path) -> Item {
         file: below(stdlib, &text(i, "file")),
         line: number(i, "line"),
         docs: text(i, "docs"),
+        docs_file: below(stdlib, &text(i, "docs_file")),
+        docs_line: number(i, "docs_line"),
         value: text(i, "value"),
         scope: list(i, "scope")
             .iter()

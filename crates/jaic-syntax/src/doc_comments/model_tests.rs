@@ -1264,3 +1264,32 @@ fn a_doc_link_names_what_an_imported_internal_module_declares_for_its_base_modul
     assert!(!json.contains("\"text\":\"[read_it]\""), "{json}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_type_alias_without_a_comment_says_where_the_docs_it_shows_are_written() {
+    let dir = library(
+        "forwarded-docs-place",
+        &[
+            (
+                "Shapes/module.jai",
+                "\n// A point.\nPoint :: struct { x: int; }\n",
+            ),
+            (
+                "Paint/module.jai",
+                "S :: #import \"Shapes\";\nPlain :: S.Point;\n// Own.\nOwn :: S.Point;\n",
+            ),
+        ],
+    );
+    let model = module(&dir.join("Paint"), &dir);
+    let find = |name: &str| model.items.iter().find(|i| i.name == name).unwrap();
+
+    assert_eq!(find("Plain").docs, "A point.");
+    assert_eq!(
+        find("Plain").docs_at,
+        Some((dir.join("Shapes/module.jai"), 2))
+    );
+    assert_eq!(find("Own").docs_at, None);
+    let json = to_json(&model, &|_| None);
+
+    assert!(json.contains("\"docs_line\":2"), "{json}");
+}

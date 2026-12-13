@@ -298,14 +298,23 @@ fn item_docs(item: &Item) -> &str {
 }
 
 fn docs_place(item: &Item) -> (&str, usize) {
+    if !item.docs_file.is_empty() {
+        return (&item.docs_file, item.docs_line);
+    }
+
     item.overloads
         .first()
         .map_or((&item.file, item.line), |o| (&o.file, o.line))
 }
 
-/// The module the examples of `item`'s own docs run under: the page's, unless the docs are its
-/// first overload's, which are written in that overload's file.
+/// The module the examples of `item`'s own docs run under: the page's, unless the docs are
+/// written elsewhere: an alias's are its target's, and the docs of an item without any are its
+/// first overload's, written in that overload's file.
 fn docs_module<'a>(site: &'a Site, m: &'a Module, item: &Item) -> &'a Module {
+    if !item.docs_file.is_empty() {
+        return site.owner(&item.docs_file).unwrap_or(m);
+    }
+
     match item.overloads.first() {
         Some(o) if item.docs.is_empty() => site.owner(&o.file).unwrap_or(m),
         _ => m,

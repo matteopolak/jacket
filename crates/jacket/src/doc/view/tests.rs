@@ -1070,3 +1070,70 @@ fn an_overload_from_another_modules_file_runs_its_examples_under_that_module() {
     assert_eq!(importing("sin(0.0)"), Some((false, true)), "{programs:#?}");
     assert_eq!(importing("sin(PI64)"), Some((true, false)), "{programs:#?}");
 }
+
+#[test]
+fn an_alias_shows_the_targets_docs_and_runs_their_examples_where_they_are_written() {
+    let site = Site::new(
+        vec![
+            Module {
+                id: "Math".into(),
+                file: "/s/Math/module.jai".into(),
+                items: vec![Item {
+                    name: "Vector2".into(),
+                    kind: Kind::Struct,
+                    file: "/s/Math/vector.jai".into(),
+                    line: 9,
+                    docs: "A pair.\n\n```jai\nv := Vector2.{ 3, 4 };\n```".into(),
+                    ..Item::default()
+                }],
+                ..Module::default()
+            },
+            Module {
+                id: "ImGui".into(),
+                file: "/s/ImGui/module.jai".into(),
+                items: vec![Item {
+                    name: "ImVec2".into(),
+                    kind: Kind::Type,
+                    file: "/s/ImGui/declarations/windows.jai".into(),
+                    line: 19,
+                    docs: "A pair.\n\n```jai\nv := Vector2.{ 3, 4 };\n```".into(),
+                    docs_file: "/s/Math/vector.jai".into(),
+                    docs_line: 8,
+                    ..Item::default()
+                }],
+                ..Module::default()
+            },
+        ],
+        Vec::new(),
+        "/docs/".into(),
+        "0.31.0".into(),
+        String::new(),
+        String::new(),
+        false,
+    );
+
+    module(&site, 1);
+    let programs = site.runnable();
+    let imgui: Vec<_> = programs
+        .iter()
+        .filter(|p| p.text.contains("Vector2.{ 3, 4 }"))
+        .collect();
+
+    assert!(!imgui.is_empty(), "{programs:#?}");
+
+    for p in &imgui {
+        assert!(p.text.contains("#import \"Math\";"), "{}", p.text);
+        assert!(!p.text.contains("#import \"ImGui\";"), "{}", p.text);
+        assert!(p.label.ends_with("vector.jai:8"), "{}", p.label);
+    }
+
+    let checked = super::super::example::checked_programs(&site.modules);
+
+    assert!(
+        checked
+            .iter()
+            .filter(|p| p.contains("Vector2.{ 3, 4 }"))
+            .all(|p| p.contains("#import \"Math\";")),
+        "{checked:#?}"
+    );
+}

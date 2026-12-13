@@ -242,7 +242,14 @@ pub(super) fn checked_programs(modules: &[Module]) -> Vec<String> {
         item: &'a super::model::Item,
         out: &mut Vec<(&'a str, &'a Module)>,
     ) {
-        out.push((&item.docs, module));
+        out.push((
+            &item.docs,
+            if item.docs_file.is_empty() {
+                module
+            } else {
+                super::model::owner(modules, &item.docs_file).unwrap_or(module)
+            },
+        ));
         out.extend(item.overloads.iter().map(|o| {
             (
                 o.docs.as_str(),

@@ -103,7 +103,9 @@ fn item_json(
         } else {
             ""
         }
-    );
+    ) + &item.docs_at.as_ref().map_or_else(String::new, |(f, l)| {
+        format!(",\"docs_file\":{},\"docs_line\":{l}", path(f))
+    });
     let variants = if item.variants.is_empty() {
         String::new()
     } else {
@@ -128,7 +130,12 @@ fn item_json(
         json(item.kind),
         path(&item.file),
         item.line,
-        json(&md_at(&item.docs, &item.file, item.line, listed)),
+        json(&md_at(
+            &item.docs,
+            item.docs_at.as_ref().map_or(&item.file, |(f, _)| f),
+            item.docs_at.as_ref().map_or(item.line, |&(_, l)| l),
+            listed
+        )),
         json(&item.value),
         item.platforms
             .iter()

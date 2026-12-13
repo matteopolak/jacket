@@ -321,6 +321,9 @@ pub(super) struct Item {
     pub line: usize,
     /// Docs written on the item itself, which for an alias is the alias's own comment.
     pub docs: String,
+    /// The file and line of the comment `docs` were taken from, when an alias forwards the docs
+    /// of the declaration it names.
+    pub docs_at: Option<(PathBuf, usize)>,
     pub overloads: Vec<Overload>,
     pub members: Vec<Member>,
     /// What a constant is set to, as written.
@@ -1116,6 +1119,8 @@ pub(super) fn module_expanding(
 
                         if found.docs.is_empty() {
                             found.docs = docs::declaration(&target.text, tat).unwrap_or_default();
+                            found.docs_at = docs::located_above(&target.text, tat)
+                                .map(|d| (tfile.clone(), d.line));
                         }
                     } else if kind == "procedure" {
                         // The comment above a procedure (not an alias of one) is its first

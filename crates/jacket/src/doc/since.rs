@@ -124,6 +124,8 @@ mod tests {
                     file: String::new(),
                     line: 0,
                     docs: String::new(),
+                    docs_file: String::new(),
+                    docs_line: 0,
                     value: String::new(),
                     scope: Vec::new(),
                     overloads: Vec::new(),
