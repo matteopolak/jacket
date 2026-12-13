@@ -17,6 +17,8 @@ Crash :: #import "Runtime_Support_Crash_Handler";
 State :: #import "internal/runtime/crash-state";
 
 native_runtime :: #library "../crash-native/platform_io_windows_crash"; @native(runtime,windows)
+// The static runtime calls DbgHelp; a program that links with /NODEFAULTLIB must name it.
+dbghelp :: #system_library,link_always "dbghelp"; @native(external)
 native_prepare :: (process: *void) -> u32 #foreign native_runtime "platform_io_windows_crash_prepare";
 native_install :: (handler: *void) #foreign native_runtime "platform_io_windows_crash_install";
 native_attach :: () #foreign native_runtime "platform_io_windows_crash_attach_thread";

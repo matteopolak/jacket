@@ -13,6 +13,8 @@
 //    several typedefs stand for belongs to none of them, except that `<x>id_t` takes it from `<x>_t` (`clockid_t`
 //    over `clock_t`: the first names a kind of clock, the second counts ticks).
 // 4. A typedef `XFlags` of an integer next to a C enum `XFlagBits`: the typedef is the enum, as `enum_flags`.
+// 5. A member named for the first letter of its record and a word (`d_type` of `dirent`) has the values under the
+//    initials (`DT_*`), with no typedef (`gr_infer_member_enums`).
 //
 // A group needs at least three macros whose values are integers that fit the type. Every macro also stays a constant
 // under its C name, so existing code compiles. A group the headers do not place, because several typedefs claim it or
@@ -209,6 +211,9 @@ gr_infer_integer_enums :: (generator: *Generator, options: *Generate_Bindings_Op
     GR_Sort.quick_sort(added, (a: Typedef_Macro_Enum, b: Typedef_Macro_Enum) -> s64 {
         return GR_String.compare(a.typedef.name, b.typedef.name);
     });
+
+    // Convention 5: members named for their record.
+    gr_infer_member_enums(generator, options, known, groups, restating, *claims, *owned, entries);
 }
 
 // The integer type of `typedef` when the conventions may turn it into an enum: a plain integer typedef whose name is

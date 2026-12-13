@@ -8668,7 +8668,7 @@ dirent :: struct {
     d_ino: ino_t #align 8;
     d_off: s64;
     d_reclen: u16;
-    d_type: u8;
+    d_type: DT;
     d_name: [256] u8;
 }
 
@@ -8677,7 +8677,7 @@ dirent64 :: struct {
     d_ino: ino_t #align 8;
     d_off: s64;
     d_reclen: u16;
-    d_type: u8;
+    d_type: DT;
     d_name: [256] u8;
 }
 
@@ -14426,7 +14426,7 @@ elf32_hdr :: struct {
     e_ident: [16] u8 #align 4;
     e_type: Elf32_Half;
     e_machine: Elf32_Half;
-    e_version: Elf32_Word;
+    e_version: EV;
     e_entry: Elf32_Addr;
     e_phoff: Elf32_Off;
     e_shoff: Elf32_Off;
@@ -14445,7 +14445,7 @@ elf64_hdr :: struct {
     e_ident: [16] u8 #align 8;
     e_type: Elf64_Half;
     e_machine: Elf64_Half;
-    e_version: Elf64_Word;
+    e_version: EV;
     e_entry: Elf64_Addr;
     e_phoff: Elf64_Off;
     e_shoff: Elf64_Off;
@@ -17096,6 +17096,45 @@ clockid_t :: enum s32 {
     CLOCK_SGI_CYCLE :: SGI_CYCLE;
     TAI :: cast(s32) (11);
     CLOCK_TAI :: TAI;
+}
+
+// d_type value when the type is not known.
+DT :: enum u8 {
+    // d_type value when the type is not known.
+    UNKNOWN :: cast(u8) (0x0);
+    DT_UNKNOWN :: UNKNOWN;
+    // d_type value for a FIFO.
+    FIFO :: cast(u8) (1);
+    DT_FIFO :: FIFO;
+    // d_type value for a character device.
+    CHR :: cast(u8) (2);
+    DT_CHR :: CHR;
+    // d_type value for a directory.
+    DIR :: cast(u8) (4);
+    DT_DIR :: DIR;
+    // d_type value for a block device.
+    BLK :: cast(u8) (6);
+    DT_BLK :: BLK;
+    // d_type value for a regular file.
+    REG :: cast(u8) (8);
+    DT_REG :: REG;
+    // d_type value for a symbolic link.
+    LNK :: cast(u8) (10);
+    DT_LNK :: LNK;
+    // d_type value for a socket.
+    SOCK :: cast(u8) (12);
+    DT_SOCK :: SOCK;
+    WHT :: cast(u8) (14);
+    DT_WHT :: WHT;
+}
+
+EV :: enum u32 {
+    NONE :: cast(u32) (0x0);
+    EV_NONE :: NONE;
+    CURRENT :: cast(u32) (1);
+    EV_CURRENT :: CURRENT;
+    NUM :: cast(u32) (2);
+    EV_NUM :: NUM;
 }
 
 re_guts :: struct {} // Native incomplete type; pointers only.

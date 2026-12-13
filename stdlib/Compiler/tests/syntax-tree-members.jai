@@ -30,7 +30,9 @@ main :: () {
     print("%\n", #run flags_of_quoted());
     // The record has no `expression` of its own for the mirror's to clash with.
     for type_info(Code_Directive_Run).members assert(it.name != "expression", "Code_Directive_Run.%", it.name);
+
     run_mirror: Mirror_Run;
+
     assert(run_mirror.expression == null && run_mirror.procedure == null);
     mirror: Mirror_Query;
     mirror.query_kind = .CODE_OF;
@@ -46,6 +48,7 @@ main :: () {
     call.flags |= .IS_MODULE_PARAMETERS;
     assert(call.context_modification == null && type_of(call.context_modification.modification_expressions) == [] *Code_Node);
     poke: Code_Directive_Poke_Name;
+
     assert(poke.module_struct == null);
     binary: Code_Binary_Operator;
     binary.flags |= .SHIFT_MARKED_AS_SMALL;

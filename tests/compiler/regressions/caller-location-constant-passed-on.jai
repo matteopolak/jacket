@@ -11,7 +11,7 @@ outer :: ($loc := #caller_location) -> s64 {
 }
 
 main :: () {
-    if outer() != 11 exit(1);
-    if line_of() != 12 exit(2);
+    if outer() != 14 exit(1);
+    if line_of() != 15 exit(2);
     print("ok\n");
 }

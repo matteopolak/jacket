@@ -14,7 +14,6 @@
   {"path": "SogoCZE--Jails/server/main.jai", "args": ["-import_dir", "../modules"]},
   {"path": "SogoCZE--jai_wasm/example/main.jai", "args": ["-I", "../modules"]},
   {"path": "SogoCZE--jai_wgpu_native/wgpu/module.jai"},
-  {"path": "Stuart-Mouse--jai-utils/closure.jai"},
   {"path": "TheGag96--raspberry-jai/src/main.jai"},
   {"path": "asbott--One-Std/bindings/jai/example.jai"},
   {"path": "asmvik--assimp-jai/module.jai"},

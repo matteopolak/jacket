@@ -28,7 +28,7 @@ intro_sort :: (array: [] $T, f: (T, T) -> $R) {
 // intro_sort(values, 5, by_distance);
 // assert(values[0] == 5 && values[3] == 1);
 // ```
-// Sources: [@4iwen/raytracing, src/bvh.jai:70]
+// Sources: [@rluba/uniform, program.jai:682], [@lungsin/advent-of-code, 2026/day1/day1.jai:34], [@tsoding/markut, jai/modules/jaison/generic.jai:191]
 intro_sort :: (array: [] $T, value: $V, f: (T, T, V) -> $R) {
     if array.count < 2 return;
 
@@ -54,7 +54,7 @@ insertion_sort :: (array: [] $T, f: (T, T) -> $R) {
 }
 
 // Sorts like `insertion_sort(array, f)`, giving `value` to every comparison as the third argument.
-// Sources: [@4iwen/raytracing, src/bvh.jai:70]
+// Sources: [@hadopire/adventofcode_2025, d09.jai:65], [@lunatoid/rematch, modules/Rematch/compile.jai:73], [@daseinphaos/rematch, modules/Rematch/compile.jai:73]
 insertion_sort :: (array: [] $T, value: $V, f: (T, T, V) -> $R) {
     for i: 1..array.count - 1 {
         item := array[i];

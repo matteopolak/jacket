@@ -207,6 +207,7 @@ fuzz_http_hpack_round_trip :: (r: *Rng) {
 
     names: [..] string;
     values: [..] string;
+
     names.allocator = temp;
     values.allocator = temp;
 
@@ -214,11 +215,13 @@ fuzz_http_hpack_round_trip :: (r: *Rng) {
         if chance(r, 4) hpack_encoder_limit(*encoder, below(r, limit + 1));
 
         out: [..] u8;
+
         defer array_reset(*out);
         names.count = 0;
         values.count = 0;
 
         hpack_encode_start(*encoder, *out);
+
         for 0..below(r, 6) {
             name := hpack_random_name(r);
             value := hpack_random_value(r);
@@ -229,13 +232,16 @@ fuzz_http_hpack_round_trip :: (r: *Rng) {
         }
 
         block: Hpack_Block;
+
         defer hpack_block_free(*block);
 
         assert(hpack_decode(*decoder, out, -1, *block) == .NO_ERROR, "an encoded block decodes");
         assert(!block.too_large && block.fields.count == names.count, "every field comes back");
         for block.fields assert(it.name == names[it_index] && it.value == values[it_index], "fields read back in order");
+
         assert(decoder.table.size == encoder.table.size && decoder.table.count == encoder.table.count, "the dynamic tables agree");
         assert(decoder.table.max_size == encoder.table.max_size, "the table size change was announced");
+
         for 0..decoder.table.count - 1 {
             ours := hpack_table_at(*decoder.table, it);
             theirs := hpack_table_at(*encoder.table, it);
@@ -258,6 +264,7 @@ fuzz_http_hpack_damaged :: (r: *Rng) {
     for 0..below(r, 3) {
         input := gen(r, string);
         block: Hpack_Block;
+
         defer hpack_block_free(*block);
 
         error := hpack_decode(*decoder, cast([] u8) input, max_list, *block);
@@ -278,6 +285,7 @@ fuzz_http_hpack_huffman :: (r: *Rng) {
     input := gen(r, string);
     encoded: [..] u8;
     decoded: [..] u8;
+
     defer array_reset(*encoded);
     defer array_reset(*decoded);
 
@@ -300,11 +308,13 @@ fuzz_http_h2_frames :: (r: *Rng) {
     max_frame := 1 + below(r, 40);
     stream := cast(u32) (1 + below(r, 0x7fffffff));
     out: [..] u8;
+
     defer array_reset(*out);
 
     h2_put_headers(*out, stream, block, chance(r, 2), max_frame);
 
     joined: [..] u8;
+
     defer array_reset(*joined);
     at := 0;
     ended := false;
@@ -333,6 +343,7 @@ fuzz_http_h2_frames :: (r: *Rng) {
     data, data_error := h2_data_payload(flags, payload);
 
     if data_error == .NO_ERROR && data.count > 0 assert(data.data >= payload.data && data.data + data.count <= payload.data + payload.count, "DATA stays inside its frame");
+
     headers, headers_error := h2_headers_payload(flags, payload);
 
     if headers_error == .NO_ERROR && headers.count > 0 assert(headers.data >= payload.data && headers.data + headers.count <= payload.data + payload.count, "HEADERS stays inside its frame");

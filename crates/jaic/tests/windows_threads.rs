@@ -97,10 +97,9 @@ mod win32_threads {
 
     #[test]
     fn unsupported_creation_options_diagnose_instead_of_being_silently_discarded() {
-        for (security, stack, flags, expected) in [
-            ("cast(*void)*attributes", 0, 0, "security attributes"),
-            ("null", 65536, 0, "stack sizes"),
-            ("null", 0, 0x10, "creation flags"),
+        for (security, flags, expected) in [
+            ("cast(*void)*attributes", 0, "security attributes"),
+            ("null", 0x10, "creation flags"),
         ] {
             let mut compiler = bare_compiler();
             let source = format!(
@@ -108,7 +107,7 @@ mod win32_threads {
     CreateThread :: (security:*void,stack:u64,entry:*void,argument:*void,flags:u32,id:*u32)->u64 #foreign;
     worker :: (argument:*void)->u32 #c_call {{ return 1; }}
     Security :: struct {{ length:u32; descriptor:*void; inherit:s32; }}
-    #run {{ attributes:Security; attributes.length=cast(u32)size_of(Security); CreateThread({security},{stack},cast(*void)worker,null,{flags},null); }}
+    #run {{ attributes:Security; attributes.length=cast(u32)size_of(Security); CreateThread({security},0,cast(*void)worker,null,{flags},null); }}
     "
             );
             let error = compiler

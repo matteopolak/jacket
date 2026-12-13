@@ -88,6 +88,10 @@ Typedef_Macro_Enum :: struct {
     // Set when the typedef names the bits of a C enum, as `VkQueueFlags` does for `VkQueueFlagBits`: the typedef is that
     // enum, written as flags.
     bits: *Enum;
+    // For an enum of a record's members (`gr_infer_member_enums`): the integer type the enum has, and the members it
+    // is the type of.
+    type: *CType;
+    users: [..] *Declaration;
 }
 
 // The typedefs named by the options' `typedef_enums_from_macros`, each with the macros of its header under its
@@ -196,6 +200,7 @@ gr_standalone_macro_enum :: (rule: [3] string, generator: *Generator, known: *GR
 }
 
 gr_free_typedef_macro_enum :: (enumeration: Typedef_Macro_Enum) {
+    array_free(enumeration.users);
     array_free(enumeration.members);
     array_free(enumeration.aliases);
     array_free(enumeration.values);

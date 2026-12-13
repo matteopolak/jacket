@@ -2,6 +2,7 @@
 #load "generator-native-type-policy.jai";
 #load "generator-macro-groups.jai";
 #load "generator-value-conventions.jai";
+#load "generator-member-enums.jai";
 #load "generator-member-aliases.jai";
 #import "Basic";
 GR_String :: #import "String";
@@ -340,6 +341,7 @@ gr_write_typedef_enum :: (generator: *Generator, owner: *Generator_Session.Sessi
 
         enumeration.output_name = Generator_Session.copy_text(owner, entry.name);
         enumeration.type = ifx gr_group_has_negative(*group) then generator.type_def_s32 else generator.type_def_u32;
+        if entry.type enumeration.type = entry.type;
     }
 
     if gr_group_is_flags(*group, gr_named_for_flags(enumeration.output_name)) enumeration.flags |= .IS_ENUM_FLAGS;
@@ -355,6 +357,9 @@ gr_write_typedef_enum :: (generator: *Generator, owner: *Generator_Session.Sessi
         member.output_name = Generator_Session.copy_text(owner, get_enum_value_name(enumeration, declaration.name));
         Generator_Session.append_owned(owner, *enumeration.enumerates, member);
     }
+
+    // The members that stand for the enum take it as their type.
+    for entry.users it.type = gm_enum_identifier_type(enumeration);
 }
 
 gr_macros :: (generator: *Generator, owner: *Generator_Session.Session, options: *Generate_Bindings_Options) {

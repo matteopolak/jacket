@@ -165,6 +165,7 @@ extract_oracle :: (item: Target.Archive_Item) -> string, bool {
 
     parts: [..] string;
     parts.allocator = temp;
+
     for split(item.name, "/",, temp) {
         if it == ".." return "", false;
         for c: cast([] u8) it if c == 0 || c == #char "\\" || c == #char ":" return "", false;
@@ -172,6 +173,7 @@ extract_oracle :: (item: Target.Archive_Item) -> string, bool {
     }
 
     if parts.count == 0 return "", false;
+
     return join(..parts, "/",, temp), true;
 }
 
@@ -193,6 +195,7 @@ extract_tree :: (dir: string) -> Extract_Found {
     found.files.allocator = temp;
     found.directories.allocator = temp;
     visit_files(dir, true, *found, extract_visit, visit_directories = true, follow_directory_symlinks = false);
+
     return found;
 }
 
@@ -201,8 +204,12 @@ extract_remove :: (dir: string) {
     found := extract_tree(dir);
 
     for found.files file_delete(it);
-    quick_sort(found.directories, (a: string, b: string) -> s64 { return b.count - a.count; });
+
+    quick_sort(found.directories, (a: string, b: string) -> s64 {
+        return b.count - a.count;
+    });
     for found.directories delete_directory(it);
+
     delete_directory(dir);
 }
 
@@ -221,11 +228,15 @@ fuzz_archive_extract :: (r: *Rng) {
     for 0..below(r, 5) {
         item: Target.Archive_Item;
         builder: String_Builder;
+
         for 0..below(r, 3) append(*builder, EXTRACT_PARTS[below(r, EXTRACT_PARTS.count)]);
+
         item.name = builder_to_string(*builder,, temp);
         if chance(r, 3) item.name = tprint("%/%", item.name, EXTRACT_PARTS[below(r, EXTRACT_PARTS.count)]);
         if chance(r, 4) && items.count item.name = items[below(r, items.count)].name;
+
         content := gen(r, string);
+
         item.data = .{ content.count, content.data };
         item.method = ifx chance(r, 2) then .STORED else .DEFLATE;
 
@@ -274,6 +285,7 @@ fuzz_archive_extract :: (r: *Rng) {
     expected: [..] string;
     expected.allocator = temp;
     refused := false;
+
     for items {
         path, safe := extract_oracle(it);
         if !safe refused = true;

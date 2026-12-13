@@ -9,6 +9,10 @@ use crate::sema::structs::LitMisfit;
 use crate::sema::{Compiler, Diagnostic, Result, ScopeId, Span, Sym, TypeId, Value, ast, err};
 use crate::types::TypeKind;
 
+/// What a `Code` parameter adds to an overload's fit for a braced literal argument: more than any
+/// struct parameter can leave to its defaults.
+const CODE_LITERAL_FIT: u32 = 1 << 16;
+
 impl Compiler {
     /// The operand an `ifx` argument offers to polymorphic inference: its first branch with a
     /// type of its own (`ifx c then x else y` with `x: s16` binds `$T` to `s16`), else its first
@@ -227,6 +231,24 @@ impl Compiler {
     /// The fit of a deferred argument to `param` that breaks ties between equally cheap
     /// candidates: see [`Self::struct_lit_fit`]. Arguments of any other shape fit alike.
     pub(super) fn arg_fit(&mut self, arg: &CallArg, param: TypeId) -> Result<u32> {
+        // A braced literal can only run as code in a `Code` parameter, so a parameter that
+        // gives it a type fits it better.
+        if param == TypeId::CODE
+            && arg.op.is_none()
+            && matches!(
+                &arg.expr,
+                Some(ast::Expr {
+                    kind: E::StructLit {
+                        ty: None,
+                        ..
+                    },
+                    ..
+                })
+            )
+        {
+            return Ok(CODE_LITERAL_FIT);
+        }
+
         if arg.op.is_none()
             && let Some(ast::Expr {
                 kind:

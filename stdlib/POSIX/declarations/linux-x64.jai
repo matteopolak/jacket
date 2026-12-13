@@ -11004,7 +11004,7 @@ dirent :: struct {
     d_ino: u64 #align 8;
     d_off: s64;
     d_reclen: u16;
-    d_type: u8;
+    d_type: DT;
     d_name: [256] u8;
 }
 
@@ -11012,29 +11012,29 @@ dirent64 :: struct {
     d_ino: u64 #align 8;
     d_off: s64;
     d_reclen: u16;
-    d_type: u8;
+    d_type: DT;
     d_name: [256] u8;
 }
 
 // File types for `d_type'.
-DT :: enum u32 {
-    UNKNOWN :: cast(u32) (0);
+DT :: enum u8 {
+    UNKNOWN :: cast(u8) (0);
     DT_UNKNOWN :: UNKNOWN;
-    FIFO :: cast(u32) (1);
+    FIFO :: cast(u8) (1);
     DT_FIFO :: FIFO;
-    CHR :: cast(u32) (2);
+    CHR :: cast(u8) (2);
     DT_CHR :: CHR;
-    DIR :: cast(u32) (4);
+    DIR :: cast(u8) (4);
     DT_DIR :: DIR;
-    BLK :: cast(u32) (6);
+    BLK :: cast(u8) (6);
     DT_BLK :: BLK;
-    REG :: cast(u32) (8);
+    REG :: cast(u8) (8);
     DT_REG :: REG;
-    LNK :: cast(u32) (10);
+    LNK :: cast(u8) (10);
     DT_LNK :: LNK;
-    SOCK :: cast(u32) (12);
+    SOCK :: cast(u8) (12);
     DT_SOCK :: SOCK;
-    WHT :: cast(u32) (14);
+    WHT :: cast(u8) (14);
     DT_WHT :: WHT;
 }
 
@@ -16131,19 +16131,12 @@ __finite :: (__value: float64) -> s32 #c_call #foreign libc;
 __isnan :: (__value: float64) -> s32 #c_call #foreign libc;
 __iseqsig :: (__x: float64, __y: float64) -> s32 #c_call #foreign libc;
 __issignaling :: (__value: float64) -> s32 #c_call #foreign libc;
-acos :: (__x: float64) -> float64 #c_call #foreign libc;
 __acos :: (__x: float64) -> float64 #c_call #foreign libc;
-asin :: (__x: float64) -> float64 #c_call #foreign libc;
 __asin :: (__x: float64) -> float64 #c_call #foreign libc;
-atan :: (__x: float64) -> float64 #c_call #foreign libc;
 __atan :: (__x: float64) -> float64 #c_call #foreign libc;
-atan2 :: (__y: float64, __x: float64) -> float64 #c_call #foreign libc;
 __atan2 :: (__y: float64, __x: float64) -> float64 #c_call #foreign libc;
-cos :: (__x: float64) -> float64 #c_call #foreign libc;
 __cos :: (__x: float64) -> float64 #c_call #foreign libc;
-sin :: (__x: float64) -> float64 #c_call #foreign libc;
 __sin :: (__x: float64) -> float64 #c_call #foreign libc;
-tan :: (__x: float64) -> float64 #c_call #foreign libc;
 __tan :: (__x: float64) -> float64 #c_call #foreign libc;
 cosh :: (__x: float64) -> float64 #c_call #foreign libc;
 __cosh :: (__x: float64) -> float64 #c_call #foreign libc;
@@ -16159,11 +16152,9 @@ asinh :: (__x: float64) -> float64 #c_call #foreign libc;
 __asinh :: (__x: float64) -> float64 #c_call #foreign libc;
 atanh :: (__x: float64) -> float64 #c_call #foreign libc;
 __atanh :: (__x: float64) -> float64 #c_call #foreign libc;
-exp :: (__x: float64) -> float64 #c_call #foreign libc;
 __exp :: (__x: float64) -> float64 #c_call #foreign libc;
 frexp :: (__x: float64, __exponent: *s32) -> float64 #c_call #foreign libc;
 __frexp :: (__x: float64, __exponent: *s32) -> float64 #c_call #foreign libc;
-ldexp :: (__x: float64, __exponent: s32) -> float64 #c_call #foreign libc;
 __ldexp :: (__x: float64, __exponent: s32) -> float64 #c_call #foreign libc;
 __log :: (__x: float64) -> float64 #c_call #foreign libc;
 log10 :: (__x: float64) -> float64 #c_call #foreign libc;
@@ -16182,23 +16173,18 @@ exp2 :: (__x: float64) -> float64 #c_call #foreign libc;
 __exp2 :: (__x: float64) -> float64 #c_call #foreign libc;
 log2 :: (__x: float64) -> float64 #c_call #foreign libc;
 __log2 :: (__x: float64) -> float64 #c_call #foreign libc;
-pow :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
 __pow :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-sqrt :: (__x: float64) -> float64 #c_call #foreign libc;
 __sqrt :: (__x: float64) -> float64 #c_call #foreign libc;
 hypot :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
 __hypot :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
 cbrt :: (__x: float64) -> float64 #c_call #foreign libc;
 __cbrt :: (__x: float64) -> float64 #c_call #foreign libc;
-ceil :: (__x: float64) -> float64 #c_call #foreign libc;
 __ceil :: (__x: float64) -> float64 #c_call #foreign libc;
 fabs :: (__x: float64) -> float64 #c_call #foreign libc;
 __fabs :: (__x: float64) -> float64 #c_call #foreign libc;
-floor :: (__x: float64) -> float64 #c_call #foreign libc;
 __floor :: (__x: float64) -> float64 #c_call #foreign libc;
 fmod :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
 __fmod :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
-isinf :: (__value: float64) -> s32 #c_call #foreign libc;
 finite :: (__value: float64) -> s32 #c_call #foreign libc;
 drem :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
 __drem :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
@@ -16208,7 +16194,6 @@ copysign :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
 __copysign :: (__x: float64, __y: float64) -> float64 #c_call #foreign libc;
 nan :: (__tagb: *u8) -> float64 #c_call #foreign libc;
 __nan :: (__tagb: *u8) -> float64 #c_call #foreign libc;
-isnan :: (__value: float64) -> s32 #c_call #foreign libc;
 j0 :: (unknown0: float64) -> float64 #c_call #foreign libc;
 __j0 :: (unknown0: float64) -> float64 #c_call #foreign libc;
 j1 :: (unknown0: float64) -> float64 #c_call #foreign libc;
@@ -18206,7 +18191,7 @@ Elf32_Ehdr :: struct {
     e_ident: [16] u8 #align 4;
     e_type: Elf32_Half;
     e_machine: Elf32_Half;
-    e_version: Elf32_Word;
+    e_version: EV;
     e_entry: Elf32_Addr;
     e_phoff: Elf32_Off;
     e_shoff: Elf32_Off;
@@ -18223,7 +18208,7 @@ Elf64_Ehdr :: struct {
     e_ident: [16] u8 #align 8;
     e_type: Elf64_Half;
     e_machine: Elf64_Half;
-    e_version: Elf64_Word;
+    e_version: EV;
     e_entry: Elf64_Addr;
     e_phoff: Elf64_Off;
     e_shoff: Elf64_Off;
@@ -22803,6 +22788,15 @@ clockid_t :: enum s32 {
     CLOCK_BOOTTIME_ALARM :: BOOTTIME_ALARM;
     TAI :: cast(s32) (11);
     CLOCK_TAI :: TAI;
+}
+
+EV :: enum u32 {
+    NONE :: cast(u32) (0x0);
+    EV_NONE :: NONE;
+    CURRENT :: cast(u32) (1);
+    EV_CURRENT :: CURRENT;
+    NUM :: cast(u32) (2);
+    EV_NUM :: NUM;
 }
 
 __locale_data :: struct {} // Native incomplete type; pointers only.

@@ -229,7 +229,7 @@ quantize :: (x: float32, low: float32, high: float32, bits: s64) -> u64 {
     if x >= high return top;
 
     t := (cast(float64) x - cast(float64) low) / (cast(float64) high - cast(float64) low);
-    if !(t > 0) return 0; // also a NaN `t`, from a NaN or infinite bound
+    if t <= 0 || t != t return 0; // also a NaN `t`, from a NaN or infinite bound
     if t >= 1 return top;
 
     // Below 1, `t * top` stays under 2^64 even when `top` rounds up to it as a float64.

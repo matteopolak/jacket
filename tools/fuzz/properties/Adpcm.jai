@@ -8,6 +8,7 @@ fuzz_adpcm_blocks :: (r: *Rng) {
     padding := cast(s32) (4 * below(r, 3));
     info := Target.Adpcm_Info.{ nChannels = channels, nBlockAlign = channels * 4 * (1 + groups) + padding, wSamplesPerBlock = 1 + 8 * groups };
     input := cast([] u8) gen(r, string);
+
     if chance(r, 2) {
         // Whole blocks more often than random lengths give them.
         more := NewArray(info.nBlockAlign * (1 + below(r, 3)) + below(r, 3), u8,, temp);
@@ -18,6 +19,7 @@ fuzz_adpcm_blocks :: (r: *Rng) {
     frame_bytes := channels * 2;
     block_bytes := info.wSamplesPerBlock * frame_bytes;
     dest := NewArray(frame_bytes * below(r, 3 * info.wSamplesPerBlock + 2), u8,, temp);
+
     for *dest it.* = 0xa5;
 
     written := Target.IMA_ADPCM_decode(info, input, dest);
@@ -35,13 +37,17 @@ fuzz_adpcm_blocks :: (r: *Rng) {
             assert(adpcm_sample(dest, block * block_bytes, frame_bytes, 0, c) == state.sample, "a block starts at its header's sample");
 
             frame := 1;
+
             for group: 0..groups - 1 {
                 start := block * info.nBlockAlign + channels * 4 + (group * channels + c) * 4;
+
                 for k: 0..3 {
                     byte := input[start + k];
                     low := Target.IMA_ADPCM_nibble(*state, byte & 15);
+
                     assert(adpcm_sample(dest, block * block_bytes, frame_bytes, frame, c) == low, "a low nibble decodes in its place");
                     high := Target.IMA_ADPCM_nibble(*state, byte >> 4);
+
                     assert(adpcm_sample(dest, block * block_bytes, frame_bytes, frame + 1, c) == high, "a high nibble decodes in its place");
                     frame += 2;
                 }
@@ -55,4 +61,3 @@ adpcm_sample :: (dest: [] u8, base: s64, frame_bytes: s64, frame: s64, c: s64) -
     at := base + frame * frame_bytes + c * 2;
     return cast(s32) cast,no_check(s16) ((cast(u16) dest[at]) | ((cast(u16) dest[at + 1]) << 8));
 }
-

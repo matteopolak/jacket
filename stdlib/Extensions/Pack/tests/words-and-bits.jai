@@ -250,9 +250,11 @@ quantize_takes_every_width :: () {
     }
 
     w: Bit_Writer;
+
     write_quantized(*w, 0.75, 0, 1, 0);
     write_quantized(*w, 0.75, 0, 1, 64);
     r := Bit_Reader.{ bytes = bit_writer_bytes(*w) };
+
     expect_equal(read_quantized(*r, 0, 1, 0), 0.0);
     expect_equal(read_quantized(*r, 0, 1, 64), 0.75);
     free_bit_writer(*w);

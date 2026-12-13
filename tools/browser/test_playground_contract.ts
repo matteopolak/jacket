@@ -41,7 +41,10 @@ test('required rejection reads the code header and notes of the rendered diagnos
     rendered: 'a.jai:1:1: error[no-operator]: operator ! is not defined\nnote: it must return bool',
   };
   for (const diagnostic_contains of ['error[no-operator]: operator !', 'it must return bool'])
-    assert.equal(playgroundContract({ mode: 'check-fail', diagnostic_contains }, failure).pass, true);
+    assert.equal(
+      playgroundContract({ mode: 'check-fail', diagnostic_contains }, failure).pass,
+      true,
+    );
   assert.equal(
     playgroundContract({ mode: 'check-fail', diagnostic_contains: 'other' }, failure).pass,
     false,

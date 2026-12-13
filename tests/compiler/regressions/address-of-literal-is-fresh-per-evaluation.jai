@@ -2,16 +2,18 @@
 // write through the pointer never shows up in a later evaluation.
 #import "Basic";
 
-Counter :: struct { n: int; }
+Counter :: struct {
+    n: int;
+}
 
 bump :: () -> int {
-    c := *Counter.{0};
+    c := *Counter.{ 0 };
     c.n += 1;
     return c.n;
 }
 
 bump_parenthesized :: () -> int {
-    c := *(Counter.{10});
+    c := *(Counter.{ 10 });
     c.n += 1;
     return c.n;
 }
@@ -23,13 +25,14 @@ main :: () {
     }
 
     for 1..3 {
-        p := *Counter.{7};
+        p := *Counter.{ 7 };
         if p.n != 7 exit(3);
         p.n = 99;
     }
 
-    first := *Counter.{1};
-    second := *Counter.{1};
+    first := *Counter.{ 1 };
+    second := *Counter.{ 1 };
+
     if first == second exit(4);
     if first.n + second.n != 2 exit(5);
 

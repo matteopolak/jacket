@@ -168,6 +168,7 @@ Target_Proc :: struct {
             if h.procedure_flags & (.SYNTACTICALLY_MARKED_AS_COMPILER | .COMPILE_TIME_ONLY) {
                 array_add(*compile_time_only, h.name);
             }
+
             if starts_with_text(h.name, "fuzz_") && h.enclosing_load != null
                 && h.enclosing_load.fully_pathed_filename == HOOKS {
                 array_add(*hooks, h.name);

@@ -32,6 +32,7 @@ main :: () {
     assert(answer_of(u16) == 2);
 
     count := 0;
+
     twice(#code count += 1);
     assert(count == 2);
 

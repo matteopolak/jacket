@@ -62,11 +62,6 @@
         "alloc_bytes": 99894816,
         "instructions": 278905950
       },
-      "Stuart-Mouse--jai-utils/check": {
-        "alloc_blocks": 167543,
-        "alloc_bytes": 96895351,
-        "instructions": 260855311
-      },
       "TheGag96--raspberry-jai/check": {
         "alloc_blocks": 436175,
         "alloc_bytes": 176711733,

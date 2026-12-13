@@ -152,7 +152,7 @@ demo_threads :: () {
         result: *void;
         check_runtime(demo_thread_join(handles[it_index], *result));
         expected := ifx it_index == 2 then 2 else 3;
-        require_runtime(result == cast(*void) *workers[it_index] && it.completed == expected);
+        require_runtime(result == cast(*void) *workers[it_index] && workers[it_index].completed == expected);
     }
 
     require_runtime(pool.started == 3);

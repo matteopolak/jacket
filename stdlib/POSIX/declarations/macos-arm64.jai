@@ -10915,7 +10915,7 @@ dirent :: struct {
     d_seekoff: u64;
     d_reclen: u16;
     d_namlen: u16;
-    d_type: u8;
+    d_type: DT;
     d_name: [1024] u8;
 }
 
@@ -21200,25 +21200,18 @@ __inline_signbitl :: (unknown0: float64) -> s32 #c_call #foreign libc;
 //                              Math Functions                                *
 //                                                                            *
 acosf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-acos :: (unknown0: float64) -> float64 #c_call #foreign libc;
 acosl :: (unknown0: float64) -> float64 #c_call #foreign libc;
 asinf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-asin :: (unknown0: float64) -> float64 #c_call #foreign libc;
 asinl :: (unknown0: float64) -> float64 #c_call #foreign libc;
 atanf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-atan :: (unknown0: float64) -> float64 #c_call #foreign libc;
 atanl :: (unknown0: float64) -> float64 #c_call #foreign libc;
 atan2f :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc;
-atan2 :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
 atan2l :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
 cosf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-cos :: (unknown0: float64) -> float64 #c_call #foreign libc;
 cosl :: (unknown0: float64) -> float64 #c_call #foreign libc;
 sinf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-sin :: (unknown0: float64) -> float64 #c_call #foreign libc;
 sinl :: (unknown0: float64) -> float64 #c_call #foreign libc;
 tanf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-tan :: (unknown0: float64) -> float64 #c_call #foreign libc;
 tanl :: (unknown0: float64) -> float64 #c_call #foreign libc;
 acoshf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 acosh :: (unknown0: float64) -> float64 #c_call #foreign libc;
@@ -21239,7 +21232,6 @@ tanhf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 tanh :: (unknown0: float64) -> float64 #c_call #foreign libc;
 tanhl :: (unknown0: float64) -> float64 #c_call #foreign libc;
 expf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-exp :: (unknown0: float64) -> float64 #c_call #foreign libc;
 expl :: (unknown0: float64) -> float64 #c_call #foreign libc;
 exp2f :: (unknown0: float32) -> float32 #c_call #foreign libc;
 exp2 :: (unknown0: float64) -> float64 #c_call #foreign libc;
@@ -21265,7 +21257,6 @@ modff :: (unknown0: float32, unknown1: *float32) -> float32 #c_call #foreign lib
 modf :: (unknown0: float64, unknown1: *float64) -> float64 #c_call #foreign libc;
 modfl :: (unknown0: float64, unknown1: *float64) -> float64 #c_call #foreign libc;
 ldexpf :: (unknown0: float32, unknown1: s32) -> float32 #c_call #foreign libc;
-ldexp :: (unknown0: float64, unknown1: s32) -> float64 #c_call #foreign libc;
 ldexpl :: (unknown0: float64, unknown1: s32) -> float64 #c_call #foreign libc;
 frexpf :: (unknown0: float32, unknown1: *s32) -> float32 #c_call #foreign libc;
 frexp :: (unknown0: float64, unknown1: *s32) -> float64 #c_call #foreign libc;
@@ -21289,10 +21280,8 @@ hypotf :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign lib
 hypot :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
 hypotl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
 powf :: (unknown0: float32, unknown1: float32) -> float32 #c_call #foreign libc;
-pow :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
 powl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc;
 sqrtf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-sqrt :: (unknown0: float64) -> float64 #c_call #foreign libc;
 sqrtl :: (unknown0: float64) -> float64 #c_call #foreign libc;
 erff :: (unknown0: float32) -> float32 #c_call #foreign libc;
 erf :: (unknown0: float64) -> float64 #c_call #foreign libc;
@@ -21312,10 +21301,8 @@ tgammaf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 tgamma :: (unknown0: float64) -> float64 #c_call #foreign libc;
 tgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
 ceilf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-ceil :: (unknown0: float64) -> float64 #c_call #foreign libc;
 ceill :: (unknown0: float64) -> float64 #c_call #foreign libc;
 floorf :: (unknown0: float32) -> float32 #c_call #foreign libc;
-floor :: (unknown0: float64) -> float64 #c_call #foreign libc;
 floorl :: (unknown0: float64) -> float64 #c_call #foreign libc;
 nearbyintf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 nearbyint :: (unknown0: float64) -> float64 #c_call #foreign libc;
@@ -26327,6 +26314,27 @@ vm_page_disposition_t :: enum_flags s32 {
     VM_PAGE_QUERY_PAGE_REUSABLE :: REUSABLE;
     WIRED :: cast(s32) (0x1000);
     VM_PAGE_QUERY_PAGE_WIRED :: WIRED;
+}
+
+DT :: enum u8 {
+    UNKNOWN :: cast(u8) (0x0);
+    DT_UNKNOWN :: UNKNOWN;
+    FIFO :: cast(u8) (1);
+    DT_FIFO :: FIFO;
+    CHR :: cast(u8) (2);
+    DT_CHR :: CHR;
+    DIR :: cast(u8) (4);
+    DT_DIR :: DIR;
+    BLK :: cast(u8) (6);
+    DT_BLK :: BLK;
+    REG :: cast(u8) (8);
+    DT_REG :: REG;
+    LNK :: cast(u8) (10);
+    DT_LNK :: LNK;
+    SOCK :: cast(u8) (12);
+    DT_SOCK :: SOCK;
+    WHT :: cast(u8) (14);
+    DT_WHT :: WHT;
 }
 
 sigacts :: struct {} // Native incomplete type; pointers only.

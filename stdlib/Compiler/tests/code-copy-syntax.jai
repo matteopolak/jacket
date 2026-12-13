@@ -50,9 +50,15 @@ main :: () {
         assert(sum == 11);
         assert(cast,no_check(u8) 257 == 1);
 
-        Sized :: struct (n: s64) { bytes: [n] u8; }
-        sized :: (n: s64) -> Type #compile_time { return #dynamic_specialize Sized(n = n * 2); }
+        Sized :: struct(n: s64) {
+            bytes: [n] u8;
+        }
+        sized :: (n: s64) -> Type #compile_time {
+            return #dynamic_specialize Sized(n = n * 2);
+        }
+
         Six :: #run sized(3);
+
         assert(size_of(Six) == 6 && Six == Sized(6));
     });
     print("ok\n");

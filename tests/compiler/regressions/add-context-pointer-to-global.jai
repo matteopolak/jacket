@@ -7,7 +7,7 @@ Settings :: struct {
 }
 
 default_settings: Settings;
-other_settings := Settings.{level = 9};
+other_settings := Settings.{ level = 9 };
 
 #add_context settings: *Settings = *default_settings;
 

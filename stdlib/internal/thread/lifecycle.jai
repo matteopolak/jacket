@@ -74,7 +74,15 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
             return false;
         }
 
-        result := Posix_Api.pthread_create(*thread.thread_handle, null, thread_entry, state);
+        attributes: Posix_Api.pthread_attr_t;
+        result := Posix_Api.pthread_attr_init(*attributes);
+
+        if result == 0 {
+            result = Posix_Api.pthread_attr_setstacksize(*attributes, WORKER_STACK_BYTES);
+            if result == 0 result = Posix_Api.pthread_create(*thread.thread_handle, *attributes, thread_entry, state);
+            Posix_Api.pthread_attr_destroy(*attributes);
+        }
+
         if result != 0 {
             context.logger("pthread creation failed\n", context.logger_data, Log_Info.{ common_flags = .ERROR });
             if cleanup_thread_semaphores(state) release_thread_state(state);

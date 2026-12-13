@@ -129,17 +129,44 @@ class RemoveUnpinnedTests(unittest.TestCase):
 
 class PinRevisionTests(unittest.TestCase):
     def test_an_update_moves_a_pin_to_the_head_but_a_submodule_dependency_to_its_consumers_commit(self):
-        held, head, old = "a" * 40, "b" * 40, {"revision": "c" * 40}
+        held, head, old, consumer_head = "a" * 40, "b" * 40, {"revision": "c" * 40}, "d" * 40
+        links = []
+
+        def gitlink(consumer, revision, path):
+            links.append((consumer, revision, path))
+            return held
+
         with (
-            mock.patch.object(fetch_upstreams, "SUBMODULE_REVISIONS", {"o/held": held}),
-            mock.patch.object(fetch_upstreams, "remote_head", return_value=head),
+            mock.patch.object(fetch_upstreams, "SUBMODULE_SOURCES", {"o/held": ("o/consumer", "mods/held")}),
+            mock.patch.object(fetch_upstreams, "remote_head", side_effect=lambda repo: head if repo == "o/free" else consumer_head),
+            mock.patch.object(fetch_upstreams, "gitlink_commit", side_effect=gitlink),
         ):
             self.assertEqual(fetch_upstreams.pin_revision("o/free", old, True), head)
             self.assertEqual(fetch_upstreams.pin_revision("o/held", old, True), held)
+            self.assertEqual(links[-1], ("o/consumer", consumer_head, "mods/held"))
             self.assertEqual(fetch_upstreams.pin_revision("o/held", old, False), old["revision"])
             self.assertEqual(fetch_upstreams.pin_revision("o/free", old, False), old["revision"])
-            self.assertEqual(fetch_upstreams.pin_revision("o/held", None, False), held)
+            pins = {"o/consumer": {"revision": "e" * 40}}
+            self.assertEqual(fetch_upstreams.pin_revision("o/held", None, False, pins), held)
+            self.assertEqual(links[-1], ("o/consumer", "e" * 40, "mods/held"))
             self.assertIsNone(fetch_upstreams.pin_revision("o/free", None, False))
+
+
+class GitlinkTests(unittest.TestCase):
+    def test_the_commit_a_consumer_records_for_a_submodule_is_read_from_its_tree(self):
+        commit = "f" * 40
+        entry = f"160000 commit {commit}\tmodules/dep"
+        with (
+            mock.patch.object(fetch_upstreams, "ensure_commit", return_value=Path("cache")),
+            mock.patch.object(fetch_upstreams, "git", return_value=entry),
+        ):
+            self.assertEqual(fetch_upstreams.gitlink_commit("o/c", "a" * 40, "modules/dep"), commit)
+        with (
+            mock.patch.object(fetch_upstreams, "ensure_commit", return_value=Path("cache")),
+            mock.patch.object(fetch_upstreams, "git", return_value="100644 blob " + commit + "\tmodules/dep"),
+        ):
+            with self.assertRaises(ValueError):
+                fetch_upstreams.gitlink_commit("o/c", "a" * 40, "modules/dep")
 
 
 class PinnedBlobsTests(unittest.TestCase):

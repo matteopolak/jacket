@@ -160,6 +160,7 @@ tls_random_records :: (r: *Rng) -> [] u8 {
 tls_handshake :: (peer: *Tls_Peer) {
     config: Target.Tls_Config;
     config.verify = false;
+
     if peer.server {
         config.certificate_chain_pem = SERVER_PEM;
         config.private_key_pem = SERVER_KEY;
@@ -193,6 +194,7 @@ fuzz_tls_damaged_records :: (r: *Rng) {
 
     assert(peer.error.kind != .NONE, "made-up records do not complete a handshake");
     if !peer.server assert(peer.sent.count > 5 && peer.sent[0] == 22, "the client opens with a handshake record");
+
     at := 0;
     while at < peer.sent.count {
         assert(peer.sent.count - at >= 5, "a sent record has its whole header");

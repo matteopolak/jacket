@@ -7,6 +7,7 @@ counting :: #code for 10..12 total += it * it_index;
 
 rebuilt :: () -> Code #compile_time {
     root := compiler_get_nodes(counting);
+
     assert(root.kind == .FOR, "got %", root.kind);
     loop := cast(*Code_For) root;
 

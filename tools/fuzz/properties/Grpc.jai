@@ -101,6 +101,7 @@ fuzz_grpc_gzip :: (r: *Rng) {
 // wire message of repeated bytes) without a ready message. Storage never grows past the limits.
 fuzz_grpc_payload_bound :: (r: *Rng) {
     input: string;
+
     if chance(r, 2) {
         input = gen(r, string);
     } else {

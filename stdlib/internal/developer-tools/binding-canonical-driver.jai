@@ -350,6 +350,7 @@ binding_member_named_as_type :: (declaration: *Declaration, data: *void) -> bool
 
     type := declaration.type;
     named: *Declaration;
+
     if type.type_of_enum named = type.type_of_enum;
     else if type.type_of_typedef named = type.type_of_typedef;
 

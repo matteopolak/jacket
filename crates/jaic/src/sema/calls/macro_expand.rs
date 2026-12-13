@@ -228,6 +228,11 @@ impl Compiler {
                     }
                 }
             }
+            // Any other default is an expression, which is the parameter's code as it is for an
+            // argument, bound to the macro's own scope.
+            Slot::Default if let Some(d) = &param.default => {
+                self.add_code(Arc::new(ast::CodeBody::Expr(d.clone())), sig.scope)
+            }
             _ => {
                 return err(
                     Code::CallCodeParameterNeedsArgument,

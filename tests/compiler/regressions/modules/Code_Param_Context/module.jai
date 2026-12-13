@@ -1,6 +1,6 @@
 // A module with a `Code` parameter whose `#add_context` type names a type from an import written
 // at the end of the file.
-#module_parameters (ENTRY: Code) ();
+#module_parameters (ENTRY: Code)();
 
 Worker_State :: struct {
     thread: *Thread;
