@@ -55,7 +55,13 @@ impl Compiler {
             return Ok(false);
         }
 
-        let base_op = self.check_expr(f, scope, base, None)?;
+        // The setter writes into its receiver, so a base indexed through `operator *[]`
+        // (`m[3][0] = 5`) is that place, not a copy `operator []` returns.
+        let base_op = if self.spine_indexes_through_pointer(scope, base)? {
+            self.check_target(f, scope, base)?
+        } else {
+            self.check_expr(f, scope, base, None)?
+        };
         let ptr_ty = self.ty.types.pointer(st);
         let ptr = if self.ty.types.is_pointer(bt) {
             let (_, v) = self.rvalue(f, base_op, base.span)?;

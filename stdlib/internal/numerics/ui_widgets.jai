@@ -356,6 +356,17 @@ draw_popups :: () {
     for p: dropdown_popups if p.open draw_dropdown_popup(p);
 
     dropdown_popups.count = 0;
+
+    // Subwindows are ordered the same way, by `z` and then by when they were added or raised.
+    for i: 1..subwindow_popups.count - 1 {
+        j := i;
+
+        while j > 0 && subwindow_popups[j].z < subwindow_popups[j - 1].z {
+            swap(*subwindow_popups[j], *subwindow_popups[j - 1]);
+            j -= 1;
+        }
+    }
+
     for w: subwindow_popups if w.wants_draw draw_subwindow(w);
 
     subwindow_popups.count = 0;

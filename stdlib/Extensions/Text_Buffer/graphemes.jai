@@ -97,9 +97,18 @@ decode_at :: (text: string, index: int) -> code: u32, size: int {
     return cp, length;
 }
 
-// The start of the code point that ends at `index`.
+// The start of the code point that ends at `index`, the inverse of the steps `decode_at` takes
+// forward: a byte that is not part of a well-formed sequence ending at `index` is a code point of
+// its own.
+//
+// ```jai
+// assert(previous_code_point("a\xc3\xa9", 3) == 1);
+// assert(previous_code_point("a\x80", 2) == 1); // a stray byte, not the end of "a"
+// ```
 previous_code_point :: (text: string, index: int) -> int {
-    i := min(index, text.count) - 1;
+    end := min(index, text.count);
+    i := end - 1;
+
     if i < 0 return 0;
 
     steps := 0;
@@ -109,8 +118,9 @@ previous_code_point :: (text: string, index: int) -> int {
         steps += 1;
     }
 
-    // A stray continuation byte with no lead is its own (invalid) code point.
-    if (text.data[i] & 0xC0) == 0x80 return min(index, text.count) - 1;
+    // Only a sequence that decodes and ends exactly at `index` spans more than one byte.
+    _, size := decode_at(text, i);
+    if (text.data[i] & 0xC0) == 0x80 || i + size != end return end - 1;
 
     return i;
 }

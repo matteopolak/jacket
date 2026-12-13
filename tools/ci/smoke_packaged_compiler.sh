@@ -158,6 +158,9 @@ if [ "$RUNNER_OS" = "Linux" ]; then
     ldd "$image"
     if ldd "$image" | grep -i llvm; then echo "$image links a shared LLVM"; exit 1; fi
   done
+  # Every executable and library in the archive, jaifmt and the native libraries included,
+  # asks only for glibc versions the oldest supported system has.
+  python3 "$GITHUB_WORKSPACE/tools/ci/check_glibc_floor.py" "$GITHUB_WORKSPACE/$PACKAGE_DIR"
 fi
 # Installed the usual way: unpacked elsewhere and linked from a bin folder. The stdlib is
 # found beside the real executable, never in a checkout.

@@ -107,13 +107,6 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
 
     compilers.reverse();
     compilers.push((compiler, !top_complete));
-    // One notice for the root, whatever the evaluation that ran into the limit was.
-    let stopped = host.borrow_mut().has_stopped();
-
-    if stopped {
-        error = Some(limits.stopped_notice(jaic::source::Span::NONE).message);
-    }
-
     // Check every program first: which files this root compiled settles which it reports.
     struct Checked {
         compiler: Box<Compiler>,
@@ -161,6 +154,12 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
             files,
             diagnostics,
         });
+    }
+
+    // The check ends here: one notice for the root, whatever the evaluation that ran into the
+    // limit was. The rules after it ask the compilers more, which the limit no longer bounds.
+    if jaic::ide::lint_compile::end_check(&host) {
+        error = Some(limits.stopped_notice(jaic::source::Span::NONE).message);
     }
 
     // A note and the compile-time code that read it are usually in different workspaces.

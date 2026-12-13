@@ -338,6 +338,8 @@ catalog! {
             "expected a name, or a variable's member, index or dereference";
         ParseOnlyNameDeclared = "parse-only-name-declared", Error,
             "only a name can be declared, not a member, index or dereference";
+        ParseIfDeclaration = "parse-if-declaration", Error,
+            "an `if` condition cannot declare `<name>`";
         ParseCharNeedsString = "parse-char-needs-string", Error,
             "`#char` needs a string of exactly one character, found <…> bytes";
         ParseExpectedCall = "parse-expected-call", Error,

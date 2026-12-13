@@ -68,15 +68,40 @@ binding_normalize_options :: (state: *Binding_Options_Normalization) -> bool {
     options.path_fragments_to_treat_as_non_system_paths = binding_copy_option_array(options.path_fragments_to_treat_as_non_system_paths);
     state.owns_arrays = true;
 
-    if options.system_include_paths.count == 0 {
+    wants_defaults := options.system_include_paths.count == 0;
+
+    for path: options.system_include_paths if path == GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH wants_defaults = true;
+
+    if wants_defaults {
         defaults := binding_probe_include_paths(triple);
 
         defer array_free(defaults);
 
-        for path: defaults {
-            array_add(*options.system_include_paths, path);
-            array_add(*state.owned_text, path);
+        // An empty list is all defaults; otherwise the constant is replaced where it first stands.
+        listed := options.system_include_paths;
+        if listed.count == 0 array_add(*listed, GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH);
+
+        rebuilt: [..] string;
+        spliced := false;
+
+        for path: listed {
+            if path != GENERATOR_DEFAULT_SYSTEM_INCLUDE_PATH {
+                array_add(*rebuilt, path);
+                continue;
+            }
+
+            if spliced continue;
+
+            spliced = true;
+
+            for default_path: defaults {
+                array_add(*rebuilt, default_path);
+                array_add(*state.owned_text, default_path);
+            }
         }
+
+        array_free(listed);
+        options.system_include_paths = rebuilt;
     }
 
     if options.os != .WINDOWS && !options.static_library_suffix options.static_library_suffix = ".a";

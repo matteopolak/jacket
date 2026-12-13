@@ -61,6 +61,9 @@ Struct :: struct {
         OBJC_INTERFACE;
         OBJC_PROTOCOL;
         OBJC_CATEGORY;
+        // Another record inherits from this one. The generator embeds the base or repeats its fields in the
+        // derived record, so clearing the flag does not change the output.
+        MAY_HAVE_SUBCLASS;
     }
 }
 
@@ -84,6 +87,10 @@ Enum :: struct {
 Typedef :: struct {
     #as using declaration: Declaration;
     flags: Flags;
+    // Whether the alias is written as the type it names wherever it is used. A visitor sets it, usually with
+    // `OMIT_FROM_OUTPUT` so that the alias itself is not written either. The aliases that `typedef_prefixes_to_unwrap`
+    // names are not in the model at all.
+    unwrap: bool;
 
     Flags :: enum_flags u8 {
         ISA; // Written as `#type,isa`.

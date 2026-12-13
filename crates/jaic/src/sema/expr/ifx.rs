@@ -366,6 +366,7 @@ impl Compiler {
         let else_block = f.b.new_block();
         let done = f.b.new_block();
 
+        f.lifetime_branch(c, span, then_block, else_block);
         f.b.branch(c, then_block, else_block);
         f.b.switch_to(then_block);
         let implicit_then = match then_value {

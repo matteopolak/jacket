@@ -485,6 +485,7 @@ def main():
                 str(args.stdlib.resolve()),
                 "--cpu",
                 cpu,
+                "--import-library",
             ],
             cwd=ROOT,
             check=True,

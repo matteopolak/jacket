@@ -37,3 +37,7 @@ workspace = true
 [[test]]
 name = "integration"
 path = "tests/main.rs"
+
+[[test]]
+name = "allocation_sizes"
+path = "tests/allocation_sizes.rs"

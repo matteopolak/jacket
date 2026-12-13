@@ -82,6 +82,8 @@ pub(super) enum Root {
     Heap,
     CallerAllocator,
     AllocatorParameter(usize),
+    /// The allocator parameter, or the caller's context allocator when the argument is the zero `Allocator`.
+    AllocatorDefault(usize),
     Temporary,
     Watermark,
     Until(ProcId),
@@ -498,6 +500,7 @@ impl Resolver<'_> {
                         | Root::Heap
                         | Root::CallerAllocator
                         | Root::AllocatorParameter(_)
+                        | Root::AllocatorDefault(_)
                         | Root::Temporary
                         | Root::Watermark
                         | Root::Until(_)
@@ -611,6 +614,7 @@ impl Resolver<'_> {
                     | Root::Heap
                     | Root::CallerAllocator
                     | Root::AllocatorParameter(_)
+                    | Root::AllocatorDefault(_)
                     | Root::Temporary
                     | Root::Watermark
                     | Root::Until(_)

@@ -147,9 +147,10 @@ emit_wide_float :: (builder: *String_Builder, format: FormatFloat, item: Any) {
     raw: string;
 
     if format.mode == .SHORTEST {
+        // At most 21 digits for the x87's 64-bit significand, 36 for binary128's 113 bits.
         if x87 {
-            // 21 significant digits always read back as the same 64-bit significand.
-            raw = portable_decimal(0, low, scale, #char "g", 21);
+            power_of_two := low == 0x8000_0000_0000_0000 && biased > 1;
+            raw = shortest_binary_text(0, low, scale, power_of_two, 21);
         } else {
             power_of_two := mantissa_high == 0x1_0000_0000_0000 && low == 0 && biased > 1;
             raw = shortest_binary_text(mantissa_high, low, scale, power_of_two, 36);

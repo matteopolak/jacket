@@ -1094,3 +1094,17 @@ float16_to_float32 :: (a: *u16) -> float32 #c_call {
 float128_to_float16 :: (dst: *u16, a: *Quad) #c_call {
     dst.* = half_from_float64(narrow(a.low, a.high, FLOAT16_FORMAT));
 }
+
+// The x87's 80 bits: a significand with its leading bit written out, then the sign and exponent.
+Long_Double_Bits :: struct {
+    significand: u64;
+    sign_exponent: u16;
+}
+
+// An x87 value has binary128's exponent range and bias, and its significand fits in binary128's
+// fraction, so it is exactly that binary128, which `narrow` rounds once.
+long_double_to_float16 :: (dst: *u16, a: *Long_Double_Bits) #c_call {
+    fraction := a.significand & ~SIGN_BIT;
+    high := ((cast(u64) a.sign_exponent) << 48) | (fraction >> 15);
+    dst.* = half_from_float64(narrow(fraction << 49, high, FLOAT16_FORMAT));
+}

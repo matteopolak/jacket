@@ -412,6 +412,20 @@ impl Parser<'_> {
             self.bump();
         }
 
+        // Only `while` declares in its condition (the loop's name); `if name := x` is a mistake.
+        if let Tok::Ident(name) = self.tok()
+            && self.at_n(1, P::ColonEq)
+        {
+            return Err(self
+                .error(
+                    Code::ParseIfDeclaration,
+                    format!("an `if` condition cannot declare `{name}`"),
+                )
+                .with_help(format!(
+                    "declare `{name}` before the `if` and test it there"
+                )));
+        }
+
         let cond = self.parse_expr()?;
 
         if self.at(P::EqEq) {

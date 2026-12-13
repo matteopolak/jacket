@@ -47,6 +47,7 @@ mod precheck;
 mod slots;
 mod type_lists;
 
+pub(super) use operators::Overloaded;
 pub(crate) use operators::binop_text;
 
 pub(super) use self::infer::own_instance_key;

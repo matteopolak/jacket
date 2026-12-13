@@ -792,6 +792,7 @@ impl Resolver<'_> {
                                 | Root::Heap
                                 | Root::CallerAllocator
                                 | Root::AllocatorParameter(_)
+                                | Root::AllocatorDefault(_)
                                 | Root::Temporary
                                 | Root::Watermark
                                 | Root::Until(_)

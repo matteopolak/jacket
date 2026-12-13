@@ -63,7 +63,7 @@ impl Compiler {
 
                 self.simd_out(f, cx, dst, tmp, width, span)?;
             }
-            VOp::Unary(u, ty) => self.simd_unary(f, cx, c, u, ty)?,
+            VOp::Unary(u, ty, scalar) => self.simd_unary(f, cx, c, u, (ty, scalar))?,
             VOp::Round(ty, scalar) => self.simd_round(f, cx, c, ty, scalar)?,
             VOp::Fma(kind, order, ty, scalar) => {
                 self.simd_fma(f, cx, c, (kind, order), ty, scalar)?;
@@ -104,7 +104,7 @@ impl Compiler {
         cx: &mut AsmCtx,
         c: &SimdLocals<'_>,
         u: U1,
-        ty: Ty,
+        (ty, scalar): (Ty, bool),
     ) -> Result<()> {
         let SimdLocals {
             span,
@@ -115,16 +115,33 @@ impl Compiler {
             ops,
             ..
         } = *c;
-        let (s, _) = self.simd_args(f, ops, 1, false, span)?;
+        let (s, _) = self.simd_args(
+            f,
+            ops,
+            if scalar {
+                2
+            } else {
+                1
+            },
+            false,
+            span,
+        )?;
         let (lane, fty) = match ty {
             Ty::F32 => (Ty::F32, true),
             Ty::F64 => (Ty::F64, true),
             t => (t, false),
         };
-        let n = width / lane.numeric_size();
+        // A scalar form works on lane 0 of its last source and keeps the other lanes of the first.
+        let n = if scalar {
+            f.b.copy(tmp, s[0], 16);
+            1
+        } else {
+            width / lane.numeric_size()
+        };
+        let src = *s.last().unwrap();
 
         for i in 0..n {
-            let a = load_lane(f, s[0], i, lane);
+            let a = load_lane(f, src, i, lane);
             let r = match u {
                 U1::Popcnt => bit_intrinsic(f, Intrinsic::Popcount, lane, a),
                 U1::Lzcnt => bit_intrinsic(f, Intrinsic::Ctlz, lane, a),
@@ -167,7 +184,18 @@ impl Compiler {
             store_lane(f, tmp, i, lane, r);
         }
 
-        self.simd_out(f, cx, dst, tmp, width, span)?;
+        self.simd_out(
+            f,
+            cx,
+            dst,
+            tmp,
+            if scalar {
+                16
+            } else {
+                width
+            },
+            span,
+        )?;
 
         Ok(())
     }

@@ -68,9 +68,9 @@ impl Compiler {
                 self.wide_float_op(f, (WideOp::FromF32, b), vec![dst, x], &[], span)?;
                 dst
             }
-            (Some(Wide::Float(WideFloat::Binary128)), Some(Wide::Float(WideFloat::Binary16))) => {
+            (Some(Wide::Float(a)), Some(Wide::Float(WideFloat::Binary16))) => {
                 let dst = Self::float_slot(f, WideFloat::Binary16);
-                let op = (WideOp::ToF16, WideFloat::Binary128);
+                let op = (WideOp::ToF16, a);
 
                 self.wide_float_op(f, op, vec![dst, v], &[], span)?;
                 dst

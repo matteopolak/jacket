@@ -1,5 +1,5 @@
 //! Rule queries use checked body summaries, including selected polymorphic instances.
-use jaic::ast::{Expr, ExprKind};
+use jaic::ast::{Arg, Expr, ExprKind};
 use jaic::sema::ProcId;
 
 use super::{callee_procs, lifetime_summary};
@@ -88,6 +88,56 @@ impl Effect {
 }
 
 pub(super) fn calls(cx: &Cx, callee: &Expr, effect: Effect) -> bool {
+    every_target(cx, callee, |proc, summary| {
+        effect.matches(cx, proc, summary)
+    })
+}
+
+/// The call returns memory it owns: the callee allocates with the context allocator, or with an
+/// allocator parameter that this call leaves at its default.
+pub(super) fn owned_return(cx: &Cx, callee: &Expr, args: &[Arg]) -> bool {
+    every_target(cx, callee, |proc, summary| {
+        if Effect::OwnedReturn.matches(cx, proc, summary) {
+            return true;
+        }
+
+        let Some((path, None)) = summary.returns.get(&0) else {
+            return false;
+        };
+        let (lifetime_summary::Root::AllocatorParameter(n)
+        | lifetime_summary::Root::AllocatorDefault(n)) = path.root
+        else {
+            return false;
+        };
+        let procedure = &cx.compiler.pr.procs[proc.0 as usize];
+        let Some(param) = procedure.sig.as_ref().and_then(|s| s.params.get(n)) else {
+            return false;
+        };
+        let Some(name) = param.name else {
+            return false;
+        };
+        let position = procedure
+            .lit
+            .header
+            .params
+            .iter()
+            .position(|q| q.name.is_some_and(|q| q.name == name));
+        let positional = args
+            .iter()
+            .filter(|a| a.name.is_none() && !a.context && a.target.is_none())
+            .count();
+
+        param.default.is_some()
+            && position.is_some_and(|p| positional <= p)
+            && !args.iter().any(|a| a.name.is_some_and(|a| a.name == name))
+    })
+}
+
+fn every_target(
+    cx: &Cx,
+    callee: &Expr,
+    matches: impl Fn(ProcId, &lifetime_summary::Summary) -> bool,
+) -> bool {
     let procs = callee_procs(cx, callee);
     let span = match &callee.kind {
         ExprKind::Member(_, name) => name.span,
@@ -96,7 +146,7 @@ pub(super) fn calls(cx: &Cx, callee: &Expr, effect: Effect) -> bool {
     let summaries = cx.run.summaries(cx.compiler);
     let matches = |proc: ProcId| {
         if let Some(summary) = summaries.procs.get(&proc) {
-            return effect.matches(cx, proc, summary);
+            return matches(proc, summary);
         }
 
         let mut instances = cx.compiler.pr.procs[proc.0 as usize]
@@ -104,7 +154,7 @@ pub(super) fn calls(cx: &Cx, callee: &Expr, effect: Effect) -> bool {
             .values()
             .filter_map(|id| summaries.procs.get(id).map(|s| (*id, s)))
             .peekable();
-        instances.peek().is_some() && instances.all(|(id, summary)| effect.matches(cx, id, summary))
+        instances.peek().is_some() && instances.all(|(id, summary)| matches(id, summary))
     };
 
     if let Some(chosen) = cx.compiler.ide_resolved_overload(span, &procs) {

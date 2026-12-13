@@ -303,6 +303,7 @@ fn recovery_from_unfinished_statements_takes_work_in_proportion_to_their_number(
                 crate::work::measure(|| crate::parser::parse_file_ide(FileId(0), &text));
 
             assert!(!parsed.diagnostics.is_empty());
+            assert_no_repeated_diagnostics(&parsed.diagnostics, line);
             work
         };
         let small = work(1_000);
@@ -312,6 +313,21 @@ fn recovery_from_unfinished_statements_takes_work_in_proportion_to_their_number(
         assert!(
             large < small * 50,
             "{line:?}: 1000 lines took {small} units of work, 40000 took {large}"
+        );
+    }
+}
+
+/// Fails when two diagnostics have the same span and message: the editor parse reports an
+/// unfinished construct once however many times recovery parses it.
+fn assert_no_repeated_diagnostics(diagnostics: &[crate::diagnostics::Diagnostic], what: &str) {
+    let mut seen = std::collections::HashSet::new();
+
+    for d in diagnostics {
+        assert!(
+            seen.insert((d.span, d.message.as_str())),
+            "{what:?}: `{}` is reported twice at {:?}",
+            d.message,
+            d.span
         );
     }
 }

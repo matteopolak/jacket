@@ -187,6 +187,7 @@ def check_c_model_regressions():
         "bindings-macro-custom",
         "bindings-macro-enums",
         "bindings-macro-merge",
+        "bindings-typedef-unwrap-subclass",
     ]:
         source = driven(f"{name}.jai")
         if not source.exists():

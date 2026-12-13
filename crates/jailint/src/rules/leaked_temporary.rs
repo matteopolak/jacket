@@ -25,7 +25,7 @@
 use super::leaked_allocation::changes_allocator;
 use super::{
     calls_noted,
-    effects::{self, Effect},
+    effects,
     finding,
 };
 use crate::Finding;
@@ -61,7 +61,7 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
                 return true;
             };
 
-            if args.iter().any(|a| a.context) || !effects::calls(cx, callee, Effect::OwnedReturn) {
+            if args.iter().any(|a| a.context) || !effects::owned_return(cx, callee, args) {
                 return true;
             }
 

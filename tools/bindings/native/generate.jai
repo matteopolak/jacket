@@ -325,7 +325,7 @@ MODULES :: Module.[
         omit_bitfield_helpers = true,
         omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
         infer_macro_enums = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
-        renames = .[.["stat", "stat_t"], .["sigaction", "sigaction_t"]],
+        renames = .[.["stat", "stat_t"], .["sigaction", "sigaction_t"], .["statx", "statx_t"]],
         omit_functions = .["stat", "lstat", "fstat", "pipe", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit"],
         omit = .["msghdr", "cmsghdr", "mmsghdr"],
         defines = .["_GNU_SOURCE"],
@@ -372,7 +372,7 @@ MODULES :: Module.[
         omit_bitfield_helpers = true,
         omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
         infer_macro_enums = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
-        renames = .[.["stat", "stat_t"], .["sigaction", "sigaction_t"]],
+        renames = .[.["stat", "stat_t"], .["sigaction", "sigaction_t"], .["statx", "statx_t"]],
         // `linux/hdlc/ioctl.h` also defines `CLOCK_*` (modes of a serial line), so the headers alone do not place them.
         typedef_enums_from_macros = .[.["clockid_t", "CLOCK_", "/time.h"]],
         omit_functions = .["pipe", "free", "malloc", "calloc", "realloc", "memcmp", "memcpy", "memmove", "memset", "exit", "abort", "abs", "log", "basename", "isdigit", "acos", "asin", "atan", "atan2", "ceil", "cos", "exp", "floor", "isinf", "isnan", "ldexp", "pow", "sin", "sqrt", "tan"],

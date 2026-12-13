@@ -250,9 +250,10 @@ subwindow_rect_from_content_rect :: (content_rect: Rect, theme: *Subwindow_Theme
 //
 // The state is found from the call location `loc` and `identifier`, and takes a copy of `theme`. Nothing is
 // drawn here: while `info.open` is true the state is added to the popups that [draw_subwindow] draws. A null
-// `theme` selects the default theme. The `z` parameter is unused; it keeps the public GetRect signature.
+// `theme` selects the default theme. A subwindow with a higher `z` is drawn over those with a lower `z`; those with the same `z` are
+// drawn in the order they were added or raised.
 // Sources: [@valignatev/hitboxer, main.jai:1321], [@clorl/graph.jai, ui.jai:79], [@danieltan1517/chess-jai, ui.jai:460]
-add_subwindow :: (info: *Subwindow_Info, theme: *Subwindow_Theme = null, identifier: s64 = 0, loc := #caller_location,z: s32 = 0) -> (state: *Subwindow_State) {
+add_subwindow :: (info: *Subwindow_Info, theme: *Subwindow_Theme = null, identifier: s64 = 0, loc := #caller_location, z: s32 = 0) -> (state: *Subwindow_State) {
     if theme == null theme = *default_overall_theme.subwindow_theme;
 
     created: bool;
@@ -261,6 +262,7 @@ add_subwindow :: (info: *Subwindow_Info, theme: *Subwindow_Theme = null, identif
     state.info = info;
     state.theme = theme.*;
     state.wants_draw = info.open;
+    state.z = z;
     state.render_target_width = render_width;
     state.render_target_height = render_height;
     if info.open array_add_if_unique(*subwindow_popups, state);

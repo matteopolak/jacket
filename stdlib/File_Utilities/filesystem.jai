@@ -529,6 +529,12 @@ canonical_destination :: (path: string) -> string, bool {
 
     while true {
         resolved, ok := F.get_absolute_path(remaining);
+        // A missing path also gets an answer, but only an existing one has had its links followed.
+        if ok && !file_exists(remaining) {
+            free(resolved);
+            ok = false;
+        }
+
         if ok {
             builder: String_Builder;
 

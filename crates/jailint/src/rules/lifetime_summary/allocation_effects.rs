@@ -111,6 +111,22 @@ impl Resolver<'_> {
                 .copied()
                 .unwrap_or_default()
                 .root(),
+            Root::AllocatorDefault(n) => {
+                let argument = self
+                    .context
+                    .site_arguments
+                    .get(&(site, *n))
+                    .copied()
+                    .unwrap_or_default();
+
+                self.default_root(argument, || {
+                    self.context
+                        .sites
+                        .get(&site)
+                        .copied()
+                        .unwrap_or(Selection::Caller)
+                })
+            }
             Root::Heap | Root::Temporary => Some(root.clone()),
             _ => None,
         }

@@ -368,16 +368,14 @@ pub(super) fn compile(
     let errors = known(&compiler, errors);
     // The wall-clock limit passed: the compile-time code that ran into it said nothing (its
     // result is unknown, not wrong), and this is the one notice that results are partial.
-    let stopped = host.borrow_mut().has_stopped();
+    // The limit bounds the check; hovers over its result evaluate what it left lazily, however
+    // long after.
+    let stopped = jaic::ide::lint_compile::end_check(&host);
 
     if stopped {
         let notice = limits.stopped_notice(first_line(&compiler, root));
 
         compiler.diag.warnings.push(notice);
-    } else {
-        // The limit bounds the check; hovers over its result evaluate what it left lazily,
-        // however long after.
-        host.borrow_mut().end_time_limit();
     }
 
     let base_paths = (env.options)(root).import_paths;

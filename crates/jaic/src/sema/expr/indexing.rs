@@ -184,7 +184,7 @@ impl Compiler {
 
     /// Does the chain of members and indexes that `target` ends in index through
     /// `operator *[]` anywhere? Such a target is written in place from the innermost index out.
-    fn spine_indexes_through_pointer(
+    pub(in crate::sema) fn spine_indexes_through_pointer(
         &mut self,
         scope: ScopeId,
         target: &ast::Expr,

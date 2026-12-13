@@ -1,5 +1,9 @@
 //! Statement-ordered allocator selections, including saved values and scope restoration.
-use jaic::{ir::Val, sema::Compiler};
+use jaic::{
+    ir::{CmpOp, Val},
+    sema::Compiler,
+    types::TypeId,
+};
 
 use super::allocators::Allocators;
 use super::{
@@ -12,6 +16,10 @@ pub(in crate::rules) enum Selection {
     Parameter(usize),
     Heap,
     Temporary,
+    /// The zero `Allocator`, which stands for the context allocator where a default is documented as such.
+    Zero,
+    /// `Parameter(n)`, or the context allocator when parameter `n` is the zero `Allocator`.
+    Defaulted(usize),
     #[default]
     Unknown,
 }
@@ -23,7 +31,8 @@ impl Selection {
             Self::Parameter(n) => Root::AllocatorParameter(n),
             Self::Heap => Root::Heap,
             Self::Temporary => Root::Temporary,
-            Self::Unknown => return None,
+            Self::Defaulted(n) => Root::AllocatorDefault(n),
+            Self::Zero | Self::Unknown => return None,
         })
     }
 }
@@ -44,15 +53,58 @@ struct State {
     slots: HashMap<usize, Selection>,
     contexts: HashMap<Val, Selection>,
     current: Option<Val>,
+    /// Allocator parameters known to be the zero `Allocator` / not zero on the path taken here.
+    zero: Vec<usize>,
+    nonzero: Vec<usize>,
 }
 
 impl State {
+    /// What a value holds after two paths meet. Parameter `n` on the path where it is not zero and the
+    /// caller's allocator on the path where it is zero is `Defaulted(n)`.
+    fn meet(&self, mine: Selection, other: &Self, theirs: Selection) -> Option<Selection> {
+        if mine == theirs {
+            return Some(mine);
+        }
+
+        match (mine, theirs) {
+            (Selection::Parameter(n), Selection::Caller)
+                if self.nonzero.contains(&n) && other.zero.contains(&n) =>
+            {
+                Some(Selection::Defaulted(n))
+            }
+            (Selection::Caller, Selection::Parameter(n))
+                if self.zero.contains(&n) && other.nonzero.contains(&n) =>
+            {
+                Some(Selection::Defaulted(n))
+            }
+            _ => None,
+        }
+    }
+
     fn merge(&mut self, other: &Self) -> bool {
         let before = self.clone();
+        let mine = std::mem::take(&mut self.values);
 
-        self.values
-            .retain(|key, value| other.values.get(key) == Some(value));
-        self.slots.retain(|k, v| other.slots.get(k) == Some(v));
+        self.values = mine
+            .into_iter()
+            .filter_map(|(k, v)| {
+                let theirs = other.values.get(&k).copied()?;
+
+                self.meet(v, other, theirs).map(|v| (k, v))
+            })
+            .collect();
+        let mine = std::mem::take(&mut self.slots);
+
+        self.slots = mine
+            .into_iter()
+            .filter_map(|(k, v)| {
+                let theirs = other.slots.get(&k).copied()?;
+
+                self.meet(v, other, theirs).map(|v| (k, v))
+            })
+            .collect();
+        self.zero.retain(|n| other.zero.contains(n));
+        self.nonzero.retain(|n| other.nonzero.contains(n));
         self.contexts
             .retain(|k, v| other.contexts.get(k) == Some(v));
 
@@ -93,8 +145,16 @@ impl Context {
         let constants: HashMap<_, _> = body
             .globals
             .iter()
-            .filter_map(|(v, g)| allocators.constants.get(g).copied().map(|s| (*v, s)))
+            .filter_map(|(v, g)| {
+                allocators
+                    .constants
+                    .get(g)
+                    .copied()
+                    .or_else(|| zero_image(c, *g, allocator_ty).then_some(Selection::Zero))
+                    .map(|s| (*v, s))
+            })
             .collect();
+        let comparisons: HashMap<_, _> = body.comparisons.iter().map(|c| (c.value, c)).collect();
         let mut states = vec![None; body.blocks.len()];
 
         if states.is_empty() {
@@ -113,6 +173,8 @@ impl Context {
         while let Some(block) = queue.pop_front() {
             queued[block] = false;
             let mut state = states[block].clone().unwrap();
+            // The allocator parameter this block branches on: (parameter, zero edge, nonzero edge).
+            let mut null_test = None;
 
             for (ordinal, event) in body.blocks[block].events.iter().enumerate() {
                 match event {
@@ -126,6 +188,7 @@ impl Context {
                         let role = Selection::Parameter(*formal);
 
                         state.values.insert(*incoming, role);
+                        state.values.insert(*place, role);
                         state.slots.insert(places.place(*place, *ty), role);
                     }
                     Event::ContextSet {
@@ -240,6 +303,45 @@ impl Context {
 
                         state.contexts.insert(context_root(places, target), role);
                     }
+                    Event::Initialize {
+                        place,
+                        ty,
+                        ..
+                    } if *ty == allocator_ty => {
+                        let id = places.place(*place, *ty);
+
+                        state.slots.insert(id, Selection::Zero);
+                        state.values.insert(*place, Selection::Zero);
+                    }
+                    Event::Branch {
+                        condition,
+                        then_block,
+                        else_block,
+                        ..
+                    } if then_block != else_block => {
+                        if let Some(cmp) = comparisons.get(condition)
+                            && cmp.ty == jaic::ir::Ty::Ptr
+                        {
+                            let tested = if cmp.right_constant == Some(0) {
+                                Some(cmp.left)
+                            } else if cmp.left_constant == Some(0) {
+                                Some(cmp.right)
+                            } else {
+                                None
+                            };
+                            let edges = match cmp.op {
+                                CmpOp::Eq => Some((*then_block, *else_block)),
+                                CmpOp::Ne => Some((*else_block, *then_block)),
+                                _ => None,
+                            };
+
+                            if let (Some(Selection::Parameter(n)), Some((zero, nonzero))) =
+                                (tested.and_then(|v| state.values.get(&v).copied()), edges)
+                            {
+                                null_test = Some((n, zero, nonzero));
+                            }
+                        }
+                    }
                     Event::Copy {
                         value,
                         source,
@@ -322,10 +424,20 @@ impl Context {
             }
 
             for &next in &body.blocks[block].successors {
+                let mut state = state.clone();
+
+                if let Some((n, zero, nonzero)) = null_test {
+                    if next == zero {
+                        state.zero.push(n);
+                    } else if next == nonzero {
+                        state.nonzero.push(n);
+                    }
+                }
+
                 let changed = if let Some(old) = &mut states[next] {
                     old.merge(&state)
                 } else {
-                    states[next] = Some(state.clone());
+                    states[next] = Some(state);
                     true
                 };
 
@@ -338,6 +450,16 @@ impl Context {
 
         out
     }
+}
+
+/// A constant `Allocator` whose bytes are all zero, such as the default `Allocator.{}`.
+fn zero_image(c: &Compiler, id: jaic::ir::GlobalId, allocator_ty: TypeId) -> bool {
+    let global = &c.out.program.globals[id.0 as usize];
+
+    global.read_only
+        && global.relocs.is_empty()
+        && global.size == c.ty.types.size_of(allocator_ty)
+        && global.init.iter().all(|&b| b == 0)
 }
 
 fn context_root(places: &Places, place: usize) -> Val {
@@ -401,7 +523,37 @@ impl super::Resolver<'_> {
                         .unwrap_or_default()
                 })
                 .root(),
+            Root::AllocatorDefault(n) => {
+                let argument = self
+                    .context
+                    .arguments
+                    .get(&(result, *n))
+                    .copied()
+                    .unwrap_or_default();
+
+                self.default_root(argument, || {
+                    self.context
+                        .calls
+                        .get(&result)
+                        .copied()
+                        .unwrap_or(Selection::Caller)
+                })
+            }
             _ => Some(root.clone()),
+        }
+    }
+
+    /// The allocator a `Root::AllocatorDefault` stands for given the argument passed: the zero `Allocator` means the
+    /// context allocator of the call, an allocator parameter of this body may be zero, and anything else is itself.
+    pub(super) fn default_root(
+        &self,
+        argument: Selection,
+        context: impl FnOnce() -> Selection,
+    ) -> Option<Root> {
+        match argument {
+            Selection::Zero => context().root(),
+            Selection::Parameter(n) => Some(Root::AllocatorDefault(n)),
+            other => other.root(),
         }
     }
 }

@@ -541,6 +541,8 @@ Subwindow_State :: struct {
     info: *Subwindow_Info;
     wants_draw := false;
     wants_a_raise := false;
+    // Subwindows with a higher `z` are drawn over those with a lower one.
+    z: s32;
     hash: u64;
     render_target_width: s32;
     render_target_height: s32;

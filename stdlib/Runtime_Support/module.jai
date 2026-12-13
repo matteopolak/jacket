@@ -101,6 +101,7 @@ __jaic_float128_to_u64 :: Soft.float128_to_u64;
 __jaic_float128_to_s128 :: Soft.float128_to_s128;
 __jaic_float128_to_u128 :: Soft.float128_to_u128;
 __jaic_float128_to_float16 :: Soft.float128_to_float16;
+__jaic_long_double_to_float16 :: Soft.long_double_to_float16;
 __jaic_float16_add :: Soft.float16_add;
 __jaic_float16_subtract :: Soft.float16_subtract;
 __jaic_float16_multiply :: Soft.float16_multiply;

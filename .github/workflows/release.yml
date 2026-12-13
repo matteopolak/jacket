@@ -114,15 +114,17 @@ jobs:
             runner: macos-15-intel
             llvm: conda-forge
             pgo: false
+          # The oldest Ubuntu LTS runners: what the build links asks for glibc 2.35 at most
+          # (tools/ci/check_glibc_floor.py), so the archive runs on Ubuntu 22.04 and newer.
           - name: linux-x64
-            runner: ubuntu-24.04
+            runner: ubuntu-22.04
             llvm: LLVM-{version}-Linux-X64.tar.xz
             bolt: true
             tpde: true
           # No BOLT: Ubuntu's arm64 linker adds Cortex-A53 erratum 843419 veneers, which llvm-bolt
           # refuses to keep; dropping them would break the binary on Cortex-A53 (Raspberry Pi 3).
           - name: linux-arm64
-            runner: ubuntu-24.04-arm
+            runner: ubuntu-22.04-arm
             llvm: LLVM-{version}-Linux-ARM64.tar.xz
             tpde: true
           - name: windows-x64

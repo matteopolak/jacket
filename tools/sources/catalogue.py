@@ -5,7 +5,7 @@
         --references refs --audit audit --sources "$JACKET_SOURCES"
 
   refs     the output of tools/corpus/stdlib_references.py (`references.jsonl`);
-  audit    the text audit (`stdlib-corpus.jsonl`, `vendored-repos.json`);
+  audit    the output of tools/sources/text_audit.py (`stdlib-corpus.jsonl`, `vendored-repos.json`);
   sources  the folder with `inventory/inventory-repos.jsonl` (forks, last push) and `repos/github`.
 
 Repositories listed in `docs/sources/excluded-owners.tsv` (tools/sources/exclusions.py) and repositories that hold a

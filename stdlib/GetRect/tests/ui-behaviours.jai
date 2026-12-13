@@ -1,5 +1,5 @@
 // test: skip_on(.WASM, reason = "needs a native window, and Window_Type has no wasm target")
-// Behaviours of widgets that the other tests do not reach: dropdown lists stay drawn while open and follow `z`,
+// Behaviours of widgets that the other tests do not reach: dropdown lists and subwindows stay drawn while open and follow `z`,
 // `append_text` never replaces a selection, repeated Tab cycles the completions of the typed text, and a keyframe
 // added to a wrapping color animation gets the color the wrapped gradient has there.
 #import "Basic";
@@ -8,12 +8,14 @@ G :: #import "GetRect";
 
 position := Vector2.{ 10, 510 };
 drawn: [..] string;
+contents: [..] string;
 
 #load "support/test-theme.jai";
 
 main :: () {
     install_test_baselines();
     dropdown_lists();
+    subwindow_order();
     appended_text();
     tab_cycling();
     print("ui behaviours ok\n");
@@ -74,6 +76,48 @@ dropdown_lists :: () {
     for name: string.["high0", "high1", "low0", "low1"] assert(index_of(name) >= 0, "the open list holding % is not drawn on the third frame", name);
 
     assert(index_of("low0") < index_of("high0"), "the list with z 200 is drawn over the list with z 100");
+}
+
+// A subwindow with a higher `z` is drawn over one with a lower `z` whichever was added first, and those with
+// the same `z` stay in the order they were added.
+subwindow_order :: () {
+    procs: G.Draw_Procs;
+    procs.get_mouse_pointer_position = mouse;
+    procs.immediate_quad = quad;
+    procs.prepare_text = prepare;
+    procs.draw_prepared_text = draw_text;
+    G.ui_init(procs = *procs);
+    window: type_of(G.Button_State.widget.window);
+    names := string.["front", "back", "middle"];
+    infos: [3] G.Subwindow_Info;
+    levels := s32.[30, 10, 20];
+
+    for *info: infos {
+        info.rect = .{ cast(float) (10 + 120 * it_index), 10, 100, 100 };
+        info.title_text = names[it_index];
+        info.draw = (state: *G.Subwindow_State, content: G.Rect, user_data: *void) {
+            array_add(*contents, (cast(*string) user_data).*);
+        };
+
+        info.user_data = *names[it_index];
+    }
+
+    position = .{ 700, 500 };
+    G.ui_per_frame_update(window, 800, 600, 1);
+
+    for *info: infos G.add_subwindow(info, identifier = it_index + 1, z = levels[it_index]);
+
+    contents.count = 0;
+    G.draw_popups();
+    assert(contents.count == 3 && contents[0] == "back" && contents[1] == "middle" && contents[2] == "front", "subwindows are drawn in the order of their z, not of being added: %", contents);
+
+    G.ui_per_frame_update(window, 800, 600, 2);
+
+    for *info: infos G.add_subwindow(info, identifier = it_index + 1, z = 20);
+
+    contents.count = 0;
+    G.draw_popups();
+    assert(contents.count == 3 && contents[0] == "front" && contents[1] == "back" && contents[2] == "middle", "subwindows with the same z stay in the order they were added: %", contents);
 }
 
 appended_text :: () {

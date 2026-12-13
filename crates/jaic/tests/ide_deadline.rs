@@ -202,3 +202,24 @@ main :: () {}
         start.elapsed()
     );
 }
+
+#[test]
+fn a_check_that_ended_within_its_limit_lifts_it_for_what_runs_after() {
+    // The lint rules and hovers that run after a check evaluate what it left lazily; asking
+    // the host once more past the limit must not cut them short.
+    let host = Shared::new(SandboxHost::default());
+
+    host.borrow_mut().stop_after_polls(1);
+    assert!(!jaic::ide::lint_compile::end_check(&host));
+    assert!(!host.borrow().has_stopped());
+    assert!(!host.borrow().has_stopped());
+}
+
+#[test]
+fn a_check_that_ran_into_its_limit_stays_stopped() {
+    let host = Shared::new(SandboxHost::default());
+
+    host.borrow_mut().stop_after_polls(0);
+    assert!(jaic::ide::lint_compile::end_check(&host));
+    assert!(host.borrow().has_stopped());
+}

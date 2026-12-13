@@ -493,6 +493,7 @@ impl Compiler {
                 (None, Some(d)) if matches!(d.kind, ast::ExprKind::CallerLocation) => {
                     self.preload_type(PreludeType::SourceCodeLocation, d.span)?
                 }
+                (None, Some(d)) if let Some(ty) = self.base_context_member_type(d)? => ty,
                 (None, Some(d)) => {
                     // Only the type matters; defaults like `context.allocator` are runtime values.
                     let op = self.check_expr_no_emit(scope, d)?;

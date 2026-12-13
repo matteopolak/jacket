@@ -7,6 +7,7 @@ mod operands;
 mod pointers;
 mod typing;
 
+use super::calls::Overloaded;
 use super::lower::{FnCtx, Operand};
 use super::{Compiler, Result, ScopeId, Span, TypeId, Value, ast, err, ir};
 use crate::ast::{BinOp, ExprKind as E};
@@ -87,9 +88,40 @@ impl Compiler {
             None => (lhs, rhs),
         };
 
-        if let Some(result) = self.try_binary_operator_overload(f, scope, node, &lhs, &rhs, span)? {
-            return Ok(result);
-        }
+        let rejections =
+            match self.try_binary_operator_overload(f, scope, node, &lhs, &rhs, span)? {
+                Overloaded::Called(result) => return Ok(result),
+                Overloaded::Declined(rejections) => rejections,
+            };
+
+        // An overload whose `#modify` turned the operands down says why in whatever error the
+        // built-in operation gives.
+        self.check_builtin_binary(f, scope, node, (lhs, rhs), expected, span)
+            .map_err(|error| {
+                Box::new(
+                    rejections
+                        .into_iter()
+                        .fold(*error, |d, reason| d.with_note(Span::NONE, reason)),
+                )
+            })
+    }
+
+    /// `a op b` with no overload taking the operands: fold, do pointer arithmetic, or convert
+    /// both sides to one type and emit the operation.
+    fn check_builtin_binary(
+        &mut self,
+        f: &mut FnCtx,
+        scope: ScopeId,
+        node: Binary<'_>,
+        (lhs, rhs): (Operand, Operand),
+        expected: Option<TypeId>,
+        span: Span,
+    ) -> Result<Operand> {
+        let Binary {
+            op,
+            a,
+            b,
+        } = node;
 
         self.reject_missing_operator(scope, node, &lhs, &rhs, span)?;
 

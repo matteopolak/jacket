@@ -8759,7 +8759,7 @@ statx_timestamp :: struct {
     __reserved: s32;
 }
 
-statx :: struct {
+statx_t :: struct {
     stx_mask: u32 #align 8;
     stx_blksize: u32;
     stx_attributes: u64;
@@ -17834,32 +17834,32 @@ dst_key :: struct {} // Native incomplete type; pointers only.
 #assert(offset_of(statx_timestamp, "tv_sec") == 0);
 #assert(offset_of(statx_timestamp, "tv_nsec") == 8);
 #assert(offset_of(statx_timestamp, "__reserved") == 12);
-#assert(size_of(statx) == 256);
-#assert(align_of(statx) == 8);
-#assert(offset_of(statx, "stx_mask") == 0);
-#assert(offset_of(statx, "stx_blksize") == 4);
-#assert(offset_of(statx, "stx_attributes") == 8);
-#assert(offset_of(statx, "stx_nlink") == 16);
-#assert(offset_of(statx, "stx_uid") == 20);
-#assert(offset_of(statx, "stx_gid") == 24);
-#assert(offset_of(statx, "stx_mode") == 28);
-#assert(offset_of(statx, "__spare0") == 30);
-#assert(offset_of(statx, "stx_ino") == 32);
-#assert(offset_of(statx, "stx_size") == 40);
-#assert(offset_of(statx, "stx_blocks") == 48);
-#assert(offset_of(statx, "stx_attributes_mask") == 56);
-#assert(offset_of(statx, "stx_atime") == 64);
-#assert(offset_of(statx, "stx_btime") == 80);
-#assert(offset_of(statx, "stx_ctime") == 96);
-#assert(offset_of(statx, "stx_mtime") == 112);
-#assert(offset_of(statx, "stx_rdev_major") == 128);
-#assert(offset_of(statx, "stx_rdev_minor") == 132);
-#assert(offset_of(statx, "stx_dev_major") == 136);
-#assert(offset_of(statx, "stx_dev_minor") == 140);
-#assert(offset_of(statx, "stx_mnt_id") == 144);
-#assert(offset_of(statx, "stx_dio_mem_align") == 152);
-#assert(offset_of(statx, "stx_dio_offset_align") == 156);
-#assert(offset_of(statx, "__spare3") == 160);
+#assert(size_of(statx_t) == 256);
+#assert(align_of(statx_t) == 8);
+#assert(offset_of(statx_t, "stx_mask") == 0);
+#assert(offset_of(statx_t, "stx_blksize") == 4);
+#assert(offset_of(statx_t, "stx_attributes") == 8);
+#assert(offset_of(statx_t, "stx_nlink") == 16);
+#assert(offset_of(statx_t, "stx_uid") == 20);
+#assert(offset_of(statx_t, "stx_gid") == 24);
+#assert(offset_of(statx_t, "stx_mode") == 28);
+#assert(offset_of(statx_t, "__spare0") == 30);
+#assert(offset_of(statx_t, "stx_ino") == 32);
+#assert(offset_of(statx_t, "stx_size") == 40);
+#assert(offset_of(statx_t, "stx_blocks") == 48);
+#assert(offset_of(statx_t, "stx_attributes_mask") == 56);
+#assert(offset_of(statx_t, "stx_atime") == 64);
+#assert(offset_of(statx_t, "stx_btime") == 80);
+#assert(offset_of(statx_t, "stx_ctime") == 96);
+#assert(offset_of(statx_t, "stx_mtime") == 112);
+#assert(offset_of(statx_t, "stx_rdev_major") == 128);
+#assert(offset_of(statx_t, "stx_rdev_minor") == 132);
+#assert(offset_of(statx_t, "stx_dev_major") == 136);
+#assert(offset_of(statx_t, "stx_dev_minor") == 140);
+#assert(offset_of(statx_t, "stx_mnt_id") == 144);
+#assert(offset_of(statx_t, "stx_dio_mem_align") == 152);
+#assert(offset_of(statx_t, "stx_dio_offset_align") == 156);
+#assert(offset_of(statx_t, "__spare3") == 160);
 #assert(size_of(iovec) == 16);
 #assert(align_of(iovec) == 8);
 #assert(offset_of(iovec, "iov_base") == 0);

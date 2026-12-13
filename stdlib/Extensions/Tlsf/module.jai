@@ -62,7 +62,7 @@ Tlsf_Statistics :: struct {
     free_bytes: s64;
     used_blocks: s64;
     free_blocks: s64;
-    largest_free_payload: s64; // the biggest request that would succeed now
+    largest_free_payload: s64; // the payload of the biggest free block; a request of exactly that size can still fail, see `allocate`
 }
 
 // Sets up a pool of `bytes` taken from `backing`, which `fini` gives back. Returns false when the backing allocator

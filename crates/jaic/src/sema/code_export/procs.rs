@@ -475,7 +475,9 @@ impl Exporter<'_> {
             self.out.headers.push((header_id, sub.clone()));
         }
 
+        // A polymorphic procedure's body is reported only as its instances' bodies.
         let first_body = match (resolved.as_ref(), self.c.as_deref_mut()) {
+            (_, Some(_)) if !own && polymorphic => false,
             (Some((p, _)), Some(c)) if !own && body_id != 0 => {
                 c.meta.export.scheduled_bodies.insert(*p);
                 c.meta.export.reported_bodies.insert(*p)
