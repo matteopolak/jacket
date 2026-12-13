@@ -60,9 +60,10 @@ fn bytes_value(bytes: &[u8]) -> Value {
     }))
 }
 
-/// A float constant of format `fmt`: the bytes it takes in memory.
-pub(super) fn float_value(fmt: WideFloat, bytes: wide_float::Bytes) -> Value {
-    bytes_value(&bytes[..fmt.size()])
+/// `bytes`, a float of format `fmt` in `wide_float`'s little-endian order, as a big-endian
+/// machine stores it, or back: the value's bytes reversed.
+fn swap_float_bytes(fmt: WideFloat, bytes: &mut wide_float::Bytes) {
+    bytes[..fmt.size()].reverse();
 }
 
 /// A wide constant's bytes, zero-filled to 16.
@@ -90,19 +91,40 @@ impl TypeState {
 }
 
 impl Compiler {
-    fn big_endian(&self) -> bool {
+    pub(super) fn big_endian(&self) -> bool {
         self.options.layout.endian == crate::layout::Endian::Big
     }
 
+    /// A float constant of format `fmt` from its bytes in `wide_float`'s order: the bytes it
+    /// takes in the target's memory.
+    pub(super) fn float_value(&self, fmt: WideFloat, mut bytes: wide_float::Bytes) -> Value {
+        if self.big_endian() {
+            swap_float_bytes(fmt, &mut bytes);
+        }
+
+        bytes_value(&bytes[..fmt.size()])
+    }
+
+    /// The bytes of float constant `value` of format `fmt` in `wide_float`'s order.
+    pub(super) fn float_bytes(&self, fmt: WideFloat, value: &Value) -> Option<wide_float::Bytes> {
+        let mut bytes = const_bytes(value)?;
+
+        if self.big_endian() {
+            swap_float_bytes(fmt, &mut bytes);
+        }
+
+        Some(bytes)
+    }
+
     /// An integer or float constant as a wide float constant, when it is one.
-    pub(super) fn wide_const(fmt: WideFloat, value: &Value) -> Option<Value> {
+    pub(super) fn wide_const(&self, fmt: WideFloat, value: &Value) -> Option<Value> {
         let bytes = match value {
             Value::Int(i) => wide_float::from_i128(fmt, *i),
             Value::Float(x, _) => wide_float::from_f64(fmt, *x),
             _ => return None,
         };
 
-        Some(float_value(fmt, bytes))
+        Some(self.float_value(fmt, bytes))
     }
 
     /// The bits of a 128-bit integer constant: its 16 bytes, or an integer constant's value.
@@ -671,7 +693,7 @@ impl Compiler {
         };
         let zero = match wide {
             Wide::Int(_) => self.wide_int_value(0),
-            Wide::Float(fmt) => Self::wide_const(fmt, &Value::Int(0)).expect("zero converts"),
+            Wide::Float(fmt) => self.wide_const(fmt, &Value::Int(0)).expect("zero converts"),
         };
         let zero = self.materialize(f, &zero, ty, span)?;
         let ne = match wide {
@@ -726,8 +748,8 @@ impl Compiler {
     ) -> Option<Operand> {
         let bytes = |v: &Value| -> Option<wide_float::Bytes> {
             match v {
-                Value::Bytes(_) => const_bytes(v),
-                other => const_bytes(&Self::wide_const(fmt, other)?),
+                Value::Bytes(_) => self.float_bytes(fmt, v),
+                other => self.float_bytes(fmt, &self.wide_const(fmt, other)?),
             }
         };
         let (a, b) = (bytes(lv)?, bytes(rv)?);
@@ -756,7 +778,7 @@ impl Compiler {
 
         Some(Operand::Const {
             ty,
-            value: float_value(fmt, result),
+            value: self.float_value(fmt, result),
             untyped: false,
             origin: Origin::Computed,
         })

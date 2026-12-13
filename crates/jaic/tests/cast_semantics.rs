@@ -354,5 +354,9 @@ fn constants_declared_from_casts_stay_constant() {
     holds("N :: cast(bool) 0;\n#assert(!N);");
     holds("P :: cast(*u8) 4096;\n#assert(cast(u64) P == 4096);");
     holds("P : *u8 : null;\nQ :: cast(*s32) P;\n#assert(Q == null);");
-    holds("A : s64 : -1;\nP :: cast(*u8) A;\n#assert(cast(u64) P == 0xffff_ffff_ffff_ffff);");
+    // Every bit of the pointer is set, however wide pointers are.
+    holds(
+        "A : s64 : -1;\nP :: cast(*u8) A;\n\
+         #assert(cast(u64) P == 0xffff_ffff_ffff_ffff >> (64 - 8 * size_of(*void)));",
+    );
 }

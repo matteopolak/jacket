@@ -41,16 +41,18 @@ fn compiler_for(source: &str, cross: bool) -> Compiler {
     options.import_paths = vec!["/modules".into()];
 
     if cross {
-        options.os = if options.os == TargetOs::Linux {
+        let os = if options.os == TargetOs::Linux {
             TargetOs::Windows
         } else {
             TargetOs::Linux
         };
-        options.cpu = if options.cpu == TargetCpu::X64 {
+        let cpu = if options.cpu == TargetCpu::X64 {
             TargetCpu::Arm64
         } else {
             TargetCpu::X64
         };
+
+        jaic::target::select_os_cpu(&mut options, Some(os), Some(cpu));
     }
 
     Compiler::new(options, Arc::new(fs))

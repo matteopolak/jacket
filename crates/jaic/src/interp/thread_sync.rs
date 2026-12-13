@@ -16,16 +16,33 @@ use crate::fxhash::{HashMap, HashSet};
 /// A slot is free for the next thread once the thread has finished and its handle is gone
 /// (joined or detached). A handle is the slot plus one with the slot's generation in the high
 /// half, so one kept after its slot was reused names nothing instead of the new thread; the
-/// first owner of a slot has just the slot plus one. The schedulers keep the thread records
-/// themselves, indexed by slot.
-#[derive(Default)]
+/// first owner of a slot has just the slot plus one. The halves are those of the program's
+/// handle, which is pointer-sized (`pthread_t`, a Win32 `HANDLE`): a 4-byte program keeps only
+/// the low 32 bits of a number. The schedulers keep the thread records themselves, indexed by
+/// slot.
 pub(super) struct Slots {
     /// Per slot: its generation, and whether the handle to its thread is gone.
     owners: Vec<(u32, bool)>,
     spare: Vec<usize>,
+    /// The bits of a handle that hold the slot plus one; the generation takes as many above.
+    half: u32,
 }
 
 impl Slots {
+    /// Slots whose handles are `handle_size` bytes.
+    pub(super) fn new(handle_size: u8) -> Slots {
+        Slots {
+            owners: Vec::new(),
+            spare: Vec::new(),
+            half: u32::from(handle_size) * 4,
+        }
+    }
+
+    /// The bits of one half of a handle.
+    fn half_mask(&self) -> u64 {
+        (1u64 << self.half) - 1
+    }
+
     /// A slot for a new thread: a free one, or else a new one after the last. The caller puts
     /// the thread's record there: pushed when the slot is new (one past the last record).
     pub(super) fn acquire(&mut self) -> usize {
@@ -46,15 +63,22 @@ impl Slots {
 
     /// The number Jai code sees for the thread in `slot`.
     pub(super) fn handle_of(&self, slot: usize) -> u64 {
-        (u64::from(self.owners[slot].0) << 32) | (slot as u64 + 1)
+        let mask = self.half_mask();
+
+        debug_assert!(
+            slot as u64 + 1 <= mask,
+            "more threads than a handle can name"
+        );
+        ((u64::from(self.owners[slot].0) & mask) << self.half) | (slot as u64 + 1)
     }
 
     /// The slot a handle names, if its thread (or its result) is still there.
     pub(super) fn resolve(&self, handle: u64) -> Option<usize> {
-        let slot = usize::try_from((handle & 0xffff_ffff).checked_sub(1)?).ok()?;
+        let mask = self.half_mask();
+        let slot = usize::try_from((handle & mask).checked_sub(1)?).ok()?;
         let &(generation, _) = self.owners.get(slot)?;
 
-        (u64::from(generation) == handle >> 32).then_some(slot)
+        (u64::from(generation) & mask == handle >> self.half).then_some(slot)
     }
 
     /// Whether nothing can ask for the slot's thread any more.
@@ -259,7 +283,7 @@ mod tests {
 
     #[test]
     fn a_slot_handle_dies_when_the_slot_is_freed_and_the_next_owner_gets_a_new_one() {
-        let mut slots = Slots::default();
+        let mut slots = Slots::new(8);
         let first = slots.acquire();
         let old = slots.handle_of(first);
 
@@ -275,6 +299,26 @@ mod tests {
         assert_eq!(slots.resolve(slots.handle_of(second)), Some(second));
         assert!(slots.spare().is_empty());
         assert_eq!(slots.resolve(0), None);
+    }
+
+    /// A program with 4-byte handles keeps only their low 32 bits: the generation of a reused
+    /// slot must be in them.
+    #[test]
+    fn a_four_byte_handle_holds_the_generation_of_a_reused_slot() {
+        let mut slots = Slots::new(4);
+        let first = slots.acquire();
+        let old = slots.handle_of(first);
+
+        slots.release(first, true);
+        slots.free(first);
+        let second = slots.acquire();
+        let new = slots.handle_of(second);
+
+        assert_eq!(second, first);
+        assert!(u32::try_from(new).is_ok(), "{new:#x} does not fit 4 bytes");
+        assert_ne!(new, old);
+        assert_eq!(slots.resolve(new), Some(second));
+        assert_eq!(slots.resolve(old), None);
     }
 
     #[test]

@@ -122,15 +122,23 @@ impl Importer<'_> {
         let Value::Bytes(image) = &value else {
             return self.fail("a long double #run result is not a constant");
         };
-        let Ok(bytes) = <wide_float::Bytes>::try_from(image.bytes.as_slice()) else {
-            return self.fail("a long double #run result is not a constant");
+        // In the host's byte order; the target's may differ.
+        let bytes = match self.host.float_bytes(format, &value) {
+            Some(bytes) if image.bytes.len() == 16 => bytes,
+            _ => return self.fail("a long double #run result is not a constant"),
         };
 
         match self.target.ty.types.wide_float(imported) {
             Some(target) => {
+                let converted = self
+                    .target
+                    .float_value(target, wide_float::convert(format, target, &bytes));
+                let Value::Bytes(converted) = converted else {
+                    unreachable!("a float constant is bytes");
+                };
                 let mut image = (**image).clone();
 
-                image.bytes = wide_float::convert(format, target, &bytes).to_vec();
+                image.bytes.clone_from(&converted.bytes);
                 Ok(Value::Bytes(Arc::new(image)))
             }
             None => Ok(Value::float(wide_float::to_f64(format, &bytes))),

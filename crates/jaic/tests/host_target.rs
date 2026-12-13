@@ -51,7 +51,7 @@ fn build_constants_identify_compiler_host_for_every_selected_target() {
                 #assert BUILD_CPU == .{host_cpu};
                 #assert type_of(OS) == type_of(BUILD_OS);
                 #assert type_of(CPU) == type_of(BUILD_CPU);
-                #assert (OS != BUILD_OS || CPU != BUILD_CPU) == {cross};
+                #assert (OS != BUILD_OS || CPU != BUILD_CPU) == {tags_differ};
                 #assert IS_CROSS_COMPILING == {cross};
                 #assert type_of(IS_CROSS_COMPILING) == bool;
                 #assert MACHINE_OPTIONS_SIZE == 128;
@@ -62,6 +62,9 @@ fn build_constants_identify_compiler_host_for_every_selected_target() {
                 host_os = os_name(host.os),
                 host_cpu = cpu_name(host.cpu),
                 cross = os != host.os || cpu != host.cpu,
+                // Every CPU but x64 and arm64 is `.CUSTOM`, so a cross build can have equal tags.
+                tags_differ =
+                    os_name(os) != os_name(host.os) || cpu_name(cpu) != cpu_name(host.cpu),
             );
 
             if let Err(error) = c.compile_sources(&[ProgramSource::String(source)]) {

@@ -875,7 +875,7 @@ impl Compiler {
     ) -> Result<Val> {
         if !matches!(value, Value::Bytes(_)) {
             let bytes = match self.ty.wide(ty) {
-                Some(crate::sema::wide::Wide::Float(fmt)) => Self::wide_const(fmt, value),
+                Some(crate::sema::wide::Wide::Float(fmt)) => self.wide_const(fmt, value),
                 Some(crate::sema::wide::Wide::Int(signed)) => self.wide_int_const(signed, value),
                 None => None,
             };

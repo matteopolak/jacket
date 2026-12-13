@@ -299,7 +299,7 @@ impl Compiler {
             {
                 Ok(Operand::Const {
                     ty: to,
-                    value: crate::sema::wide::float_value(fmt, bytes),
+                    value: self.float_value(fmt, bytes),
                     untyped: false,
                     origin: Origin::Computed,
                 })

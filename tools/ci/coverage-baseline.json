@@ -171,7 +171,6 @@
     "stdlib/internal/allocation": {"hit":12,"total":12},
     "stdlib/internal/android-toolchain": {"hit":615,"total":2032},
     "stdlib/internal/archives": {"hit":69,"total":100},
-    "stdlib/internal/array-scan": {"hit":25,"total":25},
     "stdlib/internal/audio": {"hit":117,"total":213},
     "stdlib/internal/basic-context": {"hit":27,"total":27},
     "stdlib/internal/basic-interface": {"hit":0,"total":4},

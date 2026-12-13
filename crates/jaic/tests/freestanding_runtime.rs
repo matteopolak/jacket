@@ -8,8 +8,7 @@ fn compile(source: &str) -> (Compiler, jaic::sema::Result<()>) {
     let library = test_support::repo::stdlib().canonicalize().unwrap();
     let mut options = Options::host();
 
-    options.os = TargetOs::None;
-    options.cpu = TargetCpu::Arm64;
+    jaic::target::select_os_cpu(&mut options, Some(TargetOs::None), Some(TargetCpu::Arm64));
     // What `.AUTO` and an unset `runtime_support_definitions` leave in the options.
     options.runtime_entry_point = true;
     options.runtime_initialization = true;

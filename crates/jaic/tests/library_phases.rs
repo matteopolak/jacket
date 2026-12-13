@@ -41,21 +41,18 @@ fn compiler(cross_os: bool, cross_cpu: bool) -> (Compiler, Shared<usize>) {
 
     options.runtime_support = false;
 
-    if cross_os {
-        options.os = if options.os == TargetOs::Windows {
-            TargetOs::Linux
-        } else {
-            TargetOs::Windows
-        };
-    }
+    let os = match options.os {
+        os if !cross_os => os,
+        TargetOs::Windows => TargetOs::Linux,
+        _ => TargetOs::Windows,
+    };
+    let cpu = match options.cpu {
+        cpu if !cross_cpu => cpu,
+        TargetCpu::X64 => TargetCpu::Arm64,
+        _ => TargetCpu::X64,
+    };
 
-    if cross_cpu {
-        options.cpu = if options.cpu == TargetCpu::X64 {
-            TargetCpu::Arm64
-        } else {
-            TargetCpu::X64
-        };
-    }
+    jaic::target::select_os_cpu(&mut options, Some(os), Some(cpu));
 
     let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
     let calls = Shared::new(0);

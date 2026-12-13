@@ -16,8 +16,8 @@ use super::lower::{FnCtx, MacroFrame, Operand};
 use super::procs::{ProcTarget, Signature};
 use super::scope::{BuiltinProc, EntityKind, ScopeKind, UsingEntry};
 use super::{
-    Arc, Compiler, Diagnostic, PackKey, PreludeType, ProcId, ProcTypeParams, Result, ScopeId, Span,
-    Sym, TypeId, Value, asm, ast, err, ir, procs, scope, value,
+    Arc, Compiler, Diagnostic, ModuleId, PackKey, PreludeType, ProcId, ProcTypeParams, Result,
+    ScopeId, Span, Sym, TypeId, Value, asm, ast, err, ir, procs, scope, value,
 };
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
@@ -496,6 +496,79 @@ impl Compiler {
         false
     }
 
+    /// Whether module `outer` re-exports `inner`: an exported `using M :: #import "M"` of its
+    /// own, or of a module it re-exports. `seen` ends a re-export cycle.
+    fn module_reexports(&self, outer: ModuleId, inner: ModuleId, seen: &mut Vec<ModuleId>) -> bool {
+        if seen.contains(&outer) {
+            return false;
+        }
+
+        seen.push(outer);
+        let module = &self.ns.modules[outer.0 as usize];
+        let scope = self.scope(module.scope);
+
+        for &index in &module.exported_using_imports {
+            let Some(used) = scope.imports.get(index).and_then(|entry| entry.module) else {
+                continue;
+            };
+
+            if used == inner || self.module_reexports(used, inner, seen) {
+                return true;
+            }
+        }
+
+        false
+    }
+
+    /// Whether the procedures `a` and `b` take the same parameter types (none generic), so a
+    /// call that fits one fits the other.
+    fn same_parameter_types(&self, a: ProcId, b: ProcId) -> bool {
+        let (a, b) = (self.proc(a), self.proc(b));
+
+        if a.is_poly || b.is_poly {
+            return false;
+        }
+
+        let (Some(a), Some(b)) = (&a.sig, &b.sig) else {
+            return false;
+        };
+
+        a.params.len() == b.params.len()
+            && a.params
+                .iter()
+                .zip(&b.params)
+                .all(|(x, y)| x.ty == y.ty && x.variadic == y.variadic)
+    }
+
+    /// Drops the candidates that a module's own declaration replaces: a procedure with the same
+    /// parameter types as one the module re-exports hides the re-exported one from importers
+    /// (a module that redeclares a foreign function beside `using #import "Windows"`).
+    fn drop_replaced_reexports(&self, best: &mut Vec<Candidate>) {
+        let module_of = |c: &Candidate| self.scope(self.proc(c.proc).scope).module;
+        let replaced: Vec<bool> = best
+            .iter()
+            .map(|c| {
+                best.iter().any(|d| {
+                    module_of(d) != module_of(c)
+                        && self.same_parameter_types(c.proc, d.proc)
+                        && self.module_reexports(module_of(d), module_of(c), &mut Vec::new())
+                })
+            })
+            .collect();
+
+        // Modules that re-export each other replace nothing.
+        if replaced.iter().all(|&gone| gone) {
+            return;
+        }
+
+        let mut index = 0;
+
+        best.retain(|_| {
+            index += 1;
+            !replaced[index - 1]
+        });
+    }
+
     /// The best of the ranked candidates, and whether another is as good (the editor keeps the
     /// whole overload set then). Equally good candidates declared together as different
     /// procedures are an error when the call does not say which one it means: an argument has no
@@ -511,7 +584,14 @@ impl Compiler {
         span: Span,
         scope: ScopeId,
     ) -> Result<(Candidate, bool)> {
-        let ambiguous = self.order_candidates(&mut best);
+        let mut ambiguous = self.order_candidates(&mut best);
+
+        if ambiguous {
+            let before = best.len();
+
+            self.drop_replaced_reexports(&mut best);
+            ambiguous = before == best.len() || self.order_candidates(&mut best);
+        }
 
         if ambiguous {
             let rank = self.candidate_rank(&best[0]);

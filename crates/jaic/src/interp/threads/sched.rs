@@ -362,7 +362,7 @@ mod tests {
     use super::*;
 
     fn sched_with(count: usize) -> Arc<Shared> {
-        let shared = Shared::new(0);
+        let shared = Shared::new(0, 8);
 
         for _ in 1..count {
             shared.lock().add(GThread::new(false, None));

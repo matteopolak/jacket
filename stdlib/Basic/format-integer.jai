@@ -54,9 +54,9 @@ print_integer :: (builder: *String_Builder, format: FormatInt) #no_aoc {
     pointer := format.value.value_pointer;
 
     if info.runtime_size == 16 {
-        // Two little-endian words, so printing needs no 128-bit arithmetic of its own.
+        // Two words, so printing needs no 128-bit arithmetic of its own.
         words := cast(*u64) pointer;
-        low, high := words[0], words[1];
+        low, high := words[LOW_WORD_OF_16], words[1 - LOW_WORD_OF_16];
 
         if integer.signed && format.base == 10 && (high >> 63) != 0 {
             append(builder, cast(u8) 45);

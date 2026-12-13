@@ -347,8 +347,10 @@ impl Interp {
         use ir::WideOp as W;
 
         use crate::wide_float as w;
-        // A `float16` takes 2 bytes of memory; the others 16.
+        // A `float16` takes 2 bytes of memory; the others 16. Memory holds them in the
+        // target's byte order, `wide_float` in little-endian order.
         let size = fmt.size();
+        let big = self.layout.endian == crate::layout::Endian::Big;
         let value = |s: &Self, addr: u64| -> Res<w::Bytes> {
             if addr < 4096 {
                 return s.null_trap(null_access("read", addr));
@@ -357,11 +359,20 @@ impl Interp {
             let mut out = [0u8; 16];
 
             out[..size].copy_from_slice(&s.fetch(addr, size)?);
+
+            if big {
+                out[..size].reverse();
+            }
+
             Ok(out)
         };
-        let put_as = |s: &mut Self, addr: u64, v: w::Bytes, size: usize| -> Res<Vec<u64>> {
+        let put_as = |s: &mut Self, addr: u64, mut v: w::Bytes, size: usize| -> Res<Vec<u64>> {
             if addr < 4096 {
                 return s.null_trap(null_access("write", addr));
+            }
+
+            if big {
+                v[..size].reverse();
             }
 
             if !s.write(addr, &v[..size]) {
@@ -521,6 +532,54 @@ impl Interp {
             W::ToF32 => Ok(vec![u64::from(
                 i::to_f32(signed, self.wide_word(a[0])?).to_bits(),
             )]),
+        }
+    }
+}
+
+#[cfg(all(test, target_pointer_width = "64"))]
+mod tests {
+    use crate::ir::{Intrinsic, WideFloat, WideOp};
+    use crate::target::{Target, TargetCpu, TargetOs};
+
+    /// The interpreter keeps a float in memory in the program's byte order, as the code compiled
+    /// for that target (native `fp128` and `half`, or `Runtime_Support`'s soft numbers) reads it.
+    #[test]
+    fn wide_floats_are_stored_in_the_programs_byte_order() {
+        for (cpu, big) in [(TargetCpu::PowerPc64, true), (TargetCpu::X64, false)] {
+            let layout = Target::new(TargetOs::Linux, cpu).data_layout();
+            let mut interp = super::super::Interp::native(layout);
+            let mut memory = [0u8; 32];
+            let (quad, half) = (memory.as_mut_ptr() as u64, memory.as_mut_ptr() as u64 + 16);
+
+            for (fmt, at) in [(WideFloat::Binary128, quad), (WideFloat::Binary16, half)] {
+                interp
+                    .intrinsic(
+                        Intrinsic::Wide(WideOp::FromF64, fmt),
+                        &[at, 1.0f64.to_bits()],
+                        None,
+                    )
+                    .unwrap();
+            }
+
+            let back = interp
+                .intrinsic(
+                    Intrinsic::Wide(WideOp::ToF64, WideFloat::Binary128),
+                    &[quad],
+                    None,
+                )
+                .unwrap();
+            let (mut one, mut half_one) = (vec![0u8; 14], vec![0x00, 0x3c]);
+
+            one.extend([0xff, 0x3f]);
+
+            if big {
+                one.reverse();
+                half_one.reverse();
+            }
+
+            assert_eq!(memory[..16], one[..], "{cpu:?}");
+            assert_eq!(memory[16..18], half_one[..], "{cpu:?}");
+            assert_eq!(back.into_vec(), [1.0f64.to_bits()], "{cpu:?}");
         }
     }
 }

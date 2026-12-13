@@ -12,8 +12,7 @@ fn public_getrect_text_actions_reach_canonical_linux_clipboard_calls() {
     for cpu in [TargetCpu::X64, TargetCpu::Arm64] {
         let mut options = Options::host();
 
-        options.os = TargetOs::Linux;
-        options.cpu = cpu;
+        jaic::target::select_os_cpu(&mut options, Some(TargetOs::Linux), Some(cpu));
         options.preload = Some(root.join("stdlib/prelude/module.jai"));
         options.import_paths = vec![root.join("stdlib")];
         let mut compiler = Compiler::new(options, Arc::new(NativeFs));

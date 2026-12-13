@@ -1,0 +1,23 @@
+// test: skip_on(.WASM, reason = "needs Window_Creation, which has no wasm target") serial
+// `find_window_info` returns what Simp keeps for a window it has drawn into, and null for any other.
+#import "Basic";
+#import "Window_Creation";
+#import "Input";
+#import "Simp";
+
+main :: () {
+    win := create_window(200, 150, "find window info");
+    other := create_window(100, 100, "unused window");
+
+    assert(find_window_info(win) == null, "a window that was never drawn into is unknown");
+
+    set_render_target(win);
+    update_window_events();
+
+    info := find_window_info(win);
+
+    assert(info != null, "a window that was drawn into is known");
+    assert(info.window == win, "the entry is the window's own");
+    assert(find_window_info(other) == null, "another window stays unknown");
+    print("ok\n");
+}

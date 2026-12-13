@@ -108,8 +108,8 @@ emit_special :: (builder: *String_Builder, format: FormatFloat, prefix: u8, nan:
 // significand; the shortest form of a `float128` is the fewest digits that read back as it.
 emit_wide_float :: (builder: *String_Builder, format: FormatFloat, item: Any) {
     words := cast(*u64) item.value_pointer;
-    low := words[0];
-    high := words[1];
+    low := words[LOW_WORD_OF_16];
+    high := words[1 - LOW_WORD_OF_16];
     x87 := item.type != type_info(float128);
     negative: bool;
     biased: s64;

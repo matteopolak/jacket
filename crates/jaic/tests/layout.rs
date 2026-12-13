@@ -1,13 +1,19 @@
 //! Inherited field layout contracts of the public record shapes.
 use std::sync::Arc;
 
-use jaic::sema::{Compiler, Options, ProgramSource, VirtualFs};
-use test_support::compiler::compile_source as compile;
+use jaic::{
+    sema::{Compiler, Options, ProgramSource, VirtualFs},
+    target::{TargetCpu, select_os_cpu},
+};
+use test_support::compiler::{compile_for_cpu, compile_source as compile};
 
 #[test]
 fn reflected_struct_alignment_matches_completed_layout() {
     let stdlib = test_support::repo::stdlib();
     let mut options = Options::host();
+
+    // x86-64, where a `u64` is aligned to 8.
+    select_os_cpu(&mut options, None, Some(TargetCpu::X64));
 
     options.import_paths = vec![stdlib.clone()];
     options.set_stdlib(&jaic::sema::NativeFs, &stdlib);
@@ -105,9 +111,11 @@ fn overlay_cannot_target_storage_behind_using_pointer() {
 
 #[test]
 fn forward_overlay_offsets_types_and_reflection_order_are_independent() {
-    let (c, result) = compile(include_str!(
-        "../../../tests/compiler/semantics/forward-overlay.jai"
-    ));
+    // The file asserts x86-64's sizes and alignments.
+    let (c, result) = compile_for_cpu(
+        TargetCpu::X64,
+        include_str!("../../../tests/compiler/semantics/forward-overlay.jai"),
+    );
 
     if let Err(e) = result {
         panic!("{}", e.render(&c.src.sources));
@@ -220,7 +228,8 @@ fn long_forward_overlay_chains_do_not_recurse_in_the_layout_solver() {
     }
 
     source.push_str("f5000:u64; tail:u8; } #assert offset_of(R,\"f0\")==0 && offset_of(R,\"tail\")==8 && size_of(R)==16;");
-    let (c, result) = compile(&source);
+    // On x86-64, where a `u64` is aligned to 8.
+    let (c, result) = compile_for_cpu(TargetCpu::X64, &source);
 
     if let Err(e) = result {
         panic!("{}", e.render(&c.src.sources));
@@ -264,6 +273,8 @@ fn ide_forward_anchor_navigation_and_padding_use_storage_order() {
     let source = "R :: struct { #overlay(anchor) alias:type_of(anchor); tag:u32; anchor:u64; } main :: () { r:R; r.alias=1; r.anchor=2; }";
     let mut options = Options::host();
 
+    // x86-64, where `anchor: u64` is aligned to 8 and leaves 4 bytes of padding after `tag`.
+    select_os_cpu(&mut options, None, Some(TargetCpu::X64));
     options.runtime_support = false;
     let mut fs = VirtualFs::default();
 

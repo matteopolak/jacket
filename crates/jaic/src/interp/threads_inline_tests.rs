@@ -74,7 +74,7 @@ fn threads_taken_with_tryjoin_reuse_one_slot() {
     )
     .replace(
         "sched_yield :: ()->s32 #foreign;",
-        "sched_yield :: ()->s32 #foreign;\npthread_tryjoin_np :: (thread:u64,result:**void)->s32 #foreign;",
+        "sched_yield :: ()->s32 #foreign;\npthread_tryjoin_np :: (thread:pthread_t,result:**void)->s32 #foreign;",
     );
 
     assert_eq!(slots_after(&source), 2);
@@ -85,11 +85,12 @@ fn a_second_joiner_of_one_thread_fails_instead_of_waiting_for_a_later_thread() {
     // Two threads wait for the same one. The first to run takes its result and frees the
     // slot; the other must not go on waiting for whatever thread takes the slot next.
     let source = r"
-pthread_create :: (thread:*u64,attributes:*void,entry:*void,data:*void)->s32 #foreign;
-pthread_join :: (thread:u64,result:**void)->s32 #foreign;
+#if size_of(*void) == 8 { pthread_t :: u64; } else { pthread_t :: u32; }
+pthread_create :: (thread:*pthread_t,attributes:*void,entry:*void,data:*void)->s32 #foreign;
+pthread_join :: (thread:pthread_t,result:**void)->s32 #foreign;
 sched_yield :: ()->s32 #foreign;
-target:u64;
-other:u64;
+target:pthread_t;
+other:pthread_t;
 helper_status:s32=-1;
 quick :: (argument:*void)->*void #c_call { return argument; }
 slow :: (argument:*void)->*void #c_call { sched_yield(); return argument; }
@@ -104,7 +105,7 @@ check :: ()->bool #no_context {
     result:*void;
     if pthread_join(0,*result)==0 return false;
     pthread_create(*target,null,cast(*void)slow,cast(*void)5);
-    helper:u64;
+    helper:pthread_t;
     pthread_create(*helper,null,cast(*void)joiner,null);
     sched_yield();
     // Both wait for `target`.

@@ -424,11 +424,37 @@ fn annotated_procedure_sentinels_remain_constants_with_exact_pointer_bits() {
         Table :: struct { callback:Handler=IGNORE; }
         verify :: ()->bool {
             table:Table;
-            return cast(s64) cast(*void) table.callback==1 && cast(s64) cast(*void) ERROR==-1;
+            all_bits :: ifx size_of(*void) == 8 then -1 else 0xFFFF_FFFF;
+            return cast(s64) cast(*void) table.callback==1 && cast(s64) cast(*void) ERROR==all_bits;
         }
         #assert verify();
         main :: () {}
     ",
     )
     .unwrap();
+}
+
+/// A program with 4-byte pointers calls no C function, so a `#c_call` procedure's value is its
+/// interpreter tag on every compiler, not the address of a native thunk that its pointers would
+/// cut short.
+#[test]
+fn a_c_call_procedure_value_of_a_four_byte_program_calls_back_into_it() {
+    use jaic::target::{TargetCpu, TargetOs, select_os_cpu};
+
+    let mut options = Options::host();
+
+    select_os_cpu(&mut options, Some(TargetOs::Linux), Some(TargetCpu::X86));
+    options.runtime_support = false;
+    let mut c = Compiler::new(options, Arc::new(jaic::sema::VirtualFs::default()));
+    let source = "next :: (x: s32) -> s32 #c_call { return x + 1; }
+        through :: (p: *void) -> s32 #no_context {
+            f := cast(#type (x: s32) -> s32 #c_call) p;
+            return f(41);
+        }
+        #assert through(cast(*void) next) == 42;
+        main :: () {}";
+
+    if let Err(error) = c.compile_sources(&[ProgramSource::String(source.into())]) {
+        panic!("{}", error.render(&c.src.sources));
+    }
 }

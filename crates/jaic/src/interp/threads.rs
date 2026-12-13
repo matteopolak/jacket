@@ -272,7 +272,7 @@ worker :: (argument:*void)->u32 #c_call {{ Sleep(0xffff_ffff); return 17; }}
     #[test]
     fn shutdown_releases_a_callback_lease_waiting_for_the_baton() {
         // No interpreter dereference occurs: root slot retains the baton throughout.
-        let shared = Shared::new(0);
+        let shared = Shared::new(0, 8);
         let callback_shared = shared.clone();
         let join = std::thread::spawn(move || {
             native::Gate::run(&*callback_shared, 0, &mut |_| {

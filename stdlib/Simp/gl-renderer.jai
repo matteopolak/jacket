@@ -14,6 +14,14 @@ shader_sprite_right_handed: Shader;
 // Sources: [@valigo-2025-11-19-integrating-more-opengl-live-jai-programming, 0:11:21]
 shader_sprite_left_handed: Shader;
 
+// What Simp keeps for `window`, or null if it has not drawn into that window yet.
+// Sources: [@focus-editor/focus, modules/Simp/backend/gl.jai:162], [@stvff/miv, main.jai:202], [@kevinw/jai-gpu, example/example_gl_backend.jai:92]
+find_window_info :: (window: Window_Type) -> *Window_Info {
+    for *info: prepared_windows if info.window == window return info;
+
+    return null;
+}
+
 // Prepares `window` for drawing, remembering it on first use, and returns the sample count it got.
 // Sources: [@irvingwash/pcompa, main.jai:300], [@carterhall/ender, main.jai:65], [@baileysostek/jaispritesheet, JaiSpritesheet/example/src/game.jai:29]
 prepare_window :: (window: Window_Type, wanted_msaa: int) -> chosen_msaa: s32 {

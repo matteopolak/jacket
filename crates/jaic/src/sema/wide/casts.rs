@@ -1,7 +1,7 @@
 //! Conversions into and out of the scalars kept in memory: casts, the implicit conversions and
 //! their costs, `cast,force` between a float and its bits, and the range check of a cast between
 //! integers when one is `s128` or `u128`.
-use super::{Wide, bytes_value, const_bytes, float_value};
+use super::{Wide, bytes_value, const_bytes};
 use crate::diagnostics::Code;
 use crate::int128;
 use crate::ir::{self, CmpOp, ConvOp, Ty, Val, WideFloat, WideIntOp, WideOp};
@@ -220,10 +220,19 @@ impl Compiler {
         {
             let value = match (value, to_wide) {
                 (Value::Bytes(_), Some(_)) => value.clone(),
+                // The integer's bytes as the target stores them.
+                (Value::Int(i), Some(_)) if self.big_endian() => {
+                    bytes_value(&i.to_be_bytes()[16 - size as usize..])
+                }
                 (Value::Int(i), Some(_)) => bytes_value(&i.to_le_bytes()[..size as usize]),
                 (Value::Bytes(_), None) => {
                     let (bits, signed) = self.ty.types.int_info(to).expect("an integer target");
-                    let raw = u128::from_le_bytes(const_bytes(value).expect("a wide constant"));
+                    let bytes = const_bytes(value).expect("a wide constant");
+                    let raw = if self.big_endian() {
+                        u128::from_be_bytes(bytes) >> (8 * (16 - size))
+                    } else {
+                        u128::from_le_bytes(bytes)
+                    };
 
                     Value::Int(crate::int_arith::wrap(raw as i128, bits, signed))
                 }
@@ -266,10 +275,10 @@ impl Compiler {
     ) -> Option<Value> {
         match (from_wide, to_wide) {
             (Some(a), Some(b)) if a == b => Some(value.clone()),
-            (None, Some(Wide::Float(fmt))) => Self::wide_const(fmt, value),
+            (None, Some(Wide::Float(fmt))) => self.wide_const(fmt, value),
             (Some(Wide::Float(fmt)), None) if self.ty.types.is_float(to) => {
                 // Rounded once, straight to the target's precision.
-                let b = const_bytes(value)?;
+                let b = self.float_bytes(fmt, value)?;
 
                 Some(Value::float(if self.ty.types.repr(to) == TypeId::F32 {
                     f64::from(wide_float::to_f32(fmt, &b))
@@ -282,14 +291,11 @@ impl Compiler {
                 if a == WideFloat::Binary16
                     || (a == WideFloat::Binary128 && b == WideFloat::Binary16) =>
             {
-                Some(float_value(
-                    b,
-                    wide_float::convert(a, b, &const_bytes(value)?),
-                ))
+                Some(self.float_value(b, wide_float::convert(a, b, &self.float_bytes(a, value)?)))
             }
             (Some(Wide::Float(fmt)), None) if self.ty.types.is_integer(to) => {
                 let (bits, signed) = self.ty.types.int_info(to)?;
-                let b = const_bytes(value)?;
+                let b = self.float_bytes(fmt, value)?;
                 let v = if signed {
                     i128::from(wide_float::to_i64(fmt, &b))
                 } else {
@@ -329,7 +335,7 @@ impl Compiler {
             (Some(Wide::Int(signed)), Some(Wide::Float(fmt))) => {
                 let bits = self.wide_int_bits(value)?;
 
-                Some(float_value(
+                Some(self.float_value(
                     fmt,
                     if signed {
                         wide_float::from_i128(fmt, bits as i128)
@@ -339,7 +345,7 @@ impl Compiler {
                 ))
             }
             (Some(Wide::Float(fmt)), Some(Wide::Int(signed))) => {
-                let b = const_bytes(value)?;
+                let b = self.float_bytes(fmt, value)?;
 
                 Some(self.wide_int_value(if signed {
                     wide_float::to_i128(fmt, &b) as u128

@@ -129,3 +129,45 @@ fn a_float16_cannot_cross_the_c_abi_by_value() {
 
     assert!(message.contains("float16"), "{message}");
 }
+
+/// A float kept in memory is stored in the target's byte order: its most significant byte
+/// first on a big-endian CPU, as native `fp128` and `half` code and `Runtime_Support`'s
+/// soft numbers read it.
+#[test]
+fn wide_float_constants_are_stored_in_the_targets_byte_order() {
+    use jaic::target::TargetCpu;
+    use test_support::compiler::compile_for_cpu;
+
+    let source = "one: float128 = 1;
+        half_one: float16 = 1;
+        from_bits: float16 = cast,force(float16) cast(u16) 0x3555;
+        main :: () {}";
+
+    for (cpu, big) in [(TargetCpu::PowerPc64, true), (TargetCpu::X64, false)] {
+        let (c, result) = compile_for_cpu(cpu, source);
+
+        if let Err(error) = result {
+            panic!("{}", error.render(&c.src.sources));
+        }
+
+        let init = |name: &str| {
+            let global = c.out.program.globals.iter().find(|g| g.name == name);
+            let mut bytes = global
+                .unwrap_or_else(|| panic!("no global `{name}`"))
+                .init
+                .clone();
+
+            if big {
+                bytes.reverse();
+            }
+
+            bytes
+        };
+        let mut one = vec![0; 14];
+
+        one.extend([0xff, 0x3f]);
+        assert_eq!(init("one"), one, "{cpu:?}");
+        assert_eq!(init("half_one"), [0x00, 0x3c], "{cpu:?}");
+        assert_eq!(init("from_bits"), [0x55, 0x35], "{cpu:?}");
+    }
+}

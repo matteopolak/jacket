@@ -2513,6 +2513,10 @@
 {"declaration": "Simp.draw_text", "key": "yasinkaraaslan/6502-jai", "locator": "examples/01_loading_a_binary/main.jai:141", "tier": "code", "date": "2025-09-03"}
 {"declaration": "Simp.enable_window", "key": "irvingwash/pcompa", "locator": "main.jai:235", "tier": "code", "date": "2026-11-14"}
 {"declaration": "Simp.end_prepare_text", "key": "tsoding/voronoi-browser", "locator": "voronoi.jai:337", "tier": "code", "date": "2025-02-18"}
+{"declaration": "Simp.find_window_info", "key": "focus-editor/focus", "locator": "modules/Simp/backend/gl.jai:162", "tier": "code", "date": "2026-11-29"}
+{"declaration": "Simp.find_window_info", "key": "kevinw/jai-gpu", "locator": "example/example_gl_backend.jai:92", "tier": "code", "date": "2026-04-22"}
+{"declaration": "Simp.find_window_info", "key": "pixelrifts/jai-shader-transpiler", "locator": "src/backend.jai:90", "tier": "code", "date": "2026-02-07"}
+{"declaration": "Simp.find_window_info", "key": "stvff/miv", "locator": "main.jai:202", "tier": "code", "date": "2026-10-25"}
 {"declaration": "Simp.generate_quads_for_prepared_text", "key": "de-senk/pimp", "locator": "examples/src/draw_commands.jai:540", "tier": "code", "date": "2026-01-02"}
 {"declaration": "Simp.generate_quads_for_prepared_text", "key": "hfr4/jai_onefile_applications", "locator": "Draw.jai:410", "tier": "code", "date": "2026-04-03"}
 {"declaration": "Simp.generate_quads_for_prepared_text", "key": "nick-celestin-zizic/joogle", "locator": "codex_view/src/draw_live_allocations.jai:1170", "tier": "code", "date": "2025-03-18"}

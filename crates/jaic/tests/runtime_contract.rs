@@ -8,8 +8,11 @@ fn compile(entry: bool, backtrace: bool) -> (Compiler, jaic::sema::Result<()>) {
     let library = test_support::repo::stdlib().canonicalize().unwrap();
     let mut options = Options::host();
 
-    options.os = TargetOs::Windows;
-    options.cpu = TargetCpu::Arm64;
+    jaic::target::select_os_cpu(
+        &mut options,
+        Some(TargetOs::Windows),
+        Some(TargetCpu::Arm64),
+    );
     options.runtime_entry_point = entry;
     options.backtrace_on_crash = backtrace;
     options.set_stdlib(&jaic::sema::NativeFs, &library);

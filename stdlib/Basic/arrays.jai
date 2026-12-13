@@ -150,9 +150,9 @@ array_add :: (array: *[..] $T, to_append: ..T) {
 // Sources: [@mimhufford/adventofcode, 2015/09.jai:41], [@gabrielmfern/forbear, build.jai:340], [@konnortimmons1297/code_searcher, code_search.jai:656]
 array_find :: (array: [] $T, item: T, $compare: (T, T) -> bool = null) -> bool, s64 {
     // A long array of integers, enums or pointers is searched a vector at a time.
-    #if !compare && ArrayScan.is_scannable(T) {
+    #if !compare && array_scan_is_scannable(T) {
         if array.count >= ARRAY_SCAN_MIN {
-            index := ArrayScan.find(array.data, array.count, item);
+            index := array_scan_find(array.data, array.count, item);
             return index >= 0, index;
         }
     }
@@ -606,7 +606,6 @@ array_copy :: (dest: *[..] $T, source: [] T) {
 }
 
 #scope_file
-ArrayScan :: #import "internal/array-scan";
 
 // Arrays shorter than this are searched one item at a time: the vector search costs more to start.
 ARRAY_SCAN_MIN :: 32;
