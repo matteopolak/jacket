@@ -114,10 +114,11 @@ jobs:
             runner: macos-15-intel
             llvm: conda-forge
             pgo: false
-          # The oldest Ubuntu LTS runners: what the build links asks for glibc 2.35 at most
-          # (tools/ci/check_glibc_floor.py), so the archive runs on Ubuntu 22.04 and newer.
+          # Ubuntu LTS runners: what the build links asks for that system's glibc at most
+          # (tools/ci/check_glibc_floor.py). x86-64 builds on 24.04 (glibc 2.39) because TPDE
+          # needs a C++ library with <format>; arm64 builds on 22.04 (glibc 2.35).
           - name: linux-x64
-            runner: ubuntu-22.04
+            runner: ubuntu-24.04
             llvm: LLVM-{version}-Linux-X64.tar.xz
             bolt: true
             tpde: true

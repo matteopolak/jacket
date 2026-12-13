@@ -213,7 +213,7 @@ class BackendTests(unittest.TestCase):
 
     def fake_jaic(self, folder: Path, names: str, missing: str, no_optimized: str) -> Path:
         """A script that answers like jaic: the usage error for an unknown name, a failure for the name it lacks,
-        and for the name that writes no optimized builds a `Backend llvm` line under `-optimized` flags."""
+        and for the name that writes no optimized builds a `backend    llvm` row under `-optimized` flags."""
         script = folder / 'jaic'
         script.write_text('#!/bin/sh\n'
                           'for a in "$@"; do [ "$prev" = -backend ] && name=$a; [ "$a" = -o ] && opt=1; prev=$a; done\n'
@@ -222,7 +222,7 @@ class BackendTests(unittest.TestCase):
                           'esac\n'
                           f'[ "$name" = {missing} ] && exit 1\n'
                           f'[ "$name" = {no_optimized} ] && [ -n "$opt" ] && name=llvm\n'
-                          'echo "     Backend $name 1.0" >&2\n', encoding='utf-8')
+                          'echo "  backend    $name 1.0" >&2\n', encoding='utf-8')
         script.chmod(0o755)
         return script
 

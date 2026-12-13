@@ -54,7 +54,7 @@ UPSTREAM_IDS = set()
 SANDBOX = None
 CASE_SCRATCH = []
 _case = threading.local()
-# `--backend`: per case, the build's `Backend` line (which code generator wrote it, and why not
+# `--backend`: per case, the build's `backend` row (which code generator wrote it, and why not
 # the one asked for).
 BACKENDS = {}
 
@@ -490,9 +490,9 @@ def run_native(
             return "", f"error: native build failed (exit {code}): {cause}\n{err}", code
         backend = next(
             (
-                line.strip().removeprefix("Backend").strip()
+                line.strip().removeprefix("backend").strip()
                 for line in strip_ansi(err).splitlines()
-                if line.strip().startswith("Backend ")
+                if line.strip().startswith("backend ")
             ),
             None,
         )
@@ -641,7 +641,7 @@ def main():
     if a.sanitize or a.opt or a.coverage or a.backend:
         a.native = True
     if a.backend:
-        # The `Backend` line, which `print_backends` counts, is a progress line.
+        # The `backend` row, which `print_backends` counts, is a progress line.
         os.environ["JAIC_PROGRESS"] = "plain"
     if a.coverage:
         global COVERAGE_DIR

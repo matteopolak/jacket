@@ -89,13 +89,13 @@ class BackendTagTests(unittest.TestCase):
         self.assertEqual([r.info.get('backend_used') for r in results.values()], ['llvm', 'llvm', None])
 
     def test_a_code_generator_line_without_a_version_is_read(self):
-        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='     Backend tpde\n')
+        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='  backend    tpde\n')
         self.assertEqual(JaicDialect().backend_used(verbose), 'tpde')
 
     def test_a_build_is_first_run_asking_the_compiler_for_its_code_generator(self):
         built = runner('a')
         invocation = Invocation(['jaic', 'main.jai', '-o', '-', 'release'], Path('.'))
-        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='     Backend cranelift 0.1\n')
+        verbose = Run(wall=1, cpu=1, rss_mib=1, returncode=0, stdout='', stderr='  backend    cranelift 0.1\n')
         with mock.patch.object(JobRunner, 'compile', return_value=verbose) as compile_:
             attempt = built.attempt(job(compare_output=False), built.compilers[0], invocation)
         self.assertEqual(attempt.backend, 'cranelift')

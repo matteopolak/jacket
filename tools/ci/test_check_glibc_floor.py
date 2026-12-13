@@ -25,10 +25,12 @@ class Floor(unittest.TestCase):
         )
 
     def test_a_weak_version_past_the_floor_fails(self):
-        self.assertEqual(floor.too_new(LISTING), [(2, 39)])
+        self.assertEqual(floor.too_new(LISTING, (2, 35)), [(2, 39)])
 
     def test_versions_up_to_the_floor_pass(self):
-        self.assertEqual(floor.too_new(LISTING.replace("GLIBC_2.39", "GLIBC_2.35")), [])
+        self.assertEqual(
+            floor.too_new(LISTING.replace("GLIBC_2.39", "GLIBC_2.35"), (2, 35)), []
+        )
 
 
 if __name__ == "__main__":

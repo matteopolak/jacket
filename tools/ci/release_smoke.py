@@ -224,7 +224,7 @@ def backend(bin_dir: Path) -> None:
             cwd=work,
         )
         backend = next(
-            (line.split(None, 2)[1:] for line in probe.stderr.splitlines() if line.split()[:1] == ["Backend"]),
+            (line.split(None, 2)[1:] for line in probe.stderr.splitlines() if line.split()[:1] == ["backend"]),
             None,
         )
         if probe.returncode or not backend:
@@ -286,7 +286,7 @@ def tpde(bin_dir: Path, require: bool = False) -> None:
             print("tpde: this release has no TPDE: skipped")
             return
         need(result, "a -backend tpde build")
-        if "Backend" not in result.stderr or "tpde" not in result.stderr:
+        if not re.search(r"^\s*backend +tpde\b", result.stderr, re.MULTILINE):
             raise SystemExit(f"the build must say TPDE wrote it:\n{result.stderr}")
         out = need(run([work / exe("hello")], cwd=work), "the TPDE-built program")
         if "Hello from TPDE!" not in out:
