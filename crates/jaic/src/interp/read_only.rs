@@ -121,6 +121,7 @@ impl ReadOnlyData {
 
         if used > 0 {
             // SAFETY: `base..base + used` is the committed, placed part of this reservation.
+            #[allow(unsafe_code, reason = "the reservation's own pages")]
             self.fill(base, used, || unsafe {
                 std::ptr::write_bytes(base as *mut u8, 0, used);
             });

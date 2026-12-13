@@ -1,5 +1,7 @@
 //! Architectural host instructions (`rdtsc`, `cpuid`, `xgetbv`, ...) run for the program,
 //! separated from portable scheduler hints and compiler API hooks.
+// Machine instructions (inline assembly) run for the program.
+#![allow(unsafe_code)]
 use super::{Res, Rets, Trap};
 use crate::ir::Intrinsic;
 #[cfg(target_arch = "x86_64")]

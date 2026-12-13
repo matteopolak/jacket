@@ -16,5 +16,6 @@
   "jacket_dep": {"max_len": 4096, "timeout": 10, "seeds": "dep"},
   "windows_imports": {"max_len": 4096, "timeout": 10, "seeds": "imports"},
   "doc_diagnostic": {"max_len": 4096, "timeout": 10, "seeds": "diagnostics"},
-  "coverage": {"max_len": 4096, "timeout": 10, "seeds": "coverage"}
+  "coverage": {"max_len": 4096, "timeout": 10, "seeds": "coverage"},
+  "program_memory": {"max_len": 4096, "timeout": 5, "seeds": "raw", "seed_limit": 4096}
 }

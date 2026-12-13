@@ -37,20 +37,17 @@ fn unmapping_part_of_a_mapping_keeps_the_rest() {
     let at = call(&mut h, "mmap", &[0, 3 * page, 3, flags, u64::MAX, 0]);
 
     assert_ne!(at, u64::MAX);
-    let byte = |addr: u64| addr as *mut u8;
+    // The three pages were just mapped readable and writable.
+    let memory = crate::program_memory::ProgramMemory::for_tests();
+    let byte = |addr: u64| memory.load(crate::ir::Ty::I8, addr);
 
-    // SAFETY: the three pages were just mapped readable and writable.
-    unsafe {
-        assert_eq!(*byte(at + page), 0);
-        *byte(at) = 7;
-        *byte(at + 2 * page) = 9;
-    }
+    assert_eq!(byte(at + page), 0);
+    memory.store(crate::ir::Ty::I8, at, 7);
+    memory.store(crate::ir::Ty::I8, at + 2 * page, 9);
     assert_eq!(call(&mut h, "munmap", &[at + page, page]), 0);
-    // SAFETY: the first and last pages are still mapped.
-    unsafe {
-        assert_eq!(*byte(at), 7);
-        assert_eq!(*byte(at + 2 * page), 9);
-    }
+    // The first and last pages are still mapped.
+    assert_eq!(byte(at), 7);
+    assert_eq!(byte(at + 2 * page), 9);
     assert_eq!(call(&mut h, "mprotect", &[at + page, page, 1]), u64::MAX);
     assert_eq!(errno(&h), EINVAL as u32);
     assert_eq!(call(&mut h, "mprotect", &[at + 2 * page, page, 1]), 0);

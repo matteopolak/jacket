@@ -20,8 +20,8 @@ pub(super) struct Frame {
 impl Frame {
     /// A frame's registers sit after its slots and trace node, on the same stack.
     #[inline(always)]
-    pub(super) fn regs(&self, stack_base: u64) -> *mut u64 {
-        (stack_base + self.size + self.node_size) as *mut u64
+    pub(super) fn regs(&self, stack_base: u64) -> u64 {
+        stack_base + self.size + self.node_size
     }
 }
 
@@ -62,10 +62,11 @@ mod register_poison_tests {
 }
 
 /// The memory interpreted frames live on: the words of an allocation of its own, or of a mapping
-/// somebody else owns (a fiber's, `fibers.rs`). It dereferences to the words like the box it
-/// replaces, and frees only what it allocated.
+/// somebody else owns (a fiber's, `fibers.rs`). It frees only what it allocated; its words are
+/// read and written as program memory (`ProgramMemory`).
 pub(super) struct ValueStack {
-    words: *mut u64,
+    /// The host address of the first word.
+    words: u64,
     len: usize,
     owner: Owner,
 }
@@ -84,7 +85,7 @@ enum Owner {
 impl Default for ValueStack {
     fn default() -> Self {
         ValueStack {
-            words: std::ptr::NonNull::dangling().as_ptr(),
+            words: 8,
             len: 0,
             owner: Owner::Borrowed,
         }
@@ -102,7 +103,7 @@ impl ValueStack {
         };
 
         ValueStack {
-            words: block.addr() as *mut u64,
+            words: block.addr(),
             len,
             owner: Owner::Block(block),
         }
@@ -120,7 +121,7 @@ impl ValueStack {
         let block = super::ZeroedBlock::in_window(Some(window), len * 8, 4096)?;
 
         Some(ValueStack {
-            words: window.addresses().host(block.addr()) as *mut u64,
+            words: window.addresses().host(block.addr()),
             len,
             owner: Owner::Block(block),
         })
@@ -131,7 +132,7 @@ impl ValueStack {
         any(unix, windows),
         any(target_arch = "x86_64", target_arch = "aarch64")
     ))]
-    pub(super) fn borrowed(words: *mut u64, len: usize) -> Self {
+    pub(super) fn borrowed(words: u64, len: usize) -> Self {
         ValueStack {
             words,
             len,
@@ -140,23 +141,23 @@ impl ValueStack {
     }
 }
 
-// SAFETY: a stack is used by one thread at a time, like the box it stands in for.
-unsafe impl Send for ValueStack {
-}
-
-impl std::ops::Deref for ValueStack {
-    type Target = [u64];
-
-    fn deref(&self) -> &[u64] {
-        // SAFETY: `words` points at `len` words that live as long as `self` (see `heap`/`borrowed`).
-        unsafe { std::slice::from_raw_parts(self.words, self.len) }
+impl ValueStack {
+    /// The host address of the first word.
+    #[inline(always)]
+    pub(super) fn addr(&self) -> u64 {
+        self.words
     }
-}
 
-impl std::ops::DerefMut for ValueStack {
-    fn deref_mut(&mut self) -> &mut [u64] {
-        // SAFETY: as above, and `&mut self` is the only way in.
-        unsafe { std::slice::from_raw_parts_mut(self.words, self.len) }
+    /// How many words the stack has.
+    #[inline(always)]
+    pub(super) fn len(&self) -> usize {
+        self.len
+    }
+
+    /// Whether the stack has no words: the placeholder `take_exec_state` leaves behind.
+    #[inline(always)]
+    pub(super) fn is_empty(&self) -> bool {
+        self.len == 0
     }
 }
 
@@ -207,6 +208,7 @@ impl Interp {
     /// replaced). The reference stays valid for as long as the interpreter lives: frames are
     /// boxed and a replaced one is kept in `retired`, since it may still be running.
     #[inline(always)]
+    #[allow(unsafe_code, reason = "frames outlive the borrow of `self`; see above")]
     pub(super) fn frame<'f>(
         &mut self,
         program: &Program,
@@ -227,6 +229,7 @@ impl Interp {
     }
 
     #[inline(never)]
+    #[allow(unsafe_code, reason = "as for `frame`")]
     fn make_frame<'f>(&mut self, program: &Program, id: FuncId, func: &ir::Func) -> &'f Frame {
         // The program may be between a failed foreign call and reading its error code.
         let _error = last_error::keep();

@@ -473,3 +473,26 @@ fn a_segment_is_placed_by_the_lines_it_replaced() {
 
     assert_eq!(map.real_line_col(whole, 10), (3, 1));
 }
+
+/// The file table hands out references that outlive later additions and replacements, and a
+/// clone is a snapshot. Small enough to run under Miri.
+#[test]
+fn file_table_references_survive_additions_and_replacements() {
+    let mut map = SourceMap::default();
+    let a = map.add("a.jai", Arc::from("first"));
+    let shared = map.share();
+    let before: &SourceFile = shared.get(a);
+
+    for i in 0..20 {
+        map.add(format!("{i}.jai"), Arc::from("more"));
+    }
+
+    map.replace_text(a, Arc::from("second"));
+    let snapshot = map.clone();
+    let b = map.add("b.jai", Arc::from("third"));
+
+    assert_eq!(&*before.text, "first");
+    assert_eq!(&*map.get(a).text, "second");
+    assert_eq!(&*shared.get(b).text, "third");
+    assert!(snapshot.try_get(b).is_none());
+}

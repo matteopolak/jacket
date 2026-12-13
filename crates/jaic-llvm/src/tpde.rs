@@ -133,7 +133,7 @@ pub(crate) fn write_assembly(text: &str, options: &Options, path: &Path) -> Resu
 
     module.set_triple(&triple);
     module.set_data_layout(&machine.get_target_data().get_data_layout());
-    crate::emit::append_module_asm(&module, text);
+    crate::llvm_c::append_module_asm(&module, text);
     machine
         .write_to_file(&module, FileType::Object, path)
         .map_err(|e| e.to_string())

@@ -400,6 +400,7 @@ dependencies = [
  "jailint",
  "libmimalloc-sys",
  "mimalloc",
+ "rustix",
  "serde",
  "serde_json",
 ]
@@ -423,6 +424,8 @@ dependencies = [
  "jacket-config",
  "jaic-syntax",
  "rayon",
+ "rustix",
+ "windows-sys",
 ]
 
 [[package]]

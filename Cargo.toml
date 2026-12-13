@@ -36,6 +36,12 @@ documentation = "https://jacket.matteopolak.com"
 [workspace.dependencies]
 # The one thread pool for CPU-bound fork-join work (`jaic::pool`).
 rayon = "1.10"
+# Opening shared libraries (`dlopen`, `LoadLibraryExW`) behind a safe handle that closes on drop.
+libloading = "0.8.9"
+# System calls on Unix (page mappings, page size, terminal size) without hand-written constants.
+rustix = { version = "=1.1.6", default-features = false, features = ["std"] }
+# Win32 declarations.
+windows-sys = "0.61.2"
 find-msvc-tools = "0.1.12"
 # Markdown parsing for doc comments (`jaic::docs`): intra-doc link discovery and rewriting.
 pulldown-cmark = { version = "0.13", default-features = false }
@@ -48,7 +54,10 @@ llvm-sys = { version = "231.0.2", default-features = false }
 [workspace.lints.rust]
 # Raw pointer and FFI code is confined to a few modules, each opting in with a scoped
 # `#[allow(unsafe_code)]`; `jaic-cli` and `jailint` carry `#![forbid(unsafe_code)]`.
+# See docs/tools/unsafe-code.md.
 unsafe_code = "deny"
+# The body of an `unsafe fn` still marks each unsafe operation with its own block and `SAFETY` note.
+unsafe_op_in_unsafe_fn = "deny"
 # A `pub` item no other crate can reach is `pub(crate)`; the narrower form makes `dead_code` see it unused.
 unreachable_pub = "warn"
 

@@ -516,38 +516,14 @@ mod ticker {
         ioctl_width().unwrap_or(80)
     }
 
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[cfg(unix)]
     fn ioctl_width() -> Option<usize> {
-        #[repr(C)]
-        #[derive(Default)]
-        struct WinSize {
-            rows: u16,
-            cols: u16,
-            x_pixels: u16,
-            y_pixels: u16,
-        }
+        let size = rustix::termios::tcgetwinsize(std::io::stderr()).ok()?;
 
-        #[cfg(target_os = "macos")]
-        const TIOCGWINSZ: std::ffi::c_ulong = 0x4008_7468;
-
-        #[cfg(target_os = "linux")]
-        const TIOCGWINSZ: std::ffi::c_ulong = 0x5413;
-
-        #[allow(unsafe_code)]
-        unsafe extern "C" {
-            fn ioctl(fd: i32, request: std::ffi::c_ulong, ...) -> i32;
-        }
-
-        let mut size = WinSize::default();
-        #[allow(unsafe_code)]
-        // SAFETY: TIOCGWINSZ writes one `struct winsize` (four u16s) through the pointer, which
-        // points at a live, correctly laid out value.
-        let result = unsafe { ioctl(2, TIOCGWINSZ, &raw mut size) };
-
-        (result == 0 && size.cols > 0).then_some(size.cols as usize)
+        (size.ws_col > 0).then_some(usize::from(size.ws_col))
     }
 
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[cfg(not(unix))]
     fn ioctl_width() -> Option<usize> {
         None
     }

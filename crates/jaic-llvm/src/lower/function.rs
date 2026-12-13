@@ -310,13 +310,7 @@ impl<'ctx> Backend<'ctx, '_> {
         base: PointerValue<'ctx>,
         offset: IntValue<'ctx>,
     ) -> R<PointerValue<'ctx>> {
-        // Inkwell marks GEP construction unsafe; an i8 GEP is plain pointer arithmetic.
-        #[allow(unsafe_code)]
-        // SAFETY: inkwell marks GEP construction unsafe; an i8 GEP is plain pointer arithmetic.
-        let p = unsafe {
-            self.builder
-                .build_gep(self.ctx.i8_type(), base, &[offset], "")?
-        };
+        let p = crate::llvm_c::byte_gep(&self.builder, self.ctx, base, offset)?;
         Ok(p)
     }
 

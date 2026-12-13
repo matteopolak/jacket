@@ -152,7 +152,7 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
         }
 
         if let Some(section) = &func.section {
-            crate::emit::set_section_name(f, section);
+            crate::llvm_c::set_section_name(f, section);
         }
 
         if func.cold
@@ -344,7 +344,7 @@ impl<'ctx, 'p> Backend<'ctx, 'p> {
             // A variable in a named section is the linker script's to place or drop: it stays
             // visible and in one copy.
             if let Some(section) = &g.section {
-                crate::emit::set_section_name(gv, section);
+                crate::llvm_c::set_section_name(gv, section);
             } else if self.replicated(g) {
                 gv.set_linkage(Linkage::Internal);
             } else if g.export.is_none() {

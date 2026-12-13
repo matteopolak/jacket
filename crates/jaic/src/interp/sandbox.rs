@@ -6,7 +6,6 @@
 //! read-only [`FileSystem`] (the playground's workspace and bundled stdlib), a working directory,
 //! `FILE*`/descriptor/`DIR*` handles, and the number parsing and `localtime` helpers the standard
 //! library calls. Thread primitives are not here: they need the interpreter (`threads_inline.rs`).
-#![allow(unsafe_code)]
 
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};

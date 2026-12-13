@@ -22,6 +22,12 @@ find-msvc-tools.workspace = true
 jacket-config = { path = "../jacket-config" }
 jaic-syntax = { path = "../jaic-syntax" }
 
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["mm", "param", "pipe", "termios"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = ["Win32_System_Memory"] }
+
 [dev-dependencies]
 test-support = { path = "../test-support", features = ["compiler"] }
 

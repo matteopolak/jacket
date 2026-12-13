@@ -339,7 +339,7 @@ impl Interp {
         // The region is the guard, the native stack and, above them, the value stack.
         let low = native.base as u64;
         let top = low + (GUARD + NATIVE_STACK) as u64;
-        let value_stack = ValueStack::borrowed(top as *mut u64, VALUE_STACK / 8);
+        let value_stack = ValueStack::borrowed(top, VALUE_STACK / 8);
         let mut rec = Box::new(FiberRec {
             ctx: Context::default(),
             exec: Some(ExecState {

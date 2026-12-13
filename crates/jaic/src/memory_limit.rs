@@ -23,17 +23,71 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, AtomicUsize, Orderin
 /// Exit status of a process stopped by the limit.
 pub const EXIT_CODE: u8 = 120;
 
-/// The limit in bytes; 0 while unarmed, which makes the allocator a plain pass-through.
-static LIMIT: AtomicUsize = AtomicUsize::new(0);
+/// A limit and the live bytes counted against it.
+struct Budget {
+    /// The limit in bytes; 0 while unarmed, which makes counting a no-op.
+    limit: AtomicUsize,
+    /// Live bytes counted since arming. Blocks allocated before arming and freed after make it
+    /// slightly low, hence signed.
+    live: AtomicIsize,
+}
 
-/// Live bytes allocated since arming. Blocks allocated before arming and freed after make it
-/// slightly low, hence signed.
-static LIVE: AtomicIsize = AtomicIsize::new(0);
+impl Budget {
+    const fn new() -> Self {
+        Budget {
+            limit: AtomicUsize::new(0),
+            live: AtomicIsize::new(0),
+        }
+    }
+
+    /// The limit, or 0 while unarmed.
+    #[inline]
+    fn limit(&self) -> usize {
+        self.limit.load(Relaxed)
+    }
+
+    /// Starts counting against `bytes` from zero (0 turns counting off).
+    fn arm(&self, bytes: usize) {
+        self.live.store(0, Relaxed);
+        self.limit.store(bytes, Relaxed);
+    }
+
+    /// Counts `size` new bytes; the limit when that crosses it.
+    #[inline]
+    fn charge(&self, size: usize) -> Option<usize> {
+        let limit = self.limit();
+
+        if limit == 0 {
+            return None;
+        }
+
+        let now = self.live.fetch_add(size as isize, Relaxed) + size as isize;
+
+        (now > limit as isize).then_some(limit)
+    }
+
+    /// Gives back `size` bytes.
+    #[inline]
+    fn refund(&self, size: usize) {
+        if self.limit() != 0 {
+            self.live.fetch_sub(size as isize, Relaxed);
+        }
+    }
+
+    /// The bytes counted as live (0 while unarmed).
+    fn live(&self) -> usize {
+        self.live.load(Relaxed).max(0) as usize
+    }
+}
+
+/// `JAIC_MEMORY_LIMIT`: every Rust allocation, page mapping and (while armed) the program's
+/// `malloc` family.
+static ALL: Budget = Budget::new();
 
 /// Without `JAIC_MEMORY_LIMIT`, the cap on what the compiled program's own `malloc` family holds
 /// (the machine's physical memory; 0 for none). Compile-time code that asks for more could only
 /// swap, so it stops instead. Rust allocations are not counted for it.
-static PROGRAM_LIMIT: AtomicUsize = AtomicUsize::new(0);
+static PROGRAM: Budget = Budget::new();
 
 /// Set by the first allocation over the limit, so the report itself is not limited.
 static TRIPPED: AtomicBool = AtomicBool::new(false);
@@ -107,8 +161,7 @@ fn tally_request(size: usize) {
 
 /// Starts enforcing `bytes` (0 turns enforcement off).
 pub fn arm(bytes: usize) {
-    LIVE.store(0, Relaxed);
-    LIMIT.store(bytes, Relaxed);
+    ALL.arm(bytes);
 }
 
 /// Reads `JAIC_MEMORY_LIMIT` (bytes; a `K`, `M` or `G` suffix scales it) and arms the limit it
@@ -116,7 +169,7 @@ pub fn arm(bytes: usize) {
 /// the machine's physical memory. A malformed value is an error message for the caller to print.
 pub fn arm_from_env() -> Result<(), String> {
     let Some(value) = jacket_config::env::MEMORY_LIMIT.os() else {
-        PROGRAM_LIMIT.store(sys::physical_memory(), Relaxed);
+        PROGRAM.arm(sys::physical_memory());
         return Ok(());
     };
     let text = value.to_string_lossy();
@@ -147,7 +200,7 @@ pub fn parse_size(text: &str) -> Option<usize> {
 
 /// The armed limit in bytes, if any.
 pub fn limit() -> Option<usize> {
-    match LIMIT.load(Relaxed) {
+    match ALL.limit() {
         0 => None,
         n => Some(n),
     }
@@ -155,30 +208,22 @@ pub fn limit() -> Option<usize> {
 
 /// Bytes counted as live right now (0 while unarmed).
 pub fn live() -> usize {
-    LIVE.load(Relaxed).max(0) as usize
+    ALL.live()
 }
 
 /// Counts `size` new bytes, stopping the process if that crosses the limit.
 #[inline]
 fn charge(size: usize) {
-    let limit = LIMIT.load(Relaxed);
-
-    if limit == 0 {
-        return;
-    }
-
-    let now = LIVE.fetch_add(size as isize, Relaxed) + size as isize;
-
-    if now > limit as isize && !TRIPPED.swap(true, Relaxed) {
+    if let Some(limit) = ALL.charge(size)
+        && !TRIPPED.swap(true, Relaxed)
+    {
         exceeded(limit, false);
     }
 }
 
 #[inline]
 fn refund(size: usize) {
-    if LIMIT.load(Relaxed) != 0 {
-        LIVE.fetch_sub(size as isize, Relaxed);
-    }
+    ALL.refund(size);
 }
 
 /// Counts `size` bytes of pages mapped outside the allocator, like an allocation of that size:
@@ -193,54 +238,63 @@ pub(crate) fn refund_mapping(size: usize) {
     refund(size);
 }
 
-/// Reports the overrun and exits. Nothing here allocates: the message is formatted into a
-/// stack buffer and written straight to descriptor 2, and the exit skips `atexit` handlers,
-/// which could wait on a lock another thread holds mid-allocation.
-#[cold]
-fn exceeded(limit: usize, physical: bool) -> ! {
+/// A line of text formatted without allocating, at most 256 bytes (longer text is cut).
+struct Line {
+    bytes: [u8; 256],
+    len: usize,
+}
+
+impl std::fmt::Write for Line {
+    fn write_str(&mut self, s: &str) -> std::fmt::Result {
+        let room = self.bytes.len() - self.len;
+        let n = s.len().min(room);
+
+        self.bytes[self.len..self.len + n].copy_from_slice(&s.as_bytes()[..n]);
+        self.len += n;
+        Ok(())
+    }
+}
+
+/// The report of an overrun of `limit` bytes; `physical` when the limit is the machine's memory.
+/// Formatted without allocating, since the allocator is what is reporting.
+fn overrun_message(limit: usize, physical: bool) -> Line {
     use std::fmt::Write;
 
-    struct Buf {
-        bytes: [u8; 256],
-        len: usize,
-    }
-
-    impl Write for Buf {
-        fn write_str(&mut self, s: &str) -> std::fmt::Result {
-            let room = self.bytes.len() - self.len;
-            let n = s.len().min(room);
-
-            self.bytes[self.len..self.len + n].copy_from_slice(&s.as_bytes()[..n]);
-            self.len += n;
-            Ok(())
-        }
-    }
-
-    let mut buf = Buf {
+    let mut line = Line {
         bytes: [0; 256],
         len: 0,
     };
     let _ = if limit.is_multiple_of(1 << 20) {
         writeln!(
-            buf,
+            line,
             "error[memory-limit]: memory limit of {} MiB exceeded",
             limit >> 20
         )
     } else {
         writeln!(
-            buf,
+            line,
             "error[memory-limit]: memory limit of {limit} bytes exceeded"
         )
     };
 
     if physical {
         let _ = writeln!(
-            buf,
+            line,
             "note: the program asked for more memory than this machine has; JAIC_MEMORY_LIMIT sets another limit"
         );
     }
 
-    sys::write_stderr(&buf.bytes[..buf.len]);
+    line
+}
+
+/// Reports the overrun and exits. Nothing here allocates: the message is formatted into a
+/// stack buffer and written straight to descriptor 2, and the exit skips `atexit` handlers,
+/// which could wait on a lock another thread holds mid-allocation.
+#[cold]
+fn exceeded(limit: usize, physical: bool) -> ! {
+    let line = overrun_message(limit, physical);
+
+    sys::write_stderr(&line.bytes[..line.len]);
     sys::exit_now(EXIT_CODE as i32)
 }
 
@@ -295,7 +349,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAllocator<A> {
 /// replacements return real libc blocks, so C code may still free them, and libc blocks they
 /// did not hand out are freed normally.
 pub fn foreign_override(symbol: &str) -> Option<u64> {
-    if LIMIT.load(Relaxed) == 0 && PROGRAM_LIMIT.load(Relaxed) == 0 {
+    if ALL.limit() == 0 && PROGRAM.limit() == 0 {
         return None;
     }
 
@@ -307,42 +361,32 @@ pub fn foreign_override(symbol: &str) -> Option<u64> {
 #[cfg(any(unix, windows))]
 mod counted {
     use std::ffi::c_void;
-    use std::sync::atomic::AtomicIsize;
     use std::sync::atomic::Ordering::Relaxed;
 
     use super::sys::{block_size, calloc, free, malloc, realloc};
-    use super::{LIMIT, PROGRAM_LIMIT, TRIPPED, exceeded};
-
-    /// Bytes the program's `malloc` family holds, counted only for [`PROGRAM_LIMIT`].
-    static PROGRAM_LIVE: AtomicIsize = AtomicIsize::new(0);
+    use super::{ALL, PROGRAM, TRIPPED, exceeded};
 
     /// Counts `size` bytes the program's `malloc` family hands out: against `JAIC_MEMORY_LIMIT` when
-    /// it is set, else against [`PROGRAM_LIMIT`].
+    /// it is set, else against [`PROGRAM`].
     #[inline]
     pub(super) fn charge(size: usize) {
-        if LIMIT.load(Relaxed) != 0 {
+        if ALL.limit() != 0 {
             return super::charge(size);
         }
 
-        let limit = PROGRAM_LIMIT.load(Relaxed);
-
-        if limit == 0 {
-            return;
-        }
-
-        let now = PROGRAM_LIVE.fetch_add(size as isize, Relaxed) + size as isize;
-
-        if now > limit as isize && !TRIPPED.swap(true, Relaxed) {
+        if let Some(limit) = PROGRAM.charge(size)
+            && !TRIPPED.swap(true, Relaxed)
+        {
             exceeded(limit, true);
         }
     }
 
     #[inline]
     pub(super) fn refund(size: usize) {
-        if LIMIT.load(Relaxed) != 0 {
+        if ALL.limit() != 0 {
             super::refund(size);
-        } else if PROGRAM_LIMIT.load(Relaxed) != 0 {
-            PROGRAM_LIVE.fetch_sub(size as isize, Relaxed);
+        } else {
+            PROGRAM.refund(size);
         }
     }
 
@@ -679,7 +723,43 @@ mod sys {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_size;
+    use super::{Budget, overrun_message, parse_size};
+
+    #[test]
+    fn a_budget_reports_the_charge_that_crosses_its_limit() {
+        let budget = Budget::new();
+
+        assert_eq!(budget.charge(1 << 30), None, "unarmed, nothing counts");
+        budget.arm(100);
+        assert_eq!(budget.charge(60), None);
+        assert_eq!(budget.charge(40), None, "reaching the limit is allowed");
+        assert_eq!(budget.charge(1), Some(100));
+        budget.refund(51);
+        assert_eq!(budget.live(), 50);
+        assert_eq!(budget.charge(50), None);
+        budget.arm(0);
+        budget.refund(1000);
+        assert_eq!(budget.live(), 0, "disarmed, nothing counts");
+    }
+
+    #[test]
+    fn the_overrun_message_names_the_limit() {
+        let text = |limit, physical| {
+            let line = overrun_message(limit, physical);
+
+            String::from_utf8(line.bytes[..line.len].to_vec()).unwrap()
+        };
+
+        assert_eq!(
+            text(64 << 20, false),
+            "error[memory-limit]: memory limit of 64 MiB exceeded\n"
+        );
+        assert_eq!(
+            text(1000, false),
+            "error[memory-limit]: memory limit of 1000 bytes exceeded\n"
+        );
+        assert!(text(1 << 30, true).contains("\nnote: the program asked for more memory"));
+    }
 
     #[test]
     fn sizes() {

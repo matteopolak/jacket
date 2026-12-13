@@ -23,3 +23,11 @@ not (
   | test(selectors_exist_in_the_objective_c_runtime)
 )
 """
+
+# `cargo miri nextest run --profile miri`: each test in its own interpreter, so a test that calls
+# foreign code fails alone; one that runs for minutes is cut off and reported (tools/ci/run_miri.py).
+[profile.miri]
+fail-fast = false
+status-level = "fail"
+final-status-level = "fail"
+slow-timeout = { period = "60s", terminate-after = 3 }

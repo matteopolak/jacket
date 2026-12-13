@@ -197,16 +197,16 @@ impl Probe {
 
 #[cfg(all(unix, not(target_os = "macos")))]
 mod sys {
-    use std::cell::Cell;
     #[cfg(target_os = "linux")]
     use std::ffi::c_long;
     use std::ffi::{c_int, c_void};
+    use std::os::fd::{AsRawFd, OwnedFd};
 
+    use rustix::pipe::{PipeFlags, pipe_with};
+
+    // Raw `read` and `write`, since the program's address may not be mapped: the kernel checks
+    // it, where a Rust slice over it would already be undefined behaviour.
     unsafe extern "C" {
-        fn pipe(fds: *mut c_int) -> c_int;
-        fn close(fd: c_int) -> c_int;
-        fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
-
         #[cfg(not(target_os = "linux"))]
         #[link_name = "read"]
         fn libc_read(fd: c_int, buf: *mut c_void, len: usize) -> isize;
@@ -281,63 +281,18 @@ mod sys {
         }
     }
 
-    const F_SETFD: c_int = 2;
-    const FD_CLOEXEC: c_int = 1;
-    const F_SETFL: c_int = 4;
-
-    #[cfg(target_os = "linux")]
-    const O_NONBLOCK: c_int = 0o4000;
-
-    #[cfg(not(target_os = "linux"))]
-    const O_NONBLOCK: c_int = 4;
-
-    struct ProbePipe(Cell<Option<(c_int, c_int)>>);
-
-    impl Drop for ProbePipe {
-        fn drop(&mut self) {
-            if let Some((read, write)) = self.0.get() {
-                // SAFETY: these descriptors belong exclusively to this thread's probe.
-                unsafe {
-                    close(read);
-                    close(write);
-                }
-            }
-        }
-    }
-
     thread_local! {
-        /// One kernel-copy channel per probing thread, closed when the thread exits.
-        static PIPE: ProbePipe = const { ProbePipe(Cell::new(None)) };
+        /// One kernel-copy channel per probing thread, closed when the thread exits; `None` when
+        /// the host would not make one.
+        static PIPE: Option<(OwnedFd, OwnedFd)> =
+            pipe_with(PipeFlags::CLOEXEC | PipeFlags::NONBLOCK).ok();
     }
 
+    /// This thread's pipe as (read end, write end).
     fn pipe_fds() -> Option<(c_int, c_int)> {
-        PIPE.with(|cached| {
-            if let Some(fds) = cached.0.get() {
-                return Some(fds);
-            }
-
-            let mut fds = [0 as c_int; 2];
-
-            // SAFETY: `pipe` writes two descriptors; subsequent calls take plain integers.
-            unsafe {
-                if pipe(fds.as_mut_ptr()) != 0 {
-                    return None;
-                }
-
-                // A failed setup must not leave a blocking pipe or leak descriptors.
-                for fd in fds {
-                    if fcntl(fd, F_SETFD, FD_CLOEXEC) < 0 || fcntl(fd, F_SETFL, O_NONBLOCK) < 0 {
-                        close(fds[0]);
-                        close(fds[1]);
-
-                        return None;
-                    }
-                }
-            }
-            let fds = (fds[0], fds[1]);
-
-            cached.0.set(Some(fds));
-            Some(fds)
+        PIPE.with(|pipe| {
+            pipe.as_ref()
+                .map(|(read, write)| (read.as_raw_fd(), write.as_raw_fd()))
         })
     }
 
@@ -808,33 +763,21 @@ mod tests {
     #[test]
     #[ignore = "run by stale_mapping_cache_cannot_fault_compiler_memory_transfers"]
     fn stale_mapping_child() {
-        use std::ffi::{c_int, c_void};
+        use std::ffi::c_void;
 
-        unsafe extern "C" {
-            fn mmap(
-                addr: *mut c_void,
-                len: usize,
-                prot: c_int,
-                flags: c_int,
-                fd: c_int,
-                off: i64,
-            ) -> *mut c_void;
-
-            fn mprotect(addr: *mut c_void, len: usize, prot: c_int) -> c_int;
-            fn munmap(addr: *mut c_void, len: usize) -> c_int;
-        }
-
-        #[cfg(target_os = "linux")]
-        const ANON: c_int = 0x20;
-
-        #[cfg(not(target_os = "linux"))]
-        const ANON: c_int = 0x1000;
+        use rustix::mm::{MapFlags, MprotectFlags, ProtFlags, mmap_anonymous, mprotect, munmap};
 
         const SIZE: usize = 64 << 10;
         // SAFETY: owned anonymous mapping, released after all probe operations.
-        let base = unsafe { mmap(std::ptr::null_mut(), SIZE, 3, 2 | ANON, -1, 0) };
-
-        assert_ne!(base as usize, usize::MAX);
+        let base = unsafe {
+            mmap_anonymous(
+                std::ptr::null_mut(),
+                SIZE,
+                ProtFlags::READ | ProtFlags::WRITE,
+                MapFlags::PRIVATE,
+            )
+        }
+        .unwrap();
         let addr = base as u64;
         let probe = Probe::default();
         let mut bytes = [0u8; 8];
@@ -843,7 +786,7 @@ mod tests {
         assert!(probe.write(addr, &bytes));
         std::thread::spawn(move || {
             // SAFETY: native thread changes the owned mapping while no transfer is active.
-            assert_eq!(unsafe { mprotect(addr as *mut c_void, SIZE, 0) }, 0);
+            unsafe { mprotect(addr as *mut c_void, SIZE, MprotectFlags::empty()) }.unwrap();
         })
         .join()
         .unwrap();
@@ -852,51 +795,35 @@ mod tests {
         assert!(!probe.write(addr, &bytes));
         assert!(probe.read_vec(addr, 8).is_none());
         // SAFETY: the mapping is no longer accessed by any native thread.
-        assert_eq!(unsafe { munmap(base, SIZE) }, 0);
+        unsafe { munmap(base, SIZE) }.unwrap();
         assert!(!probe.read(addr, &mut bytes));
     }
 
     #[cfg(unix)]
     #[test]
     fn a_protected_page_in_the_middle_of_a_known_mapping_is_found() {
-        use std::ffi::{c_int, c_void};
-
-        unsafe extern "C" {
-            fn mmap(
-                addr: *mut c_void,
-                len: usize,
-                prot: c_int,
-                flags: c_int,
-                fd: c_int,
-                off: i64,
-            ) -> *mut c_void;
-
-            fn mprotect(addr: *mut c_void, len: usize, prot: c_int) -> c_int;
-            fn munmap(addr: *mut c_void, len: usize) -> c_int;
-        }
-
-        #[cfg(target_os = "linux")]
-        const MAP_ANON: c_int = 0x20;
-
-        #[cfg(not(target_os = "linux"))]
-        const MAP_ANON: c_int = 0x1000;
+        use rustix::mm::{MapFlags, MprotectFlags, ProtFlags, mmap_anonymous, mprotect, munmap};
 
         // Three of the largest pages any host has, so the middle one is a page of its own.
         const SIZE: usize = 64 << 10;
-        // SAFETY: an anonymous private mapping, unmapped below.
-        // SAFETY: an anonymous private mapping at a kernel-chosen address touches no existing memory.
-        let base = unsafe { mmap(std::ptr::null_mut(), 3 * SIZE, 3, 2 | MAP_ANON, -1, 0) };
-
-        assert_ne!(base as usize, usize::MAX);
+        // SAFETY: an anonymous private mapping at a kernel-chosen address touches no existing
+        // memory; it is unmapped below.
+        let base = unsafe {
+            mmap_anonymous(
+                std::ptr::null_mut(),
+                3 * SIZE,
+                ProtFlags::READ | ProtFlags::WRITE,
+                MapFlags::PRIVATE,
+            )
+        }
+        .unwrap();
         let start = base as u64;
         let mut byte = [0u8; 8];
 
         // The whole mapping is known readable and writable first.
         assert!(read(start, &mut byte) && write(start + 2 * SIZE as u64, &byte));
         // SAFETY: the middle third of the mapping.
-        let protected = unsafe { mprotect(base.wrapping_byte_add(SIZE), SIZE, 0) };
-
-        assert_eq!(protected, 0);
+        unsafe { mprotect(base.wrapping_byte_add(SIZE), SIZE, MprotectFlags::empty()) }.unwrap();
         // A native thread can change page protections without calling the compiler.
         // Deliberately keep any cached mapping information from the earlier reads.
         assert!(read(start, &mut byte));
@@ -913,7 +840,7 @@ mod tests {
         );
         assert!(read(start + 2 * SIZE as u64, &mut byte));
         // SAFETY: the mapping made above.
-        unsafe { munmap(base, 3 * SIZE) };
+        unsafe { munmap(base, 3 * SIZE) }.unwrap();
         invalidate();
         assert!(!read(start, &mut byte));
     }

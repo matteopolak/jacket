@@ -84,6 +84,14 @@ def config_seeds(out):
     return len(inputs)
 
 
+def raw_seeds(target, out):
+    """Seeds for a target whose input is not source text: the files in fuzz/seeds_raw/<target>."""
+    inputs = [p.read_bytes() for p in sorted((FUZZ / "seeds_raw" / target).iterdir()) if p.is_file()]
+    for data in inputs:
+        (out / hashlib.sha1(data).hexdigest()).write_bytes(data)
+    return len(inputs)
+
+
 def workspace_seeds(out):
     """NUL-separated `main.jai`, `a.jai` and `b.jai` (the `lsp_workspace` target's input): the
     hand-written bundles in fuzz/seeds_workspace plus the loading pairs under tests/lsp and small single-file programs."""
@@ -249,6 +257,9 @@ def main():
             continue
         out = FUZZ / "corpus" / target
         out.mkdir(parents=True, exist_ok=True)
+        if manifest[target]["seeds"] == "raw":
+            print(f"{target}: {raw_seeds(target, out)} seeds in {out.relative_to(ROOT)}")
+            continue
         builder = {"configs": config_seeds, "workspaces": workspace_seeds, **BUILDERS}.get(manifest[target]["seeds"])
         if builder:
             count = builder(out)

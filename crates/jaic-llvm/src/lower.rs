@@ -110,7 +110,7 @@ impl<'ctx> Backend<'ctx, '_> {
         if self.shard.is_none_or(|s| s.index == 0) && self.writer != jaic_native::ObjectWriter::Tpde
         {
             for text in &self.program.module_asm {
-                crate::emit::append_module_asm(self.module, text);
+                crate::llvm_c::append_module_asm(self.module, text);
             }
         }
 
@@ -235,11 +235,7 @@ impl<'ctx> Backend<'ctx, '_> {
             .into_pointer_value();
 
         b.build_store(out, low)?;
-        // Inkwell marks GEP construction unsafe; an i8 GEP is plain pointer arithmetic.
-        #[allow(unsafe_code)]
-        let out_high =
-            // SAFETY: inkwell marks GEP construction unsafe; an i8 GEP is plain pointer arithmetic.
-            unsafe { b.build_gep(self.ctx.i8_type(), out, &[i64t.const_int(8, false)], "")? };
+        let out_high = crate::llvm_c::byte_gep(&b, self.ctx, out, i64t.const_int(8, false))?;
 
         b.build_store(out_high, high)?;
         b.build_return(None)?;

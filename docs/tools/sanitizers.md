@@ -1,6 +1,6 @@
 # Sanitizers and Miri on the compiler
 
-The compiler's own Rust code under AddressSanitizer, ThreadSanitizer and Miri. This is separate from [`jaic -sanitize`](../native/sanitizers.md), which instruments the programs jaic compiles. The compiler is safe Rust except the interpreter (it dereferences program addresses), the fiber and native-call glue, the memory limit and the language server's allocator hook; these find what the type system can't.
+The compiler's own Rust code under AddressSanitizer, ThreadSanitizer and Miri. This is separate from [`jaic -sanitize`](../native/sanitizers.md), which instruments the programs jaic compiles. The compiler is safe Rust except a few modules ([unsafe code](unsafe-code.md)); these find what the type system can't.
 
 ## The weekly workflow
 
@@ -10,15 +10,15 @@ The compiler's own Rust code under AddressSanitizer, ThreadSanitizer and Miri. T
 | --- | --- |
 | `address`, `thread` | `cargo test -Zbuild-std --target x86_64-unknown-linux-gnu` for `jaic`, `jai-language-server`, `jailint` and `jacket-config` with `RUSTFLAGS=-Zsanitizer=...`. `-Zbuild-std` instruments the standard library too. |
 | `address` (second step) | the same for `jaic-cli --test native`; the built programs themselves are not sanitized |
-| `miri` | `tools/ci/run_miri.py`: `cargo miri test -p jaic --lib` on the modules in its `RUN` list |
+| `miri` | `tools/ci/run_miri.py`: `cargo miri test --lib` on every test of `jaic` and `jaic-syntax` except those its `SKIP` table names |
 
 - ThreadSanitizer covers the parallel parse (`jaic::pool`), the interpreter's threads and the language server worker.
-- `handle_segv=0` keeps ASan from taking the fault jaic's own handler catches on purpose.
-- Miri can't call foreign functions, run inline assembly or switch stacks, so `fiber`, `interp::native`, `interp::probe`, `memory_limit` and the thread tests aren't in its list. It covers the sandboxed libc, the error cell and record layouts. `-Zmiri-disable-isolation` is on because sandbox tests read the clock and environment.
+- `handle_segv=0` keeps ASan from taking the fault jaic's own handler catches on purpose; the one test that stores through a wild address is skipped.
+- Miri runs every library test of `jaic` and `jaic-syntax` by default. `SKIP` in `run_miri.py` leaves out tests by name prefix, each with its reason: Miri can't call foreign functions, run inline assembly or switch stacks, and tests that compile whole programs are too slow to interpret. `run_miri.py --check` fails when an entry has no reason or no longer matches a test. `-Zmiri-disable-isolation` is on because sandbox tests read the clock and environment; `run_miri.py` adds `-Zmiri-permissive-provenance`, since program memory is reached through host addresses.
 
 ## Fixing reports and running locally
 
-- A module whose tests pass under Miri goes in `RUN` in `run_miri.py`; one too slow gets a `SKIP` entry with the reason.
+- A new test runs under Miri with nothing to add. One Miri cannot run gets a `SKIP` entry saying why; prefer moving its foreign calls behind a safe function so the logic stays covered.
 - A sanitizer report is a bug: fix it and add a test that fails without the fix. Suppressions are a last resort and need a comment.
 - Locally: `rustup component add miri` for the pinned nightly, then `PYTHONPATH=tools python3 tools/ci/run_miri.py`. For ASan: `RUSTFLAGS=-Zsanitizer=address cargo test -Zbuild-std --target <host triple> -p jaic --lib` with its own `CARGO_TARGET_DIR`.
 

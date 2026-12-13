@@ -13,6 +13,7 @@ use super::{
     COMPILE_TIME_CALLS, COMPILE_TIME_NANOS, Interp, MAX_DEPTH, Res, STACK_SIZE, exit_forked_child,
 };
 use crate::ir::{self, FuncId, Program};
+use crate::program_memory::Registers;
 
 /// What `exec` saved on entering a frame, to restore when it returns.
 pub(super) struct FrameExit {
@@ -34,8 +35,8 @@ struct Entered {
     base: u64,
     /// Address of the frame's slots.
     stack_base: u64,
-    /// Address of its registers.
-    regs: *mut u64,
+    /// Its registers.
+    regs: Registers,
 }
 
 /// Whether `result` is a thread of the sandbox's scheduler switching out (`threads_inline.rs`).
@@ -253,14 +254,13 @@ impl Interp {
         let entered = self.enter(program, func, frame)?;
         let n = args.len().min(func.sig.params.len());
 
-        // SAFETY: `enter` checked the frame's registers fit on the stack, and a procedure
-        // has at least a register for each parameter.
-        unsafe { std::ptr::copy_nonoverlapping(args.as_ptr(), entered.regs, n) };
+        // `enter` checked the frame's registers fit on the stack, and a procedure has at least a
+        // register for each parameter.
+        entered.regs.set_first(&args[..n]);
         let rets = self.run_entered(program, id, func, frame, &entered)?;
-        // SAFETY: the callee left `rets` results at the start of its registers.
-        let results = unsafe { std::slice::from_raw_parts(entered.regs, rets as usize) };
 
-        Ok(Rets::collect(results.iter().copied()))
+        // The callee left `rets` results at the start of its registers.
+        Ok(Rets::collect((0..rets).map(|i| entered.regs.get(i))))
     }
 
     /// Call a procedure by name from interpreted code: arguments from the registers
@@ -269,7 +269,7 @@ impl Interp {
     pub(super) fn call_by_name(
         &mut self,
         program: &Program,
-        regs: *mut u64,
+        regs: Registers,
         pool: &[u32],
         callee: u32,
         nargs: usize,
@@ -278,7 +278,8 @@ impl Interp {
         let id = FuncId(callee);
         let (args, rets) = pool.split_at(nargs);
 
-        // SAFETY (register accesses): `code::build` checked every register named in `pool`.
+        // `code::build` checked every register named in `pool`: each is a register of the
+        // caller's frame.
         if self
             .hooks
             .get(callee as usize)
@@ -290,27 +291,18 @@ impl Interp {
             let argv: Vec<u64>;
             let argv = if nargs <= small.len() {
                 for (slot, &a) in small.iter_mut().zip(args) {
-                    // SAFETY: `code::build` checked every register named in `pool`, so each is a
-                    // register of the caller's frame, which `regs` points at.
-                    *slot = unsafe { *regs.add(a as usize) };
+                    *slot = regs.get(a);
                 }
 
                 &small[..nargs]
             } else {
-                argv = args
-                    .iter()
-                    // SAFETY: `code::build` checked every register named in `pool`, so each is a
-                    // register of the caller's frame, which `regs` points at.
-                    .map(|&a| unsafe { *regs.add(a as usize) })
-                    .collect();
+                argv = args.iter().map(|&a| regs.get(a)).collect();
                 &argv
             };
             let out = self.exec(program, id, argv)?;
 
             for (&r, &v) in rets[..nrets].iter().zip(out.iter()) {
-                // SAFETY: `code::build` checked every register named in `pool`, so each is a
-                // register of the caller's frame, which `regs` points at.
-                unsafe { *regs.add(r as usize) = v };
+                regs.set(r, v);
             }
 
             return Ok(());
@@ -320,18 +312,16 @@ impl Interp {
         let frame = self.frame(program, id, func);
         let entered = self.enter(program, func, frame)?;
 
-        for (i, &a) in args.iter().enumerate().take(func.sig.params.len()) {
-            // SAFETY: `i` is below the callee's parameter count, which `enter` gave registers for;
-            // the argument register is one `code::build` checked in the caller's frame.
-            unsafe { *entered.regs.add(i) = *regs.add(a as usize) };
+        // `i` is below the callee's parameter count, which `enter` gave registers for.
+        for (i, &a) in (0..).zip(args.iter().take(func.sig.params.len())) {
+            entered.regs.set(i, regs.get(a));
         }
 
         let n = self.run_entered(program, id, func, frame, &entered)? as usize;
 
-        for (i, &r) in rets[..nrets].iter().enumerate().take(n) {
-            // SAFETY: `i` is below the results the callee returned, which sit at the start of its
-            // registers; the result register is one `code::build` checked in the caller's frame.
-            unsafe { *regs.add(r as usize) = *entered.regs.add(i) };
+        // `i` is below the results the callee returned, which sit at the start of its registers.
+        for (i, &r) in (0..).zip(rets[..nrets].iter().take(n)) {
+            regs.set(r, entered.regs.get(i));
         }
 
         Ok(())
@@ -349,7 +339,7 @@ impl Interp {
         }
 
         let base = self.sp;
-        let stack_start = self.stack.as_mut_ptr() as u64;
+        let stack_start = self.stack.addr();
         let align = frame.align - 1;
         let start = ((stack_start + base + align) & !align) - stack_start;
         let end = start + frame.size + frame.node_size + frame.code.regs as u64 * 8;
@@ -363,18 +353,15 @@ impl Interp {
 
         // Registers are not cleared: the IR defines a value before it reads it. Debug builds
         // fill them with a recognizable pattern to catch code that does not.
+        // The registers were checked to fit on the stack above.
+        let regs = self.memory().registers(frame.regs(stack_base));
+
         #[cfg(debug_assertions)]
-        // SAFETY: the registers were checked to fit on the stack above.
-        unsafe {
-            poison_registers(std::slice::from_raw_parts_mut(
-                frame.regs(stack_base),
-                frame.code.regs,
-            ));
-        };
+        regs.with(frame.code.regs, poison_registers);
         Ok(Entered {
             base,
             stack_base,
-            regs: frame.regs(stack_base),
+            regs,
         })
     }
 
@@ -398,19 +385,13 @@ impl Interp {
             saved_trace_loc = Some(self.trace_loc);
 
             if frame.node_size != 0 {
-                // SAFETY: the callee's first registers are its parameters, which the caller
-                // set (`context` is the first).
-                let args =
-                    unsafe { std::slice::from_raw_parts(entered.regs, func.sig.params.len()) };
+                // The callee's first registers are its parameters, which the caller set
+                // (`context` is the first).
+                let node = self.program_addr(entered.stack_base + frame.size);
 
-                pushed = self.trace_enter(
-                    program,
-                    id,
-                    func,
-                    frame,
-                    args,
-                    self.program_addr(entered.stack_base + frame.size),
-                );
+                pushed = entered.regs.with(func.sig.params.len(), |args| {
+                    self.trace_enter(program, id, func, frame, args, node)
+                });
                 self.trace_loc = None;
             } else if self.trace_loc.is_none() {
                 self.trace_loc = Some(self.loc);
@@ -470,9 +451,9 @@ impl Interp {
         }
 
         if let Some((slot, previous)) = exit.pushed {
-            // SAFETY: `slot` is the stack-trace context word `trace_enter` wrote through, in the
-            // program's live context memory, and `previous` is the node it held before.
-            unsafe { self.poke(slot, self.layout.pointer_size as usize, previous) };
+            // `slot` is the stack-trace context word `trace_enter` wrote through, in the program's
+            // live context memory, and `previous` is the node it held before.
+            self.poke(slot, self.layout.pointer_size as usize, previous);
         }
 
         self.loc = exit.saved_loc;
@@ -515,10 +496,10 @@ impl Interp {
             .unwrap_or(self.loc)
             .map_or(0, |(_, line, _)| line);
 
-        // SAFETY: `context` is the program's live context pointer, so `slot` is its stack-trace
-        // word; `previous` and `node` point at stack-trace nodes laid out as `layout.node`
-        // describes, `node` inside the frame being entered.
-        unsafe {
+        // `context` is the program's live context pointer, so `slot` is its stack-trace word;
+        // `previous` and `node` point at stack-trace nodes laid out as `layout.node` describes,
+        // `node` inside the frame being entered.
+        {
             let word = self.layout.pointer_size as usize;
             let previous = self.peek(slot, word);
             let (mut depth, mut hash) = (1u32, 0xcbf2_9ce4_8422_2325u64);
@@ -595,9 +576,9 @@ impl Interp {
                 super::proc_addr::func_word(self.proc_width(), id),
             ),
         ] {
-            // SAFETY: `addr` is a block of `at.size` bytes and every offset written lies
-            // within the `Stack_Trace_Procedure_Info` layout.
-            unsafe { self.poke(addr + offset, size, value) };
+            // `addr` is a block of `at.size` bytes and every offset written lies within the
+            // `Stack_Trace_Procedure_Info` layout.
+            self.poke(addr + offset, size, value);
         }
 
         if self.trace_infos.len() <= id.0 as usize {

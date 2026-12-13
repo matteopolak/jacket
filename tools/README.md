@@ -117,7 +117,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `pins.py` | Keep the tool versions that the workflows spell out equal to .github/pins.json. | CI, tools |
 | `platform_modules.py` | Prints the stdlib module folders whose own sources are written for one OS, one per line. | tools |
 | `release_smoke.py` | Pieces of the post-release smoke test (.github/workflows/release-smoke.yml, docs/tools/release-smoke.md). | CI |
-| `run_miri.py` | Run Miri on the parts of the compiler that handle raw memory and need nothing from the operating system. | CI |
+| `run_miri.py` | Run every library test of the crates with unsafe code under Miri, except a skip list with reasons; `--check` checks the list. | CI |
 | `rust_notices.py` | Write the licenses of the Rust crates linked into the shipped tools, for a release archive. | tools |
 | `select_tests.py` | List the stdlib tests a change can affect, for the `jacket test` CI steps. | tools |
 | `third_party_page.py` | Write docs/third-party.md for a release archive, with its relative links made absolute. | tools |

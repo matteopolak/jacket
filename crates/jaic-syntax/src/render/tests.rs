@@ -1,17 +1,26 @@
+use std::path::Path;
+use std::sync::LazyLock;
+
 use super::*;
 
 const SOURCE: &str = "main :: () {\n    counter := 1;\n    print(\"%\\n\", countr);\n}\n";
 
-fn leak_path(path: &str) -> &'static SourcePath {
-    Box::leak(Box::new(SourcePath::from(path)))
+/// The file `name` as a path that lives for the whole test run, so labels can borrow it.
+fn static_path(name: &str) -> &'static SourcePath {
+    static PATHS: LazyLock<[SourcePath; 4]> =
+        LazyLock::new(|| ["u.jai", "other.jai", "m.jai", "l.jai"].map(SourcePath::from));
+
+    PATHS
+        .iter()
+        .find(|path| path.as_file() == Some(Path::new(name)))
+        .expect("a path listed in `static_path`")
 }
 
-fn label(text: &str, needle: &str, message: Option<&str>) -> Label<'static> {
-    let text: &'static str = Box::leak(text.to_string().into_boxed_str());
+fn label<'a>(text: &'a str, needle: &str, message: Option<&str>) -> Label<'a> {
     let start = text.find(needle).unwrap();
 
     Label {
-        path: leak_path("u.jai"),
+        path: static_path("u.jai"),
         text,
         start,
         end: start + needle.len(),
@@ -172,7 +181,7 @@ fn secondary_labels_and_other_files() {
         .push(label(source, "int", Some("`x` is declared as `int` here")));
     let mut other = label("helper :: () {}\n", "helper", Some("also here"));
 
-    other.path = leak_path("other.jai");
+    other.path = static_path("other.jai");
     report.secondary.push(other);
     let text = report.render_with(ASCII_STYLE);
 
@@ -213,8 +222,8 @@ fn another_files_header_names_its_topmost_label() {
     let mut late = label(text, "c ::", Some("late"));
     let mut early = label(text, "a ::", Some("early"));
 
-    late.path = leak_path("other.jai");
-    early.path = leak_path("other.jai");
+    late.path = static_path("other.jai");
+    early.path = static_path("other.jai");
     report.secondary.push(late);
     report.secondary.push(early);
     let shown = report.render_with(ASCII_STYLE);
@@ -230,7 +239,7 @@ fn multi_line_spans_get_a_connector() {
     let end = source.find("}\n").unwrap() + 1;
 
     report.primary = Some(Label {
-        path: leak_path("m.jai"),
+        path: static_path("m.jai"),
         text: source,
         start,
         end,
@@ -269,8 +278,8 @@ fn long_spans_show_their_edges_and_long_lines_are_cut() {
     let mut report = Report::new(Code::TypeMismatch, "long");
 
     report.primary = Some(Label {
-        path: leak_path("l.jai"),
-        text: Box::leak(source.clone().into_boxed_str()),
+        path: static_path("l.jai"),
+        text: &source,
         start: 0,
         end: source.len() - 1,
         message: None,

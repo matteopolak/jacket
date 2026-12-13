@@ -37,7 +37,7 @@ VS Code: with CodeLLDB installed, a launch configuration of type `jai` builds th
 - New type kind: `describe_debug_type` (sema) and `DebugInfo::ty` (backend).
 - Lines come only from statements in the procedure's own file; macro or `#insert` code from other files keeps the caller's line.
 - Windows: `DebugFormat::for_triple` selects CodeView, and `link` passes `/DEBUG /PDB:<stem>.pdb`.
-- Gotchas: every call to a function with debug info inside a function with a `DISubprogram` needs a location, so never build calls while the builder has none. Allocas get no location. Use the `raw` helpers, not inkwell's `insert_declare_*`. On ELF, tail-merged `.debug_str` makes `llvm-dwarfdump --verify` complain; the tests tolerate exactly that.
+- Gotchas: every call to a function with debug info inside a function with a `DISubprogram` needs a location, so never build calls while the builder has none. Allocas get no location. Use the helpers in `crates/jaic-llvm/src/llvm_c/debuginfo.rs` (the only place that calls the DIBuilder), not inkwell's `insert_declare_*`. On ELF, tail-merged `.debug_str` makes `llvm-dwarfdump --verify` complain; the tests tolerate exactly that.
 
 ## Options and format details
 

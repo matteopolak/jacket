@@ -15,6 +15,7 @@ use super::lower::Shard;
 use super::machine::{set_coverage_options, target_machine, verify_ir};
 use super::partition::func_weight;
 use super::{debuginfo, green, lower, partition, simd, split, tpde};
+use crate::llvm_c;
 
 /// Lower `program` (or one shard of it) to one LLVM module and write it as an object file.
 /// With `split_after_opt`, an optimized module large enough is written as several objects
@@ -69,7 +70,7 @@ fn emit_module(
     let context = Context::create();
 
     if !wants_ir_text(options) {
-        discard_value_names(&context);
+        llvm_c::discard_value_names(&context);
     }
 
     let module = context.create_module("jai");
@@ -321,19 +322,6 @@ fn wants_ir_text(options: &Options) -> bool {
         || c.bitcode_before.is_some()
 }
 
-/// Do not keep names on instructions, arguments and blocks: nothing reads them, and at `-O0`
-/// uniquing and storing them was a visible share of lowering.
-#[allow(unsafe_code)]
-fn discard_value_names(context: &Context) {
-    // SAFETY: `context` is live; the setting only affects values created afterwards.
-    unsafe {
-        inkwell::llvm_sys::core::LLVMContextSetDiscardValueNames(
-            inkwell::context::AsContextRef::as_ctx_ref(&context),
-            1,
-        );
-    };
-}
-
 /// Windows stack walks and asynchronous exceptions need tables even for inferred `nounwind`
 /// functions. Frame pointers and language exception propagation are independent of this ABI.
 pub(super) fn apply_abi_unwind_attributes<'ctx>(
@@ -375,33 +363,6 @@ pub(super) fn apply_abi_unwind_attributes<'ctx>(
     Ok(())
 }
 
-/// Put a function or global in the section called `name`, as written. (inkwell's `set_section`
-/// prepends a comma to a name without one when the host is macOS, which is for Mach-O sections
-/// only.)
-#[allow(unsafe_code)]
-pub(super) fn set_section_name(value: impl inkwell::values::AsValueRef, name: &str) {
-    let Ok(name) = std::ffi::CString::new(name) else {
-        return;
-    };
-
-    // SAFETY: `value` is a live function or global of the module and `name` is a NUL-terminated
-    // string that LLVM copies.
-    unsafe { inkwell::llvm_sys::core::LLVMSetSection(value.as_value_ref(), name.as_ptr()) };
-}
-
-/// Adds `text` to the module's assembly (inkwell's `set_inline_assembly` replaces it).
-#[allow(unsafe_code)]
-pub(super) fn append_module_asm(module: &inkwell::module::Module<'_>, text: &str) {
-    // SAFETY: the module is live and LLVM copies the text, whose length is passed.
-    unsafe {
-        inkwell::llvm_sys::core::LLVMAppendModuleInlineAsm(
-            module.as_mut_ptr(),
-            text.as_ptr().cast(),
-            text.len(),
-        );
-    }
-}
-
 /// The function attributes `Build_Options` asks for, on every function with a body.
 pub(super) fn apply_codegen_attributes(
     context: &Context,
@@ -429,7 +390,7 @@ pub(super) fn apply_codegen_attributes(
         if codegen.function_sections == Some(true) && elf {
             let section = format!(".text.{}", function.get_name().to_string_lossy());
 
-            set_section_name(function, &section);
+            llvm_c::set_section_name(function, &section);
         }
 
         if let Some(value) = frame_pointer {
