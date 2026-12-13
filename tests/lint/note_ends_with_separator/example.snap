@@ -1,0 +1,15 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[note_ends_with_separator]: `;` is part of the note `@tag;`
+  --> tests/lint/note_ends_with_separator/example.jai:3:17
+   |
+ 3 | helper :: () {} @tag;
+   |                 ^^^^^
+   |
+help: put a space before the `;` to end the note there
+   |
+ 3 ~ helper :: () {} @tag ;
+   |
+   = note: `note_ends_with_separator` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/note_ends_with_separator

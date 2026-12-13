@@ -49,7 +49,7 @@ Strip_Flags :: enum_flags u32 {
 // Which kinds of declaration keep the blank lines of the header between them.
 // `VTABLE` is the slots of a virtual-function table, `GLOBAL` the variables and constants outside any struct.
 // `ALL`, the default, has every kind.
-// Sources: [@happyplace/jolt-jai, generate.jai:365], [@unnabbo/no_api, modules/slang/generate.jai:37], [@quattromusic/6502-simulator, modules/DX11/generate.jai:73], [@valignatev/jai-on-linux, generate_bindings.jai:77]
+// Sources: [@happyplace/jolt-jai, generate.jai:365], [@unnabbo/no_api, modules/slang/generate.jai:37], [@quattromusic/6502-simulator, modules/DX11/generate.jai:73]
 Mimic_Spacing_Flags :: enum_flags u32 {
     STRUCT;
     ENUM;

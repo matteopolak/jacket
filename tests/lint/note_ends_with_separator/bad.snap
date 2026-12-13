@@ -1,0 +1,28 @@
+---
+source: crates/jailint/tests/rules.rs
+---
+warning[note_ends_with_separator]: `,` is part of the note `@Slider,`
+  --> tests/lint/note_ends_with_separator/bad.jai:4:18
+   |
+ 4 |     volume: s64; @Slider,
+   |                  ^^^^^^^^
+   |
+help: put a space before the `,` to end the note there
+   |
+ 4 ~     volume: s64; @Slider ,
+   |
+   = note: `note_ends_with_separator` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/note_ends_with_separator
+
+warning[note_ends_with_separator]: `;` is part of the note `@tag;`
+  --> tests/lint/note_ends_with_separator/bad.jai:8:17
+   |
+ 8 | helper :: () {} @tag;
+   |                 ^^^^^
+   |
+help: put a space before the `;` to end the note there
+   |
+ 8 ~ helper :: () {} @tag ;
+   |
+   = note: `note_ends_with_separator` is `warn` by default
+   = note: see https://jacket.matteopolak.com/lint-rules/note_ends_with_separator

@@ -602,7 +602,6 @@ compiler_report / message_loop semantics (wait_for_message)	compiler-api	crates/
 [address-of-macro-constant]	rejection	crates/jaic/src/sema/calls/lenient_forms.rs:91	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; no spelling search
 [positional-literal-defaults]	rejection	crates/jaic/src/sema/calls/lenient_forms.rs:69	none-uses-rejected-form	0		0		0		0		Error; area=leniencies; rejects a construct; no spelling search
 [bare-procedure-type]	rejection	crates/jaic-syntax/src/parser/decl.rs:488	corpus-uses-rejected-form	708	44434241--editool/main.jai:862	0		0		0		Error; area=leniencies; rejects a construct; corpus files using the rejected spelling: 708
-[note-with-spaces]	rejection	crates/jaic-syntax/src/parser/mod.rs:627	corpus-uses-rejected-form	7	AutoLS--LostArkHelper/src/itemAPI.jai:33	0		0		0		Warning; area=leniencies; rejects a construct; corpus files using the rejected spelling: 7
 [deprecated-backtick]	rejection	crates/jaic-syntax/src/parser/mod.rs:356	corpus-uses-rejected-form	543	44434241--editool/exec.jai:670	0		0		0		Warning; area=leniencies; rejects a construct; corpus files using the rejected spelling: 543
 [lex-integer-too-big]	diagnostic-rule	crates/jaic-syntax/src/lexer/scan.rs:819	see-feature	0		0		0		0		Error; area=checks
 [parse-expected-token]	diagnostic-rule	crates/jaic-syntax/src/parser/mod.rs:727	see-feature	0		0		0		0		Error; area=checks

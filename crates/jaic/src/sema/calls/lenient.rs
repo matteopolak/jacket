@@ -265,12 +265,6 @@ impl Compiler {
                     ),
                     None,
                 ),
-                Code::NoteWithSpaces => (
-                    format!("`{text}` has whitespace inside its parentheses"),
-                    "whitespace inside the parentheses",
-                    Some("write the note without spaces, such as `@range(1,64)`".to_string()),
-                    None,
-                ),
                 Code::DeprecatedBacktick => {
                     let (message, help, fix) = deprecated_backtick(&text);
 
@@ -304,11 +298,6 @@ impl Compiler {
                     self.warn(d);
                 }
 
-                continue;
-            }
-
-            if found.kind == Code::NoteWithSpaces {
-                self.warn(d);
                 continue;
             }
 

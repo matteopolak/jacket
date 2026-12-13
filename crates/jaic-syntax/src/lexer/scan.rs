@@ -70,7 +70,7 @@ fn skip_string(src: &[u8], mut at: usize) -> usize {
 }
 
 /// Where the text of a note ends, given the position just after its `@`. The text stops at
-/// whitespace, at `,` or `;`, and at a `)`, `]` or `}` that closes nothing the note opened. A `(`,
+/// whitespace and at a `)`, `]` or `}` that closes nothing the note opened (`,` and `;` are part of the text). A `(`,
 /// `[` or `{` starts a group that runs, spaces and strings included, to its closer.
 /// `Err` carries the end of the line when a group is still open there.
 fn note_end(src: &[u8], from: usize) -> Result<usize, usize> {
@@ -81,7 +81,7 @@ fn note_end(src: &[u8], from: usize) -> Result<usize, usize> {
         let b = src[at];
 
         if closers.is_empty() {
-            if b.is_ascii_whitespace() || matches!(b, b',' | b';' | b')' | b']' | b'}') {
+            if b.is_ascii_whitespace() || matches!(b, b')' | b']' | b'}') {
                 break;
             }
         } else if b == b'\n' {
@@ -92,8 +92,12 @@ fn note_end(src: &[u8], from: usize) -> Result<usize, usize> {
             b'(' => closers.push(b')'),
             b'[' => closers.push(b']'),
             b'{' => closers.push(b'}'),
-            b')' | b']' | b'}' if closers.last() == Some(&b) => {
-                closers.pop();
+            // A closer ends the innermost group of its kind, and any group opened inside it
+            // (`@a(.{x=1,)`); one that matches nothing open is plain text.
+            b')' | b']' | b'}' => {
+                if let Some(i) = closers.iter().rposition(|&c| c == b) {
+                    closers.truncate(i);
+                }
             }
             b'"' if !closers.is_empty() => at = skip_string(src, at + 1).min(src.len() - 1),
             _ => {}

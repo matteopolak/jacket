@@ -170,6 +170,7 @@ rules! {
     needless_continue,
     neg_multiply,
     no_effect,
+    note_ends_with_separator,
     pub(crate) platform_leak,
     pointer_into_resizable,
     pointer_lifetime,

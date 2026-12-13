@@ -80,6 +80,24 @@ They are unreviewed:
 - **Excluded** (`EXCLUDED_REPOSITORIES`): jaithon (its own language), this repository, repositories whose `.jai` files are incidental, vendored copies of base-library modules, forks of pinned upstreams, and mostly-binary repositories.
 - **Review gate.** A new star repository's cases carry `"review": "pending"` until someone has read the code they reach. Pending cases are never selected for unconfined jobs and run only inside the sandbox. `test_star_corpus.py` enforces this.
 
+## Keeping pins current
+
+`tools/corpus/corpus_updates.py` compares every pin with its repository's default branch head and moves pins. It needs `GH_TOKEN` or `GITHUB_TOKEN` and clones nothing; the daily [Scheduled checks](scheduled-checks.md) page lists the result.
+
+```sh
+PYTHONPATH=tools python3 tools/corpus/corpus_updates.py status          # table, newest change first
+PYTHONPATH=tools python3 tools/corpus/corpus_updates.py status --json
+PYTHONPATH=tools python3 tools/corpus/corpus_updates.py diff owner/repo --stat
+PYTHONPATH=tools python3 tools/corpus/corpus_updates.py diff owner/repo
+PYTHONPATH=tools python3 tools/corpus/corpus_updates.py pull owner/repo
+PYTHONPATH=tools python3 tools/corpus/corpus_updates.py pull --all-changed --sweep --jaic target/release/jaic
+```
+
+- `status` lists each repository that moved with its commits behind, the number of changed pinned files (the files `fetch_upstreams.py` would pin: a binary or vendored base module does not count), the date of its newest commit and a compare link. Deleted or private repositories are marked `missing`.
+- `diff` shows only the pinned files between the pin and the head, from the fetcher's bare cache; `corpus/upstream` is not touched.
+- `pull` runs `fetch_upstreams.py --only ... --update`, then lists the cases of `tools/upstream-cases.json` that read those repositories and the sandboxed sweep command for them. With `--sweep` it runs those cases before and after the move and prints the cases that newly fail and newly pass. Commit `corpus/upstreams.json` when the result is acceptable.
+- `status` covers pinned repositories only; new ones are found by the searches under "Adding projects".
+
 ## Adding projects
 
 - **Add a project:** add it to `REPOSITORIES`, `DEPENDENCIES` or `LIBRARIES`, run `fetch_upstreams.py`, commit `corpus/upstreams.json` (never `corpus/upstream/`), add entry points to `upstream-cases.json`, and a smoke check if it can run. Prefer projects that check themselves.

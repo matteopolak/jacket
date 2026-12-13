@@ -1,13 +1,14 @@
-// A note's text ends at whitespace, at `,` or `;`, or at a closing bracket its own text did not
-// open, so `@deprecated)` closes a parameter list. A `(`, `[` or `{` in the text starts a group
-// that runs to its closer, spaces included. Ordinary notes reach metaprograms unchanged.
+// A note's text ends at whitespace or at a closing bracket its own text did not open, so
+// `@deprecated)` closes a parameter list. A `(`, `[` or `{` in the text starts a group that runs
+// to its closer, spaces included. `,` and `;` are part of the text. Ordinary notes reach
+// metaprograms unchanged.
 #import "Basic";
 
 make :: ($T: Type, $x := true @deprecated) -> *T {
     return null;
 }
 
-pair :: (a: s64 @first, b: s64 @second) -> s64 {
+pair :: (a: s64 @first , b: s64 @second) -> s64 {
     return a + b;
 }
 
@@ -16,6 +17,8 @@ S :: struct {
     b: s64; @note(hello world)
     c: s64; @a([x] {y})
     d: s64; @Sill:NoStorage @k=v @x.y @range(1,64)
+    e: s64; @Slider,0,1,1 @tag; // jailint: allow(note_ends_with_separator)
+    f: s64; @note,(hello world)
 }
 
 main :: () {
@@ -36,5 +39,10 @@ main :: () {
     assert(plain[1] == "k=v");
     assert(plain[2] == "x.y");
     assert(plain[3] == "range(1,64)");
+
+    assert(info.members[4].notes.count == 2);
+    assert(info.members[4].notes[0] == "Slider,0,1,1");
+    assert(info.members[4].notes[1] == "tag;");
+    assert(info.members[5].notes[0] == "note,(hello world)");
     print("ok\n");
 }

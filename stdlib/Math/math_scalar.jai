@@ -50,9 +50,9 @@ FLOAT32_MAX :: 0h7F7FFFFF;
 // Positive infinity as a `float`. Negate it for negative infinity.
 // Sources: [@irvingwash/pcompa, main.jai:30], [@qiekn/jai-software-raytracer, src/camera.jai:127], [@cbouwense/xcom-clone, utils.jai:51]
 FLOAT32_INFINITY :: 0h7F800000;
-// A quiet-or-signalling NaN (bit pattern `0x7FBFFFFF`) as a `float`. It compares unequal to every value including itself; test for it with `isnan`, not `==`.
+// A quiet NaN (bit pattern `0x7FC00000`) as a `float`. It compares unequal to every value including itself; test for it with `isnan`, not `==`.
 // Sources: [@gabrielmfern/forbear, forbear.jai:21], [@shimusa/mathextensions, Types.jai:299], [@acoto87/jai-modules, math-jai/math.jai:56]
-FLOAT32_NAN :: 0h7FBFFFFF;
+FLOAT32_NAN :: 0h7FC00000;
 // The smallest positive normal `float64`, about 2.2250738585072014e-308. It is not the most negative double: use `-FLOAT64_MAX`.
 // Sources: [@tracemyers/ack, math/limits.jai:26], [@tracemyers/big-mango, modules/Red_Mango_Core/number_interpretation.jai:92], [@acoto87/jai-modules, math-jai/math.jai:59]
 FLOAT64_MIN :: 0h00100000_00000000;
@@ -62,9 +62,9 @@ FLOAT64_MAX :: 0h7FEFFFFF_FFFFFFFF;
 // Positive infinity as a `float64`.
 // Sources: [@frading/jai-2-029-nan-handling, repro_full.jai:58], [@sjorsdonkers/toml-jai, src/parser.jai:164], [@shimusa/mathextensions, Vector.jai:851]
 FLOAT64_INFINITY :: 0h7FF00000_00000000;
-// A NaN (bit pattern `0x7FF7FFFFFFFFFFFF`) as a `float64`; test for it with `isnan`.
+// A quiet NaN (bit pattern `0x7FF80000_00000000`) as a `float64`; test for it with `isnan`.
 // Sources: [@sjorsdonkers/toml-jai, src/parser.jai:166], [@shimusa/mathextensions, Quaternion.jai:43], [@acoto87/jai-modules, math-jai/math.jai:62]
-FLOAT64_NAN :: 0h7FF7FFFF_FFFFFFFF;
+FLOAT64_NAN :: 0h7FF80000_00000000;
 // The smallest `s8`, -128. The `S*_MIN`, `S*_MAX` and `U*_MAX` constants are typed, so they can be used where the matching integer type is expected without a cast.
 // Sources: [@grouflon/yae-jai, imgui/imgui.jai:394], [@tracemyers/ack, math/limits.jai:16], [@acoto87/jai-modules, math-jai/math.jai:64]
 S8_MIN: s8 : -128;

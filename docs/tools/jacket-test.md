@@ -103,7 +103,7 @@ Notes go after the body. A golden or compile-fail file, or every test of a unit 
 - A header may hold several calls. Every `only(...)` must pass.
 - Under `-os wasm` the CPU is `wasm`, so `only(.X64)` never runs a test as wasm.
 - An unknown note is a warning and is ignored.
-- Spaces inside a note's parentheses work (`@skip_on(.MACOS, reason = "needs a display")`), but `jaic` rejects them (`note-with-spaces`). A `// test:` line takes them silently.
+- Spaces inside a note's parentheses work: `@skip_on(.MACOS, reason = "needs a display")` is one note. A `// test:` line takes them too.
 
 ### Golden and compile-fail tests
 

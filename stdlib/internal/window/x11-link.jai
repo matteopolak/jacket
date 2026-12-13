@@ -94,8 +94,6 @@
 
     // The state of the program's connection to the X server.
     Session_State :: struct {
-        display: *Display;
-
         input_method: XIM;
         input_context: XIC;
         blank_cursor: Cursor;
@@ -116,7 +114,7 @@
     //
     // Returns false for any `display` other than the shared one.
     window_is_ours :: (display: *Display, win: Window) -> bool {
-        if display != session.display return false;
+        if display != x_global_display return false;
         for window: session.windows if window == win return true;
         return false;
     }

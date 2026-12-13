@@ -14,11 +14,11 @@ check :: (value: bool) {
 
 main :: () {
     X.init_global_display();
-    display := Link.session.display;
+    display := X.x_global_display;
 
     check(display != null);
     X.init_global_display();
-    check(Link.session.display == display);
+    check(X.x_global_display == display);
     check(Link.session.atoms.unrelated == X.XInternAtom(display, "JXSelectionWindowProperty", 1));
     check(Link.session.atoms.png == 0 && Link.session.atoms.jpeg == 0);
     check(Link.session.dnd.aware == X.XInternAtom(display, "XdndAware", 1));

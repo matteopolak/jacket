@@ -243,8 +243,8 @@ lex :: (src: string) -> Lex_Result { // jailint: allow(cognitive_complexity)
                     at += 1;
                 }
             } else {
-                // The text ends at whitespace, `,` or `;`, or at a closing bracket the note did not
-                // open, as in the compiler's lexer. A `(`, `[` or `{` starts a group that runs to
+                // The text ends at whitespace or at a closing bracket the note did not open, as in
+                // the compiler's lexer; `,` and `;` are part of it. A `(`, `[` or `{` starts a group that runs to
                 // its closer on the same line, spaces and strings included.
                 closers: [..] u8;
 
@@ -255,7 +255,7 @@ lex :: (src: string) -> Lex_Result { // jailint: allow(cognitive_complexity)
 
                     if closers.count == 0 {
                         if d == #char " " || d == #char "\t" || d == #char "\n" || d == #char "\r" || d == 0x0c break;
-                        if d == #char "," || d == #char ";" || d == #char ")" || d == #char "]" || d == #char "}" break;
+                        if d == #char ")" || d == #char "]" || d == #char "}" break;
                     } else if d == #char "\n" {
                         break;
                     }
@@ -266,8 +266,12 @@ lex :: (src: string) -> Lex_Result { // jailint: allow(cognitive_complexity)
                         array_add(*closers, #char "]");
                     } else if d == #char "{" {
                         array_add(*closers, #char "}");
-                    } else if (d == #char ")" || d == #char "]" || d == #char "}") && closers[closers.count - 1] == d {
-                        closers.count -= 1;
+                    } else if d == #char ")" || d == #char "]" || d == #char "}" {
+                        // A closer ends the innermost group of its kind, and any opened inside it.
+                        for < closers if it == d {
+                            closers.count = it_index;
+                            break;
+                        }
                     } else if closers.count > 0 && d == #char "\"" {
                         // A string inside a group is one piece, whatever it holds.
                         at += 1;

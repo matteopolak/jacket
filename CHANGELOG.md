@@ -18,13 +18,17 @@ Standard library citations are links, and `jaifmt` writes keyword flags without 
 - Unoptimized builds that use `s128` or `u128` are written by Cranelift instead of LLVM.
 - Unoptimized x86-64 builds with `#asm` `pause`, fences, prefetch, `rdtsc`, `rdrand` or `syscall` use Cranelift, not LLVM.
 - `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
-- A note ends at `)`, `]`, `}`, `,` or `;`, so `@deprecated)` parses, and `@note(a b)` is one note.
 - `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests, not only the first one named.
-- A `TYPECHECKED` body's subexpressions no longer include the notes of a procedure it calls from another module, so the first caller of `assert` counts as many as the next and Iprof's `-min_size` picks the same procedures in every workspace.
+- A note ends at an unmatched `)`, `]` or `}`, so `@deprecated)` parses, and `@note(a b)` is one note.
+- `jailint` warns on a note ending with `,` or `;` (`note_ends_with_separator`), which is part of the note.
 - `SDL` declares its C enums as types, so `.RESIZABLE`, `.ACCELERATED` and `SDL_WindowFlags.SDL_WINDOW_RESIZABLE` work and the C names stay integer constants.
 - `POSIX` declares `clockid_t` as an enum on Linux, Android and macOS, so `clockid_t.MONOTONIC` and `clockid_t.CLOCK_MONOTONIC` both work.
 - Generated bindings type integer parameters with the named values the header defines for them ([native bindings](docs/tools/native-bindings.md)).
 - Generated bindings keep the length of a fixed-size array parameter, so `pipe2` takes `*[2] s32` ([native bindings](docs/tools/native-bindings.md)).
+- `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
+- `Basic` has the `TEMP_ALLOCATOR_POISON_FREED_MEMORY` parameter, and `Operating_System_Tag` has `OUNCE`.
+- `Mimic_Spacing_Flags` has `VTABLE` and `GLOBAL`.
+- `Pool(USE_UNMAPPING_ALLOCATOR)` and `d3d11(INCLUDE_DEBUG_BINDINGS)` are set in the second import list: `#import "Pool"()(USE_UNMAPPING_ALLOCATOR = true)`.
 - `get_build_options().import_path` lists the folders `#import` searches, so build programs can read `import_path[0]`.
 - `#import("M")` and `#load("f")` accept the string in parentheses.
 - `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset, so build scripts link where Visual Studio's install records are unreadable.

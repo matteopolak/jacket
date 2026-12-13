@@ -1,0 +1,343 @@
+#import "Basic";
+#import "Extensions/Testing";
+
+frexp_and_ldexp_are_inverses_across_the_range :: () {
+    values := float64.[1, -1, 0.1, 3.5, 1.0e300, -1.0e-300, 4.9e-324, 2.2250738585072014e-308, 1.7976931348623157e308];
+
+    for values {
+        fraction, power := M.frexp(it);
+        expect(M.abs(fraction) >= 0.5 && M.abs(fraction) < 1);
+        expect(M.ldexp(fraction, power) == it);
+    }
+
+    fraction, power := M.frexp(cast(float64) 4.9e-324);
+
+    expect(fraction == 0.5 && power == -1073);
+} @test
+
+frexp_and_ldexp_pass_special_values_through :: () {
+    zero, zero_power := M.frexp(cast(float64) 0);
+
+    expect(zero == 0 && zero_power == 0);
+    expect(M.signbit(M.frexp(cast(float64) -0.0)) == 1);
+    infinity := M.ldexp(cast(float64) 1, 5000);
+
+    expect(M.isinf(infinity));
+    expect(M.ldexp(cast(float64) -1, -5000) == 0);
+    expect(M.signbit(M.ldexp(cast(float64) -1, -5000)) == 1);
+    expect(M.ldexp(cast(float64) 1, 0) == 1);
+    expect(M.ldexp(cast(float64) 1, -1074) == 4.9e-324);
+    expect(M.ldexp(cast(float64) 1, 1023) == 8.98846567431158e307);
+} @test
+
+signbit_sees_negative_zero_and_nan_sign :: () {
+    expect(M.signbit(cast(float64) 0.0) == 0);
+    expect(M.signbit(cast(float64) -0.0) == 1);
+    expect(M.signbit(-M.FLOAT64_INFINITY) == 1);
+    expect(M.signbit(M.FLOAT64_INFINITY) == 0);
+} @test
+
+nan_and_infinity_classification :: () {
+    nan_float: float32 = M.FLOAT32_NAN;
+    isnan, isinf := M.is_nan_is_inf(nan_float);
+
+    expect(isnan && !isinf);
+    isnan, isinf = M.is_nan_is_inf(-M.FLOAT32_INFINITY);
+    expect(!isnan && isinf);
+    isnan, isinf = M.is_nan_is_inf(cast(float32) 1);
+    expect(!isnan && !isinf);
+    isnan, isinf = M.is_nan_is_inf(M.FLOAT64_NAN);
+    expect(isnan && !isinf);
+    isnan, isinf = M.is_nan_is_inf(M.FLOAT64_INFINITY);
+    expect(!isnan && isinf);
+    isnan, isinf = M.is_nan_is_inf(cast(float64) 5.0e-324);
+    expect(!isnan && !isinf);
+} @test
+
+tan_and_cot_are_reciprocal_away_from_the_poles :: () {
+    for angle: float64.[0.3, 1.0, -0.7, 2.5] {
+        expect(M.abs(M.tan(angle) * M.cot(angle) - 1) < 0.000001);
+        expect(M.abs(M.tan(cast(float) angle) - cast(float) M.tan(angle)) < 0.0001);
+    }
+
+    expect(M.abs(M.tan(M.PI64 / 2)) > 1.0e10);
+    expect(M.abs(M.cot(cast(float64) 0)) > 1.0e10 || M.isinf(M.cot(cast(float64) 0)));
+    expect(M.isnan(M.tan(M.FLOAT64_INFINITY)));
+} @test
+
+clamping_in_place :: () {
+    x := -5;
+
+    M.Clamp(*x, 0, 10);
+    expect_equal(x, 0);
+    x = 5;
+    M.Clamp(*x, 0, 10);
+    expect_equal(x, 5);
+    x = 10;
+    M.Clamp(*x, 0, 10);
+    expect_equal(x, 10);
+    x = 5;
+    M.Clamp(*x, 10, 0);
+    expect_equal(x, 0);
+
+    f: float = 2.5;
+
+    M.Clamp(*f, 0, 1);
+    expect(f == 1);
+    nan := M.FLOAT32_NAN;
+
+    M.Clamp(*nan, 0, 1);
+    expect(M.isnan(nan));
+} @test
+
+cross_product_follows_the_right_hand_rule :: () {
+    x := M.xyz(1, 0, 0);
+    y := M.xyz(0, 1, 0);
+    z := M.xyz(0, 0, 1);
+
+    expect(M.cross_product(x, y) == z);
+    expect(M.cross_product(y, x) == -z);
+    expect(M.cross_product(y, z) == x);
+    expect(M.cross_product(z, x) == y);
+    expect(M.cross_product(x, x) == M.xyz(0, 0, 0));
+
+    a := M.xyz(1, 2, 3);
+    b := M.xyz(-4, 5, 0.5);
+    c := M.cross_product(a, b);
+
+    expect(M.dot(c, a) == 0 && M.dot(c, b) == 0);
+    expect(M.cross_product(a, a * 2) == M.xyz(0, 0, 0));
+} @test
+
+distances_and_squared_lengths :: () {
+    expect(M.distance(M.xy(1, 1), M.xy(4, 5)) == 5);
+    expect(M.distance(M.xyz(1, 1, 1), M.xyz(1, 1, 1)) == 0);
+    expect(M.distance(M.xyzw(0, 0, 0, 0), M.xyzw(2, 2, 2, 2)) == 4);
+    expect(M.length_squared(M.xy(3, 4)) == 25);
+    expect(M.length_squared(M.xyz(-1, -2, -2)) == 9);
+    expect(M.length_squared(M.xyzw(1, 1, 1, 1)) == 4);
+    expect(M.length_squared(M.xyz(0, 0, 0)) == 0);
+} @test
+
+wide_lengths_survive_values_that_overflow_float :: () {
+    big := M.xyz(cast(float) 1.5e38, cast(float) 2.0e38, 0);
+
+    expect(M.abs(M.length_wide(big) - 2.5e38) < 1.0e32);
+    unit := M.unit_vector_wide(big);
+
+    expect(M.abs(unit.x - 0.6) < 0.00001 && M.abs(unit.y - 0.8) < 0.00001);
+    expect(M.unit_vector_wide(M.xyz(0, 0, 0)) == M.xyz(0, 0, 0));
+} @test
+
+make_vectors_from_parts :: () {
+    expect(M.make_vector2(2) == M.xy(2, 2));
+    expect(M.make_vector3(M.xy(1, 2), 3) == M.xyz(1, 2, 3));
+    expect(M.make_vector3(float.[4, 5, 6]) == M.xyz(4, 5, 6));
+    expect(M.make_vector4(M.xyz(1, 2, 3), 4) == M.xyzw(1, 2, 3, 4));
+} @test
+
+quaternion_rotation_roundtrips_through_a_matrix :: () {
+    axis := M.unit_vector(M.xyz(1, 2, -0.5));
+    q: M.Quaternion;
+
+    M.set_from_axis_and_angle(*q, axis, 1.2);
+
+    m := M.rotation_matrix(M.Matrix3, q);
+    back := M.get_rotation(m);
+    same := M.abs(M.dot_product(q, back)) > 0.99999;
+
+    expect(same);
+
+    v := M.xyz(0.3, -2, 5);
+    rotated := M.rotate(v, q);
+
+    expect(M.length(M.transform_vector(m, v) - rotated) < 0.0001);
+    expect(M.abs(M.length(rotated) - M.length(v)) < 0.0001);
+
+    undone := M.rotate(rotated, M.conjugate(q));
+
+    expect(M.length(undone - v) < 0.0001);
+
+    m4 := M.rotation_matrix(M.Matrix4, q);
+
+    expect(M.abs(M.determinant(m4) - 1) < 0.0001);
+} @test
+
+axis_and_angle_of_the_identity_and_of_a_flipped_quaternion :: () {
+    x, y, z, angle := M.get_axis_and_angle(M.Quaternion.{});
+
+    expect(x == 1 && y == 0 && z == 0 && angle == 0);
+
+    q: M.Quaternion;
+
+    M.set_from_axis_and_angle(*q, M.xyz(0, 0, 1), 0.5);
+    negated := M.Quaternion.{ -q.x, -q.y, -q.z, -q.w };
+
+    x, y, z, angle = M.get_axis_and_angle(negated);
+    expect(M.abs(angle - (2 * M.PI64 - 0.5)) < 0.0001);
+    expect(M.abs(z + 1) < 0.0001);
+} @test
+
+slerp_takes_the_short_way_and_hits_both_ends :: () {
+    a: M.Quaternion;
+    b: M.Quaternion;
+
+    M.set_from_axis_and_angle(*b, M.xyz(0, 1, 0), 2.0);
+
+    start := M.slerp(a, b, 0);
+    finish := M.slerp(a, b, 1);
+
+    expect(M.abs(M.dot_product(start, a) - 1) < 0.0001);
+    expect(M.abs(M.dot_product(finish, b) - 1) < 0.0001);
+
+    opposite := M.Quaternion.{ -b.x, -b.y, -b.z, -b.w };
+    mid_same := M.slerp(a, b, 0.5);
+    mid_opposite := M.slerp(a, opposite, 0.5);
+
+    expect(M.abs(M.dot_product(mid_same, mid_opposite)) > 0.9999);
+
+    _, _, _, angle := M.get_axis_and_angle(mid_same);
+
+    expect(M.abs(angle - 1.0) < 0.0001);
+
+    equal := M.slerp(b, b, 0.3);
+
+    expect(M.abs(M.dot_product(equal, b) - 1) < 0.0001);
+    expect(M.abs(M.length(equal) - 1) < 0.0001);
+
+    beyond := M.slerp(a, b, 2);
+    _, _, _, doubled := M.get_axis_and_angle(beyond);
+
+    expect(M.abs(doubled - 2.0) < 0.001 || M.abs(doubled - (2 * M.PI64 - 2.0)) < 0.001 || M.abs(doubled - 4.0) < 0.001);
+} @test
+
+nlerp_endpoints_and_unit_length :: () {
+    a: M.Quaternion;
+    b: M.Quaternion;
+
+    M.set_from_axis_and_angle(*b, M.xyz(1, 0, 0), 1.0);
+    expect(M.nlerp(a, b, 0) == a);
+    expect(M.abs(M.dot_product(M.nlerp(a, b, 1), b) - 1) < 0.0001);
+    expect(M.abs(M.length(M.nlerp(a, b, 0.25)) - 1) < 0.0001);
+} @test
+
+determinant_and_inverse_of_known_matrices :: () {
+    expect(M.determinant(M.Matrix4_Identity) == 1);
+    expect(M.determinant(M.make_scale_matrix4(M.xyz(2, 3, 4))) == 24);
+    singular := M.make_scale_matrix4(M.xyz(2, 0, 4));
+
+    expect(M.determinant(singular) == 0);
+
+    ok, inverse := M.inverse_lengyel(singular);
+
+    expect(!ok);
+    expect(inverse == M.Matrix4_Identity);
+
+    tiny := M.make_scale_matrix4(M.xyz(0.01, 0.01, 0.01));
+
+    ok, inverse = M.inverse_lengyel(tiny);
+    expect(!ok);
+    ok, inverse = M.inverse_lengyel(tiny, 0.0000000001);
+    expect(ok);
+    expect(M.abs(inverse._11 - 100) < 0.01);
+
+    m := M.make_translation_matrix4(M.xyz(1, 2, 3)) * M.make_scale_matrix4(M.xyz(2, 4, 8));
+
+    ok, inverse = M.inverse_lengyel(m);
+    expect(ok);
+    product := m * inverse;
+
+    for 0..15 {
+        wanted: float = ifx it % 5 == 0 then 1 else 0;
+        expect(M.abs(product.floats[it] - wanted) < 0.0001);
+    }
+} @test
+
+transposing_twice_restores_a_matrix :: () {
+    m := M.Matrix3.{ 1, 2, 3, 4, 5, 6, 7, 8, 9 };
+    t := M.transpose(m);
+
+    expect(t._12 == 4 && t._21 == 2 && t._13 == 7 && t._31 == 3);
+    expect(M.transpose(t) == m);
+
+    m4: M.Matrix4;
+    for 0..15 m4.floats[it] = cast(float) it;
+
+    t4 := M.transpose(m4);
+
+    expect(t4._12 == m4._21 && t4._14 == m4._41 && t4._43 == m4._34);
+    expect(M.transpose(t4) == m4);
+
+    in_place := m;
+
+    M.transpose(*in_place);
+    expect(in_place == t);
+    expect(M.identity_of(M.Matrix3) == M.Matrix3_Identity);
+    expect(M.identity_of(M.Matrix4) == M.Matrix4_Identity);
+} @test
+
+view_and_projection_matrices_map_known_points :: () {
+    view := M.make_look_at_matrix(M.xyz(3, 2, 1), M.xyz(3, 2, -4), M.xyz(0, 1, 0), x_is_forward = false);
+    eye := M.transform_point(view, M.xyz(3, 2, 1));
+
+    expect(M.length(eye) < 0.0001);
+    ahead := M.transform_point(view, M.xyz(3, 2, -4));
+
+    expect(M.abs(ahead.z + 5) < 0.0001 && M.abs(ahead.x) < 0.0001 && M.abs(ahead.y) < 0.0001);
+
+    forward := M.make_look_at_matrix(M.xyz(0, 0, 0), M.xyz(10, 0, 0), M.xyz(0, 0, 1));
+
+    ahead = M.transform_point(forward, M.xyz(10, 0, 0));
+    expect(M.abs(ahead.x - 10) < 0.0001 && M.abs(ahead.y) < 0.0001 && M.abs(ahead.z) < 0.0001);
+
+    ortho := M.orthographic_projection_matrix(0, 10, 0, 4, 1, 3, depth_range_01 = true);
+    near := ortho * M.xyzw(0, 0, -1, 1);
+    far := ortho * M.xyzw(10, 4, -3, 1);
+
+    expect(M.abs(near.x + 1) < 0.0001 && M.abs(near.y + 1) < 0.0001 && M.abs(near.z) < 0.0001);
+    expect(M.abs(far.x - 1) < 0.0001 && M.abs(far.y - 1) < 0.0001 && M.abs(far.z - 1) < 0.0001);
+} @test
+
+polar_decomposition_of_a_singular_matrix_stays_orthogonal :: () {
+    singular := M.Matrix3.{ 1, 0, 0, 0, 0, 0, 0, 0, 0 };
+    q, s, det := M.polar_decomp(singular);
+
+    expect(M.abs(det) < 0.0001);
+
+    should_be_identity := q * M.transpose(q);
+
+    for 0..8 {
+        wanted: float = ifx it % 4 == 0 then 1 else 0;
+        expect(M.abs(should_be_identity.floats[it] - wanted) < 0.001);
+    }
+
+    back := q * s;
+    for 0..8 expect(M.abs(back.floats[it] - singular.floats[it]) < 0.001);
+
+    mirror := M.Matrix3.{ -1, 0, 0, 0, 1, 0, 0, 0, 1 };
+
+    q, s, det = M.polar_decomp(mirror);
+    expect(M.abs(det + 1) < 0.0001);
+} @test
+
+planes_from_points_and_normals :: () {
+    plane := M.normalized_plane_from_points(M.xyz(0, 0, 2), M.xyz(1, 0, 2), M.xyz(0, 1, 2));
+
+    expect(plane.normal == M.xyz(0, 0, 1));
+    expect(M.plane_dot(plane, M.xyz(5, 5, 5)) == 3);
+    expect(M.plane_dot(plane, M.xyz(5, 5, 2)) == 0);
+
+    flipped := M.normalized_plane_from_points(M.xyz(0, 0, 2), M.xyz(0, 1, 2), M.xyz(1, 0, 2));
+
+    expect(flipped.normal == M.xyz(0, 0, -1));
+    expect(M.get_normal(flipped) == flipped.normal);
+
+    other := M.plane_from_point_and_normal(M.xyz(1, 1, 1), M.xyz(0, 2, 0));
+
+    expect(other.d == -2);
+    expect(M.plane_dot(M.xyz(9, 1, 9), other) == 0);
+} @test
+
+#scope_file
+
+M :: #import "Math";

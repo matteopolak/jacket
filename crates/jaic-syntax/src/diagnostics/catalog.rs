@@ -215,8 +215,6 @@ catalog! {
             "`.{1, 2}` that leaves trailing members with defaults to those defaults";
         BareProcedureType = "bare-procedure-type", Error,
             "`F :: (s32) -> s32;`, a procedure type that is a constant's value without `#type`";
-        NoteWithSpaces = "note-with-spaces", Warning,
-            "a note with whitespace inside its parentheses: `@skip_on(.MACOS, reason = \"x y\")`";
         DeprecatedBacktick = "deprecated-backtick", Warning,
             "a backtick form in a macro that has a replacement: `` `return ``, `` `defer ``, `` `push_context,defer_pop `` or `` `name ``",
             explain = "A backtick in front of `return`, `defer`, `push_context,defer_pop` or a name reaches into the procedure that called the macro. Each has a spelling that says so in words: `return,invoker`, `defer,scope(caller)`, `push_context,defer_pop(caller)` and `caller.name`, where `caller` is a parameter `caller := #scope_caller` of the macro. The backtick forms still compile and mean the same. A backtick that declares a name in the caller (`` `it := x ``) has no replacement and does not warn. `jacket migrate` rewrites the forms that have one.",

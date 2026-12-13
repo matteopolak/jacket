@@ -1,6 +1,6 @@
 # Lint rules
 
-The 110 rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
+The 111 rules `jailint` checks, by category. [jailint](../tools/jailint.md) says how to run it, configure rules and silence a finding.
 
 A rule's category sets its default level. Name a category wherever a rule name works (`[lint.rules]`, `-W`, `// jailint: allow(...)`). The compiler's warnings are reported too and take levels the same way, by code (`format-extra-argument`), or all at once as `compiler`; `// jailint: allow(...)` does not cover them.
 
@@ -1501,6 +1501,50 @@ main :: () {
 ```
 
 An expression statement containing no call. The editor offers the likely intent: `==` becomes `=`, `x + 1;` becomes `x += 1;`, a procedure name gets `()`, and any other statement is removed.
+
+### note_ends_with_separator
+
+Finds a note whose text ends with `,` or `;`, which was probably meant to end the list or statement.
+
+Category `suspicious`, `warn` by default.
+
+```jai example
+#import "Basic";
+
+helper :: () {} @tag;
+
+main :: () {
+    helper();
+    print("done\n");
+}
+```
+
+```diagnostic
+warning[note_ends_with_separator]: `;` is part of the note `@tag;`
+  --> example.jai:3:17
+   |
+ 3 | helper :: () {} @tag;
+   |                 ^^^^^
+   |
+help: put a space before the `;` to end the note there
+   |
+ 3 ~ helper :: () {} @tag ;
+   |
+   = note: `note_ends_with_separator` is `warn` by default
+```
+
+```jai fixed
+#import "Basic";
+
+helper :: () {} @tag ;
+
+main :: () {
+    helper();
+    print("done\n");
+}
+```
+
+A plain note (not `@"..."`) whose text ends with `,` or `;`. The punctuation is part of the note, so it no longer ends the parameter list or statement; the editor offers a space before it.
 
 ### pointer_into_resizable
 

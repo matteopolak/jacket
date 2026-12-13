@@ -155,14 +155,13 @@ mod tests {
     }
 
     #[test]
-    fn a_note_runs_to_whitespace_or_a_separator() {
+    fn a_note_runs_to_whitespace() {
         let t = kinds("@short=j @range(1,64) @tag; x");
 
         assert!(matches!(&t[0], Tok::Note(n) if &**n == "short=j"));
         assert!(matches!(&t[1], Tok::Note(n) if &**n == "range(1,64)"));
-        assert!(matches!(&t[2], Tok::Note(n) if &**n == "tag"));
-        assert_eq!(t[3], Tok::Punct(P::Semi));
-        assert_eq!(t[4], Tok::Ident(Sym::intern("x")));
+        assert!(matches!(&t[2], Tok::Note(n) if &**n == "tag;"));
+        assert_eq!(t[3], Tok::Ident(Sym::intern("x")));
     }
 
     #[test]
@@ -213,15 +212,24 @@ mod tests {
     }
 
     #[test]
-    fn a_note_stops_at_a_comma_or_semicolon_outside_brackets() {
-        let t = kinds("(@a, @b(1, 2), @c;");
+    fn a_comma_or_semicolon_belongs_to_the_note() {
+        let t = kinds("@Slider,0,1,1 @TEXCOORD; @note,(hello world) @a , @b ;");
 
-        assert!(matches!(&t[1], Tok::Note(n) if &**n == "a"));
-        assert_eq!(t[2], Tok::Punct(P::Comma));
-        assert!(matches!(&t[3], Tok::Note(n) if &**n == "b(1, 2)"));
+        assert!(matches!(&t[0], Tok::Note(n) if &**n == "Slider,0,1,1"));
+        assert!(matches!(&t[1], Tok::Note(n) if &**n == "TEXCOORD;"));
+        assert!(matches!(&t[2], Tok::Note(n) if &**n == "note,(hello world)"));
+        assert!(matches!(&t[3], Tok::Note(n) if &**n == "a"));
         assert_eq!(t[4], Tok::Punct(P::Comma));
-        assert!(matches!(&t[5], Tok::Note(n) if &**n == "c"));
+        assert!(matches!(&t[5], Tok::Note(n) if &**n == "b"));
         assert_eq!(t[6], Tok::Punct(P::Semi));
+    }
+
+    #[test]
+    fn a_closer_ends_the_groups_opened_inside_its_own() {
+        let t = kinds("@should_fail(.{x=20,) x");
+
+        assert!(matches!(&t[0], Tok::Note(n) if &**n == "should_fail(.{x=20,)"));
+        assert_eq!(t[1], Tok::Ident(Sym::intern("x")));
     }
 
     #[test]
@@ -245,14 +253,7 @@ mod tests {
 
     #[test]
     fn a_note_parenthesis_must_close_on_its_line() {
-        for text in [
-            "@note(",
-            "@note(a b\nc)",
-            "@note(\"a)",
-            "@a(",
-            "@a([x}",
-            "@a{ b",
-        ] {
+        for text in ["@note(", "@note(a b\nc)", "@note(\"a)", "@a(", "@a{ b"] {
             let error = lex(FileId(0), text).unwrap_err();
 
             assert_eq!(

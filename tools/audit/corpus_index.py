@@ -144,7 +144,6 @@ FORMS = {
     "rejected:exists-on-expression": r"#exists\s*\(",
     "rejected:procedure-cast-to-integer": r"\bcast\s*\(\s*u64\s*\)\s*[A-Za-z_]\w*\s*;",
     "rejected:bare-procedure-type": r"^\s*[A-Za-z_]\w*\s*::\s*\([^()]*\)\s*->\s*[A-Za-z_*\[][^{;]*;",
-    "rejected:note-with-spaces": r"@[A-Za-z_]\w*\([^)\n]*\s[^)\n]*\)",
     "rejected:backtick": r"`\s*(?:return|defer|push_context|[A-Za-z_]\w*)",
     "rejected:unnamed-library-directive": r"^\s*#library\b",
     "rejected:spread-with-other-varargs": r"\(\s*[A-Za-z_]\w*\s*,\s*\.\.\s*[A-Za-z_]",

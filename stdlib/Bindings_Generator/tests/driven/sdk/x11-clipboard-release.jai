@@ -8,7 +8,7 @@ main :: () {
     display := X.XOpenDisplay(null);
 
     assert(display != null);
-    Link.session.display = display;
+    X.x_global_display = display;
     Link.session.clipboard.text = alloc_string(17);
     Link.session.clipboard.pixels = cast(*u8) alloc(24);
     Link.session.clipboard.width = 3;
@@ -20,6 +20,6 @@ main :: () {
     assert(Link.session.clipboard.pixels == null);
     assert(Link.session.clipboard.width == 0 && Link.session.clipboard.height == 0 && Link.session.clipboard.pitch == 0);
     X.x_release_clipboard_data();
-    Link.session.display = null;
+    X.x_global_display = null;
     X.XCloseDisplay(display);
 }
