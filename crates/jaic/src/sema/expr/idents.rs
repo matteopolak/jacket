@@ -861,6 +861,17 @@ impl Compiler {
     /// `#this`: the innermost enclosing struct type or, inside a procedure body, the procedure;
     /// outside both, the module the code is in.
     pub(super) fn check_this(&mut self, scope: ScopeId, span: Span) -> Result<Operand> {
+        self.check_this_in(scope, span, true)
+    }
+
+    /// [`Self::check_this`], optionally leaving out the module as an answer: a macro defined at
+    /// file level looks for the struct or procedure it expands into before it names its module.
+    pub(super) fn check_this_in(
+        &mut self,
+        scope: ScopeId,
+        span: Span,
+        module: bool,
+    ) -> Result<Operand> {
         let mut s = Some(scope);
 
         while let Some(sid) = s {
@@ -871,7 +882,7 @@ impl Compiler {
                         return Ok(Operand::Procs(vec![p]));
                     }
                 }
-                ScopeKind::Module | ScopeKind::File => {
+                ScopeKind::Module | ScopeKind::File if module => {
                     return Ok(Operand::Module(self.scope(sid).module));
                 }
                 _ => {}

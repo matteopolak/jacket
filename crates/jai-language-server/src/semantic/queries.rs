@@ -299,6 +299,11 @@ impl Analysis {
     }
 
     /// The paths the compile asked about so far, and a hash of each open text among them.
+    /// What the compile and the queries since have read.
+    pub(crate) fn reads_snapshot(&self) -> super::Reads {
+        self.reads.borrow().clone()
+    }
+
     pub(crate) fn inputs_read(&self) -> (super::Reads, BTreeMap<PathBuf, u64>) {
         let reads = self.reads.borrow().clone();
         let buffers = self

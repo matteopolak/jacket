@@ -54,6 +54,17 @@ pub struct CompileRecord {
     pub seconds: f64,
 }
 
+/// What a program's compile has read (see `Session::files_read`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProgramReads {
+    /// The program's entry file.
+    pub root: PathBuf,
+    /// The files whose text it read.
+    pub files: Vec<PathBuf>,
+    /// The folders it listed.
+    pub dirs: Vec<PathBuf>,
+}
+
 /// How much of a program a compile covered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CompileKind {
@@ -106,6 +117,12 @@ pub(crate) struct Cache {
     /// A request is being answered (`set_answering`): an analysis it needs that is lent for
     /// lints comes back for it, and the lints go on later.
     answering: bool,
+    /// The request being answered asks for diagnostics, which need the lints anyway
+    /// (`set_patient`): lints already stopped once for another request run on for it.
+    patient: bool,
+    /// The keys of analyses whose lints a request stopped once: a request for diagnostics does
+    /// not stop them again, or ones that keep coming would starve them (`recall_lend`).
+    lints_stopped: Vec<u64>,
     /// Which closed files every compile makes the syntax diagnostics of (`set_syntax`).
     syntax: Option<SyntaxOf>,
     /// Compiles handed to the workers (or found already there) so far: a caller that sees it
@@ -170,6 +187,8 @@ impl Default for Cache {
             workers: None,
             priority: Priority::Urgent,
             answering: false,
+            patient: false,
+            lints_stopped: Vec::new(),
             syntax: None,
             handed: 0,
             checking: 0,
@@ -265,6 +284,12 @@ impl Cache {
     /// Whether a request is being answered from now on; returns what it was before.
     pub(crate) fn set_answering(&mut self, answering: bool) -> bool {
         std::mem::replace(&mut self.answering, answering)
+    }
+
+    /// Whether the request being answered waits for lints rather than stopping those a request
+    /// already stopped once; returns what it was before.
+    pub(crate) fn set_patient(&mut self, patient: bool) -> bool {
+        std::mem::replace(&mut self.patient, patient)
     }
 
     /// Moves each time a compile is asked of the workers, so a caller can tell that what it
@@ -369,6 +394,22 @@ impl Cache {
     }
 
     /// The compiles that finished so far, oldest first.
+    /// The files each kept compile has read so far, queries since the compile included.
+    pub(crate) fn files_read(&self) -> Vec<ProgramReads> {
+        self.entries
+            .iter()
+            .map(|a| {
+                let reads = a.reads_snapshot();
+
+                ProgramReads {
+                    root: a.root.clone(),
+                    files: reads.content_read().map(Path::to_path_buf).collect(),
+                    dirs: reads.listed_dirs().map(Path::to_path_buf).collect(),
+                }
+            })
+            .collect()
+    }
+
     pub(crate) fn log(&self) -> &[CompileRecord] {
         &self.log
     }
@@ -1232,4 +1273,22 @@ fn block_path(compiler: &jaic::sema::Compiler, id: FileId) -> Option<PathBuf> {
         .path
         .as_file()
         .map(Path::to_path_buf)
+}
+
+#[cfg(test)]
+mod stdlib_watch_tests {
+    use std::sync::Arc;
+
+    use super::Cache;
+
+    #[test]
+    fn emptying_the_cache_keeps_the_watch_the_workers_hold_and_gives_it_a_new_epoch() {
+        let mut cache = Cache::default();
+        let watch = Arc::clone(&cache.stdlib);
+        let before = watch.current();
+        let emptied = cache.emptied();
+
+        assert!(Arc::ptr_eq(&watch, &emptied.stdlib));
+        assert_ne!(watch.current(), before);
+    }
 }

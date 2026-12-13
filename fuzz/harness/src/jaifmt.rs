@@ -31,15 +31,15 @@ run :: () -> s32 {
     source, read := read_entire_file("/workspace/input.jai", log_errors = false);
     if !read return 1;
     toml := read_entire_file("/workspace/jacket.toml", log_errors = false);
-    config, config_ok, config_error := parse_config(toml);
-    if !config_ok { print("%\n", config_error, to_standard_error = true); return 5; }
-    once, ok, error := format_source(source, config);
-    if !ok {
-        print("%\n", error, to_standard_error = true);
-        return ifx contains(error, "internal error") then cast(s32) 2 else 1;
+    config, config_error := parse_config(toml);
+    if config_error.kind != .NONE { print("%\n", error_text(config_error), to_standard_error = true); return 5; }
+    once, error := format_source(source, config);
+    if error.kind != .NONE {
+        print("%\n", error_text(error), to_standard_error = true);
+        return ifx error.kind == .INTERNAL then cast(s32) 2 else 1;
     }
-    twice, ok2, error2 := format_source(once, config);
-    if !ok2 { print("%\n", error2, to_standard_error = true); return 3; }
+    twice, error2 := format_source(once, config);
+    if error2.kind != .NONE { print("%\n", error_text(error2), to_standard_error = true); return 3; }
     write_string(once);
     if twice != once return 4;
     return 0;

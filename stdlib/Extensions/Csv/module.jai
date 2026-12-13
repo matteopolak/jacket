@@ -397,7 +397,7 @@ free :: (r: *Csv_Reader) {
     if r.window.data free(r.window.data);
 
     r.window = .[];
-    Hash_Map.deinit(*r.header_index);
+    Hash_Map.free(*r.header_index);
     free_strings(r.header);
     r.header = .[];
 }

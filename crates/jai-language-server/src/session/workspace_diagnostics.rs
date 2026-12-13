@@ -87,6 +87,26 @@ pub(super) fn merge(all: &mut Vec<Diagnostic>, more: &[Diagnostic]) {
 }
 
 impl WorkspaceDiagnostics {
+    /// The files the snapshot of each program read.
+    pub(super) fn files_read(&self) -> Vec<crate::semantic::ProgramReads> {
+        self.roots
+            .iter()
+            .map(|(root, s)| crate::semantic::ProgramReads {
+                root: root.clone(),
+                files: s
+                    .dependencies
+                    .content_read()
+                    .map(Path::to_path_buf)
+                    .collect(),
+                dirs: s
+                    .dependencies
+                    .listed_dirs()
+                    .map(Path::to_path_buf)
+                    .collect(),
+            })
+            .collect()
+    }
+
     pub(super) fn invalidate(&mut self, path: &Path, topology: bool) {
         let mut reach = false;
         let mut in_program = false;
@@ -389,6 +409,13 @@ impl Session {
 
         self.record_diagnostic_counts((done, entries.len()));
         Some((done, entries.len()))
+    }
+
+    /// Whether the workspace diagnostics are on and the snapshot of `root` is missing or stale.
+    pub(super) fn snapshot_waits(&self, root: &Path) -> bool {
+        let state = self.workspace_diagnostics.borrow();
+
+        state.active && self.trusted() && state.roots.get(root).is_none_or(|s| s.stale)
     }
 
     /// Whether the diagnostics snapshot of the program `root` is to be taken (again).

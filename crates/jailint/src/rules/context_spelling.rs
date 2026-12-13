@@ -8,8 +8,10 @@
 //! but `#Context` says what it is, and cannot be taken over by a `Context` that a later
 //! import brings in.
 //!
-//! Fires on each `Context` that no declaration provides. A `Context` the program declares or
-//! imports is left alone. `--fix` writes `#Context`.
+//! Fires on each `Context` the compiler resolved to the context's type. A `Context` the program
+//! declares or imports is left alone, and so is one in code the compiler did not check, which
+//! says nothing about what the name means. `--fix` writes `#Context`.
+use jaic::ide::IdeWhat;
 use jaic::intern::Sym;
 use jaic::lexer::{P, Tok};
 
@@ -26,6 +28,14 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
+    let Some(facts) = cx.compiler.ed.facts() else {
+        return;
+    };
+
+    if facts.untrusted {
+        return;
+    }
+
     let context = Sym::intern("Context");
 
     for (i, t) in cx.tokens.iter().enumerate() {
@@ -38,7 +48,21 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
             continue;
         }
 
-        if !cx.entities(t.span).is_empty() || cx.generated() {
+        // Only a name the compiler resolved to the context's own type: a declaration named
+        // `Context` or a use of one is left alone, and so is a name in code the compiler did
+        // not check, which says nothing about what it means.
+        let refs = facts.refs_at(cx.file, t.span.start);
+        let context_type = cx.compiler.ty.context_type;
+        let names_context = |r: &&jaic::ide::IdeRef| {
+            !r.decl
+                && r.alias.is_none()
+                && matches!(&r.what, IdeWhat::Type(ty) if Some(*ty) == context_type)
+        };
+
+        if !refs.iter().any(names_context)
+            || refs.iter().any(|r| !names_context(r))
+            || cx.generated()
+        {
             continue;
         }
 

@@ -67,7 +67,7 @@ jai: Io_Uring :: #import "Extensions/Io_Uring";
 
 # <sys/stat.h>
 struct stat_t = struct stat : st_dev st_ino st_mode st_nlink st_uid st_gid st_rdev st_size st_blksize st_blocks st_atim st_mtim st_ctim
-struct stat64 = struct stat64 : st_dev st_ino st_mode st_nlink st_uid st_gid st_rdev st_size st_blksize st_blocks st_atim st_mtim st_ctim
+struct stat64_t = struct stat64 : st_dev st_ino st_mode st_nlink st_uid st_gid st_rdev st_size st_blksize st_blocks st_atim st_mtim st_ctim
 int mode_t
 int dev_t
 int ino_t

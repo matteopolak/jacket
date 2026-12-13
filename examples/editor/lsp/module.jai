@@ -5,6 +5,7 @@
 #import "Thread";
 #import "Unicode";
 #import "Extensions/Json";
+Tree :: #import "Extensions/Json";
 
 Position :: struct {
     line: int;
@@ -427,7 +428,7 @@ stop :: (client: *Client) {
 
 get :: (value: *Json_Value, name: string) -> *Json_Value {
     if !value return null;
-    return get(value, name);
+    return Tree.get(value, name);
 }
 
 number :: (value: *Json_Value) -> int {

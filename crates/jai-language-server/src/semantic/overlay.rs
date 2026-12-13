@@ -26,6 +26,19 @@ struct FileRead {
 }
 
 impl Reads {
+    /// The folders the compile listed.
+    pub(crate) fn listed_dirs(&self) -> impl Iterator<Item = &Path> {
+        self.dirs.iter().map(PathBuf::as_path)
+    }
+
+    /// The files whose text the compile read.
+    pub(crate) fn content_read(&self) -> impl Iterator<Item = &Path> {
+        self.files
+            .iter()
+            .filter(|(_, read)| read.content)
+            .map(|(path, _)| path.as_path())
+    }
+
     /// Whether the compile read this file's text: editing it can change the compile, where a
     /// file the compile only tested for or sits beside (in a folder it listed) cannot.
     pub(crate) fn reads_content(&self, path: &Path) -> bool {
@@ -108,6 +121,12 @@ impl StdlibWatch {
             self.epoch
                 .store(Self::next(), std::sync::atomic::Ordering::Relaxed);
         }
+    }
+
+    /// The number a compile's file system answers for the library now.
+    #[cfg(test)]
+    pub(super) fn current(&self) -> u64 {
+        self.epoch.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// The library's folders may all be different (every compile was dropped).

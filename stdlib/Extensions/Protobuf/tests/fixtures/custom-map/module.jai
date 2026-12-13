@@ -7,4 +7,4 @@ Dict :: Map;
 // Custom insertion operation.
 put :: insert;
 // Custom deinitialization operation.
-destroy :: deinit;
+destroy :: free;

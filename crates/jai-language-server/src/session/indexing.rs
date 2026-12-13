@@ -228,9 +228,10 @@ impl Session {
         let entries = self.checked_entries(env);
         let index = self.index.borrow();
         let unbuilt = self.checked_unbuilt.borrow();
-        let pending = entries
-            .iter()
-            .any(|entry| !done.contains(entry) && !checked(&index, &unbuilt, entry));
+        let pending = entries.iter().any(|entry| {
+            !done.contains(entry)
+                && (!checked(&index, &unbuilt, entry) || self.snapshot_waits(entry))
+        });
 
         if !pending {
             *self.workspace_index.borrow_mut() = WorkspaceIndex {
@@ -283,7 +284,7 @@ impl Session {
             let mut state = self.workspace_index.borrow_mut();
             let skipped = state.entries[state.next..]
                 .iter()
-                .take_while(|entry| checked(&index, &unbuilt, entry))
+                .take_while(|entry| checked(&index, &unbuilt, entry) && !self.snapshot_waits(entry))
                 .count();
 
             state.next += skipped;
@@ -301,6 +302,14 @@ impl Session {
                 let mut state = self.workspace_index.borrow_mut();
 
                 state.next += 1;
+
+                return Some((state.next, state.entries.len()));
+            }
+
+            // The lints of the entry before are made on a worker with its compile lent: a compile
+            // started now would push that one out, and its lints would compile it again.
+            if self.semantic.borrow().spare_lent() {
+                let state = self.workspace_index.borrow();
 
                 return Some((state.next, state.entries.len()));
             }

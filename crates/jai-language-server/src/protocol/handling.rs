@@ -759,12 +759,17 @@ impl JsonSession {
     /// The answer to the request `method`, as a request is answered (see `set_answering`).
     fn answer(&mut self, method: &str, params: Value) -> Result<Reply, Failure> {
         let was = self.session.set_answering(true);
+        let patient = self.session.set_patient(matches!(
+            method,
+            "textDocument/diagnostic" | "workspace/diagnostic"
+        ));
         let result = self.guarded(method, |this| {
             debug_panic(method);
             this.request(method, params)
         });
 
         self.session.set_answering(was);
+        self.session.set_patient(patient);
         result
     }
 

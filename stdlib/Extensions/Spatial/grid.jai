@@ -38,8 +38,8 @@ deinit :: (grid: *$G/Grid) {
 
     for *bucket: grid.cells array_reset(bucket);
 
-    Hash_Map.deinit(*grid.cells);
-    Hash_Map.deinit(*grid.slots);
+    Hash_Map.free(*grid.cells);
+    Hash_Map.free(*grid.slots);
     array_reset(*grid.items);
     grid.count = 0;
 }

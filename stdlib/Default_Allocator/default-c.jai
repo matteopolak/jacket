@@ -36,12 +36,12 @@ allocator_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *
             (cast(*string) old_memory).* = "Default_Allocator C fallback";
         }
 
-        caps := Allocator_Caps.MULTIPLE_THREADS | .FREE | .ACTUALLY_RESIZE | .HINT_I_AM_A_GENERAL_HEAP_ALLOCATOR;
-
         // Only macOS can tell whether the C allocator owns an address without reading it.
-        #if OS == .MACOS caps |= .IS_THIS_YOURS;
-
-        return cast(*void) cast(u64) caps;
+        #if OS == .MACOS {
+            return cast(*void) cast(u64) (Allocator_Caps.MULTIPLE_THREADS | .FREE | .ACTUALLY_RESIZE | .HINT_I_AM_A_GENERAL_HEAP_ALLOCATOR | .IS_THIS_YOURS);
+        } else {
+            return cast(*void) cast(u64) (Allocator_Caps.MULTIPLE_THREADS | .FREE | .ACTUALLY_RESIZE | .HINT_I_AM_A_GENERAL_HEAP_ALLOCATOR);
+        }
     }
 
     if mode == .STARTUP || mode == .SHUTDOWN || mode == .THREAD_START || mode == .THREAD_STOP return null;

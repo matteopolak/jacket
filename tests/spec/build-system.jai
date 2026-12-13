@@ -78,7 +78,8 @@ check_build_options :: () {
     }
 
     // Module search paths are an option.
-    options.import_path = .["Local_Modules"];
+    array_reset(*options.import_path);
+    array_add(*options.import_path, "Local_Modules");
     assert(options.import_path.count == 1);
 
     // Output types: executable, static library, object file and no output.

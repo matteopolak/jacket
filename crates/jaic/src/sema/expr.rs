@@ -987,20 +987,25 @@ impl Compiler {
                 })
             }
             E::This => {
-                // In a macro body `#this` is the procedure the macro expanded into.
-                let mut result = self.check_this(scope, span);
+                // In a macro body `#this` is the procedure the macro expanded into; the
+                // module only answers when no struct or procedure does.
+                let mut result = self.check_this_in(scope, span, false);
 
                 for frame in f.macros.iter().rev() {
                     if result.is_ok() {
                         break;
                     }
 
-                    result = self.check_this(frame.caller_scope, span);
+                    result = self.check_this_in(frame.caller_scope, span, false);
                 }
 
                 if let (Err(_), Some(caller)) = (&result, f.backtick_scope) {
                     // A deferred macro statement runs after its frame is gone.
-                    result = self.check_this(caller, span);
+                    result = self.check_this_in(caller, span, false);
+                }
+
+                if result.is_err() {
+                    result = self.check_this(scope, span);
                 }
 
                 result

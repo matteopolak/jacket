@@ -386,6 +386,12 @@ impl Session {
         self.semantic.borrow_mut().set_answering(answering)
     }
 
+    /// Whether the request being answered asks for diagnostics (see
+    /// `semantic::Cache::set_patient`); returns what it was before.
+    pub(crate) fn set_patient(&self, patient: bool) -> bool {
+        self.semantic.borrow_mut().set_patient(patient)
+    }
+
     /// Whether a request was answered from an older compile since the last call (see
     /// `checked`).
     pub(crate) fn take_answered_older(&self) -> bool {
