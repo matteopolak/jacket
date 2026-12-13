@@ -394,3 +394,45 @@ fn a_located_note_is_also_a_hint_at_its_place_when_pulled() {
 
     assert_note_hint(&wire_diagnostics(&report[0]));
 }
+
+#[test]
+fn a_pull_after_an_edit_is_answered_without_the_new_lints_and_the_lints_follow_a_refresh() {
+    let (mut json, _) = initialized(serde_json::json!({
+        "textDocument": {"diagnostic": {"dynamicRegistration": false}},
+        "workspace": {"diagnostics": {"refreshSupport": true}}
+    }));
+    let text = "main :: () {\n    count := 1;\n    print(\"%\\n\", count);\n}\n";
+    let edited = text.replace("count := 1;", "count := 1;\n    count = count;");
+    let pull = |json: &mut JsonSession, id: u64| {
+        messages(
+            json,
+            serde_json::json!({"jsonrpc": "2.0", "id": id, "method": "textDocument/diagnostic",
+                "params": {"textDocument": {"uri": uri().as_str()}}}),
+        )[0]["result"]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|d| d["source"] == "jailint")
+            .count()
+    };
+
+    open(&mut json, text);
+    assert_eq!(pull(&mut json, 2), 0);
+    messages(
+        &mut json,
+        serde_json::json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
+            "textDocument": {"uri": uri().as_str(), "version": 2},
+            "contentChanges": [{"text": edited}]}}),
+    );
+    // The compile's answer does not wait for the lints of the edited text.
+    assert_eq!(pull(&mut json, 3), 0);
+    assert!(json.lints_pending());
+    let out = json.flush_lints_unless_interrupted().unwrap();
+
+    assert!(
+        out.iter()
+            .any(|m| m.contains("workspace/diagnostic/refresh")),
+        "{out:?}"
+    );
+    assert_eq!(pull(&mut json, 4), 1);
+}

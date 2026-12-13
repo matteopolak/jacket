@@ -27,6 +27,11 @@ pub struct SourceState {
     /// The regular files in each canonical folder asked about (`None`: not listable), so the
     /// real path of a file in it is known without walking its path (see [`SourceState::canon`]).
     pub(in crate::sema) dir_files: RefCell<HashMap<PathBuf, Option<HashSet<std::ffi::OsString>>>>,
+    /// The `.jai` files of each folder asked about that call `add_build_string`, sorted by name,
+    /// with their text: what a name no scope has is looked for in, as the code a metaprogram
+    /// next to the program adds (`SourceState::metaprogram_defining`). Read once per compile, not
+    /// once per name.
+    pub(in crate::sema) metaprograms: RefCell<HashMap<PathBuf, Vec<(PathBuf, String)>>>,
     /// Worker threads lexing and parsing the files this compile will load (`parse_ahead`).
     pub(in crate::sema) ahead: Probed<Option<ParseAhead>, { W::SrcAhead as usize }>,
     pub sources: Probed<SourceMap, { W::SrcSources as usize }>,
@@ -78,6 +83,7 @@ impl SourceState {
             fs,
             canon_cache: CanonCache::new().into(),
             dir_files: RefCell::default(),
+            metaprograms: RefCell::default(),
             ahead: None.into(),
             sources: Probed::default(),
             files: Probed::default(),

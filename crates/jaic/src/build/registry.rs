@@ -385,10 +385,12 @@ impl Workspaces {
 pub const SETTINGS_PRELUDE: &str = "#scope_file
 __jaic_compiler :: #import \"Compiler\";
 __jaic_settings :: #import \"Extensions/Build_Settings\";
+__jaic_basic :: #import \"Basic\";
 #run {
     options := __jaic_compiler.get_build_options();
     __jaic_settings.write_build_settings(*options);
     __jaic_compiler.set_build_options(options);
+    __jaic_basic.array_free(options.import_path);
 }
 ";
 

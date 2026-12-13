@@ -79,6 +79,13 @@ fn mentions(cond: &Expr, names: &[&str]) -> bool {
 }
 
 impl Compiler {
+    /// Builds, or finds kept from an earlier compile, the standard library's index that
+    /// [`Self::with_name_suggestion`] looks names up in, so the first suggestion does not
+    /// wait for it. A server calls it on the worker that made the compile.
+    pub fn ide_prepare_name_suggestions(&self) {
+        self.stdlib_view();
+    }
+
     /// `d` with a `help: a similar name exists` line when it reports an unknown identifier
     /// and a visible name is close to it, the namespaced import that provides it, and the
     /// modules that declare it; the same modules for an unknown member of a module.
@@ -641,23 +648,29 @@ impl SourceState {
         let dir = file.parent()?;
 
         for candidate_dir in [Some(dir), dir.parent()].into_iter().flatten() {
-            let mut entries = self.fs.list_dir(candidate_dir);
+            let mut cache = self.metaprograms.borrow_mut();
+            let candidates = cache.entry(candidate_dir.to_path_buf()).or_insert_with(|| {
+                let mut entries = self.fs.list_dir(candidate_dir);
 
-            entries.sort();
+                entries.sort();
 
-            for (entry, is_dir) in entries {
-                let path = candidate_dir.join(&entry);
+                entries
+                    .into_iter()
+                    .filter(|(entry, is_dir)| !is_dir && entry.ends_with(".jai"))
+                    .filter_map(|(entry, _)| {
+                        let path = candidate_dir.join(entry);
+                        let bytes = self.fs.read(&path)?;
+                        let text = String::from_utf8_lossy(&bytes);
 
-                if is_dir || !entry.ends_with(".jai") || path == file {
-                    continue;
-                }
+                        text.contains("add_build_string")
+                            .then(|| (path, text.into_owned()))
+                    })
+                    .collect()
+            });
 
-                let Some(bytes) = self.fs.read(&path) else {
-                    continue;
-                };
-
-                if adds_declaration(&String::from_utf8_lossy(&bytes), name) {
-                    return Some(crate::display_path(&path));
+            for (path, text) in candidates.iter() {
+                if path != file && adds_declaration(text, name) {
+                    return Some(crate::display_path(path));
                 }
             }
         }

@@ -58,6 +58,8 @@ add_manifest_to_executable :: (exe_filename: string, options: Manifest_Options, 
 // Sources: [@jblow-stream-2022-01-01-making-value-people, 0:04:26], [@davidcolson/photon, source/platform_windows.jai:120], [@ivo-balbaert/the_way_to_jai, examples/33/33.2C_simp_window.jai:10]
 disable_runtime_console :: (w: Workspace = -1) {
     options := C.get_build_options(w);
+
+    defer B.array_free(options.import_path);
     arguments := ([] string).{ options.additional_linker_arguments.count + 2, cast(*string) B.alloc((options.additional_linker_arguments.count + 2) * size_of(string)) };
 
     B.assert(arguments.data != null, "linker argument allocation failed");

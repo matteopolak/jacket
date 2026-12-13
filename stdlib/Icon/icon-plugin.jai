@@ -42,17 +42,25 @@ message :: (p: *C.Metaprogram_Plugin, message: *C.Message) {
     filename := phase.executable_name;
 
     #if OS == .WINDOWS && BUILD_OS == .WINDOWS {
-        if C.get_build_options(message.workspace).os_target == .WINDOWS {
+        if os_target_of(message.workspace) == .WINDOWS {
             if !Resources.set_icon_by_filename(filename, state.filename) B.log_error("Icon: failed to set ICO on '%'", filename);
             return;
         }
     }
 
-    B.log("Icon: setting executable icons requires a Windows compiler host and target (%)", C.get_build_options(message.workspace).os_target);
+    B.log("Icon: setting executable icons requires a Windows compiler host and target (%)", os_target_of(message.workspace));
 }
 
 #scope_file
 B :: #import "Basic";
+
+os_target_of :: (w: Workspace) -> Operating_System_Tag {
+    options := C.get_build_options(w);
+    defer B.array_free(options.import_path);
+
+    return options.os_target;
+}
+
 C :: #import "Compiler";
 
 Plugin_State :: struct {

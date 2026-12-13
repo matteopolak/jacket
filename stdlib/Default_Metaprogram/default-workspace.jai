@@ -85,8 +85,12 @@ execute_default_build :: () {
         array_add(*paths, resolved);
     }
 
-    for path: request.options.import_path array_add(*paths, path);
+    // The options' own list of folders is a copy this program owns; the combined list replaces it.
+    compiler_paths := request.options.import_path;
 
+    for path: compiler_paths array_add(*paths, path);
+
+    array_free(compiler_paths);
     request.options.import_path = paths;
     request.options.compile_time_command_line = request.target_arguments;
     if request.options.interactive_bytecode_debugger {
@@ -124,6 +128,8 @@ execute_default_build :: () {
 
 configure_parent_output :: (debugger: bool) {
     parent := C.get_build_options();
+
+    defer array_free(parent.import_path);
     during: C.Build_Options_During_Compile;
     during.do_output = false;
     during.write_added_strings = parent.write_added_strings;

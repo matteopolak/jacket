@@ -368,17 +368,33 @@ impl Compiler {
 
     pub(super) fn ide_targets(&self, r: &IdeRef) -> Vec<Target> {
         match &r.what {
-            _ if let Some(alias) = r.alias => self.ide_entity_targets(alias),
+            _ if let Some(alias) = r.alias => vec![self.ide_entity_target(alias)],
             // A type written by a name: what the name declares (`T` bound to `int` is not every
             // `int`).
             IdeWhat::Type(_) if let Some(e) = self.ed.facts().and_then(|i| i.type_name(r.span)) => {
-                self.ide_entity_targets(e)
+                vec![self.ide_entity_target(e)]
             }
-            IdeWhat::Entity(e) => self.ide_entity_targets(*e),
+            IdeWhat::Entity(e) => vec![self.ide_entity_target(*e)],
             IdeWhat::Procs(ps) => ps.iter().map(|&p| Target::Proc(p)).collect(),
             IdeWhat::Type(t) => vec![Target::Type(*t)],
             IdeWhat::Module(m) => vec![Target::Module(*m)],
             IdeWhat::Member(_) => Vec::new(),
+        }
+    }
+
+    /// Whether any target of `r` is in `wanted`: `ide_targets` without making the list, for the
+    /// walks over every reference of the program.
+    pub(super) fn ide_names_any(&self, r: &IdeRef, wanted: &[Target]) -> bool {
+        match &r.what {
+            _ if let Some(alias) = r.alias => wanted.contains(&self.ide_entity_target(alias)),
+            IdeWhat::Type(_) if let Some(e) = self.ed.facts().and_then(|i| i.type_name(r.span)) => {
+                wanted.contains(&self.ide_entity_target(e))
+            }
+            IdeWhat::Entity(e) => wanted.contains(&self.ide_entity_target(*e)),
+            IdeWhat::Procs(ps) => ps.iter().any(|&p| wanted.contains(&Target::Proc(p))),
+            IdeWhat::Type(t) => wanted.contains(&Target::Type(*t)),
+            IdeWhat::Module(m) => wanted.contains(&Target::Module(*m)),
+            IdeWhat::Member(_) => false,
         }
     }
 
@@ -419,12 +435,13 @@ impl Compiler {
         )
     }
 
-    fn ide_entity_targets(&self, e: EntityId) -> Vec<Target> {
+    /// What the entity `e` stands for in find-references.
+    fn ide_entity_target(&self, e: EntityId) -> Target {
         let declared = || {
-            vec![Target::Declared(
+            Target::Declared(
                 self.ide_entity_name_span(e).unwrap_or(self.entity(e).span),
                 self.entity(e).name,
-            )]
+            )
         };
         let e = &e;
 
@@ -435,22 +452,22 @@ impl Compiler {
                     value: Value::Proc(p),
                     ..
                 },
-            ) if !self.ide_is_alias(*e) => vec![Target::Proc(*p)],
+            ) if !self.ide_is_alias(*e) => Target::Proc(*p),
             EntityState::Done(Resolved::Const {
                 value: Value::Type(t),
                 ..
-            }) if self.ide_declares_type(*e, *t) => vec![Target::Type(*t)],
-            EntityState::Done(Resolved::Module(m)) => vec![Target::Module(*m)],
+            }) if self.ide_declares_type(*e, *t) => Target::Type(*t),
+            EntityState::Done(Resolved::Module(m)) => Target::Module(*m),
             _ => match &self.entity(*e).kind {
                 EntityKind::Const {
                     value: Value::Type(t),
                     ..
-                } if self.ide_declares_type(*e, *t) => vec![Target::Type(*t)],
+                } if self.ide_declares_type(*e, *t) => Target::Type(*t),
                 // A name an enum borrows with `using` is the member it was borrowed from.
                 EntityKind::EnumMember {
                     initializer: crate::sema::enums::Initializer::Alias(original),
                     ..
-                } => self.ide_entity_targets(*original),
+                } => self.ide_entity_target(*original),
                 EntityKind::Local {
                     ..
                 }
@@ -458,7 +475,7 @@ impl Compiler {
                     ..
                 }
                 | EntityKind::UnboundGenericParameter => declared(),
-                _ => vec![Target::Entity(*e)],
+                _ => Target::Entity(*e),
             },
         }
     }

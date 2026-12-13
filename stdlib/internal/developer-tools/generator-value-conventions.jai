@@ -48,6 +48,23 @@ Convention_Typedef :: struct {
     identifier: bool;
 }
 
+// The name of the C enum that holds the bits of the flags typedef `name`, and whether `name` is such a typedef. The name
+// ends in `Flags`, followed by an optional suffix of capitals and digits: `VkQueueFlags` has `VkQueueFlagBits`, and
+// `VkDebugUtilsMessageSeverityFlagsEXT` has `VkDebugUtilsMessageSeverityFlagBitsEXT`.
+gr_flag_bits_name :: (name: string) -> string, bool {
+    suffix := name.count;
+
+    for < name {
+        if (it >= #char "A" && it <= #char "Z") || (it >= #char "0" && it <= #char "9") suffix = it_index;
+        else break;
+    }
+
+    stem := GR_String.slice(name, 0, suffix);
+    if stem.count <= 5 || !GR_String.ends_with(stem, "Flags") return "", false;
+
+    return tprint("%FlagBits%", GR_String.slice(stem, 0, stem.count - 5), GR_String.slice(name, suffix, name.count - suffix)), true;
+}
+
 // Adds to `entries` what the conventions of `infer_integer_enums` find, after the entries that
 // `typedef_enums_from_macros` wrote there. Typedefs and macros that an entry has are left to it.
 gr_infer_integer_enums :: (generator: *Generator, options: *Generate_Bindings_Options, known: *GR_Table.Table(string, *Declaration), groups: [..] Inferred_Macro_Group, restating: *Convention_Claims, entries: *[..] Typedef_Macro_Enum) {
@@ -74,9 +91,11 @@ gr_infer_integer_enums :: (generator: *Generator, options: *Generate_Bindings_Op
     // Convention 4 first, as the header names the pairing outright: `XFlags` and `XFlagBits`.
     for typedef: members {
         type := gr_convention_type(typedef, *claims);
-        if !type || !GR_String.ends_with(typedef.name, "Flags") || typedef.name.count <= 5 continue;
+        if !type continue;
 
-        bits_name := tprint("%FlagBits", GR_String.slice(typedef.name, 0, typedef.name.count - 5));
+        bits_name, named := gr_flag_bits_name(typedef.name);
+        if !named continue;
+
         bits: *Enum;
 
         for declaration: members if declaration.kind == .ENUM && declaration.name == bits_name bits = cast(*Enum) declaration;

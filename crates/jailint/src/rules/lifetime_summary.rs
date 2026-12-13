@@ -354,6 +354,9 @@ pub(super) struct Resolver<'a> {
     return_mode: std::cell::Cell<bool>,
     return_definitions: std::cell::OnceCell<(HashSet<usize>, HashSet<usize>)>,
     may_field_origins: std::cell::RefCell<HashMap<FieldQuery, bool>>,
+    /// The shallowest traversal depth each query found no temporary at: asked again at that
+    /// depth or deeper, where fewer routes are left, it finds none either.
+    may_field_negatives: std::cell::RefCell<HashMap<FieldQuery, usize>>,
     field_origins: std::cell::RefCell<HashMap<FieldQuery, Path>>,
     observable_calls: observable::Calls<'a>,
     ordering_base: Option<Ordering>,
@@ -1227,7 +1230,7 @@ impl Summaries {
 
         if jacket_config::env::LIFETIME_STATS.is_set() {
             eprintln!(
-                "lifetime-summary-stats bodies={} sccs={} iterations={} may={} guaranteed={} read_summaries={} wall_ms={:.3}",
+                "lifetime-summary-stats bodies={} sccs={} iterations={} may={} guaranteed={} read_summaries={} field_computes={} wall_ms={:.3}",
                 valid.len(),
                 self.sccs,
                 self.iterations,
@@ -1237,6 +1240,7 @@ impl Summaries {
                     .map(|s| s.guaranteed.len())
                     .sum::<usize>(),
                 read_summaries,
+                return_may::FIELD_MAY_COMPUTES.load(std::sync::atomic::Ordering::Relaxed),
                 started.elapsed().as_secs_f64() * 1000.0
             );
         }

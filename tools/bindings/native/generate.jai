@@ -269,6 +269,8 @@ MODULES :: Module.[
         // `BOOL` in the headers, which no module declares.
         unwrap = .["WINBOOL"],
         omit_prefixes = .["IID_"],
+        // The `D3DCOMPILE_*` macros are the bits of one flags value, as `D3DCOMPILE`.
+        infer_macro_enums = .["d3dcompiler.h"],
         library = "d3dcompiler",
         preamble = "#import \"Windows\";\nd3dcompiler :: #library,system \"d3dcompiler\"; @native(external)",
     },

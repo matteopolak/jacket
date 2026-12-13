@@ -5,6 +5,9 @@
 // Sources: [@corruptmemory/jai-wayland, first.jai:301], [@corruptmemory/jai-http, first.jai:211], [@spvky/negative-zero, build.jai:101]
 run_build_result_of_workspace :: (w: Workspace, args: [] string = .[]) {
     options := C.get_build_options(w);
+
+    defer array_free(options.import_path);
+
     if options.output_type != .EXECUTABLE {
         context.logger("Autorun skipped a non-executable workspace\n", context.logger_data, .{});
         return;

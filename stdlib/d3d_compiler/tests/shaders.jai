@@ -41,6 +41,12 @@ main :: () {
     check(pixel_code.count > 32 && slice(pixel_code, 0, 4) == "DXBC", "pixel shader bytecode is a DXBC container");
     check(pixel_code.count != code.count || pixel_code != code, "pixel and vertex bytecode differ");
 
+    flags := C.D3DCOMPILE.ENABLE_STRICTNESS | .SKIP_OPTIMIZATION;
+    flagged_code, _, flagged_hr := C.D3DCompile(pixel, "pixel.hlsl", .[], null, "main", "ps_5_0", xx flags, 0);
+
+    check(flagged_hr >= 0, "a pixel shader compiles with the D3DCOMPILE flags");
+    check(slice(flagged_code, 0, 4) == "DXBC", "flagged bytecode is a DXBC container");
+
     broken := "float4 main() : SV_TARGET { return undefined_name; }";
     broken_code, diagnostics, broken_hr := C.D3DCompile(broken, "broken.hlsl", .[], null, "main", "ps_5_0", 0, 0);
 

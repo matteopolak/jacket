@@ -59,6 +59,18 @@ impl Compiler {
         text: &Arc<str>,
         body: std::ops::Range<usize>,
     ) -> Result<Vec<Diagnostic>, Refused> {
+        self.ide_replace_body_with(id, text, body, None)
+    }
+
+    /// [`Self::ide_replace_body`], given the parse [`EditParse::of`] made of `text` ahead
+    /// (`None`: it is made here, when the body does not parse strictly).
+    pub fn ide_replace_body_with(
+        &mut self,
+        id: ProcId,
+        text: &Arc<str>,
+        body: std::ops::Range<usize>,
+        ahead: Option<EditParse>,
+    ) -> Result<Vec<Diagnostic>, Refused> {
         let info = self.proc(id);
 
         if self.ed.facts().is_none() || !self.body_was_checked(id) {
@@ -108,7 +120,7 @@ impl Compiler {
         } else if self.parse_errors_beside(file, span) {
             return Err(Refused::Syntax);
         } else {
-            recovered_body(seg, text, &body).ok_or(Refused::Syntax)?
+            recovered_body(seg, text, &body, ahead).ok_or(Refused::Syntax)?
         };
         let was_lenient = self
             .ed
@@ -293,16 +305,37 @@ impl Compiler {
     }
 }
 
+/// A whole file's recovering parse, made where nothing waits for it (a worker thread) for the
+/// body of a procedure to be replaced from (`Compiler::ide_replace_body_with`): its spans name
+/// no file yet.
+pub struct EditParse(crate::parser::IdeParse);
+
+impl EditParse {
+    /// The parse of `text`.
+    pub fn of(text: &str) -> Self {
+        Self(crate::parser::parse_file_ide(
+            ast::relocate::PLACEHOLDER_FILE,
+            text,
+        ))
+    }
+}
+
 /// The block at `body` of `text` as an editor's parse of the whole file (as file `seg`) reads it,
 /// with what it reads leniently and the syntax errors: for a body that does not parse, as a
 /// fresh compile of `text` has it. `None` when a syntax error is outside the block, or no block
-/// is read at `body` (an unclosed comment or brace reaches past it).
+/// is read at `body` (an unclosed comment or brace reaches past it). `ahead` is the parse of
+/// `text` made beforehand, else it is made here.
 fn recovered_body(
     seg: crate::source::FileId,
     text: &str,
     body: &std::ops::Range<usize>,
+    ahead: Option<EditParse>,
 ) -> Option<(ast::Block, Vec<ast::ParsedLeniency>, Vec<Diagnostic>)> {
-    let parsed = crate::parser::parse_file_ide(seg, text);
+    let made_ahead = ahead.is_some();
+    let mut parsed = match ahead {
+        Some(EditParse(parsed)) => parsed,
+        None => crate::parser::parse_file_ide(seg, text),
+    };
     let within = |s: Span| body.start as u32 <= s.start && s.end <= body.end as u32;
 
     if !parsed.diagnostics.iter().all(|d| within(d.span)) {
@@ -329,15 +362,37 @@ fn recovered_body(
         });
     }
 
-    let lenient = parsed
+    let mut lenient: Vec<ast::ParsedLeniency> = parsed
         .file
         .lenient
         .iter()
         .filter(|l| within(l.span))
         .copied()
         .collect();
+    let mut found = found?;
+    let mut diagnostics = std::mem::take(&mut parsed.diagnostics);
 
-    Some((found?, lenient, parsed.diagnostics))
+    if made_ahead {
+        // Its spans name no file: they name the segment, as a parse made here would. What was
+        // shared with the tree it came from is rewritten there too, which is dropped unread.
+        let mut to = |span: &mut Span| {
+            if span.file == ast::relocate::PLACEHOLDER_FILE {
+                span.file = seg;
+            }
+        };
+
+        ast::relocate::relocate_block(&mut found, seg);
+
+        for l in &mut lenient {
+            to(&mut l.span);
+        }
+
+        for d in &mut diagnostics {
+            d.spans_mut(&mut to);
+        }
+    }
+
+    Some((found, lenient, diagnostics))
 }
 
 /// Whether `stmts` declare nothing the compile keeps after the body is checked again: no

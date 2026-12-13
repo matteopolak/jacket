@@ -13,7 +13,7 @@ mod symbols;
 use std::path::Path;
 use std::sync::Arc;
 
-use jaic::fxhash::HashSet;
+use jaic::fxhash::{HashMap, HashSet};
 use jaic::ide::meta::{IdeCallInfo, IdeExpansion, IdeExpansionKind};
 use jaic::parser::ide_facts;
 
@@ -172,6 +172,57 @@ impl Session {
             uri: target.as_str().into(),
             range,
         })
+    }
+
+    /// `location_in` for each of `found` (a path, its text and a byte range), in order. A path is
+    /// resolved once and a text is indexed once, however many of `found` are in it. With `only`,
+    /// the places in other documents are left out without being converted.
+    pub(crate) fn locations_in(
+        &self,
+        found: Vec<(String, Arc<str>, usize, usize)>,
+        only: Option<&DocumentUri>,
+    ) -> Vec<Location> {
+        let mut uris: HashMap<String, Option<DocumentUri>> = HashMap::default();
+        let mut indexes: HashMap<*const u8, crate::position::LineIndex> = HashMap::default();
+        let mut out = Vec::with_capacity(found.len());
+
+        for (path, text, start, end) in found {
+            if path.starts_with('<') {
+                out.extend(
+                    self.location_in(&path, &text, start, end)
+                        .filter(|l| only.is_none_or(|u| l.uri == u.as_str())),
+                );
+                continue;
+            }
+
+            let Some(target) = uris
+                .entry(path)
+                .or_insert_with_key(|path| self.client_uri(Path::new(path)))
+                .clone()
+            else {
+                continue;
+            };
+
+            if only.is_some_and(|u| *u != target) {
+                continue;
+            }
+
+            let span = Span::new(start, end);
+            let range = match self.documents.get(&target) {
+                Some(open) if open.same_positions(&text) => open.index.range(&open.text, span),
+                _ => indexes
+                    .entry(text.as_ptr())
+                    .or_insert_with(|| crate::position::LineIndex::new(&text))
+                    .range(&text, span),
+            };
+
+            out.extend(range.ok().map(|range| Location {
+                uri: target.as_str().into(),
+                range,
+            }));
+        }
+
+        out
     }
 
     /// The expansions the check recorded in the document, at their spans in its text now.

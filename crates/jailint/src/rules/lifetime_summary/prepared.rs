@@ -346,6 +346,7 @@ impl<'a> Resolver<'a> {
             return_mode: std::cell::Cell::new(false),
             return_definitions: std::cell::OnceCell::new(),
             may_field_origins: std::cell::RefCell::new(HashMap::default()),
+            may_field_negatives: std::cell::RefCell::new(HashMap::default()),
             field_origins: std::cell::RefCell::new(HashMap::default()),
             observable_calls: observable::Calls::build(compiler, body, all),
             ordering_base: all.get(body.procedure).and_then(|s| s.ordering),

@@ -22,6 +22,8 @@ Basic :: #import "Basic";
 // Preserve all settings, including output controls set during compilation.
 #run {
     options := C.get_build_options();
+
+    defer Basic.array_free(options.import_path);
     arguments: [..] string;
 
     defer Basic.array_free(arguments);

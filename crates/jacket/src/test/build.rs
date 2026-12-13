@@ -472,7 +472,7 @@ fn interpreted(
     write(
         &result.program,
         &format!(
-            "{loads}#load {};\n#run {{\n    C :: #import \"Compiler\";\n    options := C.get_build_options();\n    options.entry_point_name = \"{ENTRY_POINT}\";\n    C.set_build_options(options);\n}}\n",
+            "{loads}#load {};\n#run {{\n    C :: #import \"Compiler\";\n    B :: #import \"Basic\";\n    options := C.get_build_options();\n    options.entry_point_name = \"{ENTRY_POINT}\";\n    C.set_build_options(options);\n    B.array_free(options.import_path);\n}}\n",
             literal(&registry)
         ),
     )?;

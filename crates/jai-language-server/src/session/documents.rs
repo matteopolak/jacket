@@ -547,6 +547,16 @@ impl Session {
     /// The diagnostics a pull answers with. `Error::CheckUnavailable` when the check did not
     /// finish (stopped, failed, or deferred): an empty list would wipe what the client shows.
     pub fn diagnostics(&self, uri: &DocumentUri) -> Result<Vec<Diagnostic>, Error> {
+        self.diagnostics_at(uri, Stage::Full)
+    }
+
+    /// `diagnostics` for one `stage` of the check: `Stage::Compile` answers once the compile is
+    /// in, with the lints of the text before the edit where none touched them.
+    pub fn diagnostics_at(
+        &self,
+        uri: &DocumentUri,
+        stage: Stage,
+    ) -> Result<Vec<Diagnostic>, Error> {
         if self.config_document(uri).is_some() {
             return Ok(self.manifest_diagnostics(uri));
         }
@@ -565,8 +575,14 @@ impl Session {
             .diagnostics
             .clone();
 
-        self.add_semantic_diagnostics(uri, &mut diagnostics, Stage::Full)?;
+        self.add_semantic_diagnostics(uri, &mut diagnostics, stage)?;
         Ok(diagnostics)
+    }
+
+    /// The diagnostics of every open document at `stage`; one whose check did not finish is
+    /// left out (`publications` for any stage).
+    pub fn publications_staged(&self, stage: Stage) -> Vec<(String, i32, Vec<Diagnostic>)> {
+        self.publications_at(stage).0
     }
 
     /// Add to the syntax diagnostics `all` of the open document `uri` what its programs find:
@@ -586,13 +602,15 @@ impl Session {
             return Ok(());
         }
 
-        let mut found: Vec<Diagnostic> = self
-            .try_check_findings(uri)?
-            .into_iter()
-            .map(|f| f.diagnostic)
-            .collect();
+        let mut found: Vec<Diagnostic> =
+            crate::protocol::phase("compile errors", || self.try_check_findings(uri))?
+                .into_iter()
+                .map(|f| f.diagnostic)
+                .collect();
 
-        found.extend(self.unreachable_diagnostics(uri));
+        found.extend(crate::protocol::phase("unreachable code", || {
+            self.unreachable_diagnostics(uri)
+        }));
 
         if stage == Stage::Full {
             // Lints still being made leave the publication incomplete: it is made again
@@ -607,7 +625,9 @@ impl Session {
         } else {
             // Until the lints of this text are found, those of the last text stand in where
             // no edit touched them, so they are not cleared and drawn again on every edit.
-            found.extend(self.carried_lints(uri));
+            found.extend(crate::protocol::phase("carried lints", || {
+                self.carried_lints(uri)
+            }));
         }
 
         // After the checks: they run the build metaprograms whose facts say what is reached.

@@ -81,7 +81,10 @@ do_error_checking :: (p: *Metaprogram_Plugin, message: *Message) {
 
     #if CHECK_BINDINGS {
         if !message || message.kind != .TYPECHECKED return;
+
         options := get_build_options(message.workspace);
+
+        defer array_free(options.import_path);
         for header: (cast(*Message_Typechecked) message).procedure_headers
             verify_elsewhere_binding(header.expression, options.os_target, options.cpu_target);
     }

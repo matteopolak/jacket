@@ -24,6 +24,8 @@ main :: () {
     assert(contains(text, "FbQueueFlagBits :: enum_flags u32 {"), "the bits are flags");
     assert(contains(text, "FbQueueFlags :: FbQueueFlagBits;"), "the typedef is that enum");
     assert(contains(text, "queues: FbQueueFlags") && contains(text, "first: FbQueueFlagBits"), "members of either name take it");
+    assert(contains(text, "FbSeverityFlagsEXT :: FbSeverityFlagBitsEXT;"), "a vendor suffix follows both names");
+    assert(contains(text, "severity: FbSeverityFlagsEXT"), "members of the suffixed typedef take the enum");
     assert(contains(text, "FbOrphanFlags :: FbFlags;"), "a typedef with no bits stays an integer");
     assert(contains(text, "FbWideFlags :: u64;") && contains(text, "FbWideFlagBits :: enum u32 {"), "a typedef of another size stays an integer");
 }

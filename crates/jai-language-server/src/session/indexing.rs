@@ -19,9 +19,9 @@ pub(super) struct IndexCounts {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Indexing {
     /// Every program, tests included.
-    #[default]
     All,
     /// Every program but the tests.
+    #[default]
     Programs,
     /// None: only what the open files need.
     Open,
@@ -218,10 +218,10 @@ impl Session {
             return false;
         }
 
-        let done = if state.generation == Some(generation) {
-            state.entries[..state.next].to_vec()
+        let done: jaic::fxhash::HashSet<PathBuf> = if state.generation == Some(generation) {
+            state.entries[..state.next].iter().cloned().collect()
         } else {
-            Vec::new()
+            jaic::fxhash::HashSet::default()
         };
 
         drop(state);
@@ -264,6 +264,7 @@ impl Session {
     }
 
     fn index_workspace_entry(&self) -> Option<(usize, usize)> {
+        self.indexing_held.set(false);
         let env = self.environment.as_ref()?;
         let generation = self.generation.get();
         let entries = self.checked_entries(env);
@@ -306,16 +307,26 @@ impl Session {
                 return Some((state.next, state.entries.len()));
             }
 
-            // The lints of the entry before are made on a worker with its compile lent: a compile
-            // started now would push that one out, and its lints would compile it again.
-            if self.semantic.borrow().spare_lent() {
-                let state = self.workspace_index.borrow();
-
-                return Some((state.next, state.entries.len()));
-            }
-
             let dirs = self.import_dirs(&root);
             let handed = self.handed_over();
+
+            // The lints of the entry before are made on a worker with its compile lent. This
+            // entry's compile may be made meanwhile when memory allows, but its own lints
+            // wait for those: its compile is kept, not started again, once they are done.
+            {
+                let mut cache = self.semantic.borrow_mut();
+
+                if cache.spare_lent()
+                    && (cache.has_kept(env, &root, &dirs, self.open_buffers())
+                        || !cache.room_beside_lent())
+                {
+                    let state = self.workspace_index.borrow();
+
+                    self.indexing_held.set(true);
+
+                    return Some((state.next, state.entries.len()));
+                }
+            }
 
             jaic::interrupt::arm();
             self.at_priority(semantic::Priority::Idle, || {

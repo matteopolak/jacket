@@ -26,6 +26,8 @@ get_plugin :: () -> *C.Metaprogram_Plugin {
 // Sources: [@jblow-stream-2025-07-14-compiler-game-programming, 1:04:14], [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 2:37:15], [@jblow-stream-2023-08-24-chaice-cream-plus-compiler, 0:06:09]
 before_intercept :: (p: *C.Metaprogram_Plugin, flags: *C.Intercept_Flags) {
     options := C.get_build_options(p.workspace);
+
+    defer array_free(options.import_path);
     options.os_target = .LINUX;
     options.backend = .X64;
     options.use_custom_link_command = true;

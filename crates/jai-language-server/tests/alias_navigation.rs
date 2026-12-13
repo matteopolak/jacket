@@ -161,3 +161,43 @@ main :: () {
         assert_eq!(found[0].range.start, at(text, declared), "{marker}");
     }
 }
+
+#[test]
+fn highlights_are_the_references_in_the_document_and_leave_out_other_files() {
+    use test_support::lsp::{open_from_disk, project, workspace_session};
+
+    let dir = project(
+        "highlights-own-file",
+        &[
+            (
+                "lib.jai",
+                "helper :: () -> int { return 1; }\nother :: () { x := helper(); y := helper(); }\n",
+            ),
+            (
+                "main.jai",
+                "#load \"lib.jai\";\nmain :: () { a := helper(); b := helper(); }\n",
+            ),
+        ],
+    );
+    let mut s = workspace_session(dir.path());
+    let (uri, text) = open_from_disk(&mut s, dir.path(), "main.jai");
+    let position = at(&text, "helper();");
+    let highlights = s.document_highlights(&uri, position).unwrap();
+    let own: Vec<_> = s
+        .references(&uri, position, true)
+        .unwrap()
+        .into_iter()
+        .filter(|l| l.uri == uri.as_str())
+        .map(|l| l.range)
+        .collect();
+
+    assert_eq!(highlights.len(), 2, "{highlights:?}");
+    assert_eq!(highlights, own);
+    assert!(
+        s.references(&uri, position, true)
+            .unwrap()
+            .iter()
+            .any(|l| l.uri != uri.as_str()),
+        "the references reach the other file"
+    );
+}

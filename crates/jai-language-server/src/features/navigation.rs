@@ -14,6 +14,18 @@ impl Session {
         position: Position,
         declaration: bool,
     ) -> Result<Vec<Location>, Error> {
+        self.references_where(uri, position, declaration, None)
+    }
+
+    /// `references`, with only the places in `only` when it is given: the others are not
+    /// converted to ranges, which is most of the work for a name used all over the program.
+    fn references_where(
+        &self,
+        uri: &DocumentUri,
+        position: Position,
+        declaration: bool,
+        only: Option<&DocumentUri>,
+    ) -> Result<Vec<Location>, Error> {
         let doc = self.document(uri)?;
         let byte = doc.index.byte(&doc.text, position);
         let found = self
@@ -32,10 +44,7 @@ impl Session {
             .flatten()
             .unwrap_or_default();
 
-        Ok(found
-            .into_iter()
-            .filter_map(|(path, text, start, end)| self.location_in(&path, &text, start, end))
-            .collect())
+        Ok(self.locations_in(found, only))
     }
 
     /// The ranges that are edited together when the name at `position` is: a local variable,
@@ -217,9 +226,8 @@ impl Session {
         position: Position,
     ) -> Result<Vec<Range>, Error> {
         Ok(self
-            .references(uri, position, true)?
+            .references_where(uri, position, true, Some(uri))?
             .into_iter()
-            .filter(|l| l.uri == uri.as_str())
             .map(|l| l.range)
             .collect())
     }

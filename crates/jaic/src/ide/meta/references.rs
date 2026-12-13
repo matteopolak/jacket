@@ -80,9 +80,7 @@ impl Compiler {
             let mut grew = false;
 
             for r in &ide.refs {
-                if matches!(r.what, IdeWhat::Procs(_))
-                    && self.ide_targets(r).iter().any(|t| wanted.contains(t))
-                {
+                if matches!(r.what, IdeWhat::Procs(_)) && self.ide_names_any(r, &wanted) {
                     for t in self.ide_targets(r) {
                         if !wanted.contains(&t) {
                             wanted.push(t);
@@ -98,9 +96,10 @@ impl Compiler {
         }
 
         let mut out: Vec<(Span, bool)> = Vec::new();
+        let mut seen = crate::fxhash::HashSet::<Span>::default();
 
         for r in &ide.refs {
-            if !self.ide_targets(r).iter().any(|t| wanted.contains(t)) {
+            if !self.ide_names_any(r, &wanted) {
                 continue;
             }
 
@@ -114,7 +113,7 @@ impl Compiler {
 
             span.start = (span.start + dollars as u32).min(span.end);
 
-            if !out.iter().any(|(s, _)| *s == span) {
+            if seen.insert(span) {
                 out.push((span, r.decl));
             }
         }
@@ -126,7 +125,7 @@ impl Compiler {
                     .iter()
                     .any(|t| matches!(t, Target::Declared(s, _) if *s == d))
                     || self.names_enum_member_at(&wanted, d))
-                && !out.iter().any(|(s, _)| *s == u)
+                && seen.insert(u)
             {
                 out.push((u, false));
             }

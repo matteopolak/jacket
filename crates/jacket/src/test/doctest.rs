@@ -55,9 +55,10 @@ const ENTRY_POINT: &str = "__jacket_doc_main";
 /// The `#run` that makes `ENTRY_POINT` the program's entry.
 const SET_ENTRY_POINT: &str = "#run {\n    \
      C :: #import \"Compiler\";\n    \
+     B :: #import \"Basic\";\n    \
      options := C.get_build_options();\n    \
      options.entry_point_name = \"__jacket_doc_main\";\n    \
-     C.set_build_options(options);\n}";
+     C.set_build_options(options);\n    B.array_free(options.import_path);\n}";
 
 /// One doc comment as `jaic -doc_comments` prints it.
 struct DocComment {
@@ -557,9 +558,10 @@ pub(crate) fn generate_template(block: &Block, module: &str) -> Template {
          __jacket_doc_testing.run_example(__jacket_doc_example);\n}}\n\
          #run {{\n    \
          C :: #import \"Compiler\";\n    \
+         B :: #import \"Basic\";\n    \
          options := C.get_build_options();\n    \
          options.entry_point_name = \"{ENTRY_POINT}\";\n    \
-         C.set_build_options(options);\n}}\n"
+         C.set_build_options(options);\n    B.array_free(options.import_path);\n}}\n"
     );
 
     Template {

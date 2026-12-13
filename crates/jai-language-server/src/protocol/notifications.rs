@@ -8,7 +8,7 @@ use super::helpers::{decode, domain, fail, file_document, folder_path, is_file_u
 use super::methods::{ErrorCode, Failure, Notification};
 use super::params::{ChangeParams, OpenParams};
 use super::wire::Message;
-use crate::{Diagnostic, DocumentUri, Error};
+use crate::{Diagnostic, DocumentUri, Error, Stage};
 
 impl JsonSession {
     pub(super) fn notification(
@@ -339,14 +339,27 @@ impl JsonSession {
         self.session.set_workspace_folders(kept);
     }
 
+    /// How much of the check a pull is answered with: without the lints until those of the last
+    /// edit are found, which the idle step then does and asks the client to pull again. The
+    /// compile's errors are not held back by the slower lints, as when they are pushed.
+    pub(super) fn pull_stage(&mut self) -> Stage {
+        if !self.lints_stale {
+            return Stage::Full;
+        }
+
+        self.lints_pending = true;
+        Stage::Compile
+    }
+
     /// The version and diagnostics of `target` for a pull (none for a document that is not open).
     pub(super) fn pulled(
         &self,
         target: &DocumentUri,
+        stage: Stage,
     ) -> Result<(Option<i32>, Vec<Diagnostic>), Failure> {
         let version = self.session.version(target).ok();
 
-        match self.session.diagnostics(target) {
+        match self.session.diagnostics_at(target, stage) {
             Ok(diagnostics) => Ok((version, diagnostics)),
             // A document that is not open has nothing to show.
             Err(Error::MissingDocument) => Ok((version, Vec::new())),
@@ -394,6 +407,8 @@ impl JsonSession {
             // Nothing is pushed: the client fetches what an edit changed once the check of it
             // is in, in the open file and the others.
             self.refresh_when_landed = true;
+            self.lints_stale = true;
+
             return Vec::new();
         }
 

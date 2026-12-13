@@ -1121,6 +1121,12 @@ fn first_completion_scans_each_stdlib_file_once() {
         fn stamp(&self, path: &Path) -> Option<u64> {
             NativeFs.stamp(path)
         }
+
+        // The library's index for suggestions is built beside the compile from files that
+        // are not counted as read.
+        fn untracked(&self) -> Option<Arc<dyn FileSystem + Send + Sync>> {
+            Some(Arc::new(NativeFs))
+        }
     }
 
     let dir = project(

@@ -17,8 +17,8 @@ use super::wire::{
     signature_wire, symbol_information_wire, token_edit, workspace_edit_wire,
 };
 use super::{JsonSession, Lifecycle};
-use crate::DocumentUri;
 use crate::completion_wire::CompletionWire;
+use crate::{DocumentUri, Stage};
 
 impl JsonSession {
     pub(super) fn request(&mut self, method: &str, params: Value) -> Result<Reply, Failure> {
@@ -277,11 +277,12 @@ impl JsonSession {
                 }
 
                 let target = uri(&p.text_document.uri)?;
-                let (version, diagnostics) = self.pulled(&target)?;
+                let stage = self.pull_stage();
+                let (version, diagnostics) = self.pulled(&target, stage)?;
 
                 // The other open documents ride along, and a client reads them only from a full
                 // report, so a pull that carries them is never answered `unchanged`.
-                let related = self.related_reports(&target);
+                let related = self.related_reports(&target, stage);
                 let previous = if related.is_some() {
                     None
                 } else {
@@ -549,14 +550,14 @@ impl JsonSession {
     /// (`relatedDocumentSupport`). An edit in one file changes the errors of the files that load
     /// it, and a client that pulls only the file it edited, like Neovim for its open buffers,
     /// learns that from here. `None` when there are none or the client does not take them.
-    fn related_reports(&self, target: &DocumentUri) -> Option<Value> {
+    fn related_reports(&self, target: &DocumentUri, stage: Stage) -> Option<Value> {
         if !self.related_documents {
             return None;
         }
 
         let related: serde_json::Map<String, Value> = self
             .session
-            .publications()
+            .publications_staged(stage)
             .into_iter()
             .filter(|(other, ..)| other != target.as_str())
             .map(|(other, _, diagnostics)| {
@@ -621,6 +622,7 @@ impl JsonSession {
             "compileSeconds": work.seconds,
             "interruptedSeconds": work.interrupted_seconds,
             "lintSeconds": work.lint_seconds,
+            "compilesBesideLints": work.beside_lints,
             "steps": self.steps.json(),
         })
     }

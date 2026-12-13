@@ -78,6 +78,7 @@ log_help :: (plugin: *Metaprogram_Plugin) {
 // workspace's build options cannot change after that.
 set_entry_point :: (plugin: *Metaprogram_Plugin, flags: *Intercept_Flags) {
     options := get_build_options(plugin.workspace);
+    defer array_free(options.import_path);
     options.entry_point_name = ENTRY_POINT;
 
     set_build_options(options, plugin.workspace);

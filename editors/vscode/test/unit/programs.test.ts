@@ -100,7 +100,7 @@ describe("menu", () => {
 
 describe("indexing question", () => {
   it("offers the three choices and marks the current one", () => {
-    assert.deepEqual(indexingButtons("programs").map((b) => b.label), ["All programs and tests", "Programs only (current)", "Open files only"]);
-    assert.deepEqual(indexingButtons(undefined).map((b) => b.indexing), ["all", "programs", "open"]);
+    assert.deepEqual(indexingButtons("programs").map((b) => b.label), ["Programs only (current)", "All programs and tests", "Open files only"]);
+    assert.deepEqual(indexingButtons(undefined).map((b) => b.indexing), ["programs", "all", "open"]);
   });
 });

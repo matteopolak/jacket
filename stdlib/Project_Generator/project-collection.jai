@@ -36,6 +36,8 @@ pg_message :: (message: *PG_Compiler.Message) {
         }
     } else if message.kind == .COMPLETE {
         options := PG_Compiler.get_build_options(message.workspace);
+
+        defer array_free(options.import_path);
         executable := options.output_executable_name;
 
         if executable.count == 0 executable = pg_observed_executable;
@@ -67,6 +69,8 @@ pg_message :: (message: *PG_Compiler.Message) {
 
 pg_build :: (file: string) {
     current := PG_Compiler.get_build_options();
+
+    defer array_free(current.import_path);
     current.output_type = .NO_OUTPUT;
     PG_Compiler.set_build_options(current);
     target := PG_Compiler.compiler_create_workspace("Project generator target");
@@ -83,6 +87,8 @@ pg_build :: (file: string) {
 
     defer free(absolute);
     options := PG_Compiler.get_build_options(target);
+
+    defer array_free(options.import_path);
 
     PG_Compiler.copy_commonly_propagated_fields(current, *options);
     options.output_type = .EXECUTABLE;

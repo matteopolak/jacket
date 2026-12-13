@@ -24,6 +24,10 @@ impl Session {
                 continue;
             }
 
+            if let Some((key, parse)) = document.take_edit_parse() {
+                self.semantic.borrow_mut().offer_edit_parse(key, parse);
+            }
+
             let outline = document.take_outline();
             let kept = self.analysis_for(uri).filter(|a| {
                 outline.is_none()
@@ -412,6 +416,12 @@ impl Session {
     /// Whether workers are compiling something `collect_compiles` has not kept yet.
     pub fn compiles_waiting(&self) -> bool {
         self.semantic.borrow().compiles_waiting()
+    }
+
+    /// Whether indexing waits for the lints a worker makes of a program's compile: the next
+    /// program is compiled beside them when memory allows, else (or once it is) it waits.
+    pub fn lints_in_hand(&self) -> bool {
+        self.indexing_held.get() && self.semantic.borrow().spare_lent()
     }
 
     /// Lets the compiles made until the guard drops through while requests may not compile.

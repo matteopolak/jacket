@@ -98,3 +98,23 @@ fn each_procedure_is_lowered_once_for_all_the_lifetime_rules() {
     built.dedup();
     assert_eq!(built.len(), all, "{text}");
 }
+
+#[test]
+fn a_field_found_to_hold_no_temporary_is_not_searched_for_again_at_the_same_depth() {
+    let program = test_support::repo::root().join("examples").join("chat");
+    let output = Command::new(env!("CARGO_BIN_EXE_jailint"))
+        .arg(".")
+        .current_dir(&program)
+        .env("JAILINT_LIFETIME_STATS", "1")
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stderr);
+    let line = text
+        .lines()
+        .find(|l| l.starts_with("lifetime-summary-stats"))
+        .unwrap_or_else(|| panic!("no summary statistics:\n{text}"));
+
+    // Searching each query anew took six times as many.
+    assert!(field(line, "field_computes") < 20_000, "{line}");
+}

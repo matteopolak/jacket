@@ -481,14 +481,14 @@
           "type": "string",
           "enum": [
             "",
-            "all",
             "programs",
+            "all",
             "open"
           ],
           "enumDescriptions": [
             "Ask the first time a project is opened, and keep the answer",
-            "All programs and tests",
             "Programs only, without tests",
+            "All programs and tests",
             "Open files only: files you have not opened show no errors or lints"
           ],
           "default": "",
@@ -718,6 +718,7 @@
     "test:unit": "pnpm run build:tests && node --test \"out/test/unit/*.test.cjs\"",
     "test:grammar": "vscode-tmgrammar-test -g test/grammar/stubs/sql.tmLanguage.json -g test/grammar/stubs/json.tmLanguage.json 'test/grammar/**/*.jai' && node scripts/tokenize-corpus.ts",
     "test:e2e": "rolldown -c && pnpm run build:tests && node out/test/e2e/run.cjs",
+    "test:latency": "rolldown -c && pnpm run build:tests && node out/test/latency/run.cjs",
     "package": "pnpm run build --environment PRODUCTION && node scripts/build.ts license && node scripts/build.ts notices && vsce package --no-dependencies",
     "check-ages": "node scripts/check-dependency-age.ts",
     "icons": "node scripts/build.ts icon",

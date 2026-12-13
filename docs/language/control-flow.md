@@ -34,6 +34,8 @@ group_fraction := cast(float) (new_fill_weight / ifx root_weight else 1);
 
 Both branch expressions of an `ifx` have to agree in type, and implicit casts are inserted where required. When the branches are blocks, the final statement of each one supplies that block's result. [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:11:25] [@valigo-2024-12-26-metaprogramming-jai-implementing-odins-else-jai, 2:13:37] [@jblow-stream-2023-02-03-chai-lattes-all-day, 1:27:54]
 
+An `ifx` written as a statement whose block bodies end in statements, such as assignments, runs as an `if` and gives no value. [@mimhufford/adventofcode, 2019/18.jai:14]
+
 The `else` part of an `ifx` may be left out. When the condition is false in that case, the `ifx` returns the default value of its `then` expression's type. [@jblow-stream-2021-11-21-changing-laws-universe, 3:43:48] [@jblow-stream-2021-11-21-changing-laws-universe, 3:47:17] [@jblow-stream-2021-11-21-changing-laws-universe, 3:44:00]
 
 ```jai

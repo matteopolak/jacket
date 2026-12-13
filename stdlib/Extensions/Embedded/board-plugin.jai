@@ -55,6 +55,8 @@ board_plugin :: (
         board_plugin := cast(*Board_Plugin) plugin;
         options := get_build_options(plugin.workspace);
 
+        defer array_free(options.import_path);
+
         board_plugin.configure(*options);
         board_plugin.script = copy_string(linker_script_path(options));
         add_linker_script(*options, board_plugin.script);

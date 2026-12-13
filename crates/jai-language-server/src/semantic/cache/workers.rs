@@ -9,10 +9,10 @@ use jaic::shared::Shared;
 use jaic::target::TargetOs;
 
 use super::{Cache, Keep, Started};
-use crate::semantic::Analysis;
 use crate::semantic::compile::Compiled;
 use crate::semantic::jobs::{Done, Job, Jobs, Output, Priority, Work};
 use crate::semantic::overlay::Reads;
+use crate::semantic::{Analysis, Buffers, CACHED, Environment, SMALL_COST};
 
 /// Compiles kept aside for `compile_detached` callers at once.
 const ASIDE: usize = 2;
@@ -394,14 +394,81 @@ impl Cache {
             return false;
         }
 
-        self.make_room(analysis.os, &analysis.root.clone());
-        self.entries.push(analysis);
+        // The lints of a program indexed beside the next one's compile: what that compile
+        // made room for stays, and the oldest finished one goes.
+        if matches!(
+            pending.out,
+            Out::Lent {
+                spare: true,
+                ..
+            }
+        ) {
+            let root = analysis.root.clone();
+
+            self.entries.push(analysis);
+            self.make_room_for_lints_back(&root);
+        } else {
+            self.make_room(analysis.os, &analysis.root.clone());
+            self.entries.push(analysis);
+        }
+
         true
+    }
+
+    /// Retires the oldest compiles nothing waits for, besides the one of `back`, until no more
+    /// than `CACHED` large ones are kept.
+    fn make_room_for_lints_back(&mut self, back: &Path) {
+        while self.entries.iter().filter(|a| a.cost > SMALL_COST).count() > CACHED {
+            let Some(victim) = self.finished_entry(back) else {
+                return;
+            };
+
+            self.retire(|at, _| at == victim);
+        }
+    }
+
+    /// The oldest kept large compile that may go: not pinned, not the one of `except`, and not
+    /// one whose lints have not been taken yet.
+    fn finished_entry(&self, except: &Path) -> Option<usize> {
+        self.entries.iter().position(|a| {
+            a.cost > SMALL_COST
+                && a.idle
+                && !a.pinned
+                && a.root != except
+                && !self.linted.contains(&a.root)
+        })
     }
 
     /// Whether an analysis is lent for lints nobody waits for.
     pub(crate) fn spare_lent(&self) -> bool {
         self.spare_lends().next().is_some()
+    }
+
+    /// Whether another compile may be made beside an analysis lent for lints: the compiles
+    /// kept and those lent leave room for it within `CACHED` (the one being made is more).
+    pub(crate) fn room_beside_lent(&mut self) -> bool {
+        let lent = self.spare_lends().count();
+
+        while self.entries.iter().filter(|a| a.cost > SMALL_COST).count() + lent > CACHED {
+            let Some(victim) = self.finished_entry(Path::new("")) else {
+                return false;
+            };
+
+            self.retire(|at, _| at == victim);
+        }
+
+        true
+    }
+
+    /// Whether a kept analysis answers for `root` with `files` open, asking for no compile.
+    pub(crate) fn has_kept(
+        &mut self,
+        env: &Environment,
+        root: &Path,
+        dirs: &[PathBuf],
+        files: Buffers,
+    ) -> bool {
+        self.lookup(env, root, dirs, &files, None, false).is_ok()
     }
 
     /// Whether the analysis of `root` is lent for lints nobody waits for.
@@ -555,6 +622,8 @@ impl Cache {
         }
 
         self.checking += 1;
+        self.work.beside_lints +=
+            usize::from(workers.pending.iter().any(Pending::waited_for_by_none));
 
         for pending in workers
             .pending

@@ -32,6 +32,9 @@ pub(crate) struct Parse {
     /// Made ahead on the thread, as the requests would make them next on the loop.
     pub(crate) sites: Option<Vec<jaic::docs::Site>>,
     pub(crate) scan: Option<Arc<FileScan>>,
+    /// The parse the body replaced in a kept compile is read from, with the key of the text,
+    /// when the text has a syntax error: the body being typed is then read with recovery.
+    pub(crate) recovered: Option<((u64, usize), jaic::ide::EditParse)>,
 }
 
 /// The text before `text` and its damage: an edit's damage is worked out from them. `None`
@@ -57,7 +60,30 @@ pub(crate) fn parse(
         .map(|masked| Syntax::new(jaic::source::FileId(0), masked));
     // What is made ahead needs only the syntax: it is made beside the outline, which takes as
     // long, rather than after it.
-    let (mut analysis, ahead) = std::thread::scope(|scope| {
+    let broken = !ide_syntax
+        .as_ref()
+        .unwrap_or(&syntax)
+        .parse
+        .diagnostics
+        .is_empty();
+    let (mut analysis, ahead, edit_parse) = std::thread::scope(|scope| {
+        // Beside the outline, which takes as long: the document waits for both.
+        let edit_parse = broken
+            .then(|| {
+                std::thread::Builder::new()
+                    .name("jailsp-edit-parse".into())
+                    .stack_size(1 << 30)
+                    .spawn_scoped(scope, || {
+                        let read = masked.as_deref().unwrap_or(text);
+
+                        (
+                            crate::semantic::text_key(read),
+                            jaic::ide::EditParse::of(read),
+                        )
+                    })
+                    .ok()
+            })
+            .flatten();
         let ahead = ahead
             .then(|| {
                 std::thread::Builder::new()
@@ -83,7 +109,12 @@ pub(crate) fn parse(
                 .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
         });
 
-        (analysis, ahead)
+        let edit_parse = edit_parse.map(|made| {
+            made.join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        });
+
+        (analysis, ahead, edit_parse)
     });
     let (sites, scan) = ahead.unzip();
 
@@ -96,6 +127,7 @@ pub(crate) fn parse(
         analysis,
         sites,
         scan,
+        recovered: edit_parse,
     }
 }
 

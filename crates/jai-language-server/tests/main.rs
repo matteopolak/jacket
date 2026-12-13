@@ -232,8 +232,12 @@ mod sketch_parameters;
 mod source;
 #[path = "stdio.rs"]
 mod stdio;
+#[path = "stdio_indexing_idle.rs"]
+mod stdio_indexing_idle;
 #[path = "stdio_pull_after_edit.rs"]
 mod stdio_pull_after_edit;
+#[path = "stdio_undo_clears_error.rs"]
+mod stdio_undo_clears_error;
 #[path = "suggestion_actions.rs"]
 mod suggestion_actions;
 #[path = "test_lenses.rs"]

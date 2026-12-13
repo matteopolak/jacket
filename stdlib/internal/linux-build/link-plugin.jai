@@ -137,6 +137,8 @@ message :: (p: *C.Metaprogram_Plugin, message: *C.Message) {
 
     push_allocator(state.owner);
     options := C.get_build_options(p.workspace);
+
+    defer array_free(options.import_path);
     directory := options.output_path;
 
     if directory.count == 0 directory = ".";

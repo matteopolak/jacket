@@ -106,6 +106,7 @@ The language server checks on worker threads and stays responsive. Linux release
 - `jailsp` sends other open files' errors with a diagnostics pull, so Neovim and Helix see them change.
 - `jailsp` checks each program once on open; a stdlib save re-checks only programs that read it.
 - `jailsp` lints finish under frequent diagnostics pulls, and a revert to unchanged text re-checks nothing.
+- `jailsp` checks programs but not tests in the background by default, and offers that first when it asks.
 
 ## [0.45.0] - 2026-12-07
 

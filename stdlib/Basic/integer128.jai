@@ -78,6 +78,46 @@ operator - :: (a: U128, b: U128) -> U128 #no_aoc {
     return .{ a.low - b.low, a.high - b.high - borrow };
 }
 
+// Multiplies `a` by `b`. The product wraps around on overflow.
+//
+// ```jai
+// assert(to_s128(-6) * to_s128(7) == to_s128(-42));
+// ```
+// Sources: [@mimhufford/adventofcode, 2019/22.jai:35]
+operator * :: (a: S128, b: S128) -> S128 #no_aoc {
+    high, low := multiply_64bits_with_overflow(a.low, b.low);
+    cross := cast,no_check(u64) a.high * b.low + a.low * cast,no_check(u64) b.high;
+
+    return .{ low, cast,no_check(s64) (high + cross) };
+}
+
+// Returns `a` negated. The smallest value negates to itself.
+//
+// ```jai
+// assert(-to_s128(5) == to_s128(-5));
+// ```
+// Sources: [@mimhufford/adventofcode, 2019/22.jai:39]
+operator - :: (a: S128) -> S128 #no_aoc {
+    low := 0 - a.low;
+    borrow: s64 = ifx a.low != 0 then 1 else 0;
+    return .{ low, 0 - a.high - borrow };
+}
+
+// Shifts `a` right by `count` bits, keeping its sign. A count outside 0 to 127 stops the program.
+//
+// ```jai
+// assert(to_s128(-8) >> 1 == to_s128(-4));
+// ```
+// Sources: [@mimhufford/adventofcode, 2019/22.jai:70]
+operator >> :: (a: S128, count: s64) -> S128 #no_aoc {
+    assert(count >= 0 && count < 128, "an S128 shifts by 0 to 127 bits, not %", count);
+
+    if count == 0 return a;
+    if count >= 64 return .{ cast,no_check(u64) (a.high >> (count - 64)), a.high >> 63 };
+
+    return .{ (a.low >> count) | (cast,no_check(u64) a.high << (64 - count)), a.high >> count };
+}
+
 // Multiplies two 64-bit numbers without losing the top half: the 128-bit product comes back as `high` and `low`.
 //
 // ```jai

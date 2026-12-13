@@ -55,6 +55,7 @@ impl JsonSession {
             refresh_semantic_tokens: false,
             lenses_changed: false,
             refresh_when_landed: false,
+            lints_stale: false,
             token_results: std::collections::BTreeMap::new(),
             token_result_ids: 0,
             steps: super::steps::Steps::default(),
@@ -140,6 +141,12 @@ impl JsonSession {
         self.session.compiles_waiting()
     }
 
+    /// Whether background work waits for a worker: a compile it asked for is not kept yet, or
+    /// the lints of the program before are being made. It is tried again when a worker is done.
+    pub fn background_waits_for_workers(&self) -> bool {
+        self.session.compiles_waiting() || self.session.lints_in_hand()
+    }
+
     /// An open document's parse is being made on a thread: requests and the work of the
     /// loop wait for it, and the thread's wake says when it is made.
     pub fn parsing(&self) -> bool {
@@ -161,8 +168,8 @@ impl JsonSession {
     /// Keeps what the workers compiled and the documents' parses, and answers the requests
     /// that waited for them, or for the workspace's files to be scanned.
     pub fn compiles_landed(&mut self) -> Result<Vec<String>, ProtocolError> {
-        let parsed = self.land_parses(false);
-        let collected = self.session.collect_compiles();
+        let parsed = super::phase("parses", || self.land_parses(false));
+        let collected = super::phase("compiles", || self.session.collect_compiles());
         let scanned = self.waiting_for_scan && !self.session.scanning();
         // A message that read the documents meanwhile took the parse in itself, which left
         // the requests parked for it with nothing else to wake them.
@@ -185,9 +192,13 @@ impl JsonSession {
             Request::parse(method).is_some_and(Request::pulls_diagnostics)
         });
 
-        for (id, method, params) in parked {
-            out.extend(self.handle_request(id, &method, params)?);
-        }
+        super::phase("parked requests", || {
+            for (id, method, params) in parked {
+                out.extend(self.handle_request(id, &method, params)?);
+            }
+
+            Ok::<(), ProtocolError>(())
+        })?;
 
         if collected && self.refresh_when_landed && !self.session.compiles_waiting() {
             self.refresh_when_landed = false;
@@ -272,6 +283,14 @@ impl JsonSession {
         !self.session.scanning()
             && !self.session.parsing()
             && (self.session.has_background_work() || self.session.closed_lints_pending())
+    }
+
+    /// Whether `background_work` has something to do beyond the lints of closed files: the
+    /// indexing and the compiles a request left, which a transport does at once. The lints
+    /// of closed files may wait for the input to pause, as a step that cannot be stopped
+    /// makes the next request of a burst wait for it.
+    pub fn has_urgent_background_work(&self) -> bool {
+        !self.session.scanning() && !self.session.parsing() && self.session.has_background_work()
     }
 
     /// One piece of work a request left for later (see `Session::background_work`), for a
@@ -476,7 +495,9 @@ impl JsonSession {
 
         // The compiler's diagnostics go out as soon as the compile is done; the lints follow
         // from `flush_lints_unless_interrupted` when input is quiet.
-        let Some((publications, complete)) = self.session.staged(Stage::Compile) else {
+        let Some((publications, complete)) =
+            super::phase("diagnostics", || self.session.staged(Stage::Compile))
+        else {
             return Ok(Vec::new());
         };
 
@@ -493,7 +514,7 @@ impl JsonSession {
             messages.extend(json_messages(self.compile_refreshes()));
         }
 
-        self.encode_unprompted(messages)
+        super::phase("encode", || self.encode_unprompted(messages))
     }
 
     /// The compile's diagnostics were published and the lints were not.
@@ -516,6 +537,19 @@ impl JsonSession {
 
         self.lints_pending = !complete && self.session.compiles_waiting();
         self.unpin_unless_waited_on();
+
+        if self.pull_diagnostics {
+            // The lints are found and kept: the client's next pull has them at once.
+            self.lints_stale &= !complete;
+            let refresh = if complete {
+                self.refresh()
+            } else {
+                Vec::new()
+            };
+
+            return self.encode_unprompted(json_messages(refresh));
+        }
+
         self.encode_unprompted(Self::publication_messages(publications))
     }
 
@@ -530,6 +564,7 @@ impl JsonSession {
 
         let started = jaic::platform::Stopwatch::start();
 
+        super::steps::enter_step("request");
         self.progress_reply(input);
 
         let (step, out) = match incoming(input) {
@@ -559,7 +594,9 @@ impl JsonSession {
             }
         };
 
+        super::steps::enter_step("idle");
         self.steps.record(&step, started.elapsed());
+        self.record_phases(&step);
         out
     }
 

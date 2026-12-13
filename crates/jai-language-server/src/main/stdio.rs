@@ -8,6 +8,10 @@ use std::sync::Arc;
 const DIAGNOSTICS_DEBOUNCE: std::ops::RangeInclusive<std::time::Duration> =
     std::time::Duration::from_millis(15)..=std::time::Duration::from_millis(200);
 
+/// How long input must pause before the lints of closed files are made: they cannot be
+/// stopped part-way, so one started between two requests of a burst makes the second wait.
+const CLOSED_LINT_QUIET: std::time::Duration = std::time::Duration::from_millis(200);
+
 /// What an edit leaves for the loop to do once edits pause.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Step {
@@ -45,6 +49,14 @@ struct Route<'a> {
     #[serde(borrow)]
     method: Option<&'a str>,
 }
+
+/// When the oldest input the loop has not read yet arrived, in nanoseconds after `ARRIVAL_ORIGIN`
+/// (0: none waits). The loop reports how long input waited for the step in progress
+/// (`JsonSession::note_wait`), which `jai/stats` shows.
+static ARRIVED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+/// The step the loop was in then.
+static ARRIVED_DURING: std::sync::Mutex<&'static str> = std::sync::Mutex::new("idle");
+static ARRIVAL_ORIGIN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
 /// What the loop waits for: input, or work another thread finished (a compile, the stdlib's
 /// module index).
@@ -103,6 +115,24 @@ fn read_input(chunks: std::sync::mpsc::Sender<Event>, limits: jai_language_serve
             continue;
         }
 
+        if urgent {
+            let origin = *ARRIVAL_ORIGIN.get_or_init(std::time::Instant::now);
+            let nanos = origin.elapsed().as_nanos() as u64 + 1;
+
+            if ARRIVED
+                .compare_exchange(
+                    0,
+                    nanos,
+                    std::sync::atomic::Ordering::Relaxed,
+                    std::sync::atomic::Ordering::Relaxed,
+                )
+                .is_ok()
+                && let Ok(mut during) = ARRIVED_DURING.lock()
+            {
+                *during = jai_language_server::current_step();
+            }
+        }
+
         let disconnected = chunks.send(Event::Input(received)).is_err();
 
         // Send before requesting interruption: the worker clears the flag then checks
@@ -156,6 +186,8 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
     // When the inputs of a check last changed (an edit, a file opened), which the debounce
     // counts from.
     let mut edited = std::time::Instant::now();
+    // When input last arrived.
+    let mut last_input = std::time::Instant::now();
     let mut revision = session.revision();
     // The last step of background work left a compile on a worker: no step that compiles is
     // tried again until something arrives (input, or a compile done).
@@ -203,6 +235,12 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
         // answered first. Other input (hovers, pings) does not put it off.
         let debounced = (last_publication / 4)
             .clamp(*DIAGNOSTICS_DEBOUNCE.start(), *DIAGNOSTICS_DEBOUNCE.end());
+        // Work a request left for later is done at once, but the lints of closed files, which
+        // cannot be stopped part-way, wait for the input to pause.
+        let quiet = CLOSED_LINT_QUIET.saturating_sub(last_input.elapsed());
+        let pending = session.has_background_work();
+        let work_now = pending && (session.has_urgent_background_work() || quiet.is_zero());
+        let lints_wait = pending && !work_now;
         let step = if !ready {
             None
         } else if session.publications_pending() {
@@ -251,7 +289,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                             }
 
                             output.flush()?;
-                            blocked = session.compiles_waiting();
+                            blocked = session.background_waits_for_workers();
 
                             continue;
                         }
@@ -267,7 +305,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
             // and completion above do not: a client may hold the acknowledgement back until it
             // has more output to read, and the diagnostics are that output.
             input.recv().unwrap_or(Event::Input(Ok(Input::end())))
-        } else if (warm_needed && !parsing) || (ready && session.has_background_work()) {
+        } else if (warm_needed && !parsing) || (ready && work_now) {
             // Idle after a message: do the work requests left for later one piece at a time,
             // then read the indexes completion will want, unless input is waiting.
             jaic::interrupt::request(false);
@@ -277,7 +315,7 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
                     // Background work first: it mostly hands compiles to the workers, which
                     // then run while the warm-up reads here.
-                    if ready && session.has_background_work() {
+                    if ready && work_now {
                         for message in
                             session.timed("background work", JsonSession::background_work)?
                         {
@@ -289,11 +327,19 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                         warm_needed = !session.timed("warm-up", |s| s.warm_up_unless_interrupted());
                     }
 
-                    blocked = session.compiles_waiting();
+                    blocked = session.background_waits_for_workers();
 
                     continue;
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => Event::Input(Ok(Input::end())),
+            }
+        } else if ready && lints_wait {
+            match input.recv_timeout(quiet) {
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    Event::Input(Ok(Input::end()))
+                }
+                Ok(received) => received,
             }
         } else if session.services_waiting() || session.dependency_lookups_waiting() {
             match input.recv_timeout(SERVICE_POLL) {
@@ -321,6 +367,21 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
             }
             Event::Input(batch) => batch?,
         };
+
+        last_input = std::time::Instant::now();
+
+        let arrived = ARRIVED.swap(0, std::sync::atomic::Ordering::Relaxed);
+
+        if let Some(origin) = ARRIVAL_ORIGIN.get().filter(|_| arrived != 0) {
+            let during = ARRIVED_DURING.lock().map_or("idle", |during| *during);
+
+            session.note_wait(
+                during,
+                origin
+                    .elapsed()
+                    .saturating_sub(std::time::Duration::from_nanos(arrived - 1)),
+            );
+        }
 
         warm_needed = true;
         // Collect queued cancellations before serving requests, preserving wire order.

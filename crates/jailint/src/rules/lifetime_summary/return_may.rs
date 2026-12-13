@@ -4,6 +4,11 @@ use super::{
     Summary, TypeId, Val,
 };
 
+/// How many field queries were worked out rather than answered from what was known (the
+/// statistics `JAILINT_LIFETIME_STATS` asks for).
+pub(super) static FIELD_MAY_COMPUTES: std::sync::atomic::AtomicUsize =
+    std::sync::atomic::AtomicUsize::new(0);
+
 impl Resolver<'_> {
     pub(in crate::rules) fn field_may_temporary(
         &self,
@@ -23,12 +28,25 @@ impl Resolver<'_> {
             return temporary;
         }
 
+        if self
+            .may_field_negatives
+            .borrow()
+            .get(&key)
+            .is_some_and(|&shallowest| shallowest <= depth)
+        {
+            return false;
+        }
+
         let temporary = self.compute_field_may(value, ty, projections, all, depth);
 
-        // A shallow negative is reusable within this inference iteration. A
-        // recursive query's negative may instead be the traversal depth limit.
-        if temporary || depth == 0 {
-            self.may_field_origins.borrow_mut().insert(key, temporary);
+        if temporary {
+            self.may_field_origins.borrow_mut().insert(key, true);
+        } else {
+            self.may_field_negatives
+                .borrow_mut()
+                .entry(key)
+                .and_modify(|shallowest| *shallowest = (*shallowest).min(depth))
+                .or_insert(depth);
         }
 
         temporary
@@ -42,6 +60,8 @@ impl Resolver<'_> {
         all: &Procs,
         depth: usize,
     ) -> bool {
+        FIELD_MAY_COMPUTES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+
         let Some(steps) = steps(projections) else {
             return false;
         };

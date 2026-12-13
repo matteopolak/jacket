@@ -173,6 +173,8 @@ codex_encode :: (state: *Codex_State) -> string, bool {
     header.OS = OS;
     options := get_build_options(state.base.workspace);
 
+    defer array_free(options.import_path);
+
     // No canonical Optimization_Type value is supplied by Build_Options.
     // Keep the initialized tag non-authoritative, as specified.
     append(builder, cast(*u8) *header, size_of(Header_Record));

@@ -542,6 +542,7 @@ impl super::Resolver<'_> {
     pub(super) fn refresh_context(&mut self, all: &Procs) {
         self.field_origins.borrow_mut().clear();
         self.may_field_origins.borrow_mut().clear();
+        self.may_field_negatives.borrow_mut().clear();
         self.context = Context::build(
             self.compiler,
             self.body,

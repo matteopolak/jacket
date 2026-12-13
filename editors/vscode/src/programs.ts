@@ -11,10 +11,10 @@ export interface Program {
 /** Which programs the server checks while nobody asks about them. */
 export type Indexing = "all" | "programs" | "open";
 
-/** The choices of `jai/setIndexing`, as the server's own question words them. */
+/** The choices of `jai/setIndexing`, as the server's own question words them, the default first. */
 export const INDEXING: { indexing: Indexing; label: string }[] = [
-  { indexing: "all", label: "All programs and tests" },
   { indexing: "programs", label: "Programs only" },
+  { indexing: "all", label: "All programs and tests" },
   { indexing: "open", label: "Open files only" },
 ];
 

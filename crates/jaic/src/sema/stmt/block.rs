@@ -441,6 +441,25 @@ impl Compiler {
     }
 
     /// Checks one statement and emits its code into `f`. First records the statement's position (`Inst::Loc`) when it is in the function's own file and the block is still open.
+    /// Whether an `ifx` statement is written with block bodies, one of which ends in a statement
+    /// that is not an expression (`ifx c { a = 1; } else { a = 2; }`): nothing uses a value, so the
+    /// statement runs as an `if`.
+    fn ifx_blocks_run_statements(then_value: &ast::Expr, else_value: Option<&ast::Expr>) -> bool {
+        let ends_in_statement = |value: &ast::Expr| match &value.kind {
+            E::Block(block) => Some(!matches!(
+                block.stmts.last().map(|last| &last.kind),
+                Some(ast::StmtKind::Expr(_))
+            )),
+            _ => None,
+        };
+        let then_ends = ends_in_statement(then_value);
+        let else_ends = else_value.map(ends_in_statement);
+
+        then_ends.is_some()
+            && else_ends.is_none_or(|ends| ends.is_some())
+            && (then_ends == Some(true) || else_ends == Some(Some(true)))
+    }
+
     pub fn check_stmt(&mut self, f: &mut FnCtx, scope: ScopeId, stmt: &ast::Stmt) -> Result<()> {
         let span = stmt.span;
 
@@ -463,6 +482,29 @@ impl Compiler {
                 span: lit_span,
                 ..
             }) => self.declare_anonymous_aggregate(f, scope, lit, *lit_span),
+            S::Expr(ast::Expr {
+                kind:
+                    E::Ifx {
+                        cond,
+                        then_value: Some(then_value),
+                        else_value,
+                        is_static: false,
+                    },
+                ..
+            }) if Self::ifx_blocks_run_statements(then_value, else_value.as_deref()) => {
+                let branch = |value: &ast::Expr| match &value.kind {
+                    E::Block(block) => ast::Stmt {
+                        kind: S::Block((**block).clone()),
+                        span: value.span,
+                        notes: ast::Notes::default(),
+                    },
+                    _ => unreachable!("ifx_blocks_run_statements checked the branches"),
+                };
+                let then_branch = branch(then_value);
+                let else_branch = else_value.as_deref().map(branch);
+
+                self.check_if(f, scope, cond, &then_branch, else_branch.as_ref())
+            }
             S::Expr(e) => {
                 crate::sema::body_probe::write(crate::sema::body_probe::W::PrLastCallMust);
                 self.pr.last_call_must = None;

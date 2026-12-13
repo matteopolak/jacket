@@ -207,8 +207,15 @@ impl Interp {
                 native::Library::open_checked(&info.name, info.system, &info.base_dir).map(Some)
             });
 
+            // A host twin holds the modules the target program imports, including ones for
+            // another OS whose libraries the host lacks (`Foundation` on Linux). Its runs are
+            // plain code, so such a library is left out; a call that needs it fails by name.
+            let optional = self.in_host_twin;
+
             match library {
                 Ok(Some(_)) => {}
+                Ok(None) if optional => {}
+                Err(_) if optional => {}
                 Ok(None) => {
                     return self.trap(format!(
                         "required native library `{}` could not be loaded",

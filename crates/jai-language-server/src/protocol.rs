@@ -10,6 +10,8 @@ mod progress;
 mod request_id;
 mod requests;
 mod steps;
+pub use self::steps::current_step;
+pub(crate) use self::steps::phase;
 mod wire;
 
 use std::collections::VecDeque;
@@ -97,6 +99,9 @@ pub struct JsonSession {
     /// A request was answered from an older compile while the new one was on a worker: the
     /// client is asked to fetch its decorations again once it lands.
     refresh_when_landed: bool,
+    /// An edit since the lints were last found: a pull is answered with the compile's
+    /// diagnostics, and the client is asked to pull again once the lints are in.
+    lints_stale: bool,
     /// Diagnostics are pushed by `flush_publications`, not with the answer to each edit.
     defer_publications: bool,
     /// An edit since the last flush has diagnostics to publish.

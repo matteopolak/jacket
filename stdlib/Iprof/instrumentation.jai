@@ -401,7 +401,11 @@ profile_rename_calls :: (state: *Profile_Plugin_State, root: *Code_Node, names: 
 
 profile_is_entry :: (state: *Profile_Plugin_State, body: *Code_Procedure_Body) -> bool {
     if body.header.procedure_flags & .ENTRY_POINT return true;
+
     options := get_build_options(state.base.workspace);
+
+    defer array_free(options.import_path);
     name := ifx options.entry_point_name then options.entry_point_name else "main";
+
     return body.header.name == name && body.enclosing_load != null && body.enclosing_load.enclosing_import != null && body.enclosing_load.enclosing_import.module_type == .MAIN_PROGRAM;
 }

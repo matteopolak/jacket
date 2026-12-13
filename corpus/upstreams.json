@@ -4,11 +4,11 @@
   "projects": [
     {
       "repository": "focus-editor/focus",
-      "revision": "bfa9e4aa83f074304fddcda7847174597d9b03f1",
+      "revision": "95503df6a5c825009089cb4a03f5a1ff0f4f466a",
       "latest_jai_change": "2026-12-07T08:09:43+05:00",
-      "source_of_truth": "https://github.com/focus-editor/focus/tree/bfa9e4aa83f074304fddcda7847174597d9b03f1",
+      "source_of_truth": "https://github.com/focus-editor/focus/tree/95503df6a5c825009089cb4a03f5a1ff0f4f466a",
       "selection": "recent-source",
-      "file_count": 271,
+      "file_count": 272,
       "cases": [
         {"id": "focus-build", "path": "focus-editor--focus/first.jai", "mode": "check", "why_check": "build program: its job is to drive a compile, not to print a result"},
         {"id": "focus-native-build", "path": "focus-editor--focus/first.jai", "mode": "build"}
@@ -2119,7 +2119,7 @@
       "selection": "recent-source",
       "file_count": 24,
       "cases": [
-        {"id": "jai-xml-tests", "path": "smari--jai-xml/test.jai", "mode": "run", "copy": ["smari--jai-xml"], "setup": [["sed", "-i", "s|^#load \"module.jai\";|#import,file \"module.jai\";|", "test.jai"]], "disabled": "jaic-gap: test.jai:41:12: error[unknown-identifier]: unknown identifier `contains`"},
+        {"id": "jai-xml-tests", "path": "smari--jai-xml/test.jai", "mode": "run", "copy": ["smari--jai-xml"], "setup": [["sed", "-i", "s|^#load \"module.jai\";|#import,file \"module.jai\";|", "test.jai"], ["sh", "-c", "echo '#import \"String\";' >> test.jai"]]},
         {"id": "jai-xml-continue-iter", "path": "smari--jai-xml/examples/continue_iter.jai", "mode": "run"},
         {"id": "jai-xml-traverse-check", "path": "smari--jai-xml/examples/traverse.jai", "mode": "run"},
         {"id": "jai-xml-traverse-bf-with-callbacks-check", "path": "smari--jai-xml/examples/traverse_bf_with_callbacks.jai", "mode": "run"},
@@ -2248,11 +2248,11 @@
     },
     {
       "repository": "asmvik/spaced",
-      "revision": "ceebeaad778eab19b52593270953394dcf7c9610",
-      "latest_jai_change": "2026-12-01T00:26:08+01:00",
-      "source_of_truth": "https://github.com/asmvik/spaced/tree/ceebeaad778eab19b52593270953394dcf7c9610",
+      "revision": "6a419a4fb0a993503e4448fb7278ab72faeeced9",
+      "latest_jai_change": "2026-12-12T16:13:23+01:00",
+      "source_of_truth": "https://github.com/asmvik/spaced/tree/6a419a4fb0a993503e4448fb7278ab72faeeced9",
       "selection": "recent-source",
-      "file_count": 5,
+      "file_count": 6,
       "cases": [
         {"id": "star-spaced-build", "path": "asmvik--spaced/build.jai", "mode": "check", "disabled": "unpinned-dependency: build.jai:68 adds src/main.jai, which the repository snapshot does not contain."}
       ]
@@ -2269,7 +2269,7 @@
         {"id": "star-advent-of-code-2016-2016", "path": "mimhufford--AdventOfCode/2016/2016.jai", "mode": "check", "why_check": "run attempt fails: timeout"},
         {"id": "star-advent-of-code-2017-2017", "path": "mimhufford--AdventOfCode/2017/2017.jai", "mode": "run", "disabled": "upstream-broken: 10.jai:41 returns the local array `numbers` as a `[]u8`, a slice of stack memory that is read after `hash` returns"},
         {"id": "star-advent-of-code-2018-2018", "path": "mimhufford--AdventOfCode/2018/2018.jai", "mode": "run"},
-        {"id": "star-advent-of-code-2019-2019", "path": "mimhufford--AdventOfCode/2019/2019.jai", "mode": "check", "args": ["-I", "../2026/modules"], "disabled": "jaic-gap: 22.jai:35:58: error[call-no-operator]: no `operator *` for `S128` and `S128`"},
+        {"id": "star-advent-of-code-2019-2019", "path": "mimhufford--AdventOfCode/2019/2019.jai", "mode": "check", "args": ["-I", "../2026/modules"]},
         {"id": "star-advent-of-code-2020-2020", "path": "mimhufford--AdventOfCode/2020/2020.jai", "mode": "run"},
         {"id": "star-advent-of-code-2021-2021", "path": "mimhufford--AdventOfCode/2021/2021.jai", "mode": "run"},
         {"id": "star-advent-of-code-2022-2022", "path": "mimhufford--AdventOfCode/2022/2022.jai", "mode": "check", "why_check": "run attempt fails: error: runtime error in a thread: array bounds check failed: index 0 is outside an array of 0 elements (line 5"},
@@ -2367,17 +2367,17 @@
       "selection": "recent-source",
       "file_count": 102,
       "cases": [
-        {"id": "star-gaco-examples-camera-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/camera/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-compressed-texture-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/compressed_texture/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-compute-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/compute/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-get-rect-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/get_rect/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-instancing-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/instancing/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-jon-cube-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/jon_cube/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-render-thread-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/render_thread/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-screenshot-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/screenshot/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-skybox-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/skybox/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-text-rendering-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/text_rendering/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
-        {"id": "star-gaco-examples-triangle-main", "disabled": "jaic-gap: the `d3d_compiler` bindings declare `D3DCOMPILE_*` as separate constants, but Gaco/backends/d3d11.jai:407 uses the enum `D3DCOMPILE` (`D3DCOMPILE.ENABLE_STRICTNESS`); the D3D11 backend is also Windows-only. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/triangle/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "why_check": "targets windows, which this host cannot run"}
+        {"id": "star-gaco-examples-camera-main", "disabled": "needs-platform: Gaco/backends/d3d11.jai:414 calls `D3DCompile` at compile time, which only a Windows host provides; the check passes up to that call with `-os windows`. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/camera/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-compressed-texture-main", "disabled": "needs-platform: Gaco/backends/d3d11.jai:414 calls `D3DCompile` at compile time, which only a Windows host provides; the check passes up to that call with `-os windows`. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/compressed_texture/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-compute-main", "disabled": "needs-platform: Gaco/backends/d3d11.jai:414 calls `D3DCompile` at compile time, which only a Windows host provides; the check passes up to that call with `-os windows`. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/compute/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-get-rect-main", "disabled": "needs-platform: Gaco/backends/d3d11.jai:414 calls `D3DCompile` at compile time, which only a Windows host provides; the check passes up to that call with `-os windows`. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/get_rect/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-instancing-main", "disabled": "needs-platform: Gaco/backends/d3d11.jai:414 calls `D3DCompile` at compile time, which only a Windows host provides; the check passes up to that call with `-os windows`. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/instancing/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-jon-cube-main", "disabled": "needs-platform: Gaco/backends/d3d11.jai:414 calls `D3DCompile` at compile time, which only a Windows host provides; the check passes up to that call with `-os windows`. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/jon_cube/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-render-thread-main", "disabled": "needs-platform: Gaco/backends/d3d11.jai:414 calls `D3DCompile` at compile time, which only a Windows host provides; the check passes up to that call with `-os windows`. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/render_thread/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-screenshot-main", "disabled": "needs-platform: Gaco/backends/d3d11.jai:414 calls `D3DCompile` at compile time, which only a Windows host provides; the check passes up to that call with `-os windows`. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/screenshot/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-skybox-main", "disabled": "needs-platform: Gaco/backends/d3d11.jai:414 calls `D3DCompile` at compile time, which only a Windows host provides; the check passes up to that call with `-os windows`. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/skybox/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-text-rendering-main", "disabled": "needs-platform: Gaco/backends/d3d11.jai:414 calls `D3DCompile` at compile time, which only a Windows host provides; the check passes up to that call with `-os windows`. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/text_rendering/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"]},
+        {"id": "star-gaco-examples-triangle-main", "disabled": "needs-platform: Gaco/backends/d3d11.jai:414 calls `D3DCompile` at compile time, which only a Windows host provides; the check passes up to that call with `-os windows`. The .hlsl files are pinned.", "path": "yasinkaraaslan--Gaco/examples/triangle/main.jai", "mode": "check", "args": ["-I", "../../", "-os", "windows"], "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -2818,8 +2818,8 @@
       "selection": "recent-source",
       "file_count": 11,
       "cases": [
-        {"id": "star-butterytaskbar2-first", "disabled": "jaic-gap: main.jai:242 calls `wide_to_utf8_new`, which stdlib/Windows_Utf8 does not provide (it has `wide_to_utf8`) (checked on Windows); Windows-only app.", "path": "LuisThiamNye--ButteryTaskbar2/first.jai", "mode": "check", "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"LOCAL_ENV_ICON_FILE_PATH :: \\\"\\\";\\n\" > local_environment.jai"]]},
-        {"id": "star-butterytaskbar2-main", "disabled": "jaic-gap: main.jai:242 calls `wide_to_utf8_new`, which stdlib/Windows_Utf8 does not provide (it has `wide_to_utf8`) (checked on Windows); Windows-only app.", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"RELEASE_MODE :: false;\\nBUILD_DATE_STRING :: \\\"x\\\";\\nUSE_DEFAULT_ICON :: true;\\n#load \\\"main.jai\\\";\\n\" > check_main.jai; sed -i \"\" \"s/, *TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE//\" main.jai; sed -i \"\" \"s/utf8_to_wide_new/utf8_to_wide/g\" *.jai"]]}
+        {"id": "star-butterytaskbar2-first", "disabled": "jaic-gap: first.jai:141:11: error[unknown-identifier]: unknown identifier `set_icon_by_data` (a `Windows_Resources` name); Windows-only app", "path": "LuisThiamNye--ButteryTaskbar2/first.jai", "mode": "check", "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"LOCAL_ENV_ICON_FILE_PATH :: \\\"\\\";\\n\" > local_environment.jai"]]},
+        {"id": "star-butterytaskbar2-main", "disabled": "jaic-gap: main.jai:117:29: error[call-mismatch]: `QueryPerformanceFrequency` takes `*_LARGE_INTEGER` where the call passes `*s64`, and main.jai:242 calls `wide_to_utf8_new`, which stdlib/Windows_Utf8 does not provide; Windows-only app", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"RELEASE_MODE :: false;\\nBUILD_DATE_STRING :: \\\"x\\\";\\nUSE_DEFAULT_ICON :: true;\\n#load \\\"main.jai\\\";\\n\" > check_main.jai; sed -i \"\" \"s/, *TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE//\" main.jai; sed -i \"\" \"s/utf8_to_wide_new/utf8_to_wide/g\" *.jai"]]}
       ]
     },
     {
@@ -3113,9 +3113,9 @@
     },
     {
       "repository": "colinbellino/sokol-jai",
-      "revision": "4e85673466401b64d5f4d24ced6714e06b8a8018",
+      "revision": "a539ffe0b67ed2a0d5a162aaa088c958987cde99",
       "latest_jai_change": "2026-12-07T21:45:01Z",
-      "source_of_truth": "https://github.com/colinbellino/sokol-jai/tree/4e85673466401b64d5f4d24ced6714e06b8a8018",
+      "source_of_truth": "https://github.com/colinbellino/sokol-jai/tree/a539ffe0b67ed2a0d5a162aaa088c958987cde99",
       "selection": "recent-source",
       "file_count": 88,
       "cases": [
@@ -3166,7 +3166,7 @@
       "cases": [
         {"id": "star-jai-cookbook-examples-bar", "path": "onelivesleft--jai-cookbook/examples/bar.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
         {"id": "star-jai-cookbook-compiling-generate-code-for-tags", "path": "onelivesleft--jai-cookbook/compiling/generate_code_for_tags.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "jaic-gap: ../examples/foo.jai:5:9: error[unknown-identifier]: unknown identifier `tag_code`; generate_code_for_tags.jai:59 handles the message kind `.COMPILATION_PHASE`, which our Message kinds name `.PHASE`, so `tag_code` is never added"},
-        {"id": "star-jai-cookbook-examples-make-constructors-example", "path": "onelivesleft--jai-cookbook/examples/make_constructors_example.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "jaic-gap: compiling/make_constructors.jai:16 reads `expressions` on a `Typechecked(Code_Declaration)`; our Code_Declaration has the single member `expression`."}
+        {"id": "star-jai-cookbook-examples-make-constructors-example", "path": "onelivesleft--jai-cookbook/examples/make_constructors_example.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "jaic-gap: ../compiling/make_constructors.jai:35:26: error[call-mismatch]: `to_lower` takes a `u8` where the call passes a `string`; line 16 also reads `expressions` on a `Typechecked(Code_Declaration)`, which has the single member `expression`"}
       ]
     },
     {
@@ -3177,7 +3177,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "star-bunnymark-jai-d3d11-first", "disabled": "jaic-gap: functions.jai:162 `RELEASE :: #run () -> bool { ... get_build_options().optimization_level == .RELEASE }();` is the argument of the `#import \"Basic\"()` at line 4; jaic reports a circular dependency on `RELEASE` (checked on Windows); Windows/D3D11 only.", "path": "farzher--Bunnymark-Jai-D3D11/first.jai", "mode": "check"},
+        {"id": "star-bunnymark-jai-d3d11-first", "disabled": "jaic-gap: first.jai:23:21: error[unknown-module-member]: module `Windows_Resources` has no exported member `set_icon_by_filename`; the build's `RELEASE` constant (functions.jai:162) resolves now", "path": "farzher--Bunnymark-Jai-D3D11/first.jai", "mode": "check"},
         {"id": "star-bunnymark-jai-d3d11-src-main", "disabled": "jaic-gap: functions.jai:162 `RELEASE :: #run () -> bool { ... get_build_options().optimization_level == .RELEASE }();` is the argument of the `#import \"Basic\"()` at line 4; jaic reports a circular dependency on `RELEASE` (checked on Windows); Windows/D3D11 only.", "path": "farzher--Bunnymark-Jai-D3D11/src/main.jai", "mode": "check", "args": ["-os", "windows"]}
       ]
     },
@@ -3339,11 +3339,11 @@
     },
     {
       "repository": "sivertjoe/Advent-of-Code",
-      "revision": "7c5aeff1277b250e64a4193d9131248dde56c3c4",
+      "revision": "d6ef011f38304008a0c5c244715240dd2baf89ad",
       "latest_jai_change": "2025-12-22T14:42:39+01:00",
-      "source_of_truth": "https://github.com/sivertjoe/Advent-of-Code/tree/7c5aeff1277b250e64a4193d9131248dde56c3c4",
+      "source_of_truth": "https://github.com/sivertjoe/Advent-of-Code/tree/d6ef011f38304008a0c5c244715240dd2baf89ad",
       "selection": "recent-source",
-      "file_count": 456,
+      "file_count": 462,
       "cases": [
         {"id": "star-advent-of-code-2025-day-01-main", "path": "sivertjoe--Advent-of-Code/2025/day_01/main.jai", "mode": "check", "why_check": "reads files or input, or its output varies between runs"},
         {"id": "star-advent-of-code-2025-day-02-main", "path": "sivertjoe--Advent-of-Code/2025/day_02/main.jai", "mode": "check", "why_check": "reads files or input, or its output varies between runs"},
@@ -3381,7 +3381,7 @@
       "selection": "recent-source",
       "file_count": 31,
       "cases": [
-        {"id": "star-playdatejai-example-build", "path": "kujukuju--PlaydateJai/example/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: build.jai:45 sets `Build_Options.enable_bytecode_deduplication`, which our Build_Options lacks (five other public repositories use it); the build also targets the Playdate ARM device with its SDK."},
+        {"id": "star-playdatejai-example-build", "path": "kujukuju--PlaydateJai/example/build.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken for current Build_Options: assigns an array literal to `import_path`, a `[..] string` that newer build scripts extend with `array_add`"},
         {"id": "star-playdatejai-example-simulator-game", "path": "playdate-simulator-game.jai", "mode": "check", "review": "pending", "args": ["-I", ".", "-os", "windows", "-cpu", "x64"], "copy": [], "link": ["kujukuju--PlaydateJai"], "files": {"playdate-simulator-game.jai": "tools/corpus/upstream-drivers/playdate-simulator-game.jai"}, "setup": [["sh", "-c", "ln -sfn kujukuju--PlaydateJai PlaydateJai"]], "disabled": "upstream-broken: module.jai:2 `pd_context: Context;` and module.jai:30 `set_initial_data(*pd_temporary_storage, ...)`, which stdlib/Basic does not provide."}
       ]
     },
@@ -3491,7 +3491,7 @@
       "selection": "recent-source",
       "file_count": 406,
       "cases": [
-        {"id": "star-jaibullet-example-main", "path": "kujukuju--JaiBullet/example/main.jai", "mode": "check", "args": ["-I", "../../_modules"], "disabled": "jaic-gap: src/FatGoblins.jai:5:7: error[unknown-identifier]: unknown identifier `Mesh`"},
+        {"id": "star-jaibullet-example-main", "path": "kujukuju--JaiBullet/example/main.jai", "mode": "check", "args": ["-I", "../../_modules"], "disabled": "upstream-broken for current Build_Options: assigns an array literal to `import_path`, a `[..] string` that newer build scripts extend with `array_add`"},
         {"id": "star-jaibullet-module", "path": "kujukuju--JaiBullet/module.jai", "mode": "check", "why_check": "library or module file with no entry point to run"},
         {"id": "star-jaibullet-example-src-fatgoblins", "path": "kujukuju--JaiBullet/example/src/FatGoblins.jai", "mode": "check", "copy": ["kujukuju--JaiBullet"], "link": ["_modules"], "args": ["-I", "../../../_modules", "-I", "../../../"], "setup": [["ln", "-s", "kujukuju--JaiBullet", "../../../JaiBullet"]], "disabled": "unpinned-dependency: FatGoblins.jai uses Mesh (and JaiSerializer-style loading), which neither the pinned KodaJai nor KodaSerializer defines (README: depends on KodaJai and JaiSerializer, not pinned)."}
       ]
@@ -4591,9 +4591,9 @@
     },
     {
       "repository": "GufNZ/jai",
-      "revision": "f4af726bc85943d5e59bf19fcbd96ead0ccfb160",
+      "revision": "4bb8cf1ab82cb2aa81e7b803eca8767b76381e17",
       "latest_jai_change": "2026-11-30T20:25:36+13:00",
-      "source_of_truth": "https://github.com/GufNZ/jai/tree/f4af726bc85943d5e59bf19fcbd96ead0ccfb160",
+      "source_of_truth": "https://github.com/GufNZ/jai/tree/4bb8cf1ab82cb2aa81e7b803eca8767b76381e17",
       "selection": "recent-source",
       "file_count": 49,
       "cases": [
@@ -4603,11 +4603,11 @@
     },
     {
       "repository": "GufNZ/JaiModules-Jai_Parser",
-      "revision": "0beaff73955d645c0d441f1136cb8f38d5974bf6",
-      "latest_jai_change": "2026-12-11T21:19:41+13:00",
-      "source_of_truth": "https://github.com/GufNZ/JaiModules-Jai_Parser/tree/0beaff73955d645c0d441f1136cb8f38d5974bf6",
+      "revision": "2495d62a16ce4e23de1e3d1c0810c4da0053034e",
+      "latest_jai_change": "2026-12-12T22:33:51+13:00",
+      "source_of_truth": "https://github.com/GufNZ/JaiModules-Jai_Parser/tree/2495d62a16ce4e23de1e3d1c0810c4da0053034e",
       "selection": "recent-source",
-      "file_count": 117
+      "file_count": 168
     },
     {
       "repository": "GufNZ/JaiModules-Units",
@@ -5206,7 +5206,7 @@
       "selection": "recent-source",
       "file_count": 44,
       "cases": [
-        {"id": "recent-jaivox-build", "path": "RyDawgE--jaivox/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: error[internal-error]: internal compiler error: index out of bounds: the len is 214 but the index is 894 (with `-os windows`; on Linux compile_shaders.jai:26 has no `shader_compiler` branch)", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
+        {"id": "recent-jaivox-build", "path": "RyDawgE--jaivox/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: src/memory_utilities.jai:6:5: error[runtime-trap]: compile-time assertion failed: Type 'Vertex' does not have member 'color'", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
         {"id": "recent-jaivox-src-main", "path": "RyDawgE--jaivox/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "needs-build-script: render/render.jai:98 uses `RENDERER`, which build.jai adds with add_build_string."}
       ]
     },
@@ -7112,9 +7112,9 @@
     },
     {
       "repository": "jai-toolbox/camera",
-      "revision": "9a1952b6a15935a1f5ac874c895071cea0f9d051",
-      "latest_jai_change": "2026-11-17T03:38:33-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/camera/tree/9a1952b6a15935a1f5ac874c895071cea0f9d051",
+      "revision": "8fb1ed7c9e6ab7433774f85e27f08eed85f1a2a3",
+      "latest_jai_change": "2026-11-27T01:08:12-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/camera/tree/8fb1ed7c9e6ab7433774f85e27f08eed85f1a2a3",
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
@@ -7156,9 +7156,9 @@
     },
     {
       "repository": "jai-toolbox/engine",
-      "revision": "8f00f63bf392e64d3d4d62862ffcd8755383f45b",
-      "latest_jai_change": "2026-11-25T00:13:15-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/engine/tree/8f00f63bf392e64d3d4d62862ffcd8755383f45b",
+      "revision": "92f1e0336c1c10c8deb00b8dafd91ed61c15be88",
+      "latest_jai_change": "2026-12-10T22:52:49-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/engine/tree/92f1e0336c1c10c8deb00b8dafd91ed61c15be88",
       "selection": "recent-source",
       "file_count": 38,
       "cases": [
@@ -7288,22 +7288,22 @@
     },
     {
       "repository": "jai-toolbox/math",
-      "revision": "efd52c217919be439a63e76241c4be50b5e7ab2d",
-      "latest_jai_change": "2026-11-25T19:46:50-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/math/tree/efd52c217919be439a63e76241c4be50b5e7ab2d",
+      "revision": "959126d9b7328c83a97075a79abe954377770030",
+      "latest_jai_change": "2026-12-12T01:34:49-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/math/tree/959126d9b7328c83a97075a79abe954377770030",
       "selection": "recent-source",
-      "file_count": 6,
+      "file_count": 8,
       "cases": [
         {"id": "inventory-jai-toolbox-math-module", "path": "jai-toolbox--math/module.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
       "repository": "jai-toolbox/model_loading",
-      "revision": "9779cc6b59204d5fd74936cec91eec706e9bd4ec",
-      "latest_jai_change": "2026-11-25T19:54:14-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/model_loading/tree/9779cc6b59204d5fd74936cec91eec706e9bd4ec",
+      "revision": "4955b1520e478b72ae51e28e538f4005dcc9edf2",
+      "latest_jai_change": "2026-12-10T22:54:24-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/model_loading/tree/4955b1520e478b72ae51e28e538f4005dcc9edf2",
       "selection": "recent-source",
-      "file_count": 8,
+      "file_count": 9,
       "cases": [
         {"id": "inventory-jai-toolbox-model-loading-module", "path": "jai-toolbox--model_loading/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
@@ -7464,9 +7464,9 @@
     },
     {
       "repository": "jai-toolbox/physically_based_rendering",
-      "revision": "1cdfc3af80f5b924d9503a2e65b3e64b9e890210",
-      "latest_jai_change": "2026-11-26T02:52:19-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/physically_based_rendering/tree/1cdfc3af80f5b924d9503a2e65b3e64b9e890210",
+      "revision": "e039f713de58e18e9354661730b4608cebbd63c6",
+      "latest_jai_change": "2026-12-12T01:40:03-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/physically_based_rendering/tree/e039f713de58e18e9354661730b4608cebbd63c6",
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
@@ -7563,11 +7563,11 @@
     },
     {
       "repository": "jai-toolbox/tbx",
-      "revision": "5dc11aa041466bf4140116cc6866148bd20e069c",
-      "latest_jai_change": "2026-08-01T13:22:16-04:00",
-      "source_of_truth": "https://github.com/jai-toolbox/tbx/tree/5dc11aa041466bf4140116cc6866148bd20e069c",
+      "revision": "dfce46bc5bacaec582df4b608676281ad6ef269f",
+      "latest_jai_change": "2026-12-12T01:41:22-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/tbx/tree/dfce46bc5bacaec582df4b608676281ad6ef269f",
       "selection": "recent-source",
-      "file_count": 3
+      "file_count": 2
     },
     {
       "repository": "jai-toolbox/tbx_foundry",
@@ -7659,9 +7659,9 @@
     },
     {
       "repository": "jai-toolbox/texture_packing",
-      "revision": "9390a70effe06e0f3e60a407bc4dd0ed7a68f74d",
-      "latest_jai_change": "2026-11-08T20:43:09-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/texture_packing/tree/9390a70effe06e0f3e60a407bc4dd0ed7a68f74d",
+      "revision": "6152505b5f1554c875ee9894c19ad81f7eaef26c",
+      "latest_jai_change": "2026-12-12T00:47:40-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/texture_packing/tree/6152505b5f1554c875ee9894c19ad81f7eaef26c",
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
@@ -7681,9 +7681,9 @@
     },
     {
       "repository": "jai-toolbox/turns",
-      "revision": "f40c07e6ee8ad9e183f18644cca760ca40c8570c",
-      "latest_jai_change": "2026-09-25T17:25:11-04:00",
-      "source_of_truth": "https://github.com/jai-toolbox/turns/tree/f40c07e6ee8ad9e183f18644cca760ca40c8570c",
+      "revision": "3040e7b98296d3a3f838111289b6f736a9ec8d6c",
+      "latest_jai_change": "2026-12-09T03:15:53-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/turns/tree/3040e7b98296d3a3f838111289b6f736a9ec8d6c",
       "selection": "recent-source",
       "file_count": 1,
       "cases": [
@@ -7692,11 +7692,11 @@
     },
     {
       "repository": "jai-toolbox/ui",
-      "revision": "81a23fd407bd444dc6b862f33751ec7e02bb2d27",
-      "latest_jai_change": "2026-11-07T03:36:44-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/ui/tree/81a23fd407bd444dc6b862f33751ec7e02bb2d27",
+      "revision": "ccdeda1ea622954fe2c669dc71e740d5cd064846",
+      "latest_jai_change": "2026-12-12T00:51:07-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/ui/tree/ccdeda1ea622954fe2c669dc71e740d5cd064846",
       "selection": "recent-source",
-      "file_count": 4,
+      "file_count": 5,
       "cases": [
         {"id": "inventory-jai-toolbox-ui-module", "path": "jai-toolbox--ui/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "unpinned-dependency: msdf.jai:12 imports module `tbx/distance_field_generation`, which is a submodule whose repository is not public."}
       ]
@@ -7834,9 +7834,9 @@
     },
     {
       "repository": "Kyn21kx/Total-Chaos-Remastered",
-      "revision": "062bb3ab4a596cbadd48848a7e083f0548029f9d",
-      "latest_jai_change": "2026-10-19T16:23:21-06:00",
-      "source_of_truth": "https://github.com/Kyn21kx/Total-Chaos-Remastered/tree/062bb3ab4a596cbadd48848a7e083f0548029f9d",
+      "revision": "42dcd4b79b7bc03c9c25d75fa77b5c1b94ad7cc4",
+      "latest_jai_change": "2026-12-11T15:52:26-06:00",
+      "source_of_truth": "https://github.com/Kyn21kx/Total-Chaos-Remastered/tree/42dcd4b79b7bc03c9c25d75fa77b5c1b94ad7cc4",
       "selection": "recent-source",
       "file_count": 91
     },
@@ -7952,11 +7952,11 @@
     },
     {
       "repository": "lukejohnson04/LeukDemo",
-      "revision": "73be344a4ee252f70206c25b820b93eff0c7e96e",
-      "latest_jai_change": "2026-10-25T13:24:31-04:00",
-      "source_of_truth": "https://github.com/lukejohnson04/LeukDemo/tree/73be344a4ee252f70206c25b820b93eff0c7e96e",
+      "revision": "8061a04cb7dd6f14b5b8eac84da9d1b9624f4572",
+      "latest_jai_change": "2026-12-12T03:15:29-05:00",
+      "source_of_truth": "https://github.com/lukejohnson04/LeukDemo/tree/8061a04cb7dd6f14b5b8eac84da9d1b9624f4572",
       "selection": "recent-source",
-      "file_count": 114,
+      "file_count": 256,
       "cases": [
         {"id": "inventory-lukejohnson04-leukdemo-first", "path": "lukejohnson04--LeukDemo/first.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: source/main.jai:146 imports module `SDL_ttf`, which no pinned repository provides."}
       ]
@@ -9066,11 +9066,11 @@
     },
     {
       "repository": "jai-toolbox/opengl",
-      "revision": "29b89c0d89831e321b9feded6fb25438dc37ede1",
-      "latest_jai_change": "2026-11-24T22:59:17-05:00",
-      "source_of_truth": "https://github.com/jai-toolbox/opengl/tree/29b89c0d89831e321b9feded6fb25438dc37ede1",
+      "revision": "f71b43b984e4d9b7e820ffcfbddc604097330476",
+      "latest_jai_change": "2026-12-12T01:35:22-05:00",
+      "source_of_truth": "https://github.com/jai-toolbox/opengl/tree/f71b43b984e4d9b7e820ffcfbddc604097330476",
       "selection": "recent-source",
-      "file_count": 252
+      "file_count": 261
     },
     {
       "repository": "loochio/wheel",
@@ -9082,11 +9082,11 @@
     },
     {
       "repository": "max3a3/WGPU-jai-examples",
-      "revision": "be32671fa84f4d30767afa236d9c98bdbf46702e",
+      "revision": "baac7821b7e7f5b2ccaa1fb4b36f934b3c55d038",
       "latest_jai_change": "2026-12-07T15:04:09-07:00",
-      "source_of_truth": "https://github.com/max3a3/WGPU-jai-examples/tree/be32671fa84f4d30767afa236d9c98bdbf46702e",
+      "source_of_truth": "https://github.com/max3a3/WGPU-jai-examples/tree/baac7821b7e7f5b2ccaa1fb4b36f934b3c55d038",
       "selection": "recent-source",
-      "file_count": 314
+      "file_count": 317
     },
     {
       "repository": "MightyBurger/Advent-of-Code-2026",

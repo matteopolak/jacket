@@ -60,7 +60,7 @@ pub fn plugin_metaprogram(program: &PluginProgram) -> String {
     let plugins = program.plugins;
     let mut text = String::from("Compiler :: #import \"Compiler\";\n");
 
-    text += "__jaic_settings :: #import \"Extensions/Build_Settings\";\n";
+    text += "__jaic_settings :: #import \"Extensions/Build_Settings\";\n__jaic_basic :: #import \"Basic\";\n";
 
     for (i, plugin) in plugins.iter().enumerate() {
         text += &format!(
@@ -75,7 +75,7 @@ pub fn plugin_metaprogram(program: &PluginProgram) -> String {
         "#run,stallable {{\n    w := Compiler.compiler_create_workspace(\"Target Program\");\n    plugins: [{}] *Compiler.Metaprogram_Plugin;\n",
         plugins.len()
     );
-    text += "    build := Compiler.get_build_options();\n    metaprogram := build;\n    metaprogram.output_type = .NO_OUTPUT;\n    Compiler.set_build_options(metaprogram);\n";
+    text += "    build := Compiler.get_build_options();\n    defer __jaic_basic.array_free(build.import_path);\n    metaprogram := build;\n    metaprogram.output_type = .NO_OUTPUT;\n    Compiler.set_build_options(metaprogram);\n";
     text += "    __jaic_settings.apply_build_profile(*build);\n";
 
     text += &format!(
