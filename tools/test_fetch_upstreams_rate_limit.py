@@ -60,6 +60,11 @@ class GitNetworkTests(unittest.TestCase):
             self.run_with([completed(128, "fatal: repository not found")])
         self.assertEqual(self.clock.slept, [])
 
+    def test_a_failure_says_what_git_said(self):
+        with self.assertRaises(subprocess.CalledProcessError) as raised:
+            self.run_with([completed(128, "fatal: Unable to create 'shallow.lock'")])
+        self.assertIn("Unable to create 'shallow.lock'", str(raised.exception))
+
 
 class ReadBlobsTests(unittest.TestCase):
     def test_contents_come_from_the_cache_in_order(self):

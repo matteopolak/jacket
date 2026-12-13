@@ -60,6 +60,12 @@ main :: () {
     assert(font.current_quads.count == 4);
     assert(font.current_quads[0].glyph == font.temporary_glyphs[0]);
     assert(font.current_quads[0].p1.x - font.current_quads[0].p0.x == cast(float) font.temporary_glyphs[0].width);
+    plain_top := font.current_quads[0].p0.y;
+
+    font.y_offset_for_my_latin_characters = 3;
+    S.generate_quads_for_prepared_text(font, 10, 20, 0);
+    assert(font.current_quads[0].p0.y == plain_top + 3 && font.current_quads[0].ul.y == plain_top + 3);
+    font.y_offset_for_my_latin_characters = 0;
     assert(S.get_character_width_in_pixels(font, "A".data, 0) == cast(u32) font.temporary_glyphs[0].advance);
     assert(S.is_latin(0x24f) && S.is_latin(0x2000) && !S.is_latin(0x250) && !S.is_latin(0x2190));
     assert(S.isdigit(#char "9") && !S.isdigit(#char ":"));

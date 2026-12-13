@@ -2,114 +2,155 @@
 
 ## [Unreleased]
 
-The language server checks on worker threads and stays responsive. Linux releases ship TPDE, and a new TPDE backend skips LLVM IR entirely.
+A faster language server on worker threads, wider language and library coverage from the open-source corpus, and cleaner extension APIs. Errors are clearer and many bugs are fixed.
 
 ### Highlights
 
 - `jailsp` compiles on worker threads, so inlay hints arrive about 70 ms after an edit in a 150,000-line project.
-- `jailsp` asks on a project's first open which programs to check in the background, and completes `#import` parameters. (#99, @zhylmzr)
-- `-backend tpde-direct` compiles x86-64 Linux programs with TPDE straight from jaic's IR ([TPDE](docs/native/tpde-direct.md)).
-- Linux releases (x86-64 and arm64) include the TPDE backend: `jaic -backend tpde` ([TPDE](docs/native/tpde-backend.md)).
+- Linux releases include the TPDE backend: builds take 9–35% less time than LLVM, and objects are written 10–12× faster ([TPDE](docs/native/tpde-backend.md)).
 - Workspaces share settings and pins across member packages ([workspaces](docs/tools/dependencies.md#workspaces)).
-- `#dynamic_specialize`, `$loc := #caller_location` defaults, and `#from` to give a distinct integer type other integers.
-- `#deprecated` declarations, `#place` and prefix `<<p` warn at each use and name the replacement.
-- The bindings generator binds function-like macros and printf-style functions, and C integer types with named values as enums.
+- New directives: `#dynamic_specialize`, `$loc := #caller_location` defaults, and `#from` for distinct integer types.
+- `#deprecated`, `#place` and prefix `<<p` warn at each use and name the replacement.
+- The bindings generator binds function-like macros, printf-style functions and named integer values as enums.
 - `Extensions/Raylib` binds raylib 6.2 on macOS, Linux and Windows ([raylib](docs/extensions/raylib.md)).
-- Citations in `jacket doc` and editor hovers link to the cited code line or video time.
-- Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket`. (#100, @Sorrow-Scarlet)
-- `MacOS_Bundler` writes a custom `Info.plist` (`plist_start`, `plist_write_key_value`, `plist_end`), signs with `codesign` and packs a disk image with `create_dmg`.
+- Extensions APIs follow one convention: `free` releases memory, `close` shuts down live resources ([guidelines](docs/stdlib/api-guidelines.md)).
+- `jailsp` asks on a project's first open which programs to check in the background. (#99, @zhylmzr)
+- Hovers and `jacket doc` link citations to the cited code line or video time.
+- Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`. (#100, @Sorrow-Scarlet)
 
-### Fixes
+### Added
 
 #### Language and compiler
 
-- `#add_context` accepts a pointer to a polymorphic struct whose `#modify` runs compile-time code; the block runs once `Context` is complete.
-- An `#insert` of a name a metaprogram adds later waits for it instead of reporting an unknown identifier at once.
-- Metaprograms see `#scope_bind` and the `#scope_*` values as `Code_Directive_Bind_Scope` and `Code_Directive_Get_Scope` nodes, and `Code_Directive_Set_Scope` is the new name of `Code_Directive_Scope`.
-- An assignment can be the value of another, as in `end = p += 1;` or `-(a = b)`.
-- A note runs to whitespace but keeps bracketed groups whole, so `@note(a b)` is one note.
-- `*Thing.{...}` builds a fresh value each time it runs instead of sharing one.
+- `-backend tpde` ships in Linux x86-64 and arm64 releases; builds take 9–27% less time than with LLVM ([TPDE](docs/native/tpde-backend.md)).
+- `-backend tpde-direct` skips LLVM IR on x86-64 Linux: a 60,000-line build takes 365 ms, 35% less than LLVM ([TPDE](docs/native/tpde-direct.md)).
+- Unoptimized builds with `s128`, `u128` or x86 `#asm` use Cranelift instead of falling back to LLVM.
+- `#dynamic_specialize`, `$loc := #caller_location` defaults, and `#from` give a distinct integer type other integers.
+- A procedure type's parameter can default to `#caller_location`; a call can omit a defaulted parameter after a variadic one.
+- `#deprecated` declarations, `#place` and prefix `<<p` warn at each use and name the replacement.
 - `#import("M")` and `#load("f")` accept the string in parentheses.
-- A module's own procedure hides a re-exported one with the same parameter types.
-- `get_build_options().import_path` lists the folders `#import` searches.
-- Big-endian targets store 16-byte integers, `float16` and `float128` in the target's byte order.
-- `FLOAT32_NAN` and `FLOAT64_NAN` are quiet NaNs.
-- A metaprogram reading `TYPECHECKED` messages no longer fails on a polymorphic struct's anonymous member.
-- A by-value `for` variable is a copy, so growing the array inside the loop no longer changes it.
-- A `#code` argument picks the `Code` overload, and a `Code` parameter's default runs when the call leaves it out.
-- A braced literal argument picks the struct overload over a `Code` one.
-- Threads get an 8 MiB stack on every system, so deep recursion on a macOS worker thread no longer crashes.
-- A procedure type's parameter can default to `#caller_location`, as in `#type (text: string, loc := #caller_location) -> bool`.
-- A call through a procedure value can leave out a defaulted parameter that follows a variadic one.
-- `#this` at the top level of a file names the module, as in `This_Module :: #this;`.
-- `return,macro_constant` parses in a macro, and `Code_Return.return_flags` reports `.MACRO_CONSTANT`.
 - `#import "math"` finds `Math` when no module has that exact spelling, so projects written on a case-insensitive filesystem build.
-- `xxHash` has `native_XXH64`.
-- `Code_Procedure_Call.overloads` lists the headers of every candidate when a call names an overload set.
-- `Code_Procedure_Header.polymorph_source_header` points an instance of a polymorphic procedure to the header it was made from.
-- `using` a module inside a struct body makes the module's names visible to the struct, including with `,only(...)`.
-- `FormatStruct.recursive_long_form_depth` applies a struct's print settings to the structs nested in it.
-- `Windows_Utf8` has `wide_to_utf8_new`, which returns the converted string alone.
-- A positional struct literal gives no value to a member written after `#place`.
-- A positional struct literal gives no value to a `void` member.
+- An assignment can be the value of another, as in `end = p += 1;` or `-(a = b)`.
+- `#this` at the top level of a file names the module, as in `This_Module :: #this;`.
+- `using` a module inside a struct body makes its names visible to the struct, including with `,only(...)`.
+- `return,macro_constant` parses in a macro, and `Code_Return.return_flags` reports `.MACRO_CONSTANT`.
+- `ifx` works as a statement, and `S128` and `U128` multiply and shift.
+- `get_build_options().import_path` lists the folders `#import` searches.
+- Metaprograms see `#scope_bind` and `#scope_*` as `Code_Directive_Bind_Scope` and `Code_Directive_Get_Scope` nodes.
+- `Code_Procedure_Call.overloads` lists every candidate header; `Code_Procedure_Header.polymorph_source_header` names an instance's origin.
+- An `#import` whose arguments read a `#placeholder` waits for the build program to define it.
+- An `#insert` of a name a metaprogram adds later waits for it instead of reporting an unknown identifier.
 
 #### Standard library
 
-- Extensions APIs use `free` for memory, `close` for live resources, and errors that own nothing ([guidelines](docs/stdlib/api-guidelines.md)).
-- Postgres: redesigned API: `free` replaces the `free_*` names, `close` shuts down pools, listeners and pipelines, `parse_config` replaces `parse_url`.
-- `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
-- `Extensions/Json`: redesigned API; `free_json` is `free`, `json_get` is `get`, `Json_Maybe` is `Json_Field`.
-- `Extensions/Toml`: redesigned API; `free_toml` is `free`, `toml_decode` is `from_toml`, `toml_get` is `get`.
-- `Extensions/Csv`: redesigned API; `from_csv` and `to_csv` read and write documents, and `csv_next` is `next`.
-- `Extensions/Protobuf`: redesigned API; `free(*message, Protobuf_Decoded)` replaces `free(*value)`, `Error` is `Protobuf_Error`.
-- `String_Builder.flags` reports `.INITIALIZED`, and `Type_Info_Tag` has `SCOPE`.
-- `Thread` makes `atomic_swap` and `atomic_read` available, and `quick_sort` takes a caller-supplied value for the comparison.
-- `get_absolute_path` returns a path that does not exist yet instead of failing.
-- Extracting an archive refuses an entry whose name ends in a slash.
-- `Text_Buffer` steps back over a stray byte as a character of its own.
-- `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset when Visual Studio's install records are unreadable.
-- Http: redesigned API: `get_text`, `get_json`, `free` for memory, `close` for responses and servers, typed `register_handler`.
-- WebSocket: redesigned API: `read`, `write`, `close`, `free` and `parse` replace the `ws_` forms; options hold the client; `Ws_Frame_Options`.
-- Web: redesigned API: `free` replaces `deinit`, `Site_Writer` with `init`, `as_string` for `to_string`, `check_links` takes a `Link_Check`.
-- Hash_Map: redesigned API: `free` replaces `deinit`, and `GROUP_SIZE` is private.
-- Deflate: redesigned API: `inflate` and `deflate` take options and return `Deflate_Error`; `.MESSAGE` replaces the `_sync` forms.
-- Regex: redesigned API: `compile` returns `Regex_Error`, `free` and `copy` replace `free_regex` and `clone`, `replace` takes a limit.
-- Jai_Format: redesigned API: `format_source` and `parse_config` return `Format_Error`, and the `format_` prefix is gone from `find_config`, `is_ignored` and `apply_setting`.
-- Archive: `free` replaces `free_archive`; entries are read by name or index with `find_entry`; `error_text` added.
-- Archive: `read_archive` finds the format by default, `for` visits entries, and `Archive_Error` owns nothing.
-- Image: redesigned API: decoders return `Image_Error` and take `Decode_Options`, `free` replaces `deinit`, `decode_ico_entry` and `Turn`.
-- Image: `encode_image` replaces the per-format encoders, `read_image_info` reads every format, and `Decode_Options.format` forces a decoder.
-- UI: redesigned API: `free` replaces `free_ui`, `free_draw_list`, `free_text_system` and `free_text_edit`; `close` replaces `destroy_renderer`.
-- UI: generic types get UI names (`UI_Rect`, `Node_Style`, `Layout_Axis` and others); font and atlas internals are private.
-- Io: redesigned API: `free` replaces `free_channel` and `free_line_reader`; `error_text` renders an `Io_Error`.
-- Io: the scheduler's `Fiber`, `Fiber_State`, `Spawn_Entry` and `Local_Entry` types are private.
+- `Extensions/Raylib` binds raylib 6.2 on macOS, Linux and Windows ([raylib](docs/extensions/raylib.md)).
+- `MacOS_Bundler` writes a custom `Info.plist` (`plist_start`, `plist_write_key_value`, `plist_end`), signs with `codesign` and packs a disk image with `create_dmg`.
+- `Image`: `encode_image` replaces the per-format encoders, `read_image_info` reads every format, and `Decode_Options.format` forces a decoder.
+- `Archive`: `read_archive` finds the format by default, `for` visits entries, and `find_entry` reads an entry by name or index.
+- `FormatStruct.recursive_long_form_depth` applies a struct's print settings to the structs nested in it.
+- `Thread` has `atomic_swap` and `atomic_read`, and `quick_sort` takes a caller-supplied value for the comparison.
 
 #### Bindings
 
+- The bindings generator binds function-like macros, printf-style functions, and C integer types with named values as enums.
 - C enums are types in `SDL` and `POSIX`, so `.RESIZABLE` and `clockid_t.MONOTONIC` work ([native bindings](docs/tools/native-bindings.md)).
-- Fixed-size array parameters keep their length, so `pipe2` takes `*[2] s32`.
-- `BitBlt(..., .SRCCOPY)` and `CreateProcessA(..., .CREATE_NEW_CONSOLE)` compile.
+- Vulkan flag types (`*FlagBits`) are generated from the headers.
 - `Vulkan(VK_NO_PROTOTYPES)` leaves out the procedures; `d3d11` and `d3d12` add the debug layer only with `INCLUDE_DEBUG_BINDINGS`.
+
+#### Tools and editors
+
+- `jailsp` compiles on worker threads: inlay hints arrive about 70 ms after an edit in a 150,000-line project.
+- `jailsp` completes `#import` parameters and asks on first open which programs to check in the background. (#99, @zhylmzr)
+- `jailsp` shows a constant's type, as in `CUBE_SECONDS : float64 : 60.0`, and type hints inside polymorphic procedures.
+- `jailsp` sends other open files' errors with a diagnostics pull, so Neovim and Helix see them change.
+- Workspaces share settings and pins across member packages ([workspaces](docs/tools/dependencies.md#workspaces)).
+- Hovers and `jacket doc` link citations to the cited code line or video time.
+- Windows installs through Scoop: `scoop bucket add jacket https://github.com/matteopolak/scoop-bucket`, then `scoop install jacket/jacket`. (#100, @Sorrow-Scarlet)
+- `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests.
+- VS Code dims the Jai code blocks inside comments (`jacket.comments.dimCode`) and shows compile errors before lints finish.
+- The book's Build recipes chapter covers icons, app bundles, per-OS code, assets, native libraries and cross builds.
+
+### Changed
+
+#### Language and compiler
+
+- `Code_Directive_Set_Scope` is the new name of `Code_Directive_Scope`.
+- A module's own procedure hides a re-exported one with the same parameter types.
+- `build_program` reads relative files from the folder of the build program that calls it.
+- `alloc`, `NewArray` and `builder_to_string` take an `allocator` argument.
+
+#### Standard library
+
+Extensions APIs use `free` for memory, `close` for live resources, and errors that own nothing ([guidelines](docs/stdlib/api-guidelines.md)).
+
+- `Postgres`: `free` replaces the `free_*` names, `close` shuts down pools, listeners and pipelines, `parse_config` replaces `parse_url`.
+- `Extensions/Json`: `free_json` is `free`, `json_get` is `get`, `Json_Maybe` is `Json_Field`.
+- `Extensions/Toml`: `free_toml` is `free`, `toml_decode` is `from_toml`, `toml_get` is `get`.
+- `Extensions/Csv`: `from_csv` and `to_csv` read and write documents, and `csv_next` is `next`.
+- `Extensions/Protobuf`: `free(*message, Protobuf_Decoded)` replaces `free(*value)`, and `Error` is `Protobuf_Error`.
+- `Http`: `get_text` and `get_json`, `free` for memory, `close` for responses and servers, typed `register_handler`.
+- `WebSocket`: `read`, `write`, `close`, `free` and `parse` replace the `ws_` forms; options hold the client.
+- `Web`: `free` replaces `deinit`, `Site_Writer` has `init`, `as_string` replaces `to_string`, `check_links` takes a `Link_Check`.
+- `Hash_Map`: `free` replaces `deinit`, and `GROUP_SIZE` is private.
+- `Deflate`: `inflate` and `deflate` take options and return `Deflate_Error`; `.MESSAGE` replaces the `_sync` forms.
+- `Regex`: `compile` returns `Regex_Error`, `free` and `copy` replace `free_regex` and `clone`, and `replace` takes a limit.
+- `Jai_Format`: `format_source` and `parse_config` return `Format_Error`; `find_config`, `is_ignored` and `apply_setting` lose the `format_` prefix.
+- `Archive`: `free` replaces `free_archive`, `error_text` renders errors, and `Archive_Error` owns nothing.
+- `Image`: decoders return `Image_Error` and take `Decode_Options`, and `free` replaces `deinit`.
+- `UI`: `free` replaces the `free_*` names, `close` replaces `destroy_renderer`, and generic types get UI names such as `UI_Rect`.
+- `Io`: `free` replaces `free_channel` and `free_line_reader`, `error_text` renders an `Io_Error`, and the scheduler's fiber types are private.
+
+#### Bindings
+
 - `GLsizei` is `s32` and still takes `u32` counts.
 - `dirent.d_type` is an enum, so `d_type == .DIR` works ([native bindings](docs/tools/native-bindings.md)).
+- Fixed-size array parameters keep their length, so `pipe2` takes `*[2] s32`.
 - `POSIX` no longer exports libm's `sin` and the like, which clashed with `Math`.
 
-#### Tools
+#### Tools and editors
 
-- `jailsp` shows a value constant's type between its colons: `CUBE_SECONDS : float64 : 60.0`.
-- Type hints inside polymorphic procedures.
-- `jailsp` keeps semantic colors steady while a file is rechecked, such as after moving its tab to a new window. (#98, @zhylmzr)
-- `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
-- `jacket test --exact 'A::t/a' 'A::t/b'` runs both subtests.
-- Unoptimized builds with `s128`, `u128` or x86 `#asm` instructions use Cranelift instead of falling back to LLVM.
-- The Neovim plugin indents as `jaifmt` does. (#102, @gamesh411)
-- VS Code opens standard library files read-only; `jacket.stdlib.readOnly` changes it. A stdlib inside an open folder stays editable.
 - VS Code settings and commands are now `jacket.*`; the old `jai.*` settings still work but are deprecated.
-- VS Code dims the Jai code blocks inside comments (`jacket.comments.dimCode`).
-- `jailsp` sends other open files' errors with a diagnostics pull, so Neovim and Helix see them change.
-- `jailsp` checks each program once on open; a stdlib save re-checks only programs that read it.
-- `jailsp` lints finish under frequent diagnostics pulls, and a revert to unchanged text re-checks nothing.
-- `jailsp` checks programs but not tests in the background by default, and offers that first when it asks.
+- VS Code opens standard library files read-only; `jacket.stdlib.readOnly` changes it. A stdlib inside an open folder stays editable.
+- `jailsp` checks programs but not tests in the background by default, and checks each program once on open.
+- A stdlib save in `jailsp` re-checks only programs that read it, and a revert to unchanged text re-checks nothing.
+
+### Fixed
+
+#### Language and compiler
+
+- `#add_context` accepts a pointer to a polymorphic struct whose `#modify` runs compile-time code.
+- A by-value `for` variable is a copy, so growing the array inside the loop no longer changes it.
+- `*Thing.{...}` builds a fresh value each time it runs instead of sharing one.
+- Threads get an 8 MiB stack on every system, so deep recursion on a macOS worker thread no longer crashes.
+- Big-endian targets store 16-byte integers, `float16` and `float128` in the target's byte order.
+- `FLOAT32_NAN` and `FLOAT64_NAN` are quiet NaNs.
+- A `#code` argument picks the `Code` overload, a braced literal the struct one, and a `Code` default runs when omitted.
+- A note runs to whitespace but keeps bracketed groups whole, so `@note(a b)` is one note.
+- A positional struct literal gives no value to a member written after `#place` or to a `void` member.
+- A metaprogram reading `TYPECHECKED` messages no longer fails on a polymorphic struct's anonymous member.
+- A `#run` of a procedure literal compiles in a cross build.
+- Scope errors from `#insert,scope` and scope values point at the user's code.
+- Reading `get_build_options()` after the build settings are applied no longer reads freed folders.
+
+#### Standard library
+
+- `get_absolute_path` returns a path that does not exist yet instead of failing.
+- Extracting an archive refuses an entry whose name ends in a slash.
+- `find_visual_studio_in_a_ridiculous_garbage_way` uses a developer prompt's toolset when Visual Studio's install records are unreadable.
+- `Windows_Utf8` has `wide_to_utf8_new`, which returns the converted string alone.
+- `xxHash` has `native_XXH64`.
+
+#### Bindings
+
+- `BitBlt(..., .SRCCOPY)` and `CreateProcessA(..., .CREATE_NEW_CONSOLE)` compile.
+
+#### Tools and editors
+
+- `jailsp` keeps semantic colors steady during a recheck, such as after moving a file's tab to a new window. (#98, @zhylmzr)
+- `jailsp` lints finish under frequent diagnostics pulls.
+- `jaifmt` writes keyword flags such as `cast,no_check` without spaces.
+- The Neovim plugin indents as `jaifmt` does. (#102, @gamesh411)
+- VS Code highlights references faster in large files.
 
 ## [0.45.0] - 2026-12-07
 

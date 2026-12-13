@@ -54,7 +54,7 @@ Token_Type :: enum u32 {
     SHIFT_LEFT_EQUALS;
     SHIFT_RIGHT;
     SHIFT_RIGHT_EQUALS;
-    THIN_ARROW;
+    RIGHT_ARROW;
     TIMES_EQUALS;
     TRIPLE_MINUS;
     XOR_EQUALS;
@@ -86,6 +86,9 @@ Token_Type :: enum u32 {
     KEYWORD_FALSE;
     KEYWORD_NULL;
     KEYWORD_CONTEXT;
+    // The first and last keyword: a token is a keyword when its type is between them.
+    __FIRST_KEYWORD :: KEYWORD_IF;
+    __LAST_KEYWORD :: KEYWORD_CONTEXT;
 }
 
 // What kind of escape sequence `read_hex_escape` is reading, which selects its error message.

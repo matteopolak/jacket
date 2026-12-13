@@ -106,6 +106,8 @@ mod ifx_callable_headers;
 mod import_groups;
 #[path = "insert_scope.rs"]
 mod insert_scope;
+#[path = "insert_site.rs"]
+mod insert_site;
 #[path = "inserted_float_locals.rs"]
 mod inserted_float_locals;
 #[path = "integer_constant_arithmetic.rs"]

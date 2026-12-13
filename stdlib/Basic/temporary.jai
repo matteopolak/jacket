@@ -313,6 +313,30 @@ auto_release_temp :: (loc := #caller_location) #expand {
     `defer set_temporary_storage_mark(mark, loc);
 }
 
+// Points the temporary storage `ts` at `size` bytes of memory at `data` and empties it. A program that does not start
+// through the standard runtime (a plugin, a kernel, a wasm module) calls it before it allocates, then sets
+// `context.temporary_storage` to `ts`. Allocations past `size` go to overflow pages from `context.allocator`.
+//
+// ```jai
+// memory: [1024] u8;
+// storage: Temporary_Storage;
+// set_initial_data(*storage, memory.count, memory.data);
+// push_context {
+//     context.temporary_storage = *storage;
+//     assert(tprint("%", 5) == "5");
+// }
+// ```
+// Sources: [@chowdhury-dsp/wdf_compiler, compiler/modules/wdf_compile.jai:67], [@dlandahl/theos-2, kernel/kernel.jai:265], [@yanchith/prototype, src/wasm_lib.jai:118]
+set_initial_data :: (ts: *Temporary_Storage, size: s64, data: *void) #no_context {
+    paged := cast(*Temporary_Storage_Paged_Alloc) ts;
+
+    paged.* = .{};
+    paged.data = data;
+    paged.size = size;
+    paged.original_data = data;
+    paged.original_size = size;
+}
+
 // Frees everything in the temporary storage `_ts`: its overflow pages are released and its first
 // page is empty again. A null `_ts` does nothing. [reset_temporary_storage] with no argument does
 // this to `context.temporary_storage`.

@@ -1197,6 +1197,16 @@ def retry_after(message: str) -> float | None:
     return float(found.group(1)) if found else None
 
 
+class GitNetworkError(subprocess.CalledProcessError):
+    """A git command that failed, with what git said in its message: a traceback shows the command
+    and exit status only, and the reason is in stderr.
+
+    Example: `str(GitNetworkError(128, ["git", "fetch"], b"", "fatal: not our ref"))`."""
+
+    def __str__(self) -> str:
+        return f"{super().__str__()}: {str(self.stderr).strip()}"
+
+
 def git_network(args: list[str], backoff: Backoff | None = None, run=None, **options) -> subprocess.CompletedProcess:
     """Runs a git command that talks to GitHub and returns it with its output captured. A rate limit
     or transient server error is a wait (the delay GitHub names, else doubling from RETRY_FIRST_WAIT,
@@ -1215,7 +1225,7 @@ def git_network(args: list[str], backoff: Backoff | None = None, run=None, **opt
             return result
         err = result.stderr.decode(errors="replace") if isinstance(result.stderr, bytes) else (result.stderr or "")
         if not TRANSIENT_GIT_ERRORS.search(err) or waited >= RETRY_TOTAL_WAIT:
-            raise subprocess.CalledProcessError(result.returncode, args, result.stdout, err)
+            raise GitNetworkError(result.returncode, args, result.stdout, err)
         pause = min(retry_after(err) or delay, RETRY_MAX_WAIT)
         print(f"git is rate limited or unreachable; waiting {pause:.0f}s", flush=True)
         backoff.slow_down(pause)

@@ -1088,6 +1088,12 @@ https://github.com/irvingwash/stinky
 
 Commit: 9e173f63148e7b92551143a7dfa0e0d9fa0dde76
 
+## ismyhc/jai-lsp
+
+https://github.com/ismyhc/jai-lsp
+
+Commit: 53a047877483f42e85da7c7db6b4275f0a609cd2
+
 ## isomorphic-tech/fuzzy-match-jai
 
 https://github.com/isomorphic-tech/fuzzy-match-jai
@@ -2251,6 +2257,12 @@ Commit: 3cd693779ac1696cbd4df5d2d85d8add6570d1cf
 https://github.com/saverio-cioccolini/no_api
 
 Commit: 0cee585f0e05d58dca7ec7f2207dadbbe2c97108
+
+## seg4lt/jai-c-compiler
+
+https://github.com/seg4lt/jai-c-compiler
+
+Commit: 00e3b6f7278c5386f914222c392ba202e68eca66
 
 ## segcore/elf
 

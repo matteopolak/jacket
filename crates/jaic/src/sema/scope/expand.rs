@@ -361,7 +361,7 @@ impl Compiler {
 
 impl Epochs {
     /// Did an item's failed expansion reach an undefined `#placeholder` (since `before`)?
-    fn waits_for_placeholder(&self, before: u64) -> bool {
+    pub(in crate::sema) fn waits_for_placeholder(&self, before: u64) -> bool {
         !self.placeholders_final && self.placeholder_misses != before
     }
 }

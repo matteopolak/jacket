@@ -658,12 +658,13 @@ fn snapshot(
         base: u64,
         strings: &mut Vec<u64>,
         arrays: &mut Vec<u64>,
+        lists: &mut Vec<u64>,
     ) -> Result<(), Trap> {
         match &cx.schema().get(ty)?.kind {
             Kind::String => strings.push(base),
             Kind::Record(fields) => {
                 for field in fields {
-                    offsets(cx, field.ty, base + field.offset, strings, arrays)?;
+                    offsets(cx, field.ty, base + field.offset, strings, arrays, lists)?;
                 }
             }
             Kind::Array {
@@ -678,6 +679,7 @@ fn snapshot(
                         base + i * cx.schema().get(*element)?.size,
                         strings,
                         arrays,
+                        lists,
                     )?;
                 }
             }
@@ -686,7 +688,14 @@ fn snapshot(
                 count: None,
                 resizable: false,
             } if matches!(cx.schema().get(*element)?.kind, Kind::String) => arrays.push(base),
-            // Lists a metaprogram grows itself (`modules_search_path_array`) are not kept.
+            // A list a metaprogram grows (`import_path`, `modules_search_path_array`) lives in heap
+            // memory the metaprogram may free: the copy keeps the folders, not the array.
+            Kind::Array {
+                element,
+                count: None,
+                resizable: true,
+            } if matches!(cx.schema().get(*element)?.kind, Kind::String) => lists.push(base),
+            // Other lists a metaprogram grows are not kept.
             Kind::Array {
                 count: None,
                 resizable: true,
@@ -701,13 +710,13 @@ fn snapshot(
         Ok(())
     }
 
-    let (mut strings, mut arrays) = (Vec::new(), Vec::new());
+    let (mut strings, mut arrays, mut lists) = (Vec::new(), Vec::new(), Vec::new());
 
-    offsets(cx, ty, 0, &mut strings, &mut arrays)?;
+    offsets(cx, ty, 0, &mut strings, &mut arrays, &mut lists)?;
     let size = cx.schema().get(ty)?.size as usize;
 
     if save {
-        let snapshot = Snapshot::capture(interp, at, size, &strings, &arrays)?;
+        let snapshot = Snapshot::capture(interp, at, size, &strings, &arrays, &lists)?;
 
         cx.registry().save_options(ws, snapshot)?;
 

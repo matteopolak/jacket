@@ -263,16 +263,22 @@ fn an_open_file_loaded_by_two_entries_reports_errors_from_either_program() {
     );
     let x = dir.join("x.jai");
     let mut json = start(&dir);
-    let opened = open_and_pull(&mut json, &x, A);
+
+    // The first pull has the compile of the program the file is checked in; what the other
+    // program finds comes with the pull the finished lints ask for.
+    open_and_pull(&mut json, &x, A);
+    settle(&mut json);
+    let opened = pull(&mut json, &x);
 
     assert_eq!(error_messages(&opened).len(), 1, "{opened:?}");
-    settle(&mut json);
     send(
         &mut json,
         &json!({"jsonrpc": "2.0", "method": "textDocument/didChange", "params": {
             "textDocument": {"uri": uri_of(&x).as_str(), "version": 2},
             "contentChanges": [{"text": format!("{A}\n")}]}}),
     );
+    pull(&mut json, &x);
+    settle(&mut json);
     let edited = pull(&mut json, &x);
 
     assert_eq!(error_messages(&edited).len(), 1, "{edited:?}");

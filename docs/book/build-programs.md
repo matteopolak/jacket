@@ -2,7 +2,7 @@
 
 The trace is switched on in the code, by a call with `calc_trace = true`, so turning it on for one build means editing `main.jai`. The metaprogram from [Metaprograms](metaprograms.md) also writes its executable into the project folder, ignores `--release`, and reports nothing about what it built. A build program is a metaprogram that decides these things: it reads a setting from the command line, turns it into constants, puts the executable where a packaging step expects it, and reports what was written. Because it is Jai, those decisions are ordinary code.
 
-A [build profile](build-profiles.md) covers what most projects need from a build, optimized or not, checked or not. This chapter is for what it doesn't.
+A [build profile](build-profiles.md) covers what most projects need from a build, optimized or not, checked or not. This chapter is for what it doesn't, and [Build recipes](build-recipes.md) collects the common jobs.
 
 ## Arguments for the build
 
@@ -206,7 +206,7 @@ calc built with: trace
 
 The warning is gone, and `bin/calc` is now an optimized build without runtime checks.
 
-The `build.jai` that `jacket new` writes calls `apply_build_profile` too. The module has the other chores of a build program: `copy_next_to_output` puts data files beside the executable, `strip_symbols` and `add_linker_arguments` change how it is linked, and `output_file` gives the path of the file the compiler will write, with `.exe` on Windows. [Build_Profile](../extensions/build-profile.md) lists them.
+The `build.jai` that `jacket new` writes calls `apply_build_profile` too. [Build recipes](build-recipes.md) has the other chores of a build program, such as copying data files beside the executable and stripping symbols, and [Build_Profile](../extensions/build-profile.md) lists every procedure.
 
 ## What the compiler tells a build program
 

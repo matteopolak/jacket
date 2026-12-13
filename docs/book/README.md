@@ -35,6 +35,8 @@ Most chapters are made of small programs you can edit and run on the page. The o
 20. [Memory safety and the linter](memory-safety.md): what `jacket lint` finds about freed, reset and moved memory.
 21. [Build profiles and the output folder](build-profiles.md): `--release`, `[profile.*]`, `target/out` and `jacket clean`.
 
+22. [Build recipes](build-recipes.md): one short `build.jai` for each common job, from a macOS app bundle to running the tests before a build.
+
 ## Other machines
 
-22. [Other targets](other-targets.md): WebAssembly, boards, other Linux CPUs, and the toolchains cross builds use.
+23. [Other targets](other-targets.md): WebAssembly, boards, other Linux CPUs, and the toolchains cross builds use.

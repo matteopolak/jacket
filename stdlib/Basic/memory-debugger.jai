@@ -5,6 +5,7 @@
     Memory_Debugger :: struct {
         check_alloc :: _check_alloc;
         check_free :: _check_free;
+        check_realloc :: _check_realloc;
         check_create_heap :: _check_create_heap;
         check_destroy_heap :: _check_destroy_heap;
     }
@@ -14,8 +15,10 @@
     Memory_Debugger :: REPLACEMENT_INTERFACE;
 }
 
-#scope_module
-// Records `size` bytes at `memory` from `allocator` as live. Basic's `Memory_Debugger.check_alloc`.
+#scope_export
+// Records `size` bytes at `memory` from `allocator` as live. Basic's `Memory_Debugger.check_alloc`, for a replacement
+// interface to call after its own filtering.
+// Sources: [@franciscozacarias/imgui-jai-presentation, Source/Engine/Flat_Pool.jai:98], [@seg4lt/jai-c-compiler, modules/Not_Basic/Arena.jai:144]
 _check_alloc :: inline (allocator: Allocator, memory: *void, size: s64) {
     if Debug_Context.is_active() return;
 
@@ -26,6 +29,7 @@ _check_alloc :: inline (allocator: Allocator, memory: *void, size: s64) {
 }
 
 // Records the allocation at `memory` as freed. Basic's `Memory_Debugger.check_free`.
+// Sources: [@franciscozacarias/imgui-jai-presentation, Source/Engine/Flat_Pool.jai:102], [@seg4lt/jai-c-compiler, modules/Not_Basic/Arena.jai:149]
 _check_free :: inline (allocator: Allocator, memory: *void) {
     if Debug_Context.is_active() return;
 
@@ -35,7 +39,16 @@ _check_free :: inline (allocator: Allocator, memory: *void) {
     }
 }
 
+// Records that the allocation of `old_size` bytes at `old_memory` moved to `new_memory`, now `new_size` bytes. Basic's
+// `Memory_Debugger.check_realloc`.
+// Sources: [@ostef/modules, Common/memory.jai:67], [@seg4lt/jai-c-compiler, modules/Not_Basic/Arena.jai:155]
+_check_realloc :: inline (allocator: Allocator, old_memory: *void, old_size: s64, new_memory: *void, new_size: s64) {
+    if old_memory _check_free(allocator, old_memory);
+    _check_alloc(allocator, new_memory, new_size);
+}
+
 // Records the heap `a` as live. Basic's `Memory_Debugger.check_create_heap`.
+// Sources: [@franciscozacarias/imgui-jai-presentation, Source/Engine/Flat_Pool.jai:104], [@seg4lt/jai-c-compiler, modules/Not_Basic/Arena.jai:139]
 _check_create_heap :: (a: Allocator) {
     if Debug_Context.is_active() return;
     debug_record(a, a.data, 0, true, null);
@@ -43,6 +56,7 @@ _check_create_heap :: (a: Allocator) {
 }
 
 // Records the heap `a` as gone. Basic's `Memory_Debugger.check_destroy_heap`.
+// Sources: [@franciscozacarias/imgui-jai-presentation, Source/Engine/Flat_Pool.jai:105], [@seg4lt/jai-c-compiler, modules/Not_Basic/Arena.jai:140]
 _check_destroy_heap :: (a: Allocator) {
     if Debug_Context.is_active() return;
     debug_release(a, a.data, true);

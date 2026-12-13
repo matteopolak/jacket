@@ -96,7 +96,7 @@ operator * :: (a: S128, b: S128) -> S128 #no_aoc {
 // ```jai
 // assert(-to_s128(5) == to_s128(-5));
 // ```
-// Sources: [@mimhufford/adventofcode, 2019/22.jai:39]
+// Sources: [@mimhufford/adventofcode, 2015/2015.jai:10], [@konnortimmons1297/code_searcher, code_search.jai:820], [@qiekn/enigmash, src/main.jai:35]
 operator - :: (a: S128) -> S128 #no_aoc {
     low := 0 - a.low;
     borrow: s64 = ifx a.low != 0 then 1 else 0;
@@ -108,7 +108,7 @@ operator - :: (a: S128) -> S128 #no_aoc {
 // ```jai
 // assert(to_s128(-8) >> 1 == to_s128(-4));
 // ```
-// Sources: [@mimhufford/adventofcode, 2019/22.jai:70]
+// Sources: [@mimhufford/adventofcode, 2019/22.jai:74]
 operator >> :: (a: S128, count: s64) -> S128 #no_aoc {
     assert(count >= 0 && count < 128, "an S128 shifts by 0 to 127 bits, not %", count);
 

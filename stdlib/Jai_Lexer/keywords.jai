@@ -87,7 +87,7 @@ punctuation :: (lexer: *J.Lexer) -> J.Token_Type, s64 {
 
     if c == #char "-" {
         if matches_text(lexer, "---") return .TRIPLE_MINUS, 3;
-        if matches_text(lexer, "->") return .THIN_ARROW, 2;
+        if matches_text(lexer, "->") return .RIGHT_ARROW, 2;
         if matches_text(lexer, "-=") return .MINUS_EQUALS, 2;
         if matches_text(lexer, "--") return .DOUBLE_MINUS, 2;
     }

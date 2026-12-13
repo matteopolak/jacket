@@ -1,0 +1,40 @@
+{
+  "blocks": [
+    [
+      {
+        "command": "jacket run",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.45.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m output (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 1.88s\n\u001b[1;35m     Running\u001b[0m `bin/hello`\nhello"
+      }
+    ],
+    [
+      {
+        "command": "jacket run",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.45.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m generated (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.79s\n\u001b[1;35m     Running\u001b[0m `target/out/host/debug/hello`\nbuilt on MACOS\nsquares: [1, 4, 9, 16, 25, 36]"
+      }
+    ],
+    [
+      {
+        "command": "jacket run - goodbye",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.45.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m arguments (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.69s\n\u001b[1;35m     Running\u001b[0m `target/out/host/debug/hello`\ngoodbye"
+      }
+    ],
+    [
+      {
+        "command": "jacket build",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.45.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m cross (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;36m      Linker\u001b[0m /usr/bin/cc 21.0.0\n\u001b[1;36m     Sysroot\u001b[0m ~/Library/Caches/jacket/toolchains/aarch64-unknown-linux-gnu/sysroot (jacket toolchain)\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 0.73s"
+      }
+    ],
+    [
+      {
+        "command": "jacket build",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.45.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m several (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 1.05s"
+      }
+    ],
+    [
+      {
+        "command": "jacket build",
+        "output": "\u001b[1;36m   Toolchain\u001b[0m jaic 0.45.0, debug profile, aarch64-apple-darwin\n\u001b[1;32m   Compiling\u001b[0m tests (build.jai)\n\u001b[1;36m     Backend\u001b[0m cranelift 0.134.4\n\u001b[1;32m    Finished\u001b[0m debug [unoptimized] in 6.93s"
+      }
+    ]
+  ]
+}

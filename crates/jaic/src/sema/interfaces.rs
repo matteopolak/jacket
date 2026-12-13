@@ -112,8 +112,7 @@ impl Compiler {
                         let mut matched = false;
 
                         for procedure in found.iter().flat_map(procs_of) {
-                            matched |=
-                                self.satisfies_proc(procedure, required_proc, target, span)?;
+                            matched |= self.satisfies_proc(procedure, target, span)?;
                         }
 
                         ok &= matched;
@@ -188,19 +187,10 @@ impl Compiler {
         self.instantiate_struct(ps, args, span).map(Some)
     }
 
-    /// Whether `procedure` (instantiated for `target` when polymorphic) has exactly the type `target`
-    /// and the same macro-ness as `required`.
-    fn satisfies_proc(
-        &mut self,
-        procedure: ProcId,
-        required: ProcId,
-        target: TypeId,
-        span: Span,
-    ) -> Result<bool> {
-        if self.proc(procedure).is_macro != self.proc(required).is_macro {
-            return Ok(false);
-        }
-
+    /// Whether `procedure` (instantiated for `target` when polymorphic) has exactly the type `target`.
+    /// A macro and a procedure of the same signature are called the same way, so either meets a member
+    /// written as the other.
+    fn satisfies_proc(&mut self, procedure: ProcId, target: TypeId, span: Span) -> Result<bool> {
         let candidate = if self.proc(procedure).is_poly {
             self.instantiate_for_proc_type(procedure, target, span)
         } else {

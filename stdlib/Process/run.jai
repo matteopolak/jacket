@@ -147,7 +147,7 @@ run_command :: (args: ..string, working_directory := "", capture_and_return_outp
 // free(out);
 // free(err);
 // ```
-// Sources: [@nafonso/netrix, build.jai:142], [@onelivesleft/jai-cookbook, compiling/windows_application.jai:249], [@kevinw/jai-shooter, first.jai:80]
+// Sources: [@onelivesleft/jai-cookbook, compiling/windows_application.jai:249], [@kevinw/jai-shooter, first.jai:80], [@nafonso/netrix, build.jai:142]
 os_run_command :: (args: ..string, working_directory := "", capture_and_return_output := false, print_captured_output := false, timeout_ms := -1, arg_quoting := Process_Argument_Quoting.QUOTE_IF_NEEDED) -> (success: bool, exit_code: s32, output_string := "", error_string := "") {
     result, output, errors, timed_out := run_command(..args, working_directory = working_directory, capture_and_return_output = capture_and_return_output, print_captured_output = print_captured_output, timeout_ms = timeout_ms, arg_quoting = arg_quoting);
 

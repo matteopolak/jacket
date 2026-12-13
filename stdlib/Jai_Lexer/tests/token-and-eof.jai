@@ -27,5 +27,16 @@ main :: () {
     Jai_Lexer.eat_token(*lexer);
     token = Jai_Lexer.peek_next_token(*lexer);
     assert(token.type == .ROTATE_LEFT);
+
+    Jai_Lexer.set_input_from_string(*lexer, "-> if context");
+    token = Jai_Lexer.peek_next_token(*lexer);
+    assert(token.type == .RIGHT_ARROW);
+    Jai_Lexer.eat_token(*lexer);
+    token = Jai_Lexer.peek_next_token(*lexer);
+    assert(token.type == .KEYWORD_IF && token.type == .__FIRST_KEYWORD);
+    Jai_Lexer.eat_token(*lexer);
+    token = Jai_Lexer.peek_next_token(*lexer);
+    assert(token.type == .KEYWORD_CONTEXT && token.type == .__LAST_KEYWORD);
+    assert(cast(u32) Jai_Lexer.Token_Type.RIGHT_ARROW < cast(u32) Jai_Lexer.Token_Type.__FIRST_KEYWORD);
     print("ok\n");
 }

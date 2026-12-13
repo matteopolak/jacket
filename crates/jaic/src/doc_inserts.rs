@@ -91,7 +91,11 @@ fn compile(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Expanded {
     facts.keep_insert_text = true;
     compiler.ed.record(facts);
     let program = format!("{import}\nmain :: () {{}}\n");
-    let result = compiler.begin_sources(&[ProgramSource::String(program)]);
+    // An `#insert` that names something a metaprogram may still add waits for the end of the
+    // program: only `finish_program` reports it, with its reason.
+    let result = compiler
+        .begin_sources(&[ProgramSource::String(program)])
+        .and_then(|()| compiler.finish_program());
     let mut texts = HashMap::default();
     let inserted: Vec<_> = compiler.ed.facts().map_or_else(Vec::new, |f| {
         f.insert_source_list().map(|(_, v)| v.clone()).collect()

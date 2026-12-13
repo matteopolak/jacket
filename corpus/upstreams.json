@@ -799,7 +799,7 @@
       "selection": "recent-source",
       "file_count": 45,
       "cases": [
-        {"id": "ui-builder-demo-check", "path": "kooparse--ui_builder/demo/demo.jai", "mode": "check", "why_check": "targets windows, which this host cannot run", "args": ["-os", "windows", "-cpu", "x64"], "disabled": "jaic-gap: demo.jai:196:47: error[cannot-infer-type-2]: cannot infer `.SDL_WINDOWEVENT_RESIZED` for type u8"}
+        {"id": "ui-builder-demo-check", "path": "kooparse--ui_builder/demo/demo.jai", "mode": "check", "why_check": "targets windows, which this host cannot run", "args": ["-os", "windows", "-cpu", "x64"], "disabled": "upstream-broken: SDL2 declares the window event field as `Uint8`, so `.SDL_WINDOWEVENT_RESIZED` has no enum type to infer from"}
       ]
     },
     {
@@ -2200,7 +2200,7 @@
         {"id": "star-jai-string-tests-test", "path": "onelivesleft--jai-string/tests/test.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
         {"id": "star-jai-string-tests-normal-test", "path": "onelivesleft--jai-string/tests/normal_test.jai", "mode": "check", "args": ["-I", "../"], "why_check": "run attempt fails: normal_test.jai:325:16: error: expected `,` after the union tag, found `:=`"},
         {"id": "star-jai-string-tests-simd-test", "path": "onelivesleft--jai-string/tests/simd_test.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
-        {"id": "star-jai-string-tests-test11", "path": "onelivesleft--jai-string/tests/test11.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]], "disabled": "jaic-gap: the run ends with SIGSEGV (exit 139) after the deprecation warning at test11.jai:39:22"},
+        {"id": "star-jai-string-tests-test11", "path": "onelivesleft--jai-string/tests/test11.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]], "disabled": "upstream-broken: Scratch.jai uses the block it gets from context.default_allocator without zeroing it, so it crashes when the memory is not already zero"},
         {"id": "star-jai-string-tests-test10", "path": "onelivesleft--jai-string/tests/test10.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
         {"id": "star-jai-string-tests-test9", "path": "onelivesleft--jai-string/tests/test9.jai", "mode": "run", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\nwhether tis nobler in the mind to suffer\\\\n\";\\n' > data/shakespeare.jai"]]},
         {"id": "star-jai-string-tests-test8", "path": "onelivesleft--jai-string/tests/test8.jai", "mode": "check", "args": ["-I", "../"], "copy": ["onelivesleft--jai-string"], "setup": [["sh", "-c", "mkdir -p data && printf 'shakespeare :: \"to be or not to be, that is the question\\\\n\";\\n' > data/shakespeare.jai && printf 'degenerate :: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaz\";\\n' > data/degenerate.jai"]], "why_check": "run attempt fails: ../Strings/knuth_morris_pratt.jai:12:5: error: runtime error: null pointer dereference: read through a null po"},
@@ -2688,7 +2688,7 @@
       "selection": "recent-source",
       "file_count": 643,
       "cases": [
-        {"id": "star-treasure-compile", "disabled": "jaic-gap: stdlib/dxc_compiler/declarations.jai:325 uses `LPCVOID`, which no stdlib module declares (checked on Windows and macOS).", "path": "fda0--Treasure/compile.jai", "mode": "check", "args": ["-os", "windows"], "why_check": "targets windows, which this host cannot run"}
+        {"id": "star-treasure-compile", "disabled": "jaic-gap: the project's libs/Windows.jai is searched before the standard library for stdlib dxc_compiler too, whose generated declarations need `LPCVOID` from that module", "path": "fda0--Treasure/compile.jai", "mode": "check", "args": ["-os", "windows"], "why_check": "targets windows, which this host cannot run"}
       ]
     },
     {
@@ -2712,7 +2712,7 @@
       "file_count": 83,
       "cases": [
         {"id": "star-uppies-build", "path": "rubenbala--uppies/build.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-uppies-src-main", "path": "rubenbala--uppies/src/main.jai", "mode": "check", "args": ["-add", "APP_RELEASE :: false; APP_BUNDLE :: false; APP_VERSION :: \"1.0.2\";"], "review": "pending", "disabled": "jaic-gap: platform/platform_macos.jai:547 calls `CF.cfstring_from_string`, which our macOS module does not declare."}
+        {"id": "star-uppies-src-main", "path": "rubenbala--uppies/src/main.jai", "mode": "check", "args": ["-add", "APP_RELEASE :: false; APP_BUNDLE :: false; APP_VERSION :: \"1.0.2\";"], "review": "pending", "disabled": "jaic-gap: generated Metal bindings return `id` for `id<Protocol>`, so `retain(MTLCommandQueue.commandBuffer(q))` does not convert to `*MTLCommandBuffer`"}
       ]
     },
     {
@@ -2760,7 +2760,7 @@
       "file_count": 1020,
       "cases": [
         {"id": "star-vai-build", "path": "TraceMyers--vai/build.jai", "mode": "check", "review": "pending", "disabled": "needs-platform: Windows-only editor; build program calls disable_runtime_console (Windows_Resources, Windows hosts only) and runs cmake."},
-        {"id": "star-vai-src-main", "path": "TraceMyers--vai/src/main.jai", "mode": "check", "args": ["-os", "windows"], "review": "pending", "disabled": "jaic-gap-or-version: render_text.jai:769 reads `Dynamic_Font.y_offset_for_my_latin_characters` and :781 Font_Quad members ul, lr and color, which our Simp lacks."}
+        {"id": "star-vai-src-main", "path": "TraceMyers--vai/src/main.jai", "mode": "check", "args": ["-os", "windows"], "review": "pending"}
       ]
     },
     {
@@ -2807,7 +2807,7 @@
       "file_count": 36,
       "cases": [
         {"id": "star-6502-simulator-first", "disabled": "upstream-broken: a #run writes enum member names into type info, which is read-only", "path": "QuattroMusic--6502-Simulator/first.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64", "-add", "DEBUG :: true;"], "copy": ["QuattroMusic--6502-Simulator"], "setup": [["perl", "-pi", "-e", "s/(\"base must to be a power of two\")\\s*$/$1;\\n/", "src/utils.jai"], ["perl", "-pi", "-e", "s/#place r; data: u32;/#place r; data: u32 = 0;/", "first.jai"], ["bash", "-c", "grep -rlw Swap src first.jai | xargs perl -pi -e 's/\\bSwap\\(/swap(/g'"], ["perl", "-pi", "-e", "s/#if wrap if/#if wrap != 0 if/", "src/engine/rendering.jai"], ["perl", "-pi", "-e", "s/for row: start_row \\.\\. cast\\(s64, end_row\\)/for row: cast(s64, start_row) .. cast(s64, end_row)/; s/for cursor_start_row \\.\\. \\(/for cast(s64, cursor_start_row) .. (/", "src/gui.jai"], ["perl", "-pi", "-e", "s/then 0x8000 else 0xFFFC/then cast(u16) 0x8000 else cast(u16) 0xFFFC/", "src/6502.jai"], ["bash", "-c", "grep -rl clipboard_ src | xargs perl -pi -e 's/\\bclipboard_get_text\\(vp\\.window\\)/os_clipboard_get_text()/g; s/\\bclipboard_set_text\\(vp\\.window, /os_clipboard_set_text(/g'"]]},
-        {"id": "star-6502-simulator-build", "disabled": "jaic-gap: the +Check plugin of the build reports the sums of two `u8` operands at src/intrinsics.jai:6, :18, :220 and :234 (`(engine.A & 0xF) + (data & 0xF)`); the program is Windows-only (checked with -os windows).", "path": "QuattroMusic--6502-Simulator/build.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"]}
+        {"id": "star-6502-simulator-build", "disabled": "upstream-broken: intrinsics.jai:6, 18, 220 and 234 add two u8 operands that the +Check plugin reports", "path": "QuattroMusic--6502-Simulator/build.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"]}
       ]
     },
     {
@@ -2819,7 +2819,7 @@
       "file_count": 11,
       "cases": [
         {"id": "star-butterytaskbar2-first", "disabled": "jaic-gap: first.jai:141:11: error[unknown-identifier]: unknown identifier `set_icon_by_data` (a `Windows_Resources` name); Windows-only app", "path": "LuisThiamNye--ButteryTaskbar2/first.jai", "mode": "check", "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"LOCAL_ENV_ICON_FILE_PATH :: \\\"\\\";\\n\" > local_environment.jai"]]},
-        {"id": "star-butterytaskbar2-main", "disabled": "jaic-gap: main.jai:117:29: error[call-mismatch]: `QueryPerformanceFrequency` takes `*_LARGE_INTEGER` where the call passes `*s64`, and main.jai:242 calls `wide_to_utf8_new`, which stdlib/Windows_Utf8 does not provide; Windows-only app", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"RELEASE_MODE :: false;\\nBUILD_DATE_STRING :: \\\"x\\\";\\nUSE_DEFAULT_ICON :: true;\\n#load \\\"main.jai\\\";\\n\" > check_main.jai; sed -i \"\" \"s/, *TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE//\" main.jai; sed -i \"\" \"s/utf8_to_wide_new/utf8_to_wide/g\" *.jai"]]}
+        {"id": "star-butterytaskbar2-main", "disabled": "jaic-gap: QueryPerformanceFrequency and QueryPerformanceCounter take `*LARGE_INTEGER`, while this code passes `*s64`", "path": "LuisThiamNye--ButteryTaskbar2/check_main.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "copy": ["LuisThiamNye--ButteryTaskbar2"], "setup": [["sh", "-c", "printf \"RELEASE_MODE :: false;\\nBUILD_DATE_STRING :: \\\"x\\\";\\nUSE_DEFAULT_ICON :: true;\\n#load \\\"main.jai\\\";\\n\" > check_main.jai; sed -i \"\" \"s/, *TEMP_ALLOCATOR_POISON_FREED_MEMORY=!RELEASE_MODE//\" main.jai; sed -i \"\" \"s/utf8_to_wide_new/utf8_to_wide/g\" *.jai"]]}
       ]
     },
     {
@@ -2924,7 +2924,7 @@
       "selection": "recent-source",
       "file_count": 103,
       "cases": [
-        {"id": "star-netrix-build", "path": "nafonso--netrix/build.jai", "mode": "check", "disabled": "jaic-gap: build.jai:64 lists `libs/`, which the repository snapshot does not contain (`file_list` fails), and the build then compiles src/menus/menu.jai:1, which imports module `Render` (Dynamic_Font is in Simp); our stdlib does not provide `Render`."},
+        {"id": "star-netrix-build", "path": "nafonso--netrix/build.jai", "mode": "check", "disabled": "unpinned-dependency: `libs/` is not in the snapshot and `src` imports the module `Render`, which no pinned repository provides"},
         {"id": "star-netrix-src-main", "path": "nafonso--netrix/src/main.jai", "mode": "check", "args": ["-I", "modules"], "disabled": "unpinned-dependency: src/menus/menu.jai:1 imports module \"Render\", which our stdlib does not provide (Dynamic_Font is in Simp); compile path needs -I modules."}
       ]
     },
@@ -3166,7 +3166,7 @@
       "cases": [
         {"id": "star-jai-cookbook-examples-bar", "path": "onelivesleft--jai-cookbook/examples/bar.jai", "mode": "check", "args": ["-os", "windows", "-cpu", "x64"], "why_check": "targets windows, which this host cannot run"},
         {"id": "star-jai-cookbook-compiling-generate-code-for-tags", "path": "onelivesleft--jai-cookbook/compiling/generate_code_for_tags.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"]},
-        {"id": "star-jai-cookbook-examples-make-constructors-example", "path": "onelivesleft--jai-cookbook/examples/make_constructors_example.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "jaic-gap: ../compiling/make_constructors.jai:35:26: error[call-mismatch]: `to_lower` takes a `u8` where the call passes a `string`; line 16 also reads `expressions` on a `Typechecked(Code_Declaration)`, which has the single member `expression`"}
+        {"id": "star-jai-cookbook-examples-make-constructors-example", "path": "onelivesleft--jai-cookbook/examples/make_constructors_example.jai", "mode": "check", "copy": ["onelivesleft--jai-cookbook"], "disabled": "upstream-broken: make_constructors.jai calls `to_lower` on a string and reads `Code_Declaration.expressions`, which no module declares"}
       ]
     },
     {
@@ -3687,7 +3687,7 @@
       "selection": "recent-source",
       "file_count": 16,
       "cases": [
-        {"id": "star-clap-jai-example-plugin-build-clap", "path": "jatinchowdhury18--clap-jai-example-plugin/build_clap.jai", "mode": "check", "args": ["-I", "../_modules"], "disabled": "jaic-gap: ../jatinchowdhury18--clap-jai-plugin-base/src/plugin_base.jai:93:9: error[unknown-identifier]: unknown identifier `set_initial_data`"}
+        {"id": "star-clap-jai-example-plugin-build-clap", "path": "jatinchowdhury18--clap-jai-example-plugin/build_clap.jai", "mode": "check", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -4036,7 +4036,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "recent-nbtex-file", "path": "bit69tream--nbtex/nbtex.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: gui.jai:628:29: error[no-member]: type `Subwindow_Info` has no member `snap_to_size` (only GetRect_LeftHanded declares it)"}
+        {"id": "recent-nbtex-file", "path": "bit69tream--nbtex/nbtex.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -4271,7 +4271,8 @@
       "selection": "recent-source",
       "file_count": 2,
       "cases": [
-        {"id": "recent-jai-netcode-tests", "path": "dbechrd--jai-netcode/tests.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: tests.jai:2479:14: error[unknown-identifier]: unknown identifier `netcode_client_t`", "args": ["-I", "../_modules"]}
+        {"id": "recent-jai-netcode-tests", "path": "dbechrd--jai-netcode/tests.jai", "mode": "check", "review": "pending", "disabled": "not-standalone: tests.jai is loaded by module.jai, which declares `netcode_client_t`; the module case checks it", "args": ["-I", "../_modules"]},
+        {"id": "recent-jai-netcode-module", "path": "recent-jai-netcode-module.jai", "mode": "check", "review": "pending", "args": ["-I", "_modules"], "copy": [], "link": ["dbechrd--jai-netcode", "_modules"], "files": {"recent-jai-netcode-module.jai": "tools/corpus/upstream-drivers/recent-jai-netcode-module.jai"}}
       ]
     },
     {
@@ -4447,8 +4448,8 @@
       "selection": "recent-source",
       "file_count": 126,
       "cases": [
-        {"id": "recent-emberborn-voxel-build", "path": "DirtHutGames--emberborn-voxel/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: src/rendering/rendering.jai:212:36: error[module-parameter-invalid]: argument `ENABLE_RENDER_CAPTURE` is not a parameter of this module", "args": ["-I", "../_modules"]},
-        {"id": "recent-emberborn-voxel-src-main", "path": "DirtHutGames--emberborn-voxel/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: rendering/rendering.jai:212:36: error[module-parameter-invalid]: argument `ENABLE_RENDER_CAPTURE` is not a parameter of this module"}
+        {"id": "recent-emberborn-voxel-build", "path": "DirtHutGames--emberborn-voxel/build.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: rendering.jai:212 passes `ENABLE_RENDER_CAPTURE`, but the sgpu module's parameter is `RENDER_CAPTURE`", "args": ["-I", "../_modules"]},
+        {"id": "recent-emberborn-voxel-src-main", "path": "DirtHutGames--emberborn-voxel/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "upstream-broken: rendering.jai:212 passes `ENABLE_RENDER_CAPTURE`, but the sgpu module's parameter is `RENDER_CAPTURE`"}
       ]
     },
     {
@@ -4478,7 +4479,7 @@
       "selection": "recent-source",
       "file_count": 127,
       "cases": [
-        {"id": "recent-vulkan-sandbox-build", "path": "dstasio--Vulkan_Sandbox/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: source/main.jai:3:14: error[placeholder-never-defined]: `IS_VR` is a #placeholder that was never defined"}
+        {"id": "recent-vulkan-sandbox-build", "path": "dstasio--Vulkan_Sandbox/build.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: the build program adds IS_VR from the FILE message of main.jai, but jaic runs main.jai's compile-time code (stdlib/Basic/allocator-call.jai:2: compile-time-dependency-deadlock) before it delivers that message"}
       ]
     },
     {
@@ -4617,7 +4618,7 @@
       "selection": "recent-source",
       "file_count": 6,
       "cases": [
-        {"id": "recent-jaimodules-units-tests", "path": "GufNZ--JaiModules-Units/tests.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: module.jai:127:4: error[call-no-overload-matches-arguments]: no overload of `print` matches these arguments", "args": ["-I", "../_modules"]}
+        {"id": "recent-jaimodules-units-tests", "path": "GufNZ--JaiModules-Units/tests.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: module.jai:127 passes `loc=` to `print`, which has no such parameter", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -4807,7 +4808,7 @@
       "selection": "recent-source",
       "file_count": 243,
       "cases": [
-        {"id": "recent-trueno-src-main", "path": "Katajisto--trueno/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: main.jai:18:22: error[unknown-identifier]: unknown identifier `FLAG_TEST_ENGINE`"},
+        {"id": "recent-trueno-src-main", "path": "Katajisto--trueno/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "needs-build-script: the `FLAG_*`, `RENDERER` and `MAX_*` constants are added by first.jai through `add_build_string`"},
         {"id": "recent-trueno-first", "disabled": "upstream-broken: first.jai copies `./game/resources` and `.build/generated`, which are not in the repository, and runs `sokol-shdc`", "path": "Katajisto--trueno/first.jai", "mode": "check", "review": "pending", "copy": ["Katajisto--trueno"]}
       ]
     },
@@ -4869,7 +4870,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "recent-metathreadsafe-example-main", "path": "kujukuju--MetaThreadSafe/example/main.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: for_expansion_example.jai:7:16 and :14:5 report `Calling a non-thread safe function ... Without a locked mutex` from the example's own thread-safety plugin; not checked whether the example expects these", "args": ["-I", "../../_modules"]},
+        {"id": "recent-metathreadsafe-example-main", "path": "kujukuju--MetaThreadSafe/example/main.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: the example's `@thread_unlocked` function calls unmarked procedures without a mutex, which the plugin reports", "args": ["-I", "../../_modules"]},
         {"id": "recent-metathreadsafe-module", "disabled": "upstream-broken: module.jai:711 names `Code_Node.Location`, a nested type that `Code_Node` does not declare", "path": "kujukuju--MetaThreadSafe/module.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -4889,7 +4890,7 @@
       "selection": "recent-source",
       "file_count": 4,
       "cases": [
-        {"id": "recent-mongoosejaihelpers-module", "path": "kujukuju--mongooseJaiHelpers/module.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: mg_endpoint_server.jai:971:51: error[call-mismatch]: in call to `mg_http_connect`: procedure does not match parameter type (*mg_connection, s32, *void) #c_call", "args": ["-I", "../_modules"]}
+        {"id": "recent-mongoosejaihelpers-module", "path": "kujukuju--mongooseJaiHelpers/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: `mg_client_callback` takes four parameters, but every platform binding declares `mg_event_handler_t` with three", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -5218,8 +5219,8 @@
       "selection": "recent-source",
       "file_count": 45,
       "cases": [
-        {"id": "recent-adventofcode-2022-day-1", "disabled": "jaic: ../aoc_util.jai:220 `#ifx c then a; else b;` is rejected (ifx-then-semicolon)", "path": "Sanian-Creations--AdventOfCode/2022/day_1.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-adventofcode-2022-day-2", "disabled": "jaic: ../aoc_util.jai:220 `#ifx c then a; else b;` is rejected (ifx-then-semicolon)", "path": "Sanian-Creations--AdventOfCode/2022/day_2.jai", "mode": "check", "review": "pending"}
+        {"id": "recent-adventofcode-2022-day-1", "path": "Sanian-Creations--AdventOfCode/2022/day_1.jai", "mode": "check", "review": "pending"},
+        {"id": "recent-adventofcode-2022-day-2", "path": "Sanian-Creations--AdventOfCode/2022/day_2.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -5238,7 +5239,7 @@
       "selection": "recent-source",
       "file_count": 51,
       "cases": [
-        {"id": "recent-jai-c-compiler-src-main", "path": "seg4lt--jai-c-compiler/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: stdlib/Basic/module.jai:22:28: error[interface-constraint]: ARENA_AWARE_MEMORY_DEBUGGER does not satisfy interface Memory_Debugger_Interface: incompatible member `check_alloc`"},
+        {"id": "recent-jai-c-compiler-src-main", "path": "seg4lt--jai-c-compiler/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "upstream-broken: modules/Not_Basic/module.jai:61 calls `my_panic`, which no file declares, inside the `unreachable` macro"},
         {"id": "recent-jai-c-compiler-build", "disabled": "upstream-broken: modules/Not_Basic/Arena.jai:134 defines the members of its memory debugger (`check_alloc`, `check_free`) as `#expand` macros, and the `Memory_Debugger_Interface` of `Basic` declares them as ordinary procedures", "path": "seg4lt--jai-c-compiler/build.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -5405,7 +5406,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "recent-jai-lsd-module", "path": "Stuart-Mouse--jai-lsd/module.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: ../Stuart-Mouse--lead-sheets/operator.jai:138:45: error[parse-expected-token]: expected expression, found `=`", "args": ["-I", "../_modules"]}
+        {"id": "recent-jai-lsd-module", "path": "Stuart-Mouse--jai-lsd/module.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: operator.jai:138 assigns with `=` where it compares with `==`", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -5748,7 +5749,7 @@
       "selection": "recent-source",
       "file_count": 94,
       "cases": [
-        {"id": "inventory-ismyhc-jai-lsp-build", "path": "ismyhc--jai-lsp/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: src/analysis.jai:432:47: error[no-member]: enum `Token_Type` has no member `RIGHT_ARROW`"}
+        {"id": "inventory-ismyhc-jai-lsp-build", "path": "ismyhc--jai-lsp/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
     },
     {
@@ -7041,7 +7042,7 @@
       "selection": "recent-source",
       "file_count": 12,
       "cases": [
-        {"id": "inventory-jai-ports-libwebm-module", "path": "Jai-Ports--libwebm/module.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: src/cpp_transpiler_runtime.jai:222:66: no `operator /` for `U128` and `U128`."}
+        {"id": "inventory-jai-ports-libwebm-module", "path": "Jai-Ports--libwebm/module.jai", "mode": "check", "review": "pending", "disabled": "jaic-gap: file_util.jai:884 uses `POSIX.stat64_t`, which the POSIX module does not declare"}
       ]
     },
     {
@@ -7829,7 +7830,7 @@
       "selection": "recent-source",
       "file_count": 8,
       "cases": [
-        {"id": "inventory-kujukuju-pixelscanjai-module", "path": "kujukuju--PixelScanJai/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: src/Math.jai:341:15: error[type-mismatch]: type mismatch: expected `float32`, found `s64`"}
+        {"id": "inventory-kujukuju-pixelscanjai-module", "path": "kujukuju--PixelScanJai/module.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "upstream-broken: Math.jai:341 assigns an `s64` variable to a `float32` without a cast"}
       ]
     },
     {
@@ -8901,7 +8902,7 @@
       "selection": "recent-source",
       "file_count": 9,
       "cases": [
-        {"id": "inventory-pursche-hyperserve-module", "path": "inventory-pursche-hyperserve-module.jai", "mode": "check", "review": "pending", "args": ["-I", "_modules"], "copy": [], "link": ["Pursche--hyperserve", "_modules"], "files": {"inventory-pursche-hyperserve-module.jai": "tools/corpus/upstream-drivers/inventory-pursche-hyperserve-module.jai"}, "disabled": "jaic-gap: Pursche--hyperserve/module.jai:797:32: error[unknown-identifier]: unknown identifier `_s32_to_socket`"}
+        {"id": "inventory-pursche-hyperserve-module", "path": "inventory-pursche-hyperserve-module.jai", "mode": "check", "review": "pending", "args": ["-I", "_modules"], "copy": [], "link": ["Pursche--hyperserve", "_modules"], "files": {"inventory-pursche-hyperserve-module.jai": "tools/corpus/upstream-drivers/inventory-pursche-hyperserve-module.jai"}, "disabled": "unpinned-dependency: module.jai:797 needs `_s32_to_socket` from Pursche's fork of wait_group, but `#import \"wait_group\"` finds rluba's"}
       ]
     },
     {
@@ -8945,7 +8946,7 @@
       "selection": "recent-source",
       "file_count": 94,
       "cases": [
-        {"id": "inventory-supplee-jai-lsp-build", "path": "supplee--jai-lsp/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"], "disabled": "jaic-gap: src/analysis.jai:432:47: error[no-member]: enum `Token_Type` has no member `RIGHT_ARROW`"}
+        {"id": "inventory-supplee-jai-lsp-build", "path": "supplee--jai-lsp/build.jai", "mode": "check", "review": "pending", "args": ["-I", "../_modules"]}
       ]
     },
     {

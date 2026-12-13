@@ -2,41 +2,7 @@
 
 `#import "Extensions/Build_Profile"` holds the build's settings (the profile that `jacket build --release` chose, or jaic's own flags) and the procedures build programs need: applying the settings, stripping symbols, adding linker arguments, building OS-aware output names, copying files next to the program and running a message loop.
 
-## The two kinds of build program
-
-A build program that writes its own output already has the settings, because jaic applied them to its workspace. It changes its options with the module's procedures:
-
-```jai
-#import "Compiler";
-#import "Extensions/Build_Profile";
-
-#run {
-    options := get_build_options();
-    strip_symbols(*options);
-    set_build_options(options);
-}
-
-main :: () {}
-```
-
-A build program that turns its own output off and compiles the program in a workspace of its own gives that workspace the settings with `apply_build_profile`:
-
-```jai
-#import "Compiler";
-#import "Extensions/Build_Profile";
-
-#run {
-    set_build_options_dc(.{do_output = false});
-    options := get_build_options();
-    apply_build_profile(*options);           // --release: O2, no runtime checks
-    options.output_type = .EXECUTABLE;
-    options.output_executable_name = "game"; // set after applying: this wins
-    if !build_program(.["main.jai"], options) return;
-    copy_next_to_output(options, "assets");
-}
-```
-
-`jacket new` writes a `build.jai` that calls `apply_build_profile`.
+This page lists the API. [Build recipes](../book/build-recipes.md) has a short example of each task, and [Build programs](../book/build-programs.md) builds one up step by step.
 
 ## Reading and applying the settings
 
@@ -59,24 +25,15 @@ The command line's flags (`-O3`, `-no_debug_info`, `-output_path`) are already i
 | `strip = true` | `strip_symbols(options)`, after `debug_info` |
 | `output_path`, `intermediate_path` | the same fields, when the settings name them |
 
-- Fields you set after the call win.
+- Fields you set after the call win. Compile-time code keeps every runtime check ([why](../tools/build-profiles.md#runtime-checks-at-compile-time)).
 - It reads the settings jaic holds, never the calling workspace's options.
 - The backend and `jaic_flags` hold for the whole build, so it does not touch `Build_Options.backend`.
-- Compile-time code keeps every runtime check. The check fields decide only the code a workspace writes out.
 
-### When the settings reach a workspace
-
-jaic compiles a settings prelude before the main file. It writes the settings into the main file's workspace before that file's compile-time code runs. A build with `debug`'s values skips the prelude, since a fresh workspace already has them.
-
-`+Plugin`'s generated metaprogram and `Default_Metaprogram.build` call `apply_build_profile` for their target workspace. A build program calls it for the workspaces it creates.
-
-A workspace receives the settings when its options are set from a workspace that called `apply_build_profile`. If the settings change something, workspaces wrote output, and none received the settings, the build ends with the `unapplied-build-profile` warning. `-D unapplied-build-profile` makes it an error.
-
-The settings are defined in [build profiles](../tools/build-profiles.md#the-builds-settings). jaic gets them as data and applies none itself, so `apply_build_profile` is the one place they become `Build_Options`.
+How a workspace receives the settings, and the `unapplied-build-profile` warning for one that does not, are in [build profiles](../tools/build-profiles.md#where-the-settings-go). `jacket new` writes a `build.jai` that calls `apply_build_profile`.
 
 ## Build procedures
 
-Each procedure takes the options it works on, so both kinds of build program use them alike.
+Each procedure takes the options it works on.
 
 | Procedure | What it does |
 | --- | --- |

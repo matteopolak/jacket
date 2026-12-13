@@ -247,3 +247,9 @@ fn a_plain_run_in_a_cross_build_ignores_libraries_only_the_target_has() {
         panic!("{error}");
     }
 }
+
+#[test]
+fn a_discarded_procedure_literal_run_compiles_in_a_cross_build() {
+    // `#run () { ... }` without a call evaluates to the procedure and runs nothing.
+    compile("#run () { x := 1; }; main :: () {}", true).unwrap();
+}

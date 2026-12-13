@@ -335,7 +335,8 @@ raise :: (state: *Subwindow_State) {
 //
 // Ends the drag when the left button is up. A resize moves the edges chosen by `dragging_resize_control`,
 // keeps the size at least `resize_minimum_size` times the render target, and derives the height from the
-// width when `info.fixed_aspect_ratio` is above 0.
+// width when `info.fixed_aspect_ratio` is above 0. With `.SNAP_EW` or `.SNAP_NS` chosen, a size within
+// `resize_snap_margin` of `info.snap_to_size` becomes that size unless Shift is held.
 // Sources: [@valignatev/hitboxer, ui.jai:383]
 update_dragging :: (state: *Subwindow_State, full: *Rect) {
     if cast(u8) state.dragging == 0 return;
@@ -374,6 +375,26 @@ update_dragging :: (state: *Subwindow_State, full: *Rect) {
             if (flags & .SOUTH) != 0 {
                 full.y += delta.y;
                 full.h -= delta.y;
+            }
+        }
+
+        if (ui_get_button_state(.SHIFT) & .DOWN) == 0 {
+            margin := state.theme.resize_snap_margin * cast(float) render_height;
+            snap := state.info.snap_to_size;
+
+            if (flags & .SNAP_EW) != 0 && abs(full.w - snap.x) < margin {
+                if (flags & .WEST) != 0 full.x += full.w - snap.x;
+                full.w = snap.x;
+            }
+
+            if (flags & .SNAP_NS) != 0 && abs(full.h - snap.y) < margin {
+                #if LEFT_HANDED {
+                    if (flags & .NORTH) != 0 full.y += full.h - snap.y;
+                } else {
+                    if (flags & .SOUTH) != 0 full.y += full.h - snap.y;
+                }
+
+                full.h = snap.y;
             }
         }
 

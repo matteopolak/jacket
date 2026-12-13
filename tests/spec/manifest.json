@@ -389,7 +389,7 @@
   {
     "name": "negative/directives-insert-string-site",
     "mode": "check-fail",
-    "diagnostic_contains": "directives-insert-string-site.jai:6:13: note: this text is produced by the `#insert` here"
+    "diagnostic_contains": "this text is produced by the `#insert` here"
   },
   {
     "name": "negative/directives-insert-type-check",

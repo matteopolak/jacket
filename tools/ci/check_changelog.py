@@ -4,8 +4,8 @@
 The notes under `## [Unreleased]` (or `## Unreleased`) become the GitHub release, so they are held to
 fixed limits: a summary of at most SUMMARY_SENTENCES sentences and SUMMARY_WORDS words before the
 first `###` heading, only the SECTIONS headings in that order, at most MAX_HIGHLIGHTS highlights, and
-at most BULLET_WORDS words per bullet (TABLE_CELL_WORDS per table cell). Breaking changes and Fixes may
-split into `#### Name` groups, each with an optional one-sentence summary and its list. No `<details>`
+at most BULLET_WORDS words per bullet (TABLE_CELL_WORDS per table cell). Added, Changed and Fixed may
+split into `#### Name` area groups (Language and compiler, Standard library, Bindings, Tools and editors), each with an optional one-sentence summary and its list. No `<details>`
 blocks: the notes are posted to Zulip, which does not render them. Link targets and a trailing
 attribution such as `(#84, @someone)` are not counted, nor are images (`![...](...)` or HTML tags such as an
 `<img>` table). Released sections are left alone.
@@ -24,7 +24,7 @@ SUMMARY_WORDS = 30
 BULLET_WORDS = 20
 TABLE_CELL_WORDS = 15
 MAX_HIGHLIGHTS = 12
-SECTIONS = ("Highlights", "Breaking changes", "Fixes")
+SECTIONS = ("Highlights", "Added", "Changed", "Fixed")
 GROUP_SUMMARY_SENTENCES = 1
 
 IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)|<[^>]*>")

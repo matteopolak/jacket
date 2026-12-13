@@ -200,9 +200,22 @@ fn push_anchored(buf: &mut Vec<Event<'_>>, text: &str) {
     }
 }
 
+/// The one wording of the `> [!SPECULATIVE]` marker.
+const SPECULATIVE: &str =
+    "> [!WARNING]\n> Speculative: this behaviour is based on little public code and may change.";
+
+/// `md` with each `> [!SPECULATIVE]` line written out as a warning alert that says the behaviour
+/// is based on little public code, e.g. a book section about a directive few projects use.
+fn expand_speculative(md: &str) -> String {
+    md.replace("> [!SPECULATIVE]", SPECULATIVE)
+}
+
 /// `md` as HTML blocks and code blocks. Alerts (`> [!NOTE]`, `> [!WARNING]`, ...) render as
 /// GitHub does: a `markdown-alert-<kind>` block quote that starts with its title.
+/// `> [!SPECULATIVE]` is a warning with a fixed sentence.
 pub(super) fn segments(md: &str, settings: &Settings<'_>) -> Vec<Segment> {
+    let expanded = expand_speculative(md);
+    let md = expanded.as_str();
     let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_GFM;
     let events: Vec<Event<'_>> = Parser::new_ext(md, options).collect();
     let mut out = Vec::new();
@@ -485,6 +498,26 @@ mod tests {
         );
         assert!(html.contains("Experimental: this may change."), "{html}");
         assert!(!html.contains("[!WARNING]"), "{html}");
+    }
+
+    #[test]
+    fn speculative_marker_is_a_warning_with_one_sentence() {
+        let parts = render("> [!SPECULATIVE]\n\ntext\n");
+        let Segment::Html(html) = &parts[0] else {
+            panic!("{parts:?}");
+        };
+
+        assert!(
+            html.contains("<blockquote class=\"markdown-alert-warning\">"),
+            "{html}"
+        );
+        assert!(
+            html.contains(
+                "Speculative: this behaviour is based on little public code and may change."
+            ),
+            "{html}"
+        );
+        assert!(!html.contains("[!SPECULATIVE]"), "{html}");
     }
 
     #[test]

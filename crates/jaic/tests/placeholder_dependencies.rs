@@ -293,3 +293,63 @@ fn an_overload_set_with_an_unresolved_member_is_compared_again_once_it_resolves(
         error.message
     );
 }
+
+#[test]
+fn a_module_argument_that_reads_a_placeholder_waits_for_later_source() {
+    let mut fs = VirtualFs::default();
+
+    fs.insert(
+        "/lib/Param/module.jai",
+        b"#module_parameters()(FLAG := true); answer :: () -> bool { return FLAG; }".as_slice(),
+    );
+    fs.insert(
+        "/main.jai",
+        b"#placeholder Mode; Flag :: !Mode; #import \"Param\"()(FLAG = Flag); main :: () { value := answer(); }".as_slice(),
+    );
+    let mut options = Options::host();
+
+    options.runtime_support = false;
+    options.import_paths = vec!["/lib".into()];
+    let mut compiler = Compiler::new(options, Arc::new(fs));
+
+    if let Err(error) = compiler.begin_sources(&[ProgramSource::File("/main.jai".into())]) {
+        panic!("{}", error.render(&compiler.src.sources));
+    }
+
+    compiler
+        .add_source(&ProgramSource::String("Mode :: false;".into()))
+        .unwrap();
+
+    if let Err(error) = compiler.finish_program() {
+        panic!("{}", error.render(&compiler.src.sources));
+    }
+}
+
+#[test]
+fn a_module_argument_that_reads_an_undefined_placeholder_is_reported_at_the_end() {
+    let mut fs = VirtualFs::default();
+
+    fs.insert(
+        "/lib/Param/module.jai",
+        b"#module_parameters()(FLAG := true); answer :: () -> bool { return FLAG; }".as_slice(),
+    );
+    fs.insert(
+        "/main.jai",
+        b"#placeholder Mode; #import \"Param\"()(FLAG = !Mode); main :: () { value := answer(); }"
+            .as_slice(),
+    );
+    let mut options = Options::host();
+
+    options.runtime_support = false;
+    options.import_paths = vec!["/lib".into()];
+    let mut compiler = Compiler::new(options, Arc::new(fs));
+
+    compiler
+        .begin_sources(&[ProgramSource::File("/main.jai".into())])
+        .unwrap();
+    let error = compiler
+        .finish_program()
+        .expect_err("`Mode` is never defined");
+
+    assert!(error.message.contains("#placeholder"), "{}", error.message);
+}

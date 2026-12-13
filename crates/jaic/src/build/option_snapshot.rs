@@ -9,6 +9,8 @@ pub(super) struct Snapshot {
     bytes: Vec<u8>,
     strings: Vec<(usize, Vec<u8>)>,
     arrays: Vec<(usize, Vec<Vec<u8>>)>,
+    /// Like `arrays`, for resizable arrays: the copy owns its folders, so no allocator is kept.
+    lists: Vec<(usize, Vec<Vec<u8>>)>,
 }
 
 fn fetch(interp: &Interp, address: u64, size: usize) -> Result<Vec<u8>, Trap> {
@@ -42,6 +44,42 @@ fn checked(
     Ok(offsets.iter().map(|&offset| offset as usize))
 }
 
+/// The text of each string in the array or view at `address`.
+fn items(interp: &Interp, address: u64, view: u64) -> Result<Vec<Vec<u8>>, Trap> {
+    let (count, data) = pair(interp, address)?;
+
+    count
+        .checked_mul(view as usize)
+        .ok_or_else(|| Trap::new("invalid option array count"))?;
+    let mut items = Vec::new();
+
+    for i in 0..count {
+        let (len, ptr) = pair(interp, data + i as u64 * view)?;
+
+        items.push(fetch(interp, ptr, len)?);
+    }
+
+    Ok(items)
+}
+
+/// The image of a view's elements: one string view for each of `strings`, each in global data.
+fn image(
+    layout: &crate::layout::DataLayout,
+    strings: &[Vec<u8>],
+    interp: &mut Interp,
+) -> Result<Vec<u8>, Trap> {
+    let size = layout.builtins().view.size as usize;
+    let mut items = vec![0; strings.len() * size];
+
+    for (item, string) in items.chunks_exact_mut(size).zip(strings) {
+        let ptr = interp.register_data_global(string, 1, false, 1)?;
+
+        layout.write_view(item, string.len() as u64, ptr);
+    }
+
+    Ok(items)
+}
+
 impl Snapshot {
     pub(super) fn capture(
         interp: &Interp,
@@ -49,13 +87,16 @@ impl Snapshot {
         size: usize,
         strings: &[u64],
         arrays: &[u64],
+        lists: &[u64],
     ) -> Result<Self, Trap> {
-        let view = interp.data_layout().builtins().view.size;
+        let builtins = interp.data_layout().builtins();
+        let view = builtins.view.size;
         let bytes = fetch(interp, address, size)?;
         let mut result = Self {
             bytes,
             strings: Vec::new(),
             arrays: Vec::new(),
+            lists: Vec::new(),
         };
 
         for offset in checked(strings, size, view)? {
@@ -65,20 +106,15 @@ impl Snapshot {
         }
 
         for offset in checked(arrays, size, view)? {
-            let (count, data) = pair(interp, address + offset as u64)?;
+            result
+                .arrays
+                .push((offset, items(interp, address + offset as u64, view)?));
+        }
 
-            count
-                .checked_mul(view as usize)
-                .ok_or_else(|| Trap::new("invalid option array count"))?;
-            let mut items = Vec::new();
-
-            for i in 0..count {
-                let (len, ptr) = pair(interp, data + i as u64 * view)?;
-
-                items.push(fetch(interp, ptr, len)?);
-            }
-
-            result.arrays.push((offset, items));
+        for offset in checked(lists, size, builtins.resizable.size)? {
+            result
+                .lists
+                .push((offset, items(interp, address + offset as u64, view)?));
         }
 
         Ok(result)
@@ -105,16 +141,20 @@ impl Snapshot {
         }
 
         for (offset, strings) in &self.arrays {
-            let mut items = vec![0; strings.len() * view.size as usize];
-
-            for (item, string) in items.chunks_exact_mut(view.size as usize).zip(strings) {
-                let ptr = interp.register_data_global(string, 1, false, 1)?;
-
-                layout.write_view(item, string.len() as u64, ptr);
-            }
-
+            let items = image(&layout, strings, interp)?;
             let ptr = interp.register_data_global(&items, view.align, false, 1)?;
 
+            layout.write_view(&mut bytes[*offset..], strings.len() as u64, ptr);
+        }
+
+        // A resizable array starts again with only its folders: the heap block the saved one
+        // pointed at may have been freed since, and its allocator is not the copy's.
+        for (offset, strings) in &self.lists {
+            let items = image(&layout, strings, interp)?;
+            let ptr = interp.register_data_global(&items, view.align, false, 1)?;
+            let size = layout.builtins().resizable.size as usize;
+
+            bytes[*offset..*offset + size].fill(0);
             layout.write_view(&mut bytes[*offset..], strings.len() as u64, ptr);
         }
 

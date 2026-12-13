@@ -236,6 +236,13 @@ impl Compiler {
             return Ok(None);
         }
 
+        // `#run () { ... }` without a call evaluates to the procedure itself and runs nothing:
+        // the result is a procedure of the host program, which cannot cross, and there is
+        // nothing to execute on the host either.
+        if matches!(body, ast::RunBody::Expr(expr) if matches!(expr.kind, ast::ExprKind::Proc(_))) {
+            return Ok(None);
+        }
+
         if self.ed.type_probe {
             return err(
                 Code::ContextualTypeInference,

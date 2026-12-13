@@ -79,6 +79,12 @@ place_prepared_glyphs :: (font: *Dynamic_Font, x: s64, y: s64, effect_flags: Fon
         y1 := cast(float) (baseline + glyph.offset_y);
         x1 := x0 + cast(float) glyph.width;
         y0 := y1 - cast(float) glyph.height;
+
+        if apply_effects && font.y_offset_for_my_latin_characters != 0 && is_latin(prepared.utf32) {
+            y0 += font.y_offset_for_my_latin_characters;
+            y1 += font.y_offset_for_my_latin_characters;
+        }
+
         quad: Font_Quad;
         quad.glyph = glyph;
         quad.p0 = .{ x0, y0 };

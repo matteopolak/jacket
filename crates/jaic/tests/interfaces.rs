@@ -54,6 +54,33 @@ fn valid_replacements_and_the_declared_sentinel_bind() {
 }
 
 #[test]
+fn a_macro_with_the_required_signature_satisfies_a_procedure_member() {
+    let (c, result) = compile(
+        "Hooks :: struct { run :: inline (value: int) #expand {} } \
+         M :: #import \"Contract\"(HOOKS=Hooks); #assert(M.touch()==7); main :: () {}",
+    );
+
+    if let Err(e) = result {
+        panic!("{}", e.render(&c.src.sources));
+    }
+}
+
+#[test]
+fn a_macro_with_another_signature_does_not_satisfy_a_member() {
+    let (c, result) = compile(
+        "Hooks :: struct { run :: inline (value: bool) #expand {} } \
+         M :: #import \"Contract\"(HOOKS=Hooks); main :: () { result := M.touch(); }",
+    );
+    let error = result.expect_err("a macro of another signature must be rejected");
+
+    assert!(
+        error.message.contains("run"),
+        "{}",
+        error.render(&c.src.sources)
+    );
+}
+
+#[test]
 fn interfaces_apply_to_procedure_and_struct_type_arguments() {
     for replacement in ["Broken", "Good"] {
         for call in [

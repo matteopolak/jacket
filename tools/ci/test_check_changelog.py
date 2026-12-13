@@ -12,13 +12,17 @@ Jacket builds for new targets. Audio no longer crackles.
 
 - New targets: WebAssembly and ARMv7 Linux ([targets](docs/compiler/targets.md)).
 
-### Breaking changes
+### Added
+
+- Sound_Player plays WebM.
+
+### Changed
 
 | Was | Now |
 | --- | --- |
 | `size()` | `size(layout)` |
 
-### Fixes
+### Fixed
 
 - Sound_Player no longer crackles on Windows. (#84, @someone)
 
@@ -38,7 +42,7 @@ class Notes(unittest.TestCase):
     def test_a_long_bullet_fails(self):
         long = "- " + " ".join(["word"] * 21) + "\n"
         text = GOOD.replace("- Sound_Player no longer crackles on Windows. (#84, @someone)\n", long)
-        self.assertEqual(cc.problems(text), ["Fixes: a bullet has 21 words, the limit is 20: - word word word word word ..."])
+        self.assertEqual(cc.problems(text), ["Fixed: a bullet has 21 words, the limit is 20: - word word word word word ..."])
 
     def test_links_and_attribution_do_not_count(self):
         bullet = "- " + " ".join(["word"] * 19) + " [x](docs/a/very/long/path.md). (#1, #2, @a, @b)\n"
@@ -58,40 +62,40 @@ class Notes(unittest.TestCase):
                          ["the summary is missing: one or two sentences before the first ### heading"])
 
     def test_headings_and_highlight_count(self):
-        text = GOOD.replace("### Fixes", "### Fixed")
-        self.assertEqual(cc.problems(text), ["unknown section `### Fixed`: use Highlights, Breaking changes or Fixes, in that order"])
+        text = GOOD.replace("### Fixed", "### Fixes")
+        self.assertEqual(cc.problems(text), ["unknown section `### Fixes`: use Highlights, Added, Changed or Fixed, in that order"])
         many = "".join(f"- Highlight {n}.\n" for n in range(13))
         text = GOOD.replace("- New targets: WebAssembly and ARMv7 Linux ([targets](docs/compiler/targets.md)).\n", many)
         self.assertEqual(cc.problems(text), ["Highlights has 13 bullets, the limit is 12"])
 
     def test_a_long_table_cell_fails(self):
         text = GOOD.replace("| `size()` |", "| " + " ".join(["w"] * 16) + " |")
-        self.assertEqual(cc.problems(text), ["Breaking changes: a table cell has 16 words, the limit is 15: w w w w w w ..."])
+        self.assertEqual(cc.problems(text), ["Changed: a table cell has 16 words, the limit is 15: w w w w w w ..."])
 
     def test_grouped_fixes_pass(self):
         grouped = (
-            "### Fixes\n\n#### Compiler\n\nLanguage and diagnostics fixes.\n\n"
+            "### Fixed\n\n#### Compiler\n\nLanguage and diagnostics fixes.\n\n"
             "- One fix.\n- Two fix.\n\n"
             "#### Windows\n\n- Three fix. (#84, @someone)\n"
         )
-        text = GOOD.replace("### Fixes\n\n- Sound_Player no longer crackles on Windows. (#84, @someone)\n", grouped)
+        text = GOOD.replace("### Fixed\n\n- Sound_Player no longer crackles on Windows. (#84, @someone)\n", grouped)
         self.assertEqual(cc.problems(text), [])
 
     def test_group_limits(self):
-        base = "### Fixes\n\n#### Compiler\n\n{summary}\n\n- " + " ".join(["w"] * 21) + "\n"
-        text = GOOD.replace("### Fixes\n\n- Sound_Player no longer crackles on Windows. (#84, @someone)\n",
+        base = "### Fixed\n\n#### Compiler\n\n{summary}\n\n- " + " ".join(["w"] * 21) + "\n"
+        text = GOOD.replace("### Fixed\n\n- Sound_Player no longer crackles on Windows. (#84, @someone)\n",
                             base.format(summary="One. Two."))
         self.assertEqual(cc.problems(text), [
-            "Fixes: the summary of `#### Compiler` has 2 sentences, the limit is 1",
-            "Fixes: a bullet has 21 words, the limit is 20: - w w w w w ...",
+            "Fixed: the summary of `#### Compiler` has 2 sentences, the limit is 1",
+            "Fixed: a bullet has 21 words, the limit is 20: - w w w w w ...",
         ])
-        stray = GOOD.replace("- Sound_Player", "A paragraph.\n- Sound_Player")
-        self.assertEqual(cc.problems(stray), ["Fixes: write bullets or a table, not paragraphs: A paragraph. ..."])
+        stray = GOOD.replace("- Sound_Player no", "A paragraph.\n- Sound_Player no")
+        self.assertEqual(cc.problems(stray), ["Fixed: write bullets or a table, not paragraphs: A paragraph. ..."])
 
     def test_details_blocks_fail(self):
-        text = GOOD.replace("### Fixes\n\n", "### Fixes\n\n<details><summary>1 change</summary>\n\n", 1)
+        text = GOOD.replace("### Fixed\n\n", "### Fixed\n\n<details><summary>1 change</summary>\n\n", 1)
         self.assertEqual(cc.problems(text), [
-            "Fixes: no <details> or <summary>; Zulip shows them as text, so list the changes directly",
+            "Fixed: no <details> or <summary>; Zulip shows them as text, so list the changes directly",
         ])
 
     def test_groups_stay_out_of_highlights(self):

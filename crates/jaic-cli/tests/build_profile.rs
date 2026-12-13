@@ -410,6 +410,65 @@ fn strip_leaves_the_symbols_out() {
     assert!(stripped < kept, "{stripped} >= {kept}");
 }
 
+/// The folders in the options a metaprogram reads are still there after the settings prelude set
+/// and freed its own copy of them, and the options can be handed to another workspace.
+#[test]
+fn the_import_path_read_after_the_settings_prelude_is_intact() {
+    let dir = TempDir::new("build-profile-import-path");
+    let build = r#"#import "Basic";
+#import "Compiler";
+#run {
+    set_build_options_dc(.{do_output = false});
+    options := get_build_options();
+    w := compiler_create_workspace("Other");
+    set_build_options(options, w);
+    print("folders: %\n", options.import_path.count);
+    for options.import_path print("%\n", it);
+}
+"#;
+
+    std::fs::write(dir.join("build.jai"), build).unwrap();
+    let output = jaic(&dir, &["build.jai", "-build_settings", RELEASE]);
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    assert!(output.status.success(), "{output:?}");
+    assert!(stdout.contains("folders: 2"), "{stdout}");
+    assert!(stdout.contains("stdlib"), "{stdout}");
+}
+
+/// The files `build_program` is given start from the folder of the build program that calls it,
+/// as they would for `add_build_file` written there.
+#[test]
+fn build_program_reads_relative_files_from_the_callers_folder() {
+    let dir = TempDir::new("build-profile-relative");
+    let out = dir.join("out");
+
+    std::fs::create_dir_all(dir.join("app")).unwrap();
+    std::fs::write(dir.join("app/main.jai"), NARROWING).unwrap();
+    let build = format!(
+        r#"#import "Basic";
+#import "Compiler";
+#import "Extensions/Build_Profile";
+#run {{
+    set_build_options_dc(.{{do_output = false}});
+    options := get_build_options();
+    apply_build_profile(*options);
+    options.output_type = .EXECUTABLE;
+    options.output_path = {out:?};
+    options.output_executable_name = "main";
+    assert(build_program(.["app/main.jai"], options));
+}}
+"#,
+        out = out.to_str().unwrap(),
+    );
+
+    std::fs::write(dir.join("build.jai"), build).unwrap();
+    succeeded(&jaic(&dir, &["build.jai", "-build_settings", RELEASE]));
+    let ran = run(&out.join("main"));
+
+    assert_eq!(String::from_utf8_lossy(&ran.stdout), "44\n", "{ran:?}");
+}
+
 /// `build_program` builds the program and `copy_next_to_output` puts a folder of assets next to
 /// it.
 #[test]

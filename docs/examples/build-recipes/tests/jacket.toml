@@ -1,0 +1,5 @@
+[project]
+entry = ["build.jai"]
+
+[test]
+jobs = 1

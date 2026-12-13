@@ -525,6 +525,8 @@ Subwindow_Info :: struct {
     rect: Rect;
     title_text: string;
     fixed_aspect_ratio: float = -1.0;
+    // With `.SNAP_EW` or `.SNAP_NS` in `resize_controls`, a drag-resize that ends near this width or height lands on it.
+    snap_to_size: Vector2;
     user_data: *void;
     draw: (state: *Subwindow_State, content_rect: Rect, user_data: *void);
     open := true;

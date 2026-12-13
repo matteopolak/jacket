@@ -19,10 +19,28 @@ pub(super) use self::parameters::INFERRED_PARAM;
 pub(super) use self::parameters::ParameterContract;
 use super::scope::{EntityKind, EntityState, ScopeKind};
 use super::{Compiler, EntityId, ModuleId, PathBuf, Result, ScopeId, Span, ast};
+use crate::diagnostics::Code;
 use crate::paths::normalize;
 use crate::sema::SourceState;
 
 impl Compiler {
+    /// Load the module of import `index` in `scope`. An import whose arguments read a
+    /// `#placeholder` that is not defined yet stays unloaded: a metaprogram may still add the
+    /// definition, and `finish_program` reports the placeholder when no more code can arrive.
+    fn import_module_or_wait(&mut self, scope: ScopeId, index: usize) -> Result<()> {
+        let misses = self.epochs.placeholder_misses;
+
+        match self.import_module(scope, index) {
+            Err(error)
+                if error.code == Code::PlaceholderNeverDefined
+                    && self.epochs.waits_for_placeholder(misses) =>
+            {
+                Ok(())
+            }
+            result => result.map(|_| ()),
+        }
+    }
+
     /// Load every module reachable through imports and expand all pending
     /// top-level items, until nothing changes.
     pub fn expand_all(&mut self) -> Result<()> {
@@ -39,7 +57,7 @@ impl Compiler {
             self.expand_plain_ifs(sid)?;
 
             for i in 0..self.scope(sid).imports.len() {
-                self.import_module(sid, i)?;
+                self.import_module_or_wait(sid, i)?;
             }
         }
 
@@ -53,7 +71,7 @@ impl Compiler {
                 self.expand_pending(sid)?;
 
                 for i in 0..self.scope(sid).imports.len() {
-                    self.import_module(sid, i)?;
+                    self.import_module_or_wait(sid, i)?;
                 }
 
                 if self.settled(sid) {

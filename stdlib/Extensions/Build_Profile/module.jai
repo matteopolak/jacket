@@ -259,7 +259,8 @@ Build_Hooks :: struct {
 
 // Compiles `files` in a new workspace with `options`, and waits for it with [wait_for_build].
 // Returns whether the build succeeded. Call [apply_build_profile] on `options` first to give the
-// workspace the build profile.
+// workspace the build profile. A relative path in `files` starts from the folder of the file that
+// calls `build_program`.
 //
 // ```jai,ignore
 // #import "Compiler";
@@ -274,7 +275,7 @@ Build_Hooks :: struct {
 //     build_program(.["src/main.jai"], options);
 // }
 // ```
-build_program :: (files: [] string, options: Build_Options, hooks := Build_Hooks.{}, name := "Program") -> success: bool {
+build_program :: (files: [] string, options: Build_Options, hooks := Build_Hooks.{}, name := "Program", caller := #caller_location) -> success: bool {
     w := compiler_create_workspace(name);
 
     if w < 0 {
@@ -285,7 +286,12 @@ build_program :: (files: [] string, options: Build_Options, hooks := Build_Hooks
     set_build_options(options, w);
     compiler_begin_intercept(w);
 
-    for files add_build_file(it, w);
+    folder := path_strip_filename(caller.fully_pathed_filename);
+
+    for files {
+        if is_absolute_path(it) add_build_file(it, w);
+        else add_build_file(join_path(folder, it), w);
+    }
 
     return wait_for_build(w, hooks);
 }

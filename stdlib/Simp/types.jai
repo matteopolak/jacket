@@ -181,6 +181,8 @@ Dynamic_Font :: struct {
     em_width: s64;
     // Pixels to add when centring text vertically so that it looks centred.
     y_offset_for_centering: s64;
+    // Pixels to add to the vertical position of Latin characters in the quads `generate_quads_for_prepared_text` makes, to line them up with the other characters of a font that mixes scripts.
+    y_offset_for_my_latin_characters: float;
     character_range_low: int;
     character_range_high: int;
 
