@@ -102,6 +102,25 @@ quick_sort :: (array: [] $T, f: (T) -> $R) -> [] T {
     return array;
 } @MovesElements(sort)
 
+// Sorts `array` in place with a comparator that also gets `value`, and returns it.
+//
+// `compare(a, b, value)` is a three-way comparison like the two-argument form's. Use it when the order
+// depends on something the elements do not carry, such as the axis to compare along.
+//
+// ```jai
+// by_distance :: (a: int, b: int, origin: int) -> int {
+//     return (a - origin) * (a - origin) - (b - origin) * (b - origin);
+// }
+// numbers := int.[8, 1, 5, 4];
+// quick_sort(numbers, 5, by_distance);
+// assert(numbers[0] == 5 && numbers[3] == 1);
+// ```
+// Sources: [@4iwen/raytracing, src/bvh.jai:70]
+quick_sort :: (array: [] $T, value: $V, f: (T, T, V) -> $R) -> [] T {
+    intro_sort(array, value, f);
+    return array;
+} @MovesElements(sort)
+
 // A three-way comparator for `quick_sort` and `intro_sort`: `-1`, `0` or `1` for `a < b`, a tie and `a > b`.
 //
 // The order is total: every `NaN` goes after all numbers (infinities included) and ties only with other

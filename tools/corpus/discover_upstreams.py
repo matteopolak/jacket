@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""List public Jai repositories the upstream corpus does not know yet.
+
+Searches GitHub for repositories that GitHub labels Jai (0 to 4 stars and 5 or more, pushed since the
+cutoff), repositories with `.jai` files under any label (code search by file size), and the links of
+Jai-Community/awesome-jai. It drops every repository that `tools/fetch_upstreams.py` lists, excludes or
+pins as a dependency, then keeps those where Jai is the substance of the repository: a fifth of the
+files, or 20 or more `.jai` files, and fewer than 1500 files in all. It prints each candidate with its
+stars, push date and `.jai` count and never pins anything.
+Docs: docs/tools/upstream-corpus.md.
+
+Usage: PYTHONPATH=tools python3 tools/corpus/discover_upstreams.py [--days 30 | --since YYYY-MM-DD] [--json]
+Needs the GitHub CLI (`gh`), signed in.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from datetime import datetime, timedelta, timezone
+
+import fetch_upstreams as fetch
+
+DEFAULT_DAYS = 30
+SEARCH_LIMIT = 1000
+# `gh search code` returns at most 1000 hits per query, so `.jai` files are searched in size buckets.
+CODE_SIZE_BUCKETS = ("<300", "300..800", "800..2000", "2000..5000", "5000..12000", "12000..40000", ">40000")
+AWESOME_LIST = "Jai-Community/awesome-jai"
+MIN_JAI_FILES = 20
+MAX_FILES = 1500
+GITHUB_LINK = re.compile(r"https?://github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+?)(?:\.git)?(?=[/#)\s\"'>\]]|$)")
+
+
+class GhError(RuntimeError):
+    pass
+
+
+def gh(*args: str) -> str:
+    """The standard output of `gh <args>`."""
+    try:
+        result = subprocess.run(["gh", *args], capture_output=True, text=True)
+    except FileNotFoundError:
+        raise SystemExit("gh not found: install the GitHub CLI (https://cli.github.com) and sign in")
+    if result.returncode != 0:
+        raise GhError(f"gh {' '.join(args[:3])} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+def gh_json(*args: str):
+    return json.loads(gh(*args) or "null")
+
+
+def known_repositories() -> set[str]:
+    """Lower-case `owner/repo` of everything the corpus lists, pins as a dependency or excludes."""
+    names: set[str] = set()
+    for group in (
+        fetch.REPOSITORIES,
+        fetch.DEPENDENCIES,
+        fetch.LIBRARIES,
+        fetch.STAR_REPOSITORIES,
+        fetch.RECENT_REPOSITORIES,
+        fetch.INVENTORY_REPOSITORIES,
+        fetch.EXCLUDED_REPOSITORIES,
+        fetch.SUBMODULE_REVISIONS,
+    ):
+        names.update(group)
+    for _link, target in fetch.MODULE_LINKS:
+        names.add(target.split("/")[0].replace("--", "/", 1))
+    return {name.lower() for name in names}
+
+
+def search_labelled(cutoff: str) -> dict[str, dict]:
+    """Repositories GitHub labels Jai and pushed since `cutoff`, with 0 to 4 stars and with 5 or more."""
+    found: dict[str, dict] = {}
+    for stars in ("0..4", ">=5"):
+        rows = gh_json(
+            "search", "repos", "--language=Jai", f"--stars={stars}", f"--updated=>={cutoff}",
+            "--limit", str(SEARCH_LIMIT), "--json", "fullName,stargazersCount,pushedAt,isFork",
+        )
+        for row in rows or []:
+            found[row["fullName"]] = {"stars": row["stargazersCount"], "pushed": row["pushedAt"], "fork": row["isFork"]}
+    return found
+
+
+def search_code() -> set[str]:
+    """Repositories with `.jai` files under any label."""
+    names: set[str] = set()
+    for bucket in CODE_SIZE_BUCKETS:
+        rows = gh_json(
+            "search", "code", f"extension:jai size:{bucket}", "--limit", str(SEARCH_LIMIT), "--json", "repository"
+        )
+        names.update(row["repository"]["nameWithOwner"] for row in rows or [])
+    return names
+
+
+def awesome_links() -> set[str]:
+    """`owner/repo` of every GitHub link in the awesome-jai README."""
+    text = gh("api", f"repos/{AWESOME_LIST}/readme", "-H", "Accept: application/vnd.github.raw")
+    return {f"{owner}/{repo}" for owner, repo in GITHUB_LINK.findall(text)} - {AWESOME_LIST}
+
+
+def repository_info(name: str) -> dict | None:
+    """Stars, push date and fork flag of `name`, or None when it is gone."""
+    try:
+        data = gh_json("api", f"repos/{name}")
+    except GhError:
+        return None
+    return {"stars": data["stargazers_count"], "pushed": data["pushed_at"], "fork": data["fork"], "branch": data["default_branch"]}
+
+
+def tree_counts(name: str, branch: str) -> tuple[int, int] | None:
+    """(`.jai` files, all files) in the repository's default branch, or None when GitHub truncates the tree."""
+    try:
+        tree = gh_json("api", f"repos/{name}/git/trees/{branch}?recursive=1")
+    except GhError:
+        return None
+    if tree.get("truncated"):
+        return None
+    files = [entry["path"] for entry in tree["tree"] if entry["type"] == "blob"]
+    return sum(path.endswith(".jai") for path in files), len(files)
+
+
+def has_substance(jai: int, total: int) -> bool:
+    """Jai is the substance of a repository: a fifth of its files or 20 or more, and fewer than 1500 files in all."""
+    return total < MAX_FILES and jai > 0 and (jai * 5 >= total or jai >= MIN_JAI_FILES)
+
+
+def discover(since: datetime) -> list[dict]:
+    """The new candidates, newest push first."""
+    cutoff = since.strftime("%Y-%m-%d")
+    known = known_repositories()
+    names: dict[str, dict | None] = dict(search_labelled(cutoff))
+    for name in sorted(search_code() | awesome_links()):
+        names.setdefault(name, None)
+    candidates = []
+    for name in sorted(names):
+        if name.lower() in known:
+            continue
+        info = repository_info(name)
+        if info is None or info["fork"]:
+            continue
+        pushed = datetime.fromisoformat(info["pushed"].replace("Z", "+00:00"))
+        if pushed < since:
+            continue
+        counts = tree_counts(name, info["branch"])
+        if counts is None or not has_substance(*counts):
+            continue
+        candidates.append({"repository": name, "stars": info["stars"], "pushed": info["pushed"][:10], "jai_files": counts[0], "files": counts[1]})
+    return sorted(candidates, key=lambda row: (row["pushed"], row["repository"]), reverse=True)
+
+
+def render(candidates: list[dict]) -> str:
+    if not candidates:
+        return "No new Jai repositories.\n"
+    lines = [f"{'repository':50} {'stars':>5} {'pushed':10} {'.jai':>5} {'files':>6}"]
+    lines += [
+        f"{row['repository']:50} {row['stars']:>5} {row['pushed']:10} {row['jai_files']:>5} {row['files']:>6}"
+        for row in candidates
+    ]
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    window = parser.add_mutually_exclusive_group()
+    window.add_argument("--days", type=int, default=DEFAULT_DAYS, help=f"pushed within this many days (default {DEFAULT_DAYS})")
+    window.add_argument("--since", help="pushed on or after this date (UTC, YYYY-MM-DD)")
+    parser.add_argument("--json", action="store_true", help="print the candidates as JSON")
+    args = parser.parse_args(argv)
+    if args.since:
+        since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
+    else:
+        since = datetime.now(timezone.utc) - timedelta(days=args.days)
+    candidates = discover(since)
+    sys.stdout.write(json.dumps(candidates, indent=2) + "\n" if args.json else render(candidates))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

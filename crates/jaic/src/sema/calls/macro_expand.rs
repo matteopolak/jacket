@@ -210,7 +210,7 @@ impl Compiler {
                 if param
                     .default
                     .as_ref()
-                    .is_some_and(|d| matches!(d.kind, E::CallerCode)) =>
+                    .is_some_and(|d| matches!(d.kind, E::CallerCode | E::Code(_))) =>
             {
                 let d = param.default.as_ref().unwrap();
 
@@ -223,7 +223,7 @@ impl Compiler {
                         return err(
                             Code::CallCallerCode,
                             d.span,
-                            "#caller_code did not produce Code",
+                            "the default of a Code parameter did not produce Code",
                         );
                     }
                 }

@@ -727,9 +727,19 @@ fn stack_name(cx: &Cx, body: &LifetimeBody, origin: Span) -> (&'static str, Stri
                 rest.is_empty() || rest.starts_with('.') || rest.starts_with('[')
             }) =>
             {
-                let literal = !name.as_str().chars().all(|c| c == '_' || c.is_alphanumeric());
+                let literal = !name
+                    .as_str()
+                    .chars()
+                    .all(|c| c == '_' || c.is_alphanumeric());
 
-                Some((if literal { "literal" } else { "local" }, name.as_str().to_owned()))
+                Some((
+                    if literal {
+                        "literal"
+                    } else {
+                        "local"
+                    },
+                    name.as_str().to_owned(),
+                ))
             }
             _ => None,
         })

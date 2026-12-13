@@ -31,6 +31,7 @@ pub enum WideFloat {
 
 impl WideFloat {
     /// The format that arithmetic and storage follow.
+    #[must_use]
     pub fn format(self) -> WideFloat {
         match self {
             WideFloat::LongBinary128 => WideFloat::Binary128,

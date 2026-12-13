@@ -187,7 +187,11 @@ impl Compiler {
     /// one where the target's toolchain or the backend lacks the format's routines, and those whose native
     /// lowering would need a routine few toolchains have (`__floatdihf`, `__trunctfhf2`).
     fn float_op_needs_runtime(&self, op: WideOp, fmt: WideFloat) -> bool {
-        let (os, cpu, soft) = (self.options.os, self.options.cpu, self.options.soft_wide_floats);
+        let (os, cpu, soft) = (
+            self.options.os,
+            self.options.cpu,
+            self.options.soft_wide_floats,
+        );
 
         match fmt {
             WideFloat::Binary128 | WideFloat::LongBinary128 => {

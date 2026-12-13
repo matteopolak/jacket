@@ -403,7 +403,7 @@ fn a_rejected_construct_in_an_imported_module_is_an_error_too() {
     std::fs::create_dir_all(dir.join("Lib")).unwrap();
     std::fs::write(
         dir.join("Lib/module.jai"),
-        "S :: struct { a: u16; #place a; b: float64; }\ngo :: () { s: S; s.b = 1; }\n",
+        "D :: enum { E; N; }\ngo :: () { y: D.loose; y = 3; }\n",
     )
     .unwrap();
     let output = jaic_on(
@@ -416,7 +416,7 @@ fn a_rejected_construct_in_an_imported_module_is_an_error_too() {
 
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("error[place-directive]"),
+        stderr(&output).contains("error[loose-enum]"),
         "{}",
         stderr(&output)
     );

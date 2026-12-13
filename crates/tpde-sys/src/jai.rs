@@ -403,12 +403,14 @@ unsafe extern "C" {
     fn jt_compile_x64(module: *const JtModule, error: *mut *mut c_char) -> *mut JtCompiler;
     fn jt_func_ranges(c: *const JtCompiler, count: *mut usize) -> *const FuncRange;
     fn jt_lines(c: *const JtCompiler, count: *mut usize) -> *const Line;
+
     fn jt_add_debug(
         c: *mut JtCompiler,
         sections: *const JtDebugSection,
         count: usize,
         error: *mut *mut c_char,
     ) -> i32;
+
     fn jt_finish(c: *mut JtCompiler, size: *mut usize) -> *mut u8;
     fn jt_discard(c: *mut JtCompiler);
     fn jt_free(p: *mut c_void);
@@ -422,6 +424,7 @@ unsafe fn copy<T: Copy>(ptr: *const T, count: usize) -> Vec<T> {
     if count == 0 {
         return Vec::new();
     }
+
     // SAFETY: the caller's contract.
     unsafe { std::slice::from_raw_parts(ptr, count) }.to_vec()
 }
@@ -434,10 +437,12 @@ unsafe fn take_message(error: *mut c_char, fallback: &str) -> String {
     if error.is_null() {
         return fallback.into();
     }
+
     // SAFETY: the caller's contract.
     let message = unsafe { CStr::from_ptr(error) }
         .to_string_lossy()
         .into_owned();
+
     // SAFETY: as above; released once.
     unsafe { jt_free(error.cast()) };
     message
@@ -457,6 +462,7 @@ pub fn compile_x64(module: &Module) -> Result<Compiled, String> {
         .iter()
         .map(|s| {
             let name = &module.names[s.name.0 as usize..(s.name.0 + s.name.1) as usize];
+
             JtSym {
                 name: name.as_ptr().cast(),
                 len: s.name.1,
@@ -548,11 +554,14 @@ impl Compiled {
         let mut size = 0;
         // SAFETY: releases the compiler; the bytes come from `malloc` and are released once.
         let bytes = unsafe { jt_finish(compiler, &raw mut size) };
+
         if bytes.is_null() {
             return Err("out of memory writing the object file".into());
         }
+
         // SAFETY: `jt_finish` returned `size` initialized bytes.
         let object = unsafe { copy(bytes, size) };
+
         // SAFETY: the bytes came from `malloc` and are not used again.
         unsafe { jt_free(bytes.cast()) };
         Ok(object)

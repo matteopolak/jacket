@@ -320,7 +320,7 @@ fn recovery_from_unfinished_statements_takes_work_in_proportion_to_their_number(
 /// Fails when two diagnostics have the same span and message: the editor parse reports an
 /// unfinished construct once however many times recovery parses it.
 fn assert_no_repeated_diagnostics(diagnostics: &[crate::diagnostics::Diagnostic], what: &str) {
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = crate::fxhash::HashSet::default();
 
     for d in diagnostics {
         assert!(

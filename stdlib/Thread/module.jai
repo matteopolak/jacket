@@ -41,6 +41,22 @@
 
 #load "../internal/thread/module.jai";
 
+#scope_module
+Thread_Atomics :: #import "Atomics";
+#scope_export
+
+// Thread code shares data through atomics, so `Thread` also makes `atomic_swap` and `atomic_read` visible. The
+// rest of the `Atomics` module needs its own import.
+//
+// ```jai
+// flag: s32;
+// assert(atomic_swap(*flag, 1) == 0);
+// assert(atomic_read(*flag) == 1);
+// ```
+// Sources: [@arjenwitteveen/jai-midi, platforms/linux.jai:153], [@arjenwitteveen/jai-midi, platforms/linux.jai:433]
+atomic_swap :: Thread_Atomics.atomic_swap;
+atomic_read :: Thread_Atomics.atomic_read;
+
 // Prepares `thread` to run `proc`. Start it with `thread_start`. Returns `false` when `proc` is null, the storage size is
 // negative or an allocation fails.
 //

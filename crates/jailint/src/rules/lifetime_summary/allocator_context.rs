@@ -1,5 +1,6 @@
 //! Statement-ordered allocator selections, including saved values and scope restoration.
 use jaic::{
+    ide::lifetimes::{LifetimeArgument, LifetimeComparison},
     ir::{CmpOp, Val},
     sema::Compiler,
     types::TypeId,
@@ -117,6 +118,65 @@ impl State {
 }
 
 impl Context {
+    /// Notes that the procedure changes the context's allocator when the context it returns
+    /// holds another than the one it was called with.
+    fn record_return(
+        &mut self,
+        c: &Compiler,
+        body: &LifetimeBody,
+        places: &mut Places,
+        state: &State,
+        context_ty: TypeId,
+    ) {
+        let entry = places.place(Val(0), context_ty);
+        let entry = context_root(places, entry);
+        let has_context = c.pr.procs[body.procedure.0 as usize]
+            .sig
+            .as_ref()
+            .is_some_and(|s| s.has_context);
+        let returned = state
+            .contexts
+            .get(&entry)
+            .copied()
+            .unwrap_or(Selection::Unknown);
+
+        self.changes_allocator |= has_context && returned != Selection::Caller;
+    }
+
+    /// Joins the allocator a call at `site` runs under, and the allocators passed to it.
+    fn record_call(
+        &mut self,
+        state: &State,
+        site: (usize, usize),
+        allocator_ty: TypeId,
+        args: &[LifetimeArgument],
+        results: &[(usize, Val, TypeId)],
+    ) {
+        let role = state
+            .current
+            .and_then(|p| state.contexts.get(&p).copied())
+            .unwrap_or(Selection::Caller);
+        let passed = |arg: &LifetimeArgument| {
+            operand(arg.operand)
+                .and_then(|v| state.values.get(&v).copied())
+                .unwrap_or_default()
+        };
+
+        join(&mut self.sites, site, role);
+
+        for arg in args.iter().filter(|a| a.ty == allocator_ty) {
+            join(&mut self.site_arguments, (site, arg.formal), passed(arg));
+        }
+
+        for &(_, v, _) in results {
+            join(&mut self.calls, v, role);
+
+            for arg in args.iter().filter(|a| a.ty == allocator_ty) {
+                join(&mut self.arguments, (v, arg.formal), passed(arg));
+            }
+        }
+    }
+
     pub(super) fn build(
         c: &Compiler,
         body: &LifetimeBody,
@@ -128,7 +188,7 @@ impl Context {
         let Some(allocator_ty) = allocators.ty else {
             return out;
         };
-        let relevant = body.blocks.iter().flat_map(|b| &b.events).any(|e| matches!(e, Event::Field {result_ty:ty,..} | Event::Load {ty,..} | Event::Store {ty,..} | Event::Parameter{ty,..} if *ty == allocator_ty) || matches!(e, Event::Call {callee,..} if all.get(callee).is_some_and(|s|s.changes_allocator)));
+        let relevant = touches_allocator(body, allocator_ty, all);
 
         if !relevant {
             return out;
@@ -319,27 +379,8 @@ impl Context {
                         else_block,
                         ..
                     } if then_block != else_block => {
-                        if let Some(cmp) = comparisons.get(condition)
-                            && cmp.ty == jaic::ir::Ty::Ptr
-                        {
-                            let tested = if cmp.right_constant == Some(0) {
-                                Some(cmp.left)
-                            } else if cmp.left_constant == Some(0) {
-                                Some(cmp.right)
-                            } else {
-                                None
-                            };
-                            let edges = match cmp.op {
-                                CmpOp::Eq => Some((*then_block, *else_block)),
-                                CmpOp::Ne => Some((*else_block, *then_block)),
-                                _ => None,
-                            };
-
-                            if let (Some(Selection::Parameter(n)), Some((zero, nonzero))) =
-                                (tested.and_then(|v| state.values.get(&v).copied()), edges)
-                            {
-                                null_test = Some((n, zero, nonzero));
-                            }
+                        if let Some(cmp) = comparisons.get(condition) {
+                            null_test = null_test_of(&state, cmp, *then_block, *else_block);
                         }
                     }
                     Event::Copy {
@@ -357,33 +398,7 @@ impl Context {
                         callee,
                         ..
                     } => {
-                        let role = state
-                            .current
-                            .and_then(|p| state.contexts.get(&p).copied())
-                            .unwrap_or(Selection::Caller);
-                        let site = (block, ordinal);
-
-                        join(&mut out.sites, site, role);
-
-                        for arg in args.iter().filter(|a| a.ty == allocator_ty) {
-                            let arg_role = operand(arg.operand)
-                                .and_then(|v| state.values.get(&v).copied())
-                                .unwrap_or_default();
-
-                            join(&mut out.site_arguments, (site, arg.formal), arg_role);
-                        }
-
-                        for &(_, v, _) in results {
-                            join(&mut out.calls, v, role);
-
-                            for arg in args.iter().filter(|a| a.ty == allocator_ty) {
-                                let arg_role = operand(arg.operand)
-                                    .and_then(|v| state.values.get(&v).copied())
-                                    .unwrap_or_default();
-
-                                join(&mut out.arguments, (v, arg.formal), arg_role);
-                            }
-                        }
+                        out.record_call(&state, (block, ordinal), allocator_ty, args, results);
 
                         if all.get(callee).is_some_and(|s| s.changes_allocator)
                             && let Some(p) = state.current
@@ -404,19 +419,7 @@ impl Context {
                         ..
                     } => {
                         if let Some(ty) = context_ty {
-                            let entry = places.place(Val(0), ty);
-                            let entry = context_root(places, entry);
-
-                            out.changes_allocator |= c.pr.procs[body.procedure.0 as usize]
-                                .sig
-                                .as_ref()
-                                .is_some_and(|s| s.has_context)
-                                && state
-                                    .contexts
-                                    .get(&entry)
-                                    .copied()
-                                    .unwrap_or(Selection::Unknown)
-                                    != Selection::Caller;
+                            out.record_return(c, body, places, &state, ty);
                         }
                     }
                     _ => {}
@@ -449,6 +452,64 @@ impl Context {
         }
 
         out
+    }
+}
+
+/// Whether the body reads, writes or passes an `Allocator`, or calls a procedure that changes the
+/// context's.
+fn touches_allocator(
+    body: &LifetimeBody,
+    allocator_ty: TypeId,
+    all: &HashMap<ProcId, Summary>,
+) -> bool {
+    body.blocks.iter().flat_map(|b| &b.events).any(|e| match e {
+        Event::Field {
+            result_ty: ty, ..
+        }
+        | Event::Load {
+            ty, ..
+        }
+        | Event::Store {
+            ty, ..
+        }
+        | Event::Parameter {
+            ty, ..
+        } => *ty == allocator_ty,
+        Event::Call {
+            callee, ..
+        } => all.get(callee).is_some_and(|s| s.changes_allocator),
+        _ => false,
+    })
+}
+
+/// The allocator parameter a branch on `cmp` tests against null: (parameter, the block taken when
+/// it is zero, the block taken when it is not).
+fn null_test_of(
+    state: &State,
+    cmp: &LifetimeComparison,
+    then_block: usize,
+    else_block: usize,
+) -> Option<(usize, usize, usize)> {
+    if cmp.ty != jaic::ir::Ty::Ptr {
+        return None;
+    }
+
+    let tested = if cmp.right_constant == Some(0) {
+        cmp.left
+    } else if cmp.left_constant == Some(0) {
+        cmp.right
+    } else {
+        return None;
+    };
+    let (zero, nonzero) = match cmp.op {
+        CmpOp::Eq => (then_block, else_block),
+        CmpOp::Ne => (else_block, then_block),
+        _ => return None,
+    };
+
+    match state.values.get(&tested) {
+        Some(Selection::Parameter(n)) => Some((*n, zero, nonzero)),
+        _ => None,
     }
 }
 

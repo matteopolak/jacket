@@ -274,6 +274,7 @@ impl Compiler {
         }
 
         let type_probe = std::mem::take(&mut self.ed.type_probe);
+
         self.ed.quoted_probe = false;
         let result = self.run_modify_block_now(def_scope, block, names, what, span);
 

@@ -1,0 +1,40 @@
+name: discover upstreams
+# Weekly, and by hand: lists public Jai repositories the upstream corpus does not know yet
+# (tools/corpus/discover_upstreams.py, docs/tools/upstream-corpus.md) in the job summary.
+# It opens no issues and pushes nothing.
+on:
+  schedule:
+    - cron: '23 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      days:
+        description: Repositories pushed within this many days
+        default: '30'
+permissions:
+  contents: read
+env:
+  PYTHONPATH: ${{ github.workspace }}/tools
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            tools
+      - name: List the new repositories in the job summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAYS: ${{ inputs.days || '30' }}
+        run: |
+          {
+            echo '## New Jai repositories'
+            echo
+            echo '```'
+            python3 tools/corpus/discover_upstreams.py --days "$DAYS"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -86,7 +86,7 @@ def make_workdir(c):
     for name in copy:
         shutil.copytree(UPSTREAM / name, root / name, symlinks=True)
     for name in link:
-        link_folder(root / name, UPSTREAM / name)
+        link_folder(root / name, UPSTREAM / name, junction=True)
     # Files of this repository placed into the copy (a driver for a project whose own build
     # script cannot run here); destination relative to the scratch root -> repository path.
     for dest, source in c.get("files", {}).items():

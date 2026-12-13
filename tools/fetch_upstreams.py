@@ -270,6 +270,7 @@ RECENT_REPOSITORIES = (
     "AutoLS/AutoLib",
     "AutoLS/BPMAnalyzer",
     "awayofmusic/awayofmusic",
+    "aznadi64/kiln",
     "bhattaraiashish/pixl",
     "bit69tream/nbtex",
     "BlankTiger/jai-lbp_serializer",
@@ -279,6 +280,7 @@ RECENT_REPOSITORIES = (
     "bSalmon842/bs_modules",
     "bSalmon842/loam",
     "c4llv07e/jai_projects",
+    "cbouwense/dwarfs-clone",
     "cbouwense/xcom-clone",
     "churchianity/jaini",
     "clibc/JaiGameOfLife",
@@ -304,6 +306,7 @@ RECENT_REPOSITORIES = (
     "DemonKingSwarn/square-shoot-frenzy",
     "DemonKingSwarn/stream-timer",
     "DemonKingSwarn/twitch-game",
+    "DemonKingSwarn/u128.jai",
     "Devacor/jaiscript",
     "Devacor/jaiscript_benchmarks",
     "digigrant/learnopengl_jai",
@@ -322,10 +325,13 @@ RECENT_REPOSITORIES = (
     "Gitmobly/Jai_DearImGui_SDL2_D3D11",
     "Gitmobly/Tabula-SSG",
     "Grouflon/clox",
+    "Grouflon/pluebrint",
+    "Grouflon/yae-bootstrap",
     "Grouflon/yae-jai",
     "GufNZ/jai",
     "GufNZ/JaiModules-Jai_Parser",
     "GufNZ/JaiModules-Units",
+    "gvnkd/jagent",
     "Hadopire/adventofcode_2025",
     "happyplace/jolt-jai",
     "Hasexd/jai-test",
@@ -340,6 +346,7 @@ RECENT_REPOSITORIES = (
     "isomorphic-tech/jai-tree-sitter",
     "isomorphic-tech/jai-uuid",
     "jai-toolbox/mwe_bsp_loading",
+    "jai-toolbox/opengl",
     "jdiaz97/bombjai",
     "judah-caruso/bare-metal-jai",
     "Katajisto/trueno",
@@ -352,11 +359,14 @@ RECENT_REPOSITORIES = (
     "kujukuju/mongooseJai",
     "kujukuju/mongooseJaiHelpers",
     "lalishansh/GPU-RHI",
+    "loochio/wheel",
     "lucasmeijer/once-campfire-jai",
     "lucidvisionsnet/wayland-xkb-bindings-jai",
     "lukejohnson04/Sokoban2048",
     "maladroitthief/advent-of-code",
     "maojiaxing/juice",
+    "max3a3/WGPU-jai-examples",
+    "MightyBurger/Advent-of-Code-2026",
     "MightyBurger/performance-aware-programming",
     "mimhufford/jai-queue",
     "mimhufford/v4l2",
@@ -366,19 +376,25 @@ RECENT_REPOSITORIES = (
     "NemoInfo/life",
     "NemoInfo/tensor",
     "nohenry/jai_os",
+    "NullDonut/img_proc",
+    "okmatija/agents",
     "onelivesleft/jai-gui",
     "onelivesleft/magispell",
     "OrangeLightning219/jai-modules",
     "ostef/Modules",
+    "Parranoh/aoc-2026",
     "PetEngine/PetEngine",
+    "psanan/jai_bandido",
     "qiekn/enigmash",
     "qiekn/jai",
     "qiekn/mewlife",
+    "qiekn/poison",
     "RexarX/jecs",
     "rluba/tidy",
     "roeyb1/simple_entities",
     "ryanneph/Computer-Enhance-Coursework",
     "RyDawgE/jaivox",
+    "sadicangel/aoc-2026",
     "Sanian-Creations/AdventOfCode",
     "saverio-cioccolini/aoc",
     "seg4lt/jai-c-compiler",
@@ -406,7 +422,9 @@ RECENT_REPOSITORIES = (
     "Tackwin/Ground",
     "Tackwin/IceEscape",
     "Tackwin/Molecule",
+    "tadeasandel/Jai-Dvent-Ure",
     "thepauljones/recordkeeper",
+    "timosar/jaipur",
     "tojicorp/voxel-typeshit",
     "tonadr1022/ffarm",
     "tonadr1022/lol_world",
@@ -422,6 +440,7 @@ RECENT_REPOSITORIES = (
     "yanchith/jai-serialize",
     "yanchith/jai-walloc",
     "yanchith/prototype",
+    "YS-RAPTOR/stratum",
     "Zaddish/better-ss",
     "Zexyp/ruckus",
     "ziedbha/jai-superluminal",
@@ -431,6 +450,7 @@ RECENT_REPOSITORIES = (
 EXCLUDED_REPOSITORIES = {
     "abhiramasonny/jaithon": "its own language that happens to use the .jai extension",
     "matteopolak/jacket": "this project",
+    "tim-programmer/ojay": "a language implementation; its .jai files are its own test programs, not a Jai project",
     "AlDanial/cloc": "its one .jai file is a test input for a line counter",
     "Chowdhury-DSP/BYOD": "an audio plugin in C++ with a small incidental Jai effect",
     "HGitMaster/geotools-osgi": "a Java project whose .jai files are unrelated registry files",
@@ -1045,7 +1065,9 @@ def fetch_missing_blobs(cache: Path, revision: str) -> None:
     if needed:
         subprocess.run(
             [
-                "git", "--git-dir", str(cache), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
+                # Without the noop negotiation the client advertises the commit it holds, and the
+                # server leaves out the blobs it takes the client to have through that commit.
+                "git", "--git-dir", str(cache), "-c", "fetch.negotiationAlgorithm=noop", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head",
                 "--recurse-submodules=no", "--filter=blob:none", "--stdin", "origin",
             ],
             # Bytes, so Windows does not turn each newline into CRLF and git read the CR as part of the id.
@@ -1229,10 +1251,19 @@ def link_target(path: Path, target: Path) -> str:
     return os.path.relpath(target, folder)
 
 
-def link_folder(path: Path, target: Path) -> None:
+def make_junction(path: Path, target: Path) -> None:
+    """Make `path` a Windows directory junction to `target`, which needs no privilege."""
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(path), str(target)], check=True, capture_output=True)
+
+
+def link_folder(path: Path, target: Path, junction: bool = False) -> None:
     """Point `path` at the folder `target` with a symlink (see `link_target`). Windows refuses symlinks without
     Developer Mode or elevation, so there it holds a copy of the folder instead: a junction would record the
-    absolute host path, which dangles once the checkout is mapped or moved elsewhere."""
+    absolute host path, which dangles once the checkout is mapped or moved elsewhere. A scratch folder that
+    lives and dies on this machine passes `junction=True` and gets that junction, so linking every corpus
+    repository into it costs nothing.
+
+    For example `link_folder(work / "owner--repo", UPSTREAM / "owner--repo", junction=True)`."""
     if path.is_symlink():
         path.unlink()
     elif path.is_dir():
@@ -1247,7 +1278,10 @@ def link_folder(path: Path, target: Path) -> None:
     except OSError as error:
         if getattr(error, "winerror", None) != ERROR_PRIVILEGE_NOT_HELD:
             raise
-        shutil.copytree(target, path)
+        if junction:
+            make_junction(path, target)
+        else:
+            shutil.copytree(target, path)
 
 
 def main() -> None:

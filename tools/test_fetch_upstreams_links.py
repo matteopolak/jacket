@@ -70,6 +70,20 @@ class LinkFolderTests(unittest.TestCase):
             self.assertFalse((base / 'link').is_symlink())
             self.assertEqual((base / 'link' / 'a.jai').read_text(), 'a')
 
+    def test_a_scratch_folder_gets_a_junction_instead_of_a_copy_without_the_privilege(self):
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder).resolve()
+            (base / 'target').mkdir()
+            error = OSError(errno.EPERM, 'privilege')
+            error.winerror = fetch_upstreams.ERROR_PRIVILEGE_NOT_HELD
+            with (
+                mock.patch.object(Path, 'symlink_to', side_effect=error),
+                mock.patch.object(fetch_upstreams, 'make_junction') as junction,
+            ):
+                fetch_upstreams.link_folder(base / 'link', base / 'target', junction=True)
+            junction.assert_called_once_with(base / 'link', base / 'target')
+            self.assertFalse((base / 'link').exists())
+
 
 class CloneTests(unittest.TestCase):
     def test_a_stalled_clone_leaves_no_cache_behind(self):
@@ -169,6 +183,8 @@ class PinnedBlobsTests(unittest.TestCase):
         # Bytes, not text: a text pipe writes CRLF on Windows and git reads the CR as part of the id.
         self.assertFalse(run.call_args.kwargs.get("text"))
         self.assertIn("--stdin", run.call_args.args[0])
+        # A negotiating fetch tells GitHub the clone holds the commit, and it then sends none of its blobs.
+        self.assertIn("fetch.negotiationAlgorithm=noop", run.call_args.args[0])
         size_read = next(i for i, args in enumerate(calls) if "-l" in args)
         self.assertEqual(calls[0][0], "ls-tree")
         self.assertLess(size_read, len(calls))

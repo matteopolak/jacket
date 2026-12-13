@@ -144,20 +144,8 @@ impl Compiler {
                         cacheable = false;
                         let entry = entry.clone();
 
-                        if found.is_empty()
-                            && let Some((target, member)) =
-                                self.aggregate_using_member(&entry, name)?
-                        {
-                            // A struct's procedures reached through a `using` join the overloads
-                            // of outer scopes, as the struct's own scope does.
-                            match self.using_member_procedures(&target, member)? {
-                                Some(procedures) => {
-                                    if self.collect(&mut found, procedures) {
-                                        return Ok(Found::Entities(found));
-                                    }
-                                }
-                                None => return Ok(Found::Using(target, member)),
-                            }
+                        if let Some(result) = self.merge_using_member(&mut found, &entry, name)? {
+                            return Ok(result);
                         }
                     }
                 }
@@ -367,6 +355,31 @@ impl Compiler {
         }
 
         Ok(Vec::new())
+    }
+
+    /// Adds to `found` the procedures a `using` of an aggregate reaches under `name`, which
+    /// join the overloads of outer scopes as the aggregate's own scope does. Returns the final
+    /// answer when the lookup ends here.
+    fn merge_using_member(
+        &mut self,
+        found: &mut Few<EntityId>,
+        entry: &UsingEntry,
+        name: Sym,
+    ) -> Result<Option<Found>> {
+        if !found.is_empty() {
+            return Ok(None);
+        }
+
+        let Some((target, member)) = self.aggregate_using_member(entry, name)? else {
+            return Ok(None);
+        };
+        let Some(procedures) = self.using_member_procedures(&target, member)? else {
+            return Ok(Some(Found::Using(target, member)));
+        };
+
+        Ok(self
+            .collect(found, procedures)
+            .then(|| Found::Entities(std::mem::take(found))))
     }
 
     /// Merge `ids` into `found`; returns true when the lookup must stop

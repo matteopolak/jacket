@@ -195,30 +195,20 @@ impl Exporter<'_> {
         self.proc_flagged(lit, &[], None, span, TYPE_ONLY)
     }
 
-    /// `proc`, with the `procedure_flags` bits `extra` set besides the ones the header's own
-    /// flags give.
-    fn proc_flagged(
+    /// The reported parameter declarations of a header, and the `Code_Using` of those written
+    /// `using`.
+    fn proc_parameters(
         &mut self,
-        lit: &ast::ProcLit,
-        decl_notes: &[ast::Note],
-        resolved: Option<(ProcId, Option<Arc<procs::Signature>>)>,
-        span: Span,
-        extra: i64,
-    ) -> i64 {
-        let start = self.sub.len();
-        let h = &lit.header;
-        let sig = resolved.as_ref().and_then(|(_, s)| s.clone());
+        h: &ast::ProcHeader,
+        procedure: Option<ProcId>,
+        sig: Option<&procs::Signature>,
+    ) -> (Vec<i64>, Vec<i64>) {
         let mut arguments = Vec::new();
         let mut usings = Vec::new();
         let mut runtime_index = 0;
 
         for param in &h.params {
-            let ty = self.parameter_type(
-                resolved.as_ref().map(|(p, _)| *p),
-                param,
-                sig.as_deref(),
-                &mut runtime_index,
-            );
+            let ty = self.parameter_type(procedure, param, sig, &mut runtime_index);
             let decl = ast::Decl {
                 id: h.id,
                 names: param.name.into_iter().collect(),
@@ -289,10 +279,15 @@ impl Exporter<'_> {
             }
         }
 
+        (arguments, usings)
+    }
+
+    /// The reported return declarations of a header.
+    fn proc_returns(&mut self, h: &ast::ProcHeader, sig: Option<&procs::Signature>) -> Vec<i64> {
         let mut returns = Vec::new();
 
         for (i, ret) in h.returns.iter().enumerate() {
-            let ty = sig.as_ref().and_then(|s| s.returns.get(i)).copied();
+            let ty = sig.and_then(|s| s.returns.get(i)).copied();
             let decl = ast::Decl {
                 id: h.id,
                 names: ret.name.into_iter().collect(),
@@ -315,6 +310,26 @@ impl Exporter<'_> {
                 .int(SyntaxKey::ReturnMust, i64::from(ret.must));
             returns.push(declaration);
         }
+
+        returns
+    }
+
+    /// `proc`, with the `procedure_flags` bits `extra` set besides the ones the header's own
+    /// flags give.
+    fn proc_flagged(
+        &mut self,
+        lit: &ast::ProcLit,
+        decl_notes: &[ast::Note],
+        resolved: Option<(ProcId, Option<Arc<procs::Signature>>)>,
+        span: Span,
+        extra: i64,
+    ) -> i64 {
+        let start = self.sub.len();
+        let h = &lit.header;
+        let sig = resolved.as_ref().and_then(|(_, s)| s.clone());
+        let procedure = resolved.as_ref().map(|(p, _)| *p);
+        let (arguments, usings) = self.proc_parameters(h, procedure, sig.as_deref());
+        let returns = self.proc_returns(h, sig.as_deref());
 
         let mut notes: Vec<&ast::Note> = h.notes.iter().collect();
 

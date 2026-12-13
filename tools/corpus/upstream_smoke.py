@@ -486,7 +486,7 @@ def link_projects(work, names):
     """Make the pinned projects `names` visible in `work`: a link, or a copy where Windows lacks the
     privilege to create one."""
     for name in names:
-        link_folder(work / name, UPSTREAM / name)
+        link_folder(work / name, UPSTREAM / name, junction=True)
 
 
 def run_check(check, args, plat, shots):

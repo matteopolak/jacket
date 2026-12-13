@@ -186,7 +186,10 @@ fn place_warns_in_the_program_only_and_names_overlay() {
 
     assert_eq!(found.len(), 1, "{found:?}");
     assert_eq!(found[0].message, "`#place` is a deprecated directive");
-    assert_eq!(found[0].help, ["write `#overlay(member)` before the member that shares the space"]);
+    assert_eq!(
+        found[0].help,
+        ["write `#overlay(member)` before the member that shares the space"]
+    );
 }
 
 /// `#foreign_library` and `#foreign_system_library` still declare a library; the program's own

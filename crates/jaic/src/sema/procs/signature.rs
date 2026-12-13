@@ -75,10 +75,11 @@ impl Compiler {
 
         for (i, p) in lit.header.params.iter().enumerate() {
             let Some(ast::Expr {
-                kind: ast::ExprKind::PolyVar {
-                    name: ty,
-                    baked: false,
-                },
+                kind:
+                    ast::ExprKind::PolyVar {
+                        name: ty,
+                        baked: false,
+                    },
                 span: ty_span,
                 parens,
             }) = &p.ty
@@ -96,6 +97,7 @@ impl Compiler {
                 !ids.is_empty()
                     && ids.iter().all(|&e| {
                         let entity = self.entity(e);
+
                         !(matches!(entity.kind, EntityKind::Const { .. })
                             && matches!(
                                 self.scope(entity.scope).kind,

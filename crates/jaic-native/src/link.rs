@@ -533,6 +533,7 @@ mod coverage_runtime_tests {
     #[test]
     fn marks_from_several_threads_take_the_lock() {
         let dir = std::env::temp_dir().join(format!("jaic-coverage-marks-{}", std::process::id()));
+
         std::fs::create_dir_all(&dir).unwrap();
         let (runtime, driver, program, report) = (
             dir.join("coverage.c"),
@@ -540,6 +541,7 @@ mod coverage_runtime_tests {
             dir.join("driver"),
             dir.join("report.cov"),
         );
+
         std::fs::write(&runtime, COVERAGE_RUNTIME).unwrap();
         std::fs::write(&driver, MARKS_FROM_THREADS).unwrap();
 
@@ -551,6 +553,7 @@ mod coverage_runtime_tests {
             .arg(&program)
             .output()
             .unwrap();
+
         assert!(
             built.status.success(),
             "{}",
@@ -562,6 +565,7 @@ mod coverage_runtime_tests {
             .env("TSAN_OPTIONS", "halt_on_error=1 exitcode=66")
             .output()
             .unwrap();
+
         assert!(
             ran.status.success(),
             "{}",
@@ -573,10 +577,12 @@ mod coverage_runtime_tests {
             .lines()
             .filter_map(|l| l.strip_prefix("test "))
             .collect();
+
         tests.sort_unstable();
         let mut expected: Vec<String> = (0..8)
             .flat_map(|t| (0..200).map(move |i| format!("t{t}-{i}")))
             .collect();
+
         expected.sort_unstable();
         assert_eq!(tests, expected);
         std::fs::remove_dir_all(&dir).unwrap();

@@ -106,6 +106,7 @@ pub(super) fn plan(sig: &Sig) -> R<Option<Plan>> {
         let Some(layout) = c.params.get(i).cloned().flatten() else {
             budget.scalar(t);
             params.push(Param::Scalar);
+
             continue;
         };
         let passing = if sig.c_varargs {

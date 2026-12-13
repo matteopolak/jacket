@@ -34,6 +34,7 @@ impl Fx<'_, '_> {
 
         self.f.store(Ty::I64, p, x.lo);
         let at = self.f.offset(p, 8);
+
         self.f.store(Ty::I64, at, x.hi);
         Ok(())
     }
@@ -311,6 +312,7 @@ impl Fx<'_, '_> {
                     CmpOp::Ne => {
                         let eq = self.eq128(x, y);
                         let no = self.f.konst(Ty::I8, 0);
+
                         self.f.cmp(Cmp::Eq, Ty::I8, eq, no)
                     }
                     _ => self.order128(cmp, x, y)?,

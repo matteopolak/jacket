@@ -388,6 +388,7 @@ impl Flat<'_, '_> {
 
         for (&(v, have), &want) in args.iter().zip(&sig.params) {
             let want = ty(want)?;
+
             argv.push(self.coerce(v, have, want));
         }
 
@@ -1067,6 +1068,7 @@ impl Fx<'_, '_> {
             let n = self.f.konst(Ty::I64, size);
 
             self.f.call_c("memcpy", &[dst, src, n], Some(Ty::I64));
+
             return;
         }
 
@@ -1090,6 +1092,7 @@ impl Fx<'_, '_> {
             let n = self.f.konst(Ty::I64, size);
 
             self.f.call_c("memset", &[dst, zero, n], Some(Ty::I64));
+
             return;
         }
 
@@ -1123,6 +1126,7 @@ impl Fx<'_, '_> {
 
         if let Some((_, size)) = &memory {
             let slot = self.results_slot(*size);
+
             argv.push(slot);
         }
 

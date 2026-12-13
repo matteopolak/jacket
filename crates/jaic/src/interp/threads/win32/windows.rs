@@ -160,6 +160,7 @@ pub(in crate::interp::threads) fn spawn_worker(
         // Capture the CRT error before cleanup can change native error state.
         // SAFETY: _get_doserrno writes one unsigned long into our local.
         let status = unsafe { _get_doserrno(&raw mut error) };
+
         // SAFETY: the thread was not created, so its context remains solely owned here.
         drop(unsafe { Box::from_raw(argument.cast::<WorkerStart>()) });
 
