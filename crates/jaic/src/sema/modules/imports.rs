@@ -87,6 +87,7 @@ impl Compiler {
         if mapping {
             crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsNamespaceGeneration);
             self.epochs.namespace_generation += 1;
+            self.epochs.declaration_generation += 1;
         }
 
         self.ide_note_filter_names(&scope::UsingEntry::Module(module, None), &entry.filter);

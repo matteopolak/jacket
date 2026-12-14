@@ -16,7 +16,7 @@ impl Compiler {
             return Ok(self.diag.bound_entities(&ids));
         }
 
-        let generation = self.epochs.namespace_generation;
+        let generation = self.epochs.declaration_generation;
 
         if let Some((at, ids)) = self.caches.module_names.get(&(module, name))
             && *at == generation
@@ -29,7 +29,7 @@ impl Compiler {
         let unsettled = std::mem::replace(&mut self.caches.module_names_unsettled, outer);
         let ids = ids?;
 
-        if !unsettled && self.epochs.namespace_generation == generation {
+        if !unsettled && self.epochs.declaration_generation == generation {
             self.caches
                 .module_names
                 .insert((module, name), (generation, ids.as_slice().into()));
@@ -160,7 +160,7 @@ impl Compiler {
     pub fn module_lookup(&mut self, module: ModuleId, name: Sym) -> Result<Found> {
         // Looking up a name a module lacks walks its re-exports and `using` globals, and a
         // scope asks every module it imports for every name it uses: remember the misses.
-        let generation = self.epochs.namespace_generation;
+        let generation = self.epochs.declaration_generation;
 
         if self.ns.reexport_visiting.is_empty()
             && self.caches.module_misses.get(&(module, name)) == Some(&generation)
@@ -187,7 +187,7 @@ impl Compiler {
 
         if params.is_empty()
             && self.ns.reexport_visiting.is_empty()
-            && self.epochs.namespace_generation == generation
+            && self.epochs.declaration_generation == generation
             && matches!(self.caches.module_names.get(&(module, name)), Some((at, _)) if *at == generation)
         {
             self.caches.module_misses.insert((module, name), generation);
@@ -261,7 +261,7 @@ impl Compiler {
     /// `false` answer is remembered until the namespace next changes; anything not yet
     /// settled (a module still loading, an import not resolved) answers `true`.
     fn module_may_have_using_members(&mut self, module: ModuleId) -> bool {
-        let generation = self.epochs.namespace_generation;
+        let generation = self.epochs.declaration_generation;
 
         if self.caches.using_member_free.get(&module) == Some(&generation) {
             return false;
@@ -270,7 +270,7 @@ impl Compiler {
         let mut visiting = Vec::new();
         let may = self.module_may_have_using_members_inner(module, &mut visiting);
 
-        if !may && self.epochs.namespace_generation == generation {
+        if !may && self.epochs.declaration_generation == generation {
             for m in visiting {
                 self.caches.using_member_free.insert(m, generation);
             }

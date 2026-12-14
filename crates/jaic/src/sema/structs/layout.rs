@@ -130,7 +130,7 @@ impl Compiler {
             }
             LayoutState::Pending => {
                 if let Some((epoch, error)) = self.ty.layout_failures.get(&s)
-                    && *epoch == self.lower_epoch()
+                    && *epoch == self.layout_failure_epoch()
                 {
                     return Err(error.clone());
                 }
@@ -140,15 +140,28 @@ impl Compiler {
         crate::sema::body_probe::bump(crate::sema::body_probe::C::Layout);
         self.ty.types.struct_info_mut(s).layout = LayoutState::InProgress;
         let frame = self.ed.enter(Owner::Layout(s));
+
+        crate::stats::STRUCT_LAYOUTS.bump();
         let result = self.layout_struct_inner(s);
 
         self.ed.leave(frame);
 
         if let Err(error) = &result {
+            crate::stats::STRUCT_LAYOUT_FAILURES.bump();
             self.ty.types.struct_info_mut(s).layout = LayoutState::Pending;
 
-            if self.ed.counts_scope_changes() {
-                let epoch = self.lower_epoch();
+            // A name or module member nothing declares yet fails again until a declaration appears; any other
+            // failure is only kept for the editor, which reuses it until something changes. A lookup that
+            // may not expand pending items (`lookup_without_expansion`) misses names those items declare,
+            // so what it fails on says nothing about the layout once they are expanded.
+            if self.ed.counts_scope_changes()
+                || (!self.epochs.lookup_without_expansion
+                    && matches!(
+                        error.code,
+                        Code::UnknownIdentifier | Code::UnknownModuleMember
+                    ))
+            {
+                let epoch = self.layout_failure_epoch();
 
                 self.ty.layout_failures.insert(s, (epoch, error.clone()));
             }

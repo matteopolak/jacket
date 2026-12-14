@@ -42,6 +42,7 @@ pub mod records;
 pub mod sema;
 pub mod service;
 pub mod stack_trace;
+pub mod stats;
 pub mod target;
 pub mod test_notes;
 pub mod toolchain;

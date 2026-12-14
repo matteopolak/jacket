@@ -233,6 +233,8 @@ impl Compiler {
                             file_scope,
                             state: scope::PendingState::Waiting,
                             blocked: None,
+                            stalled_at: None,
+                            stalled_misses: 0,
                         },
                     );
                 }

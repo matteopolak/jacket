@@ -146,11 +146,7 @@ impl Compiler {
             }
 
             // Deferred items wait until no body is mid-lowering (an outer `expand_all`).
-            let lowering = self
-                .pr
-                .procs
-                .iter()
-                .any(|p| p.body_state == super::procs::BodyState::Lowering);
+            let lowering = self.pr.lowering_depth > 0;
 
             if !self.ns.deferred_pending.is_empty() && !lowering {
                 let deferred = std::mem::take(&mut self.ns.deferred_pending);

@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-Migration help for the deprecated prefix dereference.
+Faster build programs and `jacket migrate`, IPv6 in `Io` and `Http`, and format-specific `free_*` procedures.
 
 ### Added
 
@@ -12,18 +12,16 @@ Migration help for the deprecated prefix dereference.
 ### Changed
 
 - Decoded values are released with `free_json`, `free_toml`, `free_csv` and `free_protobuf`; `jacket migrate` rewrites `free(*value, Json_Decoded)`.
+- A file named on the command line is migrated or linted even when `exclude` covers it.
+- `jacket lint` and `jacket migrate` skip git-ignored files when walking a folder.
 
 ### Fixed
 
+- Build programs that handle typechecked messages no longer re-check a waiting `#if` on every name lookup.
+- `jacket migrate` compiles only the programs a migration could change.
 - `localhost` reaches a server listening only on `::1`, and a name whose first address is unreachable still connects.
 - `jacket migrate` renames a procedure that is used inside a macro body, such as `bubble_sort` in an `#expand` procedure.
 - The build status line no longer disappears when compile-time code reads and writes files.
-
-### Fixed
-
-- `jacket migrate` on a whole repository finishes in seconds. It compiles only the programs a migration could change.
-- A file named on the command line is migrated or linted even when `exclude` covers it.
-- `jacket lint` and `jacket migrate` skip git-ignored files when walking a folder.
 
 ## [0.46.0] - 2026-12-13
 

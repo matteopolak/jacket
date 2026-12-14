@@ -120,6 +120,8 @@ mod struct_argument_conversion;
 mod symbol_order;
 #[path = "void_ifx.rs"]
 mod void_ifx;
+#[path = "waiting_conditionals.rs"]
+mod waiting_conditionals;
 #[path = "wild_pointers.rs"]
 mod wild_pointers;
 #[path = "workspace_options.rs"]

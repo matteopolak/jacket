@@ -310,6 +310,22 @@ impl Compiler {
     }
 
     /// Counts the events after which a body that failed to lower may succeed.
+    /// How long a failed struct layout stays failed. The editor keeps every failure as long as
+    /// `lower_epoch` holds; a compile keeps a failure on a name nothing declares until a file,
+    /// module or run is added or a declaration appears in a module or file scope: a name is
+    /// found by walking out through those (a struct being instantiated moves
+    /// `namespace_generation`, not this).
+    pub(in crate::sema) fn layout_failure_epoch(&self) -> u64 {
+        if self.ed.counts_scope_changes() {
+            return self.lower_epoch();
+        }
+
+        let base =
+            self.src.added + self.src.files.len() + self.ns.modules.len() + self.ct.runs_done;
+
+        base as u64 + self.src.sources.len() as u64 + self.epochs.declaration_generation
+    }
+
     pub(in crate::sema) fn lower_epoch(&self) -> u64 {
         let base =
             self.src.added + self.src.files.len() + self.ns.modules.len() + self.ct.runs_done;

@@ -7,6 +7,12 @@ pub struct Epochs {
     /// Bumped whenever a name, import, `using` or expanded item becomes visible in a scope
     /// that is not a body's own (`Scope::namespace_changed`): part of `lower_epoch`.
     pub(in crate::sema) namespace_generation: u64,
+    /// Like `namespace_generation`, for module, file and root scopes only: where a name that
+    /// is not declared yet can be declared. A pending item waiting for such a name is tried
+    /// again only after this changes, and the name lookups of module and file scopes
+    /// (`NameCaches`) hold until it does: a struct gaining members does not change what a
+    /// module sees.
+    pub(in crate::sema) declaration_generation: u64,
     /// Lookups that reached an undefined `#placeholder`: a pending top-level item whose
     /// expansion did so waits (a metaprogram may define it later) until `finish_program`.
     pub placeholder_misses: u64,

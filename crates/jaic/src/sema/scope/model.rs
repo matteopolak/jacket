@@ -56,6 +56,13 @@ pub struct Pending {
     /// Why a `Waiting` conditional could not be decided: its condition reads a constant that is
     /// still being computed. A lookup for a name the conditional declares reports this as a cycle.
     pub blocked: Option<Box<crate::diagnostics::Diagnostic>>,
+    /// Set when a `Waiting` item failed for want of a name nothing declares yet: the
+    /// `declaration_generation` it failed at. Until that changes no name it could read is new,
+    /// so another try would fail the same way.
+    pub stalled_at: Option<u64>,
+    /// The misses on undefined `#placeholder`s its failed try made (`Epochs::placeholder_misses`):
+    /// skipping the retry counts them again, so what waits on this item still sees a miss.
+    pub stalled_misses: u64,
 }
 
 /// An import written in a scope: a named `#import`, or a `using` of one.

@@ -238,6 +238,12 @@ impl Compiler {
     /// snapshot), and the result is the descriptor addresses in memory the interpreter keeps
     /// for as long as it lives. Cheap when nothing changed since the last call.
     pub fn refresh_type_table(&mut self) {
+        // Describing a type can run compile-time code, which asks again: the pass underway
+        // covers every type, and ending a second one would clear `in_snapshot` under it.
+        if self.ty.in_snapshot {
+            return;
+        }
+
         let key = (
             self.ns.entities.len(),
             self.ty.types.count(),
@@ -248,6 +254,7 @@ impl Compiler {
             return;
         }
 
+        crate::stats::TYPE_TABLE_PASSES.bump();
         let span = Span::NONE;
 
         self.resolve_declared_types();

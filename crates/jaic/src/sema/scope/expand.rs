@@ -85,8 +85,26 @@ impl Compiler {
             }
 
             if self.scope(scope).pending[i].state == PendingState::Waiting {
+                // Nothing it could read is new since it failed: it would fail again, and
+                // the items after it still wait their turn.
+                if self.scope(scope).pending[i].stalled_at
+                    == Some(self.epochs.declaration_generation)
+                    && !self.epochs.placeholders_final
+                {
+                    let missed = self.scope(scope).pending[i].stalled_misses;
+
+                    crate::sema::body_probe::write(
+                        crate::sema::body_probe::W::EpochsPlaceholderMisses,
+                    );
+                    self.epochs.placeholder_misses += missed;
+
+                    return Ok(());
+                }
+
+                crate::stats::PENDING_EXPANSIONS.bump();
                 self.scope_mut(scope).pending[i].state = PendingState::Expanding;
                 self.scope_mut(scope).pending[i].blocked = None;
+                self.scope_mut(scope).pending[i].stalled_at = None;
                 let stmt = self.scope(scope).pending[i].stmt.clone();
                 let exported = self.scope(scope).pending[i].exported;
                 let file_scope = self.scope(scope).pending[i].file_scope;
@@ -94,12 +112,7 @@ impl Compiler {
                 // (a lookup reached this scope) cannot call procedures that are
                 // themselves mid-lowering. Put the item back and retry it later.
                 let reentrant = !self.epochs.retrying_pending
-                    && (self.epochs.resolving_depth > 0
-                        || self
-                            .pr
-                            .procs
-                            .iter()
-                            .any(|p| p.body_state == crate::sema::procs::BodyState::Lowering));
+                    && (self.epochs.resolving_depth > 0 || self.pr.lowering_depth > 0);
                 let misses = self.epochs.placeholder_misses;
                 let executions = self.ct.executions;
                 let budget_traps = self.ct.interp.budget_traps;
@@ -115,7 +128,14 @@ impl Compiler {
                     && self.ct.executions == executions
                     && self.epochs.waits_for_placeholder(misses)
                 {
-                    self.scope_mut(scope).pending[i].state = PendingState::Waiting;
+                    let stalled = self.epochs.declaration_generation;
+                    let stalled_misses = self.epochs.placeholder_misses - misses;
+                    let item = &mut self.scope_mut(scope).pending[i];
+
+                    item.state = PendingState::Waiting;
+                    item.stalled_at = Some(stalled);
+                    item.stalled_misses = stalled_misses;
+
                     return Ok(());
                 }
 
@@ -128,7 +148,14 @@ impl Compiler {
                     && self.ct.executions == executions
                     && e.code == Code::UnknownIdentifier
                 {
-                    self.scope_mut(scope).pending[i].state = PendingState::Waiting;
+                    let stalled = self.epochs.declaration_generation;
+                    let stalled_misses = self.epochs.placeholder_misses - misses;
+                    let item = &mut self.scope_mut(scope).pending[i];
+
+                    item.state = PendingState::Waiting;
+                    item.stalled_at = Some(stalled);
+                    item.stalled_misses = stalled_misses;
+
                     return Ok(());
                 }
 

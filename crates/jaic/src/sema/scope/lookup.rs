@@ -45,6 +45,18 @@ impl Compiler {
         })
     }
 
+    /// What a cached answer about `scope`'s own contents holds for: the generation of its kind.
+    /// A module, file or root scope changes with `declaration_generation`; a struct's scope
+    /// gains names when the struct is instantiated, which only `namespace_generation` counts.
+    fn scope_generation(&self, scope: ScopeId) -> u64 {
+        match self.scope(scope).kind {
+            ScopeKind::Module | ScopeKind::File | ScopeKind::Root => {
+                self.epochs.declaration_generation
+            }
+            _ => self.epochs.namespace_generation,
+        }
+    }
+
     fn lookup_full_raw(&mut self, scope: ScopeId, name: Sym) -> Result<Found> {
         // Body scopes hold only declarations, and a name declared as one local is final. The
         // walk up through them needs none of the machinery of module and file scopes.
@@ -83,7 +95,7 @@ impl Compiler {
             && !self.epochs.lookup_without_expansion
             && self.ns.reexport_visiting.is_empty()
             && self.diag.dependencies.bindings.is_empty();
-        let generation = self.epochs.namespace_generation;
+        let generation = self.epochs.declaration_generation;
 
         if remember
             && let Some((at, ids)) = self.caches.scope_hits.get(&(start, name))
@@ -102,7 +114,7 @@ impl Compiler {
         if remember
             && settled
             && !inner
-            && self.epochs.namespace_generation == generation
+            && self.epochs.declaration_generation == generation
             && let Ok(Found::Entities(ids)) = &result
             && !ids.is_empty()
             && !ids.iter().any(|&e| self.entity_is_alias(e))
@@ -186,7 +198,7 @@ impl Compiler {
 
             // What `sid`'s `using`s, imports and the implicit modules hold under `name` can
             // only change with the namespace: a miss is remembered for this generation.
-            let generation = self.epochs.namespace_generation;
+            let generation = self.scope_generation(sid);
             let key = (sid, name);
             // Body scopes gain `using`s and imports without moving the generation.
             let stable = !matches!(
@@ -354,7 +366,7 @@ impl Compiler {
                     cacheable = false;
                 }
 
-                if cacheable && !contributed && self.epochs.namespace_generation == generation {
+                if cacheable && !contributed && self.scope_generation(sid) == generation {
                     self.caches.scope_misses.insert(key, generation);
                 }
             }
@@ -370,6 +382,9 @@ impl Compiler {
                     if let Found::Entities(ids) = self.lookup_full(fallback, name)?
                         && !ids.is_empty()
                     {
+                        // The scopes a `Code` was made in answer for this scope only: the
+                        // file it is inserted in must not remember them.
+                        *settled = false;
                         return Ok(Found::Entities(ids));
                     }
                 }
@@ -391,7 +406,7 @@ impl Compiler {
     /// once, at its first import, and every filtered import. `None` while some import is not
     /// loaded yet. Kept for as long as the namespace stays as it was.
     fn import_plan(&mut self, scope: ScopeId) -> Option<Arc<[u32]>> {
-        let generation = self.epochs.namespace_generation;
+        let generation = self.scope_generation(scope);
         let imports = &self.scope(scope).imports;
 
         if let Some((at, len, plan)) = self.caches.import_plans.get(&scope)

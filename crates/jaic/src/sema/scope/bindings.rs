@@ -88,6 +88,13 @@ impl Compiler {
         ) {
             crate::sema::body_probe::write(crate::sema::body_probe::W::EpochsNamespaceGeneration);
             self.epochs.namespace_generation += 1;
+
+            if matches!(
+                self.scope(scope).kind,
+                ScopeKind::Module | ScopeKind::File | ScopeKind::Root
+            ) {
+                self.epochs.declaration_generation += 1;
+            }
         }
     }
 

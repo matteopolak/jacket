@@ -10,7 +10,7 @@ use crate::fxhash::HashMap;
 use crate::intern::Sym;
 use crate::source::ImportSuggestion;
 
-/// The `namespace_generation` an answer holds for, and the answer.
+/// The `declaration_generation` an answer holds for, and the answer.
 pub(in crate::sema) type ScopeHit = (u64, crate::few::Few<EntityId>);
 
 /// What an import suggestion is looked up by.
@@ -22,38 +22,38 @@ pub(in crate::sema) enum DeclaringKey {
     Operator(String, Vec<String>, Vec<String>),
 }
 
-/// A cached `module_declarations` answer and the `namespace_generation` it holds for.
+/// A cached `module_declarations` answer and the `declaration_generation` it holds for.
 type ModuleNames = (u64, Arc<[EntityId]>);
 
 /// Memoised name lookups, each valid only for the `Epochs` counters it was computed under.
 #[derive(Default)]
 pub struct NameCaches {
-    /// `module_declarations` answers (before `bound_entities`) and the `namespace_generation`
+    /// `module_declarations` answers (before `bound_entities`) and the `declaration_generation`
     /// they hold for. Only answers that no later expansion or import can change are kept.
     pub(in crate::sema) module_names:
         Probed<HashMap<(ModuleId, Sym), ModuleNames>, { W::CachesModuleNames as usize }>,
     /// Set while computing a `module_declarations` answer that may still change.
     pub(in crate::sema) module_names_unsettled: bool,
-    /// Names `module_lookup` found nothing for, with the `namespace_generation` that holds
+    /// Names `module_lookup` found nothing for, with the `declaration_generation` that holds
     /// for. Only names whose `module_names` entry is settled are kept.
     pub(in crate::sema) module_misses:
         Probed<HashMap<(ModuleId, Sym), u64>, { W::CachesModuleMisses as usize }>,
     /// Scopes whose `using`s, imports and implicit modules hold nothing under a name, with
-    /// the `namespace_generation` that holds for.
+    /// the `declaration_generation` that holds for.
     pub(in crate::sema) scope_misses:
         Probed<HashMap<(ScopeId, Sym), u64>, { W::CachesScopeMisses as usize }>,
     /// What a lookup starting at a file or module scope found under a name, with the
-    /// `namespace_generation` that holds for. Only answers that nothing but the namespace can change.
+    /// `declaration_generation` that holds for. Only answers that nothing but the namespace can change.
     pub(in crate::sema) scope_hits:
         Probed<HashMap<(ScopeId, Sym), ScopeHit>, { W::CachesScopeHits as usize }>,
     /// The imports of a scope with many that a lookup has to ask (`Compiler::import_plan`), with
-    /// the `namespace_generation` and import count they were made for.
+    /// the `declaration_generation` and import count they were made for.
     pub(in crate::sema) import_plans: HashMap<ScopeId, (u64, usize, Arc<[u32]>)>,
     /// Whether a parameter written as a bare name has the type `Code`, by procedure, the span of
     /// the type and its name. Only names that resolved to a type are kept.
     pub(in crate::sema) param_is_code: HashMap<(ProcId, Span, Sym), bool>,
     /// Modules without any exported `using` member (here or re-exported), and the
-    /// `namespace_generation` that holds for.
+    /// `declaration_generation` that holds for.
     pub(in crate::sema) using_member_free:
         Probed<HashMap<ModuleId, u64>, { W::CachesUsingMemberFree as usize }>,
     /// The imports found for a name or an operator that nothing declares, by what was asked

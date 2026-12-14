@@ -38,9 +38,9 @@ pub struct TypeState {
         Probed<HashSet<(ScopeId, ast::AstId)>, { W::TyFieldFilterPending as usize }>,
     pub(in crate::sema) field_using_order:
         Probed<HashMap<ScopeId, Vec<structs::FieldUsing>>, { W::TyFieldUsingOrder as usize }>,
-    /// Structs an editor analysis failed to lay out, with the epoch of the failure: asked again
-    /// before anything changed, the layout fails the same way without evaluating its members
-    /// (and everything their lookups lay out) once more.
+    /// Structs whose layout failed, with the epoch of the failure (`layout_failure_epoch`): asked
+    /// again before anything changed, the layout fails the same way without evaluating its
+    /// members (and everything their lookups lay out) once more.
     pub(in crate::sema) layout_failures:
         HashMap<crate::types::StructId, (u64, Box<crate::diagnostics::Diagnostic>)>,
     /// The `#Context` type, once it is known.

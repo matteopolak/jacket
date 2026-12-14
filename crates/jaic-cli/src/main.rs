@@ -278,7 +278,7 @@ mod timings {
     /// procedure bodies took of `front end`. Then, for a build, `jaic-codegen-input: <functions>
     /// <instructions>`: the IR the backend wrote (each block's terminator counts as an instruction),
     /// and one `jaic-codegen-stage: <stage> <span seconds> <summed seconds> <calls>` line per
-    /// stage of code generation that ran (`jaic_native::stages`). Last, up to five `jaic-slow-function: <seconds> <instructions> <name>` lines: the functions
+    /// stage of code generation that ran (`jaic_native::stages`). Then one `jaic-stat: <name> <count>` line per count of repeated front-end work (`jaic::stats`). Last, up to five `jaic-slow-function: <seconds> <instructions> <name>` lines: the functions
     /// the Cranelift backend took longest on.
     fn report_raw() {
         let phases = PHASES.lock().unwrap();
@@ -329,6 +329,10 @@ mod timings {
                 "jaic-slow-function: {:.6} {} {}",
                 f.seconds, f.instructions, f.name
             );
+        }
+
+        for (name, count) in jaic::stats::all() {
+            eprintln!("jaic-stat: {name} {count}");
         }
 
         let bodies = jaic::memory_limit::body_tally();
