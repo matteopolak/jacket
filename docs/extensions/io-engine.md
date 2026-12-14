@@ -87,7 +87,8 @@ Io.with_deadline(2000, #code { count, error = Io.read(source, buffer); });   // 
 ### Sockets and files
 
 - **Unix sockets.** `connect_unix(path)` and `unix_listen(path, backlog, replace)` return the same `Tcp_Stream` and `Tcp_Listener`. `unix_listen` fails with `.ADDRESS_IN_USE` if the file exists, unless `replace = true`. The file is never removed on close. Not supported on Windows.
-- **Names.** `connect("host:port")` resolves names with `getaddrinfo` on helper threads (up to 8). Lookups of one name share a job.
+- **Names.** `resolve_all(host, port)` resolves names with `getaddrinfo` on helper threads (up to 8) and returns up to 16 addresses, IPv6 and IPv4 alternating (RFC 8305). Lookups of one name share a job. `resolve` gives one address, IPv4 preferred.
+- **Connecting to a host.** `connect("host:port")` and `connect(host, port)` use `connect_any` over `resolve_all`: the first address is tried at once, the next after 250 ms or when an attempt fails, the first connection wins and the others are closed. If every address fails, the last error is returned. `with_deadline` and `cancel` end the call and its attempts.
 - **Files.** io_uring and Windows do file IO in the kernel. epoll and kqueue cannot report a regular file as not ready, so reads and writes over 32 KiB go to a file thread pool and shorter ones run inline.
 
 `with_deadline`, `with_grace` and `sleep` share one checked conversion from milliseconds to the scheduler's absolute nanosecond clock. A positive budget beyond that clock's range saturates at its largest timestamp instead of wrapping into an expired budget. Nested deadlines still choose the earlier limit, grace still restores the outer cancellation and deadline state, and negative no-budget arguments keep their meaning.

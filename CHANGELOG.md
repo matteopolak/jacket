@@ -7,6 +7,11 @@ Migration help for the deprecated prefix dereference.
 ### Added
 
 - `jacket migrate` rewrites the deprecated prefix dereference `<<p` to `p.*`.
+- `Io.connect` and `Http` try every address of a name, IPv6 included, and the first to connect wins (`Io.resolve_all`, `Io.connect_any`).
+
+### Fixed
+
+- `localhost` reaches a server listening only on `::1`, and a name whose first address is unreachable still connects.
 
 ### Fixed
 

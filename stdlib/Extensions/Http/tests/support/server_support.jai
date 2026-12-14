@@ -39,8 +39,13 @@ finish :: () {
 Server_Test :: #type (base: string, server: *Server);
 
 run_server :: (app: *App, body: Server_Test) {
+    run_server_on(app, "127.0.0.1:0", body);
+}
+
+// [run_server] listening on `address`, such as `"[::1]:0"`.
+run_server_on :: (app: *App, address: string, body: Server_Test) {
     entry :: (data: *Run_Data) {
-        data.app.config.address = "127.0.0.1:0";
+        data.app.config.address = data.address;
         data.app.config.handle_signals = false;
 
         server, error := start(data.app);
@@ -57,7 +62,7 @@ run_server :: (app: *App, body: Server_Test) {
         close(*server);
     }
 
-    data := Run_Data.{ app, body };
+    data := Run_Data.{ app, body, address };
 
     Io.io_run(entry, *data);
 }
@@ -72,6 +77,7 @@ run_app :: (app: *App, body: App_Test) {
 Run_Data :: struct {
     app: *App;
     body: Server_Test;
+    address: string;
 }
 
 // The HTTP server harness needs native Io fibers; Windows uses its IOCP backend.

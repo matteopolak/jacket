@@ -38,6 +38,7 @@ Send a request with `send(client, .{ method, url, headers, body, timeout, ... })
 - `timeout` is 30 s by default, and 0 means none. It covers the whole exchange, redirects and body reads included.
 - Outside a scheduler, `send` runs one for the call, so the whole body is read inside it.
 - `client.transport` decides how a connection is made. The default is TCP; [`test_client`](http-server.md#testing) connects to an `App` through a pipe.
+- The default transport tries every address a host has, IPv6 included, so `localhost` and dual-stack names connect over whichever family answers first. A URL host can be an IPv6 literal such as `http://[::1]:8080/`.
 
 Redirects:
 

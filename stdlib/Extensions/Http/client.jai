@@ -2802,12 +2802,9 @@ checkout :: (client: *Client, url: Url) -> Link, reused: bool, Client_Error {
     if client.transport.open {
         stream, error = client.transport.open(owner, url);
     } else {
-        address: Io.Address;
         tcp: Io.Tcp_Stream;
 
-        address, error = Io.resolve(url.host, url.port);
-
-        if error == .NONE tcp, error = Io.connect(address);
+        tcp, error = Io.connect(url.host, url.port);
 
         if error == .NONE stream = tcp_link(tcp);
     }

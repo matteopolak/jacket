@@ -574,7 +574,8 @@ connect_unix :: (path: string) -> Tcp_Stream, Io_Error {
     }
 }
 
-// Connects to `"host:port"`, `"1.2.3.4:80"` or `"[::1]:80"`, looking `host` up if it is a name.
+// Connects to `"host:port"`, `"1.2.3.4:80"` or `"[::1]:80"`, looking `host` up if it is a name and trying every address it has
+// (see [connect_any]).
 //
 // ```jai,no_run
 // Io :: #import "Extensions/Io";
@@ -599,10 +600,7 @@ connect :: (target: string) -> Tcp_Stream, Io_Error {
     port, ok := parse_decimal(string.{ target.count - split - 1, target.data + split + 1 }, 65535);
     if !ok return .{}, .INVALID;
 
-    resolved, error := resolve(string.{ split, target.data }, cast(u16) port);
-    if error != .NONE return .{}, error;
-
-    return connect(resolved);
+    return connect(string.{ split, target.data }, cast(u16) port);
 }
 
 // The address this socket is bound to; with `tcp_listen(":0")`, which port it got.
@@ -902,7 +900,8 @@ close :: (listener: Tcp_Listener, now := false) -> Io_Error {
 // Names
 
 // Looks `host` up (an address literal, or a name for the system's resolver, which
-// runs on a helper thread so only this fiber waits) and gives its first address, IPv4 preferred.
+// runs on a helper thread so only this fiber waits) and gives one address: the first IPv4 one, or the first
+// address if it has none. To try every address, use [resolve_all] or [connect].
 //
 // ```jai
 // Io :: #import "Extensions/Io";
@@ -916,26 +915,239 @@ close :: (listener: Tcp_Listener, now := false) -> Io_Error {
 // });
 // ```
 resolve :: (host: string, port: u16) -> Address, Io_Error {
+    addresses, error := resolve_all(host, port);
+    if error != .NONE return .{}, error;
+
+    for addresses {
+        if it.family == .IPV4 return it, .NONE;
+    }
+
+    return addresses[0], .NONE;
+}
+
+// Looks `host` up like [resolve] and gives every address it has, at most 16, in the order to try them: the system's
+// preference, with IPv6 and IPv4 addresses alternating (RFC 8305 section 4), so a broken family
+// does not hold up the working one. The array is in temporary storage and never empty without an error.
+// [connect_any] tries them in this order.
+//
+// ```jai
+// Io :: #import "Extensions/Io";
+//
+// Io.io_run(() {
+//     addresses, error := Io.resolve_all("localhost", 8080);
+//     assert(error == .NONE && addresses.count >= 1);
+//     assert(addresses[0].port == 8080);
+//
+//     literal, _ := Io.resolve_all("[::1]", 80);
+//     assert(literal.count == 1 && literal[0].family == .IPV6);
+// });
+// ```
+resolve_all :: (host: string, port: u16) -> [] Address, Io_Error {
     current_fiber();
 
     address, literal := parse_address(host);
     if literal {
         address.port = port;
 
-        return address, .NONE;
+        list := NewArray(1, Address, initialize = false,, temp);
+        list[0] = address;
+
+        return list, .NONE;
     }
 
-    if host.count == 0 || host.count > MAX_HOST_NAME_LENGTH return .{}, .INVALID;
+    if host.count == 0 || host.count > MAX_HOST_NAME_LENGTH return .[], .INVALID;
 
-    found, error := resolve_with_helper(host, port);
+    found: Resolved;
+    error := resolve_with_helper(host, port, *found);
 
     // A system without a hosts file still knows what localhost is.
-    if error == .RESOLVE_FAILED && host == "localhost" return address_v4(127, 0, 0, 1, port), .NONE;
+    if error == .RESOLVE_FAILED && host == "localhost" {
+        found.addresses[0] = address_v4(127, 0, 0, 1, port);
+        found.count = 1;
+        error = .NONE;
+    }
 
-    return found, error;
+    if error != .NONE return .[], error;
+
+    list := NewArray(found.count, Address, initialize = false,, temp);
+
+    memcpy(list.data, found.addresses.data, found.count * size_of(Address));
+
+    return list, .NONE;
+}
+
+// How long [connect_any] waits for an attempt before it starts the next one, in milliseconds (RFC 8305's
+// recommended connection attempt delay).
+CONNECT_ATTEMPT_DELAY_MS :: 250;
+
+// Connects to `host` on `port` over whichever of its addresses answers first: [resolve_all], then [connect_any].
+// Fails with the last attempt's error if none does. It honours `with_deadline` and `cancel` like any other call.
+//
+// ```jai
+// Io :: #import "Extensions/Io";
+//
+// Io.io_run(() {
+//     listener, _ := Io.tcp_listen("[::1]:0");
+//     defer Io.close(listener);
+//     address, _ := Io.local_address(listener);
+//
+//     client, error := Io.connect("::1", address.port);
+//     assert(error == .NONE);
+//     Io.close(client);
+// });
+// ```
+connect :: (host: string, port: u16) -> Tcp_Stream, Io_Error {
+    addresses, error := resolve_all(host, port);
+    if error != .NONE return .{}, error;
+
+    return connect_any(addresses);
+}
+
+// Connects to the first of `addresses` that accepts, by Happy Eyeballs (RFC 8305): the first address is tried at
+// once and each next one `delay_ms` after the previous attempt started, or as soon as one fails, while earlier
+// attempts keep going. The first connection to succeed wins; the others are canceled and closed. If every address
+// fails, the result is the last error. A `delay_ms` of 0 starts all at once; a negative one starts the next
+// only when the earlier attempts have failed. Put the family to prefer first, as [resolve_all] does. Fails with
+// `.INVALID` for an empty list.
+//
+// ```jai
+// Io :: #import "Extensions/Io";
+//
+// Io.io_run(() {
+//     listener, _ := Io.tcp_listen("127.0.0.1:0");
+//     defer Io.close(listener);
+//     good, _ := Io.local_address(listener);
+//
+//     // Nothing listens on the first address: the second one connects.
+//     dead := Io.address_v4(127, 0, 0, 1, 1);
+//     client, error := Io.connect_any(.[dead, good]);
+//     assert(error == .NONE);
+//     Io.close(client);
+// });
+// ```
+connect_any :: (addresses: [] Address, delay_ms := CONNECT_ATTEMPT_DELAY_MS) -> Tcp_Stream, Io_Error {
+    fiber := current_fiber();
+
+    if addresses.count == 0 return .{}, .INVALID;
+
+    // With one address there is nothing to race.
+    if addresses.count == 1 return connect(addresses[0]);
+
+    race := New(Connect_Race);
+    race.allocator = context.allocator;
+    race.results = make_channel(Attempt_Result, addresses.count);
+    race.references = 1;
+
+    handles := NewArray(addresses.count, Fiber_Handle, initialize = false,, temp);
+
+    started := 0;
+    pending := 0;
+    winner: Tcp_Stream;
+    won := false;
+    failure := Io_Error.NONE;
+    last_error := Io_Error.NONE;
+
+    while true {
+        if started < addresses.count {
+            race.references += 1;
+            handles[started] = spawn(connect_attempt, Connect_Attempt.{ race, addresses[started] });
+            started += 1;
+            pending += 1;
+        }
+
+        if pending == 0 break;
+
+        // A later address is waited for only `delay_ms`; the last one until the attempts end.
+        outer_deadline := fiber.deadline;
+        previous := push_deadline(ifx started < addresses.count then delay_ms else -1);
+        result, error := recv(race.results);
+
+        pop_deadline(previous);
+
+        if error == .TIMED_OUT && started < addresses.count && (outer_deadline == 0 || now_nanoseconds() < outer_deadline) continue;
+
+        if error != .NONE {
+            failure = error;
+
+            break;
+        }
+
+        pending -= 1;
+
+        if result.error == .NONE {
+            winner = result.stream;
+            won = true;
+
+            break;
+        }
+
+        last_error = result.error;
+    }
+
+    // The attempts still running are canceled; one that finishes later closes its own socket.
+    race.finished = true;
+
+    for 0..started - 1 cancel(handles[it]);
+
+    while true {
+        result, found := try_recv(race.results);
+        if !found break;
+
+        if result.error == .NONE close(result.stream, now = true);
+    }
+
+    release_race(race);
+
+    if won return winner, .NONE;
+    if failure != .NONE return .{}, failure;
+
+    return .{}, last_error;
 }
 
 #scope_module
+
+// What one attempt of [connect_any] reports to it.
+Attempt_Result :: struct {
+    stream: Tcp_Stream;
+    error: Io_Error;
+}
+
+// The state the attempts of one [connect_any] share. It outlives the call when an attempt is still
+// winding down, so it is counted: the call and each attempt hold one reference.
+Connect_Race :: struct {
+    allocator: Allocator;
+    results: *Channel(Attempt_Result);
+    references: s64;
+    // Set once the call has its answer: later attempts close their sockets themselves.
+    finished: bool;
+}
+
+Connect_Attempt :: struct {
+    race: *Connect_Race;
+    address: Address;
+}
+
+connect_attempt :: (attempt: Connect_Attempt) {
+    race := attempt.race;
+
+    stream, error := connect(attempt.address);
+
+    delivered := false;
+
+    if !race.finished delivered = try_send(race.results, Attempt_Result.{ stream, error });
+
+    if !delivered && error == .NONE close(stream, now = true);
+
+    release_race(race);
+}
+
+release_race :: (race: *Connect_Race) {
+    race.references -= 1;
+    if race.references > 0 return;
+
+    free(race.results);
+    release_owned(race, race.allocator);
+}
 
 #if OS == .MACOS UNIX_PATH_MAX :: 104;
 else UNIX_PATH_MAX :: 108;

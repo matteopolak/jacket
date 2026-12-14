@@ -24,6 +24,17 @@ Thread :: #import "Thread";
 RESOLVER_MIN_THREADS :: 1;
 RESOLVER_MAX_THREADS :: 8;
 
+// The most addresses a lookup keeps, and the most the system's answer is read for before they are
+// ordered. Hosts rarely have more than a handful.
+RESOLVE_LIMIT :: 16;
+RESOLVE_READ_LIMIT :: 64;
+
+// The addresses a lookup found, with port 0 until a waiter applies its own.
+Resolved :: struct {
+    addresses: [RESOLVE_LIMIT] Address;
+    count: s64;
+}
+
 // One `getaddrinfo` call, shared by every fiber that asked for the same name while it was under way.
 Resolve_Job :: struct {
     allocator: Allocator;
@@ -32,7 +43,7 @@ Resolve_Job :: struct {
     // 0, or the `getaddrinfo` error code. Written by the helper, read after it is collected.
     code: s32;
     // The answer with port 0; each waiter applies its own port.
-    address: Address;
+    found: Resolved;
     // Fibers waiting for the answer (scheduler thread only).
     waiters: *Resolve_Waiter;
     // The helper queues (mutex-protected).
@@ -48,7 +59,7 @@ Resolve_Waiter :: struct {
     fiber: *Fiber;
     port: u16;
     code: s32;
-    address: Address;
+    found: Resolved;
     next: *Resolve_Waiter;
     prev: *Resolve_Waiter;
 }
@@ -85,22 +96,23 @@ Wake_State :: struct {
     delay_ms: s64;
 }
 
-resolve_with_helper :: (host: string, port: u16) -> Address, Io_Error {
+// Looks `host` up on a helper thread and fills `found` with every address, in connection order.
+resolve_with_helper :: (host: string, port: u16, found: *Resolved) -> Io_Error {
     fiber, scheduler := current_fiber();
 
     fiber.platform_code = 0;
-    if fiber.canceled return .{}, .CANCELED;
-    if fiber.deadline != 0 && now_nanoseconds() >= fiber.deadline return .{}, .TIMED_OUT;
+    if fiber.canceled return .CANCELED;
+    if fiber.deadline != 0 && now_nanoseconds() >= fiber.deadline return .TIMED_OUT;
 
     state := wake_ensure(scheduler);
-    if !state return .{}, .UNSUPPORTED;
+    if !state return .UNSUPPORTED;
 
     job := find_job(state, host);
 
     if !job {
         // Every helper may be stuck in a slow lookup: one more for this job.
         wake_grow(state, state.outstanding + 1);
-        if state.helpers_started == 0 return .{}, .UNSUPPORTED;
+        if state.helpers_started == 0 return .UNSUPPORTED;
 
         job = New(Resolve_Job);
         job.allocator = context.allocator;
@@ -144,7 +156,7 @@ resolve_with_helper :: (host: string, port: u16) -> Address, Io_Error {
         reason := park(scheduler, fiber);
 
         // A cancel or a deadline already took this fiber off the job.
-        if reason != .NONE return .{}, reason;
+        if reason != .NONE return reason;
     }
 
     fiber.job = null;
@@ -152,10 +164,12 @@ resolve_with_helper :: (host: string, port: u16) -> Address, Io_Error {
     if waiter.code != 0 {
         fiber.platform_code = waiter.code;
 
-        return .{}, .RESOLVE_FAILED;
+        return .RESOLVE_FAILED;
     }
 
-    return waiter.address, .NONE;
+    found.* = waiter.found;
+
+    return .NONE;
 }
 
 // The job for `host` that is queued or running, if any.
@@ -323,8 +337,8 @@ wake_collect :: (scheduler: *Scheduler) {
             waiter.next = null;
             waiter.prev = null;
             waiter.code = job.code;
-            waiter.address = job.address;
-            waiter.address.port = waiter.port;
+            waiter.found = job.found;
+            for 0..waiter.found.count - 1 waiter.found.addresses[it].port = waiter.port;
 
             scheduler.pending -= 1;
             wake_fiber(waiter);
@@ -510,31 +524,77 @@ lookup :: (job: *Resolve_Job) {
     job.code = address_info(job.host, *hints, *found);
     if job.code != 0 return;
 
-    best: *Addrinfo;
+    raw: [RESOLVE_READ_LIMIT] Address;
+    raw_count := 0;
 
     entry := found;
 
-    while entry {
+    while entry && raw_count < raw.count {
         if entry.address && (entry.family == AF_INET || entry.family == AF_INET6) {
-            if entry.family == AF_INET {
-                best = entry;
-
-                break;
-            }
-
-            if !best best = entry;
+            raw[raw_count] = from_sockaddr(entry.address);
+            raw_count += 1;
         }
 
         entry = entry.next;
     }
 
-    if best {
-        job.address = from_sockaddr(best.address);
-    } else {
-        job.code = -1;
-    }
+    job.found.count = interleave_into(raw.data, raw_count, job.found.addresses.data, RESOLVE_LIMIT);
+    if job.found.count == 0 job.code = -1;
 
     free_address_info(found);
+}
+
+// Copies up to `limit` of the `count` addresses in `input` to `output`, alternating between the IPv6 and IPv4 ones
+// (RFC 8305 section 4). The family of the first input address goes first; each family keeps its own order. Entries
+// that are neither are dropped. Returns how many were written.
+interleave_into :: (input: *Address, count: s64, output: *Address, limit: s64) -> s64 {
+    if count <= 0 || limit <= 0 return 0;
+
+    want := input[0].family;
+    produced := 0;
+
+    // Where the search for the next address of each family resumes.
+    resume: [3] s64;
+
+    while produced < limit {
+        index := next_of_family(input, count, want, *resume[cast(s64) want]);
+
+        if index < 0 {
+            want = other_family(want);
+            index = next_of_family(input, count, want, *resume[cast(s64) want]);
+
+            if index < 0 break;
+        }
+
+        output[produced] = input[index];
+        produced += 1;
+        want = other_family(want);
+    }
+
+    return produced;
+}
+
+other_family :: (family: Address_Family) -> Address_Family {
+    return ifx family == .IPV6 then Address_Family.IPV4 else .IPV6;
+}
+
+// The index of the next address of `family` at or after `resume.*`, which moves past it; -1 when there is none.
+next_of_family :: (input: *Address, count: s64, family: Address_Family, resume: *s64) -> s64 {
+    index := resume.*;
+
+    while index < count {
+        if input[index].family == family {
+            resume.* = index + 1;
+
+            return index;
+        }
+
+        index += 1;
+    }
+
+    resume.* = count;
+
+    return -1;
 }
 
 #scope_export
