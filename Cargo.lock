@@ -78,14 +78,14 @@ checksum = "3bc62ac97cc33321f50863d514c3bc38a453947a8f9e781137e47c7401020aed"
 
 [[package]]
 name = "argdef"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "argdef-derive",
 ]
 
 [[package]]
 name = "argdef-derive"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -602,7 +602,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "jacket"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "argdef",
  "clap",
@@ -626,7 +626,7 @@ dependencies = [
 
 [[package]]
 name = "jacket-config"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "semver",
  "serde",
@@ -637,7 +637,7 @@ dependencies = [
 
 [[package]]
 name = "jacket-output"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "rusqlite",
  "rustix",
@@ -645,7 +645,7 @@ dependencies = [
 
 [[package]]
 name = "jai-language-server"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "jacket",
  "jacket-config",
@@ -662,7 +662,7 @@ dependencies = [
 
 [[package]]
 name = "jai-wasm"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "jacket-config",
  "jai-language-server",
@@ -673,7 +673,7 @@ dependencies = [
 
 [[package]]
 name = "jaic"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "find-msvc-tools",
  "jacket-config",
@@ -686,7 +686,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-backend"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "jaic-llvm",
  "jaic-native",
@@ -694,7 +694,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-cli"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "argdef",
  "jacket-config",
@@ -712,7 +712,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-cli-args"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "argdef",
  "jacket-config",
@@ -721,7 +721,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-cranelift"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "cranelift-codegen",
  "cranelift-frontend",
@@ -737,7 +737,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-dwarf"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "gimli",
  "jaic",
@@ -745,7 +745,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-llvm"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "inkwell",
  "jaic",
@@ -756,7 +756,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-native"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "argdef",
  "jacket-config",
@@ -767,7 +767,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-syntax"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "jacket-config",
  "pulldown-cmark",
@@ -776,7 +776,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-toolchain"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "jacket-config",
  "jaic",
@@ -784,7 +784,7 @@ dependencies = [
 
 [[package]]
 name = "jaic-tpde"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "gimli",
  "jaic",
@@ -795,7 +795,7 @@ dependencies = [
 
 [[package]]
 name = "jailint"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "argdef",
  "jacket-config",
@@ -1032,7 +1032,7 @@ dependencies = [
 
 [[package]]
 name = "rust-spacing"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "proc-macro2",
  "syn 3.0.9",
@@ -1209,7 +1209,7 @@ dependencies = [
 
 [[package]]
 name = "test-support"
-version = "0.46.0"
+version = "0.46.1"
 dependencies = [
  "insta",
  "jacket-config",
@@ -1282,7 +1282,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tpde-sys"
-version = "0.46.0"
+version = "0.46.1"
 
 [[package]]
 name = "typenum"

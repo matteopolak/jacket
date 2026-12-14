@@ -1,28 +1,72 @@
 # Changelog
 
-## [Unreleased]
+## [0.46.1] - 2026-12-14
 
-Faster build programs and `jacket migrate`, IPv6 in `Io` and `Http`, and format-specific `free_*` procedures.
+Much faster build programs and `jacket migrate`, IPv6 connections in `Io` and `Http`, and views that convert to resizable arrays.
+
+### Highlights
+
+- Build programs that handle typechecked messages no longer stall on large projects.
+- `jacket migrate` on a whole repository is much faster and skips git-ignored files.
+- `Io.connect` and `Http` connect over IPv6 and try every address of a host.
+- A view `[] T` converts to a resizable array `[..] T`.
 
 ### Added
 
-- `jacket migrate` rewrites the deprecated prefix dereference `<<p` to `p.*`.
+#### Language and compiler
+
+Views are accepted where a resizable array is expected.
+
 - A view `[] T` converts to a `[..] T`, which borrows its elements until it first grows.
+
+#### Standard library
+
+Connections use every address a name resolves to.
+
 - `Io.connect` and `Http` try every address of a name, IPv6 included, and the first to connect wins (`Io.resolve_all`, `Io.connect_any`).
+
+#### Tools and editors
+
+More migrations for deprecated syntax.
+
+- `jacket migrate` rewrites the deprecated prefix dereference `<<p` to `p.*`.
 
 ### Changed
 
+#### Standard library
+
+Each format module has its own release procedure.
+
 - Decoded values are released with `free_json`, `free_toml`, `free_csv` and `free_protobuf`; `jacket migrate` rewrites `free(*value, Json_Decoded)`.
+
+#### Tools and editors
+
+Folder walks follow git, and named files are always used.
+
 - A file named on the command line is migrated or linted even when `exclude` covers it.
 - `jacket lint` and `jacket migrate` skip git-ignored files when walking a folder.
 
 ### Fixed
 
-- Build programs that handle typechecked messages no longer re-check a waiting `#if` on every name lookup.
-- `jacket migrate` compiles only the programs a migration could change.
-- `localhost` reaches a server listening only on `::1`, and a name whose first address is unreachable still connects.
-- `jacket migrate` renames a procedure that is used inside a macro body, such as `bubble_sort` in an `#expand` procedure.
+#### Language and compiler
+
+Build programs no longer redo the same work on every name lookup.
+
+- A waiting `#if` and a struct layout that failed on an undeclared name are no longer retried on every lookup.
 - The build status line no longer disappears when compile-time code reads and writes files.
+
+#### Standard library
+
+Connections reach servers on any address family.
+
+- `localhost` reaches a server listening only on `::1`, and a name whose first address is unreachable still connects.
+
+#### Tools and editors
+
+`jacket migrate` is faster and catches more renames.
+
+- `jacket migrate` compiles only the programs a migration could change.
+- `jacket migrate` renames a procedure that is used inside a macro body, such as `bubble_sort` in an `#expand` procedure.
 
 ## [0.46.0] - 2026-12-13
 
