@@ -48,7 +48,7 @@ transcode :: ($T: Type, request: C.ConformanceRequest, registry: [] Proto.Json_T
     if request.payload.which == .PROTOBUF_PAYLOAD value, error = Proto.decode(T, request.payload.protobuf_payload);
     else value, error = Proto.from_json(T, request.payload.json_payload, options);
 
-    defer Proto.free(*value, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*value);
 
     if error.kind != .NONE {
         response.result.which = .PARSE_ERROR;
@@ -128,7 +128,7 @@ main :: () {
 
         request, error := Proto.decode(C.ConformanceRequest, bytes);
 
-        defer Proto.free(*request, Proto.Protobuf_Decoded);
+        defer Proto.free_protobuf(*request);
         response: C.ConformanceResponse;
 
         if error.kind != .NONE {
@@ -136,7 +136,7 @@ main :: () {
             response.result.runtime_error = copy_string("invalid ConformanceRequest");
         } else response = respond(request);
 
-        defer Proto.free(*response, Proto.Protobuf_Decoded);
+        defer Proto.free_protobuf(*response);
         encoded, ee := Proto.encode(response);
 
         defer free(encoded.data);

@@ -182,7 +182,7 @@ check :: (text: string) {
 
         require(ok && error.kind == .NONE, "Csv could not read a typed row");
         require(row.id == it.id && row.name == it.name && row.value == it.value && row.note == it.note, "the libraries disagree on a typed row");
-        free(*row, Csv_Decoded);
+        free_csv(*row);
     }
 
     free(*typed_reader);

@@ -99,6 +99,6 @@ main :: () {
 
     compare(*root);
     // `root.mid.deep` holds `inner`, so this frees it too.
-    free(*root, Toml_Decoded);
+    free_toml(*root);
     print("ok\n");
 }

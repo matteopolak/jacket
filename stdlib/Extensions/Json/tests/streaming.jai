@@ -62,7 +62,7 @@ main :: () {
             assert(error.kind == .NONE, "step %: %", step, error_text(error));
 
             check_person(person, tprint("step %", step));
-            free(*person, Json_Decoded);
+            free_json(*person);
         }
     }
 
@@ -91,7 +91,7 @@ main :: () {
 
     assert(numbers_error.kind == .NONE && numbers.count == 10_000 && numbers[9_999] == 9_999, "a long document: %", error_text(numbers_error));
 
-    free(*numbers, Json_Decoded);
+    free_json(*numbers);
 
     // Errors are the ones the text gives, with the same position.
     bad := "{\"name\": \"x\", \"age\": true}";

@@ -40,7 +40,7 @@
         array, array_error := from_json(Json_Value, array_text);
 
         outcome.array_ok = array_error.kind == .NONE && array.kind == .ARRAY;
-        free(*array, Json_Decoded);
+        free_json(*array);
 
         object_text := nested("{\"a\":", "}", 255);
 
@@ -49,7 +49,7 @@
         object, object_error := from_json(Json_Value, object_text);
 
         outcome.object_ok = object_error.kind == .NONE && object.kind == .OBJECT;
-        free(*object, Json_Decoded);
+        free_json(*object);
 
         deep_text := nested("[", "]", 300);
 
@@ -58,7 +58,7 @@
         deep, deep_error := from_json(Json_Value, deep_text);
 
         outcome.too_deep_rejected = deep_error.kind == .LIMIT;
-        free(*deep, Json_Decoded);
+        free_json(*deep);
     }
 
     default_depth_in_a_fiber :: (t: *Test) {

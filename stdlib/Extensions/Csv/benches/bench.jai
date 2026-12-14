@@ -134,7 +134,7 @@ read_typed :: (b: *Bench) {
 
             count += row.id;
             black_box(row);
-            free(*row, Csv_Decoded);
+            free_csv(*row);
         }
 
         black_box(count);

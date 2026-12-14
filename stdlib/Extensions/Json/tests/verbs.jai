@@ -16,7 +16,7 @@ free_overloads_resolve_to_the_json_ones :: () {
     point, error := from_json(Point, "{\"x\":1,\"y\":2,\"label\":\"a\"}");
 
     require(error.kind == .NONE);
-    free(*point, Json_Decoded);
+    free_json(*point);
     expect_equal(point.label.count, 0);
 
     tree, tree_error := from_json(Json_Value, "[1,{\"a\":2}]");
@@ -28,7 +28,7 @@ free_overloads_resolve_to_the_json_ones :: () {
     again, again_error := from_json(Json_Value, "{\"k\":[true]}");
 
     require(again_error.kind == .NONE);
-    free(*again, Json_Decoded);
+    free_json(*again);
     expect(again.kind == .NULL);
 
     text := to_json(Point.{ 3, 4, "b" });
@@ -57,6 +57,6 @@ scan_paths_agree :: () {
 
         require(error.kind == .NONE);
         expect_equal(point.label, "a\nb");
-        free(*point, Json_Decoded);
+        free_json(*point);
     }
 } @test

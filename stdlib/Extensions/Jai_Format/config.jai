@@ -42,7 +42,7 @@ parse_config_into :: (text: string, config: *Format_Config) -> Format_Error {
 
     if error.kind != .NONE return .{ kind = .CONFIG, message = error.message, line = error.line };
 
-    defer Toml.free(*file, Toml.Toml_Decoded);
+    defer Toml.free_toml(*file);
 
     // Both tables are read in file order; the first unknown key is an error.
     format := file.format.unknown;
@@ -107,7 +107,7 @@ decode_setting :: (key: string, text: string, line: int) -> Config_Section, Form
 check_setting_text :: (key: string, text: string, line: int) -> Format_Error {
     section, failure := decode_setting(key, text, line);
 
-    defer Toml.free(*section, Toml.Toml_Decoded);
+    defer Toml.free_toml(*section);
 
     return failure;
 }
@@ -117,7 +117,7 @@ check_setting_text :: (key: string, text: string, line: int) -> Format_Error {
 apply_setting_text :: (config: *Format_Config, key: string, text: string, line: int) -> Format_Error {
     section, failure := decode_setting(key, text, line);
 
-    defer Toml.free(*section, Toml.Toml_Decoded);
+    defer Toml.free_toml(*section);
 
     if failure.kind != .NONE return failure;
 

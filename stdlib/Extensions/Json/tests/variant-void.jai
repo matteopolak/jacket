@@ -85,7 +85,7 @@ untagged :: () {
 
     again := decode(Maybe_Number, "\"x\"");
 
-    free(*again, Json_Decoded);
+    free_json(*again);
     check(again.which == .NONE, "free resets to the void case");
 }
 
@@ -169,7 +169,7 @@ leaks :: () {
 
         a := decode(Holder, "{\"external\":{\"circle\":{\"radius\":1}},\"internal\":{\"kind\":\"none\"},\"adjacent\":null,\"loose\":null}");
 
-        free(*a, Json_Decoded);
+        free_json(*a);
 
         // A failure after a void case was read, and one before it.
         _, error := scanned(Holder, "{\"external\":\"none\",\"internal\":null,\"adjacent\":{\"t\":\"none\"},\"loose\":5}");

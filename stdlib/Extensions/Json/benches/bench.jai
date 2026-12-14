@@ -147,7 +147,7 @@ json_case :: (b: *Bench, input: int, mode: int, encode: bool, $T: Type) {
     value, error := from_json(T, text, .{ scan = scan });
 
     assert(error.kind == .NONE);
-    defer free(*value, Json_Decoded);
+    defer free_json(*value);
     encoded := to_json(value);
 
     defer free(encoded);

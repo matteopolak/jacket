@@ -556,6 +556,49 @@ main :: () {
 }
 
 #[test]
+fn a_free_with_a_decoder_marker_becomes_the_format_procedure() {
+    assert_migrates(
+        "migrate-decoded-marker",
+        r#"#import "Basic";
+Json :: #import "Extensions/Json";
+#import "Extensions/Toml";
+#import "Extensions/Csv";
+Proto :: #import "Extensions/Protobuf";
+User :: struct { name: string; }
+Block :: struct { proto_free :: (value: *Block) {} }
+main :: () {
+    user, _ := Json.from_json(User, "{}");
+    Json.free(*user, Json.Json_Decoded);
+    users: [..] User;
+    defer free(*users[0], Csv_Decoded);
+    block: Block;
+    Proto.free(*block, Proto.Protobuf_Decoded);
+    free(*user.name);
+    free(*user, Toml_Decoded);
+}
+"#,
+        r#"#import "Basic";
+Json :: #import "Extensions/Json";
+#import "Extensions/Toml";
+#import "Extensions/Csv";
+Proto :: #import "Extensions/Protobuf";
+User :: struct { name: string; }
+Block :: struct { proto_free :: (value: *Block) {} }
+main :: () {
+    user, _ := Json.from_json(User, "{}");
+    Json.free_json(*user);
+    users: [..] User;
+    defer free_csv(*users[0]);
+    block: Block;
+    Proto.free_protobuf(*block);
+    free(*user.name);
+    free_toml(*user);
+}
+"#,
+    );
+}
+
+#[test]
 fn a_removed_module_gets_a_note_and_no_rewrite() {
     let old = "#import \"Basic\";\n#import \"Render\";\nmain :: () {}\n";
     let (after, shown) = migrated("migrate-removed-module", old);

@@ -199,7 +199,7 @@ gltf_load :: (bytes: string, resolver := Gltf_Resolver.{}, options := Gltf_Optio
     for name: doc.extensions_used {
         found, _ := table_find(*used, name);
         if found || !name.count {
-            free(*shape, Json_Decoded);
+            free_json(*shape);
             gltf_free(*result);
             return .{}, failure(.INVALID, "duplicate or empty extension name", "/extensionsUsed");
         }
@@ -210,7 +210,7 @@ gltf_load :: (bytes: string, resolver := Gltf_Resolver.{}, options := Gltf_Optio
     for name: doc.extensions_required {
         found, _ := table_find(*used, name);
         if !found {
-            free(*shape, Json_Decoded);
+            free_json(*shape);
             gltf_free(*result);
             return .{}, failure(.INVALID, "required extension is not used", "/extensionsRequired");
         }
@@ -218,7 +218,7 @@ gltf_load :: (bytes: string, resolver := Gltf_Resolver.{}, options := Gltf_Optio
 
     shape_failure := check_shape(*shape, "", *used, options);
 
-    free(*shape, Json_Decoded);
+    free_json(*shape);
 
     if shape_failure.kind != .NONE {
         gltf_free(*result);
@@ -292,7 +292,7 @@ gltf_free :: (asset: *Gltf_Asset) {
         asset.document.extensions_required = .{};
     }
 
-    free(*asset.document, Json_Decoded);
+    free_json(*asset.document);
     asset.* = .{};
 }
 

@@ -43,7 +43,7 @@ main :: () {
 
     result := project_settings(config);
 
-    defer J.free(*result, J.Json_Decoded);
+    defer J.free_json(*result);
     output := J.to_json(result);
 
     defer free(output);

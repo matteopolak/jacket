@@ -101,7 +101,7 @@ incremental_edits_round_trip_unicode_and_line_endings :: (t: *Test) {
         after := tprint("%%%", slice(old, 0, start), inserted, slice(old, end, old.count - end));
 
         expect(after == replacement);
-        free(*change, Json_Decoded);
+        free_json(*change);
     }
 } @test
 

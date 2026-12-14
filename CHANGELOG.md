@@ -9,12 +9,13 @@ Migration help for the deprecated prefix dereference.
 - `jacket migrate` rewrites the deprecated prefix dereference `<<p` to `p.*`.
 - `Io.connect` and `Http` try every address of a name, IPv6 included, and the first to connect wins (`Io.resolve_all`, `Io.connect_any`).
 
+### Changed
+
+- Decoded values are released with `free_json`, `free_toml`, `free_csv` and `free_protobuf`; `jacket migrate` rewrites `free(*value, Json_Decoded)`.
+
 ### Fixed
 
 - `localhost` reaches a server listening only on `::1`, and a name whose first address is unreachable still connects.
-
-### Fixed
-
 - `jacket migrate` renames a procedure that is used inside a macro body, such as `bubble_sort` in an `#expand` procedure.
 - The build status line no longer disappears when compile-time code reads and writes files.
 
@@ -112,7 +113,7 @@ Extensions APIs use `free` for memory, `close` for live resources, and errors th
 - `Extensions/Json`: `free_json` is `free`, `json_get` is `get`, `Json_Maybe` is `Json_Field`.
 - `Extensions/Toml`: `free_toml` is `free`, `toml_decode` is `from_toml`, `toml_get` is `get`.
 - `Extensions/Csv`: `from_csv` and `to_csv` read and write documents, and `csv_next` is `next`.
-- `Extensions/Protobuf`: `free(*message, Protobuf_Decoded)` replaces `free(*value)`, and `Error` is `Protobuf_Error`.
+- `Extensions/Protobuf`: `free_protobuf(*message)` replaces `free(*value)`, and `Error` is `Protobuf_Error`.
 - `Http`: `get_text` and `get_json`, `free` for memory, `close` for responses and servers, typed `register_handler`.
 - `WebSocket`: `read`, `write`, `close`, `free` and `parse` replace the `ws_` forms; options hold the client.
 - `Web`: `free` replaces `deinit`, `Site_Writer` has `init`, `as_string` replaces `to_string`, `check_links` takes a `Link_Check`.

@@ -10,19 +10,17 @@
 // defer free(*r);
 // user, present, _ := next(*r);
 // assert(present && user.name == "ada");
-// free(*user, Csv_Decoded);
+// free_csv(*user);
 // assert(user.name == "");
 // ```
-free :: (value: *$T, $format: Type) #modify {
-    return format == Csv_Decoded;
-} {
+free_csv :: (value: *$T) {
     #insert -> string {
         return generate_csv(T, .FREE);
     };
 }
 
 // Releases a row of `reader` the way its options allow: with `borrow` only the optional pointers
-// and not the strings, which may be slices of the input; otherwise as free(*row, Csv_Decoded). Use it
+// and not the strings, which may be slices of the input; otherwise as free_csv(*row). Use it
 // in code that does not know how the reader was opened.
 //
 // ```jai
@@ -34,14 +32,14 @@ free :: (value: *$T, $format: Type) #modify {
 // defer free(*r);
 // user, present, _ := next(*r);
 // assert(present && user.name == "ada");
-// free(*r, *user);
+// free_csv(*r, *user);
 // ```
-free :: (reader: *Csv_Reader($Row), value: *Row) {
+free_csv :: (reader: *Csv_Reader($Row), value: *Row) {
     if reader.options.borrow {
         #insert -> string {
             return generate_csv(Row, .FREE_BORROWED);
         };
-    } else free(value, Csv_Decoded);
+    } else free_csv(value);
 }
 
 // Writes a header record and then one record per element of `rows`, honoring `@csv(name=...)`

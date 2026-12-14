@@ -24,7 +24,7 @@ spectrum :: () {
         expected, error := from_json(Json_Value, json);
 
         require(error.kind == .NONE);
-        defer free(*expected, Json_Decoded);
+        defer free_json(*expected);
         reader := csv_reader(cast([] u8) data, .{ header = true, lax_quotes = true, require_equal_width = true });
 
         defer free(*reader);

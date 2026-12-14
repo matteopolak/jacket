@@ -766,7 +766,7 @@ emit_leaf_encode :: (g: *Gen, leaf: *Leaf) {
 //
 // The code that releases what a decoder allocated: strings, arrays, pointers, tables and nested
 // structs. It serves two callers. A decoder that fails frees what it had stored so far (it knows
-// those values are its own, so it frees against zero). The public `free` frees a finished
+// those values are its own, so it frees against zero). The public `free_json` frees a finished
 // value and compares each field with the type's default value first, so a field that kept a
 // default such as `name := "guest"` is left alone.
 

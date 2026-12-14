@@ -157,7 +157,7 @@ forms :: () {
     check(back.named == holder.named, "renamed tags round trip");
     check(back.plain == holder.plain, "externally tagged round trip");
 
-    free(*back, Json_Decoded);
+    free_json(*back);
 }
 
 orders :: () {
@@ -273,7 +273,7 @@ containers :: () {
     check(contains(again, "\"pointer\":{\"circle\":{\"radius\":6}}"), "the pointer encodes");
     check(contains(again, "\"fixed\":[1,\"x\"]"), "the fixed array encodes");
 
-    free(*many, Json_Decoded);
+    free_json(*many);
 
     // A Json_Field that is missing or null.
     Optional :: struct {
@@ -295,7 +295,7 @@ containers :: () {
     check(tagged.list.count == 2 && tagged.list[0] == variant(Shape, Circle.{ 1 }), "the tag note applies to the elements");
     check(table_find_pointer(*tagged.by_name, "x").* == variant(Shape, Rect.{ 1, 1 }), "the note applies to the table values");
 
-    free(*tagged, Json_Decoded);
+    free_json(*tagged);
 }
 
 Leaf :: struct {
@@ -326,7 +326,7 @@ nesting :: () {
     check(group.items[1].which == .S64 && group.items[1].s64_ == 5, "the second item is a count");
     check(encode(tree) == text, "the tree round trips");
 
-    free(*tree, Json_Decoded);
+    free_json(*tree);
 
     check(tree.which == .GROUP && tree.group.items.count == 0, "freeing a tree resets it");
 
@@ -335,7 +335,7 @@ nesting :: () {
 
     check(nested.which == .LEAF_OR_COUNT && nested.leaf_or_count.which == .S64 && nested.leaf_or_count.s64_ == 9, "a variant inside a variant");
 
-    free(*nested, Json_Decoded);
+    free_json(*nested);
 }
 
 errors :: () {
@@ -416,8 +416,8 @@ errors :: () {
 
     check(adjacent_error.kind == .UNKNOWN_FIELD, "deny_unknown_fields reaches an adjacently tagged variant");
 
-    free(*strict_value, Json_Decoded);
-    free(*adjacent_value, Json_Decoded);
+    free_json(*strict_value);
+    free_json(*adjacent_value);
 
     // The tag key is no unknown field, and a decoder still needs the fields it has.
     error = failure(Holder_Internal, "{\"shape\":{\"kind\":\"rect\",\"width\":1}}");
@@ -454,7 +454,7 @@ defaults :: () {
 
     check(error.kind == .MISSING_FIELD, "a missing variant is an error");
 
-    free(*config, Json_Decoded);
+    free_json(*config);
 }
 
 freeing :: () {
@@ -471,11 +471,11 @@ freeing :: () {
 
     check(owner.text.which == .STRING && owner.text.string_ == "owned" && owner.list.which == .LIST && owner.list.list.count == 2, "decoded");
 
-    free(*owner, Json_Decoded);
+    free_json(*owner);
 
     check(owner.text.which == .S64 && owner.list.which == .EMPTY && owner.shape.which == .CIRCLE, "free resets the variants");
 
-    free(*owner, Json_Decoded);
+    free_json(*owner);
 
     // A variant holding its declared default is not freed: it may be a literal.
     Defaulted :: struct @json(default) {
@@ -485,7 +485,7 @@ freeing :: () {
 
     defaulted := decode(Defaulted, "{\"other\":\"heap\"}");
 
-    free(*defaulted, Json_Decoded);
+    free_json(*defaulted);
 
     check(defaulted.other.which == .S64, "a decoded variant is freed");
 }
@@ -495,7 +495,7 @@ top_level_free :: () {
 
     check(text.string_ == "standalone", "a top-level variant");
 
-    free(*text, Json_Decoded);
+    free_json(*text);
 
     check(text.which == .S64 && text.s64_ == 0, "a top-level variant is freed and reset");
 }

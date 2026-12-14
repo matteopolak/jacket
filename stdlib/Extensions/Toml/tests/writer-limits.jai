@@ -58,7 +58,7 @@ main :: () {
     array_add(*table.rows, Rows.{ 1 });
     array_add(*table.rows, Rows.{ 2 });
     check_limit("[[rows]]\nn = 1\n[[rows]]\nn = 2\n", *table, 6);
-    free(*table, Toml_Decoded);
+    free_toml(*table);
 
     values: [3] float32 = .[0.5, 0.25, 8.0];
     max_bits: u32 = 0x7f7fffff;

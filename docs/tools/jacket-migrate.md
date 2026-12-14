@@ -27,6 +27,7 @@ The project's `jacket.toml` sets which files belong to the project, as for `jack
 | `table-find-result-order` | `value, found := table_find(t, k);` | `found, value := table_find(t, k);` |
 | `place-directive` | `#place a;` before a struct member | `#overlay(a)` before it |
 | `prefix-dereference` | `<<p`, `<<cast(*T) p` | `p.*`, `(cast(*T) p).*` |
+| `decoded-marker-free` | `free(*v, Json_Decoded)`, and `Toml_Decoded`, `Csv_Decoded`, `Protobuf_Decoded` | `free_json(*v)`, `free_toml(*v)`, `free_csv(*v)`, `free_protobuf(*v)`; a module qualifier on the callee stays |
 | `backtick-return` | `` `return x; `` in a macro | `return,invoker x;` |
 | `backtick-defer` | `` `defer s; `` in a macro | `defer,scope(caller) s;` |
 | `backtick-push-context` | `` `push_context,defer_pop c; `` in a macro | `push_context,defer_pop(caller) c;` |
@@ -37,6 +38,7 @@ The project's `jacket.toml` sets which files belong to the project, as for `jack
 - `ifx-semicolon-before-else` removes the `;` only when an `ifx` with no `else` of its own opens the same expression.
 - `place-directive` handles `#place name;` with a plain member name.
 - `prefix-dereference` leaves a `<<` after a value (`a << b`) alone, and puts the operand in parentheses unless it is a name followed by members, calls, indexes or `.*`.
+- `decoded-marker-free` rewrites a `free` call whose last argument is a decoder marker, with or without a module qualifier on the marker.
 - The `backtick-*` migrations add `caller := #scope_caller` as the last parameter of the macro, or reuse one it already has, and pick `caller_scope` (then `caller_scope_2`, ...) when the macro uses the name `caller`. All of them mean the same as the old forms, so every occurrence is rewritten.
 - A backtick that declares a name (`` `made := 3; ``) has no replacement and stays, apart from a `for_expansion`'s. A macro that ends in a variadic parameter cannot take the parameter, and a `for_expansion` is called with a fixed parameter list: each gets a note.
 - `backtick-for-expansion` needs every backtick-declared name to be declared once, in a block that holds every `#insert` of the body. A name declared in the branches of an `if`, or several names in one statement (`` `a, `b := f(); ``), get a note.

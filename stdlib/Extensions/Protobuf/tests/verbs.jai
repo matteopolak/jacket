@@ -1,6 +1,5 @@
 // Free, error_text and an error that owns nothing.
 #scope_file
-#import "Basic";
 #import "Extensions/Testing";
 Proto :: #import "Extensions/Protobuf";
 Api :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message M { string text=1; repeated M kids=2; }");
@@ -15,11 +14,11 @@ free_releases_a_decoded_message :: () {
     require(error.kind == .NONE);
     expect_equal(value.kids.count, 1);
 
-    Proto.free(*value, Proto.Protobuf_Decoded);
+    Proto.free_protobuf(*value);
     expect_equal(value.text.count, 0);
     expect_equal(value.kids.count, 0);
 
-    Proto.free(*value, Proto.Protobuf_Decoded);
+    Proto.free_protobuf(*value);
 } @test
 
 an_error_owns_nothing_and_renders :: () {

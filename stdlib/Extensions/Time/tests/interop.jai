@@ -41,7 +41,7 @@ interop_json :: () {
 
         assert(text == "{\"day\":\"2024-02-29\"}");
         free(text);
-        IJ.free(*record, IJ.Json_Decoded);
+        IJ.free_json(*record);
         _, bad := IJ.from_json(Time_Record, "{\"day\":\"2024-02-30\"}");
 
         assert(bad.kind == .INVALID_VALUE);

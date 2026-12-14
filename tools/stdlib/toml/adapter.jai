@@ -60,7 +60,7 @@ main :: () {
         tagged, json_error := J.from_json(J.Json_Value, text);
         if json_error.kind != .NONE exit(1);
 
-        defer J.free(*tagged, J.Json_Decoded);
+        defer J.free_json(*tagged);
         doc, document_error := T.toml_document();
         if document_error.kind != .NONE exit(1);
 
@@ -86,7 +86,7 @@ main :: () {
         defer T.free(*doc);
         value := tag(doc.root);
 
-        defer J.free(*value, J.Json_Decoded);
+        defer J.free_json(*value);
         output := J.to_json(value);
 
         defer free(output);

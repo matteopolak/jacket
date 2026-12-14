@@ -20,6 +20,7 @@ pub static MIGRATIONS: &[Migration] = &[
     TABLE_FIND_RESULT_ORDER,
     PLACE_DIRECTIVE,
     PREFIX_DEREFERENCE,
+    DECODED_MARKER_FREE,
     backticks::BACKTICK_RETURN,
     backticks::BACKTICK_DEFER,
     backticks::BACKTICK_PUSH_CONTEXT,
@@ -610,6 +611,107 @@ const PREFIX_DEREFERENCE: Migration = Migration {
     ambiguous: false,
     detect: Detect::Tokens(prefix_dereference),
 };
+
+/// `free(*value, Json_Decoded)` and its Toml, Csv and Protobuf forms became `free_json(*value)`
+/// and its siblings.
+const DECODED_MARKER_FREE: Migration = Migration {
+    name: "decoded-marker-free",
+    summary: "`free(*v, Json_Decoded)` is `free_json(*v)`, likewise `free_toml`, `free_csv` and `free_protobuf`",
+    ambiguous: false,
+    detect: Detect::Tokens(decoded_marker_free),
+};
+
+/// The format a decoder marker names, as the suffix of the procedure that replaced it.
+fn marker_format(name: &str) -> Option<&'static str> {
+    match name {
+        "Json_Decoded" => Some("json"),
+        "Toml_Decoded" => Some("toml"),
+        "Csv_Decoded" => Some("csv"),
+        "Protobuf_Decoded" => Some("protobuf"),
+        _ => None,
+    }
+}
+
+/// A call `free(args, Marker)` or `M.free(args, M.Marker)` whose last argument is a decoder
+/// marker loses the marker, and its callee takes the format's name. The marker is not valid
+/// anywhere else, so every such call is rewritten.
+fn decoded_marker_free(source: &Source) -> Vec<Answer> {
+    let tokens = source.tokens;
+    let mut answers = Vec::new();
+
+    for (at, t) in tokens.iter().enumerate() {
+        let Tok::Ident(name) = &t.tok else {
+            continue;
+        };
+        let Some(format) = marker_format(name.as_str()) else {
+            continue;
+        };
+
+        // The marker ends the argument list and follows a comma, with an optional `Module.`.
+        let mut first = at;
+
+        if first >= 2
+            && tokens[first - 1].tok == Tok::Punct(P::Dot)
+            && matches!(tokens[first - 2].tok, Tok::Ident(_))
+        {
+            first -= 2;
+        }
+
+        let closes = tokens
+            .get(at + 1)
+            .is_some_and(|n| n.tok == Tok::Punct(P::RParen));
+
+        if !closes || first == 0 || tokens[first - 1].tok != Tok::Punct(P::Comma) {
+            continue;
+        }
+
+        let comma = first - 1;
+        let Some(open) = open_paren(tokens, at + 1) else {
+            continue;
+        };
+        let Some(callee) = open.checked_sub(1) else {
+            continue;
+        };
+
+        if !matches!(&tokens[callee].tok, Tok::Ident(n) if n.as_str() == "free") || comma == open {
+            continue;
+        }
+
+        answers.push(Answer::Edit {
+            start: tokens[callee].span.start as usize,
+            end: tokens[callee].span.end as usize,
+            text: format!("free_{format}"),
+        });
+        answers.push(Answer::Edit {
+            start: tokens[comma - 1].span.end as usize,
+            end: t.span.end as usize,
+            text: String::new(),
+        });
+    }
+
+    answers
+}
+
+/// The `(` that the `)` at `close` closes.
+fn open_paren(tokens: &[Token], close: usize) -> Option<usize> {
+    let mut depth = 0usize;
+
+    for i in (0..=close).rev() {
+        match tokens[i].tok {
+            Tok::Punct(P::RParen | P::RBracket | P::RBrace) => depth += 1,
+            Tok::Punct(P::LParen | P::LBracket | P::LBrace | P::DotBrace | P::DotBracket) => {
+                depth = depth.checked_sub(1)?;
+
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    None
+}
 
 /// Words after which `<<` starts an operand instead of shifting the value before it.
 const OPERAND_KEYWORDS: &[&str] = &[

@@ -17,7 +17,7 @@
 // text, _ := to_csv(users, .{ line_ending = .LF });
 // assert(text == "name,age\nada,36\n");
 // free(text);
-// free(*users, Csv_Decoded);
+// free_csv(*users);
 //
 // r := csv_reader(cast([] u8) "name,age\nada,36\n", .{ header = true });
 // defer free(*r);
@@ -27,7 +27,7 @@
 // typed := csv_reader(User, cast([] u8) "name,age\nada,36\n", .{ header = true });
 // defer free(*typed);
 // for user: typed {
-//     defer free(*user, Csv_Decoded);
+//     defer free_csv(*user);
 //     assert(user.name == "ada" && user.age == 36);
 // }
 // assert(typed.error.kind == .NONE);
@@ -48,9 +48,9 @@ Csv_Options :: struct {
 
     // A typed row's strings (and the strings behind its optional pointers) are slices of the input
     // when the field needed no unquoting, and copies when it had doubled quotes. The input must
-    // outlive the rows, and a row must not go through `free(*row, Csv_Decoded)`: decode with
+    // outlive the rows, and a row must not go through `free_csv(*row)`: decode with
     // `context.allocator` set to an arena or `temp` and reset that, or free through
-    // `free(*reader, *row)`, which leaves slices alone. Only for a slice input: a chunked
+    // `free_csv(*reader, *row)`, which leaves slices alone. Only for a slice input: a chunked
     // source reuses its buffer, so `csv_reader(.., source, ..)` fails with `.OPTIONS`. Untyped
     // records are always borrowed, so it changes nothing there.
     //
@@ -212,7 +212,7 @@ csv_reader :: (source: Csv_Source, options := Csv_Options.{}) -> Csv_Reader {
 // defer free(*r);
 // user, present, error := next(*r);
 // assert(present && user.name == "ada" && user.age == 36);
-// free(*user, Csv_Decoded);
+// free_csv(*user);
 // ```
 csv_reader :: ($Row: Type, input: [] u8, options := Csv_Options.{}) -> Csv_Reader(Row) {
     r: Csv_Reader(Row);
@@ -263,7 +263,7 @@ next :: (r: *Csv_Reader(void)) -> [] string, bool, Csv_Error {
 }
 
 // Returns the next record decoded into the reader's `Row`, or false with `.NONE` at the end of
-// the input. The row owns its strings (see `Csv_Options.borrow`); release it with `free(*row, Csv_Decoded)`.
+// the input. The row owns its strings (see `Csv_Options.borrow`); release it with `free_csv(*row)`.
 // A failure is final: the row holds what was decoded before it, already released.
 //
 // ```jai
@@ -278,7 +278,7 @@ next :: (r: *Csv_Reader(void)) -> [] string, bool, Csv_Error {
 // defer free(*r);
 // user, present, error := next(*r);
 // assert(present && user.age == 36);
-// free(*user, Csv_Decoded);
+// free_csv(*user);
 // _, present, error = next(*r);
 // assert(!present && error.kind == .TYPE && error.column_name == "age");
 // ```
@@ -296,7 +296,7 @@ next :: (r: *Csv_Reader($Row)) -> Row, bool, Csv_Error #modify {
     }
 
     if !decode_row(*r.core, fields, *value) {
-        free(r, *value);
+        free_csv(r, *value);
         return value, false, r.error;
     }
 
@@ -319,7 +319,7 @@ next :: (r: *Csv_Reader($Row)) -> Row, bool, Csv_Error #modify {
 // defer free(*reader);
 // count := 0;
 // for user, index: reader {
-//     defer free(*user, Csv_Decoded);
+//     defer free_csv(*user);
 //     assert(user.name == "ada" && index == 0);
 //     count += 1;
 // }
@@ -404,7 +404,7 @@ free :: (r: *Csv_Reader) {
 
 // Decodes every record of `text` into a `Row`, matching header names (or declaration order
 // without a header; see `@csv(name=...)` and `@csv(skip)`). The rows own their strings: release
-// them with `free(*rows, Csv_Decoded)`. On a failure nothing is kept: the result is empty and the
+// them with `free_csv(*rows)`. On a failure nothing is kept: the result is empty and the
 // error has the kind, position and column.
 //
 // ```jai
@@ -415,7 +415,7 @@ free :: (r: *Csv_Reader) {
 //
 // users, error := from_csv(User, "name,age\nada,36\nbob,41\n", .{ header = true });
 // assert(error.kind == .NONE && users.count == 2 && users[1].age == 41);
-// free(*users, Csv_Decoded);
+// free_csv(*users);
 //
 // _, bad := from_csv(User, "ada,x\n");
 // assert(bad.kind == .TYPE);
@@ -433,7 +433,7 @@ from_csv :: ($Row: Type, text: string, options := Csv_Options.{}) -> [..] Row, C
     for row: reader array_add(*rows, row);
 
     if reader.error.kind != .NONE {
-        free(*rows, Csv_Decoded);
+        free_csv(*rows);
 
         empty: [..] Row;
 
@@ -443,11 +443,6 @@ from_csv :: ($Row: Type, text: string, options := Csv_Options.{}) -> [..] Row, C
     return rows, .{};
 }
 
-// Names the decoder that built a row, so `free(*row, Csv_Decoded)` can release it. A plain
-// `free(*row)` would reach `Basic`'s `free(*void)` for a struct of yours, so the marker is the
-// second argument.
-Csv_Decoded :: struct {}
-
 // Releases every row of an array from [from_csv] and the array.
 //
 // ```jai
@@ -456,13 +451,11 @@ Csv_Decoded :: struct {}
 // }
 //
 // users, _ := from_csv(User, "ada\nbob\n");
-// free(*users, Csv_Decoded);
+// free_csv(*users);
 // assert(users.count == 0);
 // ```
-free :: (rows: *[..] $Row, $format: Type) #modify {
-    return format == Csv_Decoded;
-} {
-    for *row: rows.* free(row, Csv_Decoded);
+free_csv :: (rows: *[..] $Row) {
+    for *row: rows.* free_csv(row);
 
     array_free(rows.*);
 

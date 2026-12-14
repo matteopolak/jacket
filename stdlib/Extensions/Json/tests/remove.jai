@@ -10,7 +10,7 @@ remove_keeps_the_other_members_in_order :: () {
     object, error := Json.from_json(Json.Json_Value, "{\"a\":1,\"b\":[1,2],\"c\":{\"d\":null}}");
 
     require(error.kind == .NONE);
-    defer Json.free(*object, Json.Json_Decoded);
+    defer Json.free_json(*object);
 
     expect(Json.erase(*object, "b"));
     expect_equal(Json.to_json(object,, temp), "{\"a\":1,\"c\":{\"d\":null}}");
@@ -21,7 +21,7 @@ remove_keeps_the_other_members_in_order :: () {
 remove_reports_a_missing_key_and_a_wrong_kind :: () {
     object := Json.json_object();
 
-    defer Json.free(*object, Json.Json_Decoded);
+    defer Json.free_json(*object);
     Json.set(*object, "a", Json.json_int(1));
 
     expect(!Json.erase(*object, "missing"));
@@ -29,7 +29,7 @@ remove_reports_a_missing_key_and_a_wrong_kind :: () {
 
     list := Json.json_array();
 
-    defer Json.free(*list, Json.Json_Decoded);
+    defer Json.free_json(*list);
     Json.push(*list, Json.json_int(1));
 
     expect(!Json.erase(*list, "a"));
@@ -42,7 +42,7 @@ remove_drops_every_duplicate :: () {
     object, error := Json.from_json(Json.Json_Value, "{\"a\":1,\"b\":2,\"a\":3}");
 
     require(error.kind == .NONE);
-    defer Json.free(*object, Json.Json_Decoded);
+    defer Json.free_json(*object);
 
     expect(Json.erase(*object, "a"));
     expect(Json.get(*object, "a") == null);
@@ -52,7 +52,7 @@ remove_drops_every_duplicate :: () {
 remove_leaves_the_object_usable :: () {
     object := Json.json_object();
 
-    defer Json.free(*object, Json.Json_Decoded);
+    defer Json.free_json(*object);
     Json.set(*object, "a", Json.json_string("x"));
     expect(Json.erase(*object, "a"));
     expect_equal(Json.count(*object), 0);

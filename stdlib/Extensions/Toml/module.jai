@@ -300,7 +300,7 @@ parse_toml :: (text: string, options := Toml_Options.{}) -> Toml_Document, Toml_
 #scope_export
 
 // Decodes `text` into a `T`, which must be a struct, without building a document. The result
-// takes its strings, arrays and pointers from context.allocator; `free(*value, Toml_Decoded)`
+// takes its strings, arrays and pointers from context.allocator; `free_toml(*value)`
 // releases them. After a failure everything was freed already and the value is a default `T`.
 //
 // Fields are matched by name (after `@toml(rename=...)` and `rename_all=`), and TOML's rules
@@ -327,7 +327,7 @@ parse_toml :: (text: string, options := Toml_Options.{}) -> Toml_Document, Toml_
 //
 // server, error := from_toml(Server, "host = 'a'\nport = 80\n");
 // assert(error.kind == .NONE && server.host == "a" && server.port == 80);
-// free(*server, Toml_Decoded);
+// free_toml(*server);
 // ```
 from_toml :: ($T: Type, text: string, options := Toml_Options.{}) -> T, Toml_Error {
     result: T;
@@ -356,11 +356,6 @@ to_toml :: (value: $T, options := Toml_Options.{}) -> string, Toml_Error {
     return toml_encode_text(*copy, options);
 }
 
-// Names the decoder that built a value, so `free(*value, Toml_Decoded)` can release it. A plain
-// `free(*value)` would reach `Basic`'s `free(*void)` for a struct of yours, so the marker is the
-// second argument.
-Toml_Decoded :: struct {}
-
 // Releases what `from_toml` allocated for a struct of yours: strings, arrays, pointers (and what
 // they point to) and nested structs. Fields still holding their declared default are left alone,
 // so `name := "guest"` is safe. The fields are reset; a second call does nothing. A
@@ -372,12 +367,10 @@ Toml_Decoded :: struct {}
 // }
 //
 // host, _ := from_toml(Host, "name = 'a'\n");
-// free(*host, Toml_Decoded);
+// free_toml(*host);
 // assert(host.name.count == 0);
 // ```
-free :: (value: *$T, $format: Type) #modify {
-    return format == Toml_Decoded;
-} {
+free_toml :: (value: *$T) {
     defaults: T;
 
     toml_free_fields(value, *defaults);

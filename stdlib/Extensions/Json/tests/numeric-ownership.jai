@@ -50,7 +50,7 @@ main :: () {
 
             assert(object_error.kind == .NONE);
             assert(object.members.count == 1 && object.members[0].key == "" && object.members[0].value.text == "1");
-            free(*object, Json_Decoded);
+            free_json(*object);
 
             table, table_error := from_json(Table(string, int), "{\"\":1}");
 
@@ -58,7 +58,7 @@ main :: () {
             entry := table_find_pointer(*table, "");
 
             assert(entry != null && entry.* == 1);
-            free(*table, Json_Decoded);
+            free_json(*table);
         }
     }
 

@@ -112,7 +112,7 @@ save_document_as :: (ed: *Editor, path: string) -> bool {
     doc.diagnostic_version = -1;
     free(doc.lsp_text);
     doc.lsp_text = "";
-    free(*doc.diagnostics, Json_Decoded);
+    free_json(*doc.diagnostics);
     array_reset(*doc.diagnostic_marks);
     clear_language_popup(ed);
 

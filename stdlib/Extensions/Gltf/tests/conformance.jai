@@ -50,7 +50,7 @@
         expected, re := from_json(Report, report);
 
         assert(re.kind == .NONE);
-        defer free(*expected, Json_Decoded);
+        defer free_json(*expected);
         if !expected.issues.num_errors return;
 
         run.checked += 1;

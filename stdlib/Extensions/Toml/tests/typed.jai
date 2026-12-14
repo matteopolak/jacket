@@ -89,7 +89,7 @@ check_balanced :: (text: string, options := Toml_Options.{}) {
     {
         push_allocator(count_live, *stats);
         config, error := from_toml(Config, text, options);
-        free(*config, Toml_Decoded);
+        free_toml(*config);
         _ = error;
     }
 
@@ -178,15 +178,15 @@ TOML;
     assert(get(get(doc.root, "server"), "port").integer == 8080);
     free(*doc);
     free(text);
-    free(*again, Toml_Decoded);
-    free(*config, Toml_Decoded);
+    free_toml(*again);
+    free_toml(*config);
     assert(config.title.count == 0 && config.items.count == 0 && config.server.tags.count == 0);
 
     // Defaults stay in place and are never freed; missing required keys name the key.
     only_title, only_error := decode("title = 'x'\n");
 
     assert(only_error.kind == .NONE && only_title.retries == 3 && only_title.nickname == null && !only_title.enabled);
-    free(*only_title, Toml_Decoded);
+    free_toml(*only_title);
     check_kind("enabled = true\n", .TYPE, 0, "$[\"title\"]");
     check_kind("title = 'x'\n[server]\nhost = 'h'\n", .TYPE, 0, "$[\"server\"][\"port\"]");
 
@@ -217,7 +217,7 @@ TOML;
     reordered, reordered_error := decode("title = 'x'\n[server.limits]\ncpu = 1\nmemory = 1\n[server]\nhost = 'h'\nport = 1\n");
 
     assert(reordered_error.kind == .NONE && reordered.server.port == 1 && reordered.server.limits.cpu == 1);
-    free(*reordered, Toml_Decoded);
+    free_toml(*reordered);
     check_kind("title = 'x'\n[[items]]\nname = 'a'\n[items.points]\n", .TYPE, 4);
     check_kind("title = 'x'\n[[items]]\nname = 'a'\n[[items.points]]\nx = 1\ny = 1\n[items.points]\n", .DUPLICATE, 7);
 
@@ -251,7 +251,7 @@ TOML;
 
     assert(paths.count == 5 && paths[0] == "nest.deep" && paths[1] == "nest" && paths[2] == "other" && paths[3] == "arr" && paths[4] == "arr", tprint("%", paths));
     assert(config.extra[0].header && config.extra[2].header);
-    free(*config, Toml_Decoded);
+    free_toml(*config);
     _, error = decode("title = 't'\nx = 1\n", .{ deny_unknown_fields = true });
     assert(error.kind == .TYPE && error.line == 2);
 
@@ -284,7 +284,7 @@ TOML;
     assert(defaults_error.kind == .NONE && defaults.name == "guest" && defaults.count == 7);
     defaults, defaults_error = from_toml(Defaults, "name = 'ann'\n");
     assert(defaults_error.kind == .NONE && defaults.name == "ann" && defaults.count == 7);
-    free(*defaults, Toml_Decoded);
+    free_toml(*defaults);
     assert(defaults.name == "guest");
 
     // Encoding: headers for tables, array-of-tables headers, shortest floats, and skipped fields.

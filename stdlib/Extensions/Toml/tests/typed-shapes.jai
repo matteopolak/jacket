@@ -44,7 +44,7 @@ check :: (text: string, kind: Toml_Error_Kind, path := "") {
         assert(error.kind == kind, tprint("% gave %: %", text, error.kind, error.message));
         if path.count assert(toml_error_path(*error) == path, tprint("% path %", text, toml_error_path(*error)));
 
-        free(*value, Toml_Decoded);
+        free_toml(*value);
     }
 
     assert(stats.live == 0, tprint("% leaked % allocations", text, stats.live));
@@ -70,8 +70,8 @@ main :: () {
 
     assert(again_error.kind == .NONE, tprint("%: %", again_error.message, text));
     assert(again.rgb[2] == 3 && again.names[1] == "b" && again.items.count == 3 && again.items[0].points[1].x == 2);
-    free(*again, Toml_Decoded);
-    free(*value, Toml_Decoded);
+    free_toml(*again);
+    free_toml(*value);
 
     check(source, .NONE);
     check("rgb = [1, 2]\n", .TYPE, "$[\"rgb\"]");

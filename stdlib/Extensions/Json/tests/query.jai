@@ -48,13 +48,13 @@ main :: () {
     expect(search.tags.count == 2 && search.tags[1] == "b", "repeated keys make an array");
     expect(search.ratio == 0.5 && search.exact && search.color == .blue, "float, bool, alias and enum");
     expect(search.ids.count == 2 && search.ids[0] == 3 && search.ids[1] == 4, "numeric array");
-    free(*search, Json_Decoded);
+    free_json(*search);
 
     // Defaults and missing fields.
     only_q, only_error := from_query(Search, pairs("q", "x"));
 
     expect(only_error.kind == .NONE && only_q.page_size == 20 && only_q.color == .green && only_q.tags.count == 0, "defaults");
-    free(*only_q, Json_Decoded);
+    free_json(*only_q);
 
     _, missing := from_query(Search, pairs());
 
@@ -86,7 +86,7 @@ main :: () {
     quoted, quoted_error := from_query(Strict, pairs("name", "say \"hi\"\n\\"));
 
     expect(quoted_error.kind == .NONE && quoted.name == "say \"hi\"\n\\", "escapes");
-    free(*quoted, Json_Decoded);
+    free_json(*quoted);
 
     // from_param.
     number, number_error := from_param(int, "42");
@@ -124,7 +124,7 @@ main :: () {
     word, word_error := from_param(string, "he said \"x\"");
 
     expect(word_error.kind == .NONE && word == "he said \"x\"", "from_param string");
-    free(*word, Json_Decoded);
+    free_json(*word);
 
     print("ok\n");
 }

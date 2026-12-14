@@ -428,7 +428,7 @@ receive_bytes :: (call: *Call) -> message: [] u8, kind: Receive_Kind {
 //     reply, kind := receive(*call, Api.echo.Say);
 //     if kind == .MESSAGE {
 //         print("%\n", reply.text);
-//         P.free(*reply, P.Protobuf_Decoded);
+//         P.free_protobuf(*reply);
 //     }
 // }
 // ```

@@ -24,7 +24,7 @@ gltf_write :: (asset: *Gltf_Asset, binary := false, options := Gltf_Options.{}) 
     // A typed copy keeps ownership and optional-field presence independent of the caller.
     tree := to_json_value(asset.document);
 
-    defer free(*tree, Json_Decoded);
+    defer free_json(*tree);
 
     // The output must load again: extension objects need their names in `extensionsUsed`.
     used: Table(string, bool);
@@ -41,7 +41,7 @@ gltf_write :: (asset: *Gltf_Asset, binary := false, options := Gltf_Options.{}) 
         return "", e;
     }
 
-    defer free(*doc, Json_Decoded);
+    defer free_json(*doc);
     bin: string;
 
     for *b, i: doc.buffers {

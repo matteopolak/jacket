@@ -148,11 +148,9 @@ get :: (message: *$E, extension: Repeated_Extension(E, $T, $kind)) -> [..] T {
 //
 // ```
 // values := Proto.get(*message, extension);
-// Proto.free(*values, Proto.Protobuf_Decoded);
+// Proto.free_protobuf(*values);
 // ```
-free :: (values: *[..] $T, $format: Type) #modify {
-    return format == Protobuf_Decoded;
-} {
+free_protobuf :: (values: *[..] $T) {
     #if type_info(T).type == .STRUCT for *values.* T.proto_free(it);
     array_free(values.*);
     values.* = type_of(values.*).{};

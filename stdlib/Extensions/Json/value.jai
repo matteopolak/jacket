@@ -248,7 +248,7 @@ erase :: (object: *Json_Value, key: string) -> bool {
         if member.key == key {
             if member.key.count free(member.key);
 
-            free(*member.value, Json_Decoded);
+            free_json(*member.value);
 
             continue;
         }
@@ -439,7 +439,7 @@ free :: (value: *Json_Value) {
     for *member: value.members {
         if member.key.count free(member.key);
 
-        free(*member.value, Json_Decoded);
+        free_json(*member.value);
     }
 
     array_free(value.members);

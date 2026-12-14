@@ -64,11 +64,11 @@ main :: () {
     p := Inline.Ping.{ id = 7, note = "hi" };
     bytes := Proto.encode(p);                          // [] u8 from context.allocator
     q, error := Proto.decode(Inline.Ping, bytes);      // error.kind == .NONE on success
-    Proto.free(*q, Proto.Protobuf_Decoded);
+    Proto.free_protobuf(*q);
 }
 ```
 
-Import the runtime with a name (`Proto ::`). A plain `#import` puts `encode`, `free` and `Error` in your scope. `free(*message)` for a generated struct would reach `Basic`'s `free(*void)`, so the decoder's marker is the second argument: `Proto.free(*message, Proto.Protobuf_Decoded)`.
+Import the runtime with a name (`Proto ::`). A plain `#import` puts `encode` and `Error` in your scope. Release a decoded message with `Proto.free_protobuf(*message)`.
 
 ## Schemas
 
@@ -155,7 +155,7 @@ proto2 and proto3 have fixed defaults for these. In editions, `option features.x
 | `size(value)` | encoded size in bytes |
 | `decode(T, bytes, options)` | value plus `Error`; a failed decode frees what it made and returns zero |
 | `merge(*value, bytes, options)` | protobuf merge: scalars replace, repeated append, messages merge, map keys replace |
-| `free(*value, Protobuf_Decoded)` | releases a decoded message; safe to call twice. An `Error` owns nothing: `path` and `message` live in temporary storage |
+| `free_protobuf(*value)` | releases a decoded message; safe to call twice. An `Error` owns nothing: `path` and `message` live in temporary storage |
 | `error_text(error)` | the error on one line |
 | `equal(a, b)` | deep, including unknown fields |
 | `to_json(value, options)` | proto3 JSON text and `Error` |
@@ -166,7 +166,7 @@ proto2 and proto3 have fixed defaults for these. In editions, `option features.x
 
 - `max_depth` (100).
 - `max_size` (2 GiB - 1).
-- `borrow`: strings and bytes point into the input, which must outlive the value. `free` leaves them alone, so any allocator works.
+- `borrow`: strings and bytes point into the input, which must outlive the value. `free_protobuf` leaves them alone, so any allocator works.
 - `discard_unknown`.
 - `skip_utf8`: accept `string` fields without checking that they are UTF-8. This is faster on text-heavy messages, but a string may then hold any bytes, so keep the check for input you do not trust.
 
@@ -188,12 +188,12 @@ Proto.set(*base, Api.ext.label, "hi");
 label, found := Proto.get(*base, Api.ext.label);
 Proto.add(*base, Api.ext.nums, 3);
 nums := Proto.get(*base, Api.ext.nums);   // [..] s32
-defer Proto.free(*nums, Proto.Protobuf_Decoded);
+defer Proto.free_protobuf(*nums);
 ```
 
 - `get` returns the value and whether it was there. It returns the `[default = ...]` when the value is absent. A repeated extension returns every element, packed or not. The last scalar wins and message occurrences merge.
 - `set`, `add` and `clear` rewrite the unknown bytes. `has` tests for a value.
-- Strings and bytes from `get` point into the message's unknown fields. They are valid until the message changes or is freed. Free a message value with `Proto.free`.
+- Strings and bytes from `get` point into the message's unknown fields. They are valid until the message changes or is freed. Free a message value with `Proto.free_protobuf`.
 - Extension strings are UTF-8 checked while decoding, like normal fields.
 - The schema checks extension numbers against the `extensions` ranges and rejects duplicates, across imports too.
 - In JSON, an extension is a `"[pkg.extension]"` key after the regular fields. Only extensions declared in the extendee's own schema module are known there.
@@ -233,7 +233,7 @@ JSON costs nothing until a program calls it. The codec for a message is built fr
 A copying decode allocates a handful of blocks, not one allocation per field. Strings and bytes are copied into chunks that grow with the input, never more than the bytes left to read. Repeated fields and nested messages come from an arena owned by the top-level message. Decoding 2,000 tracing spans makes 18 allocations. A `borrow` decode uses the same arena and makes 14.
 
 - Free only the top-level value. Nested messages, repeated fields and decoded strings are views into its blocks. Do not free them, and do not move them into another message.
-- `merge` and decoding into an existing value add blocks. Values from earlier decodes stay valid until `free`.
+- `merge` and decoding into an existing value add blocks. Values from earlier decodes stay valid until `free_protobuf`.
 - Assigning a field directly is fine if the new value is your own allocation from the same allocator. To take a string or bytes from another decoded message, copy it with `Proto.set_string(*owner, *owner.field, value)` or `Proto.set_bytes`. A replaced value that lives in a block is never freed early.
 - A message you build by hand frees field by field, as before.
 

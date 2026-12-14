@@ -80,7 +80,7 @@ decode_and_release :: (text: string, label: string, expectation: Expectation) {
         offset = error.offset;
 
         if succeeded {
-            free(*value, Json_Decoded);
+            free_json(*value);
         } else {
             default_result = value.title.count == 0 && value.tags.count == 0 && value.leaves.count == 0 && value.link == null && value.by_name.count == 0 && value.extra.kind == .NULL && value.nick == "guest";
         }
@@ -149,7 +149,7 @@ shapes :: () {
         node, error := scanned(Node, deep_text, Json_Options.{ max_depth = 20 });
 
         limit_kind = error.kind;
-        free(*node, Json_Decoded);
+        free_json(*node);
     }
 
     free(deep_text);
@@ -179,17 +179,17 @@ shapes :: () {
         ok_wrapped, error4 := scanned(Wrapped, "[{\"label\": \"a\", \"values\": [1]}]");
 
         good_wrapped = error4.kind == .NONE && ok_wrapped.items.count == 1;
-        free(*ok_wrapped, Json_Decoded);
+        free_json(*ok_wrapped);
 
         ok_pointer, error5 := scanned(*Leaf, "{\"label\": \"p\", \"values\": [1]}");
 
         good_pointer = error5.kind == .NONE && ok_pointer != null;
-        free(*ok_pointer, Json_Decoded);
+        free_json(*ok_pointer);
 
         ok_names, error6 := scanned([] string, "[\"a\", \"b\"]");
 
         good_view = error6.kind == .NONE && ok_names.count == 2;
-        free(*ok_names, Json_Decoded);
+        free_json(*ok_names);
     }
 
     check(bad_wrapped, "a bad transparent element");
@@ -206,9 +206,9 @@ defaults :: () {
     value, error := scanned(Config, "{\"title\": \"t\", \"tags\": [], \"view\": [], \"fixed\": [\"\", \"\"], \"leaves\": [], \"link\": null, \"by_name\": {}, \"lists\": {}, \"matrix\": [], \"extra\": null, \"inner\": {\"label\": \"\", \"values\": []}, \"count\": 1}");
 
     check(error.kind == .NONE && value.nick == "guest", "the default survives");
-    free(*value, Json_Decoded);
+    free_json(*value);
     check(value.nick == "guest" && value.title.count == 0, "freeing keeps the default");
-    free(*value, Json_Decoded);
+    free_json(*value);
 }
 
 // `free` is one overload set: a decoded value of any type, a Json_Value and a Json_Error each
@@ -227,15 +227,15 @@ free_each_kind :: () {
 
         had_error_text = typed_error.kind == .NONE && untyped_error.kind == .NONE && failure.message.count > 0 && failure.path.count > 0;
 
-        free(*typed, Json_Decoded);
-        free(*untyped, Json_Decoded);
+        free_json(*typed);
+        free_json(*untyped);
 
         typed_cleared = typed.title.count == 0 && typed.tags.count == 0 && typed.link == null;
         untyped_cleared = untyped.kind == .NULL && untyped.members.count == 0;
         error_cleared = failure.kind == .NONE && failure.message.count == 0 && failure.path.count == 0;
 
-        free(*typed, Json_Decoded);
-        free(*untyped, Json_Decoded);
+        free_json(*typed);
+        free_json(*untyped);
     }
 
     check(had_error_text, "the values decoded and the error has a message and a path");

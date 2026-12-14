@@ -44,7 +44,7 @@ check :: (text: string, kind: Toml_Error_Kind, path := "") {
         assert(error.kind == kind, tprint("% gave %: %", text, error.kind, error.message));
         if path.count assert(toml_error_path(*error) == path, tprint("% path %", text, toml_error_path(*error)));
 
-        free(*value, Toml_Decoded);
+        free_toml(*value);
     }
 
     assert(stats.live == 0, tprint("% leaked % allocations", text, stats.live));
@@ -80,8 +80,8 @@ maps :: () {
     assert(again.scores.count == 3 && table_find_pointer(*again.servers, "beta").port == 9);
     assert(table_find_pointer(*again.groups, "web").*.count == 2);
     assert(table_find_pointer(table_find_pointer(*again.nested, "outer"), "inner").* == "x");
-    free(*again, Toml_Decoded);
-    free(*value, Toml_Decoded);
+    free_toml(*again);
+    free_toml(*value);
 
     check(source, .NONE);
     check("scores = { a = 1, a = 2 }\n", .DUPLICATE);
@@ -108,7 +108,7 @@ values :: () {
 
     assert(list.kind == .ARRAY && list.items.count == 3 && list.items[1].text == "two" && list.items[2].real == 3.5);
     assert(get(get(*value.extra, "nested"), "ok").boolean);
-    free(*value, Toml_Decoded);
+    free_toml(*value);
 
     headers := "[extra]\nname = 'n'\ndotted.k = 1\n\n[extra.sub]\nv = 'x'\n\n[[extra.rows]]\nid = 1\n[[extra.rows]]\nid = 2\n[extra.rows.deep]\nz = 3\n\n[servers.s]\nhost = 'h'\n";
     other, other_error := from_toml(Config, headers);
@@ -146,8 +146,8 @@ values :: () {
     assert(round_error.kind == .NONE, tprint("%: %", round_error.message, field_text));
     assert(get(get(*round.extra, "sub"), "v").text == "x");
     assert(get(*round.extra, "rows").items.count == 2);
-    free(*round, Toml_Decoded);
-    free(*other, Toml_Decoded);
+    free_toml(*round);
+    free_toml(*other);
 
     check(source, .NONE);
     check(headers, .NONE);
@@ -179,8 +179,8 @@ arrays :: () {
 
     assert(again_error.kind == .NONE, tprint("%: %", again_error.message, text));
     assert(again.pair[1].host == "b");
-    free(*again, Toml_Decoded);
-    free(*value, Toml_Decoded);
+    free_toml(*again);
+    free_toml(*value);
 
     check(source, .NONE);
     check("pair = [{ host = 'a' }, { host = 'b' }]\n", .NONE);
@@ -214,8 +214,8 @@ value_arrays :: () {
 
     assert(again_error.kind == .NONE, tprint("%: %", again_error.message, text));
     assert(again.rows.count == 2 && get(*again.rows[1], "id").integer == 2);
-    free(*again, Toml_Decoded);
-    free(*value, Toml_Decoded);
+    free_toml(*again);
+    free_toml(*value);
 
     check("rows = [1, { a = 1 }]\n", .NONE);
     check("rows = [{ a = 1 }]\n[[rows]]\na = 2\n", .DUPLICATE);

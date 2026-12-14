@@ -50,7 +50,7 @@ encode_counted :: (source: $T) -> blocks: s64, same: bool, outstanding: s64 {
         tree := to_json_value(source);
 
         same = to_json(tree,, temp) == to_json(source,, temp);
-        free(*tree, Json_Decoded);
+        free_json(*tree);
     }
 
     return tally.allocations, same, tally.outstanding;
@@ -98,7 +98,7 @@ deep :: () {
             tree := to_json_value(nodes[0]);
 
             same = to_json(tree,, temp) == to_json(nodes[0],, temp);
-            free(*tree, Json_Decoded);
+            free_json(*tree);
         }
 
         check(same, tprint("a chain of % levels encodes to the text's tree", levels));

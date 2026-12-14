@@ -1,6 +1,6 @@
 # Json
 
-`Extensions/Json` provides `to_json`, `from_json` and `free(*value, Json_Decoded)`, modelled on serde_json. Encoders and decoders for your types are generated at compile time from `Type_Info`. It builds for wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json).
+`Extensions/Json` provides `to_json`, `from_json` and `free_json(*value)`, modelled on serde_json. Encoders and decoders for your types are generated at compile time from `Type_Info`. It builds for wasm. Shared rules are in the [README](README.md#conventions-of-io-tls-http-and-json).
 
 ## Compared with other libraries
 
@@ -49,7 +49,7 @@ User :: struct @json(rename_all=camelCase) {
 text := to_json(user);                          // pretty = true indents
 user, error := from_json(User, text);           // error.kind == .NONE on success
 value, error2 := from_json(Json_Value, text);   // untyped tree
-free(*user, Json_Decoded);                      // a Json_Value is freed with free(*value)
+free_json(*user);                      // also releases a Json_Value
 ```
 
 - `from_json($T, text, options)` returns `T, Json_Error`. The error has `kind`, `message`, `offset`, `line`, `column` and `path` (`tags[2]`) and owns nothing: `message` and `path` live in temporary storage, so there is nothing to free. `error_text(error)` renders it on one line; `json_path_text(error)` renders the path as jsonpath (`$.tags[2]`).
@@ -59,7 +59,7 @@ free(*user, Json_Decoded);                      // a Json_Value is freed with fr
 - Supported types: strings, bools, enums (by name), arrays, pointers, nested and recursive structs, `Hash_Table` with string keys, `Json_Value` and `Variant`.
 - Parsing is strict RFC 8259: no BOM, trailing commas, lone surrogates or bad UTF-8.
 - A failed decode frees what it allocated and returns a default `T`.
-- `free(*value, Json_Decoded)` is generated per type (`generate_freer`). The marker is the second argument because `free(*value)` for a struct of yours would reach `Basic`'s `free(*void)`. It skips fields that still hold their declared default and resets what it frees, so a second call is harmless. Call it only on decoded values.
+- `free_json(*value)` is generated per type (`generate_freer`). It also releases a `Json_Value`. It skips fields that still hold their declared default and resets what it frees, so a second call is harmless. Call it only on decoded values.
 - `Json_Source { data, fill }` supplies a document in pieces, gathered into one buffer before decoding. `Io.read_json` and the HTTP client's `read_json` build one, because Json does not import Io.
 
 `Json_Options` has `max_depth` (256), `max_size` (1 GiB) and the [runtime options](#runtime-options).
@@ -104,7 +104,7 @@ Member notes go after the member's `;`, struct notes before `{`. Mistakes are co
 | `borrow` | `false` | strings without escapes (and `Json_Value` keys and numbers) are slices of the input |
 | `scan` | `.AUTO` | which scanning path decodes; every path gives the same result |
 
-`borrow` results point into the input, which must outlive them. Do not pass them to `free(*value, Json_Decoded)`; decode into an arena or `temp` (`from_json(T, text, .{ borrow = true },, temp)`) and reset that.
+`borrow` results point into the input, which must outlive them. Do not pass them to `free_json(*value)`; decode into an arena or `temp` (`from_json(T, text, .{ borrow = true },, temp)`) and reset that.
 
 ### Missing, null and set
 

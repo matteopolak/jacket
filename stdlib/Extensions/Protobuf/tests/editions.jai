@@ -61,7 +61,7 @@ edition_defaults_and_required :: () {
     bytes := u8.[8, 0, 40, 255]; // wrong wire for text is unknown
     value, error := Proto.decode(E.M, bytes);
 
-    defer Proto.free(*value, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*value);
     expect(error.kind == .TRUNCATED);
     _, de := Proto.decode(E.M, .{});
 
@@ -73,7 +73,7 @@ closed_enums_everywhere :: () {
     m, error := Proto.decode(E.M, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*m, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*m);
     expect(!m.choice.has && m.choice.value == .SECOND);
     expect(m.choices.count == 2 && m.choices[0] == .FIRST && m.choices[1] == .SECOND);
     expect(m.mapped.count == 0 && m.selection.which == .NONE);
@@ -87,12 +87,12 @@ closed_enums_everywhere :: () {
     back, be := Proto.decode(E.M, encoded);
 
     require(be.kind == .NONE);
-    defer Proto.free(*back, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*back);
     expect(Proto.equal(m, back));
     discarded, disc := Proto.decode(E.M, bytes, .{ discard_unknown = true });
 
     require(disc.kind == .NONE);
-    defer Proto.free(*discarded, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*discarded);
     expect(Proto.unknown_fields(*discarded).count == 0);
 } @test
 
@@ -102,7 +102,7 @@ group_and_required_merge :: () {
     m, error := Proto.decode(P2.M, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*m, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*m);
     expect(m.child && m.child.a.has && m.child.a.value == 3 && m.child.b.value == 2);
     expect(m.items.count == 1 && m.items[0].text.value[0] == 255);
     encoded, ee := Proto.encode(m);
@@ -112,7 +112,7 @@ group_and_required_merge :: () {
     back, be := Proto.decode(P2.M, encoded);
 
     require(be.kind == .NONE);
-    defer Proto.free(*back, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*back);
     expect(Proto.equal(m, back));
     bad := u8.[8, 0, 19, 20];
     _, missing := Proto.decode(P2.M, bad);
@@ -132,7 +132,7 @@ feature_scopes_and_utf8 :: () {
     m: Scopes.M;
 
     array_add(*m.expanded, 1);
-    defer Proto.free(*m, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*m);
     bytes, error := Proto.encode(m);
 
     require(error.kind == .NONE);
@@ -148,13 +148,13 @@ feature_scopes_and_utf8 :: () {
     good, ge := Proto.decode(Scopes.M, raw);
 
     require(ge.kind == .NONE);
-    defer Proto.free(*good, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*good);
     expect(good.via.which == .RAW);
     open := u8.[8, 123];
     value, ve := Proto.decode(P3.M, open);
 
     require(ve.kind == .NONE);
-    defer Proto.free(*value, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*value);
     expect(cast(s32) value.e == 123);
 } @test
 
@@ -163,7 +163,7 @@ default_payload_replacement :: () {
     m, error := Proto.decode(E.M, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*m, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*m);
     expect(m.text.has && m.text.value == "x" && m.data.has && m.data.value[0] == 121);
 } @test
 
@@ -192,7 +192,7 @@ nested_unknown_enum_is_not_dropped :: () {
     m, error := Proto.decode(A.M, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*m, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*m);
     expect(m.n.count == 1 && !m.n[0].e.has && Proto.unknown_fields(*m.n[0]).count == 2);
     expect(m.m.count == 1 && m.m[0].value == .A);
 } @test
@@ -225,11 +225,11 @@ damaged_editions_cleanup :: () {
             back, be := Proto.decode(E.M, encoded, .{ max_depth = 8, max_size = 4096 });
 
             expect(be.kind == .NONE && Proto.equal(value, back));
-            Proto.free(*back, Proto.Protobuf_Decoded);
+            Proto.free_protobuf(*back);
             free(encoded.data);
         }
 
-        Proto.free(*value, Proto.Protobuf_Decoded);
+        Proto.free_protobuf(*value);
     }
 } @test
 
@@ -239,7 +239,7 @@ closed_enum_unknowns_inside_map_messages :: () {
     value, error := Proto.decode(A.M, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*value, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*value);
     require(value.items.count == 1 && value.items[0].value != null);
     expect(!value.items[0].value.e.has && Proto.unknown_fields(value.items[0].value).count == 2);
     encoded, ee := Proto.encode(value);

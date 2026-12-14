@@ -128,7 +128,7 @@ duplicate_keys :: () {
             check(value.name == "second", "the last name wins");
             check(value.tags.count == 1 && value.tags[0] == "c", "the last array wins");
             check(value.table.count == 1 && table_find_pointer(*value.table, "x").* == "2", "the last table entry wins");
-            free(*value, Json_Decoded);
+            free_json(*value);
         }
 
     }
@@ -159,7 +159,7 @@ duplicate_keys :: () {
         value, failure := scanned(Settings, "{\"theme\":\"a\",\"note\":\"first\",\"note\":null,\"items\":[\"p\"],\"items\":[\"q\",\"r\"],\"theme\":\"b\"}", .{ duplicate_keys = .LAST });
 
         check(failure.kind == .NONE && value.note.state == .NULL && value.items.state == .SET && value.items.value.count == 2 && value.theme == "b", "repeated Json_Field keeps the last");
-        free(*value, Json_Decoded);
+        free_json(*value);
     }
 
     check(tally.outstanding == 0, tprint("repeated Json_Field left % blocks", tally.outstanding));
@@ -168,7 +168,7 @@ duplicate_keys :: () {
     table, table_error := scanned(Table(string, int), "{\"k\":1,\"k\":2}");
 
     check(table_error.kind == .NONE && table.count == 1 && table_find_pointer(*table, "k").* == 2, "a Hash_Table keeps the last value");
-    free(*table, Json_Decoded);
+    free_json(*table);
 }
 
 borrowing :: () {
@@ -182,7 +182,7 @@ borrowing :: () {
         copy_free := value.name;
 
         check(copy_free == "plain", "copied string");
-        free(*value, Json_Decoded);
+        free_json(*value);
     }
 
     value, error := scanned(Owner, text, .{ borrow = true },, temp);
@@ -236,18 +236,18 @@ maybe :: () {
     check(find_index_from_left(pretty, "flag") < 0 && find_index_from_left(pretty, "\"size\": null") >= 0, "pretty output omits missing keys too");
     free(pretty);
 
-    free(*value, Json_Decoded);
+    free_json(*value);
     check(value.note.state == .MISSING && value.note.value.count == 0, "free resets a Maybe");
 
     empty, empty_error := scanned(Settings, "{\"theme\":\"x\"}");
 
     check(empty_error.kind == .NONE && empty.size.state == .MISSING && empty.note.state == .MISSING, "no Maybe key is not an error");
-    free(*empty, Json_Decoded);
+    free_json(*empty);
 
     set, set_error := scanned(Settings, "{\"theme\":\"x\",\"size\":0,\"flag\":false}");
 
     check(set_error.kind == .NONE && set.size.state == .SET && set.size.value == 0 && set.flag.state == .SET && !set.flag.value, "falsy values are .SET");
-    free(*set, Json_Decoded);
+    free_json(*set);
 
     _, wrong := scanned(Settings, "{\"theme\":\"x\",\"size\":\"big\"}");
 
@@ -268,7 +268,7 @@ maybe :: () {
     holder_text = to_json(holder);
     check(holder_text == "{\"list\":[null,null,3],\"name\":\"h\"}", "a missing element encodes as null");
     free(holder_text);
-    free(*holder, Json_Decoded);
+    free_json(*holder);
 
     top, top_error := scanned(Json_Field(string), "null");
 
@@ -280,12 +280,12 @@ maybe :: () {
     text = to_json(top);
     check(text == "\"x\"", "top-level value encodes");
     free(text);
-    free(*top, Json_Decoded);
+    free_json(*top);
 
     nested, nested_error := scanned([] Json_Field(Plain), "[{\"a\":1},null]");
 
     check(nested_error.kind == .NONE && nested.count == 2 && nested[0].state == .SET && nested[0].value.a == 1 && nested[1].state == .NULL, "views of Maybe structs");
-    free(*nested, Json_Decoded);
+    free_json(*nested);
 
     // A failure inside a Maybe releases what was read.
     tally: Tally;
@@ -309,7 +309,7 @@ maybe :: () {
         ok, ok_error := scanned(Settings, "{\"theme\":\"a\",\"note\":\"n\",\"items\":[\"x\"]}");
 
         kind = ok_error.kind;
-        free(*ok, Json_Decoded);
+        free_json(*ok);
     }
 
     check(kind == .NONE && tally.outstanding == 0, tprint("free of a Maybe left % blocks", tally.outstanding));
@@ -357,7 +357,7 @@ spaced_notes :: () {
 
     check(text == "{\"n\":\"y\"}", tprint("spaced notes encode: %", text));
     free(text);
-    free(*value, Json_Decoded);
+    free_json(*value);
 }
 
 main :: () {

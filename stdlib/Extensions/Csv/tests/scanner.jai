@@ -667,7 +667,7 @@ typed_outcome :: (text: string, options: Csv_Options, size: int, bytewise: bool)
 
         if !ok return tprint("% rows, % at % line % column % (%)", rows, error.kind, error.offset, error.line, error.column, error.column_name);
 
-        free(*row, Csv_Decoded);
+        free_csv(*row);
         rows += 1;
     }
 

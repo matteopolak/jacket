@@ -84,7 +84,7 @@ decode_and_release :: (text: string, label: string, expectation: Expectation) {
         offset = error.offset;
 
         if succeeded {
-            free(*value, Json_Decoded);
+            free_json(*value);
         } else {
             default_result = value.label.count == 0 && value.many.count == 0 && value.external.which == .EMPTY && value.by_name.count == 0;
         }
@@ -148,10 +148,10 @@ releasing :: () {
 
         value := scanned(Plain, DOCUMENT);
 
-        free(*value, Json_Decoded);
+        free_json(*value);
         cleared = value.external.which == .EMPTY && value.internal.which == .NAMED && value.adjacent.which == .EMPTY && value.loose.which == .NAMED && value.scalar.which == .S64 && value.many.count == 0 && value.maybe.state == .MISSING;
 
-        free(*value, Json_Decoded);
+        free_json(*value);
     }
 
     check(cleared, "free zeroes every variant");

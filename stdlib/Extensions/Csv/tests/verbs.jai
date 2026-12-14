@@ -24,7 +24,7 @@ a_document_round_trips :: () {
     require(write_error.kind == .NONE);
     expect_equal(text, "name,age\nada,36\nbob,41\n");
     free(text);
-    free(*users, Csv_Decoded);
+    free_csv(*users);
     expect_equal(users.count, 0);
 } @test
 
@@ -52,7 +52,7 @@ free_overloads_resolve_to_the_csv_ones :: () {
     user, typed_present, _ := next(*typed);
 
     require(typed_present);
-    free(*user, Csv_Decoded);
+    free_csv(*user);
     free(*typed);
     expect_equal(user.name.count, 0);
 } @test

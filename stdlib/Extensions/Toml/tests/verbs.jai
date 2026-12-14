@@ -15,7 +15,7 @@ free_overloads_resolve_to_the_toml_ones :: () {
     host, error := from_toml(Host, "name = 'a'\nport = 80\n");
 
     require(error.kind == .NONE);
-    free(*host, Toml_Decoded);
+    free_toml(*host);
     expect_equal(host.name.count, 0);
 
     doc, doc_error := parse_toml("name = 'b'\n");

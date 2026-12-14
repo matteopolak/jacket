@@ -74,5 +74,5 @@ check_extension :: (extensions: *Json_Value, name: string, $T: Type, file: strin
         return;
     }
 
-    free(*value, Json_Decoded);
+    free_json(*value);
 }

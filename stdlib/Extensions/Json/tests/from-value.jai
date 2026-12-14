@@ -104,8 +104,8 @@ same_tree :: (value: $T) {
     reparsed := to_json(parsed,, temp);
 
     check(built == reparsed, tprint("tree differs for %: % against %", text, built, reparsed));
-    free(*tree, Json_Decoded);
-    free(*parsed, Json_Decoded);
+    free_json(*tree);
+    free_json(*parsed);
 }
 
 // `{"value":1,"next":{"value":1,"next":...}}`, `levels` objects deep.
@@ -139,7 +139,7 @@ same :: ($T: Type, text: string, options := Json_Options.{}) {
         return;
     }
 
-    defer free(*tree, Json_Decoded);
+    defer free_json(*tree);
 
     direct, direct_error := from_json(T, text, options);
     through, through_error := from_json(T, *tree, options);
@@ -153,8 +153,8 @@ same :: ($T: Type, text: string, options := Json_Options.{}) {
 
     if direct_error.kind != .NONE return;
 
-    defer free(*direct, Json_Decoded);
-    defer free(*through, Json_Decoded);
+    defer free_json(*direct);
+    defer free_json(*through);
 
     left := to_json(direct,, temp);
     right := to_json(through,, temp);
@@ -255,8 +255,8 @@ main :: () {
     }
 
     check(levels == 100, tprint("the chain has % levels, not 100", levels));
-    free(*chain, Json_Decoded);
-    free(*tree_chain, Json_Decoded);
+    free_json(*chain);
+    free_json(*tree_chain);
 
     // Borrowing: the strings are the tree's own.
     tree, _ := from_json(Json_Value, "{\"id\":1,\"name\":\"borrowed\",\"maybe\":null}");
@@ -264,16 +264,16 @@ main :: () {
 
     check(borrow_error.kind == .NONE, "borrowed decode");
     check(borrowed.name == "borrowed" && borrowed.name.data == get(*tree, "name").text.data, "borrowed strings point into the tree");
-    free(*tree, Json_Decoded);
+    free_json(*tree);
 
     // The result does not depend on the tree: free it first.
     tree, _ = from_json(Json_Value, "{\"id\":1,\"name\":\"owned\",\"maybe\":2,\"extras\":{\"k\":[1,2]},\"tags\":[\"x\"]}");
     owned, owned_error := from_json(Doc, *tree);
 
-    free(*tree, Json_Decoded);
+    free_json(*tree);
     check(owned_error.kind == .NONE && owned.name == "owned" && owned.tags[0] == "x", "owned decode");
     check(count(get(*owned.extras, "k")) == 2, "extras are copied");
-    free(*owned, Json_Decoded);
+    free_json(*owned);
 
     // to_json_value: encoding into a tree and decoding it again gives the value back.
     source, source_error := from_json(Doc, "{\"id\":7,\"name\":\"a\",\"maybe\":-3,\"ratio\":0.25,\"point\":{\"x\":1,\"y\":-2},\"list\":[{\"x\":1,\"y\":2}],\"note\":{\"x\":9,\"y\":8},\"extras\":{\"a\":[1,null]},\"counts\":{\"one\":1},\"shape\":{\"rect\":{\"width\":2,\"height\":3}},\"scalar\":\"GREEN\"}");
@@ -286,11 +286,11 @@ main :: () {
     back, back_error := from_json(Doc, *encoded);
 
     check(back_error.kind == .NONE && to_json(back,, temp) == text, "a tree encoded from a value decodes to it");
-    free(*back, Json_Decoded);
-    free(*encoded, Json_Decoded);
+    free_json(*back);
+    free_json(*encoded);
 
     same_tree(source);
-    free(*source, Json_Decoded);
+    free_json(*source);
 
     // The tree is what parsing the text gives, for every kind of value and note.
     same_tree(s64.[1, -2, 9223372036854775807]);
@@ -348,15 +348,15 @@ main :: () {
     push(*notes.extras, json_int(5));
     push(*notes.extras, json_string("six \xff"));
     same_tree(notes);
-    free(*notes.extras, Json_Decoded);
+    free_json(*notes.extras);
 
     // Json_Value inside a tree is copied.
     holder, _ := from_json(Json_Value, "{\"k\":[1,{\"z\":\"v\"}],\"n\":null}");
     copied := to_json_value(holder);
 
-    free(*holder, Json_Decoded);
+    free_json(*holder);
     check(to_json(copied,, temp) == "{\"k\":[1,{\"z\":\"v\"}],\"n\":null}", "a Json_Value is copied into the tree");
-    free(*copied, Json_Decoded);
+    free_json(*copied);
 
     if failures {
         print("% failures\n", failures);

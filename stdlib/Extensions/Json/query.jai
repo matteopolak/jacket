@@ -18,7 +18,7 @@
 // pairs := Query_Pair.[.{ "q", "jai" }, .{ "page", "2" }];
 // search, error := from_query(Search, pairs);
 // assert(error.kind == .NONE && search.q == "jai" && search.page == 2);
-// free(*search, Json_Decoded);
+// free_json(*search);
 // ```
 Query_Pair :: struct {
     key: string;

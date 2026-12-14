@@ -1055,7 +1055,7 @@ read_bytes :: (response: *Client_Response) -> [] u8, Client_Error {
 //
 //     user, error := read_json(*response, User);
 //     assert(error.kind == .NONE);
-//     defer free(*user, Json_Decoded);
+//     defer free_json(*user);
 //
 //     assert(user.id == 1 && user.name == "Ada");
 // }
@@ -1326,7 +1326,7 @@ error_for_status :: (response: *Client_Response) -> Client_Error {
             if problem.detail.count error.message = copy_string(problem.detail,, temp);
             if problem.title.count error.title = copy_string(problem.title,, temp);
 
-            free(*problem, Json_Decoded);
+            free_json(*problem);
         }
     }
 

@@ -926,7 +926,7 @@ json_item :: inline (w: *Json_Writer, first: *bool) {
 // w: Json_Writer;
 // w.builder = *builder;
 // value, _ := from_json(Json_Value, "{\"a\": [1, null]}");
-// defer free(*value, Json_Decoded);
+// defer free_json(*value);
 // json_write_value(*w, *value);
 // assert(builder_to_string(*builder,, temp) == "{\"a\":[1,null]}");
 // ```

@@ -16,7 +16,7 @@
 // text := to_json(ada); // pretty: to_json(ada, pretty = true)
 // user, error := from_json(User, text); // error.kind == .NONE on success
 // value, value_error := from_json(Json_Value, text); // when the shape is unknown
-// free(*user, Json_Decoded); // also for a Json_Value and a Json_Error
+// free_json(*user); // also for a Json_Value and a Json_Error
 // ```
 //
 // Credits: the attribute names and the encoding rules are modelled on serde and serde_json
@@ -155,7 +155,7 @@ Json_Presence :: enum u8 {
 //
 // renamed, _ := from_json(Patch, "{\"name\": \"Ada\"}");
 // assert(renamed.name.state == .SET && renamed.name.value == "Ada");
-// free(*renamed, Json_Decoded);
+// free_json(*renamed);
 // ```
 Json_Field :: struct(T: Type) {
     state: Json_Presence;
@@ -167,7 +167,7 @@ Json_Field :: struct(T: Type) {
 // ```jai
 // numbers, error := from_json([] s64, "[1, 2, 3]", .{ scan = .SCALAR });
 // assert(error.kind == .NONE && numbers.count == 3);
-// free(*numbers, Json_Decoded);
+// free_json(*numbers);
 // ```
 Json_Scan :: enum u8 {
     AUTO; // vector string scans, and a structural index for texts of 256 bytes and more
@@ -181,7 +181,7 @@ Json_Scan :: enum u8 {
 // ```jai
 // before := index_stats().parsed;
 // numbers, _ := from_json([] s64, "[1, 2, 3]", .{ scan = .INDEXED });
-// defer free(*numbers, Json_Decoded);
+// defer free_json(*numbers);
 // assert(index_stats().parsed >= before);
 // ```
 Json_Index_Stats :: struct {
@@ -345,7 +345,7 @@ Json_Fill :: #type (data: *void, buffer: [] u8) -> s64, string;
 //     source := Json_Source.{ fill = fill, data = *chunks };
 //     values, error := from_json([] s64, source);
 //     assert(error.kind == .NONE && values.count == 2);
-//     free(*values, Json_Decoded);
+//     free_json(*values);
 // }
 // ```
 Json_Source :: struct {
@@ -378,7 +378,7 @@ Json_Source :: struct {
 // chunks := Chunks.{ parts = .["[1, ", "2, 3]"] };
 // numbers, error := from_json([] s64, Json_Source.{ *chunks, fill });
 // assert(error.kind == .NONE && numbers.count == 3);
-// free(*numbers, Json_Decoded);
+// free_json(*numbers);
 // ```
 from_json :: ($T: Type, source: Json_Source, options := Json_Options.{}) -> T, Json_Error {
     empty: T;
@@ -422,7 +422,7 @@ from_json :: ($T: Type, source: Json_Source, options := Json_Options.{}) -> T, J
 // ```jai
 // numbers, error := from_json([] s64, "[1, 2, 3]");
 // assert(error.kind == .NONE && numbers.count == 3 && numbers[2] == 3);
-// free(*numbers, Json_Decoded);
+// free_json(*numbers);
 //
 // _, error = from_json(s64, "\"one\"");
 // assert(error.kind == .TYPE);
@@ -506,7 +506,7 @@ decode_document :: (r: *Json_Reader, out: *$T) -> bool {
     skip_whitespace(r);
 
     if r.pos < r.text.count {
-        free(out, Json_Decoded);
+        free_json(out);
 
         return json_fail(r, .SYNTAX, "unexpected data after the value");
     }
@@ -516,46 +516,33 @@ decode_document :: (r: *Json_Reader, out: *$T) -> bool {
 
 #scope_export
 
-// Names the decoder that built a value, so `free(*value, Json_Decoded)` can release it. A plain
-// `free(*value)` would reach `Basic`'s `free(*void)` for a struct of yours, so the marker is the
-// second argument. See [free].
-Json_Decoded :: struct {}
-
 // Releases what `from_json` allocated for a value of any type of yours: its strings, arrays,
 // pointers (and what they point to), tables and nested values, all with `free`. The fields are
 // reset, so a second call does nothing. A field that still holds its declared default (a
 // document that omitted it) is not freed, so defaults such as `name := "guest"` are safe. Fields
 // with a `with=` handler are left to the handler. Do not use it on values that were not decoded,
-// as their strings may not have come from the allocator. A [Json_Value] is released with
-// `free(*value)`; a [Json_Error] owns nothing.
+// as their strings may not have come from the allocator. It also releases a [Json_Value] (the
+// same as `free(*value)`); a [Json_Error] owns nothing.
 //
 // ```jai
 // names, _ := from_json([] string, "[\"a\", \"b\"]");
-// free(*names, Json_Decoded);
+// free_json(*names);
 // assert(names.count == 0);
-// ```
-free :: (value: *$T, $format: Type) #modify {
-    return format == Json_Decoded;
-} {
-    #assert T != Json_Error "a Json_Error owns nothing, so there is nothing to free";
-
-    defaults: T;
-
-    free_json_fields(value, *defaults);
-}
-
-// The same as `free(*value)`, so a caller that releases values of several types can name the
-// decoder every time.
 //
-// ```jai
 // tree, _ := from_json(Json_Value, "[1, 2]");
-// free(*tree, Json_Decoded);
+// free_json(*tree);
 // assert(tree.kind == .NULL);
 // ```
-free :: (value: *Json_Value, $format: Type) #modify {
-    return format == Json_Decoded;
-} {
-    free(value);
+free_json :: (value: *$T) {
+    #assert T != Json_Error "a Json_Error owns nothing, so there is nothing to free";
+
+    #if T == Json_Value {
+        free(value);
+    } else {
+        defaults: T;
+
+        free_json_fields(value, *defaults);
+    }
 }
 
 // Writes the JSON of the value `value` points to to the writer `w`. This and [json_decode] are

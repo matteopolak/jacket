@@ -118,7 +118,7 @@ close_editor :: (ed: *Editor) {
     Lsp.stop(*ed.language);
     free(ed.hover);
     free(ed.back_path);
-    free(*ed.completions, Json_Decoded);
+    free_json(*ed.completions);
     free(*ed.completion_filter);
     ed.config.sidebar_width = ed.sidebar;
     ed.config.last_root = ed.root;
@@ -141,7 +141,7 @@ close_editor :: (ed: *Editor) {
     free(ed.root.data);
     free(ed.status.data);
     free(ed.search_error.data);
-    free(*ed.config, Json_Decoded);
+    free_json(*ed.config);
 }
 
 // The document being edited, or null when none is open.
@@ -521,7 +521,7 @@ step_match :: (ed: *Editor, doc: *Document, direction: int) {
 
 close_document_data :: (doc: *Document) {
     free(doc.lsp_text);
-    free(*doc.diagnostics, Json_Decoded);
+    free_json(*doc.diagnostics);
     array_free(doc.diagnostic_marks);
     free(*doc.edit);
     free(doc.path.data);

@@ -44,7 +44,7 @@ main :: () {
 JSON;
     user, error := from_json(User, text);
     assert(error.kind == .NONE, "%", error.message);
-    defer free(*user, Json_Decoded);
+    defer free_json(*user);
 
     print("% writes %\n", user.name, user.languages);
     print("%\n", to_json(User.{ name = "Grace" }));

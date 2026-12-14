@@ -100,7 +100,7 @@ from_hex :: ($T: Type, text: string, options := Proto.Decode_Options.{}) -> T, P
 scalar_extensions :: () {
     m: Base;
 
-    defer Proto.free(*m, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*m);
 
     // Absent: the default, or zero.
     value, found := Proto.get(*m, Api.ext.count);
@@ -146,7 +146,7 @@ scalar_extensions :: () {
     back, failure := Proto.decode(Base, bytes);
 
     require(failure.kind == .NONE);
-    defer Proto.free(*back, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*back);
 
     expect_equal(Proto.get(*back, Api.ext.count), 98);
     expect(Proto.get(*back, Api.ext.label) == "hello");
@@ -175,7 +175,7 @@ last_value_wins :: () {
     m, error := Proto.decode(Base, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*m, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*m);
 
     expect_equal(Proto.get(*m, Api.ext.count), 2);
     expect_equal(m.id.value, 5);
@@ -195,7 +195,7 @@ last_value_wins :: () {
 repeated_extensions :: () {
     m: Base;
 
-    defer Proto.free(*m, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*m);
 
     expect(!Proto.has(*m, Api.ext.nums));
 
@@ -212,33 +212,33 @@ repeated_extensions :: () {
 
     nums := Proto.get(*m, Api.ext.nums);
 
-    defer Proto.free(*nums, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*nums);
     expect_equal(nums.count, 4);
     expect(nums[0] == 1 && nums[1] == 2 && nums[2] == 10 && nums[3] == 300);
 
     plain := Proto.get(*m, Api.ext.plain);
 
-    defer Proto.free(*plain, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*plain);
     expect_equal(plain.count, 2);
 
     Proto.add(*m, Api.ext.tags, "a");
     Proto.add(*m, Api.ext.tags, "bc");
     tags := Proto.get(*m, Api.ext.tags);
 
-    defer Proto.free(*tags, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*tags);
     expect(tags.count == 2 && tags[0] == "a" && tags[1] == "bc");
 
     Proto.add(*m, Api.ext.fixeds, 7);
     fixeds := Proto.get(*m, Api.ext.fixeds);
 
-    defer Proto.free(*fixeds, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*fixeds);
     expect(fixeds.count == 1 && fixeds[0] == 7);
 
     // set replaces everything; an empty set removes the extension.
     Proto.set(*m, Api.ext.nums, s32.[9, 8]);
     again := Proto.get(*m, Api.ext.nums);
 
-    defer Proto.free(*again, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*again);
     expect(again.count == 2 && again[0] == 9 && again[1] == 8);
     expect(Proto.has(*m, Api.ext.plain));
 
@@ -251,7 +251,7 @@ repeated_extensions :: () {
 message_extensions :: () {
     m: Base;
 
-    defer Proto.free(*m, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*m);
 
     inner := Api.ext.Inner.{ n = .{ true, 5 } };
 
@@ -259,14 +259,14 @@ message_extensions :: () {
 
     got, found := Proto.get(*m, Api.ext.inner);
 
-    defer Proto.free(*got, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*got);
     expect(found && got.n.has && got.n.value == 5 && !got.s.has);
 
     // Occurrences merge: later scalars replace, repeated fields append.
     // inner { list: [1] } then inner { list: [2], n: 6 }
     other: Base;
 
-    defer Proto.free(*other, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*other);
     merge_bytes := hex("ba06 02 1801 ba06 04 1802 1006");
 
     defer free(merge_bytes.data);
@@ -274,7 +274,7 @@ message_extensions :: () {
 
     merged := Proto.get(*other, Api.ext.inner);
 
-    defer Proto.free(*merged, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*merged);
     expect(merged.list.count == 2 && merged.list[0] == 1 && merged.list[1] == 2);
     expect_equal(merged.n.value, 6);
 
@@ -283,19 +283,19 @@ message_extensions :: () {
     Proto.add(*m, Api.ext.inners, Api.ext.Inner.{ n = .{ true, 2 } });
     items := Proto.get(*m, Api.ext.inners);
 
-    defer Proto.free(*items, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*items);
     expect(items.count == 2 && items[0].n.value == 1 && items[1].n.value == 2);
 
     Proto.set(*m, Api.ext.grp, Api.ext.Grp.{ g = .{ true, 3 } });
     group, ok := Proto.get(*m, Api.ext.grp);
 
-    defer Proto.free(*group, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*group);
     expect(ok && group.g.value == 3);
 
     // The group is written as start and end tags (107 << 3 | 3, 107 << 3 | 4).
     other2: Base;
 
-    defer Proto.free(*other2, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*other2);
     Proto.set(*other2, Api.ext.grp, Api.ext.Grp.{ g = .{ true, 3 } });
     bytes := Proto.unknown_fields(*other2);
 
@@ -307,7 +307,7 @@ required_message :: () {
     Needs :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto2'; message B { extensions 10 to 20; } message N { required int32 a = 1; } extend B { optional N n = 10; }");
     b: Needs.B;
 
-    defer Proto.free(*b, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*b);
 
     error := Proto.set(*b, Needs.n, Needs.N.{});
 
@@ -327,7 +327,7 @@ rewrite_after_decode :: () {
     m, error := Proto.decode(Base, bytes);
 
     require(error.kind == .NONE);
-    defer Proto.free(*m, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*m);
 
     for 1..20 {
         Proto.set(*m, Api.ext.count, cast(s32) it);
@@ -338,7 +338,7 @@ rewrite_after_decode :: () {
     expect_equal(Proto.get(*m, Api.ext.count), 20);
     tags := Proto.get(*m, Api.ext.tags);
 
-    defer Proto.free(*tags, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*tags);
     expect_equal(tags.count, 20);
 
     Proto.clear(*m, Api.ext.label);
@@ -361,16 +361,16 @@ build_and_free :: () {
     value, found := Proto.get(*m, Api.ext.inner);
 
     expect(found);
-    Proto.free(*value, Proto.Protobuf_Decoded);
-    Proto.free(*m, Proto.Protobuf_Decoded);
-    Proto.free(*m, Proto.Protobuf_Decoded);
+    Proto.free_protobuf(*value);
+    Proto.free_protobuf(*m);
+    Proto.free_protobuf(*m);
 } @test
 
 // get tolerates a malformed unknown field instead of reading past it.
 malformed_unknown :: () {
     m: Base;
 
-    defer Proto.free(*m, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*m);
 
     bad := u8.[0xa0, 0x06, 0x01, 0xa2, 0x06, 0x7f];
 
@@ -390,62 +390,62 @@ utf8_extensions :: () {
     expect(error.kind == .BAD_UTF8);
     expect(error.offset == 3);
     expect(error.path == "[ed.label]");
-    Proto.free(*m, Proto.Protobuf_Decoded);
+    Proto.free_protobuf(*m);
 
     ok, e2 := from_hex(Edition.ed.Base, "a20603416263");
 
-    defer Proto.free(*ok, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*ok);
     expect(e2.kind == .NONE);
     expect(Proto.get(*ok, Edition.ed.label) == "Abc");
 
     // NONE and proto2 do not verify.
     raw, e3 := from_hex(Edition.ed.Base, "aa06 02 c328");
 
-    defer Proto.free(*raw, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*raw);
     expect(e3.kind == .NONE);
 
     open, e4 := from_hex(Open.Base, "a206 02 c328");
 
-    defer Proto.free(*open, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*open);
     expect(e4.kind == .NONE);
 
     // skip_utf8 turns the check off.
     lax, e5 := from_hex(Edition.ed.Base, "a206 02 c328", .{ skip_utf8 = true });
 
-    defer Proto.free(*lax, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*lax);
     expect(e5.kind == .NONE);
 
     // A wrong wire type is not the extension, so nothing is checked.
     other, e6 := from_hex(Edition.ed.Base, "a0060 1");
 
-    defer Proto.free(*other, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*other);
     expect(e6.kind == .NONE);
 
     // Repeated occurrences and nested messages are checked too.
     nested, e7 := from_hex(Edition.ed.Base, "b206 04 0a02c328");
 
-    defer Proto.free(*nested, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*nested);
     expect(e7.kind == .BAD_UTF8);
     expect(e7.path == "[ed.text].s");
 
     grouped, e8 := from_hex(Edition.ed.Base, "bb06 0a02c328 bc06");
 
-    defer Proto.free(*grouped, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*grouped);
     expect(e8.kind == .BAD_UTF8);
 
     fine, e9 := from_hex(Edition.ed.Base, "b206 04 0a024142");
 
-    defer Proto.free(*fine, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*fine);
     expect(e9.kind == .NONE);
     text, found := Proto.get(*fine, Edition.ed.text);
 
-    defer Proto.free(*text, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*text);
     expect(found && text.s.value == "AB");
 
     // Proto2 messages carry unverified strings, so their extensions need no check.
     plain, e10 := from_hex(Open.Base, "aa06 04 0a02c328");
 
-    defer Proto.free(*plain, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*plain);
     expect(e10.kind == .NONE);
 } @test
 
@@ -453,7 +453,7 @@ utf8_extensions :: () {
 json_extensions :: () {
     m: Base;
 
-    defer Proto.free(*m, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*m);
 
     m.id = .{ true, 1 };
     Proto.set(*m, Api.ext.count, 5);
@@ -474,7 +474,7 @@ json_extensions :: () {
 
     back, failure := Proto.from_json(Base, text);
 
-    defer Proto.free(*back, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*back);
     require(failure.kind == .NONE);
     expect(Proto.equal(m, back));
     expect(Proto.get(*back, Api.ext.label) == "hi");
@@ -487,14 +487,14 @@ json_extensions :: () {
 
     empty, e1 := Proto.from_json(Base, "{\"[ext.count]\": null, \"[ext.nums]\": null}");
 
-    defer Proto.free(*empty, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*empty);
     expect(e1.kind == .NONE && !Proto.unknown_fields(*empty).count);
 
     // Unknown names, duplicates and bad values fail like regular fields.
     rejects :: (text: string, kind: Proto.Protobuf_Error_Kind, path := "", options := Proto.Json_Options.{}, loc := #caller_location) {
         value, error := Proto.from_json(Base, text, options);
 
-        defer Proto.free(*value, Proto.Protobuf_Decoded);
+        defer Proto.free_protobuf(*value);
         expect(error.kind == kind, tprint("% at %: %", error.kind, error.path, error.message), loc = loc);
         if path.count expect_equal(error.path, path, loc = loc);
     }
@@ -508,13 +508,13 @@ json_extensions :: () {
 
     lenient, e2 := Proto.from_json(Base, "{\"[ext.missing]\": 1, \"[ext.count]\": 6}", .{ ignore_unknown_fields = true });
 
-    defer Proto.free(*lenient, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*lenient);
     expect(e2.kind == .NONE && Proto.get(*lenient, Api.ext.count) == 6);
 
     // A message value missing a required field can't be stored.
     Needs :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto2'; message B { extensions 10 to 20; } message N { required int32 a = 1; } extend B { optional N n = 10; }");
     needs, e3 := Proto.from_json(Needs.B, "{\"[n]\": {}}");
 
-    defer Proto.free(*needs, Proto.Protobuf_Decoded);
+    defer Proto.free_protobuf(*needs);
     expect(e3.kind == .BAD_VALUE && e3.path == "\"[n]\"", tprint("% at %: %", e3.kind, e3.path, e3.message));
 } @test

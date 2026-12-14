@@ -469,7 +469,7 @@ test_read_json :: () {
 
         check_person(person, tprint("step %", step));
 
-        free(*person, Json_Decoded);
+        free_json(*person);
         Io.close(far);
     }
 
@@ -478,7 +478,7 @@ test_read_json :: () {
 
     assert(direct_error.kind == .NONE);
     check_person(direct, "from_json");
-    free(*direct, Json_Decoded);
+    free_json(*direct);
 
     // A file.
     make_scratch();
@@ -496,7 +496,7 @@ test_read_json :: () {
     assert(file_error.kind == .NONE, "file: %", error_text(file_error));
     check_person(from_file, "file");
 
-    free(*from_file, Json_Decoded);
+    free_json(*from_file);
     Io.close(*file);
 
     // A socket.
@@ -512,7 +512,7 @@ test_read_json :: () {
     assert(socket_error.kind == .NONE, "socket: %", error_text(socket_error));
     check_person(from_socket, "socket");
 
-    free(*from_socket, Json_Decoded);
+    free_json(*from_socket);
     Io.close(pair.server);
     Io.close(pair.listener);
 

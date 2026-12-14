@@ -23,7 +23,7 @@ typed_rows :: () {
         a, ok, e := next(*reader);
 
         require(ok && e.kind == .NONE);
-        defer free(*a, Csv_Decoded);
+        defer free_csv(*a);
         expect_equal(a.name, "Ada");
         expect_equal(a.age, 42);
         expect_equal(a.score, 1.25);
@@ -32,7 +32,7 @@ typed_rows :: () {
         b, valid := next(*reader);
 
         require(valid);
-        defer free(*b, Csv_Decoded);
+        defer free_csv(*b);
         expect(b.nick == null);
         builder: String_Builder;
 
@@ -50,7 +50,7 @@ typed_rows :: () {
 
         require(present && err.kind == .NONE);
         expect_equal(row.name, "Ada");
-        free(*row, Csv_Decoded);
+        free_csv(*row);
     }
 
     expect_equal(tally.outstanding, 0);
@@ -69,7 +69,7 @@ typed_errors :: () {
 
             expect(!ok && e.kind == .TYPE);
             expect(e.column_name.count > 0);
-            free(*row, Csv_Decoded);
+            free_csv(*row);
         }
 
         expect_equal(tally.outstanding, 0);
@@ -96,7 +96,7 @@ default_ownership :: () {
 
     expect(!ok && error.kind == .HEADER);
     expect_equal(row.name, "guest");
-    free(*row, Csv_Decoded);
+    free_csv(*row);
 } @test
 
 Numbers :: struct {
@@ -176,8 +176,8 @@ optional_number_ownership :: () {
 
             expect_equal(ok, input != "a,bad");
             expect_equal(error.kind, ifx input == "a,bad" then Csv_Error_Kind.TYPE else .NONE);
-            free(*row, Csv_Decoded);
-            free(*row, Csv_Decoded);
+            free_csv(*row);
+            free_csv(*row);
         }
 
         expect_equal(tally.outstanding, 0);
@@ -207,7 +207,7 @@ quoted_note :: () {
     require(ok && e.kind == .NONE);
     expect_equal(row.value, "Ada");
     expect_equal(row.ignored, 0);
-    free(*row, Csv_Decoded);
+    free_csv(*row);
 } @test
 
 Escaped :: struct {
@@ -283,7 +283,7 @@ iterate_typed :: () {
     count := 0;
 
     for row, index: reader {
-        defer free(*row, Csv_Decoded);
+        defer free_csv(*row);
         expect_equal(index, count);
         expect_equal(row.name, ifx index == 0 then "Ada" else "Bob");
         count += 1;
@@ -352,7 +352,7 @@ borrowed_strings :: () {
 
     // Releasing through the reader frees only what the row owns: the pointer. The copied string is the caller's.
     free(row.doubled.data);
-    free(*reader, *row);
+    free_csv(*reader, *row);
     expect(row.nick == null);
     expect_equal(row.plain, "");
 } @test
@@ -383,7 +383,7 @@ borrowed_failure_and_free :: () {
         row, ok, error := next(*reader);
 
         require(ok && error.kind == .NONE);
-        free(*reader, *row);
+        free_csv(*reader, *row);
     }
 
     expect_equal(tally.outstanding, 0);
@@ -398,7 +398,7 @@ owned_strings :: () {
     row, ok, error := next(*reader);
 
     require(ok && error.kind == .NONE);
-    defer free(*row, Csv_Decoded);
+    defer free_csv(*row);
     expect(!inside(row.plain, input));
 } @test
 

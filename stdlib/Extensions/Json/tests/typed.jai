@@ -438,8 +438,8 @@ values :: () {
     write_json(*builder, v);
     check(builder_to_string(*builder,, temp) == to_json(v,, temp), "write_json");
 
-    free(*v, Json_Decoded);
-    free(*big, Json_Decoded);
+    free_json(*v);
+    free_json(*big);
     check(v.kind == .NULL, "free on a Json_Value");
 }
 

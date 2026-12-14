@@ -20,7 +20,7 @@ exercise :: ($Client: Type, client: *Client, inputs: [] string, outputs: [] stri
 
     for outputs {
         value, kind := Client.receive(client);
-        defer P.free(*value, P.Protobuf_Decoded);
+        defer P.free_protobuf(*value);
         assert(kind == .MESSAGE && string.{ value.data.count, value.data.data } == it);
     }
 
