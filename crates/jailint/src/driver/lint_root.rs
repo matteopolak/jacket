@@ -200,22 +200,34 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
             .collect();
 
         for d in diagnostics.iter().chain(&deprecations) {
-            if (d.severity != jaic::diagnostics::Severity::Error
-                && d.code != jaic::diagnostics::Code::DeprecatedUse)
-                || d.span.file == jaic::source::Span::NONE.file
+            if d.severity != jaic::diagnostics::Severity::Error
+                && d.code != jaic::diagnostics::Code::DeprecatedUse
             {
                 continue;
             }
 
-            let Some((_, path)) = files.iter().find(|(f, _)| *f == d.span.file) else {
+            // An error inside a macro body is reported at the call; the migrations need the
+            // place in the body that the innermost expansion note points at.
+            let span = d
+                .notes
+                .iter()
+                .rev()
+                .find(|(_, note)| note.starts_with("in the expansion of"))
+                .map_or(d.span, |&(span, _)| span);
+
+            if span.file == jaic::source::Span::NONE.file {
+                continue;
+            }
+
+            let Some((_, path)) = files.iter().find(|(f, _)| *f == span.file) else {
                 continue;
             };
 
             if owned.contains(path) {
                 errors.push(CompileError {
                     path: path.clone(),
-                    start: d.span.start as usize,
-                    end: d.span.end as usize,
+                    start: span.start as usize,
+                    end: span.end as usize,
                     code: d.code.name(),
                     message: d.message.clone(),
                 });

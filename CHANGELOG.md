@@ -8,6 +8,10 @@ Migration help for the deprecated prefix dereference.
 
 - `jacket migrate` rewrites the deprecated prefix dereference `<<p` to `p.*`.
 
+### Fixed
+
+- `jacket migrate` renames a procedure that is used inside a macro body, such as `bubble_sort` in an `#expand` procedure.
+
 ## [0.46.0] - 2026-12-13
 
 A faster language server on worker threads, wider language and library coverage from the open-source corpus, and cleaner extension APIs. Errors are clearer and many bugs are fixed.

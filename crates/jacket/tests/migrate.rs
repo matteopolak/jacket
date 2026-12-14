@@ -291,6 +291,37 @@ main :: () {
 }
 
 #[test]
+fn a_renamed_procedure_inside_a_macro_body_is_renamed_there() {
+    assert_migrates(
+        "migrate-renamed-in-macro",
+        r#"#import "Basic";
+#import "Sort";
+sorted :: (words: [] string) #expand {
+    bubble_sort(words, compare_strings);
+}
+main :: () {
+    a := string.["b", "a"];
+    b := string.["d", "c"];
+    sorted(a);
+    sorted(b);
+}
+"#,
+        r#"#import "Basic";
+#import "Sort";
+sorted :: (words: [] string) #expand {
+    quick_sort(words, compare_strings);
+}
+main :: () {
+    a := string.["b", "a"];
+    b := string.["d", "c"];
+    sorted(a);
+    sorted(b);
+}
+"#,
+    );
+}
+
+#[test]
 fn a_procedure_the_program_declares_keeps_its_name() {
     let old = r#"#import "Basic";
 Swap :: (a: *int, b: *int) { t := a.*; a.* = b.*; b.* = t; }
