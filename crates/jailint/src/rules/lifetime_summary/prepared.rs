@@ -193,7 +193,7 @@ impl<'a> Prepared<'a> {
                                 .or_default()
                                 .push(Def::Copy(*source));
                         }
-                    } else {
+                    } else if !super::borrows_view(compiler, *from, *to) {
                         let p = places.place(*source, *from);
                         let target = places.place(*value, *to);
 

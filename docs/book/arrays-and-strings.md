@@ -158,6 +158,28 @@ calculate :: (source: string, variables: [] Variable) -> result: int, error: str
 
 [The context and allocators](memory.md) explains where that memory comes from.
 
+A view also converts to a `[..] T`, by assigning it or passing it where a resizable array is expected. The resizable array borrows the view's elements: it has no capacity and no allocator of its own, so nothing is copied until it first grows. That growth copies the elements into new memory and leaves the view and its storage as they were. `array_free` and `array_reset` on an array that has not grown free nothing:
+
+```jai
+#import "Basic";
+
+main :: () {
+    fixed := int.[1, 2, 3];
+    view: [] int = fixed;
+    borrowed: [..] int = view;
+
+    assert(borrowed.data == view.data && borrowed.allocated == 0);
+
+    array_add(*borrowed, 4);
+    assert(borrowed.data != view.data && borrowed.count == 4);
+    assert(view.count == 3);
+
+    array_free(borrowed);
+}
+```
+
+Only the value converts. `array_add(*view, 4)` is an error, because a pointer to a view is not a pointer to a resizable array.
+
 ## Strings
 
 A `string` is text as UTF-8 bytes: a count and a pointer, like an array view of `u8`. Indexing gives a byte, and `.count` is the number of bytes, not characters. `==` compares the bytes of two strings.

@@ -590,6 +590,20 @@ fn lifetime_regions_views_copies_and_nested_generations() {
 }
 
 #[test]
+fn lifetime_array_borrowed_from_a_view_owns_nothing() {
+    let good = repo().join("tests/lint/pointer_lifetime/borrowed-array-good.jai");
+    let (lints, text) = lint(
+        &good,
+        &[
+            ("use_after_free", Level::Warn),
+            ("double_free", Level::Warn),
+        ],
+    );
+
+    assert!(lints.is_empty(), "{}", rendered(&lints, &text, &good));
+}
+
+#[test]
 fn lifetime_parameter_summaries_compose_fields_allocators_and_recursion() {
     let case = repo().join("tests/lint/pointer_lifetime");
     let bad = case.join("summaries-bad.jai");

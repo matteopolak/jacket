@@ -173,3 +173,42 @@ fn a_field_freed_after_a_store_frees_the_stored_value() {
         Some((vec!["storage".to_string()], true))
     );
 }
+
+#[test]
+fn an_array_without_capacity_owns_no_storage_to_release() {
+    let (c, all) = summaries(
+        r#"
+        #import "Basic";
+        Holder :: struct { items: [..] int; }
+        // Names are looked up in the whole program, so none may match a standard library procedure.
+        release_by_value :: (a: [..] int) { if a.allocated == 0 return; free(a.data); }
+        release_through :: (h: *Holder) { if h.items.allocated == 0 return; free(h.items.data); }
+        release_empty_only :: (a: [..] int) { if a.allocated == 0 free(a.data); }
+        release_count :: (a: [..] int) { if a.count == 0 return; free(a.data); }
+        release_custom :: (a: [..] int) { if a.allocated == 0 return; if a.allocator.proc a.allocator.proc(.FREE, 0, 0, a.data, a.allocator.data); else free(a.data); }
+        release_array_free :: (a: [..] int) { array_free(a); }
+        main :: () {}
+    "#,
+    );
+
+    assert_eq!(
+        freed(&c, &all, "release_by_value"),
+        [(0, ".data.*".to_string())]
+    );
+    assert_eq!(
+        freed(&c, &all, "release_custom"),
+        [(0, ".data.*".to_string())]
+    );
+    assert_eq!(
+        freed(&c, &all, "release_array_free"),
+        [(0, ".data.*".to_string())]
+    );
+    assert_eq!(
+        freed(&c, &all, "release_through"),
+        [(0, ".items.data.*".to_string())]
+    );
+    // Only the capacity says whether storage is owned: a zero count may still hold some, and a
+    // release on the empty edge is not guaranteed.
+    assert_eq!(freed(&c, &all, "release_empty_only"), []);
+    assert_eq!(freed(&c, &all, "release_count"), []);
+}

@@ -23,6 +23,10 @@ pub(super) const SUBTYPE: u32 = 4;
 pub(super) const INT_TO_FLOAT: u32 = 5;
 pub(super) const TO_ANY: u32 = 6;
 
+/// A view borrowed as a resizable array: ranked after every other conversion, so no overload
+/// that resolved before changes.
+pub(super) const BORROW_VIEW: u32 = 7;
+
 impl Compiler {
     /// Box a value into an `Any` (type info pointer + pointer to a copy).
     pub fn box_any(&mut self, f: &mut FnCtx, op: Operand, span: Span) -> Result<Operand> {

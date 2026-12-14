@@ -120,6 +120,20 @@ impl Resolver<'_> {
         }
     }
 
+    /// Whether `target` is the data pointer of an array that a `@GrowsArray` procedure, or a
+    /// helper of one, re-points at new storage: that move is the growth the note already states,
+    /// not a separate overwrite of what the pointer used to hold.
+    fn moves_grown_storage(&self, target: &Path) -> bool {
+        let [.., Step::Field(field)] = target.steps.as_slice() else {
+            return false;
+        };
+
+        field.as_str() == "data"
+            && self
+                .compiler
+                .proc_has_note(self.body.procedure, "GrowsArray")
+    }
+
     fn write_event(
         &mut self,
         event: &Event,
@@ -215,7 +229,8 @@ impl Resolver<'_> {
                             Some(target.clone())
                         };
 
-                        if self.value(*value, all) != expected {
+                        if self.value(*value, all) != expected && !self.moves_grown_storage(&target)
+                        {
                             writes.push((
                                 Effect {
                                     target,

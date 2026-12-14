@@ -15,6 +15,18 @@ use jaic::types::{ArrayKind, TypeId, TypeKind};
 use super::lifetime_movement::{self, Mutation, Selector};
 use super::lifetime_places::{Places, Projection};
 
+/// A `[] T` converted to a `[..] T`: the array borrows the elements and owns nothing.
+pub(super) fn borrows_view(compiler: &Compiler, from: TypeId, to: TypeId) -> bool {
+    let kind = |ty| match compiler.ty.types.kind(ty) {
+        TypeKind::Array {
+            kind, ..
+        } => Some(*kind),
+        _ => None,
+    };
+
+    matches!(kind(from), Some(ArrayKind::View)) && matches!(kind(to), Some(ArrayKind::Resizable))
+}
+
 mod address_arithmetic;
 mod allocation_effects;
 mod allocator_context;

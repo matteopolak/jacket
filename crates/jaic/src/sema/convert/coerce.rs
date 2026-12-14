@@ -121,6 +121,41 @@ impl Compiler {
             }
             (
                 TypeKind::Array {
+                    kind: ArrayKind::View,
+                    ..
+                },
+                TypeKind::Array {
+                    kind: ArrayKind::Resizable,
+                    ..
+                },
+            ) => {
+                // The resizable array borrows the view's storage: it has no capacity and no
+                // allocator, so the first growth copies into storage of its own and nothing
+                // frees the borrowed memory.
+                let (_, view) = self.rvalue(f, op, span)?;
+                let layout = self.ty.types.builtins();
+                let (view_layout, resizable) = (layout.view, layout.resizable);
+                let count_at = f.b.ptr_offset(view, view_layout.count);
+                let count = f.b.load(Ty::I64, count_at);
+                let data_at = f.b.ptr_offset(view, view_layout.data);
+                let data = f.b.load(Ty::Ptr, data_at);
+                let slot = f.b.alloca(resizable.size, resizable.align);
+
+                f.b.zero(slot, resizable.size);
+
+                let count_to = f.b.ptr_offset(slot, resizable.count);
+                let data_to = f.b.ptr_offset(slot, resizable.data);
+
+                f.b.store(Ty::I64, count_to, count);
+                f.b.store(Ty::Ptr, data_to, data);
+                f.lifetime_view(slot, view, from, to, span);
+                Ok(Operand::Value {
+                    ty: to,
+                    val: slot,
+                })
+            }
+            (
+                TypeKind::Array {
                     kind: ArrayKind::Fixed(_),
                     ..
                 },

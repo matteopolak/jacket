@@ -1,5 +1,5 @@
 //! The cost of an implicit conversion and the offset of a subtype.
-use super::{EXACT, INT_TO_FLOAT, LITERAL, POINTER, SUBTYPE, TO_ANY, WIDEN};
+use super::{BORROW_VIEW, EXACT, INT_TO_FLOAT, LITERAL, POINTER, SUBTYPE, TO_ANY, WIDEN};
 use crate::diagnostics::Code;
 use crate::sema::{Compiler, Diagnostic, Result, Span, TypeId};
 use crate::types::{ArrayKind, Field, TypeKind};
@@ -222,6 +222,17 @@ impl Compiler {
                     kind: ArrayKind::View,
                 },
             ) if fe == te || self.same_bits(*fe, *te) => Some(POINTER),
+            // A view borrows as a resizable array: the same data and count, no capacity.
+            (
+                TypeKind::Array {
+                    elem: fe,
+                    kind: ArrayKind::View,
+                },
+                TypeKind::Array {
+                    elem: te,
+                    kind: ArrayKind::Resizable,
+                },
+            ) if fe == te => Some(BORROW_VIEW),
             // A fixed array decays to a pointer to its first element (`to_string(props.name)` on a
             // C `char[256]` field); ranked below view conversions but above boxing into `Any`.
             (

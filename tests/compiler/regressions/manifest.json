@@ -867,5 +867,11 @@
     "mode": "check-fail",
     "diagnostic_contains": "type mismatch: expected `u32`, found `Size`",
     "positive_baseline": "distinct-from-same-bits"
+  },
+  {
+    "name": "negative/view-address-as-resizable",
+    "mode": "check-fail",
+    "diagnostic_contains": "array kind mismatch with [] s64",
+    "positive_baseline": "view-to-resizable"
   }
 ]

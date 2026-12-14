@@ -7,6 +7,7 @@ Faster build programs and `jacket migrate`, IPv6 in `Io` and `Http`, and format-
 ### Added
 
 - `jacket migrate` rewrites the deprecated prefix dereference `<<p` to `p.*`.
+- A view `[] T` converts to a `[..] T`, which borrows its elements until it first grows.
 - `Io.connect` and `Http` try every address of a name, IPv6 included, and the first to connect wins (`Io.resolve_all`, `Io.connect_any`).
 
 ### Changed

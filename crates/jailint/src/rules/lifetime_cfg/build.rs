@@ -598,7 +598,11 @@ impl Builder<'_> {
                 let source = places.place(source, from);
                 let target = resources::value_cell(cx, places, cells, value, to);
 
-                if resizable(cx, places, source) {
+                if super::super::lifetime_summary::borrows_view(cx.compiler, from, to) {
+                    // The array borrows the elements without owning them: releasing it frees
+                    // nothing of the source, and the source stays usable.
+                    ops.push(Op::Define(target));
+                } else if resizable(cx, places, source) {
                     ops.push(Op::Borrow(target, source, span));
                 } else {
                     ops.push(Op::Copy(vec![(target, source_cell)]));

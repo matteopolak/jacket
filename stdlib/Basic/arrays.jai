@@ -28,6 +28,13 @@ array_reserve :: inline (array: *Resizable_Array, desired_items: s64, element_si
     if desired_items <= array.allocated return;
     if !array.allocator.proc array.allocator = context.allocator;
 
+    // An array that holds elements but has no capacity borrows them from a view: it moves them
+    // into storage of its own, and the borrowed memory is left as it was.
+    if array.allocated == 0 && array.count > 0 {
+        own_borrowed_elements(array, desired_items, element_size);
+        return;
+    }
+
     assert(desired_items <= 0x7fffffffffffffff / element_size);
     memory := allocator_call(array.allocator, .RESIZE, desired_items * element_size, array.allocated * element_size, array.data);
 
@@ -41,7 +48,7 @@ array_reserve :: inline (array: *Resizable_Array, desired_items: s64, element_si
 // Sources: [@tsoding/markut, jai/modules/jaison/typed.jai:513], [@beattiecameron/gltf_parser, modules/jaison/typed.jai:513], [@rluba/jaison, typed.jai:513]
 maybe_grow :: inline (array: *Resizable_Array, element_size: s64) {
     if array.count < array.allocated return;
-    capacity := max(cast(s64) 8, array.allocated * 2);
+    capacity := max(cast(s64) 8, max(array.allocated, array.count) * 2);
     array_reserve(array, capacity, element_size);
 }
 
@@ -437,6 +444,8 @@ array_free :: inline (array: [] $T) {
 }
 
 // Frees a dynamic array through the allocator it grew with, or `context.allocator` if it never allocated.
+// An array that borrowed a view's storage (a `[..]` assigned a `[]`) owns nothing until it grows, so
+// nothing is freed.
 //
 // ```jai
 // values: [..] int;
@@ -445,6 +454,7 @@ array_free :: inline (array: [] $T) {
 // ```
 // Sources: [@jblow-stream-2019-09-04-compiler-game-bug-divestment-program, 3:04:52], [@dinkelspiel/lavender, src/compositor/layout.jai:151], [@gufnz/jaimodules-jai_parser, examples/cache_acceptance.jai:81]
 array_free :: (array: [..] $T) {
+    if array.allocated == 0 return;
     if array.allocator.proc allocator_call(array.allocator, .FREE, 0, array.allocated * size_of(T), array.data);
     else free(array.data);
 }
@@ -606,6 +616,20 @@ array_copy :: (dest: *[..] $T, source: [] T) {
 }
 
 #scope_file
+
+// Copies the elements of an array that borrowed a view's storage into one new block with room for
+// `desired_items`, leaving the borrowed memory untouched.
+own_borrowed_elements :: (array: *Resizable_Array, desired_items: s64, element_size: s64) {
+    capacity := max(desired_items, array.count);
+
+    assert(capacity <= 0x7fffffffffffffff / element_size);
+    memory := allocator_call(array.allocator, .ALLOCATE, capacity * element_size, 0, null);
+
+    assert(memory != null, "array allocation failed");
+    memcpy(memory, array.data, array.count * element_size);
+    array.data = memory;
+    array.allocated = capacity;
+} @GrowsArray
 
 // Arrays shorter than this are searched one item at a time: the vector search costs more to start.
 ARRAY_SCAN_MIN :: 32;
