@@ -35,8 +35,8 @@ negate :: (x: s32) -> s32 #c_call {
 }
 
 descending :: (a: *void, b: *void) -> s32 #c_call {
-    x := <<cast(*s32) a;
-    y := <<cast(*s32) b;
+    x := (cast(*s32) a).*;
+    y := (cast(*s32) b).*;
     return y - x;
 }
 

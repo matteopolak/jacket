@@ -40,8 +40,8 @@ Writing `*` before the element name binds a pointer to each element, and the ele
 
 ```jai
 for *element : my_list {
-    val := <<element;
-    <<element = val * val;
+    val := element.*;
+    element.* = val * val;
 }
 ```
 

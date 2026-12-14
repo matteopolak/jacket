@@ -227,7 +227,7 @@ valid_reply :: () -> [] u8 {
     value_bytes(*body, .[1]);
     half: float64 = 2.5;
 
-    value(*body, <<cast(*s64) *half);
+    value(*body, (cast(*s64) *half).*);
 
     numeric: [..] u8;
     numeric.allocator = temp;

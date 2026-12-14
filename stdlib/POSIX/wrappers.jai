@@ -122,6 +122,6 @@
         converted.st_mtim.tv_nsec = cast(s64) native.st_mtime_nsec;
         converted.st_ctim.tv_sec = native.st_ctime;
         converted.st_ctim.tv_nsec = cast(s64) native.st_ctime_nsec;
-        <<destination = converted;
+        destination.* = converted;
     }
 }

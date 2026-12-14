@@ -149,7 +149,7 @@ program_result :: () -> int {
     bag.items = .[1, 2, 3, 4];
     bag *= 10;
     p := *bag[2];
-    <<p += 1;
+    p.* += 1;
     if bag.items[0] != 10 || bag.items[2] != 31 return 14;
 
     if size_of_thing(Vec.{ 3, 4 }) != 12 || size_of_thing(2, 5) != 10 return 15;

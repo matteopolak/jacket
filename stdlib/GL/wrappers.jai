@@ -69,7 +69,7 @@ gl_load :: (procs: *GL_Procedures, GetProcAddress: GetProcAddressFunction = null
             Native_Memory.release(name);
 
             if symbol {
-                <<cast(**void) address = symbol;
+                (cast(**void) address).* = symbol;
             }
         }
     }
@@ -91,7 +91,7 @@ gl_load :: (procs: *GL_Procedures, GetProcAddress: GetProcAddressFunction = null
             }
 
             if available {
-                <<cast(*bool) address = true;
+                (cast(*bool) address).* = true;
             }
         }
     }

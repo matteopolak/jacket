@@ -52,7 +52,7 @@ main :: () {
         check(X.XGetWindowProperty(display, window, Link.session.dnd.aware, 0, 1, 0, X.XA_ATOM,
                                   *kind, *bits, *count, *remaining, *data) == 0);
         check(kind == X.XA_ATOM && bits == 32 && count == 1);
-        check(<<cast(*u64) data == 5);
+        check((cast(*u64) data).* == 5);
         X.XFree(data);
     }
 

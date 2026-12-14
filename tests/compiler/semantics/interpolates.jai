@@ -12,7 +12,7 @@ record :: (format: string, args: ..Any) -> Row {
     row: Row;
     row.format = format;
     row.count = args.count;
-    for args row.values[it_index] = <<cast(*s64) it.value_pointer;
+    for args row.values[it_index] = (cast(*s64) it.value_pointer).*;
 
     return row;
 } @Interpolates("plain")

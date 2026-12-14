@@ -19,6 +19,7 @@ pub static MIGRATIONS: &[Migration] = &[
     IFX_SEMICOLON_BEFORE_ELSE,
     TABLE_FIND_RESULT_ORDER,
     PLACE_DIRECTIVE,
+    PREFIX_DEREFERENCE,
     backticks::BACKTICK_RETURN,
     backticks::BACKTICK_DEFER,
     backticks::BACKTICK_PUSH_CONTEXT,
@@ -600,6 +601,230 @@ fn place_directive(source: &Source) -> Vec<Answer> {
             })
         })
         .collect()
+}
+
+/// `<<p` read the value a pointer points to; `p.*` does the same.
+const PREFIX_DEREFERENCE: Migration = Migration {
+    name: "prefix-dereference",
+    summary: "`<<p` is `p.*`, and `<<cast(*T) p` is `(cast(*T) p).*`",
+    ambiguous: false,
+    detect: Detect::Tokens(prefix_dereference),
+};
+
+/// Words after which `<<` starts an operand instead of shifting the value before it.
+const OPERAND_KEYWORDS: &[&str] = &[
+    "return", "if", "ifx", "then", "else", "while", "case", "defer", "xx", "cast",
+];
+
+/// Every prefix `<<` becomes the postfix `.*`. The operand is a name followed by member
+/// accesses, calls, indexes and `.*`, and takes the postfix directly (`<<s.n` is `s.n.*`); any
+/// other operand (`cast(*T) p`, `-p`) goes in parentheses, as the compiler's warning suggests.
+/// A `<<` after a value is a shift and stays.
+fn prefix_dereference(source: &Source) -> Vec<Answer> {
+    let tokens = source.tokens;
+    let mut answers = Vec::new();
+    let mut i = 0;
+
+    for _ in 0..tokens.len() {
+        if i >= tokens.len() {
+            break;
+        }
+
+        if tokens[i].tok == Tok::Punct(P::Shl)
+            && starts_operand(tokens, i)
+            && let Some(done) = dereferenced(source, i)
+        {
+            answers.push(Answer::Edit {
+                start: tokens[i].span.start as usize,
+                end: tokens[done.end - 1].span.end as usize,
+                text: done.text,
+            });
+            i = done.end;
+        } else {
+            i += 1;
+        }
+    }
+
+    answers
+}
+
+/// Whether the token at `at` begins an operand, so a `<<` there is a prefix and not a shift.
+fn starts_operand(tokens: &[Token], at: usize) -> bool {
+    let Some(prev) = at.checked_sub(1).map(|i| &tokens[i]) else {
+        return true;
+    };
+    let keyword = |i: usize| matches!(&tokens[i].tok, Tok::Ident(n) if OPERAND_KEYWORDS.contains(&n.as_str()));
+
+    match &prev.tok {
+        Tok::Ident(_) => keyword(at - 1),
+        Tok::Punct(P::RBrace) => tokens[at].newline_before,
+        Tok::Punct(P::RParen) => {
+            // `cast(*T) <<p` and `if (c) <<p = v;`: the parentheses belong to a keyword. After
+            // `return (a) << b` the group is a value.
+            let mut depth = 0usize;
+
+            for (i, t) in tokens[..at].iter().enumerate().rev() {
+                match t.tok {
+                    Tok::Punct(P::RParen) => depth += 1,
+                    Tok::Punct(P::LParen) => {
+                        depth -= 1;
+
+                        if depth == 0 {
+                            return i.checked_sub(1).is_some_and(|k| {
+                                matches!(&tokens[k].tok, Tok::Ident(n)
+                                    if matches!(n.as_str(), "cast" | "if" | "ifx" | "while" | "case"))
+                            });
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            false
+        }
+        Tok::Punct(P::RBracket | P::DotStar | P::Question) => false,
+        Tok::Punct(_) => true,
+        _ => false,
+    }
+}
+
+/// An operand read from the tokens: where it ends (exclusive), its text with every `<<` in the
+/// operand rewritten, and whether `.*` can follow it without parentheses.
+struct Operand {
+    end: usize,
+    text: String,
+    postfix: bool,
+}
+
+/// The index after the bracket group that opens at `open`.
+fn group_end(tokens: &[Token], open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+
+    for (i, t) in tokens.iter().enumerate().skip(open) {
+        match t.tok {
+            Tok::Punct(P::LParen | P::LBracket | P::LBrace | P::DotBrace | P::DotBracket) => {
+                depth += 1;
+            }
+            Tok::Punct(P::RParen | P::RBracket | P::RBrace) => {
+                depth = depth.checked_sub(1)?;
+
+                if depth == 0 {
+                    return Some(i + 1);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    None
+}
+
+/// The rewrite of the `<<` at `at` and its operand, or `None` for an operand this does not read.
+fn dereferenced(source: &Source, at: usize) -> Option<Operand> {
+    let inner = operand(source, at + 1)?;
+    let text = if inner.postfix {
+        format!("{}.*", inner.text)
+    } else {
+        format!("({}).*", inner.text)
+    };
+
+    Some(Operand {
+        end: inner.end,
+        text,
+        postfix: true,
+    })
+}
+
+/// The unary expression that starts at token `at`.
+fn operand(source: &Source, at: usize) -> Option<Operand> {
+    let tokens = source.tokens;
+    let first = tokens.get(at)?;
+    // A prefix operator or cast: its own text, then the operand after it.
+    let prefixed = |operator_end: usize| -> Option<Operand> {
+        let inner = operand(source, operator_end)?;
+        let head = source.slice(
+            first.span.start as usize,
+            tokens[operator_end].span.start as usize,
+        );
+
+        Some(Operand {
+            end: inner.end,
+            text: format!("{head}{}", inner.text),
+            postfix: false,
+        })
+    };
+
+    match &first.tok {
+        Tok::Punct(P::Shl) => dereferenced(source, at),
+        Tok::Punct(P::Minus | P::Plus | P::Bang | P::Tilde | P::Star) => prefixed(at + 1),
+        Tok::Ident(n) if matches!(n.as_str(), "cast" | "xx") => {
+            let mut next = at + 1;
+
+            // Flags: `cast,trunc(T) x`.
+            while tokens.get(next)?.tok == Tok::Punct(P::Comma)
+                && matches!(tokens.get(next + 1)?.tok, Tok::Ident(_))
+            {
+                next += 2;
+            }
+
+            if n.as_str() == "cast" {
+                if tokens.get(next)?.tok != Tok::Punct(P::LParen) {
+                    return None;
+                }
+
+                next = group_end(tokens, next)?;
+            }
+
+            prefixed(next)
+        }
+        Tok::Ident(n)
+            if !OPERAND_KEYWORDS.contains(&n.as_str())
+                && !matches!(n.as_str(), "inline" | "no_inline" | "for") =>
+        {
+            Some(plain(source, at, postfix_chain(source, at + 1)?))
+        }
+        Tok::Punct(P::LParen) => {
+            let end = group_end(tokens, at)?;
+
+            Some(plain(source, at, postfix_chain(source, end)?))
+        }
+        _ => None,
+    }
+}
+
+/// An operand of the tokens `start..end` that is already a postfix chain.
+fn plain(source: &Source, start: usize, end: usize) -> Operand {
+    let from = source.tokens[start].span.start as usize;
+    let to = source.tokens[end - 1].span.end as usize;
+
+    Operand {
+        end,
+        text: source.slice(from, to).to_string(),
+        postfix: true,
+    }
+}
+
+/// The index after the member accesses, calls, indexes and `.*` that follow the token before
+/// `at`. A call or index must start on the line of what it follows.
+fn postfix_chain(source: &Source, mut at: usize) -> Option<usize> {
+    let tokens = source.tokens;
+
+    for _ in 0..tokens.len() {
+        let Some(t) = tokens.get(at) else {
+            break;
+        };
+
+        match &t.tok {
+            Tok::Punct(P::DotStar) => at += 1,
+            Tok::Punct(P::Dot) if matches!(tokens.get(at + 1)?.tok, Tok::Ident(_)) => at += 2,
+            Tok::Punct(P::LParen | P::LBracket) if !t.newline_before => {
+                at = group_end(tokens, at)?;
+            }
+            _ => break,
+        }
+    }
+
+    Some(at)
 }
 
 /// A call's tokens: the procedure's name, `(` and the matching `)`.

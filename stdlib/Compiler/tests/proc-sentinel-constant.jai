@@ -26,7 +26,7 @@ main :: () {
     #if OS == .LINUX disposition := *action.__sigaction_handler.sa_handler;
     else disposition := *action.__sigaction_u.__sa_handler;
 
-    <<disposition = cast(Handler) SIG_IGN;
-    assert(<<disposition == cast(Handler) SIG_IGN && <<disposition != cast(Handler) SIG_DFL);
+    disposition.* = cast(Handler) SIG_IGN;
+    assert(disposition.* == cast(Handler) SIG_IGN && disposition.* != cast(Handler) SIG_DFL);
     print("ok\n");
 }

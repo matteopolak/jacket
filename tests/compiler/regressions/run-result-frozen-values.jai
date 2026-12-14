@@ -39,7 +39,7 @@ main :: () {
     assert(SETTINGS.values.count == 2);
     assert(SETTINGS.values[0] + SETTINGS.values[1] == 7);
     assert(SETTINGS.boxed.type == type_info(int));
-    assert(<<cast(*int) SETTINGS.boxed.value_pointer == 42);
+    assert((cast(*int) SETTINGS.boxed.value_pointer).* == 42);
     assert(SETTINGS.info.type == .INTEGER);
 
     n := 5;

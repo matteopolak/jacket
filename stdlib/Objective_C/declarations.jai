@@ -2848,7 +2848,7 @@ init_objective_c_selector_struct :: (selectors: *$T) {
         for i: 0..member.name.count - 1 if text[i] == #char "_" text[i] = #char ":";
 
         slot := cast(*Selector) (cast(*u8) selectors + member.offset_in_bytes);
-        <<slot = binding_objc_selector(text);
+        slot.* = binding_objc_selector(text);
         Native_Memory.release(text);
     }
 }

@@ -58,7 +58,7 @@ DTTOIF :: inline (dirtype: mode_t) -> mode_t {
 }
 
 errno :: inline () -> OS_Error_Code #no_context {
-    return cast(OS_Error_Code) <<binding_errno_address();
+    return cast(OS_Error_Code) binding_errno_address().*;
 }
 
 IFTODT :: inline (mode: mode_t) -> mode_t {
@@ -94,7 +94,7 @@ S_ISSOCK :: inline (mode: mode_t) -> bool {
 }
 
 set_errno :: inline (value: OS_Error_Code) #no_context {
-    <<binding_errno_address() = cast(s32) value;
+    binding_errno_address().* = cast(s32) value;
 }
 
 #if OS == .LINUX || OS == .ANDROID {

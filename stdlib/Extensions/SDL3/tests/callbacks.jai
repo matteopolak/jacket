@@ -3,7 +3,7 @@
 #import "Extensions/SDL3";
 
 compare :: (a: *void, b: *void) -> s32 #c_call {
-    return <<cast(*s32) a - <<cast(*s32) b;
+    return (cast(*s32) a).* - (cast(*s32) b).*;
 }
 
 filter :: (userdata: *void, event: *SDL_Event) -> bool #c_call {

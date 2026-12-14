@@ -282,7 +282,7 @@ xdnd_context_reset :: (dnd: *Link.Drag_State) {
     initial: Link.Drag_State;
     initial.offered_types = types;
     initial.offered_types.count = 0;
-    <<dnd = initial;
+    dnd.* = initial;
 }
 
 #scope_file

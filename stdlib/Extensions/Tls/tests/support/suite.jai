@@ -381,7 +381,7 @@ wait_all :: (jobs: [] *bool, limit := 60_000) {
 
         all := true;
 
-        for jobs if !(<<it) all = false;
+        for jobs if !(it.*) all = false;
 
         if all break;
 

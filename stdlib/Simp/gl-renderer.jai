@@ -159,7 +159,7 @@ update_window :: (window: Window_Type) {
 
         if immediate_state.texture_render_target == null && immediate_state.current_window_info.window == window {
             immediate_flush();
-            immediate_state.current_window_info = <<info;
+            immediate_state.current_window_info = info.*;
             backend_set_render_target(info);
             immediate_set_2d_projection(width, height);
         }

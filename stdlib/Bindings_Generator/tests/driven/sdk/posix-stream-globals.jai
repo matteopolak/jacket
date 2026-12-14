@@ -47,8 +47,8 @@ main :: () {
 
     valid = valid && *renamed_cell == native_cell_address();
     renamed_cell = 37;
-    valid = valid && <<native_cell_address() == 37;
-    <<native_cell_address() = 83;
+    valid = valid && native_cell_address().* == 37;
+    native_cell_address().* = 83;
     valid = valid && renamed_cell == 83;
     renamed_cell = saved;
     if !valid abort();

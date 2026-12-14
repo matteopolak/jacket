@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+Migration help for the deprecated prefix dereference.
+
+### Added
+
+- `jacket migrate` rewrites the deprecated prefix dereference `<<p` to `p.*`.
+
 ## [0.46.0] - 2026-12-13
 
 A faster language server on worker threads, wider language and library coverage from the open-source corpus, and cleaner extension APIs. Errors are clearer and many bugs are fixed.

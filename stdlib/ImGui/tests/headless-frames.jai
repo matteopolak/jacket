@@ -18,10 +18,10 @@ frame :: (checked: *bool, value: *float, button_min: *ImVec2, button_max: *ImVec
 
     if Begin("Test window") {
         clicked = Button("Press");
-        <<button_min = GetItemRectMin();
-        <<button_max = GetItemRectMax();
+        button_min.* = GetItemRectMin();
+        button_max.* = GetItemRectMax();
         Checkbox("Check", checked);
-        <<check_min = GetItemRectMin();
+        check_min.* = GetItemRectMin();
         SliderFloat("Slider", value, 0, 1);
         Text("plain text");
     }

@@ -476,6 +476,55 @@ main :: () {
 }
 
 #[test]
+fn a_prefix_dereference_becomes_the_postfix_form() {
+    assert_migrates(
+        "migrate-prefix-dereference",
+        r#"#import "Basic";
+S :: struct { n: *int; }
+read :: (p: *int) -> int { return <<p; }
+shifted :: (x: int) -> int { return (cast(int) x) << 1; }
+main :: () {
+    x := 3;
+    p := *x;
+    pp := *p;
+    s := S.{p};
+    a := <<p;
+    <<p = a + 1;
+    b := <<cast(*int) p;
+    c := <<s.n;
+    d := << <<pp;
+    e := <<pp + x << 2;
+    <<s.n = 5;
+    f := cast(int) <<p;
+    g := <<(p);
+    print("%\n", a + b + c + d + e + f + g + read(p) + (x << 1));
+}
+"#,
+        r#"#import "Basic";
+S :: struct { n: *int; }
+read :: (p: *int) -> int { return p.*; }
+shifted :: (x: int) -> int { return (cast(int) x) << 1; }
+main :: () {
+    x := 3;
+    p := *x;
+    pp := *p;
+    s := S.{p};
+    a := p.*;
+    p.* = a + 1;
+    b := (cast(*int) p).*;
+    c := s.n.*;
+    d := pp.*.*;
+    e := pp.* + x << 2;
+    s.n.* = 5;
+    f := cast(int) p.*;
+    g := (p).*;
+    print("%\n", a + b + c + d + e + f + g + read(p) + (x << 1));
+}
+"#,
+    );
+}
+
+#[test]
 fn a_removed_module_gets_a_note_and_no_rewrite() {
     let old = "#import \"Basic\";\n#import \"Render\";\nmain :: () {}\n";
     let (after, shown) = migrated("migrate-removed-module", old);
