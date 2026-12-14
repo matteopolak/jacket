@@ -254,6 +254,11 @@ pub struct IdeFacts {
     /// Errors of procedure bodies that failed while the program compiled, beyond the one the
     /// compile stopped at.
     pub errors: OwnedLog<Diagnostic>,
+    /// The errors an audit took out of `errors` (`Compiler::ide_check_all` returns them), each
+    /// with the body that made it, until that body is checked again. An error can lie outside
+    /// its body (a library's compile-time code the body ran), so the body is how an edit finds
+    /// the errors it takes back.
+    pub(crate) audited: Vec<(ProcId, Diagnostic)>,
     /// The errors of each body's last failed attempt, until the body is lowered again: when a
     /// later attempt succeeds (what it waited for was declared since), they were provisional
     /// and are forgotten. Per owner, so retracting a body takes its record back too.
@@ -855,6 +860,22 @@ impl IdeFacts {
         self.refs.push(self.owner, r);
     }
 
+    /// Takes the errors out of `errors` for an audit to return, remembering those of bodies
+    /// (`audited`).
+    pub(crate) fn take_errors(&mut self) -> Vec<Diagnostic> {
+        self.errors
+            .take_all()
+            .into_iter()
+            .map(|(owner, error)| {
+                if let Owner::Body(id) = owner {
+                    self.audited.push((id, error.clone()));
+                }
+
+                error
+            })
+            .collect()
+    }
+
     /// Takes back everything `owner` recorded, so it can be checked again.
     pub fn retract(&mut self, owner: Owner) {
         self.exprs.retract(owner);
@@ -893,6 +914,7 @@ impl IdeFacts {
         self.failed_exprs.retain(|_, by| *by != owner);
 
         if let Owner::Body(id) = owner {
+            self.audited.retain(|(by, _)| *by != id);
             self.provisional_errors.remove(&id);
             self.forget_lifetime_body(id);
         }
@@ -1016,6 +1038,10 @@ impl IdeFacts {
 
         for errors in self.provisional_errors.values_mut() {
             errors.respan(r);
+        }
+
+        for (_, error) in &mut self.audited {
+            error.respan(r);
         }
 
         self.parse_errors.respan(r);

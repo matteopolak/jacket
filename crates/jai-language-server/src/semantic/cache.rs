@@ -1019,12 +1019,12 @@ impl Cache {
         let entry = &mut self.entries[at];
         let segment = FileId(entry.compiler.src.sources.len() as u32);
         // Cut off half way, the body would stay half checked in a compile that is kept.
-        let errors = match jaic::interrupt::shielded(|| {
+        let replaced = match jaic::interrupt::shielded(|| {
             entry
                 .compiler
                 .ide_replace_body_with(id, &new_text, block_now.0..block_now.1, ahead)
         }) {
-            Ok(errors) => errors,
+            Ok(replaced) => replaced,
             // The compile took in part of the new body: it answers for neither text.
             Err(refused) => {
                 if refused.changed_compile() {
@@ -1038,14 +1038,21 @@ impl Cache {
         edits.map.replace(block_now, growth, segment);
         edits.text = new_text;
         entry.edits = Some(edits);
+        // The old body's errors go, wherever they lie: one it made in a library's compile-time
+        // code stays with that code otherwise.
         entry.errors.retain(|e| {
-            !(e.span.file == block.file && block.start <= e.span.start && e.span.end <= block.end)
+            let in_block =
+                e.span.file == block.file && block.start <= e.span.start && e.span.end <= block.end;
+            let taken_back = (replaced.taken_back.iter())
+                .any(|old| old.span == e.span && old.message == e.message);
+
+            !(in_block || taken_back)
         });
 
         // A body that fails because of a declaration elsewhere (a constant it uses that does not
         // resolve) returns that declaration's error too, which the entry already holds: a check
         // of the program reports it once.
-        for error in errors {
+        for error in replaced.errors {
             let known = entry
                 .errors
                 .iter()

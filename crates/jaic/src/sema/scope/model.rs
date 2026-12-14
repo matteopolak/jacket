@@ -155,6 +155,11 @@ pub struct Scope {
     /// How many leading `pending` items are `Done`: a done item never changes again, so
     /// scans start after them (every name lookup into the scope asks).
     pub pending_done: usize,
+    /// Indexes into `pending` of the plain conditionals (`#if` and `#if ==` on names and constants) among
+    /// the first `plain_scanned` items: the only ones `expand_plain_ifs` can decide ahead of ordinary
+    /// expansion, so it looks at no others.
+    pub plain_items: Vec<usize>,
+    pub plain_scanned: usize,
     /// The `using` entries in effect in the scope.
     pub usings: Vec<UsingEntry>,
     /// Where each `using` of a variable is written, by the variable it brings members in from.

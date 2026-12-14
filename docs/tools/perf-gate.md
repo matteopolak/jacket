@@ -1,6 +1,6 @@
 # Performance gate
 
-`tools/bench/gate.py` fails a change that makes the compiler allocate or execute noticeably more for a fixed set of compiles. `.github/workflows/perf-gate.yml` runs it on pull requests and pushes to main that touch the compiler, the stdlib or the gate. [`compile-bench.yml`](benchmarks.md) measures wall-clock time but can't block, since shared runners are noisy.
+`tools/bench/gate.py` fails a change that makes the compiler allocate or execute noticeably more for a fixed set of compiles. `.github/workflows/perf-gate.yml` runs it on pull requests and pushes to main that touch the compiler, the stdlib or the gate. [`compile-bench.yml`](benchmarks.md) measures wall-clock time but can't block, since shared runners are noisy. [`scaling.py`](#scaling) fails a change that makes a compile or an editor session cost more than linearly more as its input grows.
 
 ## Gated compiles
 
@@ -53,6 +53,38 @@ When growth is intended, regenerate it on the CI runner type:
 3. Commit it with the change that moved the numbers, and say why.
 
 Locally, `PYTHONPATH=tools python3 tools/bench/gate.py --update --baseline /tmp/mine.json` records your own platform without touching the committed file.
+
+## Scaling
+
+A fixed workload hides a quadratic term: at a few thousand lines it is noise, in a large project it is a minute. `tools/bench/scaling.py` runs each shape of `tools/scalegen.py` at four sizes (N, 2N, 4N, 8N) and a small floor size, counts the instructions each run executes, and fails when the cost grows faster than the size.
+
+```
+PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/scaling.py --jaic target/release/jaic
+```
+
+- `--list` shows the shapes, sizes and limits; `--shape NAME` (repeatable) runs some; `-v` prints every size's cost.
+- The language-server shapes run the `lsp_scaling` example (`cargo build --release -p jai-language-server --example lsp_scaling`; found in the target directory or given with `--session`). `--no-lsp` skips them.
+- Instructions come from valgrind's cachegrind. `--counter perf` uses `perf stat` instead, far faster, where `perf_event_paranoid` allows it.
+- `--jaic` and `--stdlib` belong together: measure an older compiler with its own standard library.
+
+The cost of the floor size (the standard library and start-up) is subtracted before the fit. The exponent is the least-squares slope of log(cost - floor cost) against log(size - floor size). `last step` is the exponent between the two largest sizes alone, which a term that only matters late shows first. A shape fails above its `limit`: 1.3 unless the shape says why. A shape whose largest size adds under 25% to the floor measures nothing and fails too; raise its sizes.
+
+The compile shapes:
+
+| Shape | What grows |
+| --- | --- |
+| `waiting_many` | conditionals waiting for names a build program adds, and lookups that miss in their module |
+| `type_table_waiting` | compile-time type table rebuilds that lay out structs waiting on a name |
+| `struct_layouts` | struct layouts that fail until a build program adds a field type |
+| `message_loop` | a build program reading each typechecked message and adding a string for each |
+| `exists_checks`, `polymorphs`, `overloads` | `#exists` checks, instantiations, procedures sharing a name |
+| `load_deep`, `load_wide`, `long_file`, `long_body` | a chain of `#load`s, many `#load`s, one long file, one long procedure |
+
+The language-server shapes (`lsp_*`) each run one scripted session: an edit in a long file, hover and definition at every call of a large project, completion in a scope of many names, and an edit in a project whose build program reads every message.
+
+Two shapes carry a higher limit for growth that is known: `overloads` (every call tries every procedure of its name) and `lsp_navigate` (every request scans all recorded facts). `scalegen.py` gives each its reason; lower the limit when the cause is fixed.
+
+To change a shape, edit `scalegen.SHAPES`: each has a `base` size, a `floor`, a `limit`, and a `bound` that says why when the limit is above 1.3. The workflow runs this in its own `scaling` job on every pull request and push to main that touches the compiler, the standard library or these files.
 
 ## Cranelift and the allocation counts
 

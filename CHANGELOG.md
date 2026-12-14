@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased]
+
+Checks have no time limit by default, a build program that did not finish no longer causes false errors, and Windows builds run the executable they write.
+
+### Changed
+
+- The editor no longer stops checks after a fixed time by default; `checkTimeLimit` opts in.
+
+### Fixed
+
+- The language server no longer reports errors for code a build program had not finished generating. (#105, @ctzcs)
+- `Message_Phase.executable_name` ends in `.exe` on Windows, and `+Autorun` runs that file, not a stale extensionless one. (#106, @AregevDev)
+
 ## [0.46.1] - 2026-12-14
 
 Much faster build programs and `jacket migrate`, IPv6 connections in `Io` and `Http`, and views that convert to resizable arrays.

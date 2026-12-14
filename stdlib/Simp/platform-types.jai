@@ -10,6 +10,18 @@ Window_Info :: struct {
     msaa: s32;
     wanted_msaa: s32;
     backend_initted_for_this_window: bool;
+    // What the window's platform draws with, set when the window is first drawn into.
+    specific: Window_Info_Platform_Specific;
+}
+
+// The part of a `Window_Info` that belongs to the platform. On Linux it is the GLX window that is drawn into, which is
+// the X window itself; on Windows it is the window's device context; elsewhere it is empty.
+Window_Info_Platform_Specific :: struct {
+    #if OS == .LINUX {
+        glx_window: X.GLXWindow;
+    } else #if OS == .WINDOWS {
+        hdc: Win.HDC;
+    }
 }
 
 // Where the origin is: `RIGHT_HANDED` is the bottom left with y growing up, `LEFT_HANDED` the top left with y

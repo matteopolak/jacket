@@ -1,5 +1,8 @@
+import os
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import check_stdlib_docs as docs
 
@@ -68,3 +71,22 @@ class Report(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Binary(unittest.TestCase):
+    def test_an_existing_binary_is_rebuilt_so_a_stale_one_never_lists_the_declarations(self):
+        with tempfile.TemporaryDirectory() as target:
+            binary = Path(target) / "jaic"
+            binary.write_text("")
+            with mock.patch.dict(os.environ, {}, clear=False) as env, \
+                    mock.patch.object(docs, "cargo_binary", return_value=binary), \
+                    mock.patch.object(docs.subprocess, "run") as run:
+                env.pop("JAIC", None)
+                self.assertEqual(docs.jaic_binary(), binary)
+        run.assert_called_once()
+        self.assertEqual(run.call_args.args[0][:2], ["cargo", "build"])
+
+    def test_a_given_binary_is_used_as_it_is(self):
+        with mock.patch.dict(os.environ, {"JAIC": "/x/jaic"}), mock.patch.object(docs.subprocess, "run") as run:
+            self.assertEqual(docs.jaic_binary(), Path("/x/jaic"))
+        run.assert_not_called()

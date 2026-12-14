@@ -140,6 +140,8 @@ mod lent_for_lints;
 mod linked_editing;
 #[path = "links.rs"]
 mod links;
+#[path = "lints_beside_errors.rs"]
+mod lints_beside_errors;
 #[path = "loaded_fragments.rs"]
 mod loaded_fragments;
 #[path = "long_polymorph_names.rs"]

@@ -704,3 +704,154 @@ fn a_blank_line_typed_after_a_modify_procedure_keeps_the_colors_of_its_body() {
         );
     });
 }
+
+#[test]
+fn a_body_edit_takes_back_the_library_error_the_old_body_caused() {
+    on_big_stack(|| {
+        // Two cases of a `Variant` with one type: the library's compile-time code reports it,
+        // in its own file, because of the declaration in `main`.
+        let before = "#import \"Basic\";\n#import \"Extensions/Variant\";\n\nmain :: () {\n    v: Variant(s64, string, s64);\n}\n";
+        let after =
+            "#import \"Basic\";\n#import \"Extensions/Variant\";\n\nmain :: () {\n    \n}\n";
+        let mut edited = open(before);
+
+        let _ = edited.diagnostics(&uri());
+
+        edited
+            .change(
+                &uri(),
+                2,
+                &[TextChange {
+                    range: None,
+                    range_length: None,
+                    text: after.into(),
+                }],
+            )
+            .unwrap();
+        let fresh = open(after);
+
+        assert_eq!(messages(&edited), messages(&fresh));
+        // Neither import is used: with the error gone, the compile is complete and says so.
+        assert_eq!(messages(&fresh).len(), 2, "{:?}", messages(&fresh));
+    });
+}
+
+#[test]
+fn signature_help_in_a_call_being_typed_leaves_its_import_unused_once_the_call_is_gone() {
+    on_big_stack(|| {
+        let head = "#import \"Basic\";\n#import \"Extensions/Variant\";\n\nmain :: () {\n";
+        let typing = format!("{head}    v: Variant(s6\n}}\n");
+        let gone = format!("{head}    \n}}\n");
+        let mut edited = open(&typing);
+
+        // Looking up the callee is the editor's question: the program makes no use of the import.
+        let _ = edited
+            .signature_help(
+                &uri(),
+                Position {
+                    line: 4,
+                    character: 16,
+                },
+            )
+            .unwrap();
+
+        edited
+            .change(
+                &uri(),
+                2,
+                &[TextChange {
+                    range: None,
+                    range_length: None,
+                    text: gone.clone(),
+                }],
+            )
+            .unwrap();
+        let fresh = open(&gone);
+
+        assert_eq!(messages(&edited), messages(&fresh));
+        assert_eq!(messages(&fresh).len(), 2, "{:?}", messages(&fresh));
+    });
+}
+
+/// An editor asks about the cursor at each step of typing a call and then backs out of it.
+/// What those requests leave behind must not change how the types after it are colored.
+#[test]
+fn a_type_after_a_call_cut_short_while_typing_is_still_a_type() {
+    on_big_stack(|| {
+        let head = "Config :: struct { value: u8; extra: int = 6; }\nread :: ($config: Config) -> int { return cast(int) config.value + config.extra; }\nprogram_result :: () -> int {\n    return read(.{value=7}) + read(Config.{extra=6, value=7});\n    print(\"%\\n\", ";
+        let tail = "\n}\nmain :: () { exit(cast(s32) program_result()); }\n#import \"Basic\";\n";
+        let steps = [
+            (
+                format!("{head}1){tail}"),
+                Position {
+                    line: 4,
+                    character: 6,
+                },
+            ),
+            (
+                format!("{head}1{tail}"),
+                Position {
+                    line: 4,
+                    character: 14,
+                },
+            ),
+            (
+                format!("{head}{tail}"),
+                Position {
+                    line: 3,
+                    character: 3,
+                },
+            ),
+        ];
+        let mut text = format!("{head}1){tail}");
+        let mut session = open(&text);
+        let _ = session.diagnostics(&uri());
+        let _ = session.semantic_tokens(&uri());
+
+        for (version, (next, cursor)) in steps.iter().enumerate() {
+            if *next != text {
+                let end = text.len().min(next.len());
+                let start = (0..end)
+                    .find(|&i| text.as_bytes()[i] != next.as_bytes()[i])
+                    .unwrap_or(end);
+                let removed = text.len() - next.len();
+
+                session
+                    .change(
+                        &uri(),
+                        version as i32 + 2,
+                        &[TextChange {
+                            range: Some(Range {
+                                start: position(&text, start),
+                                end: position(&text, start + removed),
+                            }),
+                            range_length: None,
+                            text: String::new(),
+                        }],
+                    )
+                    .unwrap();
+                text.clone_from(next);
+            }
+
+            let _ = session.diagnostics(&uri());
+            let _ = session.hover(&uri(), *cursor);
+            let _ = session.definition(&uri(), *cursor);
+            let _ = session.completion(&uri(), *cursor);
+            let _ = session.signature_help(&uri(), *cursor);
+        }
+
+        let fresh = open(&text);
+        let s32 = position(&text, text.find("s32").unwrap());
+
+        assert_eq!(
+            kind_at(&fresh, s32.line, s32.character),
+            Some(SemanticTokenKind::Type),
+            "{text}"
+        );
+        assert_eq!(
+            kind_at(&session, s32.line, s32.character),
+            kind_at(&fresh, s32.line, s32.character),
+            "{text}"
+        );
+    });
+}

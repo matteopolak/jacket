@@ -642,7 +642,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 
 | Variable | Meaning | When unset | Read by |
 | --- | --- | --- | --- |
-| `JACKET_CHECK_TIME_LIMIT` | Seconds one program check may take when the linter or language server runs compile-time code (`0`: no limit). CI sets it to `0`. | 10 seconds for jailsp; none for jailint | jailint, jailsp |
+| `JACKET_CHECK_TIME_LIMIT` | Seconds one program check may take when the linter or language server runs compile-time code (`0`: no limit). CI sets it to `0`. | none | jailint, jailsp |
 | `JACKET_NO_UPDATE_CHECK` | Any non-empty value stops `jacket` and `jailsp` from looking for a newer release in the background and from telling you about one (docs/tools/update-notice.md). | unset | jacket, jailsp |
 | `JACKET_OUTPUT_DIR` | Relocates the build output directory (the `native-libs/` lookup and `jacket test --coverage` reports follow it). A relative path is below the checkout the tools and standard library are in, not the working directory. | `target/` in the project | jaic, jacket |
 | `JACKET_TARGET_DIR` | The project output folder `jacket build`, `run`, `test`, `bench` and `doc` write to (docs/tools/output-folder.md). A relative path is from the working directory. | `[output] dir`, else `target/` beside `jacket.toml` | jacket |

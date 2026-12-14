@@ -3,11 +3,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use jaic::ir::Library;
-use jaic::target::Target as BuildTarget;
+use jaic::target::{Target as BuildTarget, with_output_extension};
 use jaic::toolchain::{Linker, Toolchain};
 use jaic_toolchain::{Found, Origin, Overrides};
 
-use super::link::{LinkArg, toolchain_for};
+use super::link::LinkArg;
 use super::toolchain::{command, lookup};
 
 /// A non-system `#library` with a static archive or object next to the declaring file
@@ -227,56 +227,6 @@ pub fn check_sanitizer_target(target: Option<BuildTarget>) -> Result<(), String>
     }
 
     Ok(())
-}
-
-/// What a native build writes.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum OutputKind {
-    /// A program.
-    Executable,
-    /// A shared library (`.dll`, `.so`, `.dylib`).
-    DynamicLibrary,
-    /// A static archive.
-    StaticLibrary,
-}
-
-/// The file name extension an output gets on `target` when its name has none, where the
-/// platform expects one: `exe`, `dll` and `lib` on Windows, `wasm` (or `a`) for WebAssembly.
-pub fn output_extension(target: Option<BuildTarget>, kind: OutputKind) -> Option<&'static str> {
-    if target.is_some_and(jaic::target::Target::is_wasm) {
-        return Some(match kind {
-            OutputKind::StaticLibrary => "a",
-            _ => "wasm",
-        });
-    }
-
-    if !toolchain_for(target).linker.is_windows() {
-        return None;
-    }
-
-    Some(match kind {
-        OutputKind::Executable => "exe",
-        OutputKind::DynamicLibrary => "dll",
-        OutputKind::StaticLibrary => "lib",
-    })
-}
-
-/// `output` with the platform's `extension` ([`output_extension`]) appended, unless its name
-/// already ends in it: `21.3_alloc` becomes `21.3_alloc.exe` (`with_extension` would make it
-/// `21.exe`, and `extension().is_none()` sees `3_alloc` and adds nothing).
-pub fn with_output_extension(output: &Path, extension: &str) -> PathBuf {
-    if output
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case(extension))
-    {
-        return output.to_path_buf();
-    }
-
-    let mut name = output.as_os_str().to_os_string();
-
-    name.push(".");
-    name.push(extension);
-    PathBuf::from(name)
 }
 
 /// Linker inputs for one Jai library reference. `cross`: the target is not the host, so the

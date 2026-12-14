@@ -25,7 +25,7 @@ pub(crate) mod rebase;
 pub use self::rebase::RebaseRefused;
 mod recorder;
 mod replace;
-pub use self::replace::{EditParse, Refused};
+pub use self::replace::{EditParse, Refused, Replaced};
 mod recording;
 mod references_out;
 pub use self::references_out::{StdlibReference, references_json_lines};

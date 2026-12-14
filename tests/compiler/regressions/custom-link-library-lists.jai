@@ -28,11 +28,11 @@
         set_build_options_dc(.{ do_output = false });
         w := compiler_create_workspace("lists");
         options := get_build_options(w);
-        // The object files and the executable go to a folder of their own, so a run leaves nothing next to this file.
+        // The object files go to a folder of their own, so a run leaves nothing next to this file. The
+        // output path stays the default: the `-check` warning that names it must read the same in every run.
         scratch := scratch_directory("custom-link-library-lists");
 
         defer delete_directory_tree(scratch);
-        options.output_path = scratch;
         options.intermediate_path = scratch;
         options.output_executable_name = "lists";
         options.use_custom_link_command = true;

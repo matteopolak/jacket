@@ -39,6 +39,8 @@ GCC's MinGW-w64 only targets x64. For arm64 use [llvm-mingw](https://github.com/
 
 `Runtime_Support_Crash_Handler` supports both CPUs: x64 uses `StackWalk64`, arm64 uses `RtlVirtualUnwind2` (Windows 11 / Server 2022 or later). The crash runtime is C built from source, never stored: `tools/native/windows_cross.py build --stdlib` builds the DLL and its import library (`--import-library`) into `stdlib/internal/runtime/crash-native/` before cross-compiling and copies the DLL beside the executables. `BuildCpp` and `Autorun` need a Windows host.
 
+A Windows executable, DLL or static library gets `.exe`, `.dll` or `.lib` unless its name already ends in it or `append_executable_filename_extension` is off. `Message_Phase.executable_name` carries the name with the extension, and `Autorun` runs the path the `POST_WRITE_EXECUTABLE` message reported; `run_build_result_of_workspace` applies the same rule to the workspace's build options.
+
 ## Changing the Windows support
 
 - ABI rules: `abi.rs` (tests compare with Clang's IR). Linker discovery and library naming: `jaic-toolchain/src/linker.rs`, `msvc.rs`, `jaic/src/toolchain/discover.rs`. Start-up: the Windows block at the end of `Runtime_Support/module.jai`.

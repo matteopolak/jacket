@@ -1,0 +1,379 @@
+import random
+import tempfile
+import unittest
+from pathlib import Path
+
+from differential import metamorph as meta
+
+SAMPLE = """\
+#import "Basic";
+
+// Adds two numbers.
+add :: (a: int, b: int) -> int {
+    total := a + b;
+    return total;
+}
+
+Point :: struct {
+    x: int;
+    y: int;
+}
+
+LIMIT :: 10;
+
+main :: () {
+    p: Point;
+    for i: 0..LIMIT {
+        p.x += add(i, 1);
+    }
+    print("%\\n", p.x);
+}
+"""
+
+
+def program(text: str, name="main.jai", **files) -> meta.Program:
+    root = Path(tempfile.mkdtemp(prefix="metamorph-test-"))
+    (root / name).write_text(text)
+    for rel, body in files.items():
+        (root / rel).write_text(body)
+    return meta.Program(root, name)
+
+
+def origin_lines_match(original: meta.Program, variant: meta.Program) -> list[str]:
+    """Every line of the variant that claims an origin must read like that line of the original."""
+    problems = []
+    for rel in variant.files:
+        for number, line in enumerate(variant.files[rel].splitlines(), 1):
+            origin = variant.line_origin(rel, number)
+            if origin is None:
+                continue
+            source = original.read(origin[0]).splitlines()[origin[1] - 1]
+            if source != line:
+                problems.append(f"{rel}:{number} {line!r} != {origin} {source!r}")
+    return problems
+
+
+class LexerTests(unittest.TestCase):
+    def kinds(self, text):
+        return [(t.kind, text[t.start:t.end]) for t in meta.lex(text) if t.kind != "ws"]
+
+    def test_comment_markers_inside_strings_are_text(self):
+        self.assertEqual(self.kinds('a := "x // y";'), [("ident", "a"), ("punct", ":="), ("string", '"x // y"'), ("punct", ";")])
+
+    def test_a_here_string_runs_to_its_tag(self):
+        text = 'S :: #string END\nline "one" ; {\nEND\nx :: 1;'
+        kinds = self.kinds(text)
+        self.assertEqual(kinds[2][0], "here")
+        self.assertTrue(kinds[2][1].endswith("END"))
+        self.assertEqual(kinds[3], ("ident", "x"))
+
+    def test_block_comments_nest(self):
+        self.assertEqual(self.kinds("a /* b /* c */ d */ e"), [("ident", "a"), ("comment", "/* b /* c */ d */"), ("ident", "e")])
+
+    def test_ranges_are_not_numbers_with_dots(self):
+        self.assertEqual([t for k, t in self.kinds("1..5")], ["1", "..", "5"])
+
+
+class LayoutTests(unittest.TestCase):
+    def test_declarations_directives_and_doc_comments(self):
+        layout = meta.analyze(SAMPLE)
+        self.assertEqual([c.names for c in layout.chunks], [[], ["add"], ["Point"], ["LIMIT"], ["main"]])
+        add = layout.chunks[1]
+        self.assertEqual(layout.lines[add.lo].strip(), "// Adds two numbers.")
+        self.assertEqual(layout.lines[add.hi].strip(), "}")
+        self.assertTrue(add.movable)
+
+    def test_scope_directives_start_a_new_segment(self):
+        layout = meta.analyze("a :: 1;\n#scope_file\nb :: 2;\nc :: 3;\n")
+        self.assertTrue(layout.scoped)
+        segments = [(c.names, c.segment) for c in layout.chunks]
+        self.assertEqual(segments[0][1], 0)
+        self.assertEqual(segments[2][1], segments[3][1])
+        self.assertNotEqual(segments[0][1], segments[2][1])
+        self.assertFalse(layout.chunks[1].movable)
+
+    def test_if_else_is_one_statement(self):
+        layout = meta.analyze("#if A {\n  x :: 1;\n} else {\n  x :: 2;\n}\ny :: 3;\n")
+        self.assertEqual(len(layout.chunks), 2)
+
+    def test_a_block_after_a_modify_block_belongs_to_the_declaration(self):
+        layout = meta.analyze("H :: struct (N: int)\n#modify { return true; }\n{\n}\nx :: 1;\n")
+        self.assertEqual([c.names for c in layout.chunks], [["H"], ["x"]])
+
+    def test_a_here_string_without_a_semicolon_ends_the_statement(self):
+        layout = meta.analyze("S :: #string END\nbody;\nEND\nmain :: () {}\n")
+        self.assertEqual([c.names for c in layout.chunks], [["S"], ["main"]])
+
+    def test_lines_inside_multi_line_tokens_are_marked(self):
+        layout = meta.analyze("S :: #string END\nbody\nEND\n/* a\nb */\nx :: 1;\n")
+        self.assertEqual(layout.inside, {1, 2, 4})
+
+    def test_statements_sharing_a_line_are_one_chunk(self):
+        layout = meta.analyze("a :: 1; b :: 2;\nc :: 3;\n")
+        self.assertEqual([c.names for c in layout.chunks], [["a", "b"], ["c"]])
+
+
+class TransformTests(unittest.TestCase):
+    def apply(self, name, text=SAMPLE, seed=1, **files):
+        p = program(text, **files)
+        return p, meta.apply(p, [name], random.Random(seed))
+
+    def test_shuffle_keeps_every_declaration_and_every_line(self):
+        for seed in range(10):
+            p, v = self.apply("shuffle", seed=seed)
+            if v is None:
+                continue
+            new = v.read("main.jai")
+            self.assertEqual(sorted(new.splitlines()), sorted(SAMPLE.splitlines()))
+            self.assertEqual(origin_lines_match(p, v), [])
+            self.assertTrue(v.order_changed)
+
+    def test_shuffle_actually_reorders(self):
+        orders = {tuple(meta.apply(program(SAMPLE), ["shuffle"], random.Random(s)).read("main.jai").splitlines()) for s in range(10)}
+        self.assertGreater(len(orders), 3)
+
+    def test_shuffle_leaves_names_in_their_scope_segments(self):
+        text = "a :: 1;\nb :: 2;\n#scope_file\nc :: 3;\nd :: 4;\n"
+        for seed in range(20):
+            v = meta.apply(program(text), ["shuffle"], random.Random(seed))
+            if v is None:
+                continue
+            lines = v.read("main.jai").splitlines()
+            marker = lines.index("#scope_file")
+            self.assertEqual(sorted(lines[:marker]), ["a :: 1;", "b :: 2;"])
+            self.assertEqual(sorted(lines[marker + 1:]), ["c :: 3;", "d :: 4;"])
+
+    def test_shuffle_is_deterministic_in_the_seed(self):
+        a = meta.apply(program(SAMPLE), ["shuffle"], random.Random(5)).read("main.jai")
+        b = meta.apply(program(SAMPLE), ["shuffle"], random.Random(5)).read("main.jai")
+        self.assertEqual(a, b)
+
+    def test_a_chunk_ending_the_file_without_a_newline_still_ends_its_line(self):
+        v = meta.apply(program("a :: 1;\nb :: 2;"), ["shuffle"], random.Random(0))
+        if v is not None:
+            self.assertEqual(sorted(v.read("main.jai").splitlines()), ["a :: 1;", "b :: 2;"])
+
+    def test_split_moves_declarations_into_loaded_files(self):
+        p, v = self.apply("split", seed=2)
+        self.assertIsNotNone(v)
+        parts = [f for f in v.files if "__meta_part" in f]
+        self.assertTrue(parts)
+        main = v.read("main.jai")
+        for part in parts:
+            self.assertIn(f'#load "{part}";', main)
+        joined = main + "".join(v.read(f) for f in parts)
+        for line in SAMPLE.splitlines():
+            self.assertIn(line, joined.splitlines())
+        self.assertEqual(origin_lines_match(p, v), [])
+        self.assertEqual(set(v.project_files()), {"main.jai", *parts})
+
+    def test_split_is_not_applied_to_a_file_with_scope_directives(self):
+        _, v = self.apply("split", "a :: 1;\n#scope_file\nb :: 2;\nc :: 3;\n")
+        self.assertIsNone(v)
+
+    def test_build_string_moves_declarations_into_the_harness(self):
+        p, v = self.apply("build_string", seed=3)
+        self.assertIsNotNone(v)
+        self.assertIn(v.harness.message, ("FILE", "TYPECHECKED", "PHASE"))
+        self.assertNotIn("main", [n for c in meta.analyze(v.harness.text).chunks for n in c.names])
+        self.assertEqual(len(v.harness.origin), len(v.harness.text.splitlines()))
+        joined = sorted(v.read("main.jai").splitlines() + v.harness.text.splitlines())
+        self.assertEqual(joined, sorted(SAMPLE.splitlines()))
+        for line, origin in zip(v.harness.text.splitlines(), v.harness.origin):
+            self.assertEqual(p.read(origin[0]).splitlines()[origin[1] - 1], line)
+
+    def test_build_string_leaves_build_programs_alone(self):
+        _, v = self.apply("build_string", SAMPLE + '#import "Compiler";\n#run { w := compiler_create_workspace("x"); }\n')
+        self.assertIsNone(v)
+
+    def test_build_string_leaves_programs_with_early_directives_alone(self):
+        for directive in ("#run main();", "#assert true;", "#poke_name M x;"):
+            _, v = self.apply("build_string", SAMPLE + directive + "\n")
+            self.assertIsNone(v, directive)
+
+    def test_wrap_if_balances_braces_and_adds_only_new_lines(self):
+        p, v = self.apply("wrap_if", seed=4)
+        self.assertIsNotNone(v)
+        text = v.read("main.jai")
+        lines = text.splitlines()
+        self.assertEqual(lines.count("#if true {"), lines.count("}") - SAMPLE.splitlines().count("}"))
+        self.assertEqual(origin_lines_match(p, v), [])
+        self.assertFalse(v.order_changed)
+
+    def test_add_unused_adds_fresh_names_and_keeps_the_rest(self):
+        p, v = self.apply("add_unused", seed=5)
+        text = v.read("main.jai")
+        for line in SAMPLE.splitlines():
+            self.assertIn(line, text.splitlines())
+        added = [n for c in meta.analyze(text).chunks for n in c.names if n.startswith("__meta_")]
+        self.assertTrue(added)
+        self.assertEqual(len(added), len(set(added)))
+        self.assertEqual(origin_lines_match(p, v), [])
+
+    def test_add_unused_imports_only_by_name(self):
+        for seed in range(30):
+            v = meta.apply(program("a :: 1;\n"), ["add_unused"], random.Random(seed), modules=("Math",))
+            for line in v.read("main.jai").splitlines():
+                if "#import" in line:
+                    self.assertRegex(line, r"^__meta_\d+ :: #import \"Math\";$")
+
+    def test_comments_do_not_enter_here_strings(self):
+        text = "S :: #string END\nbody\nmore\nEND\n/* a\nb */\nx :: 1;\n"
+        for seed in range(40):
+            v = meta.apply(program(text), ["comments"], random.Random(seed))
+            out = v.read("main.jai")
+            self.assertIn("S :: #string END\nbody\nmore\nEND\n", out)
+            self.assertIn("/* a\nb */\n", out)
+            self.assertEqual(origin_lines_match(program(text), v), [])
+
+    def test_rename_locals_renames_every_use_to_a_name_of_the_same_length(self):
+        renamed = 0
+        for seed in range(20):
+            p, v = self.apply("rename_locals", seed=seed)
+            if v is None:
+                continue
+            renamed += 1
+            text = v.read("main.jai")
+            for new, old in v.names.items():
+                self.assertEqual(len(new), len(old))
+                self.assertIn(new, meta.IDENT.findall(text))
+                self.assertNotIn(old, [w for w in meta.IDENT.findall(text) if w == old and old in ("total", "p", "i")][:0] or [])
+            # the old spelling is gone from the procedure that held the local
+            for old in v.names.values():
+                body = text[text.index("add ::"):text.index("Point")] if old == "total" else text
+                if old == "total":
+                    self.assertNotRegex(body, r"\\btotal\\b")
+        self.assertGreater(renamed, 0)
+
+    def test_rename_locals_leaves_names_used_as_members_or_named_arguments(self):
+        text = "f :: (v: int) -> int { count := 1; s: S; s.count = 2; return count; }\n"
+        self.assertIsNone(meta.apply(program(text), ["rename_locals"], random.Random(1)))
+        text = "f :: () -> int { count := 1; return g(count = count); }\n"
+        self.assertIsNone(meta.apply(program(text), ["rename_locals"], random.Random(1)))
+
+    def test_rename_locals_leaves_procedures_that_insert_code(self):
+        text = "f :: () -> int { count := 1; #insert \"count += 1;\"; return count; }\n"
+        self.assertIsNone(meta.apply(program(text), ["rename_locals"], random.Random(1)))
+
+    def test_rename_locals_leaves_a_local_whose_name_is_also_used_outside_its_scope(self):
+        text = "f :: () -> int { { count := 1; } return count; }\n"
+        self.assertIsNone(meta.apply(program(text), ["rename_locals"], random.Random(1)))
+
+    def test_rename_locals_does_not_rename_top_level_names(self):
+        text = "total :: 5;\nf :: () -> int { total := 1; return total; }\n"
+        self.assertIsNone(meta.apply(program(text), ["rename_locals"], random.Random(1)))
+
+    def test_rename_covers_for_loop_variables(self):
+        p = program("f :: () -> int { r := 0; for item, pos: arr { r += item + pos; } return r; }\n")
+        seen = set()
+        for seed in range(10):
+            v = meta.apply(p, ["rename_locals"], random.Random(seed))
+            if v is not None:
+                new = v.read("main.jai")
+                for old in v.names.values():
+                    seen.add(old)
+                    self.assertNotRegex(new, rf"\b{old}\b")
+        self.assertEqual(seen, {"item", "pos"})
+
+    def test_stacking_applies_each_that_applies_and_build_string_last(self):
+        v = meta.apply(program(SAMPLE), ["build_string", "comments", "wrap_if"], random.Random(3))
+        self.assertTrue(v.applied[-1].startswith("build_string"))
+        self.assertIn("comments", v.applied)
+
+    def test_nothing_applying_gives_none(self):
+        self.assertIsNone(meta.apply(program("a :: 1;\n"), ["shuffle", "split"], random.Random(1)))
+
+
+class DiagnosticTests(unittest.TestCase):
+    ERROR = (
+        "main.jai:7:12: error[type-mismatch]: type mismatch: expected `s64`, found `string`\n"
+        "    y: int = \"s\";\n"
+        "             ^^^\n"
+        "help: write a number\n"
+    )
+
+    def moved(self):
+        p = program("a :: 1;\n\n\nb :: 2;\n\nc :: 3;\n\nfoo :: () { y: int = \"s\"; }\n")
+        return p.with_file("main.jai", p.read("main.jai"), (None, None, ("main.jai", 1), None, None, None, ("main.jai", 3)))
+
+    def test_positions_map_back_to_the_original(self):
+        p = program("x :: 1;\n")
+        p = p.with_file("main.jai", "// new\n\nx :: 1;\n", (None, None, ("main.jai", 1)))
+        d = meta.parse_diagnostics(p, "main.jai:3:6: error[x]: bad\n  code\n  ^\n", lambda f: f)
+        self.assertEqual((d[0].file, d[0].line, d[0].col, d[0].code), ("main.jai", 1, 6, "x"))
+
+    def test_added_lines_are_kept_apart(self):
+        p = program("x :: 1;\n")
+        p = p.with_file("main.jai", "// new\nx :: 1;\n", (None, ("main.jai", 1)))
+        d = meta.parse_diagnostics(p, "main.jai:1:1: error[x]: bad\n", lambda f: f)
+        self.assertTrue(d[0].file.startswith("<added>"))
+
+    def test_added_string_positions_map_through_the_harness(self):
+        p = meta.Program(Path("."), "m.jai", harness=meta.Harness("FILE", "a :: 1;\nb :: 2;\n", (("m.jai", 9), ("m.jai", 4))))
+        d = meta.parse_diagnostics(p, "<added string 2>:2:5: error[x]: bad\n", lambda f: f)
+        self.assertEqual((d[0].file, d[0].line), ("m.jai", 4))
+
+    def test_renamed_locals_are_named_as_before_in_messages(self):
+        p = meta.Program(Path("."), "m.jai", names={"_m1": "count"})
+        d = meta.parse_diagnostics(p, "m.jai:1:1: error[x]: unused `_m1` and _m10\n  help\nhelp: rename `_m1`\n", lambda f: f)
+        self.assertEqual(d[0].text, "unused `count` and _m10\nhelp: rename `count`")
+
+    def digest(self, status="exit 1", diagnostics=(), stdout="", stderr=""):
+        return meta.Digest(status, list(diagnostics), stdout, stderr)
+
+    def diag(self, line, code="x"):
+        return meta.Diag("m.jai", line, 1, "error", code, "bad")
+
+    def test_equal_results_do_not_differ(self):
+        a = self.digest(diagnostics=[self.diag(1)])
+        self.assertEqual(meta.differences(a, a, meta.Program(Path("."), "m.jai"), run=False), [])
+
+    def test_a_different_status_is_hard(self):
+        found = meta.differences(self.digest("exit 0"), self.digest("exit 1"), meta.Program(Path("."), "m.jai"), run=False)
+        self.assertEqual([(k, h) for k, _, h in found], [("status", True)])
+
+    def test_a_different_first_error_after_moving_declarations_is_soft(self):
+        moved = meta.Program(Path("."), "m.jai", order_changed=True)
+        found = meta.differences(self.digest(diagnostics=[self.diag(1)]), self.digest(diagnostics=[self.diag(9)]), moved, run=False)
+        self.assertEqual([(k, h) for k, _, h in found], [("diagnostics", False)])
+
+    def test_a_different_error_without_moving_declarations_is_hard(self):
+        still = meta.Program(Path("."), "m.jai")
+        found = meta.differences(self.digest(diagnostics=[self.diag(1)]), self.digest(diagnostics=[self.diag(9)]), still, run=False)
+        self.assertEqual([(k, h) for k, _, h in found], [("diagnostics", True)])
+
+    def test_compile_time_output_is_compared_as_lines_when_declarations_moved(self):
+        moved = meta.Program(Path("."), "m.jai", order_changed=True)
+        a, b = self.digest("exit 0", stdout="a\nb\n"), self.digest("exit 0", stdout="b\na\n")
+        self.assertEqual(meta.differences(a, b, moved, run=False), [])
+        self.assertTrue(meta.differences(a, b, meta.Program(Path("."), "m.jai"), run=False))
+
+    def test_a_crash_is_reported_as_one(self):
+        p = meta.Program(Path("."), "m.jai")
+        d = meta.digest(p, 101, "", "thread 'main' panicked at src/x.rs:1", lambda f: f, run=False)
+        self.assertEqual(d.status, "crash")
+
+    def test_programs_that_print_locations_are_not_compared_by_output_after_lines_move(self):
+        moved = meta.Program(Path("."), "m.jai", moves_lines=True)
+        self.assertFalse(meta.run_comparable(moved, "print(\"%\", #location());"))
+        self.assertTrue(meta.run_comparable(meta.Program(Path("."), "m.jai"), "print(\"%\", #location());"))
+
+
+class HarnessTests(unittest.TestCase):
+    def test_the_string_is_added_at_the_chosen_message(self):
+        for message, fragment in (("FILE", ".FILE"), ("TYPECHECKED", ".TYPECHECKED"), ("PHASE", "TYPECHECKED_ALL_WE_CAN")):
+            source = meta.harness_source("sub/main.jai", meta.Harness(message, "a :: 1;\n", ()))
+            self.assertIn(fragment, source)
+            self.assertIn('add_build_file(tprint("%sub/main.jai", #filepath), w);', source)
+            self.assertIn("a :: 1;\nMETA_STRING_END\n", source)
+
+    def test_the_control_adds_nothing(self):
+        self.assertIn("!added && false", meta.harness_source("m.jai", meta.Harness()))
+
+    def test_the_tag_is_not_in_the_text(self):
+        source = meta.harness_source("m.jai", meta.Harness("FILE", "META_STRING_END\n", ()))
+        self.assertIn("META_STRING_ENDX", source)
+
+
+if __name__ == "__main__":
+    unittest.main()

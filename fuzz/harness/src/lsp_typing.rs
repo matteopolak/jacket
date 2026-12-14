@@ -80,7 +80,10 @@ pub fn lsp_typing(data: &[u8]) {
         for (doc, history) in &report.histories {
             if let Some(small) = typing_session::minimise_history(&input, *doc, history, &config) {
                 failures.push(format!("minimised to {} edits:", small.steps.len()));
-                failures.extend(small.steps.iter().map(|step| format!("  {:?}", step.text)));
+                failures.push(format!("  requests on the original text: {:?}", small.initial));
+                for step in &small.steps {
+                    failures.push(format!("  {:?}\n    then asked: {:?}", step.text, step.queries));
+                }
             }
         }
         failures

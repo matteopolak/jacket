@@ -10,7 +10,7 @@ jaic main.jai -run_budget 0     # no limit
 ## Budgets and the time limit
 
 - **Budget per evaluation.** `Interp::step_budget` counts steps: loop back-edges, calls and `switch` jumps. When it runs out the trap is `BudgetExhausted`, reported at the directive that started the evaluation with notes for the innermost frames. The next evaluation starts fresh.
-- **Wall-clock limit.** `SandboxHost::stop_after` starts a clock per compile. The interpreter checks it every 1024 steps; once it passes, every run traps with `Stopped` and shows as an unknown-result diagnostic. The type checker asks too (`Compiler::check_not_stopped`) before each body, statement, entity, file, scope, macro expansion, polymorphic instantiation and `#insert`ed string (whose lexing asks every `STOP_POLL_TOKENS` tokens, a counter decrement per token, with a long comment, string or here-string paying into the same counter per 64 bytes, checked once per 4 KiB, and whose parse asks every `STOP_POLL_STATEMENTS` statements), and every 64th expression (so a very wide literal or argument list is bounded), so time spent outside the interpreter is bounded the same way; tests make the answer deterministic with `SandboxHost::stop_after_polls`, which turns it to yes after a number of questions instead of a time; the work in progress fails with the same unknown-result "checking stopped". A check that finishes before its limit ends the clock (`SandboxHost::end_time_limit`), so a request answered from the retained compiler later (a hover evaluating a module alias the check left alone) is not stopped by the time that passed since; a check that did stop stays stopped.
+- **Wall-clock limit (opt-in).** Off unless `JACKET_CHECK_TIME_LIMIT`, a flag or a setting sets seconds: checks run on workers and a newer edit interrupts them, so a fixed limit only made results depend on the machine's load. `SandboxHost::stop_after` starts a clock per compile. The interpreter checks it every 1024 steps; once it passes, every run traps with `Stopped` and shows as an unknown-result diagnostic. The type checker asks too (`Compiler::check_not_stopped`) before each body, statement, entity, file, scope, macro expansion, polymorphic instantiation and `#insert`ed string (whose lexing asks every `STOP_POLL_TOKENS` tokens, a counter decrement per token, with a long comment, string or here-string paying into the same counter per 64 bytes, checked once per 4 KiB, and whose parse asks every `STOP_POLL_STATEMENTS` statements), and every 64th expression (so a very wide literal or argument list is bounded), so time spent outside the interpreter is bounded the same way; tests make the answer deterministic with `SandboxHost::stop_after_polls`, which turns it to yes after a number of questions instead of a time; the work in progress fails with the same unknown-result "checking stopped". A check that finishes before its limit ends the clock (`SandboxHost::end_time_limit`), so a request answered from the retained compiler later (a hover evaluating a module alias the check left alone) is not stopped by the time that passed since; a check that did stop stays stopped.
 - `ide::lint_compile::LintCompile` sets both for the language server and `jailint` from one `CheckLimits`. `jaic` has a budget of its own (default ten times the editor's).
 - **The program itself is not bounded.** `jaic -interp` calls `Interp::end_compile_time_budget` before `main`, so the program runs as long as it takes. Before, it got whatever the last `#run` left, so a long test failed or passed depending on the compile-time code before it and on which tests shared its process. The browser host bounds its running program with `refill_budget` instead.
 - **Cost records.** Each `call_thunk` pushes a `perf::RunStat` (span, steps, time) to `Compiler::meta::perf::runs`, also used by `PERFORMANCE_REPORT`.
@@ -30,6 +30,10 @@ To investigate a slow check, reproduce it with `jailint --context first.jai firs
 
 The sandbox answers POSIX `sysconf` queries using the checked program's ABI: macOS and Linux use different numbers for page size and processor counts. The sandbox reports one processor and the host page size used by its private anonymous mappings. On Unix hosts, private anonymous `mmap`/`mprotect`/`munmap` calls operate only on ranges owned by that sandbox; file-backed mappings, fixed mappings and executable protections are refused, and one host maps at most 1 GiB in total (`MAX_MAPPED_BYTES`); further `mmap` calls fail with `ENOMEM` until something is unmapped. Windows-target code gets `VirtualAlloc`, `VirtualProtect` and `VirtualFree` over real host pages (`interp/windows_memory.rs`, on `interp/host_pages.rs`): reserving at a chosen address, executable or guard protections and `MEM_DECOMMIT` are refused, and reservations have their own 1 GiB cap (`MAX_RESERVED_BYTES`). `GetSystemInfo` reports the host page size and one processor. Keep query numbers consistent with `stdlib/POSIX/declarations.jai`; a failed allocator page-size query can otherwise recurse through a program's allocating assertion handler until the check limit stops it.
 
+## What a stopped or failed check shows
+
+A check that hit the wall-clock limit shows one notice that results are partial, and no semantic errors for what the cut-short compile-time code could still have affected. When a build program fails, runs out of its step budget or is stopped, its own error is shown, and the programs it built are not checked for errors: names it would have generated are unknown, not missing. Syntax errors always show.
+
 ## Changing the limits
 
 - An evaluation that goes through `call_thunk` needs nothing. Code that runs the interpreter another way must call `Interp::begin_evaluation`.
@@ -43,11 +47,11 @@ The sandbox answers POSIX `sysconf` queries using the checked program's ABI: mac
 | Where | Setting | Default |
 | --- | --- | --- |
 | VS Code | `jacket.compileTime.evaluationBudget` | 100000000 steps; `0` for none |
-| VS Code | `jacket.compileTime.checkTimeLimit` | 10 seconds; `0` for none |
+| VS Code | `jacket.compileTime.checkTimeLimit` | none (`0`); a number of seconds opts in |
 | VS Code | `jacket.compileTime.costLensSteps` | 1000000 |
 | Neovim | `compile_time.evaluation_budget`, `check_time_limit`, `cost_lens_steps` | same |
 | `jailint` | `--compile-time-budget <steps>`, `--check-time-limit <seconds>` | 100000000 steps; no time limit, so a lint run does not depend on the load (a flag or `JACKET_CHECK_TIME_LIMIT` sets one, per program) |
-| environment | `JACKET_CHECK_TIME_LIMIT` | 10; `0` for none (CI sets `0`) |
+| environment | `JACKET_CHECK_TIME_LIMIT` | none; a number of seconds sets a limit |
 | `jaic` | `-run_budget <steps>` | 1000000000; `0` for none |
 | `jaic` | `-profile_runs` | off |
 

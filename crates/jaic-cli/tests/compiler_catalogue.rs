@@ -288,6 +288,21 @@ fn catalogue_programs_run_or_reject_as_recorded() {
         ("metaprograms/binary-result-type.jai", &[], Run(0, "")),
         ("metaprograms/constant-array-address.jai", &[], Run(0, "")),
         ("metaprograms/context-import-late.jai", &[], Run(0, "ok\n")),
+        (
+            "metaprograms/exists-added-on-import.jai",
+            &[],
+            Run(0, "ok\n"),
+        ),
+        (
+            "metaprograms/exists-decided-before-all-we-can.jai",
+            &[],
+            Run(0, "ok\n"),
+        ),
+        (
+            "metaprograms/file-message-defines-placeholder.jai",
+            &[],
+            Run(0, "file message\nrun\nok\n"),
+        ),
         ("metaprograms/context-module-alias.jai", &[], Run(0, "ok\n")),
         (
             "metaprograms/empty-generated-field.jai",

@@ -289,23 +289,7 @@ impl NativeBackend {
         let target = self.workspace_target(settings)?;
         let non_empty = |s: &String| (!s.is_empty()).then(|| s.clone());
 
-        // Windows wants `.exe`/`.dll`/`.lib`; a name that does not end in it gets the platform's
-        // (`21.3_check` becomes `21.3_check.exe`), unless `append_executable_filename_extension`
-        // is off (by the metaprogram, or by an `-exe` path with its own extension).
-        use jaic_native::OutputKind;
-        let kind = match settings.output_type {
-            OutputType::Executable => Some(OutputKind::Executable),
-            OutputType::DynamicLibrary => Some(OutputKind::DynamicLibrary),
-            OutputType::StaticLibrary => Some(OutputKind::StaticLibrary),
-            OutputType::ObjectFile | OutputType::NoOutput => None,
-        };
-        let mut output = output.to_path_buf();
-
-        if settings.append_extension
-            && let Some(ext) = kind.and_then(|k| jaic_native::output_extension(target, k))
-        {
-            output = jaic_native::with_output_extension(&output, ext);
-        }
+        let output = self.output_file(settings, output)?;
 
         if output.is_dir() {
             let name = output.join("program");
@@ -561,6 +545,30 @@ fn cross_library_dirs(target: Option<Target>) -> Vec<PathBuf> {
 }
 
 impl OutputBackend for NativeBackend {
+    // Windows wants `.exe`/`.dll`/`.lib`; a name that does not end in it gets the platform's
+    // (`21.3_check` becomes `21.3_check.exe`), unless `append_executable_filename_extension`
+    // is off (by the metaprogram, or by an `-exe` path with its own extension).
+    fn output_file(&self, settings: &BuildSettings, output: &Path) -> Result<PathBuf, String> {
+        use jaic::target::OutputKind;
+
+        let kind = match settings.output_type {
+            OutputType::Executable => OutputKind::Executable,
+            OutputType::DynamicLibrary => OutputKind::DynamicLibrary,
+            OutputType::StaticLibrary => OutputKind::StaticLibrary,
+            OutputType::ObjectFile | OutputType::NoOutput => return Ok(output.to_path_buf()),
+        };
+        let target = self
+            .workspace_target(settings)?
+            .unwrap_or_else(Target::host);
+
+        Ok(match target.output_extension(kind) {
+            Some(extension) if settings.append_extension => {
+                jaic::target::with_output_extension(output, extension)
+            }
+            _ => output.to_path_buf(),
+        })
+    }
+
     fn write_output(
         &mut self,
         program: &jaic::ir::Program,

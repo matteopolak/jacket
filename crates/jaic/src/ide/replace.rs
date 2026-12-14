@@ -36,6 +36,17 @@ pub enum Refused {
     DropsUse,
 }
 
+/// What replacing a body changed in the errors of the compile.
+#[derive(Debug, Default)]
+pub struct Replaced {
+    /// The errors of the new body and of the instances it made.
+    pub errors: Vec<Diagnostic>,
+    /// The errors the old body had made, which the compile no longer has. They need not lie in
+    /// the body: an error in a library's compile-time code, reported because the old body
+    /// instantiated it, is the old body's.
+    pub taken_back: Vec<Diagnostic>,
+}
+
 impl Refused {
     /// The compile changed before the refusal: it answers for neither text.
     pub fn changed_compile(self) -> bool {
@@ -48,7 +59,8 @@ impl Compiler {
     /// whole file as it is now, and check it again. What the old body recorded is taken back, so
     /// the facts end as a fresh compile of the edited file leaves them; errors in the new body
     /// (and in the instances it made) are returned, and the old body's warnings are dropped.
-    /// `Err` means nothing changed, unless `Refused::changed_compile`.
+    /// `Err` means nothing changed, unless `Refused::changed_compile`. The errors the old body
+    /// made are given back as [`Replaced::taken_back`].
     ///
     /// `text` becomes a source of its own (see `SourceFile::segment`) that only the new body
     /// points into, at the offsets it has in `text`; the spans of everything else stay as they
@@ -58,7 +70,7 @@ impl Compiler {
         id: ProcId,
         text: &Arc<str>,
         body: std::ops::Range<usize>,
-    ) -> Result<Vec<Diagnostic>, Refused> {
+    ) -> Result<Replaced, Refused> {
         self.ide_replace_body_with(id, text, body, None)
     }
 
@@ -70,7 +82,7 @@ impl Compiler {
         text: &Arc<str>,
         body: std::ops::Range<usize>,
         ahead: Option<EditParse>,
-    ) -> Result<Vec<Diagnostic>, Refused> {
+    ) -> Result<Replaced, Refused> {
         let info = self.proc(id);
 
         if self.ed.facts().is_none() || !self.body_was_checked(id) {
@@ -169,6 +181,16 @@ impl Compiler {
             used
         });
         let closed_before = self.ed.facts().map_or(0, |facts| facts.closed_calls);
+        let taken_back: Vec<Diagnostic> = self.ed.facts().map_or_else(Vec::new, |facts| {
+            let audited = facts.audited.iter().filter(|(by, _)| *by == id);
+
+            facts
+                .errors
+                .of(crate::ide::Owner::Body(id))
+                .cloned()
+                .chain(audited.map(|(_, error)| error.clone()))
+                .collect()
+        });
         let _ = self.ide_recheck_body(id);
 
         // A fresh compile reports each syntax error, not only the one the body stopped at.
@@ -196,13 +218,16 @@ impl Compiler {
         }
 
         let Some(ide) = self.ed.facts_mut() else {
-            return Ok(Vec::new());
+            return Ok(Replaced::default());
         };
 
-        Ok(ours
-            .into_iter()
-            .flat_map(|owner| ide.errors.retract(owner))
-            .collect())
+        Ok(Replaced {
+            errors: ours
+                .into_iter()
+                .flat_map(|owner| ide.errors.retract(owner))
+                .collect(),
+            taken_back,
+        })
     }
 
     /// Whether the document `file` has a syntax error outside the block at `span` (in its own

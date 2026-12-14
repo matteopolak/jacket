@@ -204,3 +204,53 @@ fn a_struct_waiting_for_a_name_is_not_laid_out_again_by_every_type_table_pass() 
         );
     }
 }
+
+/// Plain `#if`s of a module that wait for names nothing declares, and a program that looks `conditionals`
+/// names up through that module into the next one, built in a workspace a metaprogram intercepts.
+/// Returns how many times a waiting conditional was tested for being a plain `#if`.
+fn plain_checks(conditionals: usize) -> u64 {
+    let dir = std::env::temp_dir().join(format!(
+        "waiting-plain-{}-{conditionals}",
+        std::process::id()
+    ));
+
+    fs::create_dir_all(dir.join("modules/Waits")).unwrap();
+    fs::create_dir_all(dir.join("modules/Other")).unwrap();
+    let waits: String = (0..conditionals)
+        .map(|i| format!("#if #exists(LATE_{i}) {{\n    extra_{i} :: {i};\n}}\n"))
+        .collect();
+    let other: String = (0..conditionals)
+        .map(|i| format!("step_{i} :: (x: s64) -> s64 {{\n    return x + {i};\n}}\n"))
+        .collect();
+    let calls: String = (0..conditionals)
+        .map(|i| format!("    total = step_{i}(total);\n"))
+        .collect();
+
+    fs::write(dir.join("modules/Waits/module.jai"), waits).unwrap();
+    fs::write(dir.join("modules/Other/module.jai"), other).unwrap();
+    fs::write(
+        dir.join("main.jai"),
+        format!(
+            "#import \"Waits\";\n#import \"Other\";\n#import \"Basic\";\n\nmain :: () {{\n    total: s64;\n{calls}    print(\"%\\n\", total);\n}}\n"
+        ),
+    )
+    .unwrap();
+    write_meta(&dir);
+    let selections = stat(&dir, "plain-if-checks");
+
+    fs::remove_dir_all(&dir).ok();
+    selections
+}
+
+#[test]
+fn waiting_plain_conditionals_are_not_evaluated_again_by_every_lookup() {
+    let small = plain_checks(100);
+    let large = plain_checks(400);
+
+    // Four times the conditionals and lookups: testing every waiting conditional for every lookup
+    // would take sixteen times the checks.
+    assert!(
+        large < small * 6,
+        "{small} checks for 100 waiting conditionals, {large} for 400"
+    );
+}

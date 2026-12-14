@@ -730,3 +730,81 @@ fn function_sections_name_a_section_per_function() {
         String::from_utf8_lossy(&output.stderr)
     );
 }
+
+/// A metaprogram that builds a workspace and prints the `executable_name` of the write messages,
+/// with `@OPTIONS@` in place of more options. It links nothing.
+const REPORTED_NAME: &str = r#"#import "Basic";
+#import "Compiler";
+
+#run {
+    set_build_options_dc(.{do_output = false});
+    w := compiler_create_workspace("prog");
+    options := get_build_options(w);
+    options.output_executable_name = "prog";
+    options.output_path = "out";
+    options.use_custom_link_command = true;
+    @OPTIONS@
+    set_build_options(options, w);
+    compiler_begin_intercept(w);
+    add_build_string("main :: () {}", w);
+    while true {
+        message := compiler_wait_for_message();
+        if message.workspace != w continue;
+        if message.kind == .PHASE {
+            phase := cast(*Message_Phase) message;
+            if phase.phase == .PRE_WRITE_EXECUTABLE print("pre %\n", phase.executable_name);
+            if phase.phase == .READY_FOR_CUSTOM_LINK_COMMAND {
+                print("ready %\n", phase.executable_name);
+                phase.linker_exit_code = 0;
+                compiler_custom_link_command_is_complete(w);
+            }
+            if phase.phase == .POST_WRITE_EXECUTABLE print("post %\n", phase.executable_name);
+        }
+        if message.kind == .COMPLETE break;
+    }
+    compiler_end_intercept(w);
+}
+"#;
+
+fn reported_names(options: &str) -> String {
+    let dir = TempDir::new("native-reported-name");
+
+    std::fs::write(
+        dir.join("meta.jai"),
+        REPORTED_NAME.replace("@OPTIONS@", options),
+    )
+    .unwrap();
+    let output = jaic()
+        .args(["meta.jai"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).replace('\\', "/")
+}
+
+/// The `executable_name` of the write messages is the file that gets written: `prog.exe` on
+/// Windows, `prog` elsewhere, and as named when the metaprogram turns
+/// `append_executable_filename_extension` off.
+#[test]
+fn write_messages_name_the_file_with_its_extension() {
+    let written = if cfg!(windows) {
+        "prog.exe"
+    } else {
+        "prog"
+    };
+
+    assert_eq!(
+        reported_names(""),
+        format!("pre out/{written}\nready out/{written}\npost out/{written}\n")
+    );
+    assert_eq!(
+        reported_names("options.append_executable_filename_extension = false;"),
+        "pre out/prog\nready out/prog\npost out/prog\n"
+    );
+}

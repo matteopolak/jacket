@@ -130,7 +130,7 @@ impl Compiler {
             }
             LayoutState::Pending => {
                 if let Some((epoch, error)) = self.ty.layout_failures.get(&s)
-                    && *epoch == self.layout_failure_epoch()
+                    && *epoch == self.layout_failure_epoch(s)
                 {
                     return Err(error.clone());
                 }
@@ -161,7 +161,7 @@ impl Compiler {
                         Code::UnknownIdentifier | Code::UnknownModuleMember
                     ))
             {
-                let epoch = self.layout_failure_epoch();
+                let epoch = self.layout_failure_epoch(s);
 
                 self.ty.layout_failures.insert(s, (epoch, error.clone()));
             }

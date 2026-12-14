@@ -54,6 +54,12 @@ pub(crate) struct Placement {
     pub shift: Shift,
 }
 
+/// `offset` as a `u32`, an offset past the largest staying the largest: the open end of a range
+/// to the end of the document, moved back over a shorter body, must not wrap to a small number.
+fn clamp(offset: usize) -> u32 {
+    u32::try_from(offset).unwrap_or(u32::MAX)
+}
+
 impl Placement {
     /// The parts of the compile that hold bytes `doc` of the document, in document order: the
     /// file and the bodies replaced in it, each with its byte range.
@@ -66,7 +72,7 @@ impl Placement {
                 .map
                 .parts(old.start as usize..old.end as usize)
                 .into_iter()
-                .map(|(segment, r)| (segment.unwrap_or(self.file), r.start as u32..r.end as u32))
+                .map(|(segment, r)| (segment.unwrap_or(self.file), clamp(r.start)..clamp(r.end)))
                 .collect(),
         }
     }

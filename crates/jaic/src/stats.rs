@@ -35,12 +35,16 @@ pub static STRUCT_LAYOUTS: Counter = Counter::new();
 /// Struct layouts that failed.
 pub static STRUCT_LAYOUT_FAILURES: Counter = Counter::new();
 
+/// Times a waiting conditional was tested for being a plain `#if` to decide ahead of ordinary expansion.
+pub static PLAIN_IF_CHECKS: Counter = Counter::new();
+
 /// `jaic-stat: <name> <count>` lines' contents, in the order they print.
-pub fn all() -> [(&'static str, u64); 4] {
+pub fn all() -> [(&'static str, u64); 5] {
     [
         ("pending-expansions", PENDING_EXPANSIONS.get()),
         ("type-table-passes", TYPE_TABLE_PASSES.get()),
         ("struct-layouts", STRUCT_LAYOUTS.get()),
         ("struct-layout-failures", STRUCT_LAYOUT_FAILURES.get()),
+        ("plain-if-checks", PLAIN_IF_CHECKS.get()),
     ]
 }

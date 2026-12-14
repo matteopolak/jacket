@@ -154,15 +154,6 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
 
         cmd.args(sanitize.driver_flag());
 
-        if sanitize.fuzzer {
-            cmd.arg(fuzzer_runtime(&found.program)?);
-            cmd.arg(if cfg!(target_os = "macos") {
-                "-lc++"
-            } else {
-                "-lstdc++"
-            });
-        }
-
         (found, cmd)
     } else {
         let found = find_linker(&lookup, target, &overrides).map_err(|m| m.to_string())?;
@@ -172,6 +163,13 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
     };
 
     report("Linker", &linker_found, &lookup, target);
+    // The engine is an archive: a GNU-style linker takes members only for symbols that are already
+    // undefined where it reads the archive, so it goes after the objects.
+    let fuzzer_engine = if sanitize.fuzzer {
+        Some(fuzzer_runtime(&linker_found.program)?)
+    } else {
+        None
+    };
     let mut coverage_source = None;
     let mut natvis = None;
     // The driver is told by the program's name, which is ASCII when it is one jaic knows.
@@ -214,6 +212,14 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
         }
 
         cmd.args(objects).arg("-o").arg(output);
+
+        if let Some(engine) = &fuzzer_engine {
+            cmd.arg(engine).arg(if cfg!(target_os = "macos") {
+                "-lc++"
+            } else {
+                "-lstdc++"
+            });
+        }
 
         if sanitize.coverage {
             let source =

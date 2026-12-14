@@ -54,6 +54,41 @@ quick_sort :: (array: [] $T, f: (T, T) -> $R) -> [] T {
     return array;
 } @MovesElements(sort)
 
+// Sorts `array` in place with repeated passes that swap neighbours, and returns it. It is `O(n^2)`, so it suits short
+// arrays; `quick_sort` is the one for large ones. Equal elements keep their order.
+//
+// - compare: `compare(a, b)` returns a positive number when `a` must go after `b`, as for `quick_sort`. Any numeric
+//   return type will do.
+//
+// ```jai
+// numbers := int.[5, 2, 9, 1];
+// bubble_sort(numbers, (a: int, b: int) -> int {
+//     return a - b;
+// });
+// assert(numbers[0] == 1 && numbers[3] == 9);
+// ```
+// Sources: [@grouflon/yae-jai, resources/animation.jai:308], [@ivo-balbaert/the_way_to_jai, examples/34/34.1_sorting.jai:20]
+bubble_sort :: (array: [] $T, compare: (T, T) -> $R) -> [] T {
+    // After each pass the largest element still unsorted is at the end, so the range to look at shrinks by one.
+    end := array.count;
+
+    while end > 1 {
+        last_swap := 0;
+
+        for index: 1..end - 1 {
+            if compare(array[index - 1], array[index]) > 0 {
+                array[index - 1], array[index] = array[index], array[index - 1];
+                last_swap = index;
+            }
+        }
+
+        // Everything from the last swap on is already in place; no swap means the array is sorted.
+        end = last_swap;
+    }
+
+    return array;
+}
+
 // Sorts `array` in place by the key `f` gives for each element, and returns it.
 //
 // - f: gives the key to sort by for an element.

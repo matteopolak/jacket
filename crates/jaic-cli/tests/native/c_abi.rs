@@ -628,6 +628,55 @@ fn sanitized_builds_report_memory_errors() {
     assert!(String::from_utf8_lossy(&cross.stderr).contains("cross builds"));
 }
 
+/// `-sanitize address,fuzzer` links libFuzzer's engine after the program's objects, so that a
+/// GNU-style linker takes the driver the program calls (`LLVMFuzzerRunDriver`) from the archive,
+/// and the program runs a case under the engine. Not supported on Windows.
+#[test]
+fn fuzzer_engine_runs_a_case_of_the_program() {
+    if cfg!(windows) {
+        return;
+    }
+
+    let dir = TempDir::new("native-fuzzer-engine");
+
+    std::fs::write(
+        dir.join("engine.jai"),
+        "#import \"Basic\";\n\
+         #import \"Extensions/Fuzz\";\n\
+         ran: s64;\n\
+         touch :: (r: *Rng) { ran += 1; }\n\
+         main :: () {\n\
+             cases := Case.[.{ name = \"touch\", run = touch }];\n\
+             exit(run_engine(cases));\n\
+         }\n",
+    )
+    .unwrap();
+    let exe = exe_path(&dir, "engine");
+    let built = jaic()
+        .args(["engine.jai", "-sanitize", "address,fuzzer", "-exe"])
+        .arg(&exe)
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+
+    let run = Command::new(&exe)
+        .args(["-runs=20", "-max_len=16"])
+        .env("ASAN_OPTIONS", "detect_leaks=0")
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&run.stderr);
+
+    assert!(run.status.success(), "{stderr}");
+    assert!(stderr.contains("Done 20 runs"), "{stderr}");
+}
+
 /// `#cpp_return_type_is_non_pod`: a C++ class with a copy constructor or destructor comes back
 /// through the hidden result pointer even when it would fit in registers. Compiled code used to
 /// expect it in registers, so the callee wrote through whatever the result register held (found

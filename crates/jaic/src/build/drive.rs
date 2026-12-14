@@ -15,7 +15,9 @@ use crate::sema::{Compiler, Contents, Modification, ProgramSource};
 
 /// Advance workspace `id` by one step, queueing the messages it produces:
 /// Open → (load, run directives) Checked → (more sources, or generate code
-/// and write output) Done. Errors are reported and end in a failed COMPLETE.
+/// and write output) Done. An intercepted workspace stops after loading its sources (Parsed):
+/// the metaprogram sees their `FILE` and `IMPORT` messages and may add sources before any
+/// compile-time code runs. Errors are reported and end in a failed COMPLETE.
 ///
 /// `budget` is the interpreter block budget of whoever drives the workspace (the metaprogram's
 /// interpreter, or the top-level compiler). The workspace's compile-time code draws from it
@@ -65,7 +67,14 @@ pub(super) fn step(
     // The registry borrow is released while the compiler runs: its
     // compile-time code may call back into the registry.
     shared.borrow_mut().current.push(id);
-    let original_sources = pending.clone();
+    let original_sources = if stage == Stage::Parsed {
+        let mut all = std::mem::take(&mut shared.borrow_mut().ws(id)?.parsed_sources);
+
+        all.extend(pending.iter().cloned());
+        all
+    } else {
+        pending.clone()
+    };
     let mut events = Vec::new();
     let (result, lowering) = advance(
         shared,
@@ -194,8 +203,28 @@ fn advance(
         }
     }
 
+    let intercepted = shared.borrow_mut().ws(id).is_ok_and(|ws| ws.intercepted);
     let mut lowering = false;
     let result = modified.and_then(|()| match stage {
+        Stage::Open if intercepted => compiler.parse_sources(&pending).map(|()| {
+            events.push(phase(PHASE_ALL_SOURCE_CODE_PARSED));
+            Stage::Parsed
+        }),
+        Stage::Parsed => pending
+            .iter()
+            .try_for_each(|source| compiler.add_source(source))
+            .and_then(|()| compiler.settle_parsed())
+            .and_then(|()| {
+                // Settling loaded modules the metaprogram has not heard of: it answers their
+                // `IMPORT` and `FILE` messages (it may add code to them) before anything is decided.
+                if compiler.has_unannounced_files() {
+                    return Ok(Stage::Parsed);
+                }
+
+                settle_for_metaprogram(compiler)?;
+                events.push(phase(PHASE_TYPECHECKED_ALL_WE_CAN));
+                Ok(Stage::Checked)
+            }),
         Stage::Open => compiler.begin_sources(&pending).map(|()| {
             lower_for_metaprogram(compiler);
             events.push(phase(PHASE_ALL_SOURCE_CODE_PARSED));
@@ -206,8 +235,8 @@ fn advance(
             .iter()
             .try_for_each(|source| compiler.add_source(source))
             .and_then(|()| compiler.settle_relowering())
+            .and_then(|()| settle_for_metaprogram(compiler))
             .map(|()| {
-                lower_for_metaprogram(compiler);
                 events.push(phase(PHASE_TYPECHECKED_ALL_WE_CAN));
                 Stage::Checked
             }),
@@ -234,6 +263,21 @@ fn advance(
     }
 
     (result, lowering)
+}
+
+/// Before `TYPECHECKED_ALL_WE_CAN`: the metaprogram gets the bodies that can be lowered with the
+/// code it has added (`lower_for_metaprogram`). What still waits for a name only a metaprogram
+/// could add (`#exists`) is decided then, as nothing else can progress, and the bodies that
+/// depended on it are lowered too: the phase says everything that could be checked was.
+fn settle_for_metaprogram(compiler: &mut Compiler) -> crate::sema::Result<()> {
+    lower_for_metaprogram(compiler);
+
+    if compiler.epochs.code_may_arrive {
+        compiler.decide_waiting_exists()?;
+        lower_for_metaprogram(compiler);
+    }
+
+    Ok(())
 }
 
 /// A metaprogram that reads `TYPECHECKED` messages gets every body of the program's own sources
@@ -416,7 +460,7 @@ fn settle(
                 }
             }
 
-            if !imports.is_empty() && stage == Stage::Open {
+            if !imports.is_empty() && matches!(stage, Stage::Open | Stage::Parsed) {
                 // The metaprogram may `provide_import` what was missing: the error waits for
                 // its answer (`resume_failed_load`).
                 held = Some(text);
@@ -485,6 +529,10 @@ fn store_step(
         ws.events.extend(file_events);
         ws.failed |= failed;
         ws.stage = next;
+
+        if next == Stage::Parsed {
+            ws.parsed_sources.clone_from(&original_sources);
+        }
 
         if let Some(text) = held {
             let offers = ws.provided.len();

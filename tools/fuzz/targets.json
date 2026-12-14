@@ -54,7 +54,9 @@
     "known": {}
   },
   "Extensions/Deflate": {
-    "deny": {},
+    "deny": {
+      "deflate": "asserts when `dictionary` or `window_bits` is set for a container other than .MESSAGE, a documented precondition that generated options break at once; properties/Deflate.jai packs with valid options"
+    },
     "hooks": "properties/Deflate.jai",
     "known": {}
   },

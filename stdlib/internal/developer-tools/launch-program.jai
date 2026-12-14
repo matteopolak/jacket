@@ -1,18 +1,12 @@
 #import "Basic";
 Process :: #import "Process";
 File :: #import "File";
-Files :: #import "File_Utilities";
-Text :: #import "String";
 
 // Starts the program at `path` with `args`, waits for it, and logs an error when it cannot be started, is stopped by a signal or exits with a nonzero code.
 //
-// The path is made absolute first. On Windows `.exe` is added when `path` does not exist and does not end with it.
+// The path is made absolute first and is launched as given: on Windows it names the `.exe` file itself.
 launch_program :: (path: string, args: [] string) {
-    candidate := with_executable_ending(path);
-
-    defer free(candidate);
-
-    absolute, resolved := File.get_absolute_path(candidate);
+    absolute, resolved := File.get_absolute_path(path);
 
     defer free(absolute);
 
@@ -47,13 +41,4 @@ launch_program :: (path: string, args: [] string) {
 
 log_failure :: (text: string) {
     context.logger(text, context.logger_data, Log_Info.{ common_flags = .ERROR });
-}
-
-// A copy of `path`, with `.exe` appended on Windows when that is how the file is named on disk.
-with_executable_ending :: (path: string) -> string {
-    #if OS == .WINDOWS {
-        if !Files.file_exists(path) && !Text.ends_with(path, ".exe") return sprint("%.exe", path);
-    }
-
-    return copy_string(path);
 }

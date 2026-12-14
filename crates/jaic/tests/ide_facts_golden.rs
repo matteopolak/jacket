@@ -760,7 +760,8 @@ fn a_body_with_a_syntax_error_replaced_from_an_early_parse_matches_a_late_one() 
             let parsed = ahead.then(|| jaic::ide::EditParse::of(&text));
             let errors = compiler
                 .ide_replace_body_with(main, &text, at..at + BROKEN.len(), parsed)
-                .unwrap();
+                .unwrap()
+                .errors;
 
             made.push((digest(&compiler, errors.clone()), errors));
         }
@@ -899,6 +900,7 @@ fn replace_errors(
     compiler
         .ide_replace_body(id, &Arc::from(full), at..at + block.len())
         .unwrap()
+        .errors
 }
 
 /// The compile of `text` as the open document `/w/main.jai`, as an editor checks it.

@@ -45,6 +45,9 @@ CASE_METADATA = {}
 UPSTREAM_PLATFORMS = {}
 # The upstream case list (the manifest); `JAIC_UPSTREAM_CASES` points a run at another manifest or a flat list of cases (for trying entry points).
 UPSTREAM_CASES = Path(os.environ.get("JAIC_UPSTREAM_CASES") or upstream_manifest.MANIFEST)
+# Upstream cases whose program does its work at compile time (`interpreter_only`, with the reason), by id:
+# the interpreted run includes that output, a native executable does not.
+UPSTREAM_INTERPRETER_ONLY = {}
 # Upstream cases with `"review": "pending"`: unreviewed code that only runs inside a sandbox.
 UPSTREAM_PENDING = set()
 
@@ -77,10 +80,32 @@ def case_repositories(c):
     return names
 
 
-def make_workdir(c):
+def failure_cause(err, code=None, out=""):
+    """The line of a failed run's stderr to show in the summary: the first diagnostic (`error[code]:` or
+    `error:`), not the first line that merely contains the word (a source line quoted in a warning, say)."""
+    lines = err.splitlines()
+    diagnostic = re.compile(r"\berror(\[[\w-]+\])?:")
+    return next(
+        (line for line in lines if diagnostic.search(line)),
+        next(
+            (line for line in lines if "error" in line),
+            err.strip().splitlines()[0] if err.strip() else f"exit {code}, stdout {out[:80]!r}",
+        ),
+    )
+
+
+def needs_workdir(c, native):
+    """Whether a confined case with no `copy` still gets a scratch copy of its project: builds and
+    setup steps write generated files, and so does a native build of a `run` case (a build program
+    names relative output folders such as `.build/`)."""
+    return c["mode"] == "build" or bool(c.get("run_after") or c.get("setup")) or (native and c["mode"] == "run")
+
+
+def make_workdir(c, native=False):
+    """A scratch root holding the project of case `c` (copied) and its siblings (linked)."""
     root = Path(tempfile.mkdtemp(prefix=f"jaic_sweep-{c['id']}-"))
     copy, link = c.get("copy", []), c.get("link", [])
-    if "copy" not in c and (c["mode"] == "build" or c.get("run_after") or c.get("setup")):
+    if "copy" not in c and needs_workdir(c, native):
         # A confined build writes only inside a scratch copy of its project; its siblings are links.
         copy = [c["path"].split("/")[0]]
         link = [p.name for p in UPSTREAM.iterdir() if p.name != copy[0]]
@@ -228,6 +253,8 @@ def cases(name):
             UPSTREAM_IDS.add(c["id"])
             if "only" in c:
                 UPSTREAM_PLATFORMS[c["id"]] = c
+            if "interpreter_only" in c:
+                UPSTREAM_INTERPRETER_ONLY[c["id"]] = c["interpreter_only"]
             if select_upstream_cases.pending(c):
                 UPSTREAM_PENDING.add(c["id"])
             if "disabled" in c:
@@ -484,10 +511,7 @@ def run_native(
         if code == NO_MAIN_EXIT:
             return "", "", NO_EXECUTABLE
         if code != 0:
-            cause = next(
-                (line.strip() for line in err.splitlines() if "error" in line.lower()),
-                "",
-            )
+            cause = failure_cause(strip_ansi(err), code).strip()
             return "", f"error: native build failed (exit {code}): {cause}\n{err}", code
         backend = next(
             (
@@ -718,8 +742,8 @@ def main():
     if "upstream" in a.sets:
         for c in upstream_manifest.cases(UPSTREAM_CASES):
             if a.filter in c["id"] and wanted(c["id"]) and not (select_upstream_cases.pending(c) and not SANDBOX):
-                if "copy" in c or (SANDBOX and (c["mode"] == "build" or c.get("run_after") or c.get("setup"))):
-                    WORKDIRS[c["id"]] = make_workdir(c)
+                if "copy" in c or (SANDBOX and needs_workdir(c, a.native)):
+                    WORKDIRS[c["id"]] = make_workdir(c, a.native)
                 run_setup(c, a.jaic)
     todo = take_shard(
         [
@@ -756,6 +780,8 @@ def main():
             if host_platform() not in only["only"]:
                 reason = f"runs only on {', '.join(only['only'])}: {only.get('only_reason', '')}"
                 return cid, None, "", reason, PLATFORM_UNAVAILABLE
+        if a.native and cid in UPSTREAM_INTERPRETER_ONLY:
+            return cid, None, "", UPSTREAM_INTERPRETER_ONLY[cid], NO_EXECUTABLE
         metadata = CASE_METADATA.get(cid, {})
         if metadata:
             from stdlib.stdlib_test_catalog import (
@@ -922,12 +948,7 @@ def main():
                 passed += 1
                 outcomes.append((cid, "pass", ""))
                 continue
-            first = next(
-                (line for line in err.splitlines() if "error" in line),
-                err.strip().splitlines()[0]
-                if err.strip()
-                else f"exit {code}, stdout {out[:80]!r}",
-            )
+            first = failure_cause(err, code, out)
             failed.append((cid, first))
             outcomes.append((cid, "fail", first))
             if a.verbose:

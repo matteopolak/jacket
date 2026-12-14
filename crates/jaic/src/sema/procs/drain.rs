@@ -3,9 +3,9 @@ use super::model::{BodyState, ProcTarget};
 use crate::fxhash::HashSet;
 use crate::ide::Recorder;
 use crate::sema::ProcState;
-#[cfg(debug_assertions)]
 use crate::sema::scope::ScopeKind;
 use crate::sema::{Compiler, Diagnostic, ProcId, Result, ir};
+use crate::types::StructId;
 
 /// What one pass of `drain_bodies` collects.
 pub(in crate::sema) struct DrainPass {
@@ -309,23 +309,55 @@ impl Compiler {
         first
     }
 
-    /// Counts the events after which a body that failed to lower may succeed.
-    /// How long a failed struct layout stays failed. The editor keeps every failure as long as
-    /// `lower_epoch` holds; a compile keeps a failure on a name nothing declares until a file,
-    /// module or run is added or a declaration appears in a module or file scope: a name is
-    /// found by walking out through those (a struct being instantiated moves
-    /// `namespace_generation`, not this).
-    pub(in crate::sema) fn layout_failure_epoch(&self) -> u64 {
+    /// How long a failed layout of struct `s` stays failed. The editor keeps every failure as long
+    /// as `lower_epoch` holds. A compile keeps a failure on a name nothing declares until a file,
+    /// module or run is added or a declaration appears where the struct finds names. A struct
+    /// written in module and file scopes finds them by walking out through those, so only
+    /// `declaration_generation` counts (a struct being instantiated moves `namespace_generation`,
+    /// not this). A struct inside a procedure, a block or another struct can also find a name
+    /// in those scopes, so any change of the namespace counts.
+    pub(in crate::sema) fn layout_failure_epoch(&self, s: StructId) -> u64 {
         if self.ed.counts_scope_changes() {
             return self.lower_epoch();
         }
 
         let base =
             self.src.added + self.src.files.len() + self.ns.modules.len() + self.ct.runs_done;
+        let generation = if self.struct_outside_local_scopes(s) {
+            self.epochs.declaration_generation
+        } else {
+            self.epochs.namespace_generation
+        };
 
-        base as u64 + self.src.sources.len() as u64 + self.epochs.declaration_generation
+        base as u64 + self.src.sources.len() as u64 + generation
     }
 
+    /// Whether every scope around struct `s`'s own is a module, file or root scope.
+    fn struct_outside_local_scopes(&self, s: StructId) -> bool {
+        let Some(src) = self.ty.struct_asts.get(&s) else {
+            return false;
+        };
+        let mut scope = self.scope(src.scope).parent;
+
+        while let Some(id) = scope {
+            let at = self.scope(id);
+
+            if !matches!(
+                at.kind,
+                ScopeKind::Module | ScopeKind::File | ScopeKind::Root
+            ) || at.inserted_into.is_some()
+                || !at.fallbacks.is_empty()
+            {
+                return false;
+            }
+
+            scope = at.parent;
+        }
+
+        true
+    }
+
+    /// Counts the events after which a body that failed to lower may succeed.
     pub(in crate::sema) fn lower_epoch(&self) -> u64 {
         let base =
             self.src.added + self.src.files.len() + self.ns.modules.len() + self.ct.runs_done;

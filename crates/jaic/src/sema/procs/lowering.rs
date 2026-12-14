@@ -412,7 +412,23 @@ impl Compiler {
         // Parameters and named results live in an outer scope; the body may shadow them.
         let body_scope = self.new_block_scope(scope, body.span);
 
-        self.check_block_stmts(&mut f, body_scope, &body.stmts)?;
+        if let Err(error) = self.check_block_stmts(&mut f, body_scope, &body.stmts) {
+            // An editor goes on past the statements that failed, and the body's shape is still
+            // there to be read: a result owed at its end does not depend on them.
+            if self.ed.continues_past_errors() && self.ide_require_parsed_body(body.span).is_ok() {
+                let owes = !f.return_types.is_empty()
+                    && !f.named_results.iter().all(Option::is_some)
+                    && !f.macro_returned
+                    && !self.stmts_return(&f, &body.stmts);
+
+                if owes {
+                    self.warn_missing_return(&header, body);
+                }
+            }
+
+            return Err(error);
+        }
+
         self.ide_require_parsed_body(body.span)?;
         // The body is read for what Jai warns about: a result still owed at its end, and
         // statements written after one that leaves the block.
@@ -445,27 +461,7 @@ impl Compiler {
         let func = f.b.finish();
 
         if owes_result {
-            let mut warning = Diagnostic::new(
-                Code::ProcNotAllControl,
-                header.span,
-                "not all control paths return a value",
-            )
-            .with_label("this procedure can reach its end without returning")
-            .with_help(
-                "end the body with a `return`; a switch needs a default `case;` or `#complete`",
-            );
-            // The closing brace is where control runs out.
-            let brace = Span::new(
-                body.span.file,
-                (body.span.end as usize).saturating_sub(1),
-                body.span.end as usize,
-            );
-
-            if self.src.sources.snippet(brace) == "}" {
-                warning = warning.with_note(brace, "the body ends here without a `return`");
-            }
-
-            self.warn(warning);
+            self.warn_missing_return(&header, body);
         }
 
         if let Some(func_id) = func_id {
@@ -483,6 +479,30 @@ impl Compiler {
         }
 
         Ok(())
+    }
+
+    /// Warn that the procedure with `header` can reach the end of `body` without returning the
+    /// result it owes.
+    fn warn_missing_return(&mut self, header: &ast::ProcHeader, body: &ast::Block) {
+        let mut warning = Diagnostic::new(
+            Code::ProcNotAllControl,
+            header.span,
+            "not all control paths return a value",
+        )
+        .with_label("this procedure can reach its end without returning")
+        .with_help("end the body with a `return`; a switch needs a default `case;` or `#complete`");
+        // The closing brace is where control runs out.
+        let brace = Span::new(
+            body.span.file,
+            (body.span.end as usize).saturating_sub(1),
+            body.span.end as usize,
+        );
+
+        if self.src.sources.snippet(brace) == "}" {
+            warning = warning.with_note(brace, "the body ends here without a `return`");
+        }
+
+        self.warn(warning);
     }
 
     /// Falling off the end of a body: return named results, or nothing.

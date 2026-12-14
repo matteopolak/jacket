@@ -389,6 +389,8 @@ pub(super) fn compile(
         compiler.diag.warnings.push(notice);
     }
 
+    // The metaprogram failed, ran out of budget, or was cut short by the wall-clock limit.
+    let unfinished = !ran_to_the_end || stopped;
     let base_paths = (env.options)(root).import_paths;
     let mut recorded: Vec<(i64, BuiltProgram)> = Vec::new();
     let mut others: Vec<Checked> = built
@@ -415,8 +417,15 @@ pub(super) fn compile(
                 .map(|p| canonical.identity(&*env.fs, p))
                 .collect();
             recorded.push((id, program));
+            // A build program that did not finish never added all of the program's code: any
+            // name it would have generated is unknown, not missing, so what the checks of
+            // this program find is not reported.
             let errors = check_rest(&mut compiler, Vec::new());
-            let errors = known(&compiler, errors);
+            let errors = if unfinished {
+                Vec::new()
+            } else {
+                known(&compiler, errors)
+            };
 
             Checked {
                 compiler,
