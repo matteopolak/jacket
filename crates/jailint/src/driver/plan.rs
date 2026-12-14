@@ -60,7 +60,9 @@ impl FileNotes {
 /// The notes of the files of a run, by canonical path.
 pub(super) type Notes = BTreeMap<PathBuf, FileNotes>;
 
-/// The `.jai` files under `path`, sorted, excluding what the configuration excludes.
+/// The `.jai` files `path` names, sorted: a file is itself, however the configuration's
+/// `exclude` reads; a directory stands for the files under it that are not excluded and that
+/// git does not ignore (the visible files of a project, not its build output or downloads).
 fn expand(
     path: &Path,
     config: &Configs,
@@ -68,12 +70,16 @@ fn expand(
     notes: &mut Notes,
     out: &mut BTreeSet<PathBuf>,
 ) {
-    if config.excluded(&canonical(path)) {
-        return;
-    }
-
     if path.is_dir() {
-        let files = jaic::paths::jai_files_under(path, &mut |p| config.excluded(&canonical(p)));
+        let mut excluded = |p: &Path| config.excluded(&canonical(p));
+        let files = match jaic::paths::jai_files_in_git(path, &mut excluded) {
+            Ok(Some(files)) => files,
+            Ok(None) => jaic::paths::jai_files_under(path, &mut excluded),
+            Err(message) => {
+                config.fail(message);
+                return;
+            }
+        };
 
         for file in &files {
             let file = canonical(file);
@@ -211,7 +217,16 @@ pub(super) fn plan(
     let mut report = listed;
 
     report.extend(loaded_by_listed);
-    report.retain(|f| !configs.excluded(f));
+    // A file named on the command line stays, however `exclude` reads; one found by walking a
+    // folder or `#load`ed by a listed file does not.
+    let named: BTreeSet<PathBuf> = options
+        .paths
+        .iter()
+        .filter(|p| p.is_file())
+        .map(|p| canonical(p))
+        .collect();
+
+    report.retain(|f| named.contains(f) || !configs.excluded(f));
     let root_files = roots.iter().map(Program::path);
 
     for file in report.iter().map(PathBuf::as_path).chain(root_files) {

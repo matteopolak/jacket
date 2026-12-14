@@ -337,6 +337,105 @@ pub fn jai_files_under(dir: &Path, prune: &mut dyn FnMut(&Path) -> bool) -> Vec<
     out
 }
 
+/// The visible `.jai` files under `dir` that git lists: tracked, or untracked and not ignored by
+/// a `.gitignore`, `.git/info/exclude` or the user's global ignore file. A directory git
+/// ignores is never read. Paths come in order, with `prune` applied to each directory and file
+/// as [`jai_files_under`] does.
+///
+/// `Ok(None)` when `dir` is in no git work tree, which leaves the caller to walk the folder.
+/// `Err` when it is in one but git cannot list it (not installed, say): the files would
+/// otherwise include what the repository ignores.
+///
+/// ```
+/// use jaic_syntax::paths::jai_files_in_git;
+///
+/// // A folder outside any git work tree is walked instead.
+/// let dir = std::env::temp_dir().join("jaic-doc-not-a-repository");
+/// std::fs::create_dir_all(&dir).unwrap();
+/// if !dir.ancestors().any(|d| d.join(".git").exists()) {
+///     assert_eq!(jai_files_in_git(&dir, &mut |_| false), Ok(None));
+/// }
+/// ```
+pub fn jai_files_in_git(
+    dir: &Path,
+    prune: &mut dyn FnMut(&Path) -> bool,
+) -> Result<Option<Vec<PathBuf>>, String> {
+    if !dir.ancestors().any(|d| d.join(".git").exists()) {
+        return Ok(None);
+    }
+
+    let output = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args([
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+            "--",
+            ".",
+        ])
+        .output()
+        .map_err(|e| {
+            format!(
+                "`git` is needed to list the files of a git work tree, but it cannot be run ({e})\nhelp: install git, or pass the files by name"
+            )
+        })?;
+
+    if !output.status.success() {
+        let said = String::from_utf8_lossy(&output.stderr);
+
+        if said.contains("not a git repository") {
+            return Ok(None);
+        }
+
+        return Err(format!(
+            "git could not list the files under `{}`: {}",
+            dir.display(),
+            said.trim()
+        ));
+    }
+
+    let mut kept: HashMap<PathBuf, bool> = HashMap::default();
+    let mut files: Vec<PathBuf> = Vec::new();
+
+    for listed in output.stdout.split(|b| *b == 0).filter(|l| !l.is_empty()) {
+        let Ok(relative) = std::str::from_utf8(listed).map(Path::new) else {
+            continue;
+        };
+
+        if relative.extension().is_none_or(|e| e != "jai") {
+            continue;
+        }
+
+        // Every folder on the way and the file itself must be visible and not pruned.
+        let mut at = dir.to_path_buf();
+        let mut visible = true;
+
+        for part in relative.components() {
+            at.push(part);
+
+            let ok = *kept
+                .entry(at.clone())
+                .or_insert_with(|| !is_hidden(&at) && !prune(&at));
+
+            if !ok {
+                visible = false;
+                break;
+            }
+        }
+
+        if visible && at.is_file() {
+            files.push(at);
+        }
+    }
+
+    files.sort();
+    files.dedup();
+    Ok(Some(files))
+}
+
 fn collect_jai_files(dir: &Path, prune: &mut dyn FnMut(&Path) -> bool, out: &mut Vec<PathBuf>) {
     let mut children: Vec<PathBuf> = std::fs::read_dir(dir)
         .into_iter()

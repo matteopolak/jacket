@@ -212,7 +212,8 @@ def main():
                 negative,
             ]
         )
-        run([linter, "-D", "warnings", *tests, *generated_sources, negative])
+        # The tests are driven programs, excluded from linting (jacket.toml); they are format-checked above.
+        run([linter, "-D", "warnings", *generated_sources])
         for source in production:
             run(
                 [

@@ -356,26 +356,26 @@ def inline_lint():
         return (any(not (output_dir(f"{name}.jai")).exists() for name in names)
                 or any(not (path.parent / name).resolve().exists() for name in loads))
 
-    # Generated expected-value fragments are #loaded into the driven programs, which are linted with them;
-    # on their own they lack the imports of the program that loads them.
+    # Driven programs are excluded from linting (jacket.toml); they are format-checked above and built by their
+    # checks. Generated expected-value fragments are #loaded into them, and on their own lack the imports of
+    # the program that loads them.
     consumers = "".join(path.read_text() for path in driven_matching("*.jai"))
 
     def loaded_fragment(path):
         return path.parent == output_dir() and (f'target/{path.name}"' in consumers or f'output_path("{path.name}")' in consumers)
 
-    host_lint_paths = [path for path in paths if path not in checker_contextual
+    driven_programs = set(driven_matching("*.jai"))
+    host_lint_paths = [path for path in paths if path not in checker_contextual and path not in driven_programs
                        and not not_lintable_on_host(path) and not loaded_fragment(path)]
     run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *host_lint_paths])
     print(f"Linted {len(host_lint_paths)} of {len(paths)} programs, format-checked {len(format_paths)} files", flush=True)
 
 
 def inline_windows_checks():
-    check_paths = [ROOT / "stdlib/Check/module.jai", ROOT / "stdlib/Check/engine.jai",
-                   ROOT / "stdlib/Check/tests/driven/check-porting.jai"]
+    check_paths = [ROOT / "stdlib/Check/module.jai", ROOT / "stdlib/Check/engine.jai"]
     run([cargo_binary("jailint"), "-D", "warnings", "-os", "windows", "-cpu", "x64", *check_paths])
     run([JAIC, "stdlib/Check/tests/driven/check-porting.jai", "-check", "-os", "windows", "-cpu", "x64"])
-    debug_windows = [ROOT / "stdlib/Debug/module.jai", ROOT / "stdlib/Debug/debug-native.jai",
-                     ROOT / "stdlib/Debug/tests/driven/debug-windows-contract.jai"]
+    debug_windows = [ROOT / "stdlib/Debug/module.jai", ROOT / "stdlib/Debug/debug-native.jai"]
     run([cargo_binary("jailint"), "-D", "warnings", "-os", "windows", "-cpu", "x64", *debug_windows])
     for cpu in ["x64", "arm64"]:
         run([JAIC, "stdlib/Debug/tests/driven/debug-windows-contract.jai", "-check", "-os", "windows", "-cpu", cpu])

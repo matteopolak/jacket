@@ -207,6 +207,7 @@ def main():
                 *generated_sources,
             ]
         )
+        # The fixtures are driven programs, excluded from linting (jacket.toml); they are format-checked above.
         run(
             [
                 linter,
@@ -214,7 +215,6 @@ def main():
                 "warnings",
                 "-I",
                 scratch,
-                *fixtures,
                 *generated_sources,
                 ROOT / "stdlib/Bindings_Generator/module.jai",
             ]

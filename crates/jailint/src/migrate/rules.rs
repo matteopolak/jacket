@@ -6,6 +6,64 @@ use super::{Answer, CompileError, Detect, Migration, Source};
 
 mod backticks;
 
+/// Whether `word` occurs in `text` as a whole name, not inside a longer one.
+fn has_word(text: &str, word: &str) -> bool {
+    let name = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
+
+    text.match_indices(word).any(|(at, _)| {
+        let before = text.as_bytes()[..at].last().copied();
+        let after = text.as_bytes().get(at + word.len()).copied();
+
+        !before.is_some_and(name) && !after.is_some_and(name)
+    })
+}
+
+/// Whether `text` passes an argument named `name` (`f(x, name = value)`): the name follows a
+/// `(` or a `,` and `=` follows it, but not `==`.
+fn named_argument(text: &str, name: &str) -> bool {
+    text.match_indices(name).any(|(at, _)| {
+        let rest = text[at + name.len()..].trim_start();
+        let before = text[..at].trim_end().as_bytes().last().copied();
+
+        has_word(&text[at..], name)
+            && matches!(before, Some(b'(' | b','))
+            && rest.starts_with('=')
+            && !rest.starts_with("==")
+    })
+}
+
+/// Whether some `ifx` has a `;` right before an `else` at its own bracket depth.
+fn ifx_semicolon_before_else(text: &str) -> bool {
+    text.match_indices("ifx").any(|(at, _)| {
+        if !has_word(&text[at..], "ifx")
+            || text[..at].ends_with(|c: char| c.is_alphanumeric() || c == '_')
+        {
+            return false;
+        }
+
+        let mut depth = 0usize;
+
+        for (i, c) in text[at..].char_indices() {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => match depth.checked_sub(1) {
+                    Some(d) => depth = d,
+                    None => return false,
+                },
+                ';' if depth == 0 => {
+                    let rest = text[at + i + 1..].trim_start();
+
+                    return rest.starts_with("else")
+                        && !rest[4..].starts_with(|c: char| c.is_alphanumeric() || c == '_');
+                }
+                _ => {}
+            }
+        }
+
+        false
+    })
+}
+
 /// Every migration, in the order the language changed.
 pub static MIGRATIONS: &[Migration] = &[
     FOREIGN_LIBRARY_DIRECTIVE,
@@ -65,6 +123,11 @@ const VECTOR_COMPONENT_CONSTRUCTOR: Migration = Migration {
     detect: Detect::Error {
         codes: &["argument-count", "call-no-overload-matches-arguments"],
         answer: vector_constructor,
+        candidate: |text| {
+            ["make_vector2", "make_vector3", "make_vector4"]
+                .iter()
+                .any(|n| has_word(text, n))
+        },
     },
 };
 
@@ -130,8 +193,16 @@ const RENAMED_IDENTIFIERS: Migration = Migration {
     detect: Detect::Error {
         codes: &["unknown-identifier", "deprecated-use"],
         answer: renamed_identifier,
+        candidate: renamed_identifier_candidate,
     },
 };
+
+fn renamed_identifier_candidate(text: &str) -> bool {
+    RENAMED_IDENTIFIER_TABLE
+        .iter()
+        .chain(RENAMED_CALL_TABLE)
+        .any(|(old, _)| has_word(text, old))
+}
 
 /// A name from the tables gets its new name. The checker's diagnostic is the proof that the name
 /// is the old one and not something else of that name in scope.
@@ -180,6 +251,11 @@ const RENAMED_ARGUMENTS: Migration = Migration {
     detect: Detect::Error {
         codes: &["call-mismatch", "deprecated-use"],
         answer: renamed_argument,
+        candidate: |text| {
+            RENAMED_ARGUMENT_TABLE
+                .iter()
+                .any(|(old, _)| named_argument(text, old))
+        },
     },
 };
 
@@ -227,6 +303,7 @@ const ALLOCATOR_CONTEXT_ARGUMENT: Migration = Migration {
     detect: Detect::Error {
         codes: &["call-mismatch"],
         answer: allocator_argument,
+        candidate: |text| named_argument(text, "allocator"),
     },
 };
 
@@ -321,8 +398,27 @@ const VERSIONED_MODULE_IMPORT: Migration = Migration {
     detect: Detect::Error {
         codes: &["module-not"],
         answer: versioned_import,
+        candidate: versioned_import_candidate,
     },
 };
+
+/// Whether an `#import` names a module with a version, such as `"freetype-2.12.1"`.
+fn versioned_import_candidate(text: &str) -> bool {
+    text.lines().filter(|l| l.contains("#import")).any(|line| {
+        line.split('"')
+            .skip(1)
+            .step_by(2)
+            .any(|name| name.rsplit_once('-').is_some_and(|(_, v)| is_version(v)))
+    })
+}
+
+/// Whether `text` is dot-separated digits (`2.12.1`).
+fn is_version(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .split('.')
+            .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+}
 
 /// A missing `name-<digits>[.<digits>...]` import where `name` exists becomes `name`.
 fn versioned_import(e: &CompileError, source: &Source) -> Option<Answer> {
@@ -331,12 +427,8 @@ fn versioned_import(e: &CompileError, source: &Source) -> Option<Answer> {
     let close = span[open + 1..].find('"')? + open + 1;
     let name = &span[open + 1..close];
     let (base, version) = name.rsplit_once('-')?;
-    let is_version = !version.is_empty()
-        && version
-            .split('.')
-            .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()));
 
-    if !is_version || base.is_empty() || !source.module_exists(base) {
+    if !is_version(version) || base.is_empty() || !source.module_exists(base) {
         return None;
     }
 
@@ -355,6 +447,7 @@ const REMOVED_MODULES: Migration = Migration {
     detect: Detect::Error {
         codes: &["module-not"],
         answer: removed_module,
+        candidate: |text| text.contains("\"Render\""),
     },
 };
 
@@ -383,6 +476,11 @@ const LONG_DOUBLE_MODULE: Migration = Migration {
     detect: Detect::Error {
         codes: &["module-not", "unknown-identifier"],
         answer: long_double_module,
+        candidate: |text| {
+            ["Long_Double", "LONG_DOUBLE_IS_WIDE", "Jaic_Extensions"]
+                .iter()
+                .any(|n| has_word(text, n))
+        },
     },
 };
 
@@ -435,6 +533,7 @@ const IFX_SEMICOLON_BEFORE_ELSE: Migration = Migration {
     detect: Detect::Error {
         codes: &["parse-expected-token"],
         answer: ifx_semicolon,
+        candidate: |text| ifx_semicolon_before_else(text),
     },
 };
 
@@ -489,6 +588,7 @@ const TABLE_FIND_RESULT_ORDER: Migration = Migration {
     detect: Detect::Error {
         codes: &["type-mismatch", "cannot-iterate-over", "value-type"],
         answer: table_find_order,
+        candidate: |text| has_word(text, "table_find"),
     },
 };
 

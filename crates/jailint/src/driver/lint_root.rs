@@ -43,6 +43,8 @@ pub(super) struct Shared<'a> {
     pub(super) canon: &'a CanonCache,
     pub(super) caches: &'a RunCaches,
     pub(super) claims: &'a Claims,
+    /// Lint the files; otherwise only their compile errors are wanted.
+    pub(super) lints: bool,
 }
 
 /// Compile `root` with lint facts and lint the files in `report` it compiled, following the
@@ -56,6 +58,7 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
         canon,
         caches,
         claims,
+        lints: lint,
     } = *shared;
     let _release = Release {
         claims,
@@ -164,12 +167,15 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
     }
 
     // A note and the compile-time code that read it are usually in different workspaces.
-    jaic::ide::share_note_reads(
-        &mut checked
-            .iter_mut()
-            .map(|c| &mut *c.compiler)
-            .collect::<Vec<_>>(),
-    );
+    if lint {
+        jaic::ide::share_note_reads(
+            &mut checked
+                .iter_mut()
+                .map(|c| &mut *c.compiler)
+                .collect::<Vec<_>>(),
+        );
+    }
+
     let compiled: BTreeSet<PathBuf> = checked
         .iter()
         .flat_map(|c| c.files.iter().map(|(_, path)| path.clone()))
@@ -243,7 +249,7 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
             }
         }
 
-        for (f, path) in &files {
+        for (f, path) in files.iter().filter(|_| lint) {
             for (span, _) in compiler.ide_note_readers_in(*f) {
                 read_notes.insert((
                     path.to_string_lossy().into_owned(),
@@ -255,9 +261,10 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
 
         // Whether anything reaches a declaration is a question for every program that compiles
         // its file, so each context records what it found dead, owned files or not.
-        let wants_reach = files
-            .iter()
-            .any(|(_, path)| configs.at(path).level_at(&unreachable::INFO, path) != Level::Allow);
+        let wants_reach = lint
+            && files.iter().any(|(_, path)| {
+                configs.at(path).level_at(&unreachable::INFO, path) != Level::Allow
+            });
         let library = (wants_reach && options.library)
             .then(|| judged_library(&compiler, &files, options, canon));
         let reach = wants_reach
@@ -294,7 +301,7 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
             .map(|&(f, _)| f)
             .collect();
 
-        if !own.is_empty() {
+        if lint && !own.is_empty() {
             let entry = stub_entry(&compiler, root, &files);
             let summaries = ProgramSummaries::for_one_pass();
             let mut found = lint_files(
@@ -315,7 +322,7 @@ pub(super) fn lint_root(root: &Program, index: usize, shared: &Shared) -> RootRe
             lints.extend(compiler_warnings(&compiler, &own, configs, canon));
         }
 
-        if options.jobs == 1 {
+        if lint && options.jobs == 1 {
             crate::facts::profile_retained(&mut compiler, root.path(), complete);
         }
 

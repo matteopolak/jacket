@@ -45,7 +45,8 @@ def main():
 
     paths = [emitter, driven("bindings-cpp-wrappers-roundtrip.jai"), *generated]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
-    run([JAIC.parent / "jailint", "-D", "warnings", "-I", work, *paths])
+    # The two driven programs are excluded from linting (jacket.toml): the tool builds them with its own inputs.
+    run([JAIC.parent / "jailint", "-D", "warnings", "-I", work, *generated])
     print("C++ virtual method wrappers called interface, derived-pointer, overload, reference, aggregate and "
           "COM-style SDK methods on a C++ library (interpreter, native O0/O2)")
 

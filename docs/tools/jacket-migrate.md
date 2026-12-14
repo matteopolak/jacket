@@ -9,7 +9,7 @@ jacket migrate --list               # every migration, one line each
 jacket migrate --only renamed-identifiers
 ```
 
-The project's `jacket.toml` sets which files belong to the project, as for `jacket lint`. There is no configuration of its own. The standard library comes from `JAIC_STDLIB`, or from beside the installed tools.
+The project's `jacket.toml` sets which files belong to the project, as for `jacket lint`: a folder stands for the `.jai` files under it that `exclude` and git's ignore rules leave in, and a file you name is always migrated. There is no configuration of its own. The standard library comes from `JAIC_STDLIB`, or from beside the installed tools.
 
 ## Migrations
 
@@ -61,13 +61,13 @@ Neither kind can touch code that already means something today. A migration whos
 
 `jacket migrate` plans all edits in memory:
 
-1. Compile the project and record its errors.
+1. Find the files a migration could change: those with a token migration's old form, and those whose text holds something an error migration answers (`table_find`, `Swap`, an `allocator =` argument). Compile the programs that include them and record the errors. Other files are not compiled, so a run that finds nothing to migrate compiles nothing.
 2. Run the migrations and apply the edits that don't overlap.
-3. Compile again over the edited text, without writing anything.
+3. Compile again over the edited text, without writing anything. Only the programs that include an edited file are compiled again.
 4. Repeat steps 2 and 3 until nothing changes, for at most 8 passes.
 5. Compare the final errors with the original errors, matched by file, code and message.
 
-If a pass adds an error that the original didn't have, the plan tries each migration of that pass alone. A migration that adds an error is wrong for this code. The command leaves its rewrites out, prints its errors, and exits 1. The other migrations are still planned, and `--apply` writes them. Errors that no migration covers are left alone and counted in a note.
+If a pass adds an error that the original didn't have, the plan tries each migration of that pass alone. A migration that adds an error is wrong for this code. The command leaves its rewrites out, prints its errors, and exits 1. The other migrations are still planned, and `--apply` writes them. Errors that no migration covers are left alone and counted in a note. The count covers the files that were compiled.
 
 Files that are not UTF-8 text are not read or edited. A `note:` lists each one.
 

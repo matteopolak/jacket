@@ -19,6 +19,12 @@ Migration help for the deprecated prefix dereference.
 - `jacket migrate` renames a procedure that is used inside a macro body, such as `bubble_sort` in an `#expand` procedure.
 - The build status line no longer disappears when compile-time code reads and writes files.
 
+### Fixed
+
+- `jacket migrate` on a whole repository finishes in seconds. It compiles only the programs a migration could change.
+- A file named on the command line is migrated or linted even when `exclude` covers it.
+- `jacket lint` and `jacket migrate` skip git-ignored files when walking a folder.
+
 ## [0.46.0] - 2026-12-13
 
 A faster language server on worker threads, wider language and library coverage from the open-source corpus, and cleaner extension APIs. Errors are clearer and many bugs are fixed.

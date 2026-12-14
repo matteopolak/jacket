@@ -33,10 +33,10 @@ def main():
         executable = output_dir(f"developer-tools-procedure-results-consumer-o{optimization}")
         run([jaic, consumer, f"-O{optimization}", "-exe", executable, "-I", output_dir()])
         run([executable], "ok\n")
-    # The emitter is formatted here but linted with the rest of the stdlib: alone it does not compile.
+    # Only the generated file is linted: the emitter alone does not compile, and the driven programs are excluded (jacket.toml).
     paths = [source, consumer, generated, ROOT / "stdlib/internal/developer-tools/binding-type-emission.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
-    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths[:3]])
+    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), generated])
     print("Functions returning procedures print the result in parentheses and call through real C in the interpreter and native O0/O2")
 
 

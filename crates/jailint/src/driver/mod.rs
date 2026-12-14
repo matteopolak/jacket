@@ -155,19 +155,114 @@ impl Options {
 
 /// Lint what `options` names.
 pub fn run(options: &Options) -> Outcome {
-    run_planned(options, None)
+    run_planned(options, &Planned::new(options, None), Scope::Lint)
+}
+
+/// Which of a run's programs `check` compiles.
+#[derive(Clone, Copy)]
+pub enum Select<'a> {
+    /// Every one.
+    All,
+    /// Those whose entry file (as [`CheckedContext::root`] gives it) is in the set.
+    Roots(&'a BTreeSet<PathBuf>),
+    /// Those that are, or `#load`, a file in the set: the programs that compile it.
+    Touching(&'a BTreeSet<PathBuf>),
+}
+
+/// The programs and files of one set of `options`, planned once so that many checks of the same
+/// files (with different `overlay` text) do not plan again. The plan reads the files on disk,
+/// so a check over edited text must not change what a file `#load`s or its `// test:` header.
+pub struct Checker {
+    planned: Planned,
+}
+
+impl Checker {
+    /// Plan the run `options` describes.
+    pub fn new(options: &Options) -> Self {
+        Checker {
+            planned: Planned::new(options, None),
+        }
+    }
+
+    /// What went wrong in planning (a folder that could not be listed): the run cannot be
+    /// trusted to cover the files it names.
+    pub fn problems(&self) -> Vec<String> {
+        self.planned.configs.take_errors()
+    }
+
+    /// The files the run reports on: what it names, found without compiling anything.
+    pub fn files(&self) -> Vec<PathBuf> {
+        self.planned.report.iter().cloned().collect()
+    }
+
+    /// The compile errors in the files, as a lint run finds them but with no lint rules run:
+    /// `lints` is empty. Only the programs `select` names are compiled, so the errors are
+    /// those of the files they compile.
+    pub fn check(&self, options: &Options, select: Select) -> Outcome {
+        run_planned(options, &self.planned, Scope::Errors(select))
+    }
 }
 
 /// Lint the sources actually included by project entries, in their compiled contexts.
 /// `paths` bounds reporting; files outside those entries' graphs remain unvisited.
 /// For example, a CLI with no paths uses `run_project(options, &["first.jai".into()])`.
 pub fn run_project(options: &Options, entries: &[PathBuf]) -> Outcome {
-    run_planned(options, Some(entries))
+    run_planned(options, &Planned::new(options, Some(entries)), Scope::Lint)
 }
 
-fn run_planned(options: &Options, entries: Option<&[PathBuf]>) -> Outcome {
-    let configs = Configs::new(&options.config);
-    let (roots, report, notes) = plan::plan(options, &configs, entries);
+/// What planning a run settled: the settings, the programs to compile, the files to report on.
+struct Planned {
+    configs: Configs,
+    roots: Vec<jaic::project::Program>,
+    report: BTreeSet<PathBuf>,
+    notes: plan::Notes,
+}
+
+impl Planned {
+    fn new(options: &Options, entries: Option<&[PathBuf]>) -> Self {
+        let configs = Configs::new(&options.config);
+        let (roots, report, notes) = plan::plan(options, &configs, entries);
+
+        Planned {
+            configs,
+            roots,
+            report,
+            notes,
+        }
+    }
+}
+
+/// What a run produces.
+#[derive(Clone, Copy)]
+enum Scope<'a> {
+    Lint,
+    /// Compile errors only, of the programs selected.
+    Errors(Select<'a>),
+}
+
+fn run_planned(options: &Options, planned: &Planned, scope: Scope) -> Outcome {
+    let Planned {
+        configs,
+        report,
+        notes,
+        ..
+    } = planned;
+    let wants_lints = matches!(scope, Scope::Lint);
+    let roots: Vec<jaic::project::Program> = planned
+        .roots
+        .iter()
+        .filter(|r| match scope {
+            Scope::Errors(Select::Roots(only)) => only.contains(r.path()),
+            Scope::Errors(Select::Touching(files)) => {
+                jaic::project::load_closure(&jaic::project::DiskFs, r.path(), usize::MAX)
+                    .iter()
+                    .any(|f| files.contains(f))
+            }
+            _ => true,
+        })
+        .cloned()
+        .collect();
+
     let mut results: Vec<Option<RootResult>> = (0..roots.len()).map(|_| None).collect();
     let next = std::sync::atomic::AtomicUsize::new(0);
     let collected = std::sync::Mutex::new(Vec::new());
@@ -185,12 +280,13 @@ fn run_planned(options: &Options, entries: Option<&[PathBuf]>) -> Outcome {
             let (roots, next, collected) = (&roots, &next, &collected);
             let shared = Shared {
                 options,
-                configs: &configs,
-                report: &report,
-                notes: &notes,
+                configs,
+                report,
+                notes,
                 canon: &canon,
                 caches: &caches,
                 claims: &claims,
+                lints: wants_lints,
             };
 
             s.spawn(move |_| {
@@ -287,15 +383,19 @@ fn run_planned(options: &Options, entries: Option<&[PathBuf]>) -> Outcome {
     }
 
     keep_dead_in_every_program(&mut lints, &contexts);
-    leak::leak_pass(
-        (&roots, &report),
-        options,
-        &configs,
-        &canon,
-        &mut lints,
-        &mut texts,
-        &mut failed_asserts,
-    );
+
+    if wants_lints {
+        leak::leak_pass(
+            (&roots, report),
+            options,
+            configs,
+            &canon,
+            &mut lints,
+            &mut texts,
+            &mut failed_asserts,
+        );
+    }
+
     lints.sort_by(|a, b| (&a.path, a.start, a.rule).cmp(&(&b.path, b.start, b.rule)));
     lints.dedup_by(|a, b| {
         a.path == b.path

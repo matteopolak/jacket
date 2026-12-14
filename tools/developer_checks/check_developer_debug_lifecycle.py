@@ -70,7 +70,8 @@ def main():
                ["debug-lifecycle", "debug-crash-callback", "debug-default-assert",
                 "debug-owned-context", "debug-lifecycle-concurrent", "debug-ignored-locations", "debug-abort"]]]
     invoke([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths], output="")
-    invoke([BUILD / "debug/jailint", "-D", "warnings", *paths], output="")
+    # Driven programs are excluded from linting (jacket.toml); they are format-checked above and built by this check.
+    invoke([BUILD / "debug/jailint", "-D", "warnings", *paths[:3]], output="")
     print("Debug assertion ownership/diagnostics and POSIX lifecycle passed interpreter/native Mac O0/O2; fatal callbacks passed native O0/O2")
 
 

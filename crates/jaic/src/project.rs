@@ -661,9 +661,27 @@ pub const LINTER_LOADER_LEVELS: usize = 3;
 #[derive(Default)]
 pub struct LoadCache {
     reached: BTreeMap<PathBuf, BTreeSet<PathBuf>>,
+    /// The sorted keys of the `.jai` files of a folder, so a folder's files are resolved once
+    /// however many of them look for their loader.
+    folders: BTreeMap<PathBuf, Vec<PathBuf>>,
 }
 
 impl LoadCache {
+    fn jai_files_in(&mut self, fs: &dyn ProjectFs, dir: &Path) -> &[PathBuf] {
+        self.folders.entry(dir.to_path_buf()).or_insert_with(|| {
+            let mut files: Vec<PathBuf> = fs
+                .list_dir(dir)
+                .into_iter()
+                .map(|(name, _)| dir.join(name))
+                .filter(|p| p.extension().is_some_and(|e| e == "jai") && fs.is_file(p))
+                .map(|p| fs.key(&p))
+                .collect();
+
+            files.sort();
+            files
+        })
+    }
+
     fn reached(&mut self, fs: &dyn ProjectFs, file: &Path) -> &BTreeSet<PathBuf> {
         self.reached
             .entry(file.to_path_buf())
@@ -939,16 +957,12 @@ fn nearby_loaders(
     };
 
     for dir in parent.ancestors().take(levels) {
-        let mut candidates: Vec<PathBuf> = fs
-            .list_dir(dir)
-            .into_iter()
-            .map(|(name, _)| dir.join(name))
-            .filter(|p| p.extension().is_some_and(|e| e == "jai") && fs.is_file(p))
-            .map(|p| fs.key(&p))
-            .filter(|p| p != file)
+        let candidates: Vec<PathBuf> = cache
+            .jai_files_in(fs, dir)
+            .iter()
+            .filter(|p| *p != file)
+            .cloned()
             .collect();
-
-        candidates.sort();
 
         for c in candidates {
             if cache.reached(fs, &c).contains(file) {

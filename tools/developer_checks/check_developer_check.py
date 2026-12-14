@@ -113,7 +113,9 @@ def main():
              output_dir("developer-tools-check-debug-staged.jai"), names]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths,
          ROOT / "stdlib/Check/check-bindings.jai"], expected="")
-    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths], expected="")
+    # Only the generated files are linted: the driven programs are excluded (jacket.toml), built by this check.
+    generated = [staged, output_dir("developer-tools-check-debug-staged.jai"), names]
+    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *generated], expected="")
     run([cargo_binary("jailint"), "-D", "warnings", "-os", "windows", "-cpu", "x64",
          ROOT / "stdlib/Check/module.jai", ROOT / "stdlib/Check/engine.jai"], expected="")
     if platform.system() == "Darwin":

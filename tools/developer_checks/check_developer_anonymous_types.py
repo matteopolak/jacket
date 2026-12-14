@@ -51,7 +51,8 @@ def main():
             run([executable], "ok\n")
     paths = [emitter, consumer, generated, default_generated, ROOT / "stdlib/Bindings_Generator/module.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
-    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths])
+    # Driven programs are excluded from linting (jacket.toml); they are format-checked above and built by this check.
+    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), generated, default_generated, paths[-1]])
     for triple, os_tag, cpu in [(TRIPLES["windows-x64"], "windows", "x64"),
                                 (TRIPLES["linux-arm64"], "linux", "arm64")]:
         run([prefix / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", "-target", triple,

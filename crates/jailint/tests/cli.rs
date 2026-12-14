@@ -319,13 +319,25 @@ fn exclude_applies_with_a_relative_config_path() {
     std::fs::create_dir_all(dir.join("skip")).unwrap();
     std::fs::write(dir.join("skip/bad.jai"), "main :: () { x := 1; }\n").unwrap();
     std::fs::write(dir.join("jacket.toml"), "[lint]\nexclude = [\"skip/**\"]\n").unwrap();
-    let (text, _) = jailint(&dir, &["skip/bad.jai"]);
+    let (text, _) = jailint(&dir, &["skip"]);
 
     assert!(!text.contains("1 warning"), "{text}");
-    let (text, _) = jailint(&dir, &["--config", "jacket.toml", "skip/bad.jai"]);
+    let (text, _) = jailint(&dir, &["--config", "jacket.toml", "skip"]);
 
     assert!(!text.contains("1 warning"), "{text}");
     std::fs::remove_file(dir.join("jacket.toml")).unwrap();
+    let (text, _) = jailint(&dir, &["skip"]);
+
+    assert!(text.contains("1 warning"), "{text}");
+}
+
+#[test]
+fn a_file_named_on_the_command_line_is_linted_though_exclude_covers_it() {
+    let dir = scratch("named-excluded");
+
+    std::fs::create_dir_all(dir.join("skip")).unwrap();
+    std::fs::write(dir.join("skip/bad.jai"), "main :: () { x := 1; }\n").unwrap();
+    std::fs::write(dir.join("jacket.toml"), "[lint]\nexclude = [\"skip/**\"]\n").unwrap();
     let (text, _) = jailint(&dir, &["skip/bad.jai"]);
 
     assert!(text.contains("1 warning"), "{text}");

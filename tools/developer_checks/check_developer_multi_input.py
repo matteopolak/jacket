@@ -45,7 +45,8 @@ def main():
     paths = [source, consumer, *generated, ROOT / "stdlib/Bindings_Generator/module.jai",
              ROOT / "stdlib/internal/developer-tools/bindings-driver.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
-    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths])
+    # Driven programs are excluded from linting (jacket.toml); they are format-checked above and built by this check.
+    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *generated, *paths[-2:]])
     run([cargo_binary("jailint"), "-D", "warnings", "-os", "windows", "-cpu", "x64",
          ROOT / "stdlib/Bindings_Generator/module.jai"])
     print("Multiple-header C bindings/customization/C++ bridges passed interpreter/native Mac O0/O2, configured native O0/O2 consumers, diagnostics/preservation, formatting and strict lint")

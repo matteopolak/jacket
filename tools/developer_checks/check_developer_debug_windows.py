@@ -52,9 +52,9 @@ def main():
         for name in ["debug-windows-contract", "debug-windows-lifecycle", "debug-windows-dumps"]:
             run([build / "debug/jaic", driven(f"{name}.jai"),
                  "-check", "-os", "windows", "-cpu", cpu])
+        # The driven programs are excluded from linting (jacket.toml); they are checked for Windows above.
         run([build / "debug/jailint", "-os", "windows", "-cpu", cpu, "-D", "warnings",
-             ROOT / "stdlib/Debug/module.jai", ROOT / "stdlib/Debug/tests/driven/debug-windows-contract.jai",
-             ROOT / "stdlib/Debug/tests/driven/debug-windows-lifecycle.jai", ROOT / "stdlib/Debug/tests/driven/debug-windows-dumps.jai"])
+             ROOT / "stdlib/Debug/module.jai"])
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check",
          ROOT / "stdlib/Debug/module.jai", ROOT / "stdlib/Debug/debug-lifecycle.jai",
          ROOT / "stdlib/Debug/tests/driven/debug-windows-contract.jai",

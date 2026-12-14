@@ -46,7 +46,8 @@ def main():
     paths = [source, consumer, *generated, ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-macros.jai",
              ROOT / "stdlib/Bindings_Generator/module.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
-    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths])
+    # Driven programs are excluded from linting (jacket.toml); they are format-checked above and built by this check.
+    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *generated, paths[-1]])
     print("Real byte-string/escaped/concatenated/alias/UTF8/empty macros passed both generator paths interpreter/native Mac O0/O2, configured C O0/O2, rejection preservation, formatting and strict lint")
 
 

@@ -242,6 +242,11 @@ impl Configs {
         self.base.excluded(path) || self.at(path).excluded(path)
     }
 
+    /// Records a problem the run cannot go on past, for the caller to report with the others.
+    pub fn fail(&self, message: String) {
+        self.errors.lock().expect("configs lock").push(message);
+    }
+
     /// Nested configuration files that could not be read; their files used the base settings.
     pub fn take_errors(&self) -> Vec<String> {
         std::mem::take(&mut self.errors.lock().expect("configs lock"))

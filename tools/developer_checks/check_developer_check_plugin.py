@@ -29,8 +29,9 @@ def main():
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths,
          ROOT / "stdlib/Check/porting-check.jai", ROOT / "stdlib/Check/check-bindings.jai",
          ROOT / "tests/compiler/rejections/check-plugin-porting.jai", ROOT / "tests/compiler/rejections/check-plugin-bindings.jai"])
-    run([cargo_binary("jailint"), "-D", "warnings", *paths])
-    run([cargo_binary("jailint"), "-D", "warnings", "-os", "windows", "-cpu", "x64", *paths])
+    # Driven programs are excluded from linting (jacket.toml); they are format-checked above and built by this check.
+    run([cargo_binary("jailint"), "-D", "warnings", *paths[:2]])
+    run([cargo_binary("jailint"), "-D", "warnings", "-os", "windows", "-cpu", "x64", *paths[:2]])
     print("Check persistent factory and configured real callback effects passed interpreter/native Mac O0/O2, diagnosed rejections, formatting and strict lint")
 
 

@@ -45,7 +45,8 @@ def main():
     paths = [source, consumer, generated, ROOT / "stdlib/Bindings_Generator/module.jai",
              ROOT / "stdlib/internal/developer-tools/binding-canonical-cpp-bridge.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
-    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths])
+    # Driven programs are excluded from linting (jacket.toml); they are format-checked above and built by this check.
+    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths[2:]])
     print("Real nested/reopened C++ scopes, same-name record identity, explicit flattened adapter names, POD/scalar calls and diagnosed collision/scope/cycle preservation passed interpreter/native Mac O0/O2, configured C++ O0/O2, formatting and strict lint")
 
 

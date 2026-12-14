@@ -18,7 +18,7 @@
 //! files is the caller's job (`jacket migrate --apply`).
 mod rules;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -26,7 +26,7 @@ use jaic::lexer::Token;
 pub use rules::MIGRATIONS;
 
 use crate::Edit;
-use crate::driver::{self, CompileError, Options};
+use crate::driver::{CheckedContext, Checker, CompileError, Options, Select};
 
 /// Edit, recompile and edit again at most this many times.
 const MAX_PASSES: usize = 8;
@@ -50,6 +50,9 @@ enum Detect {
     Error {
         codes: &'static [&'static str],
         answer: fn(&CompileError, &Source) -> Option<Answer>,
+        /// Whether a file's text holds anything `answer` could rewrite. A file for which no
+        /// migration says so is not compiled, since its errors would go unanswered.
+        candidate: fn(&str) -> bool,
     },
 }
 
@@ -195,6 +198,9 @@ pub struct Plan {
     pub remaining: Vec<CompileError>,
     /// Files that are not UTF-8 text, which no migration reads or edits.
     pub skipped: Vec<PathBuf>,
+    /// How many programs were compiled in all: every one once, then only those that load a file
+    /// an edit changed.
+    pub compiled: usize,
 }
 
 /// The text of every file a plan edits, and what was done to it so far.
@@ -303,10 +309,75 @@ impl TokenCache {
     }
 }
 
+/// What compiling the files of a [`Work`] found: their errors, and which files each program
+/// compiled, so an edit is checked by compiling only the programs it can change.
+#[derive(Clone, Default)]
+struct Checked {
+    errors: Vec<CompileError>,
+    contexts: Vec<CheckedContext>,
+}
+
+impl Checked {
+    /// What compiling the programs `select` names found, which counts toward `compiled`.
+    fn of(checker: &Checker, options: &Options, select: Select, compiled: &mut usize) -> Self {
+        let out = checker.check(options, select);
+
+        *compiled += out.roots;
+        Checked {
+            errors: out.errors,
+            contexts: out.contexts,
+        }
+    }
+
+    /// `self` after the files `edited` changed (`options` carries the edited text): the
+    /// programs that compiled one are compiled again, and the rest keep what they found.
+    fn after(
+        &self,
+        (checker, options): (&Checker, &Options),
+        edited: &BTreeSet<PathBuf>,
+        compiled: &mut usize,
+    ) -> Self {
+        let affected: BTreeSet<PathBuf> = self
+            .contexts
+            .iter()
+            .filter(|c| c.visited_files.iter().any(|f| edited.contains(f)))
+            .map(|c| c.root.clone())
+            .collect();
+
+        if affected.is_empty() {
+            return self.clone();
+        }
+
+        let out = checker.check(options, Select::Roots(&affected));
+        let again: BTreeSet<&PathBuf> =
+            out.contexts.iter().flat_map(|c| &c.visited_files).collect();
+        let mut errors: Vec<CompileError> = self
+            .errors
+            .iter()
+            .filter(|e| !again.contains(&e.path))
+            .cloned()
+            .collect();
+        let mut contexts: Vec<CheckedContext> = self
+            .contexts
+            .iter()
+            .filter(|c| !affected.contains(&c.root))
+            .cloned()
+            .collect();
+
+        *compiled += out.roots;
+        errors.extend(out.errors);
+        contexts.extend(out.contexts);
+        Checked {
+            errors,
+            contexts,
+        }
+    }
+}
+
 /// The result of compiling a [`Work`] after some edits.
 struct Trial {
     work: Work,
-    errors: Vec<CompileError>,
+    checked: Checked,
     /// The errors the original code did not have.
     introduced: Vec<CompileError>,
 }
@@ -319,7 +390,14 @@ pub fn plan(options: Options, selection: &Selection) -> Result<Plan, String> {
 
 fn plan_with(mut options: Options, migrations: &[&'static Migration]) -> Result<Plan, String> {
     options.overlay.clear();
-    let first = driver::run(&options);
+    let mut compiled = 0;
+    let checker = Checker::new(&options);
+
+    if let Some(problem) = checker.problems().into_iter().next() {
+        return Err(problem);
+    }
+
+    let files = checker.files();
     let mut work = Work {
         texts: BTreeMap::new(),
         applied: BTreeMap::new(),
@@ -327,7 +405,7 @@ fn plan_with(mut options: Options, migrations: &[&'static Migration]) -> Result<
     };
     let mut skipped = Vec::new();
 
-    for path in &first.files {
+    for path in &files {
         let bytes = std::fs::read(path)
             .map_err(|e| format!("cannot read `{}`: {}", path.display(), jaic::io_reason(&e)))?;
         let Ok(text) = String::from_utf8(bytes) else {
@@ -343,25 +421,34 @@ fn plan_with(mut options: Options, migrations: &[&'static Migration]) -> Result<
     let mut manual = Vec::new();
     let mut rejected: Vec<Rejected> = Vec::new();
     let mut active: Vec<&'static Migration> = migrations.to_vec();
-    let mut errors = first.errors.clone();
     let mut tokens = TokenCache::default();
-    let trial = |options: &mut Options, work: &Work, edits: Edits| {
+    // Compile only what a migration could change: the programs that compile a file with a
+    // rewrite to make or an old form to look for.
+    let wanted = wanted(&work, &options, &active, &mut tokens);
+    let first = if wanted.is_empty() {
+        Checked::default()
+    } else {
+        Checked::of(&checker, &options, Select::Touching(&wanted), &mut compiled)
+    };
+    let mut checked = first.clone();
+    let mut trial = |options: &mut Options, work: &Work, base: &Checked, edits: Edits| {
         let mut next = work.clone();
+        let edited: BTreeSet<PathBuf> = edits.keys().cloned().collect();
 
         next.apply(edits);
         options.overlay = next.overlay();
-        let errors = driver::run(options).errors;
-        let (introduced, _) = compare(&first.errors, &errors);
+        let checked = base.after((&checker, options), &edited, &mut compiled);
+        let (introduced, _) = compare(&first.errors, &checked.errors);
 
         Trial {
             work: next,
-            errors,
+            checked,
             introduced,
         }
     };
 
     for pass in 0..MAX_PASSES {
-        let (edits, found) = detect(&work, &errors, &options, &active, &mut tokens);
+        let (edits, found) = detect(&work, &checked.errors, &options, &active, &mut tokens);
 
         manual = found;
 
@@ -375,11 +462,11 @@ fn plan_with(mut options: Options, migrations: &[&'static Migration]) -> Result<
             ));
         }
 
-        let all = trial(&mut options, &work, edits.clone());
+        let all = trial(&mut options, &work, &checked, edits.clone());
 
         if all.introduced.is_empty() {
             work = all.work;
-            errors = all.errors;
+            checked = all.checked;
 
             continue;
         }
@@ -414,7 +501,7 @@ fn plan_with(mut options: Options, migrations: &[&'static Migration]) -> Result<
             });
         } else {
             for name in &names {
-                let own = trial(&mut options, &work, only(&|n| n == *name));
+                let own = trial(&mut options, &work, &checked, only(&|n| n == *name));
 
                 if own.introduced.is_empty() {
                     good_names.push(name);
@@ -432,7 +519,12 @@ fn plan_with(mut options: Options, migrations: &[&'static Migration]) -> Result<
 
         // The accepted migrations together, or the first alone when they disagree.
         if good.len() > 1 {
-            let together = trial(&mut options, &work, only(&|n| good_names.contains(&n)));
+            let together = trial(
+                &mut options,
+                &work,
+                &checked,
+                only(&|n| good_names.contains(&n)),
+            );
 
             if together.introduced.is_empty() {
                 good = vec![together];
@@ -441,11 +533,11 @@ fn plan_with(mut options: Options, migrations: &[&'static Migration]) -> Result<
 
         if let Some(next) = good.into_iter().next() {
             work = next.work;
-            errors = next.errors;
+            checked = next.checked;
         }
     }
 
-    let (_, remaining) = compare(&first.errors, &errors);
+    let (_, remaining) = compare(&first.errors, &checked.errors);
     let files = work
         .texts
         .into_iter()
@@ -469,7 +561,35 @@ fn plan_with(mut options: Options, migrations: &[&'static Migration]) -> Result<
         rejected,
         remaining,
         skipped,
+        compiled,
     })
+}
+
+/// The files that need compiling: those a token migration rewrites, and those whose text a
+/// migration that answers compile errors could use.
+fn wanted(
+    work: &Work,
+    options: &Options,
+    migrations: &[&'static Migration],
+    cache: &mut TokenCache,
+) -> BTreeSet<PathBuf> {
+    let (edits, _) = detect(work, &[], options, migrations, cache);
+    let mut wanted: BTreeSet<PathBuf> = edits.into_keys().collect();
+
+    for (path, (_, text)) in &work.texts {
+        let candidate = migrations.iter().any(|m| match m.detect {
+            Detect::Error {
+                candidate, ..
+            } => candidate(text),
+            Detect::Tokens(_) => false,
+        });
+
+        if candidate {
+            wanted.insert(path.clone());
+        }
+    }
+
+    wanted
 }
 
 /// What `migrations` want to change in the files of `work`, and what they can only point out.
@@ -516,6 +636,7 @@ fn detect(
                 Detect::Error {
                     codes,
                     answer,
+                    ..
                 } => errors
                     .iter()
                     .filter(|e| e.path == *path && codes.contains(&e.code))

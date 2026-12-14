@@ -200,3 +200,37 @@ fn a_file_is_lexed_again_only_when_its_text_changes() {
     assert!(cache.tokens(path, "x := 1; y := 2;").len() > first);
     assert_eq!(cache.lexed, 3);
 }
+
+#[test]
+fn an_edit_recompiles_only_the_programs_that_load_the_edited_file() {
+    let dir = test_support::TempDir::new("migrate-recompile");
+
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("a.jai"),
+        "before :: () {}\nmain :: () { before(); }\n",
+    )
+    .unwrap();
+    std::fs::write(dir.join("b.jai"), "main :: () {}\n").unwrap();
+    std::fs::write(dir.join("c.jai"), "main :: () {}\n").unwrap();
+    let dir = std::fs::canonicalize(&dir).unwrap();
+    let plan = plan_with(options_for(&dir), &[&RENAMES_BEFORE]).unwrap();
+
+    assert_eq!(plan.files.len(), 1, "{plan:?}");
+    // The program with the old form before the edit and after it; the other two never.
+    assert_eq!(plan.compiled, 2, "{plan:?}");
+}
+
+#[test]
+fn nothing_is_compiled_when_no_migration_has_anything_to_look_for() {
+    let dir = test_support::TempDir::new("migrate-no-recompile");
+
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.jai"), "main :: () {}\n").unwrap();
+    std::fs::write(dir.join("b.jai"), "main :: () {}\n").unwrap();
+    let dir = std::fs::canonicalize(&dir).unwrap();
+    let plan = plan_with(options_for(&dir), &[&RENAMES_BEFORE]).unwrap();
+
+    assert!(plan.files.is_empty(), "{plan:?}");
+    assert_eq!(plan.compiled, 0, "{plan:?}");
+}

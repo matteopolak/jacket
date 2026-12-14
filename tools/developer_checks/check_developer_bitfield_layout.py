@@ -77,7 +77,8 @@ def main():
 
     paths = [emitter, consumer, *generated]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
-    run([JAIC.parent / "jailint", "-D", "warnings", "-I", target, *paths])
+    # Driven programs are excluded from linting (jacket.toml); they are format-checked above and built by this check.
+    run([JAIC.parent / "jailint", "-D", "warnings", "-I", target, *generated])
     print("Bitfield units and accessors matched C sizes, offsets and bytes for the host (interpreter, native O0/O2, C O0/O2); "
           "Windows/Linux/macOS generated layouts passed their assertions and the C compiler's layout for each target; no cross-target execution")
 

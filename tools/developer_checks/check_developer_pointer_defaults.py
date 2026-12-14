@@ -36,7 +36,8 @@ def main():
              ROOT / "stdlib/internal/developer-tools/binding-expression-normalization.jai",
              ROOT / "stdlib/internal/developer-tools/binding-type-emission.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
-    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths])
+    # Driven programs are excluded from linting (jacket.toml); they are format-checked above and built by this check.
+    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths[2:]])
     print("Public zero/null normalization and real pointer-default calls passed interpreter/native Mac O0/O2, configured C O0/O2, formatting and strict lint")
 
 

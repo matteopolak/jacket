@@ -32,7 +32,8 @@ def main():
              ROOT / "stdlib/internal/developer-tools/binding-type-emission.jai",
              ROOT / "stdlib/internal/developer-tools/binding-literals.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
-    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths])
+    # Driven programs are excluded from linting (jacket.toml); they are format-checked above and built by this check.
+    run([cargo_binary("jailint"), "-D", "warnings", "-I", output_dir(), *paths[3:]])
     print("Seven public generator value/expression helpers and generated integer/float/string/enum/operator effects passed interpreter/native Mac O0/O2, formatting and strict lint")
 
 

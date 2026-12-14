@@ -159,6 +159,97 @@ fn apply_outside_git_needs_allow_no_vcs() {
     assert_eq!(std::fs::read_to_string(dir.join("main.jai")).unwrap(), NEW);
 }
 
+/// A project that excludes `skip/` and ignores `vendor/` in git, with old code in each, beside a
+/// `main.jai` that needs nothing.
+fn project_with_hidden_code(name: &str) -> test_support::TempDir {
+    let dir = repository(name, NEW);
+
+    std::fs::write(dir.join("jacket.toml"), "[lint]\nexclude = [\"skip/**\"]\n").unwrap();
+    std::fs::write(dir.join(".gitignore"), "/vendor/\n").unwrap();
+
+    for folder in ["skip", "vendor"] {
+        std::fs::create_dir_all(dir.join(folder)).unwrap();
+        std::fs::write(dir.join(folder).join("old.jai"), OLD).unwrap();
+    }
+
+    dir
+}
+
+#[test]
+fn a_file_named_on_the_command_line_is_migrated_though_the_project_excludes_it() {
+    let dir = project_with_hidden_code("migrate-explicit-excluded");
+    let out = migrate(&dir, &["skip/old.jai"]);
+
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("\n+    swap(*a, *b);\n"),
+        "{}",
+        text(&out)
+    );
+    assert!(!text(&out).contains("nothing to migrate"), "{}", text(&out));
+}
+
+#[test]
+fn a_file_named_on_the_command_line_is_migrated_though_git_ignores_it() {
+    let dir = project_with_hidden_code("migrate-explicit-ignored");
+    let out = migrate(&dir, &["vendor/old.jai"]);
+
+    assert!(out.status.success(), "{}", text(&out));
+    assert!(
+        text(&out).contains("\n+    swap(*a, *b);\n"),
+        "{}",
+        text(&out)
+    );
+}
+
+#[test]
+fn walking_a_folder_skips_excluded_and_git_ignored_files() {
+    let dir = project_with_hidden_code("migrate-walk-hidden");
+
+    for args in [&[][..], &["."][..]] {
+        let out = migrate(&dir, args);
+
+        assert!(out.status.success(), "{args:?}: {}", text(&out));
+        assert!(text(&out).contains("nothing to migrate"), "{}", text(&out));
+        assert!(!text(&out).contains("old.jai"), "{}", text(&out));
+    }
+}
+
+#[test]
+fn walking_a_git_work_tree_without_git_is_an_error_but_a_named_file_still_works() {
+    let dir = project_with_hidden_code("migrate-walk-no-git");
+    // A folder with nothing on the path: git cannot be run.
+    let empty = dir.join("empty-path");
+
+    std::fs::create_dir_all(&empty).unwrap();
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_jacket"))
+            .arg("migrate")
+            .args(args)
+            .current_dir(&dir)
+            .env("JAIC_STDLIB", stdlib())
+            .env("PATH", &empty)
+            .output()
+            .expect("run jacket")
+    };
+    let out = run(&["."]);
+
+    assert_eq!(out.status.code(), Some(2), "{}", text(&out));
+    assert!(
+        text(&out).contains("`git` is needed to list the files of a git work tree"),
+        "{}",
+        text(&out)
+    );
+    assert!(
+        text(&out).contains("pass the files by name"),
+        "{}",
+        text(&out)
+    );
+    let out = run(&["main.jai"]);
+
+    assert!(out.status.success(), "{}", text(&out));
+}
+
 #[test]
 fn a_mistyped_migration_name_gets_a_suggestion() {
     let dir = scratch("migrate-only");

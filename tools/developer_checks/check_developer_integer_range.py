@@ -28,7 +28,8 @@ def main():
     paths = [source, ROOT / "stdlib/Bindings_Generator/module.jai",
              ROOT / "stdlib/internal/developer-tools/binding-type-emission.jai"]
     run([JAIFMT, "--config", ROOT / "jacket.toml", "--check", *paths])
-    run([cargo_binary("jailint"), "-D", "warnings", *paths])
+    # Driven programs are excluded from linting (jacket.toml); they are format-checked above and built by this check.
+    run([cargo_binary("jailint"), "-D", "warnings", *paths[1:]])
     print("Signed8/16/32/64/128 range/default/alias/enum checks passed interpreter/native Mac O0/O2 and configured C O0/O2; Windows source/object checks, formatting and strict lint passed")
 
 

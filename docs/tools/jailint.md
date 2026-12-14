@@ -125,6 +125,8 @@ portable = ["stdlib/**"]                                 # patterns that must bu
 
 A malformed pattern is a configuration error.
 
+`exclude` applies to the files found by walking a folder. A file named on the command line is always checked. Walking a folder also skips what git ignores (`.gitignore`, `.git/info/exclude`, your global ignore file), such as build output and downloaded sources, and reads only tracked files and untracked files that are not ignored. Outside a git work tree it walks every folder that is not hidden. Inside one it needs `git`: without it the walk stops with an error, and naming the files avoids it.
+
 The repository's own `jacket.toml` excludes negative compiler cases, lint `bad` cases and fuzzer seeds. CI runs `just lint` over `stdlib examples tools jaifmt tests benchmarks`. Deliberate findings in tests carry an `allow` with the reason.
 
 ## Suppressing findings
@@ -731,7 +733,7 @@ Diagnostics carry the rule as `code` and link to its `### <rule>` section above.
 
 ### What a lint run does
 
-- **Plan** (`driver/plan.rs`). Paths become `.jai` files minus `exclude`. A module is compiled by importing it from an empty program so every procedure is checked. A file that a module `#load`s is compiled as part of it. Only the listed files are reported.
+- **Plan** (`driver/plan.rs`). Paths become `.jai` files: a named file is itself, a folder is the files under it that `exclude` and git ignore rules leave in. A module is compiled by importing it from an empty program so every procedure is checked. A file that a module `#load`s is compiled as part of it. Only the listed files are reported.
   - A file under an import folder (the standard library, say) is a module unless it sets program parameters, `#import "M"()(X = 1)`. Only a workspace's main program may, so such a file (a test beside its module) is compiled as its own program (`project::sets_program_parameters`, used by `resolve_root`). A `module.jai` is always a module. A module in a `modules` folder (`tests/modules/Facade`) finds the modules beside it (`project::module_of`).
   - A directory scan leaves out files marked `// test: compile_fail`, `should_fail` or `xfail`, and every `tests/compile_fail/*.jai`, so negative fixtures aren't reported. Name the file to lint it.
   - A file whose `// test:` header restricts where it runs (`only(.WINDOWS)`, `skip_on(.MACOS)`, `mode =`, `interp_only`, `native_only`) is compiled for the nearest system that passes the notes (the host's first), not the system being linted for. A file no system the compiler can target passes (`only(.WINDOWS) only(.WASM)`) is left out of a directory scan and, when named, compiled on the host. A note that doesn't parse (an unknown target) is ignored and reported once as `warning[lint-test-note]`. Notes are read once per run (`FileNotes` in `driver/plan.rs`), and `jaic::test_notes::TargetNotes` makes the decision, shared with `jacket test` (`driver/marked_target.rs`).
