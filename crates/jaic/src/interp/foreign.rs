@@ -1,4 +1,5 @@
 //! Calls out to foreign symbols and native code, and the thunks that let C call back in.
+use output::{DESCRIPTOR_WRITES, is_quiet, reaches_terminal};
 #[cfg(unix)]
 use reach::other_posix_library;
 use reach::{Reach, reach};
@@ -12,6 +13,7 @@ use super::trap::{Trap, TrapKind};
 use super::{Interp, Res, native, probe, proc_addr, sandbox};
 use crate::ir::{self, ForeignId, FuncId, Program};
 
+mod output;
 mod reach;
 
 /// C functions whose calls leave nothing observable outside the interpreter's memory, so a
@@ -112,7 +114,8 @@ const KEEPS_MEMORY: u8 = 2;
 /// The call can have effects outside the interpreter's memory.
 const OBSERVABLE: u8 = 4;
 
-/// The call may write to the terminal, so the build status line goes down first.
+/// The call may write to the terminal (`reaches_terminal` decides per call), so the build
+/// status line goes down first.
 const WRITES_OUTPUT: u8 = 8;
 
 /// The symbol is one the interpreter may answer itself or watch (`is_special`): the others go
@@ -158,26 +161,6 @@ use super::threads::win32_handles;
 #[cfg(target_arch = "wasm32")]
 fn win32_handles(_symbol: &str) -> bool {
     false
-}
-
-/// Does the call leave the terminal alone? Only these known calls do (`write` is in the memory
-/// list but writes). Any other may print (`system`, `dprintf`, a spawned child, a library's own
-/// output), so the status line goes down before it.
-fn is_quiet(symbol: &str) -> bool {
-    const QUIET: &[&str] = &[
-        "nanosleep",
-        "usleep",
-        "sleep",
-        "clock_nanosleep",
-        "sched_yield",
-        COVERAGE_MARK,
-    ];
-
-    symbol != "write"
-        && (KEEPS_MEMORY_SYMBOLS.contains(&symbol)
-            || UNOBSERVABLE_SYMBOLS.contains(&symbol)
-            || QUIET.contains(&symbol)
-            || symbol.starts_with("pthread_"))
 }
 
 impl Interp {
@@ -381,7 +364,7 @@ impl Interp {
             flags |= OBSERVABLE;
         }
 
-        if !is_quiet(symbol) {
+        if DESCRIPTOR_WRITES.contains(&symbol) || !is_quiet(symbol) {
             flags |= WRITES_OUTPUT;
         }
 
@@ -429,7 +412,7 @@ impl Interp {
             self.effects += 1;
         }
 
-        if effects & WRITES_OUTPUT != 0 {
+        if effects & WRITES_OUTPUT != 0 && reaches_terminal(symbol, args) {
             crate::progress::before_output();
         }
 

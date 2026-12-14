@@ -11,6 +11,7 @@ Migration help for the deprecated prefix dereference.
 ### Fixed
 
 - `jacket migrate` renames a procedure that is used inside a macro body, such as `bubble_sort` in an `#expand` procedure.
+- The build status line no longer disappears when compile-time code reads and writes files.
 
 ## [0.46.0] - 2026-12-13
 
