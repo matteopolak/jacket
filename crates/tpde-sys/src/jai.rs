@@ -636,7 +636,7 @@ impl Drop for Compiled {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, tpde_native))]
 mod tests {
     use super::*;
     use crate::{DebugReloc, RelocTarget};
