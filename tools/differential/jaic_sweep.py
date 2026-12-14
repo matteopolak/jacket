@@ -21,6 +21,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from toolkit import llvm
@@ -565,7 +566,7 @@ def main():
         "--results",
         type=Path,
         metavar="FILE",
-        help="write each case's id, mode and outcome to FILE as JSON (tools/corpus/sweep_summary.py renders them)",
+        help="write each case's id, mode, outcome and wall seconds to FILE as JSON (tools/corpus/sweep_summary.py renders them)",
     )
     ap.add_argument(
         "--no-sandbox",
@@ -892,8 +893,16 @@ def main():
     passed, failed, no_exe, unavailable, built_only, rejected = 0, [], [], [], [], []
     outcomes = []
     modes = {c[0]: c[2] for c in todo}
+    seconds = {}
+
+    def timed(case):
+        start = time.monotonic()
+        result = run(case)
+        seconds[result[0]] = round(time.monotonic() - start, 2)
+        return result
+
     with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as pool:
-        for cid, ok, out, err, code in pool.map(run, todo):
+        for cid, ok, out, err, code in pool.map(timed, todo):
             if ok is None:
                 if code == DISABLED:
                     rejected.append((cid, err))
@@ -931,7 +940,10 @@ def main():
     if a.results:
         a.results.write_text(
             json.dumps(
-                [{"id": i, "mode": modes[i], "outcome": o, "detail": d[:400]} for i, o, d in outcomes],
+                [
+                    {"id": i, "mode": modes[i], "outcome": o, "seconds": seconds.get(i), "detail": d[:400]}
+                    for i, o, d in outcomes
+                ],
                 indent=1,
             )
         )
