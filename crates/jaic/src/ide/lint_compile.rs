@@ -28,8 +28,10 @@ impl CheckLimits {
     pub const DEFAULT_EVAL_STEPS: u64 = 100_000_000;
     /// The steps from which an evaluation shows its cost unless told otherwise.
     pub const DEFAULT_HINT_STEPS: u64 = 1_000_000;
-    /// The seconds a check may take unless told otherwise.
-    pub const DEFAULT_SECONDS: f64 = 10.0;
+    /// The seconds a check may take unless told otherwise: `0`, no limit. Checks run on workers
+    /// and a newer edit interrupts them, so a wall clock would only make results depend on the
+    /// machine's load; the step budget bounds runaway compile-time code.
+    pub const DEFAULT_SECONDS: f64 = 0.0;
 
     /// The seconds a check may take when no flag or setting says: `JACKET_CHECK_TIME_LIMIT`
     /// when it holds a number (`0`: no limit; CI sets it, as shared runners are too slow and

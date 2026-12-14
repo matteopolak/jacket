@@ -2119,7 +2119,7 @@
       "selection": "recent-source",
       "file_count": 24,
       "cases": [
-        {"id": "jai-xml-tests", "path": "smari--jai-xml/test.jai", "mode": "run", "copy": ["smari--jai-xml"], "setup": [["sed", "-i", "s|^#load \"module.jai\";|#import,file \"module.jai\";|", "test.jai"], ["sh", "-c", "echo '#import \"String\";' >> test.jai"]]},
+        {"id": "jai-xml-tests", "path": "smari--jai-xml/test.jai", "mode": "run", "copy": ["smari--jai-xml"], "setup": [["sed", "-i.bak", "s|^#load \"module.jai\";|#import,file \"module.jai\";|", "test.jai"], ["sh", "-c", "echo '#import \"String\";' >> test.jai"]]},
         {"id": "jai-xml-continue-iter", "path": "smari--jai-xml/examples/continue_iter.jai", "mode": "run"},
         {"id": "jai-xml-traverse-check", "path": "smari--jai-xml/examples/traverse.jai", "mode": "run"},
         {"id": "jai-xml-traverse-bf-with-callbacks-check", "path": "smari--jai-xml/examples/traverse_bf_with_callbacks.jai", "mode": "run"},
@@ -2511,8 +2511,8 @@
       "selection": "recent-source",
       "file_count": 20,
       "cases": [
-        {"id": "star-physics-avbd-2d-module", "path": "de-senk--Physics_AVBD_2D/module.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["sed", "-i", "", "s/Swap(/swap(/g", "src/maths.jai"]], "why_check": "library or module file with no entry point to run"},
-        {"id": "star-physics-avbd-2d-examples-paper-example-src-main", "path": "de-senk--Physics_AVBD_2D/examples/paper_example/src/main.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["ln", "-s", "de-senk--Physics_AVBD_2D", "../../../../Physics_AVBD_2D"], ["sed", "-i", "", "s/Swap(/swap(/g", "../../../src/maths.jai"]], "why_check": "reads files or input, or its output varies between runs"}
+        {"id": "star-physics-avbd-2d-module", "path": "de-senk--Physics_AVBD_2D/module.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["sed", "-i.bak", "s/Swap(/swap(/g", "src/maths.jai"]], "why_check": "library or module file with no entry point to run"},
+        {"id": "star-physics-avbd-2d-examples-paper-example-src-main", "path": "de-senk--Physics_AVBD_2D/examples/paper_example/src/main.jai", "mode": "check", "copy": ["de-senk--Physics_AVBD_2D"], "setup": [["ln", "-s", "de-senk--Physics_AVBD_2D", "../../../../Physics_AVBD_2D"], ["sed", "-i.bak", "s/Swap(/swap(/g", "../../../src/maths.jai"]], "why_check": "reads files or input, or its output varies between runs"}
       ]
     },
     {
@@ -2675,9 +2675,9 @@
       "selection": "recent-source",
       "file_count": 20,
       "cases": [
-        {"id": "star-orange-xiangqi-build", "path": "danieltan1517--orange-xiangqi/build.jai", "mode": "check", "args": ["-", "ai", "cpu"], "copy": ["danieltan1517--orange-xiangqi"], "setup": [["sed", "-i", "", "s/\\] = = get_attackers/] = get_attackers/", "board.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-orange-xiangqi-build-ui", "path": "danieltan1517--orange-xiangqi/build.jai", "mode": "check", "args": ["-", "ui"], "copy": ["danieltan1517--orange-xiangqi"], "setup": [["sed", "-i", "", "s/\\] = = get_attackers/] = get_attackers/", "board.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
-        {"id": "star-orange-xiangqi-tests", "path": "danieltan1517--orange-xiangqi/tests.jai", "mode": "check", "copy": ["danieltan1517--orange-xiangqi"], "setup": [["sed", "-i", "", "s/\\] = = get_attackers/] = get_attackers/", "board.jai"]], "why_check": "casts a negative int to u64, which the checked cast rejects"}
+        {"id": "star-orange-xiangqi-build", "path": "danieltan1517--orange-xiangqi/build.jai", "mode": "check", "args": ["-", "ai", "cpu"], "copy": ["danieltan1517--orange-xiangqi"], "setup": [["sed", "-i.bak", "s/\\] = = get_attackers/] = get_attackers/", "board.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
+        {"id": "star-orange-xiangqi-build-ui", "path": "danieltan1517--orange-xiangqi/build.jai", "mode": "check", "args": ["-", "ui"], "copy": ["danieltan1517--orange-xiangqi"], "setup": [["sed", "-i.bak", "s/\\] = = get_attackers/] = get_attackers/", "board.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
+        {"id": "star-orange-xiangqi-tests", "path": "danieltan1517--orange-xiangqi/tests.jai", "mode": "check", "copy": ["danieltan1517--orange-xiangqi"], "setup": [["sed", "-i.bak", "s/\\] = = get_attackers/] = get_attackers/", "board.jai"]], "why_check": "casts a negative int to u64, which the checked cast rejects"}
       ]
     },
     {
@@ -3094,7 +3094,7 @@
       "selection": "recent-source",
       "file_count": 296,
       "cases": [
-        {"id": "star-jai-steam-example-build", "path": "onelivesleft--jai-steam/example/build.jai", "mode": "check", "copy": ["onelivesleft--jai-steam"], "args": ["-I", "../../modules"], "setup": [["sh", "-c", "mkdir -p ../../modules && ln -s ../onelivesleft--jai-steam ../../modules/Steam"], ["sed", "-i", "", "s/case .COMPILATION_PHASE;/case .PHASE;/", "../src/build.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
+        {"id": "star-jai-steam-example-build", "path": "onelivesleft--jai-steam/example/build.jai", "mode": "check", "copy": ["onelivesleft--jai-steam"], "args": ["-I", "../../modules"], "setup": [["sh", "-c", "mkdir -p ../../modules && ln -s ../onelivesleft--jai-steam ../../modules/Steam"], ["sed", "-i.bak", "s/case .COMPILATION_PHASE;/case .PHASE;/", "../src/build.jai"]], "why_check": "build program: its job is to drive a compile, not to print a result"},
         {"id": "star-jai-steam-example-random-names", "path": "onelivesleft--jai-steam/example/random_names.jai", "mode": "check", "copy": ["onelivesleft--jai-steam"], "args": ["-I", "../../modules"], "setup": [["sh", "-c", "mkdir -p ../../modules && ln -s ../onelivesleft--jai-steam ../../modules/Steam"]], "why_check": "library or module file with no entry point to run"},
         {"id": "star-jai-steam-example-spacewar", "path": "onelivesleft--jai-steam/example/spacewar.jai", "mode": "check", "copy": ["onelivesleft--jai-steam"], "args": ["-I", "../../modules"], "setup": [["sh", "-c", "mkdir -p ../../modules && ln -s ../onelivesleft--jai-steam ../../modules/Steam"]], "disabled": "needs-build-script: the module only works when compiled through example/build.jai (steam_build_step supplies the callback block that steam.jai:19 inserts); see star-jai-steam-example-build."}
       ]
@@ -4870,7 +4870,7 @@
       "selection": "recent-source",
       "file_count": 10,
       "cases": [
-        {"id": "recent-metathreadsafe-example-main", "path": "kujukuju--MetaThreadSafe/example/main.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: the example's `@thread_unlocked` function calls unmarked procedures without a mutex, which the plugin reports", "args": ["-I", "../../_modules"]},
+        {"id": "recent-metathreadsafe-example-main", "path": "kujukuju--MetaThreadSafe/example/main.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: the example is a demonstration that breaks the plugin's rules on purpose (for_expansion_example.jai:7 and :14 call unmarked procedures from thread-marked ones without a mutex), so the plugin's errors are expected", "args": ["-I", "../../_modules"]},
         {"id": "recent-metathreadsafe-module", "disabled": "upstream-broken: module.jai:711 names `Code_Node.Location`, a nested type that `Code_Node` does not declare", "path": "kujukuju--MetaThreadSafe/module.jai", "mode": "check", "review": "pending"}
       ]
     },

@@ -209,22 +209,36 @@ impl Arena {
         state.free.insert(at, len);
     }
 
-    /// Set or clear the shadow bits of the granules in `offset..offset + size`.
+    /// Set or clear the shadow bits of the granules in `offset..offset + size`: the bits of the
+    /// partial bytes at either end one at a time and every byte between them whole, so freeing a
+    /// gigabyte takes a few million stores and not a read-modify-write for each 16 bytes.
     fn mark(&self, offset: usize, size: usize, freed: bool) {
         let first = offset / GRANULE;
         let last = (offset + size) / GRANULE;
-
-        for granule in first..last {
+        let byte = |index: usize| {
             // SAFETY: the granule is inside committed heap, so its shadow byte is committed.
-            let byte = unsafe { &*((self.shadow + granule / 8) as *const AtomicU8) };
+            unsafe { &*((self.shadow + index) as *const AtomicU8) }
+        };
+        let one = |granule: usize| {
             let bit = 1u8 << (granule % 8);
 
             if freed {
-                byte.fetch_or(bit, Ordering::Relaxed);
+                byte(granule / 8).fetch_or(bit, Ordering::Relaxed);
             } else {
-                byte.fetch_and(!bit, Ordering::Relaxed);
+                byte(granule / 8).fetch_and(!bit, Ordering::Relaxed);
             }
-        }
+        };
+        let whole = if freed {
+            0xff
+        } else {
+            0
+        };
+        let aligned = first.next_multiple_of(8).min(last);
+        let end = (last - last % 8).max(aligned);
+
+        (first..aligned).for_each(one);
+        (aligned / 8..end / 8).for_each(|index| byte(index).store(whole, Ordering::Relaxed));
+        (end..last).for_each(one);
     }
 }
 
@@ -246,6 +260,38 @@ mod tests {
         assert!(view.freed(block as u64 + 63));
         assert!(!view.freed(block as u64 + 64));
         assert!(!view.freed(0x1000));
+    }
+
+    #[test]
+    fn a_large_block_is_marked_free_and_taken_back_to_the_granule() {
+        let Some(arena) = Arena::shared() else {
+            return;
+        };
+        let view = arena.view();
+        let size = 5 << 20;
+        let block = arena.alloc(size, 16).unwrap();
+        let neighbour = arena.alloc(48, 16).unwrap();
+
+        arena.free(block, size);
+
+        for at in [0, 15, 16, 127, 128, 129, size / 2, size - 16, size - 1] {
+            assert!(view.freed(block as u64 + at as u64), "{at}");
+        }
+
+        assert!(!view.freed(neighbour as u64));
+        assert!(!view.freed(neighbour as u64 + 47));
+
+        let half = size / 2 + 40;
+        let again = arena.alloc(half, 16).unwrap();
+
+        assert_eq!(again, block);
+
+        for at in [0, 15, 127, 128, size / 4, half - 1] {
+            assert!(!view.freed(again as u64 + at as u64), "{at}");
+        }
+
+        assert!(view.freed(again as u64 + half as u64 + 8));
+        assert!(view.freed(block as u64 + size as u64 - 1));
     }
 
     #[test]

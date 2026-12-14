@@ -1036,6 +1036,7 @@ impl Compiler {
                             if !found
                                 && self.epochs.in_static_condition
                                 && self.epochs.code_may_arrive
+                                && !self.epochs.exists_decided
                                 && !self.epochs.placeholders_final
                             {
                                 f.type_only = type_only;

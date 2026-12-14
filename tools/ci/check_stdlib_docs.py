@@ -20,7 +20,7 @@ variables and `#type` aliases without docs too. `--report` prints the gaps, wors
 It also fails on code indented by four spaces in a comment (outside `tests/`, `bench/`, `examples/`
 and `fuzz/`): docs use ``` fences, so the code is highlighted and examples can be run.
 
-The binary is `$JAIC`, else the built `jaic`, built with cargo when there is none.
+The binary is `$JAIC`, else the `jaic` that cargo builds (brought up to date on each run).
 """
 
 import argparse
@@ -44,10 +44,10 @@ def jaic_binary() -> Path:
     given = os.environ.get("JAIC")
     if given:
         return Path(given)
-    binary = cargo_binary("jaic")
-    if not binary.is_file():
-        subprocess.run(["cargo", "build", "--locked", "-q", "-p", "jaic-cli"], cwd=ROOT, check=True)
-    return binary
+    # Always build: an older `jaic` in the target folder lists fewer declarations, and the files generated
+    # from the listing then differ. Cargo does nothing when the binary is current.
+    subprocess.run(["cargo", "build", "--locked", "-q", "-p", "jaic-cli"], cwd=ROOT, check=True)
+    return cargo_binary("jaic")
 
 
 def modules() -> list[Path]:

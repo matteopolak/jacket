@@ -370,19 +370,24 @@ impl Compiler {
         }
     }
 
-    /// Lint mode: a lookup found a name through import `index` of `scope`.
+    /// Lint mode: a lookup found a name through import `index` of `scope`. A lookup outside any
+    /// unit of checking is an editor's question (signature help resolving the callee being typed),
+    /// not a use the program makes, and no edit would take it back.
     pub(crate) fn ide_note_import_use(&mut self, scope: ScopeId, index: usize) {
         if let Some(ide) = self.ed.facts_mut()
             && ide.lint
+            && ide.owner != crate::ide::Owner::Top
         {
             ide.used_imports.insert(ide.owner, (scope, index));
         }
     }
 
-    /// Lint mode: a name resolved to `id`.
+    /// Lint mode: a name resolved to `id` (outside any unit of checking it is an editor's
+    /// question, as for [`Self::ide_note_import_use`]).
     pub(crate) fn ide_note_use(&mut self, id: EntityId) {
         if let Some(ide) = self.ed.facts_mut()
             && ide.lint
+            && ide.owner != crate::ide::Owner::Top
         {
             ide.used.insert(ide.owner, id);
         }

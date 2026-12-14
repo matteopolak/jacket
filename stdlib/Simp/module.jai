@@ -90,6 +90,9 @@ File :: #import "File";
 
 Window_Type :: WT.Window_Type;
 
+#if OS == .LINUX X :: #import "X11";
+#if OS == .WINDOWS Win :: #import "Windows";
+
 WT :: #import "Window_Type";
 
 GLuint :: u32;

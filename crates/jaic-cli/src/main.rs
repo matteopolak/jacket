@@ -852,6 +852,72 @@ mod tests {
         );
     }
 
+    #[cfg(feature = "llvm")]
+    #[test]
+    fn output_file_has_the_extension_the_target_writes() {
+        use jaic::build::{OutputBackend, OutputType};
+
+        let backend = native_backend(&cli(&["main.jai"]));
+        let named = |os, cpu, kind, append: bool| {
+            let settings = BuildSettings {
+                os: Some(os),
+                cpu: Some(cpu),
+                output_type: kind,
+                append_extension: append,
+                ..BuildSettings::default()
+            };
+
+            backend
+                .output_file(&settings, Path::new("out/21.3_prog"))
+                .unwrap()
+        };
+        let exe = OutputType::Executable;
+
+        assert_eq!(
+            named(TargetOs::Windows, TargetCpu::X64, exe, true),
+            Path::new("out/21.3_prog.exe")
+        );
+        assert_eq!(
+            named(
+                TargetOs::Windows,
+                TargetCpu::X64,
+                OutputType::DynamicLibrary,
+                true
+            ),
+            Path::new("out/21.3_prog.dll")
+        );
+        assert_eq!(
+            named(
+                TargetOs::Windows,
+                TargetCpu::X64,
+                OutputType::StaticLibrary,
+                true
+            ),
+            Path::new("out/21.3_prog.lib")
+        );
+        assert_eq!(
+            named(TargetOs::Windows, TargetCpu::X64, exe, false),
+            Path::new("out/21.3_prog")
+        );
+        assert_eq!(
+            named(
+                TargetOs::Windows,
+                TargetCpu::X64,
+                OutputType::ObjectFile,
+                true
+            ),
+            Path::new("out/21.3_prog")
+        );
+        assert_eq!(
+            named(TargetOs::Linux, TargetCpu::X64, exe, true),
+            Path::new("out/21.3_prog")
+        );
+        assert_eq!(
+            named(TargetOs::Wasm, TargetCpu::Wasm, exe, true),
+            Path::new("out/21.3_prog.wasm")
+        );
+    }
+
     #[test]
     fn windows_hosts_build_for_themselves_or_the_other_cpu_with_msvc() {
         let arm = (TargetOs::Windows, TargetCpu::Arm64);

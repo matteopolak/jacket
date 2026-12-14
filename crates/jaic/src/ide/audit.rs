@@ -55,7 +55,7 @@ impl Compiler {
         let mut errors: Vec<Diagnostic> = Vec::new();
 
         if let Some(ide) = self.ed.facts_mut() {
-            errors.append(&mut ide.errors.take_all());
+            errors.append(&mut ide.take_errors());
         } else {
             return errors;
         }
@@ -212,7 +212,7 @@ impl Compiler {
         errors.extend(failed);
 
         if let Some(ide) = self.ed.facts_mut() {
-            errors.append(&mut ide.errors.take_all());
+            errors.append(&mut ide.take_errors());
         }
 
         self.ide_note_never_returns();

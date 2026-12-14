@@ -128,6 +128,17 @@ impl Default for BuildSettings {
 
 /// Writes a compiled workspace's output. Returns the files written.
 pub trait OutputBackend: Send {
+    /// The file `write_output` writes when asked for `output`: the name with the extension the
+    /// target expects (`game` is `game.exe` on Windows). Messages report this path, so a
+    /// metaprogram sees the file that exists. The default writes `output` as it is.
+    fn output_file(
+        &self,
+        _settings: &BuildSettings,
+        output: &std::path::Path,
+    ) -> Result<std::path::PathBuf, String> {
+        Ok(output.to_path_buf())
+    }
+
     /// Compiles `program` under `settings` and writes the result to `output`. Fails with the
     /// message to report.
     fn write_output(

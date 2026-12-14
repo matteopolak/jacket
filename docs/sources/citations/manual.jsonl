@@ -51,6 +51,8 @@
 {"declaration": "Process.os_run_command", "key": "kevinw/jai-shooter", "locator": "first.jai:80", "tier": "code", "date": "2020-11-05"}
 {"declaration": "Process.os_run_command", "key": "nafonso/netrix", "locator": "build.jai:142", "tier": "code", "date": "2020-08-18"}
 {"declaration": "Process.os_run_command", "key": "onelivesleft/jai-cookbook", "locator": "compiling/windows_application.jai:249", "tier": "code", "date": "2022-12-07"}
+{"declaration": "Sort.bubble_sort", "key": "grouflon/yae-jai", "locator": "resources/animation.jai:308", "tier": "code", "date": "2026-12-03"}
+{"declaration": "Sort.bubble_sort", "key": "ivo-balbaert/the_way_to_jai", "locator": "examples/34/34.1_sorting.jai:20", "tier": "code", "date": "2026-06-11"}
 {"declaration": "String.last_index_of_string", "key": "nafonso/netrix", "locator": "build.jai:67", "tier": "code", "date": "2020-08-18"}
 {"declaration": "String.last_index_of_string", "key": "onelivesleft/jai-cookbook", "locator": "compiling/windows_application.jai:119", "tier": "code", "date": "2022-12-07"}
 {"declaration": "Thread.atomic_swap", "key": "gmoshkin/log_viewer", "locator": "main.jai:2119", "tier": "code", "date": "2026-06-25"}

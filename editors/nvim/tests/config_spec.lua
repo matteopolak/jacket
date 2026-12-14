@@ -18,7 +18,7 @@ T['the compile-time limits default to the VS Code values'] = function()
   config.set({})
   local c = config.server_settings().compileTime
   assert(c.evaluationBudget == 100000000, vim.inspect(c))
-  assert(c.checkTimeLimit == 10, vim.inspect(c))
+  assert(c.checkTimeLimit == 0, vim.inspect(c))
   assert(c.costLensSteps == 1000000, vim.inspect(c))
   assert(c.limitNotices == true, vim.inspect(c))
 end

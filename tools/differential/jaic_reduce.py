@@ -47,6 +47,44 @@ def blocks(lines):
     return found
 
 
+def shrink(lines, keeps, progress=None):
+    """The smallest list of lines `keeps` still accepts, by the passes in the module description.
+
+    `keeps(lines)` says whether a candidate still shows the behaviour; `progress(lines)` is called after
+    each round. `tools/differential/jaic_meta.py` reduces its mismatches with this too."""
+    lines = list(lines)
+
+    def attempt(new):
+        nonlocal lines
+        if len(new) < len(lines) and keeps(new):
+            lines = new
+            return True
+        return False
+
+    changed = True
+    while changed:
+        changed = False
+        chunk = max(1, len(lines) // 2)
+        while chunk >= 1:
+            i = 0
+            while i < len(lines):
+                if attempt(lines[:i] + lines[i + chunk:]):
+                    changed = True
+                else:
+                    i += chunk
+            chunk //= 2
+        for start, end in sorted(blocks(lines), key=lambda r: r[0] - r[1]):
+            if end >= len(lines) or not lines[start].rstrip().endswith("{"):
+                continue
+            if attempt(lines[:start] + lines[end + 1:]) or \
+                    attempt(lines[:start] + lines[start + 1:end] + lines[end + 1:]):
+                changed = True
+                break
+        if progress:
+            progress(lines)
+    return lines
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("program")
@@ -75,34 +113,8 @@ def main():
     if want is None:
         sys.exit("jaic_reduce: the backends agree on this program (or it does not compile); nothing to reduce")
     print(f"disagreement: {' vs '.join('+'.join(sorted(g)) for g in want)}; {len(lines)} lines", flush=True)
-
-    def attempt(new):
-        nonlocal lines
-        if len(new) < len(lines) and check(new) == want:
-            lines = new
-            return True
-        return False
-
-    changed = True
-    while changed:
-        changed = False
-        chunk = max(1, len(lines) // 2)
-        while chunk >= 1:
-            i = 0
-            while i < len(lines):
-                if attempt(lines[:i] + lines[i + chunk:]):
-                    changed = True
-                else:
-                    i += chunk
-            chunk //= 2
-        for start, end in sorted(blocks(lines), key=lambda r: r[0] - r[1]):
-            if end >= len(lines) or not lines[start].rstrip().endswith("{"):
-                continue
-            if attempt(lines[:start] + lines[end + 1:]) or \
-                    attempt(lines[:start] + lines[start + 1:end] + lines[end + 1:]):
-                changed = True
-                break
-        print(f"  {len(lines)} lines after {tries} runs", flush=True)
+    lines = shrink(lines, lambda candidate_lines: check(candidate_lines) == want,
+                   lambda current: print(f"  {len(current)} lines after {tries} runs", flush=True))
     out = Path(a.out) if a.out else source.with_suffix(".reduced.jai")
     out.write_text("\n".join(lines) + "\n")
     shutil.rmtree(work, ignore_errors=True)

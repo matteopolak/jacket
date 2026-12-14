@@ -58,7 +58,7 @@ fuzz_inflate_random_bytes :: (r: *Rng) {
             free(again.data);
             free(output.data);
         } else {
-            assert(error.count > 0, "failure carries a reason");
+            assert(error.message.count > 0, "failure carries a reason");
         }
     }
 }

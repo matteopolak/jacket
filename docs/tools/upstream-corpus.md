@@ -39,6 +39,7 @@ Working entry points are cases, run by the sweep ([testing](testing.md)). Heavy 
 - `only` (platform names) and `only_reason`: reported as unavailable elsewhere instead of failing. `tools/corpus/select_upstream_cases.py --platform linux-x64|windows-x64` selects them for CI, so a new platform-only case needs no workflow edit.
 - A module that declares `#module_parameters` cannot be a case's main file. Give the case a driver: a short program under `tools/corpus/upstream-drivers/` that does `#import,dir "owner--repo";`, listed in `files` with the repository in `link` and `"copy": []`, so the module is checked the way a program imports it.
 - `setup` runs once in the case's scratch copy before the sweep. `{jacket}` is the `jacket` built beside `--jaic`, run with the user's git configuration ignored: `["{jacket}", "migrate", "--apply", "--allow-no-vcs", "."]` rewrites a project written for an older Jai ([migrate](jacket-migrate.md)), so the case tests the migrated code.
+- `interpreter_only` with a reason: the program prints at compile time (`#run`, a build program), so only the interpreted sweep checks its `expect`; the native sweep lists it as not run.
 - `disabled` with a reason: the case is skipped and counted separately. The reason names what blocks it today.
 - `why_check`: one line on why a `check` case isn't promoted to `run`.
 - `jaic_sweep.py --include-disabled` runs the disabled cases too, to check that their reasons still hold. Reason prefixes: `unpinned-dependency` (a module no pinned repository or stdlib provides), `needs-platform`, `needs-native-lib`, `needs-data`, `needs-build-script`, `not-standalone` (a file only an importing program can check), `jaic-gap` (a construct other public code uses that `jaic` does not accept yet) and `upstream-broken` (no other public code uses the construct).
@@ -80,7 +81,7 @@ Some projects only type-check (they need a database, a GPU, prebuilt binaries or
 
 ## Sandbox
 
-Compiling a project runs its compile-time code, so `jaic_sweep.py upstream` and `upstream_smoke.py` run every `jaic` invocation, setup command and executable through `tools/bench/sandbox.py`: no network, writes only to the case's scratch copy, reads limited to the system, the `jaic` build tree, `stdlib/`, `JAIC_NATIVE_LIBS` and `corpus/upstream`. macOS uses `sandbox-exec`, Linux `bwrap`. Servers and X11 clients get loopback (`Sandbox(loopback=True)`).
+Compiling a project runs its compile-time code, so `jaic_sweep.py upstream` and `upstream_smoke.py` run every `jaic` invocation, setup command and executable through `tools/bench/sandbox.py`: no network, writes only to the case's scratch copy, reads limited to the system, the `jaic` build tree, `stdlib/`, `JAIC_NATIVE_LIBS` and `corpus/upstream`. macOS uses `sandbox-exec`, Linux `bwrap`. Servers and X11 clients get loopback (`Sandbox(loopback=True)`). A case that builds, has `setup` steps, or is a `run` case built natively (`--native`) works in a scratch copy of its project, so a build program may write `.build/` and objects beside its source.
 
 Where no sandbox exists (Windows), runs are unconfined on CI runners only: `tools/corpus/upstream_sandbox.py` refuses outside `CI` unless `--no-sandbox` is passed. Add extra reads or writes as exact paths, never by opening the sandbox wholesale. Tests: `test_upstream_sandbox.py`.
 

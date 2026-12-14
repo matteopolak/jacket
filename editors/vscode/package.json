@@ -477,9 +477,9 @@
         "jacket.compileTime.checkTimeLimit": {
           "type": "number",
           "minimum": 0,
-          "default": 10,
+          "default": 0,
           "scope": "machine",
-          "markdownDescription": "Seconds a whole check of a program may spend running compile-time code before it stops with partial results and one notice. `0` for no limit. Only your user settings count: a workspace cannot raise it."
+          "markdownDescription": "Seconds a whole check of a program may spend running compile-time code before it stops with partial results and one notice. `0` for no limit (the default). Only your user settings count: a workspace cannot raise it."
         },
         "jacket.compileTime.costLensSteps": {
           "type": "integer",
@@ -639,7 +639,7 @@
         },
         "jai.compileTime.checkTimeLimit": {
           "type": "number",
-          "default": 10,
+          "default": 0,
           "scope": "machine",
           "deprecationMessage": "Deprecated: use jacket.compileTime.checkTimeLimit instead.",
           "markdownDeprecationMessage": "Deprecated: use `jacket.compileTime.checkTimeLimit` instead."

@@ -296,10 +296,21 @@ impl<T> OwnedLog<T> {
         item
     }
 
-    /// Takes every fact out, leaving the log empty.
-    pub fn take_all(&mut self) -> Vec<T> {
-        self.runs.clear();
-        std::mem::take(&mut self.items)
+    /// Takes every fact out with the owner that recorded it, leaving the log empty.
+    pub fn take_all(&mut self) -> Vec<(Owner, T)> {
+        let runs = std::mem::take(&mut self.runs);
+        let mut items = std::mem::take(&mut self.items).into_iter();
+        let mut out = Vec::with_capacity(items.len());
+
+        for (i, run) in runs.iter().enumerate() {
+            let count = runs
+                .get(i + 1)
+                .map_or(usize::MAX, |next| next.start - run.start);
+
+            out.extend(items.by_ref().take(count).map(|item| (run.owner, item)));
+        }
+
+        out
     }
 
     /// Keeps the first `len` facts (a sketch's are dropped this way).

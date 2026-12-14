@@ -57,7 +57,7 @@ The settings are `jacket.*`. The older `jai.*` names still work when only they a
 | `jacket.indexing` | `""` | programs checked in the background: `programs` (no tests), `all`, `open`; empty asks once per project, and the status bar popover changes it |
 | `jacket.inlayHints.closingBraceMinLines` | `25` | name closing braces of blocks this long (`0` off) |
 | `jacket.compileTime.evaluationBudget` | `100000000` | steps one compile-time evaluation may run (`0` no limit); machine-scoped |
-| `jacket.compileTime.checkTimeLimit` | `10` | seconds a check may run compile-time code (`0` no limit); machine-scoped |
+| `jacket.compileTime.checkTimeLimit` | `0` | seconds a check may run compile-time code before it stops with partial results (`0` no limit); machine-scoped |
 | `jacket.compileTime.costLensSteps` | `1000000` | evaluations this costly show their cost |
 | `jacket.run.arguments` | `[]` | extra arguments for Run/Build/Check File |
 | `jacket.codeLens.run` | `true` | Run/Debug lenses over a program's `main` |

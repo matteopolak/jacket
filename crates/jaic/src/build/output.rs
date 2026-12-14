@@ -99,7 +99,7 @@ pub(super) fn write_output(
         return Ok(Written::Done(false));
     }
 
-    let output = output_path(&settings, compiler);
+    let output = output_file(shared, &settings, compiler)?;
 
     if shared.borrow().env.backend.is_none() {
         let mut reg = shared.borrow_mut();
@@ -155,7 +155,7 @@ pub(super) fn write_now(
     events: &mut Vec<Event>,
 ) -> Result<Written, String> {
     let settings = shared.borrow_mut().ws(id)?.settings.clone();
-    let output = output_path(&settings, compiler);
+    let output = output_file(shared, &settings, compiler)?;
     let name = output.display().to_string().into_bytes();
 
     super::profile::turn_off_checks(compiler, &settings);
@@ -328,6 +328,21 @@ pub(super) fn output_path(settings: &BuildSettings, compiler: &Compiler) -> Path
         settings.output_executable_name.clone()
     };
     PathBuf::from(&settings.output_path).join(name)
+}
+
+/// The file the backend writes for the workspace: [`output_path`] with the extension the target
+/// expects. Messages and the write both use this path.
+fn output_file(
+    shared: &SharedWorkspaces,
+    settings: &BuildSettings,
+    compiler: &Compiler,
+) -> Result<PathBuf, String> {
+    let output = output_path(settings, compiler);
+
+    match shared.borrow().env.backend.as_ref() {
+        Some(backend) => backend.output_file(settings, &output),
+        None => Ok(output),
+    }
 }
 
 /// Give the observer the compilers of finished workspaces that were kept for

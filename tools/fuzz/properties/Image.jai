@@ -47,25 +47,25 @@ image_decode_all :: (data: [] u8, max_pixels: s64) {
 
     image_check(image, ok, message, max_pixels);
 
-    image, failure_ok := Target.decode_image(data, .{ format = .QOI, max_pixels = max_pixels });
+    image, failure_ok = Target.decode_image(data, .{ format = .QOI, max_pixels = max_pixels });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);
     image_check(image, ok, message, max_pixels);
 
-    image, failure_ok := Target.decode_image(data, .{ format = .BMP, max_pixels = max_pixels });
+    image, failure_ok = Target.decode_image(data, .{ format = .BMP, max_pixels = max_pixels });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);
     image_check(image, ok, message, max_pixels);
 
-    image, failure_ok := Target.decode_image(data, .{ format = .PNM, max_pixels = max_pixels });
+    image, failure_ok = Target.decode_image(data, .{ format = .PNM, max_pixels = max_pixels });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);
     image_check(image, ok, message, max_pixels);
 
-    image, failure_ok := Target.decode_image(data, .{ max_pixels = max_pixels });
+    image, failure_ok = Target.decode_image(data, .{ max_pixels = max_pixels });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);
@@ -214,7 +214,7 @@ fuzz_image_round_trip :: (r: *Rng) {
     qoi := Target.encode_image(source, .QOI);
 
     defer array_free(qoi);
-    image, failure_ok := Target.decode_image(qoi, .{ format = .QOI });
+    image, failure_ok = Target.decode_image(qoi, .{ format = .QOI });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);
@@ -228,7 +228,7 @@ fuzz_image_round_trip :: (r: *Rng) {
     bmp := Target.encode_image(source, .BMP);
 
     defer array_free(bmp);
-    image, failure_ok := Target.decode_image(bmp, .{ format = .BMP });
+    image, failure_ok = Target.decode_image(bmp, .{ format = .BMP });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);
@@ -240,7 +240,7 @@ fuzz_image_round_trip :: (r: *Rng) {
     ppm := Target.encode_image(source, .PNM);
 
     defer array_free(ppm);
-    image, failure_ok := Target.decode_image(ppm, .{ format = .PNM });
+    image, failure_ok = Target.decode_image(ppm, .{ format = .PNM });
 
     ok = failure_ok.kind == .NONE;
     message = Target.error_text(failure_ok);

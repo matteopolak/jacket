@@ -48,6 +48,30 @@ fn plain_condition(expr: &ast::Expr) -> bool {
     }
 }
 
+/// Whether `stmt` is a conditional `expand_plain_ifs` may decide: `#if OS == .MACOS` and
+/// `#if OS == { case .MACOS; ... }` alike.
+fn is_plain_item(stmt: &ast::Stmt) -> bool {
+    match &stmt.kind {
+        ast::StmtKind::StaticIf(boxed) => {
+            let crate::ast::StaticIfStmt {
+                cond, ..
+            } = &**boxed;
+
+            plain_condition(cond)
+        }
+        ast::StmtKind::StaticSwitch(boxed) => {
+            let crate::ast::SwitchStmt {
+                value,
+                cases,
+                ..
+            } = &**boxed;
+
+            plain_condition(value) && cases.iter().all(|c| c.values.iter().all(plain_condition))
+        }
+        _ => false,
+    }
+}
+
 impl Compiler {
     /// Expand pending conditional items of a scope (each at most once).
     pub fn expand_pending(&mut self, scope: ScopeId) -> Result<()> {
@@ -90,6 +114,7 @@ impl Compiler {
                 if self.scope(scope).pending[i].stalled_at
                     == Some(self.epochs.declaration_generation)
                     && !self.epochs.placeholders_final
+                    && !self.epochs.exists_decided
                 {
                     let missed = self.scope(scope).pending[i].stalled_misses;
 
@@ -272,37 +297,16 @@ impl Compiler {
             return Ok(());
         }
 
-        for i in 0..self.scope(scope).pending.len() {
-            let item = &self.scope(scope).pending[i];
+        self.index_plain_items(scope);
 
-            if item.state != PendingState::Waiting {
+        for at in 0..self.scope(scope).plain_items.len() {
+            let i = self.scope(scope).plain_items[at];
+
+            if self.scope(scope).pending[i].state != PendingState::Waiting {
                 continue;
             }
 
-            // `#if OS == .MACOS` and `#if OS == { case .MACOS; ... }` alike.
-            let plain = match &item.stmt.kind {
-                ast::StmtKind::StaticIf(boxed) => {
-                    let crate::ast::StaticIfStmt {
-                        cond, ..
-                    } = &**boxed;
-                    plain_condition(cond)
-                }
-                ast::StmtKind::StaticSwitch(boxed) => {
-                    let crate::ast::SwitchStmt {
-                        value,
-                        cases,
-                        ..
-                    } = &**boxed;
-
-                    plain_condition(value)
-                        && cases.iter().all(|c| c.values.iter().all(plain_condition))
-                }
-                _ => false,
-            };
-
-            if !plain {
-                continue;
-            }
+            crate::stats::PLAIN_IF_CHECKS.bump();
 
             self.scope_mut(scope).pending[i].state = PendingState::Expanding;
             let item = &self.scope(scope).pending[i];
@@ -342,6 +346,20 @@ impl Compiler {
         }
 
         Ok(())
+    }
+
+    /// Classify the items added to `scope` since the last call, so a pass over its plain conditionals looks
+    /// at no others.
+    fn index_plain_items(&mut self, scope: ScopeId) {
+        let from = self.scope(scope).plain_scanned;
+        let end = self.scope(scope).pending.len();
+        let found: Vec<usize> = (from..end)
+            .filter(|&i| is_plain_item(&self.scope(scope).pending[i].stmt))
+            .collect();
+        let scope = self.scope_mut(scope);
+
+        scope.plain_items.extend(found);
+        scope.plain_scanned = end;
     }
 
     /// Select a plain conditional once, using only already declared names.

@@ -31,6 +31,11 @@ impl Compiler {
         events
     }
 
+    /// Whether a file was loaded that no `FILE` message announced yet.
+    pub fn has_unannounced_files(&self) -> bool {
+        self.meta.export.files_announced < self.src.files.len()
+    }
+
     /// One `Message_Failed_Import` record per import that found no module, once.
     pub fn export_failed_imports(&mut self, r: &mut Records) -> Vec<i64> {
         std::mem::take(&mut self.ns.failed_imports)

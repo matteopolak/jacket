@@ -160,7 +160,7 @@ impl Workspaces {
 
         ws.pending.clear();
 
-        if ws.stage == Stage::Open {
+        if matches!(ws.stage, Stage::Open | Stage::Parsed) {
             ws.stage = Stage::Done;
         }
 

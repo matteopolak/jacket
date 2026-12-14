@@ -109,5 +109,51 @@ class MissingEntryPointTests(unittest.TestCase):
                 self.assertEqual(run.call_args.kwargs["cwd"], root / "repo/tests")
 
 
+class InterpreterOnlyTests(unittest.TestCase):
+    def test_an_upstream_case_can_say_its_output_comes_from_the_compiler(self):
+        self.addCleanup(jaic_sweep.UPSTREAM_INTERPRETER_ONLY.clear)
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "cases.json"
+            manifest.write_text(
+                '[{"id": "x-ct", "path": "o--r/x.jai", "mode": "run", "interpreter_only": "prints at compile time"},'
+                ' {"id": "x-rt", "path": "o--r/y.jai", "mode": "run"}]'
+            )
+            with mock.patch.object(jaic_sweep, "UPSTREAM_CASES", manifest):
+                list(jaic_sweep.cases("upstream"))
+        self.assertEqual(jaic_sweep.UPSTREAM_INTERPRETER_ONLY.get("x-ct"), "prints at compile time")
+        self.assertNotIn("x-rt", jaic_sweep.UPSTREAM_INTERPRETER_ONLY)
+
+
+class FailureCauseTests(unittest.TestCase):
+    def test_a_warning_that_quotes_source_with_the_word_error_is_not_the_cause(self):
+        err = (
+            "module.jai:84:10: warning[deprecated-backtick]: `` `cursor `` is deprecated\n"
+            "        if (!`cursor) parse_error(`p, .out_of_memory);\n"
+            "module.jai:1:1: error[module-parameters]: #module_parameters can only be used at the top level\n"
+        )
+        self.assertTrue(jaic_sweep.failure_cause(err).startswith("module.jai:1:1: error[module-parameters]"))
+
+    def test_a_run_with_no_diagnostic_names_its_first_line_or_its_exit(self):
+        self.assertEqual(jaic_sweep.failure_cause("boom\nmore\n"), "boom")
+        self.assertIn("exit 3", jaic_sweep.failure_cause("", 3, "out"))
+
+
+class ScratchCopyTests(unittest.TestCase):
+    def test_a_native_build_of_a_run_case_works_in_a_scratch_copy_of_its_project(self):
+        # A build program writes `.build/` and objects beside its source; the pinned corpus is read-only.
+        run = {"id": "r", "path": "repo/main.jai", "mode": "run"}
+        self.assertFalse(jaic_sweep.needs_workdir(run, native=False))
+        self.assertTrue(jaic_sweep.needs_workdir(run, native=True))
+
+    def test_a_check_case_never_needs_a_scratch_copy_to_build_natively(self):
+        check = {"id": "c", "path": "repo/main.jai", "mode": "check"}
+        self.assertFalse(jaic_sweep.needs_workdir(check, native=True))
+
+    def test_cases_that_build_or_set_up_always_have_one(self):
+        for extra in ({"mode": "build"}, {"mode": "check", "setup": [["true"]]}, {"mode": "check", "run_after": "x"}):
+            case = {"id": "b", "path": "repo/main.jai", **extra}
+            self.assertTrue(jaic_sweep.needs_workdir(case, native=False))
+
+
 if __name__ == "__main__":
     unittest.main()

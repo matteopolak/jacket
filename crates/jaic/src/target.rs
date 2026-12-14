@@ -1,5 +1,7 @@
 //! Target selection shared by the command-line tools: `-os`, `-cpu` and `-target` names, and
 //! the `Options` they imply when a program is only checked.
+use std::path::{Path, PathBuf};
+
 use crate::layout::DataLayout;
 use crate::sema::{Options, long_double_for};
 
@@ -192,6 +194,50 @@ impl CortexM {
             CortexM::V8mMain => "cortex-m33",
         }
     }
+}
+
+/// What a build writes.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum OutputKind {
+    /// A program.
+    Executable,
+    /// A shared library (`.dll`, `.so`, `.dylib`).
+    DynamicLibrary,
+    /// A static archive.
+    StaticLibrary,
+}
+
+/// `output` with `extension` appended, unless its name already ends in it: `21.3_alloc` becomes
+/// `21.3_alloc.exe` (`with_extension` would make it `21.exe`, and `extension().is_none()` sees
+/// `3_alloc` and adds nothing).
+///
+/// ```
+/// use std::path::Path;
+///
+/// use jaic::target::with_output_extension;
+///
+/// assert_eq!(
+///     with_output_extension(Path::new("21.3_alloc"), "exe"),
+///     Path::new("21.3_alloc.exe")
+/// );
+/// assert_eq!(
+///     with_output_extension(Path::new("game.EXE"), "exe"),
+///     Path::new("game.EXE")
+/// );
+/// ```
+pub fn with_output_extension(output: &Path, extension: &str) -> PathBuf {
+    if output
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(extension))
+    {
+        return output.to_path_buf();
+    }
+
+    let mut name = output.as_os_str().to_os_string();
+
+    name.push(".");
+    name.push(extension);
+    PathBuf::from(name)
 }
 
 /// What a program is built for: OS, CPU and C environment, parsed once from `-os`/`-cpu`,
@@ -517,6 +563,39 @@ impl Target {
     /// ```
     pub fn exports_through_linker(self, name: &str) -> bool {
         self.is_windows() && self.abi == TargetAbi::Msvc && !name.is_ascii()
+    }
+
+    /// The file name extension an output of `kind` gets on this target, where the platform
+    /// expects one: `exe`, `dll` and `lib` on Windows, `wasm` (or `a`) for WebAssembly.
+    ///
+    /// ```
+    /// use jaic::target::{OutputKind, Target};
+    ///
+    /// let windows = Target::parse("x86_64-pc-windows-msvc").unwrap();
+    /// assert_eq!(
+    ///     windows.output_extension(OutputKind::Executable),
+    ///     Some("exe")
+    /// );
+    /// let linux = Target::parse("x86_64-unknown-linux-gnu").unwrap();
+    /// assert_eq!(linux.output_extension(OutputKind::Executable), None);
+    /// ```
+    pub fn output_extension(self, kind: OutputKind) -> Option<&'static str> {
+        if self.is_wasm() {
+            return Some(match kind {
+                OutputKind::StaticLibrary => "a",
+                _ => "wasm",
+            });
+        }
+
+        if !self.is_windows() {
+            return None;
+        }
+
+        Some(match kind {
+            OutputKind::Executable => "exe",
+            OutputKind::DynamicLibrary => "dll",
+            OutputKind::StaticLibrary => "lib",
+        })
     }
 
     /// Whether the OS is WebAssembly.

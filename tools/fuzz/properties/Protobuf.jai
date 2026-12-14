@@ -17,8 +17,7 @@ fuzz_protobuf_decoder :: (r: *Rng) {
     bytes: [] u8 = .{ input.count, input.data };
     value, error := Target.decode(Proto_Fuzz.M, bytes, .{ max_depth = 16, max_size = 65536 });
 
-    defer Target.free(*value);
-    defer Target.free(*error);
+    defer Target.free_protobuf(*value);
     if error.kind != .NONE return;
 
     encoded, ee := Target.encode(value);
@@ -27,8 +26,7 @@ fuzz_protobuf_decoder :: (r: *Rng) {
     defer free(encoded.data);
     back, be := Target.decode(Proto_Fuzz.M, encoded, .{ max_depth = 16, max_size = 65536 });
 
-    defer Target.free(*back);
-    defer Target.free(*be);
+    defer Target.free_protobuf(*back);
     assert(be.kind == .NONE && Target.equal(value, back));
 }
 
@@ -53,8 +51,7 @@ fuzz_protobuf_damaged :: (r: *Rng) {
 
     back, be := Target.decode(Proto_Fuzz.M, encoded, .{ max_depth = 16, max_size = 65536 });
 
-    Target.free(*back);
-    Target.free(*be);
+    Target.free_protobuf(*back);
 }
 
 // Accepted JSON prints, and what it prints reads back to the same message and text.
@@ -77,24 +74,20 @@ fuzz_protobuf_json :: (r: *Rng) {
     options := Target.Json_Options.{ max_depth = 16 };
     value, error := Target.from_json(Proto_Fuzz.M, input, options);
 
-    defer Target.free(*value);
-    defer Target.free(*error);
+    defer Target.free_protobuf(*value);
     if error.kind != .NONE return;
 
     text, te := Target.to_json(value);
 
     defer free(text);
-    defer Target.free(*te);
     assert(te.kind == .NONE);
     back, be := Target.from_json(Proto_Fuzz.M, text, options);
 
-    defer Target.free(*back);
-    defer Target.free(*be);
+    defer Target.free_protobuf(*back);
     assert(be.kind == .NONE);
     again, ae := Target.to_json(back);
 
     defer free(again);
-    defer Target.free(*ae);
     assert(again == text);
 }
 
@@ -103,23 +96,19 @@ fuzz_protobuf_json_from_binary :: (r: *Rng) {
     input := gen(r, string);
     value, error := Target.decode(Proto_Fuzz.M, .{ input.count, input.data }, .{ max_depth = 16, max_size = 65536 });
 
-    defer Target.free(*value);
-    defer Target.free(*error);
+    defer Target.free_protobuf(*value);
     if error.kind != .NONE return;
 
     text, te := Target.to_json(value);
 
     defer free(text);
-    defer Target.free(*te);
     assert(te.kind == .NONE);
     back, be := Target.from_json(Proto_Fuzz.M, text, .{ max_depth = 40 });
 
-    defer Target.free(*back);
-    defer Target.free(*be);
+    defer Target.free_protobuf(*back);
     assert(be.kind == .NONE);
     again, ae := Target.to_json(back);
 
     defer free(again);
-    defer Target.free(*ae);
     assert(again == text);
 }

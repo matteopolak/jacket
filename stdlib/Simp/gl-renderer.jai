@@ -51,6 +51,14 @@ backend_init :: (info: *Window_Info) {
     Contexts.on_closing = retire_window_renderer;
 
     info.msaa = Contexts.prepare(info.window, info.wanted_msaa);
+
+    #if OS == .LINUX {
+        // The window is its own GLX drawable.
+        info.specific.glx_window = info.window;
+    } else #if OS == .WINDOWS {
+        info.specific.hdc = cast(Win.HDC) Contexts.find(info.window).aux;
+    }
+
     _, _, width, height, ok := Windows_API.get_dimensions(info.window, false);
 
     assert(ok, "native render window dimension query failed");

@@ -131,6 +131,33 @@ impl Compiler {
         self.diag.with_deferred_errors(result)
     }
 
+    /// `begin_sources` in two parts, so that what the sources declare can be announced before any
+    /// of their compile-time code runs: this loads them, `settle_parsed` runs them.
+    pub fn parse_sources(&mut self, sources: &[ProgramSource]) -> Result<()> {
+        let result = self.prepare_sources(sources);
+
+        self.diag.with_deferred_errors(result)
+    }
+
+    /// Decide the `#exists` conditions that wait for a name a metaprogram may still add: nothing
+    /// else can progress, so the names it did not add do not exist. Code added later is asked
+    /// again.
+    pub fn decide_waiting_exists(&mut self) -> Result<()> {
+        self.epochs.exists_decided = true;
+
+        let result = self.settle();
+
+        self.epochs.exists_decided = false;
+        self.diag.with_deferred_errors(result)
+    }
+
+    /// Settle the sources `parse_sources` loaded, and any added since.
+    pub fn settle_parsed(&mut self) -> Result<()> {
+        let result = self.settle();
+
+        self.diag.with_deferred_errors(result)
+    }
+
     /// Load bootstrap and program declarations without settling top-level code or
     /// lowering program exports. Tools may expand imports to discover configured modules,
     /// then add further sources before `settle` and `finish_program`. In particular,

@@ -4,7 +4,6 @@ A :: #import "Autorun";
 Launcher :: #import "internal/developer-tools/launch-program";
 C :: #import "Compiler";
 F :: #import "File";
-S :: #import "String";
 #if OS == .WINDOWS P :: #import "Windows";
 else P :: #import "POSIX";
 
@@ -25,8 +24,13 @@ capture :: (text: string, data: *void, info: Log_Info) {
     else information += 1;
 }
 
+// The name given to the build, with no extension; the file written has `.exe` on Windows.
 CHILD_NAME :: #run -> string {
-    return sprint("autorun-child-%%", process_id(), #ifx OS == .WINDOWS then ".exe" else "");
+    return sprint("autorun-child-%", process_id());
+};
+
+CHILD_FILE :: #run -> string {
+    return sprint("%%", CHILD_NAME, #ifx OS == .WINDOWS then ".exe" else "");
 };
 
 CHILD :: #string JAI
@@ -58,6 +62,13 @@ JAI
     marker := sprint("%/autorun-marker-%", output, process_id());
 
     defer free(marker);
+
+    // A file named like the output without its extension is left over from a compiler that did not add one. The
+    // build must still run the program it wrote.
+    stale := sprint("%/%", output, executable_name);
+
+    defer free(stale);
+    #if OS == .WINDOWS assert(F.write_entire_file(stale, "not a program"));
     plugin := A.get_plugin();
 
     assert(plugin == A.get_plugin());
@@ -70,7 +81,7 @@ JAI
     while true {
         message := C.compiler_wait_for_message();
         if message.kind == .COMPLETE {
-            executable := sprint("%/%", output, executable_name);
+            executable := sprint("%/%", output, CHILD_FILE);
             assert(U.file_exists(executable));
             free(executable);
         }
@@ -97,14 +108,16 @@ JAI
     assert(F.file_delete(marker));
 
     #if OS == .WINDOWS {
-        executable := sprint("%/%", output, executable_name);
+        // The launcher runs the path it is given, not a guess at its extension.
+        executable := sprint("%/%", output, CHILD_FILE);
 
         defer free(executable);
-        Launcher.launch_program(S.path_strip_extension(executable), arguments);
+        Launcher.launch_program(executable, arguments);
         content, loaded = F.read_entire_file(marker);
         assert(loaded && content == "forwarded bytes");
         free(content);
         assert(F.file_delete(marker));
+        assert(F.file_delete(stale));
     }
 
     // A build that wrote no executable (`jaic -check`) runs nothing, though an earlier build left one.
@@ -135,7 +148,7 @@ main :: () {
     push_context scoped {
         Launcher.launch_program("/does-not-exist-portable-autorun", .[]);
 
-        child := output_path(tprint("portable-tests/autorun build/%", CHILD_NAME));
+        child := output_path(tprint("portable-tests/autorun build/%", CHILD_FILE));
         Launcher.launch_program(child, string.["--fail"]);
     }
 

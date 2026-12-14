@@ -12,6 +12,10 @@ use crate::shared::Shared;
 pub(super) enum Stage {
     /// Collecting files/strings/options; nothing compiled yet.
     Open,
+    /// An intercepted workspace's sources are parsed and declared; their `FILE` and `IMPORT`
+    /// messages are out, and no compile-time code has run. The metaprogram may add sources in
+    /// response before the next step settles them.
+    Parsed,
     /// Sources loaded and their compile-time code run; more sources may be
     /// added (after `TYPECHECKED_ALL_WE_CAN`) before code generation.
     Checked,
@@ -51,6 +55,9 @@ pub(super) struct Workspace {
     pub(super) failed_load: Option<FailedLoad>,
     /// A source was added: the workspace's build options can no longer change.
     pub(super) source_added: bool,
+    /// The sources the `Parsed` stage was reached with, loaded again if its settling fails on
+    /// imports a metaprogram may still provide.
+    pub(super) parsed_sources: Vec<ProgramSource>,
 }
 
 /// A workspace whose sources did not load because an import found no module, while a
@@ -99,6 +106,7 @@ impl Workspace {
             live: Vec::new(),
             failed_load: None,
             source_added: false,
+            parsed_sources: Vec::new(),
         }
     }
 }

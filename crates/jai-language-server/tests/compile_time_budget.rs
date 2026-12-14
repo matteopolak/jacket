@@ -368,3 +368,33 @@ fn a_client_that_did_not_ask_gets_no_limit_notice() {
 
     assert_eq!(limit_notices(&messages).len(), 0, "{messages:#?}");
 }
+
+/// A build program that failed after the file it built was compiled never added the code it was
+/// going to: the names that code would have declared are unknown, not missing.
+#[test]
+fn a_build_that_runs_out_of_steps_leaves_the_built_file_without_missing_names() {
+    let build = "#import \"Compiler\";\n#run build();\nbuild :: () {\n    \
+                 w := compiler_create_workspace(\"app\");\n    \
+                 options := get_build_options(w);\n    options.output_type = .NO_OUTPUT;\n    \
+                 set_build_options(options, w);\n    add_build_file(\"main.jai\", w);\n    \
+                 compiler_begin_intercept(w);\n    LOOP {\n        \
+                 message := compiler_wait_for_message();\n        \
+                 if message.kind == .COMPLETE break;\n    }\n    compiler_end_intercept(w);\n    \
+                 for 0..100000 {}\n    add_build_string(\"extra_value :: 41;\", w);\n}\n"
+        .replace("LOOP", "while true");
+    let main = "main :: () {\n    answer := extra_value + 1;\n    other := answer.missing;\n}\n";
+    let dir = test_support::lsp::project(
+        "failed-build",
+        &[
+            ("first.jai", &build),
+            ("main.jai", main),
+            ("jacket.toml", "[project]\nentry = [\"first.jai\"]\n"),
+        ],
+    );
+    let (mut s, uri, _) = test_support::lsp::open_file(&dir, "main.jai");
+
+    s.set_evaluation_budget(5_000);
+    let found = s.diagnostics(&uri).unwrap();
+
+    assert_eq!(errors(found.clone()), [], "{found:#?}");
+}
