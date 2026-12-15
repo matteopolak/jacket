@@ -46,7 +46,6 @@ class WebGPUGenTests(unittest.TestCase):
         self.assertEqual(gen.pascal("unorm10_10_10_2"), "Unorm10_10_10_2")
         self.assertEqual(gen.camel("vendor_ID"), "vendorID")
         self.assertEqual(gen.singular("entries"), "entry")
-        self.assertEqual(gen.jai_ident("1D"), "_1D")
 
     def test_webidl_enum_strings(self):
         cases = {

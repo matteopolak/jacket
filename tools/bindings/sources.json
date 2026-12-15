@@ -1,0 +1,187 @@
+{
+  "format": 1,
+  "description": "Every upstream source the generated bindings are read from. `pin` says where the version, download address and hash of a source are recorded (a file, then a path in it); `latest` says how tools/bindings/sources.py finds the newest release, or why it does not. Docs: docs/tools/native-bindings.md#header-sources.",
+  "sources": {
+    "sdl3": {
+      "pin": "tools/native/native-libs.json:sources.sdl3",
+      "latest": {
+        "git": "https://github.com/libsdl-org/SDL.git",
+        "tag": "^release-3\\.\\d+\\.\\d+$",
+        "version": "^release-(.+)$"
+      }
+    },
+    "sdl2-runtime-headers": {
+      "pin": "tools/native_bindings/dependencies.json:sdl2-runtime-headers",
+      "latest": {
+        "git": "https://github.com/libsdl-org/sdl2-compat.git",
+        "tag": "^release-2\\.\\d+\\.\\d+$",
+        "version": "^release-(.+)$"
+      }
+    },
+    "lz4": {
+      "pin": "tools/native/native-libs.json:sources.lz4",
+      "latest": {
+        "git": "https://github.com/lz4/lz4.git",
+        "tag": "^v1\\.\\d+\\.\\d+$",
+        "version": "^v(.+)$"
+      }
+    },
+    "xxhash070": {
+      "pin": "tools/native/native-libs.json:sources.xxhash070",
+      "latest": null,
+      "why": "held: the module is named for xxHash 0.7.0 and its API"
+    },
+    "stb": {
+      "pin": "tools/native/native-libs.json:sources.stb",
+      "latest": {
+        "git": "https://github.com/nothings/stb.git",
+        "head": true
+      }
+    },
+    "meshoptimizer": {
+      "pin": "tools/native/native-libs.json:sources.meshoptimizer",
+      "latest": {
+        "git": "https://github.com/zeux/meshoptimizer.git",
+        "head": true
+      }
+    },
+    "mojoshader": {
+      "pin": "tools/native/native-libs.json:sources.mojoshader",
+      "latest": {
+        "git": "https://github.com/icculus/mojoshader.git",
+        "head": true
+      }
+    },
+    "freetype": {
+      "pin": "tools/native/native-libs.json:sources.freetype",
+      "latest": {
+        "git": "https://github.com/freetype/freetype.git",
+        "head": true
+      }
+    },
+    "raylib": {
+      "pin": "tools/native/native-libs.json:sources.raylib",
+      "latest": {
+        "git": "https://github.com/raysan5/raylib.git",
+        "tag": "^\\d+\\.\\d+(\\.\\d+)?$"
+      }
+    },
+    "imgui": {
+      "pin": "tools/native_bindings/dependencies.json:imgui",
+      "latest": {
+        "git": "https://github.com/ocornut/imgui.git",
+        "head": true
+      }
+    },
+    "rpmalloc": {
+      "pin": "tools/native_bindings/dependencies.json:rpmalloc",
+      "latest": {
+        "git": "https://github.com/mjansson/rpmalloc.git",
+        "head": true
+      }
+    },
+    "curl": {
+      "pin": "tools/native_bindings/dependencies.json:curl",
+      "latest": {
+        "git": "https://github.com/curl/curl.git",
+        "tag": "^curl-\\d+_\\d+_\\d+$"
+      }
+    },
+    "vulkan_headers": {
+      "pin": "tools/native_bindings/dependencies.json:vulkan_headers",
+      "latest": {
+        "git": "https://github.com/KhronosGroup/Vulkan-Headers.git",
+        "tag": "^v1\\.\\d+\\.\\d+$"
+      }
+    },
+    "libglvnd": {
+      "pin": "tools/native_bindings/dependencies.json:libglvnd",
+      "latest": {
+        "git": "https://github.com/NVIDIA/libglvnd.git",
+        "tag": "^v\\d+\\.\\d+\\.\\d+$"
+      }
+    },
+    "opengl_registry": {
+      "pin": "tools/native_bindings/dependencies.json:opengl_registry",
+      "latest": {
+        "git": "https://github.com/KhronosGroup/OpenGL-Registry.git",
+        "head": true
+      }
+    },
+    "egl_registry": {
+      "pin": "tools/native_bindings/dependencies.json:egl_registry",
+      "latest": {
+        "git": "https://github.com/KhronosGroup/EGL-Registry.git",
+        "head": true
+      }
+    },
+    "x11": {
+      "pin": "tools/native_bindings/dependencies.json:x11",
+      "latest": {
+        "git": "https://gitlab.freedesktop.org/xorg/lib/libx11.git",
+        "tag": "^libX11-\\d+\\.\\d+\\.\\d+$"
+      }
+    },
+    "xorgproto": {
+      "pin": "tools/native_bindings/dependencies.json:xorgproto",
+      "latest": {
+        "git": "https://gitlab.freedesktop.org/xorg/proto/xorgproto.git",
+        "tag": "^xorgproto-\\d{4}\\.\\d+$"
+      }
+    },
+    "libevdev": {
+      "pin": "tools/native_bindings/dependencies.json:libevdev",
+      "latest": {
+        "git": "https://gitlab.freedesktop.org/libevdev/libevdev.git",
+        "tag": "^libevdev-\\d+\\.\\d+\\.\\d+$"
+      }
+    },
+    "mingw_w64": {
+      "pin": "tools/native_bindings/dependencies.json:mingw_w64",
+      "latest": {
+        "git": "https://github.com/mingw-w64/mingw-w64.git",
+        "tag": "^v\\d+\\.\\d+\\.\\d+$"
+      }
+    },
+    "win32metadata": {
+      "pin": "tools/native_bindings/dependencies.json:win32metadata",
+      "latest": {
+        "git": "https://github.com/microsoft/win32metadata.git",
+        "tag": "^v\\d+\\.\\d+\\.\\d+-preview$"
+      }
+    },
+    "dxc-sdk": {
+      "pin": "tools/native_bindings/dependencies.json:dxc-sdk",
+      "latest": {
+        "git": "https://github.com/microsoft/DirectXShaderCompiler.git",
+        "tag": "^v1\\.\\d+\\.\\d+$"
+      }
+    },
+    "webgpu_headers": {
+      "pin": "tools/bindings/webgpu.json:webgpu_headers",
+      "latest": null,
+      "why": "held: it is the revision wgpu-native was built from, since webgpu.h is pre-1.0 (docs/extensions/webgpu.md)"
+    },
+    "debian_sysroot": {
+      "pin": "tools/native_bindings/dependencies.json:debian_sysroot",
+      "latest": null,
+      "why": "manual: the libc6-dev and linux-libc-dev packages of Debian 12, pinned by package version and hash"
+    },
+    "android_ndk": {
+      "pin": "tools/native_bindings/dependencies.json:android_ndk",
+      "latest": null,
+      "why": "manual: Google publishes the NDK on its download page, with no tag to read"
+    },
+    "nsight_aftermath": {
+      "pin": "tools/native_bindings/dependencies.json:nsight_aftermath",
+      "latest": null,
+      "why": "manual: NVIDIA publishes the SDK behind a login"
+    }
+  },
+  "host": {
+    "macos_sdk": {
+      "minimum_version": "27.2",
+      "note": "The SDK of the Mac that generates, found with `xcrun --show-sdk-path`: it is not downloaded. `macOS`, `Metal`, `POSIX` and SDL3 read it, so only a Mac regenerates them. The committed declarations were written with 27.2; an older SDK writes other declarations, a newer one changes `__MAC_OS_X_VERSION_*` and adds what it declares."
+    }
+  }
+}

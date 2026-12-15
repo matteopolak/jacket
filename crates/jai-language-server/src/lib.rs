@@ -28,6 +28,7 @@ mod model;
 mod module_arguments;
 mod modules;
 mod named_arguments;
+pub mod pacing;
 mod path_completion;
 mod polymorphs;
 mod position;

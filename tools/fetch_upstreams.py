@@ -642,6 +642,9 @@ MODULE_LINKS = (
     # Projects that import a raylib or imgui binding by name; the pinned binding repositories provide them.
     ("_modules/raylib", "ahmedqarmout2--raylib-jai/raylib"),
     ("_modules/jai-imgui", "4iwen--jai-imgui"),
+    # DemonKingSwarn's repository is the `Raylib` module itself (its README clones it into `modules/Raylib`). It
+    # has a folder of its own: `_modules/raylib` is the other binding, and the two names are one folder on macOS.
+    ("_raylib_modules/Raylib", "DemonKingSwarn--jai-raylib"),
     ("CyanMARgh--clay-jai/modules/raylib-jai", "ahmedqarmout2--raylib-jai"),
     # Submodule mount points of projects whose repositories are pinned.
     ("4iwen--Voxerra/modules/glfw", "4iwen--jai-glfw"),
@@ -1325,6 +1328,7 @@ OWN_MODULE_PREFIXES = {
     "colinbellino/sokol-jai": ("sokol/gl/", "sokol/imgui/"),
     "dlandahl/theos-2": ("kernel/modules/debug_info/",),
     "okmatija/Prizm": ("modules/tracy/",),
+    "ostef/OhMyGUI": ("GL/",),
 }
 
 
@@ -1700,7 +1704,7 @@ def main() -> None:
         if wanted is not None and not (
             (upstream / target).exists()
             and (
-                link.startswith("_modules/") or "/" not in link or (upstream / link.split("/")[0]).exists()
+                link.startswith("_") or "/" not in link or (upstream / link.split("/")[0]).exists()
             )
         ):
             continue

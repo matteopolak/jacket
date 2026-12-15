@@ -1,13 +1,6 @@
 //! The server over stdin and stdout.
 use std::sync::Arc;
 
-/// How long input must be quiet before the diagnostics of the edits so far are computed and
-/// published: a quarter of the last publication's time, within these bounds. Checks stop for
-/// newer interactive input; debouncing also avoids starting them for every keystroke. Edits
-/// already waiting are read together, so small programs only need a short quiet interval.
-const DIAGNOSTICS_DEBOUNCE: std::ops::RangeInclusive<std::time::Duration> =
-    std::time::Duration::from_millis(15)..=std::time::Duration::from_millis(200);
-
 /// How long input must pause before the lints of closed files are made: they cannot be
 /// stopped part-way, so one started between two requests of a burst makes the second wait.
 const CLOSED_LINT_QUIET: std::time::Duration = std::time::Duration::from_millis(200);
@@ -182,6 +175,8 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
     let mut compiles = 0;
     // How long the last publication took, which sets how long to wait for more edits.
     let mut last_publication = std::time::Duration::from_millis(40);
+    // The same for the lints that follow it.
+    let mut last_lints = std::time::Duration::from_millis(40);
     let mut warm_needed = false;
     // When the inputs of a check last changed (an edit, a file opened), which the debounce
     // counts from.
@@ -230,11 +225,10 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
         // do for a document's parse, and the warm-up with them.
         let parsing = session.parsing();
         let ready = !blocked && !session.scanning() && !parsing;
-        // What an edit leaves to do waits until `DIAGNOSTICS_DEBOUNCE` after the last edit, so
+        // What an edit leaves to do waits until `pacing::quiet_before` after the last edit, so
         // a burst of keystrokes costs one compile and the requests that follow each are
         // answered first. Other input (hovers, pings) does not put it off.
-        let debounced = (last_publication / 4)
-            .clamp(*DIAGNOSTICS_DEBOUNCE.start(), *DIAGNOSTICS_DEBOUNCE.end());
+        let debounced = jai_language_server::pacing::quiet_before(last_publication);
         // Work a request left for later is done at once, but the lints of closed files, which
         // cannot be stopped part-way, wait for the input to pause.
         let quiet = CLOSED_LINT_QUIET.saturating_sub(last_input.elapsed());
@@ -249,7 +243,10 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
         } else if session.publications_pending() {
             Some((Step::Publish, debounced))
         } else if session.lints_pending() && !summaries {
-            Some((Step::Lint, *DIAGNOSTICS_DEBOUNCE.end()))
+            Some((
+                Step::Lint,
+                jai_language_server::pacing::quiet_before(last_lints),
+            ))
         } else if session.compile_pending() && !summaries {
             Some((Step::Rank, debounced))
         } else {
@@ -282,8 +279,12 @@ fn serve(untrusted: bool, stdlib: std::path::PathBuf) -> Result<u8, Box<dyn std:
                             };
 
                             // A stopped check says nothing about how long one takes.
-                            if step == Step::Publish && !out.is_empty() {
-                                last_publication = started.elapsed();
+                            if !out.is_empty() {
+                                match step {
+                                    Step::Publish => last_publication = started.elapsed(),
+                                    Step::Lint => last_lints = started.elapsed(),
+                                    Step::Rank => {}
+                                }
                             }
 
                             for message in out {

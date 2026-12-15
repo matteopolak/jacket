@@ -1,1 +1,2 @@
-#define ORIGINAL_INFINITY (__builtin_inf())
+#include <math.h>
+#define ORIGINAL_INFINITY (INFINITY)

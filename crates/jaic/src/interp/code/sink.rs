@@ -129,6 +129,11 @@ struct Sinker<'a> {
     /// The block all of a slot's address values are defined in.
     home: Vec<Option<u32>>,
     split: Vec<bool>,
+    /// `(block, slot)` for each live slot whole in a block, in block then slot order: the only
+    /// slots moving out of the block can take.
+    by_home: Vec<(u32, u32)>,
+    /// Marks the slots of the set being agreed on; all false between uses, and sized on first use.
+    marks: Vec<bool>,
     front: Vec<Vec<(u32, u32)>>,
 }
 
@@ -159,6 +164,8 @@ impl<'a> Sinker<'a> {
             preds: vec![0u32; nblocks],
             home: vec![None; nslots],
             split: vec![false; nslots],
+            by_home: Vec::new(),
+            marks: Vec::new(),
             front: vec![Vec::new(); nblocks],
         }
     }
@@ -369,6 +376,17 @@ impl<'a> Sinker<'a> {
                 }
             }
         }
+
+        for s in 0..self.nslots {
+            if let Some(h) = self.home[s]
+                && self.live[s]
+                && !self.split[s]
+            {
+                self.by_home.push((h, s as u32));
+            }
+        }
+
+        self.by_home.sort_unstable();
     }
 
     /// Moves what block `b` does for a slot that only one successor reads into that successor.
@@ -391,13 +409,31 @@ impl<'a> Sinker<'a> {
                 continue;
             }
 
-            let set = self.agreeing_slots(b, x);
+            let first = self.by_home.partition_point(|&(h, _)| (h as usize) < b);
+            let last = self.by_home.partition_point(|&(h, _)| (h as usize) <= b);
 
-            if !set.iter().any(|&s| s) {
+            if first == last {
                 continue;
             }
 
-            let Some(all) = self.movable(b, x, &set) else {
+            let mut marks = std::mem::take(&mut self.marks);
+
+            marks.resize(self.nslots, false);
+
+            let slots = self.agreeing_slots(&mut marks, first..last, b, x);
+            let all = if slots.is_empty() {
+                None
+            } else {
+                self.movable(b, x, &marks)
+            };
+
+            for &s in &slots {
+                marks[s as usize] = false;
+            }
+
+            self.marks = marks;
+
+            let Some(all) = all else {
                 continue;
             };
 
@@ -471,39 +507,46 @@ impl<'a> Sinker<'a> {
     }
 
     /// The slots of block `b` that can move into `x`: live, whole in `b`, and used the way
-    /// moving allows.
-    fn agreeing_slots(&self, b: usize, x: usize) -> Vec<bool> {
-        let mut set: Vec<bool> = (0..self.nslots)
-            .map(|s| self.live[s] && !self.split[s] && self.home[s] == Some(b as u32))
-            .collect();
+    /// moving allows. `marks` is true for exactly these slots when it returns, and the caller
+    /// clears them again.
+    fn agreeing_slots(
+        &self,
+        marks: &mut [bool],
+        homed: std::ops::Range<usize>,
+        b: usize,
+        x: usize,
+    ) -> Vec<u32> {
+        let mut slots: Vec<u32> = self.by_home[homed].iter().map(|&(_, s)| s).collect();
+
+        for &s in &slots {
+            marks[s as usize] = true;
+        }
 
         // Drop slots that something else reads or sets, until the rest agree.
         loop {
             let mut changed = false;
 
-            for s in 0..self.nslots {
-                if !set[s] {
-                    continue;
-                }
-
-                let ok = self.members[s].iter().all(|&v| {
+            slots.retain(|&s| {
+                let ok = self.members[s as usize].iter().all(|&v| {
                     self.sites[v.0 as usize]
                         .iter()
-                        .all(|&(sb, i, role)| self.site_agrees(&set, (b, x), (sb, i), role))
+                        .all(|&(sb, i, role)| self.site_agrees(marks, (b, x), (sb, i), role))
                 });
 
                 if !ok {
-                    set[s] = false;
+                    marks[s as usize] = false;
                     changed = true;
                 }
-            }
+
+                ok
+            });
 
             if !changed {
                 break;
             }
         }
 
-        set
+        slots
     }
 
     /// The instructions of `b` that fill the slots in `set`, and the constants only they use;

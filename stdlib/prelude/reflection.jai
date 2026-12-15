@@ -24,8 +24,7 @@ Type_Info_Tag :: enum u32 {
     CODE :: 14;
     UNTYPED_LITERAL :: 15;
     UNTYPED_ENUM :: 16;
-    SCOPE :: 17;
-    VARIANT :: 18;
+    VARIANT :: 17;
 }
 
 // The header of every type record. `runtime_size` is the size in bytes of a value of the type, or -1 while a struct is

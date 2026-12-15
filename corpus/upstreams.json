@@ -514,7 +514,7 @@
       "selection": "recent-source",
       "file_count": 1515,
       "cases": [
-        {"id": "vk-engine-core-check", "disabled": "upstream-broken: serialize_deserialize.jai:276 has a #complete switch on Type_Info_Tag with no case for .SCOPE, which the current tag list includes.", "path": "ostef--Vk-Engine/Build.jai", "mode": "check", "args": ["-I", "Modules", "-I", "Source", "-os", "linux", "-cpu", "x64", "-", "Core"], "copy": ["ostef--Vk-Engine", "ostef--Jolt-Jai"], "link": ["ostef--Linalg", "ostef--JoltC"], "setup": [["sh", "-c", "for f in ImGui/Libs/Linux/libImGui.so Vulkan/Libs/Linux/libVkMemAlloc.a JoltPhysics/Libs/Linux/libJoltC.so; do mkdir -p \"Modules/$(dirname $f)\" && touch \"Modules/$f\"; done"]], "why_check": "targets linux, which this host cannot run"},
+        {"id": "vk-engine-core-check", "only": ["linux-x64"], "only_reason": "Modules/ImGui/generate.jai asserts `Unsupported platform` on macOS", "path": "ostef--Vk-Engine/Build.jai", "mode": "check", "args": ["-I", "Modules", "-I", "Source", "-os", "linux", "-cpu", "x64", "-", "Core"], "copy": ["ostef--Vk-Engine", "ostef--Jolt-Jai"], "link": ["ostef--Linalg", "ostef--JoltC"], "setup": [["sh", "-c", "for f in ImGui/Libs/Linux/libImGui.so Vulkan/Libs/Linux/libVkMemAlloc.a JoltPhysics/Libs/Linux/libJoltC.so; do mkdir -p \"Modules/$(dirname $f)\" && touch \"Modules/$f\"; done"]], "why_check": "targets linux, which this host cannot run"},
         {"id": "vk-engine-renderer-check", "only": ["linux-x64"], "only_reason": "Modules/ImGui/generate.jai asserts `Unsupported platform` on macOS", "path": "ostef--Vk-Engine/Build.jai", "mode": "check", "args": ["-I", "Modules", "-I", "Source", "-os", "linux", "-cpu", "x64", "-", "Renderer"], "copy": ["ostef--Vk-Engine", "ostef--Jolt-Jai"], "link": ["ostef--Linalg", "ostef--JoltC"], "setup": [["sh", "-c", "for f in ImGui/Libs/Linux/libImGui.so Vulkan/Libs/Linux/libVkMemAlloc.a JoltPhysics/Libs/Linux/libJoltC.so; do mkdir -p \"Modules/$(dirname $f)\" && touch \"Modules/$f\"; done"]], "why_check": "targets linux, which this host cannot run"},
         {"id": "vk-engine-game-check", "only": ["linux-x64"], "only_reason": "Modules/ImGui/generate.jai asserts `Unsupported platform` on macOS", "path": "ostef--Vk-Engine/Build.jai", "mode": "check", "args": ["-I", "Modules", "-I", "Source", "-os", "linux", "-cpu", "x64", "-", "Game"], "copy": ["ostef--Vk-Engine", "ostef--Jolt-Jai"], "link": ["ostef--Linalg", "ostef--JoltC"], "setup": [["sh", "-c", "for f in ImGui/Libs/Linux/libImGui.so Vulkan/Libs/Linux/libVkMemAlloc.a JoltPhysics/Libs/Linux/libJoltC.so; do mkdir -p \"Modules/$(dirname $f)\" && touch \"Modules/$f\"; done"]], "why_check": "targets linux, which this host cannot run"},
         {"id": "vk-engine-editor-check", "only": ["linux-x64"], "only_reason": "Modules/ImGui/generate.jai asserts `Unsupported platform` on macOS", "path": "ostef--Vk-Engine/Build.jai", "mode": "check", "args": ["-I", "Modules", "-I", "Source", "-os", "linux", "-cpu", "x64", "-", "Editor"], "copy": ["ostef--Vk-Engine", "ostef--Jolt-Jai"], "link": ["ostef--Linalg", "ostef--JoltC"], "setup": [["sh", "-c", "for f in ImGui/Libs/Linux/libImGui.so Vulkan/Libs/Linux/libVkMemAlloc.a JoltPhysics/Libs/Linux/libJoltC.so; do mkdir -p \"Modules/$(dirname $f)\" && touch \"Modules/$f\"; done"]], "why_check": "targets linux, which this host cannot run"}
@@ -804,13 +804,13 @@
     },
     {
       "repository": "DavidColson/Photon",
-      "revision": "491daf9fe42767166b39e1712be4900e6aee56ac",
-      "latest_jai_change": "2026-11-19T17:30:58+00:00",
-      "source_of_truth": "https://github.com/DavidColson/Photon/tree/491daf9fe42767166b39e1712be4900e6aee56ac",
+      "revision": "d3ea591d104fc9e3e4c604ea318f5d5bb33103d3",
+      "latest_jai_change": "2026-12-15T14:27:26Z",
+      "source_of_truth": "https://github.com/DavidColson/Photon/tree/d3ea591d104fc9e3e4c604ea318f5d5bb33103d3",
       "selection": "recent-source",
-      "file_count": 120,
+      "file_count": 130,
       "cases": [
-        {"id": "photon-check", "path": "DavidColson--Photon/source/photon-check.jai", "mode": "check", "args": ["-I", "../modules", "-os", "windows", "-cpu", "x64"], "copy": ["DavidColson--Photon"], "files": {"DavidColson--Photon/source/photon-check.jai": "tools/corpus/upstream-drivers/photon-check.jai"}, "setup": [["python3", "-c", "import pathlib\nfor f in pathlib.Path('../modules').rglob('*.jai'):\n    f.write_text(f.read_text().replace('__temporary_allocator', 'temporary_allocator'))"], ["sh", "-c", "ln -sfn ../../DavidColson--UI ../modules/UI"]], "why_check": "targets windows, which this host cannot run", "link": ["DavidColson--UI"], "review": "pending"}
+        {"id": "photon-check", "disabled": "upstream-broken: modules/File_Watcher/module.jai:341 passes the `s32` field `buffer_size` to the `u32` parameter `nBufferLength` of `ReadDirectoryChangesW`; a signed integer does not convert to an unsigned one implicitly", "path": "DavidColson--Photon/source/photon-check.jai", "mode": "check", "args": ["-I", "../modules", "-os", "windows", "-cpu", "x64"], "copy": ["DavidColson--Photon"], "files": {"DavidColson--Photon/source/photon-check.jai": "tools/corpus/upstream-drivers/photon-check.jai"}, "setup": [["python3", "-c", "import pathlib\nfor f in pathlib.Path('../modules').rglob('*.jai'):\n    f.write_text(f.read_text().replace('__temporary_allocator', 'temporary_allocator'))"], ["sh", "-c", "ln -sfn ../../DavidColson--UI ../modules/UI"]], "why_check": "targets windows, which this host cannot run", "link": ["DavidColson--UI"], "review": "pending"}
       ]
     },
     {
@@ -841,9 +841,9 @@
     },
     {
       "repository": "ahmedqarmout2/raylib-jai",
-      "revision": "0c326f23afe95aa27996609b2832b18284fcca01",
+      "revision": "8d0b8867a31671508c2309defdc3856c908b12f7",
       "latest_jai_change": "2026-12-13T21:46:53-05:00",
-      "source_of_truth": "https://github.com/ahmedqarmout2/raylib-jai/tree/0c326f23afe95aa27996609b2832b18284fcca01",
+      "source_of_truth": "https://github.com/ahmedqarmout2/raylib-jai/tree/8d0b8867a31671508c2309defdc3856c908b12f7",
       "selection": "recent-source",
       "file_count": 907,
       "cases": [
@@ -2291,13 +2291,13 @@
     },
     {
       "repository": "ostef/OhMyGUI",
-      "revision": "1ec176828d9808a3019d8284cdb31c2cc601c7e5",
-      "latest_jai_change": "2026-12-09T23:42:40+01:00",
-      "source_of_truth": "https://github.com/ostef/OhMyGUI/tree/1ec176828d9808a3019d8284cdb31c2cc601c7e5",
+      "revision": "fc4bed604cb10e53e4c6c87b4f47c99a831b9d93",
+      "latest_jai_change": "2026-12-15T03:23:14+01:00",
+      "source_of_truth": "https://github.com/ostef/OhMyGUI/tree/fc4bed604cb10e53e4c6c87b4f47c99a831b9d93",
       "selection": "recent-source",
-      "file_count": 54,
+      "file_count": 62,
       "cases": [
-        {"id": "star-ohmygui-examples-main", "path": "ostef--OhMyGUI/Examples/main.jai", "mode": "check", "args": ["-I", "../.."], "copy": ["ostef--OhMyGUI"], "setup": [["sh", "-c", "printf x > ../eyedropper-cursor.png && ln -s ostef--OhMyGUI ../../OhMyGUI"]], "why_check": "opens a window or needs a GPU or audio device"}
+        {"id": "star-ohmygui-examples-main", "disabled": "jaic-gap: SDL2/module.jai:146 writes the members of `SDL_SystemCursor.[ARROW, IBEAM, ...]` without a dot, which jaic reports as unknown identifiers", "path": "ostef--OhMyGUI/Examples/main.jai", "mode": "check", "args": ["-I", "../.."], "copy": ["ostef--OhMyGUI"], "setup": [["sh", "-c", "printf x > ../eyedropper-cursor.png && ln -s ostef--OhMyGUI ../../OhMyGUI"], ["python3", "-c", "import pathlib\nf = pathlib.Path('gallery.jai')\nf.write_text(f.read_text().replace('if !g_table_flags & .FitContent {', 'if !(g_table_flags & .FitContent) {'))"]], "why_check": "opens a window or needs a GPU or audio device"}
       ]
     },
     {
@@ -2788,9 +2788,9 @@
     },
     {
       "repository": "yanchith/editor",
-      "revision": "da7b85196fd5e456d44b570eb1f037b7b1a99164",
-      "latest_jai_change": "2026-12-14T15:15:56+01:00",
-      "source_of_truth": "https://github.com/yanchith/editor/tree/da7b85196fd5e456d44b570eb1f037b7b1a99164",
+      "revision": "adfaa1d41e6ff1b12125bbe9b947fa639c34bb14",
+      "latest_jai_change": "2026-12-15T14:34:22+01:00",
+      "source_of_truth": "https://github.com/yanchith/editor/tree/adfaa1d41e6ff1b12125bbe9b947fa639c34bb14",
       "selection": "recent-source",
       "file_count": 94,
       "cases": [
@@ -3771,11 +3771,11 @@
     },
     {
       "repository": "creikey/fastcord",
-      "revision": "1691ba79fc365657774f02d02850c832694974a9",
-      "latest_jai_change": "2026-12-14T08:30:50+01:00",
-      "source_of_truth": "https://github.com/creikey/fastcord/tree/1691ba79fc365657774f02d02850c832694974a9",
+      "revision": "e8dc321c0c0df0c4d654712388ff2eb062edaed2",
+      "latest_jai_change": "2026-12-16T00:01:31+04:00",
+      "source_of_truth": "https://github.com/creikey/fastcord/tree/e8dc321c0c0df0c4d654712388ff2eb062edaed2",
       "selection": "recent-source",
-      "file_count": 4593,
+      "file_count": 4638,
       "cases": [
         {"id": "recent-fastcord-build", "disabled": "upstream-broken: build.jai downloads a cross compiler from github.com with `curl`, so it cannot run offline", "path": "creikey--fastcord/build.jai", "mode": "check", "review": "pending"}
       ]
@@ -3879,7 +3879,7 @@
       "selection": "recent-source",
       "file_count": 474,
       "cases": [
-        {"id": "recent-voxerra-first", "path": "4iwen--Voxerra/first.jai", "mode": "check", "review": "pending", "disabled": "upstream-broken: toml-jai's `#complete` switch on `Type_Info_Tag` (4iwen--toml-jai/src/deserialize.jai:42) has no case for `.SCOPE`, a member of the enum"}
+        {"id": "recent-voxerra-first", "path": "4iwen--Voxerra/first.jai", "mode": "check", "review": "pending"}
       ]
     },
     {
@@ -3943,9 +3943,9 @@
     },
     {
       "repository": "apilatosba/vulkan_jai",
-      "revision": "51a5cba2f22e501215c01acaf2303e193833435a",
-      "latest_jai_change": "2026-12-14T00:48:41+01:00",
-      "source_of_truth": "https://github.com/apilatosba/vulkan_jai/tree/51a5cba2f22e501215c01acaf2303e193833435a",
+      "revision": "421d9c63bda7477c6f32f95376db17980ad1e7b0",
+      "latest_jai_change": "2026-12-15T10:31:25+01:00",
+      "source_of_truth": "https://github.com/apilatosba/vulkan_jai/tree/421d9c63bda7477c6f32f95376db17980ad1e7b0",
       "selection": "recent-source",
       "file_count": 11,
       "cases": [
@@ -4327,7 +4327,7 @@
       "selection": "recent-source",
       "file_count": 14,
       "cases": [
-        {"id": "recent-jai-raylib-example", "path": "DemonKingSwarn--jai-raylib/example.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: example.jai:3:1: error[module-not]: module `Raylib` not found"},
+        {"id": "recent-jai-raylib-example", "path": "DemonKingSwarn--jai-raylib/example.jai", "mode": "check", "args": ["-I", "../_raylib_modules"], "review": "pending", "why_check": "opens a window or needs a GPU or audio device"},
         {"id": "recent-jai-raylib-module", "path": "DemonKingSwarn--jai-raylib/module.jai", "mode": "check", "review": "pending"}
       ]
     },
@@ -4645,9 +4645,9 @@
     },
     {
       "repository": "Hasexd/jai-test",
-      "revision": "1f0dfc94416a470d6ed47a331730cef47230b2da",
-      "latest_jai_change": "2026-12-01T23:17:54+01:00",
-      "source_of_truth": "https://github.com/Hasexd/jai-test/tree/1f0dfc94416a470d6ed47a331730cef47230b2da",
+      "revision": "f38a9119570936336903834466efb7cf0c658059",
+      "latest_jai_change": "2026-12-15T14:29:41+01:00",
+      "source_of_truth": "https://github.com/Hasexd/jai-test/tree/f38a9119570936336903834466efb7cf0c658059",
       "selection": "recent-source",
       "file_count": 128,
       "cases": [
@@ -5263,7 +5263,7 @@
       "file_count": 51,
       "cases": [
         {"id": "recent-tempest-first", "path": "ShadowCurse--tempest/first.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-tempest-src-main", "path": "ShadowCurse--tempest/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: main.jai:199:70: error[unknown-identifier]: unknown identifier `VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT`"}
+        {"id": "recent-tempest-src-main", "path": "ShadowCurse--tempest/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: fixed_array.jai:1:36: error[unknown-identifier]: unknown identifier `I`; a polymorphic parameter's type names a later parameter (`$N: I, $I: Type = u32`)"}
       ]
     },
     {
@@ -5342,7 +5342,7 @@
       "selection": "recent-source",
       "file_count": 3,
       "cases": [
-        {"id": "recent-typr-main", "path": "socatlolmeow--typr/main.jai", "mode": "check", "review": "pending", "disabled": "unpinned-dependency: main.jai:2:1: error[module-not]: module `raylib` not found"}
+        {"id": "recent-typr-main", "path": "socatlolmeow--typr/main.jai", "mode": "check", "args": ["-I", "../_modules"], "review": "pending", "why_check": "opens a window or needs a GPU or audio device"}
       ]
     },
     {
@@ -5561,9 +5561,9 @@
     },
     {
       "repository": "TraceMyers/Ack",
-      "revision": "5fad3e1722aa53d6a33c2a41921b2452e8721215",
-      "latest_jai_change": "2026-12-14T20:44:33-05:00",
-      "source_of_truth": "https://github.com/TraceMyers/Ack/tree/5fad3e1722aa53d6a33c2a41921b2452e8721215",
+      "revision": "d3397b8902c1397aa8a0341683e09fdaf3c5fc61",
+      "latest_jai_change": "2026-12-15T08:25:13-05:00",
+      "source_of_truth": "https://github.com/TraceMyers/Ack/tree/d3397b8902c1397aa8a0341683e09fdaf3c5fc61",
       "selection": "recent-source",
       "file_count": 186
     },
@@ -6162,9 +6162,9 @@
     },
     {
       "repository": "apilatosba/jai_queue",
-      "revision": "6a5e3d69e38cab081640e5576e05695ca42279a6",
-      "latest_jai_change": "2026-11-07T13:47:17+01:00",
-      "source_of_truth": "https://github.com/apilatosba/jai_queue/tree/6a5e3d69e38cab081640e5576e05695ca42279a6",
+      "revision": "d85785350551500a40c49db011ec24be164fedcb",
+      "latest_jai_change": "2026-12-15T10:39:09+01:00",
+      "source_of_truth": "https://github.com/apilatosba/jai_queue/tree/d85785350551500a40c49db011ec24be164fedcb",
       "selection": "recent-source",
       "file_count": 5,
       "cases": [
@@ -9040,9 +9040,9 @@
     },
     {
       "repository": "Grouflon/pluebrint",
-      "revision": "b89d07e568b2ab69ecc8d8a246dc86b9b15c3df9",
-      "latest_jai_change": "2026-12-14T19:18:20+01:00",
-      "source_of_truth": "https://github.com/Grouflon/pluebrint/tree/b89d07e568b2ab69ecc8d8a246dc86b9b15c3df9",
+      "revision": "a23c34b9b6ad4daea9a361820f4d5bef421ae6c8",
+      "latest_jai_change": "2026-12-15T13:08:28+01:00",
+      "source_of_truth": "https://github.com/Grouflon/pluebrint/tree/a23c34b9b6ad4daea9a361820f4d5bef421ae6c8",
       "selection": "recent-source",
       "file_count": 22
     },
@@ -9381,7 +9381,7 @@
       "selection": "recent-source",
       "file_count": 31,
       "cases": [
-        {"id": "recent-qai-main", "disabled": "jaic-gap: src/main.jai:51 or's SDL_WINDOW_* constants into a variable that becomes `s64` and is then passed as the `SDL_WindowFlags` of SDL_CreateWindow, and src/ui.jai:269 passes a string to ImDrawList.AddText, which takes only `*u8`.", "path": "Thoq-jar--qai/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"]},
+        {"id": "recent-qai-main", "path": "Thoq-jar--qai/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"]},
         {"id": "recent-qai-build", "disabled": "needs-native-lib: first.jai copies libSDL2 and the ImGui library out of `<compiler base path>/modules/<name>/<os>/`, which holds no such files here.", "path": "Thoq-jar--qai/first.jai", "mode": "check", "review": "pending", "why_check": "build program: its job is to drive a compile, not to print a result"}
       ]
     }

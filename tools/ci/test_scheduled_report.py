@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import check_pin_updates as pins
+from bindings import sources as header_sources
 import scheduled_report as report
 from toolkit.repo import ROOT
 
@@ -111,6 +112,17 @@ class PageTests(unittest.TestCase):
 
     def test_a_workflow_that_never_ran_says_so(self):
         self.assertIn("| fuzzing | not run yet |", report.page([], [FUZZ], [], NOW, "abc"))
+
+
+    def test_header_sources_that_are_behind_are_listed(self):
+        row = header_sources.Row("sdl3", "release-3.4.18", "release-3.4.22", True)
+        current = header_sources.Row("lz4", "v1.10.0", "v1.10.0", False)
+        text = report.page([], [], [], NOW, "abc", headers=[row, current])
+        self.assertIn("## Header sources", text)
+        self.assertIn("| sdl3 | `release-3.4.18` | `release-3.4.22` |", text)
+        self.assertNotIn("| lz4 |", text)
+        self.assertIn("Every header source is current.", report.page([], [], [], NOW, "abc", headers=[current]))
+        self.assertNotIn("## Header sources", report.page([], [], [], NOW, "abc"))
 
 
 if __name__ == "__main__":

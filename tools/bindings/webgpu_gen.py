@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Generate the WebGPU bindings from webgpu-headers' machine-readable spec (webgpu.yml).
+"""Generate what the browser playground needs of the WebGPU bindings, from webgpu-headers' machine-readable spec.
 
-    python3 tools/bindings/webgpu_gen.py [--yml PATH] [--check-header webgpu.h]
+    python3 tools/bindings/webgpu_gen.py [--yml PATH]
 
-Reads the pinned webgpu.yml (tools/bindings/webgpu.json: revision + sha256; downloaded into
-target/webgpu/ unless --yml is given) and writes:
+`webgpu.h` has the C declarations, which `tools/bindings/native/generate.py --module WebGPU` writes with
+Bindings_Generator (`stdlib/Extensions/WebGPU/generated.jai`). The header does not say which callback a request
+delivers to, how a struct member is read from JavaScript (an enum's strings, an object handle, a sentinel that means
+"undefined"), or the order of a function's arguments by kind. webgpu.yml does, so this reads the pinned file
+(tools/bindings/webgpu.json: revision + sha256; downloaded into target/webgpu/ unless --yml is given) and writes:
 
-  stdlib/Extensions/WebGPU/generated.jai                      types, enums, structs, callbacks, #foreign procs
   stdlib/Extensions/WebGPU/generated_wasm.jai                 callback dispatch for the browser sandbox
   crates/jai-wasm/js/webgpu_bindings.generated.mjs layouts and call descriptors for the JS host
 
---check-header renders every struct, enum value and function back to C and compares them with
-the webgpu.h of the same revision, which catches mistakes in the naming and layout rules below.
 See docs/extensions/webgpu.md.
 """
 
@@ -29,7 +29,6 @@ from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.repo import ROOT
 
 MANIFEST = ROOT / "tools" / "bindings" / "webgpu.json"
-OUT_JAI = ROOT / "stdlib" / "Extensions" / "WebGPU" / "generated.jai"
 OUT_JAI_WASM = ROOT / "stdlib" / "Extensions" / "WebGPU" / "generated_wasm.jai"
 OUT_JS = ROOT / "crates" / "jai-wasm" / "js" / "webgpu_bindings.generated.mjs"
 
@@ -182,53 +181,6 @@ def singular(name: str) -> str:
     return name
 
 
-JAI_RESERVED = {
-    "if",
-    "else",
-    "case",
-    "then",
-    "for",
-    "while",
-    "break",
-    "continue",
-    "return",
-    "defer",
-    "struct",
-    "union",
-    "enum",
-    "enum_flags",
-    "cast",
-    "xx",
-    "using",
-    "inline",
-    "no_inline",
-    "null",
-    "true",
-    "false",
-    "context",
-    "it",
-    "it_index",
-    "size_of",
-    "type_of",
-    "operator",
-    "interface",
-    "push_context",
-    "ifx",
-    "remove",
-    "type_info",
-    "is_constant",
-    "initializer_of",
-}
-
-
-def jai_ident(name: str) -> str:
-    if name[:1].isdigit():
-        return "_" + name
-    if name in JAI_RESERVED:
-        return name + "_"
-    return name
-
-
 def js_enum_string(enum: str, entry: str) -> str:
     """The WebIDL string of an enum entry (`rgba8_unorm_srgb` -> "rgba8unorm-srgb")."""
     parts = entry.lower().split("_")
@@ -292,25 +244,6 @@ class Spec:
                 continue
             value = int(entry["value"], 0) if "value" in entry else i
             out.append((entry["name"], (self.prefix << 16) | value))
-        return out
-
-    def bitflag_values(self, name: str) -> list[tuple[str, int]]:
-        out, by_name = [], {}
-        bit = 0
-        for entry in self.bitflags[name]["entries"]:
-            if "value_combination" in entry:
-                value = 0
-                for part in entry["value_combination"]:
-                    value |= by_name[part]
-            elif "value" in entry:
-                value = int(entry["value"], 0)
-            elif entry["name"] == "none":
-                value = 0
-            else:
-                value = 1 << bit
-                bit += 1
-            by_name[entry["name"]] = value
-            out.append((entry["name"], value))
         return out
 
     # Types -------------------------------------------------------------------
@@ -463,146 +396,6 @@ class Spec:
             "spec": f,
         }
 
-
-# Jai output
-
-
-def constant_value(spec: Spec, value: str) -> tuple[str, str]:
-    """(jai type, jai expression) of a constant."""
-    return {
-        "uint32_max": ("u32", "0xFFFF_FFFF"),
-        "uint64_max": ("u64", "0xFFFF_FFFF_FFFF_FFFF"),
-        "usize_max": ("u64", "0xFFFF_FFFF_FFFF_FFFF"),
-        "nan": ("float32", "WGPU_NAN32"),
-    }[value]
-
-
-def member_default(spec: Spec, m: dict | None, jai: str) -> str | None:
-    if m is None:
-        return None
-    d = m.get("default")
-    t = m["type"]
-    if t == "nullable_string":
-        return ".{ null, WGPU_STRLEN }"
-    if d is None:
-        return None
-    d = str(d)
-    if d.startswith("constant."):
-        return "WGPU_" + d.split(".", 1)[1].upper()
-    if t.startswith("enum."):
-        return "." + jai_ident(pascal(d))
-    if t.startswith("bitflag."):
-        return "." + jai_ident(pascal(d))
-    if t == "bool":
-        return {"false": "0", "true": "1"}[d]
-    if t.startswith("struct.") and d == "zero":
-        return None
-    if re.fullmatch(r"-?(0x[0-9A-Fa-f]+|\d+(\.\d+)?)", d):
-        return d
-    raise ValueError(f"unknown default {d!r} for {m['name']}")
-
-
-def jai_param_type(jai: str) -> str:
-    return jai
-
-
-def gen_jai(spec: Spec, rev: str, digest: str) -> str:
-    o = []
-    w = o.append
-    w(
-        f"// Generated by tools/bindings/webgpu_gen.py from webgpu-native/webgpu-headers {rev}"
-    )
-    w(f"// (webgpu.yml sha256 {digest}). Do not edit; see docs/extensions/webgpu.md.")
-    w("")
-    w("WGPUFlags :: u64;")
-    w("WGPUBool :: u32;")
-    w("")
-    for c in spec.doc["constants"]:
-        t, v = constant_value(spec, c["value"])
-        w(f"WGPU_{c['name'].upper()}: {t} : {v};")
-    w("")
-    w("WGPUStringView :: struct {")
-    w("    data: *u8;")
-    w("    length: u64 = WGPU_STRLEN;")
-    w("}")
-    w("")
-    w("WGPUChainedStruct :: struct {")
-    w("    next: *WGPUChainedStruct;")
-    w("    sType: WGPUSType;")
-    w("}")
-    w("")
-    for name in spec.objects:
-        w(f"{ctype(name)}Impl :: struct {{}}")
-        w(f"{ctype(name)} :: *{ctype(name)}Impl;")
-    w("")
-    for name in spec.enums:
-        w(f"{ctype(name)} :: enum u32 {{")
-        for entry, value in spec.enum_values(name):
-            w(f"    {jai_ident(pascal(entry))} :: 0x{value:08X};")
-        w("}")
-        w("")
-    for name in spec.bitflags:
-        w(f"{ctype(name)} :: enum_flags u64 {{")
-        for entry, value in spec.bitflag_values(name):
-            w(f"    {jai_ident(pascal(entry))} :: 0x{value:X};")
-        w("}")
-        w("")
-    for name, cb in spec.callbacks.items():
-        params = []
-        for a in cb.get("args") or []:
-            params += [f"{n}: {jai}" for n, jai, _, _, _ in spec.fields(a)]
-        params += ["userdata1: *void", "userdata2: *void"]
-        w(f"{ctype(name)}Callback :: #type ({', '.join(params)}) #c_call;")
-    w("")
-    for name, cb in spec.callbacks.items():
-        w(f"{ctype(name)}CallbackInfo :: struct {{")
-        w("    nextInChain: *WGPUChainedStruct;")
-        if cb["style"] == "callback_mode":
-            w("    mode: WGPUCallbackMode;")
-        w(f"    callback: {ctype(name)}Callback;")
-        w("    userdata1: *void;")
-        w("    userdata2: *void;")
-        w("}")
-        w("")
-    for name, s in spec.structs.items():
-        w(f"{ctype(name)} :: struct {{")
-        for fname, jai, _, _, _, m in spec.struct_fields(name):
-            default = None
-            if fname == "chain":
-                default = f".{{ null, .{pascal(name)} }}"
-            elif m is not None and fname == camel(m["name"]):
-                default = member_default(spec, m, jai)
-            w(f"    {jai_ident(fname)}: {jai}" + (f" = {default};" if default else ";"))
-        w("}")
-        w("")
-    # On the browser sandbox these are Jai procedures in generated_wasm.jai.
-    w("#if OS != .WASM {")
-    for f in spec.functions():
-        if f["name"] in JAI_SIDE_ON_WASM:
-            w("    " + proc_decl(f))
-    w("}")
-    w("")
-    for f in spec.functions():
-        if f["name"] not in JAI_SIDE_ON_WASM:
-            w(proc_decl(f))
-    w("")
-    w("#scope_file")
-    w("wgpu_nan32 :: () -> float32 {")
-    w("    bits: u32 = 0x7FC0_0000;")
-    w("    return (cast(*float32) *bits).*;")
-    w("}")
-    w("")
-    w("WGPU_NAN32 :: #run wgpu_nan32();")
-    return "\n".join(o) + "\n"
-
-
-JAI_SIDE_ON_WASM = {"wgpuInstanceProcessEvents", "wgpuInstanceWaitAny"}
-
-
-def proc_decl(f: dict) -> str:
-    params = ", ".join(f"{jai_ident(n)}: {jai}" for n, jai, _ in f["params"])
-    ret = f" -> {f['ret'][0]}" if f["ret"][0] else ""
-    return f"{f['name']} :: ({params}){ret} #foreign libwgpu;"
 
 
 def gen_jai_wasm(spec: Spec, rev: str) -> str:
@@ -784,92 +577,6 @@ def gen_js(spec: Spec, rev: str, digest: str) -> str:
     return re.sub(r'(?<=[{,])("(?:[A-Za-z0-9]+|wgpu[A-Za-z0-9]+)":\{)', r"\n  \1", text)
 
 
-# Header check
-
-
-def check_header(spec: Spec, header: str) -> int:
-    text = re.sub(r"/\*.*?\*/", "", header, flags=re.S)
-    text = re.sub(r"//[^\n]*", "", text)
-    text = text.replace("WGPU_NULLABLE ", "")
-    problems = 0
-
-    def norm(s: str) -> str:
-        return re.sub(r"\s+", " ", s.replace("*", " * ").replace("struct ", "")).strip()
-
-    for m in re.finditer(r"typedef struct (WGPU\w+) \{(.*?)\} \1", text, re.S):
-        name = m.group(1)
-        got = [norm(line) for line in m.group(2).split(";") if line.strip()]
-        key = next((k for k in spec.structs if ctype(k) == name), None)
-        if key is None:
-            continue
-        want = [norm(f"{c} {n}") for n, _, c, _, _, _ in spec.struct_fields(key)]
-        want = [
-            w.replace("WGPUChainedStruct chain", "WGPUChainedStruct chain")
-            for w in want
-        ]
-        if got != want:
-            problems += 1
-            print(f"struct {name}:\n  header {got}\n  ours   {want}")
-    for m in re.finditer(
-        r"WGPU_EXPORT (.*?) (wgpu\w+)\((.*?)\) WGPU_FUNCTION_ATTRIBUTE;", text
-    ):
-        ret, name, params = norm(m.group(1)), m.group(2), m.group(3)
-        f = next((f for f in spec.functions() if f["name"] == name), None)
-        if f is None:
-            if name != "wgpuGetProcAddress":
-                problems += 1
-                print(f"function {name}: missing")
-            continue
-        got = (
-            [norm(p) for p in params.split(",")]
-            if params.strip() not in ("", "void")
-            else []
-        )
-        want = [norm(f"{c} {n}") for n, _, c in f["params"]]
-        if got != want or ret != norm(f["ret"][1]):
-            problems += 1
-            print(
-                f"function {name}:\n  header {ret} {got}\n  ours   {f['ret'][1]} {want}"
-            )
-    ours = {f["name"] for f in spec.functions()}
-    theirs = set(re.findall(r"WGPU_EXPORT .*? (wgpu\w+)\(", text))
-    for name in sorted(ours - theirs):
-        problems += 1
-        print(f"function {name}: not in header")
-    values = dict(re.findall(r"(WGPU\w+_\w+) = (0x[0-9A-Fa-f]+)", text))
-    for name in spec.enums:
-        for entry, value in spec.enum_values(name):
-            key = f"{ctype(name)}_{pascal(entry)}"
-            if int(values.get(key, "-1"), 0) != value:
-                problems += 1
-                print(f"enum {key}: header {values.get(key)} ours {value:#x}")
-    flags = dict(
-        re.findall(r"static const (?:WGPU\w+) (WGPU\w+_\w+) = (0x[0-9A-Fa-f]+)", text)
-    )
-    for name in spec.bitflags:
-        for entry, value in spec.bitflag_values(name):
-            key = f"{ctype(name)}_{pascal(entry)}"
-            if int(flags.get(key, "-1"), 0) != value:
-                problems += 1
-                print(f"flag {key}: header {flags.get(key)} ours {value:#x}")
-    for m in re.finditer(
-        r"typedef void \(\*(WGPU\w+)Callback\)\((.*?)\) WGPU_FUNCTION_ATTRIBUTE;", text
-    ):
-        key = next((k for k in spec.callbacks if ctype(k) == m.group(1)), None)
-        if key is None:
-            continue
-        got = [norm(p) for p in m.group(2).split(",")]
-        want = []
-        for a in spec.callbacks[key].get("args") or []:
-            want += [norm(f"{c} {n}") for n, _, c, _, _ in spec.fields(a)]
-        want += ["void * userdata1", "void * userdata2"]
-        if got != want:
-            problems += 1
-            print(f"callback {m.group(1)}:\n  header {got}\n  ours   {want}")
-    print(f"header check: {problems} problem(s)")
-    return problems
-
-
 def load_yml(path: str | None) -> tuple[str, str, str]:
     pin = json.loads(MANIFEST.read_text())["webgpu_headers"]
     rev, digest = pin["revision"], pin["files"]["webgpu.yml"]
@@ -897,19 +604,12 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     ap.add_argument("--yml", help="a local copy of the pinned webgpu.yml")
-    ap.add_argument(
-        "--check-header", metavar="WEBGPU_H", help="compare with webgpu.h and exit"
-    )
     args = ap.parse_args()
     text, rev, digest = load_yml(args.yml)
     spec = Spec(parse_yaml(text))
-    if args.check_header:
-        return 1 if check_header(spec, Path(args.check_header).read_text()) else 0
-    OUT_JAI.parent.mkdir(parents=True, exist_ok=True)
-    OUT_JAI.write_text(gen_jai(spec, rev, digest))
     OUT_JAI_WASM.write_text(gen_jai_wasm(spec, rev))
     OUT_JS.write_text(gen_js(spec, rev, digest))
-    for p in (OUT_JAI, OUT_JAI_WASM, OUT_JS):
+    for p in (OUT_JAI_WASM, OUT_JS):
         print(f"wrote {p.relative_to(ROOT)} ({len(p.read_text().splitlines())} lines)")
     return 0
 

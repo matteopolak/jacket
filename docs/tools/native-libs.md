@@ -2,6 +2,8 @@
 
 The stdlib binds libraries that no system ships: stb, lz4, meshoptimizer, FreeType, Dear ImGui, MojoShader, mbedTLS, SDL3, xxHash, mimalloc and a few of our own. `tools/native/build_native_libs.py` builds them from pinned, hash-checked sources into `target/native-libs/<os>-<arch>/`. Release archives ship the libraries for their platform, with licences under `licenses/<source>/`.
 
+The pins of the libraries are in `tools/native/native-libs.json`. The generated bindings read the headers of these libraries too, so `tools/bindings/sources.json` lists each of them with the other [header sources](native-bindings.md#header-sources), and `tools/bindings/sources.py update` moves a pin here as it moves any other.
+
 ## Building the libraries
 
 ```sh

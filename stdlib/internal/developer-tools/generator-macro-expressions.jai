@@ -526,6 +526,29 @@ gme_macro_form :: (value: Macro_Value, name: string) -> bool, string {
     return true, "";
 }
 
+gme_is_evaluated_value :: (literal: *Literal) -> bool {
+    kind := literal.literal_kind;
+
+    return kind == .INTEGER || kind == .UNSIGNED_INTEGER || kind == .FLOAT || kind == .STRING || kind == .NULL;
+}
+
+// Checks a macro whose literal already holds its evaluated value: the value is read from the native result again and kept.
+gme_check_evaluated_macro :: (declaration: *Declaration) {
+    if declaration.macro_value_result != .NEEDS_CHECKING return;
+
+    evaluated, native_type, available, supported := gm_evaluate_macro_declaration(declaration);
+    if !available return;
+
+    if !supported || !evaluated || !native_type {
+        gme_unsupported(declaration.name, "native expression cannot be represented");
+        declaration.macro_value_result = .DISCARD;
+
+        return;
+    }
+
+    gme_keep_value(declaration, evaluated, native_type);
+}
+
 gme_check_macro :: (declaration: *Declaration) {
     if !declaration || declaration.kind != .MACRO_DEFINITION || !declaration.expression || declaration.expression.kind != .LITERAL {
         gm_input_error("macro validation requires a macro literal declaration");
@@ -533,6 +556,13 @@ gme_check_macro :: (declaration: *Declaration) {
     }
 
     literal := cast(*Literal) declaration.expression;
+
+    // A macro that validation already evaluated holds its value, not its tokens; the native result is read again by name.
+    if gme_is_evaluated_value(literal) {
+        gme_check_evaluated_macro(declaration);
+        return;
+    }
+
     if literal.literal_kind != .MACRO {
         gm_input_error("macro validation requires replacement-token storage");
         return;
@@ -588,15 +618,6 @@ gme_check_macro :: (declaration: *Declaration) {
         gme_unsupported(declaration.name, "unsupported evaluated literal category");
         declaration.macro_value_result = .DISCARD;
         return;
-    }
-
-    if evaluated.literal_kind == .FLOAT {
-        bits := (cast(*u64) *evaluated.float_value).*;
-        if (bits & 0x7ff0000000000000) == 0x7ff0000000000000 {
-            gme_unsupported(declaration.name, "nonfinite numeric literal");
-            declaration.macro_value_result = .DISCARD;
-            return;
-        }
     }
 
     // The complement of an integer depends on the width of its C type, which an untyped constant does not have, so

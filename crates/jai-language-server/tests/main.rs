@@ -62,6 +62,7 @@ mod diagnostics;
 mod differential;
 #[path = "doc_comments.rs"]
 mod doc_comments;
+mod early_body_checks_in_build;
 #[path = "edit_corpus.rs"]
 mod edit_corpus;
 #[path = "editor_audit.rs"]

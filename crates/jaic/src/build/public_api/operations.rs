@@ -16,6 +16,9 @@ use crate::{
 pub(crate) struct State {
     pub builder: Option<usize>,
     pub planned: crate::fxhash::HashSet<u64>,
+    /// The schemas every record type of which is in `planned`, so building a record asks nothing
+    /// of them again.
+    pub planned_schemas: Vec<Arc<Schema>>,
     pub intercepted: Vec<i64>,
     pub cursor: usize,
     pub finished: Vec<i64>,

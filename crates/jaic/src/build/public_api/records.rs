@@ -1,4 +1,6 @@
 //! Materialize compiler-owned records using the caller's resolved type layouts.
+use std::sync::Arc;
+
 use super::abi::put_view;
 use super::operations::Call;
 use super::{Kind, Schema};
@@ -132,6 +134,15 @@ fn builder(cx: &Call, interp: &mut Interp) -> Result<usize, Trap> {
         handle
     };
 
+    if interp
+        .public_api_state
+        .planned_schemas
+        .iter()
+        .any(|planned| Arc::ptr_eq(planned, &cx.binding.schema))
+    {
+        return Ok(handle);
+    }
+
     for (&ty, layout) in &cx.schema().types {
         if layout.descriptor.is_none() {
             continue;
@@ -155,6 +166,11 @@ fn builder(cx: &Call, interp: &mut Interp) -> Result<usize, Trap> {
             cx.registry().builders[handle].add_builtin(layout.name.clone(), info);
         }
     }
+
+    interp
+        .public_api_state
+        .planned_schemas
+        .push(Arc::clone(&cx.binding.schema));
 
     Ok(handle)
 }

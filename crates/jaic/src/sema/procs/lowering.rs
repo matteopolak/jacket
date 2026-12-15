@@ -91,10 +91,12 @@ impl Compiler {
         if result.is_err()
             && !self.epochs.placeholders_final
             && self.ct.executions == executions
-            && !self.unresolved_body_placeholders(id).is_empty()
+            && (self.epochs.code_may_arrive || !self.unresolved_body_placeholders(id).is_empty())
         {
-            // Diagnostics of an unfinished attempt are provisional. A complete
-            // retry owns the final diagnostics, including independent errors.
+            // Diagnostics of an unfinished attempt are provisional: a metaprogram may still add
+            // a name the body needs (a constant, a module argument), and the body is checked
+            // again once it has. A complete retry owns the final diagnostics, including
+            // independent errors.
             self.ed.forget_errors(error_mark);
         }
 

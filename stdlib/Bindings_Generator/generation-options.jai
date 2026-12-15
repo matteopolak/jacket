@@ -73,6 +73,9 @@ Generate_Bindings_Options :: struct #type_info_none {
     // bits to combine, and an `s32` enum when one is negative. The header is matched against the path the generator
     // reports, in lower case.
     typedef_enums_from_macros: [..][3] string;
+    // Writes an integer typedef as an enum of the constants named for it, as `typedef_enums_from_macros` does for macros:
+    // `static const Flags Flags_A = 1;` and its siblings are the members of `Flags`, as flags when they are bits.
+    typedef_enums_from_constants := false;
     // Writes an integer typedef as an enum when the headers give it named values in one of the standard ways, with no
     // list of names:
     //
@@ -126,6 +129,15 @@ Generate_Bindings_Options :: struct #type_info_none {
     // options.enum_values_as_constants = true; // `enum Flags { FLAG_A = 1 }` adds `FLAG_A :: 1;`
     // ```
     enum_values_as_constants := false;
+    // With `enum_values_as_constants`, the enums, by their C names, whose constants take the enum's type instead of
+    // being untyped: `FLAG_A :: Flags.A;`. Combining them gives the enum, so `flags := FLAG_A | FLAG_B` passes where a
+    // parameter takes `Flags`; a variable of the enum's integer type needs a cast to combine with them. Leave out an
+    // enum whose constants are used with plain integers.
+    typed_enum_constants: [..] string;
+    // Also writes, after each function that takes a text as a pair of pointers to `const` characters, `text_begin` and
+    // `text_end` or `text` and `text_end`, a procedure of the same name that takes a `string` in their place and passes its
+    // bounds, so `AddText(position, color, "text")` needs no terminated string.
+    string_pair_overloads := false;
     // Writes the system types that a written declaration names: their records and typedefs, down to builtin types.
     bind_referenced_system_types := false;
     prepare_all_structs_for_inheritance := false;
@@ -183,6 +195,28 @@ Generate_Bindings_Options :: struct #type_info_none {
     // to `_XPrivDisplay`, and `.["_XPrivDisplay", "*Display"]` makes them take the `*Display` a program holds. The body
     // keeps the cast. With `bind_function_like_macros`.
     function_like_macro_parameter_types: [..][2] string;
+    // The functions a header defines `static`, as `static inline` helpers, have no symbol in the library. With a prefix,
+    // each is bound to a wrapper symbol named `<prefix><name>` instead, and [generate_static_wrappers] writes the C source
+    // of the wrappers, to compile into the library. The two options after it complete a wrapper's declaration: the
+    // specifiers before its return type (`SDL_DECLSPEC` exports it) and the calling convention before its name (`SDLCALL`).
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.static_wrapper_prefix = "JAI_"; // `static inline int clamp(int v)` is `clamp :: (v: s32) -> s32 #foreign lib "JAI_clamp"`
+    // ```
+    // Gives the members of a record the values a header's initializer macro for it sets, as the defaults of the Jai
+    // record. A macro whose value is a record, as `#define POINT_INIT ((Point) { 1, 2 })` is, gives each member its
+    // initializer in order; a member a macro leaves zero gets no default, and a record member a macro initializes
+    // with a record of its own gets that record's values. The macro itself is not bound.
+    //
+    // ```jai,only(linux, macos, windows) no_run
+    // options: Generate_Bindings_Options;
+    // options.member_defaults_from_initializer_macros = true; // `Point :: struct { x: s32 = 1; y: s32 = 2; }`
+    // ```
+    member_defaults_from_initializer_macros := false;
+    static_wrapper_prefix: string;
+    static_wrapper_specifiers: string;
+    static_wrapper_convention: string;
 }
 
 // The types of the function-like macro `name`: a parameter type or the result that is empty is the one the body gives.

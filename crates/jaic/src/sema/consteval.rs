@@ -294,6 +294,8 @@ impl Compiler {
         self.ct.interp.run_effects = outer;
         self.ide_note_reads();
 
+        let mut batch = Vec::new();
+
         for data in std::mem::take(&mut self.ct.interp.pending_data_globals) {
             let init = self
                 .ct
@@ -317,6 +319,12 @@ impl Compiler {
                 self.out.program.reset_globals.push(global);
             }
 
+            batch.push((global, data));
+        }
+
+        self.relocate_data_pointers(&batch);
+
+        for (global, data) in batch {
             self.ct.interp.adopt_data_global(global, data);
         }
 
@@ -339,6 +347,54 @@ impl Compiler {
                 self.note_unknown(&d, span);
                 Err(Box::new(d))
             }
+        }
+    }
+
+    /// Makes each pointer inside the global data a run registered (a view of the build options'
+    /// strings, say) a relocation to the data it points at: the bytes hold the address the
+    /// compiler's own memory gave that data, which means nothing in the program and differs from
+    /// one compiler process to the next. `batch` is the data not yet adopted, so its addresses are
+    /// not known to the interpreter as globals yet.
+    fn relocate_data_pointers(
+        &mut self,
+        batch: &[(ir::GlobalId, crate::interp::PendingDataGlobal)],
+    ) {
+        let layout = *self.ct.interp.data_layout();
+        let slot = layout.pointer_size as usize;
+        let own: std::collections::BTreeMap<u64, (u64, ir::GlobalId)> = batch
+            .iter()
+            .map(|(global, data)| {
+                let start = data.address();
+
+                (start, (start + data.size.max(1), *global))
+            })
+            .collect();
+
+        for (global, _) in batch {
+            let mut relocs = Vec::new();
+            let init = &mut self.out.program.globals[global.0 as usize].init;
+
+            for offset in (0..init.len().saturating_sub(slot - 1)).step_by(slot) {
+                let pointer = layout.read_ptr(&init[offset..]);
+                let target = match own.range(..=pointer).next_back() {
+                    Some((&start, &(end, target))) if pointer < end => {
+                        Some((target, pointer - start))
+                    }
+                    _ if self.ct.interp.is_integer_address(pointer) => None,
+                    _ => self.ct.interp.global_at(pointer),
+                };
+
+                if let Some((target, addend)) = target {
+                    init[offset..offset + slot].fill(0);
+                    relocs.push(ir::Reloc {
+                        offset: offset as u64,
+                        target: ir::RelocTarget::Global(target),
+                        addend: addend as i64,
+                    });
+                }
+            }
+
+            self.out.program.globals[global.0 as usize].relocs = relocs;
         }
     }
 

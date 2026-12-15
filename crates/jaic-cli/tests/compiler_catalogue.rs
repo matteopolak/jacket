@@ -313,6 +313,7 @@ fn catalogue_programs_run_or_reject_as_recorded() {
             &[],
             Run(0, "file message\nrun\nok\n"),
         ),
+        ("metaprograms/intercept-left-early.jai", &[], Run(0, "ok\n")),
         ("metaprograms/context-module-alias.jai", &[], Run(0, "ok\n")),
         (
             "metaprograms/empty-generated-field.jai",
@@ -490,7 +491,7 @@ fn static_if_declarations_keep_source_order() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
         .env("JAIC_STDLIB", root.join("stdlib"))
-        .arg(root.join("tests/compiler/regressions/static-if-declaration-order.jai"))
+        .arg(root.join("tests/compiler/regressions/negative/static-if-declaration-order.jai"))
         .arg("-check")
         .output()
         .unwrap();

@@ -10,8 +10,6 @@
     #import "X11";
 }
 
-SDL2 :: #library,system "SDL2";
-
 #scope_export
 
 // The custom window manager information structure.

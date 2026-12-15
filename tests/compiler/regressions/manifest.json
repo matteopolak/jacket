@@ -302,6 +302,16 @@
     ]
   },
   {
+    "name": "input-wheel-delta-every-os",
+    "unsupported_modes": [
+      "wasm-interp",
+      "wasm-native"
+    ],
+    "required_capabilities": [
+      "a native window handle type (Window_Type has no wasm target)"
+    ]
+  },
+  {
     "name": "intrinsic-byte-lookup",
     "unsupported_modes": [
       "wasm-interp",
@@ -867,6 +877,11 @@
     "mode": "check-fail",
     "diagnostic_contains": "type mismatch: expected `u32`, found `Size`",
     "positive_baseline": "distinct-from-same-bits"
+  },
+  {
+    "name": "negative/static-if-declaration-order",
+    "mode": "check-fail",
+    "diagnostic_contains": "static-if-declaration-order.jai:7:1: error[proc-two-procedures-name]: two procedures with this name have identical parameter types"
   },
   {
     "name": "negative/view-address-as-resizable",

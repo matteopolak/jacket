@@ -23,6 +23,11 @@
 
 #load "generated.jai";
 
+// The browser defines these two itself (`wasm.jai`).
+#if OS != .WASM {
+    #load "generated-native.jai";
+}
+
 #if OS == .WASM {
     #load "wasm.jai";
     #load "generated_wasm.jai";

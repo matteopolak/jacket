@@ -112,7 +112,7 @@ impl JsonSession {
 
     /// Hold back `publishDiagnostics` after `didOpen`, `didChange` and the like until
     /// `flush_publications`, so a transport can answer requests that are already waiting and
-    /// publish once typing pauses (see `DIAGNOSTICS_DEBOUNCE` in `main.rs`). Off by default:
+    /// publish once typing pauses (see `pacing::quiet_before`). Off by default:
     /// `handle_json` then returns the publications with each notification's answer.
     pub fn defer_publications(&mut self, on: bool) {
         self.defer_publications = on;

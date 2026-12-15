@@ -75,14 +75,13 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `fetch_wgpu_native.py` | Download the pinned wgpu-native release into target/native-libs/<os>-<arch>/. | CI, tools |
-| `native/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | - |
+| `native/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | tools |
 | `prepare_sdl_python_tests.py` | Prepare hash-pinned public C header inputs and explicit SDL test scratch. | CI, tools |
 | `run_sdl3.py` | Audit a packaged SDL3 runtime, then compile/run its Jai ABI and headless tests. | CI |
 | `run_webgpu_native.py` | Run native WebGPU primitive, window or UI image tests: | CI |
-| `sdl3_gen.py` | Generate SDL3's desktop public C API with Clang, from the verified pinned archive. | CI, tools |
-| `sdl3_lint.py` | Lint owned SDL3 files and all six source-identical generated declaration sets. | tools |
 | `sdl3_native.py` | Pinned SDL3 native build; also called by build_native_libs.py. Never consults another checkout. | CI, tools |
-| `webgpu_gen.py` | Generate the WebGPU bindings from webgpu-headers' machine-readable spec (webgpu.yml). | tools |
+| `sources.py` | The upstream sources the generated bindings are read from: check them for newer releases, bump them, fetch them. | tools |
+| `webgpu_gen.py` | Generate what the browser playground needs of the WebGPU bindings, from webgpu-headers' machine-readable spec. | tools |
 
 ## `browser/`
 

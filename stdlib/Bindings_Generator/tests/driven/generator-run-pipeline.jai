@@ -44,9 +44,10 @@ group :: (declaration: *B.Declaration) -> string {
 with_data :: (declaration: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
     assert(context.generator == expected && data == expected && !plain_started);
     data_calls += 1;
-    rejected := find(expected.global_scope.members, "RUN_BAD");
+    // `(1, 2)` is a valid constant expression of the language, so it is kept with its native value, 2.
+    comma := find(expected.global_scope.members, "RUN_BAD");
 
-    assert(rejected == null);
+    assert(comma != null && comma.macro_value_result == .KEEP);
 
     if declaration.name == "RUN_VALUE" {
         assert(declaration.macro_value_result == .KEEP);

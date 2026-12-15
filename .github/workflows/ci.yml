@@ -1485,7 +1485,7 @@ jobs:
           cargo nextest run --profile ci --locked -p jaic-cli --features tpde --test debug_info tpde
   sdl3:
     # SDL3 built from the pinned source on every platform, its installed SDK audited and the
-    # generated bindings checked (docs/extensions/sdl3.md).
+    # layouts the bindings assert compiled by its C compiler (docs/extensions/sdl3.md).
     name: SDL3 native artifacts (${{ matrix.platform }})
     needs: changes
     if: contains(fromJSON(needs.changes.outputs.jobs), 'sdl3')
@@ -1531,17 +1531,6 @@ jobs:
         run: python3 tools/bindings/sdl3_native.py --platform "${{ matrix.platform }}" --offline
       - name: Audit version, runtime symbols, licenses and the installed SDK
         run: python3 tools/bindings/run_sdl3.py --audit-only --platform "${{ matrix.platform }}" --native "target/native-libs/${{ matrix.platform }}"
-      - uses: ./.github/actions/setup-unix
-        if: matrix.platform == 'linux-x64'
-        with:
-          leg: ${{ strategy.job-index }}
-          native-libs: 'false'
-      - name: Generated bindings are current
-        if: matrix.platform == 'linux-x64'
-        run: |
-          cargo build --locked -p jaic-cli
-          JAIC_STDLIB="$PWD/stdlib" target/debug/jaic jaifmt/main.jai -O2 -exe "$PWD/target/jaifmt"
-          python3 tools/bindings/sdl3_gen.py --source target/sdl3/SDL3-3.4.18 --jaifmt "$PWD/target/jaifmt" --check
   clipboard-linux:
     # The Linux clipboard against real X11 clients on Xvfb, and the relocated package.
     name: Linux clipboard (X11)

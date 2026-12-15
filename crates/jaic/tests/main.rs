@@ -180,6 +180,8 @@ mod native_check_hook;
 mod never_returns;
 #[path = "nominal_comparisons.rs"]
 mod nominal_comparisons;
+#[path = "null_parameter_default.rs"]
+mod null_parameter_default;
 #[path = "older_spellings.rs"]
 mod older_spellings;
 #[path = "operator_filters.rs"]

@@ -327,7 +327,6 @@ gm_macro_definition :: (cur: CXCursor) -> *Declaration {
     defer clang_disposeString(spelling);
     name := to_string(clang_getCString(spelling));
     for ignored: MACROS_TO_IGNORE if name == ignored return null;
-    if ends_with(name, "_H") || ends_with(name, "_H_") || ends_with(name, "_INCLUDED") return null;
 
     guard := name == gm_include_guard(generator, file, cur);
 
@@ -346,8 +345,16 @@ gm_macro_definition :: (cur: CXCursor) -> *Declaration {
         return null;
     }
 
-    // A guard is defined with no value or with `1`; a macro that only follows `#ifndef` of its own name has a value.
-    if guard {
+    // A macro that reads the place it is used at has no value of its own; its value here would be the line of its definition.
+    if gm_reads_position(generator, tokens, count) {
+        array_add(*generator.position_macros, Generator_Session.copy_text(session, name));
+        clang_disposeTokens(generator.translation_unit, tokens, count);
+        return null;
+    }
+
+    // A guard is defined with no value or with `1`; a macro that only follows `#ifndef` of its own name has a value. A
+    // name that ends like a guard's and has no value but `1` is a flag, as `HAVE_STRING_H` is, not a value of the library.
+    if guard || ends_with(name, "_H") || ends_with(name, "_H_") || ends_with(name, "_INCLUDED") {
         value_spelling := clang_getTokenSpelling(generator.translation_unit, tokens[1]);
 
         defer clang_disposeString(value_spelling);
@@ -372,6 +379,26 @@ gm_macro_definition :: (cur: CXCursor) -> *Declaration {
     GM_Table.table_add(*generator.declarations_by_cursor, canonical, result);
 
     return result;
+}
+
+// The names that stand for the place a macro is used at.
+POSITION_NAMES :: string.["__LINE__", "__FILE__", "__FILE_NAME__", "__BASE_FILE__", "__COUNTER__", "__DATE__", "__TIME__", "__TIMESTAMP__", "__INCLUDE_LEVEL__", "__func__", "__FUNCTION__", "__PRETTY_FUNCTION__"];
+
+// Whether the tokens of a macro, its own name first, name a position or a macro that reads one.
+gm_reads_position :: (generator: *Generator, tokens: *CXToken, count: u32) -> bool {
+    for 1..cast(s64) count - 1 {
+        if clang_getTokenKind(tokens[it]) != .Identifier continue;
+
+        spelling := clang_getTokenSpelling(generator.translation_unit, tokens[it]);
+
+        defer clang_disposeString(spelling);
+        text := to_string(clang_getCString(spelling));
+
+        for POSITION_NAMES if text == it return true;
+        for generator.position_macros if text == it return true;
+    }
+
+    return false;
 }
 
 // The name of the macro that guards `file` against a second inclusion, or "" when nothing does. A guarded

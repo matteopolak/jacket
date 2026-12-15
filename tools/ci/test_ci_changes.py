@@ -214,7 +214,7 @@ class RealWorkflow(unittest.TestCase):
 
     def test_sdl3_ignores_the_workflow_and_actions_but_not_its_own_inputs(self):
         self.assertTrue(selects("sdl3", "stdlib/Extensions/SDL3/module.jai"))
-        self.assertTrue(selects("sdl3", "tools/bindings/sdl3_gen.py"))
+        self.assertTrue(selects("sdl3", "tools/bindings/sdl3_native.py"))
         self.assertFalse(selects("sdl3", ".github/workflows/ci.yml"))
         self.assertFalse(selects("sdl3", ".github/actions/setup-unix/action.yml"))
         self.assertFalse(selects("sdl3", "stdlib/Sound_Player/module.jai"))

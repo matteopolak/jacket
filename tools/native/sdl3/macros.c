@@ -1,4 +1,7 @@
-// Altered translation of official SDL3 macros. Copyright/license: stdlib/Extensions/SDL3/LICENSE.txt
+// A function for each SDL3 macro that is not a constant, with the `JAI_SDL3_` prefix, for the bindings to call.
+// The library is built with this file, and `tools/bindings/native/generate.py` reads it for the bindings, which write
+// each under the macro's name (`SDL_BUTTON_MASK`).
+// Copyright/license of SDL's macros: stdlib/Extensions/SDL3/LICENSE.txt
 #include <SDL3/SDL.h>
 SDL_DECLSPEC int SDLCALL JAI_SDL3_SDL_VERSIONNUM(int major, int minor, int patch) { return SDL_VERSIONNUM(major, minor, patch); }
 SDL_DECLSPEC int SDLCALL JAI_SDL3_SDL_VERSIONNUM_MAJOR(int version) { return SDL_VERSIONNUM_MAJOR(version); }
@@ -76,6 +79,3 @@ SDL_DECLSPEC int SDLCALL JAI_SDL3_SDL_AtomicIncRef(SDL_AtomicInt * a) { return S
 SDL_DECLSPEC bool SDLCALL JAI_SDL3_SDL_AtomicDecRef(SDL_AtomicInt * a) { return SDL_AtomicDecRef(a); }
 SDL_DECLSPEC bool SDLCALL JAI_SDL3_SDL_Unsupported(void) { return SDL_Unsupported(); }
 SDL_DECLSPEC bool SDLCALL JAI_SDL3_SDL_InvalidParamError(const char * param) { return SDL_InvalidParamError(param); }
-SDL_DECLSPEC void SDLCALL JAI_SDL3_SDL_INIT_INTERFACE_SDL_IOStreamInterface(SDL_IOStreamInterface *iface) { SDL_INIT_INTERFACE(iface); }
-SDL_DECLSPEC void SDLCALL JAI_SDL3_SDL_INIT_INTERFACE_SDL_StorageInterface(SDL_StorageInterface *iface) { SDL_INIT_INTERFACE(iface); }
-SDL_DECLSPEC void SDLCALL JAI_SDL3_SDL_INIT_INTERFACE_SDL_VirtualJoystickDesc(SDL_VirtualJoystickDesc *iface) { SDL_INIT_INTERFACE(iface); }

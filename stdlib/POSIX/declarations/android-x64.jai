@@ -4221,6 +4221,7 @@ SCNxLEAST16 :: "hx"; // uint_least16_t
 SCNxLEAST32 :: "x"; // uint_least32_t
 SCNxFAST8 :: "hhx"; // uint_fast8_t
 SCNxMAX :: "jx"; // uintmax_t
+NAN :: 0h7FC00000;
 FP_INFINITE :: 0x01;
 FP_NAN :: 0x02;
 FP_NORMAL :: 0x04;

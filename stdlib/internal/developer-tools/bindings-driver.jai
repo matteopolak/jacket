@@ -5,7 +5,7 @@
 // size of the output is logged. The caller frees the builder with `free_buffers`.
 // Sources: [@gabrielmfern/forbear, build.jai:351], [@orangelightning219/jai-modules, assimp/generate.jai:72], [@lainlayer/xchatger, first.jai:30]
 generate_bindings :: (_options: Generate_Bindings_Options, log_results := false) -> generated_result: String_Builder, success: bool {
-    return binding_output(_options, log_results, false);
+    return binding_output(_options, log_results, .JAI);
 }
 
 #scope_module
@@ -50,13 +50,38 @@ normalize_options :: (original_options: Generate_Bindings_Options) -> Generate_B
     return state.options, accepted;
 }
 
+// Writes to `filename` the C source of the wrappers for the functions the headers define `static`.
+//
+// Each wrapper is named `<static_wrapper_prefix><name>` and calls its function, which the bindings call it by
+// (`static_wrapper_prefix`). The source starts with `options.header`, which includes the headers. Variadic functions are
+// skipped. Returns false, with an error logged, when the options have no prefix, generation fails or the file cannot be
+// written.
+generate_static_wrappers :: (_options: Generate_Bindings_Options, filename: string) -> success: bool {
+    if !_options.static_wrapper_prefix {
+        log_error("Bindings_Generator: static wrappers need static_wrapper_prefix\n");
+        return false;
+    }
+
+    result, ok := binding_output(_options, false, .STATIC_WRAPPERS);
+
+    defer free_buffers(*result);
+    if !ok return false;
+
+    if !write_entire_file(filename, *result, false) {
+        log_error("Bindings_Generator: could not write static wrappers %\n", filename);
+        return false;
+    }
+
+    return true;
+}
+
 // Writes to `filename` the C++ source of wrappers that give the C++ functions of `options` C-callable names.
 //
 // Wraps the functions that have a library and a mangled native name. Private, protected and deprecated
 // functions, operators and Objective-C methods are skipped. Returns false, with an error logged, when
 // generation fails or the file cannot be written.
 generate_bridge :: (_options: Generate_Bindings_Options, filename: string) -> success: bool {
-    result, ok := binding_output(_options, false, true);
+    result, ok := binding_output(_options, false, .CPP_BRIDGE);
 
     defer free_buffers(*result);
     if !ok return false;
@@ -72,8 +97,8 @@ generate_bridge :: (_options: Generate_Bindings_Options, filename: string) -> su
 #scope_file
 #load "binding-canonical-driver.jai";
 
-binding_output :: (_options: Generate_Bindings_Options, log_results: bool, bridge: bool) -> generated_result: String_Builder, success: bool {
-    return binding_canonical_output(_options, log_results, bridge);
+binding_output :: (_options: Generate_Bindings_Options, log_results: bool, kind: Binding_Output_Kind) -> generated_result: String_Builder, success: bool {
+    return binding_canonical_output(_options, log_results, kind);
 }
 
 #scope_export

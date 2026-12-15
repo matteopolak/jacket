@@ -8,7 +8,7 @@ static library (`libwgpu_native.a`, Windows `wgpu_native.lib`), which `jaic` lin
 its shared library (`libwgpu_native.dylib`/`.so`, Windows `wgpu_native.dll`), which `jaic -interp`
 loads, land next to the libraries tools/native/build_native_libs.py builds, where `jaic` finds them
 for `#library "libwgpu_native"` (stdlib/Extensions/WebGPU). The release also carries the webgpu.yml it was
-built from; it must match the revision tools/bindings/webgpu_gen.py generated the bindings from.
+built from; it must match the revision `generate.py --module WebGPU` generated the bindings from.
 
 `--platform` and `--out` fetch another platform's libraries into any directory (the release
 workflow puts them in each archive's native-libs/<platform>/).
@@ -137,7 +137,7 @@ def fetch(plat: str, out: Path, force: bool = False) -> list[Path]:
         if sha256_bytes(spec) != headers["files"]["webgpu.yml"]:
             sys.exit(
                 "the release was built from another webgpu.yml than tools/bindings/webgpu.json pins; "
-                "update the pin and rerun tools/bindings/webgpu_gen.py"
+                "update the pin and rerun tools/bindings/native/generate.py --module WebGPU"
             )
         out.mkdir(parents=True, exist_ok=True)
         members = {
