@@ -78,6 +78,8 @@ mod enum_dot_completion;
 mod enum_dot_protocol;
 #[path = "enum_using.rs"]
 mod enum_using;
+#[path = "failed_body_in_build.rs"]
+mod failed_body_in_build;
 #[path = "features.rs"]
 mod features;
 #[path = "file_uris.rs"]
@@ -134,6 +136,8 @@ mod interpolates;
 mod jacket_toml;
 #[path = "kept_decorations.rs"]
 mod kept_decorations;
+#[path = "late_manifest.rs"]
+mod late_manifest;
 #[path = "lent_for_lints.rs"]
 mod lent_for_lints;
 #[path = "linked_editing.rs"]
@@ -212,6 +216,8 @@ mod qualified_values;
 mod quoted_code_probes;
 #[path = "range_length.rs"]
 mod range_length;
+#[path = "reach_scans.rs"]
+mod reach_scans;
 #[path = "reexport_navigation.rs"]
 mod reexport_navigation;
 #[path = "refactor.rs"]

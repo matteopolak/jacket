@@ -808,3 +808,53 @@ fn write_messages_name_the_file_with_its_extension() {
         "pre out/prog\nready out/prog\npost out/prog\n"
     );
 }
+
+/// A workspace that asks for a dynamic library gets a shared object with the default (unoptimized)
+/// code generator: the unwind table names the exported procedure without a position-dependent
+/// relocation, which a linker refuses in a shared object.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_dynamic_library_workspace_links_as_a_shared_object() {
+    let dir = TempDir::new("native-dynamic-library");
+
+    std::fs::write(
+        dir.join("lib.jai"),
+        "#program_export\nexported :: () -> s32 #no_context { return 42; }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("meta.jai"),
+        "#import \"Basic\";\n#import \"Compiler\";\n\n\
+         build :: () {\n\
+         \x20   w := compiler_create_workspace();\n\
+         \x20   options := get_build_options(w);\n\
+         \x20   options.output_type = .DYNAMIC_LIBRARY;\n\
+         \x20   options.output_executable_name = \"made\";\n\
+         \x20   set_build_options(options, w);\n\
+         \x20   compiler_begin_intercept(w);\n\
+         \x20   add_build_file(\"lib.jai\", w);\n\
+         \x20   for 0..100000 {\n\
+         \x20       message := compiler_wait_for_message();\n\
+         \x20       if !message break;\n\
+         \x20       if message.kind == .COMPLETE break;\n\
+         \x20   }\n\
+         \x20   compiler_end_intercept(w);\n\
+         \x20   set_build_options_dc(.{do_output = false});\n\
+         }\n\n#run build();\n",
+    )
+    .unwrap();
+    let output = jaic()
+        .args(["meta.jai", "-interp"])
+        .current_dir(&dir)
+        .output()
+        .unwrap();
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let library = std::fs::read(dir.join("made")).unwrap();
+
+    assert_eq!(&library[..4], b"\x7fELF");
+}

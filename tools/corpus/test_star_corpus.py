@@ -116,11 +116,13 @@ class ReviewGate(unittest.TestCase):
         ]
         self.assertEqual([c["id"] for c in sel.select(cases, "windows-x64")], ["b"])
 
-    def test_pending_cases_are_unrestricted(self):
+    def test_pending_cases_never_name_a_host_without_a_sandbox(self):
+        # A Windows host runs cases unconfined, so unreviewed code must not ask for it; a case may still
+        # leave out the hosts its code does not build on.
         pending = [c for c in self.cases() if sel.pending(c)]
         self.assertGreater(len(pending), 0)
         for case in pending:
-            self.assertNotIn("only", case, case["id"])
+            self.assertNotIn("windows-x64", case.get("only", []), case["id"])
 
     def test_no_reviewed_case_borrows_a_pending_repository(self):
         # `_modules` is a folder of links to repositories, not a repository: a case reads only the modules it imports.

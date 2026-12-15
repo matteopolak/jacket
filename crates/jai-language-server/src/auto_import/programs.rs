@@ -128,7 +128,7 @@ impl Sources<'_> {
             let loaded = loaded?;
 
             if !loaded.config.project.is_empty() {
-                return Some((loaded.location.dir, loaded.config.project));
+                return Some((loaded.location.dir.clone(), loaded.config.project.clone()));
             }
 
             dir = loaded.location.dir.parent()?.to_path_buf();
@@ -177,7 +177,7 @@ impl Sources<'_> {
             .ok()
             .flatten()
             .filter(|loaded| loaded.location.dir == base)
-            .map(|loaded| loaded.config)
+            .map(|loaded| loaded.config.clone())
             .unwrap_or_default();
 
         // The expected-output files a test program may have beside it are looked for in its
@@ -325,7 +325,7 @@ impl Sources<'_> {
             .ok()
             .flatten()
             .filter(|loaded| loaded.location.dir == folder)
-            .map(|loaded| loaded.config.workspace.modules)
+            .map(|loaded| loaded.config.workspace.modules.clone())
             .unwrap_or_default()
             .into_iter()
             .chain([jacket_config::workspace::IMPLICIT_MODULE_ROOT.to_string()])
@@ -446,7 +446,7 @@ impl Sources<'_> {
     /// and what a build metaprogram recorded. `None` when that is not known: there are no
     /// entries, or a metaprogram has not been run since it last changed (it could still add
     /// the file).
-    fn reached_files(
+    pub(crate) fn reached_files(
         &self,
         index: &mut Index,
         entries: &BTreeSet<PathBuf>,
@@ -520,15 +520,15 @@ impl Sources<'_> {
         Some(reached)
     }
 
-    /// The project files under `folders` that no entry reaches and that are not entries
-    /// themselves (`reached_files`); `None` when that is not known.
+    /// The project files under `folders` that no entry reaches (`reached`, from
+    /// `reached_files`) and that are not entries themselves.
     pub(super) fn unreached_files(
         &self,
         index: &mut Index,
         folders: &[PathBuf],
         entries: &BTreeSet<PathBuf>,
-    ) -> Option<BTreeSet<PathBuf>> {
-        let reached = self.reached_files(index, entries, folders)?;
+        reached: &BTreeSet<PathBuf>,
+    ) -> BTreeSet<PathBuf> {
         let folders: Vec<_> = folders.iter().map(|p| self.key(p)).collect();
         let project = |index: &mut Index, file: &Path| {
             project::project_base(
@@ -554,7 +554,7 @@ impl Sources<'_> {
             }
         }
 
-        Some(out)
+        out
     }
 
     /// Whether `file` is in a project (under its base folder) whose `entries` are all known
@@ -565,6 +565,7 @@ impl Sources<'_> {
         file: &Path,
         folders: &[PathBuf],
         entries: &BTreeSet<PathBuf>,
+        reached: Option<&BTreeSet<PathBuf>>,
     ) -> bool {
         let key = self.key(file);
         let folder_keys: Vec<_> = folders.iter().map(|p| self.key(p)).collect();
@@ -572,9 +573,7 @@ impl Sources<'_> {
 
         base.is_some_and(|base| key.starts_with(base))
             && !entries.contains(&key)
-            && self
-                .reached_files(index, entries, &folder_keys)
-                .is_some_and(|reached| !reached.contains(&key))
+            && reached.is_some_and(|reached| !reached.contains(&key))
     }
 
     pub(super) fn program(&self, index: &mut Index, file: &Path, folders: &[PathBuf]) -> Program {

@@ -1374,13 +1374,20 @@ Key :: enum s32 {
     //   equivalent left/right keys. In practice: it's complicated; mods are often provided from
     //   different sources. Keyboard layout, IME, sticky keys and backends tend to interfere and break
     //   that equivalence. The safer decision is to relay that ambiguity down to the end-user...
-    ImGuiMod_None :: cast(s32) (0);
-    ImGuiMod_Ctrl :: cast(s32) (4096); // Ctrl
-    ImGuiMod_Shift :: cast(s32) (8192); // Shift
-    ImGuiMod_Alt :: cast(s32) (16384); // Option/Menu
-    ImGuiMod_Super :: cast(s32) (32768); // Cmd/Super/Windows
-    ImGuiMod_Shortcut :: cast(s32) (2048); // Alias for Ctrl (non-macOS) _or_ Super (macOS).
-    ImGuiMod_Mask_ :: cast(s32) (63488); // 5-bits
+    Mod_None :: cast(s32) (0);
+    ImGuiMod_None :: Mod_None;
+    Mod_Ctrl :: cast(s32) (4096); // Ctrl
+    ImGuiMod_Ctrl :: Mod_Ctrl;
+    Mod_Shift :: cast(s32) (8192); // Shift
+    ImGuiMod_Shift :: Mod_Shift;
+    Mod_Alt :: cast(s32) (16384); // Option/Menu
+    ImGuiMod_Alt :: Mod_Alt;
+    Mod_Super :: cast(s32) (32768); // Cmd/Super/Windows
+    ImGuiMod_Super :: Mod_Super;
+    Mod_Shortcut :: cast(s32) (2048); // Alias for Ctrl (non-macOS) _or_ Super (macOS).
+    ImGuiMod_Shortcut :: Mod_Shortcut;
+    Mod_Mask_ :: cast(s32) (63488); // 5-bits
+    ImGuiMod_Mask_ :: Mod_Mask_;
 
     // `[Internal]` Prior to 1.87 we required user to fill io.KeysDown[512] using their own native index
     // + the io.KeyMap[] array. We are ditching this method but keeping a legacy path for user code

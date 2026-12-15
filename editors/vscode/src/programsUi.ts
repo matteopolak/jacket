@@ -17,14 +17,17 @@ function relativePath(uri: string): string {
 }
 
 const LINK_COMMANDS = ["jacket.showPrograms", "jacket.checkAllAgain", "jacket.changeIndexing", "jacket.restartServer", "jacket.showOutput"];
-/** One line of command links under the tooltip's summary. */
+/** The command links under the tooltip's summary, one per line: the programs' actions, then the server's. */
 const LINKS = [
-  "[Show programs…](command:jacket.showPrograms)",
-  "[Check all again](command:jacket.checkAllAgain)",
-  "[Change background checking…](command:jacket.changeIndexing)",
-  "[Restart](command:jacket.restartServer)",
-  "[Show output](command:jacket.showOutput)",
-].join(" • ");
+  "$(list-unordered) [Show programs…](command:jacket.showPrograms)",
+  "$(refresh) [Check all again](command:jacket.checkAllAgain)",
+  "$(settings-gear) [Change background checking…](command:jacket.changeIndexing)",
+  "---",
+  "$(debug-restart) [Restart](command:jacket.restartServer)",
+  "$(output) [Show output](command:jacket.showOutput)",
+]
+  .map((line) => (line === "---" ? "\n---\n" : `${line}  \n`))
+  .join("");
 
 export class ProgramsStatusBar implements vscode.Disposable {
   private readonly item = vscode.window.createStatusBarItem("jacket.programs", vscode.StatusBarAlignment.Left);
@@ -93,6 +96,7 @@ export class ProgramsStatusBar implements vscode.Disposable {
     const { text, detail } = statusBar(this.state);
     const tooltip = new vscode.MarkdownString(`${detail}\n\n${LINKS}`);
     tooltip.isTrusted = { enabledCommands: LINK_COMMANDS };
+    tooltip.supportThemeIcons = true;
     this.item.text = text;
     this.item.tooltip = tooltip;
   }

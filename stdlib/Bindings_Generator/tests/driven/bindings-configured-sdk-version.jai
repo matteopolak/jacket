@@ -16,8 +16,10 @@ main :: () {
     for index: 0..version.count - prefix.count {
         view := string.{ prefix.count, version.data + index };
         if view != prefix continue;
+
         next := index + prefix.count;
-        if next == version.count || (version.data[next] != #char "." && (version.data[next] < #char "0" || version.data[next] > #char "9")) matched = true;
+        // The version starts with the one given, which ends at a component boundary: `23.1` matches `23.1.5` but `23.1` does not match `23.10`.
+        if next == version.count || version.data[next] < #char "0" || version.data[next] > #char "9" matched = true;
     }
 
     assert(matched, "configured LLVM/libclang version mismatch");

@@ -207,8 +207,8 @@ fn a_struct_waiting_for_a_name_is_not_laid_out_again_by_every_type_table_pass() 
 
 /// Plain `#if`s of a module that wait for names nothing declares, and a program that looks `conditionals`
 /// names up through that module into the next one, built in a workspace a metaprogram intercepts.
-/// Returns how many times a waiting conditional was tested for being a plain `#if`.
-fn plain_checks(conditionals: usize) -> u64 {
+/// Returns the `-timings_raw` count called `name` (see `jaic::stats`).
+fn waiting_stat(conditionals: usize, name: &str) -> u64 {
     let dir = std::env::temp_dir().join(format!(
         "waiting-plain-{}-{conditionals}",
         std::process::id()
@@ -236,10 +236,15 @@ fn plain_checks(conditionals: usize) -> u64 {
     )
     .unwrap();
     write_meta(&dir);
-    let selections = stat(&dir, "plain-if-checks");
+    let count = stat(&dir, name);
 
     fs::remove_dir_all(&dir).ok();
-    selections
+    count
+}
+
+/// How many times a waiting conditional was tested for being a plain `#if`.
+fn plain_checks(conditionals: usize) -> u64 {
+    waiting_stat(conditionals, "plain-if-checks")
 }
 
 #[test]
@@ -252,5 +257,19 @@ fn waiting_plain_conditionals_are_not_evaluated_again_by_every_lookup() {
     assert!(
         large < small * 6,
         "{small} checks for 100 waiting conditionals, {large} for 400"
+    );
+}
+
+#[test]
+fn expanding_waiting_conditionals_one_by_one_does_not_pass_the_finished_ones_each_time() {
+    let small = waiting_stat(100, "pending-items-passed");
+    let large = waiting_stat(400, "pending-items-passed");
+
+    // Each conditional is expanded when the build ends, and every lookup that expansion makes
+    // passed the conditionals expanded before it: four times as many would be sixteen times the
+    // passes.
+    assert!(
+        large < small * 6,
+        "{small} passes over finished items for 100 waiting conditionals, {large} for 400"
     );
 }

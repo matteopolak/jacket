@@ -26,7 +26,7 @@ free_overloads_resolve_to_the_toml_ones :: () {
     require(text_error.kind == .NONE);
     expect_equal(text, "name = \"b\"\n");
     free(text);
-    free(*doc);
+    free_toml(*doc);
     expect(doc.root == null);
 } @test
 

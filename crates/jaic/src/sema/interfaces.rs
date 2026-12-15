@@ -76,7 +76,7 @@ impl Compiler {
                 continue;
             };
 
-            for (id, name) in self.scope(source.scope).declared() {
+            for (id, name) in self.declared(source.scope) {
                 let wanted = self.resolve_entity(id)?;
                 let Some(candidates) = self.struct_constant(actual, name)? else {
                     return err(

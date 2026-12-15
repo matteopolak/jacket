@@ -133,7 +133,7 @@ values :: () {
 
     assert(doc_error.kind == .NONE, text);
     assert(get(get(doc.root, "sub"), "v").text == "x");
-    free(*doc);
+    free_toml(*doc);
 
     // As a field it is written as the table it is, scalars in place.
     field_text, field_error := to_toml(other);

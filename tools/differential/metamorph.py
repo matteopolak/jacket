@@ -532,9 +532,9 @@ def build_string(program: Program, rng: random.Random) -> Program | None:
     files = program.project_files()
     if any(METAPROGRAM.search(program.read(r)) for r in files) or program.harness:
         return None
-    # A `#run`, `#assert` or `#if` at the top level needs its names when it is reached; it does not wait for
+    # An `#if` condition at the top level needs its names when it is reached; it does not wait for
     # a string added later.
-    early = re.compile(r"\s*(?:#(?:run|assert|poke_name)\b|#if\s+(?!true\s*\{))")
+    early = re.compile(r"\s*#if\s+(?!true\s*\{)")
     if any("pinned" in c.kinds and early.match("".join(layout.lines[c.lo:c.hi + 1]))
            for layout in (analyze(program.read(r)) for r in files) for c in layout.chunks):
         return None

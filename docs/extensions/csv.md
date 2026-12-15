@@ -39,7 +39,7 @@ fields, present, error := next(*r);
 assert(present && error.kind == .NONE && fields[0] == "Ada");
 ```
 
-- The reader keeps one decoded record in reusable storage. Fields and their array are views valid until the next call; `copy(fields)` makes an owned `Csv_Record`, released with `free(*record)`.
+- The reader keeps one decoded record in reusable storage. Fields and their array are views valid until the next call; `copy(fields)` makes an owned `Csv_Record`, released with `free_csv(*record)`.
 - The input slice stays borrowed.
 - A final newline does not produce another record. A blank line is one empty field.
 - Header mode keeps a copy of the first record in `reader.header` and rejects duplicate names.
@@ -68,7 +68,7 @@ r := csv_reader(Csv_Source.{*state, fill}, .{header = true});
 - **`borrow = true`** makes a typed row's strings (and the strings behind its `*string` members) slices of the input when the field needed no unquoting, saving one allocation per string field.
   - It needs a slice input; `csv_reader(Row, source, ...)` with `borrow` fails with `OPTIONS`.
   - Untyped records are borrowed already.
-  - The input must outlive the rows. Do not pass a borrowed row to `free_csv(*row)`: decode into `temp` or an arena and reset that, or use `free_csv(*reader, *row)`, which frees only the optional pointers.
+  - The input must outlive the rows. Do not pass a borrowed row to `free_csv(*row)`: decode into `temp` or an arena and reset that, or use `free_csv(*reader, *row)`, which frees the optional pointers and the strings that were copied (a field with doubled quotes), and leaves the slices.
 
 ```jai
 reader := csv_reader(Person, input, .{header = true, borrow = true});

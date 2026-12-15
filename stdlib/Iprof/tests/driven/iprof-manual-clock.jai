@@ -16,9 +16,9 @@ sleep_for_measurement :: () {
 
 reference_seconds :: () -> float64 {
     #if OS == .WINDOWS {
-        frequency, ticks: W.LARGE_INTEGER;
+        frequency, ticks: s64;
         assert(W.QueryPerformanceFrequency(*frequency) && W.QueryPerformanceCounter(*ticks));
-        return cast(float64) ticks.QuadPart / cast(float64) frequency.QuadPart;
+        return cast(float64) ticks / cast(float64) frequency;
     } else {
         time: P.timespec;
 

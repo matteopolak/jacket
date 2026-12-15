@@ -84,6 +84,12 @@ class SetupCommandTests(unittest.TestCase):
                 jaic_sweep.setup_command(["{jacket}"], str(jaic), {})
 
 
+    def test_jaic_in_a_setup_command_is_the_compiler_under_test(self):
+        command, env = jaic_sweep.setup_command(["{jaic}", "build.jai", "-interp"], "/opt/jaic", {"A": "1"})
+        self.assertEqual(command, ["/opt/jaic", "build.jai", "-interp"])
+        self.assertEqual(env, {"A": "1"})
+
+
 class MissingEntryPointTests(unittest.TestCase):
     def test_a_run_whose_directory_is_gone_is_a_failed_run_not_a_crash(self):
         # A repository that moved its tests/ folder leaves an upstream case with no directory to run in.

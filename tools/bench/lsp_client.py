@@ -132,7 +132,7 @@ class Client:
     """A jailsp process and the JSON-RPC conversation with it. A reader thread timestamps every message the
     moment it is decoded, so waiting in the main thread does not add polling delay."""
 
-    def __init__(self, command: list[str], cwd: Path | None = None, max_rss_mib: float = 0):
+    def __init__(self, command: list[str], cwd: Path | None = None, max_rss_mib: float = 0, env: dict | None = None):
         self.max_rss_mib = max_rss_mib
         self.stderr = tempfile.TemporaryFile()
         self.launched = time.perf_counter()
@@ -140,7 +140,7 @@ class Client:
         # accounts the CPU time of the server and anything it starts.
         self.job = None
         # No lookup for a newer release: it would reach the network and add a process to the timing.
-        env = {**os.environ, 'JACKET_NO_UPDATE_CHECK': '1'}
+        env = {**(os.environ if env is None else env), 'JACKET_NO_UPDATE_CHECK': '1'}
         self.process = subprocess.Popen(command, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=self.stderr, **NEW_GROUP)
         if sys.platform == 'win32':

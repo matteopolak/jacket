@@ -1,11 +1,11 @@
 // General TOML 1.1 values, parsing and semantic writing. The core only consumes memory.
-// Documents own their source, nodes and decoded strings; `free(*doc)` releases them together.
+// Documents own their source, nodes and decoded strings; `free_toml(*doc)` releases them together.
 //
 // ```jai
 // doc, error := parse_toml("name = 'tool'\n");
 // assert(error.kind == .NONE);
 // assert(get(doc.root, "name").text == "tool");
-// free(*doc);
+// free_toml(*doc);
 // ```
 
 // The value stored in a TOML node; temporal spellings retain their distinct kinds.
@@ -166,7 +166,7 @@ Toml_Document :: struct {
 //
 // ```jai
 // doc, error := parse_toml("format.indent = 4\n");
-// defer free(*doc);
+// defer free_toml(*doc);
 // format := get(doc.root, "format");
 // assert(format.kind == .TABLE && get(format, "indent").integer == 4);
 // assert(get(doc.root, "format.indent") == null);
@@ -184,7 +184,7 @@ get :: (table: *Toml_Value, key: string) -> *Toml_Value {
 //
 // ```jai
 // doc, error := parse_toml("[format]\nindent_width = 4\n");
-// defer free(*doc);
+// defer free_toml(*doc);
 // value, lookup := get(doc.root, string.["format", "indent_width"]);
 // assert(lookup.kind == .NONE && value.integer == 4);
 // value, lookup = get(doc.root, string.["format", "indent_width", "x"]);
@@ -221,37 +221,13 @@ get :: (table: *Toml_Value, keys: [] string) -> *Toml_Value, Toml_Error {
     return value, .{};
 }
 
-// Releases the document's source, nodes and strings with the allocator it was made under, and
-// resets it. Every node pointer and statement from it is invalid afterwards. Calling it again, or
-// on a zero document, does nothing.
-//
-// ```jai
-// doc, error := parse_toml("a = 1\n");
-// free(*doc);
-// free(*doc);
-// assert(doc.root == null);
-// ```
-free :: (doc: *Toml_Document) {
-    if !doc.nodes.data && !doc.source.data {
-        doc.* = .{};
-        return;
-    }
-
-    push_allocator(doc.allocator);
-
-    toml_free_nodes(doc);
-    if doc.source.data free(doc.source);
-
-    doc.* = .{};
-}
-
 // Parses a complete TOML 1.1 document. The document copies `text`, so the input can be freed at
 // once; release the document with [free]. On an error nothing is kept: the document is
 // empty and the error has the kind, line, column and key path.
 //
 // ```jai
 // doc, error := parse_toml("enabled = true\n");
-// defer free(*doc);
+// defer free_toml(*doc);
 // assert(error.kind == .NONE && get(doc.root, "enabled").boolean);
 //
 // _, bad := parse_toml("enabled = yes\n");
@@ -292,7 +268,7 @@ parse_toml :: (text: string, options := Toml_Options.{}) -> Toml_Document, Toml_
     }
 
     toml_free_scratch(*reader);
-    free(*reader.doc);
+    toml_free_document(*reader.doc);
 
     return .{}, reader.error;
 }
@@ -359,7 +335,8 @@ to_toml :: (value: $T, options := Toml_Options.{}) -> string, Toml_Error {
 // Releases what `from_toml` allocated for a struct of yours: strings, arrays, pointers (and what
 // they point to) and nested structs. Fields still holding their declared default are left alone,
 // so `name := "guest"` is safe. The fields are reset; a second call does nothing. A
-// [Toml_Document] is released with `free(*doc)`.
+// [Toml_Document] is released too: its source, nodes and strings go with the allocator it was made
+// under, every node pointer and statement from it is invalid afterwards, and a second call does nothing.
 //
 // ```jai
 // Host :: struct {
@@ -369,11 +346,20 @@ to_toml :: (value: $T, options := Toml_Options.{}) -> string, Toml_Error {
 // host, _ := from_toml(Host, "name = 'a'\n");
 // free_toml(*host);
 // assert(host.name.count == 0);
+//
+// doc, error := parse_toml("a = 1\n");
+// free_toml(*doc);
+// free_toml(*doc);
+// assert(error.kind == .NONE && doc.root == null);
 // ```
 free_toml :: (value: *$T) {
-    defaults: T;
+    #if T == Toml_Document {
+        toml_free_document(value);
+    } else {
+        defaults: T;
 
-    toml_free_fields(value, *defaults);
+        toml_free_fields(value, *defaults);
+    }
 }
 
 // The error as one line: `message at line 3, column 5`, and the key path when it has one.
@@ -391,6 +377,21 @@ error_text :: (error: Toml_Error) -> string {
 }
 
 #scope_module
+
+// Releases a document's source, nodes and strings with the allocator it was made under, and resets it.
+toml_free_document :: (doc: *Toml_Document) {
+    if !doc.nodes.data && !doc.source.data {
+        doc.* = .{};
+        return;
+    }
+
+    push_allocator(doc.allocator);
+
+    toml_free_nodes(doc);
+    if doc.source.data free(doc.source);
+
+    doc.* = .{};
+}
 
 // Releases the nodes, their strings and the statement list; the source stays.
 toml_free_nodes :: (doc: *Toml_Document) {

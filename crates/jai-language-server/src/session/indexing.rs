@@ -61,7 +61,19 @@ pub(super) struct EntryMemo {
     tests: Rc<BTreeSet<PathBuf>>,
     /// How many times they were worked out (see `Session::entry_scans`).
     scans: u64,
+    /// The files their programs reach (`Sources::reached_files`), `None` when that is not
+    /// known, with what it was worked out from. A file's answer needs all of them, so it is
+    /// not worked out per file.
+    reached: Option<(Key, Option<Rc<BTreeSet<PathBuf>>>)>,
+    /// How many times they were worked out (see `Session::reach_scans`).
+    reach_scans: u64,
+    /// Whether each project file is unreached, as of the key.
+    unreached: Option<(Key, jaic::fxhash::HashMap<PathBuf, bool>)>,
 }
+
+/// What the entries and what they reach are worked out from: the generation of the documents,
+/// the index's epoch and the workspace folders.
+type Key = (u64, u64, Vec<PathBuf>);
 
 #[derive(Default)]
 pub(super) struct WorkspaceIndex {
@@ -91,11 +103,7 @@ impl Session {
         &self,
         env: &crate::semantic::Environment,
     ) -> Rc<BTreeSet<PathBuf>> {
-        let key = (
-            self.generation.get(),
-            self.index.borrow().epoch(),
-            self.workspace_folders.clone(),
-        );
+        let key = self.memo_key();
         let mut memo = self.entries.borrow_mut();
 
         if memo.key.as_ref() == Some(&key) {
@@ -117,6 +125,81 @@ impl Session {
         // Working them out reads `epoch`: take it again, as the walk can have recorded edits.
         memo.key = Some((key.0, self.index.borrow().epoch(), key.2));
         memo.entries.clone()
+    }
+
+    fn memo_key(&self) -> Key {
+        (
+            self.generation.get(),
+            self.index.borrow().epoch(),
+            self.workspace_folders.clone(),
+        )
+    }
+
+    /// The files the programs of `entries` reach, or `None` when that is not known (see
+    /// `Sources::reached_files`). Worked out again only when what it reads changed, like the
+    /// entries themselves, not once for each file asked about.
+    pub(crate) fn reached_files(
+        &self,
+        env: &crate::semantic::Environment,
+        entries: &BTreeSet<PathBuf>,
+    ) -> Option<Rc<BTreeSet<PathBuf>>> {
+        let key = self.memo_key();
+
+        if let Some((seen, reached)) = &self.entries.borrow().reached
+            && *seen == key
+        {
+            return reached.clone();
+        }
+
+        let sources = self.sources(env);
+        let reached = sources
+            .reached_files(
+                &mut self.index.borrow_mut(),
+                entries,
+                &self.workspace_folders,
+            )
+            .map(Rc::new);
+        let mut memo = self.entries.borrow_mut();
+
+        memo.reach_scans += 1;
+        // Working them out reads `epoch`: take it again, as the walk can have recorded edits.
+        memo.reached = Some(((key.0, self.index.borrow().epoch(), key.2), reached.clone()));
+        reached
+    }
+
+    /// The remembered answer for `path`, else what `work` finds, remembered until what the
+    /// answers depend on changes.
+    pub(crate) fn remembered_unreached(
+        &self,
+        path: &std::path::Path,
+        work: impl FnOnce() -> bool,
+    ) -> bool {
+        let key = self.memo_key();
+
+        if let Some((seen, verdicts)) = &self.entries.borrow().unreached
+            && *seen == key
+            && let Some(&verdict) = verdicts.get(path)
+        {
+            return verdict;
+        }
+
+        let verdict = work();
+        let key = self.memo_key();
+        let mut memo = self.entries.borrow_mut();
+
+        match &mut memo.unreached {
+            Some((seen, verdicts)) if *seen == key => {
+                verdicts.insert(path.to_path_buf(), verdict);
+            }
+            slot => *slot = Some((key, [(path.to_path_buf(), verdict)].into_iter().collect())),
+        }
+
+        verdict
+    }
+
+    /// How many times `reached_files` worked the reached files out rather than reusing them.
+    pub fn reach_scans(&self) -> u64 {
+        self.entries.borrow().reach_scans
     }
 
     /// Whether the workspace's program `entry` is checked while nobody asks about it: it is

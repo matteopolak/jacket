@@ -5,7 +5,7 @@
 //
 // ```jai
 // doc, error := toml_document();
-// defer free(*doc);
+// defer free_toml(*doc);
 // assert(error.kind == .NONE && doc.root.kind == .TABLE && doc.root.members.count == 0);
 // ```
 toml_document :: (options := Toml_Options.{}) -> Toml_Document, Toml_Error {
@@ -16,7 +16,7 @@ toml_document :: (options := Toml_Options.{}) -> Toml_Document, Toml_Error {
     doc.allocator = context.allocator;
     root, error := create(*doc, .TABLE);
     if error.kind != .NONE {
-        free(*doc);
+        free_toml(*doc);
         return .{}, error;
     }
 
@@ -31,7 +31,7 @@ toml_document :: (options := Toml_Options.{}) -> Toml_Document, Toml_Error {
 //
 // ```jai
 // doc, _ := toml_document();
-// defer free(*doc);
+// defer free_toml(*doc);
 // value, error := create(*doc, .INTEGER);
 // value.integer = 7;
 // assert(insert(*doc, doc.root, "count", value).kind == .NONE);
@@ -66,7 +66,7 @@ create :: (doc: *Toml_Document, kind: Toml_Kind) -> *Toml_Value, Toml_Error {
 //
 // ```jai
 // doc, _ := toml_document();
-// defer free(*doc);
+// defer free_toml(*doc);
 // value, _ := create(*doc, .STRING);
 // assert(set_text(*doc, value, "tool").kind == .NONE && value.text == "tool");
 // number, _ := create(*doc, .INTEGER);
@@ -104,7 +104,7 @@ set_text :: (doc: *Toml_Document, value: *Toml_Value, text: string) -> Toml_Erro
 //
 // ```jai
 // doc, _ := toml_document();
-// defer free(*doc);
+// defer free_toml(*doc);
 // value, _ := create(*doc, .LOCAL_TIME);
 // assert(toml_set_fraction(*doc, value, "123456789012").kind == .NONE);
 // assert(value.temporal.fraction == "123456789012");
@@ -135,7 +135,7 @@ toml_set_fraction :: (doc: *Toml_Document, value: *Toml_Value, digits: string) -
 //
 // ```jai
 // doc, _ := toml_document();
-// defer free(*doc);
+// defer free_toml(*doc);
 // value, _ := create(*doc, .BOOL);
 // assert(insert(*doc, doc.root, "on", value).kind == .NONE);
 // again, _ := create(*doc, .BOOL);
@@ -186,7 +186,7 @@ insert :: (doc: *Toml_Document, table: *Toml_Value, key: string, value: *Toml_Va
 //
 // ```jai
 // doc, _ := toml_document();
-// defer free(*doc);
+// defer free_toml(*doc);
 // list, _ := create(*doc, .ARRAY);
 // value, _ := create(*doc, .INTEGER);
 // value.integer = 1;

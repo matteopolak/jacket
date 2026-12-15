@@ -18,7 +18,7 @@ assert(get(doc.root, "name").text == "tool");
 text, output_error := to_toml(doc.root);
 assert(output_error.kind == .NONE);
 free(text);
-free(*doc);
+free_toml(*doc);
 ```
 
 ## Ownership

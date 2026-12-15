@@ -982,6 +982,8 @@ emit_free_elements :: (g: *Gen, target: string, element: *Type_Info) {
     print(*g.out, "}\n");
 }
 
+// Writes the statements that free what `target` owns. Blocks are freed through `*void`, so the
+// module's own `free` for a value type is never picked for the block.
 emit_free :: (g: *Gen, target: string, info: *Type_Info, default: string) {
     out := *g.out;
 
@@ -998,7 +1000,7 @@ emit_free :: (g: *Gen, target: string, info: *Type_Info, default: string) {
             else print(out, "if % != null {\n", target);
 
             emit_free(g, tprint("%.*", target), pointee, "");
-            print(out, "free(%);\n}\n% = %;\n", target, target, ifx default.count then default else "null");
+            print(out, "free(cast(*void) %);\n}\n% = %;\n", target, target, ifx default.count then default else "null");
         case .ARRAY;
             array := cast(*Type_Info_Array) info;
 
@@ -1014,7 +1016,7 @@ emit_free :: (g: *Gen, target: string, info: *Type_Info, default: string) {
             emit_free_elements(g, target, array.element_type);
 
             if array.array_type == .VIEW {
-                print(out, "free(%.data);\n", target);
+                print(out, "free(cast(*void) %.data);\n", target);
 
                 if default.count print(out, "% = %;\n", target, default);
                 else print(out, "%.data = null;\n%.count = 0;\n", target, target);

@@ -350,8 +350,7 @@ borrowed_strings :: () {
     expect(inside(row.nick.*, input));
     expect(!inside(row.doubled, input));
 
-    // Releasing through the reader frees only what the row owns: the pointer. The copied string is the caller's.
-    free(row.doubled.data);
+    // Releasing through the reader frees what the row owns, the pointer and the copied string, and leaves the slices.
     free_csv(*reader, *row);
     expect(row.nick == null);
     expect_equal(row.plain, "");

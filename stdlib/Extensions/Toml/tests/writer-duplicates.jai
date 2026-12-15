@@ -29,7 +29,7 @@ main :: () {
         doc, read := parse_toml(text, .{ max_nodes = 1 << 24 });
 
         assert(read.kind == .NONE && doc.root.members.count == count);
-        free(*doc);
+        free_toml(*doc);
         free(text);
         array_free(root.members);
         free(values.data);

@@ -153,17 +153,7 @@ impl Compiler {
     /// Describe every type the recorded debug information names (idempotent), and make
     /// sure `Program::file_paths` names every source file.
     pub fn collect_debug_types(&mut self) {
-        if self.out.program.file_paths.len() < self.src.sources.len() {
-            self.out.program.file_paths = (0..self.src.sources.len())
-                .map(|i| {
-                    self.src
-                        .sources
-                        .get(crate::source::FileId(i as u32))
-                        .path
-                        .to_string()
-                })
-                .collect();
-        }
+        self.name_source_files();
 
         let mut pending: Vec<u32> = Vec::new();
 

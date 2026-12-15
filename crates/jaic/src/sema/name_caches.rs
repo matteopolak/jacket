@@ -25,6 +25,41 @@ pub(in crate::sema) enum DeclaringKey {
 /// A cached `module_declarations` answer and the `declaration_generation` it holds for.
 type ModuleNames = (u64, Arc<[EntityId]>);
 
+/// Answers by slice. A run of calls names one large overload set again and again, so the entry
+/// used last is held apart: comparing a slice with it costs far less than hashing it.
+pub(in crate::sema) struct SliceMemo<E, V> {
+    all: HashMap<Box<[E]>, V>,
+    last: Option<(Box<[E]>, V)>,
+}
+
+impl<E, V> Default for SliceMemo<E, V> {
+    fn default() -> Self {
+        Self {
+            all: HashMap::default(),
+            last: None,
+        }
+    }
+}
+
+impl<E: Copy + Eq + std::hash::Hash, V: Clone> SliceMemo<E, V> {
+    pub(in crate::sema) fn get(&mut self, key: &[E]) -> Option<V> {
+        if let Some((last, value)) = &self.last
+            && **last == *key
+        {
+            return Some(value.clone());
+        }
+
+        let value = self.all.get(key)?.clone();
+
+        self.last = Some((key.into(), value.clone()));
+        Some(value)
+    }
+
+    pub(in crate::sema) fn insert(&mut self, key: &[E], value: V) {
+        self.all.insert(key.into(), value);
+    }
+}
+
 /// Memoised name lookups, each valid only for the `Epochs` counters it was computed under.
 #[derive(Default)]
 pub struct NameCaches {
@@ -52,6 +87,12 @@ pub struct NameCaches {
     /// Whether a parameter written as a bare name has the type `Code`, by procedure, the span of
     /// the type and its name. Only names that resolved to a type are kept.
     pub(in crate::sema) param_is_code: HashMap<(ProcId, Span, Sym), bool>,
+    /// The procedures that the declarations of each large overload set resolve to
+    /// (`Compiler::entities_operand`), by the declarations, once the set has passed its checks.
+    pub(in crate::sema) set_procs: SliceMemo<EntityId, Arc<[ProcId]>>,
+    /// What calls need to know about each large overload set (`Compiler::overload_set`), by the
+    /// procedures of the set.
+    pub(in crate::sema) overload_sets: SliceMemo<ProcId, Arc<super::calls::OverloadSet>>,
     /// Modules without any exported `using` member (here or re-exported), and the
     /// `declaration_generation` that holds for.
     pub(in crate::sema) using_member_free:

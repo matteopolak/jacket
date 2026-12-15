@@ -1,7 +1,12 @@
 // Releases strings and optional pointers owned by a typed row; resets decoded fields. Not for a
-// row read with `Csv_Options.borrow`: use the reader form below.
+// row read with `Csv_Options.borrow`: use the reader form below. A [Csv_Record] from [copy] is
+// released too, including its field strings; never pass the borrowed fields of [next].
 //
 // ```jai
+// owned := copy(string.["x", "y"]);
+// free_csv(*owned);
+// assert(owned.fields.count == 0);
+//
 // User :: struct {
 //     name: string;
 // }
@@ -14,13 +19,18 @@
 // assert(user.name == "");
 // ```
 free_csv :: (value: *$T) {
-    #insert -> string {
-        return generate_csv(T, .FREE);
-    };
+    #if T == Csv_Record {
+        free_strings(value.fields);
+        value.* = .{};
+    } else {
+        #insert -> string {
+            return generate_csv(T, .FREE);
+        };
+    }
 }
 
-// Releases a row of `reader` the way its options allow: with `borrow` only the optional pointers
-// and not the strings, which may be slices of the input; otherwise as free_csv(*row). Use it
+// Releases a row of `reader` the way its options allow: with `borrow` the optional pointers and the
+// strings that are copies, not the strings that are slices of the input; otherwise as free_csv(*row). Use it
 // in code that does not know how the reader was opened.
 //
 // ```jai
@@ -179,7 +189,7 @@ read_cell :: (r: *Csv_Core, text: string, out: *$T, name: string) -> bool {
     } else #if T == string {
         // With `borrow` the input is a slice and outlives the row; text read through the buffer
         // (doubled quotes) is outside it and is copied.
-        if r.options.borrow && text.data >= r.input.data && text.data < r.input.data + r.input.count out.* = text;
+        if r.options.borrow && slice_of_input(r, text) out.* = text;
         else out.* = copy_string(text);
 
         return true;
@@ -329,6 +339,11 @@ parse_float :: (text: string, $T: Type) -> T, bool {
     else number, ok, rest = string_to_float64(text);
 
     return number, ok && !rest.count;
+}
+
+// Whether `text` is a part of the reader's input, which a borrowing row does not own.
+slice_of_input :: (r: *Csv_Core, text: string) -> bool {
+    return text.data >= r.input.data && text.data < r.input.data + r.input.count;
 }
 
 free_cell :: (value: *$T) {

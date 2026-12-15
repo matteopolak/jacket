@@ -244,7 +244,7 @@ chunked_documents_match :: () {
         ending: Csv_Error;
 
         defer {
-            for rows free(*it);
+            for rows free_csv(*it);
             array_free(rows);
         }
 

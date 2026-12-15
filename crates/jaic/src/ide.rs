@@ -18,6 +18,7 @@ pub mod meta;
 mod never_returns;
 pub mod note_readers;
 mod owned;
+mod position_index;
 pub use self::note_readers::{NoteReader, share_note_reads};
 mod polymorphs;
 pub use self::polymorphs::{IdePolymorph, IdeSpecialization};

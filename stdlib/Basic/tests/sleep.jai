@@ -16,10 +16,10 @@ main :: () {
 
 monotonic_seconds :: () -> float64 {
     #if OS == .WINDOWS {
-        counter, frequency: W.LARGE_INTEGER;
+        counter, frequency: s64;
         assert(W.QueryPerformanceCounter(*counter) != 0);
-        assert(W.QueryPerformanceFrequency(*frequency) != 0 && frequency.QuadPart > 0);
-        return cast(float64) counter.QuadPart / cast(float64) frequency.QuadPart;
+        assert(W.QueryPerformanceFrequency(*frequency) != 0 && frequency > 0);
+        return cast(float64) counter / cast(float64) frequency;
     } else {
         value: P.timespec;
         assert(P.clock_gettime(cast(P.clockid_t) P.CLOCK_MONOTONIC, *value) == 0);

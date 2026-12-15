@@ -6,10 +6,17 @@ use super::model::{
 };
 use crate::diagnostics::Code;
 use crate::sema::Diagnostics;
+use crate::sema::namespaces::Expanding;
 use crate::sema::{
     Arc, Compiler, Diagnostic, FileId, HashMap, ModuleId, Result, Span, Sym, Value, ast,
 };
 use crate::types::TypeId;
+
+/// A place in the source as an [`Entity::order`](super::model::Entity::order), which is four bytes
+/// to keep every entity small.
+fn source_order(place: u64) -> u32 {
+    u32::try_from(place).unwrap_or(u32::MAX)
+}
 
 impl Compiler {
     /// Adds an empty scope inside `parent` and returns its id. A procedure scope is one level deeper than its parent's `proc_depth`.
@@ -33,8 +40,7 @@ impl Compiler {
             imports: Vec::new(),
             pending: Vec::new(),
             pending_done: 0,
-            plain_items: Vec::new(),
-            plain_scanned: 0,
+            index: None,
             usings: Vec::new(),
             using_sites: Vec::new(),
             proc_depth,
@@ -51,7 +57,10 @@ impl Compiler {
     }
 
     /// Queue a top-level item of `scope` for expansion.
-    pub fn push_pending(&mut self, scope: ScopeId, item: Pending) {
+    pub fn push_pending(&mut self, scope: ScopeId, mut item: Pending) {
+        // Just after the entities declared so far, or where the item being expanded sits.
+        item.order = Expanding::order_in(self.ns.expanding, scope)
+            .unwrap_or_else(|| source_order(2 * self.ns.entities.len() as u64 + 1));
         self.scope_mut(scope).pending.push(item);
         self.namespace_changed(scope);
         self.unsettle(scope);
@@ -72,11 +81,23 @@ impl Compiler {
 
     /// Bind `name` in `scope` to `id` as well.
     pub(in crate::sema) fn bind_name(&mut self, scope: ScopeId, name: Sym, id: EntityId) {
-        self.scope_mut(scope)
-            .names
-            .entry(name)
-            .or_default()
-            .push(id);
+        let ids = self.scope_mut(scope).names.entry(name).or_default();
+
+        ids.push(id);
+
+        // A name keeps its declarations in source order, though a conditional's are made when
+        // it is expanded, after those written below it.
+        if let [.., before, last] = **ids
+            && self.declaration_key(last) < self.declaration_key(before)
+        {
+            let mut sorted = self.scope(scope).names[&name].to_vec();
+
+            sorted.sort_by_key(|&id| self.declaration_key(id));
+            self.scope_mut(scope)
+                .names
+                .insert(name, crate::few::Few::from(sorted));
+        }
+
         self.namespace_changed(scope);
     }
 
@@ -150,6 +171,30 @@ impl Compiler {
         &mut self.ns.entities[id.0 as usize]
     }
 
+    /// The place of an entity among the declarations of its scope: the order they are written in.
+    pub(in crate::sema) fn declaration_key(&self, id: EntityId) -> (u32, u32, u32, EntityId) {
+        let e = &self.ns.entities[id.0 as usize];
+
+        (e.order, e.span.file.0, e.span.start, id)
+    }
+
+    /// Every binding of `scope` as `(entity, name)`, in declaration order.
+    ///
+    /// The name map iterates in symbol-number order, and those numbers depend on which parse
+    /// thread met a spelling first, so anything a user can see (diagnostics, suggestions,
+    /// completion and type-table order) takes its order from here instead.
+    pub fn declared(&self, scope: ScopeId) -> Vec<(EntityId, Sym)> {
+        let mut out: Vec<(EntityId, Sym)> = self
+            .scope(scope)
+            .names
+            .iter()
+            .flat_map(|(&name, ids)| ids.iter().map(move |&id| (id, name)))
+            .collect();
+
+        out.sort_unstable_by_key(|&(id, _)| self.declaration_key(id));
+        out
+    }
+
     /// Declares `name` in `scope` as a new, unresolved entity and returns its id. Tells the editor, when one is attached, where the name is written.
     pub fn add_entity(
         &mut self,
@@ -197,6 +242,8 @@ impl Compiler {
             file_private: false,
             untyped_const: false,
             baked_argument: false,
+            order: Expanding::order_in(self.ns.expanding, scope)
+                .unwrap_or_else(|| source_order(2 * u64::from(id.0) + 2)),
         });
         self.bind_name(scope, name, id);
 

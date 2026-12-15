@@ -548,3 +548,29 @@ fn context_spelling_leaves_a_declared_context_and_unchecked_code_alone() {
         assert!(lints.is_empty(), "{}", rendered(&lints, &text, &path));
     }
 }
+
+#[test]
+fn unused_variable_runs_on_the_statements_before_a_failure() {
+    // The body does not compile, yet what is declared before the failure is judged.
+    let dir = TempDir::new("jailint-failed-body");
+    let path = dir.join("failed.jai");
+
+    std::fs::write(
+        &path,
+        "#import \"Basic\";\n\
+         broken :: () {\n\
+         \x20   unused := 5;\n\
+         \x20   used_later := 1;\n\
+         \x20   used_in_failure := 2;\n\
+         \x20   nothing_called_this(used_in_failure);\n\
+         \x20   print(\"%\\n\", used_later);\n\
+         }\n\
+         main :: () { broken(); }\n",
+    )
+    .unwrap();
+
+    let (lints, text) = lint_failing(&path, &[("unused_variable", Level::Warn)]);
+
+    assert_eq!(lints.len(), 1, "{}", rendered(&lints, &text, &path));
+    assert_eq!(&text[lints[0].start..lints[0].end], "unused");
+}

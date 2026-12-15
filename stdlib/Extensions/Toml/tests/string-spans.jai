@@ -16,8 +16,8 @@ check :: (input: string, expected: string) {
 
     assert(again_error.kind == .NONE && get(again.root, "x").text == expected);
     free(written);
-    free(*again);
-    free(*doc);
+    free_toml(*again);
+    free_toml(*doc);
 }
 
 main :: () {
@@ -33,17 +33,17 @@ main :: () {
     for limit: 0..4 {
         doc, error := parse_toml("\"\" = \"abcde\"", .{ max_string_bytes = limit });
         assert(error.kind == .LIMIT && error.span.start == 7 + limit);
-        free(*doc);
+        free_toml(*doc);
     }
 
     doc, error := parse_toml("\"abcd\" = 1", .{ max_string_bytes = 3 });
 
     assert(error.kind == .LIMIT && error.span.start == 5);
-    free(*doc);
+    free_toml(*doc);
     unicode, unicode_error := parse_toml("x = \"a£b\"", .{ max_string_bytes = 3 });
 
     assert(unicode_error.kind == .LIMIT && unicode_error.span.start == 9);
-    free(*unicode);
+    free_toml(*unicode);
     check_decoded_limits();
     // The builder's first buffer is inline; exceed it to test redundant heap scratch.
     bytes: [8192] u8;
@@ -73,21 +73,21 @@ check_decoded_limits :: () {
         failed, error := parse_toml(input, .{ max_string_bytes = width - 1 });
 
         assert(error.kind == .LIMIT && error.span.start == 6 + it.spelling.count);
-        free(*failed);
+        free_toml(*failed);
         exact, exact_error := parse_toml(tprint("\"\" = \"%\"", it.spelling), .{ max_string_bytes = width });
 
         assert(exact_error.kind == .NONE && get(exact.root, "").text == it.decoded);
-        free(*exact);
+        free_toml(*exact);
         followed, followed_error := parse_toml(input, .{ max_string_bytes = width });
 
         assert(followed_error.kind == .LIMIT && followed_error.span.start == 7 + it.spelling.count);
-        free(*followed);
+        free_toml(*followed);
     }
 
     for limit: 1..2 {
         doc, error := parse_toml("\"\" = \"\"\"x\"\"\"\"\"", .{ max_string_bytes = limit });
         assert(error.kind == .LIMIT && error.span.start == 9 + limit);
-        free(*doc);
+        free_toml(*doc);
     }
 }
 
@@ -109,7 +109,7 @@ parse_allocations :: (input: string, expected: string) -> int {
         push_allocator(count_parse, *stats);
         doc, error := parse_toml(input);
         assert(error.kind == .NONE && get(doc.root, "x").text == expected);
-        free(*doc);
+        free_toml(*doc);
     }
 
     return stats.allocations;

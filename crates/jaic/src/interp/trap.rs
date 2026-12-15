@@ -117,6 +117,9 @@ pub enum TrapKind {
     /// A load, store or copy through a pointer into a heap block the program freed
     /// (`Interp::freed_heap`).
     UseAfterFree,
+    /// A load, store or copy that runs off the end of a heap block, into the guard after it
+    /// (`heap_arena`).
+    HeapOverflow,
     /// A failed `assert` without a message of its own.
     BareAssertion,
     /// A foreign procedure neither the host nor a loaded library provides.

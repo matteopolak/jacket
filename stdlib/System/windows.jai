@@ -177,9 +177,9 @@ get_error_value_and_string :: () -> (error_code: Windows_Api.OS_Error_Code, desc
 read_cpu_counter :: inline () -> u64 {
     #if CPU == .X64 return rdtsc();
     else {
-        value: Windows_Api.LARGE_INTEGER;
+        value: s64;
         assert(Windows_Api.QueryPerformanceCounter(*value) != 0, "performance counter query failed");
-        return cast(u64) value.QuadPart;
+        return cast(u64) value;
     }
 }
 

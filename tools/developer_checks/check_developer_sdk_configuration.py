@@ -6,6 +6,7 @@ import platform
 import re
 import shutil
 from developer_checks import build_developer_bindings
+from toolkit import llvm
 from developer_checks.dev_common import JAIFMT, ROOT, run_checked, sha256_file, cargo_binary, output_dir
 from developer_checks.build_developer_bindings import llvm_prefix
 
@@ -98,6 +99,8 @@ def main():
         run([sdk / "bin/clang", "-std=c11", "-Wall", "-Wextra", "-Werror", *flags,
              ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-configured-sdk.c", "-o", output_dir(f"libdeveloper_tools_configured.{extension}")])
         jaic = cargo_binary("jaic")
+        # The libclang the generator loads is the configured SDK's, whose major and minor version the pins name.
+        run([jaic, ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-configured-sdk-version.jai", "-interp", "--", llvm.major_minor()], output="ok\n")
         for mode in ["interp", "o0", "o2"]:
             if marker.exists():
                 marker.unlink()

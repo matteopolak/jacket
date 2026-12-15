@@ -47,9 +47,16 @@ NOT_RUN = [
         "read a module or library that another program writes, with arguments this check does not derive",
     ),
     (
-        r"^(bindings-(anonymous-members|array-recovery|configured-sdk-version|enum-printers)|codex-(dump|export)|"
-        r"generator-(model-(enum-scope|helpers|record-edges|typedefs)|modifiers|platform-macro-cause|run-(failures|libraries|pipeline)))\.jai$",
-        "stop on an assertion with the libclang this host has; each is tracked in the Jacket project to fix",
+        r"^codex-(dump|export)\.jai$",
+        "read the .codex file of the profiler export that no driven program writes; tracked in the Jacket project",
+    ),
+    (
+        r"^generator-modifiers\.jai$",
+        "call helpers that modifiers.jai keeps to the module; tracked in the Jacket project",
+    ),
+    (
+        r"^generator-run-pipeline\.jai$",
+        "revalidate a macro the run already evaluated to a number; tracked in the Jacket project",
     ),
 ]
 
@@ -59,7 +66,7 @@ ABORTS = {
     "generator-emission-no-options.jai": "Bindings_Generator: spacing requires active options",
 }
 
-ARGUMENTS = re.compile(r"assert\(\s*args\.count\s*==\s*(\d+)")
+ARGUMENTS = re.compile(r"assert\(\s*(?:args|arguments)\.count\s*==\s*(\d+)")
 COMMAND_TIMEOUT = 120
 
 

@@ -228,15 +228,21 @@ impl Session {
             return false;
         };
         let entries = self.workspace_entry_set(env);
-        let sources = self.sources(env);
-        let mut index = self.index.borrow_mut();
+        let path = Path::new(uri.path());
 
-        sources.is_unreached(
-            &mut index,
-            Path::new(uri.path()),
-            &self.workspace_folders,
-            &entries,
-        )
+        self.remembered_unreached(path, || {
+            let reached = self.reached_files(env, &entries);
+            let sources = self.sources(env);
+            let mut index = self.index.borrow_mut();
+
+            sources.is_unreached(
+                &mut index,
+                path,
+                &self.workspace_folders,
+                &entries,
+                reached.as_deref(),
+            )
+        })
     }
 
     /// The project files no entry reaches.
@@ -245,11 +251,14 @@ impl Session {
             return BTreeSet::new();
         };
         let entries = self.workspace_entry_set(env);
+        let reached = self.reached_files(env, &entries);
         let sources = self.sources(env);
         let mut index = self.index.borrow_mut();
 
-        sources
-            .unreached_files(&mut index, &self.workspace_folders, &entries)
+        reached
+            .map(|reached| {
+                sources.unreached_files(&mut index, &self.workspace_folders, &entries, &reached)
+            })
             .unwrap_or_default()
     }
 

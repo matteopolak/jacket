@@ -209,7 +209,7 @@ impl Compiler {
                 whole,
                 "an inline hole is empty",
             )
-            .with_help("write an expression in the hole, such as `%(count + 1)`, or `%%` for a percent sign")));
+            .with_help("write an expression in the hole, such as `%(count + 1)`, or `\\%` for a percent sign")));
         }
 
         let moved = |span: Span| Span {

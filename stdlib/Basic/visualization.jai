@@ -153,6 +153,8 @@ visualization_connect_locked :: (now: u64) -> bool {
             }
 
             if !success {
+                // No viewer running is the normal case: the connect logs nothing then. Only what the
+                // connect itself logged is a failure to report, and only the first time.
                 if visualization_failure_logged {
                     for index: before..visualization_logs.count - 1 {
                         entry := visualization_logs[index];
@@ -160,8 +162,7 @@ visualization_connect_locked :: (now: u64) -> bool {
                     }
 
                     visualization_logs.count = before;
-                } else {
-                    if visualization_logs.count == before visualization_fail_once("Unable to connect to memory visualization channel");
+                } else if visualization_logs.count > before {
                     visualization_failure_logged = true;
                 }
 

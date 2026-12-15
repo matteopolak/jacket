@@ -56,6 +56,41 @@ The session is set up as an editor has it: the nearest `jacket.toml` above the f
 | `--update-known` | off | rewrite `compare-known.json` |
 | `--no-sandbox` | off | run upstream unconfined (CI only) |
 
+## Whole projects
+
+`tools/lsp/project_compare.py` opens whole programs the way an editor does and compares the errors the server shows with `jaic -check`. The single-file comparison above opens each file as its own entry; this one keeps the real project shape: a build program that starts workspaces and loads plugins, many `#load`ed files, a `jacket.toml` with its own `[project]`.
+
+```sh
+cargo build --release -p jaic-cli -p jai-language-server
+PYTHONPATH=tools python3 tools/lsp/project_compare.py --sets repo --runs 3
+PYTHONPATH=tools python3 tools/lsp/project_compare.py --sets upstream --stress 4   # sandboxed
+PYTHONPATH=tools python3 tools/lsp/project_compare.py --project examples/sitegen --entry main.jai
+```
+
+For each project it runs `jaic -check -no_dce -deps` on the entry (the server checks every body of the project's files, so the compiler does too), starts `jailsp` over stdio, opens the workspace folder, the entry and every project file the program read, then pulls diagnostics for each file and for the workspace (pulling again while the server asks for a refresh). Only error diagnostics from the compiler count; lints and `jacket.toml` problems do not. The project's own `jacket.toml` is used when it names the entry; otherwise the entry (and any `-I` folders of a corpus case) is sent as an open `jacket.toml`, as the single-file comparison does.
+
+| Set | Projects |
+| --- | --- |
+| `repo` | every `jacket.toml` with a `[project]` table under `docs/examples` and `tools/lsp/fixtures`, each `examples/*/main.jai`, and each example or stdlib test source that drives the compiler as a build program |
+| `upstream` | reviewed corpus cases with no setup, copy, link or driver and only `-I` arguments, whose program loads at least one other project file; sandboxed as above |
+
+A finding is one of:
+
+| Kind | Meaning |
+| --- | --- |
+| `lsp-only` | `jaic -check` accepts the program and the server reports an error in one of its files (when the compiler reports an error, the server's further ones are not compared: `jaic` stops at the type checker's first) |
+| `jaic-only` | `jaic -check` reports an error on a line where the server reports none |
+| `unstable` | the runs of one project differ, on either side |
+| `hang` | the server did not answer within `--timeout`; the report holds the request in flight, the thread stacks (`gdb`, `lldb` or `eu-stack` on Linux, `sample` on macOS) and the server's log tail |
+| `memory` | the server's resident memory passed `--max-rss` (default 6144 MiB); the report is as for `hang` |
+| `crash` | the server exited |
+| `jaic-hang` | `jaic -check` did not finish within `--jaic-timeout` |
+| `jaic-crash` | `jaic -check` exited with a status other than 0 or 1 |
+
+`--runs N` (default 3) opens each project N times; `--stress K` starts K busy processes first, so threads compete as on a loaded machine. Findings are keyed `entry|kind|file` and compared with `tools/lsp/project-compare-known.json`; a new key fails the run. Reports go to `--out DIR` (`reports.jsonl`, `summary.json`). Other flags: `--sets`, `--shard I/N`, `--jobs`, `--timeout`, `--jaic-timeout`, `--max-rss`, `--only`, `--refresh-rounds`, `--single-files`, `--update-known`, `--no-sandbox` (CI only), `--jaic`, `--jailsp`. `--project DIR --entry FILE` checks one project; add `--import DIR` for each `-I` folder, `--own-toml` when its `jacket.toml` already names the entry, and `--confine` to run it in the sandbox. A Linux machine without `bwrap` cannot run the upstream set.
+
+The nightly workflow runs the `repo` set, three times each under four busy processes, in its `projects` job. The `upstream` set is local only, like the single-file one.
+
 ## Related tools
 
 `jaic`, `jai-language-server`'s `Session`, `target/jaifmt`, `tools/differential/jaigen.py`, `tools/corpus/upstream_sandbox.py`. See also [typing sessions](lsp-fuzzing.md). `tools/dev/lsp_partial_edits.py <paths>` is a hand-run companion that runs the `partial_edit_coverage` example once per file with a timeout.

@@ -314,6 +314,7 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
     info.struct_alignment = record.type.alignment;
     parent_info: *Struct_Extra_Info;
     parent_record: *Struct;
+    plain_parent := false;
 
     if record.parents.count {
         parent_declaration := record.parents[0];
@@ -341,14 +342,19 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
         if !parent_info return null;
 
         if !parent_info.vtable_struct {
-            gm_construction_error("nonpolymorphic base placement and padding metadata is unsupported");
-            return null;
-        }
+            // A record that adds a virtual function puts its table pointer before a nonpolymorphic base.
+            if record.virtual_functions.count > 0 {
+                gm_construction_error("a polymorphic record with a nonpolymorphic base is unsupported");
+                return null;
+            }
 
-        info.vtable_parent = parent;
-        info.vtable_parent_info = parent_info;
-        info.vtable_parent_declaration = parent_declaration;
-        for function: parent_info.vtable Generator_Session.append_movable_owned(session, *info.vtable, function);
+            plain_parent = true;
+        } else {
+            info.vtable_parent = parent;
+            info.vtable_parent_info = parent_info;
+            info.vtable_parent_declaration = parent_declaration;
+            for function: parent_info.vtable Generator_Session.append_movable_owned(session, *info.vtable, function);
+        }
     }
 
     inherited_slots := info.vtable.count;
@@ -506,6 +512,21 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
         }
     }
 
+    if plain_parent {
+        if gm_can_embed_parent(record, parent_record) {
+            // `#as using base: Base;` holds the parent's whole layout at the start of the record.
+            parent_type := gm_underlying(record.parents[0].type);
+            base := gm_generated_member(session, record, gm_unused_member_name(session, record, to_lower_copy(parent_record.output_name)), parent_type, 0);
+            base.decl_flags = .QUALIFIER_AS | .QUALIFIER_USING;
+            Generator_Session.append_movable_owned(session, *info.modified_declarations, base);
+        } else {
+            // This record's fields start inside the parent's tail padding, so the parent's fields are repeated in order.
+            for field: parent_info.modified_declarations {
+                if field && field.kind == .DECLARATION Generator_Session.append_movable_owned(session, *info.modified_declarations, field);
+            }
+        }
+    }
+
     grouped := false;
 
     if !info.vtable_struct && !record.parents.count && !record.template_type_params.count grouped = gm_group_bitfields(session, record, *info);
@@ -515,7 +536,7 @@ gm_record_metadata :: (record: *Struct, depth := 0) -> *Struct_Extra_Info { // j
         Generator_Session.append_movable_owned(session, *info.all_scope_declarations, declaration);
     }
 
-    if info.vtable_struct && !gm_polymorphic_field_layout(record, *info) return null;
+    if (info.vtable_struct || plain_parent) && !gm_polymorphic_field_layout(record, *info) return null;
 
     gm_empty_record_storage(record, *info);
 

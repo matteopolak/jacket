@@ -800,7 +800,8 @@ emit_free_elements :: (g: *Gen, out: *String_Builder, target: string, element: *
 }
 
 // Writes the statements that free what `target` owns and reset it. `default` is an expression
-// for the value a field has when it was not decoded, or "" for the zero value.
+// for the value a field has when it was not decoded, or "" for the zero value. Blocks are freed
+// through `*void`, so the module's own `free` for a value type is never picked for the block.
 emit_free :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, default: string) {
     if info.type == {
         case .STRING;
@@ -815,7 +816,7 @@ emit_free :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, d
             else print(out, "if % != null {\n", target);
 
             emit_free(g, out, tprint("%.*", target), pointee, "");
-            print(out, "free(%);\n}\n% = %;\n", target, target, ifx default.count then default else "null");
+            print(out, "free(cast(*void) %);\n}\n% = %;\n", target, target, ifx default.count then default else "null");
         case .ARRAY;
             array := cast(*Type_Info_Array) info;
 
@@ -831,7 +832,7 @@ emit_free :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, d
             emit_free_elements(g, out, target, array.element_type);
 
             if array.array_type == .VIEW {
-                print(out, "free(%.data);\n", target);
+                print(out, "free(cast(*void) %.data);\n", target);
 
                 if default.count print(out, "% = %;\n", target, default);
                 else print(out, "%.data = null;\n%.count = 0;\n", target, target);
@@ -844,7 +845,7 @@ emit_free :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, d
             print(out, "}\n");
         case .STRUCT;
             if is_json_value(info) {
-                print(out, "free(%);\n", address_of(target));
+                print(out, "free_json(%);\n", address_of(target));
             } else if is_variant(info) {
                 emit_free_variant(g, out, target, info, default);
             } else if is_maybe(info) {
@@ -957,13 +958,13 @@ emit_decode :: (g: *Gen, target: string, info: *Type_Info, style: Enum_Style, on
             }
 
             print(out, "if json_next_is_null(r) {\nif !json_read_null(r) { % }\n% = null;\n} else {\n% = New(type_of(%.*));\n", on_fail, target, target, target);
-            emit_decode(g, tprint("%.*", target), pointee, style, tprint("free(%); % = null; %", target, target, on_fail));
+            emit_decode(g, tprint("%.*", target), pointee, style, tprint("free(cast(*void) %); % = null; %", target, target, on_fail));
             print(out, "}\n");
         case .ARRAY;
             emit_decode_array(g, target, cast(*Type_Info_Array) info, style, on_fail);
         case .STRUCT;
             if is_json_value(info) {
-                print(out, "if !json_read_value(r, %) { free(%); % }\n", address_of(target), address_of(target), on_fail);
+                print(out, "if !json_read_value(r, %) { free_json(%); % }\n", address_of(target), address_of(target), on_fail);
             } else if is_variant(info) {
                 // The procedure reports a bad note without this field's name, so check them here.
                 check_variant(g, info, style);

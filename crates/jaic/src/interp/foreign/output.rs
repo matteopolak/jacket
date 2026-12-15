@@ -5,8 +5,8 @@ use super::{COVERAGE_MARK, KEEPS_MEMORY_SYMBOLS, UNOBSERVABLE_SYMBOLS};
 /// when it is standard output or error, or a terminal.
 pub(super) const DESCRIPTOR_WRITES: &[&str] = &["write", "_write", "writev", "pwrite", "pwrite64"];
 
-/// Calls that cannot print: sleeping, files and directories, the clock, the environment and
-/// the working directory. A call to anything else may print (`system`, `dprintf`, `printf` and
+/// Calls that cannot print: sleeping, files and directories, the clock, the environment, the
+/// working directory, waiting on descriptors and loading libraries. A call to anything else may print (`system`, `dprintf`, `printf` and
 /// `fwrite` on a stream, a spawned child, a library's own output), so the status line goes down
 /// before it.
 const QUIET_SYMBOLS: &[&str] = &[
@@ -16,6 +16,45 @@ const QUIET_SYMBOLS: &[&str] = &[
     "clock_nanosleep",
     "sched_yield",
     COVERAGE_MARK,
+    // Streams opened and read: a write to a stream may reach the terminal, these never do.
+    "fopen",
+    "fopen64",
+    "fclose",
+    "fread",
+    "fseek",
+    "fseeko",
+    "ftell",
+    "ftello",
+    "feof",
+    "ferror",
+    "fileno",
+    "clearerr",
+    "rewind",
+    // Waiting for descriptors and child processes, and a child's pipes.
+    "poll",
+    "ppoll",
+    "select",
+    "pselect",
+    "pipe",
+    "pipe2",
+    "dup",
+    "dup2",
+    "fcntl",
+    "waitpid",
+    "wait4",
+    // Error numbers, loading libraries and looking up Objective-C names.
+    "__error",
+    "__errno_location",
+    "dlopen",
+    "dlsym",
+    "dlclose",
+    "dlerror",
+    "sel_registerName",
+    "objc_getClass",
+    "objc_getMetaClass",
+    "class_getInstanceSize",
+    "gmtime_r",
+    "localtime_r",
     "open",
     "open64",
     "openat",
@@ -151,6 +190,22 @@ mod tests {
             "mach_absolute_time",
             "getenv",
             "CreateFileW",
+            // A build program that reads files through streams, waits on a child process or
+            // loads a library must not keep the line down: it does these all the time.
+            "fopen",
+            "fclose",
+            "fread",
+            "fseeko",
+            "ftello",
+            "ferror",
+            "poll",
+            "pipe",
+            "waitpid",
+            "dlopen",
+            "dlsym",
+            "__error",
+            "sel_registerName",
+            "objc_getClass",
         ] {
             assert!(!reaches_terminal(symbol, &[3, 0, 0]), "{symbol}");
         }

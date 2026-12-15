@@ -38,7 +38,7 @@ compare :: (value: *$T) {
     doc, parse_error := parse_toml(text);
 
     assert(parse_error.kind == .NONE, text);
-    defer free(*doc);
+    defer free_toml(*doc);
 
     for depth: 0..7 {
         dom, dom_error := to_toml(doc.root, .{ max_depth = depth });

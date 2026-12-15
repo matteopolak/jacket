@@ -45,7 +45,7 @@ free_overloads_resolve_to_the_csv_ones :: () {
 
     free(*reader);
     expect_equal(owned.fields[1], "b");
-    free(*owned);
+    free_csv(*owned);
     expect_equal(owned.fields.count, 0);
 
     typed := csv_reader(User, cast([] u8) "ada,36\n");

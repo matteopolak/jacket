@@ -25,7 +25,7 @@ main :: () {
 setters :: () {
     doc, _ := toml_document(.{ max_retained_bytes = 1024 });
 
-    defer free(*doc);
+    defer free_toml(*doc);
     value, _ := create(*doc, .STRING);
 
     assert(set_text(*doc, value, "a").kind == .NONE);
@@ -56,10 +56,10 @@ admission :: () {
 
     budget := probe.retained_bytes + size_of(Toml_Value);
 
-    free(*probe);
+    free_toml(*probe);
     doc, _ := toml_document(.{ max_retained_bytes = budget });
 
-    defer free(*doc);
+    defer free_toml(*doc);
     first: *Toml_Value;
 
     for 1..count - 1 {
@@ -79,8 +79,8 @@ attachment :: () {
     doc, _ := toml_document();
     other, _ := toml_document();
 
-    defer free(*doc);
-    defer free(*other);
+    defer free_toml(*doc);
+    defer free_toml(*other);
     alien, _ := create(*other, .BOOL);
 
     check(insert(*doc, doc.root, "alien", alien).kind == .OUTPUT, "reject cross-document ownership");
@@ -107,7 +107,7 @@ attachment :: () {
 depth_and_strings :: () {
     doc, _ := toml_document(.{ max_depth = 1, max_string_bytes = 3 });
 
-    defer free(*doc);
+    defer free_toml(*doc);
     table, _ := create(*doc, .TABLE);
     scalar, _ := create(*doc, .INTEGER);
 
@@ -127,10 +127,10 @@ depth_and_strings :: () {
     check(output_error.kind == .NONE, "writer string limit is per key/string/fraction too");
     if output.data free(output);
 
-    free(*parsed);
+    free_toml(*parsed);
     tree, _ := toml_document(.{ max_depth = 1 });
 
-    defer free(*tree);
+    defer free_toml(*tree);
     a, _ := create(*tree, .TABLE);
     b, _ := create(*tree, .INTEGER);
 
@@ -151,6 +151,6 @@ changed_allocator :: () {
 
     assert(set_text(*doc, value, "owned").kind == .NONE);
     assert(insert(*doc, doc.root, "key", value).kind == .NONE);
-    free(*doc);
+    free_toml(*doc);
     check(tally.outstanding == 0, "setters and inserts use the captured allocator");
 }

@@ -13015,10 +13015,10 @@ protoent :: struct {
 
 // Structure to contain information about address of a service provider.
 addrinfo :: struct {
-    ai_flags: s32 #align 8; // Input flags.
+    ai_flags: AI #align 8; // Input flags.
     ai_family: s32; // Protocol family for socket.
-    ai_socktype: s32; // Socket type.
-    ai_protocol: s32; // Protocol for socket.
+    ai_socktype: __socket_type; // Socket type.
+    ai_protocol: IPPROTO; // Protocol for socket.
     ai_addrlen: socklen_t; // Length of socket address.
     ai_addr: *sockaddr; // Socket address for socket.
     ai_canonname: *u8; // Canonical name for service location.

@@ -172,9 +172,6 @@ fn vector_constructor(e: &CompileError, source: &Source) -> Option<Answer> {
 const RENAMED_IDENTIFIER_TABLE: &[(&str, &str)] = &[
     ("Swap", "swap"),
     ("get_time", "seconds_since_init"),
-    // `bubble_sort(array, compare)` and `quick_sort(array, compare)` take the same arguments.
-    // Equal elements may change places.
-    ("bubble_sort", "quick_sort"),
     ("__temporary_allocator", "temp"),
     ("Build_Output_Type", "Build_Options.Output_Type"),
 ];
@@ -188,7 +185,7 @@ const RENAMED_CALL_TABLE: &[(&str, &str)] = &[(
 /// Procedures and types that were renamed (`Swap` is `swap`).
 const RENAMED_IDENTIFIERS: Migration = Migration {
     name: "renamed-identifiers",
-    summary: "`Swap`, `get_time`, `bubble_sort`, `__temporary_allocator` and a few more have new names",
+    summary: "`Swap`, `get_time`, `__temporary_allocator` and a few more have new names",
     ambiguous: false,
     detect: Detect::Error {
         codes: &["unknown-identifier", "deprecated-use"],

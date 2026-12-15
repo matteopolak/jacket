@@ -15,7 +15,7 @@ check_integer :: (doc: *Toml_Document, value: s64) {
     again, parse_error := parse_toml(text);
 
     assert(parse_error.kind == .NONE && get(again.root, "x").integer == value);
-    free(*again);
+    free_toml(*again);
     exact, exact_error := to_toml(doc.root, .{ max_output_bytes = text.count });
 
     assert(exact_error.kind == .NONE && exact == text);
@@ -30,7 +30,7 @@ main :: () {
     doc, error := parse_toml("x=0");
 
     assert(error.kind == .NONE);
-    defer free(*doc);
+    defer free_toml(*doc);
     for s64.[0, 1, -1, 9223372036854775807, -9223372036854775808] check_integer(*doc, it);
 
     power: s64 = 10;

@@ -8,16 +8,7 @@ libc :: #system_library "libc"; @native(external)
 
 __msfilterreq :: Posix_Api.__msfilterreq;
 
-addrinfo :: struct {
-    ai_flags: AI;
-    ai_family: s32;
-    ai_socktype: SOCK;
-    ai_protocol: IPPROTO;
-    ai_addrlen: socklen_t;
-    ai_canonname: *u8;
-    ai_addr: *sockaddr;
-    ai_next: *addrinfo;
-}
+addrinfo :: Posix_Api.addrinfo;
 
 AI :: Posix_Api.AI;
 

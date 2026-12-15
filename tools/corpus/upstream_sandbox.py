@@ -6,8 +6,6 @@ the jaic build, the stdlib, the native libraries and the upstream sources. macOS
 and Linux bwrap. Windows has no equivalent: it runs unconfined, on the disposable CI runner only.
 Outside CI a platform without a sandbox refuses upstream cases unless `--no-sandbox` is passed.
 """
-import sys as _sys
-from pathlib import Path as _Path
 
 
 import os
@@ -16,6 +14,7 @@ import tempfile
 from pathlib import Path
 
 from bench.sandbox import Sandbox, environment
+from toolkit import llvm
 
 
 class Unsandboxed(Exception):
@@ -47,11 +46,19 @@ def native_library_paths(env=None) -> list[Path]:
 
 def jaic_reads(jaic: str, stdlib: Path, upstream: Path, env=None) -> list[Path]:
     """What jaic and its programs may read: the build tree around the binary (native libraries,
-    runtime helpers), the stdlib, the native libraries and the upstream sources."""
+    runtime helpers), the stdlib, the native libraries, the upstream sources and the LLVM install."""
     binary = Path(jaic).resolve()
     # The interpreter: setup commands are `python3 -c` patches, and its framework or toolcache
     # install lies outside the system paths.
-    return [binary.parent.parent, stdlib, upstream, *native_library_paths(env), Path(sys.base_prefix)]
+    return [binary.parent.parent, stdlib, upstream, *native_library_paths(env), Path(sys.base_prefix), *llvm_prefixes(env)]
+
+
+def llvm_prefixes(env=None) -> list[Path]:
+    """The LLVM install jaic takes `clang` and the linker from when it builds a program: the folder
+    `LLVM_SYS_<version>_PREFIX` or `LLVM_PREFIX` names, when it is not under the system paths."""
+    env = os.environ if env is None else env
+    named = (env.get(llvm.sys_prefix_var()), env.get("LLVM_PREFIX"))
+    return [Path(value) for value in named if value and Path(value).is_dir()]
 
 
 def make_sandbox(reads, writes, loopback=False) -> Sandbox:

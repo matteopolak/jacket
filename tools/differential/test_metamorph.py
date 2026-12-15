@@ -186,10 +186,14 @@ class TransformTests(unittest.TestCase):
         _, v = self.apply("build_string", SAMPLE + '#import "Compiler";\n#run { w := compiler_create_workspace("x"); }\n')
         self.assertIsNone(v)
 
-    def test_build_string_leaves_programs_with_early_directives_alone(self):
+    def test_build_string_leaves_programs_with_a_condition_at_the_top_alone(self):
+        _, v = self.apply("build_string", SAMPLE + "#if false {\n}\n")
+        self.assertIsNone(v)
+
+    def test_build_string_waits_for_top_level_run_assert_and_poke_name(self):
         for directive in ("#run main();", "#assert true;", "#poke_name M x;"):
-            _, v = self.apply("build_string", SAMPLE + directive + "\n")
-            self.assertIsNone(v, directive)
+            _, v = self.apply("build_string", SAMPLE + directive + "\n", seed=3)
+            self.assertIsNotNone(v, directive)
 
     def test_wrap_if_balances_braces_and_adds_only_new_lines(self):
         p, v = self.apply("wrap_if", seed=4)

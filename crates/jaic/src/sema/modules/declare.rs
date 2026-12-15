@@ -114,6 +114,7 @@ impl Compiler {
                             blocked: None,
                             stalled_at: None,
                             stalled_misses: 0,
+                            order: 0,
                         },
                     );
                 }
@@ -327,6 +328,7 @@ impl Compiler {
                             blocked: None,
                             stalled_at: None,
                             stalled_misses: 0,
+                            order: 0,
                         },
                     );
                 }
@@ -581,6 +583,7 @@ impl Compiler {
                         blocked: None,
                         stalled_at: None,
                         stalled_misses: 0,
+                        order: 0,
                     },
                 );
             }
@@ -614,6 +617,7 @@ impl Compiler {
                         blocked: None,
                         stalled_at: None,
                         stalled_misses: 0,
+                        order: 0,
                     },
                 );
             }
@@ -638,6 +642,8 @@ impl Compiler {
                 }
             }
             ast::StmtKind::Placeholder(names) => {
+                self.ns.placeholders_declared = true;
+
                 for name in names {
                     self.add_entity(
                         target,
@@ -700,33 +706,52 @@ impl Compiler {
     }
 
     /// Apply `#poke_name Module name;`: the declarations called `name` visible at the directive
-    /// also become declarations of `Module`, joining its overload set.
+    /// also become declarations of `Module`, joining its overload set. A directive that names
+    /// something a metaprogram may still add waits for it.
     pub fn apply_pokes(&mut self) -> Result<()> {
-        while let Some((module_expr, name, file_scope)) = self.ns.pokes.pop() {
-            let lower::Operand::Module(module) = self.eval_const(file_scope, &module_expr, None)?
-            else {
-                return crate::sema::err_help(
-                    Code::ModulePokeName2,
-                    module_expr.span,
-                    "#poke_name needs a module",
-                    "write the name of a module the file imports, such as `Basic :: #import \"Basic\";`",
-                );
+        let mut waiting = Vec::new();
+
+        while let Some(poke) = self.ns.pokes.pop() {
+            let (module_expr, name, file_scope) = &poke;
+            let module = match self.eval_const(*file_scope, module_expr, None) {
+                Ok(lower::Operand::Module(module)) => module,
+                Ok(_) => {
+                    return crate::sema::err_help(
+                        Code::ModulePokeName2,
+                        module_expr.span,
+                        "#poke_name needs a module",
+                        "write the name of a module the file imports, such as `Basic :: #import \"Basic\";`",
+                    );
+                }
+                Err(error) if self.epochs.waits_for_name(&error) => {
+                    waiting.push(poke);
+                    continue;
+                }
+                Err(error) => return Err(error),
             };
             let module_scope = self.ns.modules[module.0 as usize].scope;
+            let ids = self.lookup(*file_scope, *name)?;
+
+            if ids.is_empty() && self.epochs.code_may_arrive && !self.epochs.placeholders_final {
+                waiting.push(poke);
+                continue;
+            }
 
             // The module sees the same entity (a copy would resolve to a second,
             // distinct type).
-            for id in self.lookup(file_scope, name)? {
+            for id in ids {
                 if !self
                     .scope(module_scope)
                     .names
-                    .get(&name)
+                    .get(name)
                     .is_some_and(|n| n.contains(&id))
                 {
-                    self.bind_name(module_scope, name, id);
+                    self.bind_name(module_scope, *name, id);
                 }
             }
         }
+
+        self.ns.pokes.extend(waiting);
 
         Ok(())
     }

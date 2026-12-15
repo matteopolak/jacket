@@ -2,7 +2,8 @@
 //
 // Returns an empty string for a name that ends with the options' `strip_enum_values_with_suffix`. Otherwise
 // removes the prefix given for this enum in `strip_enum_value_prefixes`, and with `strip_enum_prefixes` the
-// enum's own name and one `_` after it. Uses default options when none are active.
+// enum's own name and one `_` after it; a name that does not start with the enum's name loses the first of
+// `strip_prefixes` it starts with. Uses default options when none are active.
 // Sources: [@wrapperup/jai-vulkan, generate.jai:255]
 get_enum_value_name :: (_enum: *Enum, name: string) -> string {
     options: Generate_Bindings_Options;
@@ -26,6 +27,10 @@ get_enum_value_name :: (_enum: *Enum, name: string) -> string {
     if options.strip_enum_prefixes && _enum.name.count > 0 && generator_name_begins(result, _enum.name) {
         result = generator_name_drop(result, _enum.name.count);
         if result.count > 0 && result.data[0] == #char "_" result = generator_name_drop(result, 1);
+    } else if options.strip_enum_prefixes && configured {
+        // A value that does not start with the enum's name, such as `ImGuiMod_Ctrl` in `ImGuiKey`, still loses
+        // the prefixes every other name loses.
+        result = stripped_name(result);
     }
 
     return result;

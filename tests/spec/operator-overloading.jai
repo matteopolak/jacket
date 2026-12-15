@@ -92,6 +92,14 @@ operator += :: (a: *Acc, k: int) {
     a.n += k * 10;
 }
 
+accs: [2] Acc;
+acc_reads: int;
+
+acc_at :: (i: int) -> *Acc {
+    acc_reads += 1;
+    return *accs[i];
+}
+
 // Evaluation: an overload is called like a procedure, so a polymorphic one matches as one.
 Box :: struct(T: Type) {
     v: T;
@@ -178,6 +186,9 @@ main :: () {
     assert(acc.n == 21, "operator += takes the compound assignment");
     acc += Acc.{ 4 };
     assert(acc.n == 25, "operator + serves when no operator += fits");
+
+    acc_at(1).* += 3;
+    assert(accs[1].n == 30 && acc_reads == 1, "an operator compound assignment evaluates its target once");
 
     // Evaluation.
     bsum := Box(int).{ 2 } + Box(int).{ 5 };

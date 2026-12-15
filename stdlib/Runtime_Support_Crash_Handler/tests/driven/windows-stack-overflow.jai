@@ -5,7 +5,7 @@
 depth :: (n: s64, pad: *s64) -> s64 {
     buffer: [64] s64;
 
-    Win.QueryPerformanceCounter(cast(*Win.LARGE_INTEGER) *buffer[n % 64]);
+    Win.QueryPerformanceCounter(*buffer[n % 64]);
     buffer[n % 64] += n;
     pad.* += buffer[(n + 1) % 64];
 

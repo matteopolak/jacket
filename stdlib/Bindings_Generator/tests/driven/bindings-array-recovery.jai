@@ -36,11 +36,15 @@ main :: () {
         assert(function != null);
         type := function.type.type_of_function.arguments[0].type;
 
-        assert(type.pointer_to != null);
-        recovered := B.maybe_convert_pointer_type_to_fixed_array_type(B.clang_Cursor_getArgument(capture.function, 0), type);
+        // The signature holds an array parameter as a pointer to its array.
+        assert(type.pointer_to != null && type.pointer_to.array_element_count == 7 && type.pointer_to.size == 28);
+        assert(type.pointer_to.array_element_type == generator.type_def_s32);
 
-        assert(recovered != type && recovered.array_element_type == type.pointer_to && recovered.array_element_count == 7 && recovered.size == 28);
-        assert(type.pointer_to == generator.type_def_s32);
+        // A plain pointer whose parameter was declared with a length is recovered as that array.
+        pointer := B.create_pointer_to(generator.type_def_s32);
+        recovered := B.maybe_convert_pointer_type_to_fixed_array_type(B.clang_Cursor_getArgument(capture.function, 0), pointer);
+
+        assert(recovered != pointer && recovered.array_element_type == generator.type_def_s32 && recovered.array_element_count == 7 && recovered.size == 28);
         plain := function.type.type_of_function.arguments[1].type;
 
         assert(B.maybe_convert_pointer_type_to_fixed_array_type(B.clang_Cursor_getArgument(capture.function, 1), plain) == plain);

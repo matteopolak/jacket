@@ -58,6 +58,9 @@ Module :: struct {
     // Integer parameters written as another type, as {function, parameter, type}: a parameter the header takes as a plain
     // integer that holds the values of an enum or `enum_flags` the module declares.
     parameter_types: [][3] string;
+    // Pointer parameters written as a pointer to another type, as {function, parameter, type}: a parameter the header
+    // takes as a pointer to a union of a 64-bit integer, which public code passes a pointer to the integer.
+    pointer_parameter_types: [][3] string;
     // The same for members of records, as {record, member, type}; a `*` in the record's name stands for any text.
     member_types: [][3] string;
     // Typedefs of an integer written as an enum the module declares, as {typedef, enum}.
@@ -418,6 +421,8 @@ MODULES :: Module.[
     .{
         name = "POSIX_macos",
         host_sdk = true,
+        // The flags, type and protocol of `addrinfo` hold the values of the macros that the headers name them with.
+        member_types = .[.["addrinfo", "ai_flags", "AI"], .["addrinfo", "ai_socktype", "SOCK"], .["addrinfo", "ai_protocol", "IPPROTO"]],
         bit_enums_are_flags = true,
         omit_bitfield_helpers = true,
         omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h"],
@@ -433,6 +438,8 @@ MODULES :: Module.[
     .{
         name = "POSIX_linux",
         host_sdk = true,
+        // The flags, type and protocol of `addrinfo` hold the values of the macros that the headers name them with.
+        member_types = .[.["addrinfo", "ai_flags", "AI"], .["addrinfo", "ai_socktype", "__socket_type"], .["addrinfo", "ai_protocol", "IPPROTO"]],
         bit_enums_are_flags = true,
         omit_bitfield_helpers = true,
         omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
@@ -483,6 +490,8 @@ MODULES :: Module.[
     .{
         name = "POSIX_android",
         host_sdk = true,
+        // The flags, type and protocol of `addrinfo` hold the values of the macros that the headers name them with.
+        member_types = .[.["addrinfo", "ai_flags", "AI"], .["addrinfo", "ai_socktype", "SOCK"], .["addrinfo", "ai_protocol", "IPPROTO"]],
         bit_enums_are_flags = true,
         omit_bitfield_helpers = true,
         omit_paths = .["/sys/socket.h", "/netinet/", "/netinet6/", "/arpa/", "/netdb.h", "/net/", "/ifaddrs.h", "/sys/un.h", "/bits/socket", "/bits/sockaddr.h", "/bits/in.h", "/bits/netdb.h", "/asm/socket.h", "/asm-generic/socket.h", "/linux/in.h", "/linux/if.h"],
@@ -591,6 +600,8 @@ MODULES :: Module.[
     .{
         name = "Windows",
         typed_enums = true,
+        // The counter functions take a pointer to the 64-bit integer, which is what public code passes.
+        pointer_parameter_types = .[.["QueryPerformanceFrequency", "lpFrequency", "s64"], .["QueryPerformanceCounter", "lpPerformanceCount", "s64"]],
         enum_prefixes = .[.["_JOBOBJECTINFOCLASS", "JobObject"]],
         omit = .["IUnknown", "IUnknownVtbl"],
         omit_bitfield_helpers = true,
@@ -1144,6 +1155,15 @@ adjust_parameters :: (state: *Visit_State, decl: *B.Declaration) {
 
             assert(is_plain_integer(argument.type), "% of % is not an integer", entry[1], entry[0]);
             rename_type(state, argument, entry[2]);
+        }
+
+        for entry: state.module.pointer_parameter_types {
+            if entry[0] != decl.name || entry[1] != argument.name continue;
+
+            underlying := B.find_underlying_type(argument.type);
+
+            assert(underlying != null && underlying.pointer_to != null, "% of % is not a pointer", entry[1], entry[0]);
+            rename_type(state, argument, sprint("*%", entry[2]));
         }
 
         for entry: state.metadata_parameters {

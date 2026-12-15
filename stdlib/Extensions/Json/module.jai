@@ -521,8 +521,8 @@ decode_document :: (r: *Json_Reader, out: *$T) -> bool {
 // reset, so a second call does nothing. A field that still holds its declared default (a
 // document that omitted it) is not freed, so defaults such as `name := "guest"` are safe. Fields
 // with a `with=` handler are left to the handler. Do not use it on values that were not decoded,
-// as their strings may not have come from the allocator. It also releases a [Json_Value] (the
-// same as `free(*value)`); a [Json_Error] owns nothing.
+// as their strings may not have come from the allocator. It also releases a [Json_Value] and
+// everything under it; a [Json_Error] owns nothing.
 //
 // ```jai
 // names, _ := from_json([] string, "[\"a\", \"b\"]");
@@ -537,7 +537,23 @@ free_json :: (value: *$T) {
     #assert T != Json_Error "a Json_Error owns nothing, so there is nothing to free";
 
     #if T == Json_Value {
-        free(value);
+        if value.kind == .STRING || value.kind == .NUMBER {
+            if value.text.count free(value.text);
+        }
+
+        for *item: value.items free_json(item);
+
+        array_free(value.items);
+
+        for *member: value.members {
+            if member.key.count free(member.key);
+
+            free_json(*member.value);
+        }
+
+        array_free(value.members);
+
+        value.* = .{};
     } else {
         defaults: T;
 

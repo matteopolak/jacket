@@ -19,7 +19,7 @@ main :: () {
 
     assert(parse_error.kind == .NONE);
     assert((cast,force(u64) get(again.root, "value").real) == 0x8000000000000000);
-    free(*again);
+    free_toml(*again);
     assert(insert(*doc, doc.root, "again", value).kind == .OUTPUT);
 
     temporal, temporal_error := create(*doc, .LOCAL_DATE);
@@ -36,7 +36,7 @@ main :: () {
 
     assert(good_error.kind == .NONE, good_error.message);
     free(good);
-    free(*doc);
+    free_toml(*doc);
 
     root: Toml_Value;
     first: Toml_Value;
@@ -61,7 +61,7 @@ check_print_style :: () {
     context.print_style.default_format_float.decimal_separator_character = #char ",";
     doc, _ := toml_document();
 
-    defer free(*doc);
+    defer free_toml(*doc);
     value, _ := create(*doc, .INTEGER);
     value.integer = 255;
     assert(insert(*doc, doc.root, "integer", value).kind == .NONE);
@@ -75,7 +75,7 @@ check_print_style :: () {
     again, parse_error := parse_toml(text);
 
     assert(parse_error.kind == .NONE, "writer ignores ambient display formatting");
-    defer free(*again);
+    defer free_toml(*again);
     assert(get(again.root, "integer").integer == 255);
     assert(get(again.root, "date").temporal.year == 2024);
 }

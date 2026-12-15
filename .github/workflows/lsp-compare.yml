@@ -1,6 +1,7 @@
 name: lsp-compare
 # Nightly language-server comparison with the compiler over every file `jaic -check` accepts (docs/tools/lsp-compare.md).
-# A finding missing from tools/lsp/compare-known.json fails the shard.
+# A finding missing from tools/lsp/compare-known.json fails the shard; `projects` does the same for whole projects
+# (tools/lsp/project-compare-known.json).
 on:
   schedule:
     - cron: '47 4 * * *'
@@ -47,6 +48,34 @@ jobs:
         with:
           name: lsp-compare-${{ matrix.shard }}
           path: target/lsp-compare
+          if-no-files-found: ignore
+  projects:
+    # Whole projects opened as an editor does, against `jaic -check`, three times each with the CPU
+    # contended (docs/tools/lsp-compare.md#whole-projects).
+    name: whole projects
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: ./.github/actions/setup-unix
+        with:
+          leg: ${{ strategy.job-index }}
+          alsa: 'true'
+      - name: Build jaic and the language server
+        run: |
+          python3 tools/dev/dev.py build --release --no-native
+          cargo build --release --locked -p jai-language-server
+      - name: Compare the projects
+        run: python3 tools/lsp/project_compare.py --sets repo --runs 3 --stress 4 --out target/project-compare
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: project-compare
+          path: target/project-compare
           if-no-files-found: ignore
   graph-fixtures:
     # The inclusion-graph audit over the repository's own two-entry project and metaprogram

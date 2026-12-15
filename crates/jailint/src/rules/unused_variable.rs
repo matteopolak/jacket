@@ -8,8 +8,8 @@
 //! The compiler's record of what each name resolved to decides, across every instance of a
 //! polymorphic body and through macro expansions elsewhere (a backticked name). As a guard
 //! for code the compiler did not check (`#if` branches left out, `#asm`), a variable whose
-//! name appears anywhere else in its block is never reported. Bodies that failed to check
-//! and `#expand` macros are skipped.
+//! name appears anywhere else in its block is never reported. In a body that failed to check,
+//! only variables declared before the failure are judged; `#expand` macros are skipped.
 use jaic::ast::walk::{Node, walk};
 use jaic::ast::{DeclKind, Expr, ExprKind as E, StmtKind as S};
 
@@ -32,7 +32,9 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     }
 
     for p in cx.checked_procs() {
-        if !p.clean || p.is_macro {
+        // A body that failed to check still has its facts for the statements before the
+        // failure; a declaration the compiler never reached has none and is not reported.
+        if p.is_macro {
             continue;
         }
 

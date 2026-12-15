@@ -24,6 +24,9 @@ pub(crate) struct TwinSlot {
     /// A run the twin made while loading the program (an `#insert #run`) or for the target is
     /// not run again when the other asks for it.
     results: HashMap<RunKey, Vec<Operand>>,
+    /// A run is in progress and the twin is out of its slot: a plain `#run` the target meets
+    /// meanwhile runs on the target.
+    lent: bool,
 }
 
 /// A top-level constant `#run`: the file scope it is written in and its byte range there.
@@ -174,6 +177,7 @@ impl Compiler {
     /// `#insert #run` among the declarations runs. Fails with whether compile-time code trapped
     /// on the way: then the error is the program's own.
     fn build_twin(&mut self) -> std::result::Result<Box<Compiler>, (Box<Diagnostic>, bool)> {
+        crate::stats::HOST_TWINS_BUILT.bump();
         let host = self.options.host;
         let (os, cpu) = (host.os, host.cpu);
         let mut options: Options = self.options.clone();
@@ -251,8 +255,13 @@ impl Compiler {
             );
         }
 
-        let mut twin = match self.ct.twin.compiler.take() {
+        let twin = match self.ct.twin.compiler.take() {
             Some(twin) => twin,
+            None if self.ct.twin.lent => {
+                // The twin is in the middle of a run. Another twin would repeat the whole
+                // program load for each such request.
+                return Ok(None);
+            }
             None => match self.build_twin() {
                 Ok(twin) => twin,
                 // Compile-time code of the program failed on the host, where a cross build runs
@@ -272,12 +281,21 @@ impl Compiler {
                 }
             },
         };
+        let mut twin = Some(twin);
+        let was_lent = std::mem::replace(&mut self.ct.twin.lent, true);
         let result = self.run_in_twin(&mut twin, scope, body, span);
 
-        // The twin ran this evaluation instead of the target compiler: its cost is recorded here.
-        self.meta.perf.runs.append(&mut twin.meta.perf.runs);
+        self.ct.twin.lent = was_lent;
 
-        if twin.ct.interp.twin_declined {
+        // The twin ran this evaluation instead of the target compiler: its cost is recorded here.
+        if let Some(twin) = twin.as_mut() {
+            self.meta.perf.runs.append(&mut twin.meta.perf.runs);
+        }
+
+        if twin
+            .as_ref()
+            .is_none_or(|twin| twin.ct.interp.twin_declined)
+        {
             // The run needed state of the target program, which the twin holds its own copy
             // of; whatever it wrote there is meaningless. Every later run stays on the target,
             // so none of them sees the twin's copy.
@@ -285,7 +303,7 @@ impl Compiler {
             return Ok(None);
         }
 
-        self.ct.twin.compiler = Some(twin);
+        self.ct.twin.compiler = twin;
         result
     }
 
@@ -318,11 +336,14 @@ impl Compiler {
 
     fn run_in_twin(
         &mut self,
-        twin: &mut Compiler,
+        slot: &mut Option<Box<Compiler>>,
         scope: ScopeId,
         body: &ast::RunBody,
         span: Span,
     ) -> Result<Option<Vec<Operand>>> {
+        let Some(twin) = slot.as_deref_mut() else {
+            return Ok(None);
+        };
         let Some(twin_scope) = self.map_scope_to_twin(twin, scope, span) else {
             return Ok(None);
         };
@@ -340,7 +361,11 @@ impl Compiler {
                 return Ok(None);
             }
 
-            self.load_twin_sources(twin)?;
+            self.load_twin_sources(slot)?;
+
+            let Some(twin) = slot.as_deref_mut() else {
+                return Ok(None);
+            };
 
             return self.import_host_results(twin, found, span).map(Some);
         }
@@ -381,7 +406,11 @@ impl Compiler {
         self.ct.executions += twin.ct.executions - before.0;
         self.ct.traps += twin.ct.traps - before.1;
         self.epochs.placeholder_misses += twin.epochs.placeholder_misses - before.2;
-        self.load_twin_sources(twin)?;
+        self.load_twin_sources(slot)?;
+
+        let Some(twin) = slot.as_deref_mut() else {
+            return Ok(None);
+        };
 
         match result {
             Ok(operands) => {
@@ -447,8 +476,15 @@ impl Compiler {
         Ok(results)
     }
 
-    /// Load the sources the twin's code added to the workspace into the target as well.
-    fn load_twin_sources(&mut self, twin: &mut Compiler) -> Result<()> {
+    /// Load the sources the twin's code added to the workspace into the target as well. The twin
+    /// sits in its slot while the target loads them: loading expands pending items, and a plain
+    /// `#run` among them runs in this twin.
+    fn load_twin_sources(&mut self, slot: &mut Option<Box<Compiler>>) -> Result<()> {
+        let Some(twin) = slot.as_deref_mut() else {
+            return Ok(());
+        };
+        let mut loads = Vec::new();
+
         for (source, scope) in std::mem::take(&mut twin.src.twin_outbox) {
             match (&source, scope) {
                 (ProgramSource::CodeString(text, _), Some(scope)) => {
@@ -460,10 +496,7 @@ impl Compiler {
                         );
                     };
 
-                    self.src.added += 1;
-                    let label = format!("added code string {}", self.src.added);
-
-                    self.load_string_in_scope(&label, text, own)?;
+                    loads.push((text.clone(), Some(own), source));
                 }
                 (ProgramSource::ModuleString(..), _) => {
                     return super::err(
@@ -472,11 +505,33 @@ impl Compiler {
                         "add_build_string: a module scope cannot be named from a plain #run on the host",
                     );
                 }
-                _ => self.add_source_local(&source)?,
+                _ => loads.push((String::new(), None, source)),
             }
         }
 
-        self.expand_all()
+        let was_lent = std::mem::replace(&mut self.ct.twin.lent, false);
+
+        self.ct.twin.compiler = slot.take();
+
+        let loaded = (|| {
+            for (text, scope, source) in loads {
+                match scope {
+                    Some(own) => {
+                        self.src.added += 1;
+                        let label = format!("added code string {}", self.src.added);
+
+                        self.load_string_in_scope(&label, &text, own)?;
+                    }
+                    None => self.add_source_local(&source)?,
+                }
+            }
+
+            self.expand_all()
+        })();
+
+        *slot = self.ct.twin.compiler.take();
+        self.ct.twin.lent = was_lent;
+        loaded
     }
 
     /// The target's file scope for a file scope of the twin.

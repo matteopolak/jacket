@@ -30,6 +30,8 @@ mod compile_time_services;
 mod compiler_catalogue;
 #[path = "compiler_primitives.rs"]
 mod compiler_primitives;
+#[path = "cross_run_scaling.rs"]
+mod cross_run_scaling;
 #[path = "default_metaprogram.rs"]
 mod default_metaprogram;
 #[path = "deferred_calls.rs"]
@@ -94,6 +96,8 @@ mod n_bit_targets;
 mod named_import_run_context;
 #[path = "native_link_always.rs"]
 mod native_link_always;
+#[path = "overload_resolution.rs"]
+mod overload_resolution;
 #[path = "overloads.rs"]
 mod overloads;
 #[path = "plugin_build_options.rs"]
@@ -118,6 +122,8 @@ mod stack_capture;
 mod struct_argument_conversion;
 #[path = "symbol_order.rs"]
 mod symbol_order;
+#[path = "unwritten_output.rs"]
+mod unwritten_output;
 #[path = "void_ifx.rs"]
 mod void_ifx;
 #[path = "waiting_conditionals.rs"]

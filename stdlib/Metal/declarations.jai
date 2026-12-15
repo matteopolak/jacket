@@ -143,11 +143,11 @@ MTLCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("popDebugGroup"));
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -293,11 +293,11 @@ MTLResource :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -333,11 +333,11 @@ MTLResource :: struct {
 
         return __objc_call_0(self, __objc_register_0("resourceOptions"));
     }
-    heap :: (self: *void) -> id {
+    heap :: (self: *void) -> *MTLHeap {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLHeap #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("heap"));
     }
@@ -982,19 +982,19 @@ MTLTensorDescriptor :: struct {
 
 MTLTensorBufferAttachments :: struct {
     using #as nsobject: NSObject;
-    setBuffer_offset_forPlane :: (self: *MTLTensorBufferAttachments, buffer: id, offset: NSUInteger, plane: MTLTensorPlaneType) -> void {
+    setBuffer_offset_forPlane :: (self: *MTLTensorBufferAttachments, buffer: *MTLBuffer, offset: NSUInteger, plane: MTLTensorPlaneType) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLTensorBufferAttachments, __objc_selector_0: *void, buffer: id, offset: NSUInteger, plane: MTLTensorPlaneType) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLTensorBufferAttachments, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, plane: MTLTensorPlaneType) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setBuffer:offset:forPlane:"), buffer, offset, plane);
     }
-    bufferForPlane :: (self: *MTLTensorBufferAttachments, plane: MTLTensorPlaneType) -> id {
+    bufferForPlane :: (self: *MTLTensorBufferAttachments, plane: MTLTensorPlaneType) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLTensorBufferAttachments, __objc_selector_0: *void, plane: MTLTensorPlaneType) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLTensorBufferAttachments, __objc_selector_0: *void, plane: MTLTensorPlaneType) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("bufferForPlane:"), plane);
     }
@@ -1033,11 +1033,11 @@ MTLTensorAuxiliaryPlane :: struct {
 
         return __objc_call_0(self, __objc_register_0("blockFactors"));
     }
-    buffer :: (self: *void) -> id {
+    buffer :: (self: *void) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("buffer"));
     }
@@ -1101,11 +1101,11 @@ MTLTensor :: struct {
 
         return __objc_call_0(self, __objc_register_0("gpuResourceID"));
     }
-    buffer :: (self: *void) -> id {
+    buffer :: (self: *void) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("buffer"));
     }
@@ -1179,19 +1179,19 @@ MTLBuffer :: struct {
 
         __objc_call_0(self, __objc_register_0("didModifyRange:"), range);
     }
-    newTextureWithDescriptor_offset_bytesPerRow :: (self: *void, descriptor: *MTLTextureDescriptor, offset: NSUInteger, bytesPerRow: NSUInteger) -> id {
+    newTextureWithDescriptor_offset_bytesPerRow :: (self: *void, descriptor: *MTLTextureDescriptor, offset: NSUInteger, bytesPerRow: NSUInteger) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureDescriptor, offset: NSUInteger, bytesPerRow: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureDescriptor, offset: NSUInteger, bytesPerRow: NSUInteger) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTextureWithDescriptor:offset:bytesPerRow:"), descriptor, offset, bytesPerRow);
     }
-    newTensorWithDescriptor_offset_error :: (self: *void, descriptor: *MTLTensorDescriptor, offset: NSUInteger, error: **NSError) -> id {
+    newTensorWithDescriptor_offset_error :: (self: *void, descriptor: *MTLTensorDescriptor, offset: NSUInteger, error: **NSError) -> *MTLTensor {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTensorDescriptor, offset: NSUInteger, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTensorDescriptor, offset: NSUInteger, error: **NSError) -> *MTLTensor #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTensorWithDescriptor:offset:error:"), descriptor, offset, error);
     }
@@ -1211,11 +1211,11 @@ MTLBuffer :: struct {
 
         __objc_call_0(self, __objc_register_0("removeAllDebugMarkers"));
     }
-    newRemoteBufferViewForDevice :: (self: *void, device: id) -> id {
+    newRemoteBufferViewForDevice :: (self: *void, device: *MTLDevice) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, device: id) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, device: *MTLDevice) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRemoteBufferViewForDevice:"), device);
     }
@@ -1227,11 +1227,11 @@ MTLBuffer :: struct {
 
         return __objc_call_0(self, __objc_register_0("length"));
     }
-    remoteStorageBuffer :: (self: *void) -> id {
+    remoteStorageBuffer :: (self: *void) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("remoteStorageBuffer"));
     }
@@ -1284,11 +1284,11 @@ MTLTextureSwizzleChannels :: struct {
 
 MTLSharedTextureHandle :: struct {
     using #as nsobject: NSObject;
-    device :: (self: *MTLSharedTextureHandle) -> id {
+    device :: (self: *MTLSharedTextureHandle) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLSharedTextureHandle, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLSharedTextureHandle, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -1753,19 +1753,19 @@ MTLTexture :: struct {
 
         __objc_call_0(self, __objc_register_0("replaceRegion:mipmapLevel:withBytes:bytesPerRow:"), region, level, pixelBytes, bytesPerRow);
     }
-    newTextureViewWithPixelFormat :: (self: *void, pixelFormat: MTLPixelFormat) -> id {
+    newTextureViewWithPixelFormat :: (self: *void, pixelFormat: MTLPixelFormat) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pixelFormat: MTLPixelFormat) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pixelFormat: MTLPixelFormat) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTextureViewWithPixelFormat:"), pixelFormat);
     }
-    newTextureViewWithPixelFormat_textureType_levels_slices :: (self: *void, pixelFormat: MTLPixelFormat, textureType: MTLTextureType, levelRange: NSRange, sliceRange: NSRange) -> id {
+    newTextureViewWithPixelFormat_textureType_levels_slices :: (self: *void, pixelFormat: MTLPixelFormat, textureType: MTLTextureType, levelRange: NSRange, sliceRange: NSRange) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pixelFormat: MTLPixelFormat, textureType: MTLTextureType, levelRange: NSRange, sliceRange: NSRange) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pixelFormat: MTLPixelFormat, textureType: MTLTextureType, levelRange: NSRange, sliceRange: NSRange) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTextureViewWithPixelFormat:textureType:levels:slices:"), pixelFormat, textureType, levelRange, sliceRange);
     }
@@ -1777,43 +1777,43 @@ MTLTexture :: struct {
 
         return __objc_call_0(self, __objc_register_0("newSharedTextureHandle"));
     }
-    newTextureViewWithDescriptor :: (self: *void, descriptor: *MTLTextureViewDescriptor) -> id {
+    newTextureViewWithDescriptor :: (self: *void, descriptor: *MTLTextureViewDescriptor) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureViewDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureViewDescriptor) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTextureViewWithDescriptor:"), descriptor);
     }
-    newRemoteTextureViewForDevice :: (self: *void, device: id) -> id {
+    newRemoteTextureViewForDevice :: (self: *void, device: *MTLDevice) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, device: id) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, device: *MTLDevice) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRemoteTextureViewForDevice:"), device);
     }
-    newTextureViewWithPixelFormat_textureType_levels_slices_swizzle :: (self: *void, pixelFormat: MTLPixelFormat, textureType: MTLTextureType, levelRange: NSRange, sliceRange: NSRange, swizzle: MTLTextureSwizzleChannels) -> id {
+    newTextureViewWithPixelFormat_textureType_levels_slices_swizzle :: (self: *void, pixelFormat: MTLPixelFormat, textureType: MTLTextureType, levelRange: NSRange, sliceRange: NSRange, swizzle: MTLTextureSwizzleChannels) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pixelFormat: MTLPixelFormat, textureType: MTLTextureType, levelRange: NSRange, sliceRange: NSRange, swizzle: MTLTextureSwizzleChannels) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pixelFormat: MTLPixelFormat, textureType: MTLTextureType, levelRange: NSRange, sliceRange: NSRange, swizzle: MTLTextureSwizzleChannels) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTextureViewWithPixelFormat:textureType:levels:slices:swizzle:"), pixelFormat, textureType, levelRange, sliceRange, swizzle);
     }
-    rootResource :: (self: *void) -> id {
+    rootResource :: (self: *void) -> *MTLResource {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLResource #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("rootResource"));
     }
-    parentTexture :: (self: *void) -> id {
+    parentTexture :: (self: *void) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("parentTexture"));
     }
@@ -1833,11 +1833,11 @@ MTLTexture :: struct {
 
         return __objc_call_0(self, __objc_register_0("parentRelativeSlice"));
     }
-    buffer :: (self: *void) -> id {
+    buffer :: (self: *void) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("buffer"));
     }
@@ -2009,11 +2009,11 @@ MTLTexture :: struct {
 
         return __objc_call_0(self, __objc_register_0("gpuResourceID"));
     }
-    remoteStorageTexture :: (self: *void) -> id {
+    remoteStorageTexture :: (self: *void) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("remoteStorageTexture"));
     }
@@ -3090,19 +3090,19 @@ MTLFunctionConstant :: struct {
 }
 
 MTLFunction :: struct {
-    newArgumentEncoderWithBufferIndex :: (self: *void, bufferIndex: NSUInteger) -> id {
+    newArgumentEncoderWithBufferIndex :: (self: *void, bufferIndex: NSUInteger) -> *MTLArgumentEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, bufferIndex: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, bufferIndex: NSUInteger) -> *MTLArgumentEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newArgumentEncoderWithBufferIndex:"), bufferIndex);
     }
-    newArgumentEncoderWithBufferIndex_reflection :: (self: *void, bufferIndex: NSUInteger, reflection: **MTLArgument) -> id {
+    newArgumentEncoderWithBufferIndex_reflection :: (self: *void, bufferIndex: NSUInteger, reflection: **MTLArgument) -> *MTLArgumentEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, bufferIndex: NSUInteger, reflection: **MTLArgument) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, bufferIndex: NSUInteger, reflection: **MTLArgument) -> *MTLArgumentEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newArgumentEncoderWithBufferIndex:reflection:"), bufferIndex, reflection);
     }
@@ -3122,11 +3122,11 @@ MTLFunction :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -3535,19 +3535,19 @@ using MTLLibraryError :: enum NSUInteger {
 }
 
 MTLLibrary :: struct {
-    newFunctionWithName :: (self: *void, functionName: *NSString) -> id {
+    newFunctionWithName :: (self: *void, functionName: *NSString) -> *MTLFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionName: *NSString) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionName: *NSString) -> *MTLFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newFunctionWithName:"), functionName);
     }
-    newFunctionWithName_constantValues_error :: (self: *void, name: *NSString, constantValues: *MTLFunctionConstantValues, error: **NSError) -> id {
+    newFunctionWithName_constantValues_error :: (self: *void, name: *NSString, constantValues: *MTLFunctionConstantValues, error: **NSError) -> *MTLFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, name: *NSString, constantValues: *MTLFunctionConstantValues, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, name: *NSString, constantValues: *MTLFunctionConstantValues, error: **NSError) -> *MTLFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newFunctionWithName:constantValues:error:"), name, constantValues, error);
     }
@@ -3575,11 +3575,11 @@ MTLLibrary :: struct {
 
         __objc_call_0(self, __objc_register_0("newFunctionWithDescriptor:completionHandler:"), descriptor, completionHandler);
     }
-    newFunctionWithDescriptor_error :: (self: *void, descriptor: *MTLFunctionDescriptor, error: **NSError) -> id {
+    newFunctionWithDescriptor_error :: (self: *void, descriptor: *MTLFunctionDescriptor, error: **NSError) -> *MTLFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLFunctionDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLFunctionDescriptor, error: **NSError) -> *MTLFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newFunctionWithDescriptor:error:"), descriptor, error);
     }
@@ -3591,11 +3591,11 @@ MTLLibrary :: struct {
 
         __objc_call_0(self, __objc_register_0("newIntersectionFunctionWithDescriptor:completionHandler:"), descriptor, completionHandler);
     }
-    newIntersectionFunctionWithDescriptor_error :: (self: *void, descriptor: *MTLIntersectionFunctionDescriptor, error: **NSError) -> id {
+    newIntersectionFunctionWithDescriptor_error :: (self: *void, descriptor: *MTLIntersectionFunctionDescriptor, error: **NSError) -> *MTLFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLIntersectionFunctionDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLIntersectionFunctionDescriptor, error: **NSError) -> *MTLFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newIntersectionFunctionWithDescriptor:error:"), descriptor, error);
     }
@@ -3615,11 +3615,11 @@ MTLLibrary :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -3726,19 +3726,19 @@ MTLCounterSet :: struct {
 
 MTLCounterSampleBufferDescriptor :: struct {
     using #as nsobject: NSObject;
-    counterSet :: (self: *MTLCounterSampleBufferDescriptor) -> id {
+    counterSet :: (self: *MTLCounterSampleBufferDescriptor) -> *MTLCounterSet {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCounterSampleBufferDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCounterSampleBufferDescriptor, __objc_selector_0: *void) -> *MTLCounterSet #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("counterSet"));
     }
-    setCounterSet :: (self: *MTLCounterSampleBufferDescriptor, counterSet: id) -> void {
+    setCounterSet :: (self: *MTLCounterSampleBufferDescriptor, counterSet: *MTLCounterSet) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCounterSampleBufferDescriptor, __objc_selector_0: *void, counterSet: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCounterSampleBufferDescriptor, __objc_selector_0: *void, counterSet: *MTLCounterSet) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setCounterSet:"), counterSet);
     }
@@ -3801,11 +3801,11 @@ MTLCounterSampleBuffer :: struct {
 
         return __objc_call_0(self, __objc_register_0("resolveCounterRange:"), range);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -3854,11 +3854,11 @@ MTL4CompilerTask :: struct {
 
         __objc_call_0(self, __objc_register_0("waitUntilCompleted"));
     }
-    compiler :: (self: *void) -> id {
+    compiler :: (self: *void) -> *MTL4Compiler {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTL4Compiler #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("compiler"));
     }
@@ -3890,19 +3890,19 @@ MTL4CompilerDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    pipelineDataSetSerializer :: (self: *MTL4CompilerDescriptor) -> id {
+    pipelineDataSetSerializer :: (self: *MTL4CompilerDescriptor) -> *MTL4PipelineDataSetSerializer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTL4CompilerDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTL4CompilerDescriptor, __objc_selector_0: *void) -> *MTL4PipelineDataSetSerializer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("pipelineDataSetSerializer"));
     }
-    setPipelineDataSetSerializer :: (self: *MTL4CompilerDescriptor, pipelineDataSetSerializer: id) -> void {
+    setPipelineDataSetSerializer :: (self: *MTL4CompilerDescriptor, pipelineDataSetSerializer: *MTL4PipelineDataSetSerializer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTL4CompilerDescriptor, __objc_selector_0: *void, pipelineDataSetSerializer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTL4CompilerDescriptor, __objc_selector_0: *void, pipelineDataSetSerializer: *MTL4PipelineDataSetSerializer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setPipelineDataSetSerializer:"), pipelineDataSetSerializer);
     }
@@ -3932,171 +3932,171 @@ MTL4NewBinaryFunctionCompletionHandler :: Block;
 MTL4NewMachineLearningPipelineStateCompletionHandler :: Block;
 
 MTL4Compiler :: struct {
-    newLibraryWithDescriptor_error :: (self: *void, descriptor: *MTL4LibraryDescriptor, error: **NSError) -> id {
+    newLibraryWithDescriptor_error :: (self: *void, descriptor: *MTL4LibraryDescriptor, error: **NSError) -> *MTLLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4LibraryDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4LibraryDescriptor, error: **NSError) -> *MTLLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newLibraryWithDescriptor:error:"), descriptor, error);
     }
-    newDynamicLibrary_error :: (self: *void, library: id, error: **NSError) -> id {
+    newDynamicLibrary_error :: (self: *void, library: *MTLLibrary, error: **NSError) -> *MTLDynamicLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, library: id, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, library: *MTLLibrary, error: **NSError) -> *MTLDynamicLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newDynamicLibrary:error:"), library, error);
     }
-    newDynamicLibraryWithURL_error :: (self: *void, url: *NSURL, error: **NSError) -> id {
+    newDynamicLibraryWithURL_error :: (self: *void, url: *NSURL, error: **NSError) -> *MTLDynamicLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, error: **NSError) -> *MTLDynamicLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newDynamicLibraryWithURL:error:"), url, error);
     }
-    newComputePipelineStateWithDescriptor_compilerTaskOptions_error :: (self: *void, descriptor: *MTL4ComputePipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> id {
+    newComputePipelineStateWithDescriptor_compilerTaskOptions_error :: (self: *void, descriptor: *MTL4ComputePipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> *MTLComputePipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ComputePipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ComputePipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> *MTLComputePipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newComputePipelineStateWithDescriptor:compilerTaskOptions:error:"), descriptor, compilerTaskOptions, error);
     }
-    newComputePipelineStateWithDescriptor_dynamicLinkingDescriptor_compilerTaskOptions_error :: (self: *void, descriptor: *MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: *MTL4PipelineStageDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> id {
+    newComputePipelineStateWithDescriptor_dynamicLinkingDescriptor_compilerTaskOptions_error :: (self: *void, descriptor: *MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: *MTL4PipelineStageDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> *MTLComputePipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: *MTL4PipelineStageDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: *MTL4PipelineStageDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> *MTLComputePipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newComputePipelineStateWithDescriptor:dynamicLinkingDescriptor:compilerTaskOptions:error:"), descriptor, dynamicLinkingDescriptor, compilerTaskOptions, error);
     }
-    newRenderPipelineStateWithDescriptor_compilerTaskOptions_error :: (self: *void, descriptor: *MTL4PipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> id {
+    newRenderPipelineStateWithDescriptor_compilerTaskOptions_error :: (self: *void, descriptor: *MTL4PipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> *MTLRenderPipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> *MTLRenderPipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithDescriptor:compilerTaskOptions:error:"), descriptor, compilerTaskOptions, error);
     }
-    newRenderPipelineStateWithDescriptor_dynamicLinkingDescriptor_compilerTaskOptions_error :: (self: *void, descriptor: *MTL4PipelineDescriptor, dynamicLinkingDescriptor: *MTL4RenderPipelineDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> id {
+    newRenderPipelineStateWithDescriptor_dynamicLinkingDescriptor_compilerTaskOptions_error :: (self: *void, descriptor: *MTL4PipelineDescriptor, dynamicLinkingDescriptor: *MTL4RenderPipelineDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> *MTLRenderPipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, dynamicLinkingDescriptor: *MTL4RenderPipelineDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, dynamicLinkingDescriptor: *MTL4RenderPipelineDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> *MTLRenderPipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithDescriptor:dynamicLinkingDescriptor:compilerTaskOptions:error:"), descriptor, dynamicLinkingDescriptor, compilerTaskOptions, error);
     }
-    newRenderPipelineStateBySpecializationWithDescriptor_pipeline_error :: (self: *void, descriptor: *MTL4PipelineDescriptor, pipeline: id, error: **NSError) -> id {
+    newRenderPipelineStateBySpecializationWithDescriptor_pipeline_error :: (self: *void, descriptor: *MTL4PipelineDescriptor, pipeline: *MTLRenderPipelineState, error: **NSError) -> *MTLRenderPipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, pipeline: id, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, pipeline: *MTLRenderPipelineState, error: **NSError) -> *MTLRenderPipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateBySpecializationWithDescriptor:pipeline:error:"), descriptor, pipeline, error);
     }
-    newBinaryFunctionWithDescriptor_compilerTaskOptions_error :: (self: *void, descriptor: *MTL4BinaryFunctionDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> id {
+    newBinaryFunctionWithDescriptor_compilerTaskOptions_error :: (self: *void, descriptor: *MTL4BinaryFunctionDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> *MTL4BinaryFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4BinaryFunctionDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4BinaryFunctionDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, error: **NSError) -> *MTL4BinaryFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newBinaryFunctionWithDescriptor:compilerTaskOptions:error:"), descriptor, compilerTaskOptions, error);
     }
-    newLibraryWithDescriptor_completionHandler :: (self: *void, descriptor: *MTL4LibraryDescriptor, completionHandler: MTLNewLibraryCompletionHandler) -> id {
+    newLibraryWithDescriptor_completionHandler :: (self: *void, descriptor: *MTL4LibraryDescriptor, completionHandler: MTLNewLibraryCompletionHandler) -> *MTL4CompilerTask {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4LibraryDescriptor, completionHandler: MTLNewLibraryCompletionHandler) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4LibraryDescriptor, completionHandler: MTLNewLibraryCompletionHandler) -> *MTL4CompilerTask #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newLibraryWithDescriptor:completionHandler:"), descriptor, completionHandler);
     }
-    newDynamicLibrary_completionHandler :: (self: *void, library: id, completionHandler: MTLNewDynamicLibraryCompletionHandler) -> id {
+    newDynamicLibrary_completionHandler :: (self: *void, library: *MTLLibrary, completionHandler: MTLNewDynamicLibraryCompletionHandler) -> *MTL4CompilerTask {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, library: id, completionHandler: MTLNewDynamicLibraryCompletionHandler) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, library: *MTLLibrary, completionHandler: MTLNewDynamicLibraryCompletionHandler) -> *MTL4CompilerTask #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newDynamicLibrary:completionHandler:"), library, completionHandler);
     }
-    newDynamicLibraryWithURL_completionHandler :: (self: *void, url: *NSURL, completionHandler: MTLNewDynamicLibraryCompletionHandler) -> id {
+    newDynamicLibraryWithURL_completionHandler :: (self: *void, url: *NSURL, completionHandler: MTLNewDynamicLibraryCompletionHandler) -> *MTL4CompilerTask {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, completionHandler: MTLNewDynamicLibraryCompletionHandler) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, completionHandler: MTLNewDynamicLibraryCompletionHandler) -> *MTL4CompilerTask #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newDynamicLibraryWithURL:completionHandler:"), url, completionHandler);
     }
-    newComputePipelineStateWithDescriptor_compilerTaskOptions_completionHandler :: (self: *void, descriptor: *MTL4ComputePipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewComputePipelineStateCompletionHandler) -> id {
+    newComputePipelineStateWithDescriptor_compilerTaskOptions_completionHandler :: (self: *void, descriptor: *MTL4ComputePipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewComputePipelineStateCompletionHandler) -> *MTL4CompilerTask {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ComputePipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewComputePipelineStateCompletionHandler) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ComputePipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewComputePipelineStateCompletionHandler) -> *MTL4CompilerTask #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newComputePipelineStateWithDescriptor:compilerTaskOptions:completionHandler:"), descriptor, compilerTaskOptions, completionHandler);
     }
-    newComputePipelineStateWithDescriptor_dynamicLinkingDescriptor_compilerTaskOptions_completionHandler :: (self: *void, descriptor: *MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: *MTL4PipelineStageDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewComputePipelineStateCompletionHandler) -> id {
+    newComputePipelineStateWithDescriptor_dynamicLinkingDescriptor_compilerTaskOptions_completionHandler :: (self: *void, descriptor: *MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: *MTL4PipelineStageDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewComputePipelineStateCompletionHandler) -> *MTL4CompilerTask {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: *MTL4PipelineStageDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewComputePipelineStateCompletionHandler) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: *MTL4PipelineStageDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewComputePipelineStateCompletionHandler) -> *MTL4CompilerTask #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newComputePipelineStateWithDescriptor:dynamicLinkingDescriptor:compilerTaskOptions:completionHandler:"), descriptor, dynamicLinkingDescriptor, compilerTaskOptions, completionHandler);
     }
-    newRenderPipelineStateWithDescriptor_compilerTaskOptions_completionHandler :: (self: *void, descriptor: *MTL4PipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewRenderPipelineStateCompletionHandler) -> id {
+    newRenderPipelineStateWithDescriptor_compilerTaskOptions_completionHandler :: (self: *void, descriptor: *MTL4PipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewRenderPipelineStateCompletionHandler) -> *MTL4CompilerTask {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewRenderPipelineStateCompletionHandler) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewRenderPipelineStateCompletionHandler) -> *MTL4CompilerTask #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithDescriptor:compilerTaskOptions:completionHandler:"), descriptor, compilerTaskOptions, completionHandler);
     }
-    newRenderPipelineStateWithDescriptor_dynamicLinkingDescriptor_compilerTaskOptions_completionHandler :: (self: *void, descriptor: *MTL4PipelineDescriptor, dynamicLinkingDescriptor: *MTL4RenderPipelineDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewRenderPipelineStateCompletionHandler) -> id {
+    newRenderPipelineStateWithDescriptor_dynamicLinkingDescriptor_compilerTaskOptions_completionHandler :: (self: *void, descriptor: *MTL4PipelineDescriptor, dynamicLinkingDescriptor: *MTL4RenderPipelineDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewRenderPipelineStateCompletionHandler) -> *MTL4CompilerTask {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, dynamicLinkingDescriptor: *MTL4RenderPipelineDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewRenderPipelineStateCompletionHandler) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, dynamicLinkingDescriptor: *MTL4RenderPipelineDynamicLinkingDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTLNewRenderPipelineStateCompletionHandler) -> *MTL4CompilerTask #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithDescriptor:dynamicLinkingDescriptor:compilerTaskOptions:completionHandler:"), descriptor, dynamicLinkingDescriptor, compilerTaskOptions, completionHandler);
     }
-    newRenderPipelineStateBySpecializationWithDescriptor_pipeline_completionHandler :: (self: *void, descriptor: *MTL4PipelineDescriptor, pipeline: id, completionHandler: MTLNewRenderPipelineStateCompletionHandler) -> id {
+    newRenderPipelineStateBySpecializationWithDescriptor_pipeline_completionHandler :: (self: *void, descriptor: *MTL4PipelineDescriptor, pipeline: *MTLRenderPipelineState, completionHandler: MTLNewRenderPipelineStateCompletionHandler) -> *MTL4CompilerTask {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, pipeline: id, completionHandler: MTLNewRenderPipelineStateCompletionHandler) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, pipeline: *MTLRenderPipelineState, completionHandler: MTLNewRenderPipelineStateCompletionHandler) -> *MTL4CompilerTask #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateBySpecializationWithDescriptor:pipeline:completionHandler:"), descriptor, pipeline, completionHandler);
     }
-    newBinaryFunctionWithDescriptor_compilerTaskOptions_completionHandler :: (self: *void, descriptor: *MTL4BinaryFunctionDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTL4NewBinaryFunctionCompletionHandler) -> id {
+    newBinaryFunctionWithDescriptor_compilerTaskOptions_completionHandler :: (self: *void, descriptor: *MTL4BinaryFunctionDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTL4NewBinaryFunctionCompletionHandler) -> *MTL4CompilerTask {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4BinaryFunctionDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTL4NewBinaryFunctionCompletionHandler) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4BinaryFunctionDescriptor, compilerTaskOptions: *MTL4CompilerTaskOptions, completionHandler: MTL4NewBinaryFunctionCompletionHandler) -> *MTL4CompilerTask #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newBinaryFunctionWithDescriptor:compilerTaskOptions:completionHandler:"), descriptor, compilerTaskOptions, completionHandler);
     }
-    newMachineLearningPipelineStateWithDescriptor_error :: (self: *void, descriptor: *MTL4MachineLearningPipelineDescriptor, error: **NSError) -> id {
+    newMachineLearningPipelineStateWithDescriptor_error :: (self: *void, descriptor: *MTL4MachineLearningPipelineDescriptor, error: **NSError) -> *MTL4MachineLearningPipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4MachineLearningPipelineDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4MachineLearningPipelineDescriptor, error: **NSError) -> *MTL4MachineLearningPipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newMachineLearningPipelineStateWithDescriptor:error:"), descriptor, error);
     }
-    newMachineLearningPipelineStateWithDescriptor_completionHandler :: (self: *void, descriptor: *MTL4MachineLearningPipelineDescriptor, completionHandler: MTL4NewMachineLearningPipelineStateCompletionHandler) -> id {
+    newMachineLearningPipelineStateWithDescriptor_completionHandler :: (self: *void, descriptor: *MTL4MachineLearningPipelineDescriptor, completionHandler: MTL4NewMachineLearningPipelineStateCompletionHandler) -> *MTL4CompilerTask {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4MachineLearningPipelineDescriptor, completionHandler: MTL4NewMachineLearningPipelineStateCompletionHandler) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4MachineLearningPipelineDescriptor, completionHandler: MTL4NewMachineLearningPipelineStateCompletionHandler) -> *MTL4CompilerTask #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newMachineLearningPipelineStateWithDescriptor:completionHandler:"), descriptor, completionHandler);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -4108,11 +4108,11 @@ MTL4Compiler :: struct {
 
         return __objc_call_0(self, __objc_register_0("label"));
     }
-    pipelineDataSetSerializer :: (self: *void) -> id {
+    pipelineDataSetSerializer :: (self: *void) -> *MTL4PipelineDataSetSerializer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTL4PipelineDataSetSerializer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("pipelineDataSetSerializer"));
     }
@@ -4229,15 +4229,15 @@ using MTLIOCompressionMethod :: enum NSInteger {
     MTLIOCompressionMethodLZBitmap :: cast(NSInteger) (4);
 }
 
-MTLCreateSystemDefaultDevice :: () -> id #c_call #foreign Metal;
+MTLCreateSystemDefaultDevice :: () -> *MTLDevice #c_call #foreign Metal;
 MTLCopyAllDevices :: () -> *NSArray #c_call #foreign Metal;
 MTLDeviceNotificationName :: *NSString;
 MTLDeviceWasAddedNotification: MTLDeviceNotificationName #elsewhere Metal;
 MTLDeviceRemovalRequestedNotification: MTLDeviceNotificationName #elsewhere Metal;
 MTLDeviceWasRemovedNotification: MTLDeviceNotificationName #elsewhere Metal;
 MTLDeviceNotificationHandler :: Block;
-MTLCopyAllDevicesWithObserver :: (observer: *id, handler: MTLDeviceNotificationHandler) -> *NSArray #c_call #foreign Metal;
-MTLRemoveDeviceObserver :: (observer: id) -> void #c_call #foreign Metal;
+MTLCopyAllDevicesWithObserver :: (observer: **NSObject, handler: MTLDeviceNotificationHandler) -> *NSArray #c_call #foreign Metal;
+MTLRemoveDeviceObserver :: (observer: *NSObject) -> void #c_call #foreign Metal;
 
 using MTLFeatureSet :: enum NSUInteger {
     MTLFeatureSet_iOS_GPUFamily1_v1 :: cast(NSUInteger) (0);
@@ -4494,35 +4494,35 @@ MTLArchitecture :: struct {
 }
 
 MTLDevice :: struct {
-    newLogStateWithDescriptor_error :: (self: *void, descriptor: *MTLLogStateDescriptor, error: **NSError) -> id {
+    newLogStateWithDescriptor_error :: (self: *void, descriptor: *MTLLogStateDescriptor, error: **NSError) -> *MTLLogState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLLogStateDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLLogStateDescriptor, error: **NSError) -> *MTLLogState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newLogStateWithDescriptor:error:"), descriptor, error);
     }
-    newCommandQueue :: (self: *void) -> id {
+    newCommandQueue :: (self: *void) -> *MTLCommandQueue {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLCommandQueue #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newCommandQueue"));
     }
-    newCommandQueueWithMaxCommandBufferCount :: (self: *void, maxCommandBufferCount: NSUInteger) -> id {
+    newCommandQueueWithMaxCommandBufferCount :: (self: *void, maxCommandBufferCount: NSUInteger) -> *MTLCommandQueue {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, maxCommandBufferCount: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, maxCommandBufferCount: NSUInteger) -> *MTLCommandQueue #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newCommandQueueWithMaxCommandBufferCount:"), maxCommandBufferCount);
     }
-    newCommandQueueWithDescriptor :: (self: *void, descriptor: *MTLCommandQueueDescriptor) -> id {
+    newCommandQueueWithDescriptor :: (self: *void, descriptor: *MTLCommandQueueDescriptor) -> *MTLCommandQueue {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLCommandQueueDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLCommandQueueDescriptor) -> *MTLCommandQueue #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newCommandQueueWithDescriptor:"), descriptor);
     }
@@ -4542,131 +4542,131 @@ MTLDevice :: struct {
 
         return __objc_call_0(self, __objc_register_0("heapBufferSizeAndAlignWithLength:options:"), length, options);
     }
-    newHeapWithDescriptor :: (self: *void, descriptor: *MTLHeapDescriptor) -> id {
+    newHeapWithDescriptor :: (self: *void, descriptor: *MTLHeapDescriptor) -> *MTLHeap {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLHeapDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLHeapDescriptor) -> *MTLHeap #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newHeapWithDescriptor:"), descriptor);
     }
-    newBufferWithLength_options :: (self: *void, length: NSUInteger, options: MTLResourceOptions) -> id {
+    newBufferWithLength_options :: (self: *void, length: NSUInteger, options: MTLResourceOptions) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, length: NSUInteger, options: MTLResourceOptions) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, length: NSUInteger, options: MTLResourceOptions) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newBufferWithLength:options:"), length, options);
     }
-    newBufferWithBytes_length_options :: (self: *void, pointer: *void, length: NSUInteger, options: MTLResourceOptions) -> id {
+    newBufferWithBytes_length_options :: (self: *void, pointer: *void, length: NSUInteger, options: MTLResourceOptions) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pointer: *void, length: NSUInteger, options: MTLResourceOptions) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pointer: *void, length: NSUInteger, options: MTLResourceOptions) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newBufferWithBytes:length:options:"), pointer, length, options);
     }
-    newBufferWithBytesNoCopy_length_options_deallocator :: (self: *void, pointer: *void, length: NSUInteger, options: MTLResourceOptions, deallocator: Block) -> id {
+    newBufferWithBytesNoCopy_length_options_deallocator :: (self: *void, pointer: *void, length: NSUInteger, options: MTLResourceOptions, deallocator: Block) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pointer: *void, length: NSUInteger, options: MTLResourceOptions, deallocator: Block) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pointer: *void, length: NSUInteger, options: MTLResourceOptions, deallocator: Block) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newBufferWithBytesNoCopy:length:options:deallocator:"), pointer, length, options, deallocator);
     }
-    newDepthStencilStateWithDescriptor :: (self: *void, descriptor: *MTLDepthStencilDescriptor) -> id {
+    newDepthStencilStateWithDescriptor :: (self: *void, descriptor: *MTLDepthStencilDescriptor) -> *MTLDepthStencilState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLDepthStencilDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLDepthStencilDescriptor) -> *MTLDepthStencilState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newDepthStencilStateWithDescriptor:"), descriptor);
     }
-    newTextureWithDescriptor :: (self: *void, descriptor: *MTLTextureDescriptor) -> id {
+    newTextureWithDescriptor :: (self: *void, descriptor: *MTLTextureDescriptor) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureDescriptor) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTextureWithDescriptor:"), descriptor);
     }
-    newTextureWithDescriptor_iosurface_plane :: (self: *void, descriptor: *MTLTextureDescriptor, iosurface: IOSurfaceRef, plane: NSUInteger) -> id {
+    newTextureWithDescriptor_iosurface_plane :: (self: *void, descriptor: *MTLTextureDescriptor, iosurface: IOSurfaceRef, plane: NSUInteger) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureDescriptor, iosurface: IOSurfaceRef, plane: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureDescriptor, iosurface: IOSurfaceRef, plane: NSUInteger) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTextureWithDescriptor:iosurface:plane:"), descriptor, iosurface, plane);
     }
-    newSharedTextureWithDescriptor :: (self: *void, descriptor: *MTLTextureDescriptor) -> id {
+    newSharedTextureWithDescriptor :: (self: *void, descriptor: *MTLTextureDescriptor) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureDescriptor) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newSharedTextureWithDescriptor:"), descriptor);
     }
-    newSharedTextureWithHandle :: (self: *void, sharedHandle: *MTLSharedTextureHandle) -> id {
+    newSharedTextureWithHandle :: (self: *void, sharedHandle: *MTLSharedTextureHandle) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sharedHandle: *MTLSharedTextureHandle) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sharedHandle: *MTLSharedTextureHandle) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newSharedTextureWithHandle:"), sharedHandle);
     }
-    newSamplerStateWithDescriptor :: (self: *void, descriptor: *MTLSamplerDescriptor) -> id {
+    newSamplerStateWithDescriptor :: (self: *void, descriptor: *MTLSamplerDescriptor) -> *MTLSamplerState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLSamplerDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLSamplerDescriptor) -> *MTLSamplerState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newSamplerStateWithDescriptor:"), descriptor);
     }
-    newDefaultLibrary :: (self: *void) -> id {
+    newDefaultLibrary :: (self: *void) -> *MTLLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newDefaultLibrary"));
     }
-    newDefaultLibraryWithBundle_error :: (self: *void, bundle: *NSBundle, error: **NSError) -> id {
+    newDefaultLibraryWithBundle_error :: (self: *void, bundle: *NSBundle, error: **NSError) -> *MTLLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, bundle: *NSBundle, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, bundle: *NSBundle, error: **NSError) -> *MTLLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newDefaultLibraryWithBundle:error:"), bundle, error);
     }
-    newLibraryWithFile_error :: (self: *void, filepath: *NSString, error: **NSError) -> id {
+    newLibraryWithFile_error :: (self: *void, filepath: *NSString, error: **NSError) -> *MTLLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, filepath: *NSString, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, filepath: *NSString, error: **NSError) -> *MTLLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newLibraryWithFile:error:"), filepath, error);
     }
-    newLibraryWithURL_error :: (self: *void, url: *NSURL, error: **NSError) -> id {
+    newLibraryWithURL_error :: (self: *void, url: *NSURL, error: **NSError) -> *MTLLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, error: **NSError) -> *MTLLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newLibraryWithURL:error:"), url, error);
     }
-    newLibraryWithData_error :: (self: *void, data: dispatch_data_t, error: **NSError) -> id {
+    newLibraryWithData_error :: (self: *void, data: dispatch_data_t, error: **NSError) -> *MTLLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, data: dispatch_data_t, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, data: dispatch_data_t, error: **NSError) -> *MTLLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newLibraryWithData:error:"), data, error);
     }
-    newLibraryWithSource_options_error :: (self: *void, source: *NSString, options: *MTLCompileOptions, error: **NSError) -> id {
+    newLibraryWithSource_options_error :: (self: *void, source: *NSString, options: *MTLCompileOptions, error: **NSError) -> *MTLLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, source: *NSString, options: *MTLCompileOptions, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, source: *NSString, options: *MTLCompileOptions, error: **NSError) -> *MTLLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newLibraryWithSource:options:error:"), source, options, error);
     }
@@ -4678,11 +4678,11 @@ MTLDevice :: struct {
 
         __objc_call_0(self, __objc_register_0("newLibraryWithSource:options:completionHandler:"), source, options, completionHandler);
     }
-    newLibraryWithStitchedDescriptor_error :: (self: *void, descriptor: *MTLStitchedLibraryDescriptor, error: **NSError) -> id {
+    newLibraryWithStitchedDescriptor_error :: (self: *void, descriptor: *MTLStitchedLibraryDescriptor, error: **NSError) -> *MTLLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLStitchedLibraryDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLStitchedLibraryDescriptor, error: **NSError) -> *MTLLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newLibraryWithStitchedDescriptor:error:"), descriptor, error);
     }
@@ -4694,19 +4694,19 @@ MTLDevice :: struct {
 
         __objc_call_0(self, __objc_register_0("newLibraryWithStitchedDescriptor:completionHandler:"), descriptor, completionHandler);
     }
-    newRenderPipelineStateWithDescriptor_error :: (self: *void, descriptor: *MTLRenderPipelineDescriptor, error: **NSError) -> id {
+    newRenderPipelineStateWithDescriptor_error :: (self: *void, descriptor: *MTLRenderPipelineDescriptor, error: **NSError) -> *MTLRenderPipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLRenderPipelineDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLRenderPipelineDescriptor, error: **NSError) -> *MTLRenderPipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithDescriptor:error:"), descriptor, error);
     }
-    newRenderPipelineStateWithDescriptor_options_reflection_error :: (self: *void, descriptor: *MTLRenderPipelineDescriptor, options: MTLPipelineOption, reflection: **MTLRenderPipelineReflection, error: **NSError) -> id {
+    newRenderPipelineStateWithDescriptor_options_reflection_error :: (self: *void, descriptor: *MTLRenderPipelineDescriptor, options: MTLPipelineOption, reflection: **MTLRenderPipelineReflection, error: **NSError) -> *MTLRenderPipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLRenderPipelineDescriptor, options: MTLPipelineOption, reflection: **MTLRenderPipelineReflection, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLRenderPipelineDescriptor, options: MTLPipelineOption, reflection: **MTLRenderPipelineReflection, error: **NSError) -> *MTLRenderPipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithDescriptor:options:reflection:error:"), descriptor, options, reflection, error);
     }
@@ -4726,43 +4726,43 @@ MTLDevice :: struct {
 
         __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithDescriptor:options:completionHandler:"), descriptor, options, completionHandler);
     }
-    newComputePipelineStateWithFunction_error :: (self: *void, computeFunction: id, error: **NSError) -> id {
+    newComputePipelineStateWithFunction_error :: (self: *void, computeFunction: *MTLFunction, error: **NSError) -> *MTLComputePipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, computeFunction: id, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, computeFunction: *MTLFunction, error: **NSError) -> *MTLComputePipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newComputePipelineStateWithFunction:error:"), computeFunction, error);
     }
-    newComputePipelineStateWithFunction_options_reflection_error :: (self: *void, computeFunction: id, options: MTLPipelineOption, reflection: **MTLComputePipelineReflection, error: **NSError) -> id {
+    newComputePipelineStateWithFunction_options_reflection_error :: (self: *void, computeFunction: *MTLFunction, options: MTLPipelineOption, reflection: **MTLComputePipelineReflection, error: **NSError) -> *MTLComputePipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, computeFunction: id, options: MTLPipelineOption, reflection: **MTLComputePipelineReflection, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, computeFunction: *MTLFunction, options: MTLPipelineOption, reflection: **MTLComputePipelineReflection, error: **NSError) -> *MTLComputePipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newComputePipelineStateWithFunction:options:reflection:error:"), computeFunction, options, reflection, error);
     }
-    newComputePipelineStateWithFunction_completionHandler :: (self: *void, computeFunction: id, completionHandler: MTLNewComputePipelineStateCompletionHandler) -> void {
+    newComputePipelineStateWithFunction_completionHandler :: (self: *void, computeFunction: *MTLFunction, completionHandler: MTLNewComputePipelineStateCompletionHandler) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, computeFunction: id, completionHandler: MTLNewComputePipelineStateCompletionHandler) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, computeFunction: *MTLFunction, completionHandler: MTLNewComputePipelineStateCompletionHandler) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("newComputePipelineStateWithFunction:completionHandler:"), computeFunction, completionHandler);
     }
-    newComputePipelineStateWithFunction_options_completionHandler :: (self: *void, computeFunction: id, options: MTLPipelineOption, completionHandler: MTLNewComputePipelineStateWithReflectionCompletionHandler) -> void {
+    newComputePipelineStateWithFunction_options_completionHandler :: (self: *void, computeFunction: *MTLFunction, options: MTLPipelineOption, completionHandler: MTLNewComputePipelineStateWithReflectionCompletionHandler) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, computeFunction: id, options: MTLPipelineOption, completionHandler: MTLNewComputePipelineStateWithReflectionCompletionHandler) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, computeFunction: *MTLFunction, options: MTLPipelineOption, completionHandler: MTLNewComputePipelineStateWithReflectionCompletionHandler) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("newComputePipelineStateWithFunction:options:completionHandler:"), computeFunction, options, completionHandler);
     }
-    newComputePipelineStateWithDescriptor_options_reflection_error :: (self: *void, descriptor: *MTLComputePipelineDescriptor, options: MTLPipelineOption, reflection: **MTLComputePipelineReflection, error: **NSError) -> id {
+    newComputePipelineStateWithDescriptor_options_reflection_error :: (self: *void, descriptor: *MTLComputePipelineDescriptor, options: MTLPipelineOption, reflection: **MTLComputePipelineReflection, error: **NSError) -> *MTLComputePipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLComputePipelineDescriptor, options: MTLPipelineOption, reflection: **MTLComputePipelineReflection, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLComputePipelineDescriptor, options: MTLPipelineOption, reflection: **MTLComputePipelineReflection, error: **NSError) -> *MTLComputePipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newComputePipelineStateWithDescriptor:options:reflection:error:"), descriptor, options, reflection, error);
     }
@@ -4774,11 +4774,11 @@ MTLDevice :: struct {
 
         __objc_call_0(self, __objc_register_0("newComputePipelineStateWithDescriptor:options:completionHandler:"), descriptor, options, completionHandler);
     }
-    newFence :: (self: *void) -> id {
+    newFence :: (self: *void) -> *MTLFence {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLFence #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newFence"));
     }
@@ -4822,11 +4822,11 @@ MTLDevice :: struct {
 
         return __objc_call_0(self, __objc_register_0("minimumTextureBufferAlignmentForPixelFormat:"), format);
     }
-    newRenderPipelineStateWithTileDescriptor_options_reflection_error :: (self: *void, descriptor: *MTLTileRenderPipelineDescriptor, options: MTLPipelineOption, reflection: **MTLRenderPipelineReflection, error: **NSError) -> id {
+    newRenderPipelineStateWithTileDescriptor_options_reflection_error :: (self: *void, descriptor: *MTLTileRenderPipelineDescriptor, options: MTLPipelineOption, reflection: **MTLRenderPipelineReflection, error: **NSError) -> *MTLRenderPipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTileRenderPipelineDescriptor, options: MTLPipelineOption, reflection: **MTLRenderPipelineReflection, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTileRenderPipelineDescriptor, options: MTLPipelineOption, reflection: **MTLRenderPipelineReflection, error: **NSError) -> *MTLRenderPipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithTileDescriptor:options:reflection:error:"), descriptor, options, reflection, error);
     }
@@ -4838,11 +4838,11 @@ MTLDevice :: struct {
 
         __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithTileDescriptor:options:completionHandler:"), descriptor, options, completionHandler);
     }
-    newRenderPipelineStateWithMeshDescriptor_options_reflection_error :: (self: *void, descriptor: *MTLMeshRenderPipelineDescriptor, options: MTLPipelineOption, reflection: **MTLRenderPipelineReflection, error: **NSError) -> id {
+    newRenderPipelineStateWithMeshDescriptor_options_reflection_error :: (self: *void, descriptor: *MTLMeshRenderPipelineDescriptor, options: MTLPipelineOption, reflection: **MTLRenderPipelineReflection, error: **NSError) -> *MTLRenderPipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLMeshRenderPipelineDescriptor, options: MTLPipelineOption, reflection: **MTLRenderPipelineReflection, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLMeshRenderPipelineDescriptor, options: MTLPipelineOption, reflection: **MTLRenderPipelineReflection, error: **NSError) -> *MTLRenderPipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithMeshDescriptor:options:reflection:error:"), descriptor, options, reflection, error);
     }
@@ -4862,11 +4862,11 @@ MTLDevice :: struct {
 
         __objc_call_0(self, __objc_register_0("getDefaultSamplePositions:count:"), positions, count);
     }
-    newArgumentEncoderWithArguments :: (self: *void, arguments: *NSArray) -> id {
+    newArgumentEncoderWithArguments :: (self: *void, arguments: *NSArray) -> *MTLArgumentEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, arguments: *NSArray) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, arguments: *NSArray) -> *MTLArgumentEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newArgumentEncoderWithArguments:"), arguments);
     }
@@ -4878,83 +4878,83 @@ MTLDevice :: struct {
 
         return __objc_call_0(self, __objc_register_0("supportsRasterizationRateMapWithLayerCount:"), layerCount);
     }
-    newRasterizationRateMapWithDescriptor :: (self: *void, descriptor: *MTLRasterizationRateMapDescriptor) -> id {
+    newRasterizationRateMapWithDescriptor :: (self: *void, descriptor: *MTLRasterizationRateMapDescriptor) -> *MTLRasterizationRateMap {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLRasterizationRateMapDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLRasterizationRateMapDescriptor) -> *MTLRasterizationRateMap #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRasterizationRateMapWithDescriptor:"), descriptor);
     }
-    newIndirectCommandBufferWithDescriptor_maxCommandCount_options :: (self: *void, descriptor: *MTLIndirectCommandBufferDescriptor, maxCount: NSUInteger, options: MTLResourceOptions) -> id {
+    newIndirectCommandBufferWithDescriptor_maxCommandCount_options :: (self: *void, descriptor: *MTLIndirectCommandBufferDescriptor, maxCount: NSUInteger, options: MTLResourceOptions) -> *MTLIndirectCommandBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLIndirectCommandBufferDescriptor, maxCount: NSUInteger, options: MTLResourceOptions) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLIndirectCommandBufferDescriptor, maxCount: NSUInteger, options: MTLResourceOptions) -> *MTLIndirectCommandBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newIndirectCommandBufferWithDescriptor:maxCommandCount:options:"), descriptor, maxCount, options);
     }
-    newEvent :: (self: *void) -> id {
+    newEvent :: (self: *void) -> *MTLEvent {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLEvent #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newEvent"));
     }
-    newSharedEvent :: (self: *void) -> id {
+    newSharedEvent :: (self: *void) -> *MTLSharedEvent {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLSharedEvent #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newSharedEvent"));
     }
-    newSharedEventWithHandle :: (self: *void, sharedEventHandle: *MTLSharedEventHandle) -> id {
+    newSharedEventWithHandle :: (self: *void, sharedEventHandle: *MTLSharedEventHandle) -> *MTLSharedEvent {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sharedEventHandle: *MTLSharedEventHandle) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sharedEventHandle: *MTLSharedEventHandle) -> *MTLSharedEvent #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newSharedEventWithHandle:"), sharedEventHandle);
     }
-    newIOHandleWithURL_error :: (self: *void, url: *NSURL, error: **NSError) -> id {
+    newIOHandleWithURL_error :: (self: *void, url: *NSURL, error: **NSError) -> *MTLIOFileHandle {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, error: **NSError) -> *MTLIOFileHandle #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newIOHandleWithURL:error:"), url, error);
     }
-    newIOCommandQueueWithDescriptor_error :: (self: *void, descriptor: *MTLIOCommandQueueDescriptor, error: **NSError) -> id {
+    newIOCommandQueueWithDescriptor_error :: (self: *void, descriptor: *MTLIOCommandQueueDescriptor, error: **NSError) -> *MTLIOCommandQueue {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLIOCommandQueueDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLIOCommandQueueDescriptor, error: **NSError) -> *MTLIOCommandQueue #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newIOCommandQueueWithDescriptor:error:"), descriptor, error);
     }
-    newIOHandleWithURL_compressionMethod_error :: (self: *void, url: *NSURL, compressionMethod: MTLIOCompressionMethod, error: **NSError) -> id {
+    newIOHandleWithURL_compressionMethod_error :: (self: *void, url: *NSURL, compressionMethod: MTLIOCompressionMethod, error: **NSError) -> *MTLIOFileHandle {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, compressionMethod: MTLIOCompressionMethod, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, compressionMethod: MTLIOCompressionMethod, error: **NSError) -> *MTLIOFileHandle #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newIOHandleWithURL:compressionMethod:error:"), url, compressionMethod, error);
     }
-    newIOFileHandleWithURL_error :: (self: *void, url: *NSURL, error: **NSError) -> id {
+    newIOFileHandleWithURL_error :: (self: *void, url: *NSURL, error: **NSError) -> *MTLIOFileHandle {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, error: **NSError) -> *MTLIOFileHandle #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newIOFileHandleWithURL:error:"), url, error);
     }
-    newIOFileHandleWithURL_compressionMethod_error :: (self: *void, url: *NSURL, compressionMethod: MTLIOCompressionMethod, error: **NSError) -> id {
+    newIOFileHandleWithURL_compressionMethod_error :: (self: *void, url: *NSURL, compressionMethod: MTLIOCompressionMethod, error: **NSError) -> *MTLIOFileHandle {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, compressionMethod: MTLIOCompressionMethod, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, compressionMethod: MTLIOCompressionMethod, error: **NSError) -> *MTLIOFileHandle #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newIOFileHandleWithURL:compressionMethod:error:"), url, compressionMethod, error);
     }
@@ -4998,11 +4998,11 @@ MTLDevice :: struct {
 
         return __objc_call_0(self, __objc_register_0("sparseTileSizeWithTextureType:pixelFormat:sampleCount:sparsePageSize:"), textureType, pixelFormat, sampleCount, sparsePageSize);
     }
-    newCounterSampleBufferWithDescriptor_error :: (self: *void, descriptor: *MTLCounterSampleBufferDescriptor, error: **NSError) -> id {
+    newCounterSampleBufferWithDescriptor_error :: (self: *void, descriptor: *MTLCounterSampleBufferDescriptor, error: **NSError) -> *MTLCounterSampleBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLCounterSampleBufferDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLCounterSampleBufferDescriptor, error: **NSError) -> *MTLCounterSampleBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newCounterSampleBufferWithDescriptor:error:"), descriptor, error);
     }
@@ -5014,11 +5014,11 @@ MTLDevice :: struct {
 
         __objc_call_0(self, __objc_register_0("sampleTimestamps:gpuTimestamp:"), cpuTimestamp, gpuTimestamp);
     }
-    newArgumentEncoderWithBufferBinding :: (self: *void, bufferBinding: id) -> id {
+    newArgumentEncoderWithBufferBinding :: (self: *void, bufferBinding: *MTLBufferBinding) -> *MTLArgumentEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, bufferBinding: id) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, bufferBinding: *MTLBufferBinding) -> *MTLArgumentEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newArgumentEncoderWithBufferBinding:"), bufferBinding);
     }
@@ -5038,27 +5038,27 @@ MTLDevice :: struct {
 
         return __objc_call_0(self, __objc_register_0("supportsVertexAmplificationCount:"), count);
     }
-    newDynamicLibrary_error :: (self: *void, library: id, error: **NSError) -> id {
+    newDynamicLibrary_error :: (self: *void, library: *MTLLibrary, error: **NSError) -> *MTLDynamicLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, library: id, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, library: *MTLLibrary, error: **NSError) -> *MTLDynamicLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newDynamicLibrary:error:"), library, error);
     }
-    newDynamicLibraryWithURL_error :: (self: *void, url: *NSURL, error: **NSError) -> id {
+    newDynamicLibraryWithURL_error :: (self: *void, url: *NSURL, error: **NSError) -> *MTLDynamicLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, error: **NSError) -> *MTLDynamicLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newDynamicLibraryWithURL:error:"), url, error);
     }
-    newBinaryArchiveWithDescriptor_error :: (self: *void, descriptor: *MTLBinaryArchiveDescriptor, error: **NSError) -> id {
+    newBinaryArchiveWithDescriptor_error :: (self: *void, descriptor: *MTLBinaryArchiveDescriptor, error: **NSError) -> *MTLBinaryArchive {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLBinaryArchiveDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLBinaryArchiveDescriptor, error: **NSError) -> *MTLBinaryArchive #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newBinaryArchiveWithDescriptor:error:"), descriptor, error);
     }
@@ -5070,19 +5070,19 @@ MTLDevice :: struct {
 
         return __objc_call_0(self, __objc_register_0("accelerationStructureSizesWithDescriptor:"), descriptor);
     }
-    newAccelerationStructureWithSize :: (self: *void, size: NSUInteger) -> id {
+    newAccelerationStructureWithSize :: (self: *void, size: NSUInteger) -> *MTLAccelerationStructure {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, size: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, size: NSUInteger) -> *MTLAccelerationStructure #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newAccelerationStructureWithSize:"), size);
     }
-    newAccelerationStructureWithDescriptor :: (self: *void, descriptor: *MTLAccelerationStructureDescriptor) -> id {
+    newAccelerationStructureWithDescriptor :: (self: *void, descriptor: *MTLAccelerationStructureDescriptor) -> *MTLAccelerationStructure {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLAccelerationStructureDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLAccelerationStructureDescriptor) -> *MTLAccelerationStructure #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newAccelerationStructureWithDescriptor:"), descriptor);
     }
@@ -5102,11 +5102,11 @@ MTLDevice :: struct {
 
         return __objc_call_0(self, __objc_register_0("heapAccelerationStructureSizeAndAlignWithDescriptor:"), descriptor);
     }
-    newResidencySetWithDescriptor_error :: (self: *void, desc: *MTLResidencySetDescriptor, error: **NSError) -> id {
+    newResidencySetWithDescriptor_error :: (self: *void, desc: *MTLResidencySetDescriptor, error: **NSError) -> *MTLResidencySet {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, desc: *MTLResidencySetDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, desc: *MTLResidencySetDescriptor, error: **NSError) -> *MTLResidencySet #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newResidencySetWithDescriptor:error:"), desc, error);
     }
@@ -5118,123 +5118,123 @@ MTLDevice :: struct {
 
         return __objc_call_0(self, __objc_register_0("tensorSizeAndAlignWithDescriptor:"), descriptor);
     }
-    newTensorWithDescriptor_error :: (self: *void, descriptor: *MTLTensorDescriptor, error: **NSError) -> id {
+    newTensorWithDescriptor_error :: (self: *void, descriptor: *MTLTensorDescriptor, error: **NSError) -> *MTLTensor {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTensorDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTensorDescriptor, error: **NSError) -> *MTLTensor #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTensorWithDescriptor:error:"), descriptor, error);
     }
-    newTensorWithDescriptor_attachments_error :: (self: *void, descriptor: *MTLTensorDescriptor, attachments: *MTLTensorBufferAttachments, error: **NSError) -> id {
+    newTensorWithDescriptor_attachments_error :: (self: *void, descriptor: *MTLTensorDescriptor, attachments: *MTLTensorBufferAttachments, error: **NSError) -> *MTLTensor {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTensorDescriptor, attachments: *MTLTensorBufferAttachments, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTensorDescriptor, attachments: *MTLTensorBufferAttachments, error: **NSError) -> *MTLTensor #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTensorWithDescriptor:attachments:error:"), descriptor, attachments, error);
     }
-    functionHandleWithFunction :: (self: *void, function: id) -> id {
+    functionHandleWithFunction :: (self: *void, function: *MTLFunction) -> *MTLFunctionHandle {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: id) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: *MTLFunction) -> *MTLFunctionHandle #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("functionHandleWithFunction:"), function);
     }
-    newCommandAllocator :: (self: *void) -> id {
+    newCommandAllocator :: (self: *void) -> *MTL4CommandAllocator {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTL4CommandAllocator #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newCommandAllocator"));
     }
-    newCommandAllocatorWithDescriptor_error :: (self: *void, descriptor: *MTL4CommandAllocatorDescriptor, error: **NSError) -> id {
+    newCommandAllocatorWithDescriptor_error :: (self: *void, descriptor: *MTL4CommandAllocatorDescriptor, error: **NSError) -> *MTL4CommandAllocator {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4CommandAllocatorDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4CommandAllocatorDescriptor, error: **NSError) -> *MTL4CommandAllocator #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newCommandAllocatorWithDescriptor:error:"), descriptor, error);
     }
-    newMTL4CommandQueue :: (self: *void) -> id {
+    newMTL4CommandQueue :: (self: *void) -> *MTL4CommandQueue {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTL4CommandQueue #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newMTL4CommandQueue"));
     }
-    newMTL4CommandQueueWithDescriptor_error :: (self: *void, descriptor: *MTL4CommandQueueDescriptor, error: **NSError) -> id {
+    newMTL4CommandQueueWithDescriptor_error :: (self: *void, descriptor: *MTL4CommandQueueDescriptor, error: **NSError) -> *MTL4CommandQueue {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4CommandQueueDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4CommandQueueDescriptor, error: **NSError) -> *MTL4CommandQueue #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newMTL4CommandQueueWithDescriptor:error:"), descriptor, error);
     }
-    newCommandBuffer :: (self: *void) -> id {
+    newCommandBuffer :: (self: *void) -> *MTL4CommandBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTL4CommandBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newCommandBuffer"));
     }
-    newArgumentTableWithDescriptor_error :: (self: *void, descriptor: *MTL4ArgumentTableDescriptor, error: **NSError) -> id {
+    newArgumentTableWithDescriptor_error :: (self: *void, descriptor: *MTL4ArgumentTableDescriptor, error: **NSError) -> *MTL4ArgumentTable {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ArgumentTableDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ArgumentTableDescriptor, error: **NSError) -> *MTL4ArgumentTable #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newArgumentTableWithDescriptor:error:"), descriptor, error);
     }
-    newTextureViewPoolWithDescriptor_error :: (self: *void, descriptor: *MTLResourceViewPoolDescriptor, error: **NSError) -> id {
+    newTextureViewPoolWithDescriptor_error :: (self: *void, descriptor: *MTLResourceViewPoolDescriptor, error: **NSError) -> *MTLTextureViewPool {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLResourceViewPoolDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLResourceViewPoolDescriptor, error: **NSError) -> *MTLTextureViewPool #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTextureViewPoolWithDescriptor:error:"), descriptor, error);
     }
-    newCompilerWithDescriptor_error :: (self: *void, descriptor: *MTL4CompilerDescriptor, error: **NSError) -> id {
+    newCompilerWithDescriptor_error :: (self: *void, descriptor: *MTL4CompilerDescriptor, error: **NSError) -> *MTL4Compiler {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4CompilerDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4CompilerDescriptor, error: **NSError) -> *MTL4Compiler #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newCompilerWithDescriptor:error:"), descriptor, error);
     }
-    newArchiveWithURL_error :: (self: *void, url: *NSURL, error: **NSError) -> id {
+    newArchiveWithURL_error :: (self: *void, url: *NSURL, error: **NSError) -> *MTL4Archive {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, url: *NSURL, error: **NSError) -> *MTL4Archive #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newArchiveWithURL:error:"), url, error);
     }
-    newPipelineDataSetSerializerWithDescriptor :: (self: *void, descriptor: *MTL4PipelineDataSetSerializerDescriptor) -> id {
+    newPipelineDataSetSerializerWithDescriptor :: (self: *void, descriptor: *MTL4PipelineDataSetSerializerDescriptor) -> *MTL4PipelineDataSetSerializer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDataSetSerializerDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDataSetSerializerDescriptor) -> *MTL4PipelineDataSetSerializer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newPipelineDataSetSerializerWithDescriptor:"), descriptor);
     }
-    newBufferWithLength_options_placementSparsePageSize :: (self: *void, length: NSUInteger, options: MTLResourceOptions, placementSparsePageSize: MTLSparsePageSize) -> id {
+    newBufferWithLength_options_placementSparsePageSize :: (self: *void, length: NSUInteger, options: MTLResourceOptions, placementSparsePageSize: MTLSparsePageSize) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, length: NSUInteger, options: MTLResourceOptions, placementSparsePageSize: MTLSparsePageSize) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, length: NSUInteger, options: MTLResourceOptions, placementSparsePageSize: MTLSparsePageSize) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newBufferWithLength:options:placementSparsePageSize:"), length, options, placementSparsePageSize);
     }
-    newCounterHeapWithDescriptor_error :: (self: *void, descriptor: *MTL4CounterHeapDescriptor, error: **NSError) -> id {
+    newCounterHeapWithDescriptor_error :: (self: *void, descriptor: *MTL4CounterHeapDescriptor, error: **NSError) -> *MTL4CounterHeap {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4CounterHeapDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4CounterHeapDescriptor, error: **NSError) -> *MTL4CounterHeap #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newCounterHeapWithDescriptor:error:"), descriptor, error);
     }
@@ -5254,11 +5254,11 @@ MTLDevice :: struct {
 
         return __objc_call_0(self, __objc_register_0("queryTimestampFrequency"));
     }
-    functionHandleWithBinaryFunction :: (self: *void, function: id) -> id {
+    functionHandleWithBinaryFunction :: (self: *void, function: *MTL4BinaryFunction) -> *MTLFunctionHandle {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: id) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: *MTL4BinaryFunction) -> *MTLFunctionHandle #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("functionHandleWithBinaryFunction:"), function);
     }
@@ -5619,11 +5619,11 @@ MTLDevice :: struct {
 MTLTimestamp :: u64;
 
 MTLFence :: struct {
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -5647,19 +5647,19 @@ MTLFence :: struct {
 
 MTLResourceStatePassSampleBufferAttachmentDescriptor :: struct {
     using #as nsobject: NSObject;
-    sampleBuffer :: (self: *MTLResourceStatePassSampleBufferAttachmentDescriptor) -> id {
+    sampleBuffer :: (self: *MTLResourceStatePassSampleBufferAttachmentDescriptor) -> *MTLCounterSampleBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLResourceStatePassSampleBufferAttachmentDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLResourceStatePassSampleBufferAttachmentDescriptor, __objc_selector_0: *void) -> *MTLCounterSampleBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("sampleBuffer"));
     }
-    setSampleBuffer :: (self: *MTLResourceStatePassSampleBufferAttachmentDescriptor, sampleBuffer: id) -> void {
+    setSampleBuffer :: (self: *MTLResourceStatePassSampleBufferAttachmentDescriptor, sampleBuffer: *MTLCounterSampleBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLResourceStatePassSampleBufferAttachmentDescriptor, __objc_selector_0: *void, sampleBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLResourceStatePassSampleBufferAttachmentDescriptor, __objc_selector_0: *void, sampleBuffer: *MTLCounterSampleBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setSampleBuffer:"), sampleBuffer);
     }
@@ -5756,51 +5756,51 @@ MTLMapIndirectArguments :: struct {
 
 MTLResourceStateCommandEncoder :: struct {
     using #as mtlcommandencoder: MTLCommandEncoder;
-    updateTextureMappings_mode_regions_mipLevels_slices_numRegions :: (self: *void, texture: id, mode: MTLSparseTextureMappingMode, regions: *MTLRegion, mipLevels: *NSUInteger, slices: *NSUInteger, numRegions: NSUInteger) -> void {
+    updateTextureMappings_mode_regions_mipLevels_slices_numRegions :: (self: *void, texture: *MTLTexture, mode: MTLSparseTextureMappingMode, regions: *MTLRegion, mipLevels: *NSUInteger, slices: *NSUInteger, numRegions: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, mode: MTLSparseTextureMappingMode, regions: *MTLRegion, mipLevels: *NSUInteger, slices: *NSUInteger, numRegions: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, mode: MTLSparseTextureMappingMode, regions: *MTLRegion, mipLevels: *NSUInteger, slices: *NSUInteger, numRegions: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("updateTextureMappings:mode:regions:mipLevels:slices:numRegions:"), texture, mode, regions, mipLevels, slices, numRegions);
     }
-    updateTextureMapping_mode_region_mipLevel_slice :: (self: *void, texture: id, mode: MTLSparseTextureMappingMode, region: MTLRegion, mipLevel: NSUInteger, slice: NSUInteger) -> void {
+    updateTextureMapping_mode_region_mipLevel_slice :: (self: *void, texture: *MTLTexture, mode: MTLSparseTextureMappingMode, region: MTLRegion, mipLevel: NSUInteger, slice: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, mode: MTLSparseTextureMappingMode, region: MTLRegion, mipLevel: NSUInteger, slice: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, mode: MTLSparseTextureMappingMode, region: MTLRegion, mipLevel: NSUInteger, slice: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("updateTextureMapping:mode:region:mipLevel:slice:"), texture, mode, region, mipLevel, slice);
     }
-    updateTextureMapping_mode_indirectBuffer_indirectBufferOffset :: (self: *void, texture: id, mode: MTLSparseTextureMappingMode, indirectBuffer: id, indirectBufferOffset: NSUInteger) -> void {
+    updateTextureMapping_mode_indirectBuffer_indirectBufferOffset :: (self: *void, texture: *MTLTexture, mode: MTLSparseTextureMappingMode, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, mode: MTLSparseTextureMappingMode, indirectBuffer: id, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, mode: MTLSparseTextureMappingMode, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("updateTextureMapping:mode:indirectBuffer:indirectBufferOffset:"), texture, mode, indirectBuffer, indirectBufferOffset);
     }
-    updateFence :: (self: *void, fence: id) -> void {
+    updateFence :: (self: *void, fence: *MTLFence) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: *MTLFence) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("updateFence:"), fence);
     }
-    waitForFence :: (self: *void, fence: id) -> void {
+    waitForFence :: (self: *void, fence: *MTLFence) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: *MTLFence) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("waitForFence:"), fence);
     }
-    moveTextureMappingsFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin :: (self: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void {
+    moveTextureMappingsFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin :: (self: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("moveTextureMappingsFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:"), sourceTexture, sourceSlice, sourceLevel, sourceOrigin, sourceSize, destinationTexture, destinationSlice, destinationLevel, destinationOrigin);
     }
@@ -5841,19 +5841,19 @@ using MTLVisibilityResultType :: enum NSInteger {
 
 MTLRenderPassAttachmentDescriptor :: struct {
     using #as nsobject: NSObject;
-    texture :: (self: *MTLRenderPassAttachmentDescriptor) -> id {
+    texture :: (self: *MTLRenderPassAttachmentDescriptor) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPassAttachmentDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPassAttachmentDescriptor, __objc_selector_0: *void) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("texture"));
     }
-    setTexture :: (self: *MTLRenderPassAttachmentDescriptor, texture: id) -> void {
+    setTexture :: (self: *MTLRenderPassAttachmentDescriptor, texture: *MTLTexture) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPassAttachmentDescriptor, __objc_selector_0: *void, texture: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPassAttachmentDescriptor, __objc_selector_0: *void, texture: *MTLTexture) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTexture:"), texture);
     }
@@ -5905,19 +5905,19 @@ MTLRenderPassAttachmentDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setDepthPlane:"), depthPlane);
     }
-    resolveTexture :: (self: *MTLRenderPassAttachmentDescriptor) -> id {
+    resolveTexture :: (self: *MTLRenderPassAttachmentDescriptor) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPassAttachmentDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPassAttachmentDescriptor, __objc_selector_0: *void) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("resolveTexture"));
     }
-    setResolveTexture :: (self: *MTLRenderPassAttachmentDescriptor, resolveTexture: id) -> void {
+    setResolveTexture :: (self: *MTLRenderPassAttachmentDescriptor, resolveTexture: *MTLTexture) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPassAttachmentDescriptor, __objc_selector_0: *void, resolveTexture: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPassAttachmentDescriptor, __objc_selector_0: *void, resolveTexture: *MTLTexture) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setResolveTexture:"), resolveTexture);
     }
@@ -6145,19 +6145,19 @@ MTLRenderPassColorAttachmentDescriptorArray :: struct {
 
 MTLRenderPassSampleBufferAttachmentDescriptor :: struct {
     using #as nsobject: NSObject;
-    sampleBuffer :: (self: *MTLRenderPassSampleBufferAttachmentDescriptor) -> id {
+    sampleBuffer :: (self: *MTLRenderPassSampleBufferAttachmentDescriptor) -> *MTLCounterSampleBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPassSampleBufferAttachmentDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPassSampleBufferAttachmentDescriptor, __objc_selector_0: *void) -> *MTLCounterSampleBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("sampleBuffer"));
     }
-    setSampleBuffer :: (self: *MTLRenderPassSampleBufferAttachmentDescriptor, sampleBuffer: id) -> void {
+    setSampleBuffer :: (self: *MTLRenderPassSampleBufferAttachmentDescriptor, sampleBuffer: *MTLCounterSampleBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPassSampleBufferAttachmentDescriptor, __objc_selector_0: *void, sampleBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPassSampleBufferAttachmentDescriptor, __objc_selector_0: *void, sampleBuffer: *MTLCounterSampleBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setSampleBuffer:"), sampleBuffer);
     }
@@ -6314,19 +6314,19 @@ MTLRenderPassDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setStencilAttachment:"), stencilAttachment);
     }
-    visibilityResultBuffer :: (self: *MTLRenderPassDescriptor) -> id {
+    visibilityResultBuffer :: (self: *MTLRenderPassDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPassDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPassDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("visibilityResultBuffer"));
     }
-    setVisibilityResultBuffer :: (self: *MTLRenderPassDescriptor, visibilityResultBuffer: id) -> void {
+    setVisibilityResultBuffer :: (self: *MTLRenderPassDescriptor, visibilityResultBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPassDescriptor, __objc_selector_0: *void, visibilityResultBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPassDescriptor, __objc_selector_0: *void, visibilityResultBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVisibilityResultBuffer:"), visibilityResultBuffer);
     }
@@ -6458,19 +6458,19 @@ MTLRenderPassDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setRenderTargetHeight:"), renderTargetHeight);
     }
-    rasterizationRateMap :: (self: *MTLRenderPassDescriptor) -> id {
+    rasterizationRateMap :: (self: *MTLRenderPassDescriptor) -> *MTLRasterizationRateMap {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPassDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPassDescriptor, __objc_selector_0: *void) -> *MTLRasterizationRateMap #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("rasterizationRateMap"));
     }
-    setRasterizationRateMap :: (self: *MTLRenderPassDescriptor, rasterizationRateMap: id) -> void {
+    setRasterizationRateMap :: (self: *MTLRenderPassDescriptor, rasterizationRateMap: *MTLRasterizationRateMap) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPassDescriptor, __objc_selector_0: *void, rasterizationRateMap: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPassDescriptor, __objc_selector_0: *void, rasterizationRateMap: *MTLRasterizationRateMap) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setRasterizationRateMap:"), rasterizationRateMap);
     }
@@ -6518,19 +6518,19 @@ MTLRenderPassDescriptor :: struct {
 
 MTLBlitPassSampleBufferAttachmentDescriptor :: struct {
     using #as nsobject: NSObject;
-    sampleBuffer :: (self: *MTLBlitPassSampleBufferAttachmentDescriptor) -> id {
+    sampleBuffer :: (self: *MTLBlitPassSampleBufferAttachmentDescriptor) -> *MTLCounterSampleBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLBlitPassSampleBufferAttachmentDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLBlitPassSampleBufferAttachmentDescriptor, __objc_selector_0: *void) -> *MTLCounterSampleBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("sampleBuffer"));
     }
-    setSampleBuffer :: (self: *MTLBlitPassSampleBufferAttachmentDescriptor, sampleBuffer: id) -> void {
+    setSampleBuffer :: (self: *MTLBlitPassSampleBufferAttachmentDescriptor, sampleBuffer: *MTLCounterSampleBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLBlitPassSampleBufferAttachmentDescriptor, __objc_selector_0: *void, sampleBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLBlitPassSampleBufferAttachmentDescriptor, __objc_selector_0: *void, sampleBuffer: *MTLCounterSampleBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setSampleBuffer:"), sampleBuffer);
     }
@@ -6618,219 +6618,219 @@ using MTLBlitOption :: enum NSUInteger {
 
 MTLBlitCommandEncoder :: struct {
     using #as mtlcommandencoder: MTLCommandEncoder;
-    synchronizeResource :: (self: *void, resource: id) -> void {
+    synchronizeResource :: (self: *void, resource: *MTLResource) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resource: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resource: *MTLResource) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("synchronizeResource:"), resource);
     }
-    synchronizeTexture_slice_level :: (self: *void, texture: id, slice: NSUInteger, level: NSUInteger) -> void {
+    synchronizeTexture_slice_level :: (self: *void, texture: *MTLTexture, slice: NSUInteger, level: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, slice: NSUInteger, level: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, slice: NSUInteger, level: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("synchronizeTexture:slice:level:"), texture, slice, level);
     }
-    copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin :: (self: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void {
+    copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin :: (self: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:"), sourceTexture, sourceSlice, sourceLevel, sourceOrigin, sourceSize, destinationTexture, destinationSlice, destinationLevel, destinationOrigin);
     }
-    copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin :: (self: *void, sourceBuffer: id, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void {
+    copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin :: (self: *void, sourceBuffer: *MTLBuffer, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: id, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: *MTLBuffer, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:"), sourceBuffer, sourceOffset, sourceBytesPerRow, sourceBytesPerImage, sourceSize, destinationTexture, destinationSlice, destinationLevel, destinationOrigin);
     }
-    copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin_options :: (self: *void, sourceBuffer: id, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin, options: MTLBlitOption) -> void {
+    copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin_options :: (self: *void, sourceBuffer: *MTLBuffer, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin, options: MTLBlitOption) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: id, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin, options: MTLBlitOption) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: *MTLBuffer, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin, options: MTLBlitOption) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:options:"), sourceBuffer, sourceOffset, sourceBytesPerRow, sourceBytesPerImage, sourceSize, destinationTexture, destinationSlice, destinationLevel, destinationOrigin, options);
     }
-    copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage :: (self: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: id, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger) -> void {
+    copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage :: (self: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: id, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:"), sourceTexture, sourceSlice, sourceLevel, sourceOrigin, sourceSize, destinationBuffer, destinationOffset, destinationBytesPerRow, destinationBytesPerImage);
     }
-    copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage_options :: (self: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: id, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger, options: MTLBlitOption) -> void {
+    copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage_options :: (self: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger, options: MTLBlitOption) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: id, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger, options: MTLBlitOption) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger, options: MTLBlitOption) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:options:"), sourceTexture, sourceSlice, sourceLevel, sourceOrigin, sourceSize, destinationBuffer, destinationOffset, destinationBytesPerRow, destinationBytesPerImage, options);
     }
-    generateMipmapsForTexture :: (self: *void, texture: id) -> void {
+    generateMipmapsForTexture :: (self: *void, texture: *MTLTexture) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("generateMipmapsForTexture:"), texture);
     }
-    fillBuffer_range_value :: (self: *void, buffer: id, range: NSRange, value: u8) -> void {
+    fillBuffer_range_value :: (self: *void, buffer: *MTLBuffer, range: NSRange, value: u8) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, range: NSRange, value: u8) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, range: NSRange, value: u8) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("fillBuffer:range:value:"), buffer, range, value);
     }
-    copyFromTexture_sourceSlice_sourceLevel_toTexture_destinationSlice_destinationLevel_sliceCount_levelCount :: (self: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, sliceCount: NSUInteger, levelCount: NSUInteger) -> void {
+    copyFromTexture_sourceSlice_sourceLevel_toTexture_destinationSlice_destinationLevel_sliceCount_levelCount :: (self: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, sliceCount: NSUInteger, levelCount: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, sliceCount: NSUInteger, levelCount: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, sliceCount: NSUInteger, levelCount: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLevel:sliceCount:levelCount:"), sourceTexture, sourceSlice, sourceLevel, destinationTexture, destinationSlice, destinationLevel, sliceCount, levelCount);
     }
-    copyFromTexture_toTexture :: (self: *void, sourceTexture: id, destinationTexture: id) -> void {
+    copyFromTexture_toTexture :: (self: *void, sourceTexture: *MTLTexture, destinationTexture: *MTLTexture) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: id, destinationTexture: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: *MTLTexture, destinationTexture: *MTLTexture) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTexture:toTexture:"), sourceTexture, destinationTexture);
     }
-    copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size :: (self: *void, sourceBuffer: id, sourceOffset: NSUInteger, destinationBuffer: id, destinationOffset: NSUInteger, size: NSUInteger) -> void {
+    copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size :: (self: *void, sourceBuffer: *MTLBuffer, sourceOffset: NSUInteger, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger, size: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: id, sourceOffset: NSUInteger, destinationBuffer: id, destinationOffset: NSUInteger, size: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: *MTLBuffer, sourceOffset: NSUInteger, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger, size: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:"), sourceBuffer, sourceOffset, destinationBuffer, destinationOffset, size);
     }
-    updateFence :: (self: *void, fence: id) -> void {
+    updateFence :: (self: *void, fence: *MTLFence) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: *MTLFence) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("updateFence:"), fence);
     }
-    waitForFence :: (self: *void, fence: id) -> void {
+    waitForFence :: (self: *void, fence: *MTLFence) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: *MTLFence) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("waitForFence:"), fence);
     }
-    getTextureAccessCounters_region_mipLevel_slice_resetCounters_countersBuffer_countersBufferOffset :: (self: *void, texture: id, region: MTLRegion, mipLevel: NSUInteger, slice: NSUInteger, resetCounters: BOOL, countersBuffer: id, countersBufferOffset: NSUInteger) -> void {
+    getTextureAccessCounters_region_mipLevel_slice_resetCounters_countersBuffer_countersBufferOffset :: (self: *void, texture: *MTLTexture, region: MTLRegion, mipLevel: NSUInteger, slice: NSUInteger, resetCounters: BOOL, countersBuffer: *MTLBuffer, countersBufferOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, region: MTLRegion, mipLevel: NSUInteger, slice: NSUInteger, resetCounters: BOOL, countersBuffer: id, countersBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, region: MTLRegion, mipLevel: NSUInteger, slice: NSUInteger, resetCounters: BOOL, countersBuffer: *MTLBuffer, countersBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("getTextureAccessCounters:region:mipLevel:slice:resetCounters:countersBuffer:countersBufferOffset:"), texture, region, mipLevel, slice, resetCounters, countersBuffer, countersBufferOffset);
     }
-    resetTextureAccessCounters_region_mipLevel_slice :: (self: *void, texture: id, region: MTLRegion, mipLevel: NSUInteger, slice: NSUInteger) -> void {
+    resetTextureAccessCounters_region_mipLevel_slice :: (self: *void, texture: *MTLTexture, region: MTLRegion, mipLevel: NSUInteger, slice: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, region: MTLRegion, mipLevel: NSUInteger, slice: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, region: MTLRegion, mipLevel: NSUInteger, slice: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("resetTextureAccessCounters:region:mipLevel:slice:"), texture, region, mipLevel, slice);
     }
-    optimizeContentsForGPUAccess :: (self: *void, texture: id) -> void {
+    optimizeContentsForGPUAccess :: (self: *void, texture: *MTLTexture) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("optimizeContentsForGPUAccess:"), texture);
     }
-    optimizeContentsForGPUAccess_slice_level :: (self: *void, texture: id, slice: NSUInteger, level: NSUInteger) -> void {
+    optimizeContentsForGPUAccess_slice_level :: (self: *void, texture: *MTLTexture, slice: NSUInteger, level: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, slice: NSUInteger, level: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, slice: NSUInteger, level: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("optimizeContentsForGPUAccess:slice:level:"), texture, slice, level);
     }
-    optimizeContentsForCPUAccess :: (self: *void, texture: id) -> void {
+    optimizeContentsForCPUAccess :: (self: *void, texture: *MTLTexture) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("optimizeContentsForCPUAccess:"), texture);
     }
-    optimizeContentsForCPUAccess_slice_level :: (self: *void, texture: id, slice: NSUInteger, level: NSUInteger) -> void {
+    optimizeContentsForCPUAccess_slice_level :: (self: *void, texture: *MTLTexture, slice: NSUInteger, level: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, slice: NSUInteger, level: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, slice: NSUInteger, level: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("optimizeContentsForCPUAccess:slice:level:"), texture, slice, level);
     }
-    resetCommandsInBuffer_withRange :: (self: *void, buffer: id, range: NSRange) -> void {
+    resetCommandsInBuffer_withRange :: (self: *void, buffer: *MTLIndirectCommandBuffer, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLIndirectCommandBuffer, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("resetCommandsInBuffer:withRange:"), buffer, range);
     }
-    copyIndirectCommandBuffer_sourceRange_destination_destinationIndex :: (self: *void, source: id, sourceRange: NSRange, destination: id, destinationIndex: NSUInteger) -> void {
+    copyIndirectCommandBuffer_sourceRange_destination_destinationIndex :: (self: *void, source: *MTLIndirectCommandBuffer, sourceRange: NSRange, destination: *MTLIndirectCommandBuffer, destinationIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, source: id, sourceRange: NSRange, destination: id, destinationIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, source: *MTLIndirectCommandBuffer, sourceRange: NSRange, destination: *MTLIndirectCommandBuffer, destinationIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyIndirectCommandBuffer:sourceRange:destination:destinationIndex:"), source, sourceRange, destination, destinationIndex);
     }
-    optimizeIndirectCommandBuffer_withRange :: (self: *void, indirectCommandBuffer: id, range: NSRange) -> void {
+    optimizeIndirectCommandBuffer_withRange :: (self: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("optimizeIndirectCommandBuffer:withRange:"), indirectCommandBuffer, range);
     }
-    sampleCountersInBuffer_atSampleIndex_withBarrier :: (self: *void, sampleBuffer: id, sampleIndex: NSUInteger, barrier: BOOL) -> void {
+    sampleCountersInBuffer_atSampleIndex_withBarrier :: (self: *void, sampleBuffer: *MTLCounterSampleBuffer, sampleIndex: NSUInteger, barrier: BOOL) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampleBuffer: id, sampleIndex: NSUInteger, barrier: BOOL) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampleBuffer: *MTLCounterSampleBuffer, sampleIndex: NSUInteger, barrier: BOOL) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("sampleCountersInBuffer:atSampleIndex:withBarrier:"), sampleBuffer, sampleIndex, barrier);
     }
-    resolveCounters_inRange_destinationBuffer_destinationOffset :: (self: *void, sampleBuffer: id, range: NSRange, destinationBuffer: id, destinationOffset: NSUInteger) -> void {
+    resolveCounters_inRange_destinationBuffer_destinationOffset :: (self: *void, sampleBuffer: *MTLCounterSampleBuffer, range: NSRange, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampleBuffer: id, range: NSRange, destinationBuffer: id, destinationOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampleBuffer: *MTLCounterSampleBuffer, range: NSRange, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("resolveCounters:inRange:destinationBuffer:destinationOffset:"), sampleBuffer, range, destinationBuffer, destinationOffset);
     }
-    copyFromTensor_sourceOrigin_sourceDimensions_toTensor_destinationOrigin_destinationDimensions :: (self: *void, sourceTensor: id, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, destinationTensor: id, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents) -> void {
+    copyFromTensor_sourceOrigin_sourceDimensions_toTensor_destinationOrigin_destinationDimensions :: (self: *void, sourceTensor: *MTLTensor, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, destinationTensor: *MTLTensor, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTensor: id, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, destinationTensor: id, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTensor: *MTLTensor, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, destinationTensor: *MTLTensor, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTensor:sourceOrigin:sourceDimensions:toTensor:destinationOrigin:destinationDimensions:"), sourceTensor, sourceOrigin, sourceDimensions, destinationTensor, destinationOrigin, destinationDimensions);
     }
-    copyFromTensor_sourceOrigin_sourceDimensions_sourcePlane_toTensor_destinationOrigin_destinationDimensions_destinationPlane :: (self: *void, sourceTensor: id, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, sourcePlane: MTLTensorPlaneType, destinationTensor: id, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents, destinationPlane: MTLTensorPlaneType) -> void {
+    copyFromTensor_sourceOrigin_sourceDimensions_sourcePlane_toTensor_destinationOrigin_destinationDimensions_destinationPlane :: (self: *void, sourceTensor: *MTLTensor, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, sourcePlane: MTLTensorPlaneType, destinationTensor: *MTLTensor, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents, destinationPlane: MTLTensorPlaneType) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTensor: id, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, sourcePlane: MTLTensorPlaneType, destinationTensor: id, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents, destinationPlane: MTLTensorPlaneType) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTensor: *MTLTensor, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, sourcePlane: MTLTensorPlaneType, destinationTensor: *MTLTensor, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents, destinationPlane: MTLTensorPlaneType) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTensor:sourceOrigin:sourceDimensions:sourcePlane:toTensor:destinationOrigin:destinationDimensions:destinationPlane:"), sourceTensor, sourceOrigin, sourceDimensions, sourcePlane, destinationTensor, destinationOrigin, destinationDimensions, destinationPlane);
     }
@@ -6911,19 +6911,19 @@ MTLCommandBufferDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setErrorOptions:"), errorOptions);
     }
-    logState :: (self: *MTLCommandBufferDescriptor) -> id {
+    logState :: (self: *MTLCommandBufferDescriptor) -> *MTLLogState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCommandBufferDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCommandBufferDescriptor, __objc_selector_0: *void) -> *MTLLogState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("logState"));
     }
-    setLogState :: (self: *MTLCommandBufferDescriptor, logState: id) -> void {
+    setLogState :: (self: *MTLCommandBufferDescriptor, logState: *MTLLogState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCommandBufferDescriptor, __objc_selector_0: *void, logState: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCommandBufferDescriptor, __objc_selector_0: *void, logState: *MTLLogState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setLogState:"), logState);
     }
@@ -6988,27 +6988,27 @@ MTLCommandBuffer :: struct {
 
         __objc_call_0(self, __objc_register_0("addScheduledHandler:"), block);
     }
-    presentDrawable :: (self: *void, drawable: id) -> void {
+    presentDrawable :: (self: *void, drawable: *MTLDrawable) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, drawable: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, drawable: *MTLDrawable) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("presentDrawable:"), drawable);
     }
-    presentDrawable_atTime :: (self: *void, drawable: id, presentationTime: CFTimeInterval) -> void {
+    presentDrawable_atTime :: (self: *void, drawable: *MTLDrawable, presentationTime: CFTimeInterval) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, drawable: id, presentationTime: CFTimeInterval) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, drawable: *MTLDrawable, presentationTime: CFTimeInterval) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("presentDrawable:atTime:"), drawable, presentationTime);
     }
-    presentDrawable_afterMinimumDuration :: (self: *void, drawable: id, duration: CFTimeInterval) -> void {
+    presentDrawable_afterMinimumDuration :: (self: *void, drawable: *MTLDrawable, duration: CFTimeInterval) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, drawable: id, duration: CFTimeInterval) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, drawable: *MTLDrawable, duration: CFTimeInterval) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("presentDrawable:afterMinimumDuration:"), drawable, duration);
     }
@@ -7036,107 +7036,107 @@ MTLCommandBuffer :: struct {
 
         __objc_call_0(self, __objc_register_0("waitUntilCompleted"));
     }
-    blitCommandEncoder :: (self: *void) -> id {
+    blitCommandEncoder :: (self: *void) -> *MTLBlitCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLBlitCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("blitCommandEncoder"));
     }
-    renderCommandEncoderWithDescriptor :: (self: *void, renderPassDescriptor: *MTLRenderPassDescriptor) -> id {
+    renderCommandEncoderWithDescriptor :: (self: *void, renderPassDescriptor: *MTLRenderPassDescriptor) -> *MTLRenderCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, renderPassDescriptor: *MTLRenderPassDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, renderPassDescriptor: *MTLRenderPassDescriptor) -> *MTLRenderCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("renderCommandEncoderWithDescriptor:"), renderPassDescriptor);
     }
-    computeCommandEncoderWithDescriptor :: (self: *void, computePassDescriptor: *MTLComputePassDescriptor) -> id {
+    computeCommandEncoderWithDescriptor :: (self: *void, computePassDescriptor: *MTLComputePassDescriptor) -> *MTLComputeCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, computePassDescriptor: *MTLComputePassDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, computePassDescriptor: *MTLComputePassDescriptor) -> *MTLComputeCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("computeCommandEncoderWithDescriptor:"), computePassDescriptor);
     }
-    blitCommandEncoderWithDescriptor :: (self: *void, blitPassDescriptor: *MTLBlitPassDescriptor) -> id {
+    blitCommandEncoderWithDescriptor :: (self: *void, blitPassDescriptor: *MTLBlitPassDescriptor) -> *MTLBlitCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, blitPassDescriptor: *MTLBlitPassDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, blitPassDescriptor: *MTLBlitPassDescriptor) -> *MTLBlitCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("blitCommandEncoderWithDescriptor:"), blitPassDescriptor);
     }
-    computeCommandEncoder :: (self: *void) -> id {
+    computeCommandEncoder :: (self: *void) -> *MTLComputeCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLComputeCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("computeCommandEncoder"));
     }
-    computeCommandEncoderWithDispatchType :: (self: *void, dispatchType: MTLDispatchType) -> id {
+    computeCommandEncoderWithDispatchType :: (self: *void, dispatchType: MTLDispatchType) -> *MTLComputeCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, dispatchType: MTLDispatchType) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, dispatchType: MTLDispatchType) -> *MTLComputeCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("computeCommandEncoderWithDispatchType:"), dispatchType);
     }
-    encodeWaitForEvent_value :: (self: *void, event: id, value: u64) -> void {
+    encodeWaitForEvent_value :: (self: *void, event: *MTLEvent, value: u64) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, event: id, value: u64) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, event: *MTLEvent, value: u64) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("encodeWaitForEvent:value:"), event, value);
     }
-    encodeSignalEvent_value :: (self: *void, event: id, value: u64) -> void {
+    encodeSignalEvent_value :: (self: *void, event: *MTLEvent, value: u64) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, event: id, value: u64) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, event: *MTLEvent, value: u64) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("encodeSignalEvent:value:"), event, value);
     }
-    parallelRenderCommandEncoderWithDescriptor :: (self: *void, renderPassDescriptor: *MTLRenderPassDescriptor) -> id {
+    parallelRenderCommandEncoderWithDescriptor :: (self: *void, renderPassDescriptor: *MTLRenderPassDescriptor) -> *MTLParallelRenderCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, renderPassDescriptor: *MTLRenderPassDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, renderPassDescriptor: *MTLRenderPassDescriptor) -> *MTLParallelRenderCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("parallelRenderCommandEncoderWithDescriptor:"), renderPassDescriptor);
     }
-    resourceStateCommandEncoder :: (self: *void) -> id {
+    resourceStateCommandEncoder :: (self: *void) -> *MTLResourceStateCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLResourceStateCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("resourceStateCommandEncoder"));
     }
-    resourceStateCommandEncoderWithDescriptor :: (self: *void, resourceStatePassDescriptor: *MTLResourceStatePassDescriptor) -> id {
+    resourceStateCommandEncoderWithDescriptor :: (self: *void, resourceStatePassDescriptor: *MTLResourceStatePassDescriptor) -> *MTLResourceStateCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resourceStatePassDescriptor: *MTLResourceStatePassDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resourceStatePassDescriptor: *MTLResourceStatePassDescriptor) -> *MTLResourceStateCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("resourceStateCommandEncoderWithDescriptor:"), resourceStatePassDescriptor);
     }
-    accelerationStructureCommandEncoder :: (self: *void) -> id {
+    accelerationStructureCommandEncoder :: (self: *void) -> *MTLAccelerationStructureCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLAccelerationStructureCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("accelerationStructureCommandEncoder"));
     }
-    accelerationStructureCommandEncoderWithDescriptor :: (self: *void, descriptor: *MTLAccelerationStructurePassDescriptor) -> id {
+    accelerationStructureCommandEncoderWithDescriptor :: (self: *void, descriptor: *MTLAccelerationStructurePassDescriptor) -> *MTLAccelerationStructureCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLAccelerationStructurePassDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLAccelerationStructurePassDescriptor) -> *MTLAccelerationStructureCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("accelerationStructureCommandEncoderWithDescriptor:"), descriptor);
     }
@@ -7156,35 +7156,35 @@ MTLCommandBuffer :: struct {
 
         __objc_call_0(self, __objc_register_0("popDebugGroup"));
     }
-    useResidencySet :: (self: *void, residencySet: id) -> void {
+    useResidencySet :: (self: *void, residencySet: *MTLResidencySet) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySet: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySet: *MTLResidencySet) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useResidencySet:"), residencySet);
     }
-    useResidencySets_count :: (self: *void, residencySets: *id, count: NSUInteger) -> void {
+    useResidencySets_count :: (self: *void, residencySets: **MTLResidencySet, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySets: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySets: **MTLResidencySet, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useResidencySets:count:"), residencySets, count);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
-    commandQueue :: (self: *void) -> id {
+    commandQueue :: (self: *void) -> *MTLCommandQueue {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLCommandQueue #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("commandQueue"));
     }
@@ -7236,11 +7236,11 @@ MTLCommandBuffer :: struct {
 
         return __objc_call_0(self, __objc_register_0("kernelEndTime"));
     }
-    logs :: (self: *void) -> id {
+    logs :: (self: *void) -> *MTLLogContainer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLLogContainer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("logs"));
     }
@@ -7280,19 +7280,19 @@ MTLCommandBuffer :: struct {
 
 MTLComputePassSampleBufferAttachmentDescriptor :: struct {
     using #as nsobject: NSObject;
-    sampleBuffer :: (self: *MTLComputePassSampleBufferAttachmentDescriptor) -> id {
+    sampleBuffer :: (self: *MTLComputePassSampleBufferAttachmentDescriptor) -> *MTLCounterSampleBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLComputePassSampleBufferAttachmentDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLComputePassSampleBufferAttachmentDescriptor, __objc_selector_0: *void) -> *MTLCounterSampleBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("sampleBuffer"));
     }
-    setSampleBuffer :: (self: *MTLComputePassSampleBufferAttachmentDescriptor, sampleBuffer: id) -> void {
+    setSampleBuffer :: (self: *MTLComputePassSampleBufferAttachmentDescriptor, sampleBuffer: *MTLCounterSampleBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLComputePassSampleBufferAttachmentDescriptor, __objc_selector_0: *void, sampleBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLComputePassSampleBufferAttachmentDescriptor, __objc_selector_0: *void, sampleBuffer: *MTLCounterSampleBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setSampleBuffer:"), sampleBuffer);
     }
@@ -7403,11 +7403,11 @@ MTLStageInRegionIndirectArguments :: struct {
 
 MTLComputeCommandEncoder :: struct {
     using #as mtlcommandencoder: MTLCommandEncoder;
-    setComputePipelineState :: (self: *void, state: id) -> void {
+    setComputePipelineState :: (self: *void, state: *MTLComputePipelineState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, state: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, state: *MTLComputePipelineState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setComputePipelineState:"), state);
     }
@@ -7419,11 +7419,11 @@ MTLComputeCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setBytes:length:atIndex:"), bytes, length, index);
     }
-    setBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setBuffer:offset:atIndex:"), buffer, offset, index);
     }
@@ -7435,27 +7435,27 @@ MTLComputeCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setBufferOffset:atIndex:"), offset, index);
     }
-    setBuffers_offsets_withRange :: (self: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void {
+    setBuffers_offsets_withRange :: (self: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setBuffers:offsets:withRange:"), buffers, offsets, range);
     }
-    setBuffer_offset_attributeStride_atIndex :: (self: *void, buffer: id, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void {
+    setBuffer_offset_attributeStride_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setBuffer:offset:attributeStride:atIndex:"), buffer, offset, stride, index);
     }
-    setBuffers_offsets_attributeStrides_withRange :: (self: *void, buffers: *id, offsets: *NSUInteger, strides: *NSUInteger, range: NSRange) -> void {
+    setBuffers_offsets_attributeStrides_withRange :: (self: *void, buffers: **MTLBuffer, offsets: *NSUInteger, strides: *NSUInteger, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: *id, offsets: *NSUInteger, strides: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: **MTLBuffer, offsets: *NSUInteger, strides: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setBuffers:offsets:attributeStrides:withRange:"), buffers, offsets, strides, range);
     }
@@ -7475,91 +7475,91 @@ MTLComputeCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setBytes:length:attributeStride:atIndex:"), bytes, length, stride, index);
     }
-    setVisibleFunctionTable_atBufferIndex :: (self: *void, visibleFunctionTable: id, bufferIndex: NSUInteger) -> void {
+    setVisibleFunctionTable_atBufferIndex :: (self: *void, visibleFunctionTable: *MTLVisibleFunctionTable, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, visibleFunctionTable: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, visibleFunctionTable: *MTLVisibleFunctionTable, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVisibleFunctionTable:atBufferIndex:"), visibleFunctionTable, bufferIndex);
     }
-    setVisibleFunctionTables_withBufferRange :: (self: *void, visibleFunctionTables: *id, range: NSRange) -> void {
+    setVisibleFunctionTables_withBufferRange :: (self: *void, visibleFunctionTables: **MTLVisibleFunctionTable, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, visibleFunctionTables: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, visibleFunctionTables: **MTLVisibleFunctionTable, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVisibleFunctionTables:withBufferRange:"), visibleFunctionTables, range);
     }
-    setIntersectionFunctionTable_atBufferIndex :: (self: *void, intersectionFunctionTable: id, bufferIndex: NSUInteger) -> void {
+    setIntersectionFunctionTable_atBufferIndex :: (self: *void, intersectionFunctionTable: *MTLIntersectionFunctionTable, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTable: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTable: *MTLIntersectionFunctionTable, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setIntersectionFunctionTable:atBufferIndex:"), intersectionFunctionTable, bufferIndex);
     }
-    setIntersectionFunctionTables_withBufferRange :: (self: *void, intersectionFunctionTables: *id, range: NSRange) -> void {
+    setIntersectionFunctionTables_withBufferRange :: (self: *void, intersectionFunctionTables: **MTLIntersectionFunctionTable, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTables: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTables: **MTLIntersectionFunctionTable, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setIntersectionFunctionTables:withBufferRange:"), intersectionFunctionTables, range);
     }
-    setAccelerationStructure_atBufferIndex :: (self: *void, accelerationStructure: id, bufferIndex: NSUInteger) -> void {
+    setAccelerationStructure_atBufferIndex :: (self: *void, accelerationStructure: *MTLAccelerationStructure, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: *MTLAccelerationStructure, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setAccelerationStructure:atBufferIndex:"), accelerationStructure, bufferIndex);
     }
-    setTexture_atIndex :: (self: *void, texture: id, index: NSUInteger) -> void {
+    setTexture_atIndex :: (self: *void, texture: *MTLTexture, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTexture:atIndex:"), texture, index);
     }
-    setTextures_withRange :: (self: *void, textures: *id, range: NSRange) -> void {
+    setTextures_withRange :: (self: *void, textures: **MTLTexture, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: **MTLTexture, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTextures:withRange:"), textures, range);
     }
-    setSamplerState_atIndex :: (self: *void, sampler: id, index: NSUInteger) -> void {
+    setSamplerState_atIndex :: (self: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setSamplerState:atIndex:"), sampler, index);
     }
-    setSamplerStates_withRange :: (self: *void, samplers: *id, range: NSRange) -> void {
+    setSamplerStates_withRange :: (self: *void, samplers: **MTLSamplerState, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setSamplerStates:withRange:"), samplers, range);
     }
-    setSamplerState_lodMinClamp_lodMaxClamp_atIndex :: (self: *void, sampler: id, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void {
+    setSamplerState_lodMinClamp_lodMaxClamp_atIndex :: (self: *void, sampler: *MTLSamplerState, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setSamplerState:lodMinClamp:lodMaxClamp:atIndex:"), sampler, lodMinClamp, lodMaxClamp, index);
     }
-    setSamplerStates_lodMinClamps_lodMaxClamps_withRange :: (self: *void, samplers: *id, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void {
+    setSamplerStates_lodMinClamps_lodMaxClamps_withRange :: (self: *void, samplers: **MTLSamplerState, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setSamplerStates:lodMinClamps:lodMaxClamps:withRange:"), samplers, lodMinClamps, lodMaxClamps, range);
     }
@@ -7587,11 +7587,11 @@ MTLComputeCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setStageInRegion:"), region);
     }
-    setStageInRegionWithIndirectBuffer_indirectBufferOffset :: (self: *void, indirectBuffer: id, indirectBufferOffset: NSUInteger) -> void {
+    setStageInRegionWithIndirectBuffer_indirectBufferOffset :: (self: *void, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectBuffer: id, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setStageInRegionWithIndirectBuffer:indirectBufferOffset:"), indirectBuffer, indirectBufferOffset);
     }
@@ -7603,11 +7603,11 @@ MTLComputeCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("dispatchThreadgroups:threadsPerThreadgroup:"), threadgroupsPerGrid, threadsPerThreadgroup);
     }
-    dispatchThreadgroupsWithIndirectBuffer_indirectBufferOffset_threadsPerThreadgroup :: (self: *void, indirectBuffer: id, indirectBufferOffset: NSUInteger, threadsPerThreadgroup: MTLSize) -> void {
+    dispatchThreadgroupsWithIndirectBuffer_indirectBufferOffset_threadsPerThreadgroup :: (self: *void, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger, threadsPerThreadgroup: MTLSize) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectBuffer: id, indirectBufferOffset: NSUInteger, threadsPerThreadgroup: MTLSize) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger, threadsPerThreadgroup: MTLSize) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("dispatchThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerThreadgroup:"), indirectBuffer, indirectBufferOffset, threadsPerThreadgroup);
     }
@@ -7619,67 +7619,67 @@ MTLComputeCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("dispatchThreads:threadsPerThreadgroup:"), threadsPerGrid, threadsPerThreadgroup);
     }
-    updateFence :: (self: *void, fence: id) -> void {
+    updateFence :: (self: *void, fence: *MTLFence) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: *MTLFence) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("updateFence:"), fence);
     }
-    waitForFence :: (self: *void, fence: id) -> void {
+    waitForFence :: (self: *void, fence: *MTLFence) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: *MTLFence) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("waitForFence:"), fence);
     }
-    useResource_usage :: (self: *void, resource: id, usage: MTLResourceUsage) -> void {
+    useResource_usage :: (self: *void, resource: *MTLResource, usage: MTLResourceUsage) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resource: id, usage: MTLResourceUsage) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resource: *MTLResource, usage: MTLResourceUsage) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useResource:usage:"), resource, usage);
     }
-    useResources_count_usage :: (self: *void, resources: *id, count: NSUInteger, usage: MTLResourceUsage) -> void {
+    useResources_count_usage :: (self: *void, resources: **MTLResource, count: NSUInteger, usage: MTLResourceUsage) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resources: *id, count: NSUInteger, usage: MTLResourceUsage) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resources: **MTLResource, count: NSUInteger, usage: MTLResourceUsage) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useResources:count:usage:"), resources, count, usage);
     }
-    useHeap :: (self: *void, heap: id) -> void {
+    useHeap :: (self: *void, heap: *MTLHeap) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heap: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heap: *MTLHeap) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useHeap:"), heap);
     }
-    useHeaps_count :: (self: *void, heaps: *id, count: NSUInteger) -> void {
+    useHeaps_count :: (self: *void, heaps: **MTLHeap, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heaps: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heaps: **MTLHeap, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useHeaps:count:"), heaps, count);
     }
-    executeCommandsInBuffer_withRange :: (self: *void, indirectCommandBuffer: id, executionRange: NSRange) -> void {
+    executeCommandsInBuffer_withRange :: (self: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, executionRange: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: id, executionRange: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, executionRange: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("executeCommandsInBuffer:withRange:"), indirectCommandBuffer, executionRange);
     }
-    executeCommandsInBuffer_indirectBuffer_indirectBufferOffset :: (self: *void, indirectCommandbuffer: id, indirectRangeBuffer: id, indirectBufferOffset: NSUInteger) -> void {
+    executeCommandsInBuffer_indirectBuffer_indirectBufferOffset :: (self: *void, indirectCommandbuffer: *MTLIndirectCommandBuffer, indirectRangeBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandbuffer: id, indirectRangeBuffer: id, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandbuffer: *MTLIndirectCommandBuffer, indirectRangeBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("executeCommandsInBuffer:indirectBuffer:indirectBufferOffset:"), indirectCommandbuffer, indirectRangeBuffer, indirectBufferOffset);
     }
@@ -7691,19 +7691,19 @@ MTLComputeCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("memoryBarrierWithScope:"), scope);
     }
-    memoryBarrierWithResources_count :: (self: *void, resources: *id, count: NSUInteger) -> void {
+    memoryBarrierWithResources_count :: (self: *void, resources: **MTLResource, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resources: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resources: **MTLResource, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("memoryBarrierWithResources:count:"), resources, count);
     }
-    sampleCountersInBuffer_atSampleIndex_withBarrier :: (self: *void, sampleBuffer: id, sampleIndex: NSUInteger, barrier: BOOL) -> void {
+    sampleCountersInBuffer_atSampleIndex_withBarrier :: (self: *void, sampleBuffer: *MTLCounterSampleBuffer, sampleIndex: NSUInteger, barrier: BOOL) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampleBuffer: id, sampleIndex: NSUInteger, barrier: BOOL) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampleBuffer: *MTLCounterSampleBuffer, sampleIndex: NSUInteger, barrier: BOOL) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("sampleCountersInBuffer:atSampleIndex:withBarrier:"), sampleBuffer, sampleIndex, barrier);
     }
@@ -7718,27 +7718,27 @@ MTLComputeCommandEncoder :: struct {
 }
 
 MTLCommandQueue :: struct {
-    commandBuffer :: (self: *void) -> id {
+    commandBuffer :: (self: *void) -> *MTLCommandBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLCommandBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("commandBuffer"));
     }
-    commandBufferWithDescriptor :: (self: *void, descriptor: *MTLCommandBufferDescriptor) -> id {
+    commandBufferWithDescriptor :: (self: *void, descriptor: *MTLCommandBufferDescriptor) -> *MTLCommandBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLCommandBufferDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLCommandBufferDescriptor) -> *MTLCommandBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("commandBufferWithDescriptor:"), descriptor);
     }
-    commandBufferWithUnretainedReferences :: (self: *void) -> id {
+    commandBufferWithUnretainedReferences :: (self: *void) -> *MTLCommandBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLCommandBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("commandBufferWithUnretainedReferences"));
     }
@@ -7750,35 +7750,35 @@ MTLCommandQueue :: struct {
 
         __objc_call_0(self, __objc_register_0("insertDebugCaptureBoundary"));
     }
-    addResidencySet :: (self: *void, residencySet: id) -> void {
+    addResidencySet :: (self: *void, residencySet: *MTLResidencySet) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySet: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySet: *MTLResidencySet) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("addResidencySet:"), residencySet);
     }
-    addResidencySets_count :: (self: *void, residencySets: *id, count: NSUInteger) -> void {
+    addResidencySets_count :: (self: *void, residencySets: **MTLResidencySet, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySets: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySets: **MTLResidencySet, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("addResidencySets:count:"), residencySets, count);
     }
-    removeResidencySet :: (self: *void, residencySet: id) -> void {
+    removeResidencySet :: (self: *void, residencySet: *MTLResidencySet) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySet: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySet: *MTLResidencySet) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("removeResidencySet:"), residencySet);
     }
-    removeResidencySets_count :: (self: *void, residencySets: *id, count: NSUInteger) -> void {
+    removeResidencySets_count :: (self: *void, residencySets: **MTLResidencySet, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySets: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySets: **MTLResidencySet, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("removeResidencySets:count:"), residencySets, count);
     }
@@ -7798,11 +7798,11 @@ MTLCommandQueue :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -7826,19 +7826,19 @@ MTLCommandQueueDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setMaxCommandBufferCount:"), maxCommandBufferCount);
     }
-    logState :: (self: *MTLCommandQueueDescriptor) -> id {
+    logState :: (self: *MTLCommandQueueDescriptor) -> *MTLLogState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCommandQueueDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCommandQueueDescriptor, __objc_selector_0: *void) -> *MTLLogState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("logState"));
     }
-    setLogState :: (self: *MTLCommandQueueDescriptor, logState: id) -> void {
+    setLogState :: (self: *MTLCommandQueueDescriptor, logState: *MTLLogState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCommandQueueDescriptor, __objc_selector_0: *void, logState: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCommandQueueDescriptor, __objc_selector_0: *void, logState: *MTLLogState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setLogState:"), logState);
     }
@@ -8066,11 +8066,11 @@ MTLDepthStencilState :: struct {
 
         return __objc_call_0(self, __objc_register_0("label"));
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -8884,19 +8884,19 @@ MTLComputePipelineDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    computeFunction :: (self: *MTLComputePipelineDescriptor) -> id {
+    computeFunction :: (self: *MTLComputePipelineDescriptor) -> *MTLFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLComputePipelineDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLComputePipelineDescriptor, __objc_selector_0: *void) -> *MTLFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("computeFunction"));
     }
-    setComputeFunction :: (self: *MTLComputePipelineDescriptor, computeFunction: id) -> void {
+    setComputeFunction :: (self: *MTLComputePipelineDescriptor, computeFunction: *MTLFunction) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLComputePipelineDescriptor, __objc_selector_0: *void, computeFunction: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLComputePipelineDescriptor, __objc_selector_0: *void, computeFunction: *MTLFunction) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setComputeFunction:"), computeFunction);
     }
@@ -9152,27 +9152,27 @@ MTLComputePipelineDescriptor :: struct {
 
 MTLComputePipelineState :: struct {
     using #as mtlallocation: MTLAllocation;
-    functionHandleWithName :: (self: *void, name: *NSString) -> id {
+    functionHandleWithName :: (self: *void, name: *NSString) -> *MTLFunctionHandle {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, name: *NSString) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, name: *NSString) -> *MTLFunctionHandle #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("functionHandleWithName:"), name);
     }
-    functionHandleWithBinaryFunction :: (self: *void, function: id) -> id {
+    functionHandleWithBinaryFunction :: (self: *void, function: *MTL4BinaryFunction) -> *MTLFunctionHandle {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: id) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: *MTL4BinaryFunction) -> *MTLFunctionHandle #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("functionHandleWithBinaryFunction:"), function);
     }
-    newComputePipelineStateWithBinaryFunctions_error :: (self: *void, additionalBinaryFunctions: *NSArray, error: **NSError) -> id {
+    newComputePipelineStateWithBinaryFunctions_error :: (self: *void, additionalBinaryFunctions: *NSArray, error: **NSError) -> *MTLComputePipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, additionalBinaryFunctions: *NSArray, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, additionalBinaryFunctions: *NSArray, error: **NSError) -> *MTLComputePipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newComputePipelineStateWithBinaryFunctions:error:"), additionalBinaryFunctions, error);
     }
@@ -9184,35 +9184,35 @@ MTLComputePipelineState :: struct {
 
         return __objc_call_0(self, __objc_register_0("imageblockMemoryLengthForDimensions:"), imageblockDimensions);
     }
-    functionHandleWithFunction :: (self: *void, function: id) -> id {
+    functionHandleWithFunction :: (self: *void, function: *MTLFunction) -> *MTLFunctionHandle {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: id) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: *MTLFunction) -> *MTLFunctionHandle #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("functionHandleWithFunction:"), function);
     }
-    newComputePipelineStateWithAdditionalBinaryFunctions_error :: (self: *void, functions: *NSArray, error: **NSError) -> id {
+    newComputePipelineStateWithAdditionalBinaryFunctions_error :: (self: *void, functions: *NSArray, error: **NSError) -> *MTLComputePipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functions: *NSArray, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functions: *NSArray, error: **NSError) -> *MTLComputePipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newComputePipelineStateWithAdditionalBinaryFunctions:error:"), functions, error);
     }
-    newVisibleFunctionTableWithDescriptor :: (self: *void, descriptor: *MTLVisibleFunctionTableDescriptor) -> id {
+    newVisibleFunctionTableWithDescriptor :: (self: *void, descriptor: *MTLVisibleFunctionTableDescriptor) -> *MTLVisibleFunctionTable {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLVisibleFunctionTableDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLVisibleFunctionTableDescriptor) -> *MTLVisibleFunctionTable #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newVisibleFunctionTableWithDescriptor:"), descriptor);
     }
-    newIntersectionFunctionTableWithDescriptor :: (self: *void, descriptor: *MTLIntersectionFunctionTableDescriptor) -> id {
+    newIntersectionFunctionTableWithDescriptor :: (self: *void, descriptor: *MTLIntersectionFunctionTableDescriptor) -> *MTLIntersectionFunctionTable {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLIntersectionFunctionTableDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLIntersectionFunctionTableDescriptor) -> *MTLIntersectionFunctionTable #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newIntersectionFunctionTableWithDescriptor:"), descriptor);
     }
@@ -9240,11 +9240,11 @@ MTLComputePipelineState :: struct {
 
         return __objc_call_0(self, __objc_register_0("reflection"));
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -9412,11 +9412,11 @@ using MTLRenderStages :: enum NSUInteger {
 
 MTLRenderCommandEncoder :: struct {
     using #as mtlcommandencoder: MTLCommandEncoder;
-    setRenderPipelineState :: (self: *void, pipelineState: id) -> void {
+    setRenderPipelineState :: (self: *void, pipelineState: *MTLRenderPipelineState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelineState: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelineState: *MTLRenderPipelineState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setRenderPipelineState:"), pipelineState);
     }
@@ -9428,11 +9428,11 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setVertexBytes:length:atIndex:"), bytes, length, index);
     }
-    setVertexBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setVertexBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexBuffer:offset:atIndex:"), buffer, offset, index);
     }
@@ -9444,27 +9444,27 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setVertexBufferOffset:atIndex:"), offset, index);
     }
-    setVertexBuffers_offsets_withRange :: (self: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void {
+    setVertexBuffers_offsets_withRange :: (self: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexBuffers:offsets:withRange:"), buffers, offsets, range);
     }
-    setVertexBuffer_offset_attributeStride_atIndex :: (self: *void, buffer: id, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void {
+    setVertexBuffer_offset_attributeStride_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexBuffer:offset:attributeStride:atIndex:"), buffer, offset, stride, index);
     }
-    setVertexBuffers_offsets_attributeStrides_withRange :: (self: *void, buffers: *id, offsets: *NSUInteger, strides: *NSUInteger, range: NSRange) -> void {
+    setVertexBuffers_offsets_attributeStrides_withRange :: (self: *void, buffers: **MTLBuffer, offsets: *NSUInteger, strides: *NSUInteger, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: *id, offsets: *NSUInteger, strides: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: **MTLBuffer, offsets: *NSUInteger, strides: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexBuffers:offsets:attributeStrides:withRange:"), buffers, offsets, strides, range);
     }
@@ -9484,91 +9484,91 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setVertexBytes:length:attributeStride:atIndex:"), bytes, length, stride, index);
     }
-    setVertexTexture_atIndex :: (self: *void, texture: id, index: NSUInteger) -> void {
+    setVertexTexture_atIndex :: (self: *void, texture: *MTLTexture, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexTexture:atIndex:"), texture, index);
     }
-    setVertexTextures_withRange :: (self: *void, textures: *id, range: NSRange) -> void {
+    setVertexTextures_withRange :: (self: *void, textures: **MTLTexture, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: **MTLTexture, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexTextures:withRange:"), textures, range);
     }
-    setVertexSamplerState_atIndex :: (self: *void, sampler: id, index: NSUInteger) -> void {
+    setVertexSamplerState_atIndex :: (self: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexSamplerState:atIndex:"), sampler, index);
     }
-    setVertexSamplerStates_withRange :: (self: *void, samplers: *id, range: NSRange) -> void {
+    setVertexSamplerStates_withRange :: (self: *void, samplers: **MTLSamplerState, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexSamplerStates:withRange:"), samplers, range);
     }
-    setVertexSamplerState_lodMinClamp_lodMaxClamp_atIndex :: (self: *void, sampler: id, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void {
+    setVertexSamplerState_lodMinClamp_lodMaxClamp_atIndex :: (self: *void, sampler: *MTLSamplerState, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexSamplerState:lodMinClamp:lodMaxClamp:atIndex:"), sampler, lodMinClamp, lodMaxClamp, index);
     }
-    setVertexSamplerStates_lodMinClamps_lodMaxClamps_withRange :: (self: *void, samplers: *id, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void {
+    setVertexSamplerStates_lodMinClamps_lodMaxClamps_withRange :: (self: *void, samplers: **MTLSamplerState, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexSamplerStates:lodMinClamps:lodMaxClamps:withRange:"), samplers, lodMinClamps, lodMaxClamps, range);
     }
-    setVertexVisibleFunctionTable_atBufferIndex :: (self: *void, functionTable: id, bufferIndex: NSUInteger) -> void {
+    setVertexVisibleFunctionTable_atBufferIndex :: (self: *void, functionTable: *MTLVisibleFunctionTable, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTable: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTable: *MTLVisibleFunctionTable, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexVisibleFunctionTable:atBufferIndex:"), functionTable, bufferIndex);
     }
-    setVertexVisibleFunctionTables_withBufferRange :: (self: *void, functionTables: *id, range: NSRange) -> void {
+    setVertexVisibleFunctionTables_withBufferRange :: (self: *void, functionTables: **MTLVisibleFunctionTable, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTables: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTables: **MTLVisibleFunctionTable, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexVisibleFunctionTables:withBufferRange:"), functionTables, range);
     }
-    setVertexIntersectionFunctionTable_atBufferIndex :: (self: *void, intersectionFunctionTable: id, bufferIndex: NSUInteger) -> void {
+    setVertexIntersectionFunctionTable_atBufferIndex :: (self: *void, intersectionFunctionTable: *MTLIntersectionFunctionTable, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTable: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTable: *MTLIntersectionFunctionTable, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexIntersectionFunctionTable:atBufferIndex:"), intersectionFunctionTable, bufferIndex);
     }
-    setVertexIntersectionFunctionTables_withBufferRange :: (self: *void, intersectionFunctionTables: *id, range: NSRange) -> void {
+    setVertexIntersectionFunctionTables_withBufferRange :: (self: *void, intersectionFunctionTables: **MTLIntersectionFunctionTable, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTables: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTables: **MTLIntersectionFunctionTable, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexIntersectionFunctionTables:withBufferRange:"), intersectionFunctionTables, range);
     }
-    setVertexAccelerationStructure_atBufferIndex :: (self: *void, accelerationStructure: id, bufferIndex: NSUInteger) -> void {
+    setVertexAccelerationStructure_atBufferIndex :: (self: *void, accelerationStructure: *MTLAccelerationStructure, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: *MTLAccelerationStructure, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexAccelerationStructure:atBufferIndex:"), accelerationStructure, bufferIndex);
     }
@@ -9668,11 +9668,11 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setFragmentBytes:length:atIndex:"), bytes, length, index);
     }
-    setFragmentBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setFragmentBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentBuffer:offset:atIndex:"), buffer, offset, index);
     }
@@ -9684,99 +9684,99 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setFragmentBufferOffset:atIndex:"), offset, index);
     }
-    setFragmentBuffers_offsets_withRange :: (self: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void {
+    setFragmentBuffers_offsets_withRange :: (self: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentBuffers:offsets:withRange:"), buffers, offsets, range);
     }
-    setFragmentTexture_atIndex :: (self: *void, texture: id, index: NSUInteger) -> void {
+    setFragmentTexture_atIndex :: (self: *void, texture: *MTLTexture, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentTexture:atIndex:"), texture, index);
     }
-    setFragmentTextures_withRange :: (self: *void, textures: *id, range: NSRange) -> void {
+    setFragmentTextures_withRange :: (self: *void, textures: **MTLTexture, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: **MTLTexture, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentTextures:withRange:"), textures, range);
     }
-    setFragmentSamplerState_atIndex :: (self: *void, sampler: id, index: NSUInteger) -> void {
+    setFragmentSamplerState_atIndex :: (self: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentSamplerState:atIndex:"), sampler, index);
     }
-    setFragmentSamplerStates_withRange :: (self: *void, samplers: *id, range: NSRange) -> void {
+    setFragmentSamplerStates_withRange :: (self: *void, samplers: **MTLSamplerState, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentSamplerStates:withRange:"), samplers, range);
     }
-    setFragmentSamplerState_lodMinClamp_lodMaxClamp_atIndex :: (self: *void, sampler: id, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void {
+    setFragmentSamplerState_lodMinClamp_lodMaxClamp_atIndex :: (self: *void, sampler: *MTLSamplerState, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentSamplerState:lodMinClamp:lodMaxClamp:atIndex:"), sampler, lodMinClamp, lodMaxClamp, index);
     }
-    setFragmentSamplerStates_lodMinClamps_lodMaxClamps_withRange :: (self: *void, samplers: *id, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void {
+    setFragmentSamplerStates_lodMinClamps_lodMaxClamps_withRange :: (self: *void, samplers: **MTLSamplerState, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentSamplerStates:lodMinClamps:lodMaxClamps:withRange:"), samplers, lodMinClamps, lodMaxClamps, range);
     }
-    setFragmentVisibleFunctionTable_atBufferIndex :: (self: *void, functionTable: id, bufferIndex: NSUInteger) -> void {
+    setFragmentVisibleFunctionTable_atBufferIndex :: (self: *void, functionTable: *MTLVisibleFunctionTable, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTable: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTable: *MTLVisibleFunctionTable, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentVisibleFunctionTable:atBufferIndex:"), functionTable, bufferIndex);
     }
-    setFragmentVisibleFunctionTables_withBufferRange :: (self: *void, functionTables: *id, range: NSRange) -> void {
+    setFragmentVisibleFunctionTables_withBufferRange :: (self: *void, functionTables: **MTLVisibleFunctionTable, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTables: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTables: **MTLVisibleFunctionTable, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentVisibleFunctionTables:withBufferRange:"), functionTables, range);
     }
-    setFragmentIntersectionFunctionTable_atBufferIndex :: (self: *void, intersectionFunctionTable: id, bufferIndex: NSUInteger) -> void {
+    setFragmentIntersectionFunctionTable_atBufferIndex :: (self: *void, intersectionFunctionTable: *MTLIntersectionFunctionTable, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTable: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTable: *MTLIntersectionFunctionTable, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentIntersectionFunctionTable:atBufferIndex:"), intersectionFunctionTable, bufferIndex);
     }
-    setFragmentIntersectionFunctionTables_withBufferRange :: (self: *void, intersectionFunctionTables: *id, range: NSRange) -> void {
+    setFragmentIntersectionFunctionTables_withBufferRange :: (self: *void, intersectionFunctionTables: **MTLIntersectionFunctionTable, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTables: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTables: **MTLIntersectionFunctionTable, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentIntersectionFunctionTables:withBufferRange:"), intersectionFunctionTables, range);
     }
-    setFragmentAccelerationStructure_atBufferIndex :: (self: *void, accelerationStructure: id, bufferIndex: NSUInteger) -> void {
+    setFragmentAccelerationStructure_atBufferIndex :: (self: *void, accelerationStructure: *MTLAccelerationStructure, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: *MTLAccelerationStructure, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentAccelerationStructure:atBufferIndex:"), accelerationStructure, bufferIndex);
     }
@@ -9788,11 +9788,11 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setBlendColorRed:green:blue:alpha:"), red, green, blue, alpha);
     }
-    setDepthStencilState :: (self: *void, depthStencilState: id) -> void {
+    setDepthStencilState :: (self: *void, depthStencilState: *MTLDepthStencilState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, depthStencilState: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, depthStencilState: *MTLDepthStencilState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setDepthStencilState:"), depthStencilState);
     }
@@ -9876,11 +9876,11 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setObjectBytes:length:atIndex:"), bytes, length, index);
     }
-    setObjectBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setObjectBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setObjectBuffer:offset:atIndex:"), buffer, offset, index);
     }
@@ -9892,59 +9892,59 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setObjectBufferOffset:atIndex:"), offset, index);
     }
-    setObjectBuffers_offsets_withRange :: (self: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void {
+    setObjectBuffers_offsets_withRange :: (self: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setObjectBuffers:offsets:withRange:"), buffers, offsets, range);
     }
-    setObjectTexture_atIndex :: (self: *void, texture: id, index: NSUInteger) -> void {
+    setObjectTexture_atIndex :: (self: *void, texture: *MTLTexture, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setObjectTexture:atIndex:"), texture, index);
     }
-    setObjectTextures_withRange :: (self: *void, textures: *id, range: NSRange) -> void {
+    setObjectTextures_withRange :: (self: *void, textures: **MTLTexture, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: **MTLTexture, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setObjectTextures:withRange:"), textures, range);
     }
-    setObjectSamplerState_atIndex :: (self: *void, sampler: id, index: NSUInteger) -> void {
+    setObjectSamplerState_atIndex :: (self: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setObjectSamplerState:atIndex:"), sampler, index);
     }
-    setObjectSamplerStates_withRange :: (self: *void, samplers: *id, range: NSRange) -> void {
+    setObjectSamplerStates_withRange :: (self: *void, samplers: **MTLSamplerState, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setObjectSamplerStates:withRange:"), samplers, range);
     }
-    setObjectSamplerState_lodMinClamp_lodMaxClamp_atIndex :: (self: *void, sampler: id, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void {
+    setObjectSamplerState_lodMinClamp_lodMaxClamp_atIndex :: (self: *void, sampler: *MTLSamplerState, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setObjectSamplerState:lodMinClamp:lodMaxClamp:atIndex:"), sampler, lodMinClamp, lodMaxClamp, index);
     }
-    setObjectSamplerStates_lodMinClamps_lodMaxClamps_withRange :: (self: *void, samplers: *id, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void {
+    setObjectSamplerStates_lodMinClamps_lodMaxClamps_withRange :: (self: *void, samplers: **MTLSamplerState, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setObjectSamplerStates:lodMinClamps:lodMaxClamps:withRange:"), samplers, lodMinClamps, lodMaxClamps, range);
     }
@@ -9964,11 +9964,11 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setMeshBytes:length:atIndex:"), bytes, length, index);
     }
-    setMeshBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setMeshBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMeshBuffer:offset:atIndex:"), buffer, offset, index);
     }
@@ -9980,59 +9980,59 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setMeshBufferOffset:atIndex:"), offset, index);
     }
-    setMeshBuffers_offsets_withRange :: (self: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void {
+    setMeshBuffers_offsets_withRange :: (self: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMeshBuffers:offsets:withRange:"), buffers, offsets, range);
     }
-    setMeshTexture_atIndex :: (self: *void, texture: id, index: NSUInteger) -> void {
+    setMeshTexture_atIndex :: (self: *void, texture: *MTLTexture, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMeshTexture:atIndex:"), texture, index);
     }
-    setMeshTextures_withRange :: (self: *void, textures: *id, range: NSRange) -> void {
+    setMeshTextures_withRange :: (self: *void, textures: **MTLTexture, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: **MTLTexture, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMeshTextures:withRange:"), textures, range);
     }
-    setMeshSamplerState_atIndex :: (self: *void, sampler: id, index: NSUInteger) -> void {
+    setMeshSamplerState_atIndex :: (self: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMeshSamplerState:atIndex:"), sampler, index);
     }
-    setMeshSamplerStates_withRange :: (self: *void, samplers: *id, range: NSRange) -> void {
+    setMeshSamplerStates_withRange :: (self: *void, samplers: **MTLSamplerState, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMeshSamplerStates:withRange:"), samplers, range);
     }
-    setMeshSamplerState_lodMinClamp_lodMaxClamp_atIndex :: (self: *void, sampler: id, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void {
+    setMeshSamplerState_lodMinClamp_lodMaxClamp_atIndex :: (self: *void, sampler: *MTLSamplerState, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMeshSamplerState:lodMinClamp:lodMaxClamp:atIndex:"), sampler, lodMinClamp, lodMaxClamp, index);
     }
-    setMeshSamplerStates_lodMinClamps_lodMaxClamps_withRange :: (self: *void, samplers: *id, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void {
+    setMeshSamplerStates_lodMinClamps_lodMaxClamps_withRange :: (self: *void, samplers: **MTLSamplerState, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMeshSamplerStates:lodMinClamps:lodMaxClamps:withRange:"), samplers, lodMinClamps, lodMaxClamps, range);
     }
@@ -10052,11 +10052,11 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("drawMeshThreads:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:"), threadsPerGrid, threadsPerObjectThreadgroup, threadsPerMeshThreadgroup);
     }
-    drawMeshThreadgroupsWithIndirectBuffer_indirectBufferOffset_threadsPerObjectThreadgroup_threadsPerMeshThreadgroup :: (self: *void, indirectBuffer: id, indirectBufferOffset: NSUInteger, threadsPerObjectThreadgroup: MTLSize, threadsPerMeshThreadgroup: MTLSize) -> void {
+    drawMeshThreadgroupsWithIndirectBuffer_indirectBufferOffset_threadsPerObjectThreadgroup_threadsPerMeshThreadgroup :: (self: *void, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger, threadsPerObjectThreadgroup: MTLSize, threadsPerMeshThreadgroup: MTLSize) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectBuffer: id, indirectBufferOffset: NSUInteger, threadsPerObjectThreadgroup: MTLSize, threadsPerMeshThreadgroup: MTLSize) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger, threadsPerObjectThreadgroup: MTLSize, threadsPerMeshThreadgroup: MTLSize) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawMeshThreadgroupsWithIndirectBuffer:indirectBufferOffset:threadsPerObjectThreadgroup:threadsPerMeshThreadgroup:"), indirectBuffer, indirectBufferOffset, threadsPerObjectThreadgroup, threadsPerMeshThreadgroup);
     }
@@ -10076,19 +10076,19 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("drawPrimitives:vertexStart:vertexCount:"), primitiveType, vertexStart, vertexCount);
     }
-    drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset_instanceCount :: (self: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: id, indexBufferOffset: NSUInteger, instanceCount: NSUInteger) -> void {
+    drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset_instanceCount :: (self: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: *MTLBuffer, indexBufferOffset: NSUInteger, instanceCount: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: id, indexBufferOffset: NSUInteger, instanceCount: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: *MTLBuffer, indexBufferOffset: NSUInteger, instanceCount: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:"), primitiveType, indexCount, indexType, indexBuffer, indexBufferOffset, instanceCount);
     }
-    drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset :: (self: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: id, indexBufferOffset: NSUInteger) -> void {
+    drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset :: (self: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: *MTLBuffer, indexBufferOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: id, indexBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: *MTLBuffer, indexBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:"), primitiveType, indexCount, indexType, indexBuffer, indexBufferOffset);
     }
@@ -10100,27 +10100,27 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"), primitiveType, vertexStart, vertexCount, instanceCount, baseInstance);
     }
-    drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset_instanceCount_baseVertex_baseInstance :: (self: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: id, indexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseVertex: NSInteger, baseInstance: NSUInteger) -> void {
+    drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset_instanceCount_baseVertex_baseInstance :: (self: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: *MTLBuffer, indexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseVertex: NSInteger, baseInstance: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: id, indexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseVertex: NSInteger, baseInstance: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: *MTLBuffer, indexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseVertex: NSInteger, baseInstance: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:baseVertex:baseInstance:"), primitiveType, indexCount, indexType, indexBuffer, indexBufferOffset, instanceCount, baseVertex, baseInstance);
     }
-    drawPrimitives_indirectBuffer_indirectBufferOffset :: (self: *void, primitiveType: MTLPrimitiveType, indirectBuffer: id, indirectBufferOffset: NSUInteger) -> void {
+    drawPrimitives_indirectBuffer_indirectBufferOffset :: (self: *void, primitiveType: MTLPrimitiveType, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, primitiveType: MTLPrimitiveType, indirectBuffer: id, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, primitiveType: MTLPrimitiveType, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawPrimitives:indirectBuffer:indirectBufferOffset:"), primitiveType, indirectBuffer, indirectBufferOffset);
     }
-    drawIndexedPrimitives_indexType_indexBuffer_indexBufferOffset_indirectBuffer_indirectBufferOffset :: (self: *void, primitiveType: MTLPrimitiveType, indexType: MTLIndexType, indexBuffer: id, indexBufferOffset: NSUInteger, indirectBuffer: id, indirectBufferOffset: NSUInteger) -> void {
+    drawIndexedPrimitives_indexType_indexBuffer_indexBufferOffset_indirectBuffer_indirectBufferOffset :: (self: *void, primitiveType: MTLPrimitiveType, indexType: MTLIndexType, indexBuffer: *MTLBuffer, indexBufferOffset: NSUInteger, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, primitiveType: MTLPrimitiveType, indexType: MTLIndexType, indexBuffer: id, indexBufferOffset: NSUInteger, indirectBuffer: id, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, primitiveType: MTLPrimitiveType, indexType: MTLIndexType, indexBuffer: *MTLBuffer, indexBufferOffset: NSUInteger, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawIndexedPrimitives:indexType:indexBuffer:indexBufferOffset:indirectBuffer:indirectBufferOffset:"), primitiveType, indexType, indexBuffer, indexBufferOffset, indirectBuffer, indirectBufferOffset);
     }
@@ -10132,27 +10132,27 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("textureBarrier"));
     }
-    updateFence_afterStages :: (self: *void, fence: id, stages: MTLRenderStages) -> void {
+    updateFence_afterStages :: (self: *void, fence: *MTLFence, stages: MTLRenderStages) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: id, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: *MTLFence, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("updateFence:afterStages:"), fence, stages);
     }
-    waitForFence_beforeStages :: (self: *void, fence: id, stages: MTLRenderStages) -> void {
+    waitForFence_beforeStages :: (self: *void, fence: *MTLFence, stages: MTLRenderStages) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: id, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: *MTLFence, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("waitForFence:beforeStages:"), fence, stages);
     }
-    setTessellationFactorBuffer_offset_instanceStride :: (self: *void, buffer: id, offset: NSUInteger, instanceStride: NSUInteger) -> void {
+    setTessellationFactorBuffer_offset_instanceStride :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, instanceStride: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, instanceStride: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, instanceStride: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTessellationFactorBuffer:offset:instanceStride:"), buffer, offset, instanceStride);
     }
@@ -10164,35 +10164,35 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setTessellationFactorScale:"), scale);
     }
-    drawPatches_patchStart_patchCount_patchIndexBuffer_patchIndexBufferOffset_instanceCount_baseInstance :: (self: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: id, patchIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger) -> void {
+    drawPatches_patchStart_patchCount_patchIndexBuffer_patchIndexBufferOffset_instanceCount_baseInstance :: (self: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: *MTLBuffer, patchIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: id, patchIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: *MTLBuffer, patchIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:"), numberOfPatchControlPoints, patchStart, patchCount, patchIndexBuffer, patchIndexBufferOffset, instanceCount, baseInstance);
     }
-    drawPatches_patchIndexBuffer_patchIndexBufferOffset_indirectBuffer_indirectBufferOffset :: (self: *void, numberOfPatchControlPoints: NSUInteger, patchIndexBuffer: id, patchIndexBufferOffset: NSUInteger, indirectBuffer: id, indirectBufferOffset: NSUInteger) -> void {
+    drawPatches_patchIndexBuffer_patchIndexBufferOffset_indirectBuffer_indirectBufferOffset :: (self: *void, numberOfPatchControlPoints: NSUInteger, patchIndexBuffer: *MTLBuffer, patchIndexBufferOffset: NSUInteger, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, numberOfPatchControlPoints: NSUInteger, patchIndexBuffer: id, patchIndexBufferOffset: NSUInteger, indirectBuffer: id, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, numberOfPatchControlPoints: NSUInteger, patchIndexBuffer: *MTLBuffer, patchIndexBufferOffset: NSUInteger, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawPatches:patchIndexBuffer:patchIndexBufferOffset:indirectBuffer:indirectBufferOffset:"), numberOfPatchControlPoints, patchIndexBuffer, patchIndexBufferOffset, indirectBuffer, indirectBufferOffset);
     }
-    drawIndexedPatches_patchStart_patchCount_patchIndexBuffer_patchIndexBufferOffset_controlPointIndexBuffer_controlPointIndexBufferOffset_instanceCount_baseInstance :: (self: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: id, patchIndexBufferOffset: NSUInteger, controlPointIndexBuffer: id, controlPointIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger) -> void {
+    drawIndexedPatches_patchStart_patchCount_patchIndexBuffer_patchIndexBufferOffset_controlPointIndexBuffer_controlPointIndexBufferOffset_instanceCount_baseInstance :: (self: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: *MTLBuffer, patchIndexBufferOffset: NSUInteger, controlPointIndexBuffer: *MTLBuffer, controlPointIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: id, patchIndexBufferOffset: NSUInteger, controlPointIndexBuffer: id, controlPointIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: *MTLBuffer, patchIndexBufferOffset: NSUInteger, controlPointIndexBuffer: *MTLBuffer, controlPointIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance:"), numberOfPatchControlPoints, patchStart, patchCount, patchIndexBuffer, patchIndexBufferOffset, controlPointIndexBuffer, controlPointIndexBufferOffset, instanceCount, baseInstance);
     }
-    drawIndexedPatches_patchIndexBuffer_patchIndexBufferOffset_controlPointIndexBuffer_controlPointIndexBufferOffset_indirectBuffer_indirectBufferOffset :: (self: *void, numberOfPatchControlPoints: NSUInteger, patchIndexBuffer: id, patchIndexBufferOffset: NSUInteger, controlPointIndexBuffer: id, controlPointIndexBufferOffset: NSUInteger, indirectBuffer: id, indirectBufferOffset: NSUInteger) -> void {
+    drawIndexedPatches_patchIndexBuffer_patchIndexBufferOffset_controlPointIndexBuffer_controlPointIndexBufferOffset_indirectBuffer_indirectBufferOffset :: (self: *void, numberOfPatchControlPoints: NSUInteger, patchIndexBuffer: *MTLBuffer, patchIndexBufferOffset: NSUInteger, controlPointIndexBuffer: *MTLBuffer, controlPointIndexBufferOffset: NSUInteger, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, numberOfPatchControlPoints: NSUInteger, patchIndexBuffer: id, patchIndexBufferOffset: NSUInteger, controlPointIndexBuffer: id, controlPointIndexBufferOffset: NSUInteger, indirectBuffer: id, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, numberOfPatchControlPoints: NSUInteger, patchIndexBuffer: *MTLBuffer, patchIndexBufferOffset: NSUInteger, controlPointIndexBuffer: *MTLBuffer, controlPointIndexBufferOffset: NSUInteger, indirectBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawIndexedPatches:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:indirectBuffer:indirectBufferOffset:"), numberOfPatchControlPoints, patchIndexBuffer, patchIndexBufferOffset, controlPointIndexBuffer, controlPointIndexBufferOffset, indirectBuffer, indirectBufferOffset);
     }
@@ -10204,11 +10204,11 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setTileBytes:length:atIndex:"), bytes, length, index);
     }
-    setTileBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setTileBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileBuffer:offset:atIndex:"), buffer, offset, index);
     }
@@ -10220,99 +10220,99 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setTileBufferOffset:atIndex:"), offset, index);
     }
-    setTileBuffers_offsets_withRange :: (self: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void {
+    setTileBuffers_offsets_withRange :: (self: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileBuffers:offsets:withRange:"), buffers, offsets, range);
     }
-    setTileTexture_atIndex :: (self: *void, texture: id, index: NSUInteger) -> void {
+    setTileTexture_atIndex :: (self: *void, texture: *MTLTexture, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileTexture:atIndex:"), texture, index);
     }
-    setTileTextures_withRange :: (self: *void, textures: *id, range: NSRange) -> void {
+    setTileTextures_withRange :: (self: *void, textures: **MTLTexture, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: **MTLTexture, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileTextures:withRange:"), textures, range);
     }
-    setTileSamplerState_atIndex :: (self: *void, sampler: id, index: NSUInteger) -> void {
+    setTileSamplerState_atIndex :: (self: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileSamplerState:atIndex:"), sampler, index);
     }
-    setTileSamplerStates_withRange :: (self: *void, samplers: *id, range: NSRange) -> void {
+    setTileSamplerStates_withRange :: (self: *void, samplers: **MTLSamplerState, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileSamplerStates:withRange:"), samplers, range);
     }
-    setTileSamplerState_lodMinClamp_lodMaxClamp_atIndex :: (self: *void, sampler: id, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void {
+    setTileSamplerState_lodMinClamp_lodMaxClamp_atIndex :: (self: *void, sampler: *MTLSamplerState, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, lodMinClamp: float32, lodMaxClamp: float32, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileSamplerState:lodMinClamp:lodMaxClamp:atIndex:"), sampler, lodMinClamp, lodMaxClamp, index);
     }
-    setTileSamplerStates_lodMinClamps_lodMaxClamps_withRange :: (self: *void, samplers: *id, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void {
+    setTileSamplerStates_lodMinClamps_lodMaxClamps_withRange :: (self: *void, samplers: **MTLSamplerState, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, lodMinClamps: *float32, lodMaxClamps: *float32, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileSamplerStates:lodMinClamps:lodMaxClamps:withRange:"), samplers, lodMinClamps, lodMaxClamps, range);
     }
-    setTileVisibleFunctionTable_atBufferIndex :: (self: *void, functionTable: id, bufferIndex: NSUInteger) -> void {
+    setTileVisibleFunctionTable_atBufferIndex :: (self: *void, functionTable: *MTLVisibleFunctionTable, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTable: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTable: *MTLVisibleFunctionTable, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileVisibleFunctionTable:atBufferIndex:"), functionTable, bufferIndex);
     }
-    setTileVisibleFunctionTables_withBufferRange :: (self: *void, functionTables: *id, range: NSRange) -> void {
+    setTileVisibleFunctionTables_withBufferRange :: (self: *void, functionTables: **MTLVisibleFunctionTable, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTables: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTables: **MTLVisibleFunctionTable, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileVisibleFunctionTables:withBufferRange:"), functionTables, range);
     }
-    setTileIntersectionFunctionTable_atBufferIndex :: (self: *void, intersectionFunctionTable: id, bufferIndex: NSUInteger) -> void {
+    setTileIntersectionFunctionTable_atBufferIndex :: (self: *void, intersectionFunctionTable: *MTLIntersectionFunctionTable, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTable: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTable: *MTLIntersectionFunctionTable, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileIntersectionFunctionTable:atBufferIndex:"), intersectionFunctionTable, bufferIndex);
     }
-    setTileIntersectionFunctionTables_withBufferRange :: (self: *void, intersectionFunctionTables: *id, range: NSRange) -> void {
+    setTileIntersectionFunctionTables_withBufferRange :: (self: *void, intersectionFunctionTables: **MTLIntersectionFunctionTable, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTables: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTables: **MTLIntersectionFunctionTable, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileIntersectionFunctionTables:withBufferRange:"), intersectionFunctionTables, range);
     }
-    setTileAccelerationStructure_atBufferIndex :: (self: *void, accelerationStructure: id, bufferIndex: NSUInteger) -> void {
+    setTileAccelerationStructure_atBufferIndex :: (self: *void, accelerationStructure: *MTLAccelerationStructure, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: *MTLAccelerationStructure, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileAccelerationStructure:atBufferIndex:"), accelerationStructure, bufferIndex);
     }
@@ -10332,83 +10332,83 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setThreadgroupMemoryLength:offset:atIndex:"), length, offset, index);
     }
-    useResource_usage :: (self: *void, resource: id, usage: MTLResourceUsage) -> void {
+    useResource_usage :: (self: *void, resource: *MTLResource, usage: MTLResourceUsage) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resource: id, usage: MTLResourceUsage) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resource: *MTLResource, usage: MTLResourceUsage) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useResource:usage:"), resource, usage);
     }
-    useResources_count_usage :: (self: *void, resources: *id, count: NSUInteger, usage: MTLResourceUsage) -> void {
+    useResources_count_usage :: (self: *void, resources: **MTLResource, count: NSUInteger, usage: MTLResourceUsage) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resources: *id, count: NSUInteger, usage: MTLResourceUsage) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resources: **MTLResource, count: NSUInteger, usage: MTLResourceUsage) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useResources:count:usage:"), resources, count, usage);
     }
-    useResource_usage_stages :: (self: *void, resource: id, usage: MTLResourceUsage, stages: MTLRenderStages) -> void {
+    useResource_usage_stages :: (self: *void, resource: *MTLResource, usage: MTLResourceUsage, stages: MTLRenderStages) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resource: id, usage: MTLResourceUsage, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resource: *MTLResource, usage: MTLResourceUsage, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useResource:usage:stages:"), resource, usage, stages);
     }
-    useResources_count_usage_stages :: (self: *void, resources: *id, count: NSUInteger, usage: MTLResourceUsage, stages: MTLRenderStages) -> void {
+    useResources_count_usage_stages :: (self: *void, resources: **MTLResource, count: NSUInteger, usage: MTLResourceUsage, stages: MTLRenderStages) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resources: *id, count: NSUInteger, usage: MTLResourceUsage, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resources: **MTLResource, count: NSUInteger, usage: MTLResourceUsage, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useResources:count:usage:stages:"), resources, count, usage, stages);
     }
-    useHeap :: (self: *void, heap: id) -> void {
+    useHeap :: (self: *void, heap: *MTLHeap) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heap: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heap: *MTLHeap) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useHeap:"), heap);
     }
-    useHeaps_count :: (self: *void, heaps: *id, count: NSUInteger) -> void {
+    useHeaps_count :: (self: *void, heaps: **MTLHeap, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heaps: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heaps: **MTLHeap, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useHeaps:count:"), heaps, count);
     }
-    useHeap_stages :: (self: *void, heap: id, stages: MTLRenderStages) -> void {
+    useHeap_stages :: (self: *void, heap: *MTLHeap, stages: MTLRenderStages) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heap: id, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heap: *MTLHeap, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useHeap:stages:"), heap, stages);
     }
-    useHeaps_count_stages :: (self: *void, heaps: *id, count: NSUInteger, stages: MTLRenderStages) -> void {
+    useHeaps_count_stages :: (self: *void, heaps: **MTLHeap, count: NSUInteger, stages: MTLRenderStages) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heaps: *id, count: NSUInteger, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heaps: **MTLHeap, count: NSUInteger, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useHeaps:count:stages:"), heaps, count, stages);
     }
-    executeCommandsInBuffer_withRange :: (self: *void, indirectCommandBuffer: id, executionRange: NSRange) -> void {
+    executeCommandsInBuffer_withRange :: (self: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, executionRange: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: id, executionRange: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, executionRange: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("executeCommandsInBuffer:withRange:"), indirectCommandBuffer, executionRange);
     }
-    executeCommandsInBuffer_indirectBuffer_indirectBufferOffset :: (self: *void, indirectCommandbuffer: id, indirectRangeBuffer: id, indirectBufferOffset: NSUInteger) -> void {
+    executeCommandsInBuffer_indirectBuffer_indirectBufferOffset :: (self: *void, indirectCommandbuffer: *MTLIndirectCommandBuffer, indirectRangeBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandbuffer: id, indirectRangeBuffer: id, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandbuffer: *MTLIndirectCommandBuffer, indirectRangeBuffer: *MTLBuffer, indirectBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("executeCommandsInBuffer:indirectBuffer:indirectBufferOffset:"), indirectCommandbuffer, indirectRangeBuffer, indirectBufferOffset);
     }
@@ -10420,19 +10420,19 @@ MTLRenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("memoryBarrierWithScope:afterStages:beforeStages:"), scope, after, before);
     }
-    memoryBarrierWithResources_count_afterStages_beforeStages :: (self: *void, resources: *id, count: NSUInteger, after: MTLRenderStages, before: MTLRenderStages) -> void {
+    memoryBarrierWithResources_count_afterStages_beforeStages :: (self: *void, resources: **MTLResource, count: NSUInteger, after: MTLRenderStages, before: MTLRenderStages) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resources: *id, count: NSUInteger, after: MTLRenderStages, before: MTLRenderStages) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resources: **MTLResource, count: NSUInteger, after: MTLRenderStages, before: MTLRenderStages) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("memoryBarrierWithResources:count:afterStages:beforeStages:"), resources, count, after, before);
     }
-    sampleCountersInBuffer_atSampleIndex_withBarrier :: (self: *void, sampleBuffer: id, sampleIndex: NSUInteger, barrier: BOOL) -> void {
+    sampleCountersInBuffer_atSampleIndex_withBarrier :: (self: *void, sampleBuffer: *MTLCounterSampleBuffer, sampleIndex: NSUInteger, barrier: BOOL) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampleBuffer: id, sampleIndex: NSUInteger, barrier: BOOL) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampleBuffer: *MTLCounterSampleBuffer, sampleIndex: NSUInteger, barrier: BOOL) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("sampleCountersInBuffer:atSampleIndex:withBarrier:"), sampleBuffer, sampleIndex, barrier);
     }
@@ -10479,11 +10479,11 @@ MTLFunctionHandle :: struct {
 
         return __objc_call_0(self, __objc_register_0("name"));
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -10528,19 +10528,19 @@ MTLVisibleFunctionTableDescriptor :: struct {
 
 MTLVisibleFunctionTable :: struct {
     using #as mtlresource: MTLResource;
-    setFunction_atIndex :: (self: *void, function: id, index: NSUInteger) -> void {
+    setFunction_atIndex :: (self: *void, function: *MTLFunctionHandle, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: *MTLFunctionHandle, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFunction:atIndex:"), function, index);
     }
-    setFunctions_withRange :: (self: *void, functions: *id, range: NSRange) -> void {
+    setFunctions_withRange :: (self: *void, functions: **MTLFunctionHandle, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functions: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functions: **MTLFunctionHandle, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFunctions:withRange:"), functions, range);
     }
@@ -10897,35 +10897,35 @@ MTLRenderPipelineDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    vertexFunction :: (self: *MTLRenderPipelineDescriptor) -> id {
+    vertexFunction :: (self: *MTLRenderPipelineDescriptor) -> *MTLFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPipelineDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPipelineDescriptor, __objc_selector_0: *void) -> *MTLFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("vertexFunction"));
     }
-    setVertexFunction :: (self: *MTLRenderPipelineDescriptor, vertexFunction: id) -> void {
+    setVertexFunction :: (self: *MTLRenderPipelineDescriptor, vertexFunction: *MTLFunction) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPipelineDescriptor, __objc_selector_0: *void, vertexFunction: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPipelineDescriptor, __objc_selector_0: *void, vertexFunction: *MTLFunction) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexFunction:"), vertexFunction);
     }
-    fragmentFunction :: (self: *MTLRenderPipelineDescriptor) -> id {
+    fragmentFunction :: (self: *MTLRenderPipelineDescriptor) -> *MTLFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPipelineDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPipelineDescriptor, __objc_selector_0: *void) -> *MTLFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("fragmentFunction"));
     }
-    setFragmentFunction :: (self: *MTLRenderPipelineDescriptor, fragmentFunction: id) -> void {
+    setFragmentFunction :: (self: *MTLRenderPipelineDescriptor, fragmentFunction: *MTLFunction) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLRenderPipelineDescriptor, __objc_selector_0: *void, fragmentFunction: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLRenderPipelineDescriptor, __objc_selector_0: *void, fragmentFunction: *MTLFunction) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentFunction:"), fragmentFunction);
     }
@@ -11457,27 +11457,27 @@ MTLRenderPipelineFunctionsDescriptor :: struct {
 
 MTLRenderPipelineState :: struct {
     using #as mtlallocation: MTLAllocation;
-    functionHandleWithName_stage :: (self: *void, name: *NSString, stage: MTLRenderStages) -> id {
+    functionHandleWithName_stage :: (self: *void, name: *NSString, stage: MTLRenderStages) -> *MTLFunctionHandle {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, name: *NSString, stage: MTLRenderStages) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, name: *NSString, stage: MTLRenderStages) -> *MTLFunctionHandle #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("functionHandleWithName:stage:"), name, stage);
     }
-    functionHandleWithBinaryFunction_stage :: (self: *void, function: id, stage: MTLRenderStages) -> id {
+    functionHandleWithBinaryFunction_stage :: (self: *void, function: *MTL4BinaryFunction, stage: MTLRenderStages) -> *MTLFunctionHandle {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: id, stage: MTLRenderStages) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: *MTL4BinaryFunction, stage: MTLRenderStages) -> *MTLFunctionHandle #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("functionHandleWithBinaryFunction:stage:"), function, stage);
     }
-    newRenderPipelineStateWithBinaryFunctions_error :: (self: *void, binaryFunctionsDescriptor: *MTL4RenderPipelineBinaryFunctionsDescriptor, error: **NSError) -> id {
+    newRenderPipelineStateWithBinaryFunctions_error :: (self: *void, binaryFunctionsDescriptor: *MTL4RenderPipelineBinaryFunctionsDescriptor, error: **NSError) -> *MTLRenderPipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, binaryFunctionsDescriptor: *MTL4RenderPipelineBinaryFunctionsDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, binaryFunctionsDescriptor: *MTL4RenderPipelineBinaryFunctionsDescriptor, error: **NSError) -> *MTLRenderPipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithBinaryFunctions:error:"), binaryFunctionsDescriptor, error);
     }
@@ -11497,35 +11497,35 @@ MTLRenderPipelineState :: struct {
 
         return __objc_call_0(self, __objc_register_0("imageblockMemoryLengthForDimensions:"), imageblockDimensions);
     }
-    functionHandleWithFunction_stage :: (self: *void, function: id, stage: MTLRenderStages) -> id {
+    functionHandleWithFunction_stage :: (self: *void, function: *MTLFunction, stage: MTLRenderStages) -> *MTLFunctionHandle {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: id, stage: MTLRenderStages) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: *MTLFunction, stage: MTLRenderStages) -> *MTLFunctionHandle #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("functionHandleWithFunction:stage:"), function, stage);
     }
-    newVisibleFunctionTableWithDescriptor_stage :: (self: *void, descriptor: *MTLVisibleFunctionTableDescriptor, stage: MTLRenderStages) -> id {
+    newVisibleFunctionTableWithDescriptor_stage :: (self: *void, descriptor: *MTLVisibleFunctionTableDescriptor, stage: MTLRenderStages) -> *MTLVisibleFunctionTable {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLVisibleFunctionTableDescriptor, stage: MTLRenderStages) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLVisibleFunctionTableDescriptor, stage: MTLRenderStages) -> *MTLVisibleFunctionTable #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newVisibleFunctionTableWithDescriptor:stage:"), descriptor, stage);
     }
-    newIntersectionFunctionTableWithDescriptor_stage :: (self: *void, descriptor: *MTLIntersectionFunctionTableDescriptor, stage: MTLRenderStages) -> id {
+    newIntersectionFunctionTableWithDescriptor_stage :: (self: *void, descriptor: *MTLIntersectionFunctionTableDescriptor, stage: MTLRenderStages) -> *MTLIntersectionFunctionTable {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLIntersectionFunctionTableDescriptor, stage: MTLRenderStages) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLIntersectionFunctionTableDescriptor, stage: MTLRenderStages) -> *MTLIntersectionFunctionTable #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newIntersectionFunctionTableWithDescriptor:stage:"), descriptor, stage);
     }
-    newRenderPipelineStateWithAdditionalBinaryFunctions_error :: (self: *void, additionalBinaryFunctions: *MTLRenderPipelineFunctionsDescriptor, error: **NSError) -> id {
+    newRenderPipelineStateWithAdditionalBinaryFunctions_error :: (self: *void, additionalBinaryFunctions: *MTLRenderPipelineFunctionsDescriptor, error: **NSError) -> *MTLRenderPipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, additionalBinaryFunctions: *MTLRenderPipelineFunctionsDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, additionalBinaryFunctions: *MTLRenderPipelineFunctionsDescriptor, error: **NSError) -> *MTLRenderPipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithAdditionalBinaryFunctions:error:"), additionalBinaryFunctions, error);
     }
@@ -11537,11 +11537,11 @@ MTLRenderPipelineState :: struct {
 
         return __objc_call_0(self, __objc_register_0("label"));
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -11753,19 +11753,19 @@ MTLTileRenderPipelineDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    tileFunction :: (self: *MTLTileRenderPipelineDescriptor) -> id {
+    tileFunction :: (self: *MTLTileRenderPipelineDescriptor) -> *MTLFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLTileRenderPipelineDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLTileRenderPipelineDescriptor, __objc_selector_0: *void) -> *MTLFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("tileFunction"));
     }
-    setTileFunction :: (self: *MTLTileRenderPipelineDescriptor, tileFunction: id) -> void {
+    setTileFunction :: (self: *MTLTileRenderPipelineDescriptor, tileFunction: *MTLFunction) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLTileRenderPipelineDescriptor, __objc_selector_0: *void, tileFunction: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLTileRenderPipelineDescriptor, __objc_selector_0: *void, tileFunction: *MTLFunction) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTileFunction:"), tileFunction);
     }
@@ -11973,51 +11973,51 @@ MTLMeshRenderPipelineDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    objectFunction :: (self: *MTLMeshRenderPipelineDescriptor) -> id {
+    objectFunction :: (self: *MTLMeshRenderPipelineDescriptor) -> *MTLFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLMeshRenderPipelineDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLMeshRenderPipelineDescriptor, __objc_selector_0: *void) -> *MTLFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("objectFunction"));
     }
-    setObjectFunction :: (self: *MTLMeshRenderPipelineDescriptor, objectFunction: id) -> void {
+    setObjectFunction :: (self: *MTLMeshRenderPipelineDescriptor, objectFunction: *MTLFunction) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLMeshRenderPipelineDescriptor, __objc_selector_0: *void, objectFunction: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLMeshRenderPipelineDescriptor, __objc_selector_0: *void, objectFunction: *MTLFunction) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setObjectFunction:"), objectFunction);
     }
-    meshFunction :: (self: *MTLMeshRenderPipelineDescriptor) -> id {
+    meshFunction :: (self: *MTLMeshRenderPipelineDescriptor) -> *MTLFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLMeshRenderPipelineDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLMeshRenderPipelineDescriptor, __objc_selector_0: *void) -> *MTLFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("meshFunction"));
     }
-    setMeshFunction :: (self: *MTLMeshRenderPipelineDescriptor, meshFunction: id) -> void {
+    setMeshFunction :: (self: *MTLMeshRenderPipelineDescriptor, meshFunction: *MTLFunction) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLMeshRenderPipelineDescriptor, __objc_selector_0: *void, meshFunction: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLMeshRenderPipelineDescriptor, __objc_selector_0: *void, meshFunction: *MTLFunction) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMeshFunction:"), meshFunction);
     }
-    fragmentFunction :: (self: *MTLMeshRenderPipelineDescriptor) -> id {
+    fragmentFunction :: (self: *MTLMeshRenderPipelineDescriptor) -> *MTLFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLMeshRenderPipelineDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLMeshRenderPipelineDescriptor, __objc_selector_0: *void) -> *MTLFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("fragmentFunction"));
     }
-    setFragmentFunction :: (self: *MTLMeshRenderPipelineDescriptor, fragmentFunction: id) -> void {
+    setFragmentFunction :: (self: *MTLMeshRenderPipelineDescriptor, fragmentFunction: *MTLFunction) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLMeshRenderPipelineDescriptor, __objc_selector_0: *void, fragmentFunction: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLMeshRenderPipelineDescriptor, __objc_selector_0: *void, fragmentFunction: *MTLFunction) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentFunction:"), fragmentFunction);
     }
@@ -12393,11 +12393,11 @@ MTLMeshRenderPipelineDescriptor :: struct {
 
 MTLParallelRenderCommandEncoder :: struct {
     using #as mtlcommandencoder: MTLCommandEncoder;
-    renderCommandEncoder :: (self: *void) -> id {
+    renderCommandEncoder :: (self: *void) -> *MTLRenderCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLRenderCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("renderCommandEncoder"));
     }
@@ -12768,11 +12768,11 @@ MTLSamplerState :: struct {
 
         return __objc_call_0(self, __objc_register_0("label"));
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -12956,19 +12956,19 @@ MTLAccelerationStructureGeometryDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    primitiveDataBuffer :: (self: *MTLAccelerationStructureGeometryDescriptor) -> id {
+    primitiveDataBuffer :: (self: *MTLAccelerationStructureGeometryDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureGeometryDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureGeometryDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("primitiveDataBuffer"));
     }
-    setPrimitiveDataBuffer :: (self: *MTLAccelerationStructureGeometryDescriptor, primitiveDataBuffer: id) -> void {
+    setPrimitiveDataBuffer :: (self: *MTLAccelerationStructureGeometryDescriptor, primitiveDataBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureGeometryDescriptor, __objc_selector_0: *void, primitiveDataBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureGeometryDescriptor, __objc_selector_0: *void, primitiveDataBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setPrimitiveDataBuffer:"), primitiveDataBuffer);
     }
@@ -13148,19 +13148,19 @@ MTLAccelerationStructureTriangleGeometryDescriptor :: struct {
 
         return __objc_call_0(__objc_class_0("MTLAccelerationStructureTriangleGeometryDescriptor"), __objc_register_0("descriptor"));
     }
-    vertexBuffer :: (self: *MTLAccelerationStructureTriangleGeometryDescriptor) -> id {
+    vertexBuffer :: (self: *MTLAccelerationStructureTriangleGeometryDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureTriangleGeometryDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureTriangleGeometryDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("vertexBuffer"));
     }
-    setVertexBuffer :: (self: *MTLAccelerationStructureTriangleGeometryDescriptor, vertexBuffer: id) -> void {
+    setVertexBuffer :: (self: *MTLAccelerationStructureTriangleGeometryDescriptor, vertexBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureTriangleGeometryDescriptor, __objc_selector_0: *void, vertexBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureTriangleGeometryDescriptor, __objc_selector_0: *void, vertexBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexBuffer:"), vertexBuffer);
     }
@@ -13212,19 +13212,19 @@ MTLAccelerationStructureTriangleGeometryDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setVertexStride:"), vertexStride);
     }
-    indexBuffer :: (self: *MTLAccelerationStructureTriangleGeometryDescriptor) -> id {
+    indexBuffer :: (self: *MTLAccelerationStructureTriangleGeometryDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureTriangleGeometryDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureTriangleGeometryDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("indexBuffer"));
     }
-    setIndexBuffer :: (self: *MTLAccelerationStructureTriangleGeometryDescriptor, indexBuffer: id) -> void {
+    setIndexBuffer :: (self: *MTLAccelerationStructureTriangleGeometryDescriptor, indexBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureTriangleGeometryDescriptor, __objc_selector_0: *void, indexBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureTriangleGeometryDescriptor, __objc_selector_0: *void, indexBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setIndexBuffer:"), indexBuffer);
     }
@@ -13276,19 +13276,19 @@ MTLAccelerationStructureTriangleGeometryDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setTriangleCount:"), triangleCount);
     }
-    transformationMatrixBuffer :: (self: *MTLAccelerationStructureTriangleGeometryDescriptor) -> id {
+    transformationMatrixBuffer :: (self: *MTLAccelerationStructureTriangleGeometryDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureTriangleGeometryDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureTriangleGeometryDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("transformationMatrixBuffer"));
     }
-    setTransformationMatrixBuffer :: (self: *MTLAccelerationStructureTriangleGeometryDescriptor, transformationMatrixBuffer: id) -> void {
+    setTransformationMatrixBuffer :: (self: *MTLAccelerationStructureTriangleGeometryDescriptor, transformationMatrixBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureTriangleGeometryDescriptor, __objc_selector_0: *void, transformationMatrixBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureTriangleGeometryDescriptor, __objc_selector_0: *void, transformationMatrixBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTransformationMatrixBuffer:"), transformationMatrixBuffer);
     }
@@ -13337,19 +13337,19 @@ MTLAccelerationStructureBoundingBoxGeometryDescriptor :: struct {
 
         return __objc_call_0(__objc_class_0("MTLAccelerationStructureBoundingBoxGeometryDescriptor"), __objc_register_0("descriptor"));
     }
-    boundingBoxBuffer :: (self: *MTLAccelerationStructureBoundingBoxGeometryDescriptor) -> id {
+    boundingBoxBuffer :: (self: *MTLAccelerationStructureBoundingBoxGeometryDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureBoundingBoxGeometryDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureBoundingBoxGeometryDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("boundingBoxBuffer"));
     }
-    setBoundingBoxBuffer :: (self: *MTLAccelerationStructureBoundingBoxGeometryDescriptor, boundingBoxBuffer: id) -> void {
+    setBoundingBoxBuffer :: (self: *MTLAccelerationStructureBoundingBoxGeometryDescriptor, boundingBoxBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureBoundingBoxGeometryDescriptor, __objc_selector_0: *void, boundingBoxBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureBoundingBoxGeometryDescriptor, __objc_selector_0: *void, boundingBoxBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setBoundingBoxBuffer:"), boundingBoxBuffer);
     }
@@ -13414,19 +13414,19 @@ MTLMotionKeyframeData :: struct {
 
         return __objc_call_0(__objc_class_0("MTLMotionKeyframeData"), __objc_register_0("data"));
     }
-    buffer :: (self: *MTLMotionKeyframeData) -> id {
+    buffer :: (self: *MTLMotionKeyframeData) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLMotionKeyframeData, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLMotionKeyframeData, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("buffer"));
     }
-    setBuffer :: (self: *MTLMotionKeyframeData, buffer: id) -> void {
+    setBuffer :: (self: *MTLMotionKeyframeData, buffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLMotionKeyframeData, __objc_selector_0: *void, buffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLMotionKeyframeData, __objc_selector_0: *void, buffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setBuffer:"), buffer);
     }
@@ -13507,19 +13507,19 @@ MTLAccelerationStructureMotionTriangleGeometryDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setVertexStride:"), vertexStride);
     }
-    indexBuffer :: (self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor) -> id {
+    indexBuffer :: (self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("indexBuffer"));
     }
-    setIndexBuffer :: (self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor, indexBuffer: id) -> void {
+    setIndexBuffer :: (self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor, indexBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor, __objc_selector_0: *void, indexBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor, __objc_selector_0: *void, indexBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setIndexBuffer:"), indexBuffer);
     }
@@ -13571,19 +13571,19 @@ MTLAccelerationStructureMotionTriangleGeometryDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setTriangleCount:"), triangleCount);
     }
-    transformationMatrixBuffer :: (self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor) -> id {
+    transformationMatrixBuffer :: (self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("transformationMatrixBuffer"));
     }
-    setTransformationMatrixBuffer :: (self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor, transformationMatrixBuffer: id) -> void {
+    setTransformationMatrixBuffer :: (self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor, transformationMatrixBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor, __objc_selector_0: *void, transformationMatrixBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureMotionTriangleGeometryDescriptor, __objc_selector_0: *void, transformationMatrixBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTransformationMatrixBuffer:"), transformationMatrixBuffer);
     }
@@ -13717,19 +13717,19 @@ MTLAccelerationStructureCurveGeometryDescriptor :: struct {
 
         return __objc_call_0(__objc_class_0("MTLAccelerationStructureCurveGeometryDescriptor"), __objc_register_0("descriptor"));
     }
-    controlPointBuffer :: (self: *MTLAccelerationStructureCurveGeometryDescriptor) -> id {
+    controlPointBuffer :: (self: *MTLAccelerationStructureCurveGeometryDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureCurveGeometryDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureCurveGeometryDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("controlPointBuffer"));
     }
-    setControlPointBuffer :: (self: *MTLAccelerationStructureCurveGeometryDescriptor, controlPointBuffer: id) -> void {
+    setControlPointBuffer :: (self: *MTLAccelerationStructureCurveGeometryDescriptor, controlPointBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureCurveGeometryDescriptor, __objc_selector_0: *void, controlPointBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureCurveGeometryDescriptor, __objc_selector_0: *void, controlPointBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setControlPointBuffer:"), controlPointBuffer);
     }
@@ -13797,19 +13797,19 @@ MTLAccelerationStructureCurveGeometryDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setControlPointFormat:"), controlPointFormat);
     }
-    radiusBuffer :: (self: *MTLAccelerationStructureCurveGeometryDescriptor) -> id {
+    radiusBuffer :: (self: *MTLAccelerationStructureCurveGeometryDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureCurveGeometryDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureCurveGeometryDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("radiusBuffer"));
     }
-    setRadiusBuffer :: (self: *MTLAccelerationStructureCurveGeometryDescriptor, radiusBuffer: id) -> void {
+    setRadiusBuffer :: (self: *MTLAccelerationStructureCurveGeometryDescriptor, radiusBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureCurveGeometryDescriptor, __objc_selector_0: *void, radiusBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureCurveGeometryDescriptor, __objc_selector_0: *void, radiusBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setRadiusBuffer:"), radiusBuffer);
     }
@@ -13861,19 +13861,19 @@ MTLAccelerationStructureCurveGeometryDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setRadiusStride:"), radiusStride);
     }
-    indexBuffer :: (self: *MTLAccelerationStructureCurveGeometryDescriptor) -> id {
+    indexBuffer :: (self: *MTLAccelerationStructureCurveGeometryDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureCurveGeometryDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureCurveGeometryDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("indexBuffer"));
     }
-    setIndexBuffer :: (self: *MTLAccelerationStructureCurveGeometryDescriptor, indexBuffer: id) -> void {
+    setIndexBuffer :: (self: *MTLAccelerationStructureCurveGeometryDescriptor, indexBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureCurveGeometryDescriptor, __objc_selector_0: *void, indexBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureCurveGeometryDescriptor, __objc_selector_0: *void, indexBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setIndexBuffer:"), indexBuffer);
     }
@@ -14114,19 +14114,19 @@ MTLAccelerationStructureMotionCurveGeometryDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setRadiusStride:"), radiusStride);
     }
-    indexBuffer :: (self: *MTLAccelerationStructureMotionCurveGeometryDescriptor) -> id {
+    indexBuffer :: (self: *MTLAccelerationStructureMotionCurveGeometryDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureMotionCurveGeometryDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureMotionCurveGeometryDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("indexBuffer"));
     }
-    setIndexBuffer :: (self: *MTLAccelerationStructureMotionCurveGeometryDescriptor, indexBuffer: id) -> void {
+    setIndexBuffer :: (self: *MTLAccelerationStructureMotionCurveGeometryDescriptor, indexBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructureMotionCurveGeometryDescriptor, __objc_selector_0: *void, indexBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructureMotionCurveGeometryDescriptor, __objc_selector_0: *void, indexBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setIndexBuffer:"), indexBuffer);
     }
@@ -14327,19 +14327,19 @@ MTLInstanceAccelerationStructureDescriptor :: struct {
 
         return __objc_call_0(__objc_class_0("MTLInstanceAccelerationStructureDescriptor"), __objc_register_0("descriptor"));
     }
-    instanceDescriptorBuffer :: (self: *MTLInstanceAccelerationStructureDescriptor) -> id {
+    instanceDescriptorBuffer :: (self: *MTLInstanceAccelerationStructureDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLInstanceAccelerationStructureDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLInstanceAccelerationStructureDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("instanceDescriptorBuffer"));
     }
-    setInstanceDescriptorBuffer :: (self: *MTLInstanceAccelerationStructureDescriptor, instanceDescriptorBuffer: id) -> void {
+    setInstanceDescriptorBuffer :: (self: *MTLInstanceAccelerationStructureDescriptor, instanceDescriptorBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLInstanceAccelerationStructureDescriptor, __objc_selector_0: *void, instanceDescriptorBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLInstanceAccelerationStructureDescriptor, __objc_selector_0: *void, instanceDescriptorBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setInstanceDescriptorBuffer:"), instanceDescriptorBuffer);
     }
@@ -14423,19 +14423,19 @@ MTLInstanceAccelerationStructureDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setInstanceDescriptorType:"), instanceDescriptorType);
     }
-    motionTransformBuffer :: (self: *MTLInstanceAccelerationStructureDescriptor) -> id {
+    motionTransformBuffer :: (self: *MTLInstanceAccelerationStructureDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLInstanceAccelerationStructureDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLInstanceAccelerationStructureDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("motionTransformBuffer"));
     }
-    setMotionTransformBuffer :: (self: *MTLInstanceAccelerationStructureDescriptor, motionTransformBuffer: id) -> void {
+    setMotionTransformBuffer :: (self: *MTLInstanceAccelerationStructureDescriptor, motionTransformBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLInstanceAccelerationStructureDescriptor, __objc_selector_0: *void, motionTransformBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLInstanceAccelerationStructureDescriptor, __objc_selector_0: *void, motionTransformBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMotionTransformBuffer:"), motionTransformBuffer);
     }
@@ -14532,19 +14532,19 @@ MTLIndirectInstanceAccelerationStructureDescriptor :: struct {
 
         return __objc_call_0(__objc_class_0("MTLIndirectInstanceAccelerationStructureDescriptor"), __objc_register_0("descriptor"));
     }
-    instanceDescriptorBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor) -> id {
+    instanceDescriptorBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("instanceDescriptorBuffer"));
     }
-    setInstanceDescriptorBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor, instanceDescriptorBuffer: id) -> void {
+    setInstanceDescriptorBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor, instanceDescriptorBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void, instanceDescriptorBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void, instanceDescriptorBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setInstanceDescriptorBuffer:"), instanceDescriptorBuffer);
     }
@@ -14596,19 +14596,19 @@ MTLIndirectInstanceAccelerationStructureDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setMaxInstanceCount:"), maxInstanceCount);
     }
-    instanceCountBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor) -> id {
+    instanceCountBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("instanceCountBuffer"));
     }
-    setInstanceCountBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor, instanceCountBuffer: id) -> void {
+    setInstanceCountBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor, instanceCountBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void, instanceCountBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void, instanceCountBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setInstanceCountBuffer:"), instanceCountBuffer);
     }
@@ -14644,19 +14644,19 @@ MTLIndirectInstanceAccelerationStructureDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setInstanceDescriptorType:"), instanceDescriptorType);
     }
-    motionTransformBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor) -> id {
+    motionTransformBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("motionTransformBuffer"));
     }
-    setMotionTransformBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor, motionTransformBuffer: id) -> void {
+    setMotionTransformBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor, motionTransformBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void, motionTransformBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void, motionTransformBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMotionTransformBuffer:"), motionTransformBuffer);
     }
@@ -14692,19 +14692,19 @@ MTLIndirectInstanceAccelerationStructureDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setMaxMotionTransformCount:"), maxMotionTransformCount);
     }
-    motionTransformCountBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor) -> id {
+    motionTransformCountBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("motionTransformCountBuffer"));
     }
-    setMotionTransformCountBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor, motionTransformCountBuffer: id) -> void {
+    setMotionTransformCountBuffer :: (self: *MTLIndirectInstanceAccelerationStructureDescriptor, motionTransformCountBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void, motionTransformCountBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLIndirectInstanceAccelerationStructureDescriptor, __objc_selector_0: *void, motionTransformCountBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMotionTransformCountBuffer:"), motionTransformCountBuffer);
     }
@@ -14942,19 +14942,19 @@ MTLHeap :: struct {
 
         return __objc_call_0(self, __objc_register_0("maxAvailableSizeWithAlignment:"), alignment);
     }
-    newBufferWithLength_options :: (self: *void, length: NSUInteger, options: MTLResourceOptions) -> id {
+    newBufferWithLength_options :: (self: *void, length: NSUInteger, options: MTLResourceOptions) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, length: NSUInteger, options: MTLResourceOptions) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, length: NSUInteger, options: MTLResourceOptions) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newBufferWithLength:options:"), length, options);
     }
-    newTextureWithDescriptor :: (self: *void, descriptor: *MTLTextureDescriptor) -> id {
+    newTextureWithDescriptor :: (self: *void, descriptor: *MTLTextureDescriptor) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureDescriptor) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTextureWithDescriptor:"), descriptor);
     }
@@ -14966,51 +14966,51 @@ MTLHeap :: struct {
 
         return __objc_call_0(self, __objc_register_0("setPurgeableState:"), state);
     }
-    newBufferWithLength_options_offset :: (self: *void, length: NSUInteger, options: MTLResourceOptions, offset: NSUInteger) -> id {
+    newBufferWithLength_options_offset :: (self: *void, length: NSUInteger, options: MTLResourceOptions, offset: NSUInteger) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, length: NSUInteger, options: MTLResourceOptions, offset: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, length: NSUInteger, options: MTLResourceOptions, offset: NSUInteger) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newBufferWithLength:options:offset:"), length, options, offset);
     }
-    newTextureWithDescriptor_offset :: (self: *void, descriptor: *MTLTextureDescriptor, offset: NSUInteger) -> id {
+    newTextureWithDescriptor_offset :: (self: *void, descriptor: *MTLTextureDescriptor, offset: NSUInteger) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureDescriptor, offset: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLTextureDescriptor, offset: NSUInteger) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newTextureWithDescriptor:offset:"), descriptor, offset);
     }
-    newAccelerationStructureWithSize :: (self: *void, size: NSUInteger) -> id {
+    newAccelerationStructureWithSize :: (self: *void, size: NSUInteger) -> *MTLAccelerationStructure {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, size: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, size: NSUInteger) -> *MTLAccelerationStructure #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newAccelerationStructureWithSize:"), size);
     }
-    newAccelerationStructureWithDescriptor :: (self: *void, descriptor: *MTLAccelerationStructureDescriptor) -> id {
+    newAccelerationStructureWithDescriptor :: (self: *void, descriptor: *MTLAccelerationStructureDescriptor) -> *MTLAccelerationStructure {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLAccelerationStructureDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLAccelerationStructureDescriptor) -> *MTLAccelerationStructure #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newAccelerationStructureWithDescriptor:"), descriptor);
     }
-    newAccelerationStructureWithSize_offset :: (self: *void, size: NSUInteger, offset: NSUInteger) -> id {
+    newAccelerationStructureWithSize_offset :: (self: *void, size: NSUInteger, offset: NSUInteger) -> *MTLAccelerationStructure {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, size: NSUInteger, offset: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, size: NSUInteger, offset: NSUInteger) -> *MTLAccelerationStructure #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newAccelerationStructureWithSize:offset:"), size, offset);
     }
-    newAccelerationStructureWithDescriptor_offset :: (self: *void, descriptor: *MTLAccelerationStructureDescriptor, offset: NSUInteger) -> id {
+    newAccelerationStructureWithDescriptor_offset :: (self: *void, descriptor: *MTLAccelerationStructureDescriptor, offset: NSUInteger) -> *MTLAccelerationStructure {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLAccelerationStructureDescriptor, offset: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLAccelerationStructureDescriptor, offset: NSUInteger) -> *MTLAccelerationStructure #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newAccelerationStructureWithDescriptor:offset:"), descriptor, offset);
     }
@@ -15030,11 +15030,11 @@ MTLHeap :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -15105,67 +15105,67 @@ MTLHeap :: struct {
 }
 
 MTLArgumentEncoder :: struct {
-    setArgumentBuffer_offset :: (self: *void, argumentBuffer: id, offset: NSUInteger) -> void {
+    setArgumentBuffer_offset :: (self: *void, argumentBuffer: *MTLBuffer, offset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, argumentBuffer: id, offset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, argumentBuffer: *MTLBuffer, offset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setArgumentBuffer:offset:"), argumentBuffer, offset);
     }
-    setArgumentBuffer_startOffset_arrayElement :: (self: *void, argumentBuffer: id, startOffset: NSUInteger, arrayElement: NSUInteger) -> void {
+    setArgumentBuffer_startOffset_arrayElement :: (self: *void, argumentBuffer: *MTLBuffer, startOffset: NSUInteger, arrayElement: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, argumentBuffer: id, startOffset: NSUInteger, arrayElement: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, argumentBuffer: *MTLBuffer, startOffset: NSUInteger, arrayElement: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setArgumentBuffer:startOffset:arrayElement:"), argumentBuffer, startOffset, arrayElement);
     }
-    setBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setBuffer:offset:atIndex:"), buffer, offset, index);
     }
-    setBuffers_offsets_withRange :: (self: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void {
+    setBuffers_offsets_withRange :: (self: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setBuffers:offsets:withRange:"), buffers, offsets, range);
     }
-    setTexture_atIndex :: (self: *void, texture: id, index: NSUInteger) -> void {
+    setTexture_atIndex :: (self: *void, texture: *MTLTexture, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTexture:atIndex:"), texture, index);
     }
-    setTextures_withRange :: (self: *void, textures: *id, range: NSRange) -> void {
+    setTextures_withRange :: (self: *void, textures: **MTLTexture, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, textures: **MTLTexture, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setTextures:withRange:"), textures, range);
     }
-    setSamplerState_atIndex :: (self: *void, sampler: id, index: NSUInteger) -> void {
+    setSamplerState_atIndex :: (self: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampler: *MTLSamplerState, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setSamplerState:atIndex:"), sampler, index);
     }
-    setSamplerStates_withRange :: (self: *void, samplers: *id, range: NSRange) -> void {
+    setSamplerStates_withRange :: (self: *void, samplers: **MTLSamplerState, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, samplers: **MTLSamplerState, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setSamplerStates:withRange:"), samplers, range);
     }
@@ -15177,123 +15177,123 @@ MTLArgumentEncoder :: struct {
 
         return __objc_call_0(self, __objc_register_0("constantDataAtIndex:"), index);
     }
-    setRenderPipelineState_atIndex :: (self: *void, pipeline: id, index: NSUInteger) -> void {
+    setRenderPipelineState_atIndex :: (self: *void, pipeline: *MTLRenderPipelineState, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipeline: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipeline: *MTLRenderPipelineState, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setRenderPipelineState:atIndex:"), pipeline, index);
     }
-    setRenderPipelineStates_withRange :: (self: *void, pipelines: *id, range: NSRange) -> void {
+    setRenderPipelineStates_withRange :: (self: *void, pipelines: **MTLRenderPipelineState, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelines: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelines: **MTLRenderPipelineState, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setRenderPipelineStates:withRange:"), pipelines, range);
     }
-    setComputePipelineState_atIndex :: (self: *void, pipeline: id, index: NSUInteger) -> void {
+    setComputePipelineState_atIndex :: (self: *void, pipeline: *MTLComputePipelineState, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipeline: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipeline: *MTLComputePipelineState, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setComputePipelineState:atIndex:"), pipeline, index);
     }
-    setComputePipelineStates_withRange :: (self: *void, pipelines: *id, range: NSRange) -> void {
+    setComputePipelineStates_withRange :: (self: *void, pipelines: **MTLComputePipelineState, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelines: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelines: **MTLComputePipelineState, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setComputePipelineStates:withRange:"), pipelines, range);
     }
-    setIndirectCommandBuffer_atIndex :: (self: *void, indirectCommandBuffer: id, index: NSUInteger) -> void {
+    setIndirectCommandBuffer_atIndex :: (self: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setIndirectCommandBuffer:atIndex:"), indirectCommandBuffer, index);
     }
-    setIndirectCommandBuffers_withRange :: (self: *void, buffers: *id, range: NSRange) -> void {
+    setIndirectCommandBuffers_withRange :: (self: *void, buffers: **MTLIndirectCommandBuffer, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: **MTLIndirectCommandBuffer, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setIndirectCommandBuffers:withRange:"), buffers, range);
     }
-    setAccelerationStructure_atIndex :: (self: *void, accelerationStructure: id, index: NSUInteger) -> void {
+    setAccelerationStructure_atIndex :: (self: *void, accelerationStructure: *MTLAccelerationStructure, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: *MTLAccelerationStructure, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setAccelerationStructure:atIndex:"), accelerationStructure, index);
     }
-    newArgumentEncoderForBufferAtIndex :: (self: *void, index: NSUInteger) -> id {
+    newArgumentEncoderForBufferAtIndex :: (self: *void, index: NSUInteger) -> *MTLArgumentEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, index: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, index: NSUInteger) -> *MTLArgumentEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newArgumentEncoderForBufferAtIndex:"), index);
     }
-    setVisibleFunctionTable_atIndex :: (self: *void, visibleFunctionTable: id, index: NSUInteger) -> void {
+    setVisibleFunctionTable_atIndex :: (self: *void, visibleFunctionTable: *MTLVisibleFunctionTable, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, visibleFunctionTable: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, visibleFunctionTable: *MTLVisibleFunctionTable, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVisibleFunctionTable:atIndex:"), visibleFunctionTable, index);
     }
-    setVisibleFunctionTables_withRange :: (self: *void, visibleFunctionTables: *id, range: NSRange) -> void {
+    setVisibleFunctionTables_withRange :: (self: *void, visibleFunctionTables: **MTLVisibleFunctionTable, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, visibleFunctionTables: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, visibleFunctionTables: **MTLVisibleFunctionTable, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVisibleFunctionTables:withRange:"), visibleFunctionTables, range);
     }
-    setIntersectionFunctionTable_atIndex :: (self: *void, intersectionFunctionTable: id, index: NSUInteger) -> void {
+    setIntersectionFunctionTable_atIndex :: (self: *void, intersectionFunctionTable: *MTLIntersectionFunctionTable, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTable: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTable: *MTLIntersectionFunctionTable, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setIntersectionFunctionTable:atIndex:"), intersectionFunctionTable, index);
     }
-    setIntersectionFunctionTables_withRange :: (self: *void, intersectionFunctionTables: *id, range: NSRange) -> void {
+    setIntersectionFunctionTables_withRange :: (self: *void, intersectionFunctionTables: **MTLIntersectionFunctionTable, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTables: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, intersectionFunctionTables: **MTLIntersectionFunctionTable, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setIntersectionFunctionTables:withRange:"), intersectionFunctionTables, range);
     }
-    setDepthStencilState_atIndex :: (self: *void, depthStencilState: id, index: NSUInteger) -> void {
+    setDepthStencilState_atIndex :: (self: *void, depthStencilState: *MTLDepthStencilState, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, depthStencilState: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, depthStencilState: *MTLDepthStencilState, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setDepthStencilState:atIndex:"), depthStencilState, index);
     }
-    setDepthStencilStates_withRange :: (self: *void, depthStencilStates: *id, range: NSRange) -> void {
+    setDepthStencilStates_withRange :: (self: *void, depthStencilStates: **MTLDepthStencilState, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, depthStencilStates: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, depthStencilStates: **MTLDepthStencilState, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setDepthStencilStates:withRange:"), depthStencilStates, range);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -15364,19 +15364,19 @@ MTL4CommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("barrierAfterEncoderStages:beforeEncoderStages:visibilityOptions:"), afterEncoderStages, beforeEncoderStages, visibilityOptions);
     }
-    updateFence_afterEncoderStages :: (self: *void, fence: id, afterEncoderStages: MTLStages) -> void {
+    updateFence_afterEncoderStages :: (self: *void, fence: *MTLFence, afterEncoderStages: MTLStages) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: id, afterEncoderStages: MTLStages) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: *MTLFence, afterEncoderStages: MTLStages) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("updateFence:afterEncoderStages:"), fence, afterEncoderStages);
     }
-    waitForFence_beforeEncoderStages :: (self: *void, fence: id, beforeEncoderStages: MTLStages) -> void {
+    waitForFence_beforeEncoderStages :: (self: *void, fence: *MTLFence, beforeEncoderStages: MTLStages) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: id, beforeEncoderStages: MTLStages) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: *MTLFence, beforeEncoderStages: MTLStages) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("waitForFence:beforeEncoderStages:"), fence, beforeEncoderStages);
     }
@@ -15428,11 +15428,11 @@ MTL4CommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    commandBuffer :: (self: *void) -> id {
+    commandBuffer :: (self: *void) -> *MTL4CommandBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTL4CommandBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("commandBuffer"));
     }
@@ -15456,11 +15456,11 @@ MTL4RenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setColorAttachmentMap:"), mapping);
     }
-    setRenderPipelineState :: (self: *void, pipelineState: id) -> void {
+    setRenderPipelineState :: (self: *void, pipelineState: *MTLRenderPipelineState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelineState: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelineState: *MTLRenderPipelineState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setRenderPipelineState:"), pipelineState);
     }
@@ -15552,11 +15552,11 @@ MTL4RenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setBlendColorRed:green:blue:alpha:"), red, green, blue, alpha);
     }
-    setDepthStencilState :: (self: *void, depthStencilState: id) -> void {
+    setDepthStencilState :: (self: *void, depthStencilState: *MTLDepthStencilState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, depthStencilState: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, depthStencilState: *MTLDepthStencilState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setDepthStencilState:"), depthStencilState);
     }
@@ -15672,19 +15672,19 @@ MTL4RenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("drawIndexedPrimitives:indexType:indexBuffer:indexBufferLength:indirectBuffer:"), primitiveType, indexType, indexBuffer, indexBufferLength, indirectBuffer);
     }
-    executeCommandsInBuffer_withRange :: (self: *void, indirectCommandBuffer: id, executionRange: NSRange) -> void {
+    executeCommandsInBuffer_withRange :: (self: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, executionRange: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: id, executionRange: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, executionRange: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("executeCommandsInBuffer:withRange:"), indirectCommandBuffer, executionRange);
     }
-    executeCommandsInBuffer_indirectBuffer :: (self: *void, indirectCommandBuffer: id, indirectRangeBuffer: MTLGPUAddress) -> void {
+    executeCommandsInBuffer_indirectBuffer :: (self: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, indirectRangeBuffer: MTLGPUAddress) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: id, indirectRangeBuffer: MTLGPUAddress) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, indirectRangeBuffer: MTLGPUAddress) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("executeCommandsInBuffer:indirectBuffer:"), indirectCommandBuffer, indirectRangeBuffer);
     }
@@ -15736,11 +15736,11 @@ MTL4RenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setThreadgroupMemoryLength:offset:atIndex:"), length, offset, index);
     }
-    setArgumentTable_atStages :: (self: *void, argumentTable: id, stages: MTLRenderStages) -> void {
+    setArgumentTable_atStages :: (self: *void, argumentTable: *MTL4ArgumentTable, stages: MTLRenderStages) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, argumentTable: id, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, argumentTable: *MTL4ArgumentTable, stages: MTLRenderStages) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setArgumentTable:atStages:"), argumentTable, stages);
     }
@@ -15752,11 +15752,11 @@ MTL4RenderCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("setFrontFacingWinding:"), frontFacingWinding);
     }
-    writeTimestampWithGranularity_afterStage_intoHeap_atIndex :: (self: *void, granularity: MTL4TimestampGranularity, stage: MTLRenderStages, counterHeap: id, index: NSUInteger) -> void {
+    writeTimestampWithGranularity_afterStage_intoHeap_atIndex :: (self: *void, granularity: MTL4TimestampGranularity, stage: MTLRenderStages, counterHeap: *MTL4CounterHeap, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, granularity: MTL4TimestampGranularity, stage: MTLRenderStages, counterHeap: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, granularity: MTL4TimestampGranularity, stage: MTLRenderStages, counterHeap: *MTL4CounterHeap, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("writeTimestampWithGranularity:afterStage:intoHeap:atIndex:"), granularity, stage, counterHeap, index);
     }
@@ -15780,38 +15780,38 @@ MTL4RenderCommandEncoder :: struct {
 
 MTL4CommandBufferOptions :: struct {
     using #as nsobject: NSObject;
-    logState :: (self: *MTL4CommandBufferOptions) -> id {
+    logState :: (self: *MTL4CommandBufferOptions) -> *MTLLogState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTL4CommandBufferOptions, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTL4CommandBufferOptions, __objc_selector_0: *void) -> *MTLLogState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("logState"));
     }
-    setLogState :: (self: *MTL4CommandBufferOptions, logState: id) -> void {
+    setLogState :: (self: *MTL4CommandBufferOptions, logState: *MTLLogState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTL4CommandBufferOptions, __objc_selector_0: *void, logState: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTL4CommandBufferOptions, __objc_selector_0: *void, logState: *MTLLogState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setLogState:"), logState);
     }
 }
 
 MTL4CommandBuffer :: struct {
-    beginCommandBufferWithAllocator :: (self: *void, allocator: id) -> void {
+    beginCommandBufferWithAllocator :: (self: *void, allocator: *MTL4CommandAllocator) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, allocator: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, allocator: *MTL4CommandAllocator) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("beginCommandBufferWithAllocator:"), allocator);
     }
-    beginCommandBufferWithAllocator_options :: (self: *void, allocator: id, options: *MTL4CommandBufferOptions) -> void {
+    beginCommandBufferWithAllocator_options :: (self: *void, allocator: *MTL4CommandAllocator, options: *MTL4CommandBufferOptions) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, allocator: id, options: *MTL4CommandBufferOptions) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, allocator: *MTL4CommandAllocator, options: *MTL4CommandBufferOptions) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("beginCommandBufferWithAllocator:options:"), allocator, options);
     }
@@ -15823,51 +15823,51 @@ MTL4CommandBuffer :: struct {
 
         __objc_call_0(self, __objc_register_0("endCommandBuffer"));
     }
-    renderCommandEncoderWithDescriptor :: (self: *void, descriptor: *MTL4RenderPassDescriptor) -> id {
+    renderCommandEncoderWithDescriptor :: (self: *void, descriptor: *MTL4RenderPassDescriptor) -> *MTL4RenderCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4RenderPassDescriptor) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4RenderPassDescriptor) -> *MTL4RenderCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("renderCommandEncoderWithDescriptor:"), descriptor);
     }
-    renderCommandEncoderWithDescriptor_options :: (self: *void, descriptor: *MTL4RenderPassDescriptor, options: MTL4RenderEncoderOptions) -> id {
+    renderCommandEncoderWithDescriptor_options :: (self: *void, descriptor: *MTL4RenderPassDescriptor, options: MTL4RenderEncoderOptions) -> *MTL4RenderCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4RenderPassDescriptor, options: MTL4RenderEncoderOptions) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4RenderPassDescriptor, options: MTL4RenderEncoderOptions) -> *MTL4RenderCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("renderCommandEncoderWithDescriptor:options:"), descriptor, options);
     }
-    computeCommandEncoder :: (self: *void) -> id {
+    computeCommandEncoder :: (self: *void) -> *MTL4ComputeCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTL4ComputeCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("computeCommandEncoder"));
     }
-    machineLearningCommandEncoder :: (self: *void) -> id {
+    machineLearningCommandEncoder :: (self: *void) -> *MTL4MachineLearningCommandEncoder {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTL4MachineLearningCommandEncoder #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("machineLearningCommandEncoder"));
     }
-    useResidencySet :: (self: *void, residencySet: id) -> void {
+    useResidencySet :: (self: *void, residencySet: *MTLResidencySet) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySet: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySet: *MTLResidencySet) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useResidencySet:"), residencySet);
     }
-    useResidencySets_count :: (self: *void, residencySets: *id, count: NSUInteger) -> void {
+    useResidencySets_count :: (self: *void, residencySets: **MTLResidencySet, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySets: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySets: **MTLResidencySet, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useResidencySets:count:"), residencySets, count);
     }
@@ -15887,27 +15887,27 @@ MTL4CommandBuffer :: struct {
 
         __objc_call_0(self, __objc_register_0("popDebugGroup"));
     }
-    writeTimestampIntoHeap_atIndex :: (self: *void, counterHeap: id, index: NSUInteger) -> void {
+    writeTimestampIntoHeap_atIndex :: (self: *void, counterHeap: *MTL4CounterHeap, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, counterHeap: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, counterHeap: *MTL4CounterHeap, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("writeTimestampIntoHeap:atIndex:"), counterHeap, index);
     }
-    resolveCounterHeap_withRange_intoBuffer_waitFence_updateFence :: (self: *void, counterHeap: id, range: NSRange, bufferRange: MTL4BufferRange, fenceToWait: id, fenceToUpdate: id) -> void {
+    resolveCounterHeap_withRange_intoBuffer_waitFence_updateFence :: (self: *void, counterHeap: *MTL4CounterHeap, range: NSRange, bufferRange: MTL4BufferRange, fenceToWait: *MTLFence, fenceToUpdate: *MTLFence) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, counterHeap: id, range: NSRange, bufferRange: MTL4BufferRange, fenceToWait: id, fenceToUpdate: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, counterHeap: *MTL4CounterHeap, range: NSRange, bufferRange: MTL4BufferRange, fenceToWait: *MTLFence, fenceToUpdate: *MTLFence) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("resolveCounterHeap:withRange:intoBuffer:waitFence:updateFence:"), counterHeap, range, bufferRange, fenceToWait, fenceToUpdate);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -15930,11 +15930,11 @@ MTL4CommandBuffer :: struct {
 }
 
 MTLEvent :: struct {
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -16175,123 +16175,123 @@ MTL4CopySparseBufferMappingOperation :: struct {
 }
 
 MTL4CommandQueue :: struct {
-    commit_count :: (self: *void, commandBuffers: *id, count: NSUInteger) -> void {
+    commit_count :: (self: *void, commandBuffers: **MTL4CommandBuffer, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, commandBuffers: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, commandBuffers: **MTL4CommandBuffer, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("commit:count:"), commandBuffers, count);
     }
-    commit_count_options :: (self: *void, commandBuffers: *id, count: NSUInteger, options: *MTL4CommitOptions) -> void {
+    commit_count_options :: (self: *void, commandBuffers: **MTL4CommandBuffer, count: NSUInteger, options: *MTL4CommitOptions) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, commandBuffers: *id, count: NSUInteger, options: *MTL4CommitOptions) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, commandBuffers: **MTL4CommandBuffer, count: NSUInteger, options: *MTL4CommitOptions) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("commit:count:options:"), commandBuffers, count, options);
     }
-    signalEvent_value :: (self: *void, event: id, value: u64) -> void {
+    signalEvent_value :: (self: *void, event: *MTLEvent, value: u64) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, event: id, value: u64) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, event: *MTLEvent, value: u64) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("signalEvent:value:"), event, value);
     }
-    waitForEvent_value :: (self: *void, event: id, value: u64) -> void {
+    waitForEvent_value :: (self: *void, event: *MTLEvent, value: u64) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, event: id, value: u64) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, event: *MTLEvent, value: u64) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("waitForEvent:value:"), event, value);
     }
-    signalDrawable :: (self: *void, drawable: id) -> void {
+    signalDrawable :: (self: *void, drawable: *MTLDrawable) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, drawable: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, drawable: *MTLDrawable) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("signalDrawable:"), drawable);
     }
-    waitForDrawable :: (self: *void, drawable: id) -> void {
+    waitForDrawable :: (self: *void, drawable: *MTLDrawable) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, drawable: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, drawable: *MTLDrawable) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("waitForDrawable:"), drawable);
     }
-    addResidencySet :: (self: *void, residencySet: id) -> void {
+    addResidencySet :: (self: *void, residencySet: *MTLResidencySet) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySet: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySet: *MTLResidencySet) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("addResidencySet:"), residencySet);
     }
-    addResidencySets_count :: (self: *void, residencySets: *id, count: NSUInteger) -> void {
+    addResidencySets_count :: (self: *void, residencySets: **MTLResidencySet, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySets: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySets: **MTLResidencySet, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("addResidencySets:count:"), residencySets, count);
     }
-    removeResidencySet :: (self: *void, residencySet: id) -> void {
+    removeResidencySet :: (self: *void, residencySet: *MTLResidencySet) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySet: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySet: *MTLResidencySet) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("removeResidencySet:"), residencySet);
     }
-    removeResidencySets_count :: (self: *void, residencySets: *id, count: NSUInteger) -> void {
+    removeResidencySets_count :: (self: *void, residencySets: **MTLResidencySet, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySets: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, residencySets: **MTLResidencySet, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("removeResidencySets:count:"), residencySets, count);
     }
-    updateTextureMappings_heap_operations_count :: (self: *void, texture: id, heap: id, operations: *MTL4UpdateSparseTextureMappingOperation, count: NSUInteger) -> void {
+    updateTextureMappings_heap_operations_count :: (self: *void, texture: *MTLTexture, heap: *MTLHeap, operations: *MTL4UpdateSparseTextureMappingOperation, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, heap: id, operations: *MTL4UpdateSparseTextureMappingOperation, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, heap: *MTLHeap, operations: *MTL4UpdateSparseTextureMappingOperation, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("updateTextureMappings:heap:operations:count:"), texture, heap, operations, count);
     }
-    copyTextureMappingsFromTexture_toTexture_operations_count :: (self: *void, sourceTexture: id, destinationTexture: id, operations: *MTL4CopySparseTextureMappingOperation, count: NSUInteger) -> void {
+    copyTextureMappingsFromTexture_toTexture_operations_count :: (self: *void, sourceTexture: *MTLTexture, destinationTexture: *MTLTexture, operations: *MTL4CopySparseTextureMappingOperation, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: id, destinationTexture: id, operations: *MTL4CopySparseTextureMappingOperation, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: *MTLTexture, destinationTexture: *MTLTexture, operations: *MTL4CopySparseTextureMappingOperation, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyTextureMappingsFromTexture:toTexture:operations:count:"), sourceTexture, destinationTexture, operations, count);
     }
-    updateBufferMappings_heap_operations_count :: (self: *void, buffer: id, heap: id, operations: *MTL4UpdateSparseBufferMappingOperation, count: NSUInteger) -> void {
+    updateBufferMappings_heap_operations_count :: (self: *void, buffer: *MTLBuffer, heap: *MTLHeap, operations: *MTL4UpdateSparseBufferMappingOperation, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, heap: id, operations: *MTL4UpdateSparseBufferMappingOperation, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, heap: *MTLHeap, operations: *MTL4UpdateSparseBufferMappingOperation, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("updateBufferMappings:heap:operations:count:"), buffer, heap, operations, count);
     }
-    copyBufferMappingsFromBuffer_toBuffer_operations_count :: (self: *void, sourceBuffer: id, destinationBuffer: id, operations: *MTL4CopySparseBufferMappingOperation, count: NSUInteger) -> void {
+    copyBufferMappingsFromBuffer_toBuffer_operations_count :: (self: *void, sourceBuffer: *MTLBuffer, destinationBuffer: *MTLBuffer, operations: *MTL4CopySparseBufferMappingOperation, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: id, destinationBuffer: id, operations: *MTL4CopySparseBufferMappingOperation, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: *MTLBuffer, destinationBuffer: *MTLBuffer, operations: *MTL4CopySparseBufferMappingOperation, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyBufferMappingsFromBuffer:toBuffer:operations:count:"), sourceBuffer, destinationBuffer, operations, count);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -16389,27 +16389,27 @@ MTLCaptureManager :: struct {
 
         return __objc_call_0(self, __objc_register_0("init"));
     }
-    newCaptureScopeWithDevice :: (self: *MTLCaptureManager, device: id) -> id {
+    newCaptureScopeWithDevice :: (self: *MTLCaptureManager, device: *MTLDevice) -> *MTLCaptureScope {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, device: id) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, device: *MTLDevice) -> *MTLCaptureScope #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newCaptureScopeWithDevice:"), device);
     }
-    newCaptureScopeWithCommandQueue :: (self: *MTLCaptureManager, commandQueue: id) -> id {
+    newCaptureScopeWithCommandQueue :: (self: *MTLCaptureManager, commandQueue: *MTLCommandQueue) -> *MTLCaptureScope {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, commandQueue: id) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, commandQueue: *MTLCommandQueue) -> *MTLCaptureScope #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newCaptureScopeWithCommandQueue:"), commandQueue);
     }
-    newCaptureScopeWithMTL4CommandQueue :: (self: *MTLCaptureManager, commandQueue: id) -> id {
+    newCaptureScopeWithMTL4CommandQueue :: (self: *MTLCaptureManager, commandQueue: *MTL4CommandQueue) -> *MTLCaptureScope {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, commandQueue: id) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, commandQueue: *MTL4CommandQueue) -> *MTLCaptureScope #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newCaptureScopeWithMTL4CommandQueue:"), commandQueue);
     }
@@ -16429,27 +16429,27 @@ MTLCaptureManager :: struct {
 
         return __objc_call_0(self, __objc_register_0("startCaptureWithDescriptor:error:"), descriptor, error);
     }
-    startCaptureWithDevice :: (self: *MTLCaptureManager, device: id) -> void {
+    startCaptureWithDevice :: (self: *MTLCaptureManager, device: *MTLDevice) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, device: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, device: *MTLDevice) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("startCaptureWithDevice:"), device);
     }
-    startCaptureWithCommandQueue :: (self: *MTLCaptureManager, commandQueue: id) -> void {
+    startCaptureWithCommandQueue :: (self: *MTLCaptureManager, commandQueue: *MTLCommandQueue) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, commandQueue: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, commandQueue: *MTLCommandQueue) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("startCaptureWithCommandQueue:"), commandQueue);
     }
-    startCaptureWithScope :: (self: *MTLCaptureManager, captureScope: id) -> void {
+    startCaptureWithScope :: (self: *MTLCaptureManager, captureScope: *MTLCaptureScope) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, captureScope: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, captureScope: *MTLCaptureScope) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("startCaptureWithScope:"), captureScope);
     }
@@ -16461,19 +16461,19 @@ MTLCaptureManager :: struct {
 
         __objc_call_0(self, __objc_register_0("stopCapture"));
     }
-    defaultCaptureScope :: (self: *MTLCaptureManager) -> id {
+    defaultCaptureScope :: (self: *MTLCaptureManager) -> *MTLCaptureScope {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void) -> *MTLCaptureScope #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("defaultCaptureScope"));
     }
-    setDefaultCaptureScope :: (self: *MTLCaptureManager, defaultCaptureScope: id) -> void {
+    setDefaultCaptureScope :: (self: *MTLCaptureManager, defaultCaptureScope: *MTLCaptureScope) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, defaultCaptureScope: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLCaptureManager, __objc_selector_0: *void, defaultCaptureScope: *MTLCaptureScope) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setDefaultCaptureScope:"), defaultCaptureScope);
     }
@@ -16520,78 +16520,78 @@ MTLCaptureScope :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
-    commandQueue :: (self: *void) -> id {
+    commandQueue :: (self: *void) -> *MTLCommandQueue {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLCommandQueue #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("commandQueue"));
     }
-    mtl4CommandQueue :: (self: *void) -> id {
+    mtl4CommandQueue :: (self: *void) -> *MTL4CommandQueue {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTL4CommandQueue #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("mtl4CommandQueue"));
     }
 }
 
 MTLIndirectRenderCommand :: struct {
-    setRenderPipelineState :: (self: *void, pipelineState: id) -> void {
+    setRenderPipelineState :: (self: *void, pipelineState: *MTLRenderPipelineState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelineState: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelineState: *MTLRenderPipelineState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setRenderPipelineState:"), pipelineState);
     }
-    setVertexBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setVertexBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexBuffer:offset:atIndex:"), buffer, offset, index);
     }
-    setFragmentBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setFragmentBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFragmentBuffer:offset:atIndex:"), buffer, offset, index);
     }
-    setVertexBuffer_offset_attributeStride_atIndex :: (self: *void, buffer: id, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void {
+    setVertexBuffer_offset_attributeStride_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVertexBuffer:offset:attributeStride:atIndex:"), buffer, offset, stride, index);
     }
-    drawPatches_patchStart_patchCount_patchIndexBuffer_patchIndexBufferOffset_instanceCount_baseInstance_tessellationFactorBuffer_tessellationFactorBufferOffset_tessellationFactorBufferInstanceStride :: (self: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: id, patchIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger, buffer: id, offset: NSUInteger, instanceStride: NSUInteger) -> void {
+    drawPatches_patchStart_patchCount_patchIndexBuffer_patchIndexBufferOffset_instanceCount_baseInstance_tessellationFactorBuffer_tessellationFactorBufferOffset_tessellationFactorBufferInstanceStride :: (self: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: *MTLBuffer, patchIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger, buffer: *MTLBuffer, offset: NSUInteger, instanceStride: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: id, patchIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger, buffer: id, offset: NSUInteger, instanceStride: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: *MTLBuffer, patchIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger, buffer: *MTLBuffer, offset: NSUInteger, instanceStride: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:instanceCount:baseInstance:tessellationFactorBuffer:tessellationFactorBufferOffset:tessellationFactorBufferInstanceStride:"), numberOfPatchControlPoints, patchStart, patchCount, patchIndexBuffer, patchIndexBufferOffset, instanceCount, baseInstance, buffer, offset, instanceStride);
     }
-    drawIndexedPatches_patchStart_patchCount_patchIndexBuffer_patchIndexBufferOffset_controlPointIndexBuffer_controlPointIndexBufferOffset_instanceCount_baseInstance_tessellationFactorBuffer_tessellationFactorBufferOffset_tessellationFactorBufferInstanceStride :: (self: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: id, patchIndexBufferOffset: NSUInteger, controlPointIndexBuffer: id, controlPointIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger, buffer: id, offset: NSUInteger, instanceStride: NSUInteger) -> void {
+    drawIndexedPatches_patchStart_patchCount_patchIndexBuffer_patchIndexBufferOffset_controlPointIndexBuffer_controlPointIndexBufferOffset_instanceCount_baseInstance_tessellationFactorBuffer_tessellationFactorBufferOffset_tessellationFactorBufferInstanceStride :: (self: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: *MTLBuffer, patchIndexBufferOffset: NSUInteger, controlPointIndexBuffer: *MTLBuffer, controlPointIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger, buffer: *MTLBuffer, offset: NSUInteger, instanceStride: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: id, patchIndexBufferOffset: NSUInteger, controlPointIndexBuffer: id, controlPointIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger, buffer: id, offset: NSUInteger, instanceStride: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, numberOfPatchControlPoints: NSUInteger, patchStart: NSUInteger, patchCount: NSUInteger, patchIndexBuffer: *MTLBuffer, patchIndexBufferOffset: NSUInteger, controlPointIndexBuffer: *MTLBuffer, controlPointIndexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseInstance: NSUInteger, buffer: *MTLBuffer, offset: NSUInteger, instanceStride: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawIndexedPatches:patchStart:patchCount:patchIndexBuffer:patchIndexBufferOffset:controlPointIndexBuffer:controlPointIndexBufferOffset:instanceCount:baseInstance:tessellationFactorBuffer:tessellationFactorBufferOffset:tessellationFactorBufferInstanceStride:"), numberOfPatchControlPoints, patchStart, patchCount, patchIndexBuffer, patchIndexBufferOffset, controlPointIndexBuffer, controlPointIndexBufferOffset, instanceCount, baseInstance, buffer, offset, instanceStride);
     }
@@ -16603,11 +16603,11 @@ MTLIndirectRenderCommand :: struct {
 
         __objc_call_0(self, __objc_register_0("drawPrimitives:vertexStart:vertexCount:instanceCount:baseInstance:"), primitiveType, vertexStart, vertexCount, instanceCount, baseInstance);
     }
-    drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset_instanceCount_baseVertex_baseInstance :: (self: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: id, indexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseVertex: NSInteger, baseInstance: NSUInteger) -> void {
+    drawIndexedPrimitives_indexCount_indexType_indexBuffer_indexBufferOffset_instanceCount_baseVertex_baseInstance :: (self: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: *MTLBuffer, indexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseVertex: NSInteger, baseInstance: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: id, indexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseVertex: NSInteger, baseInstance: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, primitiveType: MTLPrimitiveType, indexCount: NSUInteger, indexType: MTLIndexType, indexBuffer: *MTLBuffer, indexBufferOffset: NSUInteger, instanceCount: NSUInteger, baseVertex: NSInteger, baseInstance: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("drawIndexedPrimitives:indexCount:indexType:indexBuffer:indexBufferOffset:instanceCount:baseVertex:baseInstance:"), primitiveType, indexCount, indexType, indexBuffer, indexBufferOffset, instanceCount, baseVertex, baseInstance);
     }
@@ -16619,19 +16619,19 @@ MTLIndirectRenderCommand :: struct {
 
         __objc_call_0(self, __objc_register_0("setObjectThreadgroupMemoryLength:atIndex:"), length, index);
     }
-    setObjectBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setObjectBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setObjectBuffer:offset:atIndex:"), buffer, offset, index);
     }
-    setMeshBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setMeshBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setMeshBuffer:offset:atIndex:"), buffer, offset, index);
     }
@@ -16667,11 +16667,11 @@ MTLIndirectRenderCommand :: struct {
 
         __objc_call_0(self, __objc_register_0("clearBarrier"));
     }
-    setDepthStencilState :: (self: *void, depthStencilState: id) -> void {
+    setDepthStencilState :: (self: *void, depthStencilState: *MTLDepthStencilState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, depthStencilState: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, depthStencilState: *MTLDepthStencilState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setDepthStencilState:"), depthStencilState);
     }
@@ -16726,27 +16726,27 @@ MTLIndirectRenderCommand :: struct {
 }
 
 MTLIndirectComputeCommand :: struct {
-    setComputePipelineState :: (self: *void, pipelineState: id) -> void {
+    setComputePipelineState :: (self: *void, pipelineState: *MTLComputePipelineState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelineState: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelineState: *MTLComputePipelineState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setComputePipelineState:"), pipelineState);
     }
-    setKernelBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setKernelBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setKernelBuffer:offset:atIndex:"), buffer, offset, index);
     }
-    setKernelBuffer_offset_attributeStride_atIndex :: (self: *void, buffer: id, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void {
+    setKernelBuffer_offset_attributeStride_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, stride: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setKernelBuffer:offset:attributeStride:atIndex:"), buffer, offset, stride, index);
     }
@@ -17152,19 +17152,19 @@ MTLIndirectCommandBuffer :: struct {
 
         __objc_call_0(self, __objc_register_0("resetWithRange:"), range);
     }
-    indirectRenderCommandAtIndex :: (self: *void, commandIndex: NSUInteger) -> id {
+    indirectRenderCommandAtIndex :: (self: *void, commandIndex: NSUInteger) -> *MTLIndirectRenderCommand {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, commandIndex: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, commandIndex: NSUInteger) -> *MTLIndirectRenderCommand #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("indirectRenderCommandAtIndex:"), commandIndex);
     }
-    indirectComputeCommandAtIndex :: (self: *void, commandIndex: NSUInteger) -> id {
+    indirectComputeCommandAtIndex :: (self: *void, commandIndex: NSUInteger) -> *MTLIndirectComputeCommand {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, commandIndex: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, commandIndex: NSUInteger) -> *MTLIndirectComputeCommand #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("indirectComputeCommandAtIndex:"), commandIndex);
     }
@@ -17244,19 +17244,19 @@ MTLFunctionLog :: struct {
 
         return __objc_call_0(self, __objc_register_0("encoderLabel"));
     }
-    function :: (self: *void) -> id {
+    function :: (self: *void) -> *MTLFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("function"));
     }
-    debugLocation :: (self: *void) -> id {
+    debugLocation :: (self: *void) -> *MTLFunctionLogDebugLocation {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLFunctionLogDebugLocation #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("debugLocation"));
     }
@@ -17264,115 +17264,115 @@ MTLFunctionLog :: struct {
 
 MTLAccelerationStructureCommandEncoder :: struct {
     using #as mtlcommandencoder: MTLCommandEncoder;
-    buildAccelerationStructure_descriptor_scratchBuffer_scratchBufferOffset :: (self: *void, accelerationStructure: id, descriptor: *MTLAccelerationStructureDescriptor, scratchBuffer: id, scratchBufferOffset: NSUInteger) -> void {
+    buildAccelerationStructure_descriptor_scratchBuffer_scratchBufferOffset :: (self: *void, accelerationStructure: *MTLAccelerationStructure, descriptor: *MTLAccelerationStructureDescriptor, scratchBuffer: *MTLBuffer, scratchBufferOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: id, descriptor: *MTLAccelerationStructureDescriptor, scratchBuffer: id, scratchBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: *MTLAccelerationStructure, descriptor: *MTLAccelerationStructureDescriptor, scratchBuffer: *MTLBuffer, scratchBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("buildAccelerationStructure:descriptor:scratchBuffer:scratchBufferOffset:"), accelerationStructure, descriptor, scratchBuffer, scratchBufferOffset);
     }
-    refitAccelerationStructure_descriptor_destination_scratchBuffer_scratchBufferOffset :: (self: *void, sourceAccelerationStructure: id, descriptor: *MTLAccelerationStructureDescriptor, destinationAccelerationStructure: id, scratchBuffer: id, scratchBufferOffset: NSUInteger) -> void {
+    refitAccelerationStructure_descriptor_destination_scratchBuffer_scratchBufferOffset :: (self: *void, sourceAccelerationStructure: *MTLAccelerationStructure, descriptor: *MTLAccelerationStructureDescriptor, destinationAccelerationStructure: *MTLAccelerationStructure, scratchBuffer: *MTLBuffer, scratchBufferOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: id, descriptor: *MTLAccelerationStructureDescriptor, destinationAccelerationStructure: id, scratchBuffer: id, scratchBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: *MTLAccelerationStructure, descriptor: *MTLAccelerationStructureDescriptor, destinationAccelerationStructure: *MTLAccelerationStructure, scratchBuffer: *MTLBuffer, scratchBufferOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("refitAccelerationStructure:descriptor:destination:scratchBuffer:scratchBufferOffset:"), sourceAccelerationStructure, descriptor, destinationAccelerationStructure, scratchBuffer, scratchBufferOffset);
     }
-    refitAccelerationStructure_descriptor_destination_scratchBuffer_scratchBufferOffset_options :: (self: *void, sourceAccelerationStructure: id, descriptor: *MTLAccelerationStructureDescriptor, destinationAccelerationStructure: id, scratchBuffer: id, scratchBufferOffset: NSUInteger, options: MTLAccelerationStructureRefitOptions) -> void {
+    refitAccelerationStructure_descriptor_destination_scratchBuffer_scratchBufferOffset_options :: (self: *void, sourceAccelerationStructure: *MTLAccelerationStructure, descriptor: *MTLAccelerationStructureDescriptor, destinationAccelerationStructure: *MTLAccelerationStructure, scratchBuffer: *MTLBuffer, scratchBufferOffset: NSUInteger, options: MTLAccelerationStructureRefitOptions) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: id, descriptor: *MTLAccelerationStructureDescriptor, destinationAccelerationStructure: id, scratchBuffer: id, scratchBufferOffset: NSUInteger, options: MTLAccelerationStructureRefitOptions) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: *MTLAccelerationStructure, descriptor: *MTLAccelerationStructureDescriptor, destinationAccelerationStructure: *MTLAccelerationStructure, scratchBuffer: *MTLBuffer, scratchBufferOffset: NSUInteger, options: MTLAccelerationStructureRefitOptions) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("refitAccelerationStructure:descriptor:destination:scratchBuffer:scratchBufferOffset:options:"), sourceAccelerationStructure, descriptor, destinationAccelerationStructure, scratchBuffer, scratchBufferOffset, options);
     }
-    copyAccelerationStructure_toAccelerationStructure :: (self: *void, sourceAccelerationStructure: id, destinationAccelerationStructure: id) -> void {
+    copyAccelerationStructure_toAccelerationStructure :: (self: *void, sourceAccelerationStructure: *MTLAccelerationStructure, destinationAccelerationStructure: *MTLAccelerationStructure) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: id, destinationAccelerationStructure: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: *MTLAccelerationStructure, destinationAccelerationStructure: *MTLAccelerationStructure) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyAccelerationStructure:toAccelerationStructure:"), sourceAccelerationStructure, destinationAccelerationStructure);
     }
-    writeCompactedAccelerationStructureSize_toBuffer_offset :: (self: *void, accelerationStructure: id, buffer: id, offset: NSUInteger) -> void {
+    writeCompactedAccelerationStructureSize_toBuffer_offset :: (self: *void, accelerationStructure: *MTLAccelerationStructure, buffer: *MTLBuffer, offset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: id, buffer: id, offset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: *MTLAccelerationStructure, buffer: *MTLBuffer, offset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("writeCompactedAccelerationStructureSize:toBuffer:offset:"), accelerationStructure, buffer, offset);
     }
-    writeCompactedAccelerationStructureSize_toBuffer_offset_sizeDataType :: (self: *void, accelerationStructure: id, buffer: id, offset: NSUInteger, sizeDataType: MTLDataType) -> void {
+    writeCompactedAccelerationStructureSize_toBuffer_offset_sizeDataType :: (self: *void, accelerationStructure: *MTLAccelerationStructure, buffer: *MTLBuffer, offset: NSUInteger, sizeDataType: MTLDataType) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: id, buffer: id, offset: NSUInteger, sizeDataType: MTLDataType) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: *MTLAccelerationStructure, buffer: *MTLBuffer, offset: NSUInteger, sizeDataType: MTLDataType) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("writeCompactedAccelerationStructureSize:toBuffer:offset:sizeDataType:"), accelerationStructure, buffer, offset, sizeDataType);
     }
-    copyAndCompactAccelerationStructure_toAccelerationStructure :: (self: *void, sourceAccelerationStructure: id, destinationAccelerationStructure: id) -> void {
+    copyAndCompactAccelerationStructure_toAccelerationStructure :: (self: *void, sourceAccelerationStructure: *MTLAccelerationStructure, destinationAccelerationStructure: *MTLAccelerationStructure) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: id, destinationAccelerationStructure: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: *MTLAccelerationStructure, destinationAccelerationStructure: *MTLAccelerationStructure) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyAndCompactAccelerationStructure:toAccelerationStructure:"), sourceAccelerationStructure, destinationAccelerationStructure);
     }
-    updateFence :: (self: *void, fence: id) -> void {
+    updateFence :: (self: *void, fence: *MTLFence) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: *MTLFence) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("updateFence:"), fence);
     }
-    waitForFence :: (self: *void, fence: id) -> void {
+    waitForFence :: (self: *void, fence: *MTLFence) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, fence: *MTLFence) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("waitForFence:"), fence);
     }
-    useResource_usage :: (self: *void, resource: id, usage: MTLResourceUsage) -> void {
+    useResource_usage :: (self: *void, resource: *MTLResource, usage: MTLResourceUsage) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resource: id, usage: MTLResourceUsage) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resource: *MTLResource, usage: MTLResourceUsage) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useResource:usage:"), resource, usage);
     }
-    useResources_count_usage :: (self: *void, resources: *id, count: NSUInteger, usage: MTLResourceUsage) -> void {
+    useResources_count_usage :: (self: *void, resources: **MTLResource, count: NSUInteger, usage: MTLResourceUsage) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resources: *id, count: NSUInteger, usage: MTLResourceUsage) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, resources: **MTLResource, count: NSUInteger, usage: MTLResourceUsage) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useResources:count:usage:"), resources, count, usage);
     }
-    useHeap :: (self: *void, heap: id) -> void {
+    useHeap :: (self: *void, heap: *MTLHeap) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heap: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heap: *MTLHeap) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useHeap:"), heap);
     }
-    useHeaps_count :: (self: *void, heaps: *id, count: NSUInteger) -> void {
+    useHeaps_count :: (self: *void, heaps: **MTLHeap, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heaps: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heaps: **MTLHeap, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("useHeaps:count:"), heaps, count);
     }
-    sampleCountersInBuffer_atSampleIndex_withBarrier :: (self: *void, sampleBuffer: id, sampleIndex: NSUInteger, barrier: BOOL) -> void {
+    sampleCountersInBuffer_atSampleIndex_withBarrier :: (self: *void, sampleBuffer: *MTLCounterSampleBuffer, sampleIndex: NSUInteger, barrier: BOOL) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampleBuffer: id, sampleIndex: NSUInteger, barrier: BOOL) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sampleBuffer: *MTLCounterSampleBuffer, sampleIndex: NSUInteger, barrier: BOOL) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("sampleCountersInBuffer:atSampleIndex:withBarrier:"), sampleBuffer, sampleIndex, barrier);
     }
@@ -17380,19 +17380,19 @@ MTLAccelerationStructureCommandEncoder :: struct {
 
 MTLAccelerationStructurePassSampleBufferAttachmentDescriptor :: struct {
     using #as nsobject: NSObject;
-    sampleBuffer :: (self: *MTLAccelerationStructurePassSampleBufferAttachmentDescriptor) -> id {
+    sampleBuffer :: (self: *MTLAccelerationStructurePassSampleBufferAttachmentDescriptor) -> *MTLCounterSampleBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructurePassSampleBufferAttachmentDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructurePassSampleBufferAttachmentDescriptor, __objc_selector_0: *void) -> *MTLCounterSampleBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("sampleBuffer"));
     }
-    setSampleBuffer :: (self: *MTLAccelerationStructurePassSampleBufferAttachmentDescriptor, sampleBuffer: id) -> void {
+    setSampleBuffer :: (self: *MTLAccelerationStructurePassSampleBufferAttachmentDescriptor, sampleBuffer: *MTLCounterSampleBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLAccelerationStructurePassSampleBufferAttachmentDescriptor, __objc_selector_0: *void, sampleBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLAccelerationStructurePassSampleBufferAttachmentDescriptor, __objc_selector_0: *void, sampleBuffer: *MTLCounterSampleBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setSampleBuffer:"), sampleBuffer);
     }
@@ -17691,11 +17691,11 @@ MTLRasterizationRateMapDescriptor :: struct {
 }
 
 MTLRasterizationRateMap :: struct {
-    copyParameterDataToBuffer_offset :: (self: *void, buffer: id, offset: NSUInteger) -> void {
+    copyParameterDataToBuffer_offset :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyParameterDataToBuffer:offset:"), buffer, offset);
     }
@@ -17723,11 +17723,11 @@ MTLRasterizationRateMap :: struct {
 
         return __objc_call_0(self, __objc_register_0("mapPhysicalToScreenCoordinates:forLayer:"), physicalCoordinates, layerIndex);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -17809,11 +17809,11 @@ MTLDynamicLibrary :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -17969,11 +17969,11 @@ MTLBinaryArchive :: struct {
 
         return __objc_call_0(self, __objc_register_0("serializeToURL:error:"), url, error);
     }
-    addFunctionWithDescriptor_library_error :: (self: *void, descriptor: *MTLFunctionDescriptor, library: id, error: **NSError) -> BOOL {
+    addFunctionWithDescriptor_library_error :: (self: *void, descriptor: *MTLFunctionDescriptor, library: *MTLLibrary, error: **NSError) -> BOOL {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLFunctionDescriptor, library: id, error: **NSError) -> BOOL #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTLFunctionDescriptor, library: *MTLLibrary, error: **NSError) -> BOOL #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("addFunctionWithDescriptor:library:error:"), descriptor, library, error);
     }
@@ -17993,11 +17993,11 @@ MTLBinaryArchive :: struct {
 
         __objc_call_0(self, __objc_register_0("setLabel:"), label);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -18064,35 +18064,35 @@ MTLIntersectionFunctionTableDescriptor :: struct {
 
 MTLIntersectionFunctionTable :: struct {
     using #as mtlresource: MTLResource;
-    setBuffer_offset_atIndex :: (self: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void {
+    setBuffer_offset_atIndex :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setBuffer:offset:atIndex:"), buffer, offset, index);
     }
-    setBuffers_offsets_withRange :: (self: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void {
+    setBuffers_offsets_withRange :: (self: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: *id, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffers: **MTLBuffer, offsets: *NSUInteger, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setBuffers:offsets:withRange:"), buffers, offsets, range);
     }
-    setFunction_atIndex :: (self: *void, function: id, index: NSUInteger) -> void {
+    setFunction_atIndex :: (self: *void, function: *MTLFunctionHandle, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, function: *MTLFunctionHandle, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFunction:atIndex:"), function, index);
     }
-    setFunctions_withRange :: (self: *void, functions: *id, range: NSRange) -> void {
+    setFunctions_withRange :: (self: *void, functions: **MTLFunctionHandle, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functions: *id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functions: **MTLFunctionHandle, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setFunctions:withRange:"), functions, range);
     }
@@ -18128,19 +18128,19 @@ MTLIntersectionFunctionTable :: struct {
 
         __objc_call_0(self, __objc_register_0("setOpaqueCurveIntersectionFunctionWithSignature:withRange:"), signature, range);
     }
-    setVisibleFunctionTable_atBufferIndex :: (self: *void, functionTable: id, bufferIndex: NSUInteger) -> void {
+    setVisibleFunctionTable_atBufferIndex :: (self: *void, functionTable: *MTLVisibleFunctionTable, bufferIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTable: id, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTable: *MTLVisibleFunctionTable, bufferIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVisibleFunctionTable:atBufferIndex:"), functionTable, bufferIndex);
     }
-    setVisibleFunctionTables_withBufferRange :: (self: *void, functionTables: *id, bufferRange: NSRange) -> void {
+    setVisibleFunctionTables_withBufferRange :: (self: *void, functionTables: **MTLVisibleFunctionTable, bufferRange: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTables: *id, bufferRange: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, functionTables: **MTLVisibleFunctionTable, bufferRange: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVisibleFunctionTables:withBufferRange:"), functionTables, bufferRange);
     }
@@ -18431,19 +18431,19 @@ MTLIOCommandQueue :: struct {
 
         __objc_call_0(self, __objc_register_0("enqueueBarrier"));
     }
-    commandBuffer :: (self: *void) -> id {
+    commandBuffer :: (self: *void) -> *MTLIOCommandBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLIOCommandBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("commandBuffer"));
     }
-    commandBufferWithUnretainedReferences :: (self: *void) -> id {
+    commandBufferWithUnretainedReferences :: (self: *void) -> *MTLIOCommandBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLIOCommandBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("commandBufferWithUnretainedReferences"));
     }
@@ -18466,22 +18466,22 @@ MTLIOCommandQueue :: struct {
 }
 
 MTLIOScratchBuffer :: struct {
-    buffer :: (self: *void) -> id {
+    buffer :: (self: *void) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("buffer"));
     }
 }
 
 MTLIOScratchBufferAllocator :: struct {
-    newScratchBufferWithMinimumSize :: (self: *void, minimumSize: NSUInteger) -> id {
+    newScratchBufferWithMinimumSize :: (self: *void, minimumSize: NSUInteger) -> *MTLIOScratchBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, minimumSize: NSUInteger) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, minimumSize: NSUInteger) -> *MTLIOScratchBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newScratchBufferWithMinimumSize:"), minimumSize);
     }
@@ -18553,19 +18553,19 @@ MTLIOCommandQueueDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setMaxCommandsInFlight:"), maxCommandsInFlight);
     }
-    scratchBufferAllocator :: (self: *MTLIOCommandQueueDescriptor) -> id {
+    scratchBufferAllocator :: (self: *MTLIOCommandQueueDescriptor) -> *MTLIOScratchBufferAllocator {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLIOCommandQueueDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLIOCommandQueueDescriptor, __objc_selector_0: *void) -> *MTLIOScratchBufferAllocator #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("scratchBufferAllocator"));
     }
-    setScratchBufferAllocator :: (self: *MTLIOCommandQueueDescriptor, scratchBufferAllocator: id) -> void {
+    setScratchBufferAllocator :: (self: *MTLIOCommandQueueDescriptor, scratchBufferAllocator: *MTLIOScratchBufferAllocator) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTLIOCommandQueueDescriptor, __objc_selector_0: *void, scratchBufferAllocator: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTLIOCommandQueueDescriptor, __objc_selector_0: *void, scratchBufferAllocator: *MTLIOScratchBufferAllocator) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setScratchBufferAllocator:"), scratchBufferAllocator);
     }
@@ -18608,35 +18608,35 @@ MTLIOCommandBuffer :: struct {
 
         __objc_call_0(self, __objc_register_0("addCompletedHandler:"), block);
     }
-    loadBytes_size_sourceHandle_sourceHandleOffset :: (self: *void, pointer: *void, size: NSUInteger, sourceHandle: id, sourceHandleOffset: NSUInteger) -> void {
+    loadBytes_size_sourceHandle_sourceHandleOffset :: (self: *void, pointer: *void, size: NSUInteger, sourceHandle: *MTLIOFileHandle, sourceHandleOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pointer: *void, size: NSUInteger, sourceHandle: id, sourceHandleOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pointer: *void, size: NSUInteger, sourceHandle: *MTLIOFileHandle, sourceHandleOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("loadBytes:size:sourceHandle:sourceHandleOffset:"), pointer, size, sourceHandle, sourceHandleOffset);
     }
-    loadBuffer_offset_size_sourceHandle_sourceHandleOffset :: (self: *void, buffer: id, offset: NSUInteger, size: NSUInteger, sourceHandle: id, sourceHandleOffset: NSUInteger) -> void {
+    loadBuffer_offset_size_sourceHandle_sourceHandleOffset :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger, size: NSUInteger, sourceHandle: *MTLIOFileHandle, sourceHandleOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger, size: NSUInteger, sourceHandle: id, sourceHandleOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger, size: NSUInteger, sourceHandle: *MTLIOFileHandle, sourceHandleOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("loadBuffer:offset:size:sourceHandle:sourceHandleOffset:"), buffer, offset, size, sourceHandle, sourceHandleOffset);
     }
-    loadTexture_slice_level_size_sourceBytesPerRow_sourceBytesPerImage_destinationOrigin_sourceHandle_sourceHandleOffset :: (self: *void, texture: id, slice: NSUInteger, level: NSUInteger, size: MTLSize, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, destinationOrigin: MTLOrigin, sourceHandle: id, sourceHandleOffset: NSUInteger) -> void {
+    loadTexture_slice_level_size_sourceBytesPerRow_sourceBytesPerImage_destinationOrigin_sourceHandle_sourceHandleOffset :: (self: *void, texture: *MTLTexture, slice: NSUInteger, level: NSUInteger, size: MTLSize, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, destinationOrigin: MTLOrigin, sourceHandle: *MTLIOFileHandle, sourceHandleOffset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, slice: NSUInteger, level: NSUInteger, size: MTLSize, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, destinationOrigin: MTLOrigin, sourceHandle: id, sourceHandleOffset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, slice: NSUInteger, level: NSUInteger, size: MTLSize, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, destinationOrigin: MTLOrigin, sourceHandle: *MTLIOFileHandle, sourceHandleOffset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("loadTexture:slice:level:size:sourceBytesPerRow:sourceBytesPerImage:destinationOrigin:sourceHandle:sourceHandleOffset:"), texture, slice, level, size, sourceBytesPerRow, sourceBytesPerImage, destinationOrigin, sourceHandle, sourceHandleOffset);
     }
-    copyStatusToBuffer_offset :: (self: *void, buffer: id, offset: NSUInteger) -> void {
+    copyStatusToBuffer_offset :: (self: *void, buffer: *MTLBuffer, offset: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, offset: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, offset: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyStatusToBuffer:offset:"), buffer, offset);
     }
@@ -18696,19 +18696,19 @@ MTLIOCommandBuffer :: struct {
 
         __objc_call_0(self, __objc_register_0("enqueue"));
     }
-    waitForEvent_value :: (self: *void, event: id, value: u64) -> void {
+    waitForEvent_value :: (self: *void, event: *MTLSharedEvent, value: u64) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, event: id, value: u64) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, event: *MTLSharedEvent, value: u64) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("waitForEvent:value:"), event, value);
     }
-    signalEvent_value :: (self: *void, event: id, value: u64) -> void {
+    signalEvent_value :: (self: *void, event: *MTLSharedEvent, value: u64) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, event: id, value: u64) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, event: *MTLSharedEvent, value: u64) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("signalEvent:value:"), event, value);
     }
@@ -18810,35 +18810,35 @@ MTLResidencySet :: struct {
 
         __objc_call_0(self, __objc_register_0("endResidency"));
     }
-    addAllocation :: (self: *void, allocation: id) -> void {
+    addAllocation :: (self: *void, allocation: *MTLAllocation) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, allocation: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, allocation: *MTLAllocation) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("addAllocation:"), allocation);
     }
-    addAllocations_count :: (self: *void, allocations: *id, count: NSUInteger) -> void {
+    addAllocations_count :: (self: *void, allocations: **MTLAllocation, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, allocations: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, allocations: **MTLAllocation, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("addAllocations:count:"), allocations, count);
     }
-    removeAllocation :: (self: *void, allocation: id) -> void {
+    removeAllocation :: (self: *void, allocation: *MTLAllocation) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, allocation: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, allocation: *MTLAllocation) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("removeAllocation:"), allocation);
     }
-    removeAllocations_count :: (self: *void, allocations: *id, count: NSUInteger) -> void {
+    removeAllocations_count :: (self: *void, allocations: **MTLAllocation, count: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, allocations: *id, count: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, allocations: **MTLAllocation, count: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("removeAllocations:count:"), allocations, count);
     }
@@ -18850,11 +18850,11 @@ MTLResidencySet :: struct {
 
         __objc_call_0(self, __objc_register_0("removeAllAllocations"));
     }
-    containsAllocation :: (self: *void, anAllocation: id) -> BOOL {
+    containsAllocation :: (self: *void, anAllocation: *MTLAllocation) -> BOOL {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, anAllocation: id) -> BOOL #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, anAllocation: *MTLAllocation) -> BOOL #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("containsAllocation:"), anAllocation);
     }
@@ -18866,11 +18866,11 @@ MTLResidencySet :: struct {
 
         __objc_call_0(self, __objc_register_0("commit"));
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -18945,11 +18945,11 @@ MTLResourceViewPoolDescriptor :: struct {
 }
 
 MTLResourceViewPool :: struct {
-    copyResourceViewsFromPool_sourceRange_destinationIndex :: (self: *void, sourcePool: id, sourceRange: NSRange, destinationIndex: NSUInteger) -> MTLResourceID {
+    copyResourceViewsFromPool_sourceRange_destinationIndex :: (self: *void, sourcePool: *MTLResourceViewPool, sourceRange: NSRange, destinationIndex: NSUInteger) -> MTLResourceID {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend_stret";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourcePool: id, sourceRange: NSRange, destinationIndex: NSUInteger) -> MTLResourceID #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourcePool: *MTLResourceViewPool, sourceRange: NSRange, destinationIndex: NSUInteger) -> MTLResourceID #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("copyResourceViewsFromPool:sourceRange:destinationIndex:"), sourcePool, sourceRange, destinationIndex);
     }
@@ -18969,11 +18969,11 @@ MTLResourceViewPool :: struct {
 
         return __objc_call_0(self, __objc_register_0("resourceViewCount"));
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -18989,27 +18989,27 @@ MTLResourceViewPool :: struct {
 
 MTLTextureViewPool :: struct {
     using #as mtlresourceviewpool: MTLResourceViewPool;
-    setTextureView_atIndex :: (self: *void, texture: id, index: NSUInteger) -> MTLResourceID {
+    setTextureView_atIndex :: (self: *void, texture: *MTLTexture, index: NSUInteger) -> MTLResourceID {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend_stret";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, index: NSUInteger) -> MTLResourceID #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, index: NSUInteger) -> MTLResourceID #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("setTextureView:atIndex:"), texture, index);
     }
-    setTextureView_descriptor_atIndex :: (self: *void, texture: id, descriptor: *MTLTextureViewDescriptor, index: NSUInteger) -> MTLResourceID {
+    setTextureView_descriptor_atIndex :: (self: *void, texture: *MTLTexture, descriptor: *MTLTextureViewDescriptor, index: NSUInteger) -> MTLResourceID {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend_stret";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, descriptor: *MTLTextureViewDescriptor, index: NSUInteger) -> MTLResourceID #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, descriptor: *MTLTextureViewDescriptor, index: NSUInteger) -> MTLResourceID #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("setTextureView:descriptor:atIndex:"), texture, descriptor, index);
     }
-    setTextureViewFromBuffer_descriptor_offset_bytesPerRow_atIndex :: (self: *void, buffer: id, descriptor: *MTLTextureDescriptor, offset: NSUInteger, bytesPerRow: NSUInteger, index: NSUInteger) -> MTLResourceID {
+    setTextureViewFromBuffer_descriptor_offset_bytesPerRow_atIndex :: (self: *void, buffer: *MTLBuffer, descriptor: *MTLTextureDescriptor, offset: NSUInteger, bytesPerRow: NSUInteger, index: NSUInteger) -> MTLResourceID {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend_stret";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, descriptor: *MTLTextureDescriptor, offset: NSUInteger, bytesPerRow: NSUInteger, index: NSUInteger) -> MTLResourceID #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, descriptor: *MTLTextureDescriptor, offset: NSUInteger, bytesPerRow: NSUInteger, index: NSUInteger) -> MTLResourceID #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("setTextureViewFromBuffer:descriptor:offset:bytesPerRow:atIndex:"), buffer, descriptor, offset, bytesPerRow, index);
     }
@@ -19156,11 +19156,11 @@ MTL4ArgumentTable :: struct {
 
         __objc_call_0(self, __objc_register_0("setSamplerState:atIndex:"), resourceID, bindingIndex);
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -19230,11 +19230,11 @@ MTL4CommandAllocator :: struct {
 
         __objc_call_0(self, __objc_register_0("reset"));
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -19434,35 +19434,35 @@ MTL4RenderPassDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setRenderTargetHeight:"), renderTargetHeight);
     }
-    rasterizationRateMap :: (self: *MTL4RenderPassDescriptor) -> id {
+    rasterizationRateMap :: (self: *MTL4RenderPassDescriptor) -> *MTLRasterizationRateMap {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTL4RenderPassDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTL4RenderPassDescriptor, __objc_selector_0: *void) -> *MTLRasterizationRateMap #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("rasterizationRateMap"));
     }
-    setRasterizationRateMap :: (self: *MTL4RenderPassDescriptor, rasterizationRateMap: id) -> void {
+    setRasterizationRateMap :: (self: *MTL4RenderPassDescriptor, rasterizationRateMap: *MTLRasterizationRateMap) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTL4RenderPassDescriptor, __objc_selector_0: *void, rasterizationRateMap: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTL4RenderPassDescriptor, __objc_selector_0: *void, rasterizationRateMap: *MTLRasterizationRateMap) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setRasterizationRateMap:"), rasterizationRateMap);
     }
-    visibilityResultBuffer :: (self: *MTL4RenderPassDescriptor) -> id {
+    visibilityResultBuffer :: (self: *MTL4RenderPassDescriptor) -> *MTLBuffer {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTL4RenderPassDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTL4RenderPassDescriptor, __objc_selector_0: *void) -> *MTLBuffer #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("visibilityResultBuffer"));
     }
-    setVisibilityResultBuffer :: (self: *MTL4RenderPassDescriptor, visibilityResultBuffer: id) -> void {
+    setVisibilityResultBuffer :: (self: *MTL4RenderPassDescriptor, visibilityResultBuffer: *MTLBuffer) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTL4RenderPassDescriptor, __objc_selector_0: *void, visibilityResultBuffer: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTL4RenderPassDescriptor, __objc_selector_0: *void, visibilityResultBuffer: *MTLBuffer) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setVisibilityResultBuffer:"), visibilityResultBuffer);
     }
@@ -20882,11 +20882,11 @@ MTL4ComputeCommandEncoder :: struct {
 
         return __objc_call_0(self, __objc_register_0("stages"));
     }
-    setComputePipelineState :: (self: *void, state: id) -> void {
+    setComputePipelineState :: (self: *void, state: *MTLComputePipelineState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, state: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, state: *MTLComputePipelineState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setComputePipelineState:"), state);
     }
@@ -20938,235 +20938,235 @@ MTL4ComputeCommandEncoder :: struct {
 
         __objc_call_0(self, __objc_register_0("dispatchThreadsWithIndirectBuffer:"), indirectBuffer);
     }
-    executeCommandsInBuffer_withRange :: (self: *void, indirectCommandBuffer: id, executionRange: NSRange) -> void {
+    executeCommandsInBuffer_withRange :: (self: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, executionRange: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: id, executionRange: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, executionRange: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("executeCommandsInBuffer:withRange:"), indirectCommandBuffer, executionRange);
     }
-    executeCommandsInBuffer_indirectBuffer :: (self: *void, indirectCommandbuffer: id, indirectRangeBuffer: MTLGPUAddress) -> void {
+    executeCommandsInBuffer_indirectBuffer :: (self: *void, indirectCommandbuffer: *MTLIndirectCommandBuffer, indirectRangeBuffer: MTLGPUAddress) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandbuffer: id, indirectRangeBuffer: MTLGPUAddress) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandbuffer: *MTLIndirectCommandBuffer, indirectRangeBuffer: MTLGPUAddress) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("executeCommandsInBuffer:indirectBuffer:"), indirectCommandbuffer, indirectRangeBuffer);
     }
-    copyFromTexture_toTexture :: (self: *void, sourceTexture: id, destinationTexture: id) -> void {
+    copyFromTexture_toTexture :: (self: *void, sourceTexture: *MTLTexture, destinationTexture: *MTLTexture) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: id, destinationTexture: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: *MTLTexture, destinationTexture: *MTLTexture) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTexture:toTexture:"), sourceTexture, destinationTexture);
     }
-    copyFromTexture_sourceSlice_sourceLevel_toTexture_destinationSlice_destinationLevel_sliceCount_levelCount :: (self: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, sliceCount: NSUInteger, levelCount: NSUInteger) -> void {
+    copyFromTexture_sourceSlice_sourceLevel_toTexture_destinationSlice_destinationLevel_sliceCount_levelCount :: (self: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, sliceCount: NSUInteger, levelCount: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, sliceCount: NSUInteger, levelCount: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, sliceCount: NSUInteger, levelCount: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTexture:sourceSlice:sourceLevel:toTexture:destinationSlice:destinationLevel:sliceCount:levelCount:"), sourceTexture, sourceSlice, sourceLevel, destinationTexture, destinationSlice, destinationLevel, sliceCount, levelCount);
     }
-    copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin :: (self: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void {
+    copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin :: (self: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:"), sourceTexture, sourceSlice, sourceLevel, sourceOrigin, sourceSize, destinationTexture, destinationSlice, destinationLevel, destinationOrigin);
     }
-    copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage :: (self: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: id, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger) -> void {
+    copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage :: (self: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: id, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:"), sourceTexture, sourceSlice, sourceLevel, sourceOrigin, sourceSize, destinationBuffer, destinationOffset, destinationBytesPerRow, destinationBytesPerImage);
     }
-    copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage_options :: (self: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: id, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger, options: MTLBlitOption) -> void {
+    copyFromTexture_sourceSlice_sourceLevel_sourceOrigin_sourceSize_toBuffer_destinationOffset_destinationBytesPerRow_destinationBytesPerImage_options :: (self: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger, options: MTLBlitOption) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: id, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: id, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger, options: MTLBlitOption) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTexture: *MTLTexture, sourceSlice: NSUInteger, sourceLevel: NSUInteger, sourceOrigin: MTLOrigin, sourceSize: MTLSize, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger, destinationBytesPerRow: NSUInteger, destinationBytesPerImage: NSUInteger, options: MTLBlitOption) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTexture:sourceSlice:sourceLevel:sourceOrigin:sourceSize:toBuffer:destinationOffset:destinationBytesPerRow:destinationBytesPerImage:options:"), sourceTexture, sourceSlice, sourceLevel, sourceOrigin, sourceSize, destinationBuffer, destinationOffset, destinationBytesPerRow, destinationBytesPerImage, options);
     }
-    copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size :: (self: *void, sourceBuffer: id, sourceOffset: NSUInteger, destinationBuffer: id, destinationOffset: NSUInteger, size: NSUInteger) -> void {
+    copyFromBuffer_sourceOffset_toBuffer_destinationOffset_size :: (self: *void, sourceBuffer: *MTLBuffer, sourceOffset: NSUInteger, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger, size: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: id, sourceOffset: NSUInteger, destinationBuffer: id, destinationOffset: NSUInteger, size: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: *MTLBuffer, sourceOffset: NSUInteger, destinationBuffer: *MTLBuffer, destinationOffset: NSUInteger, size: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:"), sourceBuffer, sourceOffset, destinationBuffer, destinationOffset, size);
     }
-    copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin :: (self: *void, sourceBuffer: id, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void {
+    copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin :: (self: *void, sourceBuffer: *MTLBuffer, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: id, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: *MTLBuffer, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:"), sourceBuffer, sourceOffset, sourceBytesPerRow, sourceBytesPerImage, sourceSize, destinationTexture, destinationSlice, destinationLevel, destinationOrigin);
     }
-    copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin_options :: (self: *void, sourceBuffer: id, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin, options: MTLBlitOption) -> void {
+    copyFromBuffer_sourceOffset_sourceBytesPerRow_sourceBytesPerImage_sourceSize_toTexture_destinationSlice_destinationLevel_destinationOrigin_options :: (self: *void, sourceBuffer: *MTLBuffer, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin, options: MTLBlitOption) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: id, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: id, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin, options: MTLBlitOption) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceBuffer: *MTLBuffer, sourceOffset: NSUInteger, sourceBytesPerRow: NSUInteger, sourceBytesPerImage: NSUInteger, sourceSize: MTLSize, destinationTexture: *MTLTexture, destinationSlice: NSUInteger, destinationLevel: NSUInteger, destinationOrigin: MTLOrigin, options: MTLBlitOption) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromBuffer:sourceOffset:sourceBytesPerRow:sourceBytesPerImage:sourceSize:toTexture:destinationSlice:destinationLevel:destinationOrigin:options:"), sourceBuffer, sourceOffset, sourceBytesPerRow, sourceBytesPerImage, sourceSize, destinationTexture, destinationSlice, destinationLevel, destinationOrigin, options);
     }
-    copyFromTensor_sourceOrigin_sourceDimensions_toTensor_destinationOrigin_destinationDimensions :: (self: *void, sourceTensor: id, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, destinationTensor: id, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents) -> void {
+    copyFromTensor_sourceOrigin_sourceDimensions_toTensor_destinationOrigin_destinationDimensions :: (self: *void, sourceTensor: *MTLTensor, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, destinationTensor: *MTLTensor, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTensor: id, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, destinationTensor: id, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTensor: *MTLTensor, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, destinationTensor: *MTLTensor, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTensor:sourceOrigin:sourceDimensions:toTensor:destinationOrigin:destinationDimensions:"), sourceTensor, sourceOrigin, sourceDimensions, destinationTensor, destinationOrigin, destinationDimensions);
     }
-    copyFromTensor_sourceOrigin_sourceDimensions_sourcePlane_toTensor_destinationOrigin_destinationDimensions_destinationPlane :: (self: *void, sourceTensor: id, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, sourcePlane: MTLTensorPlaneType, destinationTensor: id, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents, destinationPlane: MTLTensorPlaneType) -> void {
+    copyFromTensor_sourceOrigin_sourceDimensions_sourcePlane_toTensor_destinationOrigin_destinationDimensions_destinationPlane :: (self: *void, sourceTensor: *MTLTensor, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, sourcePlane: MTLTensorPlaneType, destinationTensor: *MTLTensor, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents, destinationPlane: MTLTensorPlaneType) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTensor: id, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, sourcePlane: MTLTensorPlaneType, destinationTensor: id, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents, destinationPlane: MTLTensorPlaneType) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceTensor: *MTLTensor, sourceOrigin: *MTLTensorExtents, sourceDimensions: *MTLTensorExtents, sourcePlane: MTLTensorPlaneType, destinationTensor: *MTLTensor, destinationOrigin: *MTLTensorExtents, destinationDimensions: *MTLTensorExtents, destinationPlane: MTLTensorPlaneType) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyFromTensor:sourceOrigin:sourceDimensions:sourcePlane:toTensor:destinationOrigin:destinationDimensions:destinationPlane:"), sourceTensor, sourceOrigin, sourceDimensions, sourcePlane, destinationTensor, destinationOrigin, destinationDimensions, destinationPlane);
     }
-    generateMipmapsForTexture :: (self: *void, texture: id) -> void {
+    generateMipmapsForTexture :: (self: *void, texture: *MTLTexture) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("generateMipmapsForTexture:"), texture);
     }
-    fillBuffer_range_value :: (self: *void, buffer: id, range: NSRange, value: u8) -> void {
+    fillBuffer_range_value :: (self: *void, buffer: *MTLBuffer, range: NSRange, value: u8) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, range: NSRange, value: u8) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLBuffer, range: NSRange, value: u8) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("fillBuffer:range:value:"), buffer, range, value);
     }
-    optimizeContentsForGPUAccess :: (self: *void, texture: id) -> void {
+    optimizeContentsForGPUAccess :: (self: *void, texture: *MTLTexture) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("optimizeContentsForGPUAccess:"), texture);
     }
-    optimizeContentsForGPUAccess_slice_level :: (self: *void, texture: id, slice: NSUInteger, level: NSUInteger) -> void {
+    optimizeContentsForGPUAccess_slice_level :: (self: *void, texture: *MTLTexture, slice: NSUInteger, level: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, slice: NSUInteger, level: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, slice: NSUInteger, level: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("optimizeContentsForGPUAccess:slice:level:"), texture, slice, level);
     }
-    optimizeContentsForCPUAccess :: (self: *void, texture: id) -> void {
+    optimizeContentsForCPUAccess :: (self: *void, texture: *MTLTexture) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("optimizeContentsForCPUAccess:"), texture);
     }
-    optimizeContentsForCPUAccess_slice_level :: (self: *void, texture: id, slice: NSUInteger, level: NSUInteger) -> void {
+    optimizeContentsForCPUAccess_slice_level :: (self: *void, texture: *MTLTexture, slice: NSUInteger, level: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: id, slice: NSUInteger, level: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, texture: *MTLTexture, slice: NSUInteger, level: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("optimizeContentsForCPUAccess:slice:level:"), texture, slice, level);
     }
-    resetCommandsInBuffer_withRange :: (self: *void, buffer: id, range: NSRange) -> void {
+    resetCommandsInBuffer_withRange :: (self: *void, buffer: *MTLIndirectCommandBuffer, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, buffer: *MTLIndirectCommandBuffer, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("resetCommandsInBuffer:withRange:"), buffer, range);
     }
-    copyIndirectCommandBuffer_sourceRange_destination_destinationIndex :: (self: *void, source: id, sourceRange: NSRange, destination: id, destinationIndex: NSUInteger) -> void {
+    copyIndirectCommandBuffer_sourceRange_destination_destinationIndex :: (self: *void, source: *MTLIndirectCommandBuffer, sourceRange: NSRange, destination: *MTLIndirectCommandBuffer, destinationIndex: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, source: id, sourceRange: NSRange, destination: id, destinationIndex: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, source: *MTLIndirectCommandBuffer, sourceRange: NSRange, destination: *MTLIndirectCommandBuffer, destinationIndex: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyIndirectCommandBuffer:sourceRange:destination:destinationIndex:"), source, sourceRange, destination, destinationIndex);
     }
-    optimizeIndirectCommandBuffer_withRange :: (self: *void, indirectCommandBuffer: id, range: NSRange) -> void {
+    optimizeIndirectCommandBuffer_withRange :: (self: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, range: NSRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: id, range: NSRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, indirectCommandBuffer: *MTLIndirectCommandBuffer, range: NSRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("optimizeIndirectCommandBuffer:withRange:"), indirectCommandBuffer, range);
     }
-    setArgumentTable :: (self: *void, argumentTable: id) -> void {
+    setArgumentTable :: (self: *void, argumentTable: *MTL4ArgumentTable) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, argumentTable: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, argumentTable: *MTL4ArgumentTable) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setArgumentTable:"), argumentTable);
     }
-    buildAccelerationStructure_descriptor_scratchBuffer :: (self: *void, accelerationStructure: id, descriptor: *MTL4AccelerationStructureDescriptor, scratchBuffer: MTL4BufferRange) -> void {
+    buildAccelerationStructure_descriptor_scratchBuffer :: (self: *void, accelerationStructure: *MTLAccelerationStructure, descriptor: *MTL4AccelerationStructureDescriptor, scratchBuffer: MTL4BufferRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: id, descriptor: *MTL4AccelerationStructureDescriptor, scratchBuffer: MTL4BufferRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: *MTLAccelerationStructure, descriptor: *MTL4AccelerationStructureDescriptor, scratchBuffer: MTL4BufferRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("buildAccelerationStructure:descriptor:scratchBuffer:"), accelerationStructure, descriptor, scratchBuffer);
     }
-    refitAccelerationStructure_descriptor_destination_scratchBuffer :: (self: *void, sourceAccelerationStructure: id, descriptor: *MTL4AccelerationStructureDescriptor, destinationAccelerationStructure: id, scratchBuffer: MTL4BufferRange) -> void {
+    refitAccelerationStructure_descriptor_destination_scratchBuffer :: (self: *void, sourceAccelerationStructure: *MTLAccelerationStructure, descriptor: *MTL4AccelerationStructureDescriptor, destinationAccelerationStructure: *MTLAccelerationStructure, scratchBuffer: MTL4BufferRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: id, descriptor: *MTL4AccelerationStructureDescriptor, destinationAccelerationStructure: id, scratchBuffer: MTL4BufferRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: *MTLAccelerationStructure, descriptor: *MTL4AccelerationStructureDescriptor, destinationAccelerationStructure: *MTLAccelerationStructure, scratchBuffer: MTL4BufferRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("refitAccelerationStructure:descriptor:destination:scratchBuffer:"), sourceAccelerationStructure, descriptor, destinationAccelerationStructure, scratchBuffer);
     }
-    refitAccelerationStructure_descriptor_destination_scratchBuffer_options :: (self: *void, sourceAccelerationStructure: id, descriptor: *MTL4AccelerationStructureDescriptor, destinationAccelerationStructure: id, scratchBuffer: MTL4BufferRange, options: MTLAccelerationStructureRefitOptions) -> void {
+    refitAccelerationStructure_descriptor_destination_scratchBuffer_options :: (self: *void, sourceAccelerationStructure: *MTLAccelerationStructure, descriptor: *MTL4AccelerationStructureDescriptor, destinationAccelerationStructure: *MTLAccelerationStructure, scratchBuffer: MTL4BufferRange, options: MTLAccelerationStructureRefitOptions) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: id, descriptor: *MTL4AccelerationStructureDescriptor, destinationAccelerationStructure: id, scratchBuffer: MTL4BufferRange, options: MTLAccelerationStructureRefitOptions) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: *MTLAccelerationStructure, descriptor: *MTL4AccelerationStructureDescriptor, destinationAccelerationStructure: *MTLAccelerationStructure, scratchBuffer: MTL4BufferRange, options: MTLAccelerationStructureRefitOptions) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("refitAccelerationStructure:descriptor:destination:scratchBuffer:options:"), sourceAccelerationStructure, descriptor, destinationAccelerationStructure, scratchBuffer, options);
     }
-    copyAccelerationStructure_toAccelerationStructure :: (self: *void, sourceAccelerationStructure: id, destinationAccelerationStructure: id) -> void {
+    copyAccelerationStructure_toAccelerationStructure :: (self: *void, sourceAccelerationStructure: *MTLAccelerationStructure, destinationAccelerationStructure: *MTLAccelerationStructure) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: id, destinationAccelerationStructure: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: *MTLAccelerationStructure, destinationAccelerationStructure: *MTLAccelerationStructure) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyAccelerationStructure:toAccelerationStructure:"), sourceAccelerationStructure, destinationAccelerationStructure);
     }
-    writeCompactedAccelerationStructureSize_toBuffer :: (self: *void, accelerationStructure: id, buffer: MTL4BufferRange) -> void {
+    writeCompactedAccelerationStructureSize_toBuffer :: (self: *void, accelerationStructure: *MTLAccelerationStructure, buffer: MTL4BufferRange) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: id, buffer: MTL4BufferRange) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, accelerationStructure: *MTLAccelerationStructure, buffer: MTL4BufferRange) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("writeCompactedAccelerationStructureSize:toBuffer:"), accelerationStructure, buffer);
     }
-    copyAndCompactAccelerationStructure_toAccelerationStructure :: (self: *void, sourceAccelerationStructure: id, destinationAccelerationStructure: id) -> void {
+    copyAndCompactAccelerationStructure_toAccelerationStructure :: (self: *void, sourceAccelerationStructure: *MTLAccelerationStructure, destinationAccelerationStructure: *MTLAccelerationStructure) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: id, destinationAccelerationStructure: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, sourceAccelerationStructure: *MTLAccelerationStructure, destinationAccelerationStructure: *MTLAccelerationStructure) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("copyAndCompactAccelerationStructure:toAccelerationStructure:"), sourceAccelerationStructure, destinationAccelerationStructure);
     }
-    writeTimestampWithGranularity_intoHeap_atIndex :: (self: *void, granularity: MTL4TimestampGranularity, counterHeap: id, index: NSUInteger) -> void {
+    writeTimestampWithGranularity_intoHeap_atIndex :: (self: *void, granularity: MTL4TimestampGranularity, counterHeap: *MTL4CounterHeap, index: NSUInteger) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, granularity: MTL4TimestampGranularity, counterHeap: id, index: NSUInteger) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, granularity: MTL4TimestampGranularity, counterHeap: *MTL4CounterHeap, index: NSUInteger) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("writeTimestampWithGranularity:intoHeap:atIndex:"), granularity, counterHeap, index);
     }
@@ -21174,27 +21174,27 @@ MTL4ComputeCommandEncoder :: struct {
 
 MTL4MachineLearningCommandEncoder :: struct {
     using #as mtl4commandencoder: MTL4CommandEncoder;
-    setPipelineState :: (self: *void, pipelineState: id) -> void {
+    setPipelineState :: (self: *void, pipelineState: *MTL4MachineLearningPipelineState) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelineState: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, pipelineState: *MTL4MachineLearningPipelineState) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setPipelineState:"), pipelineState);
     }
-    setArgumentTable :: (self: *void, argumentTable: id) -> void {
+    setArgumentTable :: (self: *void, argumentTable: *MTL4ArgumentTable) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, argumentTable: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, argumentTable: *MTL4ArgumentTable) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setArgumentTable:"), argumentTable);
     }
-    dispatchNetworkWithIntermediatesHeap :: (self: *void, heap: id) -> void {
+    dispatchNetworkWithIntermediatesHeap :: (self: *void, heap: *MTLHeap) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heap: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, heap: *MTLHeap) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("dispatchNetworkWithIntermediatesHeap:"), heap);
     }
@@ -21274,19 +21274,19 @@ MTL4LibraryFunctionDescriptor :: struct {
 
         __objc_call_0(self, __objc_register_0("setName:"), name);
     }
-    library :: (self: *MTL4LibraryFunctionDescriptor) -> id {
+    library :: (self: *MTL4LibraryFunctionDescriptor) -> *MTLLibrary {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTL4LibraryFunctionDescriptor, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTL4LibraryFunctionDescriptor, __objc_selector_0: *void) -> *MTLLibrary #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("library"));
     }
-    setLibrary :: (self: *MTL4LibraryFunctionDescriptor, library: id) -> void {
+    setLibrary :: (self: *MTL4LibraryFunctionDescriptor, library: *MTLLibrary) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *MTL4LibraryFunctionDescriptor, __objc_selector_0: *void, library: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *MTL4LibraryFunctionDescriptor, __objc_selector_0: *void, library: *MTLLibrary) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setLibrary:"), library);
     }
@@ -22290,11 +22290,11 @@ MTL4MachineLearningPipelineState :: struct {
 
         return __objc_call_0(self, __objc_register_0("label"));
     }
-    device :: (self: *void) -> id {
+    device :: (self: *void) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
@@ -22898,43 +22898,43 @@ MTL4PipelineDataSetSerializer :: struct {
 }
 
 MTL4Archive :: struct {
-    newComputePipelineStateWithDescriptor_error :: (self: *void, descriptor: *MTL4ComputePipelineDescriptor, error: **NSError) -> id {
+    newComputePipelineStateWithDescriptor_error :: (self: *void, descriptor: *MTL4ComputePipelineDescriptor, error: **NSError) -> *MTLComputePipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ComputePipelineDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ComputePipelineDescriptor, error: **NSError) -> *MTLComputePipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newComputePipelineStateWithDescriptor:error:"), descriptor, error);
     }
-    newComputePipelineStateWithDescriptor_dynamicLinkingDescriptor_error :: (self: *void, descriptor: *MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: *MTL4PipelineStageDynamicLinkingDescriptor, error: **NSError) -> id {
+    newComputePipelineStateWithDescriptor_dynamicLinkingDescriptor_error :: (self: *void, descriptor: *MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: *MTL4PipelineStageDynamicLinkingDescriptor, error: **NSError) -> *MTLComputePipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: *MTL4PipelineStageDynamicLinkingDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: *MTL4PipelineStageDynamicLinkingDescriptor, error: **NSError) -> *MTLComputePipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newComputePipelineStateWithDescriptor:dynamicLinkingDescriptor:error:"), descriptor, dynamicLinkingDescriptor, error);
     }
-    newRenderPipelineStateWithDescriptor_error :: (self: *void, descriptor: *MTL4PipelineDescriptor, error: **NSError) -> id {
+    newRenderPipelineStateWithDescriptor_error :: (self: *void, descriptor: *MTL4PipelineDescriptor, error: **NSError) -> *MTLRenderPipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, error: **NSError) -> *MTLRenderPipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithDescriptor:error:"), descriptor, error);
     }
-    newRenderPipelineStateWithDescriptor_dynamicLinkingDescriptor_error :: (self: *void, descriptor: *MTL4PipelineDescriptor, dynamicLinkingDescriptor: *MTL4RenderPipelineDynamicLinkingDescriptor, error: **NSError) -> id {
+    newRenderPipelineStateWithDescriptor_dynamicLinkingDescriptor_error :: (self: *void, descriptor: *MTL4PipelineDescriptor, dynamicLinkingDescriptor: *MTL4RenderPipelineDynamicLinkingDescriptor, error: **NSError) -> *MTLRenderPipelineState {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, dynamicLinkingDescriptor: *MTL4RenderPipelineDynamicLinkingDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4PipelineDescriptor, dynamicLinkingDescriptor: *MTL4RenderPipelineDynamicLinkingDescriptor, error: **NSError) -> *MTLRenderPipelineState #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newRenderPipelineStateWithDescriptor:dynamicLinkingDescriptor:error:"), descriptor, dynamicLinkingDescriptor, error);
     }
-    newBinaryFunctionWithDescriptor_error :: (self: *void, descriptor: *MTL4BinaryFunctionDescriptor, error: **NSError) -> id {
+    newBinaryFunctionWithDescriptor_error :: (self: *void, descriptor: *MTL4BinaryFunctionDescriptor, error: **NSError) -> *MTL4BinaryFunction {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4BinaryFunctionDescriptor, error: **NSError) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void, descriptor: *MTL4BinaryFunctionDescriptor, error: **NSError) -> *MTL4BinaryFunction #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("newBinaryFunctionWithDescriptor:error:"), descriptor, error);
     }
@@ -23169,11 +23169,11 @@ MTL4RenderPipelineDynamicLinkingDescriptor :: struct {
 // deallocated and another CAMetalDrawable presented.
 CAMetalDrawable :: struct {
     using #as mtldrawable: MTLDrawable;
-    texture :: (self: *void) -> id {
+    texture :: (self: *void) -> *MTLTexture {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *void, __objc_selector_0: *void) -> *MTLTexture #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("texture"));
     }
@@ -23195,35 +23195,35 @@ CAMetalLayer :: struct {
     //     2) All drawables in the swap queue are in-use and the 1 second timeout
     //        has elapsed. (except when `allowsNextDrawableTimeout' is set to NO)
     //     3) Process is out of memory.
-    nextDrawable :: (self: *CAMetalLayer) -> id {
+    nextDrawable :: (self: *CAMetalLayer) -> *CAMetalDrawable {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *CAMetalLayer, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *CAMetalLayer, __objc_selector_0: *void) -> *CAMetalDrawable #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("nextDrawable"));
     }
-    device :: (self: *CAMetalLayer) -> id {
+    device :: (self: *CAMetalLayer) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *CAMetalLayer, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *CAMetalLayer, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("device"));
     }
-    setDevice :: (self: *CAMetalLayer, device: id) -> void {
+    setDevice :: (self: *CAMetalLayer, device: *MTLDevice) -> void {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *CAMetalLayer, __objc_selector_0: *void, device: id) -> void #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *CAMetalLayer, __objc_selector_0: *void, device: *MTLDevice) -> void #c_call) __objc_send_0;
 
         __objc_call_0(self, __objc_register_0("setDevice:"), device);
     }
-    preferredDevice :: (self: *CAMetalLayer) -> id {
+    preferredDevice :: (self: *CAMetalLayer) -> *MTLDevice {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *CAMetalLayer, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *CAMetalLayer, __objc_selector_0: *void) -> *MTLDevice #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("preferredDevice"));
     }
@@ -23403,11 +23403,11 @@ CAMetalLayer :: struct {
 
         __objc_call_0(self, __objc_register_0("setDeveloperHUDProperties:"), developerHUDProperties);
     }
-    residencySet :: (self: *CAMetalLayer) -> id {
+    residencySet :: (self: *CAMetalLayer) -> *MTLResidencySet {
         __objc_runtime_0 :: #library,system "objc";
         __objc_send_0 :: () #foreign __objc_runtime_0 "objc_msgSend";
         __objc_register_0 :: (name: *u8) -> *void #foreign __objc_runtime_0 "sel_registerName";
-        __objc_call_0 := cast((self: *CAMetalLayer, __objc_selector_0: *void) -> id #c_call) __objc_send_0;
+        __objc_call_0 := cast((self: *CAMetalLayer, __objc_selector_0: *void) -> *MTLResidencySet #c_call) __objc_send_0;
 
         return __objc_call_0(self, __objc_register_0("residencySet"));
     }

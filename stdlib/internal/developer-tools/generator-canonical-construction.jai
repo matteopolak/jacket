@@ -119,6 +119,47 @@ gm_append_scope_member :: (session: *Generator_Session.Session, members: *[..] *
     Generator_Session.append_owned(session, members, declaration);
 }
 
+// Whether the record or enum at `cur` is written without a tag, as in `typedef struct { ... } Name;`. A libclang that names
+// such a record after its typedef reports it as not anonymous, so the source decides: the keyword is followed, past any
+// attributes, by `{` (or `:` for an enum's underlying type) and not by a name.
+gm_declared_without_tag :: (cur: CXCursor) -> bool {
+    unit := clang_Cursor_getTranslationUnit(cur);
+    if !unit return false;
+
+    tokens: *CXToken;
+    count: u32;
+
+    clang_tokenize(unit, clang_getCursorExtent(cur), *tokens, *count);
+    defer if tokens clang_disposeTokens(unit, tokens, count);
+
+    if !tokens || count == 0 return false;
+
+    depth := 0;
+    after_keyword := false;
+
+    for index: 0..cast(int) count - 1 {
+        spelling := clang_getTokenSpelling(unit, tokens[index]);
+
+        text := to_string(clang_getCString(spelling));
+        verdict := 0;
+
+        if text == "(" || text == "[" depth += 1;
+        else if text == ")" || text == "]" depth -= 1;
+        else if depth == 0 {
+            if !after_keyword {
+                if text == "struct" || text == "union" || text == "enum" after_keyword = true;
+                else verdict = -1;
+            } else if text == "{" || text == ":" verdict = 1;
+            else if text != "class" && text != "struct" && text != "__attribute__" && text != "__declspec" && text != "alignas" && text != "_Alignas" verdict = -1;
+        }
+
+        clang_disposeString(spelling);
+        if verdict != 0 return verdict > 0;
+    }
+
+    return false;
+}
+
 gm_prepare_typedef :: (alias: *Typedef, cur: CXCursor) {
     underlying := gm_underlying(alias.type);
     if !underlying return;
@@ -144,7 +185,7 @@ gm_prepare_typedef :: (alias: *Typedef, cur: CXCursor) {
 
     if nominal {
         native := clang_getTypeDeclaration(clang_getTypedefDeclUnderlyingType(cur));
-        if !nominal.name || clang_Cursor_isAnonymous(native) != 0 {
+        if !nominal.name || clang_Cursor_isAnonymous(native) != 0 || gm_declared_without_tag(native) {
             nominal.name = Generator_Session.copy_text(gm_current_session(), alias.name);
             nominal.output_name = Generator_Session.copy_text(gm_current_session(), alias.output_name);
             alias.decl_flags |= .OMIT_FROM_OUTPUT;
@@ -398,6 +439,21 @@ gm_build_type :: (native: CXType, cur: CXCursor, accurate: bool, depth: int, sup
         is_id := to_string(clang_getCString(spelling)) == "id" || (pointee_native.kind == .ObjCObject && clang_Type_getObjCObjectBaseType(pointee_native).kind == .ObjCId);
 
         clang_disposeString(spelling);
+
+        // `id<Protocol>` is a pointer to the protocol; `id` is left when it names none or several.
+        if is_id && pointee_native.kind == .ObjCObject && clang_Type_getNumObjCProtocolRefs(pointee_native) == 1 {
+            protocol := gm_objc_interface(clang_Type_getObjCProtocolDecl(pointee_native, 0), true);
+
+            if protocol {
+                result := Generator_Session.new_owned(session, CType);
+                result.pointer_to = protocol.type;
+                result.size = clang_Type_getSizeOf(native);
+                result.alignment = clang_Type_getAlignOf(native);
+
+                return gm_apply_qualifiers(result, native);
+            }
+        }
+
         if is_id return gm_named_canonical_type(*generator.type_def_objc_id, "id");
 
         pointee := gm_build_type(clang_getPointeeType(native), cur, accurate, depth + 1, supplied, use_supplied, array_dimension);

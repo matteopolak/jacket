@@ -7,7 +7,7 @@
 //
 // ```jai
 // doc, _ := parse_toml("b = 1\n[t]\nx = 'y'\n");
-// defer free(*doc);
+// defer free_toml(*doc);
 // text, error := to_toml(doc.root);
 // defer free(text);
 // assert(error.kind == .NONE && text == "b = 1\n\n[t]\nx = \"y\"\n");

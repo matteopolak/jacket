@@ -64,7 +64,7 @@ main :: () {
         doc, document_error := T.toml_document();
         if document_error.kind != .NONE exit(1);
 
-        defer T.free(*doc);
+        defer T.free_toml(*doc);
         if tagged.kind != .OBJECT exit(1);
 
         for *tagged.members {
@@ -83,7 +83,7 @@ main :: () {
         doc, error := T.parse_toml(text, .{ record_statements = Env.environment_variable("TOML_CONFORMANCE_STATEMENTS") == "1" });
         if error.kind != .NONE exit(1);
 
-        defer T.free(*doc);
+        defer T.free_toml(*doc);
         value := tag(doc.root);
 
         defer J.free_json(*value);
@@ -222,7 +222,7 @@ untag :: (doc: *T.Toml_Document, value: *J.Json_Value) -> *T.Toml_Value, bool {
             parsed, parse_error := T.parse_toml(tprint("value = %", scalar.text));
             if parse_error.kind != .NONE return null, false;
 
-            defer T.free(*parsed);
+            defer T.free_toml(*parsed);
             temporal := T.get(parsed.root, "value");
             if !temporal || temporal.kind != node_kind return null, false;
 

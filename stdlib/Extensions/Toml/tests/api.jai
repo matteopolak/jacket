@@ -25,15 +25,15 @@ main :: () {
 
     assert(again_error.kind == .NONE, again_error.message);
     assert(get(get(again.root, "format"), "indent_width").integer == 2);
-    free(*again);
+    free_toml(*again);
     free(text);
-    free(*doc);
-    free(*doc);
+    free_toml(*doc);
+    free_toml(*doc);
 
     parents, parents_error := parse_toml("[a.b]\nx = 1\n[a]\ny = 2\n");
 
     assert(parents_error.kind == .NONE, parents_error.message);
-    free(*parents);
+    free_toml(*parents);
     invalid := string.[
         "a = 1\n\"a\" = 2\n",
         "a.b = 1\n[a]\n",
@@ -69,9 +69,9 @@ main :: () {
     assert(temporal_again_error.kind == .NONE);
     assert(get(temporal_again.root, "at").temporal.fraction == "123456789012");
     assert(get(temporal_again.root, "at").temporal.negative_zero_offset);
-    free(*temporal_again);
+    free_toml(*temporal_again);
     free(temporal_text);
-    free(*temporal);
+    free_toml(*temporal);
     limited, limit_error := parse_toml("x = 1", .{ max_input_bytes = 4 });
 
     assert(limit_error.kind == .LIMIT && limited.root == null);

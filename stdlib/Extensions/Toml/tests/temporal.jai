@@ -6,7 +6,7 @@ main :: () {
     doc, error := parse_toml("utc = 2016-12-31T23:59:60.123456789012Z\nshifted = 2017-01-01T00:59:60+01:00\nlocal = 23:59:60\nlocal_date = 2016-12-31T23:59:60\nstructural = 2024-02-29T12:00:60Z\n");
 
     assert(error.kind == .NONE, error.message);
-    defer free(*doc);
+    defer free_toml(*doc);
     assert(get(doc.root, "utc").temporal.second == 60);
     assert(get(doc.root, "shifted").temporal.offset_minutes == 60);
     assert(get(doc.root, "local").kind == .LOCAL_TIME);
@@ -23,7 +23,7 @@ main :: () {
     again, again_error := parse_toml(output);
 
     assert(again_error.kind == .NONE, again_error.message);
-    defer free(*again);
+    defer free_toml(*again);
 
     for doc.root.members {
         value := get(again.root, it.key);
@@ -70,6 +70,6 @@ check_fixed_fields :: () {
         _, short_error := to_toml(doc.root, .{ max_output_bytes = expected.count - 1 });
 
         assert(short_error.kind == .LIMIT);
-        free(*doc);
+        free_toml(*doc);
     }
 }

@@ -14,15 +14,15 @@
         frequency := get_counter_frequency();
         if frequency <= 0 return APOLLO_TIME_INVALID;
 
-        counter: Clock_Windows.LARGE_INTEGER;
+        counter: s64;
         status := Clock_Windows.QueryPerformanceCounter(*counter);
 
-        if status == 0 || counter.QuadPart < 0 {
+        if status == 0 || counter < 0 {
             report_time_failure("Windows monotonic clock query failed or returned a negative counter");
             return APOLLO_TIME_INVALID;
         }
 
-        low, high, valid := Counter_Kernel.counter_to_words(counter.QuadPart, frequency);
+        low, high, valid := Counter_Kernel.counter_to_words(counter, frequency);
 
         if !valid {
             report_time_failure("Windows monotonic counter conversion failed");
@@ -44,17 +44,17 @@
         uninitialized, value := compare_and_swap(*counter_frequency, cast(s64) 0, cast(s64) 0);
         if !uninitialized return value;
 
-        frequency: Clock_Windows.LARGE_INTEGER;
+        frequency: s64;
 
         status := Clock_Windows.QueryPerformanceFrequency(*frequency);
 
-        if status == 0 || frequency.QuadPart <= 0 {
+        if status == 0 || frequency <= 0 {
             report_time_failure("Windows monotonic clock frequency query failed");
             return 0;
         }
 
-        inserted, existing := compare_and_swap(*counter_frequency, cast(s64) 0, frequency.QuadPart);
-        if inserted return frequency.QuadPart;
+        inserted, existing := compare_and_swap(*counter_frequency, cast(s64) 0, frequency);
+        if inserted return frequency;
 
         return existing;
     }

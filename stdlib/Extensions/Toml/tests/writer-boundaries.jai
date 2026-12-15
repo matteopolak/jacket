@@ -89,7 +89,7 @@ main :: () {
     doc, parse_error := parse_toml(text);
 
     assert(parse_error.kind == .NONE, parse_error.message);
-    defer free(*doc);
+    defer free_toml(*doc);
 
     check_bytes(*doc, *value, text.count);
     check_depth(*doc, *value, 3);
@@ -108,7 +108,7 @@ main :: () {
     grid_doc, grid_parse := parse_toml(grid_text);
 
     assert(grid_parse.kind == .NONE, grid_parse.message);
-    defer free(*grid_doc);
+    defer free_toml(*grid_doc);
 
     check_bytes(*grid_doc, *grid, grid_text.count);
     check_depth(*grid_doc, *grid, 2);

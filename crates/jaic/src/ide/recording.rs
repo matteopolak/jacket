@@ -95,7 +95,7 @@ impl Compiler {
     ) -> Option<Box<Diagnostic>> {
         let ide = self.ed.facts()?;
 
-        if !self.epochs.placeholders_final || ide.sketching {
+        if ide.sketching {
             return None;
         }
 
@@ -112,7 +112,7 @@ impl Compiler {
         misses: (u64, u64),
         result: &Result<()>,
     ) {
-        if !self.epochs.placeholders_final || self.ed.facts().is_none_or(|ide| ide.sketching) {
+        if self.ed.facts().is_none_or(|ide| ide.sketching) {
             return;
         }
 

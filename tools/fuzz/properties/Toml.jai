@@ -45,7 +45,7 @@ toml_round_trip :: (doc: Target.Toml_Document) {
     again, parse_error := Target.parse_toml(text);
 
     assert(parse_error.kind == .NONE, parse_error.message);
-    defer Target.free(*again);
+    defer Target.free_toml(*again);
     assert(toml_semantic_equal(doc.root, again.root), "TOML semantic round trip");
     text2, error2 := Target.to_toml(again.root);
 
@@ -57,7 +57,7 @@ fuzz_toml_random_bytes :: (r: *Rng) {
     input := gen(r, string);
     doc, error := Target.parse_toml(input);
 
-    defer Target.free(*doc);
+    defer Target.free_toml(*doc);
     if error.kind == .NONE toml_round_trip(doc);
     else assert(doc.root == null, "parse failure is atomic");
 }
@@ -80,7 +80,7 @@ fuzz_toml_mutated_documents :: (r: *Rng) {
     input.count = cast(int) (gen(r, u32) % cast(u32) (input.count + 1));
     doc, error := Target.parse_toml(input);
 
-    defer Target.free(*doc);
+    defer Target.free_toml(*doc);
     if error.kind == .NONE toml_round_trip(doc);
     else assert(doc.root == null, "mutated parse failure is atomic");
 }
@@ -89,7 +89,7 @@ fuzz_toml_constructed_values :: (r: *Rng) {
     doc, error := Target.toml_document();
 
     assert(error.kind == .NONE);
-    defer Target.free(*doc);
+    defer Target.free_toml(*doc);
     integer, integer_error := Target.create(*doc, .INTEGER);
 
     assert(integer_error.kind == .NONE);
