@@ -40,6 +40,9 @@ pub struct CompileWork {
     pub lint_seconds: f64,
     /// Compiles handed to a worker as another one made the lints of a program.
     pub beside_lints: usize,
+    /// Procedure bodies replaced in kept compiles: the work an edit inside one body costs, which
+    /// does not depend on the machine's speed.
+    pub bodies: usize,
 }
 
 /// What one compile did, in the order they finished (`Cache::log`).
@@ -398,6 +401,11 @@ impl Cache {
         CompileWork {
             started: self.compiles,
             kept: self.entries.len(),
+            bodies: self
+                .log
+                .iter()
+                .filter(|record| record.kind == CompileKind::Body)
+                .count(),
             ..self.work
         }
     }

@@ -708,7 +708,7 @@ Path lists use the platform separator (`:` on Linux and macOS, `;` on Windows). 
 | `JAIC_TEST_LIBRARY_MARKER` | A file the native-link test's library writes to, to show it was loaded. | unset | tests |
 | `JAIC_TEST_TMPDIR` | Where test scratch directories are made. | the system temporary directory | tests |
 | `JAIC_WASM_TEST` | A value the WebAssembly test passes to the program, which prints it back. | unset | tests |
-| `JAILSP_ENFORCE_SCALE_BUDGET` | `1`: the language server scale test fails when a case is over its budget. | unset: the budget is only reported | tests |
+| `JAILSP_ENFORCE_SCALE_BUDGET` | `1`: the language server scale test fails, instead of skipping, when its upstream corpus is not fetched. | unset: a missing corpus skips the test | tests |
 | `JAILSP_SCALE_SANDBOX_INPUTS` | Rejected obsolete upstream scale input selector; it never grants permission to run outside the bench sandbox. | unset | tests |
 | `JAI_DIFF_SEED` | Run the language server differential test with only this seed. | unset | tests |
 | `JAI_DIFF_SEEDS` | How many seeds the language server differential test runs. | 2 | tests |

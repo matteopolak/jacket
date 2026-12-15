@@ -53,6 +53,14 @@ Large projects no longer slow down with their size.
 - `free_json` frees the block of a `*Json_Value` or `[] Json_Value` field. (#107, @ctzcs)
 - `Message_Phase.executable_name` ends in `.exe` on Windows, and `+Autorun` runs that file, not a stale extensionless one. (#106, @AregevDev)
 
+#### Standard library
+
+The Json and Toml generators share one core, which removed three differences between them.
+
+- `free_toml` leaves a `skip_deserializing` field alone, as `free_json` does, where it freed a literal stored there.
+- A quoted empty name, `@toml(rename="")`, is a key, as it is in Json.
+- `@json(flatten)` on a `Variant` field is reported by name, where it produced code that did not compile.
+
 #### Tools and editors
 
 The language server no longer hangs or reports errors the compiler does not.

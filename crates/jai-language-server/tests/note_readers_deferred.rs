@@ -12,7 +12,7 @@ fn a_note_read_by_a_generic_instance_in_a_skipped_body_leads_to_its_reader() {
     assert!(
         found
             .iter()
-            .any(|l| l.uri.as_str().contains("Extensions/Json")),
+            .any(|l| l.uri.as_str().contains("internal/derive-core/core.jai")),
         "{found:?}"
     );
 }

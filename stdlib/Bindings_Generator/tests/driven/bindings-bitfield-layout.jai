@@ -29,6 +29,9 @@ main :: () {
 
     array_add(*options.source_files, tprint("%bindings-bitfield-layout.h", #filepath));
     defer array_free(options.source_files);
+    // The header nests `/*` in a comment on purpose, to check such a comment is carried over.
+    array_add(*options.extra_clang_arguments, "-Wno-comment");
+    defer array_free(options.extra_clang_arguments);
     options.add_generator_command = false;
     options.log_stripped_declarations = false;
     text := generate(options);

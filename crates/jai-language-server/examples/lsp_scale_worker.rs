@@ -1,11 +1,15 @@
 //! Private worker for `tools/lsp/scale_sandbox.py`, never a direct untrusted-input runner.
 //! The registered scale test always delegates confinement to the owning bench launcher.
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
 
 use jai_language_server::{DocumentUri, Limits};
 
-const SCALE_BUDGET: Duration = Duration::from_secs(120);
+/// What opening Focus must cost, in work done rather than seconds: one compile, kept, that reads
+/// about 300 files. The regression this guards compiled the program over and over, so any extra
+/// compile or a read of far more files fails on every machine and under any load. The file limit
+/// leaves room for the corpus moving to a newer pinned revision.
+const COMPILES: (usize, usize) = (1, 1);
+const MAX_FILES_READ: usize = 350;
 
 /// Run the unchanged measured case on the launcher's canonical selected inputs.
 fn run() {
@@ -22,8 +26,6 @@ fn run() {
         stdlib.is_absolute() && stdlib.is_dir(),
         "invalid selected stdlib"
     );
-    let enforce = jacket_config::env::ENFORCE_SCALE_BUDGET.get().as_deref() == Some("1");
-
     // Missing stdlib grants must fail the harness, not masquerade as expected diagnostics.
     assert!(
         !std::fs::read(stdlib.join("prelude/module.jai"))
@@ -36,13 +38,11 @@ fn run() {
         test_support::lsp::environment_at(stdlib, None),
     );
     let uri = DocumentUri::from_path(&root.canonicalize().unwrap()).unwrap();
-    let started = Instant::now();
 
     s.open(uri.clone(), 1, text).unwrap();
     let diagnostics = s.diagnostics(&uri).unwrap();
 
     assert_ne!(diagnostics, [] as [jai_language_server::Diagnostic; 0]);
-    let elapsed = started.elapsed();
     let checked = s.compile_counts();
     let coverage = s
         .semantic_coverage(&uri)
@@ -58,6 +58,21 @@ fn run() {
         checked,
         "coverage must reuse the measured analysis"
     );
+    let files_read: usize = s
+        .compile_log()
+        .iter()
+        .map(|record| record.files.len())
+        .sum();
+
+    assert_eq!(
+        checked, COMPILES,
+        "opening the project must compile it once and keep that compile"
+    );
+    assert!(
+        files_read <= MAX_FILES_READ,
+        "the compile read {files_read} files, over the limit of {MAX_FILES_READ}"
+    );
+    eprintln!("scale work: compiles {checked:?}, files read {files_read}");
     eprintln!(
         "Focus coverage: loaded={}, errors={}, references={}, diagnostics={:?}",
         coverage.source_loaded,
@@ -68,17 +83,6 @@ fn run() {
             .map(|diagnostic| diagnostic.code)
             .collect::<Vec<_>>()
     );
-
-    // The regression this guards took minutes; a normal run takes seconds, so the budget leaves
-    // a shared CI runner plenty of room.
-    if enforce {
-        assert!(elapsed < SCALE_BUDGET, "took {elapsed:?}");
-    } else {
-        eprintln!(
-            "functional scale case completed in {elapsed:?}; set JAILSP_ENFORCE_SCALE_BUDGET=1 to enforce the {}-second budget",
-            SCALE_BUDGET.as_secs()
-        );
-    }
 }
 
 fn main() {

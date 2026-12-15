@@ -239,7 +239,7 @@ static HEADER: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new
 
 static PHASE: std::sync::LazyLock<regex_lite::Regex> = std::sync::LazyLock::new(|| {
     regex_lite::Regex::new(
-        r"^  (?:(?:build script|front end|compile-time code|workspaces|prepare output|load backend|codegen|link|debug info|toolchain) |  [a-z]+ +[0-9.]+ m?s )",
+        r"^  (?:toolchain |(?:  )?[a-z][a-z0-9 _.-]*? {2,}[0-9.]+ m?s +<?[0-9]+%)",
     )
     .expect("valid pattern")
 });

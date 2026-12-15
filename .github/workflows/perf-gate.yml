@@ -130,8 +130,8 @@ jobs:
         run: python3 tools/bench/scaling.py --jaic target/release/jaic --session target/release/examples/lsp_scaling
   editor:
     # Each request of an editor session in generated programs (tools/bench/lsp_editor.py), timed on the
-    # release language server and written to the job summary. Shared runners are too noisy for a
-    # 10 ms limit, so nothing is enforced here; the limit is checked on a Mac before a release.
+    # release language server and written to the job summary. The times are shown, not checked, since
+    # they follow the runner; the script fails on work done (compiles started, bodies replaced).
     name: language server editor session (ubuntu-24.04)
     if: ${{ !inputs.update }}
     runs-on: ubuntu-24.04

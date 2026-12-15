@@ -73,7 +73,7 @@ Keys the type has no field for are validated and ignored, so unknown data still 
 
 ## Ownership
 
-`from_toml` allocates strings, arrays and pointers from `context.allocator`. `free_toml(*value)` releases them, leaving fields that still hold their declared default alone. It also frees `Toml_Unknown.path`. A failed decode frees everything it allocated and returns a default value.
+`from_toml` allocates strings, arrays and pointers from `context.allocator`. `free_toml(*value)` releases them, leaving fields that still hold their declared default alone, and fields marked `skip` or `skip_deserializing`, which decoding never fills. It also frees `Toml_Unknown.path`. A failed decode frees everything it allocated and returns a default value.
 
 ## Options and dependencies
 

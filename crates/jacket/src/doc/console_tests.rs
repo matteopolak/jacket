@@ -115,6 +115,17 @@ fn headers_keep_only_their_name_and_phase_rows_are_left_out() {
 }
 
 #[test]
+fn rows_of_workspaces_are_left_out_whatever_they_are_called() {
+    assert_eq!(
+        normal(
+            "> several  x\n  server               12 ms   26%\n    compile-time code   9.5 ms   17%\n  parse                 1 ms   <1%\n  check               0.31 s   10%\n  output             bin/server\n+ built debug in 0.7 s"
+        ),
+        "> several  [machine]\n  output             bin/server\n+ built debug in [time]"
+    );
+    assert_eq!(normal("  took 12 ms"), "  took [time]");
+}
+
+#[test]
 fn the_slowest_tests_list_is_left_out() {
     assert_eq!(
         normal("  + a  1.2 s\nslowest:\n     1.143s a\n    12.000s b\n+ 1 passed in 1.2 s"),

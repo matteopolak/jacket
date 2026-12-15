@@ -56,17 +56,9 @@ A construct TPDE cannot compile is reported with TPDE's own message after `TPDE 
 
 ## Speed
 
-`bench compile --backends llvm,cranelift,tpde --flags=-no_debug_info --modes build` on Linux x86-64 (a 4-core cloud container, so a few milliseconds of noise), whole build, median of 7 (wall time), without and with debug information:
+The codegen stage of a TPDE build runs far fewer instructions than LLVM's or Cranelift's, and the front end, the same for all three, is most of every build. TPDE's programs and executables are about the size and speed of LLVM's `-O0` ones.
 
-| Workload | llvm | cranelift | tpde |
-| --- | --- | --- | --- |
-| `hello` | 113 / 126 ms | 98 / 104 ms | 90 / 89 ms |
-| `matrix` | 113 / 126 ms | 91 / 105 ms | 84 / 90 ms |
-| `nbody` | 106 / 119 ms | 92 / 99 ms | 86 / 95 ms |
-| `gen-10k` | 178 / 211 ms | 162 / 169 ms | 140 / 143 ms |
-| `gen-60k` | 562 / 666 ms | 458 / 500 ms | 365 / 408 ms |
-
-The codegen stage (`-timings_raw`, without debug information) on `gen-60k` takes 217 ms with LLVM, 131 ms with Cranelift and 30 ms with TPDE (about 0.10 s of CPU); on `gen-10k`, 56, 34 and 10 ms. The front end, the same for all three, is most of every build. On one thread (`-threads 1`) `gen-60k` builds in 419 ms with TPDE. Its programs run in 0.67 to 0.89 of the time of LLVM's `-O0` programs, and executables are about the same size.
+This page quotes no seconds, since they follow the machine and its load. To see the stage breakdown, build the same generated program (`tools/benchgen.py`, 10,000 and 60,000 lines) with each backend on one thread (`-threads 1`) under valgrind's cachegrind, and read the instructions and the `jaic-alloc:` counts per stage that `-timings_raw` prints ([performance gate](../tools/perf-gate.md)). A program's speed is its cycles under `perf stat`.
 
 ## Changing the backend
 

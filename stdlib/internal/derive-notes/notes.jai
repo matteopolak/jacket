@@ -1,6 +1,6 @@
 // Shared by the compile-time halves of Args, Csv, Json and Toml: renaming rules for keys, the
-// splitting of `@json(...)`-style note options, and quoting strings in and out of generated
-// source. `#load`ed into each module, so it adds no public names.
+// splitting of `@json(...)`-style note options, quoting strings in and out of generated source,
+// and naming a type in a diagnostic. `#load`ed into each module, so it adds no public names.
 
 #scope_module
 
@@ -231,4 +231,23 @@ jai_quote :: (text: string) -> string {
     append(*builder, "\"");
 
     return builder_to_string(*builder,, temp);
+}
+
+// ---- messages ----
+
+// A type as a diagnostic names it: `an integer`, `the struct `Point``.
+type_label :: (info: *Type_Info) -> string {
+    if info.type == {
+        case .INTEGER; return "an integer";
+        case .FLOAT; return "a float";
+        case .BOOL; return "a bool";
+        case .STRING; return "a string";
+        case .POINTER; return "a pointer";
+        case .PROCEDURE; return "a procedure";
+        case .STRUCT; return tprint("the struct `%`", (cast(*Type_Info_Struct) info).name);
+        case .ENUM; return tprint("the enum `%`", (cast(*Type_Info_Enum) info).name);
+        case .ARRAY; return "an array";
+        case .ANY; return "`Any`";
+        case; return "that type";
+    }
 }

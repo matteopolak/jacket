@@ -42,7 +42,9 @@ The IR maps directly: an IR value is defined once and blocks are in reverse post
 
 ## Speed
 
-On the generated 100,000-line benchmark (`bench compare --modes build --sizes 100000`, Apple M5, 10 cores), Cranelift's codegen phase takes 0.54 to 0.56 of LLVM's `-O0` time (0.08 s against 0.15 s) and the whole build 0.82 to 0.88, with or without LLVM's debug info. With Cranelift's default allocator, codegen was no faster than LLVM's. Executables are 3 to 14% larger. Generated programs take 1.04 to 1.73 times LLVM's `-O0` cycles on `benchmarks/runtime/`.
+Cranelift's codegen phase does less work than LLVM's `-O0` and the whole build is shorter, with or without LLVM's debug info. With Cranelift's default allocator, codegen was no faster than LLVM's. Executables are 3 to 14% larger.
+
+This page quotes no seconds, since they follow the machine and its load. Compare the work: build the same program with each backend under valgrind's cachegrind on one thread (`-threads 1`) and compare the instructions, and compare the `jaic-alloc:` counts of `-timings_raw`; `tools/bench/gate.py` does this for its native workloads ([performance gate](../tools/perf-gate.md)), and its allocation counts see only Rust code, which is where Cranelift runs ([note](../tools/perf-gate.md#cranelift-and-the-allocation-counts)). A generated program's speed is its cycles, or instructions retired, under `perf stat` on `benchmarks/runtime/`, against the same program built with LLVM's `-O0`.
 
 ## What it does not do
 
@@ -55,7 +57,7 @@ On the generated 100,000-line benchmark (`bench compare --modes build --sizes 10
 Each of these is an `Error::Unsupported`. Options, the intrinsics lowering never compiles and `llvm.*` operations it does not know (`check_options`, `check_program`) are found before any function is compiled, so LLVM takes the build without the wasted Cranelift work; other constructs are found when their function is lowered. The driver (`generate::with` in `crates/jaic-cli/src/backend.rs`) then has LLVM write the build and says so on the `Backend` line:
 
 ```text
-  codegen              53 ms    7%  llvm 23.1.6 (fallback: Cranelift does not support optimized builds (`-o`, `-od`, `-O1` and above))
+  codegen              llvm 23.1.6 (fallback: Cranelift does not support optimized builds (`-o`, `-od`, `-O1` and above))
 ```
 
 The backend is on the `codegen` row, which shows with the other status rows (a terminal, or `JAIC_PROGRESS`), and under `-verbose` as a `backend` row in any output. A Cranelift build shows `cranelift 0.134.4`.

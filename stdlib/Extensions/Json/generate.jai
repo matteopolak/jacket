@@ -34,97 +34,6 @@ style_literal :: (style: Enum_Style) -> string {
     return tprint("Enum_Style.{ rule = .%, as_number = %, variant_rule = .%, tag = %, content = %, untagged = %, tags = string.[%] }", style.rule, style.as_number, style.variant_rule, jai_quote(style.tag), jai_quote(style.content), style.untagged, builder_to_string(*tags,, temp));
 }
 
-Leaf :: struct {
-    member: string; // the Jai name
-    path: string; // from the struct being coded, through flattened structs: `address.zip`
-    owner: string; // the path of the struct that declares it, "" for the struct being coded
-    info: *Type_Info;
-    key: string;
-    aliases: [..] string;
-    skip_serializing: bool;
-    skip_deserializing: bool;
-    skip_if: string;
-    optional: bool;
-    with: string;
-    style: Enum_Style;
-}
-
-Plan :: struct {
-    type_name: string;
-    ok := true;
-    transparent: bool;
-    deny_unknown: bool;
-    leaves: [..] Leaf;
-}
-
-complain :: (type_name: string, field: string, message: string) {
-    where := ifx field.count then tprint("%.%", type_name, field) else type_name;
-    compiler_report(tprint("Json: %: %", where, message));
-}
-
-// The options inside a member's or struct's `@json(...)` notes, as `name` or `name=value`.
-Option :: struct {
-    name: string;
-    value: string;
-    has_value: bool;
-    quoted: bool;
-}
-
-read_options :: (notes: [] string) -> [..] Option {
-    options: [..] Option;
-
-    for notes {
-        note := it;
-
-        if !begins_with(note, "json(") || !ends_with(note, ")") continue;
-
-        rest := slice(note, "json(".count, note.count - "json(".count - ")".count);
-
-        while rest.count {
-            found, piece, after := split_note_option(rest);
-
-            if !found {
-                piece = rest;
-                after = "";
-            }
-
-            // Spaces after commas and around `=` are allowed: `@json(skip, rename = "id")`.
-            piece = trim(piece);
-
-            option: Option;
-            equals := find_index_from_left(piece, #char "=");
-
-            if equals >= 0 {
-                option.name = trim(slice(piece, 0, equals));
-                option.value = trim(slice(piece, equals + 1, piece.count - equals - 1));
-                option.has_value = true;
-                if begins_with(option.value, "\"") {
-                    option.quoted = true;
-                    decoded, ok := unquote(option.value);
-                    if !ok compiler_report("Json: invalid quoted option value in @json");
-
-                    option.value = decoded;
-                }
-            } else {
-                option.name = piece;
-            }
-
-            // `tags=circle,rect` is one option whose value has commas.
-            if !option.has_value && options.count && options[options.count - 1].name == "tags" {
-                // Widen the value to the end of this name; the spaces between are trimmed per name.
-                names := *options[options.count - 1].value;
-                names.* = string.{ piece.data + piece.count - names.data, names.data };
-            } else if option.name.count {
-                array_add(*options, option);
-            }
-
-            rest = after;
-        }
-    }
-
-    return options;
-}
-
 is_json_value :: (info: *Type_Info) -> bool {
     return info == type_info(Json_Value);
 }
@@ -144,170 +53,115 @@ maybe_value :: (info: *Type_Info) -> *Type_Info {
     return (cast(*Type_Info_Struct) info).members[1].type;
 }
 
-is_table :: (info: *Type_Info) -> bool {
-    if info.type != .STRUCT return false;
+// ---- analysis hooks ----
 
-    struct_info := cast(*Type_Info_Struct) info;
+FORMAT_NAME :: "Json";
 
-    if !begins_with(struct_info.name, "Table") return false;
-
-    for struct_info.members if it.name == "entries" return true;
-
-    return false;
+// What a member says that only Json has: how its enums and variants are written, and the procedures
+// that code it by hand.
+Json_Leaf :: struct {
+    with: string;
+    style: Enum_Style;
 }
 
-// The key and value types of a Hash_Table, read from its entries.
-table_entry :: (info: *Type_Info) -> key: *Type_Info, value: *Type_Info {
-    struct_info := cast(*Type_Info_Struct) info;
-    key: *Type_Info;
-    value: *Type_Info;
+Json_Plan :: struct {
+    transparent: bool;
+}
 
-    for struct_info.members {
-        if it.name != "entries" continue;
+Leaf :: Leaf_Of(Json_Leaf, Json_Plan);
+Plan :: Plan_Of(Json_Leaf, Json_Plan);
 
-        entries := cast(*Type_Info_Array) it.type;
-        entry := cast(*Type_Info_Struct) entries.element_type;
+HOOKS :: Hooks(Json_Leaf, Json_Plan).{
+    syntax = .{ note = "json", list_options = string.["tags"] },
+    key_noun = "name",
+    key_example = "userId",
+    member_options = "rename=, alias=, rename_all=, skip, skip_serializing, skip_deserializing, skip_serializing_if=, default, flatten, with=, as_number, tag=, content=, untagged and tags=",
+    struct_options = "rename_all=, default, deny_unknown_fields and transparent",
+    read_option = json_read_option,
+    finish_leaf = json_finish_leaf,
+    read_struct_option = json_read_struct_option,
+    can_flatten = json_can_flatten,
+    check_plan = json_check_plan,
+};
 
-        for entry.members {
-            if it.name == "key" key = it.type;
-            if it.name == "value" value = it.type;
+json_read_option :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, option: Option) -> bool, bool {
+    name := option.name;
+
+    if name == "rename_all" {
+        rule, valid := parse_rule(option.value);
+
+        if !valid {
+            complain(plan.type_name, member.name, tprint("unknown rename rule `%`. The rules are lowercase, UPPERCASE, camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE, kebab-case and SCREAMING-KEBAB-CASE", option.value));
+
+            return true, false;
         }
-    }
 
-    return key, value;
-}
+        leaf.style.rule = rule;
+    } else if name == "with" {
+        if !option.has_value || !option.value.count {
+            complain(plan.type_name, member.name, "`with=` needs a name; the struct must declare `<name>_encode` and `<name>_decode`");
 
-type_label :: (info: *Type_Info) -> string {
-    if info.type == {
-        case .INTEGER; return "an integer";
-        case .FLOAT; return "a float";
-        case .BOOL; return "a bool";
-        case .STRING; return "a string";
-        case .POINTER; return "a pointer";
-        case .PROCEDURE; return "a procedure";
-        case .STRUCT; return tprint("the struct `%`", (cast(*Type_Info_Struct) info).name);
-        case .ENUM; return tprint("the enum `%`", (cast(*Type_Info_Enum) info).name);
-        case .ARRAY; return "an array";
-        case .ANY; return "`Any`";
-        case; return "that type";
-    }
-}
-
-// Reads the `@json(...)` options of one member. Reports bad ones and says whether all were fine.
-read_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, struct_rule: Rename_Rule, optional_from_struct: bool, flatten: *bool) -> bool {
-    ok := true;
-    renamed := false;
-
-    leaf.member = member.name;
-    leaf.info = member.type;
-    leaf.optional = optional_from_struct;
-
-    for option: read_options(member.notes) {
-        name := option.name;
-
-        if name == "rename" {
-            if !option.has_value || (!option.value.count && !option.quoted) {
-                complain(plan.type_name, member.name, "`rename=` needs a name, as in `@json(rename=userId)`");
-                ok = false;
-            } else {
-                leaf.key = copy_string(option.value,, temp);
-                renamed = true;
-            }
-        } else if name == "alias" {
-            if !option.has_value || !option.value.count {
-                complain(plan.type_name, member.name, "`alias=` needs a name, as in `@json(alias=userId)`");
-                ok = false;
-            } else {
-                array_add(*leaf.aliases, copy_string(option.value,, temp));
-            }
-        } else if name == "rename_all" {
-            rule, valid := parse_rule(option.value);
-
-            if !valid {
-                complain(plan.type_name, member.name, tprint("unknown rename rule `%`. The rules are lowercase, UPPERCASE, camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE, kebab-case and SCREAMING-KEBAB-CASE", option.value));
-                ok = false;
-            } else {
-                leaf.style.rule = rule;
-            }
-        } else if name == "skip" {
-            leaf.skip_serializing = true;
-            leaf.skip_deserializing = true;
-        } else if name == "skip_serializing" {
-            leaf.skip_serializing = true;
-        } else if name == "skip_deserializing" {
-            leaf.skip_deserializing = true;
-        } else if name == "skip_serializing_if" {
-            if option.value != "empty" && option.value != "zero" && option.value != "null" {
-                complain(plan.type_name, member.name, "`skip_serializing_if=` takes `empty`, `zero` or `null`");
-                ok = false;
-            } else {
-                leaf.skip_if = option.value;
-            }
-        } else if name == "default" {
-            leaf.optional = true;
-        } else if name == "flatten" {
-            flatten.* = true;
-        } else if name == "with" {
-            if !option.has_value || !option.value.count {
-                complain(plan.type_name, member.name, "`with=` needs a name; the struct must declare `<name>_encode` and `<name>_decode`");
-                ok = false;
-            } else {
-                leaf.with = copy_string(option.value,, temp);
-            }
-        } else if name == "as_number" {
-            leaf.style.as_number = true;
-        } else if name == "tag" || name == "content" {
-            if !option.has_value || !option.value.count {
-                complain(plan.type_name, member.name, tprint("`%=` needs a key name, as in `@json(tag=kind)`", name));
-                ok = false;
-            } else if name == "tag" {
-                leaf.style.tag = copy_string(option.value,, temp);
-            } else {
-                leaf.style.content = copy_string(option.value,, temp);
-            }
-        } else if name == "untagged" {
-            leaf.style.untagged = true;
-        } else if name == "tags" {
-            if !option.has_value || !option.value.count {
-                complain(plan.type_name, member.name, "`tags=` needs the tag of each case, as in `@json(tags=circle,rect)`");
-                ok = false;
-            } else {
-                names: [..] string;
-
-                rest := option.value;
-
-                while true {
-                    found, piece, after := split_from_left(rest, #char ",");
-
-                    if !found piece = rest;
-
-                    piece = trim(piece);
-
-                    if !piece.count {
-                        complain(plan.type_name, member.name, "`tags=` has an empty tag name");
-                        ok = false;
-                    }
-
-                    array_add(*names, copy_string(piece,, temp));
-
-                    if !found break;
-
-                    rest = after;
-                }
-
-                leaf.style.tags = names;
-            }
-        } else {
-            complain(plan.type_name, member.name, tprint("unknown option `%` in @json. The options are rename=, alias=, rename_all=, skip, skip_serializing, skip_deserializing, skip_serializing_if=, default, flatten, with=, as_number, tag=, content=, untagged and tags=", name));
-            ok = false;
+            return true, false;
         }
+
+        leaf.with = copy_string(option.value,, temp);
+    } else if name == "as_number" {
+        leaf.style.as_number = true;
+    } else if name == "tag" || name == "content" {
+        if !option.has_value || !option.value.count {
+            complain(plan.type_name, member.name, tprint("`%=` needs a key name, as in `@json(tag=kind)`", name));
+
+            return true, false;
+        }
+
+        if name == "tag" leaf.style.tag = copy_string(option.value,, temp);
+        else leaf.style.content = copy_string(option.value,, temp);
+    } else if name == "untagged" {
+        leaf.style.untagged = true;
+    } else if name == "tags" {
+        if !option.has_value || !option.value.count {
+            complain(plan.type_name, member.name, "`tags=` needs the tag of each case, as in `@json(tags=circle,rect)`");
+
+            return true, false;
+        }
+
+        ok := true;
+        names: [..] string;
+        rest := option.value;
+
+        while true {
+            found, piece, after := split_from_left(rest, #char ",");
+
+            if !found piece = rest;
+
+            piece = trim(piece);
+
+            if !piece.count {
+                complain(plan.type_name, member.name, "`tags=` has an empty tag name");
+                ok = false;
+            }
+
+            array_add(*names, copy_string(piece,, temp));
+
+            if !found break;
+
+            rest = after;
+        }
+
+        leaf.style.tags = names;
+
+        return true, ok;
+    } else {
+        return false, false;
     }
 
-    if !check_variant_notes(plan, member, leaf.style) ok = false;
+    return true, true;
+}
+
+json_finish_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, struct_rule: Rename_Rule) -> bool {
+    ok := check_variant_notes(plan, member, leaf.style);
 
     leaf.style.variant_rule = ifx leaf.style.rule != .NONE then leaf.style.rule else struct_rule;
-
-    if !renamed leaf.key = apply_rule(member.name, struct_rule);
 
     // A missing key is a state of a Json_Field, not an error.
     if is_maybe(member.type) leaf.optional = true;
@@ -315,153 +169,35 @@ read_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, struct
     return ok;
 }
 
-// Adds the members of `info` to the plan; a flattened struct's members are added in place.
-collect_leaves :: (plan: *Plan, info: *Type_Info_Struct, path_prefix: string, struct_rule: Rename_Rule, optional: bool, top: bool) {
-    if info.textual_flags & .UNION {
-        complain(plan.type_name, "", tprint("%: unions cannot be encoded", info.name));
+json_read_struct_option :: (plan: *Plan, option: Option, top: bool) -> bool {
+    if option.name != "transparent" return false;
+
+    if top plan.transparent = true;
+
+    return true;
+}
+
+json_can_flatten :: (info: *Type_Info) -> bool {
+    return !is_json_value(info) && !is_hash_table(info) && !is_maybe(info) && !is_variant(info);
+}
+
+json_check_plan :: (plan: *Plan) {
+    if !plan.transparent return;
+
+    active := 0;
+    for plan.leaves if !it.skip_serializing || !it.skip_deserializing active += 1;
+
+    if active != 1 || plan.leaves.count != 1 {
+        complain(plan.type_name, "", "`transparent` needs a struct with exactly one field");
         plan.ok = false;
-
-        return;
-    }
-
-    deny := false;
-    default_all := false;
-    rule := Rename_Rule.NONE;
-    transparent := false;
-
-    for option: read_options(info.notes) {
-        name := option.name;
-
-        if name == "rename_all" {
-            parsed, valid := parse_rule(option.value);
-
-            if !valid {
-                complain(plan.type_name, "", tprint("unknown rename rule `%`", option.value));
-                plan.ok = false;
-            } else {
-                rule = parsed;
-            }
-        } else if name == "default" {
-            default_all = true;
-        } else if name == "deny_unknown_fields" {
-            deny = true;
-        } else if name == "transparent" {
-            transparent = true;
-        } else {
-            complain(plan.type_name, "", tprint("unknown option `%` in @json on a struct. The options are rename_all=, default, deny_unknown_fields and transparent", name));
-            plan.ok = false;
-        }
-    }
-
-    if top {
-        plan.deny_unknown = deny;
-        plan.transparent = transparent;
-    }
-
-    for *member: info.members {
-        if member.flags & .CONSTANT continue;
-
-        leaf: Leaf;
-        flatten := false;
-
-        if !read_leaf(plan, *leaf, member, rule, default_all || optional, *flatten) plan.ok = false;
-
-        path := ifx path_prefix.count then tprint("%.%", path_prefix, member.name) else member.name;
-
-        if flatten {
-            if leaf.skip_serializing && leaf.skip_deserializing continue;
-
-            if member.type.type != .STRUCT || is_json_value(member.type) || is_table(member.type) || is_maybe(member.type) {
-                complain(plan.type_name, member.name, tprint("`flatten` needs a struct field, not %", type_label(member.type)));
-                plan.ok = false;
-
-                continue;
-            }
-
-            collect_leaves(plan, cast(*Type_Info_Struct) member.type, path, Rename_Rule.NONE, leaf.optional, false);
-
-            continue;
-        }
-
-        leaf.path = copy_string(path,, temp);
-        leaf.owner = copy_string(path_prefix,, temp);
-
-        array_add(*plan.leaves, leaf);
-    }
-
-    if top && transparent {
-        active := 0;
-        for plan.leaves if !it.skip_serializing || !it.skip_deserializing active += 1;
-
-        if active != 1 || plan.leaves.count != 1 {
-            complain(plan.type_name, "", "`transparent` needs a struct with exactly one field");
-            plan.ok = false;
-        }
     }
 }
 
 analyze :: (T: Type) -> Plan {
-    return analyze_info(cast(*Type_Info_Struct) type_info(T));
-}
-
-analyze_info :: (info: *Type_Info_Struct) -> Plan {
-    plan: Plan;
-
-    plan.type_name = info.name;
-
-    collect_leaves(*plan, info, "", Rename_Rule.NONE, false, true);
-
-    // Two members must not claim the same key.
-    for i: 0..plan.leaves.count - 1 {
-        first := plan.leaves[i];
-
-        if first.skip_deserializing continue;
-
-        for j: i + 1..plan.leaves.count - 1 {
-            second := plan.leaves[j];
-
-            if second.skip_deserializing continue;
-
-            names: [..] string;
-
-            array_add(*names, first.key);
-            for first.aliases array_add(*names, it);
-
-            for name: names {
-                clash := second.key == name;
-                for second.aliases if it == name clash = true;
-
-                if clash {
-                    complain(plan.type_name, second.member, tprint("the key `%` is also used by `%`", name, first.member));
-                    plan.ok = false;
-                }
-            }
-        }
-    }
-
-    return plan;
+    return analyze_info(cast(*Type_Info_Struct) type_info(T), Json_Leaf, Json_Plan, HOOKS);
 }
 
 // ---- source text helpers ----
-
-Gen :: struct {
-    out: String_Builder;
-    uid: int;
-    ok := true;
-    type_name: string;
-    field: string;
-}
-
-fail :: (g: *Gen, message: string) {
-    g.ok = false;
-    complain(g.type_name, g.field, message);
-}
-
-next_id :: (g: *Gen) -> int {
-    g.uid += 1;
-
-    return g.uid;
-}
 
 // The text a key or name has once it is a JSON string, as Jai source.
 json_literal :: (text: string) -> string {
@@ -471,13 +207,6 @@ json_literal :: (text: string) -> string {
     return jai_quote(builder_to_string(*builder,, temp));
 }
 
-// `*x`, except that `p.*` is just `p`.
-address_of :: (expression: string) -> string {
-    if ends_with(expression, ".*") return slice(expression, 0, expression.count - 2);
-
-    return tprint("*%", expression);
-}
-
 owner_type :: (base: string, owner: string) -> string {
     if !owner.count return "T";
 
@@ -485,22 +214,6 @@ owner_type :: (base: string, owner: string) -> string {
 }
 
 // ---- encoding ----
-
-signed_limits :: (size: s64) -> string, string {
-    if size == 1 return "-128", "127";
-    if size == 2 return "-32768", "32767";
-    if size == 4 return "-2147483648", "2147483647";
-
-    return "(-9223372036854775807 - 1)", "9223372036854775807";
-}
-
-unsigned_limit :: (size: s64) -> string {
-    if size == 1 return "255";
-    if size == 2 return "65535";
-    if size == 4 return "4294967295";
-
-    return "0xffff_ffff_ffff_ffff";
-}
 
 emit_encode :: (g: *Gen, value: string, info: *Type_Info, style: Enum_Style) {
     out := *g.out;
@@ -561,8 +274,8 @@ emit_encode :: (g: *Gen, value: string, info: *Type_Info, style: Enum_Style) {
                 if !g.ok return;
 
                 print(out, "json_encode_styled(w, %, %);\n", address_of(value), style_literal(style));
-            } else if is_table(info) {
-                key, element := table_entry(info);
+            } else if is_hash_table(info) {
+                key, element := hash_table_types(info);
 
                 if key.type != .STRING {
                     fail(g, "a Hash_Table must have string keys to be encoded as an object");
@@ -623,7 +336,7 @@ skip_condition :: (g: *Gen, leaf: *Leaf, value: string) -> string {
     if leaf.skip_if == "empty" {
         if info.type == .STRING return tprint("%.count == 0", value);
         if info.type == .ARRAY return tprint("%.count == 0", value);
-        if is_table(info) return tprint("%.count == 0", value);
+        if is_hash_table(info) return tprint("%.count == 0", value);
 
         fail(g, "`skip_serializing_if=empty` needs a string, an array or a Hash_Table");
 
@@ -688,7 +401,7 @@ generate_encoder :: (T: Type, tag_key := "", style := Enum_Style.{}) -> string {
     g: Gen;
     info := type_info(T);
 
-    if info.type != .STRUCT || is_json_value(info) || is_table(info) || is_maybe(info) || is_variant(info) {
+    if info.type != .STRUCT || is_json_value(info) || is_hash_table(info) || is_maybe(info) || is_variant(info) {
         g.type_name = tprint("%", T);
 
         if is_variant(info) emit_encode_variant(*g, "value.*", info, style);
@@ -770,111 +483,32 @@ emit_leaf_encode :: (g: *Gen, leaf: *Leaf) {
 // value and compares each field with the type's default value first, so a field that kept a
 // default such as `name := "guest"` is left alone.
 
-// Whether a value of this type can own memory.
-owns_memory :: (info: *Type_Info) -> bool {
-    if info.type == {
-        case .STRING; return true;
-        case .POINTER; return true;
-        case .STRUCT; return true;
-        case .ARRAY;
-            array := cast(*Type_Info_Array) info;
-
-            if array.array_type == .FIXED return owns_memory(array.element_type);
-
-            return true;
-        case; // Other members deliberately do nothing.
-    }
-
-    return false;
-}
-
-// Releases the elements of `target` (a resizable array or view), one `for` loop.
-emit_free_elements :: (g: *Gen, out: *String_Builder, target: string, element: *Type_Info) {
-    if !owns_memory(element) return;
-
-    id := next_id(g);
-
-    print(out, "for *item_%: % {\n", id, target);
-    emit_free(g, out, tprint("item_%.*", id), element, "");
-    print(out, "}\n");
-}
-
-// Writes the statements that free what `target` owns and reset it. `default` is an expression
-// for the value a field has when it was not decoded, or "" for the zero value. Blocks are freed
-// through `*void`, so the module's own `free` for a value type is never picked for the block.
+// Writes the statements that free what `target` owns and reset it (see `emit_free_value`).
 emit_free :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, default: string) {
-    if info.type == {
-        case .STRING;
-            if default.count print(out, "if %.count && %.data != (%).data { free(%); }\n% = %;\n", target, target, default, target, target, default);
-            else print(out, "if %.count { free(%); }\n% = \"\";\n", target, target, target);
-        case .POINTER;
-            pointee := (cast(*Type_Info_Pointer) info).pointer_to;
+    emit_free_value(g, out, target, info, default, emit_free_struct);
+}
 
-            if pointee.type == .VOID return;
+emit_free_struct :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, default: string) {
+    if is_json_value(info) {
+        print(out, "free_json(%);\n", address_of(target));
+    } else if is_variant(info) {
+        emit_free_variant(g, out, target, info, default);
+    } else if is_maybe(info) {
+        inner := maybe_value(info);
 
-            if default.count print(out, "if % != (%) {\n", target, default);
-            else print(out, "if % != null {\n", target);
+        if owns_memory(inner) {
+            if default.count print(out, "if %.state == .SET && (%).state != .SET {\n", target, default);
+            else print(out, "if %.state == .SET {\n", target);
 
-            emit_free(g, out, tprint("%.*", target), pointee, "");
-            print(out, "free(cast(*void) %);\n}\n% = %;\n", target, target, ifx default.count then default else "null");
-        case .ARRAY;
-            array := cast(*Type_Info_Array) info;
-
-            if array.array_type == .FIXED {
-                emit_free_elements(g, out, target, array.element_type);
-
-                return;
-            }
-
-            if default.count print(out, "if %.data != (%).data {\n", target, default);
-            else print(out, "if %.data {\n", target);
-
-            emit_free_elements(g, out, target, array.element_type);
-
-            if array.array_type == .VIEW {
-                print(out, "free(cast(*void) %.data);\n", target);
-
-                if default.count print(out, "% = %;\n", target, default);
-                else print(out, "%.data = null;\n%.count = 0;\n", target, target);
-            } else if default.count {
-                print(out, "array_free(%);\n% = %;\n", target, target, default);
-            } else {
-                print(out, "array_reset(%);\n", address_of(target));
-            }
-
+            emit_free(g, out, tprint("%.value", target), inner, "");
             print(out, "}\n");
-        case .STRUCT;
-            if is_json_value(info) {
-                print(out, "free_json(%);\n", address_of(target));
-            } else if is_variant(info) {
-                emit_free_variant(g, out, target, info, default);
-            } else if is_maybe(info) {
-                inner := maybe_value(info);
+        }
 
-                if owns_memory(inner) {
-                    if default.count print(out, "if %.state == .SET && (%).state != .SET {\n", target, default);
-                    else print(out, "if %.state == .SET {\n", target);
-
-                    emit_free(g, out, tprint("%.value", target), inner, "");
-                    print(out, "}\n");
-                }
-
-                print(out, "%.state = .MISSING;\n", target);
-            } else if is_table(info) {
-                _, element := table_entry(info);
-                id := next_id(g);
-
-                print(out, "for *entry_%, key_%: % {\nif key_%.count { free(key_%); }\n", id, id, target, id, id);
-                emit_free(g, out, tprint("entry_%.*", id), element, "");
-                print(out, "}\ndeinit(%);\n", address_of(target));
-            } else if default.count {
-                print(out, "free_json_fields(%, %);\n", address_of(target), address_of(default));
-            } else {
-                id := next_id(g);
-
-                print(out, "{\ndefault_%: type_of(%);\nfree_json_fields(%, *default_%);\n}\n", id, target, address_of(target), id);
-            }
-        case; // Other members deliberately do nothing.
+        print(out, "%.state = .MISSING;\n", target);
+    } else if is_hash_table(info) {
+        emit_free_table(g, out, target, info, emit_free_struct);
+    } else {
+        emit_free_fields(g, out, target, default, "free_json_fields");
     }
 }
 
@@ -883,7 +517,7 @@ generate_freer :: (T: Type) -> string {
     g: Gen;
     info := type_info(T);
 
-    if info.type != .STRUCT || is_json_value(info) || is_table(info) || is_maybe(info) || is_variant(info) {
+    if info.type != .STRUCT || is_json_value(info) || is_hash_table(info) || is_maybe(info) || is_variant(info) {
         g.type_name = tprint("%", T);
         emit_free(*g, *g.out, "value.*", info, "defaults.*");
 
@@ -930,9 +564,9 @@ emit_decode :: (g: *Gen, target: string, info: *Type_Info, style: Enum_Style, on
             if integer.signed {
                 low, high := signed_limits(size);
 
-                print(out, "{\nnumber_%: s64;\nif !json_read_signed(r, *number_%, %, %, \"%\") { % }\n% = cast,no_check(type_of(%)) number_%;\n}\n", id, id, low, high, type_label_text(info), on_fail, target, target, id);
+                print(out, "{\nnumber_%: s64;\nif !json_read_signed(r, *number_%, %, %, \"%\") { % }\n% = cast,no_check(type_of(%)) number_%;\n}\n", id, id, number_text(low), number_text(high), type_label_text(info), on_fail, target, target, id);
             } else {
-                print(out, "{\nnumber_%: u64;\nif !json_read_unsigned(r, *number_%, %, \"%\") { % }\n% = cast,no_check(type_of(%)) number_%;\n}\n", id, id, unsigned_limit(size), type_label_text(info), on_fail, target, target, id);
+                print(out, "{\nnumber_%: u64;\nif !json_read_unsigned(r, *number_%, %, \"%\") { % }\n% = cast,no_check(type_of(%)) number_%;\n}\n", id, id, unsigned_limit_text(size), type_label_text(info), on_fail, target, target, id);
             }
         case .FLOAT;
             if info.runtime_size == 4 print(out, "if !json_read_float32(r, %) { % }\n", address_of(target), on_fail);
@@ -976,7 +610,7 @@ emit_decode :: (g: *Gen, target: string, info: *Type_Info, style: Enum_Style, on
                 print(out, "if json_next_is_null(r) {\nif !json_read_null(r) { % }\n%.state = .NULL;\n} else {\n", on_fail, target);
                 emit_decode(g, tprint("%.value", target), maybe_value(info), style, on_fail);
                 print(out, "%.state = .SET;\n}\n", target);
-            } else if is_table(info) {
+            } else if is_hash_table(info) {
                 emit_decode_table(g, target, info, style, on_fail);
             } else {
                 print(out, "if !json_decode(r, %) { % }\n", address_of(target), on_fail);
@@ -1007,9 +641,9 @@ emit_decode_enum :: (g: *Gen, target: string, info: *Type_Info_Enum, style: Enum
         if signed {
             low, high := signed_limits(size);
 
-            print(out, "{\nnumber_%: s64;\nif !json_read_signed(r, *number_%, %, %, \"%\") { % }\n", id, id, low, high, info.name, on_fail);
+            print(out, "{\nnumber_%: s64;\nif !json_read_signed(r, *number_%, %, %, \"%\") { % }\n", id, id, number_text(low), number_text(high), info.name, on_fail);
         } else {
-            print(out, "{\nnumber_%: u64;\nif !json_read_unsigned(r, *number_%, %, \"%\") { % }\n", id, id, unsigned_limit(size), info.name, on_fail);
+            print(out, "{\nnumber_%: u64;\nif !json_read_unsigned(r, *number_%, %, \"%\") { % }\n", id, id, unsigned_limit_text(size), info.name, on_fail);
         }
 
         if !flags {
@@ -1055,12 +689,12 @@ emit_decode_array :: (g: *Gen, target: string, array: *Type_Info_Array, style: E
     cleanup: String_Builder;
 
     if array.array_type == .FIXED {
-        emit_free_elements(g, *cleanup, target, array.element_type);
+        emit_free_elements(g, *cleanup, target, array.element_type, emit_free_struct);
     } else if array.array_type == .VIEW {
-        emit_free_elements(g, *cleanup, tprint("list_%", id), array.element_type);
+        emit_free_elements(g, *cleanup, tprint("list_%", id), array.element_type, emit_free_struct);
         print(*cleanup, "array_reset(*list_%);\n", id);
     } else {
-        emit_free_elements(g, *cleanup, target, array.element_type);
+        emit_free_elements(g, *cleanup, target, array.element_type, emit_free_struct);
         print(*cleanup, "array_reset(%);\n", address_of(target));
     }
 
@@ -1102,7 +736,7 @@ emit_decode_array :: (g: *Gen, target: string, array: *Type_Info_Array, style: E
 
 emit_decode_table :: (g: *Gen, target: string, info: *Type_Info, style: Enum_Style, on_fail: string) {
     out := *g.out;
-    key, element := table_entry(info);
+    key, element := hash_table_types(info);
 
     if key.type != .STRING {
         fail(g, "a Hash_Table must have string keys to be decoded from an object");
@@ -1137,7 +771,7 @@ generate_decoder :: (T: Type, tag_key := "", style := Enum_Style.{}) -> string {
     g: Gen;
     info := type_info(T);
 
-    if info.type != .STRUCT || is_json_value(info) || is_table(info) || is_maybe(info) || is_variant(info) {
+    if info.type != .STRUCT || is_json_value(info) || is_hash_table(info) || is_maybe(info) || is_variant(info) {
         g.type_name = tprint("%", T);
 
         // A variant is a procedure of its own, so that each place it appears calls it and does not

@@ -152,7 +152,7 @@ if r.error.kind != .NONE print("%\n", r.error.message);
 
 ## Changing it
 
-The record parser, options and writer are in `module.jai`; scalar conversions and typed ownership in `typed.jai`. `generate.jai` emits per-struct field accesses through `#insert` and uses the shared derive-note splitter for `@csv(name=...)` and `@csv(skip)`.
+The record parser, options and writer are in `module.jai`; scalar conversions and typed ownership in `typed.jai`. `generate.jai` emits per-struct field accesses through `#insert` and reads `@csv(name=...)` and `@csv(skip)` with the option reader that Json and Toml share.
 
 - A new field type extends the supported-type check, scalar codec, freer and regression tests together.
 - Dependencies are Basic, String, Compiler, Json and Extensions/Hash_Map.

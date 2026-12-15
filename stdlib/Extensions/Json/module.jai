@@ -626,6 +626,7 @@ json_decode :: (r: *Json_Reader, out: *$T) -> bool {
 #load "reader.jai";
 #load "index.jai";
 #load "../../internal/derive-notes/notes.jai";
+#load "../../internal/derive-core/core.jai";
 #load "generate.jai";
 #load "variant.jai";
 #load "query.jai";

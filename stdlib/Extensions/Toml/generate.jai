@@ -9,25 +9,6 @@
 
 // ---- analysis ----
 
-Leaf :: struct {
-    member: string; // the Jai name
-    path: string; // from the struct being coded, through flattened structs: `address.zip`
-    info: *Type_Info;
-    key: string;
-    aliases: [..] string;
-    skip_serializing: bool;
-    skip_deserializing: bool;
-    skip_if: string;
-    optional: bool;
-    unknown: bool; // the `[..] Toml_Unknown` list of ignored keys
-    as_number: bool;
-    enum_rule := Rename_Rule.SNAKE;
-    has_range: bool;
-    low: s64;
-    high: s64;
-    message: string;
-}
-
 // The notes of a `Table(string, V)` member that describe its values, handed to the table's code
 // as a compile-time argument: `@toml(range=1..16)` on a `Table(string, int)` limits every value.
 Value_Notes :: struct {
@@ -42,94 +23,23 @@ Value_Notes :: struct {
 // The value notes of `leaf`, as the compile-time argument the table procedures take, or "" when
 // `info` is not a table of values or the leaf has none.
 notes_arg :: (leaf: *Leaf, info: *Type_Info) -> string {
-    if !is_map(info) return "";
+    if !is_hash_table(info) return "";
     if !leaf.as_number && !leaf.has_range && !leaf.message.count && leaf.enum_rule == .SNAKE return "";
 
     return tprint(", Value_Notes.{ as_number = %, enum_rule = Rename_Rule.%, has_range = %, low = %, high = %, message = % }", leaf.as_number, leaf.enum_rule, leaf.has_range, leaf.low, leaf.high, jai_quote(leaf.message));
 }
 
 apply_notes :: (leaf: *Leaf, notes: Value_Notes) {
-    leaf.as_number = notes.as_number;
-    leaf.enum_rule = notes.enum_rule;
-    leaf.has_range = notes.has_range;
-    leaf.low = notes.low;
-    leaf.high = notes.high;
-    leaf.message = notes.message;
+    leaf.notes = notes;
 }
 
 // The type that `range=` limits: the integer a table of integers, or a table of such tables, holds.
 range_target :: (info: *Type_Info) -> *Type_Info {
-    while is_map(info) {
-        _, info = map_types(info);
+    while is_hash_table(info) {
+        _, info = hash_table_types(info);
     }
 
     return info;
-}
-
-Plan :: struct {
-    type_name: string;
-    ok := true;
-    deny_unknown: bool;
-    leaves: [..] Leaf;
-}
-
-complain :: (type_name: string, field: string, message: string) {
-    where := ifx field.count then tprint("%.%", type_name, field) else type_name;
-    compiler_report(tprint("Toml: %: %", where, message));
-}
-
-Option :: struct {
-    name: string;
-    value: string;
-    has_value: bool;
-}
-
-trim_spaces :: (text: string) -> string {
-    result := text;
-
-    while result.count && result[0] == #char " " result = slice(result, 1, result.count - 1);
-    while result.count && result[result.count - 1] == #char " " result.count -= 1;
-
-    return result;
-}
-
-// The options inside the `@toml(...)` notes of a member or struct, as `name` or `name=value`.
-read_options :: (notes: [] string) -> [..] Option {
-    options: [..] Option;
-
-    for notes {
-        if !begins_with(it, "toml(") || !ends_with(it, ")") continue;
-
-        rest := slice(it, "toml(".count, it.count - "toml(".count - ")".count);
-
-        while rest.count {
-            found, piece, after := split_note_option(rest);
-
-            piece = trim_spaces(piece);
-            option: Option;
-            equals := find_index_from_left(piece, #char "=");
-
-            if equals >= 0 {
-                option.name = trim_spaces(slice(piece, 0, equals));
-                value, ok := unquote(trim_spaces(slice(piece, equals + 1, piece.count - equals - 1)));
-                if !ok compiler_report("Toml: invalid escape in a quoted @toml option value");
-
-                // A note ends at the first space, so `~` stands for one in a value.
-                value = copy_string(value,, temp);
-                replace_chars(value, "~", #char " ");
-                option.value = value;
-                option.has_value = true;
-            } else {
-                option.name = piece;
-            }
-
-            if option.name.count array_add(*options, option);
-
-            rest = ifx found then after else "";
-        }
-    }
-
-    return options;
 }
 
 is_datetime :: (info: *Type_Info) -> bool {
@@ -145,7 +55,7 @@ is_unknown_list :: (info: *Type_Info) -> bool {
 }
 
 // A struct that is a table of its own: the target of `[header]` and inline tables. That is a
-// plain struct, a `Table(string, V)` (see `is_map`) and a `Toml_Value`.
+// plain struct, a `Table(string, V)` (see `is_hash_table`) and a `Toml_Value`.
 is_table_struct :: (info: *Type_Info) -> bool {
     return info.type == .STRUCT && !is_datetime(info);
 }
@@ -155,47 +65,15 @@ is_value :: (info: *Type_Info) -> bool {
     return info == type_info(Toml_Value);
 }
 
-// A `Table(Key, Value)`: recognized by its name and its `entries`.
-is_map :: (info: *Type_Info) -> bool {
-    if info.type != .STRUCT return false;
-
-    struct_info := cast(*Type_Info_Struct) info;
-
-    if !begins_with(struct_info.name, "Table") return false;
-
-    for struct_info.members if it.name == "entries" return true;
-
-    return false;
-}
-
 has_string_keys :: (info: *Type_Info) -> bool {
-    key, _ := map_types(info);
+    key, _ := hash_table_types(info);
 
     return key.type == .STRING;
 }
 
 // A struct whose members are the table's keys.
 is_plain_struct :: (info: *Type_Info) -> bool {
-    return is_table_struct(info) && !is_value(info) && !is_map(info);
-}
-
-// The key and value types of a `Table`, read from its entries.
-map_types :: (info: *Type_Info) -> key: *Type_Info, value: *Type_Info {
-    key: *Type_Info;
-    value: *Type_Info;
-
-    for (cast(*Type_Info_Struct) info).members {
-        if it.name != "entries" continue;
-
-        entry := cast(*Type_Info_Struct) (cast(*Type_Info_Array) it.type).element_type;
-
-        for entry.members {
-            if it.name == "key" key = it.type;
-            if it.name == "value" value = it.type;
-        }
-    }
-
-    return key, value;
+    return is_table_struct(info) && !is_value(info) && !is_hash_table(info);
 }
 
 Table_Shape :: enum u8 {
@@ -234,22 +112,6 @@ table_shape :: (info: *Type_Info, reading := false) -> Table_Shape {
     return .NONE;
 }
 
-type_label :: (info: *Type_Info) -> string {
-    if info.type == {
-        case .INTEGER; return "an integer";
-        case .FLOAT; return "a float";
-        case .BOOL; return "a bool";
-        case .STRING; return "a string";
-        case .POINTER; return "a pointer";
-        case .PROCEDURE; return "a procedure";
-        case .STRUCT; return tprint("the struct `%`", (cast(*Type_Info_Struct) info).name);
-        case .ENUM; return tprint("the enum `%`", (cast(*Type_Info_Enum) info).name);
-        case .ARRAY; return "an array";
-        case .ANY; return "`Any`";
-        case; return "that type";
-    }
-}
-
 parse_range :: (text: string) -> bool, s64, s64 {
     split := find_index_from_left(text, "..");
 
@@ -262,92 +124,84 @@ parse_range :: (text: string) -> bool, s64, s64 {
 }
 
 parse_int :: (text: string) -> s64, bool {
-    value, ok, remainder := string_to_int(trim_spaces(text));
+    value, ok, remainder := string_to_int(trim(text));
 
     return value, ok && !remainder.count;
 }
 
-// Reads the options of one member. Reports bad ones and says whether all were fine.
-read_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, struct_rule: Rename_Rule, optional_from_struct: bool, flatten: *bool) -> bool {
-    ok := true;
-    renamed := false;
+FORMAT_NAME :: "Toml";
 
-    leaf.member = member.name;
-    leaf.info = member.type;
-    leaf.optional = optional_from_struct;
+// What a member says that only TOML has: the list of ignored keys, and how its values are read.
+Toml_Leaf :: struct {
+    unknown: bool; // the `[..] Toml_Unknown` list of ignored keys
 
-    for option: read_options(member.notes) {
-        name := option.name;
+    using notes: Value_Notes;
+}
 
-        if name == "rename" {
-            if !option.value.count {
-                complain(plan.type_name, member.name, "`rename=` needs a key, as in `@toml(rename=user-id)`");
-                ok = false;
-            } else {
-                leaf.key = copy_string(option.value,, temp);
-                renamed = true;
-            }
-        } else if name == "alias" {
-            if !option.value.count {
-                complain(plan.type_name, member.name, "`alias=` needs a key, as in `@toml(alias=user-id)`");
-                ok = false;
-            } else {
-                array_add(*leaf.aliases, copy_string(option.value,, temp));
-            }
-        } else if name == "rename_all" {
-            rule, valid := parse_rule(option.value);
+Toml_Plan :: struct {}
 
-            if !valid {
-                complain(plan.type_name, member.name, tprint("unknown rename rule `%`. The rules are lowercase, UPPERCASE, camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE, kebab-case and SCREAMING-KEBAB-CASE", option.value));
-                ok = false;
-            } else {
-                leaf.enum_rule = rule;
-            }
-        } else if name == "skip" {
-            leaf.skip_serializing = true;
-            leaf.skip_deserializing = true;
-        } else if name == "skip_serializing" {
-            leaf.skip_serializing = true;
-        } else if name == "skip_deserializing" {
-            leaf.skip_deserializing = true;
-        } else if name == "skip_serializing_if" {
-            if option.value != "empty" && option.value != "zero" && option.value != "null" {
-                complain(plan.type_name, member.name, "`skip_serializing_if=` takes `empty`, `zero` or `null`");
-                ok = false;
-            } else {
-                leaf.skip_if = copy_string(option.value,, temp);
-            }
-        } else if name == "default" {
-            leaf.optional = true;
-        } else if name == "flatten" {
-            flatten.* = true;
-        } else if name == "unknown" {
-            leaf.unknown = true;
-        } else if name == "as_number" {
-            leaf.as_number = true;
-        } else if name == "range" {
-            valid, low, high := parse_range(option.value);
+Leaf :: Leaf_Of(Toml_Leaf, Toml_Plan);
+Plan :: Plan_Of(Toml_Leaf, Toml_Plan);
 
-            if !valid {
-                complain(plan.type_name, member.name, "`range=` takes integers, as in `@toml(range=1..16)`");
-                ok = false;
-            } else {
-                leaf.has_range = true;
-                leaf.low = low;
-                leaf.high = high;
-            }
-        } else if name == "message" {
-            if !option.value.count {
-                complain(plan.type_name, member.name, "`message=` needs text, as in `@toml(message=\"must~be~1~to~16\")`");
-                ok = false;
-            } else {
-                leaf.message = copy_string(option.value,, temp);
-            }
-        } else {
-            complain(plan.type_name, member.name, tprint("unknown option `%` in @toml. The options are rename=, alias=, rename_all=, skip, skip_serializing, skip_deserializing, skip_serializing_if=, default, flatten, unknown, as_number, range= and message=", name));
-            ok = false;
+HOOKS :: Hooks(Toml_Leaf, Toml_Plan).{
+    syntax = .{ note = "toml", space_mark = "~" },
+    key_noun = "key",
+    key_example = "user-id",
+    member_options = "rename=, alias=, rename_all=, skip, skip_serializing, skip_deserializing, skip_serializing_if=, default, flatten, unknown, as_number, range= and message=",
+    struct_options = "rename_all=, default and deny_unknown_fields",
+    read_option = toml_read_option,
+    finish_leaf = toml_finish_leaf,
+    read_struct_option = toml_read_struct_option,
+    can_flatten = is_plain_struct,
+    check_plan = toml_check_plan,
+};
+
+toml_read_option :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, option: Option) -> bool, bool {
+    name := option.name;
+
+    if name == "rename_all" {
+        rule, valid := parse_rule(option.value);
+
+        if !valid {
+            complain(plan.type_name, member.name, tprint("unknown rename rule `%`. The rules are lowercase, UPPERCASE, camelCase, PascalCase, snake_case, SCREAMING_SNAKE_CASE, kebab-case and SCREAMING-KEBAB-CASE", option.value));
+
+            return true, false;
         }
+
+        leaf.enum_rule = rule;
+    } else if name == "unknown" {
+        leaf.unknown = true;
+    } else if name == "as_number" {
+        leaf.as_number = true;
+    } else if name == "range" {
+        valid, low, high := parse_range(option.value);
+
+        if !valid {
+            complain(plan.type_name, member.name, "`range=` takes integers, as in `@toml(range=1..16)`");
+
+            return true, false;
+        }
+
+        leaf.has_range = true;
+        leaf.low = low;
+        leaf.high = high;
+    } else if name == "message" {
+        if !option.value.count {
+            complain(plan.type_name, member.name, "`message=` needs text, as in `@toml(message=\"must~be~1~to~16\")`");
+
+            return true, false;
+        }
+
+        leaf.message = copy_string(option.value,, temp);
+    } else {
+        return false, false;
     }
+
+    return true, true;
+}
+
+toml_finish_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, struct_rule: Rename_Rule) -> bool {
+    ok := true;
 
     if leaf.unknown {
         if !is_unknown_list(member.type) {
@@ -364,114 +218,18 @@ read_leaf :: (plan: *Plan, leaf: *Leaf, member: *Type_Info_Struct_Member, struct
         ok = false;
     }
 
-    if !renamed leaf.key = apply_rule(member.name, struct_rule);
-
     return ok;
 }
 
-// Adds the members of `info` to the plan; a flattened struct's members are added in place.
-collect_leaves :: (plan: *Plan, info: *Type_Info_Struct, path_prefix: string, struct_rule: Rename_Rule, optional: bool, top: bool) {
-    if info.textual_flags & .UNION {
-        complain(plan.type_name, "", tprint("%: unions cannot be coded", info.name));
-        plan.ok = false;
-
-        return;
-    }
-
-    deny := false;
-    default_all := false;
-    rule := Rename_Rule.NONE;
-
-    for option: read_options(info.notes) {
-        name := option.name;
-
-        if name == "rename_all" {
-            parsed, valid := parse_rule(option.value);
-
-            if !valid {
-                complain(plan.type_name, "", tprint("unknown rename rule `%`", option.value));
-                plan.ok = false;
-            } else {
-                rule = parsed;
-            }
-        } else if name == "default" {
-            default_all = true;
-        } else if name == "deny_unknown_fields" {
-            deny = true;
-        } else {
-            complain(plan.type_name, "", tprint("unknown option `%` in @toml on a struct. The options are rename_all=, default and deny_unknown_fields", name));
-            plan.ok = false;
-        }
-    }
-
-    if top plan.deny_unknown = deny;
-
-    for *member: info.members {
-        if member.flags & .CONSTANT continue;
-
-        leaf: Leaf;
-        flatten := false;
-
-        if !read_leaf(plan, *leaf, member, rule, default_all || optional, *flatten) plan.ok = false;
-
-        path := ifx path_prefix.count then tprint("%.%", path_prefix, member.name) else member.name;
-
-        if flatten {
-            if leaf.skip_serializing && leaf.skip_deserializing continue;
-
-            if !is_plain_struct(member.type) {
-                complain(plan.type_name, member.name, tprint("`flatten` needs a struct field, not %", type_label(member.type)));
-                plan.ok = false;
-
-                continue;
-            }
-
-            collect_leaves(plan, cast(*Type_Info_Struct) member.type, path, Rename_Rule.NONE, leaf.optional, false);
-
-            continue;
-        }
-
-        leaf.path = copy_string(path,, temp);
-        array_add(*plan.leaves, leaf);
-    }
+toml_read_struct_option :: (plan: *Plan, option: Option, top: bool) -> bool {
+    return false;
 }
 
-analyze_info :: (info: *Type_Info_Struct) -> Plan {
-    plan: Plan;
+toml_check_plan :: (plan: *Plan) {}
 
-    plan.type_name = info.name;
-
-    collect_leaves(*plan, info, "", Rename_Rule.NONE, false, true);
-
-    // Two members must not claim the same key.
-    for i: 0..plan.leaves.count - 1 {
-        first := plan.leaves[i];
-
-        if first.skip_deserializing continue;
-
-        for j: i + 1..plan.leaves.count - 1 {
-            second := plan.leaves[j];
-
-            if second.skip_deserializing continue;
-
-            names: [..] string;
-
-            array_add(*names, first.key);
-            for first.aliases array_add(*names, it);
-
-            for name: names {
-                clash := second.key == name;
-                for second.aliases if it == name clash = true;
-
-                if clash {
-                    complain(plan.type_name, second.member, tprint("the key `%` is also used by `%`", name, first.member));
-                    plan.ok = false;
-                }
-            }
-        }
-    }
-
-    return plan;
+// A TOML integer is a signed 64-bit one, so a u64 field takes at most the largest of those.
+toml_unsigned_limit :: (size: s64) -> s64 {
+    return cast(s64) min(unsigned_limit(size), 0x7fff_ffff_ffff_ffff);
 }
 
 analyze :: (T: Type, any_struct := false) -> Plan {
@@ -485,58 +243,10 @@ analyze :: (T: Type, any_struct := false) -> Plan {
         return plan;
     }
 
-    return analyze_info(cast(*Type_Info_Struct) info);
+    return analyze_info(cast(*Type_Info_Struct) info, Toml_Leaf, Toml_Plan, HOOKS);
 }
 
 // ---- source text helpers ----
-
-Gen :: struct {
-    out: String_Builder;
-    uid: int;
-    ok := true;
-    type_name: string;
-    field: string;
-}
-
-fail :: (g: *Gen, message: string) {
-    g.ok = false;
-    complain(g.type_name, g.field, message);
-}
-
-next_id :: (g: *Gen) -> int {
-    g.uid += 1;
-
-    return g.uid;
-}
-
-// `*x`, except that `p.*` is just `p`.
-address_of :: (expression: string) -> string {
-    if ends_with(expression, ".*") return slice(expression, 0, expression.count - 2);
-
-    return tprint("*%", expression);
-}
-
-number_text :: (value: s64) -> string {
-    if value == (-9223372036854775807 - 1) return "(-9223372036854775807 - 1)";
-
-    return tprint("%", value);
-}
-
-signed_limits :: (size: s64) -> s64, s64 {
-    if size == 1 return -128, 127;
-    if size == 2 return -32768, 32767;
-    if size == 4 return -2147483648, 2147483647;
-
-    return -9223372036854775807 - 1, 9223372036854775807;
-}
-
-unsigned_limit :: (size: s64) -> s64 {
-    if size == 1 return 255;
-    if size == 2 return 65535;
-    if size == 4 return 4294967295;
-
-    return 9223372036854775807;
-}
 
 // ---- decoding values ----
 
@@ -570,7 +280,7 @@ emit_read :: (g: *Gen, target: string, info: *Type_Info, leaf: *Leaf) {
                 print(out, "{\nnumber_%: s64;\nif !toml_read_signed(r, *number_%, %, %, %) return false;\n% = cast,no_check(type_of(%)) number_%;\n}\n", id, id, number_text(low), number_text(high), message, target, target, id);
             } else {
                 low := 0;
-                high := unsigned_limit(size);
+                high := toml_unsigned_limit(size);
 
                 if leaf.has_range {
                     low = max(low, leaf.low);
@@ -613,7 +323,7 @@ emit_read :: (g: *Gen, target: string, info: *Type_Info, leaf: *Leaf) {
                 print(out, "if !toml_read_datetime(r, %, %) return false;\n", address_of(target), message);
             } else if is_value(info) {
                 print(out, "if !toml_read_value(r, %) return false;\n", address_of(target));
-            } else if is_map(info) && !has_string_keys(info) {
+            } else if is_hash_table(info) && !has_string_keys(info) {
                 fail(g, "a Hash_Table must have string keys to be decoded from a table");
             } else {
                 print(out, "if !toml_inline(r, %, %%) return false;\n", address_of(target), message, notes_arg(leaf, info));
@@ -637,7 +347,7 @@ emit_read_enum :: (g: *Gen, target: string, info: *Type_Info_Enum, leaf: *Leaf) 
 
             print(out, "{\nnumber_%: s64;\nif !toml_read_signed(r, *number_%, %, %, %) return false;\n", id, id, number_text(low), number_text(high), message);
         } else {
-            print(out, "{\nnumber_%: u64;\nif !toml_read_unsigned(r, *number_%, 0, %, %) return false;\n", id, id, unsigned_limit(size), message);
+            print(out, "{\nnumber_%: u64;\nif !toml_read_unsigned(r, *number_%, 0, %, %) return false;\n", id, id, toml_unsigned_limit(size), message);
         }
 
         if !flags {
@@ -787,7 +497,7 @@ emit_step :: (g: *Gen, place: string, leaf: *Leaf) {
 generate_map_descend :: (T: Type, notes: Value_Notes) -> string {
     g: Gen;
     info := type_info(T);
-    key, element := map_types(info);
+    key, element := hash_table_types(info);
 
     g.type_name = tprint("%", T);
 
@@ -815,7 +525,7 @@ generate_descend :: (T: Type, notes: Value_Notes) -> string {
     info := type_info(T);
 
     if is_value(info) return "return toml_descend_value(r, out, frame, keys, index, op, nav);";
-    if is_map(info) return generate_map_descend(T, notes);
+    if is_hash_table(info) return generate_map_descend(T, notes);
 
     g: Gen;
     plan := analyze(T);
@@ -893,7 +603,7 @@ emit_finish_child :: (g: *Gen, place: string, info: *Type_Info, name: string) {
 generate_map_finish :: (T: Type) -> string {
     g: Gen;
     info := type_info(T);
-    _, element := map_types(info);
+    _, element := hash_table_types(info);
 
     g.type_name = tprint("%", T);
 
@@ -916,7 +626,7 @@ generate_finish :: (T: Type) -> string {
     info := type_info(T);
 
     if is_value(info) return "return true;";
-    if is_map(info) return generate_map_finish(T);
+    if is_hash_table(info) return generate_map_finish(T);
 
     g: Gen;
     plan := analyze(T);
@@ -955,98 +665,18 @@ generate_finish :: (T: Type) -> string {
 // and nested structs, each compared with the type's default first so a field that kept its
 // declared default (`name := "guest"`) is left alone.
 
-owns_memory :: (info: *Type_Info) -> bool {
-    if info.type == {
-        case .STRING; return true;
-        case .POINTER; return true;
-        case .STRUCT; return true;
-        case .ARRAY;
-            array := cast(*Type_Info_Array) info;
-
-            if array.array_type == .FIXED return owns_memory(array.element_type);
-
-            return true;
-        case;
-    }
-
-    return false;
-}
-
-emit_free_elements :: (g: *Gen, target: string, element: *Type_Info) {
-    if !owns_memory(element) return;
-
-    id := next_id(g);
-
-    print(*g.out, "for *item_%: % {\n", id, target);
-    emit_free(g, tprint("item_%.*", id), element, "");
-    print(*g.out, "}\n");
-}
-
-// Writes the statements that free what `target` owns. Blocks are freed through `*void`, so the
-// module's own `free` for a value type is never picked for the block.
+// Writes the statements that free what `target` owns (see `emit_free_value`).
 emit_free :: (g: *Gen, target: string, info: *Type_Info, default: string) {
-    out := *g.out;
+    emit_free_value(g, *g.out, target, info, default, emit_free_struct);
+}
 
-    if info.type == {
-        case .STRING;
-            if default.count print(out, "if %.count && %.data != (%).data { free(%.data); }\n% = %;\n", target, target, default, target, target, default);
-            else print(out, "if %.count { free(%.data); }\n% = \"\";\n", target, target, target);
-        case .POINTER;
-            pointee := (cast(*Type_Info_Pointer) info).pointer_to;
-
-            if pointee.type == .VOID return;
-
-            if default.count print(out, "if % != (%) {\n", target, default);
-            else print(out, "if % != null {\n", target);
-
-            emit_free(g, tprint("%.*", target), pointee, "");
-            print(out, "free(cast(*void) %);\n}\n% = %;\n", target, target, ifx default.count then default else "null");
-        case .ARRAY;
-            array := cast(*Type_Info_Array) info;
-
-            if array.array_type == .FIXED {
-                emit_free_elements(g, target, array.element_type);
-
-                return;
-            }
-
-            if default.count print(out, "if %.data != (%).data {\n", target, default);
-            else print(out, "if %.data {\n", target);
-
-            emit_free_elements(g, target, array.element_type);
-
-            if array.array_type == .VIEW {
-                print(out, "free(cast(*void) %.data);\n", target);
-
-                if default.count print(out, "% = %;\n", target, default);
-                else print(out, "%.data = null;\n%.count = 0;\n", target, target);
-            } else if default.count {
-                print(out, "array_free(%);\n% = %;\n", target, target, default);
-            } else {
-                print(out, "array_reset(%);\n", address_of(target));
-            }
-
-            print(out, "}\n");
-        case .STRUCT;
-            if is_value(info) {
-                print(out, "toml_free_tree(%);\n", address_of(target));
-            } else if is_map(info) {
-                key, element := map_types(info);
-                id := next_id(g);
-
-                print(out, "for *entry_%, key_%: % {\n", id, id, target);
-                if key.type == .STRING print(out, "if key_%.count { free(key_%.data); }\n", id, id);
-
-                emit_free(g, tprint("entry_%.*", id), element, "");
-                print(out, "}\ndeinit(%);\n", address_of(target));
-            } else if default.count {
-                print(out, "toml_free_fields(%, %);\n", address_of(target), address_of(default));
-            } else {
-                id := next_id(g);
-
-                print(out, "{\ndefault_%: type_of(%);\ntoml_free_fields(%, *default_%);\n}\n", id, target, address_of(target), id);
-            }
-        case;
+emit_free_struct :: (g: *Gen, out: *String_Builder, target: string, info: *Type_Info, default: string) {
+    if is_value(info) {
+        print(out, "toml_free_tree(%);\n", address_of(target));
+    } else if is_hash_table(info) {
+        emit_free_table(g, out, target, info, emit_free_struct);
+    } else {
+        emit_free_fields(g, out, target, default, "toml_free_fields");
     }
 }
 
@@ -1054,7 +684,7 @@ generate_freer :: (T: Type) -> string {
     g: Gen;
     info := type_info(T);
 
-    if is_value(info) || is_map(info) {
+    if is_value(info) || is_hash_table(info) {
         emit_free(*g, "value.*", info, "");
 
         return builder_to_string(*g.out,, temp);
@@ -1066,8 +696,10 @@ generate_freer :: (T: Type) -> string {
 
     if !plan.ok return "";
 
+    // A field that is never decoded is not the decoder's to free, except the list of ignored keys,
+    // which it fills on its own.
     for *leaf: plan.leaves {
-        if !owns_memory(leaf.info) continue;
+        if !owns_memory(leaf.info) || (leaf.skip_deserializing && !leaf.unknown) continue;
 
         emit_free(*g, tprint("value.%", leaf.path), leaf.info, tprint("defaults.%", leaf.path));
     }
@@ -1262,7 +894,7 @@ emit_member_table :: (g: *Gen, leaf: *Leaf, key: string, value: string) {
 
 // The entries of a `Table(string, V)` as the members of a table, or null if it cannot be written.
 map_leaf :: (g: *Gen, info: *Type_Info, notes: Value_Notes) -> *Leaf {
-    key, element := map_types(info);
+    key, element := hash_table_types(info);
 
     if key.type != .STRING {
         fail(g, "a Hash_Table must have string keys to be encoded as a table");
@@ -1287,7 +919,7 @@ generate_body_encoder :: (T: Type, notes: Value_Notes) -> string {
 
     out := *g.out;
 
-    if is_map(info) {
+    if is_hash_table(info) {
         g.type_name = tprint("%", T);
         leaf := map_leaf(*g, info, notes);
 
@@ -1340,7 +972,7 @@ generate_inline_encoder :: (T: Type, notes: Value_Notes) -> string {
     info := type_info(T);
     out := *g.out;
 
-    if is_map(info) {
+    if is_hash_table(info) {
         g.type_name = tprint("%", T);
         leaf := map_leaf(*g, info, notes);
 
