@@ -604,9 +604,10 @@ impl Compiler {
 
                 // Only an unexecuted thunk may be retried. Executed callers retain
                 // frames in the dependency controller or fail terminally.
-                if result.is_err()
+                if let Err(error) = &result
                     && !self.epochs.placeholders_final
-                    && self.epochs.placeholder_misses != misses
+                    && (self.epochs.placeholder_misses != misses
+                        || self.epochs.waits_for_name(error))
                     && self.ct.traps == traps
                     && self.ct.executions == executions
                 {
@@ -644,9 +645,9 @@ impl Compiler {
             let misses = self.epochs.placeholder_misses;
             let holds = self.eval_static_condition_as(scope, cond, None);
 
-            if holds.is_err()
+            if let Err(error) = &holds
                 && !self.epochs.placeholders_final
-                && self.epochs.placeholder_misses != misses
+                && (self.epochs.placeholder_misses != misses || self.epochs.waits_for_name(error))
             {
                 return Ok(());
             }

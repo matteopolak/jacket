@@ -176,7 +176,7 @@ TOML;
 
     assert(doc_error.kind == .NONE);
     assert(get(get(doc.root, "server"), "port").integer == 8080);
-    free(*doc);
+    free_toml(*doc);
     free(text);
     free_toml(*again);
     free_toml(*config);

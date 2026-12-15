@@ -50,7 +50,7 @@ Csv_Options :: struct {
     // when the field needed no unquoting, and copies when it had doubled quotes. The input must
     // outlive the rows, and a row must not go through `free_csv(*row)`: decode with
     // `context.allocator` set to an arena or `temp` and reset that, or free through
-    // `free_csv(*reader, *row)`, which leaves slices alone. Only for a slice input: a chunked
+    // `free_csv(*reader, *row)`, which frees the copies and leaves the slices alone. Only for a slice input: a chunked
     // source reuses its buffer, so `csv_reader(.., source, ..)` fails with `.OPTIONS`. Untyped
     // records are always borrowed, so it changes nothing there.
     //
@@ -349,31 +349,18 @@ Csv_Record :: struct {
 
 // Copies a borrowed record into fields it owns, so they outlive the next [next] call and the
 // reader. Allocates one array and one string per field with `context.allocator`; release the
-// result with `free(*record)`.
+// result with [free_csv].
 //
 // ```jai
 // r := csv_reader(cast([] u8) "a,b\n");
 // fields, present, error := next(*r);
 // owned := copy(fields);
-// defer free(*owned);
+// defer free_csv(*owned);
 // free(*r);
 // assert(owned.fields.count == 2 && owned.fields[1] == "b");
 // ```
 copy :: (fields: [] string) -> Csv_Record {
     return .{ copy_strings(fields) };
-}
-
-// Releases a record from [copy], including its field strings, and zeroes it. Never pass the
-// borrowed fields of [next]: the reader owns those.
-//
-// ```jai
-// owned := copy(string.["x", "y"]);
-// free(*owned);
-// assert(owned.fields.count == 0);
-// ```
-free :: (record: *Csv_Record) {
-    free_strings(record.fields);
-    record.* = .{};
 }
 
 // Releases the reader's storage with the allocator it was made under. The input bytes and the

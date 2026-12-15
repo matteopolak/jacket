@@ -38,13 +38,29 @@ pub static STRUCT_LAYOUT_FAILURES: Counter = Counter::new();
 /// Times a waiting conditional was tested for being a plain `#if` to decide ahead of ordinary expansion.
 pub static PLAIN_IF_CHECKS: Counter = Counter::new();
 
+/// Overload candidates matched against a call's arguments, whether they accepted them or not.
+pub static OVERLOAD_CANDIDATES: Counter = Counter::new();
+
+/// Finished items of a scope's pending list that an expansion went over, each time it did.
+pub static PENDING_ITEMS_PASSED: Counter = Counter::new();
+
+/// Host twins built: a cross build needs one, however many `#run`s it makes.
+pub static HOST_TWINS_BUILT: Counter = Counter::new();
+
+/// Source file paths copied into a program's `file_paths` table.
+pub static FILE_PATH_COPIES: Counter = Counter::new();
+
 /// `jaic-stat: <name> <count>` lines' contents, in the order they print.
-pub fn all() -> [(&'static str, u64); 5] {
+pub fn all() -> [(&'static str, u64); 9] {
     [
         ("pending-expansions", PENDING_EXPANSIONS.get()),
         ("type-table-passes", TYPE_TABLE_PASSES.get()),
         ("struct-layouts", STRUCT_LAYOUTS.get()),
         ("struct-layout-failures", STRUCT_LAYOUT_FAILURES.get()),
         ("plain-if-checks", PLAIN_IF_CHECKS.get()),
+        ("overload-candidates", OVERLOAD_CANDIDATES.get()),
+        ("pending-items-passed", PENDING_ITEMS_PASSED.get()),
+        ("file-path-copies", FILE_PATH_COPIES.get()),
+        ("host-twins-built", HOST_TWINS_BUILT.get()),
     ]
 }

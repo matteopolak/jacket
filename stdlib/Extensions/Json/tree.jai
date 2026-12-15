@@ -16,13 +16,13 @@
 // tree, _ := from_json(Json_Value, "{\"x\": 1, \"y\": 2}");
 // point, error := from_json(Point, *tree);
 // assert(error.kind == .NONE && point.x == 1 && point.y == 2);
-// free(*tree);
+// free_json(*tree);
 //
 // // The part of a document that is one type: decode a member by itself.
 // document, _ := from_json(Json_Value, "{\"at\": {\"x\": 5, \"y\": \"six\"}}");
 // _, error = from_json(Point, get(*document, "at"));
 // assert(error.kind == .TYPE && error.path == "y");
-// free(*document);
+// free_json(*document);
 // ```
 from_json :: ($T: Type, value: *Json_Value, options := Json_Options.{}) -> T, Json_Error {
     empty: T;
@@ -58,7 +58,7 @@ from_json :: ($T: Type, value: *Json_Value, options := Json_Options.{}) -> T, Js
 // set(*tree, "y", json_int(9));
 // point, _ := from_json(Point, *tree);
 // assert(point.y == 9);
-// free(*tree);
+// free_json(*tree);
 // ```
 to_json_value :: (value: $T) -> Json_Value {
     w: Json_Writer;

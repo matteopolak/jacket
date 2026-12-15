@@ -42,6 +42,7 @@ mod lenient_forms;
 mod macro_expand;
 mod matching;
 mod operators;
+mod overload_sets;
 mod poly_hints;
 mod precheck;
 mod slots;
@@ -51,6 +52,7 @@ pub(super) use operators::Overloaded;
 pub(crate) use operators::binop_text;
 
 pub(super) use self::infer::own_instance_key;
+pub(in crate::sema) use self::overload_sets::{LARGE_OVERLOAD_SET, OverloadSet};
 pub(super) use self::slots::header_poly_names;
 use self::slots::{c_vararg_promote, is_poly_var_arg, poly_names};
 
@@ -266,20 +268,14 @@ impl Compiler {
             Operand::Procs(procs) => {
                 let interpolated = self.expand_interpolation(&procs, args, span)?;
                 let args = interpolated.as_deref().unwrap_or(args);
-                let as_code = self.macro_code_args(&procs, args);
-                let discarded = self.discarded_args(&procs, args);
-                let hints = self.float_param_hints(&procs, args);
+                let set = self.overload_set(&procs);
+                let set = set.as_deref();
+                let as_code = self.macro_code_args(set, &procs, args);
+                let discarded = self.discarded_args(set, &procs, args);
+                let hints = self.float_param_hints(set, &procs, args);
                 let call_args =
                     self.precheck_args_deferring(f, scope, args, &as_code, &discarded, &hints)?;
-                let wants_code = procs.iter().any(|&p| {
-                    let header = &self.proc(p).lit.header;
-
-                    header.params.iter().any(|p| {
-                        p.default
-                            .as_ref()
-                            .is_some_and(|d| matches!(d.kind, E::CallerCode))
-                    })
-                });
+                let wants_code = self.wants_caller_code(set, &procs);
 
                 if !wants_code {
                     f.last_called = None;

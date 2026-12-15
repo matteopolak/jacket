@@ -12,6 +12,24 @@ use crate::diagnostics::Diagnostic;
 use crate::fxhash::{HashMap, HashSet};
 use crate::intern::Sym;
 
+/// A conditional top-level item being expanded: the [`scope::Entity::order`] its declarations
+/// take, and the scopes they go into.
+#[derive(Clone, Copy)]
+pub struct Expanding {
+    pub order: u32,
+    pub scope: ScopeId,
+    pub file_scope: ScopeId,
+}
+
+impl Expanding {
+    /// The place in the source of what is declared into `scope` now, when it is declared by
+    /// the item.
+    pub fn order_in(this: Option<Self>, scope: ScopeId) -> Option<u32> {
+        this.filter(|e| e.scope == scope || e.file_scope == scope)
+            .map(|e| e.order)
+    }
+}
+
 /// Modules, scopes and entities: what names resolve against, and the work of filling them.
 pub struct Namespaces {
     /// Module instances, indexed by `ModuleId`.
@@ -45,6 +63,8 @@ pub struct Namespaces {
     /// Scopes holding the bindings that a polymorphic parameter's default is evaluated in.
     pub(in crate::sema) default_scopes:
         Probed<HashMap<(ScopeId, Vec<Value>), ScopeId>, { W::NsDefaultScopes as usize }>,
+    /// Whether any `#placeholder` was declared: if none was, no set of names holds one.
+    pub placeholders_declared: bool,
     /// Overload sets already checked for identical parameter lists.
     pub overload_sets_checked:
         Probed<HashSet<Vec<EntityId>>, { W::NsOverloadSetsChecked as usize }>,
@@ -67,6 +87,8 @@ pub struct Namespaces {
     pub unsettled: Probed<BTreeSet<ScopeId>, { W::NsUnsettled as usize }>,
     /// Entities below this index have had their named imports (`X :: #import`) resolved.
     pub named_imports_done: usize,
+    /// The conditional item being expanded: what it declares takes its place in the source.
+    pub expanding: Option<Expanding>,
     /// Program parameters set by imports (`#import "Basic"()(MEMORY_DEBUGGER = DEBUG)`), by
     /// module entry path: (name, value expression, scope it is evaluated in). Applied to
     /// the module's instance as soon as both exist, before anything reads the parameter.
@@ -91,6 +113,7 @@ impl Default for Namespaces {
             add_contexts: Probed::default(),
             pokes: Probed::default(),
             default_scopes: Probed::default(),
+            placeholders_declared: false,
             overload_sets_checked: Probed::default(),
             failed_imports: Probed::default(),
             reexport_visiting: Probed::default(),
@@ -99,6 +122,7 @@ impl Default for Namespaces {
             deferred_pending: Probed::default(),
             unsettled: Probed::default(),
             named_imports_done: 0,
+            expanding: None,
             program_param_settings: Vec::default(),
         }
     }

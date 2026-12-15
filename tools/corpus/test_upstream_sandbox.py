@@ -1,5 +1,3 @@
-import sys as _sys
-from pathlib import Path as _Path
 
 
 import subprocess
@@ -10,6 +8,7 @@ from pathlib import Path
 
 from bench.sandbox import Sandbox
 from corpus import upstream_sandbox as us
+from toolkit import llvm
 
 
 class PolicyTests(unittest.TestCase):
@@ -62,6 +61,16 @@ class WrapTests(unittest.TestCase):
         reads = us.jaic_reads("/b/target/debug/jaic", Path("/r/stdlib"), Path("/r/corpus/upstream"), {"JAIC_NATIVE_LIBS": "/n"})
         self.assertEqual([str(p) for p in reads][1:5], ["/r/stdlib", "/r/corpus/upstream", "/n", sys.base_prefix])
         self.assertTrue(str(reads[0]).endswith("/b/target") or str(reads[0]).endswith("b/target"))
+
+    def test_reads_include_the_llvm_install_jaic_takes_its_tools_from(self):
+        with tempfile.TemporaryDirectory() as prefix, tempfile.TemporaryDirectory() as other:
+            (Path(prefix) / "bin").mkdir()
+            for name in (llvm.sys_prefix_var(), "LLVM_PREFIX"):
+                reads = us.jaic_reads("/b/target/debug/jaic", Path("/r/stdlib"), Path("/r/up"), {name: prefix})
+                self.assertIn(Path(prefix), reads, name)
+            # A folder that does not exist is not bound: the sandbox could not mount it.
+            reads = us.jaic_reads("/b/target/debug/jaic", Path("/r/stdlib"), Path("/r/up"), {"LLVM_PREFIX": other + "/missing"})
+            self.assertNotIn(Path(other + "/missing"), reads)
 
 
 @unittest.skipUnless(sys.platform == "darwin" and not Sandbox.available(), "needs sandbox-exec")

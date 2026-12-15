@@ -280,7 +280,7 @@ impl Compiler {
         // Declaration/hoisting order determines which collision is diagnosed first.
         let mut publish = Vec::new();
 
-        for (id, name) in self.scope(source).declared() {
+        for (id, name) in self.declared(source) {
             let existing = self
                 .scope(target)
                 .names

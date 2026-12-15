@@ -4,6 +4,7 @@ B :: #import "Bindings_Generator";
 else P :: #import "POSIX";
 
 diagnostics, visits: s64;
+generator: B.Generator;
 expected: *B.Generator;
 
 record_log :: (_message: string, _data: *void, _info: Log_Info) {
@@ -45,8 +46,7 @@ run_case :: (path: string, fail_load: bool) {
     context.logger = record_log;
     diagnostics = 0;
     visits = 0;
-    generator: B.Generator;
-
+    generator = .{};
     expected = *generator;
     options: B.Generate_Bindings_Options;
 
@@ -84,8 +84,9 @@ main :: () {
     arguments := get_command_line_arguments();
 
     defer free(arguments.data);
-    assert(arguments.count == 2);
-    run_case(arguments[1], false);
-    run_case(arguments[1], true);
+    // The output directory and the library built from `generator-run-libraries-native.c`.
+    assert(arguments.count == 3);
+    run_case(arguments[2], false);
+    run_case(arguments[2], true);
     print("libraries ok\n");
 }

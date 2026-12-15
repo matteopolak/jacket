@@ -373,7 +373,7 @@ main :: () {
     swap(*a, *b);
     t := seconds_since_init();
     words := string.["b", "a"];
-    quick_sort(words, compare_strings);
+    bubble_sort(words, compare_strings);
     context.allocator = temp;
     args := get_build_options().compile_time_command_line;
 }
@@ -388,7 +388,7 @@ fn a_renamed_procedure_inside_a_macro_body_is_renamed_there() {
         r#"#import "Basic";
 #import "Sort";
 sorted :: (words: [] string) #expand {
-    bubble_sort(words, compare_strings);
+    Swap(*words[0], *words[1]);
 }
 main :: () {
     a := string.["b", "a"];
@@ -400,7 +400,7 @@ main :: () {
         r#"#import "Basic";
 #import "Sort";
 sorted :: (words: [] string) #expand {
-    quick_sort(words, compare_strings);
+    swap(*words[0], *words[1]);
 }
 main :: () {
     a := string.["b", "a"];

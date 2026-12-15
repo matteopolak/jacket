@@ -57,8 +57,8 @@ check_ledger :: (text: string, budget: int, expect_success: bool = false) {
         }
     }
 
-    free(*doc);
-    free(*doc);
+    free_toml(*doc);
+    free_toml(*doc);
     assert(ledger.live == 0 && ledger.sizes.count == 0);
     assert(ledger.zero_allocations == ledger.zero_frees);
     deinit(*ledger.sizes);
@@ -97,7 +97,7 @@ main :: () {
 
         assert(error.kind == .NONE && ledger.zero_allocations == 1);
         assert(doc.retained_bytes == ledger.live);
-        free(*doc);
+        free_toml(*doc);
     }
 
     assert(ledger.live == 0 && ledger.sizes.count == 0 && ledger.zero_frees == 1);

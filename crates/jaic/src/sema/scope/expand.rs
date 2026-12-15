@@ -2,6 +2,7 @@
 use super::model::{EntityKind, EntityState, PendingState, ScopeId};
 use crate::diagnostics::Code;
 use crate::sema::Epochs;
+use crate::sema::namespaces::Expanding;
 use crate::sema::{Compiler, Result, ast};
 
 /// A procedure-valued declaration can join an overload set.
@@ -73,6 +74,26 @@ fn is_plain_item(stmt: &ast::Stmt) -> bool {
 }
 
 impl Compiler {
+    /// Runs `f`, which expands the conditional item of `scope` that sits at `order`: what it
+    /// declares takes the item's place among the declarations around it.
+    fn expanding<T>(
+        &mut self,
+        order: u32,
+        scope: ScopeId,
+        file_scope: ScopeId,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        let saved = self.ns.expanding.replace(Expanding {
+            order,
+            scope,
+            file_scope,
+        });
+        let out = f(self);
+
+        self.ns.expanding = saved;
+        out
+    }
+
     /// Expand pending conditional items of a scope (each at most once).
     pub fn expand_pending(&mut self, scope: ScopeId) -> Result<()> {
         // Readiness probes may resolve existing bindings, but must not drain
@@ -83,14 +104,19 @@ impl Compiler {
 
         let s = self.scope(scope);
         let done = s.pending_done;
-        let mut i = done;
+        let mut i = s.finished_items();
 
         while s
             .pending
             .get(i)
             .is_some_and(|p| p.state == PendingState::Done)
         {
+            crate::stats::PENDING_ITEMS_PASSED.bump();
             i += 1;
+        }
+
+        if i > 0 {
+            self.scope_mut(scope).pending_index().cleared = i;
         }
 
         if i != done {
@@ -142,7 +168,10 @@ impl Compiler {
                 let executions = self.ct.executions;
                 let budget_traps = self.ct.interp.budget_traps;
                 let in_progress = self.epochs.in_progress_misses;
-                let result = self.expand_pending_item(scope, file_scope, &stmt, exported);
+                let order = self.scope(scope).pending[i].order;
+                let result = self.expanding(order, scope, file_scope, |c| {
+                    c.expand_pending_item(scope, file_scope, &stmt, exported)
+                });
                 // Retry only unresolved semantic work. A generator that executed
                 // and failed is terminal, even while its enclosing body is lowering.
                 // Compile-time code that spent its whole budget fails the same way every time.
@@ -232,6 +261,11 @@ impl Compiler {
                 }
 
                 self.scope_mut(scope).pending[i].state = PendingState::Done;
+
+                if self.scope(scope).finished_items() == i {
+                    self.scope_mut(scope).pending_index().cleared = i + 1;
+                }
+
                 result?;
             }
 
@@ -245,10 +279,21 @@ impl Compiler {
     /// compile-time code: bringing in a module's names reads no variable, and a global being
     /// sized by an earlier item can spell those names in its types.
     fn expand_namespace_usings(&mut self, scope: ScopeId) -> Result<()> {
-        for i in 0..self.scope(scope).pending.len() {
+        self.index_pending_items(scope);
+
+        let finished = self.scope(scope).finished_items();
+        let first = self
+            .scope(scope)
+            .using_items()
+            .partition_point(|&i| i < finished);
+
+        for at in first..self.scope(scope).using_items().len() {
+            let i = self.scope(scope).using_items()[at];
             let item = &self.scope(scope).pending[i];
 
             if item.state != PendingState::Waiting {
+                crate::stats::PENDING_ITEMS_PASSED.bump();
+
                 continue;
             }
 
@@ -274,7 +319,10 @@ impl Compiler {
             }
 
             self.scope_mut(scope).pending[i].state = PendingState::Expanding;
-            let result = self.expand_pending_item(scope, file_scope, &stmt, exported);
+            let order = self.scope(scope).pending[i].order;
+            let result = self.expanding(order, scope, file_scope, |c| {
+                c.expand_pending_item(scope, file_scope, &stmt, exported)
+            });
 
             self.scope_mut(scope).pending[i].state = if result.is_ok() {
                 PendingState::Done
@@ -297,12 +345,22 @@ impl Compiler {
             return Ok(());
         }
 
-        self.index_plain_items(scope);
+        self.index_pending_items(scope);
 
-        for at in 0..self.scope(scope).plain_items.len() {
-            let i = self.scope(scope).plain_items[at];
+        let finished = self.scope(scope).finished_items();
+        let first = self
+            .scope(scope)
+            .plain_items()
+            .partition_point(|&i| i < finished);
+
+        for at in first..self.scope(scope).plain_items().len() {
+            let i = self.scope(scope).plain_items()[at];
 
             if self.scope(scope).pending[i].state != PendingState::Waiting {
+                if self.scope(scope).pending[i].state == PendingState::Done {
+                    crate::stats::PENDING_ITEMS_PASSED.bump();
+                }
+
                 continue;
             }
 
@@ -330,8 +388,12 @@ impl Compiler {
                     ast::ScopeKind::Module
                 };
 
-                self.declare_stmts(scope, file_scope, &branch, vis)
-                    .map(|_| ())
+                let order = self.scope(scope).pending[i].order;
+
+                self.expanding(order, scope, file_scope, |c| {
+                    c.declare_stmts(scope, file_scope, &branch, vis)
+                })
+                .map(|_| ())
             } else {
                 Ok(())
             };
@@ -348,18 +410,28 @@ impl Compiler {
         Ok(())
     }
 
-    /// Classify the items added to `scope` since the last call, so a pass over its plain conditionals looks
-    /// at no others.
-    fn index_plain_items(&mut self, scope: ScopeId) {
-        let from = self.scope(scope).plain_scanned;
+    /// Classify the items added to `scope` since the last call, so a pass over its plain conditionals
+    /// or its `using` items looks at no others.
+    fn index_pending_items(&mut self, scope: ScopeId) {
+        let from = self.scope(scope).index.as_ref().map_or(0, |i| i.scanned);
         let end = self.scope(scope).pending.len();
-        let found: Vec<usize> = (from..end)
-            .filter(|&i| is_plain_item(&self.scope(scope).pending[i].stmt))
-            .collect();
-        let scope = self.scope_mut(scope);
 
-        scope.plain_items.extend(found);
-        scope.plain_scanned = end;
+        if from == end {
+            return;
+        }
+
+        let pending = &self.scope(scope).pending;
+        let plain: Vec<usize> = (from..end)
+            .filter(|&i| is_plain_item(&pending[i].stmt))
+            .collect();
+        let usings: Vec<usize> = (from..end)
+            .filter(|&i| matches!(pending[i].stmt.kind, ast::StmtKind::Using(_)))
+            .collect();
+        let index = self.scope_mut(scope).pending_index();
+
+        index.plain_items.extend(plain);
+        index.using_items.extend(usings);
+        index.scanned = end;
     }
 
     /// Select a plain conditional once, using only already declared names.
@@ -487,6 +559,12 @@ impl Compiler {
 }
 
 impl Epochs {
+    /// Is `error` a name nothing declares that a metaprogram may still add? What needs it waits
+    /// for the metaprogram, and `finish_program` reports the name once no more code can arrive.
+    pub(in crate::sema) fn waits_for_name(&self, error: &crate::diagnostics::Diagnostic) -> bool {
+        error.code == Code::UnknownIdentifier && self.code_may_arrive && !self.placeholders_final
+    }
+
     /// Did an item's failed expansion reach an undefined `#placeholder` (since `before`)?
     pub(in crate::sema) fn waits_for_placeholder(&self, before: u64) -> bool {
         !self.placeholders_final && self.placeholder_misses != before

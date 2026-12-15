@@ -67,7 +67,7 @@ main :: () {
                 doc, error := T.parse_toml(black_box(input), .{ max_retained_bytes = 1 << 30 });
                 rejected = error.kind != .NONE;
                 black_box(error);
-                T.free(*doc);
+                T.free_toml(*doc);
             } else {
                 ok, value := C.string_to_type(black_box(input), C.Value);
                 rejected = !ok;
@@ -133,7 +133,7 @@ main :: () {
                 free(output);
             }
 
-            T.free(*doc);
+            T.free_toml(*doc);
         } else {
             assert(mode == "community-read" || mode == "community-read-write" || mode == "community-verify");
             ok, value := C.string_to_type(black_box(input), C.Value);

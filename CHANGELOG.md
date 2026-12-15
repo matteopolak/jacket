@@ -2,16 +2,69 @@
 
 ## [Unreleased]
 
-Checks have no time limit by default, a build program that did not finish no longer causes false errors, and Windows builds run the executable they write.
+The language server no longer hangs on build programs whose compile-time code fails, large overload sets and cross builds are much faster, and compile-time code traps heap overruns.
+
+### Highlights
+
+- The language server answers on projects whose build program runs compile-time code that fails, where it used to hang.
+- Calls into overload sets with hundreds of members resolve much faster.
+- Cross-target builds of programs with many `#run` blocks, such as Protobuf schemas, are many times faster.
+- Compile-time code that reads or writes past the end of a heap block stops with an error at that access.
+
+### Added
+
+#### Language and compiler
+
+Compile-time code catches heap overruns.
+
+- Compile-time code that reads or writes past a heap block, or into a freed one, stops with an error.
 
 ### Changed
 
+#### Language and compiler
+
+Top-level directives see what a build program adds.
+
+- A top-level `#run`, `#assert` or `#code` waits for names a build program may still add with `add_build_string`.
+- Declarations made by a static `#if` keep their source order.
+
+#### Standard library
+
+Format values have one release procedure, so `free` can no longer pick the wrong overload.
+
+- `free` on a `Json_Value`, `Toml_Document` or `Csv_Record` is removed; use `free_json`, `free_toml` or `free_csv`.
+
+#### Tools and editors
+
+Checks in the editor are no longer cut off.
+
 - The editor no longer stops checks after a fixed time by default; `checkTimeLimit` opts in.
+- `jacket migrate` no longer renames `bubble_sort`, which `Sort` provides again.
 
 ### Fixed
 
-- The language server no longer reports errors for code a build program had not finished generating. (#105, @ctzcs)
+#### Language and compiler
+
+Large projects no longer slow down with their size.
+
+- A call into an overload set is matched only against the overloads that can take its arguments.
+- A cross-target build compiles its host-side compile-time code once, not once per `#run`.
+- Nested macro expansions no longer rescan every finished item of a scope.
+- `free_json` frees the block of a `*Json_Value` or `[] Json_Value` field. (#107, @ctzcs)
 - `Message_Phase.executable_name` ends in `.exe` on Windows, and `+Autorun` runs that file, not a stale extensionless one. (#106, @AregevDev)
+
+#### Tools and editors
+
+The language server no longer hangs or reports errors the compiler does not.
+
+- The language server no longer reports errors for code a build program had not finished generating. (#105, @ctzcs)
+- A build program whose compile-time code fails no longer makes the language server retry it forever.
+- The language server reads a project's files and `jacket.toml` once, not on every request.
+- Diagnostics are listed in source order.
+- `jaic -check` no longer prints "Unable to connect to memory visualization channel" when no memory viewer is running.
+- The `jaic -check` warning about unwritten workspace output is coloured like other warnings and shows relative paths.
+- The build status stays up while a build program reads files through streams, waits for child processes or loads libraries.
+- Build timings count only the build program as `build script`; each workspace it creates shows its own phases.
 
 ## [0.46.1] - 2026-12-14
 

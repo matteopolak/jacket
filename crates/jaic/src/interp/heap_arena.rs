@@ -3,9 +3,11 @@
 //! The sandbox's `malloc` hands out blocks carved from one reserved region of host memory. A
 //! freed block goes back to the arena's free list and stays mapped, so a pointer the program
 //! still holds can only ever read the arena's own memory, never memory the host's allocator
-//! released. A bit per 16 bytes records which blocks are free: [`HeapView::freed`] answers for
-//! an address in a few instructions, and the interpreter turns an access to a free block into a
-//! trap that names the use after free.
+//! released. Two bits per 16 bytes record which memory the program may not touch: [`FREED`]
+//! for a free block and [`REDZONE`] for the 16 bytes after every block, so an access that runs
+//! off the end of one block never lands in the next. [`HeapView::poison`] answers for an
+//! address in a few instructions, and the interpreter turns an access to poisoned memory into
+//! a trap that names the use after free or the overrun.
 #![allow(unsafe_code)]
 
 use std::collections::BTreeMap;
@@ -23,10 +25,16 @@ const STEP: usize = 1 << 20;
 /// Bytes one block's size is a multiple of, and the granule a shadow bit stands for.
 const GRANULE: usize = 16;
 
+/// Shadow state of a granule: inside a block the program freed.
+pub(crate) const FREED: u8 = 1;
+
+/// Shadow state of a granule: the guard after a block, which no access may touch.
+pub(crate) const REDZONE: u8 = 2;
+
 /// The arena of one process.
 pub(crate) struct Arena {
     base: usize,
-    /// Host address of the shadow bitmap: bit `n` is set while granule `n` is free.
+    /// Host address of the shadow map: granule `n` has two bits, [`FREED`] and [`REDZONE`].
     shadow: usize,
     state: Mutex<State>,
 }
@@ -58,20 +66,44 @@ impl HeapView {
         shadow: 0,
     };
 
-    /// Whether `host` is in a block the program freed.
+    /// The shadow bits of the granule holding `host`: `0` for memory the program may use.
     #[inline(always)]
-    pub(crate) fn freed(self, host: u64) -> bool {
+    pub(crate) fn poison(self, host: u64) -> u8 {
         let offset = host.wrapping_sub(self.base);
 
         if offset >= self.len {
-            return false;
+            return 0;
         }
 
+        self.bits(offset)
+    }
+
+    /// The shadow bits of every granule in `host..host + len`, combined.
+    #[inline(always)]
+    pub(crate) fn poison_in(self, host: u64, len: usize) -> u8 {
+        let first = host.wrapping_sub(self.base);
+
+        if len == 0 || first >= self.len {
+            return 0;
+        }
+
+        let last = first.saturating_add(len as u64 - 1).min(self.len - 1);
+        let mut bits = 0;
+
+        for granule in (first >> 4)..=(last >> 4) {
+            bits |= self.bits(granule << 4);
+        }
+
+        bits
+    }
+
+    #[inline(always)]
+    fn bits(self, offset: u64) -> u8 {
         // SAFETY: `offset` is inside the arena, whose shadow bytes are committed as far as the
         // heap is, and a byte of it is only ever touched through `AtomicU8`.
-        let byte = unsafe { &*((self.shadow + (offset >> 7)) as *const AtomicU8) };
+        let byte = unsafe { &*((self.shadow + (offset >> 6)) as *const AtomicU8) };
 
-        byte.load(Ordering::Relaxed) & (1 << ((offset >> 4) & 7)) != 0
+        (byte.load(Ordering::Relaxed) >> (((offset >> 4) & 3) << 1)) & (FREED | REDZONE)
     }
 }
 
@@ -90,7 +122,7 @@ impl Arena {
         }
 
         let base = host_pages::reserve(SPAN)?;
-        let Some(shadow) = host_pages::reserve(SPAN / (GRANULE * 8)) else {
+        let Some(shadow) = host_pages::reserve(SPAN / (GRANULE * 4)) else {
             host_pages::release(base, SPAN);
             return None;
         };
@@ -117,9 +149,11 @@ impl Arena {
     }
 
     /// `size` zeroed bytes aligned to `align` (at most a page): the block's host address, or
-    /// `None` when the arena is full or the host cannot back it.
+    /// `None` when the arena is full or the host cannot back it. A guard granule follows the
+    /// block.
     pub(crate) fn alloc(&self, size: usize, align: usize) -> Option<usize> {
-        let size = size.max(1).checked_next_multiple_of(GRANULE)?;
+        let block = size.max(1).checked_next_multiple_of(GRANULE)?;
+        let size = block.checked_add(GRANULE)?;
         let align = align.max(GRANULE);
         let mut state = self.state.lock().unwrap();
         let reused = state.free.iter().find_map(|(&at, &len)| {
@@ -140,8 +174,10 @@ impl Arena {
             }
 
             // SAFETY: `start..start + size` is committed arena memory that nothing owns.
-            unsafe { std::ptr::write_bytes((self.base + start) as *mut u8, 0, size) };
-            self.mark(start, size, false);
+            unsafe { std::ptr::write_bytes((self.base + start) as *mut u8, 0, block) };
+            self.mark_body(start, block, false);
+            self.mark(start + block, GRANULE, FREED, false);
+            self.mark(start + block, GRANULE, REDZONE, true);
 
             return Some(self.base + start);
         }
@@ -155,7 +191,7 @@ impl Arena {
 
         if end > state.committed {
             let to = end.next_multiple_of(STEP).min(SPAN);
-            let shadow_to = (to / (GRANULE * 8)).next_multiple_of(host_pages::granularity());
+            let shadow_to = (to / (GRANULE * 4)).next_multiple_of(host_pages::granularity());
 
             let grown = to - state.committed;
 
@@ -182,17 +218,19 @@ impl Arena {
         }
 
         state.bump = end;
+        self.mark(start + block, GRANULE, REDZONE, true);
         Some(self.base + start)
     }
 
     /// Give back the block at host address `addr` that `alloc` made for `size` bytes.
     pub(crate) fn free(&self, addr: usize, size: usize) {
-        let size = size.max(1).next_multiple_of(GRANULE);
+        let size = size.max(1).next_multiple_of(GRANULE) + GRANULE;
         let mut state = self.state.lock().unwrap();
         let mut at = addr - self.base;
         let mut len = size;
 
-        self.mark(at, size, true);
+        self.mark_body(at, size - GRANULE, true);
+        self.mark(at + size - GRANULE, GRANULE, FREED, true);
 
         if let Some((&before, &before_len)) = state.free.range(..at).next_back()
             && before + before_len == at
@@ -209,36 +247,60 @@ impl Arena {
         state.free.insert(at, len);
     }
 
-    /// Set or clear the shadow bits of the granules in `offset..offset + size`: the bits of the
-    /// partial bytes at either end one at a time and every byte between them whole, so freeing a
-    /// gigabyte takes a few million stores and not a read-modify-write for each 16 bytes.
-    fn mark(&self, offset: usize, size: usize, freed: bool) {
+    /// Set or clear `bits` in the shadow of the granules in `offset..offset + size`, one atomic
+    /// operation per shadow byte it touches. For a few granules, such as a guard.
+    fn mark(&self, offset: usize, size: usize, bits: u8, set: bool) {
+        for granule in offset / GRANULE..(offset + size) / GRANULE {
+            let mask = bits << ((granule % 4) * 2);
+
+            if set {
+                self.shadow_byte(granule / 4)
+                    .fetch_or(mask, Ordering::Relaxed);
+            } else {
+                self.shadow_byte(granule / 4)
+                    .fetch_and(!mask, Ordering::Relaxed);
+            }
+        }
+    }
+
+    /// Make the granules of a block's body, `offset..offset + size`, free (`freed`) or usable.
+    ///
+    /// The partial shadow bytes at either end are changed bit by bit and every whole byte between
+    /// them is stored in one go, so freeing a gigabyte takes a few million stores. A plain store
+    /// replaces both bits of its four granules, which is right because nothing in the body
+    /// keeps a bit that must survive: the body of a live block has no [`REDZONE`] (the guard is the
+    /// granule after it) and no [`FREED`], and clearing wants both bits gone, including the
+    /// guards of blocks that were freed and joined into the region being reused.
+    fn mark_body(&self, offset: usize, size: usize, freed: bool) {
         let first = offset / GRANULE;
         let last = (offset + size) / GRANULE;
-        let byte = |index: usize| {
-            // SAFETY: the granule is inside committed heap, so its shadow byte is committed.
-            unsafe { &*((self.shadow + index) as *const AtomicU8) }
-        };
-        let one = |granule: usize| {
-            let bit = 1u8 << (granule % 8);
-
-            if freed {
-                byte(granule / 8).fetch_or(bit, Ordering::Relaxed);
-            } else {
-                byte(granule / 8).fetch_and(!bit, Ordering::Relaxed);
-            }
-        };
+        let aligned = first.next_multiple_of(4).min(last);
+        let end = (last - last % 4).max(aligned);
         let whole = if freed {
-            0xff
+            FREED * 0x55
         } else {
             0
         };
-        let aligned = first.next_multiple_of(8).min(last);
-        let end = (last - last % 8).max(aligned);
 
-        (first..aligned).for_each(one);
-        (aligned / 8..end / 8).for_each(|index| byte(index).store(whole, Ordering::Relaxed));
-        (end..last).for_each(one);
+        for (from, to) in [(first, aligned), (end, last)] {
+            let bits = if freed {
+                FREED
+            } else {
+                FREED | REDZONE
+            };
+
+            self.mark(from * GRANULE, (to - from) * GRANULE, bits, freed);
+        }
+
+        for index in aligned / 4..end / 4 {
+            self.shadow_byte(index).store(whole, Ordering::Relaxed);
+        }
+    }
+
+    fn shadow_byte(&self, index: usize) -> &AtomicU8 {
+        // SAFETY: the granule is inside committed heap, so its shadow byte is committed, and a
+        // byte of it is only ever touched through `AtomicU8`.
+        unsafe { &*((self.shadow + index) as *const AtomicU8) }
     }
 }
 
@@ -254,32 +316,33 @@ mod tests {
         let view = arena.view();
         let block = arena.alloc(64, 16).unwrap();
 
-        assert!(!view.freed(block as u64));
+        assert_eq!(view.poison(block as u64), 0);
         arena.free(block, 64);
-        assert!(view.freed(block as u64));
-        assert!(view.freed(block as u64 + 63));
-        assert!(!view.freed(block as u64 + 64));
-        assert!(!view.freed(0x1000));
+        assert_eq!(view.poison(block as u64), FREED);
+        assert_eq!(view.poison(block as u64 + 63), FREED);
+        assert_eq!(view.poison(0x1000), 0);
     }
 
     #[test]
     fn a_large_block_is_marked_free_and_taken_back_to_the_granule() {
-        let Some(arena) = Arena::shared() else {
+        // An arena of its own, so blocks other tests free cannot be what the allocation reuses.
+        let Some(arena) = Arena::new() else {
             return;
         };
         let view = arena.view();
         let size = 5 << 20;
         let block = arena.alloc(size, 16).unwrap();
         let neighbour = arena.alloc(48, 16).unwrap();
+        let freed = |at: u64| view.poison(at) & FREED != 0;
 
         arena.free(block, size);
 
         for at in [0, 15, 16, 127, 128, 129, size / 2, size - 16, size - 1] {
-            assert!(view.freed(block as u64 + at as u64), "{at}");
+            assert!(freed(block as u64 + at as u64), "{at}");
         }
 
-        assert!(!view.freed(neighbour as u64));
-        assert!(!view.freed(neighbour as u64 + 47));
+        assert!(!freed(neighbour as u64));
+        assert!(!freed(neighbour as u64 + 47));
 
         let half = size / 2 + 40;
         let again = arena.alloc(half, 16).unwrap();
@@ -287,11 +350,14 @@ mod tests {
         assert_eq!(again, block);
 
         for at in [0, 15, 127, 128, size / 4, half - 1] {
-            assert!(!view.freed(again as u64 + at as u64), "{at}");
+            assert!(!freed(again as u64 + at as u64), "{at}");
         }
 
-        assert!(view.freed(again as u64 + half as u64 + 8));
-        assert!(view.freed(block as u64 + size as u64 - 1));
+        let guard = half.next_multiple_of(GRANULE) as u64;
+
+        assert_eq!(view.poison(again as u64 + guard), REDZONE);
+        assert!(freed(again as u64 + guard + GRANULE as u64 + 8));
+        assert!(freed(block as u64 + size as u64 - 1));
     }
 
     #[test]
@@ -307,5 +373,56 @@ mod tests {
 
         // SAFETY: freed blocks stay mapped, which is what this checks.
         assert_eq!(unsafe { (block as *const u8).read() }, 7);
+    }
+
+    #[test]
+    fn a_guard_follows_every_block() {
+        // An arena of its own: blocks other tests freed would otherwise decide where these land.
+        let Some(arena) = Arena::new() else {
+            return;
+        };
+        let view = arena.view();
+        let first = arena.alloc(32, 16).unwrap();
+        let second = arena.alloc(32, 16).unwrap();
+
+        assert_eq!(view.poison(first as u64 + 31), 0);
+        assert_eq!(view.poison(first as u64 + 32), REDZONE);
+        assert_eq!(view.poison_in(first as u64, 32), 0);
+        assert_eq!(view.poison_in(first as u64, 33), REDZONE);
+        assert_eq!(view.poison_in(first as u64 + 16, 64), REDZONE);
+        assert!(second >= first + 48);
+        assert_eq!(view.poison(second as u64), 0);
+
+        // A block made from freed memory has no guard inside it.
+        arena.free(first, 32);
+        arena.free(second, 32);
+
+        let again = arena.alloc(80, 16).unwrap();
+
+        assert_eq!(view.poison_in(again as u64, 80), 0);
+        assert_eq!(view.poison(again as u64 + 80), REDZONE);
+    }
+
+    #[test]
+    fn a_block_made_from_joined_free_blocks_has_no_guard_left_inside() {
+        let arena = Arena::new().unwrap();
+        let view = arena.view();
+        // Blocks of one granule and a guard each, so a guard falls inside the partial shadow byte at either end.
+        let blocks: Vec<usize> = (0..16).map(|_| arena.alloc(16, 16).unwrap()).collect();
+
+        for &block in &blocks {
+            arena.free(block, 16);
+        }
+
+        for size in [100, 150, 200, 250, 300] {
+            let joined = arena.alloc(size, 16).unwrap();
+
+            assert_eq!(view.poison_in(joined as u64, size), 0, "{size}");
+            assert_eq!(
+                view.poison(joined as u64 + size.next_multiple_of(16) as u64),
+                REDZONE
+            );
+            arena.free(joined, size);
+        }
     }
 }

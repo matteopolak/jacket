@@ -48,7 +48,7 @@ roundtrip :: () {
 
         owned := copy(row);
 
-        defer free(*owned);
+        defer free_csv(*owned);
         next(*reader);
         for owned.fields expect_equal(it, fields[it_index]);
     }
@@ -203,7 +203,7 @@ malformed_ownership :: () {
                 fields, ok := next(*reader);
                 if !ok break;
                 owned := copy(fields);
-                free(*owned);
+                free_csv(*owned);
             }
         }
 

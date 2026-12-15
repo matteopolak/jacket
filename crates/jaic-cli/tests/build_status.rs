@@ -241,6 +241,31 @@ fn warnings_print_after_the_verdict() {
     );
 }
 
+/// `text` without the codes that move the cursor up and erase (`ESC [ n A`, `ESC [ J`,
+/// `ESC [ K`): what the status writes before the output it steps aside for.
+fn without_erasing(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+
+    while let Some(at) = rest.find("\x1b[") {
+        out.push_str(&rest[..at]);
+        let code = &rest[at + 2..];
+        let end = code
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(code.len());
+
+        if let Some('A' | 'J' | 'K') = code[end..].chars().next() {
+            rest = &code[end + 1..];
+        } else {
+            out.push_str("\x1b[");
+            rest = code;
+        }
+    }
+
+    out.push_str(rest);
+    out
+}
+
 /// A slow `#run` shows on the live line, and what it prints is never on the same line: as
 /// a terminal shows it, the text after the last carriage return of its line is the text alone.
 #[test]
@@ -262,13 +287,9 @@ fn live_status_steps_aside_for_output() {
         .expect("the #run's output");
     let shown = printed.rsplit('\r').next().unwrap();
 
-    assert_eq!(shown.trim_start_matches("\x1b[K"), "from run", "{text:?}");
+    assert_eq!(without_erasing(shown), "from run", "{text:?}");
     let last = text.trim_end_matches('\n').rsplit('\n').next().unwrap();
-    let last = last
-        .rsplit('\r')
-        .next()
-        .unwrap()
-        .trim_start_matches("\x1b[K");
+    let last = without_erasing(last.rsplit('\r').next().unwrap());
 
     assert!(last.starts_with("\x1b[32m+\x1b[0m checked in "), "{text:?}");
 }
@@ -294,5 +315,5 @@ fn live_status_steps_aside_for_a_child_process() {
         .expect("the child's output");
     let shown = printed.rsplit('\r').next().unwrap();
 
-    assert_eq!(shown.trim_start_matches("\x1b[K"), "from child", "{text:?}");
+    assert_eq!(without_erasing(shown), "from child", "{text:?}");
 }

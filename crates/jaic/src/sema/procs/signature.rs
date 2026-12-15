@@ -208,7 +208,8 @@ impl Compiler {
     }
 
     /// The polymorphic struct `name` denotes, `None` when it denotes something else or nothing,
-    /// and an error when it names an entity that fails to resolve.
+    /// and an error when it names an entity that fails to resolve, or names nothing yet and a
+    /// metaprogram can still add it.
     fn ident_poly_struct_resolved(
         &mut self,
         scope: ScopeId,
@@ -217,6 +218,17 @@ impl Compiler {
         let Ok(ids) = self.lookup(scope, name) else {
             return Ok(None);
         };
+
+        // A metaprogram may still add the name, and it may be a polymorphic struct: not
+        // knowing it yet is not an answer.
+        if ids.is_empty() && self.epochs.code_may_arrive && !self.epochs.placeholders_final {
+            return err(
+                Code::UnknownIdentifier,
+                Span::NONE,
+                format!("unknown identifier `{name}`"),
+            );
+        }
+
         let [id] = ids[..] else {
             return Ok(None);
         };
@@ -236,23 +248,27 @@ impl Compiler {
         &self.pr.procs[id.0 as usize]
     }
 
-    /// Resolve the signature of a non-polymorphic procedure (or instance).
     /// Whether `param` of `proc` is declared with the type `Code`: the type itself or a name
     /// for it, resolved where the procedure is defined. Only a bare name can denote it, so any
     /// other spelling (`*T`, `[] T`, `$T`) is answered without resolving.
     pub(crate) fn param_is_code(&mut self, proc: ProcId, param: &ast::Param) -> bool {
+        self.param_code_known(proc, param).unwrap_or(false)
+    }
+
+    /// [`Self::param_is_code`], or `None` before the name has resolved to a type.
+    pub(crate) fn param_code_known(&mut self, proc: ProcId, param: &ast::Param) -> Option<bool> {
         let Some(ty) = &param.ty else {
-            return false;
+            return Some(false);
         };
         let ast::ExprKind::Ident(name) = ty.kind else {
-            return false;
+            return Some(false);
         };
         // Every call asks this of each parameter of each candidate, and a name that resolved to
         // a type keeps meaning it.
         let key = (proc, ty.span, name);
 
         if let Some(&is_code) = self.caches.param_is_code.get(&key) {
-            return is_code;
+            return Some(is_code);
         }
 
         let scope = self.proc(proc).scope;
@@ -266,9 +282,9 @@ impl Compiler {
                 let is_code = ty == TypeId::CODE;
 
                 self.caches.param_is_code.insert(key, is_code);
-                is_code
+                Some(is_code)
             }
-            Err(_) => false,
+            Err(_) => None,
         }
     }
 
@@ -805,7 +821,11 @@ impl Compiler {
             return Ok(());
         }
 
-        let mut seen: Vec<(EntityId, ProcId, Arc<[TypeId]>, bool)> = Vec::new();
+        // The procedures met, and the first declaration of each scope, parameter types and
+        // variadic-ness.
+        let mut procs: crate::fxhash::HashSet<ProcId> = crate::fxhash::HashSet::default();
+        let mut shapes: crate::fxhash::HashMap<(ScopeId, Arc<[TypeId]>, bool), EntityId> =
+            crate::fxhash::HashMap::default();
         // A member that cannot be resolved yet (a `#placeholder` in its parameters) reports
         // its own error; the set is checked again once it can be compared.
         let mut complete = true;
@@ -837,7 +857,7 @@ impl Compiler {
             };
 
             // Two aliases of one procedure are the same overload, not a clash.
-            if seen.iter().any(|(_, other, ..)| *other == proc) {
+            if !procs.insert(proc) {
                 continue;
             }
 
@@ -847,12 +867,8 @@ impl Compiler {
             // parameters still separates the procedure from an array overload.
             let variadic = sig.params.iter().any(|p| p.variadic);
 
-            if let Some((first, ..)) = seen.iter().find(|(other, _, p, v)| {
-                self.binding_scope(self.entity(*other).scope) == scope
-                    && **p == *params
-                    && *v == variadic
-            }) {
-                let first = self.entity(*first).span;
+            if let Some(&first) = shapes.get(&(scope, params.clone(), variadic)) {
+                let first = self.entity(first).span;
 
                 return Err(Box::new(
                     Diagnostic::new(
@@ -866,7 +882,7 @@ impl Compiler {
                 ));
             }
 
-            seen.push((id, proc, params, variadic));
+            shapes.insert((scope, params, variadic), id);
         }
 
         // Only a clean, fully compared set is remembered: a caller that swallows the error (a

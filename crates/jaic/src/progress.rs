@@ -13,8 +13,10 @@ use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 pub mod view;
+mod workspaces;
 
 pub use view::Look;
+pub use workspaces::{WorkspaceTime, span as workspace_span, times as workspace_times};
 
 /// How the status is shown.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,6 +194,7 @@ pub struct PhaseGuard(Option<u8>);
 impl Drop for PhaseGuard {
     fn drop(&mut self) {
         if let Some(previous) = self.0 {
+            workspaces::phase_changing();
             PHASE.store(previous, Ordering::Relaxed);
         }
     }
@@ -217,6 +220,7 @@ pub fn enter(phase: Phase) -> PhaseGuard {
         LAST.store(phase as u8, Ordering::Relaxed);
     }
 
+    workspaces::phase_changing();
     PhaseGuard(Some(PHASE.swap(phase as u8, Ordering::Relaxed)))
 }
 
@@ -467,10 +471,9 @@ struct Term {
     errors: usize,
     /// The rows between the header and the verdict.
     lines: Vec<Line>,
-    /// How many of `lines` are on screen (a live status prints each as it comes).
+    /// How many of `lines` are on screen, directly above the live line. A live status prints
+    /// each row as it comes, takes them down before other output and prints them again after.
     printed: usize,
-    /// Nothing else was written after the rows, so they can be redrawn with their shares.
-    block_intact: bool,
     /// Diagnostics found while the status is up; they print after the verdict.
     deferred: Vec<String>,
     /// Tools a build uses (`backend`, `linker`), kept for the phase rows that name them.
@@ -488,10 +491,82 @@ static TERM: Mutex<Term> = Mutex::new(Term {
     errors: 0,
     lines: Vec::new(),
     printed: 0,
-    block_intact: true,
     deferred: Vec::new(),
     tools: Vec::new(),
 });
+
+impl Term {
+    /// Takes the rows and the live line off the screen. The cursor is at the start of the line
+    /// below the last row, on the live line when it is drawn.
+    fn clear(&mut self) -> String {
+        let out = if self.printed > 0 {
+            format!("\r\x1b[{}A\x1b[J", self.printed)
+        } else if self.drawn {
+            "\r\x1b[K".to_string()
+        } else {
+            String::new()
+        };
+
+        self.printed = 0;
+        self.drawn = false;
+        out
+    }
+
+    /// The rows that are not on screen yet, as a live status shows them (without shares: the
+    /// whole is not known until the end). The live line must be off the screen.
+    fn print_rows(&mut self) -> String {
+        let mut out = String::new();
+
+        for line in &self.lines[self.printed..] {
+            out.push_str(&line.render(self.look, 0.0));
+            out.push('\n');
+        }
+
+        self.printed = self.lines.len();
+        out
+    }
+
+    /// What ends the status: the rows with their shares (over the ones on screen, or on their
+    /// own when other output took them down), the verdict, then the diagnostics kept back. The
+    /// live line must be off the screen.
+    fn conclusion(&mut self, verdict: &str) -> String {
+        let block = render_block(&self.lines, self.look);
+        let mut out = String::new();
+
+        if self.printed > 0 {
+            out.push_str(&format!("\x1b[{}A", self.printed));
+        }
+
+        for line in &block {
+            if self.mode == Mode::Live {
+                out.push_str(&format!("\r{line}\x1b[K\n"));
+            } else {
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+
+        if self.printed > 0 {
+            // Fewer lines than were on screen when rows were merged: clear what is left.
+            out.push_str("\x1b[J");
+        }
+
+        self.printed = 0;
+        out.push_str(verdict);
+        out.push('\n');
+
+        if !self.deferred.is_empty() {
+            out.push('\n');
+
+            for text in std::mem::take(&mut self.deferred) {
+                out.push_str(&text);
+                out.push('\n');
+            }
+        }
+
+        out
+    }
+}
 
 /// How long the line stays down after other output.
 const HOLD_AFTER_OUTPUT: Duration = Duration::from_millis(400);
@@ -549,19 +624,19 @@ fn push(line: Line) {
         return;
     }
 
+    term.lines.push(line);
+
     if term.mode == Mode::Live {
+        let mut out = String::new();
+
         if term.drawn {
-            write_err("\r\x1b[K");
+            out.push_str("\r\x1b[K");
             term.drawn = false;
         }
 
-        let text = line.render(term.look, 0.0);
-
-        write_err(&format!("{text}\n"));
-        term.printed += 1;
+        out.push_str(&term.print_rows());
+        write_err(&out);
     }
-
-    term.lines.push(line);
 }
 
 /// An info row: `note("output", "target/out/host/debug/hello")`.
@@ -668,7 +743,17 @@ mod ticker {
             .live(*frame, &activity(&status), seconds, term.warnings);
 
         *frame += 1;
-        write_err(&format!("\r{line}\x1b[K"));
+
+        let mut out = String::new();
+
+        // Rows that other output took down come back above the line.
+        if term.printed < term.lines.len() {
+            out.push_str(&term.clear());
+            out.push_str(&term.print_rows());
+        }
+
+        out.push_str(&format!("\r{line}\x1b[K"));
+        write_err(&out);
         term.drawn = true;
         true
     }
@@ -692,15 +777,12 @@ pub fn before_output() {
 #[cold]
 fn erase() {
     let mut term = lock();
+    let cleared = term.clear();
 
-    if term.drawn {
-        write_err("\r\x1b[K");
-        term.drawn = false;
-    }
-
-    // Whatever is written next stands between the rows and the verdict.
-    if !term.lines.is_empty() {
-        term.block_intact = false;
+    // The rows come down with the line and are printed again after the output, so what is
+    // written next never stands between them and the verdict.
+    if !cleared.is_empty() {
+        write_err(&cleared);
     }
 
     term.hold_until = Some(Instant::now() + HOLD_AFTER_OUTPUT);
@@ -837,41 +919,7 @@ pub fn abandon() {
 
 /// Prints the rows that are not on screen yet, the verdict, then the diagnostics kept back.
 fn conclude(verdict: &str) {
-    let mut term = lock();
-    let look = term.look;
-    let block = render_block(&term.lines, look);
-    let mut out = String::new();
-
-    if term.mode == Mode::Live {
-        // The rows are on screen without their shares: draw them again, if nothing came between.
-        if term.block_intact && term.printed == term.lines.len() && !block.is_empty() {
-            out.push_str(&format!("\x1b[{}A", term.printed));
-
-            for line in &block {
-                out.push_str(&format!("\r{line}\x1b[K\n"));
-            }
-
-            // Fewer lines than were on screen when rows were merged: clear what is left.
-            out.push_str("\x1b[J");
-        }
-    } else {
-        for line in &block {
-            out.push_str(line);
-            out.push('\n');
-        }
-    }
-
-    out.push_str(verdict);
-    out.push('\n');
-
-    if !term.deferred.is_empty() {
-        out.push('\n');
-
-        for text in std::mem::take(&mut term.deferred) {
-            out.push_str(&text);
-            out.push('\n');
-        }
-    }
+    let out = lock().conclusion(verdict);
 
     write_err(&out);
 }
@@ -989,6 +1037,74 @@ mod tests {
         assert!(block[1].contains("25%  cranelift 0.134.4"), "{block:?}");
         assert!(block[2].contains("6%"), "{block:?}");
         assert_eq!(block[3], "  output             target/out");
+    }
+
+    fn live_term() -> Term {
+        Term {
+            mode: Mode::Live,
+            look: Look::new(false, false),
+            started: None,
+            drawn: false,
+            hold_until: None,
+            done: false,
+            warnings: 0,
+            errors: 0,
+            lines: Vec::new(),
+            printed: 0,
+            deferred: Vec::new(),
+            tools: Vec::new(),
+        }
+    }
+
+    fn phase_line(label: &str, seconds: f64) -> Line {
+        Line::Phase {
+            label: label.into(),
+            seconds,
+            note: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn rows_keep_their_shares_when_other_output_comes_between() {
+        let mut term = live_term();
+
+        term.lines.push(phase_line("front end", 0.3));
+        term.print_rows();
+        term.drawn = true;
+
+        // Output from compile-time code: the rows come down with the live line.
+        assert_eq!(term.clear(), "\r\x1b[1A\x1b[J");
+        assert_eq!(term.printed, 0);
+
+        term.lines.push(phase_line("codegen", 0.1));
+
+        let again = term.print_rows();
+
+        assert_eq!(again.lines().count(), 2, "{again:?}");
+
+        let end = term.conclusion("done");
+
+        assert!(end.starts_with("\x1b[2A"), "{end:?}");
+        assert!(end.contains("75%") && end.contains("25%"), "{end:?}");
+    }
+
+    #[test]
+    fn rows_taken_down_are_printed_with_their_shares_at_the_end() {
+        let mut term = live_term();
+
+        term.lines.push(phase_line("front end", 0.3));
+        term.lines.push(phase_line("codegen", 0.1));
+        term.print_rows();
+        term.clear();
+
+        let end = term.conclusion("done");
+
+        assert!(
+            !end.contains('A'),
+            "no cursor movement over other output: {end:?}"
+        );
+        assert!(end.contains("75%") && end.contains("25%"), "{end:?}");
+        assert!(end.ends_with("done\n"), "{end:?}");
     }
 
     #[test]

@@ -12420,10 +12420,10 @@ protoent :: struct {
 }
 
 addrinfo :: struct {
-    ai_flags: s32 #align 8; // AI_PASSIVE, AI_CANONNAME, AI_NUMERICHOST
+    ai_flags: AI #align 8; // AI_PASSIVE, AI_CANONNAME, AI_NUMERICHOST
     ai_family: s32; // PF_xxx
-    ai_socktype: s32; // SOCK_xxx
-    ai_protocol: s32; // 0 or IPPROTO_xxx for IPv4 and IPv6
+    ai_socktype: SOCK; // SOCK_xxx
+    ai_protocol: IPPROTO; // 0 or IPPROTO_xxx for IPv4 and IPv6
     ai_addrlen: socklen_t; // length of ai_addr
     ai_canonname: *u8; // canonical name for hostname
     ai_addr: *sockaddr; // binary address

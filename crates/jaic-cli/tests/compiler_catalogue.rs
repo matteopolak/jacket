@@ -294,6 +294,16 @@ fn catalogue_programs_run_or_reject_as_recorded() {
             Run(0, "ok\n"),
         ),
         (
+            "metaprograms/poly-struct-added-late.jai",
+            &[],
+            Run(0, "ok\n"),
+        ),
+        (
+            "metaprograms/top-level-directives-wait.jai",
+            &[],
+            Run(0, "late run\nok\n"),
+        ),
+        (
             "metaprograms/exists-decided-before-all-we-can.jai",
             &[],
             Run(0, "ok\n"),
@@ -471,4 +481,32 @@ fn catalogue_programs_run_or_reject_as_recorded() {
     }
 
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Declarations inside a static `#if` keep their place in the source: the second of two identical
+/// overloads is reported, and the first is the note, whether or not the first sits in the `#if`.
+#[test]
+fn static_if_declarations_keep_source_order() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        .env("JAIC_STDLIB", root.join("stdlib"))
+        .arg(root.join("tests/compiler/regressions/static-if-declaration-order.jai"))
+        .arg("-check")
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+
+    assert!(!output.status.success(), "{stderr}");
+
+    let error = stderr
+        .lines()
+        .find(|l| l.contains("proc-two-procedures-name"))
+        .unwrap_or_else(|| panic!("{stderr}"));
+    let note = stderr
+        .lines()
+        .find(|l| l.contains("the first declaration"))
+        .unwrap_or_else(|| panic!("{stderr}"));
+
+    assert!(error.contains("order.jai:7:1"), "{stderr}");
+    assert!(note.contains("order.jai:4:5"), "{stderr}");
 }

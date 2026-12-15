@@ -5,7 +5,9 @@
 use std::collections::hash_map::Entry;
 use std::hash::Hash;
 use std::ops::{Deref, Range};
+use std::sync::{Arc, Mutex, PoisonError};
 
+use super::position_index::PositionIndex;
 use crate::fxhash::{HashMap, HashSet};
 use crate::sema::scope::EntityId;
 use crate::sema::value::{PolyStructId, ProcId};
@@ -95,7 +97,14 @@ pub struct OwnedLog<T> {
     /// file are one stretch, so the cost is a stretch per change of owner or file, not a word
     /// per fact.
     runs: Vec<Run>,
+    /// The facts of the files `within` was asked about, by position (see `INDEXED_FROM`). Made
+    /// when asked, and dropped when a fact is taken out or moved: facts recorded after it was
+    /// made are read from the log itself.
+    places: Mutex<HashMap<FileId, Arc<PositionIndex>>>,
 }
+
+/// Logs with fewer facts are read by stretch; a longer one finds the facts of a file by position.
+const INDEXED_FROM: usize = 256;
 
 /// A stretch of an `OwnedLog`'s facts, from `start` to the next stretch's.
 #[derive(Clone, Copy, Debug)]
@@ -147,6 +156,7 @@ impl<T> Default for OwnedLog<T> {
         Self {
             items: Vec::new(),
             runs: Vec::new(),
+            places: Mutex::default(),
         }
     }
 }
@@ -197,6 +207,8 @@ impl<T: Located> OwnedLog<T> {
         take: impl Fn(&C, Option<FileId>) -> bool,
         mut rewrite: impl FnMut(&mut C, &mut T),
     ) {
+        self.forget_places();
+
         for i in 0..self.runs.len() {
             if !take(cx, self.runs[i].place.map(|p| p.file)) {
                 continue;
@@ -234,26 +246,94 @@ impl<T: Located> OwnedLog<T> {
     }
 
     /// The facts that may touch `within` (byte offsets) in `file`, in the order they were
-    /// recorded: those of every stretch in `file` whose facts cover bytes that touch it, so the
-    /// facts of other files and other stretches are not read. The caller checks each one's own
-    /// place.
+    /// recorded. A short log gives those of every stretch in `file` whose facts cover bytes that
+    /// touch it, so the facts of other files and other stretches are not read; a long one gives
+    /// the facts that touch it. The caller checks each one's own place.
     pub fn within(&self, file: FileId, within: Range<u32>) -> impl Iterator<Item = &T> {
-        self.runs
+        let mut visited = 0;
+
+        if let Some(found) = self.touching(file, &within, &mut visited) {
+            return Box::new(found.into_iter().map(|at| &self.items[at]))
+                as Box<dyn Iterator<Item = &T>>;
+        }
+
+        Box::new(
+            self.runs
+                .iter()
+                .enumerate()
+                .filter(move |(_, run)| {
+                    run.place.is_some_and(|place| {
+                        place.file == file && place.start <= within.end && within.start <= place.end
+                    })
+                })
+                .flat_map(move |(i, run)| {
+                    let end = self
+                        .runs
+                        .get(i + 1)
+                        .map_or(self.items.len(), |next| next.start);
+
+                    self.items[run.start..end].iter()
+                }),
+        )
+    }
+
+    /// The indices of the facts in `file` that touch `within`, in recording order, found by
+    /// position; `None` for a log too short for that. `visited` counts the entries looked at.
+    fn touching(&self, file: FileId, within: &Range<u32>, visited: &mut u64) -> Option<Vec<usize>> {
+        if self.items.len() < INDEXED_FROM {
+            return None;
+        }
+
+        let index = self.places_of(file);
+        let mut found = index.touching(within.start, within.end, visited);
+
+        found.sort_unstable();
+
+        // The facts recorded since the index was made.
+        for (at, item) in self.items.iter().enumerate().skip(index.covered) {
+            *visited += 1;
+
+            if item.location().is_some_and(|place| {
+                place.file == file && place.start <= within.end && within.start <= place.end
+            }) {
+                found.push(at);
+            }
+        }
+
+        Some(found)
+    }
+
+    /// The position index of `file`'s facts, made again when many facts were recorded since.
+    fn places_of(&self, file: FileId) -> Arc<PositionIndex> {
+        let mut places = self.places.lock().unwrap_or_else(PoisonError::into_inner);
+
+        if let Some(index) = places.get(&file)
+            && index.covered <= self.items.len()
+            && self.items.len() - index.covered <= index.covered / 4 + INDEXED_FROM
+        {
+            return index.clone();
+        }
+
+        let covered = self.items.len();
+        let in_file = self
+            .runs
             .iter()
             .enumerate()
-            .filter(move |(_, run)| {
-                run.place.is_some_and(|place| {
-                    place.file == file && place.start <= within.end && within.start <= place.end
-                })
-            })
-            .flat_map(move |(i, run)| {
-                let end = self
-                    .runs
-                    .get(i + 1)
-                    .map_or(self.items.len(), |next| next.start);
+            .filter(|(_, run)| run.place.is_some_and(|place| place.file == file))
+            .flat_map(|(i, run)| {
+                let end = self.runs.get(i + 1).map_or(covered, |next| next.start);
 
-                self.items[run.start..end].iter()
-            })
+                (run.start..end).filter_map(|at| {
+                    self.items[at]
+                        .location()
+                        .filter(|place| place.file == file)
+                        .map(|place| (at, place.start, place.end))
+                })
+            });
+        let index = Arc::new(PositionIndex::new(in_file, covered));
+
+        places.insert(file, index.clone());
+        index
     }
 
     /// The facts placed in a file `wanted` takes, with their indices, in the order they were
@@ -275,8 +355,18 @@ impl<T: Located> OwnedLog<T> {
 }
 
 impl<T> OwnedLog<T> {
+    /// Drops what `within` found by position: the facts it was made from changed.
+    fn forget_places(&mut self) {
+        self.places
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
+    }
+
     /// Removes the fact at `at`; the others keep their owners and order.
     pub fn remove(&mut self, at: usize) -> T {
+        self.forget_places();
+
         let item = self.items.remove(at);
         let run = self.runs.partition_point(|run| run.start <= at) - 1;
 
@@ -298,6 +388,8 @@ impl<T> OwnedLog<T> {
 
     /// Takes every fact out with the owner that recorded it, leaving the log empty.
     pub fn take_all(&mut self) -> Vec<(Owner, T)> {
+        self.forget_places();
+
         let runs = std::mem::take(&mut self.runs);
         let mut items = std::mem::take(&mut self.items).into_iter();
         let mut out = Vec::with_capacity(items.len());
@@ -315,6 +407,10 @@ impl<T> OwnedLog<T> {
 
     /// Keeps the first `len` facts (a sketch's are dropped this way).
     pub fn truncate(&mut self, len: usize) {
+        if len < self.items.len() {
+            self.forget_places();
+        }
+
         self.items.truncate(len);
 
         while self.runs.last().is_some_and(|run| run.start >= len) {
@@ -329,6 +425,8 @@ impl<T> OwnedLog<T> {
         let Some(first) = self.runs.iter().position(|run| run.owner == owner) else {
             return Vec::new();
         };
+
+        self.forget_places();
         let len = self.items.len();
         let tail = self.runs.split_off(first);
         let (mut run, mut at) = (0, tail[0].start);
@@ -920,6 +1018,95 @@ mod tests {
         assert_eq!(near(&log, 0, 0..1000), Vec::<u32>::new());
         assert_eq!(near(&log, 1, 0..1000), [110, 120, 15, 112]);
         assert_eq!(near(&log, 1, 100..120), [110, 120, 112]);
+    }
+
+    /// Facts of ten files, each a few bytes long and recorded by an owner of its own, so the
+    /// log has as many stretches as facts.
+    fn spread_log(count: u32) -> OwnedLog<Span> {
+        let mut log = OwnedLog::default();
+
+        for i in 0..count {
+            let start = (i / 10) * 8;
+
+            log.push(
+                body(i),
+                Span {
+                    file: FileId(i % 10),
+                    start,
+                    end: start + 4,
+                },
+            );
+        }
+
+        log
+    }
+
+    fn touching(log: &OwnedLog<Span>, file: u32, within: Range<u32>) -> Vec<Span> {
+        log.within(FileId(file), within.clone())
+            .filter(|s| s.file == FileId(file) && s.start <= within.end && within.start <= s.end)
+            .copied()
+            .collect()
+    }
+
+    #[test]
+    fn a_long_log_finds_the_facts_at_a_position_by_reading_few() {
+        let log = spread_log(20_000);
+
+        for (file, within) in [(3, 0..0), (3, 7..9), (0, 7_990..8_000), (9, 1_000..1_020)] {
+            let mut visited = 0;
+            let found = log.touching(FileId(file), &within, &mut visited).unwrap();
+            let expected: Vec<usize> = (0..log.len())
+                .filter(|&at| {
+                    let s = log[at];
+
+                    s.file == FileId(file) && s.start <= within.end && within.start <= s.end
+                })
+                .collect();
+
+            assert_eq!(found, expected, "file {file}, {within:?}");
+            // Two thousand facts are in the file: reading all of them would be the scan this avoids.
+            assert!(
+                visited < 64,
+                "{visited} entries read in file {file} at {within:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_long_log_follows_the_facts_recorded_and_taken_back_since() {
+        let mut log = spread_log(2_000);
+        let at = |start| Span {
+            file: FileId(1),
+            start,
+            end: start + 1,
+        };
+
+        assert_eq!(touching(&log, 1, 0..3).len(), 1);
+
+        // A fact recorded after the index was made is found with the others, in order.
+        log.push(body(5_000), at(1));
+        log.push(body(5_001), at(2));
+        assert_eq!(touching(&log, 1, 0..3).len(), 3);
+        assert_eq!(touching(&log, 1, 0..3)[1..], [at(1), at(2)]);
+
+        // A fact taken back is gone, and the log goes on finding the rest.
+        log.retract(body(5_000));
+        assert_eq!(touching(&log, 1, 0..3), [log[1], at(2)]);
+
+        // So are the facts of a file rewritten to another place.
+        log.rewrite(
+            &mut (),
+            |(), file| file == Some(FileId(1)),
+            |(), s| {
+                s.start += 1_000_000;
+                s.end += 1_000_000;
+            },
+        );
+        assert_eq!(touching(&log, 1, 0..3), Vec::<Span>::new());
+        assert_eq!(touching(&log, 1, 1_000_000..1_000_003).len(), 2);
+
+        log.truncate(10);
+        assert_eq!(touching(&log, 1, 1_000_000..1_000_003).len(), 1);
     }
 
     #[test]

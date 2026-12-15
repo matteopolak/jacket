@@ -128,7 +128,7 @@ main :: () {
     second.name = "call";
     found, other = B.find_name_clash(declarations, cast(*B.Declaration) *second, true);
     assert(found && other == cast(*B.Declaration) *first);
-    assert(B.is_targeting_apple_os());
+    assert(B.is_targeting_apple_os() == (OS == .MACOS));
     assert(BI.is_targeting_apple_os());
     assert(!BW.is_targeting_apple_os() && !BL.is_targeting_apple_os());
     assert(B.find_underlying_type(null) == null);

@@ -46,13 +46,14 @@ main :: () {
     assert(capture.children.count == 9);
     generator: B.Generator;
     generator.translation_unit = unit;
+    options: B.Generate_Bindings_Options;
     session := S.open(*generator, B.TARGET_OS);
 
     defer S.close(*session);
     defer H.table_reset(*generator.declarations_by_cursor);
 
     push_context {
-        S.activate(*generator, null, *session);
+        S.activate(*generator, *options, *session);
         left := B.create_namespace(capture.children[0]);
         shared := cast(*B.Struct) left.declarations[0];
         shared.output_name = "RenamedShared";

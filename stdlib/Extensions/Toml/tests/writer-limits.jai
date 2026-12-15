@@ -28,7 +28,7 @@ check_limit :: (text: string, value: *$T, nodes: int) {
     doc, error := parse_toml(text);
 
     assert(error.kind == .NONE, error.message);
-    defer free(*doc);
+    defer free_toml(*doc);
 
     // One node fewer than the document has is refused by both writers, the exact count is enough.
     dom, dom_error := to_toml(doc.root, .{ max_nodes = nodes });

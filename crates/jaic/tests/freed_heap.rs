@@ -57,3 +57,30 @@ fn a_live_block_and_a_reused_block_are_fine() {
 
     compile(&source).unwrap();
 }
+
+#[test]
+fn an_access_past_the_end_of_a_live_block_is_a_runtime_trap() {
+    for access in ["return q[4];", "q[4] = 9; return 0;"] {
+        let source = format!(
+            "{MALLOC}use :: () -> s64 {{\n\
+                q := cast(*s64) malloc(32); next := cast(*s64) malloc(32);\n\
+                q[0] = 5; next[0] = 6;\n\
+                {access}\n\
+             }}\n#run use();\nmain :: () {{}}"
+        );
+        let error = compile(&source).expect_err("the access past the block must trap");
+
+        assert!(error.contains("heap buffer overflow"), "{error}");
+    }
+}
+
+#[test]
+fn the_last_element_of_a_block_is_fine() {
+    let source = format!(
+        "{MALLOC}use :: () -> s64 {{\n\
+            q := cast(*s64) malloc(32); q[3] = 5; return q[3];\n\
+         }}\n#run use();\nmain :: () {{}}"
+    );
+
+    compile(&source).unwrap();
+}

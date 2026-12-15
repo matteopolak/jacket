@@ -239,6 +239,7 @@ mod timings {
         let ctx = Context {
             interp_total: jaic::interp::compile_time_spent().0.as_secs_f64(),
             workspaces: WORKSPACES.load(Ordering::Relaxed),
+            workspace_times: jaic::progress::workspace_times(),
             backend: jaic::progress::tool_note("backend"),
             linker: jaic::progress::tool_note("linker"),
             threads: std::thread::available_parallelism().map_or(1, usize::from),

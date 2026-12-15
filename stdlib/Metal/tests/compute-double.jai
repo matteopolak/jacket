@@ -46,8 +46,8 @@ main :: () {
     command := MTLCommandQueue.commandBuffer(queue);
     encoder := MTLCommandBuffer.computeCommandEncoder(command);
 
-    MTLComputeCommandEncoder.setComputePipelineState(encoder, cast(id) state);
-    MTLComputeCommandEncoder.setBuffer_offset_atIndex(encoder, cast(id) buffer, 0, 0);
+    MTLComputeCommandEncoder.setComputePipelineState(encoder, state);
+    MTLComputeCommandEncoder.setBuffer_offset_atIndex(encoder, buffer, 0, 0);
     MTLComputeCommandEncoder.dispatchThreads_threadsPerThreadgroup(encoder, MTLSizeMake(16, 1, 1), MTLSizeMake(16, 1, 1));
     MTLCommandEncoder.endEncoding(cast(*MTLCommandEncoder) encoder);
     MTLCommandBuffer.commit(command);

@@ -454,6 +454,9 @@ fn help_for(kind: TrapKind) -> Option<String> {
         TrapKind::UseAfterFree => {
             "the block was freed before this access; free it after its last use, and not twice"
         }
+        TrapKind::HeapOverflow => {
+            "the access ran past the end of a block; check the index or length against the size that was allocated"
+        }
         TrapKind::BareAssertion
         | TrapKind::Unavailable
         | TrapKind::Unknown

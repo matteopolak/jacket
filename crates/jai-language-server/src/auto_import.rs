@@ -156,7 +156,7 @@ pub(crate) struct Index {
     logs: Vec<String>,
     /// The settings read for each config directory, with a hash of the text they were read from.
     /// `None` for a file that does not read or has problems.
-    pub(crate) configs: BTreeMap<PathBuf, (u64, Option<jacket_config::Loaded>)>,
+    pub(crate) configs: BTreeMap<PathBuf, (u64, Option<Rc<jacket_config::Loaded>>)>,
 }
 
 impl Index {

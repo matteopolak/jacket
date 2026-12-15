@@ -244,8 +244,38 @@ free_each_kind :: () {
     check(tally.outstanding == 0, tprint("free left % blocks allocated", tally.outstanding));
 }
 
+Value_Holder :: struct {
+    items: [] Json_Value;
+    ptr: *Json_Value;
+}
+
+// A view of Json_Value and a pointer to one free their own blocks, not just the values in them,
+// after a decode that succeeds and after one that fails inside the pointed-to value.
+json_value_fields :: () {
+    tally: Tally;
+    decoded, failed: bool;
+
+    {
+        push_allocator(tally_proc, *tally);
+
+        holder, error := scanned(Value_Holder, "{\"items\": [{\"a\": 1}, {\"b\": 2}], \"ptr\": {\"c\": 3}}");
+
+        decoded = error.kind == .NONE && holder.items.count == 2 && holder.ptr != null;
+        free_json(*holder);
+
+        _, failure := scanned(Value_Holder, "{\"items\": [], \"ptr\": {\"c\": [1, }}");
+
+        failed = failure.kind != .NONE;
+    }
+
+    check(decoded, "the holder decoded");
+    check(failed, "the broken pointer value failed to decode");
+    check(tally.outstanding == 0, tprint("Json_Value fields left % blocks allocated", tally.outstanding));
+}
+
 main :: () {
     free_each_kind();
+    json_value_fields();
 
     for pass: 0..1 {
         test_scan = ifx pass == 1 then Json_Scan.INDEXED else Json_Scan.SCALAR;

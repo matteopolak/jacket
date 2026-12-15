@@ -138,8 +138,7 @@ impl Compiler {
             return Vec::new();
         };
 
-        self.scope(scope)
-            .declared()
+        self.declared(scope)
             .into_iter()
             .filter_map(|(e, name)| match &self.entity(e).kind {
                 EntityKind::Const {

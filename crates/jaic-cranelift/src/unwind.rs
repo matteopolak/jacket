@@ -10,7 +10,7 @@ use cranelift_codegen::isa::unwind::UnwindInfo;
 use gimli::RunTimeEndian;
 use gimli::constants::{DW_EH_PE_pcrel, DW_EH_PE_sdata4};
 use gimli::write::{Address, EhFrame, EndianVec, FrameTable, RelocationTarget};
-use object::write::{Object, Relocation as ObjReloc, SymbolId};
+use object::write::{Object, Relocation as ObjReloc, SymbolId, SymbolSection};
 use object::{RelocationEncoding, RelocationFlags, RelocationKind, SectionKind};
 
 use super::R;
@@ -158,6 +158,27 @@ fn eh_frame(
 
     object.set_section_data(section, data.into_vec(), 8);
 
+    // Each function through its section's symbol: a pc-relative reference to an exported procedure
+    // itself is one a linker refuses in a shared object, where that symbol can be preempted.
+    let anchors: Vec<(SymbolId, i64)> = frames
+        .iter()
+        .map(|&(symbol, _)| {
+            let (section, value) = {
+                let defined = object.symbol(symbol);
+
+                (defined.section, defined.value)
+            };
+
+            match section {
+                SymbolSection::Section(function_section) => (
+                    object.section_symbol(function_section),
+                    i64::try_from(value).unwrap_or(0),
+                ),
+                _ => (symbol, 0),
+            }
+        })
+        .collect();
+
     for r in relocs {
         let RelocationTarget::Symbol(i) = r.target else {
             continue;
@@ -169,8 +190,8 @@ fn eh_frame(
                 section,
                 ObjReloc {
                     offset: r.offset as u64,
-                    symbol: frames[i].0,
-                    addend: r.addend,
+                    symbol: anchors[i].0,
+                    addend: r.addend + anchors[i].1,
                     flags: RelocationFlags::Generic {
                         kind: if relative {
                             RelocationKind::Relative

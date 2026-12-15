@@ -21,7 +21,8 @@ main :: () {
 
     assert(contains(text, "using anonymous_0: union"));
     assert(contains(text, "using anonymous_1: struct"));
-    assert(contains(text, "tag: u8;"));
+    // The record's alignment is written on its first member, even when that is the member's own.
+    assert(contains(text, "tag: u8 #align 1;"));
     assert(contains(text, "delta: s8;"));
 
     empty: B.Generate_Bindings_Options;

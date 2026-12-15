@@ -121,8 +121,9 @@ def make_workdir(c, native=False):
 
 
 def setup_command(command, jaic, env):
-    """The setup `command` and environment to run: `{jacket}` is the `jacket` built beside `jaic`,
-    which then ignores the user's git configuration (a sandbox cannot read it)."""
+    """The setup `command` and environment to run: `{jaic}` is the compiler under test, and `{jacket}` the
+    `jacket` built beside it, which then ignores the user's git configuration (a sandbox cannot read it)."""
+    command = [str(jaic) if part == "{jaic}" else part for part in command]
     if "{jacket}" not in command:
         return command, env
     jacket = Path(jaic).with_name(Path(jaic).name.replace("jaic", "jacket", 1))

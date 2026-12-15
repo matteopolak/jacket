@@ -113,16 +113,17 @@ pub(super) fn write_output(
                 _ => "an executable",
             };
 
-            (reg.env.report)(
-                ReportSeverity::Warning,
+            let main = crate::display_path(std::path::Path::new(&hint.main_file));
+            let report = crate::render::Report::from_text(
+                crate::diagnostics::Code::UnwrittenOutput,
                 &format!(
-                    "warning: `jaic -check` does not write {} (workspace `{name}` asks for \
-                     {kind})\n\
-                     help: `jaic {main}` (or `jaic {main} -interp`) writes it",
+                    "`jaic -check` does not write {} (workspace `{name}` asks for {kind})\n\
+                     help: run `jaic {main}` to write it",
                     shown_path(&output),
-                    main = hint.main_file,
                 ),
             );
+
+            (reg.env.report)(ReportSeverity::Warning, report.render().trim_end());
         }
 
         return Ok(Written::Done(true));

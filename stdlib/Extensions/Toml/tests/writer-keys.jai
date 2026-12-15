@@ -6,7 +6,7 @@ main :: () {
     doc, parse_error := parse_toml(expected);
 
     assert(parse_error.kind == .NONE);
-    defer free(*doc);
+    defer free_toml(*doc);
     output, error := to_toml(doc.root);
 
     assert(error.kind == .NONE && output == expected, output);
@@ -14,14 +14,14 @@ main :: () {
     again, again_error := parse_toml(output);
 
     assert(again_error.kind == .NONE);
-    defer free(*again);
+    defer free_toml(*again);
     assert(get(again.root, "AZaz09_-").text == "value");
     assert(get(again.root, "a\0b").integer == 6);
 
     // Bare-key emission must admit its complete bytes before copying any output.
     single, _ := parse_toml("abcd = 1");
 
-    defer free(*single);
+    defer free_toml(*single);
     exact, exact_error := to_toml(single.root, .{ max_string_bytes = 4, max_output_bytes = 9 });
 
     assert(exact_error.kind == .NONE && exact == "abcd = 1\n");

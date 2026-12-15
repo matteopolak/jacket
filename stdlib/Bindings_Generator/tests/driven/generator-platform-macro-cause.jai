@@ -1,10 +1,8 @@
-// Original diagnostic reduction; intentionally exits 1 while the callback bug remains.
+// A string macro is bound as a string constant, whether or not a visitor looks at the declarations.
 #import "Basic";
 S :: #import "String";
 B :: #import "Bindings_Generator";
 
-specific: bool;
-generic: bool;
 errors: s64;
 
 Probe :: struct {
@@ -33,10 +31,7 @@ inspect :: (cursor: B.CXCursor, _parent: B.CXCursor, data: *void) -> B.CXChildVi
 }
 
 report :: (text: string, _data: *void, info: Log_Info) {
-    if !(info.common_flags & .ERROR) return;
-    errors += 1;
-    if S.contains(text, "not a supported numeric constant expression") specific = true;
-    if S.contains(text, "callback model materialization failed") generic = true;
+    if info.common_flags & .ERROR errors += 1;
 }
 
 visit :: (_decl: *B.Declaration, _parent: *B.Declaration) -> B.Declaration_Visit_Result {
@@ -71,28 +66,27 @@ main :: () {
 
     array_add(*options.source_files, tprint("%bindings-macro-string.h", #filepath));
     defer array_free(options.source_files);
-    array_add(*options.libraries, B.Library.{ filename = "original", identifier = "native" });
-    defer array_free(options.libraries);
     options.add_generator_command = false;
 
     push_context {
         context.logger = report;
-        normal, normal_ok := B.generate_bindings(options);
-        defer free_buffers(*normal);
-        assert(!normal_ok && specific && !generic && errors > 0);
+        plain, plain_ok := B.generate_bindings(options);
+
+        defer free_buffers(*plain);
+        assert(plain_ok && errors == 0);
+        assert(S.contains(builder_to_string(*plain), "ORIGINAL_STRING :: \"value\";"));
     }
 
-    specific = false;
-    errors = 0;
     options.visitor = visit;
 
     push_context {
         context.logger = report;
-        callback, callback_ok := B.generate_bindings(options);
-        defer free_buffers(*callback);
-        assert(!callback_ok && errors > 0);
+        visited, visited_ok := B.generate_bindings(options);
+
+        defer free_buffers(*visited);
+        assert(visited_ok && errors == 0);
+        assert(S.contains(builder_to_string(*visited), "ORIGINAL_STRING :: \"value\";"));
     }
 
-    print("callback-specific=% callback-generic=%\n", specific, generic);
-    if !specific exit(1);
+    print("ok\n");
 }

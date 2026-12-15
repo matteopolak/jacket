@@ -22,7 +22,7 @@ main :: () {
 
         assert(error.kind == .ENCODING && error.span.start == it.offset && error.message == it.message);
         assert(error.line == 2 && error.column == it.offset - 3);
-        free(*parsed);
+        free_toml(*parsed);
 
         doc, _ := parse_toml("x='kept'");
         value := get(doc.root, "x");
@@ -36,7 +36,7 @@ main :: () {
         insert_error := insert(*doc, doc.root, bad, detached);
 
         assert(insert_error.kind == .ENCODING && insert_error.span.start == it.offset && insert_error.message == it.message);
-        free(*doc);
+        free_toml(*doc);
 
         root: Toml_Value;
         raw: Toml_Value;

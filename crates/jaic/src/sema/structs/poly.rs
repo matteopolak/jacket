@@ -235,6 +235,7 @@ impl Compiler {
                             blocked: None,
                             stalled_at: None,
                             stalled_misses: 0,
+                            order: 0,
                         },
                     );
                 }

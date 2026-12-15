@@ -786,12 +786,22 @@ gr_parse_once :: (generator: *Generator, owner: *Generator_Session.Session, inpu
         defer clang_disposeDiagnostic(diagnostic);
         severity := clang_getDiagnosticSeverity(diagnostic);
         if severity == .Error || severity == .Fatal failed = true;
-        if severity == .Ignored continue;
+    }
+
+    // A parse that fails without reporting is retried as the other language, so its diagnostics are not shown; those of
+    // a parse that is kept, warnings included, are.
+    for index: 0..count - 1 {
+        if !report && failed break;
+
+        diagnostic := clang_getDiagnostic(generator.translation_unit, cast(u32) index);
+
+        defer clang_disposeDiagnostic(diagnostic);
+        if clang_getDiagnosticSeverity(diagnostic) == .Ignored continue;
 
         message := clang_formatDiagnostic(diagnostic, clang_defaultDiagnosticDisplayOptions());
 
         defer clang_disposeString(message);
-        if report log("Bindings_Generator: %\n", to_string(clang_getCString(message)));
+        log("Bindings_Generator: %\n", to_string(clang_getCString(message)));
     }
 
     if failed {

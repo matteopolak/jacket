@@ -67,6 +67,8 @@ pub(super) fn step(
     // The registry borrow is released while the compiler runs: its
     // compile-time code may call back into the registry.
     shared.borrow_mut().current.push(id);
+    let name = shared.borrow_mut().ws(id)?.name.clone();
+    let span = crate::progress::workspace_span(id, &name);
     let original_sources = if stage == Stage::Parsed {
         let mut all = std::mem::take(&mut shared.borrow_mut().ws(id)?.parsed_sources);
 
@@ -106,6 +108,7 @@ pub(super) fn step(
         &mut events,
     )?;
 
+    drop(span);
     file_events.extend(events);
     store_step(shared, id, compiler, outcome, file_events, original_sources)
 }

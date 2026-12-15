@@ -10,7 +10,7 @@ Basic's memory debugger records live allocations for leak reports and memory vis
 #import "Basic"()(MEMORY_DEBUGGER = true, VISUALIZE_MEMORY_DEBUGGER = false);
 ```
 
-With visualization on, the debugger tries to connect to a separate viewer. `Unable to connect to memory visualization channel` means that connection failed. Tracking still works.
+With visualization on, the debugger tries to connect to a separate viewer. No viewer running is not an error and prints nothing; the debugger tries again every half second. Tracking works either way. Code that runs at compile time is tracked but never connects.
 
 `create_heap` needs no `start_debugger` call, because recording the heap starts the debugger. `Preamble` treats `Pool` and `Flat_Pool` allocators like any other, since the debugger sees them. Only temporary storage is skipped.
 

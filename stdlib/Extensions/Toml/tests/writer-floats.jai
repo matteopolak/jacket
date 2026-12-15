@@ -26,7 +26,7 @@ check_bits :: (bits: u64) {
     doc, read_error := parse_toml(text);
 
     assert(read_error.kind == .NONE, text);
-    defer free(*doc);
+    defer free_toml(*doc);
     assert((cast,force(u64) get(doc.root, "x").real) == bits, text);
     exact, exact_error := to_toml(*root, .{ max_output_bytes = text.count });
 
@@ -124,7 +124,7 @@ main :: () {
 
     assert(write_error.kind == .NONE && text == "x = 1.25\n", text);
     free(text);
-    free(*doc);
+    free_toml(*doc);
 
     // Shortest spelling: plain decimals while the exponent is small, always a float.
     spellings := string.["1.0", "-0.0", "100.0", "0.1", "0.05", "0.00012", "123456.789", "1.5e-7", "1e+21", "5e-324", "1.7976931348623157e+308", "123456789012345680.0", "0.0001"];
@@ -139,7 +139,7 @@ main :: () {
         assert(written_error.kind == .NONE);
         assert(written == source || (it == "1.5e-7" && written == "x = 1.5e-07\n"), tprint("% -> %", it, written));
         free(written);
-        free(*parsed);
+        free_toml(*parsed);
     }
 
     print("ok\n");

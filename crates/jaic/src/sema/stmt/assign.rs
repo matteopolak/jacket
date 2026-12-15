@@ -5,7 +5,7 @@ use crate::few::Few;
 use crate::sema::calls::CallArg;
 use crate::sema::convert::Site;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
-use crate::sema::scope::{EntityKind, EntityState, Found, Resolved};
+use crate::sema::scope::{EntityKind, Found};
 use crate::sema::{
     Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, TypeId, Value, ast, calls, ir, procs,
 };
@@ -249,70 +249,24 @@ impl Compiler {
         self.any_accepts(candidates, &by_ptr, span) || self.any_accepts(candidates, &by_value, span)
     }
 
-    /// The type of `expr` when it is just the name of a local of the procedure being checked or of a
-    /// resolved global variable, so that checking it would tell no more. Not in the editor, which records what it checks.
-    fn local_variable_type(&mut self, scope: ScopeId, expr: &ast::Expr) -> Option<TypeId> {
-        let E::Ident(name) = &expr.kind else {
-            return None;
-        };
-
-        if self.ed.is_live() {
-            return None;
-        }
-
-        let &[id] = self.lookup(scope, *name).ok()?.as_slice() else {
-            return None;
-        };
-
-        let entity = self.entity(id);
-
-        match (&entity.kind, &entity.state) {
-            (
-                EntityKind::Local {
-                    ty,
-                    depth,
-                    ..
-                },
-                _,
-            ) if *depth == self.scope(scope).proc_depth => Some(*ty),
-            (
-                EntityKind::Decl {
-                    ..
-                },
-                EntityState::Done(Resolved::Global {
-                    ty, ..
-                }),
-            ) => Some(*ty),
-            _ => None,
-        }
-    }
-
     /// `a op= b` through a user-defined `operator op=` (called with `*a`, or `a` by value).
+    /// `place` is the already-checked target, so it is evaluated once whichever way the
+    /// assignment goes.
     fn try_operator_assign(
         &mut self,
         f: &mut FnCtx,
         scope: ScopeId,
         bin: ast::BinOp,
-        target: &ast::Expr,
-        rhs: &ast::Expr,
+        (target, rhs): (&ast::Expr, &ast::Expr),
+        (ty, addr): (TypeId, ir::Val),
         span: Span,
     ) -> Result<bool> {
-        let target_ty = if let Some(ty) = self.local_variable_type(scope, target) {
-            ty
-        } else {
-            let Ok(probe) = self.check_expr_no_emit(scope, target) else {
-                return Ok(false);
-            };
-
-            probe.ty()
-        };
-
-        if !self.ty.overloadable(target_ty) {
+        if !self.ty.overloadable(ty) {
             return Ok(false);
         }
 
         let text = format!("{}=", calls::binop_text(bin));
-        let candidates = self.operand_operator_candidates(scope, &text, &[target_ty])?;
+        let candidates = self.operand_operator_candidates(scope, &text, &[ty])?;
 
         if candidates.is_empty()
             || !self.operator_assign_applies(f, scope, &candidates, target, rhs, span)
@@ -320,14 +274,6 @@ impl Compiler {
             return Ok(false);
         }
 
-        let place = self.check_expr(f, scope, target, None)?;
-        let Operand::Place {
-            ty,
-            addr,
-        } = place
-        else {
-            return Err(self.not_assignable(scope, target, &place));
-        };
         let value = self.check_expr(f, scope, rhs, None)?;
         let arg = |op: Operand| CallArg {
             name: None,
@@ -598,10 +544,6 @@ impl Compiler {
             );
         }
 
-        if self.try_operator_assign(f, scope, bin, &lhs[0], &rhs[0], span)? {
-            return Ok(());
-        }
-
         // Evaluate the target once, then `*tmp = *tmp op rhs`.
         let place = self.check_target(f, scope, &lhs[0])?.without_callable();
         let Operand::Place {
@@ -611,6 +553,10 @@ impl Compiler {
         else {
             return Err(self.not_assignable(scope, &lhs[0], &place));
         };
+
+        if self.try_operator_assign(f, scope, bin, (&lhs[0], &rhs[0]), (ty, addr), span)? {
+            return Ok(());
+        }
 
         if self.is_plain_variable_target(scope, &lhs[0]) {
             // A variable (or a field of one) has the same address every time it is named,

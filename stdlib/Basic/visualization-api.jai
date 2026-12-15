@@ -1,8 +1,11 @@
 // Connects to the memory viewer. Does nothing unless `MEMORY_DEBUGGER` and
-// `VISUALIZE_MEMORY_DEBUGGER` are both on, and logs once when the target has no way to connect.
+// `VISUALIZE_MEMORY_DEBUGGER` are both on, and logs once when the target has no way to connect or
+// the connection fails for a reason other than there being no viewer yet. Compile-time code never
+// connects: the viewer shows the program, not the compiler running it.
 // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:33:16], [@valigo-2025-10-27-native-desktop-programming-immediate-mode-ui, 2:03:30]
 vis_init :: () {
     #if VISUALIZATION_ENABLED {
+        if #compile_time return;
         if !visualization_try_lock() return;
 
         defer visualization_finish();
@@ -26,6 +29,7 @@ maybe_add_string :: (s: string) {
 // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:33:16]
 vis_update :: () {
     #if VISUALIZATION_ENABLED {
+        if #compile_time return;
         if !visualization_try_lock() return;
 
         defer visualization_finish();
@@ -48,7 +52,7 @@ vis_update :: () {
 // Sources: [@valigo-2025-11-23-opengl-work-will-continue-until-morale, 1:33:27]
 vis_update_if_it_has_been_long_enough :: () {
     #if VISUALIZATION_ENABLED {
-        if atomic_load(*visualization_explicit_frames) != 0 || !visualization_try_lock() return;
+        if #compile_time || atomic_load(*visualization_explicit_frames) != 0 || !visualization_try_lock() return;
 
         defer visualization_finish();
         valid, now := visualization_clock();

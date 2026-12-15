@@ -22,7 +22,7 @@ free_overloads_resolve_to_the_json_ones :: () {
     tree, tree_error := from_json(Json_Value, "[1,{\"a\":2}]");
 
     require(tree_error.kind == .NONE);
-    free(*tree);
+    free_json(*tree);
     expect(tree.kind == .NULL);
 
     again, again_error := from_json(Json_Value, "{\"k\":[true]}");

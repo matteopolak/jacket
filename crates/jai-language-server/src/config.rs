@@ -5,6 +5,7 @@
 //! reads the file first. A file with a problem gives no settings (`Broken`): what depends on them
 //! is left out until it is fixed, never run with defaults in their place.
 use std::path::Path;
+use std::rc::Rc;
 
 use jacket_config::{Files, Loaded};
 
@@ -21,7 +22,7 @@ pub(crate) fn load(
     files: &dyn Files,
     index: &mut Index,
     start: &Path,
-) -> Result<Option<Loaded>, Broken> {
+) -> Result<Option<Rc<Loaded>>, Broken> {
     let Some(location) = jacket_config::locate(files, start) else {
         return Ok(None);
     };
@@ -40,7 +41,11 @@ pub(crate) fn load(
     loaded.map(Some).ok_or(Broken)
 }
 
-fn read(files: &dyn Files, index: &mut Index, location: jacket_config::Location) -> Option<Loaded> {
+fn read(
+    files: &dyn Files,
+    index: &mut Index,
+    location: jacket_config::Location,
+) -> Option<Rc<Loaded>> {
     let file = location.file();
     let loaded = match jacket_config::load_at_checked(files, location, jailint::config::CHECKS) {
         Ok(loaded) => loaded,
@@ -56,7 +61,7 @@ fn read(files: &dyn Files, index: &mut Index, location: jacket_config::Location)
     }
 
     index.good_config(&file);
-    Some(loaded)
+    Some(Rc::new(loaded))
 }
 
 /// Whether the settings above `start` are broken.

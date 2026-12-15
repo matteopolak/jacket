@@ -522,6 +522,11 @@ impl Compiler {
         false
     }
 
+    /// Whether a sketch made up any stand-in type.
+    pub(crate) fn has_stand_ins(&self) -> bool {
+        self.ed.facts().is_some_and(|ide| !ide.stand_ins.is_empty())
+    }
+
     /// `ty` (or what it points to) is a sketch's stand-in type.
     pub(crate) fn is_stand_in(&self, ty: TypeId) -> bool {
         let Some(ide) = self.ed.facts().filter(|ide| !ide.stand_ins.is_empty()) else {

@@ -6,13 +6,13 @@ else #if OS == .MACOS || OS == .LINUX || OS == .ANDROID Profile_POSIX :: #import
 
 profile_clock_frequency :: () -> s64, bool {
     #if OS == .WINDOWS {
-        frequency: Profile_Windows.LARGE_INTEGER;
-        if !Profile_Windows.QueryPerformanceFrequency(*frequency) || frequency.QuadPart <= 0 {
+        frequency: s64;
+        if !Profile_Windows.QueryPerformanceFrequency(*frequency) || frequency <= 0 {
             log_error("Iprof: native performance-counter frequency unavailable\n");
             return 0, false;
         }
 
-        return frequency.QuadPart, true;
+        return frequency, true;
     } else #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
         return 1_000_000_000, true;
     } else {
@@ -23,13 +23,13 @@ profile_clock_frequency :: () -> s64, bool {
 
 profile_clock_ticks :: () -> s64, bool {
     #if OS == .WINDOWS {
-        count: Profile_Windows.LARGE_INTEGER;
-        if !Profile_Windows.QueryPerformanceCounter(*count) || count.QuadPart < 0 {
+        count: s64;
+        if !Profile_Windows.QueryPerformanceCounter(*count) || count < 0 {
             log_error("Iprof: native performance-counter read failed\n");
             return 0, false;
         }
 
-        return count.QuadPart, true;
+        return count, true;
     } else #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
         time: Profile_POSIX.timespec;
         if Profile_POSIX.clock_gettime(cast(Profile_POSIX.clockid_t) Profile_POSIX.CLOCK_MONOTONIC, *time) != 0 {

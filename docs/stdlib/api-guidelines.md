@@ -108,17 +108,19 @@ On failure the other results are zero values and own nothing, so the caller need
 - The exception is a value that stores its allocator for later use (an arena, a container, a reader that grows). It takes one `allocator := context.allocator` on its `init` and nowhere else.
 - Results that borrow from the input or from the receiver say so in the doc comment, with the lifetime ("valid until the next call", "valid while `input` lives"). A borrowing result is a distinct type or a plain slice, never a type that sometimes owns.
 - Results in temporary storage are allowed only for text and short-lived views, named in the comment, and never for something a caller would store.
-- Every type that owns memory is released with `free`, overloaded on the type and declared next to it. Do not invent `free_thing`, `thing_free`, `release_thing`, `destroy_thing`, `deinit` or `fini`. Use `close` only for an OS resource where closing can fail or flush and so returns a value. See [common verbs](#common-verbs).
+- Every type that owns memory is released with `free`, overloaded on the type and declared next to it; the types of a format module (`Json_Value`, `Toml_Document`, `Csv_Record`, decoded structs) are released with its `free_<format>` instead. Do not invent `free_thing`, `thing_free`, `release_thing`, `destroy_thing`, `deinit` or `fini`. Use `close` only for an OS resource where closing can fail or flush and so returns a value. See [common verbs](#common-verbs).
 - `init` and `free` come in pairs and `init` never returns a bool that callers can ignore; return an error.
 - A zero-value struct can be passed to `free` safely, and `free` leaves the value zeroed so a second call is harmless.
 
 ```jai
-// Bad: a release name per type.
-free_json(*value);   free_toml(*doc);   gltf_free(*asset);
+// Format modules: one release procedure named for the format, and no `free` overload.
+free_json(*value);   free_toml(*doc);   free_csv(*record);
 
-// Good: one verb, overloaded next to each type.
-free(*value);   free(*doc);   free(*asset);
+// Other types: one verb, overloaded next to each type.
+free(*asset);   free(*image);
 ```
+
+A `free` overload at module scope hides Basic's `free(*void)` for callers that import the module, so a format module (one that defines `free_<module>`) does not declare one. `tools/ci/check_format_free.py` checks that.
 
 ## Common verbs
 

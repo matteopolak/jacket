@@ -93,7 +93,7 @@ impl Compiler {
         while let Some(sid) = current {
             let s = self.scope(sid);
 
-            for (id, _) in s.declared() {
+            for (id, _) in self.declared(sid) {
                 let EntityKind::Import(import) = &self.entity(id).kind else {
                     continue;
                 };

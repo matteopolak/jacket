@@ -543,8 +543,8 @@ impl Session {
             .collect()
     }
 
-    /// Syntax and source diagnostics of `uri`, then its type error and lints.
-    /// The diagnostics a pull answers with. `Error::CheckUnavailable` when the check did not
+    /// Syntax, type and lint diagnostics of `uri` in source order: the diagnostics a pull
+    /// answers with. `Error::CheckUnavailable` when the check did not
     /// finish (stopped, failed, or deferred): an empty list would wipe what the client shows.
     pub fn diagnostics(&self, uri: &DocumentUri) -> Result<Vec<Diagnostic>, Error> {
         self.diagnostics_at(uri, Stage::Full)
@@ -576,6 +576,7 @@ impl Session {
             .clone();
 
         self.add_semantic_diagnostics(uri, &mut diagnostics, stage)?;
+        diagnostics.sort_by_key(|d| (d.range.start.line, d.range.start.character));
         Ok(diagnostics)
     }
 

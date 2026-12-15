@@ -25837,8 +25837,8 @@ _THREAD_POWER_THROTTLING_STATE :: struct {
 THREAD_POWER_THROTTLING_STATE :: _THREAD_POWER_THROTTLING_STATE;
 SetThreadDescription :: (hThread: HANDLE, lpThreadDescription: PCWSTR) -> HRESULT #c_call #foreign kernel32;
 GetThreadDescription :: (hThread: HANDLE, ppszThreadDescription: *PWSTR) -> HRESULT #c_call #foreign kernel32;
-QueryPerformanceCounter :: (lpPerformanceCount: *LARGE_INTEGER) -> WINBOOL #c_call #foreign kernel32;
-QueryPerformanceFrequency :: (lpFrequency: *LARGE_INTEGER) -> WINBOOL #c_call #foreign kernel32;
+QueryPerformanceCounter :: (lpPerformanceCount: *s64) -> WINBOOL #c_call #foreign kernel32;
+QueryPerformanceFrequency :: (lpFrequency: *s64) -> WINBOOL #c_call #foreign kernel32;
 QueryThreadCycleTime :: (ThreadHandle: HANDLE, CycleTime: PULONG64) -> WINBOOL #c_call #foreign kernel32;
 QueryProcessCycleTime :: (ProcessHandle: HANDLE, CycleTime: PULONG64) -> WINBOOL #c_call #foreign kernel32;
 QueryIdleProcessorCycleTime :: (BufferLength: PULONG, ProcessorIdleCycleTime: PULONG64 = null) -> WINBOOL #c_call #foreign kernel32;

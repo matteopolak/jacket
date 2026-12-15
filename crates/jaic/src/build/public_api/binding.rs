@@ -191,7 +191,7 @@ fn shared(
             let scope = compiler.ns.modules[module.0 as usize].scope;
 
             // Declaration order: it fixes the type table's.
-            for (entity, name) in compiler.scope(scope).declared() {
+            for (entity, name) in compiler.declared(scope) {
                 let Ok(Resolved::Const {
                     value: Value::Type(ty),
                     ..

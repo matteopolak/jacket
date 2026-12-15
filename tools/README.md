@@ -102,6 +102,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_ci_sources.py` | Check literal Rust includes against public checkout inputs before compiling. | tools |
 | `check_dependency_age.py` | Fail closed for every registry dependency, including existing lock entries. | CI, tools |
 | `check_diagnostics_covered.py` | Fail when a compiler diagnostic code has no test that expects it (docs/tools/diagnostic-coverage.md). | CI |
+| `check_format_free.py` | Fail when a format module under `stdlib/Extensions` declares a public `free` overload. | tools |
 | `check_glibc_floor.py` | Fail when a packaged Linux executable or library needs a newer glibc than the release floor. | CI |
 | `check_guide_files.py` | Check that a book chapter's `jai` block headed `// <path>.jai` is a stretch of that file in the chapter's examples. | tools |
 | `check_images_ui.py` | Check cross-target macros and runtime dispatch used by images and UI. | CI |
@@ -287,6 +288,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `compare.py` | Language-server comparison over every file `jaic -check` accepts (docs/tools/lsp-compare.md). | CI, tools |
+| `project_compare.py` | Open whole projects as an editor does and compare the server's errors with `jaic -check`, over repeated and contended runs (docs/tools/lsp-compare.md). | CI |
 | `project_graph.py` | Audit the compiler's actual project inclusion graph in reproducible file-open orders. | CI |
 | `scale_sandbox.py` | Run the established upstream LSP scale case under the bench sandbox, without fallback. | - |
 

@@ -184,8 +184,10 @@ impl Interp {
             return self.dead_stack_trap("read", addr);
         }
 
-        if self.heap.freed(host) {
-            return self.freed_heap_trap("read", addr);
+        let poison = self.heap.poison(host);
+
+        if poison != 0 {
+            return self.heap_trap("read", addr, poison);
         }
 
         Ok(self.in_register_order(ty, self.memory.load(ty, host)))
@@ -216,12 +218,22 @@ impl Interp {
         )
     }
 
-    /// The trap for an `access` ("read", "write") at `addr`, in a heap block the program freed.
+    /// The trap for an `access` ("read", "write") at `addr` that touched `poison` heap memory
+    /// (`heap_arena`): a block the program freed, or the guard after a live block.
     #[cold]
-    pub(super) fn freed_heap_trap<T>(&self, access: &str, addr: u64) -> Res<T> {
+    pub(super) fn heap_trap<T>(&self, access: &str, addr: u64, poison: u8) -> Res<T> {
+        if poison & super::heap_arena::FREED != 0 {
+            return self.trap_of(
+                super::trap::TrapKind::UseAfterFree,
+                format!(
+                    "use after free: {access} at {addr:#x}, in memory the program already freed"
+                ),
+            );
+        }
+
         self.trap_of(
-            super::trap::TrapKind::UseAfterFree,
-            format!("use after free: {access} at {addr:#x}, in memory the program already freed"),
+            super::trap::TrapKind::HeapOverflow,
+            format!("heap buffer overflow: {access} at {addr:#x}, past the end of a block"),
         )
     }
 
@@ -268,8 +280,10 @@ impl Interp {
             return self.dead_stack_trap("write", addr);
         }
 
-        if self.heap.freed(host) {
-            return self.freed_heap_trap("write", addr);
+        let poison = self.heap.poison(host);
+
+        if poison != 0 {
+            return self.heap_trap("write", addr, poison);
         }
 
         self.memory.store(ty, host, self.in_register_order(ty, v));
@@ -290,9 +304,10 @@ impl Interp {
             return self.dead_stack_trap("write", addr);
         }
 
-        if self.heap.freed(host) || (len > 1 && self.heap.freed(host.wrapping_add(len as u64 - 1)))
-        {
-            return self.freed_heap_trap("write", addr);
+        let poison = self.heap.poison_in(host, len);
+
+        if poison != 0 {
+            return self.heap_trap("write", addr, poison);
         }
 
         Ok(())
@@ -308,8 +323,10 @@ impl Interp {
             return self.dead_stack_trap("read", addr);
         }
 
-        if self.heap.freed(host) {
-            return self.freed_heap_trap("read", addr);
+        let poison = self.heap.poison(host);
+
+        if poison != 0 {
+            return self.heap_trap("read", addr, poison);
         }
 
         Ok(())

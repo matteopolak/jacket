@@ -51,9 +51,38 @@ fn lint_with(file: &Path, levels: &[(&str, Level)], config: Config) -> (Vec<Lint
 fn lint_target(
     file: &Path,
     levels: &[(&str, Level)],
-    mut config: Config,
+    config: Config,
     compiler_options: jaic::sema::Options,
 ) -> (Vec<Lint>, String) {
+    let (lints, text, incomplete) = lint_outcome(file, levels, config, compiler_options);
+
+    assert!(
+        incomplete.is_empty(),
+        "{} must compile: {incomplete:?}",
+        file.display()
+    );
+    (lints, text)
+}
+
+/// [`lint`] for a case that does not compile: the lints, and the files that did not check.
+fn lint_failing(file: &Path, levels: &[(&str, Level)]) -> (Vec<Lint>, String) {
+    let (lints, text, incomplete) =
+        lint_outcome(file, levels, Config::default(), jaic::sema::Options::host());
+
+    assert!(
+        !incomplete.is_empty(),
+        "{} must not compile",
+        file.display()
+    );
+    (lints, text)
+}
+
+fn lint_outcome(
+    file: &Path,
+    levels: &[(&str, Level)],
+    mut config: Config,
+    compiler_options: jaic::sema::Options,
+) -> (Vec<Lint>, String, Vec<(PathBuf, String)>) {
     config.root = repo();
     // `platform_leak`'s cases: their folder is held to every system, and POSIX is Unix only.
     config.portability = jailint::config::Portability {
@@ -96,15 +125,9 @@ fn lint_target(
         overlay: std::collections::BTreeMap::new(),
     };
     let outcome = jailint::driver::run(&options);
-
-    assert!(
-        outcome.incomplete.is_empty(),
-        "{} must compile: {:?}",
-        file.display(),
-        outcome.incomplete
-    );
     let text = std::fs::read_to_string(file).expect("the case is readable");
-    (outcome.lints, text)
+
+    (outcome.lints, text, outcome.incomplete)
 }
 
 fn rendered(lints: &[Lint], text: &str, file: &Path) -> String {

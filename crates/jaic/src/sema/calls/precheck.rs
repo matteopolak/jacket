@@ -1,5 +1,5 @@
 //! Checking arguments before a candidate is chosen, and ranking candidates.
-use super::{CallArg, Candidate, is_deferred};
+use super::{CallArg, Candidate, OverloadSet, is_deferred};
 use crate::diagnostics::Code;
 use crate::sema::lower::{FnCtx, Operand};
 use crate::sema::{Compiler, Diagnostic, ProcId, Result, ScopeId, Span, Sym, ast, ir};
@@ -87,59 +87,6 @@ impl Compiler {
         self.precheck_args_deferring(f, scope, args, &[], &[], &[])
     }
 
-    /// Arguments passed to a `#discard` parameter of one of `procs`: they are typechecked
-    /// but generate no code.
-    pub(super) fn discarded_args(&self, procs: &[ProcId], args: &[ast::Arg]) -> Vec<bool> {
-        args.iter()
-            .enumerate()
-            .map(|(i, arg)| {
-                procs.iter().any(|&p| {
-                    let params = &self.proc(p).lit.header.params;
-                    let param = match arg.name {
-                        Some(n) => params
-                            .iter()
-                            .find(|p| p.name.map(|pn| pn.name) == Some(n.name)),
-                        None => params.get(i),
-                    };
-
-                    param.is_some_and(|p| p.discard)
-                })
-            })
-            .collect()
-    }
-
-    /// Arguments that a macro among `procs` takes as a `Code` parameter: they are
-    /// code, not values, so they are not checked before the call is resolved.
-    pub(super) fn macro_code_args(&mut self, procs: &[ProcId], args: &[ast::Arg]) -> Vec<bool> {
-        let mut code = Vec::with_capacity(args.len());
-
-        for (i, arg) in args.iter().enumerate() {
-            let mut takes_code = false;
-
-            for &p in procs {
-                let lit = self.proc(p).lit.clone();
-                let params = &lit.header.params;
-                let param = match arg.name {
-                    Some(n) => params
-                        .iter()
-                        .find(|p| p.name.map(|pn| pn.name) == Some(n.name)),
-                    None => params.get(i),
-                };
-
-                if let Some(param) = param
-                    && self.param_is_code(p, param)
-                {
-                    takes_code = true;
-                    break;
-                }
-            }
-
-            code.push(takes_code);
-        }
-
-        code
-    }
-
     /// The float type a call to `procs` asks of each argument, so that `n * 14.0` for a `float32`
     /// parameter is a `float32` and not a `float64` that does not fit. Between overloads, an
     /// argument position where candidates take floats asks for `float32` when they differ, as an
@@ -147,9 +94,14 @@ impl Compiler {
     /// call resolves next anyway, so no type expression is evaluated twice or ahead of its turn.
     pub(super) fn float_param_hints(
         &mut self,
+        set: Option<&OverloadSet>,
         procs: &[ProcId],
         args: &[ast::Arg],
     ) -> Vec<Option<TypeId>> {
+        if let Some(hints) = Self::set_float_hints(set, args) {
+            return self.skip_literal_hints(procs, args, hints);
+        }
+
         let mut hints: Vec<Option<TypeId>> = vec![None; args.len()];
         let mut any = false;
 
@@ -198,7 +150,17 @@ impl Compiler {
             return Vec::new();
         }
 
-        // Between overloads a constant argument is matched by its own conversion costs.
+        self.skip_literal_hints(procs, args, hints)
+    }
+
+    /// `hints` without those of constant arguments between overloads: they are matched by their
+    /// own conversion costs.
+    fn skip_literal_hints(
+        &self,
+        procs: &[ProcId],
+        args: &[ast::Arg],
+        mut hints: Vec<Option<TypeId>>,
+    ) -> Vec<Option<TypeId>> {
         if procs.len() > 1 {
             for (hint, arg) in hints.iter_mut().zip(args) {
                 if crate::sema::binary::is_number_literal(&arg.value) {
@@ -206,7 +168,6 @@ impl Compiler {
                 }
             }
         }
-
 
         hints
     }
@@ -331,10 +292,32 @@ impl Compiler {
         args: &[CallArg],
         span: Span,
     ) -> (Vec<Candidate>, Vec<Diagnostic>) {
+        // Procedures that cannot take the first argument fail the same way whether or not they are
+        // tried; their errors matter only when nothing matches, and then every procedure is tried.
+        if let Some(narrowed) = self.narrow_overloads(procs, args) {
+            let ranked = self.rank_all(&narrowed, args, span);
+
+            if !ranked.0.is_empty() {
+                return ranked;
+            }
+        }
+
+        self.rank_all(procs, args, span)
+    }
+
+    /// [`Self::rank_candidates`] of every procedure of `procs`.
+    fn rank_all(
+        &mut self,
+        procs: &[ProcId],
+        args: &[CallArg],
+        span: Span,
+    ) -> (Vec<Candidate>, Vec<Diagnostic>) {
         let mut best: Vec<Candidate> = Vec::new();
         let mut errors: Vec<Diagnostic> = Vec::new();
 
         for &proc in procs {
+            crate::stats::OVERLOAD_CANDIDATES.bump();
+
             match self.match_candidate(proc, args, span) {
                 Ok(c) => {
                     // A candidate whose parameter types are written out beats one that infers

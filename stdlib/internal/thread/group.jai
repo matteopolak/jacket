@@ -208,14 +208,13 @@ shutdown :: (group: *Thread_Group, timeout_milliseconds: s32 = -1) -> bool {
 
 clock_seconds :: () -> float64 {
     #if OS == .WINDOWS {
-        counter: Windows_Api.LARGE_INTEGER;
-        frequency: Windows_Api.LARGE_INTEGER;
+        counter, frequency: s64;
         counted := Windows_Api.QueryPerformanceCounter(*counter);
         timed := Windows_Api.QueryPerformanceFrequency(*frequency);
 
-        if !windows_thread_check(counted != 0 && timed != 0 && frequency.QuadPart > 0, "performance clock query failed") exit(1);
+        if !windows_thread_check(counted != 0 && timed != 0 && frequency > 0, "performance clock query failed") exit(1);
 
-        return cast(float64) counter.QuadPart / cast(float64) frequency.QuadPart;
+        return cast(float64) counter / cast(float64) frequency;
     } else {
         value: Posix_Api.timespec;
         result := Posix_Api.clock_gettime(cast(Posix_Api.clockid_t) Posix_Api.CLOCK_MONOTONIC, *value);

@@ -25,7 +25,12 @@ print_enum :: (builder: *String_Builder, _enum: *Enum) {
         if valid && options.enum_values_as_constants valid = binding_enum_constants(*fragment, _enum, false);
     }
 
-    if !valid && _enum log_error("Bindings_Generator: cannot write the enum `%`\n", _enum.output_name);
+    // The enum's own message says what failed; the generic one would only repeat it.
+    if !valid && _enum {
+        log_error("Bindings_Generator: cannot write the enum `%`\n", _enum.output_name);
+        if builder builder.failed = true;
+        return;
+    }
 
     commit_type_fragment(builder, *fragment, valid);
     if valid && builder && !builder.failed gp_current_generator().counts.enums += 1;

@@ -7,7 +7,7 @@ main :: () {
     doc, error := parse_toml("[format]\nindent-width = 0x2\n[other]\nnegative = -0.0\nminimum = 5e-324\nat = 2024-02-29T12:34:56.123456789012-00:00\n", .{ record_statements = true });
 
     assert(error.kind == .NONE, error.message);
-    defer free(*doc);
+    defer free_toml(*doc);
     assert(doc.statements.count == 6);
     selected, path_error := get(doc.root, string.["other", "at"]);
 
@@ -20,7 +20,7 @@ main :: () {
     again, again_error := parse_toml(output);
 
     assert(again_error.kind == .NONE);
-    defer free(*again);
+    defer free_toml(*again);
     assert(get(get(again.root, "other"), "at").temporal.fraction == "123456789012");
     other := get(again.root, "other");
 
@@ -60,7 +60,7 @@ main :: () {
     child := get(get(wide.root, "nested"), "child");
 
     assert(get(child, "field79").items[0].integer == 79);
-    free(*wide);
+    free_toml(*wide);
     free(wide_text);
     print("ok\n");
 }

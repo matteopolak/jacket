@@ -28,6 +28,7 @@ impl Compiler {
         Ok(match found {
             Found::Entities(ids)
                 if ids.len() > 1
+                    && self.ns.placeholders_declared
                     && ids
                         .iter()
                         .any(|&e| matches!(self.entity(e).kind, EntityKind::Placeholder))

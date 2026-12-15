@@ -57,7 +57,7 @@ main :: () {
     assert(indexed == plain);
     free(indexed);
     free(plain);
-    free(*doc);
+    free_toml(*doc);
 
     for count: int.[16, 17, 64] {
         doc = make_wide(count);
@@ -106,7 +106,7 @@ main :: () {
 
         assert(output_limited.kind == .LIMIT);
         free(expected);
-        free(*doc);
+        free_toml(*doc);
     }
 
     check_tiny_key_equality();
@@ -139,8 +139,8 @@ check_string_spans :: () {
 
     assert(parse_error.kind == .NONE && get(parsed.root, "spans").text == input);
     free(output);
-    free(*parsed);
-    free(*doc);
+    free_toml(*parsed);
+    free_toml(*doc);
 
     bad: Toml_Value;
     bad.kind = .STRING;
@@ -175,7 +175,7 @@ check_tiny_key_equality :: () {
     parsed, parse_error := parse_toml(text);
 
     assert(parse_error.kind == .NONE);
-    defer free(*parsed);
+    defer free_toml(*parsed);
     for names assert(get(parsed.root, it).integer == it_index);
 
     // A different address must not let an equal key through the raw validation.

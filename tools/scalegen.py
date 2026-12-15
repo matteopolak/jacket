@@ -137,12 +137,14 @@ def waiting_poly(n: int) -> dict[str, str]:
 
 
 def waiting_many(n: int) -> dict[str, str]:
-    """n conditionals waiting for names the build program adds once n declarations are typechecked, in a module
+    """n conditionals waiting for names the build program adds after a chain of n typechecked messages, in a module
     imported before the one n lookups find their names in, so each lookup misses in the first."""
     waits = lines(f"#if #exists(LATE_{i}) {{\n    extra_{i} :: {i};\n}}" for i in range(n)) or "none :: 0;\n"
     other = lines(f"step_{i} :: (x: s64) -> s64 {{ return x + {i}; }}" for i in range(n))
     late = "\\n".join(f"LATE_{i} :: {i};" for i in range(n))
-    add = f'            if count == {n} add_build_string("{late}", w);' if n else ""
+    add = CHAIN.replace("@N@", str(n))
+    if n:
+        add += f'\n            if count == {n} add_build_string("{late}", w);'
     calls = [f"step_{i}(total)" for i in range(n)]
     return {
         "modules/Waits/module.jai": waits,
@@ -311,9 +313,7 @@ SHAPES: list[Shape] = [
     Shape("polymorphs", polymorphs, "instantiations of a polymorphic procedure and struct", base=200),
     Shape("load_deep", load_deep, "a chain of files each loading the next", base=200),
     Shape("load_wide", load_wide, "one file loading many files", base=400),
-    Shape("overloads", overloads, "calls resolved among procedures sharing one name", base=50, limit=2.1,
-          bound="a call tries every procedure of its name, so n calls cost n squared; indexing candidates by "
-                "parameter type is logged as a project item"),
+    Shape("overloads", overloads, "calls resolved among procedures sharing one name", base=200),
     Shape("long_file", long_file, "one long corpus-shaped file", base=4000, floor=500),
     Shape("long_body", long_body, "one procedure with a long run of locals", base=1000),
 ]
@@ -321,9 +321,7 @@ SHAPES += [
     Shape("lsp_edit_long_file", lsp_edit_long_file, "an edit and its requests in one long file", base=1000, floor=250,
           scenario="edit", line=lambda files: find_line(files, "main.jai", "    local_acc := 0;"), steps=2),
     Shape("lsp_navigate", lsp_navigate, "hover and definition at every call of a large project", base=800,
-          scenario="navigate", line=lambda files: 1, limit=1.7,
-          bound="each request scans every recorded stretch of facts to find the ones at a position "
-                "(`OwnedLog::within`); a lookup by position is logged as a project item", steps=2),
+          scenario="navigate", line=lambda files: 1, steps=2),
     Shape("lsp_completion", lsp_completion, "completion in a scope of many names", base=2000, scenario="completion",
           line=lambda files: find_line(files, "main.jai", "total += global_0"), steps=2),
     Shape("lsp_build_program", lsp_build_program, "an edit in a project whose build program reads every message",

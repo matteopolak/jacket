@@ -479,7 +479,7 @@ impl Compiler {
         }
 
         // Declaration order: the first set that fails is the one reported.
-        sets.sort_unstable_by_key(|ids| ids[0]);
+        sets.sort_unstable_by_key(|ids| self.declaration_key(ids[0]));
 
         for ids in sets {
             self.check_identical_overloads(&ids)?;
@@ -897,20 +897,29 @@ impl Compiler {
             return;
         }
 
-        if self.out.program.stack_trace.is_some()
-            && self.out.program.file_paths.len() == self.src.sources.len()
-        {
-            return;
+        if self.out.program.stack_trace.is_none() {
+            let Some(layout) = self.trace_layout(span) else {
+                return;
+            };
+
+            self.out.program.stack_trace = Some(layout);
         }
 
-        let Some(layout) = self.trace_layout(span) else {
-            return;
-        };
+        self.name_source_files();
+    }
 
-        self.out.program.file_paths = (0..self.src.sources.len())
-            .map(|i| self.src.sources.get(FileId(i as u32)).path.to_string())
-            .collect();
-        self.out.program.stack_trace = Some(layout);
+    /// Make `Program::file_paths` name every source file. A file's id never changes, so only the
+    /// files added since the last call are copied.
+    pub(super) fn name_source_files(&mut self) {
+        let named = self.out.program.file_paths.len();
+
+        for i in named..self.src.sources.len() {
+            crate::stats::FILE_PATH_COPIES.bump();
+            self.out
+                .program
+                .file_paths
+                .push(self.src.sources.get(FileId(i as u32)).path.to_string());
+        }
     }
 
     /// `context.stack_trace`'s place and its node types' layout, from their declarations;

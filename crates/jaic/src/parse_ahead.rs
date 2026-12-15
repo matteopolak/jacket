@@ -283,8 +283,48 @@ mod imp {
         let file = crate::parser::parse_file(relocate::PLACEHOLDER_FILE, source).unwrap();
         let mut found = Vec::new();
 
-        shared_for_test().collect(&file.stmts, Path::new("/lib"), &mut found);
+        shared_for_test().collect(
+            &file.stmts,
+            &known_flags(&file.stmts),
+            Path::new("/lib"),
+            &mut found,
+        );
         found
+    }
+
+    /// The module parameters and constants of a file that are `true` or `false`, by name: what
+    /// a `#if` on one of them is decided by.
+    fn known_flags(stmts: &[ast::Stmt]) -> Vec<(crate::intern::Sym, bool)> {
+        let flag = |expr: Option<&ast::Expr>| match expr.map(|e| &e.kind) {
+            Some(ast::ExprKind::Bool(value)) => Some(*value),
+            _ => None,
+        };
+        let mut flags = Vec::new();
+
+        for stmt in stmts {
+            match &stmt.kind {
+                StmtKind::ModuleParameters(header) => {
+                    for param in &header.params {
+                        if let (Some(name), Some(value)) =
+                            (&param.name, flag(param.default.as_ref()))
+                        {
+                            flags.push((name.name, value));
+                        }
+                    }
+                }
+                StmtKind::Decl(decl)
+                    if decl.kind == ast::DeclKind::Const
+                        && decl.ty.is_none()
+                        && let [name] = decl.names.as_slice()
+                        && let Some(value) = flag(decl.value.get_parsed()) =>
+                {
+                    flags.push((name.name, value));
+                }
+                _ => {}
+            }
+        }
+
+        flags
     }
 
     impl Shared {
@@ -384,7 +424,7 @@ mod imp {
             let dir = path.parent().unwrap_or(Path::new(""));
             let mut found = Vec::new();
 
-            self.collect(&file.stmts, dir, &mut found);
+            self.collect(&file.stmts, &known_flags(&file.stmts), dir, &mut found);
 
             if !found.is_empty() {
                 self.enqueue(found);
@@ -392,9 +432,17 @@ mod imp {
         }
 
         /// The files the top-level statements `stmts` load and import, as sema resolves them.
-        /// A `#if` on the target OS follows only the branch that holds; any other condition
-        /// follows both.
-        fn collect(&self, stmts: &[ast::Stmt], dir: &Path, out: &mut Vec<PathBuf>) {
+        /// A `#if` whose condition is known follows only the branch that holds: a test of `OS`,
+        /// `CPU` or `ARCHITECTURE`, and a module parameter or constant of the file that is
+        /// `true` or `false` (`flags`; an importer may pass another value, which costs the
+        /// file a serial parse). Any other condition follows both.
+        fn collect(
+            &self,
+            stmts: &[ast::Stmt],
+            flags: &[(crate::intern::Sym, bool)],
+            dir: &Path,
+            out: &mut Vec<PathBuf>,
+        ) {
             for stmt in stmts {
                 match &stmt.kind {
                     StmtKind::Load {
@@ -427,12 +475,12 @@ mod imp {
                             out.push(NativeFs.canonical(&entry));
                         }
                     }
-                    StmtKind::StaticIf(branch) => match self.target_test(&branch.cond) {
-                        Some(true) => self.collect(&branch.then_branch, dir, out),
-                        Some(false) => self.collect(&branch.else_branch, dir, out),
+                    StmtKind::StaticIf(branch) => match self.target_test(&branch.cond, flags) {
+                        Some(true) => self.collect(&branch.then_branch, flags, dir, out),
+                        Some(false) => self.collect(&branch.else_branch, flags, dir, out),
                         None => {
-                            self.collect(&branch.then_branch, dir, out);
-                            self.collect(&branch.else_branch, dir, out);
+                            self.collect(&branch.then_branch, flags, dir, out);
+                            self.collect(&branch.else_branch, flags, dir, out);
                         }
                     },
                     _ => {}
@@ -441,21 +489,31 @@ mod imp {
         }
 
         /// Whether `cond` holds for the target, when it only compares `OS` or `CPU` with a
-        /// member (combined with `&&`, `||`, `!`). A library file's parser has already folded
-        /// those tests into `true` and `false`.
-        fn target_test(&self, cond: &ast::Expr) -> Option<bool> {
+        /// member or names one of `flags` (combined with `&&`, `||`, `!`). A library file's
+        /// parser has already folded the tests of the target into `true` and `false`.
+        fn target_test(
+            &self,
+            cond: &ast::Expr,
+            flags: &[(crate::intern::Sym, bool)],
+        ) -> Option<bool> {
             match &cond.kind {
                 ast::ExprKind::Bool(value) => Some(*value),
-                ast::ExprKind::Unary(ast::UnOp::Not, inner) => self.target_test(inner).map(|b| !b),
+                ast::ExprKind::Ident(name) => flags
+                    .iter()
+                    .find(|(flag, _)| flag == name)
+                    .map(|&(_, value)| value),
+                ast::ExprKind::Unary(ast::UnOp::Not, inner) => {
+                    self.target_test(inner, flags).map(|b| !b)
+                }
                 ast::ExprKind::Binary(ast::BinOp::Or, lhs, rhs) => {
-                    match (self.target_test(lhs), self.target_test(rhs)) {
+                    match (self.target_test(lhs, flags), self.target_test(rhs, flags)) {
                         (Some(true), _) | (_, Some(true)) => Some(true),
                         (Some(false), Some(false)) => Some(false),
                         _ => None,
                     }
                 }
                 ast::ExprKind::Binary(ast::BinOp::And, lhs, rhs) => {
-                    match (self.target_test(lhs), self.target_test(rhs)) {
+                    match (self.target_test(lhs, flags), self.target_test(rhs, flags)) {
                         (Some(false), _) | (_, Some(false)) => Some(false),
                         (Some(true), Some(true)) => Some(true),
                         _ => None,
@@ -546,6 +604,26 @@ mod tests {
             .collect();
 
         assert_eq!(names, ["x64.jai", "not_arm.jai", "maybe.jai"]);
+    }
+
+    /// A `#if` on a module parameter or a constant of the file, which is `true` or `false`,
+    /// follows one branch.
+    #[test]
+    fn the_crawl_decides_flags_of_the_file() {
+        let loads = "#module_parameters(DEBUG := false);\n\
+                     FAST :: true;\n\
+                     LIMIT :: 4;\n\
+                     #if DEBUG { #load \"debug.jai\"; }\n\
+                     #if !FAST { #load \"slow.jai\"; } else { #load \"fast.jai\"; }\n\
+                     #if DEBUG || FAST { #load \"either.jai\"; }\n\
+                     #if LIMIT { #load \"limit.jai\"; }\n\
+                     #if SOMETHING { #load \"maybe.jai\"; }\n";
+        let names: Vec<String> = crawled_for_test(loads)
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+
+        assert_eq!(names, ["fast.jai", "either.jai", "limit.jai", "maybe.jai"]);
     }
 
     /// A tree parsed by a worker and relocated is the tree a serial parse builds: same spans,

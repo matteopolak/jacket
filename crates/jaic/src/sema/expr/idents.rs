@@ -3,6 +3,7 @@ use crate::ast::ExprKind as E;
 use crate::diagnostics::{Code, Data};
 use crate::ide::Recorder;
 use crate::ir::Ty;
+use crate::sema::calls::LARGE_OVERLOAD_SET;
 use crate::sema::lower::{FnCtx, Operand, Origin};
 use crate::sema::scope::{EntityKind, Found, Resolved, ScopeKind};
 use crate::sema::{
@@ -481,6 +482,11 @@ impl Compiler {
         }
 
         if ids.len() > 1 || self.entity_is_overloadable(ids[0]) {
+            // A large set means the same procedures every time it is named.
+            if let Some(procs) = self.caches.set_procs.get(ids) {
+                return Ok(Operand::Procs(procs.to_vec()));
+            }
+
             let mut procs = Vec::new();
 
             for &id in ids {
@@ -518,6 +524,10 @@ impl Compiler {
 
             if ids.len() > 1 {
                 self.check_identical_overloads(ids)?;
+            }
+
+            if ids.len() >= LARGE_OVERLOAD_SET && self.ns.overload_sets_checked.contains(ids) {
+                self.caches.set_procs.insert(ids, procs.clone().into());
             }
 
             return Ok(Operand::Procs(procs));

@@ -13,7 +13,7 @@ CType :: struct {
     pointer_to: *CType;
 
     array_element_type: *CType;
-    array_element_count: s64; // Negative for an array with no known length.
+    array_element_count := -1; // Negative for an array with no known length, which a new array has until it is set.
     array_element_count_expression: *Expression; // Set when the length is not a constant.
 
     type_of_struct: *Struct;

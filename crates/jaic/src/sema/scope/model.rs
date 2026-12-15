@@ -63,6 +63,9 @@ pub struct Pending {
     /// The misses on undefined `#placeholder`s its failed try made (`Epochs::placeholder_misses`):
     /// skipping the retry counts them again, so what waits on this item still sees a miss.
     pub stalled_misses: u64,
+    /// Where the item sits among the declarations around it ([`Entity::order`]). `push_pending`
+    /// sets it; the value a caller gives is ignored.
+    pub order: u32,
 }
 
 /// An import written in a scope: a named `#import`, or a `using` of one.
@@ -155,11 +158,9 @@ pub struct Scope {
     /// How many leading `pending` items are `Done`: a done item never changes again, so
     /// scans start after them (every name lookup into the scope asks).
     pub pending_done: usize,
-    /// Indexes into `pending` of the plain conditionals (`#if` and `#if ==` on names and constants) among
-    /// the first `plain_scanned` items: the only ones `expand_plain_ifs` can decide ahead of ordinary
-    /// expansion, so it looks at no others.
-    pub plain_items: Vec<usize>,
-    pub plain_scanned: usize,
+    /// What expansion has worked out about `pending`; made when the first pass needs it, because most
+    /// scopes never have a pending item.
+    pub index: Option<Box<PendingIndex>>,
     /// The `using` entries in effect in the scope.
     pub usings: Vec<UsingEntry>,
     /// Where each `using` of a variable is written, by the variable it brings members in from.
@@ -174,21 +175,42 @@ pub struct Scope {
     pub fallbacks: Vec<ScopeId>,
 }
 
-impl Scope {
-    /// Every binding of the scope as `(entity, name)`, in declaration order.
-    ///
-    /// The name map iterates in symbol-number order, and those numbers depend on which parse
-    /// thread met a spelling first, so anything a user can see (diagnostics, suggestions,
-    /// completion and type-table order) takes its order from here instead.
-    pub fn declared(&self) -> Vec<(EntityId, Sym)> {
-        let mut out: Vec<(EntityId, Sym)> = self
-            .names
-            .iter()
-            .flat_map(|(&name, ids)| ids.iter().map(move |&id| (id, name)))
-            .collect();
+/// What expansion has worked out about a scope's `pending` list.
+#[derive(Default)]
+pub struct PendingIndex {
+    /// How many leading `pending` items are known to be `Done`, at least `pending_done`: the
+    /// items that finished since an expansion last counted them are included, so an expansion
+    /// inside another one's passes them once, not again for each.
+    pub cleared: usize,
+    /// Indexes into `pending` of the plain conditionals (`#if` and `#if ==` on names and constants) among
+    /// the first `scanned` items: the only ones `expand_plain_ifs` can decide ahead of ordinary
+    /// expansion, so it looks at no others.
+    pub plain_items: Vec<usize>,
+    pub scanned: usize,
+    /// Indexes into `pending` of the `using` items among the first `scanned` items.
+    pub using_items: Vec<usize>,
+}
 
-        out.sort_unstable_by_key(|&(id, _)| id);
-        out
+impl Scope {
+    /// How many leading `pending` items are known to be finished.
+    pub fn finished_items(&self) -> usize {
+        self.pending_done
+            .max(self.index.as_ref().map_or(0, |i| i.cleared))
+    }
+
+    /// Indexes into `pending` of the plain conditionals among the items indexed so far.
+    pub fn plain_items(&self) -> &[usize] {
+        self.index.as_ref().map_or(&[], |i| &i.plain_items)
+    }
+
+    /// Indexes into `pending` of the `using` items among the items indexed so far.
+    pub fn using_items(&self) -> &[usize] {
+        self.index.as_ref().map_or(&[], |i| &i.using_items)
+    }
+
+    /// The index of the pending list, made empty on first use.
+    pub fn pending_index(&mut self) -> &mut PendingIndex {
+        self.index.get_or_insert_with(Box::default)
     }
 }
 
@@ -317,4 +339,25 @@ pub struct Entity {
     /// A parameter `#bake_arguments` fixed, bound as a constant in the copy's scope. The copy's
     /// body is the original's source, so its uses of the name are those of the parameter.
     pub baked_argument: bool,
+    /// Where the declaration sits in the source relative to the others of its scope. A
+    /// declaration made by expanding a conditional takes the place of the conditional, so the
+    /// order does not depend on when the condition is decided. Ties (declarations of one
+    /// conditional) are broken by position in the file.
+    pub order: u32,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Entity, Pending, Scope};
+
+    /// Entities and scopes live in vectors that double as they grow, so every byte of one is
+    /// allocated about twice, for each of the tens of thousands a program makes. A field that
+    /// most of them do not use belongs behind a box, or in a type narrow enough to fit the
+    /// padding.
+    #[test]
+    fn the_per_item_records_stay_small() {
+        assert!(size_of::<Entity>() <= 144, "{}", size_of::<Entity>());
+        assert!(size_of::<Scope>() <= 216, "{}", size_of::<Scope>());
+        assert!(size_of::<Pending>() <= 136, "{}", size_of::<Pending>());
+    }
 }

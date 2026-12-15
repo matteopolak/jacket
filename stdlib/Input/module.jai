@@ -23,11 +23,11 @@
 
 #load "types.jai";
 
-#if OS == .LINUX {
-    // The wheel delta of one notch of a mouse wheel.
-    // Sources: [@52gearsent-svg/focus, modules/Linux_Display/ldx_input.jai:359], [@buzzwordchief/focus, modules/Linux_Display/ldx_input.jai:359], [@corruptmemory/jai-fun, modules/Linux_Display/ldx_input.jai:375]
-    WHEEL_DELTA :: 120;
+// The wheel delta of one notch of a mouse wheel.
+// Sources: [@52gearsent-svg/focus, modules/Linux_Display/ldx_input.jai:359], [@buzzwordchief/focus, modules/Linux_Display/ldx_input.jai:359], [@corruptmemory/jai-fun, modules/Linux_Display/ldx_input.jai:375]
+WHEEL_DELTA :: 120;
 
+#if OS == .LINUX {
     #load "x11-keys.jai";
     #load "x11-events.jai";
 }

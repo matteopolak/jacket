@@ -11,7 +11,7 @@ main :: () {
     doc, error := parse_toml(SOURCE);
 
     assert(error.kind == .NONE, error.message);
-    defer free(*doc);
+    defer free_toml(*doc);
 
     text, write_error := to_toml(doc.root);
 
@@ -22,7 +22,7 @@ main :: () {
     again, again_error := parse_toml(text);
 
     assert(again_error.kind == .NONE, again_error.message);
-    defer free(*again);
+    defer free_toml(*again);
 
     second, second_error := to_toml(again.root);
 
