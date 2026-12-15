@@ -2,6 +2,8 @@
 
 Where `jaic` spends time turning source into an executable, and the choices that keep it fast. `jaic -timings_raw` prints where the time went ([jaic CLI](../tools/cli.md#timings)).
 
+This page quotes no seconds, because they follow the machine and its load. Costs are instructions executed (valgrind's cachegrind, single-threaded: `tools/bench/gate.py`) and allocations (`jaic-alloc:` lines of `-timings_raw`), which are the same on every run for the same binary and workload. `gen-60k` and `gen-300k` are `tools/benchgen.py` programs of 60,000 and 300,000 lines. To reproduce a figure, run the gate before and after a change ([performance gate](../tools/perf-gate.md)) and compare the counts.
+
 An `-O0` build is: front end (parse, sema, compile-time code), codegen (IR to LLVM to machine code, one thread per unit), then link. Optimized builds add the optimizer and split the program into modules first.
 
 ## What keeps builds fast
@@ -11,7 +13,7 @@ Choices that matter at `-O0`:
 - **FastISel** (`use_fast_isel`, `jaic-llvm/src/lib.rs`). LLVM's default instruction selector dominated codegen.
 - **Narrow results are extended** so FastISel keeps the function: Jai-convention `i8`/`i16` results are `zeroext` (AArch64 FastISel selects a narrow return only when marked). C-convention results are not marked, because a C callee need not extend and the call site would assume it did. Find remaining fallbacks with `llc -O0 -fast-isel -fast-isel-report-on-fallback` on `-emit_ir` output; most are functions returning several values.
 - **Lazy declarations**: a codegen unit declares only the symbols it references. Look up symbols by name only after `declare_named`, and don't iterate the whole program per unit.
-- **Unit size** is 5,000 instructions (`INSTS_PER_UNIT`), up to three units per core (`UNITS_PER_CORE`). Total CPU is the same for any unit count, so wall time is parallel efficiency: on a machine with efficiency cores, equal shares per core leave the slow cores finishing last, and extra units let fast cores take more. A build with one thread keeps one unit.
+- **Unit size** is 5,000 instructions (`INSTS_PER_UNIT`), up to three units per core (`UNITS_PER_CORE`). Total CPU is the same for any unit count, so the time a build takes is parallel efficiency: on a machine with efficiency cores, equal shares per core leave the slow cores finishing last, and extra units let fast cores take more. A build with one thread keeps one unit.
 - **Direct `ld` on macOS** for plain executable links ([native linking](../native/native-linking.md)).
 - **Verifier off in release** (`-dev_verify_ir` turns it on), no LLVM value names, no `dsymutil` at `-O0` on macOS.
 - **Cheap null checks** (`lower::NullFacts`): a compare and branch to a shared helper, skipped for a pointer already checked in the same block.
@@ -26,13 +28,13 @@ Choices in the front end:
 - **Library procedure bodies and constant values are parsed on first use** ([parser](parser.md#deferred-bodies-and-values)): most of the standard library a program loads is never used, and generated bindings such as `POSIX` declare tens of thousands of constants and foreign procedures.
 - **Body lowering allocates only what a body uses**: the context slot is made on first use, a name bound to one entity and a one-step member path are kept inline (`few::Few`), and a direct call builds only its result types, not a whole IR signature. `body_allocations.rs` holds the empty program's `jaic-alloc: bodies` to a budget.
 - **A name that is not found skips the cycle report** unless some item has waited on a constant still being computed (`Epochs::items_blocked`); building the list of every import to search cost 1.8% of the `gen-300k` front end.
-- **Compound assignment to a local or a resolved global** (`x += 1`) takes the target's type from the variable instead of checking the target once more to learn it, before it looks for an `operator +=`. On `gen-60k` the front end makes 2.4% fewer allocations for locals (1195 k to 1167 k, 1560 M to 1545 M instructions, wall 302 to 295 ms) and 1.8% fewer for globals (1167 k to 1146 k, 1545 M to 1532 M); on `gen-300k` 2.9% and 2.2% fewer (4949 k to 4807 k to 4703 k, 6355 M to 6279 M to 6214 M instructions).
-- **A conversion site measures its expression only when a suggestion needs it.** `convert::Site` keeps the expression and works out its written extent (parentheses included) and whether it reads as one unit when a wrap suggestion is built, not at each conversion. On `gen-60k` the front end runs 1.9% fewer instructions (1532 M to 1503 M, wall 294 to 288 ms) and on `gen-300k` 2.2% fewer (6214 M to 6075 M, wall 1238 to 1208 ms).
+- **Compound assignment to a local or a resolved global** (`x += 1`) takes the target's type from the variable instead of checking the target once more to learn it, before it looks for an `operator +=`. On `gen-60k` the front end makes 2.4% fewer allocations for locals (1195 k to 1167 k, 1560 M to 1545 M instructions) and 1.8% fewer for globals (1167 k to 1146 k, 1545 M to 1532 M); on `gen-300k` 2.9% and 2.2% fewer (4949 k to 4807 k to 4703 k, 6355 M to 6279 M to 6214 M instructions).
+- **A conversion site measures its expression only when a suggestion needs it.** `convert::Site` keeps the expression and works out its written extent (parentheses included) and whether it reads as one unit when a wrap suggestion is built, not at each conversion. On `gen-60k` the front end runs 1.9% fewer instructions (1532 M to 1503 M) and on `gen-300k` 2.2% fewer (6214 M to 6075 M).
 - **Missing module names are remembered** per `namespace_generation`, so repeated misses don't re-walk re-exports.
 - **A block knows it was terminated** (`Block::terminated`), so `ir::Builder::push` reads a flag of the block it is writing instead of probing a set, and a block's first instruction reserves room for eight (`FIRST_BLOCK_INSTS`) instead of growing from four.
 - **Escape analysis reads a function once** unless a fact arrived after an instruction asked for it (`ir/escapes.rs`): a use laid out before its definition, or a load before the store it follows.
 - **A declaration that read no runtime storage records nothing** (`finish_runtime_storage_entity`), so resolving a name takes no map entry.
-- **A name looked up from a body** walks the plain body scopes without the import, `using` and pending-item checks only module and file scopes need, and a name that is one local is answered there. What a lookup from a file or module scope finds is remembered per `namespace_generation` (`caches.scope_hits`). It is not remembered with the editor attached, during a re-export search, with an unresolved or mapped import, for a `using` member, or when the answer is a `name :: other;` alias, whose standing as an overload depends on how far `other` is resolved. On `gen-60k` the front end runs 4.4% fewer instructions (1632 M to 1560 M, wall 308 to 301 ms) and on `gen-300k` 5.0% fewer (6687 M to 6355 M, wall 1294 to 1249 ms).
+- **A name looked up from a body** walks the plain body scopes without the import, `using` and pending-item checks only module and file scopes need, and a name that is one local is answered there. What a lookup from a file or module scope finds is remembered per `namespace_generation` (`caches.scope_hits`). It is not remembered with the editor attached, during a re-export search, with an unresolved or mapped import, for a `using` member, or when the answer is a `name :: other;` alias, whose standing as an overload depends on how far `other` is resolved. On `gen-60k` the front end runs 4.4% fewer instructions (1632 M to 1560 M) and on `gen-300k` 5.0% fewer (6687 M to 6355 M, wall 1294 to 1249 ms).
 
 ### Parallel lex and parse
 
@@ -44,7 +46,7 @@ Sema asks for a file through `ParseAhead::claim(canonical path)`:
 - still being parsed: it waits;
 - not predicted (a computed `#load`), a second instance of a file loaded into another module, or any failure: it parses inline. Parse errors always come from this path.
 
-The crawl follows only the branch of an `#if` on `OS`, `CPU` or `ARCHITECTURE` that holds for the target, and both branches of any other condition. On Linux x86-64 this skips the four other architectures' POSIX declaration files (about 4 MB of source): `hello` front end allocation 190 MB to 96 MB, CPU time 0.23 s to 0.13 s.
+The crawl follows only the branch of an `#if` on `OS`, `CPU` or `ARCHITECTURE` that holds for the target, and both branches of any other condition. On Linux x86-64 this skips the four other architectures' POSIX declaration files (about 4 MB of source): `hello` front end allocation 190 MB to 96 MB.
 
 Relocation is a walk of the whole tree on the sema thread, about 3 to 5% of it; `Relocator` is generic over its `SpanMap`, so the file-id rewrite is not a virtual call per span (1 to 2% of `gen-60k`'s front end).
 
@@ -109,7 +111,7 @@ On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `f
 - Removing the parse mutex in `split.rs`: more memory, no gain.
 - Queuing a parsed file's imports at the front of the parse queue, and comparing identifiers in the interner with word loads: no change.
 - Overlapping codegen with the front end: nothing in `Program` is final until the workspace completes, because metaprograms can still change it.
-- Reusing objects between builds: not implemented. Source-module identity is insufficient for a library cache (generated specializations can depend on user types and constants, internal symbols contain program indices, and `partition::flat` balances the complete program). Keying the exact LLVM module after lowering keeps names and partitions, but a symbol-renumbering insertion misses every unit, it pays lowering, serialization and hashing on every build, and a prototype did not reach a repeatable 10% wall reduction on both nontrivial applications. A key must cover the compiler and LLVM identities, target/CPU/features, ABI, optimization, check and sanitizer settings, globals, relocations and debug data; reused objects must be copied to each output's retained object paths so macOS debug maps survive. `jaic_native::backend::stamp` checks ABI compatibility only. See [LLVM proof boundaries](../native/llvm-backend.md#additional-facts-proof-boundary).
+- Reusing objects between builds: not implemented. Source-module identity is insufficient for a library cache (generated specializations can depend on user types and constants, internal symbols contain program indices, and `partition::flat` balances the complete program). Keying the exact LLVM module after lowering keeps names and partitions, but a symbol-renumbering insertion misses every unit, it pays lowering, serialization and hashing on every build, and a prototype did not reach a 10% reduction in instructions on both nontrivial applications. A key must cover the compiler and LLVM identities, target/CPU/features, ABI, optimization, check and sanitizer settings, globals, relocations and debug data; reused objects must be copied to each output's retained object paths so macOS debug maps survive. `jaic_native::backend::stamp` checks ABI compatibility only. See [LLVM proof boundaries](../native/llvm-backend.md#additional-facts-proof-boundary).
 
 ### Front-end changes measured
 
@@ -123,7 +125,7 @@ On macOS the `mimalloc` crate's `override` feature also replaces `malloc` and `f
 | no entry for a declaration without runtime storage | 1807 | 6298 | 1232 / 4693 |
 | `param_is_code` looks a name up | 1801 | 6287 | 1220 / 4634 |
 
-The escape analysis is 0.6% of a gen-300k check (14,000 calls over 1.7 million instructions, 12 to 57 ms before and 8 to 19 ms after), too small to show in the total. The terminated flag alone takes 1.7% off the instructions; room for eight takes off 1.1% more and 3.5% of the blocks the bodies request, for 1% more bytes. Room for 12 to 32 saves fewer blocks per extra byte and no more instructions.
+The escape analysis is 0.6% of a gen-300k check (14,000 calls over 1.7 million instructions), too small to show in the total. The terminated flag alone takes 1.7% off the instructions; room for eight takes off 1.1% more and 3.5% of the blocks the bodies request, for 1% more bytes. Room for 12 to 32 saves fewer blocks per extra byte and no more instructions.
 
 ## Code generators
 
@@ -144,7 +146,7 @@ Unoptimized builds can be written by LLVM, Cranelift (the default) or TPDE ([TPD
 
 TPDE's codegen is 0.41 to 0.50 of LLVM's and the whole build 0.73 to 0.91; its programs run in 0.67 to 0.89 of LLVM's `-O0` time. Cranelift's programs are the slowest (1.2 to 1.6 times LLVM's). With debug information on, TPDE's codegen is 0.29 to 0.40 of LLVM's, and on one thread 0.27 to 0.29.
 
-TPDE writes the object 10 to 12 times faster than LLVM's code generator, so building the LLVM module it reads is now its largest stage: about half its codegen time, the same as LLVM spends on it. On `gen-300k` the front end is 1.04 s of TPDE's 1.74 s build. The [TPDE backend](../native/tpde-backend.md#speed) page has the stage breakdown.
+TPDE writes the object in a small fraction of the instructions LLVM's code generator runs, so building the LLVM module it reads is now its largest stage: about half its codegen work, the same as LLVM spends on it. On `gen-300k` the front end is most of TPDE's build. The [TPDE backend](../native/tpde-backend.md#speed) page has the stage breakdown.
 
 ## Measuring and changing
 

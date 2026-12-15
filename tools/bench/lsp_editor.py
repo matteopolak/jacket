@@ -3,10 +3,11 @@ r"""An editor session on a generated program, timed request by request.
 
 It opens a file, types in a procedure body, changes a procedure's result type, saves, and uses hover, inlay hints,
 completion, definition, references, rename and the rest as an editor asks for them, then prints each action's
-median, 95th and 99th percentile and slowest answer against a target, and how long after an edit the errors, lints and
+median, 95th and 99th percentile and slowest answer (for a person to read; no limit is checked on them), and how long after an edit the errors, lints and
 hints it changed are all current. It checks that typing in a body starts no compile of
-the program and that peak memory stays within a budget per thousand lines; with --enforce, also that the named
-actions answer within the target at the 95th percentile.
+the program and that peak memory stays within a budget per thousand lines, and that no navigation request
+(hover, definition, references, ...) compiles a program or replaces a body: the work per request, which does not
+depend on the machine, is what is checked, not the milliseconds.
 
   PYTHONPATH=tools JAIC_STDLIB=$PWD/stdlib python3 tools/bench/lsp_editor.py \
     --server target/release/jailsp 25000x6 152000x36
@@ -159,6 +160,12 @@ def compiles(editor: Editor) -> int:
     return editor.request('jai/stats', None)[1]['compiles']
 
 
+def work(editor: Editor) -> tuple[int, int]:
+    """(programs compiled, procedure bodies replaced) so far: what the server did, whatever the machine's speed."""
+    stats = editor.request('jai/stats', None)[1]
+    return stats['compiles'], stats['bodies']
+
+
 def settle(editor: Editor) -> int:
     """The compile count once it has stopped moving: the opening check and the work after it are done."""
     count = compiles(editor)
@@ -174,6 +181,7 @@ def run(server: str, spec: str, keys: int, rounds: int, timeout: float) -> dict:
     lines, _, files = spec.partition('x')
     program = GeneratedWorkspace(spec, int(lines), int(files or 1))
     times: dict[str, list[float]] = {name: [] for name in ACTIONS}
+    asked: dict[str, tuple[int, int]] = {}
 
     with tempfile.TemporaryDirectory() as scratch:
         prepared = program.prepare(Path(scratch))
@@ -203,7 +211,7 @@ def run(server: str, spec: str, keys: int, rounds: int, timeout: float) -> dict:
             edits(editor, doc, other, rounds, times)
             settle(editor)
             first = editor.request('jai/stats', None)[1]['steps']
-            navigation(editor, doc, rounds, times)
+            navigation(editor, doc, rounds, times, asked)
             last = editor.request('jai/stats', None)[1]['steps']
             steps = {name: {'count': step['count'] - first.get(name, {}).get('count', 0),
                             'total': step['totalMs'] - first.get(name, {}).get('totalMs', 0.0),
@@ -212,7 +220,7 @@ def run(server: str, spec: str, keys: int, rounds: int, timeout: float) -> dict:
             peak = client.finish(True)
 
     return {'lines': program.lines, 'compiles': during, 'idle': idle, 'typing': typed, 'peak': peak or 0.0,
-            'times': times, 'steps': steps}
+            'times': times, 'steps': steps, 'asked': asked}
 
 
 def typing(editor: Editor, doc: Path, keys: int, times: dict) -> int:
@@ -318,8 +326,9 @@ def edits(editor: Editor, doc: Path, other: Path | None, rounds: int, times: dic
         times['save hover'].append(ms)
 
 
-def navigation(editor: Editor, doc: Path, rounds: int, times: dict) -> None:
-    """What a reader of the code asks for, each `rounds` times; each must answer."""
+def navigation(editor: Editor, doc: Path, rounds: int, times: dict, asked: dict) -> None:
+    """What a reader of the code asks for, each `rounds` times; each must answer. `asked` gets, per action, the
+    programs compiled and bodies replaced by all its requests: a question changes no text, so both must be 0."""
     picks = pick_positions(editor.texts[doc])
     uri = {'uri': file_uri(doc)}
     declaration = picks['declaration']
@@ -343,11 +352,15 @@ def navigation(editor: Editor, doc: Path, rounds: int, times: dict) -> None:
 
     for _ in range(rounds):
         for action, (method, params) in asks.items():
+            before = work(editor)
             ms, result = editor.request(method, params)
             # A fast empty answer is not an answer.
             if not result:
                 raise RuntimeError(f'{action}: no answer')
             times[action].append(ms)
+            after = work(editor)
+            seen = asked.get(action, (0, 0))
+            asked[action] = (seen[0] + after[0] - before[0], seen[1] + after[1] - before[1])
 
         # A name typed in a body, then taken out again.
         line, indent, prefix = picks['insert_line'], picks['indent'], picks['hover']['name'][:3]
@@ -372,18 +385,12 @@ def main() -> int:
     parser.add_argument('--server', required=True, help='the jailsp executable')
     parser.add_argument('--keys', type=int, default=20, help='keystrokes typed in a body (default: %(default)s)')
     parser.add_argument('--rounds', type=int, default=6, help='times each other action is timed (default: %(default)s)')
-    parser.add_argument('--target-ms', type=float, default=10, help='the answer time to meet (default: %(default)s)')
-    parser.add_argument('--enforce', default='', metavar='ACTION,...',
-                        help='fail when one of these actions (or "all") misses the target at the 95th percentile')
     parser.add_argument('--mib-per-kloc', type=float, default=0,
                         help='fail when peak memory passes this many MiB per thousand lines, over --base-mib')
     parser.add_argument('--base-mib', type=float, default=0, help='memory allowed before --mib-per-kloc')
     parser.add_argument('--markdown', type=Path, help='also write the tables to this file')
     parser.add_argument('--timeout', type=float, default=600, help='seconds to wait for one answer')
     args = parser.parse_args()
-    enforced = set(ACTIONS) if args.enforce == 'all' else {a for a in args.enforce.split(',') if a}
-    if unknown := enforced - set(ACTIONS):
-        parser.error(f'unknown actions: {", ".join(sorted(unknown))}')
     failed = []
     report = []
 
@@ -392,17 +399,19 @@ def main() -> int:
         first = len(report)
         report += [f'### {spec} lines: {result["compiles"]} compiles while typing; {result["idle"]:.0f} MiB idle, '
                    f'{result["typing"]:.0f} MiB while typing, peak {result["peak"]:.0f} MiB', '',
-                   f'| action | p50 ms | p95 ms | p99 ms | max ms | within {args.target_ms:g} ms |',
-                   '|---|---:|---:|---:|---:|---|']
+                   '| action | p50 ms | p95 ms | p99 ms | max ms | programs compiled | bodies replaced |',
+                   '|---|---:|---:|---:|---:|---:|---:|']
         for action, samples in result['times'].items():
             if not samples:
                 continue
             p95 = percentile(samples, 0.95)
-            met = p95 <= args.target_ms
+            counts = result['asked'].get(action)
             report.append(f'| {action} | {statistics.median(samples):.1f} | {p95:.1f} | '
-                          f'{percentile(samples, 0.99):.1f} | {max(samples):.1f} | {"yes" if met else "no"} |')
-            if action in enforced and not met:
-                failed.append(f'{spec}: {action} took {p95:.1f} ms at the 95th percentile, over {args.target_ms:g} ms')
+                          f'{percentile(samples, 0.99):.1f} | {max(samples):.1f} | '
+                          f'{counts[0] if counts else ""} | {counts[1] if counts else ""} |')
+            if counts and any(counts):
+                failed.append(f'{spec}: {action} compiled {counts[0]} programs and replaced {counts[1]} bodies '
+                              f'while it only asked')
         report.append('')
         ranked = sorted(result['steps'].items(), key=lambda item: -item[1]['total'])
         busiest = ranked[:12] + [item for item in ranked[12:] if item[0].startswith(('input waited', 'textDocument/completion', 'publish /'))]

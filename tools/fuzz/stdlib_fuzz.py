@@ -180,9 +180,22 @@ class Runner:
         return [line for line in out.splitlines() if line]
 
 
+def parse_config(text: str) -> dict:
+    """`text` as JSON, refusing a key given twice in one object (`json.loads` would keep only the last)."""
+
+    def unique(pairs):
+        keys = [key for key, _ in pairs]
+        repeated = sorted({key for key in keys if keys.count(key) > 1})
+        if repeated:
+            raise ValueError(f'targets.json repeats {", ".join(repeated)}')
+        return dict(pairs)
+
+    return json.loads(text, object_pairs_hook=unique)
+
+
 def load_config() -> dict:
     """The per-module overrides of tools/fuzz/targets.json."""
-    return json.loads((ROOT / 'tools/fuzz/targets.json').read_text())
+    return parse_config((ROOT / 'tools/fuzz/targets.json').read_text())
 
 
 def discover_modules(stdlib: Path | None = None) -> list[str]:

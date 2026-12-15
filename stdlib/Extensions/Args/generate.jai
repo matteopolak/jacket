@@ -65,22 +65,6 @@ has_note :: (member: *Type_Info_Struct_Member, note: string) -> bool {
     return false;
 }
 
-type_label :: (info: *Type_Info) -> string {
-    if info.type == {
-        case .INTEGER; return "an integer";
-        case .FLOAT; return "a float";
-        case .BOOL; return "a bool";
-        case .STRING; return "a string";
-        case .POINTER; return "a pointer";
-        case .PROCEDURE; return "a procedure";
-        case .STRUCT; return tprint("the struct `%`", (cast(*Type_Info_Struct) info).name);
-        case .ENUM; return tprint("the enum `%`", (cast(*Type_Info_Enum) info).name);
-        case .ARRAY; return "an array";
-        case .ANY; return "`Any`";
-        case; return "that type";
-    }
-}
-
 is_number :: (text: string) -> bool {
     start := 0;
     if text.count && text[0] == #char "-" start = 1;

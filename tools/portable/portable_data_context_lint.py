@@ -141,7 +141,7 @@ def lint_owned(linter, stdlib, output, roots):
     negative = output / "private-import-negative.jai"
     negative.write_text(
         'Private :: #import "internal/resource-wire/tool-versions";\n'
-        'main :: () { value := Private.parse_version("1.0", 2); }\n'
+        'main :: () { _ := Private.parse_version("1.0", 2); }\n'
     )
     env = dict(os.environ, JAIC_STDLIB=str(stdlib.resolve()))
 

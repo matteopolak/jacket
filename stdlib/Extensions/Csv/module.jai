@@ -562,6 +562,7 @@ Simd :: #import "Extensions/SIMD";
 Hash_Map :: #import "Extensions/Hash_Map";
 Memory :: #import "Memory";
 #load "../../internal/derive-notes/notes.jai";
+#load "../../internal/derive-core/core.jai";
 #load "typed.jai";
 #load "generate.jai";
 

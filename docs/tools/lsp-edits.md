@@ -1,6 +1,6 @@
 # Editor requests in constant time
 
-Every request of an editor session should answer within 5 ms, whatever the size of the program, without each request being made fast on its own. This note is the design that gets there and the order it is built in. [`tools/bench/lsp_editor.py`](../compiler/language-server.md#editor-session-budget) checks each step.
+Every request of an editor session should answer within 5 ms, whatever the size of the program, without each request being made fast on its own. This note is the design that gets there and the order it is built in. [`tools/bench/lsp_editor.py`](../compiler/language-server.md#editor-session-work) checks each step.
 
 ## Why requests waited
 

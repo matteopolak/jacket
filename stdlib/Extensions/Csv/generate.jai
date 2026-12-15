@@ -1,5 +1,9 @@
 #scope_module
 
+FORMAT_NAME :: "Csv";
+
+SYNTAX :: Note_Syntax.{ note = "csv" };
+
 Csv_Generation :: enum {
     DECODE;
     BIND;
@@ -29,23 +33,10 @@ generate_csv :: (T: Type, mode: Csv_Generation) -> string {
         name := member.name;
         skip := false;
 
-        for note: member.notes {
-            if !begins_with(note, "csv(") || !ends_with(note, ")") continue;
-
-            rest := slice(note, 4, note.count - 5);
-            while rest.count {
-                found, piece, after := split_note_option(rest);
-                piece = trim(piece);
-                if piece == "skip" skip = true;
-                else if begins_with(piece, "name=") {
-                    name = slice(piece, 5, piece.count - 5);
-                    decoded, ok := unquote(name);
-                    if !ok compiler_report("Csv: invalid quoted name");
-                    else name = decoded;
-                } else compiler_report(tprint("Csv: unknown note on %", member.name));
-
-                rest = ifx found then after else "";
-            }
+        for option: read_options(member.notes, SYNTAX) {
+            if option.name == "skip" && !option.has_value skip = true;
+            else if option.name == "name" && option.has_value name = option.value;
+            else compiler_report(tprint("Csv: unknown note on %", member.name));
         }
 
         if skip continue;

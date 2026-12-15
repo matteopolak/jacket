@@ -88,9 +88,8 @@
   "Extensions/Toml": {
     "deny": {
       "parse_toml": "lifecycle hook pairs accepted documents with writer checks and destruction",
-      "free": "requires an owned document, covered by lifecycle hooks",
-      "get": "requires a valid document-owned node, covered by semantic comparison",
-      "get": "requires a valid document-owned node and segment view, covered by lookup tests",
+      "free_toml": "requires an owned document, covered by lifecycle hooks",
+      "get": "requires a valid document-owned node and segment view, covered by semantic comparison and lookup tests",
       "toml_statement_path": "requires a parsed statement and caller buffer, covered by projection tests",
       "to_toml": "requires a valid tree, covered by constructed-value and round-trip hooks",
       "toml_document": "owning result requires paired destruction in lifecycle hooks",

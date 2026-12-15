@@ -275,7 +275,7 @@ generate_pair_kinds :: (T: Type) -> string {
 
     g.type_name = tprint("%", T);
 
-    if info.type != .STRUCT || is_json_value(info) || is_table(info) {
+    if info.type != .STRUCT || is_json_value(info) || is_hash_table(info) {
         fail(*g, "only a struct can be read from text pairs");
 
         return "return .UNKNOWN;";

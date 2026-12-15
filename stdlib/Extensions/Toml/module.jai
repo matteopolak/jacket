@@ -458,6 +458,7 @@ toml_encode_inline :: (w: *Toml_Writer, value: *$T, $notes := Value_Notes.{}) {
 Utf8 :: #import "Extensions/Utf8";
 #load "build.jai";
 #load "../../internal/derive-notes/notes.jai";
+#load "../../internal/derive-core/core.jai";
 #load "generate.jai";
 #load "decode.jai";
 #load "key-storage.jai";

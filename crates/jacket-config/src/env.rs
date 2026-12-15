@@ -416,8 +416,8 @@ vars! {
     }
     ENFORCE_SCALE_BUDGET {
         name: "JAILSP_ENFORCE_SCALE_BUDGET", group: Testing, readers: [Tests],
-        default: "unset: the budget is only reported",
-        summary: "`1`: the language server scale test fails when a case is over its budget.",
+        default: "unset: a missing corpus skips the test",
+        summary: "`1`: the language server scale test fails, instead of skipping, when its upstream corpus is not fetched.",
     }
     TYPING_FUZZ_DUMP {
         name: "TYPING_FUZZ_DUMP", group: Testing, readers: [Tests],

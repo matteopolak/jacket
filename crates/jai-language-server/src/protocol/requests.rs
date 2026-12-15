@@ -639,6 +639,7 @@ impl JsonSession {
             "interruptedSeconds": work.interrupted_seconds,
             "lintSeconds": work.lint_seconds,
             "compilesBesideLints": work.beside_lints,
+            "bodies": work.bodies,
             "steps": self.steps.json(),
         })
     }

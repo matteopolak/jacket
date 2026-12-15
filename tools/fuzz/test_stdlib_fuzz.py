@@ -60,6 +60,11 @@ class TargetsTests(unittest.TestCase):
         self.assertIn('internal/*: names no module', text)
         self.assertEqual(ct.problems({'String': {'deny': {'slice': 'asserts'}}}, modules), [])
 
+    def test_a_repeated_key_is_an_error_not_the_last_one_winning(self):
+        with self.assertRaisesRegex(ValueError, 'get'):
+            sf.parse_config('{"Json": {"deny": {"get": "a", "get": "b"}}}')
+        self.assertEqual(sf.parse_config('{"Json": {"deny": {"get": "a"}}}'), {'Json': {'deny': {'get': 'a'}}})
+
     def test_the_checked_in_targets_pass_the_checker(self):
         import check_targets as ct
         self.assertEqual(ct.problems(sf.load_config(), sf.discover_modules()), [])
