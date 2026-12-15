@@ -23,6 +23,7 @@ print_enum :: (builder: *String_Builder, _enum: *Enum) {
         append(*fragment, "\n");
 
         if valid && options.enum_values_as_constants valid = binding_enum_constants(*fragment, _enum, false);
+        if valid && options.enum_values_as_constants && binding_enum_constants_are_typed(_enum) valid = binding_enum_integer_operators(*fragment, _enum);
     }
 
     // The enum's own message says what failed; the generic one would only repeat it.
@@ -414,6 +415,39 @@ binding_enum_integers :: (builder: *String_Builder, enumeration: *Enum) -> bool 
 // Writes each member of `enumeration` as an untyped integer constant: under its output name when `output_names`, as
 // the enum's own members are named, and under its C name otherwise. A member that a macro of the same name declares
 // is left to the macro.
+// Writes the operators that let a variable of the enum's integer type combine with the typed constants of `enumeration`, as C
+// code does with the integer a function returns: `flags & SDL_WINDOW_OPENGL`. The integer comes first, as the compiler's own
+// rule for enums takes `SDL_WINDOW_OPENGL & flags` otherwise.
+binding_enum_integer_operators :: (builder: *String_Builder, enumeration: *Enum) -> bool {
+    if !enumeration.type return true;
+
+    integer: String_Builder;
+    defer free_buffers(*integer);
+
+    if !jai_model_type(*integer, enumeration.type, enumeration.parent, 0, 0) return false;
+
+    type := builder_to_string(*integer);
+    defer free(type);
+
+    name := enumeration.output_name;
+
+    print_to_builder(builder, "operator & :: inline (a: %, b: %) -> % { return a & cast(%) b; }\n", type, name, type, type);
+    print_to_builder(builder, "operator | :: inline (a: %, b: %) -> % { return a | cast(%) b; }\n", type, name, type, type);
+    print_to_builder(builder, "operator == :: inline (a: %, b: %) -> bool { return a == cast(%) b; }\n", type, name, type);
+    print_to_builder(builder, "operator != :: inline (a: %, b: %) -> bool { return a != cast(%) b; }\n", type, name, type);
+
+    return true;
+}
+
+binding_enum_constants_are_typed :: (enumeration: *Enum) -> bool {
+    options := gp_current_options();
+    if !options return false;
+
+    for options.typed_enum_constants if it == enumeration.name || it == enumeration.output_name return true;
+
+    return false;
+}
+
 binding_enum_constants :: (builder: *String_Builder, enumeration: *Enum, output_names: bool) -> bool {
     hex := (enumeration.flags & .VALUES_IN_HEX) != 0;
     previous: *Declaration;
@@ -424,6 +458,14 @@ binding_enum_constants :: (builder: *String_Builder, enumeration: *Enum, output_
 
         name := ifx output_names then value.output_name else value.name;
         if !looks_like_valid_identifier(name) return false;
+
+        // A constant of an enum named by `typed_enum_constants` has the enum's type.
+        if !output_names && binding_enum_constants_are_typed(enumeration) {
+            if binding_macro_declares(name) continue;
+
+            print_to_builder(builder, "% :: %.%;\n", name, enumeration.output_name, value.output_name);
+            continue;
+        }
 
         // A macro of the same name, such as `#define MPO_PORT MPO_PORT`, already declares the constant.
         if binding_macro_declares(name) continue;

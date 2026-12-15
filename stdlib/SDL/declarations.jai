@@ -10,9 +10,9 @@
     #import "POSIX";
 }
 
-SDL2 :: #library,system "SDL2";
-
 #scope_export
+
+SDL2 :: #library,system "SDL2";
 
 __MACOSX__ :: 1;
 SIZEOF_VOIDP :: 8;
@@ -183,7 +183,6 @@ SDL_ICONV_E2BIG :: cast(u64) (0xfffffffffffffffe);
 SDL_ICONV_EILSEQ :: cast(u64) (0xfffffffffffffffd);
 SDL_ICONV_EINVAL :: cast(u64) (0xfffffffffffffffc);
 SDL_ASSERT_LEVEL :: 2;
-SDL_LINE :: 411;
 SDL_NULL_WHILE_LOOP_CONDITION :: 0x0;
 // name The two types of endianness
 //
@@ -8225,30 +8224,46 @@ SDL_WindowFlags :: enum_flags u32 {
     SDL_WINDOW_INPUT_GRABBED :: INPUT_GRABBED;
 }
 
-SDL_WINDOW_FULLSCREEN :: 1;
-SDL_WINDOW_OPENGL :: 2;
-SDL_WINDOW_SHOWN :: 4;
-SDL_WINDOW_HIDDEN :: 8;
-SDL_WINDOW_BORDERLESS :: 16;
-SDL_WINDOW_RESIZABLE :: 32;
-SDL_WINDOW_MINIMIZED :: 64;
-SDL_WINDOW_MAXIMIZED :: 128;
-SDL_WINDOW_MOUSE_GRABBED :: 256;
-SDL_WINDOW_INPUT_FOCUS :: 512;
-SDL_WINDOW_MOUSE_FOCUS :: 1024;
-SDL_WINDOW_FULLSCREEN_DESKTOP :: 4097;
-SDL_WINDOW_FOREIGN :: 2048;
-SDL_WINDOW_ALLOW_HIGHDPI :: 8192;
-SDL_WINDOW_MOUSE_CAPTURE :: 16384;
-SDL_WINDOW_ALWAYS_ON_TOP :: 32768;
-SDL_WINDOW_SKIP_TASKBAR :: 65536;
-SDL_WINDOW_UTILITY :: 131072;
-SDL_WINDOW_TOOLTIP :: 262144;
-SDL_WINDOW_POPUP_MENU :: 524288;
-SDL_WINDOW_KEYBOARD_GRABBED :: 1048576;
-SDL_WINDOW_VULKAN :: 268435456;
-SDL_WINDOW_METAL :: 536870912;
-SDL_WINDOW_INPUT_GRABBED :: 256;
+SDL_WINDOW_FULLSCREEN :: SDL_WindowFlags.FULLSCREEN;
+SDL_WINDOW_OPENGL :: SDL_WindowFlags.OPENGL;
+SDL_WINDOW_SHOWN :: SDL_WindowFlags.SHOWN;
+SDL_WINDOW_HIDDEN :: SDL_WindowFlags.HIDDEN;
+SDL_WINDOW_BORDERLESS :: SDL_WindowFlags.BORDERLESS;
+SDL_WINDOW_RESIZABLE :: SDL_WindowFlags.RESIZABLE;
+SDL_WINDOW_MINIMIZED :: SDL_WindowFlags.MINIMIZED;
+SDL_WINDOW_MAXIMIZED :: SDL_WindowFlags.MAXIMIZED;
+SDL_WINDOW_MOUSE_GRABBED :: SDL_WindowFlags.MOUSE_GRABBED;
+SDL_WINDOW_INPUT_FOCUS :: SDL_WindowFlags.INPUT_FOCUS;
+SDL_WINDOW_MOUSE_FOCUS :: SDL_WindowFlags.MOUSE_FOCUS;
+SDL_WINDOW_FULLSCREEN_DESKTOP :: SDL_WindowFlags.FULLSCREEN_DESKTOP;
+SDL_WINDOW_FOREIGN :: SDL_WindowFlags.FOREIGN;
+SDL_WINDOW_ALLOW_HIGHDPI :: SDL_WindowFlags.ALLOW_HIGHDPI;
+SDL_WINDOW_MOUSE_CAPTURE :: SDL_WindowFlags.MOUSE_CAPTURE;
+SDL_WINDOW_ALWAYS_ON_TOP :: SDL_WindowFlags.ALWAYS_ON_TOP;
+SDL_WINDOW_SKIP_TASKBAR :: SDL_WindowFlags.SKIP_TASKBAR;
+SDL_WINDOW_UTILITY :: SDL_WindowFlags.UTILITY;
+SDL_WINDOW_TOOLTIP :: SDL_WindowFlags.TOOLTIP;
+SDL_WINDOW_POPUP_MENU :: SDL_WindowFlags.POPUP_MENU;
+SDL_WINDOW_KEYBOARD_GRABBED :: SDL_WindowFlags.KEYBOARD_GRABBED;
+SDL_WINDOW_VULKAN :: SDL_WindowFlags.VULKAN;
+SDL_WINDOW_METAL :: SDL_WindowFlags.METAL;
+SDL_WINDOW_INPUT_GRABBED :: SDL_WindowFlags.INPUT_GRABBED;
+
+operator & :: inline (a: u32, b: SDL_WindowFlags) -> u32 {
+    return a & cast(u32) b;
+}
+
+operator | :: inline (a: u32, b: SDL_WindowFlags) -> u32 {
+    return a | cast(u32) b;
+}
+
+operator == :: inline (a: u32, b: SDL_WindowFlags) -> bool {
+    return a == cast(u32) b;
+}
+
+operator != :: inline (a: u32, b: SDL_WindowFlags) -> bool {
+    return a != cast(u32) b;
+}
 
 // Event subtype for window events
 SDL_WindowEventID :: enum u32 {
@@ -9058,7 +9073,7 @@ SDL_GetWindowFromID :: (id: Uint32) -> *SDL_Window #c_call #foreign SDL2;
 // See also: SDL_SetWindowGrab
 //
 // See also: SDL_ShowWindow
-SDL_GetWindowFlags :: (window: *SDL_Window) -> Uint32 #c_call #foreign SDL2;
+SDL_GetWindowFlags :: (window: *SDL_Window) -> SDL_WindowFlags #c_call #foreign SDL2;
 // Set the title of a window.
 //
 // This string is expected to be in UTF-8 encoding.
@@ -17974,10 +17989,26 @@ SDL_RendererFlags :: enum_flags u32 {
     SDL_RENDERER_TARGETTEXTURE :: TARGETTEXTURE;
 }
 
-SDL_RENDERER_SOFTWARE :: 1;
-SDL_RENDERER_ACCELERATED :: 2;
-SDL_RENDERER_PRESENTVSYNC :: 4;
-SDL_RENDERER_TARGETTEXTURE :: 8;
+SDL_RENDERER_SOFTWARE :: SDL_RendererFlags.SOFTWARE;
+SDL_RENDERER_ACCELERATED :: SDL_RendererFlags.ACCELERATED;
+SDL_RENDERER_PRESENTVSYNC :: SDL_RendererFlags.PRESENTVSYNC;
+SDL_RENDERER_TARGETTEXTURE :: SDL_RendererFlags.TARGETTEXTURE;
+
+operator & :: inline (a: u32, b: SDL_RendererFlags) -> u32 {
+    return a & cast(u32) b;
+}
+
+operator | :: inline (a: u32, b: SDL_RendererFlags) -> u32 {
+    return a | cast(u32) b;
+}
+
+operator == :: inline (a: u32, b: SDL_RendererFlags) -> bool {
+    return a == cast(u32) b;
+}
+
+operator != :: inline (a: u32, b: SDL_RendererFlags) -> bool {
+    return a != cast(u32) b;
+}
 
 // Information on the capabilities of a render driver or context.
 SDL_RendererInfo :: struct {
@@ -20289,8 +20320,6 @@ SDL_VERSION :: inline (x: *SDL_version) {
 }
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(SDL_AssertData) == 48);
 #assert(align_of(SDL_AssertData) == 8);
 #assert(offset_of(SDL_AssertData, "always_ignore") == 0);

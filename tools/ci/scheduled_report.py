@@ -25,6 +25,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import check_pin_updates as pins
+from bindings import sources as header_sources
 from corpus import corpus_updates
 from toolkit import github
 from toolkit.github import LookupFailed
@@ -164,8 +165,26 @@ def discovery_section(found: Discovery, now: datetime) -> list[str]:
     return lines
 
 
+def headers_section(rows: list) -> list[str]:
+    """The "Header sources" lines: the upstream sources of the generated bindings with a newer release."""
+    behind = [row for row in rows if row.behind]
+    lines = ["", "## Header sources", ""]
+    if not behind:
+        return lines + ["Every header source is current."]
+    lines += ["These sources of the generated bindings have a newer upstream release "
+              "([how to move one](https://github.com/matteopolak/jacket/blob/main/docs/tools/native-bindings.md#header-sources)):",
+              "", "| Source | Pinned | Latest |", "| --- | --- | --- |"]
+
+    def short(version: str) -> str:
+        """A tag as it is, a commit by its first digits."""
+        return version[:9] if len(version) == 40 else version
+
+    return lines + [f"| {row.name} | `{short(row.current)}` | `{short(row.latest)}` |" for row in behind]
+
+
 def page(runs: list[Run], never: list[Workflow], behind: list[pins.Row], now: datetime, sha: str,
-         corpus: list[corpus_updates.Row] | None = None, discovery: Discovery | None = None) -> str:
+         corpus: list[corpus_updates.Row] | None = None, discovery: Discovery | None = None,
+         headers: list | None = None) -> str:
     """The page text. Failures come first; the rest are by name."""
     order = {"failed": 0, "timed out": 0, "cancelled": 1, "running": 2}
     runs = sorted(runs, key=lambda r: (order.get(r.result, 3), r.workflow.name.lower()))
@@ -183,6 +202,8 @@ def page(runs: list[Run], never: list[Workflow], behind: list[pins.Row], now: da
         lines += [f"| {r.name} | `{r.pinned}` | {r.latest} | `{r.where}` |" for r in behind]
     else:
         lines.append("Every pin is current.")
+    if headers is not None:
+        lines += headers_section(headers)
     if corpus is not None:
         lines += corpus_section(corpus)
     if discovery is not None:
@@ -210,11 +231,12 @@ def main() -> int:
                 never.append(workflow)
         behind = pins.gather(now)
         corpus = corpus_updates.status()
-    except LookupFailed as error:
+        headers = header_sources.check(header_sources.Manifest())
+    except (LookupFailed, LookupError) as error:
         print(error, file=sys.stderr)
         return 3
     text = page(runs, never, behind, now, os.environ.get("GITHUB_SHA", "local"), corpus,
-                load_discovery(args.discovered) if args.discovered else None)
+                load_discovery(args.discovered) if args.discovered else None, headers)
     if args.out:
         (args.out / PAGE).write_text(text)
     else:

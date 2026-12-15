@@ -206,7 +206,8 @@ def build_case(jaic, path: Path, repeat: int, seeds: list[str], report: Report):
                     # The seeds go after numbering-order bugs; the single-threaded build's IR and bytes show them.
                     for label, seed in runs(repeat, seeds if config == SINGLE_THREADED else []):
                         exe.unlink(missing_ok=True)
-                        ll.unlink(missing_ok=True)
+                        for unit in scratch.glob(f"{ll.stem}*.ll"):
+                            unit.unlink()
                         shutil.rmtree(kept, ignore_errors=True)
                         argv = [jaic, path.name, "-no_color", "-exe", exe, "-emit_ir", ll, "-codegen_units", units, *config, *level]
                         built = run(argv, path.parent, seed=seed)
@@ -217,7 +218,9 @@ def build_case(jaic, path: Path, repeat: int, seeds: list[str], report: Report):
                             # debug map and keeps the objects (`.build/`): compare those instead of the link.
                             objects = sorted(kept.glob("*.o")) if kept.is_dir() else []
                             linked = b"".join(o.read_bytes() for o in objects) if objects else (exe.read_bytes() if exe.exists() else b"")
-                            ir = ll.read_bytes() if ll.exists() else b""
+                            # A divided build writes one IR file per unit (`program.1.ll`...), and
+                            # compile-time data can sit in any of them.
+                            ir = b"".join(unit.read_bytes() for unit in sorted(scratch.glob(f"{ll.stem}*.ll")))
                             single.append((name, (digest(strip_global_data(ir)), digest(linked), digest(ir))))
                         if exe.exists() and (label == "run 1" or seed is not None):
                             outputs.append((name, run([exe], scratch, timeout=20)))

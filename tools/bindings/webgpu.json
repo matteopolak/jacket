@@ -4,6 +4,7 @@
     "repository": "webgpu-native/webgpu-headers",
     "revision": "673658bc2bd70ec39fc55ebe6bb0173cf6d0a603",
     "files": {
+      "webgpu.h": "a483031c3fed05ea5dd1c74082a71676c46c5b2b820ccca10da515c033efc997",
       "webgpu.yml": "f9e2ef6f1b5f91ad1c077c15c6fba5f55e6f52935af2adef40bc5597b06bb5ca"
     },
     "note": "The revision wgpu-native's ffi/webgpu-headers submodule points at in the release below."

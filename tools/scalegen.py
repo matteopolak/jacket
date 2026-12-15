@@ -248,6 +248,27 @@ def overloads(n: int) -> dict[str, str]:
     return {"main.jai": lines(out) + main_calling("", calls)}
 
 
+def run_layout_checks(n: int) -> dict[str, str]:
+    """One `#run` of n blocks that check a struct's member offsets and size, as generated bindings write them."""
+    out = [f"Record_{i} :: struct {{ a: s64; b: s32; c: s32; }}" for i in range(n)]
+    out += ['#import "Basic";', "", "#run {"]
+    for i in range(n):
+        out += [
+            "    {",
+            f"        info := type_info(Record_{i});",
+            "        for info.members {",
+            "            if it.name == {",
+            '                case "b";',
+            f'                    assert(it.offset_in_bytes == 8, "Record_{i}.b has offset % instead of 8", it.offset_in_bytes);',
+            "            }",
+            "        }",
+            f'        assert(size_of(Record_{i}) == 16, "Record_{i} has size % instead of 16", size_of(Record_{i}));',
+            "    }",
+        ]
+    out += ["}", "", "main :: () {}"]
+    return {"main.jai": lines(out)}
+
+
 def long_file(n: int) -> dict[str, str]:
     """A corpus-shaped file of n lines (`tools/benchgen.py`)."""
     return benchgen.generate(max(n, 1), 1, 1)
@@ -315,6 +336,8 @@ SHAPES: list[Shape] = [
     Shape("load_wide", load_wide, "one file loading many files", base=400),
     Shape("overloads", overloads, "calls resolved among procedures sharing one name", base=200),
     Shape("long_file", long_file, "one long corpus-shaped file", base=4000, floor=500),
+    Shape("run_layout_checks", run_layout_checks,
+          "one `#run` holding a layout check for each of n structs, as generated bindings write them", base=150),
     Shape("long_body", long_body, "one procedure with a long run of locals", base=1000),
 ]
 SHAPES += [

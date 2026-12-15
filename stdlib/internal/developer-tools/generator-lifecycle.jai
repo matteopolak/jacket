@@ -226,6 +226,7 @@ gm_lifecycle_clear_model :: (generator: *Generator) {
     GM_Table.table_reset(*generator.extra_infos);
     GM_Table.table_reset(*generator.filenames);
     GM_Table.table_reset(*generator.include_guards);
+    array_reset(*generator.position_macros);
 }
 
 gm_deinit_generator :: (generator: *Generator) {

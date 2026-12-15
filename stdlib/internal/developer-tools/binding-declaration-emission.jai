@@ -195,6 +195,112 @@ binding_ordinary_declaration :: (builder: *String_Builder, declaration: *Declara
 }
 
 binding_function :: (builder: *String_Builder, function: *Function, scope: *Declaration, foreign_name: string) -> bool {
+    if !binding_function_declaration(builder, function, scope, foreign_name) return false;
+
+    return binding_string_pair_overload(builder, function, scope);
+}
+
+// Whether `type` is a pointer to `const` characters.
+binding_is_text_pointer :: (type: *CType) -> bool {
+    pointer := find_underlying_type(type);
+    if !pointer || !pointer.pointer_to || (pointer.flags & .REFERENCE) return false;
+    if !(pointer.pointer_to.flags & .CONST) return false;
+
+    character := strip_type(pointer.pointer_to, typedefs = true);
+
+    return character != null && character.number_flags != 0 && !(character.number_flags & .FLOAT) && character.size == 1;
+}
+
+// The index of the first of two adjacent arguments that give a text as its bounds, `text_begin` and `text_end` or `text` and
+// `text_end`, both pointers to `const` characters; -1 when there are none. `base` is the name of the text.
+binding_text_pair :: (arguments: [] *Declaration) -> index: s64, base: string {
+    if arguments.count < 2 return -1, "";
+
+    for 0..arguments.count - 2 {
+        first, second := arguments[it], arguments[it + 1];
+        if !first || !second || !binding_is_text_pointer(first.type) || !binding_is_text_pointer(second.type) continue;
+
+        base := first.output_name;
+        if ends_with(base, "_begin") base = slice(base, 0, base.count - "_begin".count);
+
+        if base.count && second.output_name == tprint("%_end", base) return it, base;
+    }
+
+    return -1, "";
+}
+
+// With the options' `string_pair_overloads`, writes after `function` a procedure of the same name that takes the text of a
+// pair of pointers as a `string` and passes the bounds of the string.
+binding_string_pair_overload :: (builder: *String_Builder, function: *Function, scope: *Declaration) -> bool {
+    options := gp_current_options();
+    if !options || !options.string_pair_overloads || !options.get_func_args_for_printing return true;
+
+    type := function.type.type_of_function;
+    if type.flags & (.OBJC_METHOD | .OBJC_CLASS_METHOD | .VARIADIC) || function.flags & .VIRTUAL || function.decl_flags & .NEEDS_PRINTF_WRAPPER return true;
+
+    mode := ifx function.decl_flags & .NEEDS_ARGUMENT_WRAPPER then Arg_Print_Mode.OUTER_WRAPPER else .FOREIGN_FUNC_DECLARATION;
+    arguments: [..] *Declaration;
+
+    defer array_free(arguments);
+    if !binding_copy_argument_view(options.get_func_args_for_printing(function, type, mode), *arguments) return false;
+
+    pair, base := binding_text_pair(arguments);
+    if pair < 0 return true;
+
+    print_to_builder(builder, "% :: (", function.output_name);
+
+    written := false;
+
+    for argument, index: arguments {
+        if index == pair + 1 continue;
+        if written append(builder, ", ");
+
+        written = true;
+        exposed := argument.*;
+
+        // A default of `0` for a pointer is `null`.
+        if exposed.expression maybe_convert_expression_zero_to_null(*exposed);
+
+        defer if exposed.expression != argument.expression free(exposed.expression);
+
+        if index == pair {
+            exposed.output_name = base;
+            exposed.type = gp_current_generator().type_def_jai_string;
+            exposed.expression = null;
+            exposed.decl_flags &= ~Declaration_Flags.POINTER_TO_VALUE;
+        } else {
+            underlying := find_underlying_type(exposed.type);
+
+            if underlying && (underlying.flags & .REFERENCE) != 0 && underlying.pointer_to && (underlying.pointer_to.flags & .CONST) != 0 exposed.decl_flags |= .POINTER_TO_VALUE;
+        }
+
+        if !binding_ordinary_declaration(builder, *exposed, scope, .IN_FUNCTION_ARGS | .NO_SEMICOLON | .NO_INDENT, 0, 0) return false;
+    }
+
+    append(builder, ") -> ");
+    print_type_to_builder(builder, type.return_type, scope, .IN_FUNCTION_RETURN);
+    append(builder, " {\n ");
+    if !is_void_type(type.return_type) append(builder, "return ");
+    print_to_builder(builder, "%(", function.output_name);
+
+    written = false;
+
+    for argument, index: arguments {
+        if index == pair + 1 continue;
+        if written append(builder, ", ");
+
+        written = true;
+
+        if index == pair print_to_builder(builder, "%.data, %.data + %.count", base, base, base);
+        else append(builder, argument.output_name);
+    }
+
+    append(builder, ");\n}\n");
+
+    return !builder.failed;
+}
+
+binding_function_declaration :: (builder: *String_Builder, function: *Function, scope: *Declaration, foreign_name: string) -> bool {
     if !looks_like_valid_identifier(function.output_name) return false;
 
     // A virtual method with no library has no symbol to link; it is called through its vtable slot.

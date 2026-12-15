@@ -643,6 +643,12 @@ impl Compiler {
                     return err(Code::InternalError, param.span, "parameter needs a type");
                 }
             };
+            // `user := null` declares a `*void`, as `p := null;` does.
+            let ty = if ty == TypeId::NULL {
+                self.ty.types.pointer(TypeId::VOID)
+            } else {
+                ty
+            };
             let ty = if param.variadic && !header.uses_c_abi() {
                 self.ty.types.array(ty, ArrayKind::View)
             } else {

@@ -467,28 +467,32 @@ impl Compiler {
         }
 
         if let Some(alias) = aliases.first() {
-            if let Some(Rewrite {
-                span,
-                prefix,
-                args,
-            }) = rewrite
-            {
-                let call = format!("{prefix}{alias}.operator {text}({args})");
+            let using = format!("add `using {alias};`");
 
-                d = d.with_suggestion(
-                    Suggestion::replace(
-                        format!("`{alias}` declares `operator {text}`: call `{call}`"),
-                        span,
-                        call,
-                        Applicability::MaybeIncorrect,
+            d = match rewrite {
+                Some(Rewrite {
+                    span,
+                    prefix,
+                    args,
+                }) => {
+                    let call = format!("{prefix}{alias}.operator {text}({args})");
+
+                    d.with_suggestion(
+                        Suggestion::replace(
+                            format!(
+                                "`{alias}` declares `operator {text}`: call `{call}` or {using}"
+                            ),
+                            span,
+                            call,
+                            Applicability::MaybeIncorrect,
+                        )
+                        .with_action(format!("Call `{alias}.operator {text}`")),
                     )
-                    .with_action(format!("Call `{alias}.operator {text}`")),
-                );
-            }
-
-            d = d.with_help(format!(
-                "`{alias}` declares `operator {text}`: call `{alias}.operator {text}(..)` or add `using {alias};`"
-            ));
+                }
+                None => d.with_help(format!(
+                    "`{alias}` declares `operator {text}`: call `{alias}.operator {text}(..)` or {using}"
+                )),
+            };
 
             return d;
         }

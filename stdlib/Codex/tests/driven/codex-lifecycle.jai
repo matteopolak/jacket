@@ -29,7 +29,7 @@ capture :: (text: string, data: *void, info: Log_Info) {
     options := get_build_options(p.workspace);
     options.output_type = .NO_OUTPUT;
     set_build_options(options, p.workspace);
-    destination := tprint("%/profiler-codex-lifecycle.codex", Env_Output.output_directory());
+    destination := tprint("%/profiler-codex-export.codex", Env_Output.output_directory());
 
     assert(C.init(p, .["-export_file", destination]));
     project := copy_string("project héllo");

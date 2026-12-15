@@ -26,6 +26,9 @@ from pathlib import Path
 import function_macros
 import notes
 import gl_procedures
+import merge_systems
+from bindings import sources as source_manifest
+from bindings import sdl3_notices
 import winmd
 import windows_members
 import windows_parameters
@@ -38,60 +41,62 @@ from toolkit.host import require_tool
 from toolkit.platforms import MINGW_PREFIXES
 from toolkit.repo import ROOT, cargo_binary, jaifmt_path, stdlib_env
 
-NATIVE_LIBS = 'tools/native/native-libs.json'
-SDK_HEADERS = 'tools/native_bindings/dependencies.json'
+MANIFEST = source_manifest.Manifest()
 CACHE = ROOT / '.work/bindings'
 DRIVER = Path(__file__).with_name('generate.jai')
 
-# Each generated module and the pins its headers come from, as (manifest, pin). The headers, defines and
+# Each generated module and the sources its headers come from, named as in tools/bindings/sources.json, which says
+# where each is pinned. The headers, defines and
 # libraries of a module are in generate.jai, which names a header by its pin: `lz4/lib/lz4.h`.
 MODULES = {
-    'rpmalloc': [(SDK_HEADERS, 'rpmalloc')],
-    'lz4': [(NATIVE_LIBS, 'lz4')],
-    'xxHash': [(NATIVE_LIBS, 'xxhash070')],
-    'stb_image': [(NATIVE_LIBS, 'stb')],
-    'stb_image_resize': [(NATIVE_LIBS, 'stb')],
-    'stb_image_write': [(NATIVE_LIBS, 'stb')],
-    'stb_vorbis': [(NATIVE_LIBS, 'stb')],
-    'meshoptimizer': [(NATIVE_LIBS, 'meshoptimizer')],
-    'MojoShader': [(NATIVE_LIBS, 'mojoshader')],
-    'freetype': [(NATIVE_LIBS, 'freetype')],
-    'dxgi': [(SDK_HEADERS, 'mingw_w64')],
-    'd3d_common': [(SDK_HEADERS, 'mingw_w64')],
-    'd3d11_shader': [(SDK_HEADERS, 'mingw_w64')],
-    'd3d12_shader': [(SDK_HEADERS, 'mingw_w64')],
-    'd3d_compiler': [(SDK_HEADERS, 'mingw_w64')],
-    'd3d11': [(SDK_HEADERS, 'mingw_w64')],
-    'd3d12': [(SDK_HEADERS, 'mingw_w64')],
-    'SDL': [(SDK_HEADERS, 'sdl2-runtime-headers')],
-    'SDL_syswm': [(SDK_HEADERS, 'sdl2-runtime-headers'), (SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'),
-                  (SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'debian_sysroot')],
-    'X11': [(SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto'), (SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
+    'rpmalloc': ['rpmalloc'],
+    'lz4': ['lz4'],
+    'xxHash': ['xxhash070'],
+    'stb_image': ['stb'],
+    'stb_image_resize': ['stb'],
+    'stb_image_write': ['stb'],
+    'stb_vorbis': ['stb'],
+    'meshoptimizer': ['meshoptimizer'],
+    'MojoShader': ['mojoshader'],
+    'freetype': ['freetype'],
+    'dxgi': ['mingw_w64'],
+    'd3d_common': ['mingw_w64'],
+    'd3d11_shader': ['mingw_w64'],
+    'd3d12_shader': ['mingw_w64'],
+    'd3d_compiler': ['mingw_w64'],
+    'd3d11': ['mingw_w64'],
+    'd3d12': ['mingw_w64'],
+    'SDL': ['sdl2-runtime-headers'],
+    'SDL_syswm': ['sdl2-runtime-headers', 'x11', 'xorgproto',
+                  'mingw_w64', 'debian_sysroot'],
+    'X11': ['x11', 'xorgproto', 'libglvnd', 'opengl_registry', 'egl_registry', 'debian_sysroot'],
     'macOS': [],
     'Metal': [],
     'POSIX_macos': [],
-    'POSIX_linux': [(SDK_HEADERS, 'debian_sysroot')],
-    'POSIX_android': [(SDK_HEADERS, 'android_ndk')],
-    'Linux': [(SDK_HEADERS, 'debian_sysroot')],
-    'dxc_compiler': [(SDK_HEADERS, 'dxc-sdk'), (SDK_HEADERS, 'mingw_w64')],
-    'evdev': [(SDK_HEADERS, 'libevdev'), (SDK_HEADERS, 'debian_sysroot')],
-    'Android': [(SDK_HEADERS, 'android_ndk')],
-    'Android_AAudio': [(SDK_HEADERS, 'android_ndk')],
-    'Android_EGL': [(SDK_HEADERS, 'android_ndk')],
-    'Vulkan': [(SDK_HEADERS, 'vulkan_headers')],
-    'Windows': [(SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'win32metadata')],
-    'GL': [(SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
-    'GL_WGL': [(SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry')],
-    'GL_GLX': [(SDK_HEADERS, 'libglvnd'), (SDK_HEADERS, 'opengl_registry'), (SDK_HEADERS, 'egl_registry'),
-               (SDK_HEADERS, 'x11'), (SDK_HEADERS, 'xorgproto')],
-    'nvidia_aftermath': [(SDK_HEADERS, 'nsight_aftermath'), (SDK_HEADERS, 'mingw_w64'), (SDK_HEADERS, 'vulkan_headers')],
-    'Curl': [(SDK_HEADERS, 'curl')],
-    'ImGui': [(SDK_HEADERS, 'imgui')],
-    'Raylib': [(NATIVE_LIBS, 'raylib')],
+    'POSIX_linux': ['debian_sysroot'],
+    'POSIX_android': ['android_ndk'],
+    'Linux': ['debian_sysroot'],
+    'dxc_compiler': ['dxc-sdk', 'mingw_w64'],
+    'evdev': ['libevdev', 'debian_sysroot'],
+    'Android': ['android_ndk'],
+    'Android_AAudio': ['android_ndk'],
+    'Android_EGL': ['android_ndk'],
+    'Vulkan': ['vulkan_headers'],
+    'Windows': ['mingw_w64', 'win32metadata'],
+    'GL': ['libglvnd', 'opengl_registry', 'egl_registry'],
+    'GL_WGL': ['mingw_w64', 'opengl_registry', 'egl_registry'],
+    'GL_GLX': ['libglvnd', 'opengl_registry', 'egl_registry',
+               'x11', 'xorgproto'],
+    'nvidia_aftermath': ['nsight_aftermath', 'mingw_w64', 'vulkan_headers'],
+    'Curl': ['curl', 'debian_sysroot'],
+    'ImGui': ['imgui'],
+    'Raylib': ['raylib'],
+    'SDL3': ['sdl3'],
+    'WebGPU': ['webgpu_headers'],
 }
 
 # Modules written below another folder of the stdlib than their own name.
-FOLDERS = {'Raylib': 'Extensions/Raylib'}
+FOLDERS = {'Raylib': 'Extensions/Raylib', 'SDL3': 'Extensions/SDL3', 'WebGPU': 'Extensions/WebGPU'}
 
 # Modules whose types differ on Windows, where `long` is 32 bits. They also get `declarations/windows.jai`,
 # generated against the MinGW-w64 C library headers, which lay types out as MSVC does.
@@ -123,6 +128,10 @@ LINUX_CPUS = {
     's390x': ('s390x-unknown-linux-gnu', 's390x-linux-gnu', []),
 }
 
+# Modules that have a Linux file per CPU like `POSIX_linux`, as the folder of the stdlib each is written to. `X11` has
+# no other file; `Curl` keeps `declarations.jai` for the Mac, which only a Mac writes.
+LINUX_MODULES = {'POSIX_linux': 'POSIX', 'Curl': 'Curl', 'X11': 'X11'}
+
 # `POSIX_android` is one file per CPU, each read from the NDK sysroot (the `android_ndk` pin): the clang target (the
 # lowest API level the stdlib supports) and the folder of the sysroot that holds that CPU's headers.
 ANDROID_CPUS = {
@@ -140,13 +149,15 @@ HOST_SDK = {'macOS', 'POSIX_macos', 'Metal'}
 # Modules that exist only on Windows: one `declarations.jai`, generated against the MinGW-w64 headers.
 WINDOWS_ONLY = {'dxgi', 'd3d_common', 'd3d11_shader', 'd3d12_shader', 'd3d_compiler', 'd3d11', 'd3d12', 'Windows', 'dxc_compiler'}
 
+# Modules read once for each system and written as one file: what the systems read alike once, and each difference in
+# an `#if OS` block (`merge_systems.py`).
+MERGED = {'SDL3'}
+
+# The C source of the wrappers for what a `MERGED` module's headers define `static`, which its native library is built with.
+WRAPPERS = {'SDL3': 'tools/native/sdl3/inline.c'}
+
 # The parts of the GL module's declarations that gl_procedures.py merges into `GL`'s own output.
 GL_PARTS = {'GL_WGL', 'GL_GLX'}
-
-
-def pins_of(manifest):
-    data = json.loads((ROOT / manifest).read_text())
-    return data['sources'] if manifest == NATIVE_LIBS else data
 
 
 def aftermath_headers(source, sdk, scratch):
@@ -159,7 +170,7 @@ def aftermath_headers(source, sdk, scratch):
     if sdk.is_file():
         digest = hashlib.sha256(sdk.read_bytes()).hexdigest()
         if digest not in {archive['sha256'] for archive in archives.values()}:
-            sys.exit(f'{sdk} is none of the archives pinned as nsight_aftermath in {SDK_HEADERS}')
+            sys.exit(f'{sdk} is none of the archives pinned as nsight_aftermath in tools/bindings/sources.json')
         out = scratch / 'aftermath'
         if zipfile.is_zipfile(sdk):
             with zipfile.ZipFile(sdk) as archive:
@@ -171,7 +182,7 @@ def aftermath_headers(source, sdk, scratch):
     stems = {Path(archive['url']).stem.lower() for archive in archives.values()}
     stems |= {Path(stem).stem.lower() for stem in stems}
     if sdk.name.lower() not in stems or not (sdk / 'include/GFSDK_Aftermath.h').is_file():
-        sys.exit(f'{sdk} is not an unpacked archive pinned as nsight_aftermath in {SDK_HEADERS}')
+        sys.exit(f'{sdk} is not an unpacked archive pinned as nsight_aftermath in tools/bindings/sources.json')
     return sdk
 
 
@@ -300,14 +311,16 @@ def msvc_arguments(arguments):
 def quote_bracketed_notes(text):
     """`text` with a capitalised `[Word]` in a comment written as `[Word]` in code font.
 
-    Headers put short notes in square brackets, such as `[Internal]`; in a doc comment a bracketed name is
-    a link, and these name no declaration.
+    Headers put short notes in square brackets, such as `[Internal]`, and shader attributes in double ones, such as
+    `[[stage_in]]`; in a doc comment a bracketed name is a link, and these name no declaration.
     """
     note = re.compile(r'(?<![`\w\[])\[([A-Z]\w*)\](?![`(\w\[:])')
+    # A shader's `[[attribute(0)]]` names nothing either.
+    attribute = re.compile(r'(?<![`\[])(\[\[\w+(?:\([^)\]]*\))?\]\])(?![`\]])')
     lines = []
     for line in text.split('\n'):
         head, marker, comment = line.partition('//')
-        lines.append(head + marker + note.sub(r'`[\1]`', comment) if marker else line)
+        lines.append(head + marker + attribute.sub(r'`\1`', note.sub(r'`[\1]`', comment)) if marker else line)
     return '\n'.join(lines)
 
 
@@ -512,19 +525,27 @@ def driver(jaic, scratch, system):
     return exe
 
 
-def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, raw_only=False, sdk=None, parts=None):
+def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, raw_only=False, sdk=None, parts=None,
+             wrappers=None):
     """The declarations of `module` for `system`, formatted. A module that sets `groups` in generate.jai also has some
-    of its declarations in files of their own: `parts` receives their text, by group name."""
+    of its declarations in files of their own: `parts` receives their text, by group name. A module that sets
+    `wrapper_prefix` also has C wrappers for what its headers define `static`: `wrappers`, a list, receives their source."""
     sources, folders = [], []
-    for manifest, pin in MODULES[module]:
-        source = pins_of(manifest)[pin]
-        sources.append((manifest, source))
+    for pin in MODULES[module]:
+        if pin == 'debian_sysroot' and not sdk:
+            # A module with a file for the Mac or Windows too names the C library headers only in the Linux files.
+            continue
+        source = MANIFEST.pin(pin)
+        sources.append((str(MANIFEST.location(pin)[0].relative_to(ROOT)), source))
         if 'sysroots' in source or 'sysroot' in source or 'winmd' in source:
             continue
         folder = aftermath_headers(source, aftermath, scratch) if 'archives' in source else fetch(source, CACHE / pin)
         folders.append(f'{pin}={folder}')
     if module in HOST_SDK:
         folders.append('sdk=' + macos_sdk())
+    if module in MERGED:
+        # The wrappers of the module's macros are a C file of the repository, read as a header.
+        folders.append(f'repo={ROOT}')
     if sdk:
         folders.append(f'sdk={sdk}')
     if module == 'SDL_syswm':
@@ -536,11 +557,11 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
     if module == 'Windows':
         (CACHE / 'windows-libraries.txt').write_text(windows_libraries(Path(folders[0].split('=', 1)[1])))
         (CACHE / 'windows-optional-arguments.txt').write_text(
-            windows_optional_arguments(pins_of(SDK_HEADERS)['win32metadata']))
+            windows_optional_arguments(MANIFEST.pin('win32metadata')))
         (CACHE / 'windows-parameter-names.txt').write_text(windows_parameters.lines(windows_parameters.load()))
         (CACHE / 'windows-members.txt').write_text(windows_members.lines(windows_members.load()))
         (CACHE / 'windows-metadata-types.txt').write_text(windows_metadata_types(
-            pins_of(SDK_HEADERS)['win32metadata'], Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include'))
+            MANIFEST.pin('win32metadata'), Path(folders[0].split('=', 1)[1]) / 'mingw-w64-headers/include'))
     header = scratch / (module + '.header')
     header.write_text(header_comment(sources))
     extra = ['--', *clang_arguments] if clang_arguments else []
@@ -553,6 +574,9 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
     for group in ['', *groups]:
         raw = scratch / (module + (f'-{group}' if group else '') + '.jai')
         selection = [f'--group={group}'] if group else []
+        wrapper_file = scratch / (module + '-wrappers.c')
+        if wrappers is not None and not group:
+            selection.append(f'--wrappers={wrapper_file}')
         done = subprocess.run([exe, *selection, module, str(raw), str(header), *folders, *extra],
                               cwd=ROOT, env=stdlib_env(), capture_output=True, text=True)
         if done.returncode != 0:
@@ -562,6 +586,8 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
                 continue
             if 'error' in line.lower() or 'skipped' in line or 'Bindings_Generator: note:' in line:
                 print(f'{module}: {line}', file=sys.stderr)
+        if wrappers is not None and not group:
+            wrappers.append(wrapper_file.read_text())
         text = quote_bracketed_notes(raw.read_text())
         if not raw_only:
             text = notes.add(text, notes.NOTES.get(module, {}))
@@ -587,6 +613,18 @@ def generate(module, jaic, jaifmt, scratch, system, clang_arguments, aftermath, 
     return texts['']
 
 
+def system_readings(module, windows):
+    """How a module in `MERGED` is read for each system: {system: (generator system, clang arguments, sysroot)}."""
+    triple, multiarch, defines = LINUX_CPUS['x64']
+    root = debian_sysroot(MANIFEST.pin('debian_sysroot'), 'x64', multiarch)
+    return {
+        'macos': ('OS', ['--target=arm64-apple-macos', '-isysroot', macos_sdk()], None),
+        'linux': ('Operating_System_Tag.LINUX',
+                  [f'--target={triple}', '-nostdlibinc', f'-isystem{root / "usr/include"}', *defines], root),
+        'windows': ('Operating_System_Tag.WINDOWS', windows, None),
+    }
+
+
 def group_file(name, group):
     """The file a group of the declarations of `name` is written to, beside it: `declarations-prototypes.jai` for
     the group `prototypes` of `declarations.jai`, `declarations/windows-debug.jai` for `debug` of `declarations/windows.jai`.
@@ -603,7 +641,7 @@ def generate_gl(jaic, jaifmt, scratch, windows):
     raw = generate('GL', jaic, jaifmt, scratch, system, [], None, raw_only=True)
     wgl = generate('GL_WGL', jaic, jaifmt, scratch, 'Operating_System_Tag.WINDOWS', windows, None, raw_only=True)
     glx = generate('GL_GLX', jaic, jaifmt, scratch, system, [], None, raw_only=True)
-    folders = {pin: fetch(pins_of(SDK_HEADERS)[pin], CACHE / pin) for pin in ('libglvnd', 'opengl_registry')}
+    folders = {pin: fetch(MANIFEST.pin(pin), CACHE / pin) for pin in ('libglvnd', 'opengl_registry')}
 
     def read(pin, path):
         return (Path(folders[pin]) / path).read_text(errors='replace')
@@ -633,7 +671,7 @@ def main():
     require_pinned_libclang()
     stale = []
     modules = args.module or [m for m in MODULES if m not in GL_PARTS]
-    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | {'GL', 'SDL_syswm'}).intersection(modules) else []
+    windows = windows_arguments() if (WINDOWS | WINDOWS_ONLY | MERGED | {'GL', 'SDL_syswm'}).intersection(modules) else []
     with tempfile.TemporaryDirectory() as scratch:
         for module in modules:
             if module == 'nvidia_aftermath' and not args.aftermath_sdk:
@@ -654,7 +692,7 @@ def main():
                 continue
             # Each declarations file, the system it is for and its extra clang arguments. The host's
             # headers stand for every system but Windows: they agree on the sizes of C's types.
-            outputs = [('declarations.jai', 'OS', [])]
+            outputs = [('generated.jai' if module == 'WebGPU' else 'declarations.jai', 'OS', [])]
             folder = FOLDERS.get(module, module)
             if module in TARGETS:
                 folder, targets = TARGETS[module]
@@ -665,10 +703,10 @@ def main():
                 outputs = [(f'declarations/windows-{cpu}.jai', 'Operating_System_Tag.WINDOWS', windows_arguments(triple))
                            for cpu, triple in WINDOWS_CPUS.items()]
             sysroots = {}
-            if module == 'POSIX_linux':
-                folder = 'POSIX'
-                source = pins_of(SDK_HEADERS)['debian_sysroot']
-                outputs = []
+            if module in LINUX_MODULES:
+                folder = LINUX_MODULES[module]
+                source = MANIFEST.pin('debian_sysroot')
+                outputs = [] if module != 'Curl' or sys.platform != 'darwin' else outputs
                 for cpu, (triple, multiarch, defines) in LINUX_CPUS.items():
                     root = debian_sysroot(source, cpu, multiarch)
                     outputs.append((f'declarations/linux-{cpu}.jai', 'Operating_System_Tag.LINUX',
@@ -676,7 +714,7 @@ def main():
                     sysroots[f'declarations/linux-{cpu}.jai'] = root
             if module == 'evdev':
                 folder = 'Gamepad'
-                source = pins_of(SDK_HEADERS)['debian_sysroot']
+                source = MANIFEST.pin('debian_sysroot')
                 triple, multiarch, defines = LINUX_CPUS['x64']
                 root = debian_sysroot(source, 'x64', multiarch)
                 outputs = [('evdev.jai', 'Operating_System_Tag.LINUX',
@@ -684,7 +722,7 @@ def main():
                 sysroots['evdev.jai'] = root
             if module == 'Linux':
                 # The kernel records and constants are the same on every CPU the stdlib supports; x64 stands for them.
-                source = pins_of(SDK_HEADERS)['debian_sysroot']
+                source = MANIFEST.pin('debian_sysroot')
                 triple, multiarch, defines = LINUX_CPUS['x64']
                 root = debian_sysroot(source, 'x64', multiarch)
                 outputs = [('declarations/linux.jai', 'Operating_System_Tag.LINUX',
@@ -692,7 +730,7 @@ def main():
                 sysroots['declarations/linux.jai'] = root
             if module == 'POSIX_android':
                 folder = 'POSIX'
-                source = pins_of(SDK_HEADERS)['android_ndk']
+                source = MANIFEST.pin('android_ndk')
                 outputs = []
                 for cpu, (triple, multiarch) in ANDROID_CPUS.items():
                     root = ndk_sysroot(source, cpu, multiarch)
@@ -703,7 +741,7 @@ def main():
             if module == 'SDL_syswm':
                 # SDL_SysWMinfo holds the handles of the windowing system the header is read for: a file per system.
                 folder = 'SDL'
-                source = pins_of(SDK_HEADERS)['debian_sysroot']
+                source = MANIFEST.pin('debian_sysroot')
                 triple, multiarch, defines = LINUX_CPUS['x64']
                 root = debian_sysroot(source, 'x64', multiarch)
                 outputs = [('declarations/syswm-macos.jai', 'OS', ['--target=arm64-apple-macos', '-DSDL_VIDEO_DRIVER_COCOA']),
@@ -721,7 +759,7 @@ def main():
                 outputs = [('module.jai', 'OS', [])]
             if module in ANDROID_MODULES:
                 folder = ANDROID_MODULES[module]
-                source = pins_of(SDK_HEADERS)['android_ndk']
+                source = MANIFEST.pin('android_ndk')
                 triple, multiarch = ANDROID_CPUS['arm64']
                 root = ndk_sysroot(source, 'arm64', multiarch)
                 outputs = [('declarations.jai', 'Operating_System_Tag.LINUX',
@@ -730,6 +768,32 @@ def main():
             if module in WINDOWS:
                 outputs.append(('declarations/windows.jai', 'Operating_System_Tag.WINDOWS',
                                 msvc_arguments(windows) if module in MSVC_CXX else windows))
+            if module in MERGED:
+                texts, sources = {}, {}
+                for system, (tag, clang_arguments, sysroot) in system_readings(module, windows).items():
+                    found = []
+                    texts[system] = generate(module, jaic, jaifmt, Path(scratch), tag, clang_arguments, None, sdk=sysroot,
+                                             wrappers=found)
+                    sources[system] = found[0]
+                if os.environ.get('DEBUG_SYSTEMS'):
+                    for system, body in texts.items():
+                        Path(os.environ['DEBUG_SYSTEMS'], system + '.jai').write_text(body)
+                text = subprocess.run([str(jaifmt), '--stdin', '--config', str(ROOT / 'jacket.toml')],
+                                      input=merge_systems.merge(texts), capture_output=True, text=True, check=True).stdout
+                wrappers = merge_systems.merge(sources, conditions=merge_systems.C_CONDITIONS)
+                source = fetch(MANIFEST.pin('sdl3'), CACHE / 'sdl3')
+                files = {ROOT / 'stdlib' / folder / 'declarations.jai': text, ROOT / WRAPPERS[module]: wrappers,
+                         ROOT / 'stdlib' / folder / 'NOTICES.txt': sdl3_notices.header_notices(source),
+                         ROOT / 'stdlib' / folder / 'THIRD-PARTY-NOTICES.txt': sdl3_notices.native_notices(source)}
+                for out, content in files.items():
+                    # Exact bytes, so a checkout that converts line endings is stale.
+                    if args.check:
+                        if not out.is_file() or out.read_bytes() != content.encode('utf-8'):
+                            stale.append(str(out.relative_to(ROOT)))
+                    else:
+                        out.write_bytes(content.encode('utf-8'))
+                        print('wrote ' + str(out.relative_to(ROOT)))
+                continue
             for name, system, clang_arguments in outputs:
                 parts = {}
                 text = generate(module, jaic, jaifmt, Path(scratch), system, clang_arguments, args.aftermath_sdk,

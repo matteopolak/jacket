@@ -15,6 +15,7 @@ import tarfile
 from toolkit.download import fetch
 from pathlib import Path
 
+from bindings.sdl3_layout import write_layout_header
 from repo_output import output_dir
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.platforms import PLATFORMS
@@ -466,6 +467,9 @@ def build(out, plat, cache=None, offline=False, jobs=2):
         consumer_args = toolchain + consumer_args
     if stage.exists():
         shutil.rmtree(stage)
+    # The compiler that builds the library checks the layouts the bindings assert.
+    layout = builddir.parent / f"layout-{plat}.h"
+    write_layout_header(plat.split("-")[0], layout)
     subprocess.run(
         [
             "cmake",
@@ -475,6 +479,7 @@ def build(out, plat, cache=None, offline=False, jobs=2):
             str(builddir),
             f"-DSDL_SOURCE={src}",
             f"-DSDL_JAI_PLATFORM={plat}",
+            f"-DJAI_SDL3_LAYOUT_HEADER={layout}",
             f"-DCMAKE_INSTALL_PREFIX={stage}",
             *options,
         ],
@@ -507,22 +512,15 @@ def build(out, plat, cache=None, offline=False, jobs=2):
     subprocess.run(
         ["cmake", "--install", str(builddir), "--config", "Release"], check=True
     )
-    ledger = json.loads((ROOT / "stdlib/Extensions/SDL3/coverage.json").read_text())
+    # The installed headers are the pinned source's, except the test library's, which is not installed.
     installed = {p.name: p for p in (stage / "include/SDL3").glob("*.h")}
-    classified = ledger["headers"]
-    expected_headers = {
-        name
-        for name, entry in classified.items()
-        if entry["category"] != "auxiliary_test_library"
-    }
-    if set(installed) != expected_headers:
-        raise RuntimeError(
-            "SDL installed header set differs from the comprehensive core coverage ledger"
-        )
+    sources = {p.name: p for p in (src / "include/SDL3").glob("*.h") if not p.name.startswith("SDL_test")}
+    if set(installed) != set(sources):
+        raise RuntimeError("the installed SDL headers differ from the pinned source's public headers")
     header_evidence = {}
     for name, path in sorted(installed.items()):
         installed_hash = sha256_file(path)
-        source_hash = classified[name]["sha256"]
+        source_hash = sha256_file(sources[name])
         if installed_hash != source_hash and name != "SDL_revision.h":
             raise RuntimeError(
                 f"installed SDL header differs from verified source: {name}"
@@ -552,7 +550,7 @@ def build(out, plat, cache=None, offline=False, jobs=2):
     lic = out / "licenses/sdl3"
     lic.mkdir(parents=True, exist_ok=True)
     from native.build_native_libs import copy_licenses
-    from bindings.sdl3_gen import native_notices
+    from bindings.sdl3_notices import native_notices
 
     copy_licenses("sdl3", source, src, out)
     # Match the exact LF/UTF-8 checked-in generated notice asset on Windows too.

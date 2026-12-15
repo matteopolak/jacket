@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 project(JaiSDL3 LANGUAGES C)
-if(NOT SDL_SOURCE OR NOT SDL_JAI_PLATFORM)
-  message(FATAL_ERROR "SDL_SOURCE and SDL_JAI_PLATFORM are required")
+if(NOT SDL_SOURCE OR NOT SDL_JAI_PLATFORM OR NOT JAI_SDL3_LAYOUT_HEADER)
+  message(FATAL_ERROR "SDL_SOURCE, SDL_JAI_PLATFORM and JAI_SDL3_LAYOUT_HEADER are required")
 endif()
 if(SDL_JAI_PLATFORM MATCHES "arm64$")
   set(JAI_SDL3_CPU JAI_SDL3_CPU_ARM64=1)
@@ -27,12 +27,12 @@ get_target_property(sdl_shared_type SDL3-shared TYPE)
 if(NOT sdl_static_type STREQUAL "STATIC_LIBRARY" OR NOT sdl_shared_type STREQUAL "SHARED_LIBRARY")
   message(FATAL_ERROR "SDL3 package requires distinct static and shared library targets")
 endif()
-set_source_files_properties("${CMAKE_CURRENT_LIST_DIR}/inline-${SDL_JAI_PLATFORM}.c" "${CMAKE_CURRENT_LIST_DIR}/macros.c"
+set_source_files_properties("${CMAKE_CURRENT_LIST_DIR}/inline.c" "${CMAKE_CURRENT_LIST_DIR}/macros.c"
                             TARGET_DIRECTORY SDL3-static SDL3-shared PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
 # SDL's header-only helpers and real function-like macros, with stable C entry points.
 # SDL3's own public export annotations put them in the runtime as well as the archive.
 foreach(target SDL3-static SDL3-shared)
-  target_sources(${target} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/inline-${SDL_JAI_PLATFORM}.c" "${CMAKE_CURRENT_LIST_DIR}/macros.c")
+  target_sources(${target} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/inline.c" "${CMAKE_CURRENT_LIST_DIR}/macros.c")
   if(MSVC)
     # An unavailable inline helper must fail compilation, never become an
     # assumed external int function and surface only as a DLL link failure.
@@ -60,7 +60,7 @@ endif()
 foreach(mode static shared)
   add_executable(jai-sdl3-smoke-${mode} smoke.c)
   target_compile_definitions(jai-sdl3-smoke-${mode} PRIVATE ${JAI_SDL3_CPU}
-    JAI_SDL3_LAYOUT_HEADER="${CMAKE_CURRENT_LIST_DIR}/../../../stdlib/Extensions/SDL3/tests/c-layout-${SDL_JAI_PLATFORM}.h")
+    JAI_SDL3_LAYOUT_HEADER="${JAI_SDL3_LAYOUT_HEADER}")
   set_target_properties(jai-sdl3-smoke-${mode} PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED YES)
   target_link_libraries(jai-sdl3-smoke-${mode} PRIVATE SDL3-${mode})
 endforeach()

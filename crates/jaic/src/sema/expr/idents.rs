@@ -934,7 +934,14 @@ impl Compiler {
                 (None, Some(d)) if let Some(ty) = self.caller_default_type(d)? => ty,
                 (None, Some(d)) => {
                     let op = self.check_expr_no_emit(scope, d)?;
-                    self.settle_untyped(op, None).ty()
+                    let ty = self.settle_untyped(op, None).ty();
+
+                    // `user := null` declares a `*void`, as `p := null;` does.
+                    if ty == TypeId::NULL {
+                        self.ty.types.pointer(TypeId::VOID)
+                    } else {
+                        ty
+                    }
                 }
                 (None, None) => {
                     return err(

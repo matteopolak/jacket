@@ -195,9 +195,15 @@ ImDrawList :: struct {
     AddText :: (this: *ImDrawList, pos: ImVec2, col: ImU32, text_begin: *u8, text_end: *u8 = null) -> void {
         AddText(this, *pos, col, text_begin, text_end);
     }
+    AddText :: (this: *ImDrawList, pos: ImVec2, col: ImU32, text: string) -> void {
+        AddText(this, pos, col, text.data, text.data + text.count);
+    }
     AddText :: (this: *ImDrawList, font: *ImFont, font_size: float32, pos: *ImVec2, col: ImU32, text_begin: *u8, text_end: *u8, wrap_width: float32, cpu_fine_clip_rect: *ImVec4) -> void #cpp_method #foreign imgui "_ZN10ImDrawList7AddTextEPK6ImFontfRK6ImVec2jPKcS7_fPK6ImVec4";
     AddText :: (this: *ImDrawList, font: *ImFont, font_size: float32, pos: ImVec2, col: ImU32, text_begin: *u8, text_end: *u8 = null, wrap_width: float32 = cast(float32) (0.0), cpu_fine_clip_rect: *ImVec4 = null) -> void {
         AddText(this, font, font_size, *pos, col, text_begin, text_end, wrap_width, cpu_fine_clip_rect);
+    }
+    AddText :: (this: *ImDrawList, font: *ImFont, font_size: float32, pos: ImVec2, col: ImU32, text: string, wrap_width: float32 = cast(float32) (0.0), cpu_fine_clip_rect: *ImVec4 = null) -> void {
+        AddText(this, font, font_size, pos, col, text.data, text.data + text.count, wrap_width, cpu_fine_clip_rect);
     }
     AddPolyline :: (this: *ImDrawList, points: *ImVec2, num_points: s32, col: ImU32, flags: ImDrawFlags, thickness: float32) -> void #cpp_method #foreign imgui "_ZN10ImDrawList11AddPolylineEPK6ImVec2ijif";
     AddConvexPolyFilled :: (this: *ImDrawList, points: *ImVec2, num_points: s32, col: ImU32) -> void #cpp_method #foreign imgui "_ZN10ImDrawList19AddConvexPolyFilledEPK6ImVec2ij";
@@ -379,7 +385,13 @@ ImFont :: struct {
     // disable. 'wrap_width' enable automatic word-wrapping across multiple lines to fit into given
     // width. 0.0f to disable.
     CalcTextSizeA :: (this: *ImFont, size: float32, max_width: float32, wrap_width: float32, text_begin: *u8, text_end: *u8 = null, remaining: **u8 = null) -> ImVec2 #cpp_method #foreign imgui "_ZNK6ImFont13CalcTextSizeAEfffPKcS1_PS1_";
+    CalcTextSizeA :: (this: *ImFont, size: float32, max_width: float32, wrap_width: float32, text: string, remaining: **u8 = null) -> ImVec2 {
+        return CalcTextSizeA(this, size, max_width, wrap_width, text.data, text.data + text.count, remaining);
+    }
     CalcWordWrapPositionA :: (this: *ImFont, scale: float32, text: *u8, text_end: *u8, wrap_width: float32) -> *u8 #cpp_method #foreign imgui "_ZNK6ImFont21CalcWordWrapPositionAEfPKcS1_f";
+    CalcWordWrapPositionA :: (this: *ImFont, scale: float32, text: string, wrap_width: float32) -> *u8 {
+        return CalcWordWrapPositionA(this, scale, text.data, text.data + text.count, wrap_width);
+    }
     RenderChar :: (this: *ImFont, draw_list: *ImDrawList, size: float32, pos: *ImVec2, col: ImU32, c: ImWchar) -> void #cpp_method #foreign imgui "_ZNK6ImFont10RenderCharEP10ImDrawListfRK6ImVec2jt";
     RenderChar :: (this: *ImFont, draw_list: *ImDrawList, size: float32, pos: ImVec2, col: ImU32, c: ImWchar) -> void {
         RenderChar(this, draw_list, size, *pos, col, c);
@@ -387,6 +399,9 @@ ImFont :: struct {
     RenderText :: (this: *ImFont, draw_list: *ImDrawList, size: float32, pos: *ImVec2, col: ImU32, clip_rect: *ImVec4, text_begin: *u8, text_end: *u8, wrap_width: float32, cpu_fine_clip: bool) -> void #cpp_method #foreign imgui "_ZNK6ImFont10RenderTextEP10ImDrawListfRK6ImVec2jRK6ImVec4PKcS9_fb";
     RenderText :: (this: *ImFont, draw_list: *ImDrawList, size: float32, pos: ImVec2, col: ImU32, clip_rect: ImVec4, text_begin: *u8, text_end: *u8, wrap_width: float32 = cast(float32) (0.0), cpu_fine_clip := false) -> void {
         RenderText(this, draw_list, size, *pos, col, *clip_rect, text_begin, text_end, wrap_width, cpu_fine_clip);
+    }
+    RenderText :: (this: *ImFont, draw_list: *ImDrawList, size: float32, pos: ImVec2, col: ImU32, clip_rect: ImVec4, text: string, wrap_width: float32 = cast(float32) (0.0), cpu_fine_clip := false) -> void {
+        RenderText(this, draw_list, size, pos, col, clip_rect, text.data, text.data + text.count, wrap_width, cpu_fine_clip);
     }
     // `[Internal]` Don't use!
     BuildLookupTable :: (this: *ImFont) -> void #cpp_method #foreign imgui "_ZN6ImFont16BuildLookupTableEv";
@@ -586,6 +601,9 @@ ImFontGlyphRangesBuilder :: struct {
     SetBit :: (this: *ImFontGlyphRangesBuilder, n: u64) -> void #cpp_method #foreign imgui "_ZN24ImFontGlyphRangesBuilder6SetBitEm";
     AddChar :: (this: *ImFontGlyphRangesBuilder, c: ImWchar) -> void #cpp_method #foreign imgui "_ZN24ImFontGlyphRangesBuilder7AddCharEt";
     AddText :: (this: *ImFontGlyphRangesBuilder, text: *u8, text_end: *u8 = null) -> void #cpp_method #foreign imgui "_ZN24ImFontGlyphRangesBuilder7AddTextEPKcS1_";
+    AddText :: (this: *ImFontGlyphRangesBuilder, text: string) -> void {
+        AddText(this, text.data, text.data + text.count);
+    }
     AddRanges :: (this: *ImFontGlyphRangesBuilder, ranges: *ImWchar) -> void #cpp_method #foreign imgui "_ZN24ImFontGlyphRangesBuilder9AddRangesEPKt";
     BuildRanges :: (this: *ImFontGlyphRangesBuilder, out_ranges: *ImVector(u16)) -> void #cpp_method #foreign imgui "_ZN24ImFontGlyphRangesBuilder11BuildRangesEP8ImVectorItE";
 }
@@ -763,6 +781,9 @@ InputTextCallbackData :: struct {
     Constructor :: (this: *InputTextCallbackData) -> void #cpp_method #foreign imgui "_ZN26ImGuiInputTextCallbackDataC1Ev";
     DeleteChars :: (this: *InputTextCallbackData, pos: s32, bytes_count: s32) -> void #cpp_method #foreign imgui "_ZN26ImGuiInputTextCallbackData11DeleteCharsEii";
     InsertChars :: (this: *InputTextCallbackData, pos: s32, text: *u8, text_end: *u8 = null) -> void #cpp_method #foreign imgui "_ZN26ImGuiInputTextCallbackData11InsertCharsEiPKcS1_";
+    InsertChars :: (this: *InputTextCallbackData, pos: s32, text: string) -> void {
+        InsertChars(this, pos, text.data, text.data + text.count);
+    }
     SelectAll :: (this: *InputTextCallbackData) -> void #cpp_method #foreign imgui "_ZN26ImGuiInputTextCallbackData9SelectAllEv";
     ClearSelection :: (this: *InputTextCallbackData) -> void #cpp_method #foreign imgui "_ZN26ImGuiInputTextCallbackData14ClearSelectionEv";
     HasSelection :: (this: *InputTextCallbackData) -> bool #cpp_method #foreign imgui "_ZNK26ImGuiInputTextCallbackData12HasSelectionEv";
@@ -1017,6 +1038,9 @@ TextBuffer :: struct {
     reserve :: (this: *TextBuffer, capacity: s32) -> void #cpp_method #foreign imgui "_ZN15ImGuiTextBuffer7reserveEi";
     c_str :: (this: *TextBuffer) -> *u8 #cpp_method #foreign imgui "_ZNK15ImGuiTextBuffer5c_strEv";
     append :: (this: *TextBuffer, str: *u8, str_end: *u8 = null) -> void #cpp_method #foreign imgui "_ZN15ImGuiTextBuffer6appendEPKcS1_";
+    append :: (this: *TextBuffer, str: string) -> void {
+        append(this, str.data, str.data + str.count);
+    }
     appendf_CFormat :: (this: *TextBuffer, fmt: *u8, varargs_0: ..Any) -> void #cpp_method #foreign imgui "_ZN15ImGuiTextBuffer7appendfEPKcz";
     appendf :: (this: *TextBuffer, fmt: string, __args: ..Any) -> void {
         message := sprint(fmt, ..__args);
@@ -1030,6 +1054,9 @@ TextFilter :: struct {
     Constructor :: (this: *TextFilter, default_filter: *u8 = "".data) -> void #cpp_method #foreign imgui "_ZN15ImGuiTextFilterC1EPKc";
     Draw :: (this: *TextFilter, label: *u8 = "Filter (inc,-exc)".data, width: float32 = cast(float32) (0.0)) -> bool #cpp_method #foreign imgui "_ZN15ImGuiTextFilter4DrawEPKcf";
     PassFilter :: (this: *TextFilter, text: *u8, text_end: *u8 = null) -> bool #cpp_method #foreign imgui "_ZNK15ImGuiTextFilter10PassFilterEPKcS1_";
+    PassFilter :: (this: *TextFilter, text: string) -> bool {
+        return PassFilter(this, text.data, text.data + text.count);
+    }
     Build :: (this: *TextFilter) -> void #cpp_method #foreign imgui "_ZN15ImGuiTextFilter5BuildEv";
     Clear :: (this: *TextFilter) -> void #cpp_method #foreign imgui "_ZN15ImGuiTextFilter5ClearEv";
     IsActive :: (this: *TextFilter) -> bool #cpp_method #foreign imgui "_ZNK15ImGuiTextFilter8IsActiveEv";
@@ -1745,14 +1772,29 @@ GetFrameHeightWithSpacing :: () -> float32 #c_call #foreign imgui "_ZN5ImGui25Ge
 //   normally displayed.
 PushID :: (str_id: *u8) -> void #c_call #foreign imgui "_ZN5ImGui6PushIDEPKc";
 PushID :: (str_id_begin: *u8, str_id_end: *u8) -> void #c_call #foreign imgui "_ZN5ImGui6PushIDEPKcS1_";
+
+PushID :: (str_id: string) -> void {
+    PushID(str_id.data, str_id.data + str_id.count);
+}
+
 PushID :: (ptr_id: *void) -> void #c_call #foreign imgui "_ZN5ImGui6PushIDEPKv";
 PushID :: (int_id: s32) -> void #c_call #foreign imgui "_ZN5ImGui6PushIDEi";
 PopID :: () -> void #c_call #foreign imgui "_ZN5ImGui5PopIDEv";
 GetID :: (str_id: *u8) -> ID #c_call #foreign imgui "_ZN5ImGui5GetIDEPKc";
 GetID :: (str_id_begin: *u8, str_id_end: *u8) -> ID #c_call #foreign imgui "_ZN5ImGui5GetIDEPKcS1_";
+
+GetID :: (str_id: string) -> ID {
+    return GetID(str_id.data, str_id.data + str_id.count);
+}
+
 GetID :: (ptr_id: *void) -> ID #c_call #foreign imgui "_ZN5ImGui5GetIDEPKv";
 // Widgets: Text
 TextUnformatted :: (text: *u8, text_end: *u8 = null) -> void #c_call #foreign imgui "_ZN5ImGui15TextUnformattedEPKcS1_";
+
+TextUnformatted :: (text: string) -> void {
+    TextUnformatted(text.data, text.data + text.count);
+}
+
 Text_CFormat :: (fmt: *u8, varargs_0: ..Any) -> void #c_call #foreign imgui "_ZN5ImGui4TextEPKcz";
 
 Text :: (fmt: string, __args: ..Any) -> void {
@@ -2340,6 +2382,11 @@ BeginChildFrame :: (id: ID, size: ImVec2, flags: WindowFlags = cast(WindowFlags)
 EndChildFrame :: () -> void #c_call #foreign imgui "_ZN5ImGui13EndChildFrameEv";
 // Text Utilities
 CalcTextSize :: (text: *u8, text_end: *u8 = null, hide_text_after_double_hash := false, wrap_width: float32 = -(1.0)) -> ImVec2 #c_call #foreign imgui "_ZN5ImGui12CalcTextSizeEPKcS1_bf";
+
+CalcTextSize :: (text: string, hide_text_after_double_hash := false, wrap_width: float32 = cast(float32) (-(1.0))) -> ImVec2 {
+    return CalcTextSize(text.data, text.data + text.count, hide_text_after_double_hash, wrap_width);
+}
+
 // Color Utilities
 ColorConvertU32ToFloat4 :: (in: ImU32) -> ImVec4 #c_call #foreign imgui "_ZN5ImGui23ColorConvertU32ToFloat4Ej";
 ColorConvertFloat4ToU32 :: (in: *ImVec4) -> ImU32 #c_call #foreign imgui "_ZN5ImGui23ColorConvertFloat4ToU32ERK6ImVec4";

@@ -180,8 +180,13 @@ fn a_namespaced_alias_that_has_the_operator_is_suggested_when_the_type_module_la
     let text = error.render(&compiler.src.sources);
 
     assert!(
-        text.contains("`P` declares `operator +`: call `P.operator +(..)` or add `using P;`"),
+        text.contains("`P` declares `operator +`: call `P.operator +(a, b)` or add `using P;`"),
         "{text}"
+    );
+    assert_eq!(
+        text.matches("declares `operator +`").count(),
+        1,
+        "the call and the `using` alternative share one line: {text}"
     );
     assert_eq!(
         replacement(&error),
@@ -236,6 +241,28 @@ fn a_mismatch_names_the_operands_and_lists_the_overloads_as_notes() {
     );
     assert!(!text.contains("in call to"), "{text}");
     assert!(text.contains("`operator +` is declared here"), "{text}");
+}
+
+#[test]
+fn many_overloads_are_listed_up_to_a_few_and_the_rest_counted() {
+    let overloads: String = (0..6)
+        .map(|i| format!("S{i} :: struct {{ n: int; }} operator + :: (a: S{i}, b: S{i}) -> S{i} {{ return a; }}\n"))
+        .collect();
+    let (result, _, compiler) = compile(&format!(
+        "{overloads}
+        Other :: struct {{ n: int; }}
+        main :: () {{ a: S0; b: Other; c := a + b; }}"
+    ));
+    let text = result
+        .expect_err("no overload takes both")
+        .render(&compiler.src.sources);
+
+    assert_eq!(
+        text.matches("`operator +` is declared here").count(),
+        3,
+        "{text}"
+    );
+    assert!(text.contains("and 3 more `operator +` overloads"), "{text}");
 }
 
 fn import_suggestions(d: &Diagnostic) -> Vec<String> {

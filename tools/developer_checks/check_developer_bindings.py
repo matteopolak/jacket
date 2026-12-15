@@ -46,13 +46,16 @@ def main():
     for case, reason in [("bitfield", "bitfield member"), ("malformed", "error:"),
                          ("macro-function", "function-like macro"),
                          ("macro-wide-string", "not a supported byte string constant"),
-                         ("macro-nul-string", "not a supported byte string constant"),
-                         ("macro-nonfinite", "nonfinite floating macro")]:
+                         ("macro-nul-string", "not a supported byte string constant")]:
         rejected.write_text("existing output must survive")
         run([tool, driven(f"bindings-{case}.h"), rejected, "native"],
             returncode=1, diagnostic=reason)
         if rejected.read_text() != "existing output must survive":
             raise RuntimeError(f"{case} replaced output despite generation failure")
+    # Infinity and NaN are written as the bits of the float.
+    run([tool, driven("bindings-macro-nonfinite.h"), output, "native"])
+    if "ORIGINAL_INFINITY :: 0h7F800000;" not in output.read_text():
+        raise RuntimeError("A non-finite floating macro must be written as the bits of its float")
     cpp_header = ROOT / "stdlib/Bindings_Generator/tests/driven/bindings-cpp-input.h"
     run([prefix / "bin/clang++", "-x", "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsyntax-only", cpp_header])
     for triple in ["aarch64-apple-macos", TRIPLES["linux-x64"], TRIPLES["windows-x64"]]:

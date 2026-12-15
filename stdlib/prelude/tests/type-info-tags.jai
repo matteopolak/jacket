@@ -13,15 +13,40 @@ name_of :: (info: *Type_Info) -> string {
         case .TYPE; #through;
         case .CODE; #through;
         case .UNTYPED_LITERAL; #through;
-        case .UNTYPED_ENUM; #through;
-        case .SCOPE;
+        case .UNTYPED_ENUM;
             return "compile-time";
         case;
             return "other";
     }
 }
 
+// A switch that names every tag is complete without any other member.
+is_complete :: (info: *Type_Info) -> bool {
+    if #complete info.type == {
+        case .INTEGER; #through;
+        case .FLOAT; #through;
+        case .BOOL; #through;
+        case .STRING; #through;
+        case .POINTER; #through;
+        case .PROCEDURE; #through;
+        case .VOID; #through;
+        case .STRUCT; #through;
+        case .ARRAY; #through;
+        case .OVERLOAD_SET; #through;
+        case .ANY; #through;
+        case .ENUM; #through;
+        case .POLYMORPHIC_VARIABLE; #through;
+        case .TYPE; #through;
+        case .CODE; #through;
+        case .UNTYPED_LITERAL; #through;
+        case .UNTYPED_ENUM; #through;
+        case .VARIANT;
+            return true;
+    }
+}
+
 main :: () {
+    print("%\n", is_complete(type_info(int)));
     print("%\n", name_of(type_info(int)));
     print("%\n", name_of(type_info(Type)));
     print("%\n", name_of(type_info(string)));

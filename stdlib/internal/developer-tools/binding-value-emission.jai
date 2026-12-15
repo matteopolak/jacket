@@ -18,14 +18,16 @@ jai_target_expression_fragment :: (builder: *String_Builder, expression: *Expres
         target := strip_type(target_type, typedefs = true);
         valid := target_type == null;
         omit_name := false;
+        values_of: *Struct;
 
         if target && target.type_of_struct && !target.pointer_to && !target.array_element_type && !(target.flags & .REFERENCE) {
             record := target.type_of_struct;
             valid = !node.type_name || node.type_name == record.name || node.type_name == record.output_name;
             omit_name = valid;
+            values_of = record;
         }
 
-        return valid && jai_struct_literal_fragment(builder, node, scope, hexadecimal, enum_printed, depth, omit_name);
+        return valid && jai_struct_literal_fragment(builder, node, scope, hexadecimal, enum_printed, depth, omit_name, values_of);
     }
 
     if target_type {
@@ -296,9 +298,29 @@ jai_literal_fragment :: (builder: *String_Builder, literal: *Literal, target: *C
         return !builder.failed;
     }
 
+    // Infinity and NaN have no decimal spelling: they are written as the bits of the float, as Jai reads `0h7FC00000`.
     if literal.literal_kind == .FLOAT {
         bits := (cast(*u64) *literal.float_value).*;
-        if (bits & 0x7ff0000000000000) == 0x7ff0000000000000 return false;
+
+        if (bits & 0x7ff0000000000000) == 0x7ff0000000000000 {
+            single := base != null && base.size == 4;
+            digits := ifx single then 8 else 16;
+            value: u64 = bits;
+
+            if single {
+                narrow := cast(float32) literal.float_value;
+                value = (cast(*u32) *narrow).*;
+            }
+
+            append(builder, "0h");
+
+            for 0..digits - 1 {
+                nibble := (value >> cast(u64) ((digits - 1 - it) * 4)) & 0xf;
+                append(builder, ifx nibble < 10 then cast(u8) (#char "0" + nibble) else cast(u8) (#char "A" + nibble - 10));
+            }
+
+            return !builder.failed;
+        }
     }
 
     if base && base.flags & .BOOL && numeric && (!nominal || !nominal.type_of_enum) {
@@ -436,7 +458,8 @@ jai_expression_fragment :: (builder: *String_Builder, expression: *Expression, s
     return false;
 }
 
-jai_struct_literal_fragment :: (builder: *String_Builder, node: *Struct_Literal, scope: *Declaration, hexadecimal: bool, enum_printed: *bool, depth: int, omit_name: bool) -> bool {
+// With the `record` the values initialize, an unsigned value is written as its member's type.
+jai_struct_literal_fragment :: (builder: *String_Builder, node: *Struct_Literal, scope: *Declaration, hexadecimal: bool, enum_printed: *bool, depth: int, omit_name: bool, record: *Struct = null) -> bool {
     if !node || node.values.count < 0 || (node.values.count > 0 && !node.values.data) return false;
     if !BE_Traversal.enter(.STRUCT_LITERAL, node) return false;
 
@@ -445,9 +468,24 @@ jai_struct_literal_fragment :: (builder: *String_Builder, node: *Struct_Literal,
 
     append(builder, ".{");
 
+    members: [..] *Declaration;
+
+    defer array_free(members);
+
+    if record {
+        for member: record.declarations {
+            if !member || member.kind != .DECLARATION || member.storage_class == .Static || member.bitfield_width > 0 || (member.decl_flags & .IS_METADATA) != 0 continue;
+            array_add(*members, member);
+        }
+    }
+
     for value, index: node.values {
         if index > 0 append(builder, ", ");
-        if !jai_expression_fragment(builder, value, scope, hexadecimal, enum_printed, depth + 1) return false;
+
+        // An unsigned value is written with the C type it had, which is not the member's: write it as the member's.
+        if index < members.count && value.kind == .LITERAL && (cast(*Literal) value).literal_kind == .UNSIGNED_INTEGER {
+            if !jai_target_expression_fragment(builder, value, members[index].type, scope, hexadecimal, enum_printed, depth + 1) return false;
+        } else if !jai_expression_fragment(builder, value, scope, hexadecimal, enum_printed, depth + 1) return false;
     }
 
     append(builder, "}");

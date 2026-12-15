@@ -80,6 +80,7 @@ gm_evaluate_macro_declaration :: (declaration: *Declaration) -> literal: *Litera
         native := clang_getCanonicalType(clang_getCursorType(cursor));
 
         gm_macro_probe_is_pointer = native.kind == .Pointer;
+        if native.kind == .Record gm_initializer_defaults(cursor, native);
         if !gm_probe_type_supported(native) return null, null, true, false;
 
         value := gm_native_literal(cursor, clang_getNullCursor(), false);
@@ -96,4 +97,121 @@ gm_evaluate_macro_declaration :: (declaration: *Declaration) -> literal: *Litera
         log_error("Bindings_Generator: macro evaluation requires the tooling-owned native evaluation probe\n");
         return null, null, false, false;
     }
+}
+
+// A record-valued macro such as `#define POINT_INIT ((Point) { 1, 2 })` sets the members of its record: each initializer
+// becomes the default of the member in that place, when the options ask for it. `cursor` is the macro's value in the probe.
+gm_initializer_defaults :: (cursor: CXCursor, native: CXType) {
+    options := gm_active_options();
+    generator := gm_active_generator();
+
+    if !options || !generator || !options.member_defaults_from_initializer_macros return;
+
+    spelling := clang_getCursorSpelling(clang_getTypeDeclaration(native));
+
+    defer clang_disposeString(spelling);
+    name := to_string(clang_getCString(spelling));
+    existing: *Declaration;
+
+    for generator.global_scope.members if it && it.kind == .STRUCT && it.name == name existing = it;
+    if !existing return;
+
+    list, has_list := gm_find_initializer_list(cursor, 0);
+    if !has_list return;
+
+    expression := gm_build_expression(list, cursor);
+    if !expression || expression.kind != .STRUCT_LITERAL return;
+
+    gm_apply_initializer_defaults(cast(*Struct) existing, cast(*Struct_Literal) expression);
+}
+
+// The initializer list that `cursor`'s value is, through the parentheses, casts and compound literal around it.
+gm_find_initializer_list :: (cursor: CXCursor, depth: int) -> CXCursor, bool {
+    if cursor.kind == .InitListExpr return cursor, true;
+    if depth > 8 return cursor, false;
+
+    children := native_children(cursor);
+
+    defer array_free(children);
+
+    for child: children {
+        if !clang_isExpression(child.kind) && child.kind != .TypeRef continue;
+
+        list, found := gm_find_initializer_list(child, depth + 1);
+        if found return list, true;
+    }
+
+    return cursor, false;
+}
+
+// Sets the members of `record` that have no default to the values of `literal`, in order, skipping the zero ones.
+gm_apply_initializer_defaults :: (record: *Struct, literal: *Struct_Literal) {
+    index := 0;
+
+    for member: record.declarations {
+        if !member || member.kind != .DECLARATION || member.storage_class == .Static || member.bitfield_width > 0 || (member.decl_flags & .IS_METADATA) != 0 continue;
+        if index >= literal.values.count break;
+
+        value := gm_default_value(literal.values[index], member.type);
+
+        index += 1;
+        if !member.expression && !gm_zero_expression(value) member.expression = value;
+    }
+}
+
+// `value` as the default of something of `type`: without the parentheses the C initializer had, and a zero for a pointer written `null`.
+gm_default_value :: (value: *Expression, type: *CType) -> *Expression {
+    value := value;
+
+    for 0..16 {
+        if !value || value.kind != .PAREN_EXPRESSION break;
+        value = (cast(*Paren_Expression) value).child;
+    }
+
+    if !value return null;
+
+    target := strip_type(type, typedefs = true);
+    if !target return value;
+
+    if value.kind == .LITERAL && target.pointer_to {
+        literal := cast(*Literal) value;
+        if (literal.literal_kind == .INTEGER && literal.int_value == 0) || (literal.literal_kind == .UNSIGNED_INTEGER && literal.uint_value == 0) literal.literal_kind = .NULL;
+    }
+
+    if value.kind == .STRUCT_LITERAL && target.type_of_struct && !target.pointer_to {
+        node := cast(*Struct_Literal) value;
+        index := 0;
+
+        for member: target.type_of_struct.declarations {
+            if !member || member.kind != .DECLARATION || member.storage_class == .Static || member.bitfield_width > 0 || (member.decl_flags & .IS_METADATA) != 0 continue;
+            if index >= node.values.count break;
+
+            node.values[index] = gm_default_value(node.values[index], member.type);
+            index += 1;
+        }
+    }
+
+    return value;
+}
+
+// Whether `expression` is a zero the member has already: `0`, `0.`, `NULL`, or a record whose members all are.
+gm_zero_expression :: (expression: *Expression) -> bool {
+    if !expression return true;
+
+    if expression.kind == .STRUCT_LITERAL {
+        for value: (cast(*Struct_Literal) expression).values if !gm_zero_expression(value) return false;
+        return true;
+    }
+
+    if expression.kind == .PAREN_EXPRESSION return gm_zero_expression((cast(*Paren_Expression) expression).child);
+    if expression.kind != .LITERAL return false;
+
+    literal := cast(*Literal) expression;
+
+    if literal.literal_kind == .NULL return true;
+    if literal.literal_kind == .INTEGER return literal.int_value == 0;
+    if literal.literal_kind == .UNSIGNED_INTEGER return literal.uint_value == 0;
+    if literal.literal_kind == .FLOAT return literal.float_value == 0;
+
+    return false;
 }

@@ -196,8 +196,12 @@ gr_prepare_declaration :: (declaration: *Declaration, _parent: *Declaration, _da
 
     if declaration.kind == .FUNCTION {
         function := cast(*Function) declaration;
+        // A static function has no symbol: its wrapper's name is the one to bind to.
+        if options.static_wrapper_prefix && function.storage_class == .Static function.foreign_name = Generator_Session.copy_text(owner, tprint("%1%2", options.static_wrapper_prefix, function.name));
+
         fix_macos_foreign_name(*function.foreign_name);
         if !function.library function.library = find_lib_for_foreign_name(function.foreign_name);
+
         check_if_foreign_function_should_be_omitted(function);
     }
 

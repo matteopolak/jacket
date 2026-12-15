@@ -2,7 +2,8 @@
 // The flags and enums of SDL2 are types whose members read under the short names (`.RESIZABLE`) and the C names
 // (`SDL_WINDOW_RESIZABLE`), and every C name is also an untyped constant, so code written for C compiles: flags or'd
 // together, `0` and a variable of the flags type all pass as the `flags` of SDL_CreateWindow and SDL_Init. The calls
-// that need a display sit in a procedure that never runs.
+// that need a display sit in a procedure that never runs. The constants of a flag set have its type, so a variable made of
+// them passes as it is, and an integer of the flags' type combines with them as in C.
 #import "Basic";
 #import "SDL";
 
@@ -11,6 +12,11 @@ window_forms :: () {
     flags |= SDL_WINDOW_ALWAYS_ON_TOP;
     typed := SDL_WindowFlags.SDL_WINDOW_RESIZABLE;
     desktop: u32 = xx SDL_WindowFlags.SDL_WINDOW_FULLSCREEN_DESKTOP;
+
+    inferred := SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | SDL_WINDOW_HIDDEN;
+    _ := SDL_CreateWindow("inferred", 0, 0, 1, 1, inferred);
+    drawing := SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC;
+    _ := SDL_CreateRenderer(null, -1, drawing);
 
     a := SDL_CreateWindow("a", 0, 0, 1, 1, 0);
     b := SDL_CreateWindow("b", 0, 0, 1, 1, SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN);
@@ -21,6 +27,7 @@ window_forms :: () {
     _ := SDL_CreateWindow("g", 0, 0, 1, 1, .SDL_WINDOW_VULKAN);
 
     if SDL_GetWindowFlags(a) & SDL_WINDOW_MOUSE_FOCUS {}
+    if SDL_GetWindowFlags(a) & SDL_WindowFlags.MOUSE_FOCUS {}
     if desktop & SDL_WINDOW_FULLSCREEN {}
 
     renderer := SDL_CreateRenderer(a, -1, .ACCELERATED | .PRESENTVSYNC);
@@ -70,6 +77,14 @@ main :: () {
     assert(cast(u32) SDL_WindowFlags.RESIZABLE == 32);
     assert(cast(u32) SDL_WindowFlags.SDL_WINDOW_RESIZABLE == SDL_WINDOW_RESIZABLE);
     assert(SDL_WINDOW_RESIZABLE == 32 && SDL_WINDOW_OPENGL == 2);
+
+    #assert type_of(SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE) == SDL_WindowFlags;
+    #assert type_of(SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC) == SDL_RendererFlags;
+
+    // An integer of the flags' type takes them as in C.
+    integer: u32 = 34;
+    assert(integer & SDL_WINDOW_RESIZABLE != 0 && integer & SDL_WINDOW_FULLSCREEN == 0);
+    assert((integer | SDL_WINDOW_OPENGL) == 34);
     assert(cast(u32) (SDL_WindowFlags.OPENGL | SDL_WindowFlags.RESIZABLE) == (SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE));
     assert(cast(u32) SDL_InitFlags.VIDEO == SDL_INIT_VIDEO && SDL_INIT_VIDEO == 0x20);
     assert(cast(u32) SDL_InitFlags.SDL_INIT_AUDIO == SDL_INIT_AUDIO && SDL_INIT_AUDIO == 0x10);

@@ -96,3 +96,84 @@ fn global_byte_data_survives_unoptimized_and_optimized_builds() {
     assert_eq!(build_and_run("-O0"), expected);
     assert_eq!(build_and_run("-O2"), expected);
 }
+
+/// Data that compile-time code placed in the program points at other such data (the import path
+/// list of the build options names its strings). Each pointer is a relocation to that data, not the
+/// address the compiler's own memory held it at, so two builds of one program in one folder produce
+/// the same code in every unit.
+#[test]
+fn compile_time_data_pointers_name_their_targets_in_every_unit() {
+    let dir = TempDir::new("embedded-data-pointers");
+
+    std::fs::write(
+        dir.join("main.jai"),
+        r#"#import "Basic";
+#import "Compiler";
+
+__runtime_info: Runtime_Info #elsewhere;
+
+main :: () {
+    print("%\n", __runtime_info.type_table.count > 0);
+}
+"#,
+    )
+    .unwrap();
+
+    let build = || {
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+
+            if path.extension().is_some_and(|e| e == "ll") {
+                std::fs::remove_file(path).unwrap();
+            }
+        }
+
+        let output = jaic()
+            .args([
+                "main.jai",
+                "-O2",
+                "-codegen_units",
+                "3",
+                "-backend",
+                "llvm",
+                "-threads",
+                "1",
+                "-no_color",
+                "-exe",
+                "out",
+                "-emit_ir",
+                "main.ll",
+            ])
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let mut units: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| path.extension().is_some_and(|e| e == "ll"))
+            .collect();
+
+        units.sort();
+        units
+            .into_iter()
+            .map(|path| (path.clone(), std::fs::read_to_string(path).unwrap()))
+            .collect::<Vec<_>>()
+    };
+    let first = build();
+    let second = build();
+
+    assert!(first.len() > 1, "the build was not divided: {first:?}");
+    assert!(
+        first
+            .iter()
+            .any(|(_, ir)| ir.contains("ptr @compiler.global_data.")),
+        "no compile-time data points at other compile-time data"
+    );
+    assert_eq!(first, second);
+}

@@ -81,6 +81,7 @@ KEY_S :: 31;
 KEY_D :: 32;
 KEY_F :: 33;
 KEY_G :: 34;
+KEY_H :: 35;
 KEY_J :: 36;
 KEY_K :: 37;
 KEY_L :: 38;

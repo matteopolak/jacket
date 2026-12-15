@@ -158,6 +158,22 @@ impl Compiler {
                     } else {
                         matching
                     };
+                    // A procedure the module declares itself is preferred to one it imports, as in
+                    // a call.
+                    let caller = f
+                        .proc
+                        .map(|p| self.scope(self.proc(p).scope).module)
+                        .or_else(|| f.expression_scope.map(|s| self.scope(s).module));
+                    let own: Vec<ProcId> = matching
+                        .iter()
+                        .copied()
+                        .filter(|&p| Some(self.scope(self.proc(p).scope).module) == caller)
+                        .collect();
+                    let matching = if own.len() == 1 && matching.len() > 1 {
+                        own
+                    } else {
+                        matching
+                    };
 
                     return match matching.as_slice() {
                         [one] => Ok(Operand::Procs(vec![*one])),

@@ -83,6 +83,26 @@ fn a_deprecated_overload_warns_only_where_a_call_picks_it() {
 }
 
 #[test]
+fn an_overload_beside_an_imported_deprecated_one_does_not_warn() {
+    // `free(string)` comes from Basic, the deprecated `free(*Foo)` is declared here: the call
+    // picks Basic's, so nothing is deprecated.
+    let found = deprecations(
+        "#import \"Basic\";
+        Foo :: struct { x: int; }
+        free :: (v: *Foo) #deprecated \"free the fields\" { }
+        main :: () { s := copy_string(\"abc\"); free(s); f: Foo; free(*f); }",
+    );
+
+    assert_eq!(
+        found,
+        [(
+            "`free` is deprecated: free the fields".to_string(),
+            String::new()
+        )]
+    );
+}
+
+#[test]
 fn a_deprecated_parameter_warns_when_a_call_passes_it_by_name_or_position() {
     let found = deprecations(
         "f :: (a: int, fresh := 0, old_b := 0 #deprecated \"use fresh\", old_c := 0 #deprecated) -> int {

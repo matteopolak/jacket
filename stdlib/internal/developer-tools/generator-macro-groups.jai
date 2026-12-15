@@ -101,7 +101,7 @@ Typedef_Macro_Enum :: struct {
 // collection is the caller's to free with `gr_free_typedef_macro_enums`.
 gr_typedef_macro_enums :: (generator: *Generator, options: *Generate_Bindings_Options, groups: [..] Inferred_Macro_Group, restating: *Convention_Claims) -> [..] Typedef_Macro_Enum {
     result: [..] Typedef_Macro_Enum;
-    if !options.typedef_enums_from_macros.count && !options.infer_integer_enums return result;
+    if !options.typedef_enums_from_macros.count && !options.infer_integer_enums && !options.typedef_enums_from_constants return result;
 
     known: GR_Table.Table(string, *Declaration);
 
@@ -173,9 +173,48 @@ gr_typedef_macro_enums :: (generator: *Generator, options: *Generate_Bindings_Op
         else gr_free_typedef_macro_enum(entry);
     }
 
+    if options.typedef_enums_from_constants gr_typedef_constant_enums(generator, *result);
+
     gr_infer_integer_enums(generator, options, *known, groups, restating, *result);
 
     return result;
+}
+
+// The integer typedefs whose values the headers declare as constants named for them (`static const T T_Member = 1;`,
+// as `typedef_enums_from_constants` asks): each is the enum of those constants, as flags when they are bits.
+gr_typedef_constant_enums :: (generator: *Generator, result: *[..] Typedef_Macro_Enum) {
+    for typedef: generator.global_scope.members {
+        if typedef.kind != .TYPEDEF continue;
+
+        type := gm_underlying(typedef.type);
+        if !type || type.number_flags & .FLOAT || type.pointer_to || type.type_of_enum continue;
+        if !(type.number_flags & ._8BIT) && !(type.number_flags & ._16BIT) && !(type.number_flags & ._32BIT) && !(type.number_flags & ._64BIT) continue;
+
+        entry: Typedef_Macro_Enum;
+        entry.typedef = typedef;
+
+        prefix := tprint("%_", typedef.name);
+
+        for declaration: generator.global_scope.members {
+            if declaration.kind != .DECLARATION || declaration.storage_class != .Static || !declaration.expression || declaration.expression.kind != .LITERAL continue;
+            if !GR_String.begins_with(declaration.name, prefix) continue;
+
+            literal := cast(*Literal) declaration.expression;
+            value: s64;
+
+            if literal.literal_kind == .INTEGER value = literal.int_value;
+            else if literal.literal_kind == .UNSIGNED_INTEGER value = cast(s64) literal.uint_value;
+            else continue;
+
+            if !gr_value_fits(value, type) continue;
+
+            array_add(*entry.members, declaration);
+            array_add(*entry.values, value);
+        }
+
+        if entry.members.count array_add(result, entry);
+        else gr_free_typedef_macro_enum(entry);
+    }
 }
 
 // The enum that `rule` of `typedef_enums_from_macros` writes when the headers declare no typedef of its name: the

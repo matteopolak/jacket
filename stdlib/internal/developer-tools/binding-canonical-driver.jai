@@ -16,7 +16,15 @@ forward_to_outer_logger :: (text: string, data: *void, info: Log_Info) {
     }
 }
 
-binding_canonical_output :: (input: Generate_Bindings_Options, report: bool, bridge: bool) -> String_Builder, bool {
+// What `binding_canonical_output` writes: the Jai bindings, the C++ adapters of `generate_bridge` or the C wrappers of
+// `generate_static_wrappers`.
+Binding_Output_Kind :: enum {
+    JAI;
+    CPP_BRIDGE;
+    STATIC_WRAPPERS;
+}
+
+binding_canonical_output :: (input: Generate_Bindings_Options, report: bool, kind: Binding_Output_Kind) -> String_Builder, bool {
     result: String_Builder;
     result.allocator = context.allocator;
     state: Binding_Options_Normalization;
@@ -45,8 +53,12 @@ binding_canonical_output :: (input: Generate_Bindings_Options, report: bool, bri
     // Options without sources describe an empty header set (a build script may fill them in only
     // on some targets): the output has no declarations, which is not an error.
     if state.options.source_files.count > 0 && !run_generator(*generator, state.options) return result, false;
-    if bridge binding_emit_canonical_bridge(*result, *generator, *state.options);
-    else binding_emit_canonical_jai(*result, *generator, *state.options);
+
+    if kind == {
+        case .CPP_BRIDGE; binding_emit_canonical_bridge(*result, *generator, *state.options);
+        case .STATIC_WRAPPERS; binding_emit_static_wrappers(*result, *generator, *state.options);
+        case; binding_emit_canonical_jai(*result, *generator, *state.options);
+    }
 
     if result.failed {
         free_buffers(*result);
@@ -172,6 +184,120 @@ binding_emit_canonical_bridge :: (builder: *String_Builder, generator: *Generato
     }
 
     append(builder, options.footer);
+}
+
+binding_static_collect :: (declaration: *Declaration, raw_data: *void) -> bool {
+    functions := cast(*[..] *Function) raw_data;
+
+    if declaration.kind != .FUNCTION || declaration.storage_class != .Static || declaration.parent && declaration.parent.kind != .NAMESPACE return true;
+
+    function := cast(*Function) declaration;
+    if !function.type || !function.type.type_of_function return false;
+    // A variadic function cannot forward its arguments.
+    if function.type.type_of_function.flags & .VARIADIC return true;
+    if !array_find(functions.*, function) array_add(functions, function);
+
+    return true;
+}
+
+// The C wrappers of the functions the headers define `static`: each exports `<prefix><name>` and calls the function.
+binding_emit_static_wrappers :: (builder: *String_Builder, generator: *Generator, options: *Generate_Bindings_Options) {
+    append(builder, options.header);
+    append(builder, "\n");
+
+    functions: [..] *Function;
+
+    defer array_free(functions);
+
+    for declaration: generator.flattened_global_scope_members if !binding_walk_output(declaration, binding_static_collect, *functions) {
+        fail_type_emission(builder);
+        return;
+    }
+
+    for function: functions {
+        if !binding_static_wrapper(builder, function, options) return;
+    }
+
+    append(builder, options.footer);
+}
+
+// Writes `type` as C spells it, with no `::` in front of the names of the global scope.
+append_native_c_type :: (builder: *String_Builder, type: CXType, policy: CXPrintingPolicy) {
+    spelling := clang_getFullyQualifiedName(type, policy, 0);
+
+    defer clang_disposeString(spelling);
+    text := to_string(clang_getCString(spelling));
+    if !text {
+        log_error("Bindings_Generator: could not format native C type\n");
+        builder.failed = true;
+        return;
+    }
+
+    append(builder, text);
+}
+
+binding_static_wrapper :: (builder: *String_Builder, function: *Function, options: *Generate_Bindings_Options) -> bool {
+    cursor := gm_declaration_cursor(cast(*Declaration) function);
+    if clang_Cursor_isNull(cursor) != 0 {
+        log_error("Bindings_Generator: static function % has no native declaration to wrap\n", function.name);
+        builder.failed = true;
+        return false;
+    }
+
+    native := clang_getCursorType(cursor);
+    policy := clang_getCursorPrintingPolicy(cursor);
+
+    defer if policy clang_PrintingPolicy_dispose(policy);
+
+    count := clang_getNumArgTypes(native);
+    result := clang_getResultType(native);
+
+    if options.static_wrapper_specifiers print_to_builder(builder, "% ", options.static_wrapper_specifiers);
+
+    append_native_c_type(builder, result, policy);
+    append(builder, " ");
+    if options.static_wrapper_convention print_to_builder(builder, "% ", options.static_wrapper_convention);
+
+    print_to_builder(builder, "%%(", options.static_wrapper_prefix, function.name);
+
+    if count <= 0 append(builder, "void");
+
+    names: [..] string;
+
+    defer {
+        for name: names free(name);
+        array_free(names);
+    }
+
+    for 0..count - 1 {
+        // A parameter the header does not name is called `argument<N>`.
+        name := clang_Cursor_getArgument(cursor, cast(u32) it);
+        spelling := clang_getCursorSpelling(name);
+
+        defer clang_disposeString(spelling);
+        text := to_string(clang_getCString(spelling));
+
+        array_add(*names, ifx text then copy_string(text) else sprint("argument%", it));
+
+        if it append(builder, ", ");
+
+        append_native_c_type(builder, clang_getArgType(native, cast(u32) it), policy);
+        print_to_builder(builder, " %", names[it]);
+    }
+
+    append(builder, ") { ");
+    if !(function.type.type_of_function.return_type.flags & .VOID) append(builder, "return ");
+
+    print_to_builder(builder, "%(", function.name);
+
+    for name, index: names {
+        if index append(builder, ", ");
+        append(builder, name);
+    }
+
+    append(builder, "); }\n");
+
+    return !builder.failed;
 }
 
 binding_collect_printed_records :: (declaration: *Declaration, raw_records: *void) -> bool {

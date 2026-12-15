@@ -46,18 +46,6 @@ NOT_RUN = [
         r"(-roundtrip|-consumer|-target)\.jai$|^(bindings-macro-mixed-values|generator-model-(construction|literals|templates))\.jai$",
         "read a module or library that another program writes, with arguments this check does not derive",
     ),
-    (
-        r"^codex-(dump|export)\.jai$",
-        "read the .codex file of the profiler export that no driven program writes; tracked in the Jacket project",
-    ),
-    (
-        r"^generator-modifiers\.jai$",
-        "call helpers that modifiers.jai keeps to the module; tracked in the Jacket project",
-    ),
-    (
-        r"^generator-run-pipeline\.jai$",
-        "revalidate a macro the run already evaluated to a number; tracked in the Jacket project",
-    ),
 ]
 
 # Programs that stop on an assertion of the library on purpose, and the message they must stop with.
@@ -122,6 +110,20 @@ def writer_of(module, entries):
     return writers[0] if len(writers) == 1 else None
 
 
+EXPORT_FILE = re.compile(r"profiler-[\w-]+\.codex")
+
+
+def exports_read(source):
+    """The `.codex` files the program names but does not write: a program that passes `-export_file` writes its own."""
+    return [] if "-export_file" in source else sorted(set(EXPORT_FILE.findall(source)))
+
+
+def exporter_of(exported, entries):
+    """The one program that writes the `.codex` file `exported` with the Codex plugin's `-export_file`."""
+    writers = [name for name, path in entries.items() if exported in path.read_text() and "-export_file" in path.read_text()]
+    return writers[0] if len(writers) == 1 else None
+
+
 def plan(entries, claimed):
     """The programs to run in order, each as (name, writer or None): the unclaimed programs, a writer first
     when one imports what it writes."""
@@ -130,6 +132,11 @@ def plan(entries, claimed):
         if name in claimed or name in seen:
             continue
         modules = GENERATED_MODULE.findall(path.read_text())
+        for exported in exports_read(path.read_text()):
+            writer = exporter_of(exported, entries)
+            if writer and writer not in seen:
+                ordered.append((writer, None))
+                seen.add(writer)
         for module in modules:
             writer = writer_of(module, entries)
             if writer and writer not in seen:

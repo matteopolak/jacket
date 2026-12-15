@@ -78,6 +78,7 @@ The compile shapes:
 | `struct_layouts` | struct layouts that fail until a build program adds a field type |
 | `message_loop` | a build program reading each typechecked message and adding a string for each |
 | `exists_checks`, `polymorphs`, `overloads` | `#exists` checks, instantiations, procedures sharing a name |
+| `run_layout_checks` | one `#run` with a layout check for each of many structs, as generated bindings write them |
 | `load_deep`, `load_wide`, `long_file`, `long_body` | a chain of `#load`s, many `#load`s, one long file, one long procedure |
 
 The language-server shapes (`lsp_*`) each run one scripted session: an edit in a long file, hover and definition at every call of a large project, completion in a scope of many names, and an edit in a project whose build program reads every message.

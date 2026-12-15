@@ -1294,7 +1294,13 @@ gm_build_expression :: (cur: CXCursor, parent: CXCursor) -> *Expression {
 
     defer array_free(expressions);
     for child: children if clang_isExpression(child.kind) != 0 array_add(*expressions, child);
-    if (cur.kind == .UnexposedExpr || cur.kind == .CStyleCastExpr) && expressions.count > 0 return gm_build_expression(expressions[expressions.count - 1], cur);
+    if (cur.kind == .UnexposedExpr || cur.kind == .CStyleCastExpr || cur.kind == .CompoundLiteralExpr) && expressions.count > 0 return gm_build_expression(expressions[expressions.count - 1], cur);
+
+    // A call the compiler can evaluate to a float, as `NAN` is (`__builtin_nanf("")`), is that value.
+    if cur.kind == .CallExpr && clang_getCanonicalType(clang_getCursorType(cur)).kind == .Float {
+        value := gm_native_literal(cur, parent, false);
+        if value return cast(*Expression) value;
+    }
 
     if cur.kind == .InitListExpr return gm_aggregate_expression(cur, expressions);
     if cur.kind == .CallExpr && gm_is_memberwise_construction(cur, expressions.count) return gm_aggregate_expression(cur, expressions);

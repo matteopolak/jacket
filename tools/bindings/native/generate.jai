@@ -37,6 +37,9 @@ Module :: struct {
     prefix_libraries: [][2] string;
     // File-scope text written before the declarations: the `#library` constant and the imports.
     preamble: string;
+    // Text written after `#scope_export`, before the declarations: a `#library` constant that programs name in their own
+    // `#foreign` declarations.
+    exported: string;
     // Names to leave out, for declarations the headers keep for the library's own build.
     omit: [] string;
     // Names to leave out by prefix.
@@ -55,9 +58,17 @@ Module :: struct {
     // C enums are enums, and each member is also an untyped integer constant under its C name, as C programs use them
     // (`Bindings_Generator`'s `enum_values_as_constants`).
     enum_constants: bool;
+    // A function that takes a text as a pair of pointers (`text_begin`, `text_end`) also takes a `string`
+    // (`Bindings_Generator`'s `string_pair_overloads`).
+    string_pair_overloads: bool;
     // Integer parameters written as another type, as {function, parameter, type}: a parameter the header takes as a plain
     // integer that holds the values of an enum or `enum_flags` the module declares.
     parameter_types: [][3] string;
+    // The same for the integer a function returns, as {function, type}.
+    result_types: [][2] string;
+    // C enums, by name, whose constants under their C names have the enum's type instead of being untyped integers
+    // (`Bindings_Generator`'s `typed_enum_constants`).
+    typed_enum_constants: [] string;
     // Pointer parameters written as a pointer to another type, as {function, parameter, type}: a parameter the header
     // takes as a pointer to a union of a 64-bit integer, which public code passes a pointer to the integer.
     pointer_parameter_types: [][3] string;
@@ -109,6 +120,10 @@ Module :: struct {
     typedef_from: [] Typedef_From;
     // The system types that the bound declarations name are bound too, from whichever header declares them.
     bind_referenced_types: bool;
+    // What differs when the declarations are for Linux, which has a file for each CPU read from that CPU's own headers:
+    // the preamble (when it is not empty) and whether the system types the declarations name are bound.
+    linux_preamble: string;
+    linux_bind_referenced_types: bool;
     // Function-like macros are inline procedures when their bodies give their types (`bind_function_like_macros`).
     // `function_macro_types` gives the types of a macro whose body does not, and `function_macro_parameter_types`
     // writes a type in place of one the body gives, as {inferred, written}.
@@ -134,8 +149,22 @@ Module :: struct {
     // `untyped MACRO VALUE` writes a macro that casts an enum member as the member's untyped value. A header typedef of
     // the enum's own name is written as the enum. `generate.py` writes it from the Windows metadata.
     metadata_types_file: string;
+    // The functions the headers define `static` are bound to wrapper symbols named `<wrapper_prefix><name>`, and C source
+    // that exports each (`--wrappers=FILE`) is written for the library to compile in. So are the functions the headers
+    // declare under the prefix, which a C file of wrappers for macros holds: the prefix is taken off their names, and so
+    // is anything after a `__` (`JAI_X_Name__Type` and `JAI_X_Name__Other` are two overloads of `Name`). The next two
+    // complete a wrapper's declaration, before its return type and before its name (`SDL_DECLSPEC`, `SDLCALL`).
+    wrapper_prefix: string;
+    wrapper_specifiers: string;
+    wrapper_convention: string;
     windows_headers: [] string;
     windows_defines: [] string;
+    // The members of a record take the values of the header's initializer macro for it (`member_defaults_from_initializer_macros`).
+    member_defaults: bool;
+    // An enum value whose name ends so is left out (`strip_enum_values_with_suffix`).
+    strip_enum_values_with_suffix: string;
+    // Integer typedefs are the enums of the `static const` values named for them (`typedef_enums_from_constants`).
+    typedef_enums_from_constants: bool;
     // Declarations written to files of their own, each beside the module's file with the group's name added
     // (`declarations-prototypes.jai` next to `declarations.jai`), so that the module can load or leave out each group
     // with a module parameter. A declaration belongs to the first group that selects it; the others stay in the module's
@@ -160,6 +189,8 @@ Output_Group :: struct {
     name: string;
     // Selects the functions declared at file scope.
     functions: bool;
+    // Selects the declarations with these names.
+    names: [] string;
     // Selects every declaration made in a header whose path holds one of these.
     paths: [] string;
 }
@@ -369,6 +400,10 @@ MODULES :: Module.[
             .["SDL_CreateWindowAndRenderer", "window_flags", "SDL_WindowFlags"],
             .["SDL_CreateRenderer", "flags", "SDL_RendererFlags"],
         ],
+        // The flags of a window or renderer read as the enum they belong to, so `SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE` is an
+        // `SDL_WindowFlags`, which `SDL_CreateWindow` takes, and so does what `SDL_GetWindowFlags` returns.
+        typed_enum_constants = .["SDL_WindowFlags", "SDL_RendererFlags"],
+        result_types = .[.["SDL_GetWindowFlags", "SDL_WindowFlags"]],
         // The `type` of an event is one of `SDL_EventType`, and `SDL_Keycode` is the keys' enum.
         member_types = .[.["SDL_*Event", "type", "SDL_EventType"]],
         typedef_types = .[.["SDL_Keycode", "SDL_KeyCode"]],
@@ -383,7 +418,8 @@ MODULES :: Module.[
             .{ name = "SDL_VERSION", parameters = .["*SDL_version"] },
         ],
         library = "SDL2",
-        preamble = "#if OS == .WINDOWS {\n    FILE :: struct {}\n} else {\n    #import \"POSIX\";\n}\nSDL2 :: #library,system \"SDL2\";",
+        preamble = "#if OS == .WINDOWS {\n    FILE :: struct {}\n} else {\n    #import \"POSIX\";\n}",
+        exported = "SDL2 :: #library,system \"SDL2\";",
     },
     .{
         // The window handles of `SDL_GetWindowWMInfo`, read once per windowing system (`declarations/syswm-<os>.jai`).
@@ -393,8 +429,9 @@ MODULES :: Module.[
         // The header alone is staged in a folder of its own (`generate.py`), so that the SDL headers it includes are system headers and stay unbound.
         headers = .["@sdl_syswm/SDL_syswm.h"],
         system_includes = .["sdl2-runtime-headers/include/SDL2", "x11/include", "xorgproto/include", "mingw_w64/mingw-w64-headers/include"],
+        // `SDL2`, the `#library` constant, is the one `SDL/declarations.jai` exports: both files are one module.
         library = "SDL2",
-        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n} else #if OS == .LINUX {\n    #import \"X11\";\n}\nSDL2 :: #library,system \"SDL2\";",
+        preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n} else #if OS == .LINUX {\n    #import \"X11\";\n}",
     },
     .{
         name = "X11",
@@ -631,6 +668,8 @@ MODULES :: Module.[
         // ImGui's vectors have Math's layout, and programs pass Math's vectors to it.
         record_aliases = .[.["ImVec2", "Vector2"], .["ImVec4", "Vector4"]],
         printf_wrappers = true,
+        // `AddText(position, color, "text")`, where the header takes `text_begin` and `text_end`.
+        string_pair_overloads = true,
         preamble = "#import \"Math\";\n#if OS == .MACOS {\n    link_cpp :: #library,system,link_always \"c++\"; @native(external)\n} else #if OS == .LINUX {\n    link_stdcxx :: #library,system,link_always \"stdc++\"; @native(external)\n}\nimgui :: #library,system \"imgui\";",
     },
     .{
@@ -643,6 +682,36 @@ MODULES :: Module.[
         groups = .[.{ name = "prototypes", functions = true }],
         library = "vulkan",
         preamble = "#if OS == .WINDOWS {\n    #import \"Windows\";\n}\nvulkan :: #library,system \"vulkan\"; @native(external)",
+    },
+    .{
+        name = "SDL3",
+        enum_constants = true,
+        folder = "sdl3/include",
+        // The macros are bound through the wrappers of `tools/native/sdl3/macros.c`, which SDL's library is built with.
+        headers = .["SDL3/SDL.h", "SDL3/SDL_main.h", "SDL3/SDL_vulkan.h", "@repo/tools/native/sdl3/macros.c"],
+        includes = .["sdl3/include"],
+        defines = .["SDL_MAIN_HANDLED=1", "SDL_DISABLE_OLD_NAMES=1", "SDL_DISABLE_ALLOCA=1", "SDL_DISABLE_ANALYZE_MACROS=1"],
+        // The library is built with MSVC on Windows, which has no `__builtin_*` helpers; the headers are read as MinGW's.
+        windows_defines = .["SDL_HAS_BUILTIN(x)=0"],
+        // The application's own entry point, which SDL calls; the library does not export it.
+        omit_functions = .["SDL_main"],
+        wrapper_prefix = "JAI_SDL3_",
+        wrapper_specifiers = "SDL_DECLSPEC",
+        wrapper_convention = "SDLCALL",
+        library = "SDL3",
+        preamble = "SDL3 :: #library,system \"SDL3\";",
+    },
+    .{
+        name = "WebGPU",
+        folder = "webgpu_headers",
+        headers = .["webgpu.h"],
+        member_defaults = true,
+        // The host calls these two in the browser, where `wasm.jai` defines them: native programs load their own file.
+        groups = .[.{ name = "native", names = .["wgpuInstanceProcessEvents", "wgpuInstanceWaitAny"] }],
+        // `WGPUX_Force32` only makes the C enum 32 bits wide.
+        strip_enum_values_with_suffix = "_Force32",
+        typedef_enums_from_constants = true,
+        library = "libwgpu",
     },
     .{
         name = "Raylib",
@@ -659,6 +728,9 @@ MODULES :: Module.[
         headers = .["curl/curl.h"],
         includes = .["curl/include"],
         library = "libcurl",
+        // On Linux the system types the declarations name (`fd_set`, `socklen_t`, `sockaddr`, `time_t`) are the ones of the CPU's headers.
+        linux_bind_referenced_types = true,
+        linux_preamble = "#import \"Math\";\nlibcurl :: #library,system \"curl\";",
         preamble = "#import \"Math\";\n#if OS == .WINDOWS {\n    #import \"Windows\";\n    time_t :: s64;\n    socklen_t :: s32;\n    FILE :: struct {}\n    SOCKET :: u64;\n    fd_set :: struct {\n        fd_count: u32;\n        fd_array: [64] u64;\n    }\n} else {\n    #import \"POSIX\";\n    socklen_t :: u32;\n    fd_set :: struct {\n        #if OS == .MACOS || OS == .IOS { fds_bits: [32] s32; } else { fds_bits: [16] s64; }\n    }\n}\nsockaddr :: struct {\n    #if OS == .MACOS || OS == .IOS {\n        sa_len: u8;\n        sa_family: u8;\n    } else {\n        sa_family: u16;\n    }\n    sa_data: [14] u8;\n}\nlibcurl :: #library,system \"curl\";",
     },
 ];
@@ -677,6 +749,36 @@ take_group :: (args: *[] string) -> string {
     args.* = rest;
 
     return group;
+}
+
+// Takes `--wrappers=FILE`, the first argument after the program's name, off `args` and returns FILE: where the C
+// source of the module's wrappers is written, or empty for none.
+take_wrappers :: (args: *[] string) -> string {
+    if args.count < 2 || !begins_with(args.*[1], "--wrappers=") return "";
+
+    file := slice(args.*[1], "--wrappers=".count, args.*[1].count - "--wrappers=".count);
+    rest: [..] string;
+
+    array_add(*rest, args.*[0]);
+    for 2..args.count - 1 array_add(*rest, args.*[it]);
+
+    args.* = rest;
+
+    return file;
+}
+
+// The C text that precedes a module's wrappers: its defines and the headers it includes.
+wrapper_source_head :: (module: *Module) -> string {
+    builder: String_Builder;
+
+    for module.defines {
+        _, name, value := split_from_left(it, #char "=");
+        print_to_builder(*builder, "#define % %\n", name, ifx value.count then value else "1");
+    }
+
+    for module.headers if !begins_with(it, "@") print_to_builder(*builder, "#include <%>\n", it);
+
+    return builder_to_string(*builder);
 }
 
 // Stops unless `module` has a group named `group`, which may be empty.
@@ -708,7 +810,7 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
     for module.headers array_add(*options.source_files, pinned_path(header_in_pin(module, it)));
     for module.system_types array_add(*options.system_types_to_include, it);
 
-    if module.bind_referenced_types options.bind_referenced_system_types = true;
+    if module.bind_referenced_types || (BINDINGS_OS == Operating_System_Tag.LINUX && module.linux_bind_referenced_types) options.bind_referenced_system_types = true;
 
     if module.function_macros {
         options.bind_function_like_macros = true;
@@ -723,7 +825,9 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
         options.auto_detect_enum_prefixes = false;
     }
 
+    if module.string_pair_overloads options.string_pair_overloads = true;
     if module.enum_constants options.enum_values_as_constants = true;
+    for module.typed_enum_constants array_add(*options.typed_enum_constants, it);
 
     // Integer types that the headers give named values are written as enums, in every module.
     options.infer_integer_enums = true;
@@ -747,6 +851,13 @@ apply_module_options :: (options: *B.Generate_Bindings_Options, module: *Module,
     if BINDINGS_OS == Operating_System_Tag.WINDOWS {
         for module.windows_forced_includes array_add(*options.extra_clang_arguments, "-include", it);
     }
+
+    options.member_defaults_from_initializer_macros = module.member_defaults;
+    options.strip_enum_values_with_suffix = module.strip_enum_values_with_suffix;
+    options.typedef_enums_from_constants = module.typedef_enums_from_constants;
+    options.static_wrapper_prefix = module.wrapper_prefix;
+    options.static_wrapper_specifiers = module.wrapper_specifiers;
+    options.static_wrapper_convention = module.wrapper_convention;
 
     for module.system_includes array_add(*options.extra_clang_arguments, tprint("-isystem%", pinned_path(it)));
     for module.defines array_add(*options.extra_clang_arguments, tprint("-D%", it));
@@ -828,6 +939,7 @@ main :: () {
     }
 
     group := take_group(*args);
+    wrappers := take_wrappers(*args);
 
     if args.count < 4 {
         print("usage: generate [--group=NAME] MODULE OUTPUT HEADER PIN=FOLDER... [-- CLANG_ARGUMENT...]\n");
@@ -890,6 +1002,10 @@ main :: () {
         array_add(*state.others, other);
     }
 
+    if module.wrapper_prefix {
+        for module.headers if begins_with(it, "@") && ends_with(it, ".c") state.wrapped = wrapped_names(module, pinned_path(slice(it, 1, it.count - 1)));
+    }
+
     options.visitor_with_data = visit;
     options.visitor_data = *state;
 
@@ -897,10 +1013,13 @@ main :: () {
 
     append(*header_builder, header);
     append(*header_builder, "\n#scope_file\n\n");
-    append(*header_builder, module.preamble);
+    if BINDINGS_OS == Operating_System_Tag.LINUX && module.linux_preamble.count append(*header_builder, module.linux_preamble);
+    else append(*header_builder, module.preamble);
     append(*header_builder, "\n");
     append(*header_builder, builder_to_string(*library_lines));
     append(*header_builder, "\n\n#scope_export\n\n");
+    if module.exported append(*header_builder, module.exported);
+    if module.exported append(*header_builder, "\n\n");
     for module.record_aliases print_to_builder(*header_builder, "% :: %;\n", it[0], it[1]);
     if module.record_aliases.count append(*header_builder, "\n");
 
@@ -908,6 +1027,16 @@ main :: () {
 
     builder, ok := B.generate_bindings(options);
     if !ok || builder.failed exit(1);
+
+    if wrappers {
+        if !module.wrapper_prefix {
+            print("% has no wrapper_prefix\n", module.name);
+            exit(2);
+        }
+
+        options.header = wrapper_source_head(module);
+        if !B.generate_static_wrappers(options, wrappers) exit(1);
+    }
 
     // The declarations may end in a file-scope section.
     if !group && state.metadata_enums.count append(*builder, "\n#scope_export\n");
@@ -953,6 +1082,8 @@ Visit_State :: struct {
     metadata_enums: [..] Metadata_Enum;
     // {typedef, type}: the header's typedef stands for the metadata's type.
     metadata_aliases: [..][2] string;
+    // The names the module's C file of wrappers declares, taken off the prefix.
+    wrapped: [..] string;
     // {function, parameter, type}.
     metadata_parameters: [..][3] string;
     // {macro, value}: an enum member the header writes as a cast, written as its untyped value.
@@ -1113,6 +1244,14 @@ block_metadata_enum :: (state: *Visit_State, name: string) {
     }
 }
 
+// Whether `decl` is a `const` variable of an integer type with a value, which is written as a constant.
+is_integer_constant :: (decl: *B.Declaration) -> bool {
+    if decl.kind != .DECLARATION || !decl.expression || !decl.type return false;
+    if !(decl.decl_flags & .IS_CONST) && !(decl.type.flags & .CONST) return false;
+
+    return is_plain_integer(decl.type);
+}
+
 // Whether `type` is a plain integer: not a pointer, an enum or a record.
 is_plain_integer :: (type: *B.CType) -> bool {
     underlying := B.find_underlying_type(type);
@@ -1139,6 +1278,20 @@ Parameter_Entry :: struct {
 // lists, then gives every optional pointer parameter the default `null`, wherever it is in the list.
 adjust_parameters :: (state: *Visit_State, decl: *B.Declaration) {
     if !decl.type || !decl.type.type_of_function return;
+
+    for entry: state.module.result_types {
+        if entry[0] != decl.name continue;
+
+        function := decl.type.type_of_function;
+
+        assert(function.return_type != null && is_plain_integer(function.return_type), "% does not return an integer", entry[0]);
+
+        result := New(B.CType);
+        result.* = function.return_type.*;
+        result.flags &= ~ .SHARED;
+        result.hardcoded_jai_string = entry[1];
+        function.return_type = result;
+    }
 
     for argument: decl.type.type_of_function.arguments {
         if !argument || !argument.name.count continue;
@@ -1262,6 +1415,7 @@ apply_enum_types :: (state: *Visit_State, decl: *B.Declaration, parent: *B.Decla
 group_of :: (module: *Module, decl: *B.Declaration) -> string {
     for group: module.groups {
         if group.functions && decl.kind == .FUNCTION return group.name;
+        if array_find(group.names, decl.name) return group.name;
 
         if group.paths.count && decl.location.file {
             location := B.to_string(decl.location);
@@ -1381,6 +1535,48 @@ bind_function_library :: (state: *Visit_State, decl: *B.Declaration) {
     }
 }
 
+// The names of the functions the C file `path` defines under the module's wrapper prefix, without it.
+wrapped_names :: (module: *Module, path: string) -> [..] string {
+    names: [..] string;
+    text, found := read_entire_file(path);
+
+    if !found {
+        print("cannot read %\n", path);
+        exit(1);
+    }
+
+    rest := text;
+    start := find_index_from_left(rest, module.wrapper_prefix);
+
+    for 0..text.count {
+        if start < 0 break;
+
+        rest = slice(rest, start + module.wrapper_prefix.count, rest.count - start - module.wrapper_prefix.count);
+
+        length := 0;
+
+        for rest {
+            if !is_alnum(it) && it != #char "_" break;
+            length += 1;
+        }
+
+        name := slice(rest, 0, length);
+
+        if !array_find(names, name) array_add(*names, copy_string(name));
+
+        start = find_index_from_left(rest, module.wrapper_prefix);
+    }
+
+    return names;
+}
+
+// A function the module's wrappers hold is written under the name of what it wraps.
+rename_wrapper :: (module: *Module, decl: *B.Declaration) {
+    if !begins_with(decl.name, module.wrapper_prefix) return;
+
+    decl.output_name = slice(decl.name, module.wrapper_prefix.count, decl.name.count - module.wrapper_prefix.count);
+}
+
 visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declaration_Visit_Result {
     state := cast(*Visit_State) data;
 
@@ -1412,8 +1608,19 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
     if decl.kind == .TYPEDEF override_typedef(state, decl);
 
     // A static function or variable has no symbol to bind to; it shows up when a header's implementation
-    // section is read for the extern ones it holds.
-    if (decl.kind == .FUNCTION || decl.kind == .DECLARATION) && decl.storage_class == .Static {
+    // section is read for the extern ones it holds. A `static const` integer has a value instead, which is
+    // bound as a constant of the type the header declares for it (`VK_ACCESS_2_*`, `WGPU*Usage_*`).
+    if decl.kind == .FUNCTION && state.module.wrapper_prefix rename_wrapper(state.module, decl);
+
+    // What the file of wrappers declares is the function, where a header defines a macro of the same name on another system.
+    if decl.kind == .FUNCTION && decl.storage_class == .Static && array_find(state.wrapped, decl.name) {
+        decl.decl_flags |= .OMIT_FROM_OUTPUT;
+        return .STOP;
+    }
+
+    if decl.kind == .DECLARATION && decl.storage_class == .Static && is_integer_constant(decl) return .STOP;
+
+    if (decl.kind == .FUNCTION && !state.module.wrapper_prefix || decl.kind == .DECLARATION) && decl.storage_class == .Static {
         decl.decl_flags |= .OMIT_FROM_OUTPUT;
         return .STOP;
     }
@@ -1421,7 +1628,7 @@ visit :: (decl: *B.Declaration, parent: *B.Declaration, data: *void) -> B.Declar
     if decl.kind == .FUNCTION && !decl.library bind_function_library(state, decl);
 
     // A global variable lives in the library: bind it there instead of declaring new storage.
-    if decl.kind == .DECLARATION && !decl.library {
+    if decl.kind == .DECLARATION && !decl.library && decl.storage_class != .Static {
         decl.library = state.library;
         decl.foreign_name = decl.name;
     }

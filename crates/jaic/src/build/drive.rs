@@ -220,7 +220,8 @@ fn advance(
             .and_then(|()| {
                 // Settling loaded modules the metaprogram has not heard of: it answers their
                 // `IMPORT` and `FILE` messages (it may add code to them) before anything is decided.
-                if compiler.has_unannounced_files() {
+                // One that stopped intercepting reads none, so nothing waits for it.
+                if intercepted && compiler.has_unannounced_files() {
                     return Ok(Stage::Parsed);
                 }
 

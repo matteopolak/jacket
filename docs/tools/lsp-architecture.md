@@ -7,7 +7,7 @@ The target architecture for `jailsp` and the order to get there. Each claimed ga
 | Part | What it does | Where |
 |---|---|---|
 | Reader thread | Decodes frames. Sets the process-global `jaic::interrupt` for every message except `workspace/diagnostic`. | `main.rs`, `protocol/framing.rs` |
-| Worker thread `jailsp` | 1 GiB stack. Owns a `JsonSession` (`Session` is `Rc`/`RefCell`). Its loop runs, in order: indexing progress, debounced publication (wait = last check / 4, clamped to 15–200 ms), completion warm-up, background warm-up, then a 25 ms service poll. | `main.rs`, `session/` |
+| Worker thread `jailsp` | 1 GiB stack. Owns a `JsonSession` (`Session` is `Rc`/`RefCell`). Its loop runs, in order: indexing progress, debounced publication and lints (each waits a quarter of its own last run, clamped to 15–200 ms, `pacing::quiet_before`), completion warm-up, background warm-up, then a 25 ms service poll. | `main.rs`, `session/` |
 | Requests | Never compile (`defer_compiles(true)`). They answer from the newest finished compile, shifted to the current text. | `semantic/cache.rs` |
 | Check | Type-checks the whole program from scratch: `LintCompile::start` → `compile` → `check_rest` → release. Only parses are reused (`ParseReuse`, 4 compiles). | `semantic/compile.rs` |
 | Cache | Keeps 2 compiles (`CACHED`), 2 more under 1 MiB, 3 alternates. Found by `Rc` address, then content hash, then `unaffected`. A compile it drops is retired, not freed: `Session::background_work` frees it once the check's diagnostics are out (or the next compile does, if no idle time came). Canonical paths are kept for the session (`Cache::canonical`, shared by every compile and emptied by `forget_paths` when a file appears or goes away). | `semantic/cache.rs` |

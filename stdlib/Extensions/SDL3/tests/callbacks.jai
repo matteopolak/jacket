@@ -52,7 +52,7 @@ main :: () {
 
     SDL_INIT_INTERFACE(*storage_interface);
     assert(storage_interface.version == size_of(SDL_StorageInterface));
-    assert(storage_interface.remove == null);
+    assert(storage_interface._remove == null);
     assert(SDLK_A == 97);
     assert(SDL_WINDOW_MOUSE_CAPTURE == 16384);
     assert(SDL_STANDARD_GRAVITY > 9.8);

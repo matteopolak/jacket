@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from bindings.sdl3_layout import active_lines
 from bindings.sdl3_native import ROOT, host
 from repo_output import output_dir
 from toolkit.hashing import sha256_file
@@ -63,15 +64,15 @@ def audit(native, plat):
     library = ctypes.CDLL(str(native / filename))
     library.SDL_GetVersion.restype = ctypes.c_int
     assert library.SDL_GetVersion() == 3004018
-    text = (ROOT / f"stdlib/Extensions/SDL3/declarations-{plat.split('-')[0]}.jai").read_text() + (
-        ROOT / "stdlib/Extensions/SDL3/macros.jai"
-    ).read_text()
+    # Every symbol the bindings of this system name must be exported: a missing one raises.
+    text = "\n".join(active_lines((ROOT / "stdlib/Extensions/SDL3/declarations.jai").read_text(encoding="utf-8"),
+                                  plat.split("-")[0]))
     symbols = []
     for line in text.splitlines():
         if "#foreign SDL3" not in line:
             continue
         m = re.search(r'#foreign SDL3 "([^"]+)"', line)
-        symbol = m[1] if m else line.split(" :: ")[0]
+        symbol = m[1] if m else line.split(" :: ")[0].strip()
         getattr(library, symbol)  # Raise for every missing export; never silently skip.
         symbols.append(symbol)
     assert (native / "licenses/sdl3/LICENSE.txt").read_bytes() == (
@@ -88,16 +89,6 @@ def audit(native, plat):
         )
         if not (native / "licenses/sdl3" / name).is_file():
             raise RuntimeError(f"missing SDL3 license: {name}")
-    ledger = json.loads((ROOT / "stdlib/Extensions/SDL3/coverage.json").read_text())
-    gpu = [
-        item["name"]
-        for item in ledger["headers"]["SDL_gpu.h"]["declarations"]
-        if item["kind"] == "procedure"
-        and item["name"] not in {"SDL_GDKSuspendGPU", "SDL_GDKResumeGPU"}
-    ]
-    for symbol in gpu:
-        getattr(library, symbol)
-    print(f"audited {len(gpu)} GPU exports (no GPU hardware execution)")
     print(
         f"audited {len(actual)} installed SDK files, CMake exports, headers and artifact identities"
     )
@@ -126,7 +117,6 @@ def main():
         p.error("--jaic is required unless --audit-only")
     out = (a.work or output_dir("sdl3", "tests", a.platform)).resolve()
     out.mkdir(parents=True, exist_ok=True)
-    # The whole tests folder: the layout test loads its per-target sources from driven/.
     shutil.copytree(ROOT / "stdlib/Extensions/SDL3/tests", out, dirs_exist_ok=True)
     env = dict(os.environ, JAIC_NATIVE_LIBS=str(a.native.resolve()))
     stdlib = (a.stdlib or a.jaic.resolve().parent / "stdlib").resolve()
@@ -136,7 +126,7 @@ def main():
     compiler = str(a.jaic.resolve())
     exe = ".exe" if a.platform.startswith("windows") else ""
     # Run outside the checkout, with only explicit compiler/stdlib/library paths.
-    for name in ("layout", "headless", "callbacks", "entry"):
+    for name in ("headless", "callbacks", "entry"):
         program = out / (name + exe)
         subprocess.run(
             [compiler, str(out / f"{name}.jai"), "-exe", str(program)],
@@ -147,7 +137,7 @@ def main():
         if not program.exists():
             raise RuntimeError(f"compiler did not emit {program}")
         subprocess.run([str(program)], env=env, cwd=out, check=True)
-    print("SDL3 linked ABI, headless, callback and entry-point tests passed")
+    print("SDL3 headless, callback and entry-point tests passed")
 
 
 if __name__ == "__main__":

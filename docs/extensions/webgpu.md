@@ -102,23 +102,27 @@ They run in the `stdlib-runtime`, `windows-native` and `scripting-wasm` jobs of 
 
 ## Credits
 
-`generated.jai` is generated from the `webgpu.yml` of [webgpu-headers](https://github.com/webgpu-native/webgpu-headers) (BSD 3-Clause), whose license is `LICENSE-webgpu-headers` in `stdlib/Extensions/WebGPU/`. Natively the calls reach [wgpu-native](https://github.com/gfx-rs/wgpu-native) (MIT OR Apache-2.0), whose licenses ship in `licenses/wgpu-native/` of every release archive. See [Third-party material](../third-party.md) for every credit in the repository.
+`generated.jai` is generated from the `webgpu.h` of [webgpu-headers](https://github.com/webgpu-native/webgpu-headers) (BSD 3-Clause), whose license is `LICENSE-webgpu-headers` in `stdlib/Extensions/WebGPU/`. Natively the calls reach [wgpu-native](https://github.com/gfx-rs/wgpu-native) (MIT OR Apache-2.0), whose licenses ship in `licenses/wgpu-native/` of every release archive. See [Third-party material](../third-party.md) for every credit in the repository.
 
 ## Changing it
 
-The bindings are generated:
+The bindings come from the pinned webgpu-headers revision, which `tools/bindings/sources.json` names as `webgpu_headers` (the revision and the hashes of `webgpu.h` and `webgpu.yml` are in `tools/bindings/webgpu.json`):
 
 ```
-webgpu.yml (pinned) --tools/bindings/webgpu_gen.py--> stdlib/Extensions/WebGPU/generated.jai       types + #foreign procs
-                                          --> stdlib/Extensions/WebGPU/generated_wasm.jai  callback dispatch (browser)
-                                          --> crates/jai-wasm/js/webgpu_bindings.generated.mjs   struct layouts, enum strings
+webgpu.h  --Bindings_Generator--> stdlib/Extensions/WebGPU/generated.jai         types, enums, flags, defaults, #foreign procs
+                                  stdlib/Extensions/WebGPU/generated-native.jai  the two procedures the browser defines itself
+webgpu.yml --tools/bindings/webgpu_gen.py--> stdlib/Extensions/WebGPU/generated_wasm.jai       callback dispatch (browser)
+                                             crates/jai-wasm/js/webgpu_bindings.generated.mjs  struct layouts, enum strings
 ```
 
 ```sh
-PYTHONPATH=tools python3 tools/bindings/webgpu_gen.py [--yml webgpu.yml] [--check-header webgpu.h]
+PYTHONPATH=tools python3 tools/bindings/native/generate.py --module WebGPU
+PYTHONPATH=tools python3 tools/bindings/webgpu_gen.py [--yml webgpu.yml]
 PYTHONPATH=tools python3 tools/bindings/fetch_wgpu_native.py [--platform windows-arm64] [--out DIR] [--force]
 ```
 
-- New webgpu-headers revision: update `tools/bindings/webgpu.json` (the revision, the `webgpu.yml` sha256, the wgpu-native tag, and the asset hashes built from it). Run `webgpu_gen.py`, check with `--check-header webgpu.h`, then review `OVERRIDES` and `STRUCT_FIXUPS` in `webgpu_host.mjs`. Generated Jai must stay jaifmt-formatted. The pin must be the revision wgpu-native was built from, since webgpu.h is pre-1.0.
+- The header gives the declarations, the defaults of every struct (its `*_INIT` macros: `length: u64 = WGPU_STRLEN`, a chained struct's `sType`), the flag types (`static const WGPUBufferUsage WGPUBufferUsage_CopyDst`), `WGPU_STRLEN` and `WGPU_DEPTH_CLEAR_VALUE_UNDEFINED` (a NaN). `generate.py` reads all of them with Bindings_Generator.
+- Only the browser needs `webgpu.yml`, for what the header does not say: which callback each request delivers to and the order of its arguments (`generated_wasm.jai`), and how JavaScript reads a member (an enum's strings, whether a pointer is an object handle or a struct, which value means "undefined"). Those are the two files `webgpu_gen.py` writes.
+- New webgpu-headers revision: update the pin (`webgpu.json`: the revision, the hashes of `webgpu.h` and `webgpu.yml`, the wgpu-native tag and the asset hashes built from it), run both generators, then review `OVERRIDES` and `STRUCT_FIXUPS` in `webgpu_host.mjs`. Generated Jai must stay jaifmt-formatted. The pin must be the revision wgpu-native was built from, since webgpu.h is pre-1.0.
 - C and JS APIs differ somewhere new: add an `OVERRIDES` entry (whole call) or a `STRUCT_FIXUPS` entry (one dictionary). Do not add generator special cases.
 - New wgpu-native release with undefined symbols: add the system library to that platform's `link_always`.
