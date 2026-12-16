@@ -8,3 +8,6 @@ add :: (a: int, b: int) -> int {
 main :: () {
     print("%\n", add(1));
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "in call to `add`: missing argument for parameter `b`"

@@ -113,9 +113,10 @@ class SdlPythonSetup(unittest.TestCase):
         receipt = json.loads(
             (support.scratch_root() / "sdl-sdk-test-inputs.json").read_text()
         )
-        pin = Manifest(
+        pinned = Manifest(
             support.repository_root() / "tools/bindings/sources.json"
-        ).pin("sdl2-runtime-headers")["archive"]
+        ).pin("sdl2-runtime-headers")
+        pin = pinned["archive"]
         self.assertEqual(receipt["sha256"], pin["sha256"])
         self.assertEqual(receipt["root"], pin["root"])
         archive = Path(receipt["archive"])
@@ -131,7 +132,8 @@ class SdlPythonSetup(unittest.TestCase):
             (source / prepare.MEMBERS[1]).read_bytes(),
         )
         self.assertIn(
-            b"project(sdl2_compat VERSION 2.32.70",
+            b"project(sdl2_compat VERSION "
+            + pinned["revision"].removeprefix("release-").encode(),
             (source / "CMakeLists.txt").read_bytes(),
         )
         self.assertTrue((source / "LICENSE.txt").read_bytes())

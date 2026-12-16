@@ -7,3 +7,6 @@ main :: () {
     l: Left;
     r: Right = l;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "type mismatch: expected `Right`, found `Left`"

@@ -7,3 +7,6 @@ main :: () {
     x: u8 = 1;
     fill(x);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "does not match"

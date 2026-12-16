@@ -285,7 +285,7 @@ def compile_units(name: str, lib: dict, src: Path, tmp: Path, plat: str) -> list
         support.write_text(lib['support'])
         units.append(support)
     flags = ['-O2', '-w', '-I', str(src)]
-    cxx_flags = ['-std=c++11', '-fno-exceptions', '-fno-rtti', '-fno-threadsafe-statics']
+    cxx_flags = ['-std=c++14', '-fno-exceptions', '-fno-rtti', '-fno-threadsafe-statics']
     flags += [f'-I{src / d}' for d in lib.get('include', [])]
     if 'local' in lib:
         flags.append(f'-I{ROOT / lib["local"]}')

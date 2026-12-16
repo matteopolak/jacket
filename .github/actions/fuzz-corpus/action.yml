@@ -1,0 +1,33 @@
+name: Restore a fuzz corpus
+description: >-
+  Downloads the corpus the newest earlier run of fuzz.yml on main uploaded as the artifact `name`, into `path`.
+  The corpora are artifacts, not cache entries: a cache key can be saved once, so a corpus saved every night
+  filled the repository's cache budget and evicted the other caches. Nightly runs keep each corpus for
+  `retention-days` (fuzz.yml), so a few missed nights still find one. With no earlier corpus the folder stays
+  empty and the run starts from the repository's seeds. The calling job needs `actions: read`.
+inputs:
+  name:
+    description: The artifact's name (fuzz-corpus-TARGET, fuzz-stdlib-GROUP)
+    required: true
+  path:
+    description: Where the corpus goes
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NAME: ${{ inputs.name }}
+        DEST: ${{ inputs.path }}
+      run: |
+        mkdir -p "$DEST"
+        runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow fuzz.yml --branch main --limit 30 --json databaseId --jq '.[].databaseId')"
+        for run in $runs; do
+          [[ "$run" == "$GITHUB_RUN_ID" ]] && continue
+          if gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$NAME" --dir "$DEST" 2> /dev/null; then
+            echo "restored $NAME from run $run ($(find "$DEST" -type f | wc -l) files)"
+            exit 0
+          fi
+        done
+        echo "::notice::no earlier corpus $NAME: starting from the repository's seeds"

@@ -9,3 +9,6 @@ main :: () {
     declares();
     print("%\n", inner);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "unknown identifier `inner`"

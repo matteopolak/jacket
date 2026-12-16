@@ -77,3 +77,5 @@ not_the_global :: (ident: *Code_Node) -> bool {
 }
 
 main :: () {}
+
+// test.interpreter_only: true

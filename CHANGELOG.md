@@ -28,6 +28,7 @@ Top-level directives see what a build program adds.
 - A top-level `#run`, `#assert` or `#code` waits for names a build program may still add with `add_build_string`.
 - Declarations made by a static `#if` keep their source order.
 - A name nothing declares is a member of the enum the context wants: `c: Cursor = ARROW;`, `f(IBEAM)`.
+- Overload errors list how many overloads were tried and the closest candidates, with why each missed.
 
 #### Standard library
 

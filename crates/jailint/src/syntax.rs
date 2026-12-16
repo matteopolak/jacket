@@ -191,7 +191,16 @@ impl<'a> Cx<'a> {
 
     /// Two expressions are spelled with the same tokens (whitespace and comments aside).
     pub(crate) fn same_tokens(&self, a: &Expr, b: &Expr) -> bool {
-        self.expression_tokens(a).eq(self.expression_tokens(b))
+        let literals = self.tokens.literals();
+        let (mut a, mut b) = (self.expression_tokens(a), self.expression_tokens(b));
+
+        loop {
+            match (a.next(), b.next()) {
+                (None, None) => return true,
+                (Some(x), Some(y)) if literals.same(*x, *y) => {}
+                _ => return false,
+            }
+        }
     }
 
     /// The two byte ranges hold the same tokens (whitespace and comments aside). Unlike

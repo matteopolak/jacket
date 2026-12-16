@@ -10,3 +10,6 @@
 main :: () {
     print("unused\n");
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "unknown identifier `get_build_optoins`"

@@ -20,3 +20,6 @@ main :: () {
 
     print("%\n", total);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "the iterator declares no `it` for `x` to name"

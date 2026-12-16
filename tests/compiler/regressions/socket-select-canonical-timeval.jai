@@ -18,3 +18,7 @@ main :: () {
     assert(packet.timeout.tv_sec == 0 && packet.timeout.tv_usec == 0);
     print("ok\n");
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Socket/POSIX select ABI"]
+// test.required_os: ["linux", "macos"]

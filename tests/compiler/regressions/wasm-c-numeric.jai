@@ -55,3 +55,6 @@ main :: () {
     okay: [3] u8 = .[111, 107, 10];
     if write_c(1, okay.data, 3) != 3 exit_c(7);
 }
+
+// test.required_os: ["wasm"]
+// test.stdout: "ok\n"

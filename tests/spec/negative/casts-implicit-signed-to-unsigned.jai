@@ -6,3 +6,6 @@ main :: () {
     unsigned: u32 = signed;
     print("%\n", unsigned);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "type mismatch: expected `u32`, found `s32`"

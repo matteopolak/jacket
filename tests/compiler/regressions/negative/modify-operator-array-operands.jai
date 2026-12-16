@@ -11,3 +11,7 @@ main :: () {
     y := float.[1, 2];
     z := x + y;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "#modify rejected the arguments to `operator+`: only three-element arrays add"
+// test.positive_baseline: "modify-operator-array-operands"

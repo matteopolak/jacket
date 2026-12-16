@@ -259,10 +259,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `gen_unicode_text.py` | Generate compact normalization and segmentation tables from the shared pinned UCD. | tools |
 | `generate_doc_since.py` | Record the release each documented standard-library item first appeared in, for `jacket doc`. | tools |
 | `generate_float_powers.py` | Emit the 128-bit significands of the powers of five used by decimal to binary float parsing. | tools |
-| `generate_geometry_expected.py` | Write the expected values for the Extensions/Geometry tests, computed without the module. | tools |
 | `generate_jai_lexer_contract.py` | Emit the Jai_Lexer module's token types and its keyword and punctuation tables from the compiler's lexer. | tools |
-| `generate_linear_expected.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | tools |
-| `generate_noise_expected.py` | Write the expected values for the Extensions/Noise tests, computed without the module. | tools |
 | `generate_reference_docs.py` | Write the reference pages under docs/reference/ from the tools' own definitions. | tools |
 | `generate_tools_index.py` | Write tools/README.md: every entry-point script under tools/ with its purpose and who runs it. | tools |
 | `generate_version_files.py` | Write the checked-in copies of the compiler version from the root Cargo.toml. | tools |
@@ -414,6 +411,14 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `toml/settings.py` | Compare the real Jai formatter consumer with the independent existing Rust schema. | CI |
 | `toml/workloads.py` | Independently authored, deterministic TOML workloads; no runtime dependency or private input. | - |
 | `unreachable_internal.py` | List the declarations in `stdlib/internal` that no public module reaches. | - |
+
+## `stdlib_conformance/`
+
+| Script | What it does | Called by |
+| --- | --- | --- |
+| `geometry.py` | Write the expected values for the Extensions/Geometry tests, computed without the module. | - |
+| `linear.py` | Write the expected values for the Extensions/Linear tests, computed without the module. | - |
+| `noise.py` | Write the expected values for the Extensions/Noise tests, computed without the module. | - |
 
 ## `time_conformance/`
 

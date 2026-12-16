@@ -14,3 +14,6 @@ S :: #import "System";
 main :: () {
     print("ok\n");
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native System guard; M64 only on CPU.X64"]

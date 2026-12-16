@@ -44,3 +44,5 @@ JAI
     assert(first_count > 0 && first_count == second_count, "first % and second % differ", first_count, second_count);
     print("ok\n");
 }
+
+// test.interpreter_only: true

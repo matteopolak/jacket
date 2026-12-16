@@ -112,3 +112,5 @@ check_workspaces :: () {
 main :: () {
     assert(FROM_BUILD == 17);
 }
+
+// test.interpreter_only: true

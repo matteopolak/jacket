@@ -10,3 +10,6 @@ limit := 4
 main :: () {
     print("%\n", limit);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "expected `;` after statement, found `main`"

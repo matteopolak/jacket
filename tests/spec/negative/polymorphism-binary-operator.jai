@@ -8,3 +8,6 @@ f :: (a: $T) -> T {
 main :: () {
     x := f + 1;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "type mismatch"

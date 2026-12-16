@@ -4,3 +4,6 @@
 main :: () {
     print("%\n", never_declared_anywhere);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "unknown identifier `never_declared_anywhere`"

@@ -6,3 +6,6 @@ main :: () {
     LIMIT :: runtime * 2;
     print("%\n", LIMIT);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "cannot use local `runtime` in a compile-time expression: its value is only known at runtime"

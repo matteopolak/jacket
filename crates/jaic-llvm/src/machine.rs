@@ -38,6 +38,21 @@ pub(super) fn set_coverage_options(fuzzer: bool) {
     });
 }
 
+/// Options of the loop vectorizer's cost model that no `PassBuilderOptions` setter reaches. The
+/// registry is process-wide, so they are set once, before the first optimized build.
+///
+/// A scalar loop that is not vectorized can still be interleaved (unrolled with independent
+/// copies). `AArch64` asks for four, which makes the vectorizer divide to count the trips before the
+/// loop and run a remainder loop after it: on a loop with a run-time stride and many short trips,
+/// like the inner loop of a sieve, that is 40% more instructions and no copy overlaps anything the
+/// core did not already overlap. x86-64 already declines these loops, so nothing there changes.
+pub(super) fn set_vectorizer_options() {
+    static OPTIONS: std::sync::Once = std::sync::Once::new();
+    OPTIONS.call_once(|| {
+        llvm_c::parse_command_line_options(&["jaic", "-force-target-max-scalar-interleave=1"]);
+    });
+}
+
 /// The host triple. On macOS LLVM's default names the Darwin kernel version; objects are built
 /// for a deployment target instead (`jaic_native::macos_deployment_target`).
 fn host_triple(macos_version: Option<&str>) -> TargetTriple {

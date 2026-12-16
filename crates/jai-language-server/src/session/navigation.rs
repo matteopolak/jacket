@@ -429,7 +429,7 @@ impl Session {
             let (start, end) = (facts.start, facts.end);
             let text = self.hover_with_docs(
                 uri,
-                facts.text,
+                scoped_lines(facts.text, &facts.decls),
                 facts.layout.map(layout_line),
                 &facts.decls,
                 kind,
@@ -441,9 +441,10 @@ impl Session {
 
         let rows = self.bindings(uri, position)?;
         let text = if rows.len() == 1 {
-            let mut blocks = vec![Block::Code(
-                Self::source_detail(&self.document(rows[0].0)?.text, rows[0].1).into(),
-            )];
+            let mut blocks = vec![Block::Code(Self::scoped_detail(
+                &self.document(rows[0].0)?.text,
+                rows[0].1,
+            ))];
             let at = rows[0].1.selection.start;
 
             if let Some(raw) = crate::docs::declaration(&self.documents[rows[0].0].text, at)
@@ -489,6 +490,34 @@ impl Session {
             && text.is_char_boundary(facts.start)
             && text.is_char_boundary(facts.end))
         .then_some(facts)
+    }
+}
+
+/// The lines of a hover's description, each with the scope directive of the top-level
+/// declaration it describes in front (one declaration per line for overloads, else the first
+/// line belongs to the first declaration).
+fn scoped_lines(text: String, decls: &[crate::semantic::Decl]) -> String {
+    let count = text.lines().count();
+    let scope =
+        |decl: &crate::semantic::Decl| crate::scope_directive::visibility_at(&decl.1, decl.2);
+
+    if decls.len() > 1 && count == decls.len() {
+        text.lines()
+            .zip(decls)
+            .map(|(line, decl)| crate::scope_directive::prefixed(scope(decl), line))
+            .collect::<Vec<_>>()
+            .join("\n")
+    } else if let Some(decl) = decls.first() {
+        let (first, rest) = text.split_once('\n').unwrap_or((&text, ""));
+        let first = crate::scope_directive::prefixed(scope(decl), first);
+
+        if rest.is_empty() && !text.contains('\n') {
+            first
+        } else {
+            format!("{first}\n{rest}")
+        }
+    } else {
+        text
     }
 }
 

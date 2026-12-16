@@ -23,3 +23,6 @@ main :: () {
     print("dropped % too\n", 42);
     write_string("still running\n", to_standard_error = true);
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native POSIX close or Windows SetStdHandle to remove standard output"]

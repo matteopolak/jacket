@@ -74,7 +74,7 @@ fn hovers_show_what_metaprograms_produced() {
     let macro_hover = hover(&s, at_nth(PROGRAM, "square(total", 0, 2));
 
     assert!(
-        macro_hover.starts_with("square :: (x: int) -> int #expand"),
+        macro_hover.starts_with("#scope_export square :: (x: int) -> int #expand"),
         "{macro_hover}"
     );
     assert!(
@@ -121,7 +121,7 @@ fn markdown_hovers_fence_code_and_break_sections() {
     let macro_hover = markdown(&s, at_nth(PROGRAM, "square(total", 0, 2));
 
     assert!(
-        macro_hover.starts_with("```jai\nsquare :: (x: int) -> int #expand"),
+        macro_hover.starts_with("```jai\n#scope_export square :: (x: int) -> int #expand"),
         "{macro_hover}"
     );
     assert!(
@@ -149,18 +149,25 @@ fn markdown_hovers_fence_code_and_break_sections() {
     );
     assert_eq!(
         markdown(&s, at_nth(PROGRAM, "scale(5", 0, 1)),
-        "```jai\nscale :: (value: int, factor: int) -> int\n```"
+        "```jai\n#scope_export scale :: (value: int, factor: int) -> int\n```"
     );
     // An overload set: one declaration per overload, the documented ones followed by
     // their docs.
     let overloads = markdown(&s, at_nth(PROGRAM, "print(\"% and", 0, 1));
 
-    assert!(overloads.starts_with("```jai\nprint :: ("), "{overloads}");
+    assert!(
+        overloads.starts_with("```jai\n#scope_export print :: ("),
+        "{overloads}"
+    );
     assert!(
         overloads.contains("Writes the formatted text to standard output"),
         "{overloads}"
     );
-    assert_eq!(overloads.matches("\nprint :: (").count(), 3, "{overloads}");
+    assert_eq!(
+        overloads.matches("\n#scope_export print :: (").count(),
+        3,
+        "{overloads}"
+    );
 }
 
 #[test]
@@ -727,7 +734,7 @@ fn references_type_definitions_and_signature_help() {
 
     assert_eq!(
         help.signatures[help.active_signature].label,
-        "scale :: (value: int, factor: int) -> int"
+        "#scope_export scale :: (value: int, factor: int) -> int"
     );
     assert_eq!(help.active_parameter, 1);
     // While typing: the call does not parse yet.

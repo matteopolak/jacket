@@ -3,7 +3,7 @@ use super::loop_bodies;
 use crate::ast::ExprKind as E;
 use crate::diagnostics::Code;
 use crate::ir::{CmpOp, Ty};
-use crate::sema::calls::CallArg;
+use crate::sema::calls::{CallArg, among};
 use crate::sema::lower::{FnCtx, ForBody, Immutable, LoopFrame, LoopRemove, Operand, Origin};
 use crate::sema::scope::{EntityKind, Resolved};
 use crate::sema::{
@@ -1077,22 +1077,49 @@ impl Compiler {
     }
 
     /// The error for `for x` when the visible `for_expansion`s all take other types: none is
-    /// visible for this one, with a note on each saying what it iterates over.
+    /// visible for this one. A single `for_expansion` says what it iterates over; of several, the
+    /// count and the nearest few, each with why it missed.
     fn no_expansion_for(&mut self, cty: TypeId, procs: &[ProcId], span: Span) -> Diagnostic {
         let ty = self.ty.types.name(cty);
         let mut d = no_visible_iterating(Sym::intern("for_expansion"), &ty, span);
 
+        if let [only] = procs {
+            let header = self.proc(*only).lit.header.clone();
+
+            if let Some(param) = header.params.first().and_then(|q| q.ty.as_ref()) {
+                let takes = self.src.sources.snippet(param.extent()).trim().to_string();
+
+                d = d.with_note(
+                    header.span,
+                    format!("this `for_expansion` iterates over `{takes}`, not `{ty}`"),
+                );
+            }
+
+            return d;
+        }
+
+        d.message.push_str(&among(procs.len()));
+        let mut found = Vec::new();
+
         for &p in procs {
-            let header = self.proc(p).lit.header.clone();
-            let Some(param) = header.params.first().and_then(|q| q.ty.as_ref()) else {
+            if self.proc(p).is_poly {
+                continue;
+            }
+
+            let Ok(sig) = self.signature(p, span) else {
                 continue;
             };
-            let takes = self.src.sources.snippet(param.extent()).trim().to_string();
+            let Some(first) = sig.params.first().map(|param| param.ty) else {
+                continue;
+            };
 
-            d = d.with_note(
-                header.span,
-                format!("this `for_expansion` iterates over `{takes}`, not `{ty}`"),
-            );
+            if let Some(miss) = self.type_near_miss(cty, first) {
+                found.push((p, miss));
+            }
+        }
+
+        for (header, reason) in self.closest_near_misses(found, &[]) {
+            d = d.with_note(header, reason);
         }
 
         d

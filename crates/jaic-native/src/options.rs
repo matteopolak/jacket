@@ -11,7 +11,7 @@ pub enum OptLevel {
     O0,
     /// `default<O1>`.
     O1,
-    /// `default<O2>`.
+    /// jaic's own `default<O2>` (`o2.pipeline`).
     O2,
     /// `default<O3>`.
     O3,
@@ -29,7 +29,8 @@ impl OptLevel {
         match self {
             OptLevel::O0 => None,
             OptLevel::O1 => Some("default<O1>"),
-            OptLevel::O2 | OptLevel::Os | OptLevel::Oz => Some("default<O2>"),
+            OptLevel::O2 => Some(o2_pipeline()),
+            OptLevel::Os | OptLevel::Oz => Some("default<O2>"),
             OptLevel::O3 => Some("default<O3>"),
         }
     }
@@ -43,6 +44,18 @@ impl OptLevel {
             _ => &[],
         }
     }
+}
+
+/// jaic's `-O2` pass list: `default<O2>` without the passes that gain nothing on the benchmarks.
+fn o2_pipeline() -> &'static str {
+    static LIST: std::sync::LazyLock<String> = std::sync::LazyLock::new(|| {
+        include_str!("o2.pipeline")
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .collect()
+    });
+
+    &LIST
 }
 
 /// What code generation is asked to build.

@@ -6,3 +6,6 @@ main :: () {
     value := ifx flag then 1 else "one";
     print("%\n", value);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "the branches of `ifx` have different types"

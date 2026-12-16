@@ -42,3 +42,5 @@ JAI
 }
 
 main :: () {}
+
+// test.interpreter_only: true

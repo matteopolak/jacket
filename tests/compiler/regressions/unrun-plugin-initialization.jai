@@ -18,3 +18,5 @@ build :: () {
 
     init_plugins(requests, *plugins, 0);
 }
+
+// test.uses_dead_code_elimination: true

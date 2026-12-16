@@ -2,8 +2,10 @@
 """Merges the JUnit files of `jacket test` runs into the table `--partition time:K/N` balances by.
 
 CI's stdlib `jacket test` steps write one JUnit file per mode when JACKET_TEST_TIMES_DIR is set
-(tools/ci/stdlib_jacket_test.sh) and upload them as `jacket-test-times-*` artifacts. To refresh
-the table after the tests change much:
+(tools/ci/stdlib_jacket_test.sh) and upload them as `jacket-test-times-*` artifacts. The table is
+not committed: the `record-test-times` job of ci.yml builds it from a complete run on main and saves it
+in the Actions cache, and the `changes` job restores the newest one into every run's
+`tools/ci/test-times.json` (git-ignored). To build one by hand:
 
     gh run download RUN --pattern 'jacket-test-times-*' --dir "$TMPDIR/times"
     python3 tools/ci/test_times.py "$TMPDIR/times" > tools/ci/test-times.json

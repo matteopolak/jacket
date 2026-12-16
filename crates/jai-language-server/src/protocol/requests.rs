@@ -499,11 +499,25 @@ impl JsonSession {
                 document: d.get("document")?.as_str()?.to_owned(),
                 path: d.get("path")?.as_str()?.to_owned(),
                 offset: d.get("offset")?.as_u64()? as usize,
+                declaration: d
+                    .get("declaration")
+                    .and_then(Value::as_u64)
+                    .map(|at| at as usize),
             })
         });
 
-        if let Some(doc) = data.and_then(|d| self.session.completion_documentation(&d)) {
+        if let Some(doc) = data
+            .as_ref()
+            .and_then(|d| self.session.completion_documentation(d))
+        {
             item["documentation"] = json!({ "kind": "markdown", "value": doc });
+        }
+
+        if let Some(data) = &data
+            && let Some(detail) = item.get("detail").and_then(Value::as_str)
+            && let Some(scoped) = self.session.completion_scoped_detail(data, detail)
+        {
+            item["detail"] = json!(scoped);
         }
 
         item

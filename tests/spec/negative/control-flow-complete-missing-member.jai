@@ -14,3 +14,6 @@ main :: () {
         case .GREEN; print("green\n");
     }
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "#complete switch on Hue has no case for .BLUE"

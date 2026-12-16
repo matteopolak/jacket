@@ -7,3 +7,6 @@ main :: () {
     print("% %\n", cast(s64) CURLcode.OK, cast(s64) CURLcode.UNSUPPORTED_PROTOCOL);
     assert(CURLcode.OK == 0);
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["the system libcurl, which has no wasm build"]

@@ -238,7 +238,7 @@ What a program reads comes from the [dependency store](#dependency-store), so a 
 | `count:K/N` | every Nth test |
 | `time:K/N` | with `--partition-times FILE` (a JSON object of seconds per test name), tests dealt slowest first to the part with the least time so far, so the parts take about equal time |
 
-A test missing from the times file weighs the median of those listed. The split depends only on the set of names and the times, so each part computes it on its own. CI's table is `tools/ci/test-times.json`, built by `tools/ci/test_times.py` from `--junit` files.
+A test missing from the times file weighs the median of those listed. The split depends only on the set of names and the times, so each part computes it on its own. CI keeps the table in its cache, not in git: `tools/ci/test_times.py` builds it from `--junit` files of a complete run on main, and each run restores the newest into `tools/ci/test-times.json`. With no saved table every test weighs the same.
 
 ### Filter expressions
 
@@ -274,10 +274,10 @@ Missing inputs that can be built are prepared once before the run:
 
 - the fixture data and the machine fixture;
 - the conformance data the Time, Csv, Unicode_Text, Archive and Gltf (validator) tests read;
-- the expected values of the Pack tests, which the tests read as they compile, so they are made before the programs are built (`tools/pack_conformance/generate.py`);
+- the expected values of the Pack, Linear, Geometry and Noise tests and the program of the Math numeric test, which the tests read as they compile, so they are made before the programs are built (`tools/pack_conformance/generate.py`, `tools/stdlib_conformance/`, `tools/numerics/expected.py`);
 - the Debug helper.
 
-All but the Pack values and the helper come from one `build_portable.py data` run, which downloads pinned archives. A test needs a setup when its code (comments ignored) names the setup's fixture directory. Inputs are looked for in `JACKET_OUTPUT_DIR` when set, else in `target/`. The Gltf sample models are not part of `data`. Fetch them with `tools/gltf_conformance/fetch.py --samples`.
+All but those values and the helper come from one `build_portable.py data` run, which downloads pinned archives. A test needs a setup when its code (comments ignored) names the setup's fixture directory. Inputs are looked for in `JACKET_OUTPUT_DIR` when set, else in `target/`. The Gltf sample models are not part of `data`. Fetch them with `tools/gltf_conformance/fetch.py --samples`.
 
 If `python3` is missing or a build script fails, the run stops with the command to run by hand. A failure list ending in `missing build outputs` names the rest with the command that builds each. `tools/native/ci_native_deps.sh full` builds them all the way CI does.
 

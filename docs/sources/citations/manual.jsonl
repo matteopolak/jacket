@@ -15,9 +15,14 @@
 {"declaration": "Basic._check_realloc", "key": "seg4lt/jai-c-compiler", "locator": "modules/Not_Basic/Arena.jai:155", "tier": "code", "date": "2026-01-06"}
 {"declaration": "Basic.get_time", "key": "cakez77/terraria_clone", "locator": "terraria_clone.jai:53", "tier": "code", "date": "2024-01-05"}
 {"declaration": "Basic.operator!", "key": "fda0/treasure", "locator": "src/baker/baker_main.jai:251", "tier": "code", "date": "2026-01-13"}
+{"declaration": "Basic.operator*", "key": "jai-ports/libwebm", "locator": "src/cpp_transpiler_runtime.jai:1340", "tier": "code", "date": "2026-09-27"}
 {"declaration": "Basic.operator*", "key": "mimhufford/adventofcode", "locator": "2019/22.jai:35", "tier": "code", "date": "2026-12-03"}
+{"declaration": "Basic.operator+", "key": "jai-ports/libwebm", "locator": "src/cpp_transpiler_runtime.jai:1339", "tier": "code", "date": "2026-09-27"}
 {"declaration": "Basic.operator-", "key": "mimhufford/adventofcode", "locator": "2019/22.jai:39", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Basic.operator/", "key": "jai-ports/libwebm", "locator": "src/cpp_transpiler_runtime.jai:222", "tier": "code", "date": "2026-09-27"}
+{"declaration": "Basic.operator<<", "key": "jai-ports/libwebm", "locator": "src/cpp_transpiler_runtime.jai:223", "tier": "code", "date": "2026-09-27"}
+{"declaration": "Basic.operator<<", "key": "jai-ports/libwebm", "locator": "src/cpp_transpiler_runtime.jai:229", "tier": "code", "date": "2026-09-27"}
+{"declaration": "Basic.operator>>", "key": "jai-ports/libwebm", "locator": "src/cpp_transpiler_runtime.jai:224", "tier": "code", "date": "2026-09-27"}
 {"declaration": "Basic.operator>>", "key": "mimhufford/adventofcode", "locator": "2019/22.jai:74", "tier": "code", "date": "2026-12-03"}
 {"declaration": "Basic.set_initial_data", "key": "chowdhury-dsp/wdf_compiler", "locator": "compiler/modules/wdf_compile.jai:67", "tier": "code", "date": "2026-10-07"}
 {"declaration": "Basic.set_initial_data", "key": "dlandahl/theos-2", "locator": "kernel/kernel.jai:265", "tier": "code", "date": "2026-04-21"}

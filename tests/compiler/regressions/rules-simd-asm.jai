@@ -398,3 +398,5 @@ main :: () {
 
     print("ok\n");
 }
+
+// test.required_cpu: "x64"

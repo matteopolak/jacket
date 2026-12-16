@@ -24,3 +24,6 @@ main :: () {
     if count_default(.["x", "y"]) != 2 exit(5);
     if sum_of(.[1, 2, 3]) != 306 exit(6);
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Basic.exit assertion/termination path"]

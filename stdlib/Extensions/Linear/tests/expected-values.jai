@@ -1,11 +1,12 @@
-// Compares against values computed in Python by tools/generators/generate_linear_expected.py
-// (exact fractions for integer matrices, float64 elsewhere). Regenerate tests/data/expected.jai with
-// `PYTHONPATH=tools python3 tools/generators/generate_linear_expected.py`.
+// Compares against values computed in Python by tools/stdlib_conformance/linear.py (exact fractions
+// for integer matrices, float64 elsewhere), which `jacket test` runs into the output directory.
 #import "Basic";
 #import "Extensions/Testing";
 #import "Extensions/Linear";
 #import "Math";
-#load "data/expected.jai";
+Env_Output :: #import "Extensions/Environment";
+Env_Output_File :: #import "File";
+#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("linear-conformance/expected.jai"));
 
 // float64 results agree with the exact values to about 1e-12 relative; float32 to about 1e-5.
 F64 :: 1.0e-12;

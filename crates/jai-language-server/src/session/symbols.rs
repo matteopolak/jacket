@@ -36,6 +36,12 @@ impl Session {
         declaration.trim()
     }
 
+    /// [`Self::source_detail`] with the scope directive of a top-level declaration in front:
+    /// `#scope_file answer :: () -> int {return 42;}`.
+    pub(crate) fn scoped_detail(text: &str, row: &SymbolRow) -> String {
+        crate::scope_directive::prefixed(row.visibility, Self::source_detail(text, row))
+    }
+
     /// The outline: declarations nested under the scope sections, `#if`/`#else` blocks and
     /// other directives that cover them, each declaration with its fields, members and locals.
     pub fn document_symbols(&self, uri: &DocumentUri) -> Result<Vec<DocumentSymbol>, Error> {
@@ -214,7 +220,7 @@ pub(crate) fn outline(
 
         Ok(DocumentSymbol {
             name: row.name.as_str().into(),
-            detail: Session::source_detail(text, row).into(),
+            detail: Session::scoped_detail(text, row),
             kind: row.kind,
             range: index.range(text, row.location)?,
             selection_range: index.range(text, row.selection)?,

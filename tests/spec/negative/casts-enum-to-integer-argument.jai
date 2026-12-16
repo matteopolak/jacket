@@ -13,3 +13,6 @@ takes :: (value: u32) -> u32 {
 main :: () {
     print("%\n", takes(Action_Icon.CLOSE));
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "in call to `takes`: argument of type `Action_Icon` does not match parameter type `u32`"

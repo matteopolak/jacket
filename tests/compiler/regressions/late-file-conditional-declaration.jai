@@ -27,3 +27,5 @@ JAI
 
     compiler_end_intercept(w);
 }
+
+// test.interpreter_only: true

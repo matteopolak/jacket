@@ -6,3 +6,6 @@ main :: () {
     right := int.[1, 2];
     if left == right print("equal\n");
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "arrays cannot be compared with `==`"

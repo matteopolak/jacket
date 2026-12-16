@@ -6,3 +6,6 @@ main :: () {
     b := "y";
     c := a + b;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "operator + is not defined for string"

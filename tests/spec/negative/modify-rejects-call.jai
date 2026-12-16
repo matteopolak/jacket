@@ -10,3 +10,6 @@ positive :: ($n: int) -> int #modify {
 main :: () {
     positive(-1);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "n must be positive"

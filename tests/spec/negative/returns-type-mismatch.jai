@@ -7,3 +7,6 @@ narrow :: () -> s32 {
 main :: () {
     narrow();
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "type mismatch: expected `s32`, found `float64`"

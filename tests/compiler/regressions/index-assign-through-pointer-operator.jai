@@ -83,3 +83,6 @@ main :: () {
     if !set(*u, .{ name = 1, ownership = false }) exit(5);
     if u.fixed[0].ownership exit(6);
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Basic.exit assertion/termination path"]

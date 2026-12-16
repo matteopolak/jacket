@@ -142,3 +142,6 @@ check_dump :: (seen: Seen) {
 main :: () {
     print("ok\n");
 }
+
+// test.required_browser_host_capabilities: ["compiler-monotonic-clock"]
+// test.interpreter_only: true

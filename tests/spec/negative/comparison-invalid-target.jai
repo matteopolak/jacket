@@ -6,3 +6,6 @@ main :: () {
     a + 1 = 3;
     print("%\n", a);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "cannot assign to the result of an operator"

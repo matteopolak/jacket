@@ -16,3 +16,6 @@ main :: () {
     t: Twice;
     take(*t);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "`Twice` has more than one member that converts to `Base`"

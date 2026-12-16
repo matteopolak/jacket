@@ -19,3 +19,6 @@ main :: () {
     assert(strlen("hello, world".data) == HELLO_LENGTH);
     assert(labs(-1234) == ABSOLUTE);
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["host libc for compile-time foreign calls"]

@@ -150,3 +150,5 @@ main :: () {
     assert(total_after_apply() == 21, "edited code inserted into the program");
     print("ok\n");
 }
+
+// test.interpreter_only: true

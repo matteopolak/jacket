@@ -14,6 +14,7 @@ on:
         default: '1800'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -54,11 +55,10 @@ jobs:
         with:
           tool: cargo-fuzz@0.13.2
       - name: Restore the nightly corpus
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/fuzz-corpus
         with:
+          name: fuzz-corpus-${{ matrix.target }}
           path: fuzz/corpus/${{ matrix.target }}
-          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
-          restore-keys: fuzz-corpus-${{ matrix.target }}-
       - name: Add seeds from the repository
         run: python3 fuzz/seed_corpus.py ${{ matrix.target }}
       - name: Fuzz under AddressSanitizer
@@ -99,16 +99,15 @@ jobs:
         with:
           tool: cargo-fuzz@0.13.2
       - name: Restore the nightly corpus
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: ./.github/actions/fuzz-corpus
         with:
+          name: fuzz-corpus-${{ matrix.target }}
           path: fuzz/corpus/${{ matrix.target }}
-          key: fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
-          restore-keys: fuzz-corpus-${{ matrix.target }}-
       - name: Add seeds from the repository
         run: python3 fuzz/seed_corpus.py ${{ matrix.target }}
       - name: Fuzz a corpus when the cache held none
-        # The repository's cache budget evicts the nightly corpora, and a target with no repository
-        # seeds then has nothing to replay.
+        # The nightly corpora expire after two weeks, and a target with no repository seeds then has
+        # nothing to replay.
         timeout-minutes: 15
         run: |
           if [ -z "$(ls -A fuzz/corpus/${{ matrix.target }} 2>/dev/null)" ]; then

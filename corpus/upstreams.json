@@ -2296,7 +2296,7 @@
       "selection": "recent-source",
       "file_count": 62,
       "cases": [
-        {"id": "star-ohmygui-examples-main", "disabled": "jaic-gap: SDL2/module.jai:146 writes the members of `SDL_SystemCursor.[ARROW, IBEAM, ...]` without a dot, which jaic reports as unknown identifiers", "path": "ostef--OhMyGUI/Examples/main.jai", "mode": "check", "args": ["-I", "../.."], "copy": ["ostef--OhMyGUI"], "setup": [["sh", "-c", "printf x > ../eyedropper-cursor.png && ln -s ostef--OhMyGUI ../../OhMyGUI"], ["python3", "-c", "import pathlib\nf = pathlib.Path('gallery.jai')\nf.write_text(f.read_text().replace('if !g_table_flags & .FitContent {', 'if !(g_table_flags & .FitContent) {'))"]], "why_check": "opens a window or needs a GPU or audio device"}
+        {"id": "star-ohmygui-examples-main", "disabled": "upstream-broken: SDL2/module.jai:124 passes the `u32` parameters `width` and `height` to the `s32` parameters of SDL_CreateRGBSurfaceWithFormatFrom, which converts only with a cast", "path": "ostef--OhMyGUI/Examples/main.jai", "mode": "check", "args": ["-I", "../.."], "copy": ["ostef--OhMyGUI"], "setup": [["sh", "-c", "printf x > ../eyedropper-cursor.png && ln -s ostef--OhMyGUI ../../OhMyGUI"], ["python3", "-c", "import pathlib\nf = pathlib.Path('gallery.jai')\nf.write_text(f.read_text().replace('if !g_table_flags & .FitContent {', 'if !(g_table_flags & .FitContent) {'))"]], "why_check": "opens a window or needs a GPU or audio device"}
       ]
     },
     {
@@ -5262,7 +5262,7 @@
       "file_count": 51,
       "cases": [
         {"id": "recent-tempest-first", "path": "ShadowCurse--tempest/first.jai", "mode": "check", "review": "pending"},
-        {"id": "recent-tempest-src-main", "path": "ShadowCurse--tempest/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "jaic-gap: fixed_array.jai:1:36: error[unknown-identifier]: unknown identifier `I`; a polymorphic parameter's type names a later parameter (`$N: I, $I: Type = u32`)"}
+        {"id": "recent-tempest-src-main", "path": "ShadowCurse--tempest/src/main.jai", "mode": "check", "review": "pending", "args": ["-I", "../modules"], "disabled": "needs-build-script: Profiler.jai declares `#placeholder PROF_ZONES_COUNT`, which first.jai's build program defines with add_build_string before it compiles src/main.jai"}
       ]
     },
     {

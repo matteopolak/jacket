@@ -6,3 +6,6 @@ main :: () {
     print("skipped\n");
     done:
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "expected `;` after statement, found `done`"

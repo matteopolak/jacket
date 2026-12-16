@@ -349,3 +349,6 @@ monotonic_ns :: () -> s64 {
     assert(ok);
     return value;
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native Thread public module guard and synchronization"]

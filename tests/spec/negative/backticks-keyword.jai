@@ -9,3 +9,6 @@ main :: () {
     bad();
     print("done\n");
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "expected `;` after statement, found `true`"

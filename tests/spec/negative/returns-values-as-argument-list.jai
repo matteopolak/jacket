@@ -11,3 +11,6 @@ f :: (a: int, b: bool) -> int {
 main :: () {
     f(one_two());
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "in call to `f`: missing argument for parameter `b`"

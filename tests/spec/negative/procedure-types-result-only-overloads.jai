@@ -12,3 +12,6 @@ f :: (a: int) -> float {
 main :: () {
     x: float = f(1);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "identical parameter types"

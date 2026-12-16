@@ -9,3 +9,6 @@ main :: () {
     apply(#code +);
     print("done\n");
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "expected `;` after statement, found `#insert`"

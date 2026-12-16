@@ -12,3 +12,6 @@ f :: (a: int) -> int {
 main :: () {
     f(1);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "identical parameter types"

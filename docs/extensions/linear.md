@@ -126,13 +126,11 @@ The tests are in `stdlib/Extensions/Linear/tests/`:
 jacket test --path stdlib/Extensions/Linear
 ```
 
-`tools/generators/generate_linear_expected.py` writes `tests/data/expected.jai`. It needs only the Python standard library. After changing the cases, regenerate the file and commit it:
+`tools/stdlib_conformance/linear.py` computes the expected values the tests read. It needs only the Python standard library, and `jacket test` runs it into `target/linear-conformance/` before building the tests, so nothing is committed. To write the file by hand:
 
 ```sh
-PYTHONPATH=tools python3 tools/generators/generate_linear_expected.py --formatter path/to/jaifmt
+PYTHONPATH=tools python3 tools/stdlib_conformance/linear.py
 ```
-
-`tools/generators/check_generated.py` fails CI when the committed file differs from what the generator writes.
 
 ## Pitfalls
 

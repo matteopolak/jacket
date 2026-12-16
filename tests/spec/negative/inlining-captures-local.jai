@@ -9,3 +9,6 @@ main :: () {
 
     print("%\n", add_local(1));
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "cannot access local `local` of an enclosing procedure"

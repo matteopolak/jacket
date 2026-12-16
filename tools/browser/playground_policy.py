@@ -10,7 +10,7 @@ from stdlib.stdlib_test_catalog import (
 BROWSER_MODE = "wasm-interp"
 # Compiler-host capability, not target-OS policy: a native compiler emitting WASM can have a clock
 # even though the browser-hosted compiler cannot. A test requests one explicitly with a
-# `required_browser_host_capabilities` manifest row; diagnostics never select it.
+# `test.required_browser_host_capabilities` directive; diagnostics never select it.
 BROWSER_HOST_CAPABILITIES = frozenset()
 
 

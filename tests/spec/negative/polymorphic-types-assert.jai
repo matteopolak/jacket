@@ -9,3 +9,6 @@ only_int :: (a: $T) -> int {
 main :: () {
     only_int("s");
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "#assert failed"

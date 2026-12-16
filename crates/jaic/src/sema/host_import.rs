@@ -204,17 +204,19 @@ impl Importer<'_> {
 
         let mut global = self.host.out.program.globals[old.0 as usize].clone();
 
+        let mut relocs = std::mem::take(&mut global.relocs);
+
         global.name = "host.run.data".into();
         global.export = None;
-        let copied = self.target.out.program.add_global(global.clone());
+        let copied = self.target.out.program.add_global(global);
 
         self.globals.insert(old, copied);
 
-        for relocation in &mut global.relocs {
+        for relocation in &mut relocs {
             relocation.target = self.data(relocation.target)?;
         }
 
-        self.target.out.program.globals[copied.0 as usize] = global;
+        self.target.out.program.set_global_relocs(copied, relocs);
         Ok(ir::RelocTarget::Global(copied))
     }
 

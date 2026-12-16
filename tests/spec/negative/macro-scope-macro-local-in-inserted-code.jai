@@ -8,3 +8,6 @@ run_code :: (code: Code) #expand {
 main :: () {
     run_code(#code print("%\n", secret));
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "unknown identifier `secret`"

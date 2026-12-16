@@ -9,3 +9,6 @@ main :: () {
     v: [] int;
     f(v);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "array kind mismatch"

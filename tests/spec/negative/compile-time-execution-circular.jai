@@ -10,3 +10,6 @@ compute :: () -> int {
 main :: () {
     print("%\n", VALUE);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "`compute` is needed at compile time while it is still being compiled"

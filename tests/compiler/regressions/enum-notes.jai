@@ -51,3 +51,5 @@ main :: () {
     assert(cast(int) Hue.G == 2 && cast(int) Size.M == 1, "noted enums behave normally");
     print("ok\n");
 }
+
+// test.interpreter_only: true

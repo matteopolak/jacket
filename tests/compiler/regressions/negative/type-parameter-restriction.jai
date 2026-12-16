@@ -16,3 +16,7 @@ make :: ($T: Type / Node) -> T {
 main :: () {
     p := make(Plain);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "Plain does not satisfy the restriction `Node`"
+// test.positive_baseline: "type-parameter-restriction"

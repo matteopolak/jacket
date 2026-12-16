@@ -8,3 +8,6 @@ describe :: (a: int, b: int, c := 3) -> int {
 main :: () {
     print("%\n", describe(1));
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "in call to `describe`: missing argument for parameter `b`"

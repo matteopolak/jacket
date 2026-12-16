@@ -28,3 +28,6 @@ flags :: ($info := Info.{}) -> int {
 }
 
 #run assert(flags() == 0 && flags(info = .{ translucent = true }) == 2 && flags(.{ background = true }) == 1);
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["System.get_number_of_processors / native System guard"]

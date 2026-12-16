@@ -1,5 +1,5 @@
 // Conformance tests for Extensions/Noise against values computed in Python by
-// tools/generators/generate_noise_expected.py:
+// tools/stdlib_conformance/noise.py, which `jacket test` runs into the output directory:
 //
 // - gradient noise with seed 0 against Ken Perlin's improved noise as his paper "Improving Noise"
 //   (SIGGRAPH 2002) describes it, implemented in Python from that description (fade curve, 12 edge
@@ -10,15 +10,14 @@
 //   orientation, and the module's own 1D simplex noise and tiled simplex noise in 1D to 4D;
 // - seeded and tiled gradient noise, value noise, cellular noise in 2D to 4D (found by a search wide
 //   enough to be exact) and the hash against the definitions in the module header.
-//
-// Regenerate tests/data/expected.jai with
-// `PYTHONPATH=tools python3 tools/generators/generate_noise_expected.py`.
 #import "Basic";
 #import "Math";
 #import "Extensions/Testing";
 #import "Extensions/Linear";
 #import "Extensions/Noise";
-#load "data/expected.jai";
+Env_Output :: #import "Extensions/Environment";
+Env_Output_File :: #import "File";
+#insert #run Env_Output_File.read_entire_file(Env_Output.output_path("noise-conformance/expected.jai"));
 
 // The inputs are float32 and the module computes in float32, so results agree with the float64
 // expected values to a few units of float32 precision.

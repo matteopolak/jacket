@@ -7,3 +7,6 @@
 main :: () {
     print("%\n", Limit);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "`Limit` is already declared in this scope"

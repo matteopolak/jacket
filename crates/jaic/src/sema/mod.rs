@@ -58,6 +58,7 @@ pub(crate) mod calls;
 mod cast_shift;
 pub mod code_export;
 mod compile_time;
+mod const_exprs;
 mod consteval;
 mod convert;
 mod debug_info;

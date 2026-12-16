@@ -21,7 +21,10 @@ fn a_type_argument_is_not_taken_for_the_callees_parameter() {
     let hover = s.hover(&uri(), use_site).unwrap().expect("hover");
 
     assert!(
-        hover.contents.value.starts_with("Table(s64) ::"),
+        hover
+            .contents
+            .value
+            .starts_with("#scope_export Table(s64) ::"),
         "{}",
         hover.contents.value
     );

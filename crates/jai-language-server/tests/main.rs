@@ -251,6 +251,8 @@ mod sandbox_unavailable;
 mod saved_configuration;
 #[path = "scope_diagnostics.rs"]
 mod scope_diagnostics;
+#[path = "scope_directive.rs"]
+mod scope_directive;
 #[path = "scope_values.rs"]
 mod scope_values;
 #[path = "semantic.rs"]

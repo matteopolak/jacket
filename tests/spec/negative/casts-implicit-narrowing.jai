@@ -6,3 +6,6 @@ main :: () {
     small: s16 = big;
     print("%\n", small);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "type mismatch: expected `s16`, found `s64`"

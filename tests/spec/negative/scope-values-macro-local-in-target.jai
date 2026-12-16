@@ -7,3 +7,6 @@ into :: (where := #scope_caller) #expand {
 main :: () {
     into();
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "unknown identifier `hidden`"

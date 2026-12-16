@@ -6,3 +6,6 @@ main :: () {
     value: float = count;
     print("%\n", value);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "type mismatch: expected `float32`, found `s64`"

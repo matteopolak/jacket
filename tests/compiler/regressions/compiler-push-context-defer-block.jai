@@ -53,3 +53,5 @@ JAI
     assert(inside == 2);
     print("ok\n");
 }
+
+// test.interpreter_only: true

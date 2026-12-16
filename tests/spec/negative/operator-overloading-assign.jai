@@ -13,3 +13,6 @@ main :: () {
     a: V;
     a = V.{ 5 };
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "cannot be overloaded"

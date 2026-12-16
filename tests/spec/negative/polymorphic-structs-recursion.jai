@@ -8,3 +8,6 @@ Rec :: struct(N: int) {
 main :: () {
     r: Rec(1);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "polymorphic instances"

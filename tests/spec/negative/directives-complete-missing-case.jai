@@ -18,3 +18,6 @@ code :: (p: Platform) -> int {
 main :: () {
     print("%\n", code(.MACOS));
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "#complete switch on Platform has no case for .MACOS"

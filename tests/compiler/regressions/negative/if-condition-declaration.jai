@@ -4,3 +4,6 @@
 main :: () {
     if found := 3 {}
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "error[parse-if-declaration]: an `if` condition cannot declare `found`"

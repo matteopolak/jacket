@@ -12,7 +12,7 @@ use jaic_native::stages::{self, Stage};
 use jaic_native::{Codegen, OptLevel, Options};
 
 use super::lower::Shard;
-use super::machine::{set_coverage_options, target_machine, verify_ir};
+use super::machine::{set_coverage_options, set_vectorizer_options, target_machine, verify_ir};
 use super::partition::func_weight;
 use super::{debuginfo, green, lower, partition, simd, split};
 use crate::llvm_c;
@@ -180,6 +180,8 @@ fn emit_module(
     }
 
     if !passes.is_empty() {
+        set_vectorizer_options();
+
         let pass_options = PassBuilderOptions::create();
         let c = &options.codegen;
 

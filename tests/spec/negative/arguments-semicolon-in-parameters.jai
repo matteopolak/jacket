@@ -8,3 +8,6 @@ add :: (a: int; b: int) -> int {
 main :: () {
     print("%\n", add(1, 2));
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "expected `)` to end the parameter list, found `;`"

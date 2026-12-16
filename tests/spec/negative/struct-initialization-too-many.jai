@@ -8,3 +8,6 @@ Vec :: struct {
 main :: () {
     v := Vec.{ 1, 2, 3 };
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "too many values for `Vec`"

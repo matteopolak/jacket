@@ -67,3 +67,6 @@ main :: () {
     assert(twice(21) == 42);
     print("ok\n");
 }
+
+// test.interpreter_only: true
+// test.uses_dead_code_elimination: true

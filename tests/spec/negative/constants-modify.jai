@@ -7,3 +7,6 @@ main :: () {
     LIMIT += 1;
     print("%\n", LIMIT);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "cannot assign to constant `LIMIT`"

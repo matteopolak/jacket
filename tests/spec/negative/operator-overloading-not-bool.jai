@@ -13,3 +13,6 @@ main :: () {
     a: V;
     print("%\n", !a);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "operator ! must return bool"

@@ -76,12 +76,11 @@ fn hover_shows_types_of_locals_procedures_structs_and_members() {
     );
     assert_eq!(
         hover(&s, after(PROGRAM, "helper(*", 0, 3)),
-        "helper :: (t: *Thing) -> int"
+        "#scope_export helper :: (t: *Thing) -> int"
     );
-    assert!(
-        hover(&s, after(PROGRAM, "thing: Thing", 0, 1))
-            .starts_with("Thing :: struct { alpha: s64; beta: float32; label: string; }"),
-    );
+    assert!(hover(&s, after(PROGRAM, "thing: Thing", 0, 1)).starts_with(
+        "#scope_export Thing :: struct { alpha: s64; beta: float32; label: string; }"
+    ),);
     assert_eq!(
         hover(&s, after(PROGRAM, "t.alpha", 0, 1)),
         "alpha: s64\noffset 0, size 8, align 8"
@@ -91,7 +90,7 @@ fn hover_shows_types_of_locals_procedures_structs_and_members() {
         hover(&s, after(PROGRAM, "return doubled", 0, 1)),
         "doubled: s64"
     );
-    assert!(hover(&s, after(PROGRAM, "print(", 0, 2)).starts_with("print :: "));
+    assert!(hover(&s, after(PROGRAM, "print(", 0, 2)).starts_with("#scope_export print :: "));
 }
 
 #[test]
@@ -435,7 +434,7 @@ fn type_error_in_an_unused_procedure_is_published() {
     assert_eq!(checks(&s), [] as [jai_language_server::Diagnostic; 0]);
 }
 
-const LAYOUT: &str = r"Pair :: struct { a: u8; b: s32; }
+const LAYOUT: &str = r"#scope_export Pair :: struct { a: u8; b: s32; }
 Wide :: struct #align 16 { x: s32; }
 Packed :: struct { a32: u32; b64: u64 #align 4; }
 Number :: union { i: s64; f: float32; }
@@ -498,7 +497,7 @@ fn hovers_show_the_compilers_memory_layout() {
     // A struct and its padding, at the definition and at a use.
     assert_eq!(
         layout_hover(&s, "Pair ::", 0),
-        "Pair :: struct { a: u8; b: s32; }\nsize 8, align 4 (3 bytes of padding)"
+        "#scope_export Pair :: struct { a: u8; b: s32; }\nsize 8, align 4 (3 bytes of padding)"
     );
     assert_eq!(
         layout("b: s32", 0).as_deref(),
@@ -579,7 +578,7 @@ fn hovers_show_the_compilers_memory_layout() {
     // A polymorphic struct: an instance has a layout, the definition does not.
     assert_eq!(
         layout_hover(&s, "Node(u8)", 0),
-        "Node(u8) :: struct { value: u8; next: *Node(u8); }\nsize 16, align 8 (7 bytes of padding)"
+        "#scope_export Node(u8) :: struct { value: u8; next: *Node(u8); }\nsize 16, align 8 (7 bytes of padding)"
     );
     assert_eq!(layout("Node ::", 0), None);
     assert_eq!(layout("value: T", 0), None);
@@ -587,7 +586,7 @@ fn hovers_show_the_compilers_memory_layout() {
     assert_eq!(layout("Small ::", 0).as_deref(), Some("size 1, align 1"));
     assert_eq!(
         layout_hover(&s, "Quad ::", 0),
-        "Quad :: [4] u16\nsize 8, align 2"
+        "#scope_export Quad :: [4] u16\nsize 8, align 2"
     );
     assert_eq!(layout("q: Quad", 0).as_deref(), Some("size 8, align 2"));
 }
@@ -610,7 +609,7 @@ fn layout_hovers_are_markdown_paragraphs() {
 
     assert_eq!(
         hover,
-        "```jai\nPair :: struct { a: u8; b: s32; }\n```\n\nsize 8, align 4 (3 bytes of padding)"
+        "```jai\n#scope_export Pair :: struct { a: u8; b: s32; }\n```\n\nsize 8, align 4 (3 bytes of padding)"
     );
 }
 

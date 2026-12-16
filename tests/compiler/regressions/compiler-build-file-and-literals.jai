@@ -106,3 +106,5 @@ main :: () {
     array_free(values);
     print("ok\n");
 }
+
+// test.interpreter_only: true

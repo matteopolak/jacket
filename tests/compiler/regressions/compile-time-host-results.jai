@@ -87,3 +87,6 @@ main :: () {
     assert(OPERATION.apply(21) == 42);
     print("ok\n");
 }
+
+// test.unsupported_modes: ["wasm-interp", "wasm-native"]
+// test.required_capabilities: ["native host compiler: plain #run executes on the host twin"]

@@ -8,3 +8,6 @@ Box :: struct(T: Type) {
 main :: () {
     b: Box;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "expected a type, found a polymorphic struct"

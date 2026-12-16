@@ -37,6 +37,7 @@ mod protocol;
 mod refactor;
 mod resident;
 mod run_lenses;
+mod scope_directive;
 mod selection;
 mod semantic;
 #[cfg(not(target_arch = "wasm32"))]

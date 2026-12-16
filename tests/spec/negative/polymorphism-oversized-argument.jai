@@ -10,3 +10,6 @@ main :: () {
     large: s64 = 7;
     widest(small, large);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "does not match parameter type `s8`"

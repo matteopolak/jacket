@@ -12,3 +12,6 @@ f :: (a: $T/Base) -> int {
 main :: () {
     f(3);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "does not satisfy the restriction"

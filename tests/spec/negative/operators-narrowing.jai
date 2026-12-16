@@ -6,3 +6,6 @@ main :: () {
     y: s64 = 2;
     w: u8 = x - y;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "expected `u8`, found `s64`"

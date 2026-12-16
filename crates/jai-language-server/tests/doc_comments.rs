@@ -94,7 +94,10 @@ fn hover_shows_the_docs_of_procedures_structs_fields_and_members() {
     let s = open();
     let proc = markdown_hover(&s, after(PROGRAM, "scale(point", 0, 7));
 
-    assert!(proc.starts_with("```jai\nscale :: ("), "{proc}");
+    assert!(
+        proc.starts_with("```jai\n#scope_export scale :: ("),
+        "{proc}"
+    );
     assert!(proc.contains("Scales a "), "{proc}");
     let strukt = markdown_hover(&s, after(PROGRAM, "point: Point", 0, 3));
 

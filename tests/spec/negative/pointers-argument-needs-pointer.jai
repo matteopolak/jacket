@@ -9,3 +9,6 @@ main :: () {
     x := 1;
     inc(x);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "does not match parameter type"

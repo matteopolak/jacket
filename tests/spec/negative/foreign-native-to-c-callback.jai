@@ -11,3 +11,6 @@ main :: () {
     values := s32.[2, 1];
     qsort(values.data, 2, 4, native_compare);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "no overload matches the procedure type `(*void, *void) -> s32 #c_call`"

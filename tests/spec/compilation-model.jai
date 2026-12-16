@@ -104,3 +104,5 @@ JAI
     compiler_end_intercept(w);
     assert(saw_complete);
 }
+
+// test.interpreter_only: true

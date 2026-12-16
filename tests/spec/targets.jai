@@ -62,3 +62,5 @@ main :: () {
     #assert size_of(*u8) == 8;
     print("ok\n");
 }
+
+// test.interpreter_only: true

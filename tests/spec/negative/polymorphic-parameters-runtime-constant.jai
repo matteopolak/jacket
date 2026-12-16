@@ -9,3 +9,6 @@ main :: () {
     x := 3;
     f(x);
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "must be a compile-time constant"

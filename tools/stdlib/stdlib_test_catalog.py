@@ -5,11 +5,16 @@ docs/tools/jacket-test.md), not here. What is left is `tests/compiler/regression
 Every top-level `*.jai` file of a test directory is a case that must build and exit 0 in each
 mode; sub-directories hold helpers and fixtures and are never discovered.
 
-A test directory may carry a `manifest.json`: a list of rows `{"name": ..., ...}` that refine
-a case with the keys in ROW_KEYS (expected output, required platform, unsupported modes,
-...). A row for a name that is not a top-level file adds a case from a sub-directory:
-`"name": "negative/private-name"` runs `negative/private-name.jai`, and `"source"` names a
-different entry file (`"name": "scoped", "source": "scoped/main.jai"`). The same rows drive
+A test is one file. Directive lines at the end of the file refine its case with the keys in
+ROW_KEYS (expected output, required platform, unsupported modes, ...), one per line, the value
+JSON:
+
+    // test.mode: "check-fail"
+    // test.diagnostic_contains: "missing argument"
+
+They go at the end so the program's own line numbers stay what the file's checks name. A file in a
+sub-directory is a case only when it has directives, and its name is its path without `.jai`
+(`negative/private-name`); a helper or fixture has none. The same directives drive
 `stdlib_runtime.py`, `jaic_sweep.py`, `windows_cross.py` and the browser runner.
 
 This holds no expected-failure baseline. Every selected supported case runs; compiler/API
@@ -17,6 +22,7 @@ errors remain failures.
 """
 
 import json
+import re
 
 from stdlib.case_capabilities import user_deferred_reason
 from toolkit.repo import ROOT
@@ -28,8 +34,6 @@ COMPILER_DIRECTORIES = {COMPILER_REGRESSIONS: "compiler/", SPEC_CONFORMANCE: "sp
 
 ROW_KEYS = frozenset(
     {
-        "name",
-        "source",
         # What the program must print and how it must end.
         "stdout",
         "stderr",
@@ -85,24 +89,26 @@ def test_directories(root=ROOT):
         yield root / directory
 
 
-def load_rows(directory):
-    manifest = directory / "manifest.json"
-    if not manifest.is_file():
-        return []
-    rows = json.loads(manifest.read_text(encoding="utf-8"))
-    names = set()
-    for row in rows:
-        unknown = set(row) - ROW_KEYS
-        if unknown:
-            raise ValueError(
-                f"{manifest}: unknown keys {sorted(unknown)} in {row.get('name')!r}"
-            )
-        if "name" not in row or row["name"] in names:
-            raise ValueError(
-                f"{manifest}: missing or duplicate name {row.get('name')!r}"
-            )
-        names.add(row["name"])
-    return rows
+DIRECTIVE = re.compile(r"^// test\.(\w+): (.*)$")
+
+
+def directives(path):
+    """The `// test.KEY: JSON` lines that end the file at `path`, as a dict (empty with none)."""
+    found = {}
+    for line in reversed(path.read_text(encoding="utf-8").splitlines()):
+        match = DIRECTIVE.match(line)
+        if match is None:
+            break
+        key, value = match.groups()
+        if key not in ROW_KEYS:
+            raise ValueError(f"{path}: unknown directive test.{key}")
+        if key in found:
+            raise ValueError(f"{path}: duplicate directive test.{key}")
+        try:
+            found[key] = json.loads(value)
+        except ValueError as error:
+            raise ValueError(f"{path}: test.{key} is not JSON: {error}") from None
+    return dict(reversed(found.items()))
 
 
 def case_id(root, directory, name):
@@ -116,20 +122,18 @@ def entries(root=ROOT):
     for directory in test_directories(root):
         if not directory.is_dir():
             continue
-        rows = {row["name"]: row for row in load_rows(directory)}
-        names = {
-            path.stem
-            for path in directory.glob("*.jai")
-            if visible(path.relative_to(root))
-        } | set(rows)
         family = "compiler" if directory.relative_to(root).as_posix() in COMPILER_DIRECTORIES else "modules"
-        for name in sorted(names):
-            row = rows.get(name, {})
-            source = row.get("source", name + ".jai")
+        for path in sorted(directory.rglob("*.jai")):
+            if not visible(path.relative_to(root)):
+                continue
+            name = path.relative_to(directory).with_suffix("").as_posix()
+            row = directives(path)
+            if "/" in name and not row:
+                continue
             case = {
-                **{k: v for k, v in row.items() if k not in ("name", "source")},
+                **row,
                 "id": case_id(root, directory, name),
-                "path": directory / source,
+                "path": path,
                 "family": family,
             }
             case["suite"] = directory.relative_to(root).as_posix()

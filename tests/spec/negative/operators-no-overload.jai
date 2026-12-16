@@ -9,3 +9,6 @@ main :: () {
     a, b := V.{ 1 }, V.{ 2 };
     c := a * b;
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "no `operator *`"

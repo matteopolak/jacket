@@ -10,3 +10,6 @@ muller :: #bake_arguments multiplier(b = "hello");
 main :: () {
     print("%\n", muller(2));
 }
+
+// test.mode: "check-fail"
+// test.diagnostic_contains: "type mismatch: expected `float32`, found `string`"
