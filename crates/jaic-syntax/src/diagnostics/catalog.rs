@@ -604,7 +604,9 @@ catalog! {
             "floating intrinsic signature requires one float32/float64 argument and the same result type";
         CallRequiresNoArguments = "call-requires-no-arguments", Error,
             "<name> requires no arguments and one 64-bit integer result";
-        CallAtomicOperation = "call-atomic-operation", Error,
+        CallWideMultiplySignature = "call-wide-multiply-signature", Error,
+            "a wide multiply intrinsic takes two 64-bit integers and returns the high and low halves";
+        CallAtomicOperation ="call-atomic-operation", Error,
             "an atomic operation with an unsupported type or memory ordering";
         InterruptSignature = "interrupt-signature", Error,
             "an `@Interrupt` procedure that is not `#c_call #no_context` with no parameters and no results";

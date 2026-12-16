@@ -32,7 +32,7 @@ Equality is `==` for numbers, booleans and enums, string comparison for strings,
 
 ### Ownership and allocation
 
-Every reactive value is one heap allocation made with the context allocator. It belongs to the scope that was current when it was created. Disposing the scope frees it, unsubscribes it from everything it read and removes it from every list that mentions it. There is no separate free for a signal, a memo or an effect inside a scope.
+Every reactive value is one block, made from the UI's block pool (see Benchmarks). It belongs to the scope that was current when it was created. Disposing the scope frees it, unsubscribes it from everything it read and removes it from every list that mentions it. `free(signal)`, `free(memo)` and `free(effect)` dispose one value before its scope does; whatever read it stops depending on it.
 
 - `scope()` makes a child of the current scope. `free(scope)` frees it early; `push_scope(scope)` and `pop_scope()` make it the current one.
 - `scoped_new(T)` allocates a zeroed `T` that dies with the current scope. It is how a widget's callback data lives exactly as long as the widget.
@@ -104,7 +104,44 @@ There is no second build after input. `run_app` sleeps unless `needs_frame(ui)`:
 Static structure is plain code. Structure that depends on signals goes through two forms.
 
 - `show(data, condition, when_true, when_false)` builds `when_true` when `condition(data)` is true and `when_false` when false (`then` is a keyword). The condition is a memo, so a change that leaves it equal does nothing, and an effect builds the branch. When it flips, the branch's scope is disposed and the other is built. A branch's contents are one fragment: a node with no layout of its own, which the parent lays out as if its children were its own.
-- `each(data, count, key, row)` builds one row per index `0..count(data)-1` and identifies each by `key(data, index)`. `count` and `key` are tracked. When they change, rows whose keys are still present keep their nodes, rows whose keys are gone are disposed and new keys are built. Reordering moves nodes without rebuilding them. `row(data, item)` runs once per key inside the row's own scope. `item.index` is a `*Signal(int)` that follows the row when the list changes.
+- `each(data, count, key, row)` builds one row per index `0..count(data)-1` and identifies each by `key(data, index)`. `key` is optional: `each(data, count, row)` (or `null` for `key`) matches rows by index, so `item.key` is the index and a row stays for as long as its index is in the list. `count` and `key` are tracked. When they change, rows whose keys are still present keep their nodes, rows whose keys are gone are disposed and new keys are built. Reordering moves nodes without rebuilding them. `row(data, item)` runs once per key inside the row's own scope. `item.index` is a `*Signal(int)` that follows the row when the list changes.
+
+### Long lists
+
+`each` builds a node for every row, however few are on screen. For a list that can be long, use `virtual_list`. It has the same shape as `each` and is its own scroll container.
+
+```jai,ignore
+virtual_list(data, count, key, row, .{ row_height = 22 });
+virtual_list(data, count, row);          // rows match by index, and are measured as they are built
+```
+
+It returns the list's node. Only the rows in view, and `overscan` (3) more on each side, are built. A row is built in a scope of its own when it comes into view and that scope is disposed when it leaves, so memory and frame cost follow the size of the window, not the length of the list. Rows whose key stays in view keep their nodes when the list changes around them, as in `each`.
+
+- `count(data)` is tracked. Anything else that should rebuild the rows in view, such as a new sort order, is read inside `count` (`get(version)`). `key(data, index)` and `row(data, item)` are not tracked. A row follows its data through signals, as in `each`.
+- `Virtual_Options.row_height` gives every row one height, and the scroll extent is `count * row_height`. Without it a row is measured when it is built and the rows not built yet count as the first row's height (`estimate_height` sets another), so the extent is an estimate that becomes exact as rows are seen. Heights are remembered by row index. A row above the view that turns out taller or shorter than the estimate moves the scroll offset by the difference, so what is in view stays put.
+- `Virtual_Options.style` is the list's own style. With neither `height` nor `grow` set, the list grows to fill its parent.
+- A row is a column that holds what `row` builds, as the children of a `scroll` are. In a fixed-height list it is that tall and clips.
+- `scroll_to(list, key)` scrolls just far enough to show the row with that key and returns whether the key exists. It asks `key` for each row in turn, so use it for a command, not every frame. `scroll_to_index(list, index)` is the direct form.
+- Selection is the app's: keep the selected key in a signal and let each row read `get(selected) == item.key` through a memo, as the editor's file tree does. A row that scrolls away and back reads it again.
+- Keyboard focus follows the key. When the row that has focus scrolls out, the list notes the key and which of the row's focusable nodes had it. The row built later for the same key gets focus again, unless the user has focused something else in the meantime. While the row is away, no node has focus.
+
+Rows are built while the window is laid out, because that is when the viewport and scroll offset are known. A frame that scrolls or resizes builds, measures and arranges, and repeats while the rows it built move the window (at most six passes).
+
+The editor's file tree is a `virtual_list`.
+
+Not done: `virtual_grid`. It needs rows of several cells with a column count that depends on the width. It does not fall out of this code, so it stays out.
+
+### Lazy tab contents
+
+A tab's contents belong in a `show` whose condition is that the tab is the active one. They are built the first time the tab is shown and disposed when another tab is chosen. Nothing is built for a tab that was never opened. (`updates.jai` has the test.)
+
+```jai,ignore
+show(app, (a: *App) -> bool {
+    return get(a.active) == 0;
+}, build_first_tab);
+```
+
+A tab whose contents must keep their state while hidden keeps that state in signals owned by the app, not in the tab's widgets.
 
 ### Text editors
 
@@ -118,7 +155,7 @@ A reader whose value did not change is not run again.
 
 ### Split, grow and nesting
 
-- `text_field` takes `grow` from its options. The default is 0 (as wide as its minimum); `text_editor` defaults to 1.
+- `text_field` takes `grow` from its options. The default is 0 (as wide as its minimum); `text_editor` defaults to 1. A field submits on Enter and refuses line breaks for itself; the edit's own `single_line` is left as the app set it, so a field and an editor can show one `Text_Edit`.
 - A `split` keeps its first pane no larger than leaves the second its minimum, whenever it is laid out, so shrinking the window shrinks the first pane. The position signal keeps what the user chose, and the pane returns to it when the window grows.
 - `push_ui` and `pop_ui` nest, also for the UI that is already current. `set_theme(*ui, theme)` works before or after the first `push_ui`; `run_app` uses it for `App_Options.theme`. `run_app` frees the UI's block when the app ends.
 
@@ -156,15 +193,78 @@ Events are handlers. A handler is a `Handler`, a procedure plus its data, made b
 | `widget`, `begin_container` | same names, node creation without call sites |
 | `Node.paint_data` borrowed for one frame | `scoped_new` data that lives with the node |
 
+## Benchmarks
+
+`benchmarks/bench/benches/ui.jai` measures frames on a headless UI (`800x600`). Each bench is one frame. The measures are instructions and allocations per frame, not time. Read the `instr` and `allocs` columns of `jacket bench`; the time the runner prints first is its own and says nothing about the UI.
+
+```sh
+jacket bench --path benchmarks/bench first_frame_ idle_frame_ changed_row_ scroll_page_ resized_ type_into
+```
+
+| Bench | One iteration |
+| --- | --- |
+| `first_frame_each_*`, `first_frame_virtual_*` (100, 10k, 100k rows) | a new UI, the app built, one frame drawn, the UI freed |
+| `idle_frame_*` | a frame with nothing to do |
+| `changed_row_*` | one row's text replaced, then a frame |
+| `scroll_page_each_100k`, `scroll_page_virtual_100k` | the list moved one page, alternating down and up, from the middle |
+| `resized_each_10k`, `resized_virtual_100k` | the window gets another size, alternating, then a frame |
+| `type_into_editor` | a letter typed into a `text_editor` of 10 000 lines, then taken back, a frame each |
+
+`count_instructions(b)` asks the runner for instructions. They come from the CPU's counter for the benchmark's own user-space instructions (Linux, x86-64 and ARM64), counted in a batch of their own, so a busy machine does not change them. A machine with no counter, such as a virtual machine without a virtual PMU, or a kernel that forbids it, is reported under the table with the reason and what to try; the row then has no `instr`.
+
+Nodes, cells (signals, memos, effects, scopes), what `scoped_new` makes, the arrays they own and a node's text come from a pool kept by the `Reactive`: blocks up to 2 KB come from 64 KB chunks and go back to a list per size when disposed, so a row that is built and disposed again takes no heap request. The `allocs` column counts requests to the heap, which are the chunks and whatever is larger or not the UI's; the blocks the pool hands out are `ui.reactive.pool.served`. Chunks are kept until the UI is freed.
+
+Allocations per frame, counted on the machine these were written on (they do not depend on it). Heap requests, with the pool's blocks in brackets:
+
+| Case | Allocations |
+| --- | ---: |
+| first frame, `each`, 100 / 10k / 100k rows | 39 / 612 / 5 326 (12 blocks a row) |
+| first frame, `virtual_list`, 100 / 10k / 100k rows | 69 / 69 / 69 (938 blocks) |
+| idle frame, any list | 0 |
+| one row's text changed, `each` or `virtual_list`, any length | 2 (1 block) |
+| scroll one page, `each`, 100k | 4 |
+| scroll one page, `virtual_list`, 100k | 46 (399 blocks) |
+| resize, `each`, 10k | 0 |
+| resize, `virtual_list`, 100k (average of a grow and a shrink) | 18 (32 blocks) |
+| one letter typed in a 10k line editor (average of a type and a back) | 6.4 |
+
+Instructions per frame. The machine these were written on has no CPU counter, so they are guest instructions counted by valgrind's `lackey` tool on a release build: the instructions of a run of 20 frames, less the run with none, over 20. They are deterministic, and read the same way as the `instr` column.
+
+| Case | Instructions per frame |
+| --- | ---: |
+| idle frame, any list, `each` or `virtual_list` | 578 |
+| one row's text changed, `each`, 100 / 10k rows | 7.0K / 7.9K |
+| one row's text changed, `virtual_list`, 100k rows | 1.7K |
+| scroll one page, `each`, 10k rows | 13.9M |
+| scroll one page, `virtual_list`, 100k rows | 710K |
+| resize, `each`, 10k rows | 13.0M |
+| resize, `virtual_list`, 100k rows (average of a grow and a shrink) | 203K |
+
+Text cache. A string is laid out once into a shaped run: where each visible glyph goes, its atlas rectangle, and the string's two widths. Runs are kept by font, size and text (`text.runs`, up to 32 768, strings up to 256 bytes; a longer string is shaped for one use and dropped). Measuring a node (`shaped_width`) and drawing it (`draw_text_baseline`) read the same run, so each glyph and kerning pair is looked up once per string, not once per use, and a string seen before, in another row or another frame, is not looked up at all. The whole cache is dropped when a font is added or removed, the scale changes, or the glyph atlas starts over, and when it is full. `ui.text.glyph_lookups` and `kerning_lookups` count the lookups. The headless fonts have no kerning, so the counts here show the saving in glyph lookups and in the walk over each string; a real font also saves a kerning lookup per pair.
+
+What the benchmarks showed:
+
+- A plain list's first frame costs by length, as it must: about 16K instructions and 12 pool blocks a row for a one-line label (it was 28.5K and 14 heap allocations before the pool and the text cache). A `virtual_list`'s costs the same for any length.
+- A scroll by a page in a `virtual_list` builds the rows that arrive and disposes the ones that leave, which is why it allocates. In a plain `each` list it only moves a scroll offset.
+- The display list is kept between frames. Each node remembers where its commands sit in it, and a node that only changed what it draws is written over its old commands (`commands_written`), with no other node visited (`nodes_assembled` is 0). The list is put together again from every node (`nodes_assembled`) only when nodes came, went or moved in the tree, the window changed size, or a node that clips, or that now draws a different number of commands, was repainted. A scroll, a resize and a row that changes length therefore still cost by the number of nodes, which is what `virtual_list` bounds.
+- A one-row change in a plain list costs the same at any length: about 7K to 8K instructions at any length (12.7K before the pool and the text cache), and the same counts of nodes measured, arranged, painted and commands written. Each container keeps a list of the children that changed (`pending_measure`, `pending_arrange`); `measure` and `arrange` visit those children and the containers above them, and nothing else (`layout_visits` in the frame's stats). A scroll or a resize of a plain list still visits every node, which is what `virtual_list` bounds.
+
 ## Tests
 
 New tests in `stdlib/Extensions/UI/tests/`:
 
 - `reactive.jai`: signals, memos, effects, scopes, flush rounds, equality cutoff, cycles and leaks, without a window.
-- `updates.jai`: a counter app updates one text node; a list update lays out only the changed rows; a frame with no change does no work; a memo shared by two labels computes once; removing widgets frees them.
+- `updates.jai`: a counter app updates one text node; a list update lays out only the changed rows; a frame with no change does no work, also in a list of 1 000 rows; one row's text changing touches the same nodes in lists of 10, 1 000 and 5 000 rows; one row's change costs the same in nodes visited, measured, arranged, painted and commands written in lists of 100, 1 000 and 10 000 rows; building a row takes at most 24 blocks and asks the heap for almost nothing; a memo shared by two labels computes once; removing widgets frees them; `each` without a key; a tab's contents are built when it is first shown.
+- `virtual.jai`: only the rows in view exist; the extent is the whole list; scrolling builds the rows that arrive and disposes the ones that leave; one page of scrolling and one changed row touch the same nodes in lists of 100, 10k and 100k rows; rows keep their nodes when the list changes around them; focus and selection follow a key out of view and back; `scroll_to`; rows of measured heights settle to the exact extent; resizing builds the rows the new size shows; an idle list does no work; freeing the UI frees the list.
+- `text-cache.jai`: a row looks each glyph up at most once; a thousand rows with the same text share one run; text seen before is not looked up again; a new scale shapes again; the cache stays within its bound.
 
 Every other test, and the examples, move to the new API.
 
+## Not done
+
+- A texture cache for `draw_image` (left for later). The renderer makes a texture for each image on every frame it draws. Keeping them needs a way to say that an image's pixels changed, which `Image` does not have, and a GPU to check it on; neither the benchmarks nor the examples ran into it, so it stays an open item.
+- `virtual_grid`, noted above.
+
 ## Limits
 
-- Editors that show one `Text_Edit` share its scroll position, and a `text_field` and a `text_editor` should not share one (the field makes the text single-line).
+- Editors that show one `Text_Edit` share its scroll position.

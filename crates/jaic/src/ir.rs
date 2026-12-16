@@ -34,9 +34,9 @@ pub use self::func::{
     DebugTypeKind, DebugVar, Func, FuncDebug, FuncOrigin, InlineHint, Linkage, Slot, TraceInfo,
 };
 pub use self::insts::{
-    AggLayout, AtomicOp, CAbi, CallInst, Callee, Inst, Intrinsic, IntrinsicInst, ORDER_ACQ_REL,
-    ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig, Term, WideIntOp, WideOp,
-    X86Fence, X86Prefetch,
+    AggLayout, ArmSha, AtomicOp, CAbi, CallInst, Callee, Inst, Intrinsic, IntrinsicInst,
+    ORDER_ACQ_REL, ORDER_ACQUIRE, ORDER_RELAXED, ORDER_RELEASE, ORDER_SEQ_CST, Sig, Term,
+    WideIntOp, WideOp, X86Fence, X86Prefetch, X86Sha,
 };
 pub use self::null_checks::NullChecks;
 pub use self::program::{

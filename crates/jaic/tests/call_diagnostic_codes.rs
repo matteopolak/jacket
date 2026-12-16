@@ -353,6 +353,19 @@ main :: () { get_cpu_cycle_count(1); }
 }
 
 #[test]
+fn call_wide_multiply_signature() {
+    let source = r"multiply_64bits_with_overflow :: (a: u64, b: u64) -> u64 #intrinsic;
+main :: () { multiply_64bits_with_overflow(1, 2); }
+";
+    let expected = r"<added string 1>:2:14: error[call-wide-multiply-signature]: a wide multiply intrinsic takes two 64-bit integers and returns the high and low halves
+    main :: () { multiply_64bits_with_overflow(1, 2); }
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+";
+
+    assert_eq!(rendered(source, None), expected);
+}
+
+#[test]
 fn call_type_cannot_operand() {
     let source = r"E :: enum { x; y; }
 operator + :: (a: E, b: E) -> int { return 0; }

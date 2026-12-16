@@ -828,6 +828,7 @@ leading_zeros :: inline (x: u64) -> int {
 // safe to call where the processor has it; these say what it has and pick the best version once.
 
 #load "cpu.jai";
+#load "sha.jai";
 
 #scope_module
 

@@ -102,6 +102,7 @@ Node :: struct {
     focusable: bool;
     pointer: bool; // takes mouse input (hover, press)
     scrolls: bool; // a scroll container
+    list: *Virtual; // set on a `virtual_list`: the rows it builds and where they go
     cursor: Cursor_Kind;
     paint: Paint_Proc;
     measure: Measure_Proc;
@@ -127,10 +128,19 @@ Node :: struct {
     sub_measure: bool; // a descendant needs measuring
     arrange_dirty: bool; // this node's children need placing
     sub_arrange: bool; // a descendant needs placing
+
+    // The children of this node (fragments looked through) that are, or have a descendant that is,
+    // dirty, so layout visits those and no others. A child is in the list of the node `queued_*_in`.
+    pending_measure: [..] *Node;
+    pending_arrange: [..] *Node;
+    queued_measure_in: *Node;
+    queued_arrange_in: *Node;
     paint_dirty: bool;
     warned_zero_size: bool;
 
     cmds: [..] Draw_Cmd; // this node's own drawing, in absolute points
+    cmd_start: int; // where those commands sit in the frame's display list
+    placed_len: int; // how many of them the list holds
     paint_watch: *Watch;
     measure_watch: *Watch;
 }
@@ -145,6 +155,9 @@ Frame_Stats :: struct {
     nodes_arranged: int; // nodes that placed their children again
     nodes_painted: int; // nodes that recorded their drawing again
     frames_drawn: int; // frames that produced a new display list
+    layout_visits: int; // nodes looked at by measure and arrange, whether or not they had work
+    nodes_assembled: int; // nodes visited to put the whole display list together again
+    commands_written: int; // display commands written into the frame's list
 }
 
 // All the state of one UI: its tree, fonts, input and display list. Create one with `headless` or
@@ -188,8 +201,11 @@ UI_State :: struct {
     // Pending work.
     layout_pending: bool;
     paint_pending: bool;
+    draw_stale: bool; // nodes came, went or moved in the tree, or the window changed: the display list must be put together again
+    draw_size: Vector2; // the window size the display list was made for
     dirty_paint: [..] *Node;
     timers: [..] *Timer;
+    virtuals: [..] *Node; // the `virtual_list`s, which build their rows during layout
     quit: bool;
     hooks: UI_Hooks;
     on_key: Key_Handler; // sees key, text and command events first; see `Key_Handler`
@@ -254,6 +270,7 @@ free :: (ui: *UI_State) {
     }
 
     array_free(ui.timers);
+    array_free(ui.virtuals);
     array_free(ui.stack);
     array_free(ui.dirty_paint);
     array_free(ui.local_clips);
@@ -501,6 +518,9 @@ widget :: (kind: Node_Kind, role: Node_Role, style: Node_Style) -> *Node {
     array_add(*parent.children, node);
     touch_structure(parent);
 
+    // It was made before it had a parent, so no container knows yet that it waits to be measured.
+    invalidate_measure(node);
+
     return node;
 }
 
@@ -558,19 +578,19 @@ end_container :: (ui: *UI_State) {
 set_text :: (node: *Node, text: string) {
     if node.text == text return;
 
-    replace_string(*node.text, text);
+    replace_string(node, *node.text, text);
     invalidate_measure(node);
     invalidate_paint(node);
 }
 
 // Replace the node's label, which names it to tests and a later accessibility export.
 set_label :: (node: *Node, label: string) {
-    replace_string(*node.label, label);
+    replace_string(node, *node.label, label);
 }
 
 // Replace the node's value, for the same.
 set_value :: (node: *Node, value: string) {
-    replace_string(*node.value, value);
+    replace_string(node, *node.value, value);
 }
 
 // Replace the node's style. What changed decides the work: size, spacing and alignment fields
@@ -661,7 +681,15 @@ Timer :: struct {
 #scope_module
 
 create_node :: (ui: *UI_State, kind: Node_Kind, role: Node_Role, style: Node_Style) -> *Node {
-    node := New(Node);
+    node := pool_new(*ui.reactive.pool, Node);
+
+    allocator := pool_allocator(*ui.reactive.pool);
+
+    node.children.allocator = allocator;
+    node.layout_children.allocator = allocator;
+    node.cmds.allocator = allocator;
+    node.pending_measure.allocator = allocator;
+    node.pending_arrange.allocator = allocator;
 
     ui.next_id += 1;
     node.id = ui.next_id;
@@ -678,6 +706,7 @@ create_node :: (ui: *UI_State, kind: Node_Kind, role: Node_Role, style: Node_Sty
     ui.stats.nodes_created += 1;
     invalidate_measure(node);
     invalidate_paint(node);
+    ui.draw_stale = true;
 
     erased: *void = node;
 
@@ -704,26 +733,29 @@ destroy_node :: (node: *Node) {
 
     if node.paint_dirty remove_value(*ui.dirty_paint, node);
 
+    leave_layout_queues(node);
+
     if node.paint_watch dispose_cell(node.paint_watch);
     if node.measure_watch dispose_cell(node.measure_watch);
 
     dispose_cell(*node.interaction);
 
-    free(node.text.data);
-    free(node.label.data);
-    free(node.value.data);
+    pool_free(node.text.data);
+    pool_free(node.label.data);
+    pool_free(node.value.data);
     array_free(node.children);
     array_free(node.layout_children);
     array_free(node.cmds);
 
     ui.stats.nodes_destroyed += 1;
+    ui.draw_stale = true;
 
     if ui.root == node {
         ui.root = null;
         array_reset(*ui.stack);
     }
 
-    free(node);
+    pool_free(node);
 }
 
 invalidate_all_paint :: (node: *Node) {
@@ -740,11 +772,19 @@ remove_value :: (array: *[..] *Node, item: *Node) {
     }
 }
 
-replace_string :: (target: *string, text: string) {
-    free(target.data);
-    target.* = ifx text.count then copy_string(text) else "";
+// Keep a copy of `text` in `target`, a string of `node`'s, made from the pool the node came from.
+replace_string :: (node: *Node, target: *string, text: string) {
+    pool_free(target.data);
 
-    if !text.count target.data = null;
+    if !text.count {
+        target.* = .{};
+        return;
+    }
+
+    data := cast(*u8) pool_take(*node.ui.reactive.pool, text.count);
+
+    memcpy(data, text.data, text.count);
+    target.* = .{ text.count, data };
 }
 
 layout_changed :: (a: Node_Style, b: Node_Style) -> bool {
@@ -758,11 +798,19 @@ invalidate_measure :: (node: *Node) {
     node.measure_dirty = true;
     node.ui.layout_pending = true;
 
-    parent := node.parent;
+    child := node;
+    parent := layout_parent(child);
 
     while parent {
         parent.sub_measure = true;
-        parent = parent.parent;
+
+        if child.kind != .FRAGMENT && !child.queued_measure_in {
+            child.queued_measure_in = parent;
+            array_add(*parent.pending_measure, child);
+        }
+
+        child = parent;
+        parent = layout_parent(child);
     }
 }
 
@@ -770,11 +818,59 @@ mark_arrange :: (node: *Node) {
     node.arrange_dirty = true;
     node.ui.layout_pending = true;
 
-    parent := node.parent;
+    child := node;
+    parent := layout_parent(child);
 
     while parent {
         parent.sub_arrange = true;
-        parent = parent.parent;
+
+        if child.kind != .FRAGMENT && !child.queued_arrange_in {
+            child.queued_arrange_in = parent;
+            array_add(*parent.pending_arrange, child);
+        }
+
+        child = parent;
+        parent = layout_parent(child);
+    }
+}
+
+// The container that lays `node` out: the nearest ancestor that is not a fragment.
+layout_parent :: (node: *Node) -> *Node {
+    parent := node.parent;
+
+    while parent && parent.kind == .FRAGMENT parent = parent.parent;
+
+    return parent;
+}
+
+// Take `node` out of the list it waits in, before it is freed; and let the children waiting in
+// its own lists know they no longer wait anywhere.
+leave_layout_queues :: (node: *Node) {
+    if node.queued_measure_in {
+        remove_pending(*node.queued_measure_in.pending_measure, node);
+        node.queued_measure_in = null;
+    }
+
+    if node.queued_arrange_in {
+        remove_pending(*node.queued_arrange_in.pending_arrange, node);
+        node.queued_arrange_in = null;
+    }
+
+    for node.pending_measure it.queued_measure_in = null;
+    for node.pending_arrange it.queued_arrange_in = null;
+
+    array_free(node.pending_measure);
+    array_free(node.pending_arrange);
+}
+
+// Remove `item`; the lists are unordered, and a node that was queued last leaves first.
+remove_pending :: (list: *[..] *Node, item: *Node) {
+    for < list.* {
+        if it == item {
+            list.*[it_index] = list.*[list.count - 1];
+            list.count -= 1;
+            return;
+        }
     }
 }
 
@@ -788,6 +884,7 @@ invalidate_paint :: (node: *Node) {
 
 // Children were added, removed or reordered under `node`.
 touch_structure :: (node: *Node) {
+    node.ui.draw_stale = true;
     container := node;
 
     while container.kind == .FRAGMENT && container.parent {

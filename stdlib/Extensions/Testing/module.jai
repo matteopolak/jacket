@@ -45,6 +45,7 @@ Bench :: struct {
     paused_clock: bool;
     looped: bool;
     counter: *Counter;
+    wants_instructions: bool;
 }
 
 // Prints a line to the test's output, which `jacket test` shows when the test fails.
@@ -189,6 +190,7 @@ run :: (t: *Test, name: string, body: (t: *Test, data: *$T), data: *T) -> bool {
 #load "compare.jai";
 #load "tracking.jai";
 #load "runner.jai";
+#load "instructions.jai";
 #load "bench.jai";
 
 #scope_module

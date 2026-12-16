@@ -175,3 +175,23 @@ pub(crate) fn string_compare<'ctx>(
     // The portable vector form only. A target backend (SSE4.2's own instructions) would go first.
     generic::string_compare(cx, kind, operands, lengths)
 }
+
+/// A SHA extension instruction (`X86Sha`) on the 16-byte values at `ptrs`, the destination first:
+/// `true` when it was emitted, `false` when the function's target lacks the extension.
+pub(crate) fn x86_sha<'ctx>(
+    cx: &Cx<'_, 'ctx>,
+    op: jaic::ir::X86Sha,
+    ptrs: &[PointerValue<'ctx>],
+) -> R<bool> {
+    x86::sha(cx, op, ptrs)
+}
+
+/// An Arm SHA instruction (`ArmSha`) on the values at `ptrs`, the destination first: `true` when
+/// it was emitted, `false` when the function's target lacks the extension.
+pub(crate) fn arm_sha<'ctx>(
+    cx: &Cx<'_, 'ctx>,
+    op: jaic::ir::ArmSha,
+    ptrs: &[PointerValue<'ctx>],
+) -> R<bool> {
+    aarch64::sha(cx, op, ptrs)
+}

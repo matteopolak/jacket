@@ -527,7 +527,7 @@ submit_prompt :: (ed: *Editor) {
     }
 }
 
-// The file tree, one row per entry.
+// The file tree, one row per entry. Rows are built as they scroll into view.
 file_tree :: (ed: *Editor) {
     for panel(.{ grow = 1 }) {
         label(ed, (ed: *Editor) -> string {
@@ -535,9 +535,8 @@ file_tree :: (ed: *Editor) {
             return file_name_of(ed.root);
         }, .{ muted = true, padding = 8 });
 
-        for scroll(.{ grow = 1, padding = 4 }) {
-            each(ed, tree_count, tree_key, tree_row);
-        }
+        // Only the rows in view exist, so a folder of ten thousand files costs what a screenful does.
+        virtual_list(ed, tree_count, tree_key, tree_row, .{ style = .{ grow = 1, padding = 4 } });
     }
 }
 

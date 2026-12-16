@@ -164,3 +164,36 @@ search_marks_follow_the_query_and_the_text :: (t: *Test) {
     frame(*ui);
     expect_equal(ed.search_marks.count, 0);
 } @test
+
+a_folder_of_thousands_of_files_builds_only_the_rows_in_view :: (t: *Test) {
+    root := temp_dir(t);
+
+    for 0..1999 write_entire_file(tprint("%/f%.txt", root, 10000 + it), "x");
+
+    ui := headless(.{ width = 900, height = 600 });
+    ed: Editor;
+
+    defer {
+        free(*ui);
+        close_editor(*ed);
+    }
+
+    mounted(*ui, *ed, root);
+
+    expect(find_label(*ui, "  f10000.txt") != null);
+    expect(find_label(*ui, "  f11999.txt") == null);
+    expect(ui.stats.nodes_created - ui.stats.nodes_destroyed < 600);
+
+    tree := find_role(*ui, .SCROLL);
+
+    expect(tree != null);
+
+    // The wheel takes the tree to its end, and the last file is built there.
+    send_mouse_move(*ui, tree.rect.x + 10, tree.rect.y + 10);
+    send_scroll(*ui, 0, 10_000_000);
+    frame(*ui);
+
+    expect(find_label(*ui, "  f11999.txt") != null);
+    expect(find_label(*ui, "  f10000.txt") == null);
+    expect(ui.stats.nodes_created - ui.stats.nodes_destroyed < 600);
+} @test

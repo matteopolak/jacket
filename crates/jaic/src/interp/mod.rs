@@ -283,6 +283,10 @@ pub struct Interp {
     /// first thread, lock or thunk (`threads::Shared`).
     #[cfg(not(target_arch = "wasm32"))]
     shared: Option<std::sync::Arc<threads::Shared>>,
+    /// Raised while a thread waits for the baton. The running thread offers it at its next
+    /// step (`tick`), so only a program with a second interpreted thread pays for a check at
+    /// each block (`multi`).
+    baton_wanted: std::sync::Arc<std::sync::atomic::AtomicBool>,
     /// Basic blocks run since the last preemption check (`threads::preempt`).
     #[cfg(not(target_arch = "wasm32"))]
     ticks: u64,
@@ -543,6 +547,7 @@ impl Interp {
             code_export_cursor: HashMap::default(),
             forked_child: false,
             trace_infos: Vec::new(),
+            baton_wanted: std::sync::Arc::default(),
             #[cfg(not(target_arch = "wasm32"))]
             shared: None,
             #[cfg(not(target_arch = "wasm32"))]

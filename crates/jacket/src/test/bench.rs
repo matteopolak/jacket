@@ -79,6 +79,11 @@ pub(super) struct Measure {
     pub items: u64,
     pub allocs: f64,
     pub alloc_bytes: f64,
+    /// Instructions retired per iteration, for a benchmark that asked for them and ran where the
+    /// CPU can count them.
+    pub instructions: Option<f64>,
+    /// Why a benchmark that asked for instructions has none: what the machine said, and what to try.
+    pub instructions_error: Option<String>,
 }
 
 /// Reads a list of whole numbers as floats.
@@ -144,6 +149,8 @@ impl Measure {
             items: number("items_per_iteration")? as u64,
             allocs: number("allocs_per_iteration")?,
             alloc_bytes: number("alloc_bytes_per_iteration")?,
+            instructions: value["instructions_per_iteration"].as_f64(),
+            instructions_error: value["instructions_error"].as_str().map(str::to_string),
         })
     }
 
@@ -191,6 +198,8 @@ impl Measure {
             "items_per_s": self.items_per_s(),
             "allocs_per_iteration": self.allocs,
             "alloc_bytes_per_iteration": self.alloc_bytes,
+            "instructions_per_iteration": self.instructions,
+            "instructions_error": self.instructions_error,
             "sample_iterations": self.samples.iterations,
             "sample_ns": self.samples.nanoseconds,
         })
@@ -633,6 +642,10 @@ pub(super) fn result_row(
         row.push_str(&format!(" {text}"));
     }
 
+    if let Some(instructions) = measure.instructions {
+        row.push_str(&format!(" {} instr", count_text(instructions)));
+    }
+
     if compared {
         row.push_str("  ");
         row.push_str(&match change {
@@ -654,6 +667,27 @@ pub(super) fn result_row(
     row.trim_end().to_string()
 }
 
+/// A count with three significant digits and a K, M or G suffix.
+fn count_text(count: f64) -> String {
+    let (divisor, suffix) = match count {
+        c if c >= 1e9 => (1e9, "G"),
+        c if c >= 1e6 => (1e6, "M"),
+        c if c >= 1e3 => (1e3, "K"),
+        _ => (1.0, ""),
+    };
+    let value = count / divisor;
+
+    if suffix.is_empty() {
+        format!("{value:.0}")
+    } else if value >= 100.0 {
+        format!("{value:.0}{suffix}")
+    } else if value >= 10.0 {
+        format!("{value:.1}{suffix}")
+    } else {
+        format!("{value:.2}{suffix}")
+    }
+}
+
 /// What to know about a result beyond its row: a fit that needed retakes, a paused clock,
 /// outliers.
 fn notes(results: &[(Measure, Option<Change>)]) -> Vec<String> {
@@ -671,6 +705,10 @@ fn notes(results: &[(Measure, Option<Change>)]) -> Vec<String> {
 
         if m.paused {
             found.push("clock paused per iteration".to_string());
+        }
+
+        if let Some(error) = &m.instructions_error {
+            found.push(format!("instructions not counted: {error}"));
         }
 
         let o = &a.outliers;
@@ -735,7 +773,40 @@ mod tests {
             items: 0,
             allocs: 0.0,
             alloc_bytes: 0.0,
+            instructions: None,
+            instructions_error: None,
         }
+    }
+
+    #[test]
+    fn counts_are_shortened_with_a_suffix() {
+        assert_eq!(count_text(842.0), "842");
+        assert_eq!(count_text(12_345.0), "12.3K");
+        assert_eq!(count_text(1_234_567.0), "1.23M");
+        assert_eq!(count_text(456_700_000.0), "457M");
+    }
+
+    #[test]
+    fn instructions_are_read_when_the_record_has_them_and_their_absence_is_explained() {
+        let case = super::super::tests::case("frame", super::super::Kind::Bench);
+        let base = r#"{"name":"frame","mode":"linear","samples":4,"step":100,"cpu":-1,"bytes_per_iteration":0,"items_per_iteration":0,"allocs_per_iteration":2.0,"alloc_bytes_per_iteration":64.0,"sample_iterations":[100,200,300,400],"sample_ns":[1010,2005,3020,4010]"#;
+        let counted = format!("{base},\"instructions_per_iteration\":25000.5}}");
+        let refused = format!(
+            "{base},\"instructions_per_iteration\":null,\"instructions_error\":\"no counter\"}}"
+        );
+        let plain = format!("{base}}}");
+
+        let counted = Measure::from_record(&counted, &case, Path::new("/"), 10).unwrap();
+        let refused = Measure::from_record(&refused, &case, Path::new("/"), 10).unwrap();
+        let plain = Measure::from_record(&plain, &case, Path::new("/"), 10).unwrap();
+
+        assert_eq!(counted.instructions, Some(25000.5));
+        assert_eq!(refused.instructions, None);
+        assert_eq!(refused.instructions_error.as_deref(), Some("no counter"));
+        assert_eq!(plain.instructions, None);
+        assert_eq!(plain.instructions_error, None);
+        assert!(notes(&[(refused, None)])[0].contains("instructions not counted: no counter"));
+        assert!(notes(&[(plain, None)]).is_empty());
     }
 
     #[test]

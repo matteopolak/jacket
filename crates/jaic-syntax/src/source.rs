@@ -3,8 +3,8 @@ use std::borrow::Cow;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::AtomicU8;
 use std::sync::atomic::Ordering::Relaxed;
-use std::sync::atomic::{AtomicU8, AtomicUsize};
 use std::sync::{OnceLock, RwLock};
 
 use crate::shared::Lock;
@@ -484,8 +484,10 @@ struct FileTable {
     /// `replace` takes out is dropped only by `SourceMap::replace_file`, when no reference to it
     /// can be alive.
     files: RwLock<Vec<Arc<SourceFile>>>,
-    /// How far `SourceMap::reads_procedure_bodies` has looked, and what it found.
-    scanned: AtomicUsize,
+    /// The code-record members (`Code_Declaration.type_inst`, or `Code_Declaration.*` for all of a
+    /// type's) that compile-time code checked against these files reads
+    /// (`SourceMap::note_node_read`).
+    node_reads: Lock<crate::fxhash::HashSet<Box<str>>>,
     /// The `TYPECHECKED_*` bits these files set. Kept per table: a workspace's own sources
     /// cannot receive its messages, so the build-wide bits are too coarse for its export.
     bits: AtomicU8,
@@ -531,16 +533,10 @@ impl FileTable {
 
         // SAFETY: a file leaves the table only through `SourceMap::replace_file`, which drops it
         // when no map but its own (borrowed mutably) reads the table, and keeps it in
-        // `replaced_files` otherwise; the build's other readers take files by `Arc` (see
-        // `scan_for_body_readers`). So the allocation outlives the borrow this reference came
+        // `replaced_files` otherwise; no other reader holds a file. So the allocation outlives the borrow this reference came
         // from, and a `SourceFile` is never changed once added.
         #[allow(unsafe_code)]
         Some(unsafe { &*file })
-    }
-
-    /// The file at `id`, kept alive by the caller rather than by the table.
-    fn get_shared(&self, id: FileId) -> Option<Arc<SourceFile>> {
-        self.files().get(id.0 as usize).cloned()
     }
 
     /// Put `file` at `id`, returning the file it takes the place of.
@@ -616,136 +612,9 @@ impl TypecheckedState {
 /// exported.
 pub const TYPECHECKED_NAMED: u8 = 1;
 
-/// Some source can read a procedure body in a TYPECHECKED message (found by
-/// `SourceMap::reads_procedure_bodies`).
-pub const TYPECHECKED_BODIES: u8 = 2;
-
 /// Some source names `compiler_get_nodes` outside the `Compiler` module's declaration of it:
 /// compile-time code may ask for typed code trees, which carry each expression's type.
 pub const CODE_NODES_NAMED: u8 = 4;
-
-/// Where the `#string` at byte `at` ends: after its delimiter, or at the end of the text.
-fn here_string_end(text: &str, at: usize) -> usize {
-    let rest = &text[at + "#string".len()..];
-    let line_end = rest.find('\n').unwrap_or(rest.len());
-    let header = rest[..line_end].trim_start_matches(|c: char| c != ' ' && c != '\t');
-    let delimiter = header.trim();
-    let body = at + "#string".len() + line_end;
-
-    if delimiter.is_empty() {
-        return text.len();
-    }
-
-    text[body..]
-        .find(delimiter)
-        .map_or(text.len(), |found| body + found + delimiter.len())
-}
-
-/// `text` with its comments blanked, for a search that must not count a word in a comment.
-/// Words in strings stay: they may be code that is inserted. A `#string` runs to its
-/// delimiter, and comment markers in it are text.
-fn without_comments(text: &str) -> std::borrow::Cow<'_, str> {
-    let bytes = text.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let (mut i, mut depth, mut in_string) = (0, 0usize, false);
-
-    while i < bytes.len() {
-        let b = bytes[i];
-        let next = bytes.get(i + 1).copied();
-
-        if depth > 0 {
-            if b == b'/' && next == Some(b'*') {
-                depth += 1;
-                i += 2;
-            } else if b == b'*' && next == Some(b'/') {
-                depth -= 1;
-                i += 2;
-            } else {
-                i += 1;
-            }
-
-            out.push(b' ');
-
-            continue;
-        }
-
-        if in_string {
-            if b == b'\\' && next.is_some() {
-                out.extend_from_slice(&bytes[i..i + 2]);
-                i += 2;
-
-                continue;
-            }
-
-            in_string = b != b'"';
-        } else if b == b'"' {
-            in_string = true;
-        } else if bytes[i..].starts_with(b"#string") {
-            let end = here_string_end(text, i);
-
-            out.extend_from_slice(&bytes[i..end]);
-            i = end;
-
-            continue;
-        } else if b == b'/' && next == Some(b'/') {
-            while i < bytes.len() && bytes[i] != b'\n' {
-                i += 1;
-            }
-
-            out.push(b' ');
-
-            continue;
-        } else if b == b'/' && next == Some(b'*') {
-            depth = 1;
-            i += 2;
-            out.push(b' ');
-
-            continue;
-        }
-
-        out.push(b);
-        i += 1;
-    }
-
-    // Only whole comments were replaced by a space, so what is left is still valid UTF-8.
-    String::from_utf8(out).map_or_else(|_| text.into(), Into::into)
-}
-
-/// Whether `text` can read the body of a procedure that a TYPECHECKED message reports: it
-/// names the members that lead to one (`procedure_bodies`, `body_or_null`, `subexpressions`),
-/// the node type or kind of a body, `.all` (the list that includes the bodies) or, in a file
-/// that names the message, a bare `all`. Comments do not count.
-fn can_read_procedure_bodies(text: &str) -> bool {
-    const NAMES: [&str; 5] = [
-        "procedure_bodies",
-        "body_or_null",
-        "subexpressions",
-        "Code_Procedure_Body",
-        "PROCEDURE_BODY",
-    ];
-
-    let names_message = text.contains("Message_Typechecked");
-    let candidate = (names_message && text.contains("all"))
-        || text.contains(".all")
-        || NAMES.iter().any(|name| text.contains(name));
-
-    if !candidate {
-        return false;
-    }
-
-    let code = without_comments(text);
-    let word = |at: usize, len: usize| {
-        let ident = |b: u8| b.is_ascii_alphanumeric() || b == b'_';
-        let bytes = code.as_bytes();
-        let after = bytes.get(at + len).copied();
-
-        !after.is_some_and(ident) && (at == 0 || !ident(bytes[at - 1]))
-    };
-
-    NAMES.iter().any(|name| code.contains(name))
-        || code.match_indices(".all").any(|(at, _)| word(at + 1, 3))
-        || (names_message && code.match_indices("all").any(|(at, _)| word(at, 3)))
-}
 
 const MESSAGE_NAME: &[u8] = b"Message_Typechecked";
 const NODES_NAME: &[u8] = b"compiler_get_nodes";
@@ -845,32 +714,6 @@ fn note_typechecked_name(usage: &TypecheckedUse, table: &FileTable, path: &Sourc
 }
 
 impl SourceMap {
-    /// Whether any source of the build can read the body of a procedure reported by a
-    /// TYPECHECKED message (see `can_read_procedure_bodies`). Files are looked at once, as they
-    /// appear, so ask only when a metaprogram names the message. The record definition and the
-    /// `Compiler` module's declarations do not count.
-    pub fn reads_procedure_bodies(&self) -> bool {
-        self.scan_for_body_readers();
-
-        let usage = &self.typechecked_use;
-
-        if usage.get() & TYPECHECKED_BODIES != 0 {
-            return true;
-        }
-
-        if usage
-            .tables
-            .borrow()
-            .iter()
-            .any(|table| table.bits.load(Relaxed) & TYPECHECKED_BODIES != 0)
-        {
-            usage.set(usage.get() | TYPECHECKED_BODIES);
-            return true;
-        }
-
-        false
-    }
-
     /// Whether compile-time code of the build may see the types of checked expressions: some
     /// source names `Message_Typechecked` or `compiler_get_nodes` (`CODE_NODES_NAMED`). Bits only
     /// turn on, as sources are added.
@@ -879,12 +722,11 @@ impl SourceMap {
     }
 
     /// What the sources of the build's other maps say about reading this map's TYPECHECKED
-    /// messages: `TYPECHECKED_NAMED` when one names the message, `TYPECHECKED_BODIES` when one
-    /// can read a procedure body. This map's own files do not count: its workspace is the one
+    /// messages: `TYPECHECKED_NAMED` when one names the message. This map's own files do not count: its workspace is the one
     /// intercepted, and code in it cannot take that workspace's messages (a library the program
     /// imports may name the message without ever being run by the metaprogram).
     pub fn typechecked_use_outside(&self) -> u8 {
-        self.scan_for_body_readers();
+        self.typechecked_use.register(&self.table);
 
         self.typechecked_use
             .tables
@@ -894,37 +736,34 @@ impl SourceMap {
             .fold(0, |bits, table| bits | table.bits.load(Relaxed))
     }
 
-    /// Look at the files added since the last call, in every map of the build, and mark the
-    /// tables that hold a reader of procedure bodies.
-    fn scan_for_body_readers(&self) {
-        let usage = &self.typechecked_use;
+    /// Record that checked compile-time code reads `Struct.field` of a code record (`Struct.*`:
+    /// any member, as reflection may). Reads are kept per map: the map of the code that read.
+    pub fn note_node_read(&self, key: &str) {
+        let mut reads = self.table.node_reads.borrow_mut();
 
-        usage.register(&self.table);
-
-        for table in usage.tables.borrow().iter() {
-            let upto = table.len();
-
-            for id in table.scanned.load(Relaxed)..upto {
-                // By `Arc`: another map's `replace_file` may drop the table's own.
-                let Some(file) = table.get_shared(FileId(id as u32)) else {
-                    continue;
-                };
-                let own = crate::paths::to_slash(&file.path.to_string());
-
-                if ["Compiler/contract-records.jai", "Compiler/workspace.jai"]
-                    .iter()
-                    .any(|name| own.ends_with(name))
-                {
-                    continue;
-                }
-
-                if can_read_procedure_bodies(&file.text) {
-                    table.bits.fetch_or(TYPECHECKED_BODIES, Relaxed);
-                }
-            }
-
-            table.scanned.store(upto, Relaxed);
+        if !reads.contains(key) {
+            reads.insert(key.into());
         }
+    }
+
+    /// What the code checked against this map reads of code records.
+    pub fn node_reads_here(&self) -> NodeReads {
+        NodeReads(self.table.node_reads.borrow().clone())
+    }
+
+    /// What the code of the build's other maps reads of code records: the sources the message of
+    /// this map's workspace goes to (see `typechecked_use_outside`).
+    pub fn node_reads_outside(&self) -> NodeReads {
+        self.typechecked_use.register(&self.table);
+        let mut all = crate::fxhash::HashSet::default();
+
+        for table in self.typechecked_use.tables.borrow().iter() {
+            if !Arc::ptr_eq(table, &self.table) {
+                all.extend(table.node_reads.borrow().iter().cloned());
+            }
+        }
+
+        NodeReads(all)
     }
 
     /// Report this map's sources to `usage` (the build's) from now on.
@@ -1100,3 +939,40 @@ impl SourceMap {
 
 #[cfg(test)]
 mod tests;
+
+
+/// The members of code records that checked compile-time code reads (`SourceMap::node_reads_outside`).
+#[derive(Clone, Debug, Default)]
+pub struct NodeReads(crate::fxhash::HashSet<Box<str>>);
+
+impl NodeReads {
+    /// The reads named by `keys` (`Code_Declaration.name`, `Code_Struct.*`).
+    pub fn of(keys: &[&str]) -> Self {
+        Self(keys.iter().map(|&key| key.into()).collect())
+    }
+
+    /// Whether `Struct.field` can be read: named by some access, or its type reflected.
+    pub fn wants(&self, record: &str, field: &str) -> bool {
+        self.0.contains(format!("{record}.{field}").as_str())
+            || self.0.contains(format!("{record}.*").as_str())
+    }
+
+    /// Whether any member of `record` is read.
+    pub fn touches(&self, record: &str) -> bool {
+        let prefix = format!("{record}.");
+
+        self.0.iter().any(|key| key.starts_with(&prefix))
+    }
+
+    /// Whether the body of a procedure in a TYPECHECKED message can be read: through the message's
+    /// lists that hold bodies, the header's `body_or_null`, the nodes under an item, or a body's
+    /// own record.
+    pub fn reads_bodies(&self) -> bool {
+        self.wants("Message_Typechecked", "procedure_bodies")
+            || self.wants("Message_Typechecked", "all")
+            || self.wants("Code_Procedure_Header", "body_or_null")
+            || self.wants("Typechecked", "subexpressions")
+            || self.wants("Typechecked", "expressions")
+            || self.touches("Code_Procedure_Body")
+    }
+}

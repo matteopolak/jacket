@@ -12,10 +12,24 @@ layout_tree :: (ui: *UI_State) {
     root := ui.root;
     window := UI_Rect.{ 0, 0, ui.size.x, ui.size.y };
 
-    measure(ui, root);
+    // A list that builds its rows as they scroll into view needs the window's size to know which
+    // rows, and the rows' sizes to know where the others are: build, measure and arrange until the
+    // rows built are the ones the arranged window shows.
+    settled := false;
 
-    arrange(ui, root, window, window);
-    ui.layout_pending = false;
+    for 0..MAX_LAYOUT_PASSES - 1 {
+        changed := sync_virtual_lists(ui);
+
+        if it > 0 && !changed {
+            settled = true;
+            break;
+        }
+
+        measure(ui, root);
+        arrange(ui, root, window, window);
+    }
+
+    ui.layout_pending = !settled;
 }
 
 #scope_file
@@ -31,7 +45,7 @@ pad_y :: (style: Node_Style) -> float {
 // The nodes the container lays out: its children, with fragments replaced by theirs.
 children_of :: (node: *Node) -> [] *Node {
     if node.layout_children_stale {
-        array_reset(*node.layout_children);
+        array_reset_keeping_memory(*node.layout_children);
         collect_children(node, *node.layout_children);
         node.layout_children_stale = false;
     }
@@ -48,15 +62,18 @@ collect_children :: (node: *Node, into: *[..] *Node) {
 
 // Returns whether the node's natural size changed.
 measure :: (ui: *UI_State, node: *Node) -> bool {
+    ui.stats.layout_visits += 1;
     if !node.measure_dirty && !node.sub_measure return false;
 
     children_changed := false;
 
-    if node.kind == .CONTAINER {
-        for children_of(node) {
-            if measure(ui, it) children_changed = true;
-        }
+    // Only the children that wait to be measured, which are the ones with something to do.
+    for node.pending_measure {
+        it.queued_measure_in = null;
+        if measure(ui, it) children_changed = true;
     }
+
+    array_reset_keeping_memory(*node.pending_measure);
 
     changed := false;
 
@@ -83,7 +100,7 @@ natural_size :: (ui: *UI_State, node: *Node) -> Vector2 {
 
     if node.kind == .TEXT {
         metrics := font_metrics(*ui.text, node.text_style.font, node.text_style.size);
-        size.x = text_width(*ui.text, node.text, node.text_style) + pad_x(style);
+        size.x = shaped_width(*ui.text, node.text, node.text_style) + pad_x(style);
         size.y = metrics.line_height + pad_y(style);
     } else if node.kind == .LEAF {
         size = node.paint_size;
@@ -103,7 +120,9 @@ natural_size :: (ui: *UI_State, node: *Node) -> Vector2 {
         children := children_of(node);
         count := children.count;
 
-        if node.axis == .STACK {
+        if node.list {
+            size = virtual_content(node);
+        } else if node.axis == .STACK {
             for children {
                 size.x = max(size.x, it.natural.x);
                 size.y = max(size.y, it.natural.y);
@@ -157,6 +176,7 @@ cross_size :: (axis: Layout_Axis, v: Vector2) -> float {
 // Give `node` its rectangle. Does nothing when the rectangle and the clip are the ones it has and
 // nothing below it changed.
 arrange :: (ui: *UI_State, node: *Node, rect: UI_Rect, clip: UI_Rect) {
+    ui.stats.layout_visits += 1;
     visible := intersect(rect, clip);
     moved := !same_rect(rect, node.rect) || !same_rect(visible, node.clip);
 
@@ -175,10 +195,16 @@ arrange :: (ui: *UI_State, node: *Node, rect: UI_Rect, clip: UI_Rect) {
         // Only a descendant needs placing: visit the children that say so.
         child_clip := child_clip_of(node);
 
-        for children_of(node) {
+        for node.pending_arrange {
+            it.queued_arrange_in = null;
             if it.arrange_dirty || it.sub_arrange arrange(ui, it, it.rect, child_clip);
         }
     }
+
+    // Placing every child already visited them all.
+    for node.pending_arrange it.queued_arrange_in = null;
+
+    array_reset_keeping_memory(*node.pending_arrange);
 
     node.arrange_dirty = false;
     node.sub_arrange = false;
@@ -251,6 +277,11 @@ arrange_children :: (ui: *UI_State, node: *Node) {
         }
     }
 
+    if node.list {
+        arrange_virtual(ui, node, space, child_clip);
+        return;
+    }
+
     main_extent := ifx horizontal then space.w else space.h;
     total_natural := 0.0;
     total_grow := 0.0;
@@ -307,6 +338,16 @@ arrange_children :: (ui: *UI_State, node: *Node) {
 
         arrange(ui, child, rect, child_clip);
         position += main + gap + extra_gap;
+    }
+}
+
+// Place the rows built. `space` is the rectangle of the content, already moved up by the scroll.
+arrange_virtual :: (ui: *UI_State, node: *Node, space: UI_Rect, clip: UI_Rect) {
+    v := node.list;
+
+    for v.rows {
+        rect := UI_Rect.{ space.x, space.y + offset_of(v, peek(it.item.index)), space.w, it.node.natural.y };
+        arrange(ui, it.node, rect, clip);
     }
 }
 

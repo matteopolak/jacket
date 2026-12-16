@@ -102,26 +102,23 @@ impl Exporter<'_> {
         span: Span,
     ) -> i64 {
         let ty = ty.map_or(0, |t| self.ty(t));
-        let mut inst = self.node(
-            RecordTag::CodeTypeInstantiation,
-            node::TYPE_INSTANTIATION,
-            span,
-        );
+        let inst = if ty == 0 || !self.reads("Code_Declaration", "type_inst") {
+            0
+        } else {
+            let mut inst = self.node(
+                RecordTag::CodeTypeInstantiation,
+                node::TYPE_INSTANTIATION,
+                span,
+            );
 
-        inst.ptr("result", ty).ptr("type", ty);
-        let inst = self.r.add(inst);
+            inst.ptr("result", ty).ptr("type", ty);
+            self.r.add(inst)
+        };
         let mut rec = self.node(RecordTag::CodeDeclaration, node::DECLARATION, span);
 
         rec.str("name", name.as_str().as_bytes())
             .ptr("type", ty)
-            .ptr(
-                "type_inst",
-                if ty != 0 {
-                    inst
-                } else {
-                    0
-                },
-            )
+            .ptr("type_inst", inst)
             .ptr("expression", expression)
             .int("flags", flags);
         let id = self.r.reserve(rec.tag);

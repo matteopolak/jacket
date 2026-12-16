@@ -136,38 +136,20 @@ draw_text :: (ui: *UI_State, x: float, y: float, text: string, style: Text_Style
 // ```
 draw_text_baseline :: (ui: *UI_State, x: float, baseline: float, text: string, style: Text_Style) -> float {
     scale := ui.text.scale;
-    pen := x;
-    i := 0;
-    previous: u32;
+    run := shaped_run(*ui.text, text, style);
 
-    while i < text.count {
-        code, size := decode_at(text, i);
+    for run.glyphs {
+        glyph := it.glyph;
+        pen := x + it.x;
 
-        i += size;
+        px := round_half_up(pen * scale + glyph.left);
+        py := round_half_up(baseline * scale - glyph.top);
+        rect := UI_Rect.{ px / scale, py / scale, glyph.width / scale, glyph.height / scale };
 
-        pen += pair_kerning(*ui.text, previous, code, style);
-        previous = code;
-
-        if code == #char "\t" {
-            pen += 4 * glyph_advance(*ui.text, #char " ", style);
-            continue;
-        }
-
-        if code < 32 continue;
-
-        glyph := get_glyph(*ui.text, code, style.font, style.size);
-
-        if glyph.visible {
-            px := round_half_up(pen * scale + glyph.left);
-            py := round_half_up(baseline * scale - glyph.top);
-            rect := UI_Rect.{ px / scale, py / scale, glyph.width / scale, glyph.height / scale };
-            array_add(sink_of(ui), .{ kind = .GLYPH, rect = rect, color = style.color, uv = .{ glyph.u0, glyph.v0, glyph.u1, glyph.v1 } });
-        }
-
-        pen += glyph_advance(*ui.text, code, style);
+        array_add(sink_of(ui), .{ kind = .GLYPH, rect = rect, color = style.color, uv = .{ glyph.u0, glyph.v0, glyph.u1, glyph.v1 } });
     }
 
-    return pen - x;
+    return run.drawn;
 }
 
 // Restrict drawing to `rect` (intersected with the clip already in force) until `pop_clip`.
@@ -239,9 +221,11 @@ paint_tree :: (ui: *UI_State) -> bool {
         record_node(ui, it);
     }
 
-    array_free(dirty);
+    // Nodes that changed what they draw, and nothing else, are written over their old commands in
+    // the list. Anything that changes the shape of the list puts it together again.
+    if ui.draw_stale || ui.draw_size != ui.size || !patch_display_list(ui, dirty) assemble(ui);
 
-    assemble(ui);
+    array_free(dirty);
     ui.stats.frames_drawn += 1;
 
     return true;
@@ -250,7 +234,7 @@ paint_tree :: (ui: *UI_State) -> bool {
 record_node :: (ui: *UI_State, node: *Node) {
     style := node.style;
 
-    array_reset(*node.cmds);
+    array_reset_keeping_memory(*node.cmds);
     array_reset(*ui.local_clips);
     ui.sink = *node.cmds;
     ui.stats.nodes_painted += 1;
@@ -278,7 +262,57 @@ record_node :: (ui: *UI_State, node: *Node) {
     array_reset(*ui.local_clips);
 }
 
+// Write the new commands of each node in `dirty` over its old ones. Returns false, having written
+// nothing, when that cannot be done: a node that clips (its clip commands and its children's depend
+// on its rectangle), or one that now draws a different number of commands.
+patch_display_list :: (ui: *UI_State, dirty: [] *Node) -> bool {
+    for dirty {
+        if it.style.clip || it.scrolls || it.placed_len != it.cmds.count return false;
+    }
+
+    for dirty {
+        clip := clip_around(ui, it);
+
+        for cmd, i: it.cmds {
+            written := cmd;
+            if cmd.kind == .CLIP_RESTORE written = .{ kind = .CLIP, rect = clip };
+
+            ui.draw.cmds[it.cmd_start + i] = written;
+            ui.stats.commands_written += 1;
+        }
+    }
+
+    return true;
+}
+
+// The clip the commands of `node` are drawn under: the clips of its ancestors, innermost last.
+clip_around :: (ui: *UI_State, node: *Node) -> UI_Rect {
+    chain: [..] *Node;
+    chain.allocator = temp;
+
+    parent := node.parent;
+
+    while parent {
+        array_add(*chain, parent);
+        parent = parent.parent;
+    }
+
+    rect := UI_Rect.{ 0, 0, ui.size.x, ui.size.y };
+    clipped := false;
+
+    for < chain {
+        if !(it.style.clip || it.scrolls) continue;
+
+        rect = ifx clipped then intersect(it.rect, rect) else it.rect;
+        clipped = true;
+    }
+
+    return rect;
+}
+
 assemble :: (ui: *UI_State) {
+    ui.draw_stale = false;
+    ui.draw_size = ui.size;
     reset_draw_list(*ui.draw);
     array_add(*ui.draw.cmds, .{ kind = .CLIP, rect = .{ 0, 0, ui.size.x, ui.size.y } });
 
@@ -287,6 +321,11 @@ assemble :: (ui: *UI_State) {
 
 assemble_node :: (ui: *UI_State, node: *Node) {
     list := *ui.draw;
+
+    ui.stats.nodes_assembled += 1;
+    node.cmd_start = list.cmds.count;
+    node.placed_len = node.cmds.count;
+    ui.stats.commands_written += node.cmds.count;
 
     for cmd: node.cmds {
         if cmd.kind != .CLIP_RESTORE {

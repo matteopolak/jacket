@@ -2,7 +2,9 @@
 //! instructions, and GFNI (Galois field) byte arithmetic.
 //!
 //! Like the rest of the vector set these are lowered to plain integer IR, so they
-//! give the same bits in the interpreter and in native code on any host. MXCSR is
+//! give the same bits in the interpreter and in native code on any host. The SHA
+//! instructions are also offered to the backend (`Intrinsic::X86Sha`), which runs
+//! the real instruction where the procedure and machine allow it. MXCSR is
 //! not modeled: `cvtps2ph` with imm8 bit 2 ("use MXCSR.RC") rounds to nearest even,
 //! which is the MXCSR default.
 use super::dispatch::SimdLocals;
@@ -12,6 +14,7 @@ use super::{
     load_lane, mask_bit, ptr_of, resize, select, store_lane, when, xtime,
 };
 use crate::diagnostics::Code;
+use crate::ir::X86Sha;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(in crate::sema) enum ShaOp {
@@ -448,6 +451,32 @@ impl Compiler {
             ShaOp::Sha256Rnds2 => self.simd_args(f, ops, 3, false, span)?,
             _ => self.simd_args(f, ops, 2, false, span)?,
         };
+        // A backend that can run the instruction here does, and the ordinary operations below
+        // compute it for the others (and in the interpreter).
+        let hardware = match sha {
+            ShaOp::Sha1Rnds4 => X86Sha::Sha1Rnds4((k & 3) as u8),
+            ShaOp::Sha1Nexte => X86Sha::Sha1Nexte,
+            ShaOp::Sha1Msg1 => X86Sha::Sha1Msg1,
+            ShaOp::Sha1Msg2 => X86Sha::Sha1Msg2,
+            ShaOp::Sha256Rnds2 => X86Sha::Sha256Rnds2,
+            ShaOp::Sha256Msg1 => X86Sha::Sha256Msg1,
+            ShaOp::Sha256Msg2 => X86Sha::Sha256Msg2,
+        };
+        let mut args = vec![tmp, s[0], s[1]];
+
+        if hardware.sources() == 3 {
+            args.push(s[2]);
+        }
+
+        let done =
+            f.b.intrinsic(Intrinsic::X86Sha(hardware), args, &[Ty::I8])
+                .next()
+                .expect("one result");
+        let compute = f.b.new_block();
+        let join = f.b.new_block();
+
+        f.b.branch(done, join, compute);
+        f.b.switch_to(compute);
         // Dwords from the top: x[0] is bits 127:96, x[3] bits 31:0.
         let top_down = |f: &mut FnCtx, p: Val| -> [Val; 4] {
             [
@@ -578,6 +607,8 @@ impl Compiler {
             store_lane(f, tmp, 3 - i as u64, Ty::I32, v);
         }
 
+        f.b.jump(join);
+        f.b.switch_to(join);
         self.ext_store(f, cx, (ops[0], tmp), (16, false), span)
     }
 

@@ -1,6 +1,6 @@
 # `#asm` blocks
 
-jaic never emits machine code for `#asm { ... }`. Each x64 instruction is parsed into an AST and lowered to ordinary IR operations on the Jai variables used as operands, so a block behaves the same in the interpreter, the browser and the LLVM backend on any host CPU. The user-facing summary is [SIMD and `#asm`](../language/intrinsics.md).
+Each x64 instruction of `#asm { ... }` is parsed into an AST and lowered to ordinary IR operations on the Jai variables used as operands, so a block behaves the same in the interpreter, the browser and native code on any host CPU. The one exception is the x86 SHA extensions, which native x86-64 code runs as the instructions themselves (see [SHA instructions](#sha-instructions)). The user-facing summary is [SIMD and `#asm`](../language/intrinsics.md).
 
 Supported: general-purpose, BMI/ADX, string, division, SSE through AVX2, FMA, AES/PCLMUL, SHA, F16C, GFNI and common AVX-512 with op-mask registers. Anything else is `` unsupported #asm instruction `x` ``.
 
@@ -36,8 +36,20 @@ Known differences from hardware: `rcp*/rsqrt*` are exact; single-precision FMA r
 
 ## Feature modifiers
 
-Feature modifiers after `#asm` are checked against `FEATURES` in `sema/asm.rs` and only pick the default vector width (`AVX*` 256, `AVX512*` 512). `#if CPU == .X64` selects fallbacks as usual.
+Feature modifiers after `#asm` are checked against `FEATURES` in `sema/asm.rs`. `AVX*` picks the default vector width (256, `AVX512*` 512) and `SHA` enables the SHA instructions below. The others change nothing. `#if CPU == .X64` selects fallbacks as usual.
+
+## SHA instructions
+
+`sha1rnds4`, `sha1nexte`, `sha1msg1`, `sha1msg2`, `sha256rnds2`, `sha256msg1` and `sha256msg2` lower to an `ir::Intrinsic::X86Sha` that takes the addresses of the destination and the sources and returns whether the backend ran the instruction. A zero result sends the code through the ordinary operations that compute it, so the same block works in the interpreter (which always returns zero), on other architectures and where the instructions are not allowed.
+
+- A block that names `SHA` (`#asm SHA { ... }`) adds `sha` to its procedure's target features, as `#target_features "sha"` does. The program checks that the CPU has SHA-NI (`cpuid`, leaf 7 `ebx` bit 29) before it calls such a procedure; on a CPU without it the instruction faults.
+- LLVM builds emit `llvm.x86.sha*` in a procedure with the `sha` feature, and in every procedure when the build targets a CPU that has it (`znver1` and later, `goldmont`, `icelake-client`, ...) or has `+sha` in its feature string. `simd/x86.rs` holds the lowering.
+- Cranelift builds call a small helper holding the instruction (`jaic.sha256rnds2`, ...; `x64_sha` in `jaic-native/src/machine_code.rs`) from a procedure with the `sha` feature.
+- Cranelift on arm64 does the same with `a64_sha`; the arm instructions need `sha2` (`sha3` for SHA-512) in the procedure's features.
+- TPDE builds always compute the instructions with ordinary operations.
+
+Arm's SHA-1, SHA-256 and SHA-512 instructions have no `#asm` syntax, since `#asm` is x64 only. [`Extensions/SIMD`](../extensions/simd.md#sha-instructions) offers them, and the x86 ones, as procedures: they are `#intrinsic` declarations (`x86_sha256rnds2`, `arm_sha256h`, ...) that map to `Intrinsic::X86Sha` and `Intrinsic::ArmSha` (`sema/calls/intrinsics.rs`), and the procedure computes the result in Jai when the intrinsic returns false.
 
 ## Related code and tests
 
-`ir` intrinsics (`CompareAndSwap`, `Popcount`, `Fma`, ...), `sema::calls`, `interp` and `jaic-llvm`. Tests: `tests/compiler/regressions/lang-asm.jai` and `asm-*.jai`.
+`ir` intrinsics (`CompareAndSwap`, `Popcount`, `Fma`, ...), `sema::calls`, `interp` and `jaic-llvm`. Tests: `tests/compiler/regressions/lang-asm.jai` and `asm-*.jai`; the SHA instructions are checked in the object by `jaic-llvm/tests/x86_sha.rs` and `jaic-cranelift/tests/x86_sha.rs`, which build `tests/compiler/semantics/x86-sha.jai` (no test machine needs SHA-NI).

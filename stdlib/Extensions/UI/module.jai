@@ -63,6 +63,7 @@ Utf8 :: #import "Extensions/Utf8";
 
 #assert OS != .WASM "Extensions/UI needs a native window and GPU, and has no WebAssembly backend yet";
 
+#load "pool.jai";
 #load "reactive.jai";
 #load "types.jai";
 #load "theme.jai";
@@ -72,6 +73,7 @@ Utf8 :: #import "Extensions/Utf8";
 #load "layout.jai";
 #load "draw.jai";
 #load "dynamic.jai";
+#load "virtual.jai";
 #load "widgets.jai";
 #load "text_edit.jai";
 #load "headless.jai";

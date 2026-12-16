@@ -353,4 +353,59 @@ worker :: (argument:*void)->u32 #c_call {{ {call} return 17; }}
     fn teardown_reaps_a_worker_blocked_in_interpreted_sleep() {
         cancelled_worker_is_reaped(false);
     }
+
+    fn compile_run(body: &str) -> Compiler {
+        let mut options = Options::host();
+
+        options.runtime_support = false;
+        let mut compiler = Compiler::new(options, Arc::new(VirtualFs::default()));
+        let source = format!(
+            r"
+pthread_mutex_init :: (mutex: *void, attr: *void) -> s32 #foreign;
+pthread_mutex_lock :: (mutex: *void) -> s32 #foreign;
+pthread_create :: (thread: *u64, attr: *void, start: *void, argument: *void) -> s32 #foreign;
+pthread_join :: (thread: u64, result: *void) -> s32 #foreign;
+getpid :: () -> s32 #foreign;
+worker :: (argument: *void) -> *void #c_call {{ return null; }}
+#run {{ {body} }}
+"
+        );
+
+        compiler
+            .compile_sources(&[ProgramSource::String(source)])
+            .unwrap();
+        compiler
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_and_a_thunk_handed_to_c_keep_the_loop_that_does_not_watch_blocks() {
+        let compiler = compile_run(
+            "callback := cast(*void) worker; mutex: [64] u8; pthread_mutex_init(*mutex, null); pthread_mutex_lock(*mutex); getpid();",
+        );
+
+        assert!(
+            compiler.ct.interp.shared.is_some(),
+            "the lock made the scheduler"
+        );
+        assert!(!compiler.ct.interp.multi);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn making_a_thread_watches_blocks() {
+        let compiler = compile_run(
+            "thread: u64; pthread_create(*thread, null, cast(*void) worker, null); pthread_join(thread, null);",
+        );
+
+        assert!(compiler.ct.interp.multi);
+    }
+
+    #[test]
+    fn the_interpreter_reads_the_flag_its_scheduler_raises() {
+        let mut interp = Interp::native(crate::layout::DataLayout::host());
+        let shared = interp.shared();
+
+        assert!(Arc::ptr_eq(&interp.baton_wanted, &shared.wanted));
+    }
 }

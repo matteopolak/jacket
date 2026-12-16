@@ -1,5 +1,6 @@
 // F16C, SHA and GFNI #asm instructions against answers that do not come from the
-// implementation: FIPS 180-4 digests computed with the SHA message and round
+// implementation (the SHA blocks here compute with ordinary operations; asm-sha-hardware.jai runs
+// them as instructions): FIPS 180-4 digests computed with the SHA message and round
 // instructions, GF(2^8) products and affine maps against plain Jai arithmetic and
 // the AES S-box, and half-precision conversions against exact values and a
 // rounding reference built from float64 comparisons. The F16C hashes were recorded
@@ -422,7 +423,7 @@ pad_message :: (text: string) -> [..] u32 {
 }
 
 sha1_rounds :: (abcd: *u32, we: *u32, $func: int) {
-    #asm SHA {
+    #asm {
         movdqu.x s:, [abcd];
         movdqu.x w:, [we];
         sha1rnds4 s, w, func;
@@ -442,7 +443,7 @@ sha1 :: (text: string) -> [5] u32 {
         for g: 4..19 {
             m4, m3, m2, m1, dst := w[g - 4].data, w[g - 3].data, w[g - 2].data, w[g - 1].data, w[g].data;
 
-            #asm SHA {
+            #asm {
                 movdqu.x t:, [m4];
                 movdqu.x u:, [m3];
                 sha1msg1 t, u;
@@ -467,7 +468,7 @@ sha1 :: (text: string) -> [5] u32 {
                 #asm { movdqu.x x:, [pz]; movdqu.x y:, [pw]; paddd.x x, y; movdqu.x [pe], x; }
             } else {
                 // E for these rounds is A from four rounds back, rotated.
-                #asm SHA { movdqu.x x:, [pp]; movdqu.x y:, [pw]; sha1nexte x, y; movdqu.x [pe], x; }
+                #asm { movdqu.x x:, [pp]; movdqu.x y:, [pw]; sha1nexte x, y; movdqu.x [pe], x; }
             }
 
             prev = abcd;
@@ -480,7 +481,7 @@ sha1 :: (text: string) -> [5] u32 {
         zero: [4] u32;
         pp, pz, pe := prev.data, zero.data, we.data;
 
-        #asm SHA { movdqu.x x:, [pp]; movdqu.x y:, [pz]; sha1nexte x, y; movdqu.x [pe], x; }
+        #asm { movdqu.x x:, [pp]; movdqu.x y:, [pz]; sha1nexte x, y; movdqu.x [pe], x; }
         h[0] += abcd[3];
         h[1] += abcd[2];
         h[2] += abcd[1];
@@ -518,7 +519,7 @@ sha256 :: (text: string) -> [8] u32 {
         for g: 4..15 {
             m4, m3, m2, m1, dst := w[g - 4].data, w[g - 3].data, w[g - 2].data, w[g - 1].data, w[g].data;
 
-            #asm SHA {
+            #asm {
                 movdqu.x t:, [m4];
                 movdqu.x u:, [m3];
                 sha256msg1 t, u;
@@ -538,7 +539,7 @@ sha256 :: (text: string) -> [8] u32 {
         for g: 0..15 {
             pw, pk, p1, p2 := w[g].data, *k[4 * g], abef.data, cdgh.data;
 
-            #asm SHA {
+            #asm {
                 movdqu.x ab:, [p1];
                 movdqu.x cd:, [p2];
                 movdqu.x wk:, [pw];
@@ -596,7 +597,7 @@ check_sha :: () {
 
         pw := wide.data;
 
-        #asm SHA, AVX {
+        #asm AVX {
             movdqu.y r:, [pw];
             movdqu.y s:, [pw];
             sha1msg1 r, s;

@@ -391,6 +391,8 @@ impl Compiler {
         }
 
         let ty = self.operand_as_type(op, arg.value.span)?;
+
+        self.note_type_reflected(ty);
         let info_ty = self.type_info_struct_type(ty, span)?;
         let ptr = self.ty.types.pointer(info_ty);
         let global = self.type_info_global(ty, span)?;

@@ -30,6 +30,21 @@ impl Compiler {
     /// when it would be with contents, but no node record is built (see `TYPECHECKED_NAMED` in `crate::source`:
     /// nothing in the metaprogram can read them).
     pub fn export_typechecked_with(&mut self, r: &mut Records, contents: Contents) -> Option<i64> {
+        self.meta.export.gating = true;
+        let message = self.export_typechecked_inner(r, contents);
+
+        self.meta.export.gating = false;
+        message
+    }
+
+    /// Tell the next TYPECHECKED messages what checked code of the other workspaces reads of
+    /// code records (`SourceMap::node_reads_outside`). A member nothing reads is left out, and
+    /// the nodes only it holds are never built.
+    pub fn set_node_reads(&mut self, reads: jaic_syntax::source::NodeReads) {
+        self.meta.export.node_reads = Some(reads);
+    }
+
+    fn export_typechecked_inner(&mut self, r: &mut Records, contents: Contents) -> Option<i64> {
         let full = contents != Contents::Nothing;
         let mut decls = Vec::new();
 
@@ -136,37 +151,60 @@ impl Compiler {
         }
 
         let mut message = Record::new(RecordTag::MessageTypechecked);
-        let group = |r: &mut Records, items: &[(i64, Vec<i64>)]| -> Vec<Item> {
+        let export = &self.meta.export;
+        let wants = |list: &str| export.reads("Message_Typechecked", list);
+        let nodes = export.reads("Typechecked", "subexpressions")
+            || export.reads("Typechecked", "expressions");
+        let (declarations, headers, bodies, structs, everything) = (
+            wants("declarations"),
+            wants("procedure_headers"),
+            wants("procedure_bodies"),
+            wants("structs"),
+            wants("all"),
+        );
+        // A list nothing reads is left empty, and so are the items it would hold.
+        let group = |r: &mut Records, read: bool, items: &[(i64, Vec<i64>)]| -> Vec<Item> {
+            if !read {
+                return Vec::new();
+            }
+
             items
                 .iter()
                 .map(|(expr, sub)| {
                     let mut t = Record::new(RecordTag::Typechecked);
 
-                    t.ptr("expression", *expr)
-                        .refs("subexpressions", sub.iter().copied())
-                        .refs("expressions", sub.iter().copied());
+                    t.ptr("expression", *expr);
+
+                    if nodes {
+                        t.refs("subexpressions", sub.iter().copied())
+                            .refs("expressions", sub.iter().copied());
+                    }
+
                     Item::Ref(r.add(t))
                 })
                 .collect()
         };
-        let all: Vec<(i64, Vec<i64>)> = out
-            .declarations
-            .iter()
-            .chain(&out.headers)
-            .chain(&out.bodies)
-            .chain(&out.structs)
-            .cloned()
-            .collect();
+        let all: Vec<(i64, Vec<i64>)> = if everything {
+            out.declarations
+                .iter()
+                .chain(&out.headers)
+                .chain(&out.bodies)
+                .chain(&out.structs)
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        };
 
         message
             .int("kind", message_kind::TYPECHECKED)
             .int("workspace", self.meta.workspace)
-            .list("declarations", group(r, &out.declarations))
-            .list("procedure_headers", group(r, &out.headers))
-            .list("procedure_bodies", group(r, &out.bodies))
-            .list("structs", group(r, &out.structs))
+            .list("declarations", group(r, declarations, &out.declarations))
+            .list("procedure_headers", group(r, headers, &out.headers))
+            .list("procedure_bodies", group(r, bodies, &out.bodies))
+            .list("structs", group(r, structs, &out.structs))
             .list("others", Vec::new())
-            .list("all", group(r, &all));
+            .list("all", group(r, everything, &all));
         Some(r.add(message))
     }
 

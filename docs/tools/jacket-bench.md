@@ -21,6 +21,8 @@ Exit status: 0; 1 when a benchmark failed or regressed past `--max-regression`; 
 - **Statistics** (`crates/jacket/src/test/bench_stats.rs`, seeded, so one record gives one report): time is the least-squares slope through the origin; intervals are 95% bootstrap intervals; outliers use Tukey's fences. A baseline comparison is *regressed* or *improved* when p is below `--significance` and the whole interval lies beyond `--noise-threshold`, *within noise* when only p passes, and *no change* otherwise.
 - The clock and the allocation count start at the first iteration of `for b` and stop when the loop ends, so setup before the loop runs once per sample and is not timed. `pause_timer(b)` and `resume_timer(b)` leave per-iteration setup and teardown out; the report says `clock paused per iteration`, and the record carries `"paused": true`.
 
+- `count_instructions(b)`, called before the loop, adds the instructions the loop retires to the report (`instr`, per iteration). They are counted by the CPU (`perf_event_open`, user space only; Linux on x86-64 and ARM64) in one more batch, without the counting allocator, so they do not depend on the machine's load. Where the machine has no counter or the kernel forbids it, the record has `instructions_error` and the report says why under the table.
+
 The helpers (`black_box`, `set_bytes`, `set_items`, `pause_timer`, `resume_timer`) and the notes (`@samples`, `@min_time`, `@only`, `@skip_on`, `@needs`, `@timeout`) are in the [book chapter](../book/benchmarking.md#writing-a-benchmark).
 
 ### Baselines and JSON

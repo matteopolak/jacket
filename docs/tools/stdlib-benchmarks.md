@@ -13,6 +13,7 @@ The `@bench` suite for the standard library, in `benchmarks/bench/benches/`, run
 | `allocators.jai` | the default heap, temporary storage, `Pool`, `Flat_Pool` |
 | `numerics.jai` | `Math`, `Random`, `Bit_Array` |
 | `hash.jai` | the string hashes and `get_hash` |
+| `ui.jai` | `Extensions/UI` frames on a headless window: first, idle, one changed row, scrolling, resizing, typing; plain and virtual lists of 100, 10k and 100k rows. Reported as instructions and allocations per frame, see [reactive UI](../stdlib/ui-reactive.md#benchmarks) |
 | `strings.jai` | `join`, array growth, and two empty loops that show what the report makes of nothing |
 
 Cheap per-element benchmarks run one loop step per iteration and report nanoseconds. The others do a fixed amount of work per iteration (sorting a few million integers) and report milliseconds; `jacket bench` samples those in flat mode.

@@ -23,6 +23,8 @@
 // milliseconds, set by the driver) may still sound. [position] counts frames still queued in the
 // stream as unplayed, so it can run ahead of what is audible by that device buffer.
 
+#assert OS == .MACOS || OS == .WINDOWS || OS == .LINUX "Extensions/Audio_Device builds for macOS, Linux and Windows, where Extensions/SDL3 runs";
+
 #import "Basic";
 #import "Extensions/SDL3";
 #import "Extensions/Audio_Output";

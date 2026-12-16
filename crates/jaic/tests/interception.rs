@@ -311,3 +311,107 @@ fn bodies_left_out_of_typechecked_messages_follow_once_readable() {
             .any(|&(_, _, bodies)| bodies > 0)
     );
 }
+
+/// The records of each tag the TYPECHECKED message of a program built, for what checked code reads.
+fn records_built(reads: &[&str]) -> HashMap<String, usize> {
+    let program = r"
+Pair :: struct { a: int; b: [4] float; c: *u8; }
+twice :: (x: int, y: Pair) -> int { return x * 2; }
+";
+    let mut fs = VirtualFs::default();
+
+    fs.insert("/lib/prelude/module.jai", "".as_bytes());
+    fs.insert("/app/main.jai", program.as_bytes());
+    let mut options = Options::host();
+
+    options.runtime_support = false;
+    options.preload = Some("/lib/prelude/module.jai".into());
+    let mut compiler = Compiler::new(options, Arc::new(fs));
+
+    compiler
+        .compile_program(Path::new("/app/main.jai"))
+        .unwrap();
+    compiler.set_node_reads(jaic::source::NodeReads::of(reads));
+    let mut records = Records::default();
+    let last = compiler
+        .export_typechecked_with(&mut records, jaic::sema::Contents::WithoutBodies)
+        .unwrap();
+    let mut built = HashMap::default();
+
+    for record in (1..=last).filter_map(|id| records.get(id)) {
+        *built.entry(format!("{:?}", record.tag)).or_default() += 1;
+    }
+
+    built
+}
+
+#[test]
+fn a_message_builds_only_the_members_checked_code_reads() {
+    let names_only = records_built(&["Code_Declaration.name", "Typechecked.expression"]);
+    let count = |built: &HashMap<String, usize>, tag: &str| built.get(tag).copied().unwrap_or(0);
+
+    assert_eq!(count(&names_only, "CodeTypeInstantiation"), 0);
+    assert_eq!(
+        count(&names_only, "CodeBlock"),
+        0,
+        "no struct body is built"
+    );
+
+    let with_types = records_built(&[
+        "Code_Declaration.type_inst",
+        "Code_Struct.block",
+        "Code_Procedure_Header.arguments",
+    ]);
+
+    assert!(count(&with_types, "CodeTypeInstantiation") >= 6);
+
+    let with_members = records_built(&["Code_Struct.block"]);
+
+    assert!(count(&with_members, "CodeDeclaration") > count(&names_only, "CodeDeclaration"));
+}
+
+#[test]
+fn reflection_over_a_code_record_reads_all_its_members() {
+    let none = records_built(&[]);
+    let reflected = records_built(&["Code_Declaration.*", "Code_Struct.*"]);
+    let count = |built: &HashMap<String, usize>, tag: &str| built.get(tag).copied().unwrap_or(0);
+
+    assert_eq!(count(&none, "CodeTypeInstantiation"), 0);
+    assert!(count(&reflected, "CodeTypeInstantiation") >= 6);
+    assert!(count(&reflected, "CodeDeclaration") > count(&none, "CodeDeclaration"));
+}
+
+#[test]
+fn checked_code_is_noted_as_reading_the_members_it_names() {
+    let stdlib = test_support::repo::stdlib();
+    let mut options = Options::host();
+
+    options.import_paths = vec![stdlib.clone()];
+    options.set_stdlib(&jaic::sema::NativeFs, &stdlib);
+    let mut compiler = Compiler::new(options, Arc::new(jaic::sema::NativeFs));
+
+    compiler
+        .compile_sources(&[jaic::sema::ProgramSource::String(
+            r"
+Code_Declaration :: struct { name: string; type_inst: s64; }
+Code_Struct :: struct { block: s64; notes: s64; }
+Other :: struct { name: string; }
+read :: (d: *Code_Declaration, o: Other, s: Code_Struct) -> s64 { x := o.name; y := s; return d.name.count + y.notes; }
+main :: () { d: Code_Declaration; _ := read(*d, .{}, .{}); info := type_info(Code_Struct); }
+"
+            .into(),
+        )])
+        .unwrap();
+    let reads = compiler.src.sources.node_reads_here();
+
+    assert!(reads.wants("Code_Declaration", "name"));
+    assert!(
+        !reads.wants("Code_Declaration", "type_inst"),
+        "named by no access"
+    );
+    assert!(!reads.wants("Other", "name"), "only code records are noted");
+    assert!(
+        reads.wants("Code_Struct", "block"),
+        "type_info reflects every member"
+    );
+}

@@ -68,6 +68,36 @@ impl Fx<'_, '_> {
         Ok(self.f.call_c(&name, args, Some(t)).expect("a result"))
     }
 
+    /// `(a, b, c) -> a * b + c` with a single rounding, through the C library's `fma`.
+    fn fma(&mut self, args: &[Val]) -> R<Vec<(u32, Ty)>> {
+        let (a, t) = self.get(args[0])?;
+        let (b, tb) = self.get(args[1])?;
+        let (c, tc) = self.get(args[2])?;
+        let b = self.f.coerce(b, tb, t);
+        let c = self.f.coerce(c, tc, t);
+
+        Ok(vec![(self.libm("fma", &[a, b, c], t)?, t)])
+    }
+
+    /// `(a, b) -> (high, low)`: the 128-bit product of two 64-bit integers, through the `__multi3`
+    /// routine on the operands widened to 128 bits.
+    fn mul_wide(&mut self, args: &[Val]) -> R<Vec<(u32, Ty)>> {
+        let (x, tx) = self.get(args[0])?;
+        let (y, ty_y) = self.get(args[1])?;
+        let y = self.f.coerce(y, ty_y, tx);
+        let sym = self.f.syms.helper(self.f.m, "__multi3");
+        let zero = self.f.konst(Ty::I64, 0);
+        let (x_hi, y_hi) = (zero, zero);
+        let r = self.f.call(
+            Target::Sym(sym),
+            &[x, x_hi, y, y_hi],
+            &[Ty::I64, Ty::I64],
+            false,
+        );
+
+        Ok(vec![(r[1], Ty::I64), (r[0], Ty::I64)])
+    }
+
     pub(super) fn intrinsic(
         &mut self,
         op: Intrinsic,
@@ -217,15 +247,7 @@ impl Fx<'_, '_> {
 
                 vec![(self.libm(name, &[x], t)?, t)]
             }
-            Intrinsic::Fma => {
-                let (a, t) = self.get(args[0])?;
-                let (b, tb) = self.get(args[1])?;
-                let (c, tc) = self.get(args[2])?;
-                let b = self.f.coerce(b, tb, t);
-                let c = self.f.coerce(c, tc, t);
-
-                vec![(self.libm("fma", &[a, b, c], t)?, t)]
-            }
+            Intrinsic::Fma => self.fma(args)?,
             Intrinsic::Popcount | Intrinsic::Ctlz | Intrinsic::Cttz | Intrinsic::Bswap => {
                 let (x, t) = self.get(args[0])?;
                 let op = match op {
@@ -237,6 +259,7 @@ impl Fx<'_, '_> {
 
                 vec![(self.f.un(op, t, x), t)]
             }
+            Intrinsic::MulWide => self.mul_wide(args)?,
             Intrinsic::SAddOverflow
             | Intrinsic::UAddOverflow
             | Intrinsic::SSubOverflow
@@ -284,13 +307,13 @@ impl Fx<'_, '_> {
             }
             | Intrinsic::X86Fence(_)
             | Intrinsic::X86Prefetch(_)
+            | Intrinsic::X86Sha(_)
+            | Intrinsic::ArmSha(_)
+            | Intrinsic::Pause
+            | Intrinsic::X86Pause
             | Intrinsic::Syscall
             | Intrinsic::FiberSwitch
             | Intrinsic::FiberInit) => self.machine(op, args)?,
-            Intrinsic::Pause | Intrinsic::X86Pause => {
-                self.call_code("jaic.pause", &machine_code::X64_PAUSE, &[], None);
-                vec![]
-            }
             Intrinsic::SignMask(width) => {
                 // pmovmskb as integer arithmetic: per 8 bytes, the top bits masked out and
                 // multiplied together into the top byte.

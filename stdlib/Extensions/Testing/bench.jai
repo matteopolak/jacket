@@ -39,6 +39,24 @@ for_expansion :: (b: *Bench, body: Code, flags: For_Flags) #expand {
     }
 }
 
+// Asks for the instructions the work retires, besides the allocations, in the report. They are counted
+// in one more batch, by the CPU: user-space instructions, so the number does not depend on how busy
+// the machine is. A machine that cannot count them (a virtual machine without a virtual PMU, or a
+// kernel that forbids it) says so in the report, with what to try. Call it before the loop.
+//
+// ```jai,ignore
+// ui_frame :: (b: *Bench) {
+//     count_instructions(b);
+//
+//     for b {
+//         frame(*ui);
+//     }
+// } @bench
+// ```
+count_instructions :: (b: *Bench) {
+    b.wants_instructions = true;
+}
+
 // Starts the clock and the allocation count: `for b` does it at its first iteration. A bench
 // whose work happens elsewhere calls it itself, see `iteration_count`.
 start_timer :: (b: *Bench) {
@@ -50,6 +68,7 @@ start_timer :: (b: *Bench) {
         b.counter.allocations = 0;
         b.counter.bytes = 0;
         b.counter.active = true;
+        if b.counter.instructions.fd >= 0 resume_instruction_counter(*b.counter.instructions);
     }
 
     #if OS != .NONE b.started = current_time_monotonic();
@@ -62,7 +81,10 @@ stop_timer :: (b: *Bench) {
     b.elapsed = nanoseconds_since(b.started) - b.paused_nanoseconds;
     if b.elapsed < 0 b.elapsed = 0;
 
-    if b.counter b.counter.active = false;
+    if b.counter {
+        b.counter.active = false;
+        pause_instruction_counter(*b.counter.instructions);
+    }
 }
 
 // How many iterations of the work this run asks for, for a bench that hands them to other threads
@@ -106,7 +128,10 @@ pause_timer :: (b: *Bench) {
     b.paused = true;
     b.paused_clock = true;
 
-    if b.counter b.counter.active = false;
+    if b.counter {
+        b.counter.active = false;
+        pause_instruction_counter(*b.counter.instructions);
+    }
 }
 
 // Starts the clock and the allocation count again after `pause_timer`.
@@ -116,7 +141,10 @@ resume_timer :: (b: *Bench) {
     b.paused_nanoseconds += nanoseconds_since(b.paused_at);
     b.paused = false;
 
-    if b.counter b.counter.active = true;
+    if b.counter {
+        b.counter.active = true;
+        resume_instruction_counter(*b.counter.instructions);
+    }
 }
 
 // Returns `value` and hides it from the optimizer: the compiler cannot know the result, and
@@ -165,6 +193,9 @@ Counter :: struct {
 
     // Only the loop counts: set while the clock runs.
     active: bool;
+
+    // Set for the batch that counts instructions; `fd` is -1 for the one that counts allocations.
+    instructions: Instruction_Counter;
 }
 
 nanoseconds_since :: (start: Apollo_Time) -> s64 {
@@ -270,12 +301,29 @@ SHORTEST_NS :: 0.001;
         // slows the timed ones.
         counter := count_allocations(*b, bench_case, step);
 
+        // Counting instructions takes a batch of its own: the counting allocator would add its own.
+        instructions := Instruction_Counter.{};
+        counted: s64;
+
+        if b.wants_instructions {
+            counted = count_instruction_batch(*b, bench_case, step, *instructions);
+        }
+
         json: String_Builder;
         json.allocator = temp;
         print_to_builder(*json, "{\"name\":\"%\",\"mode\":\"%\",\"samples\":%,\"step\":%,\"cpu\":%,\"attempts\":%", bench_case.name, ifx linear then "linear" else "flat", samples, step, cpu, attempts);
         print_to_builder(*json, ",\"paused\":%", b.paused_clock);
         print_to_builder(*json, ",\"bytes_per_iteration\":%,\"items_per_iteration\":%", b.bytes_per_iteration, b.items_per_iteration);
         print_to_builder(*json, ",\"allocs_per_iteration\":%,\"alloc_bytes_per_iteration\":%", per_unit(counter.allocations, step), per_unit(counter.bytes, step));
+
+        if !b.wants_instructions {
+            // Not asked for: the record has no field.
+        } else if instructions.error.count {
+            print_to_builder(*json, ",\"instructions_per_iteration\":null,\"instructions_error\":\"%\"", instructions.error);
+        } else {
+            print_to_builder(*json, ",\"instructions_per_iteration\":%", per_unit(counted, step));
+        }
+
         append_list(*json, ",\"sample_iterations\":[", iterations);
         append_list(*json, "],\"sample_ns\":[", nanoseconds);
         append(*json, "]}");
@@ -443,6 +491,31 @@ SHORTEST_NS :: 0.001;
         b.counter = null;
 
         return counter;
+    }
+
+    // Runs the body for `iterations` and counts the instructions its loop retires. `counter.error`
+    // says why not when this machine cannot.
+    count_instruction_batch :: (b: *Bench, bench_case: *Bench_Case, iterations: s64, instructions: *Instruction_Counter) -> s64 {
+        open_instruction_counter(instructions);
+        defer close_instruction_counter(instructions);
+
+        if instructions.error.count return 0;
+
+        reset_temporary_storage();
+
+        counter := Counter.{ parent = context.allocator };
+        counter.instructions = instructions.*;
+
+        b.iterations = iterations;
+        b.counter = *counter;
+        b.looped = false;
+
+        // The counter only runs while the clock does; the allocator is the program's own.
+        bench_case.body(b);
+
+        b.counter = null;
+
+        return read_instruction_counter(instructions);
     }
 
     counting_proc :: (mode: Allocator_Mode, size: s64, old_size: s64, old_memory: *void, allocator_data: *void) -> *void {

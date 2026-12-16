@@ -126,6 +126,18 @@ pub(in crate::sema) fn header_poly_names(header: &ast::ProcHeader) -> Vec<Sym> {
     names
 }
 
+/// Whether a parameter of `header` gives a polymorphic type a shape (`*Signal($T)`, `[] $T`)
+/// rather than taking any type (`$T`).
+pub(in crate::sema) fn header_shapes_polymorphs(header: &ast::ProcHeader) -> bool {
+    let variables = header_poly_names(header);
+
+    header
+        .params
+        .iter()
+        .filter_map(|p| p.ty.as_ref())
+        .any(|t| !poly_names(t).is_empty() && pattern_specificity(t, &variables) > 0)
+}
+
 /// A named argument binding a polymorphic variable (`f(x, T = float64)`).
 pub(super) fn is_poly_var_arg(params: &[ast::Param], arg: &CallArg, poly_vars: &[Sym]) -> bool {
     names_poly_var(

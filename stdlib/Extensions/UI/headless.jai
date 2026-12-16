@@ -268,9 +268,16 @@ layout_dump :: (ui: *UI_State) -> string {
 
 #scope_file
 
+// What names the node to a query: its label, or the text of a text node, which has no label of its own.
+label_of :: (node: *Node) -> string {
+    if node.label.count return node.label;
+    if node.kind == .TEXT return node.text;
+    return "";
+}
+
 find_in :: (node: *Node, query: Find_Query, skipped: *int) -> *Node {
     matches := node.kind != .FRAGMENT;
-    if query.label.count && node.label != query.label matches = false;
+    if query.label.count && label_of(node) != query.label matches = false;
     if query.text.count && node.text != query.text matches = false;
     if query.match_role && node.role != query.role matches = false;
     if !query.label.count && !query.text.count && !query.match_role matches = false;

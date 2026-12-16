@@ -387,13 +387,13 @@ read_preedit_text :: (text: *X11.XIMText, out: *[..] u32) {
     offset := 0;
 
     for 0..cast(int) text.length - 1 {
-        point: s32;
-        used := Posix_Text.mbrtowc(*point, bytes + offset, 8, *state);
+        point: u32;
+        used := Posix_Text.mbrtowc(xx *point, bytes + offset, 8, *state);
 
         // 0 is the end of the string; -1 and -2 (as unsigned) are a bad or cut-short sequence.
         if used == 0 || used > 8 break;
 
-        array_add(out, cast(u32) point);
+        array_add(out, point);
         offset += cast(int) used;
     }
 }

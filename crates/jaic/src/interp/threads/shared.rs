@@ -40,6 +40,7 @@ impl Shared {
                 dead: false,
             }),
             cv: Condvar::new(),
+            wanted: Arc::default(),
         })
     }
 
@@ -87,6 +88,8 @@ impl Shared {
     ) -> Option<MutexGuard<'a, Sched>> {
         if urgent {
             s.urgent += 1;
+            self.wanted
+                .store(true, std::sync::atomic::Ordering::Release);
         }
 
         // The holder's native call this thread saw, and when it first saw it.
@@ -381,6 +384,36 @@ impl native::Gate for Shared {
 #[cfg(test)]
 mod native_handoff_tests {
     use super::*;
+
+    #[test]
+    fn a_thread_waiting_for_the_baton_raises_the_flag_the_running_thread_reads() {
+        let shared = Shared::new(17, 8);
+
+        shared.lock().add(GThread::new(false, None));
+        assert!(!shared.wanted.load(std::sync::atomic::Ordering::Acquire));
+
+        let waiter = {
+            let shared = shared.clone();
+
+            std::thread::spawn(move || {
+                let s = shared.lock();
+
+                drop(shared.acquire_callback(s, 1));
+            })
+        };
+
+        for _ in 0..10_000_000 {
+            if shared.wanted.load(std::sync::atomic::Ordering::Acquire) {
+                break;
+            }
+
+            std::thread::yield_now();
+        }
+
+        assert!(shared.wanted.load(std::sync::atomic::Ordering::Acquire));
+        shared.stop();
+        waiter.join().unwrap();
+    }
 
     #[test]
     fn a_blocking_native_wait_hands_available_work_to_a_peer_before_calling_c() {

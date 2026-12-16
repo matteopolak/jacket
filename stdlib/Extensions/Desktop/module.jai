@@ -3,7 +3,7 @@
 
 // test: skip_on(.WASM, .ANDROID, reason = "Extensions/Desktop drives native windows, nor an Android one")
 
-#assert OS != .WASM "Extensions/Desktop drives native windows, and WebAssembly has none";
+#assert OS == .MACOS || OS == .WINDOWS || OS == .LINUX "Extensions/Desktop drives native windows on macOS, Windows and Linux";
 
 #import "Basic";
 WT :: #import "Window_Type";

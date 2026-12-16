@@ -24,16 +24,19 @@ UI signals, and files that survive a power cut.
 - `Extensions/UI` has signals, memos and effects: widgets are built once, and a change repaints only the nodes that read it.
 - `show` and `each` build and free dynamic structure, `after` sets a timer, and `bind` ties any node property to signals.
 - `Basic` has `U128` arithmetic, comparisons and shifts.
+- `multiply_64bits_with_overflow` is one widening multiply instead of four 32-bit ones.
 - `Extensions/File_Ops` has `file_truncate`, `file_sync`, `sync_directory` and an atomic `replace_file`; the interpreter's sandboxed files and `Extensions/Wasi_Runtime` answer them too.
 - `Extensions/Directory_List` lists a folder as sorted relative paths, can stop early and says why a listing failed.
 - `Extensions/Md5` gives MD5 as 16 raw bytes with `md5_begin`, `md5_update` and `md5_finish`.
 - `Extensions/Environment` has `temp_directory`: `TMPDIR`, then `TEMP`, then the platform default.
+- `Extensions/SIMD` has the arm64 and x86-64 SHA-1, SHA-256 and SHA-512 instructions as procedures, and `cpu_features` reports them.
 
 #### Language and compiler
 
 Compile-time code catches heap overruns.
 
 - Compile-time code that reads or writes past a heap block, or into a freed one, stops with an error.
+- `#asm SHA` blocks emit `sha256rnds2` and the other SHA instructions in LLVM and Cranelift builds.
 
 #### Targets
 

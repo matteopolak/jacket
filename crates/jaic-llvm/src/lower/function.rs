@@ -37,6 +37,7 @@ impl<'ctx> Backend<'ctx, '_> {
             loc: (func.source_file, 0),
             checks: jaic::ir::NullChecks::new(func),
             flags: vec![None; func.vals.len()],
+            target: self.function_target(func),
         };
 
         if let Some(debug) = &self.debug {
