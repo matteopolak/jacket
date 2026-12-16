@@ -400,6 +400,10 @@ impl Interp {
 
         if effects & OBSERVABLE != 0 {
             self.effects += 1;
+
+            if !super::unit_events::is_pure_foreign(symbol) {
+                self.unit_events.host_call(id);
+            }
         }
 
         if effects & SPECIAL != 0 {
@@ -444,7 +448,7 @@ impl Interp {
         }
 
         if self.host.answers_foreign() {
-            self.check_libc_heap(symbol, args)?;
+            self.check_libc_access(symbol, args)?;
 
             let (addresses, layout) = (self.addresses, self.layout);
 

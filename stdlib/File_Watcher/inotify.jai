@@ -1,6 +1,9 @@
 #scope_module
 Inotify :: #import "internal/bindings/inotify";
-Posix_Api :: #import "internal/bindings/posix-api";
+Posix_Api_Errno :: #import "internal/bindings/posix/errno";
+Posix_Api_Files :: #import "internal/bindings/posix/files";
+Posix_Api_Stdlib :: #import "internal/bindings/posix/stdlib";
+Posix_Api_Types :: #import "internal/bindings/posix/types";
 HT :: #import "Hash_Table";
 #import "Hash_Table";
 U :: #import "File_Utilities";
@@ -24,14 +27,14 @@ backend_init :: (watcher: *$T/File_Watcher, state: *State) -> bool {
 
     buffer := state.owner.proc(.ALLOCATE, watcher.buffer_size, 0, null, state.owner.data);
     if !buffer {
-        if Posix_Api.close(descriptor) != 0 report_errno("close after inotify allocation failure");
+        if Posix_Api_Files.close(descriptor) != 0 report_errno("close after inotify allocation failure");
         return false;
     }
 
     paths := B.New(Pool.Pool);
     if !paths {
         state.owner.proc(.FREE, 0, watcher.buffer_size, buffer, state.owner.data);
-        if Posix_Api.close(descriptor) != 0 report_errno("close after path pool allocation failure");
+        if Posix_Api_Files.close(descriptor) != 0 report_errno("close after path pool allocation failure");
         return false;
     }
 
@@ -50,7 +53,7 @@ backend_init :: (watcher: *$T/File_Watcher, state: *State) -> bool {
 }
 
 report_errno :: (operation: string) {
-    message := B.sprint("File_Watcher % failed (errno %)", operation, Posix_Api.errno());
+    message := B.sprint("File_Watcher % failed (errno %)", operation, Posix_Api_Errno.errno());
     defer B.free(message);
     report_error(message);
 }
@@ -62,7 +65,7 @@ backend_add_directory :: (watcher: *$T/File_Watcher, state: *State, path: string
     native := B.to_c_string(path);
 
     defer B.free(native);
-    absolute := Posix_Api.realpath(native, null);
+    absolute := Posix_Api_Stdlib.realpath(native, null);
     if !absolute {
         report_errno("realpath");
         return false;
@@ -162,7 +165,7 @@ remove_tree :: (watcher: *$T/File_Watcher, state: *State, path: string) -> bool 
     for name, wd: watcher.watch_paths if path_below(name, path) B.array_add(*descriptors, wd);
 
     for wd: descriptors {
-        if Inotify.inotify_rm_watch(state.descriptor, wd) != 0 && cast(s32) Posix_Api.errno() != Posix_Api.EINVAL {
+        if Inotify.inotify_rm_watch(state.descriptor, wd) != 0 && cast(s32) Posix_Api_Errno.errno() != Posix_Api_Errno.EINVAL {
             report_errno("inotify_rm_watch");
             return false;
         }
@@ -264,11 +267,11 @@ backend_drain :: (watcher: *$T/File_Watcher, state: *State) -> bool {
             if !handle_inotify(watcher, state, record) return false;
         }
 
-        count := Posix_Api.read(state.descriptor, watcher.inotify_data, cast(Posix_Api.size_t) watcher.buffer_size);
+        count := Posix_Api_Files.read(state.descriptor, watcher.inotify_data, cast(Posix_Api_Types.size_t) watcher.buffer_size);
         if count < 0 {
-            error := cast(s32) Posix_Api.errno();
-            if error == Posix_Api.EINTR continue;
-            if error == Posix_Api.EAGAIN break;
+            error := cast(s32) Posix_Api_Errno.errno();
+            if error == Posix_Api_Errno.EINTR continue;
+            if error == Posix_Api_Errno.EAGAIN break;
 
             report_errno("inotify read");
 
@@ -308,15 +311,15 @@ backend_active :: (watcher: *$T/File_Watcher) -> bool {
 
 backend_deinit :: (watcher: *$T/File_Watcher, state: *State) -> bool {
     if state.descriptor >= 0 {
-        status := Posix_Api.close(state.descriptor);
-        error := cast(s32) Posix_Api.errno();
+        status := Posix_Api_Files.close(state.descriptor);
+        error := cast(s32) Posix_Api_Errno.errno();
 
         // Linux closes the fd even on EINTR; retrying could close a reused fd.
         state.descriptor = -1;
 
         if status != 0 {
             report_errno("inotify close");
-            if error != Posix_Api.EINTR state.failed = true;
+            if error != Posix_Api_Errno.EINTR state.failed = true;
         }
     }
 

@@ -90,7 +90,7 @@ scan :: (format: string, text: string) -> bool, [] Any {
 // major, minor: s32;
 // assert(scan2("GL_VERSION_4_5", "GL_VERSION_%_%", *major, *minor) && major == 4 && minor == 5);
 // ```
-// Sources: [@tackwin/iceescape, src/Terrain.jai:93], [@tackwin/ground, Win32_Database.jai:70], [@hadopire/adventofcode_2025, d08.jai:138], [@focus-editor/focus, modules/Linux_Display/GL.jai:413]
+// Sources: [@tackwin/iceescape, src/Terrain.jai:93], [@tackwin/ground, Win32_Database.jai:70], [@hadopire/adventofcode_2025, d08.jai:138]
 scan2 :: (text: string, format: string, args: ..Any) -> bool {
     rest := text;
     cursor: s64;

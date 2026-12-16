@@ -660,12 +660,18 @@ impl Parser<'_> {
     }
 
     /// At `,flag,flag "string"`: flags that belong to the directive rather than to an argument list.
-    fn flags_before_string_ahead(&self) -> bool {
+    fn flags_before_string_ahead(&mut self) -> bool {
         let mut i = 0;
 
-        while self.at_n(i, P::Comma) && matches!(self.tok_at(i + 1), Tok::Ident(_)) {
+        while {
+            self.ensure(i + 1);
+
+            self.at_n(i, P::Comma) && matches!(self.tok_at(i + 1), Tok::Ident(_))
+        } {
             i += 2;
         }
+
+        self.ensure(i);
 
         i > 0 && matches!(self.tok_at(i), Tok::Str(_))
     }
@@ -674,7 +680,7 @@ impl Parser<'_> {
     /// (`#library "x"`, `#system_library "x"`, `#foreign_library "x"`).
     fn parse_unknown_directive(&mut self) -> PResult<Expr> {
         let start = self.span();
-        let Tok::Directive(sym) = self.tok().clone() else {
+        let Tok::Directive(sym) = *self.tok() else {
             return Err(self.expected("directive", ""));
         };
 

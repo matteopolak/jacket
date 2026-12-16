@@ -11,6 +11,7 @@
 mod atomics;
 mod code;
 mod compile_calls;
+pub mod unit_events;
 pub(crate) use compile_calls::CompileCall;
 #[cfg(not(target_arch = "wasm32"))]
 mod crash;
@@ -178,6 +179,8 @@ pub struct Interp {
     foreign_addrs: Vec<u64>,
     /// What each foreign procedure's calls do (`foreign_effects`); 0 until looked at.
     foreign_flags: Vec<u8>,
+    /// What the run in progress did that a cached module could not replay (`unit_events`).
+    pub unit_events: unit_events::UnitEvents,
     /// How each foreign procedure is called, made on its first native call.
     foreign_plans: Vec<Option<std::sync::Arc<foreign::ForeignPlan>>>,
     /// How many of the program's libraries `load_required_libraries` has looked at.
@@ -508,6 +511,7 @@ impl Interp {
             trace_loc: None,
             compile_time: true,
             foreign_flags: Vec::new(),
+            unit_events: unit_events::UnitEvents::default(),
             foreign_plans: Vec::new(),
             libraries_loaded: 0,
             run_executable: None,

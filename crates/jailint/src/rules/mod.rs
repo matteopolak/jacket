@@ -35,6 +35,8 @@ pub struct RuleInfo {
     pub(crate) check: fn(&Cx, &mut Vec<Finding>),
     /// What a finding depends on, which decides whether a pass may reuse it (`crate::reuse`).
     pub(crate) scope: Scope,
+    /// Whether a finding marks code nothing uses, which an editor fades as well as underlines.
+    pub fades: bool,
 }
 
 /// What a rule's findings depend on.

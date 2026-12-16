@@ -204,7 +204,7 @@ perform_universal :: (lib_path: string, files: ..string, type: Build_Type, debug
         native := to_c_string(template);
 
         defer free(native);
-        if !Posix_Api.mkdtemp(native) return remember_failure("BuildCpp universal directory creation failed", failure);
+        if !Posix_Api_Files.mkdtemp(native) return remember_failure("BuildCpp universal directory creation failed", failure);
 
         directory := to_string(native);
 
@@ -261,7 +261,7 @@ Process :: #import "Process";
     Windows_Api :: #import "internal/bindings/windows-api";
     #load "cpp-windows.jai";
 } else {
-    Posix_Api :: #import "internal/bindings/posix-api";
+    Posix_Api_Files :: #import "internal/bindings/posix/files";
     #load "cpp-unix.jai";
 }
 

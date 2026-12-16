@@ -531,7 +531,7 @@ impl Compiler {
                 for (_, v) in &info.members {
                     values
                         .bytes
-                        .extend_from_slice(&self.options.layout.s64_bytes(*v as i64));
+                        .extend_from_slice(&self.options.layout().s64_bytes(*v as i64));
                 }
 
                 self.set_view(

@@ -88,6 +88,16 @@ impl Compiler {
         ps: value::PolyStructId,
         ty: TypeId,
     ) -> Option<TypeId> {
+        self.instance_or_as_base_at(ps, ty).map(|(base, _)| base)
+    }
+
+    /// [`Self::instance_or_as_base`], and how many `#as` or `using` steps lead from `ty` to the
+    /// instance it found (0 when `ty` is one).
+    pub(in crate::sema) fn instance_or_as_base_at(
+        &mut self,
+        ps: value::PolyStructId,
+        ty: TypeId,
+    ) -> Option<(TypeId, u32)> {
         // A `#bake_arguments` struct's instances are its origin's with the baked values.
         let poly = &self.ty.poly_structs[ps.0 as usize];
         let (origin, baked) = match poly.origin {
@@ -107,7 +117,7 @@ impl Compiler {
                 })
             })
         {
-            return Some(ty);
+            return Some((ty, 0));
         }
 
         let s = self.ty.types.as_struct(ty)?;
@@ -118,13 +128,14 @@ impl Compiler {
         if let Some(found) = fields
             .iter()
             .filter(|f| f.converts())
-            .find_map(|f| self.instance_or_as_base(ps, f.ty))
+            .find_map(|f| self.instance_or_as_base_at(ps, f.ty))
         {
-            return Some(found);
+            return Some((found.0, found.1 + 1));
         }
 
         self.using_constant_bases(s, true)
             .into_iter()
-            .find_map(|base| self.instance_or_as_base(ps, base))
+            .find_map(|base| self.instance_or_as_base_at(ps, base))
+            .map(|(found, steps)| (found, steps + 1))
     }
 }

@@ -1,4 +1,5 @@
 //! The dispatch loop that executes a procedure's ops.
+use super::super::arith::divide_64;
 use super::super::{Frame, Interp, Res, Trap, TrapKind, bin_total, cmp_shifted, mask};
 use super::op::{Code, NO_LOC, Op};
 use crate::ir::{self, Term, Ty, UnOp};
@@ -358,23 +359,46 @@ impl Interp {
                     a,
                     b,
                 } => set(dst, bin_total(op, ty, get(a), get(b))),
+                Op::SDivImm {
+                    dst,
+                    a,
+                    imm,
+                } => set(dst, (get(a) as i64).wrapping_div(imm as i64) as u64),
+                Op::SRemImm {
+                    dst,
+                    a,
+                    imm,
+                } => set(dst, (get(a) as i64).wrapping_rem(imm as i64) as u64),
+                Op::UDivImm {
+                    dst,
+                    a,
+                    imm,
+                } => set(dst, get(a) / (imm as i64 as u64)),
+                Op::URemImm {
+                    dst,
+                    a,
+                    imm,
+                } => set(dst, get(a) % (imm as i64 as u64)),
                 Op::Div {
                     op,
                     ty,
                     dst,
                     a,
                     b,
-                } => set(dst, tri!(self.divide(op, ty, get(a), get(b)))),
+                } => match divide_64(op, ty, get(a), get(b)) {
+                    Ok(v) => set(dst, v),
+                    Err(_) => tri!(self.divide_by_zero()),
+                },
                 Op::DivImm {
                     op,
                     ty,
                     dst,
                     a,
                     imm,
-                } => set(
-                    dst,
-                    tri!(self.divide(op, ty, get(a), mask(ty, imm as i64 as u64))),
-                ),
+                } => match divide_64(op, ty, get(a), mask(ty, imm as i64 as u64)) {
+                    Ok(v) => set(dst, v),
+                    Err(_) => tri!(self.divide_by_zero()),
+                },
                 Op::BinImm {
                     op,
                     ty,

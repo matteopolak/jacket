@@ -10,7 +10,7 @@ warning[freestanding]: `Thread` needs an operating system: it builds only for WI
    = help: use a module that works with `OS == .NONE`, or import it under `#if OS != .NONE`
    = note: see https://jacket.matteopolak.com/lint-rules/freestanding
 
-warning[freestanding]: `File` needs an operating system: it needs `posix-api/module.jai`, which does not build with `OS == .NONE`
+warning[freestanding]: `File` needs an operating system: it needs `errno/module.jai`, which does not build with `OS == .NONE`
   --> tests/lint/freestanding/bad.jai:3:1
    |
  3 | #import "File";

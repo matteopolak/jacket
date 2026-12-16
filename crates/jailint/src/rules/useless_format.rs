@@ -27,6 +27,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "`tprint(\"%\", s)` or `sprint(\"%\", s)` with a string `s`, which only copies it",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

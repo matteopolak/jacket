@@ -74,13 +74,13 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
             return false;
         }
 
-        attributes: Posix_Api.pthread_attr_t;
-        result := Posix_Api.pthread_attr_init(*attributes);
+        attributes: Posix_Api_Types.pthread_attr_t;
+        result := Posix_Api_Threads.pthread_attr_init(*attributes);
 
         if result == 0 {
-            result = Posix_Api.pthread_attr_setstacksize(*attributes, WORKER_STACK_BYTES);
-            if result == 0 result = Posix_Api.pthread_create(*thread.thread_handle, *attributes, thread_entry, state);
-            Posix_Api.pthread_attr_destroy(*attributes);
+            result = Posix_Api_Threads.pthread_attr_setstacksize(*attributes, WORKER_STACK_BYTES);
+            if result == 0 result = Posix_Api_Threads.pthread_create(*thread.thread_handle, *attributes, thread_entry, state);
+            Posix_Api_Threads.pthread_attr_destroy(*attributes);
         }
 
         if result != 0 {
@@ -99,7 +99,7 @@ prepare_thread :: (thread: *Thread, proc: Thread_Proc, temporary_storage_size: s
     }
 
     #if OS != .WINDOWS && SET_THREAD_NAMES && !Naming.SELF_NAMED {
-        if state.name && Posix_Api.pthread_setname_np(thread.thread_handle, state.name) != 0
+        if state.name && Posix_Api_Threads.pthread_setname_np(thread.thread_handle, state.name) != 0
             context.logger("thread name could not be set\n", context.logger_data, Log_Info.{ common_flags = .WARNING });
     }
 
@@ -202,7 +202,7 @@ thread_deinit :: (thread: *Thread) {
         result: *void;
 
         if state.native_created && !state.joined {
-            joined := Posix_Api.pthread_join(thread.thread_handle, *result);
+            joined := Posix_Api_Threads.pthread_join(thread.thread_handle, *result);
             if !sdk_ok(joined, "pthread join failed") return;
             state.joined = true;
         }
@@ -337,7 +337,7 @@ release_thread_state :: (state: *Thread_State) {
         status := wait_for(*thread.suspended_semaphore, -1);
         if status == .SUCCESS {
             #if SET_THREAD_NAMES && Naming.SELF_NAMED {
-                if state.name && Posix_Api.pthread_setname_np(state.name) != 0
+                if state.name && Posix_Api_Threads.pthread_setname_np(state.name) != 0
                     context.logger("thread name could not be set\n", context.logger_data, Log_Info.{ common_flags = .WARNING });
             }
 

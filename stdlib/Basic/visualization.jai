@@ -44,7 +44,11 @@ visualization_last_update: u64;
 
 #if VISUALIZATION_NATIVE {
     Visualization_Channel :: #import "Shared_Memory_Channel";
-    #if OS != .WINDOWS Visualization_POSIX :: #import "internal/bindings/posix-core";
+
+    #if OS != .WINDOWS {
+        Visualization_POSIX_Time :: #import "internal/bindings/posix/time";
+        Visualization_POSIX_Types :: #import "internal/bindings/posix/types";
+    }
 
     visualization_channel: Visualization_Channel.Write_Channel;
 }
@@ -109,8 +113,8 @@ visualization_clock :: () -> (success: bool, now: u64) {
 
         return true, cast(u64) nanoseconds;
     } else #if VISUALIZATION_NATIVE {
-        stamp: Visualization_POSIX.timespec;
-        if Visualization_POSIX.clock_gettime(cast(Visualization_POSIX.clockid_t) Visualization_POSIX.CLOCK_MONOTONIC, *stamp) != 0 return false, 0;
+        stamp: Visualization_POSIX_Types.timespec;
+        if Visualization_POSIX_Time.clock_gettime(cast(Visualization_POSIX_Time.clockid_t) Visualization_POSIX_Time.CLOCK_MONOTONIC, *stamp) != 0 return false, 0;
         return true, cast(u64) stamp.tv_sec * 1000000000 + cast(u64) stamp.tv_nsec;
     } else return false, 0;
 }

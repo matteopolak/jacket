@@ -408,10 +408,12 @@ impl Parser<'_> {
     /// followed by two commas before the statement ends. A tag is a few tokens, so the look
     /// stops after `TAG_LOOKAHEAD`; without that, a run of statements that never end (text being
     /// typed, recovered from one statement at a time) is read through to its end by each one.
-    fn tagged_member_ahead(&self) -> bool {
+    fn tagged_member_ahead(&mut self) -> bool {
         let mut depth = 0usize;
 
         for n in 0..TAG_LOOKAHEAD {
+            self.ensure(n);
+
             match self.tok_at(n) {
                 Tok::Eof => return false,
                 Tok::Punct(P::LParen | P::LBracket | P::DotBracket) => depth += 1,
@@ -422,7 +424,11 @@ impl Parser<'_> {
                 Tok::Punct(P::Semi | P::LBrace | P::RBrace | P::Colon) if depth == 0 => {
                     return false;
                 }
-                Tok::Punct(P::Comma) if depth == 0 => return n > 0 && self.at_n(n + 1, P::Comma),
+                Tok::Punct(P::Comma) if depth == 0 => {
+                    self.ensure(n + 1);
+
+                    return n > 0 && self.at_n(n + 1, P::Comma);
+                }
                 _ => {}
             }
         }
@@ -596,7 +602,7 @@ impl Parser<'_> {
     }
 
     /// Whether the `(` ahead encloses an assignment (`(a = 1)`), as opposed to an expression.
-    fn paren_assignment_ahead(&self) -> bool {
+    fn paren_assignment_ahead(&mut self) -> bool {
         if !self.at(P::LParen) {
             return false;
         }
@@ -922,25 +928,29 @@ impl Parser<'_> {
     }
 
     /// At `name :` or `name, index :`.
-    fn for_names_ahead(&self) -> bool {
-        let skip_tick =
-            |i: usize| i + usize::from(matches!(self.tok_at(i), Tok::Punct(P::Backtick)));
-        let mut i = skip_tick(0);
+    fn for_names_ahead(&mut self) -> bool {
+        self.ensure(1);
+
+        let mut i = usize::from(matches!(self.tok_at(0), Tok::Punct(P::Backtick)));
 
         if !matches!(self.tok_at(i), Tok::Ident(_)) {
             return false;
         }
 
         i += 1;
+        self.ensure(i + 1);
 
         if matches!(self.tok_at(i), Tok::Punct(P::Comma)) {
-            i = skip_tick(i + 1);
+            i += 1;
+            i += usize::from(matches!(self.tok_at(i), Tok::Punct(P::Backtick)));
+            self.ensure(i);
 
             if !matches!(self.tok_at(i), Tok::Ident(_)) {
                 return false;
             }
 
             i += 1;
+            self.ensure(i);
         }
 
         matches!(self.tok_at(i), Tok::Punct(P::Colon))
@@ -1002,6 +1012,8 @@ impl Parser<'_> {
         let parenthesized = self.at(P::LParen)
             && self.matching_paren(0).is_some_and(|close| {
                 let after = close + 1 - self.pos;
+
+                self.reach(close + 1);
 
                 self.has_top_level_comma(self.pos + 1, close)
                     && matches!(self.tok_at(after), Tok::Punct(P::Semi | P::RBrace))
@@ -1111,6 +1123,8 @@ impl Parser<'_> {
             let scope = if self.at(P::LParen)
                 && self.span().start == self.prev_span().end
                 && self.matching_paren(0).is_some_and(|close| {
+                    self.reach(close + 1);
+
                     !matches!(self.tok_at(close + 1 - self.pos), Tok::Punct(P::Semi))
                 }) {
                 Some(*self.parse_scope_flag_arg("after `defer_pop`")?)

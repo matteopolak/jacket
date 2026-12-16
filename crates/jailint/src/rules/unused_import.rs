@@ -16,7 +16,7 @@ use crate::{Edit, Finding, Fix};
 use jaic::ast::{File, Import, ImportSource, StmtKind as S};
 use jaic::fxhash::{HashMap, HashSet};
 use jaic::intern::Sym;
-use jaic::lexer::{Tok, Token};
+use jaic::lexer::Tok;
 use jaic::project::{self, LinkSource};
 use jaic::sema::scope::{EntityKind, Found};
 use jaic::sema::{Compiler, ModuleId, ScopeId};
@@ -69,7 +69,7 @@ struct Counted {
 impl Kept {
     /// The facts of `file`, whose text is `text`: from `tokens`, when given, or lexed, unless
     /// kept for that text.
-    fn facts(&mut self, file: FileId, text: &Arc<str>, tokens: Option<&[Token]>) -> Option<Arc<FileFacts>> {
+    fn facts(&mut self, file: FileId, text: &Arc<str>, tokens: Option<&jaic::lexer::TokenList>) -> Option<Arc<FileFacts>> {
         if let Some((was, facts)) = self.files.get(&file)
             && Arc::ptr_eq(was, text)
         {
@@ -163,7 +163,7 @@ pub(crate) fn prepare(
     cache: &mut ModuleFacts,
     file: FileId,
     ast: &File,
-    tokens: &[Token],
+    tokens: &jaic::lexer::TokenList,
 ) -> Vec<Unused> {
     let mut out = Vec::new();
     let Some(info) = compiler.src.files.iter().find(|f| f.id == file) else {
@@ -326,7 +326,7 @@ fn module_identifiers(
     cache: &mut ModuleFacts,
     module: ModuleId,
     file: FileId,
-    tokens: &[Token],
+    tokens: &jaic::lexer::TokenList,
 ) -> Arc<HashMap<Sym, usize>> {
     if let Some(found) = cache.identifiers.get(&module) {
         return found.clone();
@@ -393,7 +393,7 @@ struct FileFacts {
 }
 
 impl FileFacts {
-    fn of(tokens: &[Token]) -> Self {
+    fn of(tokens: &jaic::lexer::TokenList) -> Self {
         let mut counts: HashMap<Sym, usize> = HashMap::default();
 
         for t in tokens {
@@ -402,7 +402,7 @@ impl FileFacts {
             }
         }
 
-        let links = project::scan_directives(tokens)
+        let links = project::scan_directives(tokens, tokens.literals())
             .into_iter()
             .filter(|l| matches!(l.source, LinkSource::Load(_)))
             .collect();
@@ -489,6 +489,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "an `#import` nothing in its scope uses",
     check,
     scope: super::Scope::File,
+    fades: true,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

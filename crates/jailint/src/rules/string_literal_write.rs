@@ -25,6 +25,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a write into a string literal, which is read-only (`s := \"abc\"; s[0] = x;`)",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

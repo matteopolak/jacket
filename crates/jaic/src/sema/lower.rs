@@ -1139,7 +1139,7 @@ impl Compiler {
     ) -> Result<ir::GlobalId> {
         let size = self.size_of(ty, span)?;
         let align = self.align_of(ty, span)?;
-        let name = format!("const.{}", self.out.program.globals.len());
+        let name = "const".to_string();
 
         Ok(self.out.program.add_global(ir::Global {
             name,

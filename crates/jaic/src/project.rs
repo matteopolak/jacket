@@ -264,7 +264,7 @@ pub struct DirectiveLink {
 
 /// The `#load` and `#import` directives of a token stream (found from tokens, so they work
 /// while the text does not parse). `#import,string` is no link and is skipped.
-pub fn scan_directives(tokens: &[Token]) -> Vec<DirectiveLink> {
+pub fn scan_directives(tokens: &[Token], literals: &crate::lexer::Literals) -> Vec<DirectiveLink> {
     let mut out = Vec::new();
 
     for (i, token) in tokens.iter().enumerate() {
@@ -306,7 +306,7 @@ pub fn scan_directives(tokens: &[Token]) -> Vec<DirectiveLink> {
         else {
             continue;
         };
-        let path = String::from_utf8_lossy(bytes).into_owned();
+        let path = String::from_utf8_lossy(literals.str(*bytes)).into_owned();
         let source = if load {
             LinkSource::Load(path)
         } else {
@@ -335,7 +335,7 @@ pub fn directive_links(file: &Path, text: &str) -> Vec<DirectiveLink> {
     let Ok(tokens) = crate::lexer::lex(crate::source::FileId(0), text) else {
         return Vec::new();
     };
-    let mut links = scan_directives(&tokens);
+    let mut links = scan_directives(&tokens, tokens.literals());
 
     resolve_targets(&mut links, file.parent().unwrap_or(Path::new(".")));
     links
@@ -753,18 +753,20 @@ pub fn sets_program_parameters(text: &str) -> bool {
         })
     };
 
-    scan_directives(&tokens).iter().any(|link| {
-        let Some(string) = tokens
-            .iter()
-            .position(|t| t.span.end as usize == link.string.end)
-        else {
-            return false;
-        };
+    scan_directives(&tokens, tokens.literals())
+        .iter()
+        .any(|link| {
+            let Some(string) = tokens
+                .iter()
+                .position(|t| t.span.end as usize == link.string.end)
+            else {
+                return false;
+            };
 
-        is(string + 1, P::LParen)
-            && group_end(string + 1)
-                .is_some_and(|end| is(end + 1, P::LParen) && !is(end + 2, P::RParen))
-    })
+            is(string + 1, P::LParen)
+                && group_end(string + 1)
+                    .is_some_and(|end| is(end + 1, P::LParen) && !is(end + 2, P::RParen))
+        })
 }
 
 /// The module `file` is the entry of, if it is one: `module.jai`, or a file directly in an

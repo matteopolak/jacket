@@ -36,7 +36,7 @@ When no root has the name as written, the first root with exactly one module who
 
 If no root has `Preload`, the prelude is looked up in the same roots (`JAIC_PRELUDE` overrides). There are no special cases: no `Basic` rule, and a file's own location doesn't count.
 
-So a project folder holding a module named like a library one (`Windows`, `Thread`) replaces it for the whole program, library modules included. For that reason `stdlib/internal` reaches platform bindings through private modules (`internal/bindings/windows-api`, `posix-api`, ...). `X11` is the exception: its globals are public API, so the window code shares the program's module.
+So a project folder holding a module named like a library one (`Windows`, `Thread`) replaces it for the whole program, library modules included. For that reason `stdlib/internal` reaches platform bindings through private modules (`internal/bindings/windows-api`, the parts of `internal/bindings/posix`, ...). `X11` is the exception: its globals are public API, so the window code shares the program's module.
 
 ## Changing project rules
 

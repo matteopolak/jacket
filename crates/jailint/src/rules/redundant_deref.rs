@@ -20,6 +20,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "`p.*.field` where `p.field` means the same",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

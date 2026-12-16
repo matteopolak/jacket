@@ -307,7 +307,7 @@ fn directive(tokens: &[Token], path: &str, name: Option<String>, item: &TopLevel
 }
 
 /// The string literals written next to an `import_path`.
-fn import_paths(tokens: &[Token]) -> Vec<String> {
+fn import_paths(tokens: &jaic::lexer::TokenList) -> Vec<String> {
     let mut found = Vec::new();
 
     for (i, token) in tokens.iter().enumerate() {
@@ -332,7 +332,7 @@ fn import_paths(tokens: &[Token]) -> Vec<String> {
                 }
                 Tok::Punct(P::Semi) if depth <= 0 => break,
                 Tok::Str(s) => {
-                    if let Ok(s) = std::str::from_utf8(s)
+                    if let Ok(s) = std::str::from_utf8(tokens.literals().str(*s))
                         && !s.is_empty()
                         && !s.contains(['%', '\n'])
                     {
@@ -348,14 +348,14 @@ fn import_paths(tokens: &[Token]) -> Vec<String> {
 }
 
 /// The string literal of each `add_build_file("x", ...)` call.
-fn build_files(tokens: &[Token]) -> Vec<String> {
+fn build_files(tokens: &jaic::lexer::TokenList) -> Vec<String> {
     tokens
         .windows(3)
         .filter_map(|w| match (&w[0].tok, &w[1].tok, &w[2].tok) {
             (Tok::Ident(name), Tok::Punct(P::LParen), Tok::Str(bytes))
                 if name.as_str() == "add_build_file" =>
             {
-                Some(String::from_utf8_lossy(bytes).into_owned())
+                Some(String::from_utf8_lossy(tokens.literals().str(*bytes)).into_owned())
             }
             _ => None,
         })

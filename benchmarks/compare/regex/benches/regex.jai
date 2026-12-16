@@ -132,6 +132,7 @@ prepare :: () {
     // The counts Jacket finds are what the others must find.
     for line: lines {
         caps, captured := Regex.captures(*compiled[LOG].jacket, line);
+        array_free(caps.slots);
         if captured compiled[LOG].expected += 1;
         if Regex.is_match(*compiled[ERROR].jacket, line) compiled[ERROR].expected += 1;
     }
@@ -196,7 +197,7 @@ static_lines_captured :: ($R: Type) -> int {
     count := 0;
 
     for line: lines {
-        groups, ok := Regex.captures(R, line);
+        _, ok := Regex.captures(R, line);
         if ok count += 1;
     }
 

@@ -303,8 +303,14 @@ impl Interp {
     pub(super) fn divide(&self, op: BinOp, ty: Ty, x: u64, y: u64) -> Res<u64> {
         match divide_64(op, ty, x, y) {
             Ok(r) => Ok(r),
-            Err(_) => self.check_trap(ir::CheckReason::DivideByZero, 0, 0),
+            Err(_) => self.divide_by_zero(),
         }
+    }
+
+    /// The trap of a division by zero.
+    #[cold]
+    pub(super) fn divide_by_zero<T>(&self) -> Res<T> {
+        self.check_trap(ir::CheckReason::DivideByZero, 0, 0)
     }
 
     /// `Intrinsic::CheckFailed` (reason, a, b, fatal): a trap, or a warning with the location

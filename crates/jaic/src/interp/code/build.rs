@@ -747,6 +747,18 @@ pub(super) fn op_dst(op: &Op) -> Option<u32> {
         | Op::DivImm {
             dst, ..
         }
+        | Op::SDivImm {
+            dst, ..
+        }
+        | Op::SRemImm {
+            dst, ..
+        }
+        | Op::UDivImm {
+            dst, ..
+        }
+        | Op::URemImm {
+            dst, ..
+        }
         | Op::Un {
             dst, ..
         }

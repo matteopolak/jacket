@@ -39,6 +39,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a local variable named like a parameter or another local in an enclosing scope of the same procedure",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

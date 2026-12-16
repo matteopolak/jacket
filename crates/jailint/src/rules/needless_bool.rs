@@ -29,6 +29,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "`ifx c then true else false` and `if c return true; else return false;`",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

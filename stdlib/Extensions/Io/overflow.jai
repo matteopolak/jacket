@@ -114,11 +114,13 @@
         Windows_Api.WriteFile(Windows_Api.GetStdHandle(Windows_Api.STD_ERROR_HANDLE), digits.data + position, cast(u32) (digits.count - position), *written, null);
     }
 } else {
-    POSIX :: #import "POSIX";
+    POSIX_Files :: #import "internal/bindings/posix/files";
+    POSIX_Signals :: #import "internal/bindings/posix/signals";
+    POSIX_Types :: #import "internal/bindings/posix/types";
 
     // The call that sets the alternate signal stack; the Android header also names a struct `sigaltstack`.
-    #if OS == .ANDROID set_alternate_stack :: POSIX.sigaltstack_;
-    else set_alternate_stack :: POSIX.sigaltstack;
+    #if OS == .ANDROID set_alternate_stack :: POSIX_Signals.sigaltstack_;
+    else set_alternate_stack :: POSIX_Signals.sigaltstack;
 
     ALT_STACK_BYTES :: 64 * 1024;
 
@@ -134,27 +136,27 @@
         FLAG_ONSTACK :: 0x08000000;
     }
 
-    previous_actions: [2] POSIX.sigaction_t;
+    previous_actions: [2] POSIX_Signals.sigaction_t;
     handler_installed: s32;
 
     // Installs the stack-overflow signal handler once, and gives the calling thread an alternate signal
     // stack to run it on.
     guard_overflow :: (scheduler: *Scheduler) {
         if compare_and_swap(*handler_installed, 0, 1) {
-            action: POSIX.sigaction_t;
+            action: POSIX_Signals.sigaction_t;
 
             action.sa_sigaction = overflow_handler;
             action.sa_flags = FLAG_SIGINFO | FLAG_ONSTACK;
-            POSIX.sigemptyset(*action.sa_mask);
+            POSIX_Signals.sigemptyset(*action.sa_mask);
 
-            POSIX.sigaction(SIGNAL_SEGV, *action, *previous_actions[0]);
-            POSIX.sigaction(SIGNAL_BUS, *action, *previous_actions[1]);
+            POSIX_Signals.sigaction(SIGNAL_SEGV, *action, *previous_actions[0]);
+            POSIX_Signals.sigaction(SIGNAL_BUS, *action, *previous_actions[1]);
         }
 
         scheduler.alt_memory = alloc(ALT_STACK_BYTES);
         (cast(**Scheduler) scheduler.alt_memory).* = scheduler;
 
-        stack: POSIX.stack_t;
+        stack: POSIX_Signals.stack_t;
         stack.ss_sp = scheduler.alt_memory;
         stack.ss_size = ALT_STACK_BYTES;
         set_alternate_stack(*stack, *scheduler.alt_previous);
@@ -168,7 +170,7 @@
     }
 
     // The faulting address of a SIGSEGV or SIGBUS.
-    fault_address :: (info: *POSIX.siginfo_t) -> u64 #c_call {
+    fault_address :: (info: *POSIX_Signals.siginfo_t) -> u64 #c_call {
         #if OS == .MACOS return cast(u64) info.si_addr;
         else #if OS == .ANDROID return cast(u64) info._sifields._sigfault._addr;
         else return cast(u64) info._sifields._sigfault.si_addr;
@@ -176,8 +178,8 @@
 
     // Reports a fault in a fiber's guard page as a fiber stack overflow and exits; other faults go to
     // the handler that was there before.
-    overflow_handler :: (signal: s32, info: *POSIX.siginfo_t, secret: *void) #c_call {
-        alternate: POSIX.stack_t;
+    overflow_handler :: (signal: s32, info: *POSIX_Signals.siginfo_t, secret: *void) #c_call {
+        alternate: POSIX_Signals.stack_t;
 
         set_alternate_stack(null, *alternate);
 
@@ -194,19 +196,19 @@
                 write_text(" used up its ");
                 write_number(cast(u64) (fiber.stack.size - fiber.stack.guard));
                 write_text(" byte stack (the STACK_BYTES parameter of the Extensions/Io import sets it)\n");
-                POSIX._exit(139);
+                POSIX_Files._exit(139);
             }
         }
 
         // Not a fiber's guard: let the fault happen again under the handler that was there before.
         which := ifx signal == SIGNAL_SEGV then 0 else 1;
 
-        POSIX.sigaction(signal, *previous_actions[which], null);
+        POSIX_Signals.sigaction(signal, *previous_actions[which], null);
     }
 
     // Writes `text` to standard error from a signal handler.
     write_text :: (text: string) #c_call {
-        POSIX.write(2, text.data, cast(POSIX.size_t) text.count);
+        POSIX_Files.write(2, text.data, cast(POSIX_Types.size_t) text.count);
     }
 
     // Writes `number` in decimal to standard error from a signal handler.
@@ -222,6 +224,6 @@
             if value == 0 break;
         }
 
-        POSIX.write(2, digits.data + position, cast(POSIX.size_t) (digits.count - position));
+        POSIX_Files.write(2, digits.data + position, cast(POSIX_Types.size_t) (digits.count - position));
     }
 }

@@ -509,6 +509,160 @@ try {
         }
       },
     ],
+    [
+      "names take the language server's colours",
+      async () => {
+        await click('[data-files="new-file"]');
+        await key('Escape');
+        await evaluate(`(() => {
+          const a = document.querySelector('#pg-code');
+          a.value = 'thing :: struct { size: int; }\\nmain :: () {\\n  v: thing;\\n  v.size = 1;\\n}\\n';
+          a.dispatchEvent(new Event('input', { bubbles: true }));
+        })()`);
+        // The server starts in the compiler's worker, so the first answer takes a while.
+        const classes = () =>
+          evaluate<string[]>(
+            `[...document.querySelectorAll('.pg-ed pre.code code [class]')].map((e) => e.className + ':' + e.textContent)`,
+          );
+        let got: string[] = [];
+        for (let i = 0; i < 400 && got.filter((c) => c === 'p:size').length < 2; i++) {
+          await delay(100);
+          got = await classes();
+        }
+        // Declarations are coloured by their shape; a use (`v: thing`, `v.size`) is what the
+        // checker alone knows, so each name is coloured twice.
+        assert.equal(got.filter((c) => c === 't:thing').length, 2, `type coloured: ${got}`);
+        assert.equal(got.filter((c) => c === 'p:size').length, 2, `field coloured: ${got}`);
+        assert(got.includes('f:main'), `procedure coloured: ${got}`);
+      },
+    ],
+    [
+      'a hover popover stays inside the editor and the viewport, even in a short window',
+      async () => {
+        for (const height of [900, 260]) {
+          await cdp('Emulation.setDeviceMetricsOverride', {
+            width: 1280,
+            height,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          // The popover from the last size goes before the next is measured.
+          await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 2, y: 2 });
+          for (
+            let i = 0;
+            i < 40 && (await evaluate(`!document.querySelector('.pg-tip').hidden`));
+            i++
+          )
+            await delay(50);
+          await settle();
+          const at = await evaluate<{ x: number; y: number }>(`(() => {
+            const names = [...document.querySelectorAll('.pg-ed pre.code code .t')].filter((e) => e.textContent === 'thing');
+            const r = names[names.length - 1].getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+          })()`);
+          await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x - 30, y: at.y });
+          await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+          let box: {
+            l: number;
+            t: number;
+            r: number;
+            b: number;
+            ed: number[];
+            vw: number;
+            vh: number;
+          } | null = null;
+          for (let i = 0; i < 60 && !box; i++) {
+            await delay(100);
+            box = await evaluate(`(() => {
+              const tip = document.querySelector('.pg-tip');
+              if (!tip || tip.hidden) return null;
+              const r = tip.getBoundingClientRect();
+              const e = document.querySelector('.pg-ed').getBoundingClientRect();
+              return { l: r.left, t: r.top, r: r.right, b: r.bottom, ed: [e.left, e.top, e.right, e.bottom], vw: innerWidth, vh: innerHeight };
+            })()`);
+          }
+          assert(box, `${height}px: the popover opens`);
+          const [el, et, er, eb] = box.ed;
+          const note = `${height}px: ${JSON.stringify(box)}`;
+          assert(
+            box.l >= Math.max(0, el) - 0.5 && box.r <= Math.min(box.vw, er) + 0.5,
+            `sides: ${note}`,
+          );
+          assert(
+            box.t >= Math.max(0, et) - 0.5 && box.b <= Math.min(box.vh, eb) + 0.5,
+            `edges: ${note}`,
+          );
+        }
+        await cdp('Emulation.setDeviceMetricsOverride', {
+          width: 1280,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+      },
+    ],
+    [
+      'at 375 px the editor, the output and the navigation fit the screen',
+      async () => {
+        await cdp('Emulation.setDeviceMetricsOverride', {
+          width: 375,
+          height: 700,
+          deviceScaleFactor: 2,
+          mobile: true,
+        });
+        await load();
+        const fits = () =>
+          evaluate<{ overflow: number; wide: string[] }>(`(() => {
+            const w = document.documentElement.clientWidth;
+            const wide = [...document.querySelectorAll('header *, .pg *')]
+              .filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > w + 0.5 || r.left < -0.5) && !e.closest('[hidden], .sr, pre, textarea, .pg-tabs, .pg-list, .pg-output'); })
+              .slice(0, 5).map((e) => e.tagName + '.' + e.className);
+            return { overflow: document.documentElement.scrollWidth - w, wide };
+          })()`);
+        const pane = (selector: string) =>
+          evaluate<{ w: number; h: number } | null>(`(() => {
+            const e = document.querySelector(${JSON.stringify(selector)});
+            const r = e.getBoundingClientRect();
+            return r.width && r.height && r.left >= -0.5 && r.right <= innerWidth + 0.5 ? { w: r.width, h: r.height } : null;
+          })()`);
+        assert.equal(
+          await evaluate(`getComputedStyle(document.querySelector('.pg-views')).display`),
+          'flex',
+          'the view bar shows',
+        );
+        for (const [view, selector] of [
+          ['files', '.pg-side'],
+          ['code', '#pg-code'],
+          ['output', '.pg-res'],
+        ]) {
+          await click(`.pg-views [data-view="${view}"]`);
+          await settle();
+          assert(await pane(selector), `${view}: ${selector} is on screen`);
+          const f = await fits();
+          assert.equal(
+            f.overflow <= 0,
+            true,
+            `${view}: the page scrolls sideways by ${f.overflow}px`,
+          );
+          assert.deepEqual(f.wide, [], `${view}: these stick out of the screen`);
+        }
+        await click('.pg-views [data-view="code"]');
+        // The editor takes text and the output tab is reachable.
+        assert(
+          (await evaluate<number>(
+            `document.querySelector('#pg-code').getBoundingClientRect().height`,
+          )) > 100,
+          'the editor has room',
+        );
+        await cdp('Emulation.setDeviceMetricsOverride', {
+          width: 1280,
+          height: 900,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        await load();
+      },
+    ],
   ];
 
   await load();

@@ -2486,6 +2486,8 @@
 {"declaration": "Simp.Texture_Format", "key": "hfr4/jai_aseprite_file_loader", "locator": "example/example.jai:129", "tier": "code", "date": "2026-04-05"}
 {"declaration": "Simp.Texture_Format", "key": "thegag96/raspberry-jai", "locator": "src/main.jai:99", "tier": "code", "date": "2026-08-23"}
 {"declaration": "Simp.Texture_Platform_Specific", "key": "jdiaz97/bombjai", "locator": "src/gfx/sprites.jai:40", "tier": "code", "date": "2026-08-04"}
+{"declaration": "Simp.Window_Info_Platform_Specific", "key": "pixelrifts/jai-shader-transpiler", "locator": "src/backend.jai:69", "tier": "code", "date": "2026-02-07"}
+{"declaration": "Simp.Window_Info_Platform_Specific", "key": "qiekn/jai-software-rasterizer", "locator": "666_playground/modules/Checkno/backend/gl.jai:17", "tier": "code", "date": "2026-09-06"}
 {"declaration": "Simp.append_prepare_text", "key": "tsoding/voronoi-browser", "locator": "voronoi.jai:334", "tier": "code", "date": "2025-02-18"}
 {"declaration": "Simp.begin_prepare_text", "key": "tsoding/voronoi-browser", "locator": "voronoi.jai:330", "tier": "code", "date": "2025-02-18"}
 {"declaration": "Simp.bitmap_alloc", "key": "baileysostek/jaispritesheet", "locator": "JaiSpritesheet/module.jai:82", "tier": "code", "date": "2025-09-07"}

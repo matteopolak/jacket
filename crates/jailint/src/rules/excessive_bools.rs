@@ -21,6 +21,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a procedure with more `bool` parameters than `max-bools` (default 3)",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

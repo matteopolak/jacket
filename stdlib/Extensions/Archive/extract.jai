@@ -60,18 +60,18 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}) -> Archi
     }
 
     #if OS == .MACOS || OS == .LINUX {
-        root := Posix.open(temp_c_string(dest_dir), Posix.O_RDONLY | Posix.O_DIRECTORY | Posix.O_NOFOLLOW | Posix.O_CLOEXEC);
+        root := Posix_Files.open(temp_c_string(dest_dir), Posix_Files.O_RDONLY | Posix_Files.O_DIRECTORY | Posix_Files.O_NOFOLLOW | Posix_Files.O_CLOEXEC);
         if root < 0 return problem(.IO, "cannot open extraction directory");
 
-        defer Posix.close(root);
+        defer Posix_Files.close(root);
 
         for e, i: a.entries {
             path := names[i];
-            parent := Posix.dup(root);
+            parent := Posix_Files.dup(root);
 
             if parent < 0 return problem(.IO, "cannot duplicate directory handle", e.offset, e.name);
 
-            defer Posix.close(parent);
+            defer Posix_Files.close(parent);
             at: s64;
             while at < path.count {
                 end := at;
@@ -82,19 +82,19 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}) -> Archi
 
                 if directory {
                     // Both opens are relative to a pinned directory; no symlink is followed.
-                    Posix.mkdirat(parent, component, 493);
-                    child := Posix.openat(parent, component, Posix.O_RDONLY | Posix.O_DIRECTORY | Posix.O_NOFOLLOW | Posix.O_CLOEXEC);
+                    Posix_Files.mkdirat(parent, component, 493);
+                    child := Posix_Files.openat(parent, component, Posix_Files.O_RDONLY | Posix_Files.O_DIRECTORY | Posix_Files.O_NOFOLLOW | Posix_Files.O_CLOEXEC);
                     if child < 0 return problem(.IO, "cannot open safe parent directory", e.offset, e.name);
 
-                    Posix.close(parent);
+                    Posix_Files.close(parent);
                     parent = child;
                 } else {
-                    fd := Posix.openat(parent, component, Posix.O_WRONLY | Posix.O_CREAT | Posix.O_EXCL | Posix.O_NOFOLLOW | Posix.O_CLOEXEC, cast(u32) 420);
+                    fd := Posix_Files.openat(parent, component, Posix_Files.O_WRONLY | Posix_Files.O_CREAT | Posix_Files.O_EXCL | Posix_Files.O_NOFOLLOW | Posix_Files.O_CLOEXEC, cast(u32) 420);
                     if fd < 0 return problem(.IO, "cannot create extraction file", e.offset, e.name);
 
                     error := copy_entry(a, i, Archive_Writer.{ data = *fd, write_proc = extraction_write });
 
-                    Posix.close(fd);
+                    Posix_Files.close(fd);
                     if error.kind != .NONE return error;
                 }
 
@@ -108,14 +108,15 @@ extract :: (a: *Archive, dest_dir: string, limits := Archive_Limits.{}) -> Archi
 
 #scope_module
 #if OS == .MACOS || OS == .LINUX {
-    Posix :: #import "POSIX";
+    Posix_Files :: #import "internal/bindings/posix/files";
+    Posix_Types :: #import "internal/bindings/posix/types";
 
     extraction_write :: (data: *void, bytes: [] u8) -> bool {
         fd := cast(*s32) data;
         at: s64;
 
         while at < bytes.count {
-            n := Posix.write(fd.*, bytes.data + at, cast(Posix.size_t) (bytes.count - at));
+            n := Posix_Files.write(fd.*, bytes.data + at, cast(Posix_Types.size_t) (bytes.count - at));
             if n <= 0 return false;
 
             at += n;

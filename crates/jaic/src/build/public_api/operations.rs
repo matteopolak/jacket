@@ -199,6 +199,8 @@ pub(crate) fn call(
         interp.effects += 1;
     }
 
+    binding.operation.note_unit_event(&mut interp.unit_events);
+
     let cx = Call {
         binding,
         args,

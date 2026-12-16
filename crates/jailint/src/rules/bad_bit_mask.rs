@@ -21,6 +21,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a mask test that can never match (`(x & 4) == 1`, `(x | 2) == 0`)",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

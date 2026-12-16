@@ -601,7 +601,7 @@ decode_mixed__jai_protobuf :: (b: *Bench) {
     prepare();
     looped(b, "decode_mixed__jai_protobuf", jp_mixed_bytes.count, () {
         value: jp.Mixed;
-        ok, used := jp.Deserialize(*value, black_box(jp_mixed_bytes));
+        ok, _ := jp.Deserialize(*value, black_box(jp_mixed_bytes));
         black_box(value);
         require(ok);
     });
@@ -618,7 +618,7 @@ decode_packed__jai_protobuf :: (b: *Bench) {
     prepare();
     looped(b, "decode_packed__jai_protobuf", jp_packed_bytes.count, () {
         value: jp.Packed;
-        ok, used := jp.Deserialize(*value, black_box(jp_packed_bytes));
+        ok, _ := jp.Deserialize(*value, black_box(jp_packed_bytes));
         black_box(value);
         require(ok);
     });
@@ -635,7 +635,7 @@ decode_logs__jai_protobuf :: (b: *Bench) {
     prepare();
     looped(b, "decode_logs__jai_protobuf", jp_logs_bytes.count, () {
         value: jp.Logs;
-        ok, used := jp.Deserialize(*value, black_box(jp_logs_bytes));
+        ok, _ := jp.Deserialize(*value, black_box(jp_logs_bytes));
         black_box(value);
         require(ok);
     });
@@ -652,7 +652,7 @@ decode_spans__jai_protobuf :: (b: *Bench) {
     prepare();
     looped(b, "decode_spans__jai_protobuf", jp_spans_bytes.count, () {
         value: jp.Spans;
-        ok, used := jp.Deserialize(*value, black_box(jp_spans_bytes));
+        ok, _ := jp.Deserialize(*value, black_box(jp_spans_bytes));
         black_box(value);
         require(ok);
     });

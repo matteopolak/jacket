@@ -1,6 +1,8 @@
 // Tokenizes real Jai files with the grammar and fails when one ends inside a string, comment or
 // here-string (an unbalanced begin/end rule), or has an `invalid` token. This catches rules that
-// swallow the rest of a file, which the hand-written assertions in test/grammar cannot.
+// swallow the rest of a file, which the hand-written assertions in test/grammar cannot. A file
+// marked `// test: compile_fail`, `should_fail` or `xfail` holds code that must be rejected, so
+// invalid tokens are allowed there; it must still end outside any string or comment.
 //
 //   node scripts/tokenize-corpus.ts [files or directories...]
 // Default: the repository's examples/ and stdlib/.
@@ -61,11 +63,13 @@ for (const top of roots) {
     const text = readFileSync(file, "utf8").split(/\r?\n/);
     let stack = vsctm.INITIAL;
     const name = relative(repository, file);
+    // A negative fixture is written to be rejected: a bad escape in a string is its point.
+    const negative = text.some((line) => /^\/\/\s*test:.*\b(compile_fail|should_fail|xfail)\b/.test(line));
     text.forEach((line, index) => {
       lines += 1;
       const result = grammar.tokenizeLine(line, stack, 1000);
       for (const token of result.tokens) {
-        if (token.scopes.some((s: string) => s.startsWith("invalid"))) {
+        if (!negative && token.scopes.some((s: string) => s.startsWith("invalid"))) {
           failures.push(`${name}:${index + 1}:${token.startIndex + 1}: invalid token \`${line.slice(token.startIndex, token.endIndex)}\``);
         }
       }

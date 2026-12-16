@@ -157,7 +157,8 @@ Every Jai block on the site colours its names by what they are: types (`.t`), pr
 - **Speed.** Programs are checked 24 at a time, each as a module of one program, so the standard library is checked once per batch. A program the batch could not read is checked on its own. `--timings` reports this phase as `names`. `--check` skips it.
 - **Language server.** An editor block that ran under `--runtime` takes the language server's colours and inlay hints instead.
 - **Declarations.** A struct, union or enum page colours a linked name by the kind of item it links to. Names declared directly in a struct or union body are fields, and in an enum body are members. Blocks the checker did not resolve get the same rules from the text around each name.
-- **Not covered.** Source lines quoted in diagnostics and console output, and the playground, are coloured from the text alone.
+- **Playground.** With a compiler bundle the playground asks its language server for the names of each `.jai` file (about 400 ms after you stop typing) and colours them the same way. Until the answer comes, and for a program the checker cannot read, a name keeps its syntax colour: nothing is guessed. Lines you did not edit keep their colours meanwhile.
+- **Not covered.** Source lines quoted in diagnostics and console output, library files opened read-only in the playground, and `.toml` and `.md` files are coloured from the text alone.
 
 **Alerts.** GitHub's alert syntax (`> [!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`) in pages and doc comments renders as a block quote with the kind's title and colour.
 
@@ -214,7 +215,7 @@ An editor block is a whole program with a `main`. It runs as written, with nothi
 - The server (`engine.lsp` in the compiler worker) starts only when the reader edits a block or rests the pointer on a name in it. Its messages then replace the shipped ones. Editing back to the built text restores them. An edit keeps the colours and hints of the lines it leaves alone and drops those of the lines it touches until the server answers for the new text. Then it recolours the edited names and draws its hints again.
 - All blocks of a page share one session and the file `main.jai`.
 - Hover shows the block's messages at once and the server's types when they arrive.
-- The popover, here and in the playground, fades in and out over 140 ms (at once under `prefers-reduced-motion`). It closes 200 ms after the pointer leaves its name, unless the pointer moves onto it. It never waits for the server to close.
+- The popover, here and in the playground, fades in and out over 140 ms (at once under `prefers-reduced-motion`). It closes 200 ms after the pointer leaves its name, unless the pointer moves onto it. It never waits for the server to close. It stays inside the viewport and, in the playground, inside the editor: it opens above the pointer if it fits, else below, else on the roomier side with its height cut so it scrolls.
 - Without `--runtime` (interpreter) and on library sites (`modules`), blocks have no marks and no live server. API doc-comment examples have neither numbers nor server.
 
 **Parts of a program.** On a book page, ```` ```jai program=calculator/memory.jai ```` makes a block a range of that file, relative to the chapter.
@@ -571,7 +572,7 @@ The site targets WCAG 2.2 AA: landmarks, a skip link, one `h1` per page, real li
   - `early.js` closes the drawer and restores saved groups as their nodes are parsed, and drops the buttons of folds that fit.
   - `jacketRestore()` (after the footer) finishes a scroll restore that the unparsed footer cut short.
   - Runnable examples render their `.ed` wrapper before paint. `site.js` only adds the textarea.
-- **Playground files.** `tools/dev/playground_files.ts <url>` drives the playground's file tree (create, nested create, rename, delete, name checks, menu, reload) in headless Chrome. It needs no compiler bundle, so a site built with a stub `--runtime` folder is enough.
+- **Playground.** `tools/dev/playground_files.ts <url>` drives the playground in headless Chrome: the file tree (create, nested create, rename, delete, name checks, menu, reload), the language server's name colours, the hover popover at the edges of the editor and of a short window, and the editor, output and navigation at 375 px. The file-tree steps need no compiler bundle, so a stub `--runtime` folder is enough there; the colour and popover steps need the real bundle.
 - **Unit tests** that need no Chrome: `node --test tools/dev/test_chrome_startup.ts tools/dev/test_doc_samples.ts tools/dev/test_doc_sidebar.ts tools/dev/test_doc_search.ts tools/dev/test_doc_editor.ts`.
 
 ## What it needs

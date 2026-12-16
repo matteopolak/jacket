@@ -335,7 +335,16 @@ impl Compiler {
         }
 
         let name = format!("__init_{}", self.ty.types.name(ty));
-        let func = self.out.program.reserve_func(name.clone());
+        let declared = self
+            .ty
+            .types
+            .declaration(ty)
+            .map_or(0, |span| self.span_key("init", span));
+        let key = super::super::symbolic::KeyBuilder::new("init")
+            .text(&self.ty.types.full_name(ty))
+            .number(declared)
+            .finish();
+        let func = self.out.program.reserve_func(name.clone(), key);
 
         self.ty.initializers.insert(ty, func);
         let sig = ir::Sig {

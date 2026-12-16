@@ -22,6 +22,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "`!(a < b)` on floats, which differs from `a >= b` when a value is NaN",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

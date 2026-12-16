@@ -34,6 +34,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "blocks nested deeper than `max-nesting` (default 6)",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

@@ -1,6 +1,6 @@
 //! Editor-only recovery. Never used by the strict compiler entry points.
 use super::{
-    Diagnostic, File, FileId, P, PResult, Parser, PlatformTarget, Span, Stmt, Tok, Token,
+    Diagnostic, File, FileId, P, PResult, Parser, PlatformTarget, Span, Stmt, Tok, TokenList,
     parse_tokens,
 };
 use crate::diagnostics::Code;
@@ -10,7 +10,7 @@ use crate::diagnostics::Code;
 pub struct IdeParse {
     pub file: File,
     /// Shared, so what keeps them beside the tree (an editor's analysis) takes no copy.
-    pub tokens: std::sync::Arc<Vec<Token>>,
+    pub tokens: std::sync::Arc<TokenList>,
     pub diagnostics: Vec<Diagnostic>,
     /// Where each rescan of a multiline literal began; the rescan reports its own lexical errors.
     pub rescans: Vec<u32>,
@@ -82,7 +82,7 @@ pub fn parse_block_callees_ide(
     };
     let (mut tokens, _) = crate::lexer::lex_ide(file, inside);
 
-    for token in &mut tokens {
+    for token in tokens.iter_mut() {
         token.span.start += block.start as u32;
         token.span.end += block.start as u32;
     }
@@ -103,7 +103,7 @@ pub fn parse_block_callees_ide(
 
 /// Like `parse_tokens`, but keeps independent statements after an error. All spans
 /// refer to the current original source, with no inserted values or declarations.
-pub fn parse_tokens_ide(file: FileId, text: &str, tokens: Vec<Token>) -> IdeParse {
+pub fn parse_tokens_ide(file: FileId, text: &str, tokens: TokenList) -> IdeParse {
     let (strict, tokens) = parse_tokens(file, text, tokens);
 
     if let Ok(file) = strict {
@@ -140,7 +140,7 @@ pub fn parse_tokens_ide(file: FileId, text: &str, tokens: Vec<Token>) -> IdePars
             stmts,
             lenient: parser.lenient,
         },
-        tokens: std::sync::Arc::new(parser.toks),
+        tokens: std::sync::Arc::new(TokenList::from_parts(parser.toks, parser.lits)),
         diagnostics,
         rescans: parser.ide_rescans,
         strict: false,
@@ -167,7 +167,7 @@ impl Parser<'_> {
 
     /// Indentation is a recovery hint only after strict parsing failed. A declaration
     /// beginning at or before an unclosed block's header is a plausible sibling.
-    pub(super) fn ide_block_boundary(&self, open: Span) -> bool {
+    pub(super) fn ide_block_boundary(&mut self, open: Span) -> bool {
         if self.recovery.is_none() || !self.newline_before() || self.span().start <= open.start {
             return false;
         }
@@ -374,7 +374,8 @@ impl Parser<'_> {
         }
 
         let file = self.toks[start].span.file;
-        let (mut suffix, errors) = crate::lexer::lex_ide_line_strings(file, &self.src[newline..]);
+        let (suffix, errors) = crate::lexer::lex_ide_line_strings(file, &self.src[newline..]);
+        let (mut suffix, literals) = suffix.into_parts();
 
         for token in &mut suffix {
             token.span.start += newline as u32;
@@ -391,6 +392,7 @@ impl Parser<'_> {
             }));
         self.ide_rescans.push(newline as u32);
         self.toks.truncate(start);
+        self.lits.append(literals, &mut suffix);
         self.toks.extend(suffix);
         self.paren_closes = std::cell::OnceCell::new();
         self.index_ide_braces();

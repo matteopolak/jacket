@@ -14,7 +14,7 @@ use crate::target::TargetCpu;
 impl Compiler {
     /// Fails unless the target is x86-64, for the instruction or intrinsic `name`.
     pub(in crate::sema) fn require_x86_64(&self, name: &str, span: Span) -> Result<()> {
-        if self.options.cpu == TargetCpu::X64 {
+        if self.options.cpu() == TargetCpu::X64 {
             return Ok(());
         }
 

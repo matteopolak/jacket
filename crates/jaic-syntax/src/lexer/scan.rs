@@ -1,10 +1,11 @@
 //! The scanner state and its token, number and string readers.
 use std::sync::Arc;
 
-use super::api::{Comment, CommentKind, PlatformTarget};
+use super::api::{Comment, CommentKind, FILL_BATCH, PlatformTarget};
 use super::conditions::fold_or;
+use super::mark::Mark;
 use super::punct::{INTEGER_TOO_BIG, P, match_punct};
-use super::{Tok, Token};
+use super::{Literals, Tok, Token, TokenList};
 use crate::ast::Int128;
 use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
@@ -17,6 +18,8 @@ pub(super) struct Lexer<'a> {
     pub(super) src: &'a [u8],
     pub(super) at: usize,
     pub(super) out: Vec<Token>,
+    /// The values of the `Int`, `Float`, `Str` and `Note` tokens of `out`.
+    pub(super) lits: Literals,
     pub(super) newline: bool,
     pub(super) regions: Option<Vec<Span>>,
     pub(super) comments: Option<Vec<Comment>>,
@@ -31,7 +34,7 @@ pub(super) struct Lexer<'a> {
     /// How many of `braces` are not such `#if` blocks.
     pub(super) opaque_braces: usize,
     /// The index in `out` of the latest `#if` directive (`usize::MAX` before the first).
-    last_if: usize,
+    pub(super) last_if: usize,
     /// Asked every `STOP_POLL_TOKENS` tokens (`lex_stoppable`).
     pub(super) stop: Option<&'a mut dyn FnMut() -> bool>,
     /// Tokens left until `stop` is asked; `u32::MAX` (never reached in practice) without one.
@@ -45,6 +48,11 @@ pub(super) struct Lexer<'a> {
     /// Editor recovery only (`lex_ide_line_strings`): an ordinary string ends at the end of its
     /// line, unterminated, even after a `\` that would continue it.
     pub(super) line_strings: bool,
+    /// Lazy lexing only: the lexer's state just after each `{` it made, so that the parser can
+    /// go back to one and step over the body.
+    pub(super) marks: Vec<Mark>,
+    /// Whether `marks` are kept.
+    pub(super) lazy: bool,
 }
 
 /// How many tokens `lex_stoppable` makes between two questions to `stop`. Long scans inside one
@@ -75,7 +83,7 @@ fn skip_string(src: &[u8], mut at: usize) -> usize {
 /// whitespace and at a `)`, `]` or `}` that closes nothing the note opened (`,` and `;` are part of the text). A `(`,
 /// `[` or `{` starts a group that runs, spaces and strings included, to its closer.
 /// `Err` carries the end of the line when a group is still open there.
-fn note_end(src: &[u8], from: usize) -> Result<usize, usize> {
+pub(super) fn note_end(src: &[u8], from: usize) -> Result<usize, usize> {
     let mut closers: Vec<u8> = Vec::new();
     let mut at = from;
 
@@ -140,7 +148,7 @@ fn intern(local: &mut Option<&mut Local<'_>>, text: &str) -> Sym {
     }
 }
 
-fn is_ident_start(c: u8) -> bool {
+pub(super) fn is_ident_start(c: u8) -> bool {
     c.is_ascii_alphabetic() || c == b'_' || c >= 0x80
 }
 
@@ -171,6 +179,7 @@ impl<'a> Lexer<'a> {
             src: text.as_bytes(),
             at: range.start,
             out: Vec::with_capacity(tokens),
+            lits: Literals::default(),
             newline: true,
             regions: None,
             comments: None,
@@ -184,7 +193,17 @@ impl<'a> Lexer<'a> {
             stopped: false,
             soft: None,
             line_strings: false,
+            marks: Vec::new(),
+            lazy: false,
         }
+    }
+
+    /// The tokens made so far with their values.
+    pub(super) fn finish(&mut self) -> TokenList {
+        TokenList::from_parts(
+            std::mem::take(&mut self.out),
+            std::mem::take(&mut self.lits),
+        )
     }
 
     /// Ask `stop` every `STOP_POLL_TOKENS` tokens from now on.
@@ -303,7 +322,7 @@ impl<'a> Lexer<'a> {
     }
 
     #[inline(always)]
-    fn push(&mut self, tok: Tok, start: usize) {
+    pub(super) fn push(&mut self, tok: Tok, start: usize) {
         if matches!(tok, Tok::Str(_))
             && let Some(regions) = self.regions.as_mut()
         {
@@ -333,6 +352,43 @@ impl<'a> Lexer<'a> {
     }
 
     fn run_with(&mut self, local: &mut Option<&mut Local<'_>>) -> Result<(), Diagnostic> {
+        self.begin();
+        self.run_to(local, usize::MAX, false)?;
+
+        Ok(())
+    }
+
+    /// Lexes tokens until the end marker (true), or until `want` tokens exist and the last is a
+    /// `{` (false), or `FILL_BATCH` more than that. Stops after a `{` before `want` with `pause`.
+    /// One loop serves a whole lexing and a lazy one, so what a token takes is made in one place.
+    pub(super) fn run_to(
+        &mut self,
+        local: &mut Option<&mut Local<'_>>,
+        want: usize,
+        pause: bool,
+    ) -> Result<bool, Diagnostic> {
+        loop {
+            if self.step(local)? {
+                return Ok(true);
+            }
+
+            if (pause || self.out.len() >= want)
+                && self
+                    .out
+                    .last()
+                    .is_some_and(|t| t.tok == Tok::Punct(P::LBrace))
+            {
+                return Ok(false);
+            }
+
+            if self.out.len() >= want.saturating_add(FILL_BATCH) {
+                return Ok(false);
+            }
+        }
+    }
+
+    /// Skips a byte order mark and a `#!` line at the start of the text.
+    pub(super) fn begin(&mut self) {
         // Skip a UTF-8 byte order mark.
         if self.at == 0 && self.src.starts_with(&[0xEF, 0xBB, 0xBF]) {
             self.at = 3;
@@ -345,145 +401,161 @@ impl<'a> Lexer<'a> {
                 self.at += 1;
             }
         }
+    }
 
-        loop {
-            self.skip_trivia()?;
+    /// Lexes one token, or the end marker (true). Trivia before it is stepped over.
+    #[inline(always)]
+    fn step(&mut self, local: &mut Option<&mut Local<'_>>) -> Result<bool, Diagnostic> {
+        self.skip_trivia()?;
 
-            if self.at >= self.src.len() {
-                let at = self.at;
+        if self.at >= self.src.len() {
+            let at = self.at;
 
-                self.push(Tok::Eof, at);
+            self.push(Tok::Eof, at);
 
-                return Ok(());
+            return Ok(true);
+        }
+
+        let start = self.at;
+        let c = self.src[self.at];
+
+        if is_ident_start(c) {
+            let sym = self.ident_with_separators(local);
+
+            self.push(Tok::Ident(sym), start);
+        } else if c.is_ascii_digit() || self.at_leading_dot_float() {
+            let tok = self.number(start)?;
+
+            self.push(tok, start);
+        } else if c == b'"' {
+            self.at += 1;
+            let s = self.string_body(start)?;
+
+            let lit = self.lits.add_str(s);
+
+            self.push(Tok::Str(lit), start);
+        } else if c == b'#' && {
+            let mut skip = 1;
+
+            while matches!(self.peek(skip), b' ' | b'\t') {
+                skip += 1;
             }
 
-            let start = self.at;
-            let c = self.src[self.at];
+            is_ident_start(self.peek(skip))
+        } {
+            // `# import` (with spaces) is accepted as `#import`.
+            self.at += 1;
 
-            if is_ident_start(c) {
-                let sym = self.ident_with_separators(local);
+            while matches!(self.peek(0), b' ' | b'\t') {
+                self.at += 1;
+            }
 
-                self.push(Tok::Ident(sym), start);
-            } else if c.is_ascii_digit() || self.at_leading_dot_float() {
-                let tok = self.number(start)?;
+            let name = self.ident();
 
-                self.push(tok, start);
-            } else if c == b'"' {
+            if name == "string" {
+                let s = self.here_string(start)?;
+
+                let lit = self.lits.add_str(s);
+
+                self.push(Tok::Str(lit), start);
+            } else {
+                let sym = intern(local, name);
+
+                if name == "if" {
+                    self.last_if = self.out.len();
+                }
+
+                self.push(Tok::Directive(sym), start);
+            }
+        } else if c == b'@' {
+            self.at += 1;
+            // A note's text ends at whitespace, `,`, `;` or an unmatched closing bracket;
+            // brackets it opens itself hold whatever they enclose (`@range(1, 64)`).
+            let from = self.at;
+
+            // The corpus's working programs write help text as `@"?If set ..."` (Argparse
+            // style), so a note that starts with a quote is read as a string.
+            if self.peek(0) == b'"' {
                 self.at += 1;
                 let s = self.string_body(start)?;
+                let note: Arc<str> = String::from_utf8_lossy(&s).into();
 
-                self.push(Tok::Str(s.into()), start);
-            } else if c == b'#' && {
-                let mut skip = 1;
+                let lit = self.lits.add_note(note);
 
-                while matches!(self.peek(skip), b' ' | b'\t') {
-                    skip += 1;
-                }
+                self.push(Tok::Note(lit), start);
 
-                is_ident_start(self.peek(skip))
-            } {
-                // `# import` (with spaces) is accepted as `#import`.
-                self.at += 1;
+                return Ok(false);
+            }
 
-                while matches!(self.peek(0), b' ' | b'\t') {
-                    self.at += 1;
-                }
+            match note_end(self.src, self.at) {
+                Ok(end) => self.at = end,
+                Err(end) => {
+                    self.at = end;
 
-                let name = self.ident();
-
-                if name == "string" {
-                    let s = self.here_string(start)?;
-
-                    self.push(Tok::Str(s.into()), start);
-                } else {
-                    let sym = intern(local, name);
-
-                    if name == "if" {
-                        self.last_if = self.out.len();
-                    }
-
-                    self.push(Tok::Directive(sym), start);
-                }
-            } else if c == b'@' {
-                self.at += 1;
-                // A note's text ends at whitespace, `,`, `;` or an unmatched closing bracket;
-                // brackets it opens itself hold whatever they enclose (`@range(1, 64)`).
-                let from = self.at;
-
-                // The corpus's working programs write help text as `@"?If set ..."` (Argparse
-                // style), so a note that starts with a quote is read as a string.
-                if self.peek(0) == b'"' {
-                    self.at += 1;
-                    let s = self.string_body(start)?;
-                    let note: Arc<str> = String::from_utf8_lossy(&s).into();
-
-                    self.push(Tok::Note(note), start);
-
-                    continue;
-                }
-
-                match note_end(self.src, self.at) {
-                    Ok(end) => self.at = end,
-                    Err(end) => {
-                        self.at = end;
-
-                        return Err(self
-                            .err(
-                                Code::LexUnterminatedNote,
-                                start,
-                                "a note's bracket is not closed on its line",
-                            )
-                            .with_help("close the bracket, or write the note without one"));
-                    }
-                }
-
-                let text = &self.src[from..self.at];
-                // `@help"two words"`: the note stops at the space, and the leftover quote
-                // would start a string.
-                #[expect(
-                    clippy::naive_bytecount,
-                    reason = "the text is one short word; a bytecount dependency is not worth it"
-                )]
-                let odd_quotes = text.iter().filter(|&&b| b == b'"').count() % 2 == 1;
-
-                if odd_quotes {
                     return Err(self
                         .err(
                             Code::LexUnterminatedNote,
                             start,
-                            "a quote in a note is not closed before the next whitespace",
+                            "a note's bracket is not closed on its line",
                         )
-                        .with_help("put the text in parentheses, such as `@help(\"two words\")`"));
+                        .with_help("close the bracket, or write the note without one"));
                 }
+            }
 
-                let note: Arc<str> = String::from_utf8_lossy(text).into();
+            let text = &self.src[from..self.at];
+            // `@help"two words"`: the note stops at the space, and the leftover quote
+            // would start a string.
+            #[expect(
+                clippy::naive_bytecount,
+                reason = "the text is one short word; a bytecount dependency is not worth it"
+            )]
+            let odd_quotes = text.iter().filter(|&&b| b == b'"').count() % 2 == 1;
 
-                self.push(Tok::Note(note), start);
-            } else {
-                let Some((len, p)) = match_punct(&self.src[self.at..]) else {
-                    self.at += 1;
-                    return Err(self
-                        .err(
-                            Code::LexUnexpectedCharacter,
-                            start,
-                            &format!("unexpected character `{}`", c as char),
-                        )
-                        .with_help("remove it, or write it inside a string literal"));
-                };
+            if odd_quotes {
+                return Err(self
+                    .err(
+                        Code::LexUnterminatedNote,
+                        start,
+                        "a quote in a note is not closed before the next whitespace",
+                    )
+                    .with_help("put the text in parentheses, such as `@help(\"two words\")`"));
+            }
 
-                self.at += len;
-                self.push(Tok::Punct(p), start);
+            let note: Arc<str> = String::from_utf8_lossy(text).into();
 
-                if self.platform.is_some() {
-                    self.track_brace(p);
+            let lit = self.lits.add_note(note);
+
+            self.push(Tok::Note(lit), start);
+        } else {
+            let Some((len, p)) = match_punct(&self.src[self.at..]) else {
+                self.at += 1;
+                return Err(self
+                    .err(
+                        Code::LexUnexpectedCharacter,
+                        start,
+                        &format!("unexpected character `{}`", c as char),
+                    )
+                    .with_help("remove it, or write it inside a string literal"));
+            };
+
+            self.at += len;
+            self.push(Tok::Punct(p), start);
+
+            if self.platform.is_some() {
+                self.track_brace(p);
+
+                if self.lazy && p == P::LBrace {
+                    self.mark_brace();
                 }
             }
         }
+
+        Ok(false)
     }
 
     /// Follows the nesting of braces so a file-level `#if` can be recognized, and steps over
     /// the body of one the platform rules out.
-    fn track_brace(&mut self, p: P) {
+    pub(super) fn track_brace(&mut self, p: P) {
         match p {
             P::DotBrace => {
                 self.braces.push(false);
@@ -932,7 +1004,7 @@ impl<'a> Lexer<'a> {
 
                 self.soft_err(error)?;
 
-                return Ok(Tok::Int(Int128::new(0)));
+                return Ok(Tok::Int(self.lits.add_int(Int128::new(0))));
             }
 
             if radix == 0 {
@@ -954,14 +1026,16 @@ impl<'a> Lexer<'a> {
                         ));
                 }
 
-                return Ok(if ndigits <= 8 {
-                    Tok::Float(f32::from_bits(value as u32) as f64)
+                let float = if ndigits <= 8 {
+                    f64::from(f32::from_bits(value as u32))
                 } else {
-                    Tok::Float(f64::from_bits(value as u64))
-                });
+                    f64::from_bits(value as u64)
+                };
+
+                return Ok(Tok::Float(self.lits.add_float(float)));
             }
 
-            return Ok(Tok::Int(Int128::new(value)));
+            return Ok(Tok::Int(self.lits.add_int(Int128::new(value))));
         }
 
         let begin = self.at;
@@ -1007,7 +1081,7 @@ impl<'a> Lexer<'a> {
                 .bytes()
                 .fold(0u64, |value, digit| value * 10 + u64::from(digit - b'0'));
 
-            return Ok(Tok::Int(Int128::new(u128::from(value))));
+            return Ok(Tok::Int(self.lits.add_int(Int128::new(u128::from(value)))));
         }
 
         let text: std::borrow::Cow<'_, str> = if separated {
@@ -1019,16 +1093,18 @@ impl<'a> Lexer<'a> {
         if is_float {
             // Digits with at most one point and one exponent always read as a float; one too
             // large for `f64` becomes infinity.
-            Ok(Tok::Float(text.parse::<f64>().unwrap_or(f64::INFINITY)))
+            let float = text.parse::<f64>().unwrap_or(f64::INFINITY);
+
+            Ok(Tok::Float(self.lits.add_float(float)))
         } else {
             if let Ok(v) = text.parse::<u128>() {
-                return Ok(Tok::Int(Int128::new(v)));
+                return Ok(Tok::Int(self.lits.add_int(Int128::new(v))));
             }
 
             let error = self.err(Code::LexIntegerTooBig, start, INTEGER_TOO_BIG);
 
             self.soft_err(error)?;
-            Ok(Tok::Int(Int128::new(u128::MAX)))
+            Ok(Tok::Int(self.lits.add_int(Int128::new(u128::MAX))))
         }
     }
 

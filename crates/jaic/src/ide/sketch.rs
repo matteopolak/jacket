@@ -796,7 +796,7 @@ impl Compiler {
                 continue;
             };
 
-            self.add_entity(
+            let id = self.add_entity(
                 scope,
                 name.name,
                 name.span,
@@ -807,6 +807,13 @@ impl Compiler {
                 },
                 false,
             );
+
+            if let Some(ide) = self.ed.facts_mut()
+                && ide.lint
+                && ide.owner != crate::ide::Owner::Top
+            {
+                ide.failed_locals.insert(ide.owner, id);
+            }
         }
     }
 }

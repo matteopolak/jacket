@@ -88,6 +88,7 @@ impl ForeignCall {
         addresses: AddressMap,
     ) -> Self {
         install();
+        ensure_alternate_stack();
         let previous = exchange(Current {
             symbol: (symbol.as_ptr(), symbol.len()),
             state,
@@ -313,6 +314,20 @@ pub(super) fn install() {
     ONCE.call_once(sys::install);
 }
 
+thread_local! {
+    static STACK_CHECKED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Gives the calling thread an alternate signal stack the report fits on, once. The one the
+/// runtime sets up is as small as the CPU's signal frame allows, and the frame holds the CPU's
+/// whole extended register state: on a machine whose state is large the report has no room, and
+/// the fault ends the process with no message.
+fn ensure_alternate_stack() {
+    if !STACK_CHECKED.replace(true) {
+        sys::ensure_alternate_stack();
+    }
+}
+
 #[cfg(all(unix, any(target_os = "macos", target_os = "linux")))]
 mod sys {
     use std::ffi::{c_int, c_void};
@@ -365,7 +380,50 @@ mod sys {
         restorer: usize,
     }
 
+    #[cfg(target_os = "macos")]
+    #[repr(C)]
+    struct AltStack {
+        sp: *mut c_void,
+        size: usize,
+        flags: c_int,
+    }
+
+    #[cfg(target_os = "linux")]
+    #[repr(C)]
+    struct AltStack {
+        sp: *mut c_void,
+        flags: c_int,
+        size: usize,
+    }
+
+    /// `SS_DISABLE`: no alternate stack is set.
+    const SS_DISABLE: c_int = 4;
+    const PROT_READ_WRITE: c_int = 3;
+    const PROT_NONE: c_int = 0;
+
+    #[cfg(target_os = "macos")]
+    const MAP_PRIVATE_ANONYMOUS: c_int = 0x1002;
+
+    #[cfg(target_os = "linux")]
+    const MAP_PRIVATE_ANONYMOUS: c_int = 0x22;
+
+    /// What the report needs on the alternate stack besides the signal frame.
+    const REPORT_ROOM: usize = 64 * 1024;
+    const PAGE: usize = 4096;
+
     unsafe extern "C" {
+        fn sigaltstack(new: *const AltStack, old: *mut AltStack) -> c_int;
+
+        fn mmap(
+            at: *mut c_void,
+            len: usize,
+            prot: c_int,
+            flags: c_int,
+            fd: c_int,
+            offset: i64,
+        ) -> *mut c_void;
+
+        fn mprotect(at: *mut c_void, len: usize, prot: c_int) -> c_int;
         fn sigaction(sig: c_int, act: *const SigAction, old: *mut SigAction) -> c_int;
         // `rustix` has no `_exit` outside its runtime support: async-signal-safe and final.
         fn _exit(status: c_int) -> !;
@@ -375,6 +433,53 @@ mod sys {
 
     /// The actions in place before ours, by index in `SIGNALS`.
     static mut PREVIOUS: [Option<SigAction>; 4] = [None; 4];
+
+    /// The calling thread's alternate stack is replaced by one of [`REPORT_ROOM`] bytes plus a
+    /// guard page when it is missing or smaller. The new one is never freed: the thread may fault
+    /// at any time before it ends.
+    pub(super) fn ensure_alternate_stack() {
+        // SAFETY: an all-zero `AltStack` is a valid out-parameter (`SS_ENABLE` is zero).
+        let mut current: AltStack = unsafe { std::mem::zeroed() };
+
+        // SAFETY: `current` is a properly laid out `stack_t`; a null new stack only queries.
+        if unsafe { sigaltstack(std::ptr::null(), &raw mut current) } == 0
+            && current.flags & SS_DISABLE == 0
+            && current.size >= REPORT_ROOM
+        {
+            return;
+        }
+
+        let length = REPORT_ROOM + PAGE;
+        // SAFETY: an anonymous mapping, kept for the life of the thread.
+        let memory = unsafe {
+            mmap(
+                std::ptr::null_mut(),
+                length,
+                PROT_READ_WRITE,
+                MAP_PRIVATE_ANONYMOUS,
+                -1,
+                0,
+            )
+        };
+
+        if memory as isize == -1 {
+            return;
+        }
+
+        // The lowest page nothing may touch, so running past the stack faults instead of
+        // writing into the memory below it.
+        // SAFETY: the first page of the mapping above.
+        unsafe { mprotect(memory, PAGE, PROT_NONE) };
+        let stack = AltStack {
+            // SAFETY: inside the mapping.
+            sp: unsafe { memory.add(PAGE) },
+            flags: 0,
+            size: REPORT_ROOM,
+        };
+
+        // SAFETY: `stack` describes memory that stays mapped.
+        unsafe { sigaltstack(&raw const stack, std::ptr::null_mut()) };
+    }
 
     pub(super) fn install() {
         let handler: extern "C" fn(c_int, *mut c_void, *mut c_void) = on_signal;
@@ -514,6 +619,9 @@ mod sys {
         GetCurrentProcess, INFINITE, Sleep, TerminateProcess,
     };
 
+    pub(super) fn ensure_alternate_stack() {
+    }
+
     pub(super) fn install() {
         // SAFETY: registers a handler with the documented signature.
         unsafe { AddVectoredExceptionHandler(1, Some(on_exception)) };
@@ -595,6 +703,9 @@ mod sys {
 #[cfg(not(any(windows, all(unix, any(target_os = "macos", target_os = "linux")))))]
 mod sys {
     pub fn install() {
+    }
+
+    pub fn ensure_alternate_stack() {
     }
 
     pub fn write_stderr(_bytes: &[u8]) {
@@ -860,5 +971,140 @@ mod tests {
         );
         assert!(name(sys::SIGBUS, 0x30).starts_with("SIGBUS, bad memory access at address 0x30"));
         assert_eq!(name(99, 0), "signal 99");
+    }
+
+    /// The report is written on the alternate signal stack, which the runtime sizes for the signal
+    /// frame (as large as the CPU's extended state needs) and little more: with too little room the
+    /// handler overflows it and the process dies with no message. A foreign call gives its thread
+    /// a stack the report fits on, so a fault taken on a thread whose stack has next to no room
+    /// beyond the frame is still named.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_fault_is_reported_from_a_small_alternate_stack() {
+        use std::io::Read;
+
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--ignored",
+                "--exact",
+                "interp::crash::tests::fault_on_a_small_alternate_stack",
+                "--nocapture",
+            ])
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut pipe = child.stderr.take().unwrap();
+        let reader = std::thread::spawn(move || {
+            let mut text = String::new();
+
+            let _ = pipe.read_to_string(&mut text);
+
+            text
+        });
+        let started = std::time::Instant::now();
+        let status = loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                break Some(status);
+            }
+
+            if started.elapsed() > std::time::Duration::from_secs(60) {
+                child.kill().unwrap();
+                child.wait().unwrap();
+
+                break None;
+            }
+
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        let stderr = reader.join().unwrap();
+
+        assert_eq!(
+            status.and_then(|s| s.code()),
+            Some(CRASH_STATUS),
+            "{stderr}"
+        );
+        assert!(stderr.contains("native code crashed"), "{stderr}");
+    }
+
+    /// The fault of [`a_fault_is_reported_from_a_small_alternate_stack`], taken in a process of
+    /// its own: it ends that process.
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "run by a_fault_is_reported_from_a_small_alternate_stack"]
+    #[allow(unsafe_code)]
+    fn fault_on_a_small_alternate_stack() {
+        use std::ffi::{c_int, c_ulong, c_void};
+
+        // What the handler may use beyond the signal frame.
+        const ROOM: usize = 512;
+        const AT_MINSIGSTKSZ: c_ulong = 51;
+
+        #[repr(C)]
+        struct Stack {
+            sp: *mut c_void,
+            flags: c_int,
+            size: usize,
+        }
+
+        unsafe extern "C" {
+            fn sigaltstack(new: *const Stack, old: *mut Stack) -> c_int;
+            fn getauxval(kind: c_ulong) -> c_ulong;
+
+            fn mmap(
+                at: *mut c_void,
+                len: usize,
+                prot: c_int,
+                flags: c_int,
+                fd: c_int,
+                offset: i64,
+            ) -> *mut c_void;
+
+            fn mprotect(at: *mut c_void, len: usize, prot: c_int) -> c_int;
+        }
+
+        std::thread::spawn(|| {
+            // SAFETY: `getauxval` only reads the auxiliary vector.
+            let frame = usize::try_from(unsafe { getauxval(AT_MINSIGSTKSZ) }).unwrap_or(0);
+            let size = frame.max(2048) + ROOM;
+            // A page nothing may touch below the stack: running past it is a fault, not a quiet
+            // write into the neighbouring memory.
+            let page = 4096;
+            let (read_write, none, private_anonymous) = (3, 0, 0x22);
+            let length = size.next_multiple_of(page) + page;
+            // SAFETY: an anonymous mapping that is never unmapped.
+            let memory = unsafe {
+                mmap(
+                    std::ptr::null_mut(),
+                    length,
+                    read_write,
+                    private_anonymous,
+                    -1,
+                    0,
+                )
+            };
+
+            assert_ne!(memory as isize, -1);
+            // SAFETY: the first page of the mapping.
+            assert_eq!(unsafe { mprotect(memory, page, none) }, 0);
+            let stack = Stack {
+                // SAFETY: inside the mapping.
+                sp: unsafe { memory.add(page) },
+                flags: 0,
+                size: length - page,
+            };
+
+            // SAFETY: `stack` describes memory that is never freed.
+            let set = unsafe { sigaltstack(&raw const stack, std::ptr::null_mut()) };
+
+            assert_eq!(set, 0);
+            let program = program();
+            let state = ExecState::default();
+            let _call = ForeignCall::enter("probe", &state, &program, AddressMap::HOST);
+
+            // SAFETY: none; this is the fault the handler reports.
+            unsafe { std::ptr::write_volatile(0x10 as *mut u8, 1) };
+        })
+        .join()
+        .unwrap();
     }
 }

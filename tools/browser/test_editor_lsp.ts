@@ -13,6 +13,7 @@ import {
   fromMark,
   hoverTip,
   marksOf,
+  placeTip,
   pointAt,
   problemsAt,
   problemsOf,
@@ -468,4 +469,33 @@ test('a popover goes soon after the pointer leaves its name, and stays on it or 
   } finally {
     g.matchMedia = saved;
   }
+});
+
+test('a popover is placed inside its bounds at every edge', () => {
+  const bounds = { left: 0, top: 0, right: 400, bottom: 300 };
+  const inside = (p: { left: number; top: number; maxHeight: number }, w: number, h: number) => {
+    const height = Math.min(h, p.maxHeight);
+    assert(p.left >= bounds.left && p.left + w <= bounds.right, `left ${p.left}`);
+    assert(p.top >= bounds.top && p.top + height <= bounds.bottom, `top ${p.top} height ${height}`);
+  };
+  const size = { width: 200, height: 120 };
+  // Room above: it sits above the pointer.
+  const mid = placeTip({ x: 100, y: 200 }, size, bounds);
+  assert(mid.top + size.height <= 200);
+  inside(mid, size.width, size.height);
+  // Near the top, it goes below.
+  const top = placeTip({ x: 100, y: 20 }, size, bounds);
+  assert(top.top > 20);
+  inside(top, size.width, size.height);
+  // At the right and left edges it is moved in.
+  inside(placeTip({ x: 395, y: 200 }, size, bounds), size.width, size.height);
+  inside(placeTip({ x: -5, y: 200 }, size, bounds), size.width, size.height);
+  // Too tall for either side: it takes the larger side and is cut to fit.
+  const tall = { width: 200, height: 500 };
+  const cut = placeTip({ x: 100, y: 120 }, tall, bounds);
+  assert(cut.maxHeight < tall.height);
+  inside(cut, tall.width, tall.height);
+  // Wider than the bounds: it starts at the left margin.
+  const wide = placeTip({ x: 100, y: 200 }, { width: 600, height: 50 }, bounds);
+  assert.equal(wide.left, 8);
 });

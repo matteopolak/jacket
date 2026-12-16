@@ -74,7 +74,7 @@ impl Names {
 
             let (name, flags) = match &func.linkage {
                 Linkage::Export(name) => (name.clone(), jai::SYM_GLOBAL),
-                Linkage::Internal => (format!("{}.{i}", func.name), reach(plan.shared_funcs[i])),
+                Linkage::Internal => (program.func_symbol(i), reach(plan.shared_funcs[i])),
             };
 
             funcs.push(Some((name, flags)));
@@ -130,7 +130,7 @@ impl Names {
             globals.push(match &g.export {
                 Some(name) => (name.clone(), jai::SYM_DATA | jai::SYM_GLOBAL),
                 None => (
-                    format!("{}.g{i}", g.name),
+                    program.global_symbol(i),
                     jai::SYM_DATA | reach(plan.shared_globals[i]),
                 ),
             });

@@ -132,3 +132,81 @@ fn polymorph_instances_are_numbered_within_their_procedure_under_every_seed() {
     );
     assert_eq!(instance_symbols("7"), base);
 }
+
+/// The LLVM IR and the executable of `function-keys.jai`, built with `JAIC_PROC_SCRAMBLE=seed`
+/// (`None`: without it), which leaves gaps between function numbers. A symbol name, a stack
+/// trace hash or a partition that followed the numbers would differ. Every build of one test
+/// goes to the same folder (`tag`), because a Mach-O executable's id covers the paths it was
+/// linked from.
+fn function_output(tag: &str, seed: Option<&str>) -> (Vec<u8>, Vec<u8>) {
+    let dir = std::env::temp_dir().join(format!("jaic-function-keys-{}-{tag}", std::process::id()));
+    let ir = dir.join("out.ll");
+    let mut command = std::process::Command::new(jaic());
+
+    std::fs::create_dir_all(&dir).unwrap();
+    command
+        .arg(fixture("function-keys.jai"))
+        .args(["-serial_parse", "-threads", "1", "-backend", "llvm"])
+        .arg("-output_path")
+        .arg(&dir)
+        .arg("-emit_ir")
+        .arg(&ir);
+
+    match seed {
+        Some(seed) => command.env("JAIC_PROC_SCRAMBLE", seed),
+        None => command.env_remove("JAIC_PROC_SCRAMBLE"),
+    };
+
+    let output = command.output().unwrap();
+
+    assert!(output.status.success(), "{output:?}");
+    let built = (
+        std::fs::read(&ir).unwrap(),
+        std::fs::read(dir.join("function-keys")).unwrap(),
+    );
+
+    std::fs::remove_dir_all(&dir).unwrap();
+    built
+}
+
+#[test]
+fn function_symbols_and_code_do_not_follow_function_numbers() {
+    let base = function_output("scramble", None);
+
+    for seed in ["1", "2", "3", "7"] {
+        let scrambled = function_output("scramble", Some(seed));
+
+        assert!(
+            base.0 == scrambled.0,
+            "the LLVM IR differs under JAIC_PROC_SCRAMBLE={seed}"
+        );
+        assert!(
+            base.1 == scrambled.1,
+            "the executable differs under JAIC_PROC_SCRAMBLE={seed}"
+        );
+    }
+}
+
+#[test]
+fn global_symbols_carry_a_key_and_no_counter() {
+    let (ir, _) = function_output("globals", None);
+    let ir = String::from_utf8(ir).unwrap();
+    let mut names = Vec::new();
+
+    for stem in ["str.", "const."] {
+        for (at, _) in ir.match_indices(&format!("@{stem}")) {
+            let rest = &ir[at + 1 + stem.len()..];
+            let digits: String = rest.chars().take_while(char::is_ascii_hexdigit).collect();
+
+            names.push(format!("{stem}{digits}"));
+        }
+    }
+
+    assert!(!names.is_empty(), "the fixture has a string or a constant");
+    assert!(
+        names
+            .iter()
+            .all(|n| n.split('.').nth(1).unwrap().len() == 16),
+        "a global is named by a key, not by a count: {names:?}"
+    );
+}

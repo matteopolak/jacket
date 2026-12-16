@@ -33,11 +33,12 @@ pub fn instrument(program: &mut Program, layout: &TraceLayout, data: &DataLayout
             continue;
         }
 
+        let key = program.func_keys[i];
         let info_global = info_global(program, FuncId(i as u32), &info, &layout.info, data);
         let func = program.funcs[i].as_mut().unwrap();
 
         func.trace = None;
-        instrument_func(func, FuncId(i as u32), &info, info_global, layout);
+        instrument_func(func, key, &info, info_global, layout);
     }
 }
 
@@ -237,7 +238,7 @@ fn info_global(
 
             bytes.push(0);
             let g = program.add_global(Global {
-                name: format!("trace_text.{}", program.globals.len()),
+                name: format!("trace_text.{:x}", text_key(text)),
                 size: bytes.len() as u64,
                 align: 1,
                 init: bytes,
@@ -265,7 +266,7 @@ fn info_global(
         addend: 0,
     });
     program.add_global(Global {
-        name: format!("trace_info.{}", id.0),
+        name: format!("trace_info.{:x}", program.func_keys[id.0 as usize]),
         size: at.size,
         align: 8,
         init,
@@ -350,9 +351,19 @@ impl Emit<'_> {
     }
 }
 
+/// A name for a string global that follows its text, not where it was added.
+fn text_key(text: &str) -> u64 {
+    use std::hash::Hasher;
+
+    let mut h = crate::fxhash::FxHasher::default();
+
+    h.write(text.as_bytes());
+    h.finish()
+}
+
 fn instrument_func(
     func: &mut Func,
-    id: FuncId,
+    key: u64,
     info: &TraceInfo,
     info_global: GlobalId,
     layout: &TraceLayout,
@@ -473,7 +484,7 @@ fn instrument_func(
     let one = e.iconst(&mut first, Ty::I32, 1);
 
     e.store_at(&mut first, Ty::I32, node, n.call_depth, one);
-    let seed = e.iconst(&mut first, Ty::I64, HASH_SEED ^ id.0 as u64);
+    let seed = e.iconst(&mut first, Ty::I64, HASH_SEED ^ key);
     let prime = e.iconst(&mut first, Ty::I64, HASH_PRIME);
     let hash = e.bin(&mut first, BinOp::Mul, Ty::I64, seed, prime);
 
@@ -509,7 +520,7 @@ fn instrument_func(
     });
     let thirty_two = e.iconst(&mut nested, Ty::I64, 32);
     let shifted = e.bin(&mut nested, BinOp::Shl, Ty::I64, caller_line64, thirty_two);
-    let func_id = e.iconst(&mut nested, Ty::I64, id.0 as u64);
+    let func_id = e.iconst(&mut nested, Ty::I64, key);
     let mixed = e.bin(&mut nested, BinOp::Xor, Ty::I64, hash, func_id);
     let mixed = e.bin(&mut nested, BinOp::Xor, Ty::I64, mixed, shifted);
     let prime = e.iconst(&mut nested, Ty::I64, HASH_PRIME);

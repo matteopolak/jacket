@@ -16,6 +16,7 @@ Window_Info :: struct {
 
 // The part of a `Window_Info` that belongs to the platform. On Linux it is the GLX window that is drawn into, which is
 // the X window itself; on Windows it is the window's device context; elsewhere it is empty.
+// Sources: [@qiekn/jai-software-rasterizer, 666_playground/modules/Checkno/backend/gl.jai:17], [@pixelrifts/jai-shader-transpiler, src/backend.jai:69]
 Window_Info_Platform_Specific :: struct {
     #if OS == .LINUX {
         glx_window: X.GLXWindow;

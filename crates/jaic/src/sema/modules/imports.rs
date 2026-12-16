@@ -255,8 +255,8 @@ impl Compiler {
             ast::ImportSource::File(path) | ast::ImportSource::Dir(path) => {
                 let entry = import_entry(
                     &*self.src.fs,
-                    &self.options.import_paths,
-                    &self.options.package_imports,
+                    self.options.import_paths(),
+                    self.options.package_imports(),
                     &import.source,
                     &dir,
                 )

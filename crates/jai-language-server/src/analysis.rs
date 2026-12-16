@@ -104,7 +104,7 @@ pub(crate) struct Analysis {
     pub type_parameters: Vec<TypeParameter>,
     /// The compiler's tokens of the text (after parse recovery), for the features that read
     /// syntax the rows do not keep, and the lexical errors among them.
-    pub syntax_tokens: std::sync::Arc<Vec<jaic::lexer::Token>>,
+    pub syntax_tokens: std::sync::Arc<jaic::lexer::TokenList>,
     pub lex_errors: Vec<jaic::source::Span>,
     /// The lexical and syntax errors that carry suggestions, for the quick fixes.
     pub syntax_fixes: Vec<SyntaxFix>,
@@ -217,7 +217,7 @@ impl Analysis {
         if nesting(tokens) > limits.recursive_tokens {
             result.tokens = editor_tokens(tokens);
             result.format_calls = crate::format::calls(tokens, text);
-            result.links = jaic::project::scan_directives(tokens);
+            result.links = jaic::project::scan_directives(tokens, tokens.literals());
             result.diagnostic(
                 &index,
                 text,
@@ -226,7 +226,10 @@ impl Analysis {
                 DiagnosticCode::Limit,
                 "Conservative parser recursion budget exceeded; tokens remain available.",
             );
-            result.syntax_tokens = std::sync::Arc::new(tokens.to_vec());
+            result.syntax_tokens = std::sync::Arc::new(jaic::lexer::TokenList::from_parts(
+                tokens.to_vec(),
+                tokens.literals().clone(),
+            ));
 
             return result;
         }
@@ -254,7 +257,7 @@ impl Analysis {
         // those current tokens too, or an unaffected name may still look like a string.
         result.tokens = editor_tokens(&parsed.tokens);
         result.format_calls = crate::format::calls(&parsed.tokens, text);
-        result.links = jaic::project::scan_directives(&parsed.tokens);
+        result.links = jaic::project::scan_directives(&parsed.tokens, parsed.tokens.literals());
 
         if result.tokens.len() > limits.tokens {
             let at = result.tokens[limits.tokens].span;

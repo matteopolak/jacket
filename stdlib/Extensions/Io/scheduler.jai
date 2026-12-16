@@ -210,7 +210,7 @@ Scheduler :: struct {
     // The alternate signal stack the stack overflow report runs on (overflow.jai).
     #if OS != .WINDOWS {
         alt_memory: *void;
-        alt_previous: POSIX.stack_t;
+        alt_previous: POSIX_Signals.stack_t;
     }
 }
 

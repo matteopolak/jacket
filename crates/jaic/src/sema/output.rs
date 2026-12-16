@@ -61,7 +61,7 @@ impl Output {
             return g;
         }
 
-        let name = format!("const.{}", self.program.globals.len());
+        let name = "const".to_string();
 
         self.program.add_global(ir::Global {
             name,
@@ -120,7 +120,7 @@ impl Output {
 
         init.push(0); // keep literals C-compatible
         let g = self.program.add_global(ir::Global {
-            name: format!("str.{}", self.strings.len()),
+            name: "str".to_string(),
             size: init.len() as u64,
             align: 1,
             init,

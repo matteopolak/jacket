@@ -52,7 +52,7 @@ body-probe = ["jaic/body-probe"]
 speculative-bodies = ["jaic/speculative-bodies"]
 # mimalloc under the memory-limit counter instead of the system allocator (on with either LLVM
 # feature; `--no-default-features` alone keeps the system allocator).
-mimalloc = ["dep:mimalloc"]
+mimalloc = ["dep:mimalloc", "jaic-native?/mimalloc"]
 
 [dev-dependencies]
 test-support = { path = "../test-support" }

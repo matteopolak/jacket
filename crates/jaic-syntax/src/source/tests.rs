@@ -251,6 +251,177 @@ fn naming_the_typechecked_message_is_tracked_per_build() {
     assert!(named(&second));
 }
 
+/// Whether a map that was given one file `text` at `path` reports each flag.
+fn flags_of(path: &str, text: &str) -> (bool, bool, bool) {
+    let mut map = SourceMap::default();
+
+    map.add(path, text.into());
+
+    let usage = map.typechecked_use.get();
+
+    (
+        usage & TYPECHECKED_NAMED != 0,
+        usage & CODE_NODES_NAMED != 0,
+        map.may_export_typed_code(),
+    )
+}
+
+#[test]
+fn a_name_counts_wherever_the_text_spells_it() {
+    let message = |text: &str| flags_of("/app/a.jai", text);
+
+    assert_eq!(message("m: *Message_Typechecked;"), (true, false, true));
+    assert_eq!(message("x := compiler_get_nodes(c);"), (false, true, true));
+    assert_eq!(message("x :: 1;"), (false, false, false));
+    // Comments, strings, `#insert` text and dead branches all count: the text is not lexed.
+    assert!(message("// Message_Typechecked\nx :: 1;").0);
+    assert!(message("/* compiler_get_nodes */ x :: 1;").1);
+    assert!(message("s :: \"Message_Typechecked\";").0);
+    assert!(message("#insert \"c := compiler_get_nodes(w);\";").1);
+    assert!(message("#if false { m: *Message_Typechecked; }").0);
+    // Part of a longer name counts, a partial spelling does not.
+    assert!(message("My_Message_Typechecked_2 :: 1;").0);
+    assert!(message("x_compiler_get_nodes_y :: 1;").1);
+    assert_eq!(
+        message("Message_Typecheck compiler_get_node"),
+        (false, false, false)
+    );
+    assert_eq!(
+        message("message_typechecked Compiler_get_nodes"),
+        (false, false, false)
+    );
+    assert_eq!(
+        message("Message_ Typechecked compiler_get nodes"),
+        (false, false, false)
+    );
+    // Both at once.
+    assert_eq!(
+        message("Message_Typechecked; compiler_get_nodes;"),
+        (true, true, true)
+    );
+}
+
+#[test]
+fn a_name_is_found_at_every_position_and_beside_every_byte() {
+    for name in ["Message_Typechecked", "compiler_get_nodes"] {
+        for before in 0..24usize {
+            for after in 0..10usize {
+                for filler in ["_", "x", "é", " "] {
+                    let text = format!("{}{name}{}", filler.repeat(before), filler.repeat(after));
+                    let (message, nodes, _) = flags_of("/app/a.jai", &text);
+
+                    assert_eq!(message, name == "Message_Typechecked", "{text:?}");
+                    assert_eq!(nodes, name == "compiler_get_nodes", "{text:?}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn the_files_that_define_the_names_do_not_count() {
+    // The record's definition and the `Compiler` module's declaration of `compiler_get_nodes`.
+    assert_eq!(
+        flags_of(
+            "/lib/Compiler/contract-records.jai",
+            "Message_Typechecked :: struct {}"
+        ),
+        (false, false, false)
+    );
+    assert_eq!(
+        flags_of("/lib/Compiler/workspace.jai", "compiler_get_nodes :: ();"),
+        (false, false, false)
+    );
+    // Each exclusion is for its own name only.
+    assert_eq!(
+        flags_of(
+            "/lib/Compiler/workspace.jai",
+            "Message_Typechecked compiler_get_nodes"
+        ),
+        (true, false, true)
+    );
+    assert_eq!(
+        flags_of("/lib/Compiler/contract-records.jai", "compiler_get_nodes"),
+        (false, true, true)
+    );
+    assert_eq!(
+        flags_of("C:\\lib\\Compiler\\workspace.jai", "compiler_get_nodes"),
+        (false, false, false)
+    );
+}
+
+#[test]
+fn the_flags_turn_on_as_files_are_added_and_stay_on() {
+    let mut map = SourceMap::default();
+
+    map.add("/app/a.jai", "x :: 1;".into());
+    assert!(!map.may_export_typed_code());
+    map.add("/app/b.jai", "y := compiler_get_nodes;".into());
+    assert!(map.may_export_typed_code());
+    assert_eq!(map.typechecked_use.get(), CODE_NODES_NAMED);
+    map.add("/app/c.jai", "z: Message_Typechecked;".into());
+    assert_eq!(
+        map.typechecked_use.get(),
+        CODE_NODES_NAMED | TYPECHECKED_NAMED
+    );
+    map.add("/app/d.jai", "w :: 1;".into());
+    assert_eq!(
+        map.typechecked_use.get(),
+        CODE_NODES_NAMED | TYPECHECKED_NAMED
+    );
+    // A file added whole counts as one added from text; replacing text does not look again.
+    let mut other = SourceMap::default();
+
+    other.add_file(SourceFile::new(
+        "/app/e.jai".into(),
+        "compiler_get_nodes".into(),
+    ));
+    assert!(other.may_export_typed_code());
+
+    let mut replaced = SourceMap::default();
+    let id = replaced.add("/app/f.jai", "x :: 1;".into());
+
+    replaced.replace_text(id, "Message_Typechecked".into());
+    assert!(!replaced.may_export_typed_code());
+    assert_eq!(replaced.typechecked_use.get(), 0);
+}
+
+#[test]
+fn the_names_are_found_the_way_a_substring_search_finds_them() {
+    let mut seed = 7u64;
+    let pieces = [
+        "Message_Typechecked",
+        "compiler_get_nodes",
+        "Message_",
+        "Typechecked",
+        "compiler_get_",
+        "_get_nodes",
+        "_",
+        "__",
+        "_T",
+        "_g",
+        "e_T",
+        "r_g",
+        "é",
+        " x ",
+        "\n",
+    ];
+
+    for _ in 0..4000 {
+        let mut text = String::new();
+
+        for _ in 0..=(seed % 7) {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            text.push_str(pieces[(seed >> 33) as usize % pieces.len()]);
+        }
+
+        let (message, nodes, _) = flags_of("/app/a.jai", &text);
+
+        assert_eq!(message, text.contains("Message_Typechecked"), "{text:?}");
+        assert_eq!(nodes, text.contains("compiler_get_nodes"), "{text:?}");
+    }
+}
+
 #[test]
 fn updating_after_random_edits_matches_a_full_rebuild() {
     let mut seed = 31;

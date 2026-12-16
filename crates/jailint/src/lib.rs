@@ -26,6 +26,12 @@ pub fn rule_url(rule: &str) -> String {
     format!("https://jacket.matteopolak.com/lint-rules/{rule}")
 }
 
+/// Whether a finding of `rule` marks code nothing uses, which an editor fades as well as
+/// underlines (`unused_variable`: the name; `unused_import`: the import).
+pub fn fades(rule: &str) -> bool {
+    RULES.iter().any(|r| r.name == rule && r.fades)
+}
+
 use std::sync::Arc;
 
 use jaic::sema::Compiler;

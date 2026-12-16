@@ -152,7 +152,7 @@ impl Compiler {
             let at = i as u64 * stride;
             let text = note.text.as_bytes();
 
-            self.options.layout.write_u64(
+            self.options.layout().write_u64(
                 &mut data.bytes[(at + view.count) as usize..],
                 text.len() as u64,
             );

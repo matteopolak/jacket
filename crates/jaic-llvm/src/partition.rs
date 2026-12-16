@@ -62,7 +62,9 @@ pub(crate) fn flat(program: &Program, units: usize) -> Plan {
     let mut order: Vec<usize> = (0..program.funcs.len()).collect();
     let weight = |i: usize| program.funcs[i].as_ref().map_or(0, func_weight);
 
-    order.sort_by_key(|&i| std::cmp::Reverse(weight(i)));
+    // Equal weights go by the function's key, not its number, so the same functions land in the
+    // same unit however the program numbered them.
+    order.sort_by_key(|&i| (std::cmp::Reverse(weight(i)), program.func_keys[i]));
     let mut load = vec![0usize; units];
 
     load[0] = program.globals.iter().map(global_weight).sum();

@@ -16,7 +16,7 @@ SOCKET_ERROR :: -1;
 // The error `get_last_socket_error()` reports when a non-blocking call has nothing to do yet (`EWOULDBLOCK`). On Linux,
 // macOS and Android `EAGAIN` has the same value for the sockets here.
 // Sources: [@dbechrd/jai-netcode, module.jai:1258], [@pursche/hyperserve, module.jai:800], [@candtechsoftware/jainet, src/modules.jai:95]
-SOCKET_WOULDBLOCK :: cast(Posix_Api.OS_Error_Code) Posix_Api.EWOULDBLOCK;
+SOCKET_WOULDBLOCK :: cast(Posix_Api_Errno.OS_Error_Code) Posix_Api_Errno.EWOULDBLOCK;
 
 // Prepares the socket layer and returns whether it is ready.
 //
@@ -56,8 +56,8 @@ socket_init :: inline () -> bool {
 // assert(get_last_socket_error() != 0);
 // ```
 // Sources: [@rluba/wait_group, examples/example.jai:94], [@dinkelspiel/prairie, prairie.jai:102], [@rluba/jai-redis, module.jai:373]
-get_last_socket_error :: inline () -> Posix_Api.OS_Error_Code {
-    return Posix_Api.errno();
+get_last_socket_error :: inline () -> Posix_Api_Errno.OS_Error_Code {
+    return Posix_Api_Errno.errno();
 }
 
 // Switches `s` between blocking and non-blocking mode and returns whether it worked.
@@ -78,16 +78,16 @@ get_last_socket_error :: inline () -> Posix_Api.OS_Error_Code {
 // ```
 // Sources: [@rluba/wait_group, examples/example.jai:44], [@rluba/cluster, cluster.jai:169], [@pursche/wait_group, examples/example.jai:44]
 set_blocking :: (s: Socket, blocking: bool) -> bool {
-    flags := Posix_Api.fcntl(s, Posix_Api.F_GETFL);
+    flags := Posix_Api_Files.fcntl(s, Posix_Api_Files.F_GETFL);
     if flags < 0 {
         report_error();
         return false;
     }
 
-    if blocking flags &= ~Posix_Api.O_NONBLOCK;
-    else flags |= Posix_Api.O_NONBLOCK;
+    if blocking flags &= ~Posix_Api_Files.O_NONBLOCK;
+    else flags |= Posix_Api_Files.O_NONBLOCK;
 
-    if Posix_Api.fcntl(s, Posix_Api.F_SETFL, flags) != 0 {
+    if Posix_Api_Files.fcntl(s, Posix_Api_Files.F_SETFL, flags) != 0 {
         report_error();
         return false;
     }
@@ -171,7 +171,7 @@ set_keepalive :: (s: Socket, keepalive: bool, idle_seconds_before_keepalive: s32
 // Sources: [@dinkelspiel/prairie, prairie.jai:81], [@smari/jai-redis, module.jai:79], [@rluba/jai-redis, module.jai:16]
 close_and_reset :: (s: *Socket, loc := #caller_location) {
     if s.* != INVALID_SOCKET {
-        if Posix_Api.close(s.*) != 0 report_error();
+        if Posix_Api_Files.close(s.*) != 0 report_error();
         s.* = INVALID_SOCKET;
     }
 }
@@ -250,7 +250,7 @@ descriptor_byte :: (fd: s32) -> s64 {
 
 // The result of a `bind` that was refused before reaching the system: `-1`, with the socket error set to invalid argument.
 refuse_address :: () -> s32 {
-    Posix_Api.set_errno(cast(Posix_Api.OS_Error_Code) Posix_Api.EINVAL);
+    Posix_Api_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) Posix_Api_Errno.EINVAL);
 
     return -1;
 }
@@ -258,4 +258,5 @@ refuse_address :: () -> s32 {
 #scope_file
 #import "Basic";
 #import "internal/descriptor-set";
-Posix_Api :: #import "internal/bindings/posix-api";
+Posix_Api_Errno :: #import "internal/bindings/posix/errno";
+Posix_Api_Files :: #import "internal/bindings/posix/files";

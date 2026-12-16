@@ -46,7 +46,7 @@ impl Compiler {
             return Ok(g);
         }
 
-        let size = runtime_info_layout(&self.options.layout).size;
+        let size = runtime_info_layout(&self.options.layout()).size;
         let g = self
             .out
             .data_global(RUNTIME_INFO, size, Vec::new(), Vec::new());
@@ -118,7 +118,7 @@ impl Compiler {
             .collect();
 
         types.sort_by_key(|&(t, _)| t);
-        let layout = self.options.layout;
+        let layout = self.options.layout();
         let pointer = layout.ptr_bytes();
         let table_relocs = (0..types.len())
             .map(|i| reloc(i as u64 * pointer, types[i].1))

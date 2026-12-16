@@ -12,7 +12,7 @@ environment_tool :: (name: string, fallback: string) -> string {
     key := to_c_string(name);
 
     defer free(key);
-    found := Posix_Api.getenv(key);
+    found := Posix_Api_Stdlib.getenv(key);
     if !found || found[0] == 0 return fallback;
 
     return to_string(found);
@@ -25,7 +25,7 @@ create_intermediate_directory :: (basename: string) -> string, bool {
     native := to_c_string(template);
 
     defer free(native);
-    if !Posix_Api.mkdtemp(native) return .{}, false;
+    if !make_temporary_directory(native) return .{}, false;
 
     return copy_string(to_string(native)), true;
 }
@@ -33,7 +33,7 @@ create_intermediate_directory :: (basename: string) -> string, bool {
 cleanup_file :: (path: string, failure: *string) -> bool {
     native := to_c_string(path);
     defer free(native);
-    if Posix_Api.unlink(native) == 0 || cast(s32) Posix_Api.errno() == Posix_Api.ENOENT return true;
+    if Posix_Api_Files.unlink(native) == 0 || cast(s32) Posix_Api_Errno.errno() == Posix_Api_Errno.ENOENT return true;
     return remember_failure("BuildCpp intermediate file cleanup failed", failure);
 }
 
@@ -72,4 +72,13 @@ append_link_arguments :: (args: *[..] string, compiler: string, staged: string, 
 
 #scope_file
 #import "Basic";
-Posix_Api :: #import "internal/bindings/posix-api";
+Posix_Api_Errno :: #import "internal/bindings/posix/errno";
+Posix_Api_Files :: #import "internal/bindings/posix/files";
+Posix_Api_Stdlib :: #import "internal/bindings/posix/stdlib";
+
+// The header that declares `mkdtemp` depends on the system.
+#if OS == .MACOS {
+    make_temporary_directory :: Posix_Api_Files.mkdtemp;
+} else {
+    make_temporary_directory :: Posix_Api_Stdlib.mkdtemp;
+}

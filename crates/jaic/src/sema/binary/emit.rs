@@ -345,10 +345,10 @@ impl Compiler {
         let y = if is_shift {
             let rt = self.ir_ty(rhs_ty).unwrap();
 
-            if rt.size(&self.options.layout) == t.size(&self.options.layout) {
+            if rt.size(&self.options.layout()) == t.size(&self.options.layout()) {
                 y
             } else {
-                let conv = if rt.size(&self.options.layout) > t.size(&self.options.layout) {
+                let conv = if rt.size(&self.options.layout()) > t.size(&self.options.layout()) {
                     ir::ConvOp::Trunc
                 } else {
                     ir::ConvOp::ZExt
@@ -378,7 +378,7 @@ impl Compiler {
             );
         }
 
-        if self.options.arithmetic_overflow_check != 0
+        if self.options.arithmetic_overflow_check() != 0
             && !f.checks_off.no_aoc()
             && !f.type_only
             && matches!(ir_op, ir::BinOp::Add | ir::BinOp::Sub | ir::BinOp::Mul)
@@ -417,7 +417,7 @@ impl Compiler {
             return Ok(());
         }
 
-        let width = f.b.iconst(Ty::I64, t.size(&self.options.layout));
+        let width = f.b.iconst(Ty::I64, t.size(&self.options.layout()));
         let overflowed =
             f.b.intrinsic(intrinsic, vec![x, y, width], &[Ty::I8])
                 .get(0);
@@ -442,7 +442,7 @@ impl Compiler {
 
         self.report_overflow(
             f,
-            (op, signed, t.size(&self.options.layout)),
+            (op, signed, t.size(&self.options.layout())),
             (left, right),
             span,
         )?;
@@ -501,7 +501,7 @@ impl Compiler {
             );
         };
         // Layout of the code word: bit 15 fatal, bit 14 signed, bits 7-8 operator, low bits size.
-        let code = (u64::from(self.options.arithmetic_overflow_check == 2) << 15)
+        let code = (u64::from(self.options.arithmetic_overflow_check() == 2) << 15)
             | (u64::from(signed) << 14)
             | (operator << 7)
             | size;

@@ -186,7 +186,7 @@ fn path_directive(before: &[Token]) -> Option<PathDirective> {
 }
 
 /// Whether `t` can end an expression a `.` follows.
-fn ends_expression(t: &Tok) -> bool {
+fn ends_expression(t: Tok) -> bool {
     // `#filepath.count`, `#Context.name`: directives that stand for a value.
     if let Tok::Directive(d) = t {
         return matches!(
@@ -225,7 +225,7 @@ fn ends_expression(t: &Tok) -> bool {
 fn receiver_before(tokens: &[Token], dot: usize) -> (Option<Span>, Vec<Span>) {
     let Some(mut i) = dot
         .checked_sub(1)
-        .filter(|&i| ends_expression(&tokens[i].tok) && !closes_cast_type(tokens, i))
+        .filter(|&i| ends_expression(tokens[i].tok) && !closes_cast_type(tokens, i))
     else {
         return (None, Vec::new());
     };
@@ -240,7 +240,7 @@ fn receiver_before(tokens: &[Token], dot: usize) -> (Option<Span>, Vec<Span>) {
                 match i.checked_sub(2) {
                     Some(j)
                         if tokens[i - 1].tok == Tok::Punct(P::Dot)
-                            && ends_expression(&tokens[j].tok) =>
+                            && ends_expression(tokens[j].tok) =>
                     {
                         i = j;
                     }
@@ -263,10 +263,7 @@ fn receiver_before(tokens: &[Token], dot: usize) -> (Option<Span>, Vec<Span>) {
             Tok::Punct(P::DotStar) => {
                 pure = false;
 
-                match i
-                    .checked_sub(1)
-                    .filter(|&j| ends_expression(&tokens[j].tok))
-                {
+                match i.checked_sub(1).filter(|&j| ends_expression(tokens[j].tok)) {
                     Some(j) => i = j,
                     None => break tokens[i].span.start,
                 }

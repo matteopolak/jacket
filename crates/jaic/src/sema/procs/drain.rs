@@ -37,7 +37,7 @@ impl Compiler {
     /// `dead_code_elimination = .ALL` asks for only what the program reaches, so nothing is
     /// lowered early.
     pub fn lower_source_bodies(&mut self) {
-        if self.options.dead_code != crate::sema::DeadCode::All && self.queue_source_bodies() {
+        if self.options.dead_code() != crate::sema::DeadCode::All && self.queue_source_bodies() {
             let _ = self.drain_bodies_lenient();
             let _ = self.pull_workspace_sources();
         }
@@ -440,7 +440,7 @@ impl Compiler {
 
     /// Whether the body of `id` is left unchecked (`Options::defer_library_bodies`).
     pub(in crate::sema) fn defers_body(&self, id: ProcId) -> bool {
-        self.options.defer_library_bodies && self.library_body(id)
+        self.options.defer_library_bodies() && self.library_body(id)
     }
 
     /// Whether `id` is a library procedure that is not generic, not a macro and not made for a

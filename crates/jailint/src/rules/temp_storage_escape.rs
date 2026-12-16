@@ -8,6 +8,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "temporary storage (`tprint`, `talloc`, or a procedure returning it) stored in a global or through a pointer, or returned",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

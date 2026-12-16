@@ -747,31 +747,101 @@ fn can_read_procedure_bodies(text: &str) -> bool {
         || (names_message && code.match_indices("all").any(|(at, _)| word(at, 3)))
 }
 
-fn note_typechecked_name(usage: &TypecheckedUse, table: &FileTable, path: &SourcePath, text: &str) {
-    if usage.get() & CODE_NODES_NAMED == 0 && text.contains("compiler_get_nodes") {
-        let own = crate::paths::to_slash(&path.to_string());
+const MESSAGE_NAME: &[u8] = b"Message_Typechecked";
+const NODES_NAME: &[u8] = b"compiler_get_nodes";
 
-        if !own.ends_with("Compiler/workspace.jai") {
-            usage.set(usage.get() | CODE_NODES_NAMED);
+/// How many bytes of each name the search window holds: the shorter name's length.
+const WINDOW: usize = 18;
+
+/// For each pair of bytes, how far the search window moves when the pair ends it: the distance
+/// from the pair's last use in either name (its first `WINDOW` bytes) to the window's end, or
+/// `WINDOW - 1` when neither name has the pair. Zero for the pair that ends a name's window.
+static NAME_SHIFTS: [u8; 1 << 16] = name_shifts();
+
+#[allow(
+    clippy::large_stack_arrays,
+    reason = "evaluated at compile time into a static"
+)]
+const fn name_shifts() -> [u8; 1 << 16] {
+    let names = [MESSAGE_NAME, NODES_NAME];
+    let mut shifts = [(WINDOW - 1) as u8; 1 << 16];
+    let mut name = 0;
+
+    while name < names.len() {
+        let mut end = 1;
+
+        while end < WINDOW {
+            let pair = (names[name][end - 1] as usize) << 8 | names[name][end] as usize;
+            let shift = (WINDOW - 1 - end) as u8;
+
+            if shift < shifts[pair] {
+                shifts[pair] = shift;
+            }
+
+            end += 1;
         }
+
+        name += 1;
     }
 
-    if table.bits.load(Relaxed) & TYPECHECKED_NAMED != 0 || !text.contains("Message_Typechecked") {
+    shifts
+}
+
+/// Whether `text` spells `Message_Typechecked` (first) and `compiler_get_nodes` (second),
+/// anywhere: in code, a comment, a string or part of a longer name. It looks for both at once
+/// and stops when it has found all it was asked for. The window moves by the shift of the two
+/// bytes that end it (the Wu-Manber search), so most bytes are never compared with a name.
+fn names_in(text: &str, message: bool, nodes: bool) -> (bool, bool) {
+    let bytes = text.as_bytes();
+    let (mut found_message, mut found_nodes) = (false, false);
+    let mut end = WINDOW - 1;
+
+    while end < bytes.len() {
+        let pair = usize::from(bytes[end - 1]) << 8 | usize::from(bytes[end]);
+        let shift = NAME_SHIFTS[pair];
+
+        if shift != 0 {
+            end += usize::from(shift);
+
+            continue;
+        }
+
+        let start = end + 1 - WINDOW;
+
+        found_message |= bytes[start..].starts_with(MESSAGE_NAME);
+        found_nodes |= bytes[start..].starts_with(NODES_NAME);
+
+        if (found_message || !message) && (found_nodes || !nodes) {
+            break;
+        }
+
+        end += 1;
+    }
+
+    (found_message, found_nodes)
+}
+
+fn note_typechecked_name(usage: &TypecheckedUse, table: &FileTable, path: &SourcePath, text: &str) {
+    let want_nodes = usage.get() & CODE_NODES_NAMED == 0;
+    let want_message = table.bits.load(Relaxed) & TYPECHECKED_NAMED == 0;
+
+    if !want_nodes && !want_message {
         return;
+    }
+
+    let (has_message, has_nodes) = names_in(text, want_message, want_nodes);
+
+    if has_nodes && !crate::paths::to_slash(&path.to_string()).ends_with("Compiler/workspace.jai") {
+        usage.set(usage.get() | CODE_NODES_NAMED);
     }
 
     // The record type itself and the delivery code of the `Compiler` module.
-    let own = crate::paths::to_slash(&path.to_string());
-
-    if ["Compiler/contract-records.jai"]
-        .iter()
-        .any(|file| own.ends_with(file))
+    if has_message
+        && !crate::paths::to_slash(&path.to_string()).ends_with("Compiler/contract-records.jai")
     {
-        return;
+        table.bits.fetch_or(TYPECHECKED_NAMED, Relaxed);
+        usage.set(usage.get() | TYPECHECKED_NAMED);
     }
-
-    table.bits.fetch_or(TYPECHECKED_NAMED, Relaxed);
-    usage.set(usage.get() | TYPECHECKED_NAMED);
 }
 
 impl SourceMap {

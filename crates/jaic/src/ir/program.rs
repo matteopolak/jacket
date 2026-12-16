@@ -126,11 +126,24 @@ pub struct Program {
     pub funcs: Vec<Option<Func>>,
     /// The name each function was reserved with, indexed by `FuncId`. Set before the body exists.
     pub func_names: Vec<String>,
+    /// Each function's symbolic key, indexed by `FuncId`: a hash of what the function is (its
+    /// module, source position and instance), never of where it was numbered. Symbol names,
+    /// stack trace hashes and the order partitions are made in follow it, so none of them
+    /// changes when the ids are handed out in another order. Unique within a program.
+    pub func_keys: Vec<u64>,
+    /// The keys in `func_keys`, for the check that each is taken once.
+    pub used_func_keys: crate::fxhash::HashSet<u64>,
     /// Each function's signature as soon as it is reserved for a procedure, before its body
     /// is lowered (`reserve_func_with_sig`); `None` for functions reserved without one.
     pub reserved_sigs: Vec<Option<Sig>>,
     /// Globals, indexed by `GlobalId`.
     pub globals: Vec<Global>,
+    /// Each global's key, indexed by `GlobalId` (`add_global`). Linker names follow it.
+    pub global_keys: Vec<u64>,
+    /// The keys in `global_keys`, for the check that each is taken once.
+    pub used_global_keys: crate::fxhash::HashSet<u64>,
+    /// How many globals have been made after the first with the same content key.
+    pub alike_globals: crate::fxhash::HashMap<u64, u64>,
     /// Globals holding the text of one note each, with where the note is written: an editor
     /// compile watches what compile-time code reads them (`interp::note_watch`).
     pub note_globals: crate::fxhash::HashMap<GlobalId, crate::interp::note_watch::NotePlace>,
@@ -159,20 +172,87 @@ pub struct Program {
 }
 
 impl Program {
-    /// Reserves an id and a name for a function whose body is lowered later, with no signature recorded.
-    pub fn reserve_func(&mut self, name: String) -> FuncId {
+    /// Reserves an id and a name for a function whose body is lowered later, with no signature
+    /// recorded. `key` says what the function is (`func_keys`); a key another function has is
+    /// mixed again until it is free, which only a hash collision causes.
+    pub fn reserve_func(&mut self, name: String, key: u64) -> FuncId {
+        // Under `JAIC_PROC_SCRAMBLE`, unused slots come first: nothing may follow function
+        // numbers rather than functions.
+        if let Some(seed) = crate::knobs::proc_scramble() {
+            let at = self.funcs.len() as u64;
+
+            for _ in 0..crate::knobs::scramble_gap(seed ^ 0xf00d, at, 3) {
+                self.funcs.push(None);
+                self.func_names.push(String::new());
+                self.func_keys.push(0);
+                self.reserved_sigs.push(None);
+            }
+        }
+
+        let mut key = key;
+
+        while !self.used_func_keys.insert(key) {
+            key = key.wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29) ^ 1;
+        }
+
         self.funcs.push(None);
         self.func_names.push(name);
+        self.func_keys.push(key);
         self.reserved_sigs.push(None);
         FuncId(self.funcs.len() as u32 - 1)
     }
 
     /// `reserve_func` for a function whose signature is already known.
-    pub fn reserve_func_with_sig(&mut self, name: String, sig: Sig) -> FuncId {
-        let id = self.reserve_func(name);
+    pub fn reserve_func_with_sig(&mut self, name: String, sig: Sig, key: u64) -> FuncId {
+        let id = self.reserve_func(name, key);
 
         self.reserved_sigs[id.0 as usize] = Some(sig);
         id
+    }
+
+    /// [`Func::listing`] with each `FuncId(n)` written as the symbol of function `n` instead
+    /// (`FuncId(@twice#0.1f3a)`): a number says nothing about the function and changes with the
+    /// order functions were met in.
+    pub fn listing(&self, func: &Func) -> String {
+        const MARK: &str = "FuncId(";
+        let text = func.listing();
+        let mut out = String::with_capacity(text.len());
+        let mut rest = text.as_str();
+
+        while let Some(at) = rest.find(MARK) {
+            let (before, after) = rest.split_at(at + MARK.len());
+            let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+            let symbol = after[..digits]
+                .parse::<usize>()
+                .ok()
+                .filter(|&id| after[digits..].starts_with(')') && id < self.funcs.len())
+                .map(|id| {
+                    let name = self.funcs[id]
+                        .as_ref()
+                        .map_or(self.func_names[id].as_str(), |f| f.name.as_str());
+
+                    format!("@{name}.{:x}", self.func_keys[id])
+                });
+
+            out.push_str(before);
+
+            if let Some(symbol) = symbol {
+                out.push_str(&symbol);
+                rest = &after[digits..];
+            } else {
+                rest = after;
+            }
+        }
+
+        out.push_str(rest);
+        out
+    }
+
+    /// The linker symbol of the internal function `id`: its name and its key.
+    pub fn func_symbol(&self, id: usize) -> String {
+        let name = self.funcs[id].as_ref().map_or("", |f| f.name.as_str());
+
+        format!("{name}.{:x}", self.func_keys[id])
     }
 
     /// Function `id`'s signature: its lowered body's, or the one it was reserved with.
@@ -190,10 +270,82 @@ impl Program {
         self.funcs[id.0 as usize].as_ref()
     }
 
-    /// Appends `global` and returns its id.
+    /// Appends `global` and returns its id. The global's key comes from what it is (its name,
+    /// layout, bytes and what the bytes point at), never from its number; two globals that are
+    /// alike in all of it are told apart by the order they were made in.
     pub fn add_global(&mut self, global: Global) -> GlobalId {
+        let content = self.global_content_key(&global);
+        let mut key = content;
+
+        if !self.used_global_keys.insert(key) {
+            // Alike globals are counted, so the nth is found in one step, not n.
+            let alike = self.alike_globals.entry(content).or_insert(0);
+
+            loop {
+                *alike += 1;
+                key = content.wrapping_add(alike.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+
+                if self.used_global_keys.insert(key) {
+                    break;
+                }
+            }
+        }
+
         self.globals.push(global);
+        self.global_keys.push(key);
         GlobalId(self.globals.len() as u32 - 1)
+    }
+
+    fn global_content_key(&self, g: &Global) -> u64 {
+        use std::hash::Hasher;
+
+        let mut h = crate::fxhash::FxHasher::default();
+
+        h.write(g.name.as_bytes());
+        h.write_u64(g.size);
+        h.write_u64(g.align);
+        // Large data is sampled (its length, the ends and a stride): the key only has to make
+        // alike globals rare, and `add_global` separates the ones it does not.
+        h.write_u64(g.init.len() as u64);
+
+        if g.init.len() <= 256 {
+            h.write(&g.init);
+        } else {
+            let (head, rest) = g.init.split_at(96);
+            let (_, tail) = rest.split_at(rest.len() - 96);
+
+            h.write(head);
+            h.write(tail);
+
+            for word in g.init.chunks(g.init.len() / 8).take(8) {
+                h.write(&word[..word.len().min(8)]);
+            }
+        }
+
+        h.write_u8(u8::from(g.read_only));
+        h.write(g.export.as_deref().unwrap_or("").as_bytes());
+        h.write(g.section.as_deref().unwrap_or("").as_bytes());
+
+        for reloc in &g.relocs {
+            h.write_u64(reloc.offset);
+
+            match reloc.target {
+                RelocTarget::Global(id) => h.write_u64(self.global_keys[id.0 as usize]),
+                RelocTarget::Func(id) => h.write_u64(self.func_keys[id.0 as usize]),
+                RelocTarget::Foreign(id) => {
+                    h.write(self.foreigns[id.0 as usize].symbol.as_bytes());
+                }
+            }
+
+            h.write_i64(reloc.addend);
+        }
+
+        h.finish()
+    }
+
+    /// The linker name of global `id` unless it is exported: `{name}.{key}`.
+    pub fn global_symbol(&self, id: usize) -> String {
+        format!("{}.{:016x}", self.globals[id].name, self.global_keys[id])
     }
 
     /// Appends `foreign` and returns its id.

@@ -4,6 +4,7 @@ use crate::diagnostics::Code;
 use crate::ide::{Owner, Recorder};
 use crate::ir::Ty;
 use crate::sema::lower::{FnCtx, Immutable, Operand};
+use crate::sema::options_access::Frame;
 use crate::sema::scope::{EntityKind, ScopeKind, UsingEntry};
 use crate::sema::{
     Arc, Compiler, Diagnostic, InstanceKeyValue, ProcId, Result, Span, Sym, TypeId, Value, ast,
@@ -28,10 +29,13 @@ impl Compiler {
             self.epochs.placeholder_misses,
             self.epochs.in_progress_misses,
         );
+        let frame = Frame::enter();
         let result = self.lower_body_uncached(id).map_err(|mut error| {
             self.note_instantiation(id, &mut error);
             error
         });
+
+        self.note_options_read(self.proc(id).span, frame.leave());
 
         self.ide_record_body_result(id, self.lower_epoch(), misses, &result);
         result
@@ -188,7 +192,7 @@ impl Compiler {
         f.proc = Some(id);
         f.checks_off = header.flags.checks_off();
 
-        if !self.options.array_bounds_check {
+        if !self.options.array_bounds_check() {
             f.checks_off = f.checks_off.with(ast::CheckBits::NO_ABC);
         }
 
@@ -202,7 +206,7 @@ impl Compiler {
         self.check_interrupt_handler(id, span)?;
         f.b.func.target_features = header.flags.target_features.as_deref().map(str::to_string);
 
-        if func_id.is_some() && self.options.null_pointer_check && !header.flags.no_abc() {
+        if func_id.is_some() && self.options.null_pointer_check() && !header.flags.no_abc() {
             f.b.func.null_checks = true;
             self.note_check_handler(span)?;
         }

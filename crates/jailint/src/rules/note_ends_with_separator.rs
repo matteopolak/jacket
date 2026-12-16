@@ -25,6 +25,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "a note whose text ends with `,` or `;`, which was probably meant to end the list or statement",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
@@ -33,9 +34,10 @@ pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {
     }
 
     for t in cx.tokens {
-        let Tok::Note(text) = &t.tok else {
+        let Tok::Note(text) = t.tok else {
             continue;
         };
+        let text = cx.tokens.literals().note(text);
         let Some(last) = text.chars().last().filter(|c| matches!(c, ',' | ';')) else {
             continue;
         };

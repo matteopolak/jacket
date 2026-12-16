@@ -52,6 +52,7 @@ pub const COMPILER_NOTES: [&str; 7] = [
 ];
 
 use body_probe::{Probed, W};
+mod cache_report;
 mod callable;
 pub(crate) mod calls;
 mod cast_shift;
@@ -90,6 +91,7 @@ mod modules;
 mod name_caches;
 mod namespace_hints;
 mod namespaces;
+pub mod options_access;
 mod output;
 pub mod perf;
 mod private_names;
@@ -104,6 +106,7 @@ mod stdlib_index;
 mod stmt;
 pub(crate) mod structs;
 mod suggestions;
+mod symbolic;
 mod trap_report;
 mod type_state;
 mod typeinfo;
@@ -115,6 +118,7 @@ use std::sync::Arc;
 
 /// The `#asm` instruction table, for editors (`jailsp`).
 pub use asm::catalog as asm_catalog;
+pub use cache_report::{CacheLedger, Reason, UnitReport};
 pub use code_export::{Contents, Modification};
 pub use compile_time::CompileTime;
 pub use diagnostics::Diagnostics;
@@ -788,19 +792,19 @@ impl Compiler {
         self.ct.interp.release_code();
     }
 
-    /// Creates a compiler that reads sources through `fs`, with the root scope and the built-in declarations set up. The interpreter's step budget is `options.eval_step_limit`.
+    /// Creates a compiler that reads sources through `fs`, with the root scope and the built-in declarations set up. The interpreter's step budget is `options.eval_step_limit()`.
     pub fn new(options: Options, fs: SharedFs) -> Self {
         body_probe::init();
         speculative::init();
         let cross_target = options.is_cross_build();
-        let layout = options.layout;
+        let layout = options.layout();
         let mut c = Compiler {
             pr: ProcState::scrambled(crate::knobs::proc_scramble()),
             caches: NameCaches::default(),
             ns: Namespaces::default(),
             ty: TypeState::new(layout),
             src: SourceState::new(fs),
-            out: Output::new(cross_target, options.os, options.cpu),
+            out: Output::new(cross_target, options.os(), options.cpu()),
             meta: MetaState::default(),
             epochs: Epochs::default(),
             diag: Diagnostics::default(),
@@ -811,7 +815,7 @@ impl Compiler {
             ct: CompileTime::new(layout),
         };
 
-        c.ct.interp.eval_steps = c.options.eval_step_limit;
+        c.ct.interp.eval_steps = c.options.eval_step_limit();
 
         if c.ct.interp.eval_steps.is_none() && crate::interp::profile::run_costs() {
             // Blocks are counted when there is a budget; this one never runs out.

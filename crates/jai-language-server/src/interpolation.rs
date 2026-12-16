@@ -217,10 +217,12 @@ impl Session {
                     return None;
                 }
 
-                let Tok::Str(value) = &analysis.syntax_tokens.get(at)?.tok else {
+                let Tok::Str(value) = analysis.syntax_tokens.get(at)?.tok else {
                     return None;
                 };
-                Site::new(&doc.text, string, value.clone(), mode)
+                let value = analysis.syntax_tokens.literals().str(value).clone();
+
+                Site::new(&doc.text, string, value, mode)
             })
             .collect()
     }

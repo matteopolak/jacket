@@ -575,10 +575,10 @@ load_ssl_files :: (config: *Config, info: Conninfo, use_environment: bool, root_
     }
 
     #if OS != .WINDOWS {
-        status: POSIX.stat_t;
+        status: POSIX_Files.stat_t;
 
-        if POSIX.stat(temp_c_string(key_file), *status) == 0 {
-            owner := POSIX.geteuid();
+        if POSIX_Files.stat(temp_c_string(key_file), *status) == 0 {
+            owner := POSIX_Files.geteuid();
 
             // The server's own rule: a key only its owner may read, or root's group as well.
             if status.st_uid == owner {

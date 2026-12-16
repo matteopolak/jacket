@@ -112,30 +112,30 @@ reader_create_channel :: (name: string, bytes: s64) -> (success: bool, channel: 
         extent := bytes;
 
         defer if !completed {
-            if mapping && Posix_Api.munmap(mapping, cast(Posix_Api.size_t) extent) != 0 log_cleanup();
+            if mapping && Posix_Api_Memory.munmap(mapping, cast(Posix_Api_Types.size_t) extent) != 0 log_cleanup();
 
             if fd >= 0 {
-                if Posix_Api.close(fd) != 0 log_cleanup();
-                if Posix_Api.shm_unlink(registration.name.data) != 0 log_cleanup();
+                if Posix_Api_Files.close(fd) != 0 log_cleanup();
+                if Posix_Api_Memory.shm_unlink(registration.name.data) != 0 log_cleanup();
             }
 
             release_registration(registration);
         }
 
-        fd = Posix_Api.shm_open(registration.name.data, Posix_Api.O_RDWR | Posix_Api.O_CREAT | Posix_Api.O_EXCL, cast(Posix_Api.mode_t) 384);
+        fd = Posix_Api_Memory.shm_open(registration.name.data, Posix_Api_Files.O_RDWR | Posix_Api_Files.O_CREAT | Posix_Api_Files.O_EXCL, cast(Posix_Api_Types.mode_t) 384);
         if fd < 0 {
             // A taken name is the caller's to handle; anything else is the system refusing.
-            if cast(s32) Posix_Api.errno() != Posix_Api.EEXIST log_create_failure("shm_open");
+            if cast(s32) Posix_Api_Errno.errno() != Posix_Api_Errno.EEXIST log_create_failure("shm_open");
             return false, .{ os_specific = .{ shm = -1 } };
         }
 
-        if Posix_Api.ftruncate(fd, bytes) != 0 {
+        if Posix_Api_Files.ftruncate(fd, bytes) != 0 {
             log_create_failure("ftruncate");
             return false, .{ os_specific = .{ shm = -1 } };
         }
 
-        stat: Posix_Api.stat_t;
-        if Posix_Api.fstat(fd, *stat) != 0 {
+        stat: Posix_Api_Files.stat_t;
+        if Posix_Api_Files.fstat(fd, *stat) != 0 {
             log_create_failure("fstat");
             return false, .{ os_specific = .{ shm = -1 } };
         }
@@ -143,8 +143,8 @@ reader_create_channel :: (name: string, bytes: s64) -> (success: bool, channel: 
         if stat.st_size < bytes return false, .{ os_specific = .{ shm = -1 } };
 
         extent = stat.st_size;
-        mapping = Posix_Api.mmap(null, cast(Posix_Api.size_t) extent, Posix_Api.PROT_READ | Posix_Api.PROT_WRITE, Posix_Api.MAP_SHARED, fd, 0);
-        if mapping == Posix_Api.MAP_FAILED {
+        mapping = Posix_Api_Memory.mmap(null, cast(Posix_Api_Types.size_t) extent, Posix_Api_Memory.PROT_READ | Posix_Api_Memory.PROT_WRITE, Posix_Api_Memory.MAP_SHARED, fd, 0);
+        if mapping == Posix_Api_Memory.MAP_FAILED {
             log_create_failure("mmap");
             mapping = null;
             return false, .{ os_specific = .{ shm = -1 } };

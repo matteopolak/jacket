@@ -184,6 +184,12 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
     let msvc_style = driver != Driver::C;
     let runtime = toolchain.runtime_args(driver);
 
+    if apple {
+        // Apple's `ld` writes each object's modification time into the debug map, so two builds
+        // of the same program a second apart would differ; with this it writes 0.
+        cmd.env("ZERO_AR_DATE", "1");
+    }
+
     if driver == Driver::ClangCl {
         // CL's /link consumes everything after it. Keep compiler options and
         // actual driver inputs before the delimiter; the rest uses LINK syntax.
@@ -209,6 +215,18 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
     } else {
         if dynamic_library {
             cmd.arg("-shared");
+
+            // A program that links the library records this name; `@rpath` lets the rpath
+            // [`library_args`] adds find it from any working directory (the default is the
+            // output path as given, which is relative).
+            if target.unwrap_or_else(BuildTarget::host).is_apple()
+                && let Some(file) = output.file_name()
+            {
+                cmd.arg(format!(
+                    "-Wl,-install_name,@rpath/{}",
+                    file.to_string_lossy()
+                ));
+            }
         }
 
         cmd.args(objects).arg("-o").arg(output);
@@ -293,6 +311,7 @@ pub fn link(request: &LinkRequest) -> Result<(), String> {
 
         // The linker alone, without the driver (`apple_ld`).
         if let Some(mut direct) = crate::apple_ld::direct_command(&args)? {
+            direct.env("ZERO_AR_DATE", "1");
             let ld = jaic_toolchain::Found::new(
                 PathBuf::from(direct.get_program()),
                 jaic_toolchain::Origin::System,

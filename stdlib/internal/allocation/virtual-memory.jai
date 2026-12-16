@@ -24,28 +24,33 @@
     }
 } else #if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
     page_size :: () -> s64 {
-        return Posix_Api.sysconf(Posix_Api._SC_PAGESIZE);
+        return Posix_Api_Files.sysconf(Posix_Api_Files._SC_PAGESIZE);
     }
 
     reserve :: (bytes: u64) -> *u8 {
-        memory := Posix_Api.mmap(null, cast(Posix_Api.size_t) bytes, Posix_Api.PROT_NONE, Posix_Api.MAP_PRIVATE | Posix_Api.MAP_ANONYMOUS, -1, 0);
-        if memory == Posix_Api.MAP_FAILED return null;
+        memory := Posix_Api_Memory.mmap(null, cast(Posix_Api_Types.size_t) bytes, Posix_Api_Memory.PROT_NONE, Posix_Api_Memory.MAP_PRIVATE | Posix_Api_Memory.MAP_ANONYMOUS, -1, 0);
+        if memory == Posix_Api_Memory.MAP_FAILED return null;
         return cast(*u8) memory;
     }
 
     commit :: (start: *u8, bytes: u64) -> bool {
-        return Posix_Api.mprotect(start, cast(Posix_Api.size_t) bytes, Posix_Api.PROT_READ | Posix_Api.PROT_WRITE) == 0;
+        return Posix_Api_Memory.mprotect(start, cast(Posix_Api_Types.size_t) bytes, Posix_Api_Memory.PROT_READ | Posix_Api_Memory.PROT_WRITE) == 0;
     }
 
     read_only :: (start: *u8, bytes: u64) -> bool {
-        return Posix_Api.mprotect(start, cast(Posix_Api.size_t) bytes, Posix_Api.PROT_READ) == 0;
+        return Posix_Api_Memory.mprotect(start, cast(Posix_Api_Types.size_t) bytes, Posix_Api_Memory.PROT_READ) == 0;
     }
 
     release :: (start: *u8, bytes: u64) -> bool {
-        return Posix_Api.munmap(start, cast(Posix_Api.size_t) bytes) == 0;
+        return Posix_Api_Memory.munmap(start, cast(Posix_Api_Types.size_t) bytes) == 0;
     }
 }
 
 #scope_file
 #if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api";
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID Posix_Api :: #import "internal/bindings/posix-core";
+
+#if OS == .MACOS || OS == .LINUX || OS == .ANDROID {
+    Posix_Api_Files :: #import "internal/bindings/posix/files";
+    Posix_Api_Memory :: #import "internal/bindings/posix/memory";
+    Posix_Api_Types :: #import "internal/bindings/posix/types";
+}

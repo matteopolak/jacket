@@ -45,8 +45,12 @@ use crate::ast::{File, Ident, Note, Stmt};
 use crate::diagnostics::Code;
 use crate::diagnostics::Diagnostic;
 pub use crate::lexer::PlatformTarget;
-use crate::lexer::{P, Tok, Token, lex};
+use crate::lexer::{Literals, P, Tok, Token, TokenList, lex};
 use crate::source::{Applicability, FileId, Span, Suggestion};
+
+/// How many tokens past `pos` the parser reads without asking for them (`tok_at`, `at_n`): a
+/// parse that lexes as it goes keeps this many made.
+const LOOKAHEAD: usize = 16;
 
 pub(crate) type PResult<T> = Result<T, Diagnostic>;
 
@@ -135,17 +139,38 @@ fn parse_library_file(
     target: PlatformTarget,
     defer: bool,
 ) -> Result<File, Diagnostic> {
-    let tokens = crate::lexer::lex_for_target(file, text, target)?;
-    let mut parser = Parser::new(text, tokens);
+    if !defer {
+        let tokens = crate::lexer::lex_for_target(file, text, target)?;
+        let mut parser = Parser::new(text, tokens);
 
-    parser.platform = Some(target);
-    parser.deferred = defer
-        .then(|| std::sync::Arc::new(deferred::BodySource::new(text.clone(), file, Some(target))));
-    let stmts = parser.parse_file_stmts()?;
+        parser.platform = Some(target);
+        let stmts = parser.parse_file_stmts()?;
+
+        return Ok(File {
+            file,
+            stmts,
+            lenient: parser.lenient,
+        });
+    }
+
+    let mut parser = Parser::lazy(text, file, target);
+
+    parser.deferred = Some(std::sync::Arc::new(deferred::BodySource::new(
+        text.clone(),
+        file,
+        Some(target),
+    )));
+
+    let parsed = parser.parse_file_stmts();
+
+    // A file with a lexical error is reported for that, as when all of it is lexed first.
+    if let Some(error) = parser.finish_lexing() {
+        return Err(error);
+    }
 
     Ok(File {
         file,
-        stmts,
+        stmts: parsed?,
         lenient: parser.lenient,
     })
 }
@@ -155,8 +180,8 @@ fn parse_library_file(
 pub fn parse_tokens(
     file: FileId,
     text: &str,
-    tokens: Vec<Token>,
-) -> (Result<File, Diagnostic>, Vec<Token>) {
+    tokens: TokenList,
+) -> (Result<File, Diagnostic>, TokenList) {
     let mut parser = Parser::new(text, tokens);
     let parsed = parser.parse_file_stmts().map(|stmts| File {
         file,
@@ -164,12 +189,12 @@ pub fn parse_tokens(
         lenient: std::mem::take(&mut parser.lenient),
     });
 
-    (parsed, parser.toks)
+    (parsed, TokenList::from_parts(parser.toks, parser.lits))
 }
 
 /// Parses `tokens` (the lexing of `text`, whose spans may have been moved) as one expression
 /// that fills them all.
-pub fn parse_expression(text: &str, tokens: Vec<Token>) -> Result<crate::ast::Expr, Diagnostic> {
+pub fn parse_expression(text: &str, tokens: TokenList) -> Result<crate::ast::Expr, Diagnostic> {
     let mut parser = Parser::new(text, tokens);
     let expr = parser.parse_expr()?;
 
@@ -185,7 +210,7 @@ pub fn parse_expression(text: &str, tokens: Vec<Token>) -> Result<crate::ast::Ex
 /// leniently (`File::lenient`), which a whole file's parse would have kept.
 pub fn parse_block(
     text: &str,
-    tokens: Vec<Token>,
+    tokens: TokenList,
 ) -> Result<(crate::ast::Block, Vec<crate::ast::ParsedLeniency>), Diagnostic> {
     let mut parser = Parser::new(text, tokens);
     let block = parser.parse_block()?;
@@ -199,7 +224,15 @@ pub fn parse_block(
 
 pub(crate) struct Parser<'a> {
     src: &'a str,
+    /// The tokens so far. All of them, ending with an end marker, unless `feed` makes them as
+    /// the parse comes to need them.
     toks: Vec<Token>,
+    /// The values of the literal tokens of `toks`.
+    lits: Literals,
+    /// A library file's lexer, when this parse drives one (`parse_file_for_target`): `toks`
+    /// holds at least `LOOKAHEAD` tokens past `pos`, and a body the parse defers is stepped
+    /// over in the text instead of lexed.
+    feed: Option<Box<crate::lexer::LazyLexer<'a>>>,
     /// The `)` closing each `(` of `toks` (`u32::MAX` for none), built when a match is far away
     /// (`matching_paren`); reset whenever `toks` changes.
     paren_closes: std::cell::OnceCell<Vec<u32>>,
@@ -274,11 +307,33 @@ pub(crate) struct Parser<'a> {
 }
 
 impl<'a> Parser<'a> {
-    pub(crate) fn new(src: &'a str, toks: Vec<Token>) -> Self {
+    pub(crate) fn new(src: &'a str, tokens: TokenList) -> Self {
+        let (toks, lits) = tokens.into_parts();
+
         debug_assert!(matches!(toks.last().map(|t| &t.tok), Some(Tok::Eof)));
+        Self::with_tokens(src, toks, lits)
+    }
+
+    /// A parser that lexes `src` as it goes, for a library file read for `target`.
+    fn lazy(src: &'a str, file: FileId, target: PlatformTarget) -> Self {
+        let mut parser = Self::with_tokens(
+            src,
+            crate::lexer::LazyLexer::buffer(src),
+            Literals::default(),
+        );
+
+        parser.platform = Some(target);
+        parser.feed = Some(Box::new(crate::lexer::LazyLexer::new(file, src, target)));
+        parser.fill_ahead();
+        parser
+    }
+
+    fn with_tokens(src: &'a str, toks: Vec<Token>, lits: Literals) -> Self {
         Self {
             src,
             toks,
+            lits,
+            feed: None,
             paren_closes: std::cell::OnceCell::new(),
             pos: 0,
             in_list: false,
@@ -398,17 +453,81 @@ impl<'a> Parser<'a> {
 
     // -- token access -----------------------------------------------------
 
+    /// Makes the tokens through `pos + LOOKAHEAD` when this parse lexes as it goes, stopping
+    /// after a `{` that has not been passed: whether to step over its body is for
+    /// `defer_body` to say, and a token read past it has to ask (`reach`).
+    #[inline]
+    fn fill_ahead(&mut self) {
+        let Some(feed) = self.feed.as_mut() else {
+            return;
+        };
+
+        if self
+            .toks
+            .last()
+            .is_some_and(|t| t.tok == Tok::Punct(P::LBrace))
+            && !feed.done()
+        {
+            return;
+        }
+
+        feed.fill(
+            &mut self.toks,
+            &mut self.lits,
+            self.pos + LOOKAHEAD + 1,
+            true,
+        );
+    }
+
+    /// Makes the tokens through offset `n` from `pos`, for a scan about to read them.
+    fn ensure(&mut self, n: usize) {
+        self.reach(self.pos + n);
+    }
+
+    /// Makes the tokens through `index` when this parse lexes as it goes. Whether there is one:
+    /// the text may end first.
+    fn reach(&mut self, index: usize) -> bool {
+        if index >= self.toks.len()
+            && let Some(feed) = self.feed.as_mut()
+        {
+            feed.fill(&mut self.toks, &mut self.lits, index + 1, false);
+        }
+
+        index < self.toks.len()
+    }
+
+    /// Lexes what is left of the text and returns the lexical error in it, if any.
+    fn finish_lexing(&mut self) -> Option<Diagnostic> {
+        let feed = self.feed.as_mut()?;
+
+        while !feed.done() {
+            let want = self.toks.len() + 1;
+
+            feed.fill(&mut self.toks, &mut self.lits, want, false);
+        }
+
+        feed.take_error()
+    }
+
     fn tok(&self) -> &Tok {
         self.tok_at(0)
     }
 
     fn tok_at(&self, n: usize) -> &Tok {
         crate::work::visit(1);
+        debug_assert!(
+            self.pos + n < self.toks.len() || self.feed.as_ref().is_none_or(|f| f.done()),
+            "a read {n} tokens ahead is past the tokens made"
+        );
         &self.toks[(self.pos + n).min(self.toks.len() - 1)].tok
     }
 
     fn token_at(&self, n: usize) -> &Token {
         crate::work::visit(1);
+        debug_assert!(
+            self.pos + n < self.toks.len() || self.feed.as_ref().is_none_or(|f| f.done()),
+            "a read {n} tokens ahead is past the tokens made"
+        );
         &self.toks[(self.pos + n).min(self.toks.len() - 1)]
     }
 
@@ -452,8 +571,17 @@ impl<'a> Parser<'a> {
     fn bump(&mut self) -> Span {
         let span = self.span();
 
+        // At the last token made, a `{` the lexer stopped after: passing it makes more.
+        if self.pos + 1 >= self.toks.len() {
+            self.reach(self.pos + 1);
+        }
+
         if self.pos + 1 < self.toks.len() {
             self.pos += 1;
+
+            if self.pos + LOOKAHEAD >= self.toks.len() {
+                self.fill_ahead();
+            }
         }
 
         span
@@ -605,7 +733,7 @@ impl<'a> Parser<'a> {
     fn string_lit(&mut self, context: &str) -> PResult<(std::sync::Arc<[u8]>, Span)> {
         match self.tok() {
             Tok::Str(s) => {
-                let s = s.clone();
+                let s = self.lits.str(*s).clone();
                 Ok((s, self.bump()))
             }
             _ => Err(self.expected("string literal", context)),
@@ -635,8 +763,8 @@ impl<'a> Parser<'a> {
         let after_block = self.at_prev(P::RBrace);
         let mut notes = Vec::new();
 
-        while let Tok::Note(text) = self.tok() {
-            let text = text.clone();
+        while let Tok::Note(text) = *self.tok() {
+            let text = self.lits.note(text).clone();
             let span = self.bump();
 
             notes.push(Note {
@@ -737,17 +865,20 @@ impl<'a> Parser<'a> {
 
         self.error(
             Code::ParseExpectedToken,
-            format!("expected {what}{context}, found {}", describe(self.tok())),
+            format!(
+                "expected {what}{context}, found {}",
+                describe(*self.tok(), &self.lits)
+            ),
         )
     }
 }
 
 /// Human-readable token description for diagnostics.
-fn describe(tok: &Tok) -> String {
+fn describe(tok: Tok, lits: &Literals) -> String {
     match tok {
         Tok::Ident(s) => format!("`{s}`"),
         Tok::Directive(s) => format!("`#{s}`"),
-        Tok::Note(s) => format!("`@{s}`"),
+        Tok::Note(s) => format!("`@{}`", lits.note(s)),
         Tok::Int(_) | Tok::Float(_) => "number".into(),
         Tok::Str(_) => "string literal".into(),
         Tok::Punct(p) => format!("`{}`", p.text()),

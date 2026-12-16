@@ -71,7 +71,7 @@ mod tests {
         let tokens = lex(FileId(0), literal).expect("the literal lexes");
 
         match tokens.first().map(|t| &t.tok) {
-            Some(Tok::Str(value)) => value.to_vec(),
+            Some(Tok::Str(value)) => tokens.literals().str(*value).to_vec(),
             other => panic!("expected one string token, got {other:?}"),
         }
     }

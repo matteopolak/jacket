@@ -26,8 +26,8 @@
 
     // Returns the last error code the operating system set: `errno` on Unix, `GetLastError` on Windows. Read it right after the call that failed.
     // Sources: [@rluba/hyperserve, module.jai:1824], [@rluba/wait_group, module.jai:580], [@pursche/wait_group, module.jai:763]
-    get_error_value :: P.errno;
+    get_error_value :: Posix_Errno.errno;
 }
 
 #scope_file
-#if OS != .WINDOWS P :: #import "POSIX";
+#if OS != .WINDOWS Posix_Errno :: #import "internal/bindings/posix/errno";

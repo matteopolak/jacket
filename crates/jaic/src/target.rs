@@ -566,7 +566,9 @@ impl Target {
     }
 
     /// The file name extension an output of `kind` gets on this target, where the platform
-    /// expects one: `exe`, `dll` and `lib` on Windows, `wasm` (or `a`) for WebAssembly.
+    /// expects one: `exe`, `dll` and `lib` on Windows, `wasm` (or `a`) for WebAssembly, and
+    /// `so` or `dylib` for a shared library on Linux, Android and macOS (with no `lib` prefix:
+    /// a library named `app` is `app.so`).
     ///
     /// ```
     /// use jaic::target::{OutputKind, Target};
@@ -578,6 +580,10 @@ impl Target {
     /// );
     /// let linux = Target::parse("x86_64-unknown-linux-gnu").unwrap();
     /// assert_eq!(linux.output_extension(OutputKind::Executable), None);
+    /// assert_eq!(
+    ///     linux.output_extension(OutputKind::DynamicLibrary),
+    ///     Some("so")
+    /// );
     /// ```
     pub fn output_extension(self, kind: OutputKind) -> Option<&'static str> {
         if self.is_wasm() {
@@ -587,8 +593,16 @@ impl Target {
             });
         }
 
-        if !self.is_windows() {
+        if self.is_freestanding() {
             return None;
+        }
+
+        if !self.is_windows() {
+            return match kind {
+                OutputKind::DynamicLibrary if self.is_apple() => Some("dylib"),
+                OutputKind::DynamicLibrary => Some("so"),
+                _ => None,
+            };
         }
 
         Some(match kind {
@@ -731,7 +745,7 @@ impl Selection {
 
     /// Apply the compiler's effective command-line target, including native build defaults.
     pub fn apply_for_mode(&self, options: &mut Options, native: bool) -> Result<(), String> {
-        match self.build_target(options.os, options.cpu, native)? {
+        match self.build_target(options.os(), options.cpu(), native)? {
             Some(target) => target.apply(options),
             None => select_os_cpu(options, self.os, self.cpu),
         }
@@ -761,32 +775,32 @@ pub fn select_os_cpu(options: &mut Options, os: Option<TargetOs>, cpu: Option<Ta
         return;
     }
 
-    let host_os = options.os;
+    let host_os = options.os();
 
-    options.os = os.unwrap_or(options.os);
-    options.cpu = match options.os {
+    options.os = os.unwrap_or(options.os());
+    options.cpu = match options.os() {
         TargetOs::Wasm => TargetCpu::Wasm,
         // The one CPU a freestanding build supports.
         TargetOs::None => cpu.unwrap_or(TargetCpu::Arm64),
         os => cpu.unwrap_or(if os == host_os {
-            options.cpu
+            options.cpu()
         } else {
             TargetCpu::X64
         }),
     };
     options.layout = Target {
         memory32: false,
-        ..Target::new(options.os, options.cpu)
+        ..Target::new(options.os(), options.cpu())
     }
     .data_layout();
     options.long_double = long_double_for(
-        options.os,
-        options.cpu,
-        options.os == TargetOs::Windows && host_os != TargetOs::Windows,
+        options.os(),
+        options.cpu(),
+        options.os() == TargetOs::Windows && host_os != TargetOs::Windows,
     );
 
     // Another OS is checked with its usual C compiler, which for Windows is MinGW's.
-    if options.os != host_os {
+    if options.os() != host_os {
         options.msvc = false;
     }
 }
@@ -822,7 +836,7 @@ mod tests {
             Some(TargetCpu::Arm64),
         );
         assert_eq!(
-            (options.os, options.cpu),
+            (options.os(), options.cpu()),
             (TargetOs::Android, TargetCpu::Arm64)
         );
     }
@@ -907,7 +921,7 @@ mod tests {
                 let mut options = host.clone();
 
                 selection.apply_for_mode(&mut options, native).unwrap();
-                assert_eq!((options.os, options.cpu), (os, cpu));
+                assert_eq!((options.os(), options.cpu()), (os, cpu));
             }
 
             let invalid = Selection {
@@ -998,24 +1012,24 @@ mod tests {
         let mut options = host.clone();
 
         select_os_cpu(&mut options, Some(other), None);
-        assert_eq!((options.os, options.cpu), (other, TargetCpu::X64));
+        assert_eq!((options.os(), options.cpu()), (other, TargetCpu::X64));
         let mut options = host.clone();
 
         select_os_cpu(&mut options, Some(host.os), None);
-        assert_eq!(options.cpu, TargetCpu::Arm64);
+        assert_eq!(options.cpu(), TargetCpu::Arm64);
         let mut options = host.clone();
 
         select_os_cpu(&mut options, Some(TargetOs::Wasm), None);
-        assert_eq!(options.cpu, TargetCpu::Wasm);
+        assert_eq!(options.cpu(), TargetCpu::Wasm);
         let mut options = host.clone();
 
         select_os_cpu(&mut options, Some(other), Some(TargetCpu::Arm64));
-        assert_eq!(options.cpu, TargetCpu::Arm64);
+        assert_eq!(options.cpu(), TargetCpu::Arm64);
         let mut options = host;
 
         select_os_cpu(&mut options, Some(TargetOs::None), None);
         assert_eq!(
-            (options.os, options.cpu),
+            (options.os(), options.cpu()),
             (TargetOs::None, TargetCpu::Arm64)
         );
     }

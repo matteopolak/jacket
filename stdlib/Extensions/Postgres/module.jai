@@ -90,7 +90,8 @@ Random :: #import "internal/crypto/random";
 Md5 :: #import "md5";
 
 #if OS != .WINDOWS {
-    POSIX :: #import "POSIX";
+    POSIX_Files :: #import "internal/bindings/posix/files";
+    POSIX_Types :: #import "internal/bindings/posix/types";
 }
 
 Base64 :: #import "Base64";

@@ -100,6 +100,10 @@ pub(super) fn copyable(op: &Op) -> bool {
             | Op::Sub { .. }
             | Op::Mul { .. }
             | Op::MulImm { .. }
+            | Op::SDivImm { .. }
+            | Op::SRemImm { .. }
+            | Op::UDivImm { .. }
+            | Op::URemImm { .. }
             | Op::Bin { .. }
             | Op::BinImm { .. }
             | Op::Cmp { .. }

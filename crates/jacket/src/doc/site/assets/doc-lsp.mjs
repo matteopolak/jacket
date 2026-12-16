@@ -29,6 +29,7 @@ import {
   pointAt,
   problemsAt,
   problemsOf,
+  placeTip,
   renderTip,
   rolesOf,
   squiggles,
@@ -359,9 +360,15 @@ export function attach(figure, area) {
       const show = (problems, types) => {
         renderTip(el, types, highlight, problems, goIn(e));
         tip.show(key);
-        const above = y - el.offsetHeight - 12;
-        el.style.left = Math.max(8, Math.min(x, innerWidth - el.offsetWidth - 8)) + 'px';
-        el.style.top = (above > 4 ? above : y + 18) + 'px';
+        el.style.maxHeight = '';
+        const place = placeTip(
+          { x, y },
+          { width: el.offsetWidth, height: el.offsetHeight },
+          { left: 0, top: 0, right: innerWidth, bottom: innerHeight },
+        );
+        el.style.maxHeight = place.maxHeight + 'px';
+        el.style.left = place.left + 'px';
+        el.style.top = place.top + 'px';
       };
       const problems = () =>
         problemsAt(shownDiags(e, text), FILE, text.split('\n'), at.row, at.column);

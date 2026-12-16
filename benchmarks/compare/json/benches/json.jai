@@ -474,7 +474,7 @@ roundtrip_api__jaison :: (b: *Bench) {
 decode_api__contiguous :: (b: *Bench) {
     prepare();
     over_text(b, api_text, (text: string) {
-        value, memory, ok := contig.json_parse(text, [..] Issue);
+        value, _, ok := contig.json_parse(text, [..] Issue);
         black_box(value);
         require(ok);
     });
@@ -483,7 +483,7 @@ decode_api__contiguous :: (b: *Bench) {
 decode_records__contiguous :: (b: *Bench) {
     prepare();
     over_text(b, records_text, (text: string) {
-        value, memory, ok := contig.json_parse(text, [..] Record);
+        value, _, ok := contig.json_parse(text, [..] Record);
         black_box(value);
         require(ok);
     });
@@ -492,7 +492,7 @@ decode_records__contiguous :: (b: *Bench) {
 decode_tree_api__contiguous :: (b: *Bench) {
     prepare();
     over_text(b, api_text, (text: string) {
-        value, memory, ok := contig.json_parse(text, contig.JsonGeneric);
+        value, _, ok := contig.json_parse(text, contig.JsonGeneric);
         black_box(value);
         require(ok);
     });
@@ -501,7 +501,7 @@ decode_tree_api__contiguous :: (b: *Bench) {
 decode_tree_records__contiguous :: (b: *Bench) {
     prepare();
     over_text(b, records_text, (text: string) {
-        value, memory, ok := contig.json_parse(text, contig.JsonGeneric);
+        value, _, ok := contig.json_parse(text, contig.JsonGeneric);
         black_box(value);
         require(ok);
     });
@@ -530,7 +530,7 @@ encode_records__contiguous :: (b: *Bench) {
 roundtrip_api__contiguous :: (b: *Bench) {
     prepare();
     over_text(b, api_text, (text: string) {
-        value, memory, ok := contig.json_parse(text, [..] Issue);
+        value, _, ok := contig.json_parse(text, [..] Issue);
         require(ok);
         black_box(contig.json_write(value));
     });
@@ -559,7 +559,7 @@ decode_tree_config__jaison :: (b: *Bench) {
 decode_tree_config__contiguous :: (b: *Bench) {
     prepare();
     over_text(b, config_text, (text: string) {
-        value, memory, ok := contig.json_parse(text, contig.JsonGeneric);
+        value, _, ok := contig.json_parse(text, contig.JsonGeneric);
         black_box(value);
         require(ok);
     });

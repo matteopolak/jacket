@@ -97,6 +97,21 @@ fn a_name_no_namespaced_import_exports_still_suggests_the_import() {
 }
 
 #[test]
+fn a_name_a_module_re_exports_from_a_private_module_suggests_that_module() {
+    // `POSIX` declares its names in the parts of `internal/bindings/posix`, which it imports with `using`.
+    let output = check(
+        "re-exported-name",
+        "main :: () {\n    id := getpid();\n}\n",
+        "",
+    );
+
+    assert_in_order(
+        &output,
+        &["help: `getpid` is declared in the `POSIX` module: add `#import \"POSIX\";`"],
+    );
+}
+
+#[test]
 fn a_misspelled_module_member_suggests_the_closest_export() {
     let source = "B :: #import \"Basic\";\nmain :: () {\n    B.printt(\"x\");\n}\n";
     let plain = check("member-typo-plain", source, "");

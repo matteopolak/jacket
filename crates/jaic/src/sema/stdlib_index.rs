@@ -281,6 +281,7 @@ impl StdlibIndex {
                 let mut files = Vec::new();
 
                 module_files(&recorder, &stdlib.join(&name), &mut files, 0);
+                reexported_files(&recorder, stdlib, &mut files);
                 (crate::paths::module_entry(&stdlib.join(&name)), files)
             } else {
                 let entry = stdlib.join(format!("{name}.jai"));
@@ -461,6 +462,38 @@ pub(super) fn modules_under(
             module_listed(fs, &dir, &entry, is_dir).map(|m| (format!("{prefix}{m}"), is_dir))
         })
         .collect()
+}
+
+/// Adds to `files`, the files of a module, those of the private modules it re-exports with
+/// `using Name :: #import "internal/...";` (and of the ones those re-export): an import of the
+/// module names what they declare.
+fn reexported_files(fs: &dyn FileSystem, stdlib: &Path, files: &mut Vec<PathBuf>) {
+    let mut seen: HashSet<String> = HashSet::default();
+    let mut next = 0;
+
+    while let Some(path) = files.get(next).cloned() {
+        next += 1;
+
+        let Some(bytes) = fs.read(&path) else {
+            continue;
+        };
+
+        for line in String::from_utf8_lossy(&bytes).lines() {
+            let Some(rest) = line.trim_start().strip_prefix("using ") else {
+                continue;
+            };
+            let Some((_, quoted)) = rest.split_once("#import \"") else {
+                continue;
+            };
+            let Some((name, _)) = quoted.split_once('"') else {
+                continue;
+            };
+
+            if name.starts_with("internal/") && seen.insert(name.to_string()) {
+                module_files(fs, &stdlib.join(name), files, 0);
+            }
+        }
+    }
 }
 
 /// The `.jai` files of a module directory, leaving out tests and examples.
@@ -670,7 +703,7 @@ fn imported_modules(text: &str) -> Vec<String> {
         return Vec::new();
     };
 
-    crate::project::scan_directives(&tokens)
+    crate::project::scan_directives(&tokens, tokens.literals())
         .into_iter()
         .filter_map(|link| match link.source {
             crate::project::LinkSource::Import(crate::ast::ImportSource::Module(name)) => {

@@ -19,6 +19,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "`for 0..n-1` with an unsigned `n`, which wraps around when `n` is 0",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

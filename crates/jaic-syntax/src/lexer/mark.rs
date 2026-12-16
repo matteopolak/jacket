@@ -1,0 +1,88 @@
+//! Where a lazily lexed file can go back to: just after each `{`, to step over its body.
+use super::Tok;
+use super::punct::P;
+use super::scan::Lexer;
+
+/// How many of the innermost entries of `braces` a [`Mark`] keeps: the most tokens that can
+/// be lexed after a `{` for the lexer to go back to it.
+pub(super) const MARK_DEPTH: usize = 8;
+
+/// The state of the lexer just after a `{`.
+#[derive(Clone, Copy)]
+pub(super) struct Mark {
+    /// The index of the `{` in `out`.
+    pub(super) tok: usize,
+    pub(super) at: usize,
+    /// How long `braces` was, and its last `MARK_DEPTH` entries (the rest of it cannot change
+    /// in `MARK_DEPTH` tokens).
+    pub(super) braces: usize,
+    pub(super) top: [bool; MARK_DEPTH],
+    pub(super) opaque_braces: usize,
+    pub(super) last_if: usize,
+    /// How many literal values existed (`Literals::lens`).
+    pub(super) lits: [u32; 4],
+}
+
+impl Lexer<'_> {
+    /// Remembers the state after the `{` that `out` ends with, unless `track_brace` went on to
+    /// step over its block.
+    pub(super) fn mark_brace(&mut self) {
+        let Some(tok) = self.out.len().checked_sub(1) else {
+            return;
+        };
+
+        if self.out[tok].tok != Tok::Punct(P::LBrace) {
+            return;
+        }
+
+        let mut top = [false; MARK_DEPTH];
+        let kept = self.braces.len().min(MARK_DEPTH);
+
+        top[..kept].copy_from_slice(&self.braces[self.braces.len() - kept..]);
+        self.marks.push(Mark {
+            tok,
+            at: self.at,
+            braces: self.braces.len(),
+            top,
+            opaque_braces: self.opaque_braces,
+            last_if: self.last_if,
+            lits: self.lits.lens(),
+        });
+    }
+
+    /// Goes back to just after the `{` at `out[tok]`, dropping the tokens after it, and steps
+    /// over its body to the matching `}`, which becomes the next token. False, with nothing
+    /// changed, when the lexer cannot go back there (no mark, or more than `MARK_DEPTH`
+    /// tokens were made after it) or the body does not end where a scan can tell.
+    pub(super) fn skip_body_at(&mut self, tok: usize) -> bool {
+        let Some(index) = self.marks.iter().rposition(|m| m.tok == tok) else {
+            return false;
+        };
+        let mark = self.marks[index];
+
+        if self.out.len() > tok + 1 + MARK_DEPTH {
+            return false;
+        }
+
+        let Some(end) = super::skip::skip_body(self.src, mark.at) else {
+            return false;
+        };
+
+        self.out.truncate(tok + 1);
+        self.lits.truncate(mark.lits);
+        self.marks.truncate(index);
+
+        let kept = mark.braces.min(MARK_DEPTH);
+
+        self.braces.truncate(mark.braces - kept);
+        self.braces.extend_from_slice(&mark.top[..kept]);
+        self.opaque_braces = mark.opaque_braces;
+        self.last_if = mark.last_if;
+        self.at = end.close + 1;
+        self.newline = end.newline;
+        self.push(Tok::Punct(P::RBrace), end.close);
+        self.track_brace(P::RBrace);
+
+        true
+    }
+}

@@ -530,6 +530,26 @@ impl Builder<'_> {
                     a,
                     imm,
                 },
+                BinOp::SDiv if wide && imm != 0 => Op::SDivImm {
+                    dst: d,
+                    a,
+                    imm,
+                },
+                BinOp::SRem if wide && imm != 0 => Op::SRemImm {
+                    dst: d,
+                    a,
+                    imm,
+                },
+                BinOp::UDiv if wide && imm != 0 => Op::UDivImm {
+                    dst: d,
+                    a,
+                    imm,
+                },
+                BinOp::URem if wide && imm != 0 => Op::URemImm {
+                    dst: d,
+                    a,
+                    imm,
+                },
                 _ if divides(op) => Op::DivImm {
                     op,
                     ty,

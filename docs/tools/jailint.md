@@ -796,7 +796,7 @@ Inside a rule:
 Gotchas:
 
 - Facts are recorded only for files under the root's directory.
-- A body that failed in any polymorph instance is not clean. Rules that only read recorded facts (`unused_variable` and those gated on `ProcSite::typed`) still run on it: the statements before the failure have their facts, and the rest have none, so nothing is reported from a type the compiler never found.
+- A body that failed in any polymorph instance is not clean. Rules that only read recorded facts (`unused_variable` and those gated on `ProcSite::typed`) still run on it: the statements before the failure have their facts, and the rest have none, so nothing is reported from a type the compiler never found. A variable whose own declaration failed to check (`x: int = "text";`) is declared as a stand-in and is not reported either (`IdeFacts::failed_locals`).
 - A metaprogram needing a foreign call the sandbox lacks stops there. Only what compiled is linted (`-v` shows the root).
 
 `jailint` builds on `crates/jaic` (parser, checker with lint facts, sandboxed host), and `crates/jai-language-server` depends on `jailint`.

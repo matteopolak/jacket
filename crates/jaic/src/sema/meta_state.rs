@@ -14,6 +14,10 @@ pub struct MetaState {
     pub export: Probed<code_export::ExportState, { W::MetaExport as usize }>,
     /// Counts for the workspace's `PERFORMANCE_REPORT` message (`perf.rs`).
     pub perf: Probed<perf::PerfStats, { W::MetaPerf as usize }>,
+    /// Why each module would be rerun by a module cache (`cache_report`).
+    pub cache: super::CacheLedger,
+    /// The symbolic key of each source file, by `FileId` (`symbolic.rs`), made when first asked.
+    pub(in crate::sema) file_keys: Vec<Option<u64>>,
 }
 
 impl Default for MetaState {
@@ -23,6 +27,8 @@ impl Default for MetaState {
             twin: false,
             export: Probed::default(),
             perf: Probed::default(),
+            cache: super::CacheLedger::default(),
+            file_keys: Vec::new(),
         }
     }
 }

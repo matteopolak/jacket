@@ -92,7 +92,7 @@ impl TypeState {
 
 impl Compiler {
     pub(super) fn big_endian(&self) -> bool {
-        self.options.layout.endian == crate::layout::Endian::Big
+        self.options.layout().endian == crate::layout::Endian::Big
     }
 
     /// A float constant of format `fmt` from its bytes in `wide_float`'s order: the bytes it
@@ -190,9 +190,9 @@ impl Compiler {
     /// lowering would need a routine few toolchains have (`__floatdihf`, `__trunctfhf2`).
     fn float_op_needs_runtime(&self, op: WideOp, fmt: WideFloat) -> bool {
         let (os, cpu, soft) = (
-            self.options.os,
-            self.options.cpu,
-            self.options.soft_wide_floats,
+            self.options.os(),
+            self.options.cpu(),
+            self.options.soft_wide_floats(),
         );
 
         match fmt {
@@ -297,7 +297,7 @@ impl Compiler {
         rets: &[Ty],
         span: Span,
     ) -> Result<Option<Val>> {
-        if int128_needs_runtime(self.options.os, self.options.cpu) {
+        if int128_needs_runtime(self.options.os(), self.options.cpu()) {
             let name = match (op, signed) {
                 (WideIntOp::Arith(WideIntArith::Mul), _) => Some("__jaic_int128_multiply"),
                 (WideIntOp::Overflows(WideIntArith::Mul), true) => {
@@ -514,7 +514,7 @@ impl Compiler {
             span,
         )?;
 
-        if self.options.arithmetic_overflow_check != 0
+        if self.options.arithmetic_overflow_check() != 0
             && self.ns.runtime_support.is_some()
             && !f.checks_off.no_aoc()
             && !f.type_only

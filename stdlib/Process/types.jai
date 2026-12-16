@@ -74,7 +74,7 @@ Process :: struct {
     output: Pipe;
     error: Pipe;
     // The child's process id: `0` before `create_process`.
-    pid: Posix_Api.pid_t;
+    pid: Posix_Api_Types.pid_t;
     #if OS == .MACOS kevent_queue: s32 = -1;
     Pipe :: struct {
         // The file descriptor of the pipe to or from the child, `-1` when there is none. Read it, but let the procedures of this
@@ -94,7 +94,7 @@ Process_State :: struct {
     next: *Process_State;
     process: *Process;
     allocator: Allocator;
-    supervisor: Posix_Api.pid_t;
+    supervisor: Posix_Api_Types.pid_t;
     control: s32 = -1;
     result_fd: s32 = -1;
     packet: Result_Packet;

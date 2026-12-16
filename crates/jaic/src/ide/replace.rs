@@ -117,7 +117,7 @@ impl Compiler {
         let strict = crate::lexer::lex(seg, text.get(body.clone()).ok_or(Refused::Syntax)?)
             .ok()
             .and_then(|mut tokens| {
-                for token in &mut tokens {
+                for token in tokens.iter_mut() {
                     token.span.start += body.start as u32;
                     token.span.end += body.start as u32;
                 }

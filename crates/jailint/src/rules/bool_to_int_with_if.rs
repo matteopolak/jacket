@@ -29,6 +29,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "`ifx c then 1 else 0`, a `bool` turned into an integer with a branch",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

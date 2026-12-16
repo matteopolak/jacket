@@ -8,6 +8,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "two calls that free the same variable with nothing in between (`free(p); free(p);`)",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

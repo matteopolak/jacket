@@ -7,6 +7,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "removing from an array while a `for` walks it forward",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

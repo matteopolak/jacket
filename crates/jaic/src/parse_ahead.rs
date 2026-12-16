@@ -181,15 +181,15 @@ mod imp {
                 }),
                 work: Condvar::new(),
                 done: Condvar::new(),
-                import_paths: options.import_paths.clone(),
-                package_imports: options.package_imports.clone(),
-                preload: options.preload.clone(),
+                import_paths: options.import_paths().clone(),
+                package_imports: options.package_imports().clone(),
+                preload: options.preload().clone(),
                 stdlib: options.stdlib_root().map(|root| NativeFs.canonical(root)),
-                os: options.os,
-                cpu: options.cpu,
+                os: options.os(),
+                cpu: options.cpu(),
                 architecture: crate::target::architecture_member(
-                    options.cpu,
-                    options.layout.ptr_bytes() as u32,
+                    options.cpu(),
+                    options.layout().ptr_bytes() as u32,
                 ),
             });
             let ahead = ParseAhead {

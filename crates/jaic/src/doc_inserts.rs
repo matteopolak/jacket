@@ -67,7 +67,7 @@ fn compile(dir: &Path, stdlib: &Path, import_dirs: &[PathBuf]) -> Expanded {
         stdlib: stdlib.to_path_buf(),
     };
     let options = Options::for_program(&*fs, &entry, &inputs);
-    let Some((import, _)) = module_import(&entry, &options.import_paths, true, &|p| canonical(p))
+    let Some((import, _)) = module_import(&entry, options.import_paths(), true, &|p| canonical(p))
     else {
         return Expanded {
             texts: HashMap::default(),

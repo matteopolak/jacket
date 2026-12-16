@@ -335,7 +335,7 @@ impl Symbols {
             let lowered = lower(&func.sig).map_err(|e| e.at(|| format!("in '{}'", func.name)))?;
             let (name, linkage) = match &func.linkage {
                 IrLinkage::Export(name) => (name.clone(), Linkage::Export),
-                IrLinkage::Internal => (format!("{}.{i}", func.name), Linkage::Local),
+                IrLinkage::Internal => (program.func_symbol(i), Linkage::Local),
             };
             let id = if let Some(&id) = by_name.get(&name) {
                 id
@@ -465,8 +465,8 @@ impl Symbols {
                 Some(name) => (name.clone(), Linkage::Export),
                 // A variable in a named section is the linker script's to place or drop: it
                 // stays visible.
-                None if g.section.is_some() => (format!("{}.g{i}", g.name), Linkage::Export),
-                None => (format!("{}.g{i}", g.name), Linkage::Local),
+                None if g.section.is_some() => (program.global_symbol(i), Linkage::Export),
+                None => (program.global_symbol(i), Linkage::Local),
             };
             let id = module
                 .declare_data(&name, linkage, !g.read_only, false)

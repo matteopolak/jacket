@@ -184,6 +184,27 @@ impl ExportState {
     }
 }
 
+/// Where an expression is checked, as far as recording its type reads it.
+#[derive(Clone, Copy)]
+pub(in crate::sema) struct Expression {
+    pub code: Option<usize>,
+    pub proc: Option<ProcId>,
+    pub scope: Option<ScopeId>,
+    pub type_only: bool,
+}
+
+impl Expression {
+    /// An expression of a constant evaluated in `scope`, outside any procedure.
+    pub(in crate::sema) fn constant_in(scope: ScopeId) -> Self {
+        Self {
+            code: None,
+            proc: None,
+            scope: Some(scope),
+            type_only: false,
+        }
+    }
+}
+
 /// A FILE or IMPORT message: (event kind, message record).
 pub type FileEvent = (i64, i64);
 
@@ -196,11 +217,33 @@ impl crate::sema::Compiler {
         ty: TypeId,
         refine: bool,
     ) {
+        self.record_expression_type_in(
+            Expression {
+                code: f.expression_code,
+                proc: f.proc,
+                scope: f.expression_scope,
+                type_only: f.type_only,
+            },
+            span,
+            ty,
+            refine,
+        );
+    }
+
+    /// `record_expression_type` for an expression a function context would hold as `at` says,
+    /// when none is built because the answer is known without one.
+    pub(in crate::sema) fn record_expression_type_in(
+        &mut self,
+        at: Expression,
+        span: Span,
+        ty: TypeId,
+        refine: bool,
+    ) {
         // Only code export reads these types: a code tree being exported always records,
         // a procedure body or constant only when compile-time code can ask for typed trees.
-        if (f.expression_code.is_none()
-            && (f.type_only
-                || !(self.options.keep_expression_types
+        if (at.code.is_none()
+            && (at.type_only
+                || !(self.options.keep_expression_types()
                     || self.src.sources.may_export_typed_code())))
             || self.ed.sketching()
             || ty == TypeId::COMPILE_TIME
@@ -208,8 +251,8 @@ impl crate::sema::Compiler {
             return;
         }
 
-        let mut procedure = f.proc;
-        let mut owner = f.expression_scope;
+        let mut procedure = at.proc;
+        let mut owner = at.scope;
 
         if procedure.is_none() {
             while let Some(scope) = owner {
@@ -232,7 +275,7 @@ impl crate::sema::Compiler {
             }
         }
 
-        let owner = if let Some(code) = f.expression_code {
+        let owner = if let Some(code) = at.code {
             ExpressionOwner::Code(code)
         } else if let Some(procedure) = procedure {
             ExpressionOwner::Procedure(procedure)

@@ -160,7 +160,8 @@ impl Compiler {
         }
 
         self.preflight_thunk_entry(&func)?;
-        let id = self.out.program.reserve_func(func.name.clone());
+        let key = self.span_key(&func.name, span);
+        let id = self.out.program.reserve_func(func.name.clone(), key);
 
         self.out.program.funcs[id.0 as usize] = Some(func);
         // The entry thunk is ready. Callee bodies are compiled when execution
@@ -181,6 +182,10 @@ impl Compiler {
         }
 
         self.ct.interp.compile_time = true;
+        // A run inside another notes its own events: the outer run's belong to its module.
+        let outer_unit_events = self.ct.interp.unit_events.enter();
+        let options_frame = crate::sema::options_access::Frame::enter();
+
         self.ide_watch_notes();
         let effects = self.ct.interp.effects;
         let outer = self.ct.interp.run_effects.replace(effects);
@@ -247,6 +252,10 @@ impl Compiler {
             result = self.call_with_dependencies(id, &[ctx], &mut deferred);
             elapsed += self.meta.perf.finish_run(clock);
         }
+
+        self.note_run_events(span, result.is_err());
+        self.note_options_read(span, options_frame.leave());
+        self.ct.interp.unit_events.leave(outer_unit_events);
 
         let steps = steps_at_start
             .zip(self.ct.interp.step_budget)
@@ -449,7 +458,7 @@ impl Compiler {
             let ts_size = self.size_of(ts_ty, span)?;
             // 1 MiB, or a sixteenth of the address space when that is less: a 16-bit target's
             // window is 48 KiB.
-            let buf_size = (1u64 << 20).min(self.options.layout.address_space() / 16);
+            let buf_size = (1u64 << 20).min(self.options.layout().address_space() / 16);
             let buf = self.out.program.add_global(ir::Global {
                 name: "compile_time_temporary".into(),
                 size: buf_size,
@@ -699,7 +708,7 @@ impl Compiler {
                 args,
             } = &*assert;
             let misses = self.epochs.placeholder_misses;
-            let holds = self.eval_static_condition_as(scope, cond, None);
+            let holds = self.eval_assert_condition(scope, cond);
 
             if let Err(error) = &holds
                 && !self.epochs.placeholders_final
@@ -782,7 +791,7 @@ impl Compiler {
                 signed,
             } => {
                 let bytes = self.ct.program_bytes(addr, bits as usize / 8, span)?;
-                let raw = self.options.layout.read_uint(&bytes);
+                let raw = self.options.layout().read_uint(&bytes);
 
                 Ok(Value::Int(crate::int_arith::wrap(
                     raw as i128,
@@ -794,7 +803,7 @@ impl Compiler {
                 bits: 32,
             } => {
                 let b = self.ct.program_bytes(addr, 4, span)?;
-                Ok(Value::float(self.options.layout.read_f32(&b) as f64))
+                Ok(Value::float(self.options.layout().read_f32(&b) as f64))
             }
             TypeKind::Float {
                 ..

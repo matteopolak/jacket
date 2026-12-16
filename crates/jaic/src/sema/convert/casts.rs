@@ -25,7 +25,7 @@ impl Compiler {
             Ok(checked) => return Ok(checked),
             Err(op) => op,
         };
-        let mode = self.options.cast_bounds_check;
+        let mode = self.options.cast_bounds_check();
         let from = op.ty();
         let plain_int = |s: &Self, t: TypeId| {
             !matches!(s.ty.types.kind(t), TypeKind::Enum(_))
@@ -412,7 +412,7 @@ impl Compiler {
             {
                 // A raw address is a scalar bit pattern, not a request to capture
                 // pointed-to memory. Use the target width, never the host's usize.
-                let bits = self.options.layout.ptr_bits() as u8;
+                let bits = self.options.layout().ptr_bits() as u8;
                 let address = crate::int_arith::wrap(*i, bits, false);
 
                 Some(if address == 0 {

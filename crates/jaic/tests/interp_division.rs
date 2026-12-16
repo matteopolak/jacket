@@ -110,3 +110,61 @@ fn division_by_zero_is_reported_for_every_kind() {
         );
     }
 }
+
+#[test]
+fn division_of_a_value_by_a_constant_matches_every_signed_and_unsigned_case() {
+    compile(
+        r"
+signed :: (x: s64) -> s64 {
+    if x / 7 != -1317624576693539401 return 1;
+    if x % 7 != 0 return 2;
+    if x / -7 != 1317624576693539401 return 3;
+    if x % -7 != 0 return 4;
+    if x / -1 != 9223372036854775807 return 5;
+    if x % -1 != 0 return 6;
+    return 0;
+}
+min_over_minus_one :: (x: s64) -> s64 {
+    if x / -1 != x return 1;
+    if x % -1 != 0 return 2;
+    return 0;
+}
+negative :: (x: s64) -> s64 {
+    if x / 2 != -4 return 1;
+    if x % 2 != -1 return 2;
+    if x / -2 != 4 return 3;
+    if x % -2 != -1 return 4;
+    return 0;
+}
+unsigned :: (x: u64) -> u64 {
+    if x / 10 != 1844674407370955161 return 1;
+    if x % 10 != 5 return 2;
+    if x / 1 != x return 3;
+    if x % 1 != 0 return 4;
+    if x / 4294967295 != 4294967297 return 5;
+    if x % 4294967295 != 0 return 6;
+    return 0;
+}
+#assert signed(-9223372036854775807) == 0;
+#assert min_over_minus_one(-9223372036854775807 - 1) == 0;
+#assert negative(-9) == 0;
+#assert unsigned(18446744073709551615) == 0;
+main :: () {}
+",
+    )
+    .unwrap();
+}
+
+#[test]
+fn division_of_a_value_by_a_constant_zero_is_still_an_error() {
+    let error = compile(
+        r"
+f :: (x: s64) -> s64 { return x / 0; }
+#run f(5);
+main :: () {}
+",
+    )
+    .expect_err("a division by zero must fail");
+
+    assert!(error.contains("ivi"), "{error}");
+}

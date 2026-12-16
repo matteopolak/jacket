@@ -28,6 +28,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "code that assumes 8-byte pointers (high-bit tagging, `*u64` over a pointer)",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 const HELP: &str = "a pointer is 4 bytes on 32-bit targets: keep tags in the low bits, or store them next to the pointer";

@@ -233,6 +233,9 @@ pub struct IdeFacts {
     /// Every entity a name resolved to, in any file (a macro body elsewhere can use a caller's
     /// local through a backtick name), and the variables a `using` member reached.
     pub used: OwnedSet<EntityId>,
+    /// Locals declared as stand-ins after their own declaration failed to check: nothing about
+    /// them is known, so a lint does not judge them.
+    pub failed_locals: OwnedSet<EntityId>,
     /// Imports (scope, index into its `imports`) a name lookup found something through.
     pub used_imports: OwnedSet<(ScopeId, usize)>,
     /// The value type left of each `a.b` of the recorded files, by the span of `b` (`None`
@@ -889,6 +892,7 @@ impl IdeFacts {
         self.assigned.retract(owner);
         self.addr_taken.retract(owner);
         self.used.retract(owner);
+        self.failed_locals.retract(owner);
         self.used_imports.retract(owner);
         self.expanded_macros.retract(owner);
         self.macro_returners.retract(owner);

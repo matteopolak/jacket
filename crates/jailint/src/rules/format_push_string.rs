@@ -31,6 +31,7 @@ pub(crate) const INFO: super::RuleInfo = super::RuleInfo {
     summary: "`append(*b, tprint(...))`, which formats into a new string to add it to a builder",
     check,
     scope: super::Scope::Procedure,
+    fades: false,
 };
 
 pub(crate) fn check(cx: &Cx, out: &mut Vec<Finding>) {

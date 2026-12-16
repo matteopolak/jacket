@@ -605,7 +605,7 @@ impl Parser<'_> {
         };
         let export_name = match self.tok() {
             Tok::Str(s) if name == "program_export" => {
-                let s = s.clone();
+                let s = self.lits.str(*s).clone();
 
                 self.bump();
                 Some(s)
@@ -630,7 +630,7 @@ impl Parser<'_> {
     /// `#library "x";`, `#poke_name Module name;` and similar statements.
     fn parse_generic_directive(&mut self) -> PResult<Stmt> {
         let start = self.span();
-        let Tok::Directive(sym) = self.tok().clone() else {
+        let Tok::Directive(sym) = *self.tok() else {
             return Err(self.expected("directive", ""));
         };
 

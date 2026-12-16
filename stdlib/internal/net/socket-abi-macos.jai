@@ -1,16 +1,17 @@
 // Native socket declarations for macos.
 #scope_file
-#import "internal/bindings/posix-api";
-Posix_Api :: #import "internal/bindings/posix-api";
+#import "internal/bindings/posix/types";
+Posix_Api_Sockets :: #import "internal/bindings/posix/sockets";
+Posix_Api_Types :: #import "internal/bindings/posix/types";
 
 libc :: #system_library "libc"; @native(external)
 #scope_export
 
-__msfilterreq :: Posix_Api.__msfilterreq;
+__msfilterreq :: Posix_Api_Sockets.__msfilterreq;
 
-addrinfo :: Posix_Api.addrinfo;
+addrinfo :: Posix_Api_Sockets.addrinfo;
 
-AI :: Posix_Api.AI;
+AI :: Posix_Api_Sockets.AI;
 
 cmsghdr :: struct {
     cmsg_len: socklen_t;
@@ -18,51 +19,51 @@ cmsghdr :: struct {
     cmsg_type: s32;
 }
 
-fd_set :: Posix_Api.fd_set;
+fd_set :: Posix_Api_Types.fd_set;
 
-group_req :: Posix_Api.group_req;
+group_req :: Posix_Api_Sockets.group_req;
 
-group_source_req :: Posix_Api.group_source_req;
+group_source_req :: Posix_Api_Sockets.group_source_req;
 
-hostent :: Posix_Api.hostent;
+hostent :: Posix_Api_Sockets.hostent;
 
-if_clonereq :: Posix_Api.if_clonereq;
+if_clonereq :: Posix_Api_Sockets.if_clonereq;
 
-if_data :: Posix_Api.if_data;
+if_data :: Posix_Api_Sockets.if_data;
 
-if_data64 :: Posix_Api.if_data64;
+if_data64 :: Posix_Api_Sockets.if_data64;
 
-if_msghdr :: Posix_Api.if_msghdr;
+if_msghdr :: Posix_Api_Sockets.if_msghdr;
 
-if_msghdr2 :: Posix_Api.if_msghdr2;
+if_msghdr2 :: Posix_Api_Sockets.if_msghdr2;
 
-if_nameindex :: Posix_Api.if_nameindex;
+if_nameindex :: Posix_Api_Sockets.if_nameindex;
 
-ifa_msghdr :: Posix_Api.ifa_msghdr;
+ifa_msghdr :: Posix_Api_Sockets.ifa_msghdr;
 
-ifaddrs :: Posix_Api.ifaddrs;
+ifaddrs :: Posix_Api_Sockets.ifaddrs;
 
-ifaliasreq :: Posix_Api.ifaliasreq;
+ifaliasreq :: Posix_Api_Sockets.ifaliasreq;
 
-ifconf :: Posix_Api.ifconf;
+ifconf :: Posix_Api_Sockets.ifconf;
 
-ifdevmtu :: Posix_Api.ifdevmtu;
+ifdevmtu :: Posix_Api_Sockets.ifdevmtu;
 
-ifdrv :: Posix_Api.ifdrv;
+ifdrv :: Posix_Api_Sockets.ifdrv;
 
-IFF :: Posix_Api.IFF;
+IFF :: Posix_Api_Sockets.IFF;
 
-ifkpi :: Posix_Api.ifkpi;
+ifkpi :: Posix_Api_Sockets.ifkpi;
 
-ifma_msghdr :: Posix_Api.ifma_msghdr;
+ifma_msghdr :: Posix_Api_Sockets.ifma_msghdr;
 
-ifma_msghdr2 :: Posix_Api.ifma_msghdr2;
+ifma_msghdr2 :: Posix_Api_Sockets.ifma_msghdr2;
 
-ifmaddrs :: Posix_Api.ifmaddrs;
+ifmaddrs :: Posix_Api_Sockets.ifmaddrs;
 
-ifmediareq :: Posix_Api.ifmediareq;
+ifmediareq :: Posix_Api_Sockets.ifmediareq;
 
-ifqueue :: Posix_Api.ifqueue;
+ifqueue :: Posix_Api_Sockets.ifqueue;
 
 ifreq :: struct {
     ifr_name: [16] u8;
@@ -87,33 +88,33 @@ ifreq :: struct {
     };
 }
 
-ifstat :: Posix_Api.ifstat;
+ifstat :: Posix_Api_Sockets.ifstat;
 
-in6_addr :: Posix_Api.in6_addr;
+in6_addr :: Posix_Api_Sockets.in6_addr;
 
-in6_pktinfo :: Posix_Api.in6_pktinfo;
+in6_pktinfo :: Posix_Api_Sockets.in6_pktinfo;
 
-in_pktinfo :: Posix_Api.in_pktinfo;
+in_pktinfo :: Posix_Api_Sockets.in_pktinfo;
 
-ip6_mtuinfo :: Posix_Api.ip6_mtuinfo;
+ip6_mtuinfo :: Posix_Api_Sockets.ip6_mtuinfo;
 
-ip_mreq :: Posix_Api.ip_mreq;
+ip_mreq :: Posix_Api_Sockets.ip_mreq;
 
-ip_mreq_source :: Posix_Api.ip_mreq_source;
+ip_mreq_source :: Posix_Api_Sockets.ip_mreq_source;
 
-ip_mreqn :: Posix_Api.ip_mreqn;
+ip_mreqn :: Posix_Api_Sockets.ip_mreqn;
 
-ip_opts :: Posix_Api.ip_opts;
+ip_opts :: Posix_Api_Sockets.ip_opts;
 
-IPPROTO :: Posix_Api.IPPROTO;
+IPPROTO :: Posix_Api_Sockets.IPPROTO;
 
-ipv6_mreq :: Posix_Api.ipv6_mreq;
+ipv6_mreq :: Posix_Api_Sockets.ipv6_mreq;
 
-kev_dl_proto_data :: Posix_Api.kev_dl_proto_data;
+kev_dl_proto_data :: Posix_Api_Sockets.kev_dl_proto_data;
 
-linger :: Posix_Api.linger;
+linger :: Posix_Api_Sockets.linger;
 
-MSG :: Posix_Api.MSG;
+MSG :: Posix_Api_Sockets.MSG;
 
 msghdr :: struct {
     msg_name: *void;
@@ -125,39 +126,39 @@ msghdr :: struct {
     msg_flags: s32;
 }
 
-net_event_data :: Posix_Api.net_event_data;
+net_event_data :: Posix_Api_Sockets.net_event_data;
 
-netent :: Posix_Api.netent;
+netent :: Posix_Api_Sockets.netent;
 
-protoent :: Posix_Api.protoent;
+protoent :: Posix_Api_Sockets.protoent;
 
-rpcent :: Posix_Api.rpcent;
+rpcent :: Posix_Api_Sockets.rpcent;
 
-rslvmulti_req :: Posix_Api.rslvmulti_req;
+rslvmulti_req :: Posix_Api_Sockets.rslvmulti_req;
 
-sa_endpoints :: Posix_Api.sa_endpoints;
+sa_endpoints :: Posix_Api_Sockets.sa_endpoints;
 
-SCM :: Posix_Api.SCM;
+SCM :: Posix_Api_Sockets.SCM;
 
-servent :: Posix_Api.servent;
+servent :: Posix_Api_Sockets.servent;
 
-sf_hdtr :: Posix_Api.sf_hdtr;
+sf_hdtr :: Posix_Api_Sockets.sf_hdtr;
 
-SHUT :: Posix_Api.SHUT;
+SHUT :: Posix_Api_Sockets.SHUT;
 
-so_np_extensions :: Posix_Api.so_np_extensions;
+so_np_extensions :: Posix_Api_Sockets.so_np_extensions;
 
-SOCK :: Posix_Api.SOCK;
+SOCK :: Posix_Api_Sockets.SOCK;
 
-sockaddr :: Posix_Api.sockaddr;
+sockaddr :: Posix_Api_Sockets.sockaddr;
 
-sockaddr_in :: Posix_Api.sockaddr_in;
+sockaddr_in :: Posix_Api_Sockets.sockaddr_in;
 
-sockaddr_in6 :: Posix_Api.sockaddr_in6;
+sockaddr_in6 :: Posix_Api_Sockets.sockaddr_in6;
 
-sockaddr_storage :: Posix_Api.sockaddr_storage;
+sockaddr_storage :: Posix_Api_Sockets.sockaddr_storage;
 
-sockproto :: Posix_Api.sockproto;
+sockproto :: Posix_Api_Sockets.sockproto;
 
 tcp_connection_info :: struct {
     tcpi_state: u8;
@@ -190,9 +191,9 @@ tcp_connection_info :: struct {
     tcpi_txretransmitpackets: u64;
 }
 
-tcphdr :: Posix_Api.tcphdr;
+tcphdr :: Posix_Api_Sockets.tcphdr;
 
-timeval32 :: Posix_Api.timeval32;
+timeval32 :: Posix_Api_Types.timeval32;
 
 accept :: (unknown0: s32, unknown1: *sockaddr, unknown2: *socklen_t) -> s32 #foreign libc;
 
@@ -408,7 +409,7 @@ recvfrom :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: MSG, unkno
 
 recvmsg :: (unknown0: s32, unknown1: *msghdr, unknown2: MSG) -> s64 #foreign libc;
 
-select :: Posix_Api.select;
+select :: Posix_Api_Types.select;
 
 send :: (unknown0: s32, unknown1: *void, unknown2: u64, unknown3: MSG) -> s64 #foreign libc;
 
@@ -606,7 +607,7 @@ EAI_SOCKTYPE :: 10;
 
 EAI_SYSTEM :: 11;
 
-fd_mask :: Posix_Api.fd_mask;
+fd_mask :: Posix_Api_Types.fd_mask;
 
 HOST_NOT_FOUND :: 1;
 
@@ -688,9 +689,9 @@ IFRTYPE_FUNCTIONAL_WIRED :: 2;
 
 IFSTATMAX :: 800;
 
-in_addr_t :: Posix_Api.in_addr_t;
+in_addr_t :: Posix_Api_Types.in_addr_t;
 
-in_addr :: Posix_Api.in_addr;
+in_addr :: Posix_Api_Sockets.in_addr;
 
 IN_CLASSA_HOST :: 0x00ffffff;
 
@@ -724,7 +725,7 @@ IN_LINKLOCALNETNUM :: cast(u32) 0xA9FE0000;
 
 IN_LOOPBACKNET :: 127;
 
-in_port_t :: Posix_Api.in_port_t;
+in_port_t :: Posix_Api_Types.in_port_t;
 
 INADDR_ALLHOSTS_GROUP :: cast(u32) 0xe0000001;
 
@@ -1280,21 +1281,21 @@ pseudo_AF_RTIP :: 22;
 
 pseudo_AF_XTP :: 19;
 
-sa_endpoints_t :: Posix_Api.sa_endpoints_t;
+sa_endpoints_t :: Posix_Api_Sockets.sa_endpoints_t;
 
-sa_family_t :: Posix_Api.sa_family_t;
+sa_family_t :: Posix_Api_Types.sa_family_t;
 
 SAE_ASSOCID_ALL :: cast,trunc(sae_associd_t) (-1);
 
 SAE_ASSOCID_ANY :: 0;
 
-sae_associd_t :: Posix_Api.sae_associd_t;
+sae_associd_t :: Posix_Api_Sockets.sae_associd_t;
 
 SAE_CONNID_ALL :: cast,trunc(sae_connid_t) (-1);
 
 SAE_CONNID_ANY :: 0;
 
-sae_connid_t :: Posix_Api.sae_connid_t;
+sae_connid_t :: Posix_Api_Sockets.sae_connid_t;
 
 SO_ACCEPTCONN :: 0x0002;
 
@@ -1376,7 +1377,7 @@ SO_WANTOOBFLAG :: 0x8000;
 
 SOCK_MAXADDRLEN :: 255;
 
-socklen_t :: Posix_Api.socklen_t;
+socklen_t :: Posix_Api_Types.socklen_t;
 
 SOL_SOCKET :: 0xffff;
 
@@ -1390,7 +1391,7 @@ tcp6_seq :: tcp_seq;
 
 tcp6hdr :: tcphdr;
 
-tcp_cc :: Posix_Api.tcp_cc;
+tcp_cc :: Posix_Api_Sockets.tcp_cc;
 
 TCP_CONNECTION_INFO :: 0x106;
 
@@ -1434,7 +1435,7 @@ TCP_RXT_FINDROP :: 0x100;
 
 TCP_SENDMOREACKS :: 0x103;
 
-tcp_seq :: Posix_Api.tcp_seq;
+tcp_seq :: Posix_Api_Sockets.tcp_seq;
 
 TCPCI_FLAG_LOSSRECOVERY :: 0x00000001;
 

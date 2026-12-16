@@ -118,3 +118,14 @@ fn a_scope_file_polymorphic_overload_is_nearer_than_one_exported_from_another_fi
 
     assert!(ok, "{stderr}");
 }
+
+#[test]
+fn an_overload_for_a_nearer_as_base_beats_one_for_a_farther_base_across_files() {
+    // `Reader` is a `Derived` is a `Base`: the overload written for `Derived` converts the
+    // argument one step, the one for `Base` two, so the call is not ambiguous.
+    let main = "#import \"Basic\";\n#load \"part.jai\";\n\nBase :: struct ($Flag: bool) {\n    pos: s64;\n}\n\nadvance :: (r: *Base, d: [] u8) {\n    r.pos += d.count;\n}\n\ngo :: (r: *$R) {\n    bytes: [4] u8;\n    advance(r, bytes);\n}\n\nmain :: () {\n    r: Reader;\n    go(*r);\n}\n";
+    let part = "Derived :: struct ($Flag: bool) {\n    #as using base: Base(Flag);\n}\n\nReader :: struct {\n    #as using derived: Derived(true);\n}\n\nadvance :: (using r: *Derived, d: [] u8) {\n    pos += 100;\n}\n";
+    let (ok, stderr) = check_two_files(main, part);
+
+    assert!(ok, "{stderr}");
+}

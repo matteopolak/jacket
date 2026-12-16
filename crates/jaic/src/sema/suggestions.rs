@@ -51,10 +51,12 @@ fn adds_declaration(text: &str, name: &str) -> bool {
         return false;
     };
 
+    let literals = tokens.literals();
+
     tokens.windows(3).any(|w| {
         matches!(&w[0].tok, Tok::Ident(f) if f.as_str() == "add_build_string")
             && w[1].tok == Tok::Punct(P::LParen)
-            && matches!(&w[2].tok, Tok::Str(code) if code_declares(code, name))
+            && matches!(&w[2].tok, Tok::Str(code) if code_declares(literals.str(*code), name))
     })
 }
 
@@ -427,7 +429,7 @@ impl Compiler {
 
             Arc::new(StdlibView::new(
                 index,
-                self.options.preload.as_deref(),
+                self.options.preload().as_deref(),
                 &*self.src.fs,
             ))
         });
@@ -547,8 +549,8 @@ impl Compiler {
 
         // A condition on the target: say which one this compile is for.
         if mentions_target(cond) {
-            let os = crate::target::os_member(self.options.os);
-            let cpu = crate::target::cpu_member(self.options.cpu);
+            let os = crate::target::os_member(self.options.os());
+            let cpu = crate::target::cpu_member(self.options.cpu());
 
             d = d.with_note(
                 Span::NONE,

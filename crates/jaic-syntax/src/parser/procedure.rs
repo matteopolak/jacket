@@ -106,10 +106,13 @@ impl Parser<'_> {
     // -- header detection -------------------------------------------------
 
     /// At `(` (offset `n`): does it start a procedure header rather than a parenthesized expression?
-    pub(super) fn paren_starts_header(&self, n: usize) -> bool {
+    pub(super) fn paren_starts_header(&mut self, n: usize) -> bool {
         let Some(close) = self.matching_paren(n) else {
             return false;
         };
+
+        self.reach(close + 1);
+
         let after = &self.toks[(close + 1).min(self.toks.len() - 1)].tok;
 
         match after {
@@ -129,8 +132,36 @@ impl Parser<'_> {
     /// away comes from a table of every match, built once per token list: a `(` that never closes
     /// would otherwise be read to the end by each statement before the next, and recovery from
     /// text being typed reaches many of them.
-    pub(super) fn matching_paren(&self, n: usize) -> Option<usize> {
+    pub(super) fn matching_paren(&mut self, n: usize) -> Option<usize> {
         let start = self.pos + n;
+
+        // A parse that lexes as it goes reads on until the `)`, making the tokens it needs.
+        if self.feed.is_some() {
+            let mut depth = 0usize;
+            let mut at = start;
+
+            while self.reach(at) {
+                crate::work::visit(1);
+
+                match &self.toks[at].tok {
+                    Tok::Punct(P::LParen) => depth += 1,
+                    Tok::Punct(P::RParen) => {
+                        depth = depth.saturating_sub(1);
+
+                        if depth == 0 {
+                            return Some(at);
+                        }
+                    }
+                    Tok::Eof => return None,
+                    _ => {}
+                }
+
+                at += 1;
+            }
+
+            return None;
+        }
+
         let opens = matches!(
             self.toks.get(start).map(|t| &t.tok),
             Some(Tok::Punct(P::LParen))
@@ -438,6 +469,8 @@ impl Parser<'_> {
     pub(super) fn parse_param_type(&mut self) -> PResult<Expr> {
         if self.at(P::LParen) && !self.paren_starts_header(0) {
             let closes_type = self.matching_paren(0).is_some_and(|close| {
+                self.reach(close + 1);
+
                 matches!(
                     self.toks[close + 1].tok,
                     Tok::Punct(P::Comma | P::Semi | P::RParen | P::Eq)
@@ -539,7 +572,7 @@ impl Parser<'_> {
 
             Some(match self.tok() {
                 Tok::Str(message) => {
-                    let message = message.clone();
+                    let message = self.lits.str(*message).clone();
 
                     self.bump();
                     Some(message)
@@ -584,10 +617,12 @@ impl Parser<'_> {
     }
 
     /// At `[$]name {, [$]name} :` or `:=`.
-    pub(super) fn named_param_ahead(&self) -> bool {
+    pub(super) fn named_param_ahead(&mut self) -> bool {
         let mut i = 0;
 
         loop {
+            self.ensure(i + 1);
+
             if matches!(self.tok_at(i), Tok::Punct(P::Dollar | P::DollarDollar)) {
                 i += 1;
             }
@@ -598,6 +633,7 @@ impl Parser<'_> {
             let builtin = super::is_builtin_type_name(word.as_str());
 
             i += 1;
+            self.ensure(i);
 
             if !matches!(self.tok_at(i), Tok::Punct(P::Comma)) {
                 return matches!(self.tok_at(i), Tok::Punct(P::Colon | P::ColonEq));
@@ -647,10 +683,17 @@ impl Parser<'_> {
     /// At a `,` inside an argument or field list: whether the tokens up to the next
     /// list separator end at a `{`, which makes them another return type of a
     /// procedure literal whose body follows.
-    fn return_list_precedes_body(&self) -> bool {
+    fn return_list_precedes_body(&mut self) -> bool {
         let mut depth = 0usize;
+        let mut at = self.pos + 1;
 
-        for token in crate::work::counted(&self.toks[self.pos + 1..]) {
+        while self.reach(at) {
+            crate::work::visit(1);
+
+            let token = &self.toks[at];
+
+            at += 1;
+
             match &token.tok {
                 Tok::Punct(P::LParen | P::LBracket) => depth += 1,
                 Tok::Punct(P::RParen | P::RBracket) if depth > 0 => depth -= 1,
@@ -668,10 +711,12 @@ impl Parser<'_> {
     }
 
     /// A parenthesized return list, unless the parentheses are a procedure type's parameters.
-    fn return_list_in_parens(&self) -> bool {
+    fn return_list_in_parens(&mut self) -> bool {
         let Some(close) = self.matching_paren(0) else {
             return false;
         };
+
+        self.reach(close + 1);
 
         !matches!(
             self.toks[(close + 1).min(self.toks.len() - 1)].tok,
@@ -801,14 +846,22 @@ impl Parser<'_> {
                     flags.set(ProcBits::COMPILER);
                 }
 
-                if let Tok::Str(s) = self.tok() {
-                    flags.builtin_name = Some(String::from_utf8_lossy(s).into_owned().into());
+                if let Tok::Str(s) = *self.tok() {
+                    flags.builtin_name = Some(
+                        String::from_utf8_lossy(self.lits.str(s))
+                            .into_owned()
+                            .into(),
+                    );
                     self.bump();
                 }
             }
             ProcFlag::TargetFeatures => {
-                if let Tok::Str(s) = self.tok() {
-                    flags.target_features = Some(String::from_utf8_lossy(s).into_owned().into());
+                if let Tok::Str(s) = *self.tok() {
+                    flags.target_features = Some(
+                        String::from_utf8_lossy(self.lits.str(s))
+                            .into_owned()
+                            .into(),
+                    );
                     self.bump();
                     self.note_lenient(
                         crate::diagnostics::Code::TargetFeatures,
@@ -819,7 +872,7 @@ impl Parser<'_> {
             ProcFlag::Deprecated | ProcFlag::ProgramExport => {
                 let text = match self.tok() {
                     Tok::Str(s) => {
-                        let s = s.clone();
+                        let s = self.lits.str(*s).clone();
 
                         self.bump();
                         Some(s)
