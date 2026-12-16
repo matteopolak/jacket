@@ -9,14 +9,15 @@ use jaic::diagnostics::Code;
 use jaic::sema::{Compiler, NativeFs, Options, ProgramSource, VirtualFs};
 use jaic::target::TargetOs;
 use test_support::assert_snapshot;
-use test_support::compiler::{compile_source, compile_virtual, compile_with_stdlib};
+use test_support::compiler::{compile_source, compile_virtual, compile_with_stdlib, slash_paths};
 
 /// The rendered error of a compile, which must have failed with `code`.
 fn rendered(code: Code, (compiler, result): (Compiler, jaic::sema::Result<()>)) -> String {
     let error = result.expect_err("the program must be rejected");
 
     assert_eq!(error.code, code, "{}", compiler.render(&error));
-    compiler.render(&error)
+    // Paths are spelled with `/` on every host.
+    slash_paths(&compiler.render(&error))
 }
 
 /// `source` as one string program, without the runtime support module.

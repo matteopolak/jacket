@@ -136,6 +136,7 @@ impl Table {
         }
     }
 
+    #[inline]
     fn find(&self, tag: u32, text: &str) -> Option<Entry> {
         let mask = self.entries.len().checked_sub(1)?;
         let mut at = self.home(tag);
@@ -207,26 +208,44 @@ thread_local! {
     static LOCAL: RefCell<Table> = const { RefCell::new(Table::new()) };
 }
 
+/// The calling thread's cache of symbols, borrowed once for many [`Local::intern`] calls: a
+/// caller that interns thousands of spellings in a row (the lexer) pays for the thread-local
+/// lookup once instead of per spelling. While one is alive no other [`Sym::intern`] may run on
+/// the thread.
+pub struct Local<'a>(&'a mut Table);
+
+/// Runs `f` with the calling thread's [`Local`].
+pub fn with_local<R>(f: impl FnOnce(&mut Local<'_>) -> R) -> R {
+    LOCAL.with_borrow_mut(|table| f(&mut Local(table)))
+}
+
+impl Local<'_> {
+    /// [`Sym::intern`].
+    #[inline]
+    pub fn intern(&mut self, text: &str) -> Sym {
+        let hash = BuildHasherDefault::<FxHasher>::new().hash_one(text);
+        let local = &mut *self.0;
+
+        if let Some(entry) = local.find(tag(hash), text) {
+            return entry.sym;
+        }
+
+        let entry = global(hash, text);
+
+        if local.len >= LOCAL_LIMIT {
+            local.clear();
+        }
+
+        local.insert(entry);
+        entry.sym
+    }
+}
+
 impl Sym {
     /// The symbol for `text`, adding the spelling to the table the first time it is seen. A new
     /// spelling is copied into memory that lives for the rest of the process.
     pub fn intern(text: &str) -> Sym {
-        let hash = BuildHasherDefault::<FxHasher>::new().hash_one(text);
-
-        LOCAL.with_borrow_mut(|local| {
-            if let Some(entry) = local.find(tag(hash), text) {
-                return entry.sym;
-            }
-
-            let entry = global(hash, text);
-
-            if local.len >= LOCAL_LIMIT {
-                local.clear();
-            }
-
-            local.insert(entry);
-            entry.sym
-        })
+        with_local(|local| local.intern(text))
     }
 
     /// The spelling. Takes no lock.

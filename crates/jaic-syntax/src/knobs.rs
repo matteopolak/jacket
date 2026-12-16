@@ -44,7 +44,7 @@ pub struct Knobs {
     pub body_fifo: bool,
     /// `-dev_speculative_bodies`: check queued bodies speculatively first (`sema/speculative.rs`).
     pub speculative_bodies: bool,
-    /// `-dev_no_sink`, `-dev_no_flow`: turn off interpreter passes (`interp/code.rs`).
+    /// `-dev_no_sink`: leave local setup where it is written (`ir/sink.rs`); `-dev_no_flow`: turn off an interpreter pass (`interp/code.rs`).
     pub no_sink: bool,
     pub no_flow: bool,
     /// `-dev_dump_ops <procedure>`: print one procedure's interpreter ops.

@@ -3,9 +3,9 @@ use std::borrow::Cow;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::RwLock;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::atomic::{AtomicU8, AtomicUsize};
+use std::sync::{OnceLock, RwLock};
 
 use crate::shared::Lock;
 
@@ -366,7 +366,9 @@ impl From<&str> for SourcePath {
 pub struct SourceFile {
     pub path: SourcePath,
     pub text: Arc<str>,
-    lines: LineIndex,
+    /// Built the first time something asks (a diagnostic, a location), so a file nothing asks
+    /// about is never indexed.
+    lines: OnceLock<LineIndex>,
     segment: Option<Segment>,
 }
 
@@ -387,14 +389,12 @@ pub struct Segment {
 }
 
 impl SourceFile {
-    /// Indexes the lines of `text`.
+    /// A source with the given text. Its lines are indexed when first asked about.
     pub fn new(path: SourcePath, text: Arc<str>) -> Self {
-        let lines = LineIndex::new(&text);
-
         Self {
             path,
             text,
-            lines,
+            lines: OnceLock::new(),
             segment: None,
         }
     }
@@ -411,7 +411,7 @@ impl SourceFile {
         block: usize,
     ) -> Self {
         let mut file = Self::new(path, text);
-        let at = file.lines.line_of(block) as u32 + 1;
+        let at = file.lines().line_of(block) as u32 + 1;
 
         file.segment = Some(Segment {
             of,
@@ -437,27 +437,28 @@ impl SourceFile {
         Self {
             path,
             text,
-            lines,
+            lines: OnceLock::from(lines),
             segment: None,
         }
     }
 
-    /// The file's line index, built when it was added.
+    /// The file's line index, built the first time it is asked for.
     pub fn lines(&self) -> &LineIndex {
-        &self.lines
+        self.lines.get_or_init(|| LineIndex::new(&self.text))
     }
 
     /// One-based line and column of a byte offset. The column counts bytes, as the compiler's
     /// own locations (`#location`, debug info) do; `LineIndex::line_col` counts characters.
     pub fn line_col(&self, offset: u32) -> (u32, u32) {
-        let (line, col) = self.lines.line_byte_col(offset as usize);
+        let (line, col) = self.lines().line_byte_col(offset as usize);
         (line as u32, col as u32)
     }
 
     /// Byte offset of a one-based line and column (clamped to the file).
     pub fn offset_of(&self, line: u32, col: u32) -> u32 {
-        let index = (line.max(1) as usize - 1).min(self.lines.line_count() - 1);
-        let start = self.lines.line_range(index).map_or(0, |r| r.0) as u32;
+        let lines = self.lines();
+        let index = (line.max(1) as usize - 1).min(lines.line_count() - 1);
+        let start = lines.line_range(index).map_or(0, |r| r.0) as u32;
 
         (start + col.max(1) - 1).min(self.text.len() as u32)
     }
@@ -465,7 +466,7 @@ impl SourceFile {
     /// The text of one-based `line`, without its line ending.
     pub fn line_text(&self, line: u32) -> &str {
         let (start, end) = self
-            .lines
+            .lines()
             .line_range(line as usize - 1)
             .unwrap_or((self.text.len(), self.text.len()));
         &self.text[start..end]

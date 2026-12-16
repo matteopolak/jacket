@@ -108,6 +108,26 @@ mod tests {
         }
     }
 
+    /// Up to 19 plain digits are read as a `u64`; longer ones, and ones with separators, take
+    /// the wider path. Both give the number written.
+    #[test]
+    fn plain_decimal_literals_across_the_fast_path_width() {
+        for (text, value) in [
+            ("0", 0),
+            ("007", 7),
+            ("9999999999999999999", 9_999_999_999_999_999_999),
+            ("10000000000000000000", 10_000_000_000_000_000_000),
+            ("18446744073709551615", u128::from(u64::MAX)),
+            ("18446744073709551616", u128::from(u64::MAX) + 1),
+            ("0000000000000000000012", 12),
+            ("1_0000000000000000000", 10_000_000_000_000_000_000),
+        ] {
+            assert_eq!(kinds(text)[0], Tok::Int(Int128::new(value)), "{text}");
+        }
+
+        assert!(lex(FileId(0), "340282366920938463463374607431768211456").is_err());
+    }
+
     #[test]
     fn hex_float_precision_follows_the_bit_pattern_width() {
         for (text, float64) in [

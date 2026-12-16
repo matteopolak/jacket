@@ -289,15 +289,9 @@ impl Recorder for Editor {
         reuse.source(*compile, path, bytes)
     }
 
-    fn keep_source(
-        &self,
-        path: &Path,
-        bytes: &[u8],
-        text: &Arc<str>,
-        lines: &crate::source::LineIndex,
-    ) {
+    fn keep_source(&self, path: &Path, bytes: &[u8], source: &crate::source::SourceFile) {
         if let Some((reuse, compile)) = &self.parse_reuse {
-            reuse.keep_source(*compile, path, bytes, text, lines);
+            reuse.keep_source(*compile, path, bytes, &source.text, source.lines());
         }
     }
 

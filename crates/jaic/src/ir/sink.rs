@@ -1,9 +1,9 @@
 //! Initialization of locals that nothing reads, or that only one side of a branch reads.
 //!
-//! Lowering fills a macro's parameter slots (a default message, the caller's location, an empty
-//! argument list) before its body runs, so `assert(ok)` builds all of them, twice over, even
-//! though they are only looked at when it fails. This pass works on the IR, before ops are made
-//! from it, and
+//! Lowering fills a macro's parameter slots (a default message, the caller's location, the
+//! argument list) before its body runs, so `assert(ok, "bad %", x)` builds all of them, twice
+//! over, even though they are only looked at when it fails. This pass works on the IR, before
+//! ops or machine code are made from it, and
 //!
 //! - drops the stores into a slot whose contents are never read (or only copied into another
 //!   such slot), and
@@ -11,13 +11,14 @@
 //!   the start of that successor.
 //!
 //! A slot qualifies only when its address is used for nothing but storing into it, copying
-//! from it, reading it and passing it on (not stored anywhere or computed with), and the
-//! values it is set from are constants, so a pointer kept past its lifetime sees what it
-//! would have seen. Code with debug information is left alone.
-use crate::ir::{self, Func, GlobalId, Inst, Val, inst_vals, term_uses};
+//! from it, reading it and passing it on (not stored anywhere but into another such slot or
+//! computed with), and every value it is set from has one definition, which holds in the block
+//! the successor follows. A named variable of a function with debug information is never
+//! touched, and [`sink_initializers`] applies the plan to the program for native output.
+use super::{Callee, Func, GlobalId, Inst, Program, Term, Val, inst_vals, term_uses};
 
 /// Where the instructions of a function run, if not where they are written.
-pub(super) struct Plan {
+pub struct Plan {
     /// Instructions to leave out: deleted, or moved to `front`.
     pub skip: Vec<Vec<bool>>,
     /// Instructions of another block that a block starts with, in order.
@@ -79,12 +80,9 @@ fn roles(inst: &Inst, f: &mut impl FnMut(Val, Role)) {
     }
 }
 
-pub(super) fn plan(
-    func: &Func,
-    defs: &[u32],
-    read_only: &dyn Fn(GlobalId) -> bool,
-) -> Option<Plan> {
-    if func.debug.is_some() {
+pub fn plan(func: &Func, defs: &[u32], read_only: &dyn Fn(GlobalId) -> bool) -> Option<Plan> {
+    // Nothing to fill or move without a slot.
+    if func.slots.is_empty() {
         return None;
     }
 
@@ -111,12 +109,15 @@ struct Sinker<'a> {
     nslots: usize,
     /// Where each singly-defined value is defined.
     def_site: Vec<Option<(u32, u32)>>,
-    /// Every use of every value.
-    sites: Vec<Vec<(u32, u32, Role)>>,
+    /// Every use of every value: the uses of value `v` are `site_list[site_start[v]..site_start[v + 1]]`.
+    site_start: Vec<u32>,
+    site_list: Vec<(u32, u32, Role)>,
     /// The slot each address value points into: the result of `SlotAddr`, or of a pointer
     /// addition from one.
     owner: Vec<Option<u32>>,
     tracked: Vec<bool>,
+    /// Slots a debugger shows as variables: their contents are the program's, whatever reads them.
+    pinned: Vec<bool>,
     mentioned: Vec<bool>,
     /// The address values of each slot.
     members: Vec<Vec<Val>>,
@@ -149,9 +150,11 @@ impl<'a> Sinker<'a> {
             read_only,
             nslots,
             def_site: vec![None; n],
-            sites: vec![Vec::new(); n],
+            site_start: Vec::new(),
+            site_list: Vec::new(),
             owner: vec![None; n],
             tracked: vec![true; nslots],
+            pinned: vec![false; nslots],
             mentioned: vec![false; nslots],
             members: vec![Vec::new(); nslots],
             live: vec![false; nslots],
@@ -186,9 +189,33 @@ impl<'a> Sinker<'a> {
         self.owner[v.0 as usize].is_some_and(|s| !self.live[s as usize])
     }
 
+    /// The uses of value `v`.
+    fn sites(&self, v: Val) -> &[(u32, u32, Role)] {
+        let v = v.0 as usize;
+
+        &self.site_list[self.site_start[v] as usize..self.site_start[v + 1] as usize]
+    }
+
     /// Where each singly-defined value is defined, and every use of every value.
     fn collect_sites(&mut self) {
         let func = self.func;
+        let mut start = vec![0u32; func.vals.len() + 1];
+
+        for block in &func.blocks {
+            for inst in &block.insts {
+                roles(inst, &mut |v, _| start[v.0 as usize + 1] += 1);
+            }
+
+            term_uses(&block.term, &mut |v| start[v.0 as usize + 1] += 1);
+        }
+
+        for v in 0..func.vals.len() {
+            start[v + 1] += start[v];
+        }
+
+        let mut next = start.clone();
+
+        self.site_list = vec![(0, 0, Role::Other); start[func.vals.len()] as usize];
 
         for (b, block) in func.blocks.iter().enumerate() {
             for (i, inst) in block.insts.iter().enumerate() {
@@ -202,14 +229,22 @@ impl<'a> Sinker<'a> {
                     &mut |_| {},
                 );
                 roles(inst, &mut |v, role| {
-                    self.sites[v.0 as usize].push((b as u32, i as u32, role));
+                    let at = &mut next[v.0 as usize];
+
+                    self.site_list[*at as usize] = (b as u32, i as u32, role);
+                    *at += 1;
                 });
             }
 
             term_uses(&block.term, &mut |v| {
-                self.sites[v.0 as usize].push((b as u32, TERM, Role::Other));
+                let at = &mut next[v.0 as usize];
+
+                self.site_list[*at as usize] = (b as u32, TERM, Role::Other);
+                *at += 1;
             });
         }
+
+        self.site_start = start;
     }
 
     /// Finds the slot each address value points into.
@@ -264,39 +299,45 @@ impl<'a> Sinker<'a> {
                 self.members[s as usize].push(Val(v as u32));
             }
         }
+
+        if let Some(debug) = &func.debug {
+            for var in &debug.vars {
+                if let Some(s) = self.owner[var.addr.0 as usize] {
+                    self.pinned[s as usize] = true;
+                }
+            }
+        }
     }
 
     /// Whether something reads slot `s`, given the slots found live so far.
     fn reads_slot(&self, s: usize) -> bool {
         self.members[s].iter().any(|&v| {
-            self.sites[v.0 as usize]
-                .iter()
-                .any(|&(b, i, role)| match role {
-                    Role::Write => false,
-                    Role::Derive => match self.inst_at(b, i) {
-                        Inst::PtrAdd {
-                            dst, ..
-                        } => self.owner[dst.0 as usize] != Some(s as u32),
-                        _ => true,
+            self.sites(v).iter().any(|&(b, i, role)| match role {
+                Role::Write => false,
+                Role::Derive => match self.inst_at(b, i) {
+                    Inst::PtrAdd {
+                        dst, ..
+                    } => self.owner[dst.0 as usize] != Some(s as u32),
+                    _ => true,
+                },
+                Role::Read => match (i != TERM).then(|| self.inst_at(b, i)) {
+                    Some(Inst::Copy {
+                        dst, ..
+                    }) => match self.owner[dst.0 as usize] {
+                        Some(t) => t as usize == s || self.live[t as usize],
+                        None => true,
                     },
-                    Role::Read => match (i != TERM).then(|| self.inst_at(b, i)) {
-                        Some(Inst::Copy {
-                            dst, ..
-                        }) => match self.owner[dst.0 as usize] {
-                            Some(t) => t as usize == s || self.live[t as usize],
-                            None => true,
-                        },
-                        _ => true,
-                    },
-                    Role::Value | Role::Other => true,
-                })
+                    _ => true,
+                },
+                Role::Value | Role::Other => true,
+            })
         })
     }
 
     /// Slots something reads (or that escape): the rest are only written.
     fn find_live_slots(&mut self) {
         for s in 0..self.nslots {
-            self.live[s] = !self.tracked[s] || !self.mentioned[s];
+            self.live[s] = !self.tracked[s] || !self.mentioned[s] || self.pinned[s];
         }
 
         loop {
@@ -381,6 +422,7 @@ impl<'a> Sinker<'a> {
             if let Some(h) = self.home[s]
                 && self.live[s]
                 && !self.split[s]
+                && !self.pinned[s]
             {
                 self.by_home.push((h, s as u32));
             }
@@ -391,7 +433,7 @@ impl<'a> Sinker<'a> {
 
     /// Moves what block `b` does for a slot that only one successor reads into that successor.
     fn sink_out_of(&mut self, b: usize) {
-        let ir::Term::Branch {
+        let Term::Branch {
             then_block,
             else_block,
             ..
@@ -469,17 +511,22 @@ impl<'a> Sinker<'a> {
                     dst, ..
                 },
             ) => self.in_set(set, *dst),
+            // The value was computed before the store, and the one definition it has holds
+            // wherever the store runs after it.
             (
                 Role::Write,
                 Inst::Store {
                     value, ..
                 },
-            ) => {
-                matches!(
-                    self.def_site[value.0 as usize].map(|(db, di)| self.inst_at(db, di)),
-                    Some(Inst::IConst { .. } | Inst::FConst { .. })
-                ) && self.def_site[value.0 as usize].is_some_and(|(db, _)| db as usize == b)
-            }
+            ) => self.single(*value),
+            // An argument list points at its elements: a pointer into one slot of the set,
+            // stored into another.
+            (
+                Role::Value,
+                Inst::Store {
+                    addr, ..
+                },
+            ) => self.in_set(set, *addr),
             (
                 Role::Write,
                 Inst::Zero {
@@ -528,7 +575,7 @@ impl<'a> Sinker<'a> {
 
             slots.retain(|&s| {
                 let ok = self.members[s as usize].iter().all(|&v| {
-                    self.sites[v.0 as usize]
+                    self.sites(v)
                         .iter()
                         .all(|&(sb, i, role)| self.site_agrees(marks, (b, x), (sb, i), role))
                 });
@@ -613,7 +660,7 @@ impl<'a> Sinker<'a> {
                     self.inst_at(db, di),
                     Inst::IConst { .. } | Inst::FConst { .. } | Inst::GlobalAddr { .. }
                 );
-                let only_here = self.sites[v.0 as usize].iter().all(|&(ub, ui, _)| {
+                let only_here = self.sites(v).iter().all(|&(ub, ui, _)| {
                     (ub as usize == x) || (ub as usize == b && ui != TERM && moved.contains(&ui))
                 });
 
@@ -643,4 +690,145 @@ impl<'a> Sinker<'a> {
             deleted: self.deleted,
         })
     }
+}
+
+/// Applies `plan` to `func`: the instructions it moved go to the front of their new blocks, the
+/// ones it deleted are gone.
+pub(super) fn apply(func: &mut Func, plan: &Plan) {
+    let moved: Vec<Vec<Inst>> = plan
+        .front
+        .iter()
+        .map(|list| {
+            list.iter()
+                .map(|&(b, i)| func.blocks[b as usize].insts[i as usize].clone())
+                .collect()
+        })
+        .collect();
+
+    for (b, (block, front)) in func.blocks.iter_mut().zip(moved).enumerate() {
+        let old = std::mem::take(&mut block.insts);
+        let mut insts = front;
+
+        insts.extend(
+            old.into_iter()
+                .enumerate()
+                .filter(|&(i, _)| !plan.skip[b][i])
+                .map(|(_, inst)| inst),
+        );
+        block.insts = insts;
+    }
+}
+
+/// How many instructions (and parameters) define each value of `func`.
+pub(super) fn definitions(func: &Func) -> Vec<u32> {
+    let mut defs = vec![0u32; func.vals.len()];
+
+    for d in defs.iter_mut().take(func.sig.params.len()) {
+        *d += 1;
+    }
+
+    for block in &func.blocks {
+        for inst in &block.insts {
+            inst_vals(inst, &mut |v| defs[v.0 as usize] += 1, &mut |_| {});
+        }
+    }
+
+    defs
+}
+
+/// Moves the filling of temporaries that only one side of a branch reads into that side, and
+/// drops the filling of the ones nothing reads, in every function of `program` that calls a
+/// procedure flagged `cold` (what runs on failure, whose arguments are what only the failing
+/// side reads). Compiled code runs this before its backend; the interpreter plans the same moves
+/// when it builds its ops ([`plan`]).
+///
+/// ```
+/// use jaic::ir::{Builder, Callee, Conv, FuncId, Inst, Program, Sig, Ty, sink_initializers};
+///
+/// fn sig(params: Vec<Ty>) -> Sig {
+///     Sig {
+///         params,
+///         returns: vec![],
+///         conv: Conv::Jai,
+///         c_varargs: false,
+///         c_fixed: 0,
+///         c_abi: None,
+///     }
+/// }
+///
+/// // `if !ok { report(&message) }`, with the message set before the branch.
+/// let mut b = Builder::new("check".into(), sig(vec![Ty::I8]));
+/// let ok = b.param(0);
+/// let slot = b.slot(8, 8);
+/// let message = b.slot_addr(slot);
+/// let text = b.iconst(Ty::I64, 7);
+/// b.store(Ty::I64, message, text);
+/// let (fail, done) = (b.new_block(), b.new_block());
+/// b.branch(ok, done, fail);
+/// b.switch_to(fail);
+/// b.call(Callee::Func(FuncId(1)), vec![message], &[]);
+/// b.jump(done);
+/// b.switch_to(done);
+/// b.ret(vec![]);
+///
+/// let mut report = Builder::new("report".into(), sig(vec![Ty::Ptr]));
+/// report.ret(vec![]);
+/// let mut report = report.finish();
+/// report.cold = true;
+///
+/// let mut program = Program::default();
+/// program.funcs.push(Some(b.finish()));
+/// program.funcs.push(Some(report));
+///
+/// sink_initializers(&mut program);
+///
+/// let stores = |block: usize| {
+///     let func = program.funcs[0].as_ref().unwrap();
+///     func.blocks[block]
+///         .insts
+///         .iter()
+///         .filter(|i| matches!(i, Inst::Store { .. }))
+///         .count()
+/// };
+/// assert_eq!((stores(0), stores(1)), (0, 1));
+/// ```
+pub fn sink_initializers(program: &mut Program) {
+    if crate::knobs::get().no_sink {
+        return;
+    }
+
+    let read_only: Vec<bool> = program.globals.iter().map(|g| g.read_only).collect();
+    let read_only = |g: GlobalId| read_only.get(g.0 as usize).copied().unwrap_or(false);
+    let cold: Vec<bool> = program
+        .funcs
+        .iter()
+        .map(|f| f.as_ref().is_some_and(|f| f.cold))
+        .collect();
+
+    for func in program.funcs.iter_mut().flatten() {
+        // What one side of a branch alone reads is what a failure reports, so the analysis
+        // looks only where a procedure that runs on failure (`@Cold`) is called.
+        if !calls_cold(func, &cold) {
+            continue;
+        }
+
+        let defs = definitions(func);
+
+        if let Some(plan) = plan(func, &defs, &read_only) {
+            apply(func, &plan);
+        }
+    }
+}
+
+/// Whether `func` calls one of the procedures flagged in `cold` directly.
+fn calls_cold(func: &Func, cold: &[bool]) -> bool {
+    func.blocks.iter().flat_map(|b| &b.insts).any(|inst| {
+        matches!(
+            inst,
+            Inst::Call(call) if matches!(
+                call.callee,
+                Callee::Func(f) if cold.get(f.0 as usize).copied().unwrap_or(false)
+            )
+        )
+    })
 }

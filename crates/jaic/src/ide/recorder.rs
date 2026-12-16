@@ -99,13 +99,7 @@ pub(crate) trait Recorder {
     ) -> Option<(Arc<str>, crate::source::LineIndex)>;
 
     /// Keep what `bytes` from `path` decoded to, for later compiles.
-    fn keep_source(
-        &self,
-        path: &Path,
-        bytes: &[u8],
-        text: &Arc<str>,
-        lines: &crate::source::LineIndex,
-    );
+    fn keep_source(&self, path: &Path, bytes: &[u8], source: &crate::source::SourceFile);
 
     /// Parses `text` (file `file`, read from `path`) the editor's way, with every syntax
     /// error recovered from and recorded: `None` when not recording, and the batch parser

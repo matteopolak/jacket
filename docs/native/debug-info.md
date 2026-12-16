@@ -25,6 +25,7 @@ VS Code: with CodeLLDB installed, a launch configuration of type `jai` builds th
    - One DIBuilder and compile unit per module; each split codegen unit has its own. Each function gets a `DISubprogram`.
    - Code before the first statement (parameter spills, stack-trace bookkeeping) is line 0, which debuggers skip. The entry branch carries the first statement's line, so `b proc` stops with parameters readable.
    - A variable at a `SlotAddr` gets a `#dbg_declare` on that alloca. Aggregate parameters arrive by pointer, so the pointer is stored in a `dbg.addr` slot with `DW_OP_deref`.
+   - A lexical block is made only for a scope that declares a variable; locations in any other scope use the nearest enclosing one that does, so the variables visible at each location are the same and the compiler builds fewer scopes (`stand_in_scopes`).
    - Scalars are typedefs over DWARF base types, because LLDB names base types after the C type of the same size (`s64` would print as `long`).
 
 3. **Cranelift backend** (`jaic-cranelift/src/debuginfo.rs`) writes the same description: DWARF with `gimli` through `jaic-dwarf` (shared with the TPDE backend, which writes line tables and procedures only: [TPDE backend](tpde-backend.md)), and on Windows CodeView (`codeview.rs`) with the natvis-compatible names of `jaic-native/src/codeview_names.rs`; lines come from Cranelift's source-location ranges, variables are at frame-pointer offsets. See [Cranelift backend](cranelift-backend.md).

@@ -138,6 +138,8 @@ mod interp_stack_trace;
 mod interpolates;
 #[path = "interpreter_hook.rs"]
 mod interpreter_hook;
+#[path = "ir_sink.rs"]
+mod ir_sink;
 #[path = "keyword_declarations.rs"]
 mod keyword_declarations;
 #[path = "lang_items.rs"]

@@ -23,7 +23,7 @@ mod imp {
 
     use crate::ast;
     use crate::sema::Options;
-    use crate::source::{FileId, LineIndex};
+    use crate::source::FileId;
 
     pub struct ParseAhead;
     pub struct Prepared;
@@ -43,7 +43,7 @@ mod imp {
     }
 
     impl Prepared {
-        pub fn into_parts(self) -> (Arc<str>, LineIndex, PreparedTree) {
+        pub fn into_parts(self) -> (Arc<str>, PreparedTree) {
             unreachable!()
         }
     }
@@ -64,13 +64,12 @@ mod imp {
     use crate::ast::{self, StmtKind, relocate};
     use crate::fxhash::HashMap;
     use crate::sema::{BootstrapModule, FileSystem, NativeFs, Options, find_module_in};
-    use crate::source::{FileId, LineIndex};
+    use crate::source::FileId;
     use crate::target::{TargetCpu, TargetOs};
 
     /// A file's finished parse, its spans still naming the placeholder file.
     pub struct Prepared {
         text: Arc<str>,
-        lines: LineIndex,
         tree: PreparedTree,
     }
 
@@ -80,9 +79,9 @@ mod imp {
     }
 
     impl Prepared {
-        /// The file's text, the offsets of its lines, and its tree.
-        pub fn into_parts(self) -> (Arc<str>, LineIndex, PreparedTree) {
-            (self.text, self.lines, self.tree)
+        /// The file's text and its tree.
+        pub fn into_parts(self) -> (Arc<str>, PreparedTree) {
+            (self.text, self.tree)
         }
     }
 
@@ -396,11 +395,9 @@ mod imp {
             }
 
             let file = parsed.ok()?;
-            let lines = LineIndex::new(&text);
 
             Some(Prepared {
                 text,
-                lines,
                 tree: PreparedTree {
                     file,
                 },
@@ -683,7 +680,7 @@ mod tests {
                     .join()
                     .unwrap()
             };
-            let (_, _, tree) = prepared.expect("worker parse").into_parts();
+            let (_, tree) = prepared.expect("worker parse").into_parts();
             let relocated = tree.finish(FileId(7));
 
             assert_eq!(

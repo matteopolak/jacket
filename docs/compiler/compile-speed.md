@@ -16,7 +16,7 @@ Choices that matter at `-O0`:
 - **Unit size** is 5,000 instructions (`INSTS_PER_UNIT`), up to three units per core (`UNITS_PER_CORE`). Total CPU is the same for any unit count, so the time a build takes is parallel efficiency: on a machine with efficiency cores, equal shares per core leave the slow cores finishing last, and extra units let fast cores take more. A build with one thread keeps one unit.
 - **Direct `ld` on macOS** for plain executable links ([native linking](../native/native-linking.md)).
 - **Verifier off in release** (`-dev_verify_ir` turns it on), no LLVM value names, no `dsymutil` at `-O0` on macOS.
-- **Cheap null checks** (`lower::NullFacts`): a compare and branch to a shared helper, skipped for a pointer already checked in the same block.
+- **Cheap null checks**: a compare and branch to a shared helper, skipped for a pointer an earlier access already went through on every path to it (`ir::NullChecks`).
 - **Constant data** becomes one `const_string`, not one `ConstantInt` per byte.
 - **Small copies and fills** in unoptimized runtime code are emitted as loads and stores, because FastISel turns `memcpy` into a library call.
 - **Leak at exit**: builds and `-check` forget the LLVM objects and the `Compiler` (`LeakOnExit`). `-interp` still drops.
@@ -84,7 +84,7 @@ Debug info stays at full detail: line-tables-only loses `frame variable`, and sk
 
 ### Optimized builds
 
-No single optimizer pass dominates, and turning off vectorization, unrolling or function merging each moves it very little. What helps is doing less work and using idle cores:
+No single optimizer pass dominates, and turning off vectorization, unrolling or function merging each moves it very little. The share of each pass, and what in the IR costs, is in [where LLVM spends its time](../native/llvm-backend.md#where-llvm-spends-its-time). What helps is doing less work and using idle cores:
 
 - **Dead code is not lowered.** A split build lowers only what the entry points reach (`partition::classify`); code only compile-time execution ran is skipped.
 - **Failure code is built without optimization.** Procedures with the `@Cold` note (`assert_helper`, the default assertion handler) and the check reporter, and what only they reach, form a module written at `-O0`.

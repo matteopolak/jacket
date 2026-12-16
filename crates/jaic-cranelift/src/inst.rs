@@ -109,7 +109,6 @@ impl Cx<'_, '_> {
             } => {
                 let v = self.slot_addr(slot.0 as usize);
 
-                self.checks.address(*dst);
                 self.set(*dst, v);
             }
             Inst::StackAlloc {
@@ -126,7 +125,6 @@ impl Cx<'_, '_> {
                 let id = self.sh.symbols.globals[global.0 as usize];
                 let v = self.data_addr(id, true);
 
-                self.checks.address(*dst);
                 self.set(*dst, v);
             }
             Inst::FuncAddr {
@@ -136,7 +134,6 @@ impl Cx<'_, '_> {
                 let id = self.program_func(*func)?;
                 let v = self.func_addr(id);
 
-                self.checks.address(*dst);
                 self.set(*dst, v);
             }
             Inst::ForeignAddr {
@@ -166,7 +163,6 @@ impl Cx<'_, '_> {
                     }
                 };
 
-                self.checks.address(*dst);
                 self.set(*dst, v);
             }
             Inst::PtrAdd {
@@ -184,7 +180,6 @@ impl Cx<'_, '_> {
                 };
                 let v = self.b.ins().iadd(p, off);
 
-                self.checks.ptr_add(*dst, *base, *offset);
                 self.set(*dst, v);
             }
             Inst::Load {

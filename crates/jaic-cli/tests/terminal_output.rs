@@ -1,14 +1,21 @@
 //! What compile-time code writes to the terminal while the build status is up: every line
 //! appears once, in order, never mixed with the status line, whichever way it was written; colours
 //! and the window size reach the program; a program that prints nothing keeps the line up. The
-//! build runs on a pseudo-terminal.
-#![cfg(unix)]
+//! build runs on a pseudo-terminal (on Windows, a pseudo-console). The relay there is a pipe: the
+//! program finds no terminal, so the colour and window-size tests are Unix-only.
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Command;
+#[cfg(unix)]
+use std::process::Stdio;
+#[cfg(unix)]
 use std::time::Duration;
 
-use test_support::terminal::{Run, Size, run_on_terminal, run_with_stdout, screen};
-use test_support::{TempDir, toolchain};
+use test_support::TempDir;
+#[cfg(unix)]
+use test_support::terminal::run_with_stdout;
+use test_support::terminal::{Run, Size, run_on_terminal, screen};
+#[cfg(unix)]
+use test_support::toolchain;
 
 const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 
@@ -16,6 +23,7 @@ const JAIC: &str = env!("CARGO_BIN_EXE_jaic");
 const LIVE: &str = "running compile-time code";
 
 /// The first lines of a program that calls C: `system`, `printf`, `write`.
+#[cfg(unix)]
 const LIBC: &str = r#"#import "Basic";
 #import "Process";
 libc :: #system_library "libc";
@@ -24,6 +32,23 @@ printf :: (format: *u8, args: ..Any) -> s32 #foreign libc;
 write :: (fd: s32, bytes: *u8, count: u64) -> s64 #foreign libc;
 main :: () {}
 "#;
+
+#[cfg(windows)]
+const LIBC: &str = r#"#import "Basic";
+#import "Process";
+libc :: #system_library "libc";
+system :: (command: *u8) -> s32 #foreign libc;
+printf :: (format: *u8, args: ..Any) -> s32 #foreign libc;
+write :: (fd: s32, bytes: *u8, count: u32) -> s32 #foreign libc "_write";
+main :: () {}
+"#;
+
+/// A child process that prints `said child`.
+#[cfg(unix)]
+const CHILD: &str = "run_command(\"/bin/echo\", \"said child\");";
+
+#[cfg(windows)]
+const CHILD: &str = "run_command(\"cmd.exe\", \"/c\", \"echo said child\");";
 
 fn build(dir: &Path, libraries: Option<&Path>) -> Command {
     let mut command = Command::new(JAIC);
@@ -35,6 +60,10 @@ fn build(dir: &Path, libraries: Option<&Path>) -> Command {
         .env_remove("NO_COLOR")
         .env_remove("CI")
         .env_remove("JACKET_PROJECT");
+
+    // Windows draws a live line only on a console known to understand it.
+    #[cfg(windows)]
+    command.env("TERM", "xterm-256color");
 
     if let Some(libraries) = libraries {
         command.env("JAIC_NATIVE_LIBS", libraries);
@@ -63,28 +92,48 @@ fn said(run: &Run) -> Vec<String> {
         .collect()
 }
 
-/// Output written every way a build program can write it: each line appears once, in order, and
-/// alone on its line, with the live line drawn in between.
-#[test]
-fn every_way_of_writing_output_shows_each_line_once_in_order() {
-    let Some(clang) = toolchain::clang() else {
-        return;
-    };
-    let _ = clang;
-    let dir = TempDir::new("terminal-output-every-way");
-
+/// A shared library whose function prints `said by the library` on both streams, built into
+/// `dir`. `None` where it is not built (no C compiler for it; Windows).
+#[cfg(unix)]
+fn shared_library(dir: &Path) -> Option<std::path::PathBuf> {
+    toolchain::clang()?;
     std::fs::write(
         dir.join("said.c"),
         "#include <stdio.h>\n\
          void library_says(void) { puts(\"said by the library\"); fprintf(stderr, \"said by the library on stderr\\n\"); }\n",
     )
     .unwrap();
-    let _ = toolchain::build_shared_library(&dir.join("said.c"), &dir, "said").unwrap();
+    let _ = toolchain::build_shared_library(&dir.join("said.c"), dir, "said").unwrap();
+
+    Some(dir.to_path_buf())
+}
+
+#[cfg(windows)]
+fn shared_library(_dir: &Path) -> Option<std::path::PathBuf> {
+    None
+}
+
+/// Output written every way a build program can write it: each line appears once, in order, and
+/// alone on its line, with the live line drawn in between.
+#[test]
+fn every_way_of_writing_output_shows_each_line_once_in_order() {
+    let dir = TempDir::new("terminal-output-every-way");
+    let libraries = shared_library(&dir);
+    let library = libraries.is_some();
+
+    let (declare, call) = if library {
+        (
+            "said :: #library \"said\";\nlibrary_says :: () #foreign said;\n",
+            "library_says();\nsleep_milliseconds(500);\n",
+        )
+    } else {
+        ("", "")
+    };
 
     std::fs::write(
         dir.join("hello.jai"),
         format!(
-            "{LIBC}said :: #library \"said\";\nlibrary_says :: () #foreign said;\n#run {{\n\
+            "{LIBC}{declare}#run {{\n\
              sleep_milliseconds(500);\n\
              print(\"said print\\n\");\n\
              sleep_milliseconds(500);\n\
@@ -96,34 +145,36 @@ fn every_way_of_writing_output_shows_each_line_once_in_order() {
              sleep_milliseconds(500);\n\
              system(\"echo said system\");\n\
              sleep_milliseconds(500);\n\
-             run_command(\"/bin/echo\", \"said child\");\n\
+             {CHILD}\n\
              sleep_milliseconds(500);\n\
-             library_says();\n\
-             sleep_milliseconds(500);\n\
+             {call}\
              print(\"said print on stderr\\n\", to_standard_error = true);\n\
              sleep_milliseconds(500);\n}}\n"
         ),
     )
     .unwrap();
-    let run = run_on_terminal(&mut build(&dir, Some(&dir)), Size::new(30, 100), None);
-    let text = String::from_utf8_lossy(&run.output);
-
-    assert!(run.status.success(), "{text}");
-    assert_eq!(
-        said(&run),
-        [
-            "said print",
-            "said printf 7",
-            "said write",
-            "said write on stderr",
-            "said system",
-            "said child",
-            "said by the library",
-            "said by the library on stderr",
-            "said print on stderr",
-        ],
-        "{text:?}"
+    let run = run_on_terminal(
+        &mut build(&dir, libraries.as_deref()),
+        Size::new(30, 100),
+        None,
     );
+    let text = String::from_utf8_lossy(&run.output);
+    let mut expected = vec![
+        "said print",
+        "said printf 7",
+        "said write",
+        "said write on stderr",
+        "said system",
+        "said child",
+    ];
+
+    if library {
+        expected.extend(["said by the library", "said by the library on stderr"]);
+    }
+
+    expected.push("said print on stderr");
+    assert!(run.status.success(), "{text}");
+    assert_eq!(said(&run), expected, "{text:?}");
     assert!(text.contains(LIVE), "the live line was never up: {text:?}");
 }
 
@@ -147,6 +198,7 @@ fn a_program_that_only_reads_and_sleeps_keeps_the_live_line_up() {
 
 /// A child that asks `isatty` finds a terminal, so it colours its output; the colour reaches
 /// the real terminal untouched.
+#[cfg(unix)]
 #[test]
 fn a_child_that_tests_isatty_keeps_its_colours() {
     let dir = TempDir::new("terminal-output-colours");
@@ -162,6 +214,7 @@ system("if [ -t 1 ] && [ -t 2 ]; then printf '\\033[31msaid red\\033[0m\\n'; els
 }
 
 /// The size of the real terminal reaches the program, and its changes follow.
+#[cfg(unix)]
 #[test]
 fn the_window_size_reaches_the_program_and_follows_a_resize() {
     let dir = TempDir::new("terminal-output-size");
@@ -190,6 +243,7 @@ fn the_window_size_reaches_the_program_and_follows_a_resize() {
 
 /// With standard output sent to a file, only standard error is on the terminal: the file gets
 /// exactly what the program wrote.
+#[cfg(unix)]
 #[test]
 fn output_sent_to_a_file_stays_out_of_the_terminal() {
     let dir = TempDir::new("terminal-output-file");

@@ -198,40 +198,77 @@ const PUNCT: &[(&str, P)] = &[
 struct Candidate {
     mask: u32,
     bits: u32,
-    len: usize,
+    len: u8,
     p: P,
 }
 
-/// The `PUNCT` entries that start with each byte, longest first (`PUNCT`'s order).
+/// The `PUNCT` entries grouped by their first byte, each group longest first (`PUNCT`'s order):
+/// `entries` holds the groups one after another and `starts[b]..starts[b + 1]` is the group of
+/// byte `b`.
+struct ByFirst {
+    starts: [u16; 257],
+    entries: [Candidate; PUNCT.len()],
+}
+
+const BY_FIRST: ByFirst = by_first();
+
 #[allow(
     clippy::disallowed_methods,
     reason = "packs source text bytes into a key, not program data"
 )]
-fn candidates() -> &'static [Vec<Candidate>; 256] {
-    static BY_FIRST: std::sync::OnceLock<[Vec<Candidate>; 256]> = std::sync::OnceLock::new();
-    BY_FIRST.get_or_init(|| {
-        std::array::from_fn(|first| {
-            PUNCT
-                .iter()
-                .filter(|(text, _)| text.as_bytes()[0] as usize == first)
-                .map(|&(text, p)| {
-                    let bytes = text.as_bytes();
-                    let mut bits = [0u8; 4];
+const fn by_first() -> ByFirst {
+    let mut starts = [0u16; 257];
+    let mut i = 0;
 
-                    bits[..bytes.len()].copy_from_slice(bytes);
-                    let mut mask = [0u8; 4];
+    // Count each first byte, then turn the counts into the start of each group.
+    while i < PUNCT.len() {
+        starts[PUNCT[i].0.as_bytes()[0] as usize + 1] += 1;
+        i += 1;
+    }
 
-                    mask[..bytes.len()].fill(0xff);
-                    Candidate {
-                        mask: u32::from_le_bytes(mask),
-                        bits: u32::from_le_bytes(bits),
-                        len: bytes.len(),
-                        p,
-                    }
-                })
-                .collect()
-        })
-    })
+    let mut b = 0;
+
+    while b < 256 {
+        starts[b + 1] += starts[b];
+        b += 1;
+    }
+
+    let blank = Candidate {
+        mask: 0,
+        bits: 0,
+        len: 0,
+        p: P::Question,
+    };
+    let mut entries = [blank; PUNCT.len()];
+    let mut next = [0u16; 256];
+    let mut i = 0;
+
+    while i < PUNCT.len() {
+        let bytes = PUNCT[i].0.as_bytes();
+        let first = bytes[0] as usize;
+        let (mut bits, mut mask) = ([0u8; 4], [0u8; 4]);
+        let mut at = 0;
+
+        while at < bytes.len() {
+            bits[at] = bytes[at];
+            mask[at] = 0xff;
+            at += 1;
+        }
+
+        entries[(starts[first] + next[first]) as usize] = Candidate {
+            mask: u32::from_le_bytes(mask),
+            bits: u32::from_le_bytes(bits),
+            len: bytes.len() as u8,
+            p: PUNCT[i].1,
+        };
+        next[first] += 1;
+        i += 1;
+    }
+
+    ByFirst {
+        starts,
+        entries,
+    }
 }
 
 /// The longest punctuation `rest` starts with: its length in bytes and token.
@@ -239,18 +276,18 @@ fn candidates() -> &'static [Vec<Candidate>; 256] {
     clippy::disallowed_methods,
     reason = "packs source text bytes into a key, not program data"
 )]
+#[inline(always)]
 pub(super) fn match_punct(rest: &[u8]) -> Option<(usize, P)> {
     let first = *rest.first()?;
-    let mut window = [0u8; 4];
-    let n = rest.len().min(4);
+    let byte = |n: usize| u32::from(rest.get(n).copied().unwrap_or(0));
+    let word = byte(0) | byte(1) << 8 | byte(2) << 16 | byte(3) << 24;
+    let group =
+        BY_FIRST.starts[first as usize] as usize..BY_FIRST.starts[first as usize + 1] as usize;
 
-    window[..n].copy_from_slice(&rest[..n]);
-    let word = u32::from_le_bytes(window);
-
-    candidates()[first as usize]
+    BY_FIRST.entries[group]
         .iter()
         .find(|c| word & c.mask == c.bits)
-        .map(|c| (c.len, c.p))
+        .map(|c| (usize::from(c.len), c.p))
 }
 
 /// Every punctuation spelling, longest first within each starting character: the table a
@@ -267,5 +304,58 @@ impl P {
             .find(|(_, p)| *p == self)
             .map(|(s, _)| *s)
             .unwrap()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{PUNCT, match_punct};
+
+    /// The longest spelling `rest` starts with, found by trying every one in table order.
+    fn by_trying_each(rest: &[u8]) -> Option<(usize, super::P)> {
+        PUNCT
+            .iter()
+            .find(|(text, _)| rest.starts_with(text.as_bytes()))
+            .map(|&(text, p)| (text.len(), p))
+    }
+
+    #[test]
+    fn every_spelling_matches_itself_before_any_text() {
+        for &(text, p) in PUNCT {
+            assert_eq!(
+                match_punct(text.as_bytes()),
+                Some((text.len(), p)),
+                "{text}"
+            );
+            assert_eq!(
+                match_punct(format!("{text} x").as_bytes()),
+                Some((text.len(), p)),
+                "{text}"
+            );
+        }
+    }
+
+    /// Strings of up to four punctuation characters, each against the table read in order: the
+    /// grouping by first byte changes nothing.
+    #[test]
+    fn matching_agrees_with_trying_every_spelling() {
+        let alphabet: Vec<u8> = b"<>=!&|+-*/%^.:{}[]()$`;,~?#@a1 ".to_vec();
+        let mut text = Vec::new();
+
+        fn visit(alphabet: &[u8], text: &mut Vec<u8>) {
+            assert_eq!(match_punct(text), by_trying_each(text), "{text:?}");
+
+            if text.len() == 4 {
+                return;
+            }
+
+            for &c in alphabet {
+                text.push(c);
+                visit(alphabet, text);
+                text.pop();
+            }
+        }
+
+        visit(&alphabet, &mut text);
     }
 }

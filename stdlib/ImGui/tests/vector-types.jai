@@ -1,4 +1,4 @@
-// test: only(.LINUX,.MACOS)
+// test: only(.LINUX,.MACOS,.WINDOWS)
 // ImGui's vectors are Math's: `ImVec2` is `Vector2` and `ImVec4` is `Vector4`, so the values the API returns take
 // Math's operators. A member of `IO` named as its own type is written with a `_` after its name.
 #import "Basic";

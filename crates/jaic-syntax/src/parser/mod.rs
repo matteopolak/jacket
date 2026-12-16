@@ -552,6 +552,11 @@ impl<'a> Parser<'a> {
     /// `x.remove` then reaches. A builtin type's name can't be declared at file level, where it
     /// would hide the type from the whole program; a procedure or struct may declare one.
     fn reject_keyword_name(&self, name: Ident, backticked: bool) -> PResult<Ident> {
+        // Nearly every name is none of the words below.
+        if !words::is_special(name.name) {
+            return Ok(name);
+        }
+
         let word = name.name.as_str();
 
         if is_builtin_type_name(word) && self.depth == self.file_level_depth {
@@ -754,24 +759,81 @@ fn describe(tok: &Tok) -> String {
 /// scalars (`s128`, `u128`, `float16`, `float128`) are left out: they were added after programs had
 /// declared types of those names, so a declaration of one shadows the builtin, like `Type` does.
 pub(super) fn is_builtin_type_name(word: &str) -> bool {
-    matches!(
-        word,
-        "int"
-            | "float"
-            | "bool"
-            | "string"
-            | "void"
-            | "Any"
-            | "Code"
-            | "s8"
-            | "s16"
-            | "s32"
-            | "s64"
-            | "u8"
-            | "u16"
-            | "u32"
-            | "u64"
-            | "float32"
-            | "float64"
-    )
+    BUILTIN_TYPE_NAMES.contains(&word)
+}
+
+/// The names of the types the parser will not let a file-level declaration take.
+const BUILTIN_TYPE_NAMES: [&str; 17] = [
+    "int", "float", "bool", "string", "void", "Any", "Code", "s8", "s16", "s32", "s64", "u8",
+    "u16", "u32", "u64", "float32", "float64",
+];
+
+/// Which spellings `reject_keyword_name` has anything to say about, found from a symbol's number
+/// instead of from its text.
+mod words {
+    use std::sync::OnceLock;
+
+    use super::{BUILTIN_TYPE_NAMES, stmt};
+    use crate::intern::Sym;
+
+    /// One flag per symbol number that is one of the words, from the table below; symbols made
+    /// after the table was built are not.
+    fn flags() -> &'static [bool] {
+        static FLAGS: OnceLock<Vec<bool>> = OnceLock::new();
+
+        FLAGS.get_or_init(|| {
+            let mut flags = Vec::new();
+            let words = crate::lexicon::reserved()
+                .chain(BUILTIN_TYPE_NAMES)
+                .chain(stmt::Keyword::WORDS)
+                .chain(["then", "else", "null", "true", "false"]);
+
+            for word in words {
+                let at = Sym::intern(word).index() as usize;
+
+                if at >= flags.len() {
+                    flags.resize(at + 1, false);
+                }
+
+                flags[at] = true;
+            }
+
+            flags
+        })
+    }
+
+    /// Whether `name` is a reserved word, a built-in type name, a statement keyword, or one of
+    /// `then`, `else`, `null`, `true` and `false`.
+    pub(super) fn is_special(name: Sym) -> bool {
+        flags().get(name.index() as usize).copied().unwrap_or(false)
+    }
+}
+
+#[cfg(test)]
+mod word_tests {
+    use super::{BUILTIN_TYPE_NAMES, stmt, words};
+    use crate::intern::Sym;
+
+    #[test]
+    fn the_words_are_found_by_symbol() {
+        let words_listed = crate::lexicon::reserved()
+            .chain(BUILTIN_TYPE_NAMES)
+            .chain(stmt::Keyword::WORDS)
+            .chain(["then", "else", "null", "true", "false"]);
+
+        for word in words_listed {
+            assert!(words::is_special(Sym::intern(word)), "{word}");
+        }
+
+        for word in ["foo", "x", "Basic", "string_", "S32", "elsewhere_", "main"] {
+            assert!(!words::is_special(Sym::intern(word)), "{word}");
+        }
+    }
+
+    #[test]
+    fn statement_keywords_are_all_known_to_the_keyword_table() {
+        for word in stmt::Keyword::WORDS {
+            assert!(stmt::Keyword::of(word).is_some(), "{word}");
+        }
+    }
 }

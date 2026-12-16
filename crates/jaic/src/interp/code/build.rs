@@ -1,7 +1,7 @@
 //! Turning a procedure's IR into ops: the builder state, folding and operand selection.
 use super::super::mask;
 use super::op::{Code, CodeBlock, NO_LOC, Op};
-use super::{flow, promote, sink};
+use super::{flow, promote};
 use crate::interp::addresses::AddressMap;
 use crate::ir::{self, BinOp, GlobalId, Inst, Ty, Val, inst_vals, term_uses};
 use crate::layout::DataLayout;
@@ -253,7 +253,7 @@ pub(in crate::interp) fn build(
     let plan = if switches().no_sink {
         None
     } else {
-        sink::plan(func, &defs, read_only)
+        ir::plan_sink(func, &defs, read_only)
     };
 
     if let Some(plan) = &plan {

@@ -518,3 +518,17 @@ fn a_replaced_file_is_dropped_once_no_other_map_reads_it() {
     map.retire_segment(a);
     assert_eq!(Arc::strong_count(&second), 1);
 }
+
+/// A file is indexed by line the first time something asks, not when it is added; the answers
+/// are those of an index built at once.
+#[test]
+fn lines_are_indexed_on_first_use() {
+    let text: Arc<str> = Arc::from("one\ntwo\r\nthree");
+    let file = SourceFile::new("a.jai".into(), text.clone());
+
+    assert!(file.lines.get().is_none());
+    assert_eq!(file.line_col(5), (2, 2));
+    assert_eq!(file.line_text(3), "three");
+    assert!(file.lines.get().is_some());
+    assert_eq!(file.lines(), &LineIndex::new(&text));
+}

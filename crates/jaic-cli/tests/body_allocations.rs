@@ -52,8 +52,15 @@ fn the_empty_program_checks_within_budget() {
     let blocks = allocations("main :: () {}\n", "total");
 
     println!("total: {blocks} blocks");
-    // About 271 000 today. The standard library's `offset_of` calls are thousands, so a cost
-    // added to each one (recording where its names are written for an editor) showed up in
-    // every compile as 20 000 blocks.
-    assert!(blocks < 285_000, "checking took {blocks} blocks");
+    // About 271 000 today, and 455 000 on Windows, whose standard library loads the Windows
+    // declarations. The standard library's `offset_of` calls are thousands, so a cost added to
+    // each one (recording where its names are written for an editor) showed up in every compile
+    // as 20 000 blocks.
+    let budget = if cfg!(windows) {
+        470_000
+    } else {
+        285_000
+    };
+
+    assert!(blocks < budget, "checking took {blocks} blocks");
 }

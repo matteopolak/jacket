@@ -148,7 +148,7 @@ impl<'a, 'f> Cx<'a, 'f> {
         for &block in &order {
             self.b
                 .switch_to_block(self.blocks[block].expect("reachable"));
-            self.checks.enter_block();
+            self.checks.enter_block(BlockId(block as u32), false);
             let ir_block = &self.func.blocks[block];
 
             for inst in &ir_block.insts {

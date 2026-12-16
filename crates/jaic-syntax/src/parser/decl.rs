@@ -268,12 +268,15 @@ impl Parser<'_> {
             rare: None,
         };
 
-        decl.set_rare(DeclRare {
-            existing,
-            targets,
-            backtick_names,
-            ..DeclRare::default()
-        });
+        // Only a list of names with markers or places has anything for the rare fields.
+        if !(existing.is_empty() && targets.is_empty() && backtick_names.is_empty()) {
+            decl.set_rare(DeclRare {
+                existing,
+                targets,
+                backtick_names,
+                ..DeclRare::default()
+            });
+        }
 
         match self.tok() {
             Tok::Punct(P::ColonColon) => {

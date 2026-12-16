@@ -18,3 +18,9 @@
 - Keep `Inst` small (24 bytes, asserted); function bodies are a large share of compiler memory. Box big operands.
 - Keep aggregates in memory; aggregate-valued registers would break both backends and the C ABI.
 - `jaic file.jai -emit_ir out.ll` writes the LLVM IR, the quickest way to inspect lowering.
+
+## Temporaries a branch reads
+
+A macro fills the slots of its parameters (a default message, the caller's location, the argument list of `assert(ok, "bad %", x)`) before its body runs, and only the failing side of `if !ok` looks at them. `ir::sink_initializers` moves the stores, copies and fills of such a slot to the start of that side, and drops the ones nothing reads, in the procedures that call a `@Cold` one (`assert_helper`): the analysis costs more than a build saves anywhere else. `prepare_compiled_output` runs it before a native backend sees the program, and the interpreter plans the same moves when it builds ops (`ir::plan_sink`).
+
+A slot moves only when every use of its address is a write, a read in the successor, a copy into another moving slot, or the address stored into another moving slot (an argument list pointing at its elements), and each value stored into it has one definition. Slots a debugger shows as variables never move. `-dev_no_sink` turns the pass off.

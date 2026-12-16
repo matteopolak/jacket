@@ -667,7 +667,7 @@ impl Fx<'_, '_> {
             let block = &self.func.blocks[b];
 
             self.f.start_block(flat);
-            self.checks.enter_block();
+            self.checks.enter_block(ir::BlockId(b as u32), false);
             let mut flow = Flow::Next;
 
             for inst in &block.insts {
@@ -895,7 +895,6 @@ impl Fx<'_, '_> {
             } => {
                 let v = self.slots[slot.0 as usize];
 
-                self.checks.address(*dst);
                 self.set(*dst, v, Ty::I64);
             }
             Inst::StackAlloc {
@@ -912,7 +911,6 @@ impl Fx<'_, '_> {
                 let sym = self.f.syms.global(self.f.m, *global);
                 let v = self.f.sym_addr(sym);
 
-                self.checks.address(*dst);
                 self.set(*dst, v, Ty::I64);
             }
             Inst::FuncAddr {
@@ -922,7 +920,6 @@ impl Fx<'_, '_> {
                 let sym = self.f.syms.func(self.f.m, self.f.program, *func)?;
                 let v = self.f.sym_addr(sym);
 
-                self.checks.address(*dst);
                 self.set(*dst, v, Ty::I64);
             }
             Inst::ForeignAddr {
@@ -946,7 +943,6 @@ impl Fx<'_, '_> {
                 };
                 let v = self.f.sym_addr(sym);
 
-                self.checks.address(*dst);
                 self.set(*dst, v, Ty::I64);
             }
             Inst::PtrAdd {
@@ -964,7 +960,6 @@ impl Fx<'_, '_> {
                 };
                 let v = self.f.bin(jai::Bin::Add, Ty::I64, p, off);
 
-                self.checks.ptr_add(*dst, *base, *offset);
                 self.set(*dst, v, Ty::I64);
             }
             Inst::Load {

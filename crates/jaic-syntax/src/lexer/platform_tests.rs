@@ -37,3 +37,53 @@ fn compare_decides_known_tags_only() {
     assert_eq!(target.compare("OS", "BOGUS", true), None);
     assert_eq!(target.compare("ARCH", "X64", true), None);
 }
+
+const LINUX_X64: PlatformTarget = PlatformTarget {
+    os: "LINUX",
+    cpu: "X64",
+};
+
+/// The identifiers of `text` lexed for Linux on x86-64.
+fn idents(text: &str) -> Vec<String> {
+    super::lex_for_target(crate::source::FileId(0), text, LINUX_X64)
+        .unwrap()
+        .into_iter()
+        .filter_map(|token| match token.tok {
+            super::Tok::Ident(name) => Some(name.as_str().to_string()),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_branch_the_platform_rules_out_is_stepped_over() {
+    let found = idents("#if OS == .WINDOWS { dead :: 1; } else { live :: 2; } after :: 3;");
+
+    assert!(!found.contains(&"dead".to_string()), "{found:?}");
+    assert!(found.contains(&"live".to_string()), "{found:?}");
+    assert!(found.contains(&"after".to_string()), "{found:?}");
+}
+
+/// A condition is read back at most 64 tokens from its `{`, so a longer one is left to the
+/// compiler, and the tokens of its block stay.
+#[test]
+fn a_condition_longer_than_the_look_back_is_not_decided() {
+    let clauses = |n: usize| vec!["OS == .WINDOWS"; n].join(" || ");
+    let short = idents(&format!("#if {} {{ dead :: 1; }}", clauses(12)));
+    let long = idents(&format!("#if {} {{ dead :: 1; }}", clauses(14)));
+
+    assert!(!short.contains(&"dead".to_string()));
+    assert!(long.contains(&"dead".to_string()));
+}
+
+/// The nearest `#if` before the brace is the one decided, however many came before it.
+#[test]
+fn only_the_latest_if_before_a_brace_counts() {
+    let found = idents(
+        "#if OS == .LINUX { a :: 1; } #if OS == .WINDOWS { dead :: 2; } #if OS == .LINUX { b :: 3; }",
+    );
+
+    assert!(found.contains(&"a".to_string()), "{found:?}");
+    assert!(!found.contains(&"dead".to_string()), "{found:?}");
+    assert!(found.contains(&"b".to_string()), "{found:?}");
+}

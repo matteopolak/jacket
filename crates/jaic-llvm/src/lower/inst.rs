@@ -273,7 +273,6 @@ impl<'ctx> Backend<'ctx, '_> {
             } => {
                 let p = st.slots[slot.0 as usize];
 
-                st.checks.address(*dst);
                 self.set(st, *dst, p.into());
             }
             Inst::StackAlloc {
@@ -291,7 +290,6 @@ impl<'ctx> Backend<'ctx, '_> {
                     .unwrap()
                     .set_alignment(*align as u32)
                     .map_err(|e| Error(format!("dynamic stack alignment: {e:?}")))?;
-                st.checks.address(*dst);
                 self.set(st, *dst, pointer.into());
             }
             Inst::GlobalAddr {
@@ -300,7 +298,6 @@ impl<'ctx> Backend<'ctx, '_> {
             } => {
                 let p = self.global(global.0 as usize).as_pointer_value();
 
-                st.checks.address(*dst);
                 self.set(st, *dst, p.into());
             }
             Inst::FuncAddr {
@@ -309,7 +306,6 @@ impl<'ctx> Backend<'ctx, '_> {
             } => {
                 let p = self.func_ptr(*func)?;
 
-                st.checks.address(*dst);
                 self.set(st, *dst, p.into());
             }
             Inst::ForeignAddr {
@@ -318,7 +314,6 @@ impl<'ctx> Backend<'ctx, '_> {
             } => {
                 let p = self.foreign(foreign.0 as usize);
 
-                st.checks.address(*dst);
                 self.set(st, *dst, p.into());
             }
             Inst::PtrAdd {
@@ -327,7 +322,6 @@ impl<'ctx> Backend<'ctx, '_> {
                 offset,
                 inbounds,
             } => {
-                let base_val = *base;
                 let base = self.get_ptr(st, *base)?;
                 let off = self.get_int(st, *offset)?;
                 let off = if off.get_type().get_bit_width() < 64 {
@@ -341,7 +335,6 @@ impl<'ctx> Backend<'ctx, '_> {
                     self.gep(base, off)?
                 };
 
-                st.checks.ptr_add(*dst, base_val, *offset);
                 self.set(st, *dst, p.into());
             }
             _ => unreachable!("dispatched only for this group's operations"),
