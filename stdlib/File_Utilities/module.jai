@@ -11,9 +11,7 @@
 // ```jai
 // #import "Extensions/Environment";
 // #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-file-utilities.txt", base);
 // defer file_delete(path);
 //
@@ -42,9 +40,7 @@
     // ```jai
     // #import "Extensions/Environment";
     // #import "File";
-    // base := environment_variable("TMPDIR");
-    // if base == "" base = environment_variable("TEMP");
-    // if base == "" base = "/tmp";
+    // base := temp_directory();
     // root := tprint("%/jai-doc-delete-tree", base);
     //
     // assert(make_directory_if_it_does_not_exist(tprint("%/a/b", root), recursive = true));

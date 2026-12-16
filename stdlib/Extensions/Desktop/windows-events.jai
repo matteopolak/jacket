@@ -33,6 +33,11 @@ remove_window_hook :: (window: W.HWND) {
     }
 }
 
+close_native_window :: (window: W.HWND) {
+    // Input's procedure announces the close from WM_DESTROY.
+    W.DestroyWindow(window);
+}
+
 pump_windows :: () {
     I.input_per_frame_event_and_flag_update();
     message: W.MSG;
@@ -62,6 +67,12 @@ desktop_window_proc :: (window: W.HWND, message: u32, wparam: W.WPARAM, lparam: 
     }
 
     if message == 0x0111 && menu_command(window, wparam, lparam) return 0;
+
+    // WM_INITMENUPOPUP: a menu is about to open.
+    if message == 0x0117 for menu: menus if menu.window == window refresh_enabled(menu, cast(W.HMENU) wparam);
+
+    // WM_DPICHANGED: the window now sits on a monitor with another DPI. The window's own procedure still resizes it.
+    if message == 0x02E0 scale_changed(window, Scale.get_pixel_scale(window));
 
     if enabled && message == W.WM_IME_COMPOSITION {
         if (lparam & 0x800) != 0 queue_composition(window, read_text(window, 0x800), true, false);

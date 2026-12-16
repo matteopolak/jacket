@@ -1,0 +1,133 @@
+//! A unit imported from its records behaves like the same unit compiled from source
+//! ([module cache](../../../docs/compiler/module-cache.md#step-a-writing-and-loading-a-unit)):
+//! a harness exports the unit in a compile of its own and imports it into a fresh `Compiler`.
+use std::path::Path;
+use std::sync::Arc;
+
+use jaic::intern::Sym;
+use jaic::sema::scope::{EntityState, Resolved};
+use jaic::sema::unit_cache::export_unit;
+use jaic::sema::{Compiler, Options, ProgramSource, SharedFs, VirtualFs};
+
+const ENTRY: &str = "/modules/Unit/module.jai";
+
+fn fs() -> SharedFs {
+    let mut fs = VirtualFs::default();
+
+    fs.insert(
+        ENTRY,
+        include_str!("../../../tests/fixtures/unit-cache/import/Unit/module.jai").as_bytes(),
+    );
+    fs.insert(
+        "/app/main.jai",
+        include_str!("../../../tests/fixtures/unit-cache/import/main.jai").as_bytes(),
+    );
+    Arc::new(fs)
+}
+
+fn options() -> Options {
+    let mut options = Options::host();
+
+    options.preload_stdlib = Some("/modules".into());
+    options.runtime_support = false;
+    options.runtime_entry_point = false;
+    options.runtime_initialization = false;
+    options.backtrace_on_crash = false;
+    options.import_paths = vec!["/modules".into()];
+    options
+}
+
+/// The program loaded and its imports settled, from source or with the unit imported first.
+fn load(imported: bool) -> Compiler {
+    let fs = fs();
+    let mut compiler = Compiler::new(options(), fs.clone());
+
+    compiler
+        .parse_sources(&[ProgramSource::File("/app/main.jai".into())])
+        .expect("loads");
+
+    if imported {
+        let records = export_unit(options(), fs, Path::new(ENTRY)).expect("exports");
+
+        compiler
+            .import_unit(&records, Path::new(ENTRY))
+            .expect("imports");
+    }
+
+    compiler.settle_parsed().expect("settles");
+    compiler
+}
+
+fn unit_scope(compiler: &Compiler) -> jaic::sema::scope::ScopeId {
+    let module = compiler
+        .ns
+        .modules
+        .iter()
+        .find(|m| m.path.as_deref() == Some(Path::new(ENTRY)))
+        .expect("the unit is loaded");
+
+    module.scope
+}
+
+/// Every name of the unit with what it resolves to.
+fn answers(compiler: &mut Compiler) -> Vec<(String, String)> {
+    let scope = unit_scope(compiler);
+    let mut out = Vec::new();
+
+    for (id, name) in compiler.declared(scope) {
+        let answer = format!("{:?}", compiler.resolve_entity(id));
+
+        out.push((name.as_str().to_owned(), answer));
+    }
+
+    out
+}
+
+#[test]
+fn an_imported_unit_resolves_every_name_as_the_source_does() {
+    let mut source = load(false);
+    let mut imported = load(true);
+
+    assert_eq!(answers(&mut imported), answers(&mut source));
+}
+
+#[test]
+fn an_imported_unit_starts_with_its_scalar_constants_resolved() {
+    let imported = load(true);
+    let scope = unit_scope(&imported);
+    let state = |name: &str| {
+        let id = imported
+            .scope_names(scope, Sym::intern(name))
+            .expect("declared")[0];
+
+        imported.entity(id).state.clone()
+    };
+
+    for name in ["LIMIT", "GREETING", "ENABLED", "NEGATIVE"] {
+        assert!(
+            matches!(state(name), EntityState::Done(Resolved::Const { .. })),
+            "{name}"
+        );
+    }
+
+    // Everything else resolves from its syntax when asked.
+    for name in ["RATIO", "Color", "add"] {
+        assert!(matches!(state(name), EntityState::Unresolved), "{name}");
+    }
+}
+
+#[test]
+fn a_program_using_an_imported_unit_compiles_as_it_does_from_source() {
+    let render = |imported: bool| {
+        let mut compiler = load(imported);
+        let result = compiler.finish_program();
+
+        match result {
+            Ok(()) => "ok".to_owned(),
+            Err(error) => error.render(&compiler.src.sources),
+        }
+    };
+
+    assert_eq!(render(true), render(false));
+    assert_eq!(render(false), "ok");
+}

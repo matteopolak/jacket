@@ -115,6 +115,10 @@ raw_enum! {
         Feof = "feof",
         Ferror = "ferror",
         Fileno = "fileno",
+        Fsync = "fsync",
+        Fdatasync = "fdatasync",
+        Ftruncate = "ftruncate",
+        Ftruncate64 = "ftruncate64",
         Unlink = "unlink",
         Remove = "remove",
         Rename = "rename",
@@ -155,6 +159,7 @@ raw_enum! {
     /// A Win32 procedure the sandbox implements itself.
     pub(in crate::interp) enum WinFn by name {
         FlushFileBuffers = "FlushFileBuffers",
+        SetEndOfFile = "SetEndOfFile",
         CopyFileW = "CopyFileW",
         CreateHardLinkW = "CreateHardLinkW",
         GetFinalPathNameByHandleW = "GetFinalPathNameByHandleW",

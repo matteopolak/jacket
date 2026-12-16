@@ -281,6 +281,10 @@ align_forward :: (orig_size: s64, alignment: s64) -> s64 {
 
 // Makes `allocator` the `context.allocator` until the end of the enclosing scope, then puts the old one back.
 //
+// Only this restores it. A plain `context.allocator = x` is not undone at the end of a block: it stays set after the
+// block, until something sets it again. Use `push_allocator`, or keep the old value and put it back yourself, whenever
+// the change should end with the scope.
+//
 // ```jai
 // {
 //     push_allocator(temp);
@@ -288,6 +292,13 @@ align_forward :: (orig_size: s64, alignment: s64) -> s64 {
 //     assert(text == "123");
 // }
 // reset_temporary_storage();
+//
+// before := context.allocator;
+// {
+//     context.allocator = temp; // not undone when the block ends
+// }
+// assert(context.allocator.proc == temp.proc);
+// context.allocator = before;
 // ```
 // Sources: [@karl-zylinski-2025-08-04-watch-odin-programmer-try-jai-live, 1:39:30], [@jblow-stream-2025-02-22-compiler-refactoring-improving-some-internal, 2:37:25], [@jblow-stream-2023-06-09-compilerrrrrr, 0:42:44]
 push_allocator :: (allocator: Allocator) #expand #no_debug {
@@ -296,7 +307,8 @@ push_allocator :: (allocator: Allocator) #expand #no_debug {
     `defer context.allocator = previous_allocator;
 }
 
-// Makes `Allocator.{proc, data}` the `context.allocator` until the end of the enclosing scope.
+// Makes `Allocator.{proc, data}` the `context.allocator` until the end of the enclosing scope. As with the other form,
+// a plain `context.allocator = x` is not undone at the end of a block.
 //
 // - proc: the allocator procedure.
 // - data: handed to `proc` on every call.

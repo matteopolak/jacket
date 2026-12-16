@@ -36,8 +36,9 @@ value; malformed settings are ignored.
 Win32/X11 window sizes and input coordinates remain physical pixels, as their native API
 contract specifies. Simp therefore uses those sizes directly for viewport and scissor;
 Cocoa still converts points to backing pixels. Desktop DPI is available for explicit UI
-and font sizing. Input has no scale-change event: query scale each frame (Simp's
-`update_window` does this). X11 resource changes are visible on the next query.
+and font sizing. `Desktop.update_events` reports a scale change in `Desktop.scale_events` when the window
+moves to a display with another scale (or `Xft.dpi` changes on X11), and the game then calls Simp's
+`update_window`; it does not query the scale every frame.
 
 The manual **Dogfood GPU** workflow runs this smoke under Xvfb with `Xft.dpi: 192`, requiring
 `pixel_scale: 2`, and on Windows's 96 DPI hosted desktop, requiring `pixel_scale: 1`.

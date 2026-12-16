@@ -309,6 +309,82 @@ fn file_descriptors_write_read_seek_and_report_errors() {
 }
 
 #[test]
+fn ftruncate_sets_the_length_and_fsync_checks_the_descriptor() {
+    let mut h = host();
+    let fd = open(&mut h, "cut", O_CREAT | O_RDWR);
+
+    write_to(&mut h, fd, b"hello world");
+    assert_eq!(call(&mut h, "fsync", &[fd]), 0);
+    // Shrinking drops the tail and leaves the position where it was.
+    assert_eq!(call(&mut h, "ftruncate", &[fd, 5]), 0);
+    assert_eq!(call(&mut h, "lseek", &[fd, 0, 1]), 11);
+    assert_eq!(call(&mut h, "lseek", &[fd, 0, 2]), 5);
+    // Growing fills with zeros.
+    assert_eq!(call(&mut h, "ftruncate64", &[fd, 8]), 0);
+    assert_eq!(call(&mut h, "lseek", &[fd, 0, 0]), 0);
+    assert_eq!(read_from(&mut h, fd, 32), b"hello\0\0\0");
+    assert_eq!(call(&mut h, "ftruncate", &[fd, 0]), 0);
+    assert_eq!(call(&mut h, "lseek", &[fd, 0, 2]), 0);
+    // A negative length, an unknown descriptor and a read-only descriptor fail with the errno C gives.
+    assert_eq!(call(&mut h, "ftruncate", &[fd, (-1i64) as u64]), u64::MAX);
+    assert_eq!(errno(&h), EINVAL as u32);
+    assert_eq!(call(&mut h, "ftruncate", &[500, 0]), u64::MAX);
+    assert_eq!(errno(&h), EBADF as u32);
+    assert_eq!(call(&mut h, "fsync", &[500]), u64::MAX);
+    assert_eq!(errno(&h), EBADF as u32);
+    call(&mut h, "close", &[fd]);
+
+    let reader = open(&mut h, "cut", 0);
+
+    assert_eq!(call(&mut h, "ftruncate", &[reader, 0]), u64::MAX);
+    assert_eq!(errno(&h), EINVAL as u32);
+}
+
+#[test]
+fn a_stream_syncs_and_truncates_through_its_descriptor() {
+    let mut h = host();
+    let (name, mode) = (cstring("stream"), cstring("w+"));
+    let file = call(
+        &mut h,
+        "fopen",
+        &[name.as_ptr() as u64, mode.as_ptr() as u64],
+    );
+    let data = b"abcdef";
+
+    assert_ne!(file, 0);
+    call(&mut h, "fwrite", &[data.as_ptr() as u64, 1, 6, file]);
+    let fd = call(&mut h, "fileno", &[file]);
+
+    assert_eq!(call(&mut h, "fsync", &[fd]), 0);
+    assert_eq!(call(&mut h, "ftruncate", &[fd, 2]), 0);
+    assert_eq!(call(&mut h, "fseeko", &[file, 0, 2]), 0);
+    assert_eq!(call(&mut h, "ftello", &[file]), 2);
+}
+
+#[test]
+fn rename_over_a_directory_fails() {
+    let mut h = host();
+    let fd = open(&mut h, "file", O_CREAT | O_WRONLY);
+
+    write_to(&mut h, fd, b"x");
+    call(&mut h, "close", &[fd]);
+    h.fs.dirs.insert("/tmp/folder".to_string());
+    let (from, to) = (cstring("file"), cstring("folder"));
+
+    assert_eq!(
+        call(
+            &mut h,
+            "rename",
+            &[from.as_ptr() as u64, to.as_ptr() as u64]
+        ),
+        u64::MAX
+    );
+    assert_eq!(errno(&h), EISDIR as u32);
+    // The file is still where it was.
+    assert_ne!(open(&mut h, "file", 0), u64::MAX);
+}
+
+#[test]
 fn open_flags_decide_creation_truncation_and_access() {
     let mut h = host();
 

@@ -67,8 +67,6 @@ main :: () {
 
     server: Game_Server;
 
-    if !token_source_init(*server.tokens) fail("cannot read /dev/urandom");
-
     setup := Setup.{ *server, cli.database, cli.pool_size, "" };
 
     Io.io_run(prepare, *setup);

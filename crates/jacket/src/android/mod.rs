@@ -1,11 +1,13 @@
 //! `jacket build --target android`: builds the project for each Android CPU as a shared
 //! library and packs them, with the manifest, resources and assets, into a signed APK
-//! (`docs/native/android.md`).
+//! (`docs/tools/android.md`). With `--bundle` it also writes an Android App Bundle (`.aab`) for
+//! the stores, signed with the same debug key by `jarsigner`.
 //!
 //! The pieces are the Android SDK's `aapt2`, `zipalign` and `apksigner`, and the NDK's clang
 //! that `jaic` links with. The APK is signed with the debug key every Android tool shares
 //! (`~/.android/debug.keystore`), made with `keytool` when it is missing; a release key is for
 //! the tool that publishes the app.
+mod bundle;
 mod manifest;
 mod sdk;
 mod zip;
@@ -41,18 +43,63 @@ pub(crate) fn selected(args: &[OsString]) -> bool {
     })
 }
 
+/// Whether the build also writes an App Bundle, and `args` without the `--bundle` that asked.
+fn take_bundle(args: &[OsString]) -> (bool, Vec<OsString>) {
+    let region = args
+        .iter()
+        .position(|a| a == "-" || a == "--")
+        .unwrap_or(args.len());
+    let wanted = args[..region].iter().any(|a| a == "--bundle");
+    let kept = args
+        .iter()
+        .enumerate()
+        .filter(|&(at, a)| at >= region || a != "--bundle")
+        .map(|(_, a)| a.clone())
+        .collect();
+
+    (wanted, kept)
+}
+
 /// `args` without the `--target android` that chose this build.
 fn without_target(args: &[OsString]) -> Vec<OsString> {
-    let mut kept = Vec::new();
-    let mut words = args.iter();
+    replace_target(args, &[])
+}
 
-    while let Some(word) = words.next() {
-        match word.to_string_lossy().as_ref() {
-            "--target=android" | "-target=android" => {}
-            "--target" | "-target" if words.as_slice().first().is_some_and(|n| n == "android") => {
-                words.next();
-            }
-            _ => kept.push(word.clone()),
+/// `args` for `jacket check --target android`: the target becomes `-os android`, which is
+/// what each CPU of a build gets. Nothing is linked, so no CPU, NDK or SDK is needed.
+pub(crate) fn for_check(args: &[OsString]) -> Vec<OsString> {
+    replace_target(args, &["-os", "android"])
+}
+
+/// `args` with the `--target android` words replaced by `with`.
+fn replace_target(args: &[OsString], with: &[&str]) -> Vec<OsString> {
+    let region = args
+        .iter()
+        .position(|a| a == "-" || a == "--")
+        .unwrap_or(args.len());
+    let mut kept = Vec::new();
+    let mut words = args.iter().enumerate();
+
+    while let Some((at, word)) = words.next() {
+        let target = at < region
+            && match word.to_string_lossy().as_ref() {
+                "--target=android" | "-target=android" => true,
+                "--target" | "-target" => {
+                    let next = args.get(at + 1).is_some_and(|n| n == "android") && at + 1 < region;
+
+                    if next {
+                        words.next();
+                    }
+
+                    next
+                }
+                _ => false,
+            };
+
+        if target {
+            kept.extend(with.iter().map(OsString::from));
+        } else {
+            kept.push(word.clone());
         }
     }
 
@@ -80,16 +127,29 @@ fn run(what: &str, command: &mut Command) -> Result<std::process::Output, String
 
 /// `jacket build --target android`.
 pub(crate) fn build(args: &[OsString], ctx: &Context) -> std::process::ExitCode {
-    match try_build(args, ctx) {
-        Ok(apk) => {
-            crate::status::row("apk", crate::shown::path(&apk, ctx.cwd));
+    let (bundle, args) = take_bundle(args);
+
+    match try_build(&args, bundle, ctx) {
+        Ok(made) => {
+            crate::status::row("apk", crate::shown::path(&made.apk, ctx.cwd));
+
+            if let Some(aab) = &made.aab {
+                crate::status::row("aab", crate::shown::path(aab, ctx.cwd));
+            }
+
             std::process::ExitCode::SUCCESS
         }
         Err(message) => crate::commands::fail(message),
     }
 }
 
-fn try_build(args: &[OsString], ctx: &Context) -> Result<PathBuf, String> {
+/// The files a build wrote.
+struct Made {
+    apk: PathBuf,
+    aab: Option<PathBuf>,
+}
+
+fn try_build(args: &[OsString], bundle: bool, ctx: &Context) -> Result<Made, String> {
     let Some(loaded) = ctx.loaded else {
         return Err("`--target android` builds a project: run it where a jacket.toml is".into());
     };
@@ -167,29 +227,10 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<PathBuf, String> {
         .map_err(|e| e.to_string())?;
     }
 
-    let base = stage.join("base.apk");
-    let mut link = Command::new(&sdk.aapt2);
-
-    link.arg("link")
-        .arg("-o")
-        .arg(&base)
-        .arg("--manifest")
-        .arg(&manifest_path);
-    link.arg("-I").arg(&sdk.android_jar);
-    link.args(["--min-sdk-version", &MIN_SDK.to_string()]);
-    link.args([
-        "--target-sdk-version",
-        &sdk.platform.max(MIN_SDK).to_string(),
-    ]);
-    link.arg("--auto-add-overlay");
-
-    if android.join("assets").is_dir() {
-        link.arg("-A").arg(android.join("assets"));
-    }
-
     let compiled = stage.join("res.zip");
+    let has_res = android.join("res").is_dir();
 
-    if android.join("res").is_dir() {
+    if has_res {
         run(
             "`aapt2 compile`",
             Command::new(&sdk.aapt2)
@@ -199,10 +240,43 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<PathBuf, String> {
                 .arg("-o")
                 .arg(&compiled),
         )?;
-        link.arg(&compiled);
     }
 
-    run("`aapt2 link`", &mut link)?;
+    // `aapt2 link` writes the APK's resources in the form the device reads, or with
+    // `--proto-format` in the form a bundle keeps.
+    let link = |output: &Path, proto: bool| {
+        let mut link = Command::new(&sdk.aapt2);
+
+        link.arg("link")
+            .arg("-o")
+            .arg(output)
+            .arg("--manifest")
+            .arg(&manifest_path);
+        link.arg("-I").arg(&sdk.android_jar);
+        link.args(["--min-sdk-version", &MIN_SDK.to_string()]);
+        link.args([
+            "--target-sdk-version",
+            &sdk.platform.max(MIN_SDK).to_string(),
+        ]);
+        link.arg("--auto-add-overlay");
+
+        if proto {
+            link.arg("--proto-format");
+        }
+
+        if android.join("assets").is_dir() {
+            link.arg("-A").arg(android.join("assets"));
+        }
+
+        if has_res {
+            link.arg(&compiled);
+        }
+
+        run("`aapt2 link`", &mut link)
+    };
+    let base = stage.join("base.apk");
+
+    link(&base, false)?;
 
     let aligned = stage.join("aligned.apk");
 
@@ -249,7 +323,45 @@ fn try_build(args: &[OsString], ctx: &Context) -> Result<PathBuf, String> {
             .arg(&apk)
             .arg(&unsigned),
     )?;
-    Ok(apk)
+
+    let aab = if bundle {
+        let proto = stage.join("base-proto.zip");
+
+        link(&proto, true)?;
+
+        let bytes = bundle::assemble(&std::fs::read(&proto).map_err(|e| e.to_string())?, &blobs)?;
+        let unsigned = stage.join("unsigned.aab");
+        let aab = out.join(format!("{library}.aab"));
+
+        std::fs::write(&unsigned, bytes).map_err(|e| e.to_string())?;
+        sign_bundle(&key, &unsigned, &aab)?;
+        Some(aab)
+    } else {
+        None
+    };
+
+    Ok(Made {
+        apk,
+        aab,
+    })
+}
+
+/// Signs `unsigned` into `signed` with the debug key. Bundles are signed with `jarsigner`, a
+/// JDK tool, not `apksigner`: the store re-signs what its users receive.
+fn sign_bundle(key: &Path, unsigned: &Path, signed: &Path) -> Result<(), String> {
+    run(
+        "`jarsigner` (a JDK signs the bundle; install one, for example `apt install default-jdk-headless`)",
+        Command::new("jarsigner")
+            .arg("-keystore")
+            .arg(key)
+            .args(["-storepass", "android", "-keypass", "android"])
+            .args(["-sigalg", "SHA256withRSA", "-digestalg", "SHA-256"])
+            .arg("-signedjar")
+            .arg(signed)
+            .arg(unsigned)
+            .arg("androiddebugkey"),
+    )
+    .map(drop)
 }
 
 /// The name of the project: `[package] name`, else its folder's.
@@ -329,6 +441,35 @@ mod tests {
         assert!(!selected(&args(&["--target", "pico"])));
         // After `--` the words are the program's.
         assert!(!selected(&args(&["--", "--target", "android"])));
+    }
+
+    #[test]
+    fn the_bundle_flag_is_taken_out_before_the_program_s_words() {
+        assert_eq!(
+            take_bundle(&args(&["a.jai", "--bundle", "-quiet"])),
+            (true, args(&["a.jai", "-quiet"]))
+        );
+        assert_eq!(
+            take_bundle(&args(&["--", "--bundle"])),
+            (false, args(&["--", "--bundle"]))
+        );
+    }
+
+    #[test]
+    fn a_check_gets_the_android_os_in_place_of_the_target() {
+        assert_eq!(
+            for_check(&args(&["a.jai", "--target", "android", "-quiet"])),
+            args(&["a.jai", "-os", "android", "-quiet"])
+        );
+        assert_eq!(
+            for_check(&args(&["-target=android"])),
+            args(&["-os", "android"])
+        );
+        // After `--` the words are the program's.
+        assert_eq!(
+            for_check(&args(&["--", "--target", "android"])),
+            args(&["--", "--target", "android"])
+        );
     }
 
     #[test]

@@ -41,3 +41,8 @@ desktop_next_event :: (receiver: *void, selector: Objc_Api.Selector, mask: u64, 
 
 get_instance_method :: (class: Objc_Api.Class, selector: Objc_Api.Selector) -> *void #foreign objc "class_getInstanceMethod";
 replace_implementation :: (method: *void, implementation: Objc_Api.IMP) -> Objc_Api.IMP #foreign objc "method_setImplementation";
+
+// Input's lifecycle observer announces the close from NSWindowWillCloseNotification.
+close_native_window :: (window: WT.Window_Type) {
+    Cocoa_Window.close_window(window);
+}

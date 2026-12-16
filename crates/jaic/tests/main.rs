@@ -319,3 +319,6 @@ mod workspaces_released;
 fn every_test_file_is_built() {
     test_support::layout::assert_every_test_file_is_built(env!("CARGO_MANIFEST_DIR"));
 }
+
+#[path = "unit_import.rs"]
+mod unit_import;

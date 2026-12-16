@@ -653,6 +653,27 @@ impl SandboxHost {
         Some(bytes.len())
     }
 
+    /// Set the length of the file behind `fd`, dropping the tail or padding with zeros. The
+    /// position stays where it was. The error is an errno.
+    fn truncate_fd(&mut self, fd: i64, length: i64) -> Result<(), u64> {
+        let file = self.fds.get(&fd).ok_or(EBADF)?;
+
+        // Like Linux: a descriptor that cannot be written, and a negative length, are invalid.
+        if !file.writable || length < 0 {
+            return Err(EINVAL);
+        }
+
+        let path = file.path.clone();
+
+        self.fs
+            .files
+            .get_mut(&path)
+            .ok_or(EBADF)?
+            .resize(length as usize, 0);
+        self.fs.changed(&path);
+        Ok(())
+    }
+
     fn file_len(&self, fd: i64) -> Option<usize> {
         let file = self.fds.get(&fd)?;
         Some(self.fs.files.get(&file.path)?.len())

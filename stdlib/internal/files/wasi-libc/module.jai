@@ -22,6 +22,9 @@ fclose :: (file: *FILE) -> s32 #foreign libc; @FreesArgument
 fread :: (data: *void, size: size_t, count: size_t, file: *FILE) -> size_t #foreign libc;
 fwrite :: (data: *void, size: size_t, count: size_t, file: *FILE) -> size_t #foreign libc;
 fflush :: (file: *FILE) -> s32 #foreign libc;
+fileno :: (file: *FILE) -> s32 #foreign libc;
+fsync :: (fd: s32) -> s32 #foreign libc;
+ftruncate :: (fd: s32, length: s64) -> s32 #foreign libc;
 ferror :: (file: *FILE) -> s32 #foreign libc;
 fseeko :: (file: *FILE, offset: s64, origin: s32) -> s32 #foreign libc;
 ftello :: (file: *FILE) -> s64 #foreign libc;

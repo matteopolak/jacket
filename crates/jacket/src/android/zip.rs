@@ -153,6 +153,164 @@ pub(crate) fn append_stored(archive: &[u8], files: &[Stored]) -> Result<Vec<u8>,
     Ok(out)
 }
 
+/// An entry of an archive as it is kept in the file: its data is stored or compressed as it
+/// was, so moving it to another archive or under another name does not touch the bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Entry {
+    pub name: String,
+    /// 0 for stored, 8 for deflated.
+    pub method: u16,
+    pub crc: u32,
+    /// The length of the data once it is unpacked.
+    pub size: u32,
+    /// The data as the archive keeps it.
+    pub data: Vec<u8>,
+}
+
+impl Entry {
+    /// A stored entry holding `data`.
+    pub(super) fn stored(name: impl Into<String>, data: &[u8]) -> Result<Entry, String> {
+        Ok(Entry {
+            name: name.into(),
+            method: 0,
+            crc: crc32(data),
+            size: u32::try_from(data.len()).map_err(|_| "a file over 4 GiB".to_string())?,
+            data: data.to_vec(),
+        })
+    }
+}
+
+/// Every file of `archive` (folders are left out), in the order of its central directory.
+pub(crate) fn entries(archive: &[u8]) -> Result<Vec<Entry>, String> {
+    let bad = |what: &str| format!("the archive is not a ZIP file this tool can read: {what}");
+    let end = archive
+        .len()
+        .checked_sub(22)
+        .and_then(|last| (0..=last).rev().find(|&at| le32(archive, at) == Some(END)))
+        .ok_or_else(|| bad("no end record"))?;
+    let count = le16(archive, end + 10).ok_or_else(|| bad("short end record"))?;
+    let mut at = le32(archive, end + 16).ok_or_else(|| bad("short end record"))? as usize;
+    let mut found = Vec::new();
+
+    for _ in 0..count {
+        let field16 = |offset: usize| le16(archive, at + offset).ok_or_else(|| bad("short entry"));
+        let field32 = |offset: usize| le32(archive, at + offset).ok_or_else(|| bad("short entry"));
+
+        if field32(0)? != CENTRAL {
+            return Err(bad("a bad central directory entry"));
+        }
+
+        let method = field16(10)?;
+        let crc = field32(16)?;
+        let packed = field32(20)? as usize;
+        let size = field32(24)?;
+        let name_len = field16(28)? as usize;
+        let extra_len = field16(30)? as usize;
+        let comment_len = field16(32)? as usize;
+        let local = field32(42)? as usize;
+        let name = archive
+            .get(at + 46..at + 46 + name_len)
+            .and_then(|bytes| std::str::from_utf8(bytes).ok())
+            .ok_or_else(|| bad("a name that is not text"))?
+            .to_string();
+
+        if le32(archive, local) != Some(LOCAL) {
+            return Err(bad("a bad local header"));
+        }
+
+        let start = local
+            + 30
+            + le16(archive, local + 26).ok_or_else(|| bad("short entry"))? as usize
+            + le16(archive, local + 28).ok_or_else(|| bad("short entry"))? as usize;
+        let data = archive
+            .get(start..start + packed)
+            .ok_or_else(|| bad("data outside the file"))?
+            .to_vec();
+
+        if !name.ends_with('/') {
+            found.push(Entry {
+                name,
+                method,
+                crc,
+                size,
+                data,
+            });
+        }
+
+        at += 46 + name_len + extra_len + comment_len;
+    }
+
+    Ok(found)
+}
+
+/// A new archive holding `files`, each as the entry keeps its data.
+pub(crate) fn write(files: &[Entry]) -> Result<Vec<u8>, String> {
+    let bad = |what: &str| format!("cannot write a ZIP file: {what}");
+    let mut out = Vec::new();
+    let mut headers = Vec::new();
+
+    for file in files {
+        let name = file.name.as_bytes();
+        let name_len = u16::try_from(name.len()).map_err(|_| bad("a long name"))?;
+        let packed = u32::try_from(file.data.len()).map_err(|_| bad("a file over 4 GiB"))?;
+        let version: u16 = if file.method == 0 {
+            10
+        } else {
+            20
+        };
+        let start = u32::try_from(out.len()).map_err(|_| bad("a file over 4 GiB"))?;
+
+        out.extend(LOCAL.to_le_bytes());
+        out.extend(version.to_le_bytes());
+        out.extend([0, 0]);
+        out.extend(file.method.to_le_bytes());
+        out.extend([0, 0]);
+        out.extend(DOS_DATE.to_le_bytes());
+        out.extend(file.crc.to_le_bytes());
+        out.extend(packed.to_le_bytes());
+        out.extend(file.size.to_le_bytes());
+        out.extend(name_len.to_le_bytes());
+        out.extend([0, 0]);
+        out.extend(name);
+        out.extend(&file.data);
+
+        headers.extend(CENTRAL.to_le_bytes());
+        headers.extend(version.to_le_bytes());
+        headers.extend(version.to_le_bytes());
+        headers.extend([0, 0]);
+        headers.extend(file.method.to_le_bytes());
+        headers.extend([0, 0]);
+        headers.extend(DOS_DATE.to_le_bytes());
+        headers.extend(file.crc.to_le_bytes());
+        headers.extend(packed.to_le_bytes());
+        headers.extend(file.size.to_le_bytes());
+        headers.extend(name_len.to_le_bytes());
+        headers.extend([0; 12]);
+        headers.extend(start.to_le_bytes());
+        headers.extend(name);
+    }
+
+    let directory = u32::try_from(out.len()).map_err(|_| bad("a file over 4 GiB"))?;
+    let count = u16::try_from(files.len())
+        .ok()
+        .filter(|&count| count != u16::MAX)
+        .ok_or_else(|| bad("too many files"))?;
+
+    out.extend(&headers);
+    out.extend(END.to_le_bytes());
+    out.extend([0, 0, 0, 0]);
+    out.extend(count.to_le_bytes());
+    out.extend(count.to_le_bytes());
+    out.extend(
+        u32::try_from(headers.len())
+            .map_err(|_| bad("a large directory"))?
+            .to_le_bytes(),
+    );
+    out.extend(directory.to_le_bytes());
+    out.extend([0, 0]);
+    Ok(out)
+}
+
 /// The entries of `archive`: name, where its data starts, and the data (stored entries only).
 #[cfg(test)]
 pub(crate) fn read_stored(archive: &[u8]) -> Vec<(String, usize, Vec<u8>)> {
@@ -271,7 +429,32 @@ mod tests {
     }
 
     #[test]
+    fn entries_keep_their_bytes_when_they_are_written_under_other_names() {
+        let source = append_stored(
+            &EMPTY,
+            &[Stored {
+                name: "AndroidManifest.xml",
+                data: b"<manifest/>",
+                align: 4,
+            }],
+        )
+        .unwrap();
+        let mut moved = entries(&source).unwrap();
+
+        assert_eq!(moved[0].name, "AndroidManifest.xml");
+        moved[0].name = "base/manifest/AndroidManifest.xml".into();
+        moved.push(Entry::stored("BundleConfig.pb", b"").unwrap());
+
+        let written = write(&moved).unwrap();
+        let back = entries(&written).unwrap();
+
+        assert_eq!(back, moved);
+        assert_eq!(read_stored(&written)[0].2, b"<manifest/>");
+    }
+
+    #[test]
     fn anything_but_a_zip_is_refused() {
+        assert!(entries(b"not a zip file at all, really").is_err());
         assert!(append_stored(b"not a zip file at all, really", &[]).is_err());
     }
 }

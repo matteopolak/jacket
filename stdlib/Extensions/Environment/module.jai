@@ -74,6 +74,45 @@ output_path :: (relative: string) -> string {
     return tprint("%/%", output_directory(), relative);
 }
 
+// The directory for temporary files: `TMPDIR` when it is set and not empty, else `TEMP`, else the platform default
+// (`/tmp`, or `C:/Windows/Temp` on Windows). The result has no trailing separator, so `tprint("%/name", dir)` is a
+// path, and is in temporary storage.
+//
+// The directory is only named: it is not created and not checked. Windows programs usually find `TEMP` set; the
+// default is the last resort when neither variable is.
+//
+// ```jai,skip_on(wasm)
+// assert(temp_directory().count > 0);
+// path := tprint("%/jai-doc-temp.txt", temp_directory());
+// ```
+temp_directory :: () -> string {
+    return resolve_temp_directory(environment_variable("TMPDIR"), environment_variable("TEMP"));
+}
+
+// The temporary directory for the given `TMPDIR` and `TEMP` values: the first that is not empty, else the platform
+// default, without trailing `/` or `\` (a bare root stays as it is). In temporary storage.
+//
+// ```jai
+// assert(resolve_temp_directory("/var/a/", "/var/b") == "/var/a");
+// assert(resolve_temp_directory("", "/var/b") == "/var/b");
+// ```
+resolve_temp_directory :: (tmpdir: string, windows_temp: string) -> string {
+    chosen := tmpdir;
+
+    if !chosen.count chosen = windows_temp;
+
+    if !chosen.count {
+        #if OS == .WINDOWS chosen = "C:/Windows/Temp";
+        else chosen = "/tmp";
+    }
+
+    end := chosen.count;
+
+    while end > 1 && (chosen[end - 1] == #char "/" || chosen[end - 1] == #char "\\") end -= 1;
+
+    return copy_string(slice(chosen, 0, end),, temp);
+}
+
 #scope_file
 
 #import "String";

@@ -65,6 +65,10 @@ impl WindowsBackend for SandboxHost {
         }
     }
 
+    fn truncate_fd(&mut self, fd: i64, length: i64) -> Result<(), u64> {
+        self.truncate_fd(fd, length)
+    }
+
     fn copy_file(&mut self, from: &str, to: &str) -> Result<(), u64> {
         if !self.fs.load(from) {
             return Err(ENOENT);

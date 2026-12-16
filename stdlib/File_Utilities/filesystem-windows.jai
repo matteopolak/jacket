@@ -3,9 +3,7 @@
 // ```jai,only(windows)
 // #import "Extensions/Environment";
 // #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-exists.txt", base);
 // defer file_delete(path);
 // assert(!file_exists(path));
@@ -55,9 +53,7 @@ file_modtime_and_size :: (file_path: string) -> (modtime: Apollo_Time, size: s64
 // ```jai,only(windows)
 // #import "Extensions/Environment";
 // #import "File";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-file-modtime.txt", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "x"));

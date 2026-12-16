@@ -212,6 +212,7 @@ fn tool_command(command: &str, args: &[OsString], cwd: &Path) -> ExitCode {
     match command {
         "build" if android::selected(&args) => android::build(&args, &ctx),
         "build" => run_jaic(false, &args, &ctx),
+        "check" if android::selected(&args) => run_jaic(true, &android::for_check(&args), &ctx),
         "check" => run_jaic(true, &args, &ctx),
         _ => run_program(&args, &ctx),
     }

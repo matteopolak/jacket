@@ -194,3 +194,95 @@ fn without_an_ndk_the_build_says_how_to_get_one() {
     assert!(text.contains("no Android NDK"), "{text}");
     assert!(text.contains("sdkmanager"), "{text}");
 }
+
+#[test]
+fn bundle_writes_a_signed_app_bundle_next_to_the_apk() {
+    let jacket = Path::new(env!("CARGO_BIN_EXE_jacket"));
+    let (Some(_), Some(sdk), Some(_), Some(_), Some(_)) = (
+        toolchain::jaic_beside(jacket),
+        jacket_config::env::ANDROID_HOME
+            .non_empty()
+            .map(std::path::PathBuf::from),
+        toolchain::require("keytool"),
+        toolchain::require("jarsigner"),
+        toolchain::require("unzip"),
+    ) else {
+        return;
+    };
+
+    if !sdk.is_dir() {
+        return;
+    }
+
+    let root = TempDir::new("android-aab");
+    let project = root.join("hello");
+
+    fake_ndk(&root);
+    std::fs::create_dir_all(project.join("android/assets")).unwrap();
+    std::fs::write(
+        project.join("jacket.toml"),
+        "[project]\nentry = [\"main.jai\"]\n",
+    )
+    .unwrap();
+    std::fs::write(
+        project.join("main.jai"),
+        "#import \"Basic\";\nmain :: () { print(\"hello\\n\"); }\n",
+    )
+    .unwrap();
+    std::fs::write(project.join("android/assets/level.txt"), "one").unwrap();
+
+    let home = root.join("home");
+
+    std::fs::create_dir_all(&home).unwrap();
+
+    let built = Command::new(jacket)
+        .args(["build", "--target", "android", "--bundle"])
+        .current_dir(&project)
+        .env("JAIC_STDLIB", test_support::repo::stdlib())
+        .env("ANDROID_NDK_HOME", root.join("ndk"))
+        .env("ANDROID_HOME", &sdk)
+        .env("HOME", &home)
+        .output()
+        .unwrap();
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&built.stdout),
+        String::from_utf8_lossy(&built.stderr)
+    );
+
+    assert!(built.status.success(), "{text}");
+
+    let out = project.join("target/out/android/debug");
+    let aab = out.join("hello.aab");
+
+    assert!(out.join("hello.apk").is_file(), "{text}");
+    assert!(aab.is_file(), "{text}");
+
+    // The module's files are where the bundle format keeps them.
+    let listing = tool_output(Path::new("unzip"), &["-Z1", aab.to_str().unwrap()]);
+    let names: Vec<&str> = listing.lines().collect();
+
+    for wanted in [
+        "BundleConfig.pb",
+        "base/manifest/AndroidManifest.xml",
+        "base/resources.pb",
+        "base/assets/level.txt",
+        "base/lib/arm64-v8a/libhello.so",
+        "base/lib/x86_64/libhello.so",
+    ] {
+        assert!(
+            names.contains(&wanted),
+            "{wanted} is missing from {names:?}"
+        );
+    }
+
+    // The manifest is aapt2's protocol buffer form, not the APK's binary XML or the text.
+    assert!(
+        !names.contains(&"AndroidManifest.xml") && !names.contains(&"base/AndroidManifest.xml"),
+        "{names:?}"
+    );
+
+    let verified = tool_output(Path::new("jarsigner"), &["-verify", aab.to_str().unwrap()]);
+
+    assert!(verified.contains("jar verified"), "{verified}");
+}

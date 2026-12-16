@@ -32,9 +32,7 @@ Map_File_Info :: struct {
 //
 // ```jai
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-tell.bin", base);
 // defer file_delete(path);
 // assert(write_entire_file(path, "abc"));
@@ -56,9 +54,7 @@ file_tell :: (file: File) -> (success: bool, position: s64) {
 //
 // ```jai
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-write-string.bin", base);
 // defer file_delete(path);
 // file, ok := file_open(path, for_writing = true);
@@ -82,9 +78,7 @@ file_write :: inline (file: *File, data: string) -> bool {
 //
 // ```jai
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-write-builder.bin", base);
 // defer file_delete(path);
 // builder: String_Builder;
@@ -124,9 +118,7 @@ file_write :: (file: *File, builder: *String_Builder, do_reset := true) -> bool 
 //
 // ```jai
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-read-rest.bin", base);
 // defer file_delete(path);
 //
@@ -185,9 +177,7 @@ read_entire_file :: (f: File, zero_terminated := false) -> string, bool {
 //
 // ```jai
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-read-entire.txt", base);
 // defer file_delete(path);
 //
@@ -215,9 +205,7 @@ read_entire_file :: (name: string, zero_terminated := false, log_errors := false
 //
 // ```jai
 // #import "Extensions/Environment";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-write-entire.txt", base);
 // defer file_delete(path);
 //
@@ -268,9 +256,7 @@ write_entire_file :: (name: string, builder: *String_Builder, do_reset := true) 
 // ```jai
 // #import "Extensions/Environment";
 // #import "Extensions/File_Map";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-map-file.txt", base);
 // defer file_delete(path);
 //

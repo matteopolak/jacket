@@ -6,9 +6,7 @@
 // #import "File";
 // #import "Extensions/Environment";
 // #import "Extensions/File_Map";
-// base := environment_variable("TMPDIR");
-// if base == "" base = environment_variable("TEMP");
-// if base == "" base = "/tmp";
+// base := temp_directory();
 // path := tprint("%/jai-doc-file-map.txt", base);
 // defer file_delete(path);
 //

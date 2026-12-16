@@ -6,7 +6,7 @@
 // What the thread knows lives in [native_app]: the activity, the current window (null until the
 // system makes one and again after it takes it away), the activity's state and whether it is
 // being destroyed. The window and state change under a lock; read them with
-// `Extensions/Android_App`. When the procedure returns the activity is finished.
+// `Extensions/Android_App`, which gets the state from [android_app_state]. When the procedure returns the activity is finished.
 
 #import "Basic";
 
@@ -139,4 +139,12 @@ app_thread :: (data: *void) -> *void #c_call {
     }
 
     return null;
+}
+
+#scope_export
+
+// The state the activity's callbacks keep for the app's thread. It is here for `Extensions/Android_App`, which
+// reads it under its lock; a program uses that module's procedures instead.
+android_app_state :: () -> *Android_App {
+    return *native_app;
 }

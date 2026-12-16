@@ -2,7 +2,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use super::super::{PlatformTarget, parse_file_for_target, parse_library_file};
+use super::super::{PlatformTarget, parse_decl_range, parse_file_for_target, parse_library_file};
 use crate::ast::{Decl, ExprKind, ProcLit, StmtKind};
 use crate::source::FileId;
 
@@ -395,4 +395,88 @@ fn literals_around_a_skipped_body_keep_their_values() {
     assert!(f.body_pending());
     assert_eq!(shape(&full), shape(&lazy));
     assert_eq!(f.body().unwrap().stmts.len(), 3);
+}
+
+/// A tree's debug text with the numbers that differ between two parses of the same text (the
+/// file, and the ids made in creation order) taken out.
+fn debug_shape(tree: &dyn std::fmt::Debug) -> String {
+    let text = format!("{tree:?}");
+    let mut out = String::new();
+    let mut rest = text.as_str();
+
+    while let Some(at) = [rest.find("FileId("), rest.find("AstId(")]
+        .into_iter()
+        .flatten()
+        .min()
+    {
+        let open = at + rest[at..].find('(').unwrap();
+        let close = open + rest[open..].find(')').unwrap();
+
+        out.push_str(&rest[..=open]);
+        out.push(')');
+        rest = &rest[close + 1..];
+    }
+
+    out.push_str(rest);
+    out
+}
+
+#[test]
+fn a_declaration_read_again_by_range_equals_the_one_in_the_full_parse() {
+    let src = "a :: 1;\nf :: (x: int) -> int { return x + 1; }\nS :: struct { n: int; }\nb := 2;\n";
+    let text: Arc<str> = src.into();
+    let full = parse_file_for_target(FileId(0), &text, TARGET).expect("parses");
+
+    for stmt in &full.stmts {
+        // The range of a statement includes the `;` that ends it, which its span does not.
+        let (start, mut end) = (stmt.span.start as usize, stmt.span.end as usize);
+
+        if src[end..].starts_with(';') {
+            end += 1;
+        }
+
+        let again = parse_decl_range(FileId(9), &text, start..end, Some(TARGET)).expect("reparses");
+
+        assert_eq!(again.span.file, FileId(9));
+        assert_eq!(
+            debug_shape(&again),
+            debug_shape(stmt),
+            "{}",
+            &src[start..end]
+        );
+    }
+}
+
+#[test]
+fn a_declaration_read_by_range_keeps_its_body_unparsed() {
+    let src = "f :: () { this is not ( parsed }\ng :: () { return; }\n";
+    let text: Arc<str> = src.into();
+    let end = src.find('\n').unwrap();
+    let stmt = parse_decl_range(FileId(1), &text, 0..end, Some(TARGET)).expect("header parses");
+    let StmtKind::Decl(decl) = &stmt.kind else {
+        unreachable!()
+    };
+    let Some(ExprKind::Proc(lit)) = decl.value.get().map(|v| &v.kind) else {
+        unreachable!()
+    };
+
+    assert!(lit.body_pending());
+    assert!(lit.body().unwrap().stmts.is_empty());
+    assert!(lit.body_findings().error.is_some());
+}
+
+#[test]
+fn a_range_of_two_statements_is_refused() {
+    let text: Arc<str> = "a :: 1;\nb :: 2;\n".into();
+
+    assert!(parse_decl_range(FileId(0), &text, 0..text.len(), Some(TARGET)).is_err());
+}
+
+#[test]
+fn a_declaration_read_by_range_without_a_target_is_parsed_whole() {
+    let src = "f :: () { x := ; }\n";
+    let text: Arc<str> = src.into();
+
+    assert!(parse_decl_range(FileId(1), &text, 0..src.len() - 1, None).is_err());
+    assert!(parse_decl_range(FileId(1), &text, 0..src.len() - 1, Some(TARGET)).is_ok());
 }

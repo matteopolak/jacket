@@ -445,7 +445,7 @@ run_smoke :: (cli: Cli) -> bool {
 
     if !directory directory = join(#filepath, "assets");
 
-    scratch := tprint("%/game2d-smoke-%", ifx has_environment_variable("TMPDIR") then environment_variable("TMPDIR") else ifx has_environment_variable("TEMP") then environment_variable("TEMP") else "/tmp", to_milliseconds(current_time_monotonic()));
+    scratch := tprint("%/game2d-smoke-%", temp_directory(), to_milliseconds(current_time_monotonic()));
 
     make_directory_if_it_does_not_exist(scratch);
 

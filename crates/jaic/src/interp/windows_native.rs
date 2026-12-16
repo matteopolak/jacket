@@ -132,6 +132,16 @@ impl WindowsBackend for NativeFiles {
             .map_err(errno)
     }
 
+    fn truncate_fd(&mut self, fd: i64, length: i64) -> Result<(), u64> {
+        let length = u64::try_from(length).map_err(|_| super::errno::EINVAL)?;
+
+        self.files
+            .get(&fd)
+            .ok_or(super::errno::EBADF)?
+            .set_len(length)
+            .map_err(errno)
+    }
+
     fn copy_file(&mut self, from: &str, to: &str) -> Result<(), u64> {
         fs::copy(from, to).map(|_| ()).map_err(errno)
     }
