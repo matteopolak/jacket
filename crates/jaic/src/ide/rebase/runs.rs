@@ -179,7 +179,11 @@ impl Compiler {
 /// which take syntax from any file of their module (a module's anonymous imports, a file's
 /// inserted items). Adds the files of the spans it holds already, such as a polymorphic
 /// struct's parameters' instantiation site.
-fn scope_files(scopes: &[Scope], id: usize, also: &mut Vec<FileId>) -> Option<FileId> {
+fn scope_files(
+    scopes: &crate::sema::chunked::Chunked<Scope>,
+    id: usize,
+    also: &mut Vec<FileId>,
+) -> Option<FileId> {
     let scope = &scopes[id];
 
     if matches!(

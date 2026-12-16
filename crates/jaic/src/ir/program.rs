@@ -543,7 +543,29 @@ impl Program {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ir::{Builder, Conv, Sig};
+    use crate::ir::{Block, Builder, Conv, Inst, Sig};
+
+    /// A program of a hundred thousand lines holds millions of instructions, a block for each few
+    /// of them and a global for each string literal, all until the backend has written the object.
+    /// A change that grows one of these needs to say what it costs per line of source.
+    #[test]
+    fn the_nodes_of_a_program_stay_small() {
+        assert!(
+            size_of::<Inst>() <= 24,
+            "Inst is {} bytes",
+            size_of::<Inst>()
+        );
+        assert!(
+            size_of::<Block>() <= 72,
+            "Block is {} bytes",
+            size_of::<Block>()
+        );
+        assert!(
+            size_of::<Global>() <= 144,
+            "Global is {} bytes",
+            size_of::<Global>()
+        );
+    }
 
     fn table() -> Global {
         Global {

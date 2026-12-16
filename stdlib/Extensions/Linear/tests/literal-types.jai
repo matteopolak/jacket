@@ -1,5 +1,5 @@
 // The types of bare literals given to the scalar procedures, with Linear and Basic only: an
-// integer literal gives an integer (`min(3, 7)` is an `s64`; `abs(-3)` is a `float32`, as in `Math`), a float literal
+// integer literal gives an integer (`min(3, 7)` is an `s64`; `abs(-3)` is an `s64`), a float literal
 // given to a generic procedure a `float64`, and typed values keep their types.
 #import "Basic";
 #import "Extensions/Linear";
@@ -28,7 +28,7 @@ main :: () {
 }
 
 //= stdout
-//| abs(-3): 3 float32
+//| abs(-3): 3 s64
 //| abs(-2.5): 2.5 float32
 //| min(3, 7): 3 s64
 //| max(3, 7): 7 s64

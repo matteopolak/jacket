@@ -52,6 +52,34 @@ impl SandboxHost {
                 Some(path) => self.set_mode(&path, arg(1)),
                 None => self.set_errno(EBADF),
             },
+            LibcFn::Flock => {
+                let result = self.flock(arg(0) as i32 as i64, arg(1) as u32).map(|()| 0);
+
+                self.libc_result(result)
+            }
+            LibcFn::Statvfs | LibcFn::Statvfs64 => {
+                let path = match self.path_checked(arg(0)) {
+                    Ok(path) => path,
+                    Err(code) => return Some(self.set_errno(code)),
+                };
+                let result = self.fill_volume(&path, arg(1)).map(|()| 0);
+
+                self.libc_result(result)
+            }
+            LibcFn::Fstatvfs | LibcFn::Fstatvfs64 => {
+                match self
+                    .fds
+                    .get(&(arg(0) as i32 as i64))
+                    .map(|f| f.path.clone())
+                {
+                    Some(path) => {
+                        let result = self.fill_volume(&path, arg(1)).map(|()| 0);
+
+                        self.libc_result(result)
+                    }
+                    None => self.set_errno(EBADF),
+                }
+            }
             LibcFn::Stat | LibcFn::Lstat | LibcFn::StatTime64 | LibcFn::LstatTime64 => {
                 let follow = matches!(fun, LibcFn::Stat | LibcFn::StatTime64);
                 let path = if follow {

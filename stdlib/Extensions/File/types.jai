@@ -185,3 +185,19 @@ Temp_File :: struct {
 Temp_Dir :: struct {
     path: string;
 }
+
+// How much room a volume has, in bytes. `available` is what an ordinary program may still write, which is less than
+// `free` where the system keeps a reserve for its administrator.
+Space :: struct {
+    total: u64;
+    free: u64;
+    available: u64;
+}
+
+// Who else may hold a lock on the same file at once.
+Lock_Mode :: enum u8 {
+    // Any number of streams share the file, and none writes under the lock.
+    SHARED;
+    // One stream holds the file alone.
+    EXCLUSIVE;
+}

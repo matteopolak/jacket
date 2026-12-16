@@ -120,6 +120,21 @@ Rust uses the pinned nightly `rustfmt` and `rustfmt.toml`. A new crate must be a
 
 Rust lints live in the root `[workspace.lints]`, thresholds in `clippy.toml`. `std::collections::{HashMap, HashSet}` are banned; use `jaic::fxhash`.
 
+## Finding where memory goes
+
+`jaic -dev_alloc_stats` samples the heap as it compiles. On stderr it prints, for each phase, the live bytes and resident set when the phase ends (`jaic-mem:`), and the call stacks that held the most bytes when the live total last reached a new high in that phase (`jaic-peak:` and `jaic-peak-stack:` lines). About one allocation in every 16 KiB requested is sampled: a block of 16 KiB or more is always in it, and smaller ones are counted in proportion.
+
+Stacks come from frame pointers, so profile a build made for it, and let `tools/dev/alloc_peak.py` read the output:
+
+```sh
+RUSTFLAGS=-Cforce-frame-pointers=yes CARGO_PROFILE_RELEASE_DEBUG=line-tables-only \
+    tools/dev/cargo-slot build --release -p jaic-cli
+jaic -dev_alloc_stats -threads 1 main.jai 2> stats.txt
+tools/dev/alloc_peak.py stats.txt --phase codegen --func --depth 0
+```
+
+Stacks are recorded on Linux and macOS, and `alloc_peak.py` resolves them on Linux. `-threads 1` shows one thread's share; the default thread count adds what the parallel stages hold at once. Sampling slows the compile, so read bytes from it, not time.
+
 ## Output directory
 
 Build products, downloads and scratch output go under `target/`. `playground/` is also ignored, for local experiments; never commit it. Use `tools/repo_output.py` (`output_dir`, `shared_output_dir`) or `tools/repo_output.ts` instead of hard-coding a path. `JACKET_OUTPUT_DIR` relocates the tree (a relative path is below the checkout, not the working directory); `shared_output_dir` resolves to the main checkout so worktrees reuse native builds.

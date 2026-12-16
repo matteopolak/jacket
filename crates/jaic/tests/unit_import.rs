@@ -18,6 +18,7 @@ fn fs() -> SharedFs {
         ENTRY,
         include_str!("../../../tests/fixtures/unit-cache/import/Unit/module.jai").as_bytes(),
     );
+    fs.insert("/modules/Inner/module.jai", "INNER :: 9;\n".as_bytes());
     fs.insert(
         "/app/main.jai",
         include_str!("../../../tests/fixtures/unit-cache/import/main.jai").as_bytes(),
@@ -91,6 +92,30 @@ fn an_imported_unit_resolves_every_name_as_the_source_does() {
     assert_eq!(answers(&mut imported), answers(&mut source));
 }
 
+/// Each declaration's place in the unit's source, as a compiler that declared a lot before the
+/// unit and one that imported it hold it.
+fn orders(compiler: &Compiler) -> Vec<(String, u32)> {
+    let scope = unit_scope(compiler);
+
+    compiler
+        .declared(scope)
+        .into_iter()
+        .map(|(id, name)| (name.as_str().to_owned(), compiler.entity(id).order))
+        .collect()
+}
+
+#[test]
+fn a_declaration_has_its_place_in_the_source_however_many_were_made_before() {
+    let source = orders(&load(false));
+    let imported = orders(&load(true));
+
+    // The first statement is `#scope_export`, so `LIMIT` is the unit's second.
+    let first = source.iter().find(|(name, _)| name == "LIMIT").unwrap().1;
+
+    assert_eq!(first, 4, "{source:?}");
+    assert_eq!(source, imported);
+}
+
 #[test]
 fn an_imported_unit_starts_with_its_scalar_constants_resolved() {
     let imported = load(true);
@@ -103,7 +128,7 @@ fn an_imported_unit_starts_with_its_scalar_constants_resolved() {
         imported.entity(id).state.clone()
     };
 
-    for name in ["LIMIT", "GREETING", "ENABLED", "NEGATIVE"] {
+    for name in ["LIMIT", "GREETING", "ENABLED", "NEGATIVE", "RATIO"] {
         assert!(
             matches!(state(name), EntityState::Done(Resolved::Const { .. })),
             "{name}"
@@ -111,7 +136,7 @@ fn an_imported_unit_starts_with_its_scalar_constants_resolved() {
     }
 
     // Everything else resolves from its syntax when asked.
-    for name in ["RATIO", "Color", "add"] {
+    for name in ["Color", "add"] {
         assert!(matches!(state(name), EntityState::Unresolved), "{name}");
     }
 }

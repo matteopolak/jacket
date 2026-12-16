@@ -21,6 +21,7 @@ Extensions/Args
 Extensions/Assets
 Extensions/Text
 Extensions/Csv
+Extensions/File
 Extensions/System
 Extensions/Fuzz
 Extensions/Gltf

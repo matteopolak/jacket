@@ -26,8 +26,8 @@ UI signals, and one module each for files, digests, text and the system.
 - `Basic` has `U128` arithmetic, comparisons and shifts.
 - `multiply_64bits_with_overflow` is one widening multiply instead of four 32-bit ones.
 - `Extensions/SIMD` has the arm64 and x86-64 SHA-1, SHA-256 and SHA-512 instructions as procedures, and `cpu_features` reports them.
-- `Extensions/File` has atomic whole-file writes, streams, sorted listings and walks, glob, copy, move, links, temp files and memory mapping.
-- `Extensions/Digest` has MD5, SHA-1, SHA-2, CRCs, Adler-32, FNV-1a, xxHash, XXH3 and Meow, with one-shot, incremental and file forms.
+- `Extensions/File` has atomic writes, streams, sorted listings, glob, copy, move, links, locks, disk space, temp files and mapping.
+- `Extensions/Digest` has MD5, SHA-1, SHA-2, CRCs, FNV-1a, xxHash, XXH3, Meow, `hmac`, `hkdf` and a constant-time `equal`.
 - `Extensions/System` has environment variables, `run` with captured output and exit status, and host and user name.
 - `Extensions/Text` has strict UTF-8, vectorized search, trim, split, join, replace, case and whole-number parsing.
 
@@ -52,7 +52,9 @@ Compile-time code catches heap overruns.
 
 #### Language and compiler
 
-Top-level directives see what a build program adds.
+Top-level directives see what a build program adds, and large builds use less memory.
+
+- Large builds peak 80 to 100 MiB lower on Linux.
 
 - A top-level `#run`, `#assert` or `#code` waits for names a build program may still add with `add_build_string`.
 - Declarations made by a static `#if` keep their source order.

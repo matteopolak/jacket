@@ -335,3 +335,51 @@ fn every_stdlib_module_checks_for_every_target() {
         problems.join("\n")
     );
 }
+
+/// The extension modules among the roots that CI runs on 32-bit Linux (`tools/dev/<cpu>-roots.txt`)
+/// type-check for that target, unused code included: a 64-bit length handed to a 32-bit `size_t` is an error
+/// there that no 64-bit target shows.
+#[test]
+fn extension_roots_of_the_32_bit_linux_targets_check() {
+    let root = root();
+    let stdlib = root.join("stdlib");
+    let dir = TempDir::new(&format!("stdlib-32-bit-{}", std::process::id()));
+    let mut problems = Vec::new();
+
+    for (cpu, list) in [("x86", "i686-roots.txt"), ("arm", "armv7-roots.txt")] {
+        let text = std::fs::read_to_string(root.join("tools/dev").join(list)).unwrap();
+
+        for module in text.lines().filter(|l| l.starts_with("Extensions/")) {
+            let importable = stdlib.join(module).join("module.jai").is_file()
+                || stdlib.join(format!("{module}.jai")).is_file();
+
+            if !importable {
+                continue;
+            }
+
+            let source = dir.join(format!("{}.{cpu}.jai", module.replace('/', "-")));
+
+            std::fs::write(&source, format!("#import \"{module}\";\nmain :: () {{}}\n")).unwrap();
+
+            let output = Command::new(JAIC)
+                .arg("-check")
+                .arg(&source)
+                .args(["-no_dce", "-os", "linux", "-cpu", cpu])
+                .env("JAIC_STDLIB", &stdlib)
+                .current_dir(&stdlib)
+                .output()
+                .unwrap();
+
+            if !output.status.success() {
+                let stderr = String::from_utf8_lossy(&output.stderr);
+
+                problems.push(format!(
+                    "{module} linux-{cpu}: {}",
+                    first_error(&stderr, &format!("{}/", stdlib.display()))
+                ));
+            }
+        }
+    }
+
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}

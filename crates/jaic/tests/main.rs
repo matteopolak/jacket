@@ -54,6 +54,8 @@ mod conversion_hints;
 mod corpus;
 #[path = "debug_type_names.rs"]
 mod debug_type_names;
+#[path = "declaration_edits.rs"]
+mod declaration_edits;
 #[path = "default_type.rs"]
 mod default_type;
 #[path = "deprecations.rs"]
@@ -322,5 +324,9 @@ fn every_test_file_is_built() {
     test_support::layout::assert_every_test_file_is_built(env!("CARGO_MANIFEST_DIR"));
 }
 
+#[path = "table_memory.rs"]
+mod table_memory;
 #[path = "unit_import.rs"]
 mod unit_import;
+#[path = "unit_roundtrip.rs"]
+mod unit_roundtrip;

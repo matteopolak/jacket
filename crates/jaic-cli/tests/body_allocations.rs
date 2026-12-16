@@ -64,3 +64,15 @@ fn the_empty_program_checks_within_budget() {
 
     assert!(blocks < budget, "checking took {blocks} blocks");
 }
+
+/// `jaic-alloc: units` counts what declaring the files of modules requested: some, and a part of
+/// the front end's.
+#[test]
+fn declaring_units_is_counted_as_part_of_the_front_end() {
+    let units = allocations("#import \"Basic\";\nmain :: () {}\n", "units");
+    let front_end = allocations("#import \"Basic\";\nmain :: () {}\n", "front end");
+
+    println!("units: {units} blocks of {front_end}");
+    assert!(units > 1_000, "{units} blocks for the units");
+    assert!(units < front_end, "{units} of {front_end} blocks");
+}

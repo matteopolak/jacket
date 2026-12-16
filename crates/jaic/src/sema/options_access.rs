@@ -78,6 +78,10 @@ pub const FIELDS: &[(&str, Kind)] = &[
         Kind::Ignored("changes which bodies exist, not what a body is"),
     ),
     ("keep_expression_types", Kind::Observed),
+    (
+        "unit_store",
+        Kind::Ignored("where stored units are read from; a stored unit stands for its source"),
+    ),
 ];
 
 /// The classification of `options`' fields. It names every field of [`Options`] in a pattern
@@ -113,6 +117,7 @@ pub fn classified(options: &Options) -> &'static [(&'static str, Kind)] {
         eval_step_flag: _,
         defer_library_bodies: _,
         keep_expression_types: _,
+        unit_store: _,
     } = options;
 
     FIELDS

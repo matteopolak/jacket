@@ -7,6 +7,9 @@ pub(super) const EPERM: u64 = 1;
 pub(super) const ENOENT: u64 = 2;
 pub(super) const EBADF: u64 = 9;
 
+/// `EAGAIN`, which is also `EWOULDBLOCK`: the call would have to wait.
+pub(super) const EAGAIN: u64 = 11;
+
 pub(super) const ENOMEM: u64 = 12;
 
 pub(super) const EBUSY: u64 = 16;

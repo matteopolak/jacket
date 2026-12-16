@@ -49,6 +49,15 @@ pub struct Tuning {
     /// print the records the module cache would write for the unit whose entry file is the input
     #[arg(name = "-dev_unit_records", hidden)]
     pub unit_records: bool,
+    /// sample the heap and print the call stacks that held the most bytes at the peak
+    #[arg(name = "-dev_alloc_stats", hidden)]
+    pub alloc_stats: bool,
+    /// read units from the records stored in a folder instead of from source; with `-dev_unit_records`, write the unit's records there
+    #[arg(name = "-dev_unit_store", hidden, value = "dir", needs = "a directory")]
+    pub unit_store: Option<std::path::PathBuf>,
+    /// with `-dev_unit_store`, write the records of every unit the input program loads
+    #[arg(name = "-dev_unit_store_loaded", hidden)]
+    pub unit_store_loaded: bool,
     #[arg(name = "-dev_body_probe", hidden)]
     pub body_probe: bool,
     #[arg(name = "-dev_body_fifo", hidden)]

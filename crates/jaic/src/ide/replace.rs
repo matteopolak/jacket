@@ -326,7 +326,7 @@ impl Compiler {
 
     /// The body of `id` was checked, and either passed or failed in a way the editor check
     /// recorded (it is checked again as a whole when something asks).
-    fn body_was_checked(&self, id: ProcId) -> bool {
+    pub(super) fn body_was_checked(&self, id: ProcId) -> bool {
         match self.proc(id).body_state {
             BodyState::Done => true,
             BodyState::Queued => self.pr.lenient_failures.contains_key(&id),

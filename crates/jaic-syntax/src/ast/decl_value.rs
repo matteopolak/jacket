@@ -140,6 +140,20 @@ impl DeclValue {
         }
     }
 
+    /// Where a value still waiting is, and the parser state it will be read in, for
+    /// [`crate::parser::stub_shape`].
+    pub(crate) fn pending_parts(&self) -> Option<(u32, u32, bool, [u16; 3])> {
+        match &self.0 {
+            Value::Deferred(deferred) if !deferred.is_parsed() => Some(deferred.parts()),
+            _ => None,
+        }
+    }
+
+    /// A value read when it is first asked for, from the stub of a declaration.
+    pub(crate) fn stubbed(value: crate::parser::DeferredValue) -> Self {
+        Self(Value::Deferred(value))
+    }
+
     /// Whether the value is still waiting to be parsed.
     #[must_use]
     pub fn is_pending(&self) -> bool {

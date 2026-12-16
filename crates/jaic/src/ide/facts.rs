@@ -124,6 +124,9 @@ pub struct IdeFacts {
     /// The library procedures each owner used whose bodies are checked only for those that
     /// use them (`Compiler::library_body`).
     pub(crate) needed_bodies: OwnedSet<ProcId>,
+    /// The names each procedure body looked up, and the scope it looked from: what a new or
+    /// removed declaration of the name can change the check of (`Compiler::ide_bodies_looking_up`).
+    pub(crate) lookups: OwnedSet<(ScopeId, Sym)>,
     pub(crate) polymorph_summaries: Option<Vec<super::IdePolymorph>>,
     /// Procedures whose body expanded a macro that returns from its caller.
     pub(crate) macro_returners: OwnedSet<ProcId>,
@@ -898,6 +901,7 @@ impl IdeFacts {
         self.macro_returners.retract(owner);
         self.selected_polymorphs.retract(owner);
         self.needed_bodies.retract(owner);
+        self.lookups.retract(owner);
         self.errors.retract(owner);
         self.expansion_notes.retract(owner);
         self.interpolation_notes.retract(owner);

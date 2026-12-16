@@ -1,7 +1,48 @@
 //! The module cache's units: the records a unit exports and what writes them
 //! ([module cache](../../../../../docs/compiler/module-cache.md)).
+pub mod codec;
 mod export;
 mod import;
+pub(in crate::sema) use import::Replay;
 pub mod records;
 
-pub use export::{ExportError, export_unit};
+pub use export::{
+    ExportError, LoadedUnit, export_unit, export_unit_with, loaded_units, reexport_unit,
+};
+
+/// The file of the unit whose path (as `UnitRef::path` writes it) is `unit` and whose parameters
+/// are `params`, in the store `dir`.
+pub fn store_file(
+    dir: &std::path::Path,
+    unit: &str,
+    params: &[(String, records::SymValue)],
+) -> std::path::PathBuf {
+    let mut name = unit.replace(['/', '\\'], "__");
+
+    for (param, value) in params {
+        let text = match value {
+            records::SymValue::Bool(v) => v.to_string(),
+            records::SymValue::Int(v) => v.to_string(),
+            records::SymValue::String(v) => {
+                String::from_utf8_lossy(v).replace(|c: char| !c.is_alphanumeric(), "_")
+            }
+            _ => String::new(),
+        };
+
+        name.push_str(&format!("({param}={text})"));
+    }
+
+    dir.join(format!("{name}.unit"))
+}
+
+/// The parameters the compiler loads `Runtime_Support` with under `options`: part of that
+/// unit's key.
+pub fn runtime_support_params(
+    options: &super::Options,
+) -> Vec<(
+    crate::intern::Sym,
+    crate::sema::value::Value,
+    crate::types::TypeId,
+)> {
+    super::driver::runtime_support_params(options)
+}

@@ -8,14 +8,13 @@
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs};
 
-use super::{EBADF, EINVAL, LibcFn, SandboxHost, read_bytes, write_bytes, write_u32};
+use super::{EAGAIN, EBADF, EINVAL, LibcFn, SandboxHost, read_bytes, write_bytes, write_u32};
 
 const ENOTSOCK: u64 = 88;
 const ENOTCONN: u64 = 107;
 const EPIPE: u64 = 32;
 const ECONNRESET: u64 = 104;
 const EIO: u64 = 5;
-const EAGAIN: u64 = 11;
 const MSG_PEEK: u64 = 0x2;
 const MSG_WAITALL: u64 = 0x100;
 

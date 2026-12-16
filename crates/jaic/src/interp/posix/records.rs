@@ -254,6 +254,70 @@ pub(in crate::interp) fn fill_stat(abi: PosixAbi, out: u64, file: &FileStat) {
     }
 }
 
+/// What `statvfs` reports about a volume. Sizes are in bytes, counts in blocks of `block_size` or in files.
+pub(in crate::interp) struct VolumeStat {
+    pub block_size: u64,
+    pub blocks: u64,
+    pub free: u64,
+    pub available: u64,
+    pub files: u64,
+    pub files_free: u64,
+    pub name_max: u64,
+}
+
+/// Fill the `struct statvfs` at `out` for a program of `abi`. Darwin's has 32-bit counts after two 64-bit sizes, the
+/// 64-bit Linux ones are all 64 bits, and the 32-bit Linux ones have 32-bit sizes before the 64-bit counts. The
+/// fragment size is the block size.
+pub(in crate::interp) fn fill_volume(abi: PosixAbi, out: u64, volume: &VolumeStat) {
+    let counts = [
+        volume.blocks,
+        volume.free,
+        volume.available,
+        volume.files,
+        volume.files_free,
+        volume.files_free,
+    ];
+
+    if abi.darwin() {
+        fill(out, 0, 64);
+        write_uint(out, 8, volume.block_size);
+        write_uint(out + 8, 8, volume.block_size);
+
+        for (i, count) in counts.iter().enumerate() {
+            write_uint(
+                out + 16 + 4 * i as u64,
+                4,
+                (*count).min(u64::from(u32::MAX)),
+            );
+        }
+
+        write_uint(out + 48, 8, 0);
+        write_uint(out + 56, 8, volume.name_max);
+    } else if matches!(abi.cpu(), TargetCpu::X86 | TargetCpu::Arm) {
+        fill(out, 0, 96);
+        write_uint(out, 4, volume.block_size);
+        write_uint(out + 4, 4, volume.block_size);
+
+        for (i, count) in counts.iter().enumerate() {
+            write_uint(out + 8 + 8 * i as u64, 8, *count);
+        }
+
+        write_uint(out + 60, 4, 0);
+        write_uint(out + 64, 4, volume.name_max);
+    } else {
+        fill(out, 0, 112);
+        write_uint(out, 8, volume.block_size);
+        write_uint(out + 8, 8, volume.block_size);
+
+        for (i, count) in counts.iter().enumerate() {
+            write_uint(out + 16 + 8 * i as u64, 8, *count);
+        }
+
+        write_uint(out + 72, 8, 0);
+        write_uint(out + 80, 8, volume.name_max);
+    }
+}
+
 /// `d_type` of a directory and of a regular file; the numbers are the same on Linux and macOS.
 pub(in crate::interp) const DT_DIR: u8 = 4;
 

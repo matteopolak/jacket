@@ -5,6 +5,7 @@ use super::guest::read_u32;
 use super::*;
 
 mod mappings;
+mod metadata;
 mod windows;
 
 // The Linux open flags the tests' programs pass.
@@ -1249,121 +1250,6 @@ fn a_share_working_directory_resolves_relative_paths() {
         host_path("/UNC/server/share/project/src").as_ref(),
         Path::new(r"\\server\share\project\src")
     );
-}
-
-#[test]
-fn chmod_changes_the_permission_bits_that_stat_reports() {
-    let mut h = host();
-    let (file, copy, folder) = (cstring("f"), cstring("g"), cstring("d"));
-    let fd = open(&mut h, "f", O_CREAT | O_WRONLY);
-
-    call(&mut h, "close", &[fd]);
-    assert_eq!(
-        stat_of(&mut h, "stat", file.as_ptr() as u64).unwrap().0,
-        0o100_644
-    );
-    assert_eq!(call(&mut h, "chmod", &[file.as_ptr() as u64, 0o600]), 0);
-    assert_eq!(
-        stat_of(&mut h, "stat", file.as_ptr() as u64).unwrap().0,
-        0o100_600
-    );
-
-    // The bits stay with the file when it is renamed, and go when it is removed.
-    assert_eq!(
-        call(
-            &mut h,
-            "rename",
-            &[file.as_ptr() as u64, copy.as_ptr() as u64]
-        ),
-        0
-    );
-    assert_eq!(
-        stat_of(&mut h, "stat", copy.as_ptr() as u64).unwrap().0,
-        0o100_600
-    );
-    assert_eq!(call(&mut h, "unlink", &[copy.as_ptr() as u64]), 0);
-    let fd = open(&mut h, "g", O_CREAT | O_WRONLY);
-
-    call(&mut h, "close", &[fd]);
-    assert_eq!(
-        stat_of(&mut h, "stat", copy.as_ptr() as u64).unwrap().0,
-        0o100_644
-    );
-
-    // A folder keeps them too, and the type bits are not changeable.
-    assert_eq!(call(&mut h, "mkdir", &[folder.as_ptr() as u64, 0o755]), 0);
-    assert_eq!(call(&mut h, "chmod", &[folder.as_ptr() as u64, 0o700]), 0);
-    assert_eq!(
-        stat_of(&mut h, "stat", folder.as_ptr() as u64).unwrap().0,
-        0o040_700
-    );
-    assert_eq!(
-        call(
-            &mut h,
-            "chmod",
-            &[cstring("missing").as_ptr() as u64, 0o600]
-        ),
-        u64::MAX
-    );
-    assert_eq!(errno(&h), ENOENT as u32);
-}
-
-#[test]
-fn utimensat_sets_the_modification_time_that_stat_reports() {
-    let mut h = host();
-    let file = cstring("t");
-    let fd = open(&mut h, "t", O_CREAT | O_WRONLY);
-
-    call(&mut h, "close", &[fd]);
-    // struct timespec times[2]: the access time is not kept, the modification time is.
-    let mut times = [0u64; 4];
-
-    times[2] = 1_500_000_000;
-    times[3] = 123_456_789;
-    let at_cwd = (-100i64) as u64;
-
-    assert_eq!(
-        call(
-            &mut h,
-            "utimensat",
-            &[at_cwd, file.as_ptr() as u64, times.as_ptr() as u64, 0]
-        ),
-        0
-    );
-    assert_eq!(mtime_of(&mut h, "t"), (1_500_000_000, 123_456_789));
-
-    // UTIME_OMIT leaves it alone; writing moves it on and clears the fraction.
-    times[3] = 0x3fff_fffe;
-    assert_eq!(
-        call(
-            &mut h,
-            "utimensat",
-            &[at_cwd, file.as_ptr() as u64, times.as_ptr() as u64, 0]
-        ),
-        0
-    );
-    assert_eq!(mtime_of(&mut h, "t"), (1_500_000_000, 123_456_789));
-    let fd = open(&mut h, "t", O_WRONLY);
-
-    write_to(&mut h, fd, b"x");
-    call(&mut h, "close", &[fd]);
-    let (seconds, nanos) = mtime_of(&mut h, "t");
-
-    assert_ne!(seconds, 1_500_000_000);
-    assert_eq!(nanos, 0);
-
-    // A missing path fails.
-    let none = cstring("none");
-
-    assert_eq!(
-        call(
-            &mut h,
-            "utimensat",
-            &[at_cwd, none.as_ptr() as u64, times.as_ptr() as u64, 0]
-        ),
-        u64::MAX
-    );
-    assert_eq!(errno(&h), ENOENT as u32);
 }
 
 #[test]

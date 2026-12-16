@@ -68,6 +68,9 @@ pub enum TypeRef {
         entity: EntityRef,
         args: Vec<SymValue>,
     },
+    /// The program's `Context`, which every unit that adds to it shapes: it is the one of the
+    /// compile that imports.
+    Context,
     /// A polymorphic struct before it is given arguments.
     PolyStruct {
         entity: EntityRef,
@@ -108,15 +111,37 @@ pub struct ProcShape {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SymValue {
     Int(i128),
-    /// The bits of the float and whether it must stay `float64`.
-    Float(u64, bool),
+    /// The bits of the float and the three flags of how its literal converts.
+    Float(u64, FloatFlags),
     Bool(bool),
     String(Vec<u8>),
     Type(TypeRef),
     Null,
     Proc(EntityRef),
     Bytes(Vec<u8>),
+    /// The bytes of an aggregate and the pointers inside it, each as what it points at.
+    Pointers(Vec<u8>, Vec<SymReloc>),
     Void,
+}
+
+/// A pointer inside a constant: `offset` bytes in, to `target` plus `addend`.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct SymReloc {
+    pub offset: u64,
+    pub target: SymTarget,
+    pub addend: i64,
+}
+
+/// What a pointer in a constant points at, without the compiler's numbering of globals and
+/// procedures.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum SymTarget {
+    /// The descriptor `type_info` gives this type.
+    TypeInfo(TypeRef),
+    /// The code of this procedure.
+    Proc(EntityRef),
+    /// The read-only bytes of a string literal.
+    String(Vec<u8>),
 }
 
 impl Eq for SymValue {
@@ -128,14 +153,24 @@ impl std::hash::Hash for SymValue {
 
         match self {
             SymValue::Int(v) => v.hash(state),
-            SymValue::Float(bits, wide) => (bits, wide).hash(state),
+            SymValue::Float(bits, flags) => (bits, flags).hash(state),
             SymValue::Bool(v) => v.hash(state),
             SymValue::String(v) | SymValue::Bytes(v) => v.hash(state),
             SymValue::Type(t) => t.hash(state),
             SymValue::Proc(e) => e.hash(state),
+            SymValue::Pointers(b, r) => (b, r).hash(state),
             SymValue::Null | SymValue::Void => {}
         }
     }
+}
+
+/// What a float literal's precision says (`FloatLiteralPrecision`): it defaults to `float64`,
+/// it must stay `float64`, and it must because of its digits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct FloatFlags {
+    pub defaults_to_float64: bool,
+    pub requires_float64: bool,
+    pub requires_float64_for_digits: bool,
 }
 
 /// A diagnostic with positions as (file index, offset).
@@ -227,6 +262,8 @@ pub enum Answer {
     Global {
         ty: TypeRef,
         init: Vec<u8>,
+        /// The pointers inside `init`.
+        relocs: Vec<SymReloc>,
     },
     Type(TypeRecord),
     /// A polymorphic procedure, macro or struct: resolved from its source on use. Nothing of
@@ -254,6 +291,9 @@ pub enum Outcome {
     Resolved(Answer),
     /// Resolving it failed; an importer that uses it gets this error.
     Failed(DiagnosticRecord),
+    /// The answer is not written (a module alias, a library, a foreign declaration): the entity
+    /// resolves from its syntax when something asks, as it would for an uncached unit.
+    Unrecorded,
 }
 
 /// One declared name of the unit.
@@ -301,12 +341,22 @@ pub struct StatementRecord {
     /// The statement with the `;` that ends it.
     pub range: SpanRecord,
     pub kind: StatementKind,
+    /// What the statement can be made from again without reading it, when it is a plain
+    /// constant whose value nothing needs until a name is looked up.
+    pub stub: Option<crate::parser::StubShape>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StatementKind {
     /// A declaration: its entities are in the unit's entity records.
     Declaration,
+    /// Any other statement (`#import`, `#if`, `#run`, `#assert`, `#module_parameters`, ...):
+    /// declared again from its range, with whatever it does.
+    Directive,
+    /// `#load`: the file at this position in the unit's file list is declared here.
+    Load(u32),
+    /// An `#assert`: it held when the unit was made, so declaring the unit again skips it.
+    Checked,
     /// `#scope_file`, `#scope_export` or `#scope_module`: the visibility of what follows.
     Scope(ScopeStatement),
 }

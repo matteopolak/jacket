@@ -55,9 +55,8 @@ Merge:
    `xxHash`). Every fixed-size summary of data, in one shape. MD5, SHA-1 and SHA-2 are written in Jai: they have no
    secret-dependent branches or lookups, so the plain code is constant-time, and it runs on every target including
    wasm and the interpreter. Where the CPU has hash instructions (x86 SHA-NI, Arm SHA1/SHA2 and SHA512) they are used,
-   chosen at compile time by target features, with the portable code as the path otherwise. mbedTLS, through
-   generated bindings, is used only for the keyed and secret-comparing parts: HMAC, HKDF and the constant-time
-   `equal`. BLAKE2 and BLAKE3 call their official C libraries, and are included only if worth the extra library.
+   chosen at compile time by target features, with the portable code as the path otherwise. HMAC, HKDF and the
+   constant-time `equal` are Jai on the same digests, so they run on every target too. BLAKE2 and BLAKE3 call their official C libraries, and are included only if worth the extra library.
    Checksums (CRC-32, CRC-32C, Adler-32) and fast hashes (Meow, xxHash, FNV, `fx_hash`) are Jai. The Jai `Md5` that is
    landing stays as the portable MD5 and moves in. `Hash_Map` and encryption stay out. Password hashing is not a
    digest; if it is ever added it comes from Argon2's official C library. Published vectors (NIST, RFC) move with the
@@ -103,7 +102,7 @@ them, not for security. Every digest's doc also says two things: it is not for s
 | Part | Source |
 | --- | --- |
 | MD5, SHA-1, SHA-224/256/384/512, SHA-512/256 | Jai, portable; SHA-NI (x86) and Arm SHA1/SHA2/SHA512 paths chosen at compile time |
-| HMAC, HKDF, `equal` (constant-time compare) | mbedTLS (PSA MAC and key-derivation calls, constant-time memcmp), through generated bindings |
+| HMAC, HKDF, `equal` (constant-time compare) | Jai, on the digests above; no native library |
 | BLAKE2B, BLAKE2S, BLAKE3 (optional) | The official C libraries, bound with Bindings_Generator |
 | CRC-32, CRC-32C, Adler-32, `fx_hash`, `xxh3`, `xxh64`, `fnv1a`, `meow`, `combine` | Jai, in this module |
 
@@ -203,21 +202,17 @@ These and the `Algorithm` forms agree: `xxh3(bytes)` equals the integer value of
 ### Targets
 
 Hash instructions are picked when the program is compiled, from the target's features, never by testing the CPU while
-running. A target without them uses the portable code; the result is identical. The keyed parts need the vendored
-mbedTLS. Where it does not build, `hmac`, `hkdf` and `equal` are a compile error ("Extensions/Digest: keyed digests
-need mbedTLS, which this target does not have", with a pointer to this page), never a fallback. Plain digests are
-unaffected.
+running. A target without them uses the portable code; the result is identical. The keyed parts are Jai on the same
+digests and need no library.
 
 | Target | MD5, SHA-1, SHA-2 | Checksums, fast hashes | HMAC, HKDF, `equal` | BLAKE |
 | --- | --- | --- | --- | --- |
-| x86-64 native | Jai; SHA-NI when the target has it | Jai | mbedTLS | yes, if included |
-| Arm64 native | Jai; Arm SHA1/SHA2/SHA512 when the target has them | Jai | mbedTLS | yes, if included |
-| wasm (`-os wasm`) | Jai, portable | Jai | compile error until mbedTLS builds for wasm | compile error until its C library builds for wasm |
-| Interpreter | Jai, portable | Jai | to be confirmed: works only if the interpreter can load mbedTLS, otherwise a compile error | same |
+| x86-64 native | Jai; SHA-NI when the target has it | Jai | Jai | yes, if included |
+| Arm64 native | Jai; Arm SHA1/SHA2/SHA512 when the target has them | Jai | Jai | yes, if included |
+| wasm (`-os wasm`) | Jai, portable | Jai | Jai | compile error until its C library builds for wasm |
+| Interpreter | Jai, portable | Jai | Jai | same |
 
-`Uuid` v3 and v5 need only MD5 and SHA-1, so they work on every target with no special treatment. `Extensions/Tls` is
-already native-only, so the mbedTLS build exists there; wasm and the interpreter are checked when the work starts, and
-the table is corrected from what is found.
+`Uuid` v3 and v5 need only MD5 and SHA-1, so they work on every target with no special treatment.
 
 Hash instructions are measured against the portable code in instruction and cycle counts, never wall-clock time, and
 the counts go in the module's docs.
@@ -261,10 +256,6 @@ names from `crates/jacket/src/doc/since.tsv`, updates `stdlib/Extensions/README.
   `finish`. Vectors: SHA and MD5 against Python's hashlib at 21 lengths around the block sizes plus FIPS and RFC examples;
   CRC, Adler, FNV and xxHash against the published check values and by splitting every input at every point.
   **Not built, and why:**
-  - HMAC, HKDF and constant-time `equal`: they need mbedTLS headers. The only source is the GitHub archive named in
-    `corpus/bindings/libraries.json`, which this environment's network refuses (403 from `github.com` and
-    `codeload.github.com`). Also, Bindings_Generator cannot run here (`libclang` bindings are not built), and
-    `Extensions/Tls` binds mbedTLS by hand, so the generated bindings the plan asks for do not exist yet.
   - SHA-NI and Arm SHA paths: the compiler gives Jai no compile-time test for target features (only `CPU`, and
     `#target_features` with runtime `pick_target`, which tests the CPU while running). That needs a decision: a
     compile-time feature constant in the compiler, or an explicit module parameter.
@@ -287,16 +278,24 @@ names from `crates/jacket/src/doc/since.tsv`, updates `stdlib/Extensions/README.
 
     Integer keys got cheaper; string keys cost about a tenth more instructions, the price of `xxh64`'s quality over the
     old string hash. Strings now default to `xxh3` (reads are single loads on x86-64 and Arm64, byte-swap without a loop).
-    Re-measured, same programs, strings: 1,000 keys 2,252,331 (+5.5% over before); 100,000 keys 200,362,143 (+4.9%);
-    1,000,000 keys 2,153,727,102 (+11.0%). Better than `xxh64` (+13.1%, +9.9%, +12.4%) at 1,000 and 1,000,000 keys, but
-    not as cheap as the old string hash. The rest is the 64 by 64 to 128 bit multiply: the language has no widening
-    multiply, so each fold is four 32-bit multiplies. A compiler intrinsic for it would close the gap. `fx_hash` on
-    strings was dearer still (2,327,671,080 at 1,000,000).
+    `xxh3`'s fold now uses `multiply_64bits_with_overflow`, which is one widening multiply, and the loads of the hash and its
+    secret carry no pointer check (`#no_abc`, as the old string hash had). Measured again on x86-64 Linux with `perf stat`
+    (user instructions retired, the whole program: building the keys with `sprint`, inserting N string keys and finding
+    each once, `-O2`), the old `Hash_Map` and the new one built from the same program:
+
+    | N | Old (`u32`, `hash_text`) | `xxh3`, four 32-bit multiplies | `xxh3`, widening multiply, no pointer checks |
+    | --- | --- | --- | --- |
+    | 1,000 | 3,265,030 | 3,336,564 (+2.2%) | 3,259,881 (-0.2%) |
+    | 100,000 | 314,109,026 | 324,209,428 (+3.2%) | 312,161,194 (-0.6%) |
+    | 1,000,000 | 3,180,187,022 | 3,307,087,121 (+4.0%) | 3,142,578,461 (-1.2%) |
+
+    String keys now cost no more than before the `u64` hash. Counting with `perf` includes the program's start and the key
+    building, so the columns are comparable with one another and not with the callgrind figures above.
 - `Text`: done. See [text](text.md) for the shipped surface: UTF-8, search, `trim`, `split`, `join`, `replace`, `repeat`,
   ASCII case, `equal_fold`, strict `parse_int` and `format_int` in bases 2 to 36.
 - `System`: done as built, see [system](system.md): environment variables, `run` with `Run_Result`, `succeeded`,
   `free_run`, `host_name`, `user_name`. Not built: process input and pipes (use `Process`), processor count (in `Io`).
   `Environment` is deleted; `Extensions/UI` and the Bindings_Generator tests import `System`.
-- Not yet: HMAC, HKDF, constant-time `equal`, XXH3 and BLAKE (the orchestrator does mbedTLS on the Mac).
+- HMAC, HKDF and constant-time `equal` are built in Jai on the digests (RFC 4231, RFC 2202 and RFC 5869 vectors). Not yet: a streaming HMAC and BLAKE.
 - SHA-NI and Arm SHA with run-time dispatch: not built. `#asm` is lowered to ordinary IR (see `docs/compiler/asm.md`),
   so it would not use the real instructions; this needs compiler intrinsics.
