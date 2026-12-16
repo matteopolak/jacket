@@ -7,7 +7,7 @@
 Bindings_Generator (`stdlib/Extensions/WebGPU/generated.jai`). The header does not say which callback a request
 delivers to, how a struct member is read from JavaScript (an enum's strings, an object handle, a sentinel that means
 "undefined"), or the order of a function's arguments by kind. webgpu.yml does, so this reads the pinned file
-(tools/bindings/webgpu.json: revision + sha256; downloaded into target/webgpu/ unless --yml is given) and writes:
+(`webgpu_headers` in tools/bindings/sources.json: revision + sha256; downloaded into target/webgpu/ unless --yml is given) and writes:
 
   stdlib/Extensions/WebGPU/generated_wasm.jai                 callback dispatch for the browser sandbox
   crates/jai-wasm/js/webgpu_bindings.generated.mjs layouts and call descriptors for the JS host
@@ -27,8 +27,8 @@ from repo_output import shared_output_dir
 from toolkit.download import fetch
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.repo import ROOT
+from toolkit.upstream import Manifest
 
-MANIFEST = ROOT / "tools" / "bindings" / "webgpu.json"
 OUT_JAI_WASM = ROOT / "stdlib" / "Extensions" / "WebGPU" / "generated_wasm.jai"
 OUT_JS = ROOT / "crates" / "jai-wasm" / "js" / "webgpu_bindings.generated.mjs"
 
@@ -578,7 +578,7 @@ def gen_js(spec: Spec, rev: str, digest: str) -> str:
 
 
 def load_yml(path: str | None) -> tuple[str, str, str]:
-    pin = json.loads(MANIFEST.read_text())["webgpu_headers"]
+    pin = Manifest().pin("webgpu_headers")
     rev, digest = pin["revision"], pin["files"]["webgpu.yml"]
     if path:
         data = Path(path).read_bytes()
@@ -594,7 +594,7 @@ def load_yml(path: str | None) -> tuple[str, str, str]:
     actual = sha256_bytes(data)
     if actual != digest:
         sys.exit(
-            f"webgpu.yml: sha256 {actual}, expected {digest} (tools/bindings/webgpu.json)"
+            f"webgpu.yml: sha256 {actual}, expected {digest} (tools/bindings/sources.json)"
         )
     return data.decode(), rev, digest
 

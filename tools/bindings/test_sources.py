@@ -3,39 +3,35 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from bindings import sources
+from toolkit.upstream import Manifest
 
-PINS = {
-    "format": 1,
+MANIFEST = {
+    "format": 2,
     "sources": {
         "tiny": {
             "repository": "example/tiny",
             "revision": "release-1.2.0",
+            "version": "^release-(.+)$",
             "archive": {
-                "url": "https://example.test/tiny/release-1.2.0/tiny-1.2.0.tar.gz",
+                "url": "https://example.test/tiny/{revision}/tiny-{version}.tar.gz",
                 "sha256": "a" * 64,
-                "root": "tiny-1.2.0",
+                "root": "tiny-{version}",
             },
+            "files": {"include/tiny.h": "c" * 64},
+            "latest": {"git": "file:///tiny.git", "tag": r"^release-\d+\.\d+\.\d+$"},
         },
         "pinned_commit": {
             "repository": "example/commit",
             "revision": "1" * 40,
             "files": {"include/commit.h": "b" * 64},
+            "latest": {"git": "file:///commit.git", "head": True},
         },
+        "held": {"repository": "example/held", "revision": "release-1.2.0", "latest": None, "why": "held for a reason"},
     },
-}
-
-MANIFEST = {
-    "format": 1,
-    "sources": {
-        "tiny": {
-            "pin": "pins.json:sources.tiny",
-            "latest": {"git": "file:///tiny.git", "tag": r"^release-\d+\.\d+\.\d+$", "version": "^release-(.+)$"},
-        },
-        "pinned_commit": {"pin": "pins.json:sources.pinned_commit", "latest": {"git": "file:///commit.git", "head": True}},
-        "held": {"pin": "pins.json:sources.tiny", "latest": None, "why": "held for a reason"},
-    },
+    "libraries": {"tiny": {"source": "tiny", "units": ["tiny.c"]}},
     "host": {"macos_sdk": {"minimum_version": "27.2", "note": "The host's."}},
 }
 
@@ -54,14 +50,15 @@ class Fixture(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
         self.root = Path(self.folder.name)
-        (self.root / "pins.json").write_text(json.dumps(PINS, indent=2) + "\n")
         (self.root / "sources.json").write_text(json.dumps(MANIFEST, indent=2) + "\n")
-        self.manifest = sources.Manifest(self.root / "sources.json", self.root)
+        self.manifest = Manifest(self.root / "sources.json")
 
 
 class Reading(Fixture):
-    def test_a_source_is_the_pin_its_entry_points_to(self):
-        self.assertEqual(self.manifest.pin("tiny")["revision"], "release-1.2.0")
+    def test_a_source_is_its_entry_with_the_archive_spelled_out(self):
+        pin = self.manifest.pin("tiny")
+        self.assertEqual(pin["revision"], "release-1.2.0")
+        self.assertEqual(pin["archive"]["url"], "https://example.test/tiny/release-1.2.0/tiny-1.2.0.tar.gz")
         self.assertEqual(self.manifest.pin("pinned_commit")["files"], {"include/commit.h": "b" * 64})
 
     def test_the_host_sdk_is_listed_with_its_minimum_version(self):
@@ -71,13 +68,6 @@ class Reading(Fixture):
         with self.assertRaisesRegex(KeyError, "nothing"):
             self.manifest.pin("nothing")
 
-    def test_a_pin_that_is_missing_from_its_file_is_an_error(self):
-        broken = json.loads((self.root / "sources.json").read_text())
-        broken["sources"]["tiny"]["pin"] = "pins.json:sources.absent"
-        (self.root / "sources.json").write_text(json.dumps(broken))
-        with self.assertRaisesRegex(ValueError, "absent"):
-            sources.Manifest(self.root / "sources.json", self.root).pin("tiny")
-
     def test_the_committed_manifest_has_every_source_the_generator_reads(self):
         import sys
         from toolkit.repo import ROOT
@@ -85,7 +75,7 @@ class Reading(Fixture):
         sys.path.insert(0, str(ROOT / "tools/bindings/native"))
         import generate
 
-        committed = sources.Manifest()
+        committed = Manifest()
         for name in committed.names():
             self.assertTrue(committed.pin(name).get("revision"), name)
         for module, names in generate.MODULES.items():
@@ -126,37 +116,92 @@ class Updating(Fixture):
     def download(self, url):
         return b"archive of " + url.encode()
 
-    def test_an_update_rewrites_the_revision_url_root_and_hash_in_the_pin_file(self):
-        row = next(row for row in sources.check(self.manifest, lookup) if row.name == "tiny")
-        sources.update_pin(self.manifest, row, self.download)
-        text = (self.root / "pins.json").read_text()
-        digest = hashlib.sha256(self.download("https://example.test/tiny/release-1.10.0/tiny-1.10.0.tar.gz")).hexdigest()
-        pin = json.loads(text)["sources"]["tiny"]
-        self.assertEqual(pin["revision"], "release-1.10.0")
-        self.assertEqual(pin["archive"]["url"], "https://example.test/tiny/release-1.10.0/tiny-1.10.0.tar.gz")
-        self.assertEqual(pin["archive"]["root"], "tiny-1.10.0")
-        self.assertEqual(pin["archive"]["sha256"], digest)
+    def tiny_row(self):
+        return next(row for row in sources.check(self.manifest, lookup) if row.name == "tiny")
 
-    def test_an_update_leaves_the_other_sources_and_the_layout_of_the_file_alone(self):
-        before = (self.root / "pins.json").read_text()
-        row = next(row for row in sources.check(self.manifest, lookup) if row.name == "tiny")
-        sources.update_pin(self.manifest, row, self.download)
-        after = (self.root / "pins.json").read_text()
-        self.assertEqual(json.loads(after)["sources"]["pinned_commit"], PINS["sources"]["pinned_commit"])
+    def written(self, name):
+        return json.loads((self.root / "sources.json").read_text())["sources"][name]
+
+    def test_an_update_moves_the_revision_and_hash_and_the_address_follows(self):
+        sources.update_pin(self.manifest, self.tiny_row(), self.archive)
+        entry = self.written("tiny")
+        self.assertEqual(entry["revision"], "release-1.10.0")
+        self.assertEqual(entry["archive"]["url"], MANIFEST["sources"]["tiny"]["archive"]["url"])
+        digest = hashlib.sha256(self.archive("")).hexdigest()
+        self.assertEqual(entry["archive"]["sha256"], digest)
+        self.assertEqual(Manifest(self.root / "sources.json").pin("tiny")["archive"]["root"], "tiny-1.10.0")
+
+    def test_the_files_of_an_archive_are_hashed_from_the_archive(self):
+        import io
+        import tarfile
+
+        def download(url):
+            buffer = io.BytesIO()
+            with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+                content = b"header of " + url.encode()
+                member = tarfile.TarInfo("tiny-1.10.0/include/tiny.h")
+                member.size = len(content)
+                archive.addfile(member, io.BytesIO(content))
+            return buffer.getvalue()
+
+        sources.update_pin(self.manifest, self.tiny_row(), download)
+        url = "https://example.test/tiny/release-1.10.0/tiny-1.10.0.tar.gz"
+        self.assertEqual(self.written("tiny")["files"]["include/tiny.h"],
+                         hashlib.sha256(b"header of " + url.encode()).hexdigest())
+
+    def test_an_update_leaves_the_other_entries_and_the_layout_of_the_file_alone(self):
+        before = (self.root / "sources.json").read_text()
+        sources.update_pin(self.manifest, self.tiny_row(), lambda url: self.archive(url))
+        after = (self.root / "sources.json").read_text()
+        self.assertEqual(self.written("pinned_commit"), MANIFEST["sources"]["pinned_commit"])
+        self.assertEqual(json.loads(after)["libraries"], MANIFEST["libraries"])
         self.assertEqual(len(before.splitlines()), len(after.splitlines()))
+
+    def archive(self, url):
+        import io
+        import tarfile
+
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+            member = tarfile.TarInfo("tiny-1.10.0/include/tiny.h")
+            member.size = 3
+            archive.addfile(member, io.BytesIO(b"abc"))
+        return buffer.getvalue()
 
     def test_a_pin_of_files_takes_the_hash_of_each_file_at_the_new_revision(self):
         row = next(row for row in sources.check(self.manifest, lookup) if row.name == "pinned_commit")
         sources.update_pin(self.manifest, row, self.download)
-        pin = json.loads((self.root / "pins.json").read_text())["sources"]["pinned_commit"]
+        entry = self.written("pinned_commit")
         url = "https://raw.githubusercontent.com/example/commit/" + "2" * 40 + "/include/commit.h"
-        self.assertEqual(pin["revision"], "2" * 40)
-        self.assertEqual(pin["files"]["include/commit.h"], hashlib.sha256(self.download(url)).hexdigest())
+        self.assertEqual(entry["revision"], "2" * 40)
+        self.assertEqual(entry["files"]["include/commit.h"], hashlib.sha256(self.download(url)).hexdigest())
 
     def test_a_source_that_is_not_behind_is_not_changed(self):
         row = next(row for row in sources.check(self.manifest, lookup) if row.name == "held")
         with self.assertRaises(ValueError):
             sources.update_pin(self.manifest, row, self.download)
+
+    def test_an_archive_address_that_does_not_name_the_revision_is_refused(self):
+        entry = self.manifest.data["sources"]["tiny"]
+        entry["archive"]["url"] = "https://example.test/tiny/latest.tar.gz"
+        (self.root / "sources.json").write_text(json.dumps(self.manifest.data))
+        manifest = Manifest(self.root / "sources.json")
+        row = next(row for row in sources.check(manifest, lookup) if row.name == "tiny")
+        with self.assertRaisesRegex(ValueError, "template"):
+            sources.update_pin(manifest, row, self.archive)
+
+
+class Fetching(Fixture):
+    def test_a_package_without_a_root_is_downloaded_whole_where_the_generator_reads_it(self):
+        data = json.loads((self.root / "sources.json").read_text())
+        data["sources"]["tiny"]["archive"].pop("root")
+        (self.root / "sources.json").write_text(json.dumps(data))
+        manifest = Manifest(self.root / "sources.json")
+
+        with mock.patch("toolkit.download.pinned", return_value=Path("/cache/package")) as pinned:
+            self.assertEqual(sources.fetch_source(manifest, "tiny"), "/cache/package")
+
+        pinned.assert_called_once_with("https://example.test/tiny/release-1.2.0/tiny-1.2.0.tar.gz", "a" * 64, "pinned/" + "a" * 64)
 
 
 class Reporting(unittest.TestCase):

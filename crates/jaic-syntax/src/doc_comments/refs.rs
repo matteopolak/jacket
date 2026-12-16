@@ -136,20 +136,12 @@ pub(super) fn type_paths(ty: &str) -> Vec<Vec<String>> {
         let declares = matches!(after(i), Some((':', next)) if !matches!(next, Some(':' | '=')))
             || named_argument;
 
-        // `cast,trunc(T) v` and `xx,no_check v`: the word after the comma is a modifier.
+        // `cast,trunc(T) v`, `xx,no_check v` and `#library,system "name"`: a word after the comma of
+        // a directive or an operator is a modifier. Several can follow one another.
         let modifier = path.len() == 1 && {
             let before: String = chars[..first].iter().collect();
-            let before = before.trim_end();
 
-            before.strip_suffix(',').is_some_and(|rest| {
-                let rest = rest.trim_end();
-
-                ["cast", "xx"].iter().any(|word| {
-                    rest.strip_suffix(word).is_some_and(|head| {
-                        !head.ends_with(|c: char| c.is_alphanumeric() || c == '_')
-                    })
-                })
-            })
+            is_modifier(&before)
         };
 
         if !baked && !declares && !leading_dot && !modifier && !bound.contains(&path[0]) {
@@ -158,6 +150,48 @@ pub(super) fn type_paths(ty: &str) -> Vec<Vec<String>> {
     }
 
     out
+}
+
+/// Whether the text `before` a word ends with the comma that makes it a modifier of `cast`, `xx` or of a library
+/// directive: `cast,`, `xx , ` and `#library,system,`, with other modifiers between.
+fn is_modifier(before: &str) -> bool {
+    let mut rest = before.trim_end();
+
+    loop {
+        let Some(head) = rest.strip_suffix(',') else {
+            return false;
+        };
+        let head = head.trim_end();
+        let word_start = head
+            .rfind(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .map_or(0, |at| at + 1);
+        let word = &head[word_start..];
+        let lead = &head[..word_start];
+
+        if word == "cast" || word == "xx" {
+            return !lead.ends_with(|c: char| c.is_alphanumeric() || c == '_');
+        }
+
+        if lead.ends_with('#')
+            && [
+                "library",
+                "system_library",
+                "foreign_library",
+                "foreign_system_library",
+            ]
+            .contains(&word)
+        {
+            return true;
+        }
+
+        // Another modifier of the same directive: `#library,system,no_dll`.
+        if !word.is_empty() && lead.ends_with(',') {
+            rest = lead.trim_end();
+            continue;
+        }
+
+        return false;
+    }
 }
 
 /// The names `$Name` and `$$Name` bind in a type written as `chars`.

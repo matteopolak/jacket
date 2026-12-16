@@ -537,7 +537,7 @@ impl JsonSession {
             return Ok(Vec::new());
         }
 
-        let Some((publications, complete)) = self.session.staged(Stage::Full) else {
+        let Some((publications, complete)) = self.session.staged(Stage::Live) else {
             return Ok(Vec::new());
         };
 

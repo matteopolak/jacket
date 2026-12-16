@@ -214,7 +214,9 @@ binding_function_macros :: (builder: *String_Builder, generator: *Generator, opt
         if clash continue;
 
         append(builder, "\n");
+        ge_set_comment_subject(entry.macro.name);
         ge_prefix_comment(builder, entry.macro.comment, false);
+        ge_set_comment_subject("");
         append(builder, entry.text);
     }
 }

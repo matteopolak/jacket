@@ -54,6 +54,18 @@ fn cast_modifiers_are_not_declaration_references() {
 }
 
 #[test]
+fn library_modifiers_are_not_declaration_references() {
+    let named = |text: &str, name: &str| type_paths(text).contains(&vec![name.to_owned()]);
+
+    assert!(!named("#library,system \"SDL2\"", "system"));
+    assert!(!named("#library , no_dll \"x\"", "no_dll"));
+    assert!(!named("#system_library,link_always \"c\"", "link_always"));
+    assert!(!named("#library,system,no_dll \"x\"", "no_dll"));
+    assert!(named("system", "system"));
+    assert!(named("#library,system Lib", "Lib"));
+}
+
+#[test]
 fn a_name_that_is_a_procedure_on_one_system_and_a_type_on_another_keeps_both() {
     let dir = library(
         "branch-kinds",

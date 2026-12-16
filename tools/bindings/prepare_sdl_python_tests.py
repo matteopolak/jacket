@@ -15,6 +15,7 @@ import urllib.request  # noqa: F401  (the tests patch urlopen through this modul
 from toolkit.download import fetch
 from sdl_test_support import repository_root
 from toolkit.hashing import sha256_bytes, sha256_file
+from toolkit.upstream import Manifest
 
 
 MEMBERS = ("CMakeLists.txt", "include/SDL2/SDL_config_unix.h.cmake", "LICENSE.txt")
@@ -26,9 +27,7 @@ def prepare(scratch, cache, offline=False):
         raise ValueError("SDL scratch/cache must be absolute explicitly owned paths")
     scratch.mkdir(parents=True, exist_ok=True)
     cache.mkdir(parents=True, exist_ok=True)
-    pin = json.loads(
-        (repository_root() / "tools/native_bindings/dependencies.json").read_text()
-    )["sdl2-runtime-headers"]["archive"]
+    pin = Manifest(repository_root() / "tools/bindings/sources.json").pin("sdl2-runtime-headers")["archive"]
     archive = cache / ("sdl2-runtime-headers-" + pin["sha256"] + ".tar.gz")
     if not archive.exists():
         if offline:

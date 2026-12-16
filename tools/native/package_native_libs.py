@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Put the native libraries a release archive needs into it, as native-libs.json and the stdlib's `@native` notes declare.
+"""Put the native libraries a release archive needs into it, as sources.json and the stdlib's `@native` notes declare.
 
     python3 tools/native/package_native_libs.py --platform linux-x64 --package jacket-linux-x64 --llvm-prefix DIR [--dry-run]
 

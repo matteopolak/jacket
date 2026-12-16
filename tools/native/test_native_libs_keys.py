@@ -15,7 +15,7 @@ class Keys(unittest.TestCase):
         self.root = Path(self.temp.name)
         (self.root / 'native').mkdir()
         (self.root / 'native' / 'glue.c').write_text('int glue(void) { return 1; }\n')
-        self.manifest = self.root / 'native-libs.json'
+        self.manifest = self.root / 'sources.json'
         self.write_manifest('1.0')
         self.out = self.root / 'out' / 'linux-x64'
         self.out.mkdir(parents=True)

@@ -346,6 +346,7 @@ kCFCompareLessThan :: -1;
 kCFCompareEqualTo :: 0;
 kCFCompareGreaterThan :: 1;
 CFComparatorFunction :: #type (val1: *void, val2: *void, _context: *void) -> CFComparisonResult #c_call;
+kCFNotFound: CFIndex : cast(CFIndex) (-(1));
 
 CFRange :: struct {
     location: CFIndex #align 8;
@@ -2661,19 +2662,19 @@ kCFXMLTreeErrorLocation: CFStringRef #elsewhere CoreServices;
 kCFXMLTreeErrorStatusCode: CFStringRef #elsewhere CoreServices;
 // FSEventStreamCreateFlags
 //
-// Discussion: Flags that can be passed to the FSEventStreamCreate...() functions to modify the
+// Discussion: Flags that can be passed to the [FSEventStreamCreate]...() functions to modify the
 // behavior of the stream being created.
 FSEventStreamCreateFlags :: u32;
-// FSEventStreamCreateFlags
+// [FSEventStreamCreateFlags]
 //
-// Discussion: Flags that can be passed to the FSEventStreamCreate...() functions to modify the
+// Discussion: Flags that can be passed to the [FSEventStreamCreate]...() functions to modify the
 // behavior of the stream being created.
 anon_enum_60 :: u32;
 // The default.
 kFSEventStreamCreateFlagNone :: 0;
 // The framework will invoke your callback function with CF types rather than raw C types (i.e., a
-// CFArrayRef of CFStringRefs, rather than a raw C array of raw C string pointers). See
-// FSEventStreamCallback.
+// [CFArrayRef] of CFStringRefs, rather than a raw C array of raw C string pointers). See
+// [FSEventStreamCallback].
 kFSEventStreamCreateFlagUseCFTypes :: 1;
 // Affects the meaning of the latency parameter. If you specify this flag and more than latency
 // seconds have elapsed since the last event, your app will receive the event immediately. The
@@ -2694,7 +2695,7 @@ kFSEventStreamCreateFlagNoDefer :: 2;
 // indicate that you should rescan a particular hierarchy because it changed completely (as opposed
 // to the things inside of it changing). If you want to track the current location of a directory,
 // it is best to open the directory before creating the stream so that you have a file descriptor
-// for it and can issue an F_GETPATH fcntl() to find the current path.
+// for it and can issue an `F_GETPATH` `fcntl()` to find the current path.
 kFSEventStreamCreateFlagWatchRoot :: 4;
 // Don't send events that were triggered by the current process. This is useful for reducing the
 // volume of events that are sent. It is only useful if your process might modify the file system
@@ -2713,10 +2714,10 @@ kFSEventStreamCreateFlagFileEvents :: 16;
 // historical events, i.e., those delivered before the HistoryDone sentinel event.
 kFSEventStreamCreateFlagMarkSelf :: 32;
 // Requires kFSEventStreamCreateFlagUseCFTypes and instructs the framework to invoke your callback
-// function with CF types but, instead of passing it a CFArrayRef of CFStringRefs, a CFArrayRef of
-// CFDictionaryRefs is passed. Each dictionary will contain the event path and possibly other
+// function with CF types but, instead of passing it a [CFArrayRef] of CFStringRefs, a [CFArrayRef]
+// of CFDictionaryRefs is passed. Each dictionary will contain the event path and possibly other
 // "extended data" about the event. See the kFSEventStreamEventExtendedData*Key definitions for the
-// set of keys that may be set in the dictionary. (See also FSEventStreamCallback.)
+// set of keys that may be set in the dictionary. (See also [FSEventStreamCallback].)
 kFSEventStreamCreateFlagUseExtendedData :: 64;
 // When requesting historical events it is possible that some events may get skipped due to the way
 // they are stored. With this flag all historical events in a given chunk are returned even if their
@@ -2727,18 +2728,18 @@ kFSEventStreamCreateFlagUseExtendedData :: 64;
 kFSEventStreamCreateFlagFullHistory :: 128;
 // Requires kFSEventStreamCreateFlagUseCFTypes, kFSEventStreamCreateFlagUseExtendedData and
 // instructs the framework to invoke your callback function with CF types but, instead of passing it
-// a CFArrayRef of CFStringRefs, a CFArrayRef of CFDictionaryRefs is passed. Each dictionary will
-// contain the event path, fileID, and docID.
+// a [CFArrayRef] of CFStringRefs, a [CFArrayRef] of CFDictionaryRefs is passed. Each dictionary
+// will contain the event path, fileID, and docID.
 kFSEventStreamCreateWithDocID :: 256;
-// Return fsevents archive info for device only applicable to FSEventStreamCreateRelativeToDevice
+// Return fsevents archive info for device only applicable to [FSEventStreamCreateRelativeToDevice]
 kFSEventStreamCreateDeviceState :: 512;
 // FSEventStreamEventFlags
 //
-// Discussion: Flags that can be passed to your FSEventStreamCallback function.
+// Discussion: Flags that can be passed to your [FSEventStreamCallback] function.
 FSEventStreamEventFlags :: u32;
-// FSEventStreamEventFlags
+// [FSEventStreamEventFlags]
 //
-// Discussion: Flags that can be passed to your FSEventStreamCallback function.
+// Discussion: Flags that can be passed to your [FSEventStreamCallback] function.
 //
 // It is important to note that event flags are simply hints about the sort of operations that
 // occurred at that path.
@@ -2772,30 +2773,30 @@ kFSEventStreamEventFlagUserDropped :: 2;
 kFSEventStreamEventFlagKernelDropped :: 4;
 // If kFSEventStreamEventFlagEventIdsWrapped is set, it means the 64-bit event ID counter wrapped
 // around. As a result, previously-issued event ID's are no longer valid arguments for the sinceWhen
-// parameter of the FSEventStreamCreate...() functions.
+// parameter of the [FSEventStreamCreate]...() functions.
 kFSEventStreamEventFlagEventIdsWrapped :: 8;
 // Denotes a sentinel event sent to mark the end of the "historical" events sent as a result of
-// specifying a sinceWhen value in the FSEventStreamCreate...() call that created this event stream.
-// (It will not be sent if kFSEventStreamEventIdSinceNow was passed for sinceWhen.) After invoking
-// the client's callback with all the "historical" events that occurred before now, the client's
-// callback will be invoked with an event where the kFSEventStreamEventFlagHistoryDone flag is set.
-// The client should ignore the path supplied in this callback.
+// specifying a sinceWhen value in the [FSEventStreamCreate]...() call that created this event
+// stream. (It will not be sent if kFSEventStreamEventIdSinceNow was passed for sinceWhen.) After
+// invoking the client's callback with all the "historical" events that occurred before now, the
+// client's callback will be invoked with an event where the kFSEventStreamEventFlagHistoryDone flag
+// is set. The client should ignore the path supplied in this callback.
 kFSEventStreamEventFlagHistoryDone :: 16;
 // Denotes a special event sent when there is a change to one of the directories along the path to
 // one of the directories you asked to watch. When this flag is set, the event ID is zero and the
 // path corresponds to one of the paths you asked to watch (specifically, the one that changed). The
 // path may no longer exist because it or one of its parents was deleted or renamed. Events with
 // this flag set will only be sent if you passed the flag kFSEventStreamCreateFlagWatchRoot to
-// FSEventStreamCreate...() when you created the stream.
+// [FSEventStreamCreate]...() when you created the stream.
 kFSEventStreamEventFlagRootChanged :: 32;
 // Denotes a special event sent when a volume is mounted underneath one of the paths being
 // monitored. The path in the event is the path to the newly-mounted volume. You will receive one of
 // these notifications for every volume mount event inside the kernel (independent of
 // DiskArbitration). Beware that a newly-mounted volume could contain an arbitrarily large directory
 // hierarchy. Avoid pitfalls like triggering a recursive scan of a non-local filesystem, which you
-// can detect by checking for the absence of the MNT_LOCAL flag in the f_flags returned by statfs().
-// Also be aware of the MNT_DONTBROWSE flag that is set for volumes which should not be displayed by
-// user interface elements.
+// can detect by checking for the absence of the `MNT_LOCAL` flag in the `f_flags` returned by
+// `statfs()`. Also be aware of the `MNT_DONTBROWSE` flag that is set for volumes which should not
+// be displayed by user interface elements.
 kFSEventStreamEventFlagMount :: 64;
 // Denotes a special event sent when a volume is unmounted underneath one of the paths being
 // monitored. The path in the event is the path to the directory from which the volume was
@@ -2853,8 +2854,8 @@ kFSEventStreamEventFlagItemIsLastHardlink :: 2097152;
 kFSEventStreamEventFlagItemCloned :: 4194304;
 // FSEventStreamEventId
 //
-// Discussion: Event IDs that can be passed to the FSEventStreamCreate...() functions and
-// FSEventStreamCallback(). They are monotonically increasing per system, even across reboots and
+// Discussion: Event IDs that can be passed to the [FSEventStreamCreate]...() functions and
+// [FSEventStreamCallback]. They are monotonically increasing per system, even across reboots and
 // drives coming and going. They bear no relation to any particular clock or timebase.
 FSEventStreamEventId :: u64;
 anon_enum_62 :: u64;
@@ -2899,197 +2900,145 @@ FSEventStreamContext :: struct #no_padding {
 //
 // Parameters:
 //
-// streamRef:
-//      The stream for which event(s) occurred.
+// streamRef: The stream for which event(s) occurred.
 //
-// clientCallBackInfo:
-//      The info field that was supplied in the context when this
-//      stream was created.
+// clientCallBackInfo: The info field that was supplied in the context when this stream was created.
 //
-// numEvents:
-//      The number of events being reported in this callback. Each of
-//      the arrays (eventPaths, eventFlags, eventIds) will have this
-//      many elements.
+// numEvents: The number of events being reported in this callback. Each of the arrays (eventPaths,
+// eventFlags, eventIds) will have this many elements.
 //
-// eventPaths:
-//      An array of paths to the directories in which event(s)
-//      occurred. The type of this parameter depends on the flags
-//      passed to FSEventStreamCreate...().
-//      * If kFSEventStreamCreateFlagUseCFTypes was not set, then the
-//      framework will pass your callback a raw C array of raw C
-//      strings that will be deallocated by the framework after your
-//      callback returns.
-//      * If both kFSEventStreamCreateFlagUseCFTypes and
-//      kFSEventStreamCreateFlagUseExtendedData are set, then this will be a
-//      CFArrayRef containing CFDictionaryRef objects (containing entries
-//      as described by the kFSEventStreamEventExtendedData*Key constants).
-//      Ownership follows the Get rule, and they will be released by the
-//      framework after your callback returns.
-//      * If kFSEventStreamCreateFlagUseCFTypes was set, then this will be a
-//      CFArrayRef containing CFStringRef objects (per
-//      CFStringCreateWithFileSystemRepresentation()). Ownership
-//      follows the Get rule, and they will be released by the
-//      framework after your callback returns.
+// eventPaths: An array of paths to the directories in which event(s) occurred. The type of this
+// parameter depends on the flags passed to [FSEventStreamCreate]...().
 //
-// ```
-//      A path might be "/" if ether of these flags is set for the event:
-//      kFSEventStreamEventFlagUserDropped,
-//      kFSEventStreamEventFlagKernelDropped.
-// ```
+// - If kFSEventStreamCreateFlagUseCFTypes was not set, then the framework will pass your callback a
+//   raw C array of raw C strings that will be deallocated by the framework after your callback
+//   returns.
+// - If both kFSEventStreamCreateFlagUseCFTypes and kFSEventStreamCreateFlagUseExtendedData are set,
+//   then this will be a [CFArrayRef] containing [CFDictionaryRef] objects (containing entries as
+//   described by the kFSEventStreamEventExtendedData*Key constants). Ownership follows the Get
+//   rule, and they will be released by the framework after your callback returns.
+// - If kFSEventStreamCreateFlagUseCFTypes was set, then this will be a [CFArrayRef] containing
+//   [CFStringRef] objects (per [CFStringCreateWithFileSystemRepresentation]). Ownership follows the
+//   Get rule, and they will be released by the framework after your callback returns.
 //
-// eventFlags:
-//      An array of flag words corresponding to the paths in the
-//      eventPaths parameter. If no flags are set, then there was some
-//      change in the directory at the specific path supplied in this
-//      event. See FSEventStreamEventFlags.
+// A path might be "/" if ether of these flags is set for the event:
+// kFSEventStreamEventFlagUserDropped, kFSEventStreamEventFlagKernelDropped.
 //
-// eventIds:
-//      An array of FSEventStreamEventIds corresponding to the paths in
-//      the eventPaths parameter. Each event ID comes from the most
-//      recent event being reported in the corresponding directory
-//      named in the eventPaths parameter.  Event IDs all come from a
-//      single global source.  They are guaranteed to always be
-//      increasing, usually in leaps and bounds, even across system
-//      reboots and moving drives from one machine to another.  Just
-//      before invoking your callback your stream is updated so that
-//      calling the accessor FSEventStreamGetLatestEventId() will
-//      return the largest of the values passed in the eventIds
-//      parameter; if you were to stop processing events from this
-//      stream after this callback and resume processing them later
-//      from a newly-created FSEventStream, this is the value you would
-//      pass for the sinceWhen parameter to the
-//      FSEventStreamCreate...() function.
+// eventFlags: An array of flag words corresponding to the paths in the eventPaths parameter. If no
+// flags are set, then there was some change in the directory at the specific path supplied in this
+// event. See [FSEventStreamEventFlags].
+//
+// eventIds: An array of FSEventStreamEventIds corresponding to the paths in the eventPaths
+// parameter. Each event ID comes from the most recent event being reported in the corresponding
+// directory named in the eventPaths parameter. Event IDs all come from a single global source. They
+// are guaranteed to always be increasing, usually in leaps and bounds, even across system reboots
+// and moving drives from one machine to another. Just before invoking your callback your stream is
+// updated so that calling the accessor [FSEventStreamGetLatestEventId] will return the largest of
+// the values passed in the eventIds parameter; if you were to stop processing events from this
+// stream after this callback and resume processing them later from a newly-created FSEventStream,
+// this is the value you would pass for the sinceWhen parameter to the [FSEventStreamCreate]...()
+// function.
 FSEventStreamCallback :: #type (streamRef: ConstFSEventStreamRef, clientCallBackInfo: *void, numEvents: u64, eventPaths: *void, eventFlags: *FSEventStreamEventFlags, eventIds: *FSEventStreamEventId) -> void #c_call;
 // Create
 //
-//
-// FSEventStreamCreate()
+// `FSEventStreamCreate()`
 //
 // Discussion: Creates a new FS event stream object with the given parameters. In order to start
-// receiving callbacks you must also call FSEventStreamScheduleWithRunLoop() and
-// FSEventStreamStart().
+// receiving callbacks you must also call [FSEventStreamScheduleWithRunLoop] and
+// [FSEventStreamStart].
 //
 // Parameters:
 //
-// allocator:
-//      The CFAllocator to be used to allocate memory for the stream.
-//      Pass NULL or kCFAllocatorDefault to use the current default
-//      allocator.
+// allocator: The CFAllocator to be used to allocate memory for the stream. Pass NULL or
+// kCFAllocatorDefault to use the current default allocator.
 //
-// callback:
-//      An FSEventStreamCallback which will be called when FS events
-//      occur.
+// callback: An [FSEventStreamCallback] which will be called when FS events occur.
 //
-// context:
-//      A pointer to the FSEventStreamContext structure the client
-//      wants to associate with this stream.  Its fields are copied out
-//      into the stream itself so its memory can be released after the
-//      stream is created.  Passing NULL is allowed and has the same
-//      effect as passing a structure whose fields are all set to zero.
+// context: A pointer to the [FSEventStreamContext] structure the client wants to associate with
+// this stream. Its fields are copied out into the stream itself so its memory can be released after
+// the stream is created. Passing NULL is allowed and has the same effect as passing a structure
+// whose fields are all set to zero.
 //
-// pathsToWatch:
-//      A CFArray of CFStringRefs, each specifying a path to a
-//      directory, signifying the root of a filesystem hierarchy to be
-//      watched for modifications.
+// pathsToWatch: A CFArray of CFStringRefs, each specifying a path to a directory, signifying the
+// root of a filesystem hierarchy to be watched for modifications.
 //
-// sinceWhen:
-//      The service will supply events that have happened after the
-//      given event ID. To ask for events "since now" pass the constant
-//      kFSEventStreamEventIdSinceNow. Often, clients will supply the
-//      highest-numbered FSEventStreamEventId they have received in a
-//      callback, which they can obtain via the
-//      FSEventStreamGetLatestEventId() accessor. Do not pass zero for
-//      sinceWhen, unless you want to receive events for every
-//      directory modified since "the beginning of time" -- an unlikely
-//      scenario.
+// sinceWhen: The service will supply events that have happened after the given event ID. To ask for
+// events "since now" pass the constant kFSEventStreamEventIdSinceNow. Often, clients will supply
+// the highest-numbered [FSEventStreamEventId] they have received in a callback, which they can
+// obtain via the [FSEventStreamGetLatestEventId] accessor. Do not pass zero for sinceWhen, unless
+// you want to receive events for every directory modified since "the beginning of time" -- an
+// unlikely scenario.
 //
-// latency:
-//      The number of seconds the service should wait after hearing
-//      about an event from the kernel before passing it along to the
-//      client via its callback. Specifying a larger value may result
-//      in more effective temporal coalescing, resulting in fewer
-//      callbacks and greater overall efficiency.
+// latency: The number of seconds the service should wait after hearing about an event from the
+// kernel before passing it along to the client via its callback. Specifying a larger value may
+// result in more effective temporal coalescing, resulting in fewer callbacks and greater overall
+// efficiency.
 //
-// flags:
-//      Flags that modify the behavior of the stream being created. See
-//      FSEventStreamCreateFlags.
+// flags: Flags that modify the behavior of the stream being created. See
+// [FSEventStreamCreateFlags].
 //
-// Result: A valid FSEventStreamRef or NULL if there was a problem creating the object.
+// Result: A valid [FSEventStreamRef] or NULL if there was a problem creating the object.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamCreate :: (allocator: CFAllocatorRef, callback: FSEventStreamCallback, _context: *FSEventStreamContext, pathsToWatch: CFArrayRef, sinceWhen: FSEventStreamEventId, latency: CFTimeInterval, flags: FSEventStreamCreateFlags) -> FSEventStreamRef #c_call #foreign CoreServices;
-// FSEventStreamCreateRelativeToDevice()
+// `FSEventStreamCreateRelativeToDevice()`
 //
 // Discussion: Creates a new FS event stream object for a particular device with the given
 // parameters. Note that only one path may be specified. In order to start receiving callbacks you
-// must also call FSEventStreamScheduleWithRunLoop() and FSEventStreamStart().
+// must also call [FSEventStreamScheduleWithRunLoop] and [FSEventStreamStart].
 //
 // Parameters:
 //
-// allocator:
-//      The CFAllocator to be used to allocate memory for the stream.
-//      Pass NULL or kCFAllocatorDefault to use the current default
-//      allocator.
+// allocator: The CFAllocator to be used to allocate memory for the stream. Pass NULL or
+// kCFAllocatorDefault to use the current default allocator.
 //
-// callback:
-//      An FSEventStreamCallback which will be called when FS events
-//      occur.
+// callback: An [FSEventStreamCallback] which will be called when FS events occur.
 //
-// context:
-//      A pointer to the FSEventStreamContext structure the client
-//      wants to associate with this stream.  Its fields are copied out
-//      into the stream itself so its memory can be released after the
-//      stream is created.
+// context: A pointer to the [FSEventStreamContext] structure the client wants to associate with
+// this stream. Its fields are copied out into the stream itself so its memory can be released after
+// the stream is created.
 //
-// deviceToWatch:
-//      A dev_t corresponding to the device which you want to receive
-//      notifications from.  The dev_t is the same as the st_dev field
-//      from a stat structure of a file on that device or the f_fsid[0]
-//      field of a statfs structure.  If the value of dev is zero, it
-//      is ignored.
+// deviceToWatch: A `dev_t` corresponding to the device which you want to receive notifications
+// from. The `dev_t` is the same as the `st_dev` field from a stat structure of a file on that
+// device or the `f_fsid`[0] field of a statfs structure. If the value of dev is zero, it is
+// ignored.
 //
-// pathsToWatchRelativeToDevice:
-//      A CFArray of CFStringRefs, each specifying a relative path to a
-//      directory on the device identified by the dev parameter.  The
-//      paths should be relative to the root of the device.  For
-//      example, if a volume "MyData" is mounted at "/Volumes/MyData"
-//      and you want to watch "/Volumes/MyData/Pictures/July", specify
-//      a path string of "Pictures/July".  To watch the root of a
-//      volume pass a path of "" (the empty string).  Note that even
-//      though this is an array of paths, only one path may be specified.
+// pathsToWatchRelativeToDevice: A CFArray of CFStringRefs, each specifying a relative path to a
+// directory on the device identified by the dev parameter. The paths should be relative to the root
+// of the device. For example, if a volume "MyData" is mounted at "/Volumes/MyData" and you want to
+// watch "/Volumes/MyData/Pictures/July", specify a path string of "Pictures/July". To watch the
+// root of a volume pass a path of "" (the empty string). Note that even though this is an array of
+// paths, only one path may be specified.
 //
-// sinceWhen:
-//      The service will supply events that have happened after the
-//      given event ID. To ask for events "since now" pass the constant
-//      kFSEventStreamEventIdSinceNow. Often, clients will supply the
-//      highest-numbered FSEventStreamEventId they have received in a
-//      callback, which they can obtain via the
-//      FSEventStreamGetLatestEventId() accessor. Do not pass zero for
-//      sinceWhen, unless you want to receive events for every
-//      directory modified since "the beginning of time" -- an unlikely
-//      scenario.
+// sinceWhen: The service will supply events that have happened after the given event ID. To ask for
+// events "since now" pass the constant kFSEventStreamEventIdSinceNow. Often, clients will supply
+// the highest-numbered [FSEventStreamEventId] they have received in a callback, which they can
+// obtain via the [FSEventStreamGetLatestEventId] accessor. Do not pass zero for sinceWhen, unless
+// you want to receive events for every directory modified since "the beginning of time" -- an
+// unlikely scenario.
 //
-// latency:
-//      The number of seconds the service should wait after hearing
-//      about an event from the kernel before passing it along to the
-//      client via its callback. Specifying a larger value may result
-//      in more effective temporal coalescing, resulting in fewer
-//      callbacks.
+// latency: The number of seconds the service should wait after hearing about an event from the
+// kernel before passing it along to the client via its callback. Specifying a larger value may
+// result in more effective temporal coalescing, resulting in fewer callbacks.
 //
-// flags:
-//      Flags that modify the behavior of the stream being created. See
-//      FSEventStreamCreateFlags.
+// flags: Flags that modify the behavior of the stream being created. See
+// [FSEventStreamCreateFlags].
 //
-// Result: A valid FSEventStreamRef.
+// Result: A valid [FSEventStreamRef].
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamCreateRelativeToDevice :: (allocator: CFAllocatorRef, callback: FSEventStreamCallback, _context: *FSEventStreamContext, deviceToWatch: dev_t, pathsToWatchRelativeToDevice: CFArrayRef, sinceWhen: FSEventStreamEventId, latency: CFTimeInterval, flags: FSEventStreamCreateFlags) -> FSEventStreamRef #c_call #foreign CoreServices;
 // Accessors
 //
-//
-// FSEventStreamGetLatestEventId()
+// `FSEventStreamGetLatestEventId()`
 //
 // Discussion: Fetches the sinceWhen property of the stream. Upon receiving an event (and just
 // before invoking the client's callback) this attribute is updated to the highest-numbered event ID
@@ -3097,56 +3046,65 @@ FSEventStreamCreateRelativeToDevice :: (allocator: CFAllocatorRef, callback: FSE
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
 // Result: The sinceWhen attribute of the stream.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
-FSEventStreamGetLatestEventId :: (streamRef: ConstFSEventStreamRef) -> FSEventStreamEventId #c_call #foreign CoreServices;
-// FSEventStreamGetDeviceBeingWatched()
+// Availability:
 //
-// Discussion: Fetches the dev_t supplied when the stream was created via
-// FSEventStreamCreateRelativeToDevice(), otherwise 0.
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
+FSEventStreamGetLatestEventId :: (streamRef: ConstFSEventStreamRef) -> FSEventStreamEventId #c_call #foreign CoreServices;
+// `FSEventStreamGetDeviceBeingWatched()`
+//
+// Discussion: Fetches the `dev_t` supplied when the stream was created via
+// [FSEventStreamCreateRelativeToDevice], otherwise 0.
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
-// Result: The dev_t for a device-relative stream, otherwise 0.
+// Result: The `dev_t` for a device-relative stream, otherwise 0.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamGetDeviceBeingWatched :: (streamRef: ConstFSEventStreamRef) -> dev_t #c_call #foreign CoreServices;
-// FSEventStreamCopyPathsBeingWatched()
+// `FSEventStreamCopyPathsBeingWatched()`
 //
 // Discussion: Fetches the paths supplied when the stream was created via one of the
-// FSEventStreamCreate...() functions.
+// [FSEventStreamCreate]...() functions.
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
 // Result: A CFArray of CFStringRefs corresponding to those supplied when the stream was created.
 // Ownership follows the Copy rule.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamCopyPathsBeingWatched :: (streamRef: ConstFSEventStreamRef) -> CFArrayRef #c_call #foreign CoreServices;
-// FSEventsGetCurrentEventId()
+// `FSEventsGetCurrentEventId()`
 //
 // Discussion: Fetches the most recently generated event ID, system-wide (not just for one stream).
 // By thetime it is returned to your application even newer events may have already been generated.
 //
 // Result: The event ID of the most recent event generated by the system.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventsGetCurrentEventId :: () -> FSEventStreamEventId #c_call #foreign CoreServices;
-// FSEventsCopyUUIDForDevice()
+// `FSEventsCopyUUIDForDevice()`
 //
 // Discussion: Gets the UUID associated with a device, or NULL if not possible (for example, on
 // read-only device). A (non-NULL) UUID uniquely identifies a given stream of FSEvents. If this
@@ -3154,26 +3112,28 @@ FSEventsGetCurrentEventId :: () -> FSEventStreamEventId #c_call #foreign CoreSer
 // is different (for example, because FSEvents were purged, because the disk was erased, or because
 // the event ID counter wrapped around back to zero). A NULL return value indicates that
 // "historical" events are not available, i.e., you should not supply a "sinceWhen" value to
-// FSEventStreamCreate...() other than kFSEventStreamEventIdSinceNow.
+// [FSEventStreamCreate]...() other than kFSEventStreamEventIdSinceNow.
 //
 // Parameters:
 //
-// dev:
-//      The dev_t of the device that you want to get the UUID for.
+// dev: The `dev_t` of the device that you want to get the UUID for.
 //
 // Result: The UUID associated with the stream of events on this device, or NULL if no UUID is
 // available (for example, on a read-only device). The UUID is stored on the device itself and
 // travels with it even when the device is attached to different computers. Ownership follows the
 // Copy Rule.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventsCopyUUIDForDevice :: (dev: dev_t) -> CFUUIDRef #c_call #foreign CoreServices;
-// FSEventsGetLastEventIdForDeviceBeforeTime()
+// `FSEventsGetLastEventIdForDeviceBeforeTime()`
 //
 // Discussion: Gets the last event ID for the given device that was returned before the given time.
 // This is conservative in the sense that if you then use the returned event ID as the sinceWhen
-// parameter of FSEventStreamCreateRelativeToDevice() that you will not miss any events that
+// parameter of [FSEventStreamCreateRelativeToDevice] that you will not miss any events that
 // happened since that time. On the other hand, you might receive some (harmless) extra events.
 // Beware: there are things that can cause this to fail to be accurate. For example, someone might
 // change the system's clock (either backwards or forwards). Or an external drive might be used on
@@ -3181,259 +3141,276 @@ FSEventsCopyUUIDForDevice :: (dev: dev_t) -> CFUUIDRef #c_call #foreign CoreServ
 //
 // Parameters:
 //
-// dev:
-//      The dev_t of the device.
+// dev: The `dev_t` of the device.
 //
-// time:
-//      The time as a CFAbsoluteTime whose value is the number of
-//      seconds since Jan 1, 1970 (i.e. a posix style time_t).
+// time: The time as a [CFAbsoluteTime] whose value is the number of seconds since Jan 1, 1970 (i.e.
+// a posix style `time_t`).
 //
 // Result: The last event ID for the given device that was returned before the given time.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventsGetLastEventIdForDeviceBeforeTime :: (dev: dev_t, time: CFAbsoluteTime) -> FSEventStreamEventId #c_call #foreign CoreServices;
-// FSEventsPurgeEventsForDeviceUpToEventId()
+// `FSEventsPurgeEventsForDeviceUpToEventId()`
 //
 // Discussion: Purges old events from the persistent per-volume database maintained by the service.
 // Can only be called by the root user.
 //
 // Parameters:
 //
-// dev:
-//      The dev_t of the device.
+// dev: The `dev_t` of the device.
 //
-// eventId:
-//      The event ID.
+// eventId: The event ID.
 //
 // Result: True if it succeeds, otherwise False if it fails.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventsPurgeEventsForDeviceUpToEventId :: (dev: dev_t, eventId: FSEventStreamEventId) -> Boolean #c_call #foreign CoreServices;
 // Retain, Release
 //
+// - streamRef: A valid stream.
 //
-// function FSEventStreamRetain Increments the stream's refcount. The refcount is initially one and
-// is decremented via FSEventStreamRelease().
+// `FSEventStreamRetain()`
 //
-// - streamRef:
-//      A valid stream.
+// Availability:
 //
-//
-//
-// FSEventStreamRetain()
-//
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamRetain :: (streamRef: FSEventStreamRef) -> void #c_call #foreign CoreServices;
-// FSEventStreamRelease()
+// `FSEventStreamRelease()`
 //
 // Discussion: Decrements the stream's refcount. The refcount is initially one and is incremented
-// via FSEventStreamRetain(). If the refcount reaches zero then the stream is deallocated.
+// via [FSEventStreamRetain]. If the refcount reaches zero then the stream is deallocated.
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamRelease :: (streamRef: FSEventStreamRef) -> void #c_call #foreign CoreServices;
 // ScheduleWithRunLoop, UnscheduleFromRunLoop, Invalidate
 //
-//
-// FSEventStreamScheduleWithRunLoop()
+// `FSEventStreamScheduleWithRunLoop()`
 //
 // Discussion: This function schedules the stream on the specified run loop, like
-// CFRunLoopAddSource() does for a CFRunLoopSourceRef. The caller is responsible for ensuring that
+// [CFRunLoopAddSource] does for a [CFRunLoopSourceRef]. The caller is responsible for ensuring that
 // the stream is scheduled on at least one run loop and that at least one of the run loops on which
 // the stream is scheduled is being run. To start receiving events on the stream, call
-// FSEventStreamStart(). To remove the stream from the run loops upon which it has been scheduled,
-// call FSEventStreamUnscheduleFromRunLoop() or FSEventStreamInvalidate().
+// [FSEventStreamStart]. To remove the stream from the run loops upon which it has been scheduled,
+// call [FSEventStreamUnscheduleFromRunLoop] or [FSEventStreamInvalidate].
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
-// runLoop:
-//      The run loop on which to schedule the stream.
+// runLoop: The run loop on which to schedule the stream.
 //
-// runLoopMode:
-//      A run loop mode on which to schedule the stream.
+// runLoopMode: A run loop mode on which to schedule the stream.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamScheduleWithRunLoop :: (streamRef: FSEventStreamRef, runLoop: CFRunLoopRef, runLoopMode: CFStringRef) -> void #c_call #foreign CoreServices;
-// FSEventStreamUnscheduleFromRunLoop()
+// `FSEventStreamUnscheduleFromRunLoop()`
 //
 // Discussion: This function removes the stream from the specified run loop, like
-// CFRunLoopRemoveSource() does for a CFRunLoopSourceRef.
+// [CFRunLoopRemoveSource] does for a [CFRunLoopSourceRef].
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
-// runLoop:
-//      The run loop from which to unschedule the stream.
+// runLoop: The run loop from which to unschedule the stream.
 //
-// runLoopMode:
-//      The run loop mode from which to unschedule the stream.
+// runLoopMode: The run loop mode from which to unschedule the stream.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamUnscheduleFromRunLoop :: (streamRef: FSEventStreamRef, runLoop: CFRunLoopRef, runLoopMode: CFStringRef) -> void #c_call #foreign CoreServices;
-// FSEventStreamSetDispatchQueue()
+// `FSEventStreamSetDispatchQueue()`
 //
 // Discussion: This function schedules the stream on the specified dispatch queue. The caller is
 // responsible for ensuring that the stream is scheduled on a dispatch queue and that the queue is
 // started. If there is a problem scheduling the stream on the queue an error will be returned when
-// you try to Start the stream. To start receiving events on the stream, call FSEventStreamStart().
+// you try to Start the stream. To start receiving events on the stream, call [FSEventStreamStart].
 // To remove the stream from the queue on which it was scheduled, call
-// FSEventStreamSetDispatchQueue() with a NULL queue parameter or call FSEventStreamInvalidate()
-// which will do the same thing. Note: you must eventually call FSEventStreamInvalidate() and it is
-// an error to call FSEventStreamInvalidate() without having the stream either scheduled on a
-// runloop or a dispatch queue, so do not set the dispatch queue to NULL before calling
-// FSEventStreamInvalidate().
+// `FSEventStreamSetDispatchQueue()` with a NULL queue parameter or call [FSEventStreamInvalidate]
+// which will do the same thing.
+//
+// **Note:** you must eventually call [FSEventStreamInvalidate] and it is an error to call
+// [FSEventStreamInvalidate] without having the stream either scheduled on a runloop or a dispatch
+// queue, so do not set the dispatch queue to NULL before calling [FSEventStreamInvalidate].
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
-// q:
-//      The dispatch queue to use to receive events (or NULL to to stop
-//      receiving events from the stream).
+// q: The dispatch queue to use to receive events (or NULL to to stop receiving events from the
+// stream).
 //
-// Availability: Mac OS X: in version 10.6 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.6 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamSetDispatchQueue :: (streamRef: FSEventStreamRef, q: dispatch_queue_t) -> void #c_call #foreign CoreServices;
-// FSEventStreamInvalidate()
+// `FSEventStreamInvalidate()`
 //
-// Discussion: Invalidates the stream, like CFRunLoopSourceInvalidate() does for a
-// CFRunLoopSourceRef. It will be unscheduled from any runloops or dispatch queues upon which it had
-// been scheduled. FSEventStreamInvalidate() can only be called on the stream after you have called
-// FSEventStreamScheduleWithRunLoop() or FSEventStreamSetDispatchQueue().
+// Discussion: Invalidates the stream, like [CFRunLoopSourceInvalidate] does for a
+// [CFRunLoopSourceRef]. It will be unscheduled from any runloops or dispatch queues upon which it
+// had been scheduled. `FSEventStreamInvalidate()` can only be called on the stream after you have
+// called [FSEventStreamScheduleWithRunLoop] or [FSEventStreamSetDispatchQueue].
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamInvalidate :: (streamRef: FSEventStreamRef) -> void #c_call #foreign CoreServices;
 // Start, Flush, Stop
 //
-//
-// FSEventStreamStart()
+// `FSEventStreamStart()`
 //
 // Discussion: Attempts to register with the FS Events service to receive events per the parameters
-// in the stream. FSEventStreamStart() can only be called once the stream has been scheduled on at
-// least one runloop, via FSEventStreamScheduleWithRunLoop(). Once started, the stream can be
-// stopped via FSEventStreamStop().
+// in the stream. `FSEventStreamStart()` can only be called once the stream has been scheduled on at
+// least one runloop, via [FSEventStreamScheduleWithRunLoop]. Once started, the stream can be
+// stopped via [FSEventStreamStop].
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
 // Result: True if it succeeds, otherwise False if it fails. It ought to always succeed, but in the
 // event it does not then your code should fall back to performing recursive scans of the
 // directories of interest as appropriate.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamStart :: (streamRef: FSEventStreamRef) -> Boolean #c_call #foreign CoreServices;
-// FSEventStreamFlushAsync()
+// `FSEventStreamFlushAsync()`
 //
 // Discussion: Asks the FS Events service to flush out any events that have occurred but have not
 // yet been delivered, due to the latency parameter that was supplied when the stream was created.
 // This flushing occurs asynchronously -- do not expect the events to have already been delivered by
-// the time this call returns. FSEventStreamFlushAsync() can only be called after the stream has
-// been started, via FSEventStreamStart().
+// the time this call returns. `FSEventStreamFlushAsync()` can only be called after the stream has
+// been started, via [FSEventStreamStart].
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
 // Result: The largest event id of any event ever queued for this stream, otherwise zero if no
 // events have been queued for this stream.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamFlushAsync :: (streamRef: FSEventStreamRef) -> FSEventStreamEventId #c_call #foreign CoreServices;
-// FSEventStreamFlushSync()
+// `FSEventStreamFlushSync()`
 //
 // Discussion: Asks the FS Events service to flush out any events that have occurred but have not
 // yet been delivered, due to the latency parameter that was supplied when the stream was created.
 // This flushing occurs synchronously -- by the time this call returns, your callback will have been
 // invoked for every event that had already occurred at the time you made this call.
-// FSEventStreamFlushSync() can only be called after the stream has been started, via
-// FSEventStreamStart().
+// `FSEventStreamFlushSync()` can only be called after the stream has been started, via
+// [FSEventStreamStart].
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamFlushSync :: (streamRef: FSEventStreamRef) -> void #c_call #foreign CoreServices;
-// FSEventStreamStop()
+// `FSEventStreamStop()`
 //
 // Discussion: Unregisters with the FS Events service. The client callback will not be called for
-// this stream while it is stopped. FSEventStreamStop() can only be called if the stream has been
-// started, via FSEventStreamStart(). Once stopped, the stream can be restarted via
-// FSEventStreamStart(), at which point it will resume receiving events from where it left off
+// this stream while it is stopped. `FSEventStreamStop()` can only be called if the stream has been
+// started, via [FSEventStreamStart]. Once stopped, the stream can be restarted via
+// [FSEventStreamStart], at which point it will resume receiving events from where it left off
 // ("sinceWhen").
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamStop :: (streamRef: FSEventStreamRef) -> void #c_call #foreign CoreServices;
 // Debugging
 //
-//
-// FSEventStreamShow()
+// `FSEventStreamShow()`
 //
 // Discussion: Prints a description of the supplied stream to stderr. For debugging only.
 //
 // Parameters:
 //
-// streamRef:
-//      A valid stream.
+// streamRef: A valid stream.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamShow :: (streamRef: ConstFSEventStreamRef) -> void #c_call #foreign CoreServices;
-// FSEventStreamCopyDescription()
+// `FSEventStreamCopyDescription()`
 //
-// Discussion: Returns a CFStringRef containing the description of the supplied stream. For
+// Discussion: Returns a [CFStringRef] containing the description of the supplied stream. For
 // debugging only.
 //
-// Result: A CFStringRef containing the description of the supplied stream. Ownership follows the
+// Result: A [CFStringRef] containing the description of the supplied stream. Ownership follows the
 // Copy rule.
 //
-// Availability: Mac OS X: in version 10.5 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.5 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamCopyDescription :: (streamRef: ConstFSEventStreamRef) -> CFStringRef #c_call #foreign CoreServices;
-// FSEventStreamSetExclusionPaths()
+// `FSEventStreamSetExclusionPaths()`
 //
 // Discussion: Sets directories to be filtered from the EventStream. A maximum of 8 directories
 // maybe specified.
 //
 // Result: True if it succeeds, otherwise False if it fails.
 //
-// Availability: Mac OS X: in version 10.9 and later in CoreServices.framework CarbonLib: not
-// available Non-Carbon CFM: not available
+// Availability:
+//
+// - Mac OS X: in version 10.9 and later in CoreServices.framework
+// - CarbonLib: not available
+// - Non-Carbon CFM: not available
 FSEventStreamSetExclusionPaths :: (streamRef: FSEventStreamRef, pathsToExclude: CFArrayRef) -> Boolean #c_call #foreign CoreServices;
 
 #scope_file

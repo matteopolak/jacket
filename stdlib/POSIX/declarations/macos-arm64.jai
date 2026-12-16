@@ -1034,8 +1034,8 @@ _XBS5_LPBIG_OFFBIG :: __LPBIG_OFFBIG;
 _XOPEN_CRYPT :: 1;
 _XOPEN_ENH_I18N :: 1; // XXX required
 _XOPEN_LEGACY :: -1; // no ftime gcvt, wcswcs
-_XOPEN_REALTIME :: -1; // no q'ed signals, mq_*
-_XOPEN_REALTIME_THREADS :: -1; // no posix_spawn, et. al.
+_XOPEN_REALTIME :: -1; // no q'ed signals, `mq_*`
+_XOPEN_REALTIME_THREADS :: -1; // no [posix_spawn], et. al.
 _XOPEN_SHM :: 1;
 _XOPEN_STREAMS :: -1; // Issue 6
 _XOPEN_UNIX :: 1;
@@ -1086,7 +1086,7 @@ _SC_AIO_MAX :: 43;
 _SC_AIO_PRIO_DELTA_MAX :: 44;
 _SC_DELAYTIMER_MAX :: 45;
 _SC_MQ_OPEN_MAX :: 46;
-_SC_MAPPED_FILES :: 47; // swap _SC_PAGESIZE vs. BSD
+_SC_MAPPED_FILES :: 47; // swap [_SC_PAGESIZE] vs. BSD
 _SC_RTSIG_MAX :: 48;
 _SC_SEM_NSEMS_MAX :: 49;
 _SC_SEM_VALUE_MAX :: 50;
@@ -1401,8 +1401,8 @@ UF_IMMUTABLE :: 0x00000002; // file may not be changed
 UF_APPEND :: 0x00000004; // writes to file may only append
 UF_OPAQUE :: 0x00000008; // directory is opaque wrt. union
 UF_COMPRESSED :: 0x00000020; // file is compressed (some file-systems)
-// UF_TRACKED is used for dealing with document IDs. We no longer issue notifications for deletes or
-// renames for files which have UF_TRACKED set.
+// `UF_TRACKED` is used for dealing with document IDs. We no longer issue notifications for deletes
+// or renames for files which have `UF_TRACKED` set.
 UF_TRACKED :: 0x00000040;
 // entitlement required for reading and writing
 UF_DATAVAULT :: 0x00000080;
@@ -1439,8 +1439,8 @@ MAP_COPY :: MAP_PRIVATE; // Obsolete
 MAP_FIXED :: 0x0010; // [MF|SHM] interpret addr exactly
 MAP_RENAME :: 0x0020; // Sun: rename private pages to file
 MAP_NORESERVE :: 0x0040; // Sun: don't reserve needed swap area
-MAP_RESERVED0080 :: 0x0080; // previously unimplemented MAP_INHERIT
-MAP_NOEXTEND :: 0x0100; // for MAP_FILE, don't change file size
+MAP_RESERVED0080 :: 0x0080; // previously unimplemented `MAP_INHERIT`
+MAP_NOEXTEND :: 0x0100; // for [MAP_FILE], don't change file size
 MAP_HASSEMAPHORE :: 0x0200; // region may contain semaphores
 MAP_NOCACHE :: 0x0400; // don't cache pages for this mapping
 MAP_JIT :: 0x0800; // Allocate a region that will be used for JIT purposes
@@ -1537,9 +1537,9 @@ PTHREAD_CANCEL_ENABLE :: 0x01; // Cancel takes place at next cancellation point
 PTHREAD_CANCEL_DISABLE :: 0x00; // Cancel postponed
 PTHREAD_CANCEL_DEFERRED :: 0x02; // Cancel waits until cancellation point
 PTHREAD_CANCEL_ASYNCHRONOUS :: 0x00; // Cancel occurs immediately
-// Value returned from pthread_join() when a thread is canceled
+// Value returned from [pthread_join] when a thread is canceled
 PTHREAD_CANCELED :: cast(*void) 1;
-// We only support PTHREAD_SCOPE_SYSTEM
+// We only support `PTHREAD_SCOPE_SYSTEM`
 PTHREAD_SCOPE_SYSTEM :: 1;
 PTHREAD_SCOPE_PROCESS :: 2;
 PTHREAD_PROCESS_SHARED :: 1;
@@ -1556,7 +1556,7 @@ PTHREAD_MUTEX_DEFAULT :: PTHREAD_MUTEX_NORMAL;
 // Mutex policy attributes
 PTHREAD_MUTEX_POLICY_FAIRSHARE_NP :: 1;
 PTHREAD_MUTEX_POLICY_FIRSTFIT_NP :: 3;
-// Flags for dlopen().
+// Flags for [dlopen].
 RTLD_LAZY :: 0x1;
 RTLD_NOW :: 0x2;
 RTLD_LOCAL :: 0x4;
@@ -1747,7 +1747,7 @@ SOCK_RAW :: 3; // raw-protocol interface
 SOCK_RDM :: 4; // reliably-delivered message
 SOCK_SEQPACKET :: 5; // sequenced packet stream
 SO_DEBUG :: 0x0001; // turn on debugging info recording
-SO_ACCEPTCONN :: 0x0002; // socket has had listen()
+SO_ACCEPTCONN :: 0x0002; // socket has had `listen()`
 SO_REUSEADDR :: 0x0004; // allow local address reuse
 SO_KEEPALIVE :: 0x0008; // keep connections alive
 SO_DONTROUTE :: 0x0010; // just use interface addresses
@@ -1762,7 +1762,7 @@ SO_TIMESTAMP_MONOTONIC :: 0x0800; // Monotonically increasing timestamp on rcvd 
 // APPLE: Retain unread data (ATOMIC proto)
 SO_DONTTRUNC :: 0x2000;
 SO_WANTMORE :: 0x4000; // APPLE: Give hint when more data ready
-SO_WANTOOBFLAG :: 0x8000; // APPLE: Want OOB in MSG_FLAG on receive
+SO_WANTOOBFLAG :: 0x8000; // APPLE: Want OOB in `MSG_FLAG` on receive
 SO_SNDBUF :: 0x1001; // send buffer size
 SO_RCVBUF :: 0x1002; // receive buffer size
 SO_SNDLOWAT :: 0x1003; // send low-water mark
@@ -1808,7 +1808,7 @@ SAE_ASSOCID_ANY :: 0x0;
 SAE_ASSOCID_ALL :: cast(u32) (0xffffffff);
 SAE_CONNID_ANY :: 0x0;
 SAE_CONNID_ALL :: cast(u32) (0xffffffff);
-CONNECT_RESUME_ON_READ_WRITE :: 0x1; // resume connect() on read/write
+CONNECT_RESUME_ON_READ_WRITE :: 0x1; // resume `connect()` on read/write
 CONNECT_DATA_IDEMPOTENT :: 0x2; // data is idempotent
 CONNECT_DATA_AUTHENTICATED :: 0x4; // data includes security that replaces the TFO-cookie
 SONPX_SETOPTSHUT :: 0x000000001; // flag for allowing setsockopt after shutdown
@@ -1889,8 +1889,8 @@ PF_XTP :: pseudo_AF_XTP; // really just proto family, no AF
 PF_COIP :: AF_COIP;
 PF_CNT :: AF_CNT;
 PF_SIP :: AF_SIP;
-PF_IPX :: AF_IPX; // same format as AF_NS
-PF_RTIP :: pseudo_AF_RTIP; // same format as AF_INET
+PF_IPX :: AF_IPX; // same format as [AF_NS]
+PF_RTIP :: pseudo_AF_RTIP; // same format as [AF_INET]
 PF_PIP :: pseudo_AF_PIP;
 PF_NDRV :: AF_NDRV;
 PF_ISDN :: AF_ISDN;
@@ -1929,9 +1929,9 @@ MSG_WAITALL :: 0x40; // wait for full request or error
 MSG_DONTWAIT :: 0x80; // this message should be nonblocking
 MSG_EOF :: 0x100; // data completes connection
 MSG_WAITSTREAM :: 0x200; // wait up to full request.. may return partial
-MSG_FLUSH :: 0x400; // Start of 'hold' seq; dump so_temp, deprecated
-MSG_HOLD :: 0x800; // Hold frag in so_temp, deprecated
-MSG_SEND :: 0x1000; // Send the packet in so_temp, deprecated
+MSG_FLUSH :: 0x400; // Start of 'hold' seq; dump `so_temp`, deprecated
+MSG_HOLD :: 0x800; // Hold frag in `so_temp`, deprecated
+MSG_SEND :: 0x1000; // Send the packet in `so_temp`, deprecated
 MSG_HAVEMORE :: 0x2000; // Data ready to be read
 MSG_RCVMORE :: 0x4000; // Data remains in current pkt
 MSG_NEEDSA :: 0x10000; // Fail receive if socket address cannot be allocated
@@ -1939,7 +1939,7 @@ MSG_NOSIGNAL :: 0x80000; // do not generate SIGPIPE on EOF
 SCM_RIGHTS :: 0x01; // access rights (array of int)
 SCM_TIMESTAMP :: 0x02; // timestamp (struct timeval)
 SCM_CREDS :: 0x03; // process creds (struct cmsgcred)
-SCM_TIMESTAMP_MONOTONIC :: 0x04; // timestamp (uint64_t)
+SCM_TIMESTAMP_MONOTONIC :: 0x04; // timestamp (`uint64_t`)
 SHUT_RD :: 0x0; // shut down the reading side
 SHUT_WR :: 1; // shut down the writing side
 SHUT_RDWR :: 2; // shut down both sides
@@ -2049,25 +2049,25 @@ IPPROTO_SCTP :: 132; // SCTP
 IPPROTO_DIVERT :: 254; // divert pseudo-protocol
 IPPROTO_RAW :: 255; // raw IP packet
 IPPROTO_MAX :: 256;
-// last return value of *_input(), meaning "all job for this pkt is done".
+// last return value of *`_input()`, meaning "all job for this pkt is done".
 IPPROTO_DONE :: 257;
 // Local port number conventions:
 //
 // When a user does a bind(2) or connect(2) with a port number of zero, a non-conflicting local port
-// address is chosen. The default range is IPPORT_RESERVED through IPPORT_USERRESERVED, although
+// address is chosen. The default range is [IPPORT_RESERVED] through [IPPORT_USERRESERVED], although
 // that is settable by sysctl.
 //
-// A user may set the IPPROTO_IP option IP_PORTRANGE to change this default assignment range.
+// A user may set the [IPPROTO_IP] option [IP_PORTRANGE] to change this default assignment range.
 //
-// The value IP_PORTRANGE_DEFAULT causes the default behavior.
+// The value [IP_PORTRANGE_DEFAULT] causes the default behavior.
 //
-// The value IP_PORTRANGE_HIGH changes the range of candidate port numbers into the "high" range.
+// The value [IP_PORTRANGE_HIGH] changes the range of candidate port numbers into the "high" range.
 // These are reserved for client outbound connections which do not want to be filtered by any
 // firewalls.
 //
-// The value IP_PORTRANGE_LOW changes the range to the "low" are that is (by convention) restricted
-// to privileged processes. This convention is based on "vouchsafe" principles only. It is only
-// secure if you trust the remote host to restrict these ports.
+// The value [IP_PORTRANGE_LOW] changes the range to the "low" are that is (by convention)
+// restricted to privileged processes. This convention is based on "vouchsafe" principles only. It
+// is only secure if you trust the remote host to restrict these ports.
 //
 // The default range of ports and the high range can be changed by sysctl(3).
 // (net.inet.ip.port{hi,low}{first,last}_auto)
@@ -2080,13 +2080,11 @@ IPPROTO_DONE :: 257;
 //
 // For a slightly more orthodox text view on this:
 //
-// ```
-//            ftp://ftp.isi.edu/in-notes/iana/assignments/port-numbers
-// ```
+// ftp://ftp.isi.edu/in-notes/iana/assignments/port-numbers
 //
 // port numbers are divided into three ranges:
 //
-// ```
+// ```text
 //                0 -  1023 Well Known Ports
 //             1024 - 49151 Registered Ports
 //            49152 - 65535 Dynamic and/or Private Ports
@@ -2094,11 +2092,11 @@ IPPROTO_DONE :: 257;
 __DARWIN_IPPORT_RESERVED :: 1024;
 IPPORT_RESERVED :: __DARWIN_IPPORT_RESERVED;
 IPPORT_USERRESERVED :: 5000;
-// Default local port range to use by setting IP_PORTRANGE_HIGH
+// Default local port range to use by setting [IP_PORTRANGE_HIGH]
 IPPORT_HIFIRSTAUTO :: 49152;
 IPPORT_HILASTAUTO :: 65535;
-// Scanning for a free reserved port return a value below IPPORT_RESERVED, but higher than
-// IPPORT_RESERVEDSTART. Traditionally the start value was 512, but that conflicts with some
+// Scanning for a free reserved port return a value below [IPPORT_RESERVED], but higher than
+// `IPPORT_RESERVEDSTART`. Traditionally the start value was 512, but that conflicts with some
 // well-known-services that firewalls may have a fit if we use.
 IPPORT_RESERVEDSTART :: 600;
 // Definitions of bits in internet address integers. On subnets, the decomposition of addresses to
@@ -2139,12 +2137,12 @@ IP_TTL :: 4; // int; IP time to live
 IP_RECVOPTS :: 5; // bool; receive all IP opts w/dgram
 IP_RECVRETOPTS :: 6; // bool; receive IP opts for response
 IP_RECVDSTADDR :: 7; // bool; receive IP dst addr w/dgram
-IP_RETOPTS :: 8; // ip_opts; set/get IP options
-IP_MULTICAST_IF :: 9; // u_char; set/get IP multicast i/f
-IP_MULTICAST_TTL :: 10; // u_char; set/get IP multicast ttl
-IP_MULTICAST_LOOP :: 11; // u_char; set/get IP multicast loopback
-IP_ADD_MEMBERSHIP :: 12; // ip_mreq; add an IP group membership
-IP_DROP_MEMBERSHIP :: 13; // ip_mreq; drop an IP group membership
+IP_RETOPTS :: 8; // [ip_opts]; set/get IP options
+IP_MULTICAST_IF :: 9; // `u_char`; set/get IP multicast i/f
+IP_MULTICAST_TTL :: 10; // `u_char`; set/get IP multicast ttl
+IP_MULTICAST_LOOP :: 11; // `u_char`; set/get IP multicast loopback
+IP_ADD_MEMBERSHIP :: 12; // [ip_mreq]; add an IP group membership
+IP_DROP_MEMBERSHIP :: 13; // [ip_mreq]; drop an IP group membership
 IP_MULTICAST_VIF :: 14; // set/get IP mcast virt. iface
 IP_RSVP_ON :: 15; // enable RSVP in kernel
 IP_RSVP_OFF :: 16; // disable RSVP in kernel
@@ -2193,8 +2191,8 @@ MCAST_BLOCK_SOURCE :: 84; // block a source
 MCAST_UNBLOCK_SOURCE :: 85; // unblock a source
 IP_DEFAULT_MULTICAST_TTL :: 1; // normally limit m'casts to 1 hop
 IP_DEFAULT_MULTICAST_LOOP :: 1; // normally hear sends if a member
-// The imo_membership vector for each socket is now dynamically allocated at run-time, bounded by
-// USHRT_MAX, and is reallocated when needed, sized according to a power-of-two increment.
+// The `imo_membership` vector for each socket is now dynamically allocated at run-time, bounded by
+// [USHRT_MAX], and is reallocated when needed, sized according to a power-of-two increment.
 IP_MIN_MEMBERSHIPS :: 31;
 IP_MAX_MEMBERSHIPS :: 4095;
 IP_MAX_GROUP_SRC_FILTER :: 512; // sources per group
@@ -2206,7 +2204,7 @@ MCAST_EXCLUDE :: 2; // fmode: exclude these source(s)
 IP_PORTRANGE_DEFAULT :: 0x0; // default range
 IP_PORTRANGE_HIGH :: 1; // "high" - request firewall bypass
 IP_PORTRANGE_LOW :: 2; // "low" - vouchsafe security
-IPPROTO_MAXID :: IPPROTO_AH + 1; // don't list to IPPROTO_MAX
+IPPROTO_MAXID :: IPPROTO_AH + 1; // don't list to [IPPROTO_MAX]
 IPCTL_FORWARDING :: 1; // act as router
 IPCTL_SENDREDIRECTS :: 2; // may send redirects when forwarding
 IPCTL_DEFTTL :: 3; // default TTL
@@ -2331,7 +2329,7 @@ TH_ACK :: 0x10;
 TH_URG :: 0x20;
 TH_ECE :: 0x40;
 TH_CWR :: 0x80;
-TH_AE :: 0x100; // maps into th_x2
+TH_AE :: 0x100; // maps into `th_x2`
 TH_FLAGS :: TH_FIN | TH_SYN | TH_RST | TH_ACK | TH_URG | TH_ECE | TH_CWR;
 TH_FLAGS_ALL :: TH_FLAGS | TH_PUSH;
 TH_ACCEPT :: TH_FIN | TH_SYN | TH_RST | TH_ACK;
@@ -2373,16 +2371,16 @@ TCPOPT_SACK_HDR :: TCPOPT_NOP << 24 | TCPOPT_NOP << 16 | TCPOPT_SACK << 8;
 MAX_SACK_BLKS :: 6; // Max # SACK blocks stored at sender side
 TCP_MAX_SACK :: 4; // MAX # SACKs sent in any segment
 // Default maximum segment size for TCP. With an IP MTU of 576, this is 536, but 512 is probably
-// more convenient. This should be defined as MIN(512, IP_MSS - sizeof (struct tcpiphdr)).
+// more convenient. This should be defined as MIN(512, [IP_MSS] - sizeof (struct tcpiphdr)).
 TCP_MSS :: 512;
-// TCP_MINMSS is defined to be 216 which is fine for the smallest link MTU (256 bytes, SLIP
+// `TCP_MINMSS` is defined to be 216 which is fine for the smallest link MTU (256 bytes, SLIP
 // interface) in the Internet. However it is very unlikely to come across such low MTU interfaces
 // these days (anno dato 2004). Probably it can be set to 512 without ill effects. But we play safe.
-// See tcp_subr.c tcp_minmss SYSCTL declaration for more comments. Setting this to "0" disables the
-// minmss check.
+// See tcp_subr.c `tcp_minmss` SYSCTL declaration for more comments. Setting this to "0" disables
+// the minmss check.
 TCP_MINMSS :: 216;
 // Default maximum segment size for TCP6. With an IP6 MSS of 1280, this is 1220, but 1024 is
-// probably more convenient. (xxx kazu in doubt) This should be defined as MIN(1024, IP6_MSS -
+// probably more convenient. (xxx kazu in doubt) This should be defined as MIN(1024, `IP6_MSS` -
 // sizeof (struct tcpip6hdr))
 TCP6_MSS :: 1024;
 TCP_MAXWIN :: 65535; // largest value for (unscaled) window
@@ -2394,7 +2392,7 @@ TCP_NODELAY :: 0x01; // don't delay send to coalesce packets
 TCP_MAXSEG :: 0x02; // set maximum segment size
 TCP_NOPUSH :: 0x04; // don't push last block of write
 TCP_NOOPT :: 0x08; // don't use TCP options
-TCP_KEEPALIVE :: 0x10; // idle time used when SO_KEEPALIVE is enabled
+TCP_KEEPALIVE :: 0x10; // idle time used when [SO_KEEPALIVE] is enabled
 TCP_CONNECTIONTIMEOUT :: 0x20; // connection timeout
 // time after which a connection in persist timeout will terminate. see
 // draft-ananth-tcpm-persist-02.txt
@@ -2431,33 +2429,33 @@ NO_DATA :: 4; // Valid name, no data record of requested type
 NO_ADDRESS :: NO_DATA; // no address, look for MX record
 EAI_ADDRFAMILY :: 1; // address family for hostname not supported
 EAI_AGAIN :: 2; // temporary failure in name resolution
-EAI_BADFLAGS :: 3; // invalid value for ai_flags
+EAI_BADFLAGS :: 3; // invalid value for `ai_flags`
 EAI_FAIL :: 4; // non-recoverable failure in name resolution
-EAI_FAMILY :: 5; // ai_family not supported
+EAI_FAMILY :: 5; // `ai_family` not supported
 EAI_MEMORY :: 6; // memory allocation failure
 EAI_NODATA :: 7; // no address associated with hostname
 EAI_NONAME :: 8; // hostname nor servname provided, or not known
-EAI_SERVICE :: 9; // servname not supported for ai_socktype
-EAI_SOCKTYPE :: 10; // ai_socktype not supported
+EAI_SERVICE :: 9; // servname not supported for `ai_socktype`
+EAI_SOCKTYPE :: 10; // `ai_socktype` not supported
 EAI_SYSTEM :: 11; // system error returned in errno
 EAI_BADHINTS :: 12; // invalid value for hints
 EAI_PROTOCOL :: 13; // resolved protocol is unknown
 EAI_OVERFLOW :: 14; // argument buffer overflow
 EAI_MAX :: 15;
-AI_PASSIVE :: 0x00000001; // get address to use bind()
-AI_CANONNAME :: 0x00000002; // fill ai_canonname
+AI_PASSIVE :: 0x00000001; // get address to use `bind()`
+AI_CANONNAME :: 0x00000002; // fill `ai_canonname`
 AI_NUMERICHOST :: 0x00000004; // prevent host name resolution
 AI_NUMERICSERV :: 0x00001000; // prevent service name resolution
 AI_MASK :: 5127;
-AI_ALL :: 0x00000100; // IPv6 and IPv4-mapped (with AI_V4MAPPED)
+AI_ALL :: 0x00000100; // IPv6 and IPv4-mapped (with [AI_V4MAPPED])
 AI_V4MAPPED_CFG :: 0x00000200; // accept IPv4-mapped if kernel supports
 AI_ADDRCONFIG :: 0x00000400; // only if any address is assigned
 AI_V4MAPPED :: 0x00000800; // accept IPv4-mapped IPv6 address
 AI_DEFAULT :: AI_V4MAPPED_CFG | AI_ADDRCONFIG;
-AI_UNUSABLE :: 0x10000000; // return addresses even if unusable (i.e. opposite of AI_DEFAULT)
+AI_UNUSABLE :: 0x10000000; // return addresses even if unusable (i.e. opposite of [AI_DEFAULT])
 NI_MAXHOST :: 1025;
 NI_MAXSERV :: 32;
-// Flag values for getnameinfo()
+// Flag values for `getnameinfo()`
 NI_NOFQDN :: 0x00000001;
 NI_NUMERICHOST :: 0x00000002;
 NI_NAMEREQD :: 0x00000004;
@@ -2905,42 +2903,42 @@ EV_ENABLE :: 0x0004; // enable event
 EV_DISABLE :: 0x0008; // disable event (not reported)
 EV_ONESHOT :: 0x0010; // only report one occurrence
 EV_CLEAR :: 0x0020; // clear event state after reporting
-// force immediate event output ... with or without EV_ERROR ... use KEVENT_FLAG_ERROR_EVENTS
-//     on syscalls supporting flags
+// force immediate event output ... with or without [EV_ERROR] ... use [KEVENT_FLAG_ERROR_EVENTS] on
+// syscalls supporting flags
 EV_RECEIPT :: 0x0040;
 EV_DISPATCH :: 0x0080; // disable event after reporting
 EV_UDATA_SPECIFIC :: 0x0100; // unique kevent per udata value
 EV_DISPATCH2 :: EV_DISPATCH | EV_UDATA_SPECIFIC;
-// report that source has vanished ... only valid with EV_DISPATCH2
+// report that source has vanished ... only valid with [EV_DISPATCH2]
 EV_VANISHED :: 0x0200;
 EV_SYSFLAGS :: 0xF000; // reserved by system
 EV_FLAG0 :: 0x1000; // filter-specific flag
 EV_FLAG1 :: 0x2000; // filter-specific flag
 EV_EOF :: 0x8000; // EOF detected
 EV_ERROR :: 0x4000; // error, data contains errno
-// Filter specific flags for EVFILT_READ
+// Filter specific flags for [EVFILT_READ]
 //
-// The default behavior for EVFILT_READ is to make the "read" determination relative to the current
-// file descriptor read pointer.
+// The default behavior for [EVFILT_READ] is to make the "read" determination relative to the
+// current file descriptor read pointer.
 //
-// The EV_POLL flag indicates the determination should be made via poll(2) semantics. These
+// The `EV_POLL` flag indicates the determination should be made via poll(2) semantics. These
 // semantics dictate always returning true for regular files, regardless of the amount of unread
 // data in the file.
 //
-// On input, EV_OOBAND specifies that filter should actively return in the presence of OOB on the
+// On input, [EV_OOBAND] specifies that filter should actively return in the presence of OOB on the
 // descriptor. It implies that filter will return if there is OOB data available to read OR when any
 // other condition for the read are met (for example number of bytes regular data becomes >=
-// low-watermark). If EV_OOBAND is not set on input, it implies that the filter should not actively
-// return for out of band data on the descriptor. The filter will then only return when some other
-// condition for read is met (ex: when number of regular data bytes >=low-watermark OR when socket
-// can't receive more data (SS_CANTRCVMORE)).
+// low-watermark). If [EV_OOBAND] is not set on input, it implies that the filter should not
+// actively return for out of band data on the descriptor. The filter will then only return when
+// some other condition for read is met (ex: when number of regular data bytes >=low-watermark OR
+// when socket can't receive more data (`SS_CANTRCVMORE`)).
 //
-// On output, EV_OOBAND indicates the presence of OOB data on the descriptor. If it was not
+// On output, [EV_OOBAND] indicates the presence of OOB data on the descriptor. If it was not
 // specified as an input parameter, then the data count is the number of bytes before the current
 // OOB marker, else data count is the number of bytes beyond OOB marker.
 EV_POLL :: EV_FLAG0;
 EV_OOBAND :: EV_FLAG1;
-// On input, NOTE_TRIGGER causes the event to be triggered for output.
+// On input, `NOTE_TRIGGER` causes the event to be triggered for output.
 NOTE_TRIGGER :: 0x01000000;
 NOTE_FFNOP :: 0x00000000; // ignore input fflags
 NOTE_FFAND :: 0x40000000; // and fflags
@@ -2957,7 +2955,7 @@ NOTE_ATTRIB :: 0x00000008; // attributes changed
 NOTE_LINK :: 0x00000010; // link count changed
 NOTE_RENAME :: 0x00000020; // vnode was renamed
 NOTE_REVOKE :: 0x00000040; // vnode access was revoked
-NOTE_NONE :: 0x00000080; // No specific vnode event: to test for EVFILT_READ activation
+NOTE_NONE :: 0x00000080; // No specific vnode event: to test for [EVFILT_READ] activation
 NOTE_FUNLOCK :: 0x00000100; // vnode was unlocked by flock(2)
 NOTE_LEASE_DOWNGRADE :: 0x00000200; // lease downgrade requested
 NOTE_LEASE_RELEASE :: 0x00000400; // lease release requested
@@ -2965,13 +2963,13 @@ NOTE_EXIT :: cast(u32) (0x80000000); // process exited
 NOTE_FORK :: 0x40000000; // process forked
 NOTE_EXEC :: 0x20000000; // process exec'd
 NOTE_REAP :: 268435456; // 0x10000000
-NOTE_SIGNAL :: 0x08000000; // shared with EVFILT_SIGNAL
+NOTE_SIGNAL :: 0x08000000; // shared with [EVFILT_SIGNAL]
 NOTE_EXITSTATUS :: 0x04000000; // exit status to be returned, valid for child process or when allowed to signal target pid
 NOTE_EXIT_DETAIL :: 0x02000000; // provide details on reasons for exit
 NOTE_PDATAMASK :: 0x000fffff; // mask for signal & exit status
 NOTE_PCTRLMASK :: ~NOTE_PDATAMASK;
 NOTE_EXIT_REPARENTED :: 524288; // exited while reparented
-// If NOTE_EXIT_DETAIL is present, these bits indicate specific reasons for exiting.
+// If [NOTE_EXIT_DETAIL] is present, these bits indicate specific reasons for exiting.
 NOTE_EXIT_DETAIL_MASK :: 0x00070000;
 NOTE_EXIT_DECRYPTFAIL :: 0x00010000;
 NOTE_EXIT_MEMORY :: 0x00020000;
@@ -3470,21 +3468,21 @@ CTLFLAG_MASKED :: 0x04000000; // deprecated variable, do not display
 CTLFLAG_NOAUTO :: 0x02000000; // do not auto-register
 CTLFLAG_KERN :: 0x01000000; // valid inside the kernel
 CTLFLAG_LOCKED :: 0x00800000; // node will handle locking itself
-CTLFLAG_OID2 :: 0x00400000; // struct sysctl_oid has version info
+CTLFLAG_OID2 :: 0x00400000; // struct `sysctl_oid` has version info
 CTLFLAG_EXPERIMENT :: 0x00100000; // Allows read/write w/ the trial experiment entitlement.
 CTLFLAG_LEGACY_EXPERIMENT :: 0x00080000; // Allows writing w/ the legacy trial experiment entitlement.
-CTLFLAG_OID_AUTO :: 0x00040000; // Remembers OID_AUTO to restore oid_number on unregister
+CTLFLAG_OID_AUTO :: 0x00040000; // Remembers [OID_AUTO] to restore `oid_number` on unregister
 // mask of flags which are kernel private and will be masked for user space
 CTLFLAG_KERNEL_PRIVATE_MASK :: CTLFLAG_OID_AUTO;
 // USE THIS instead of a hardwired number from the categories below to get dynamically assigned
 // sysctl entries using the linker-set technology. This is the way nearly all new sysctl variables
 // should be implemented.
 //
-// e.g. SYSCTL_INT(_parent, OID_AUTO, name, CTLFLAG_RW, &variable, 0, "");
+// e.g. `SYSCTL_INT`(_parent, `OID_AUTO`, name, [CTLFLAG_RW], &variable, 0, "");
 //
 // Note that linker set technology will automatically register all nodes declared like this on
 // kernel initialization, UNLESS they are defined in I/O-Kit. In this case, you have to call
-// sysctl_register_oid() manually - just like in a KEXT.
+// `sysctl_register_oid()` manually - just like in a KEXT.
 OID_AUTO :: -1;
 OID_AUTO_START :: 100; // conventional
 CTL_UNSPEC :: 0x0; // unused
@@ -3528,10 +3526,10 @@ KERN_NTP_PLL :: 27; // node: NTP PLL control
 KERN_BOOTFILE :: 28; // string: name of booted kernel
 KERN_MAXFILESPERPROC :: 29; // int: max open files per proc
 KERN_MAXPROCPERUID :: 30; // int: max processes per uid
-KERN_DUMPDEV :: 31; // dev_t: device to dump on
+KERN_DUMPDEV :: 31; // [dev_t]: device to dump on
 KERN_IPC :: 32; // node: anything related to IPC
 KERN_DUMMY :: 33; // unused
-KERN_PS_STRINGS :: 34; // int: address of PS_STRINGS
+KERN_PS_STRINGS :: 34; // int: address of `PS_STRINGS`
 KERN_USRSTACK32 :: 35; // int: address of USRSTACK
 KERN_LOGSIGEXIT :: 36; // int: do we log sigexit procs?
 KERN_SYMFILE :: 37; // string: kernel symbol filename
@@ -3563,7 +3561,7 @@ KERN_THALTSTACK :: 63; // for compat with older x86 and does nothing
 KERN_SPECULATIVE_READS :: 64; // int: whether speculative reads are disabled
 KERN_OSVERSION :: 65; // for build number i.e. 9A127
 KERN_SAFEBOOT :: 66; // are we booted safe?
-// ```
+// ```c
 // 	67 was KERN_LCTX (login context)
 // ```
 KERN_RAGEVNODE :: 68;
@@ -3572,19 +3570,19 @@ KERN_CHECKOPENEVT :: 70; // spi: check the VOPENEVT flag on vnodes at open time
 KERN_THREADNAME :: 71; // set/get thread name
 KERN_MAXID :: 72; // number of valid kern ids
 KERN_USRSTACK :: KERN_USRSTACK64;
-// KERN_RAGEVNODE types
+// [KERN_RAGEVNODE] types
 KERN_RAGE_PROC :: 1;
 KERN_RAGE_THREAD :: 2;
 KERN_UNRAGE_PROC :: 3;
 KERN_UNRAGE_THREAD :: 4;
-// KERN_OPENEVT types
+// `KERN_OPENEVT` types
 KERN_OPENEVT_PROC :: 1;
 KERN_UNOPENEVT_PROC :: 2;
-// KERN_TFP types
+// [KERN_TFP] types
 KERN_TFP_POLICY :: 1;
 KERN_TFP_POLICY_DENY :: 0x0; // Deny Mode: None allowed except privileged
 KERN_TFP_POLICY_DEFAULT :: 2; // Default Mode: related ones allowed and upcall authentication
-// KERN_KDEBUG types
+// [KERN_KDEBUG] types
 KERN_KDEFLAGS :: 1;
 KERN_KDDFLAGS :: 2;
 KERN_KDENABLE :: 3;
@@ -3597,7 +3595,7 @@ KERN_KDGETREG :: 9;
 KERN_KDREADTR :: 10;
 KERN_KDPIDTR :: 11;
 KERN_KDTHRMAP :: 12;
-// Don't use 13 as it is overloaded with KERN_VNODE
+// Don't use 13 as it is overloaded with [KERN_VNODE]
 KERN_KDPIDEX :: 14;
 KERN_KDSETRTCDEC :: 15; // obsolete
 KERN_KDGETENTROPY :: 16; // obsolete
@@ -3621,7 +3619,7 @@ KERN_PROC_TTY :: 4; // by controlling tty
 KERN_PROC_UID :: 5; // by effective uid
 KERN_PROC_RUID :: 6; // by real uid
 KERN_PROC_LCID :: 7; // by login context id
-// KERN_VFSNSPACE subtypes
+// `KERN_VFSNSPACE` subtypes
 KERN_VFSNSPACE_HANDLE_PROC :: 1;
 KERN_VFSNSPACE_UNHANDLE_PROC :: 2;
 WMESGLEN :: 7;
@@ -3644,8 +3642,8 @@ VM_MACHFACTOR :: 4; // struct loadavg with mach factor
 VM_SWAPUSAGE :: 5; // total swap usage
 VM_MAXID :: 6; // number of valid vm ids
 LSCALE :: 1000; // scaling for "fixed point" arithmetic
-HW_MACHINE :: 1; // string: machine class (deprecated: use HW_PRODUCT)
-HW_MODEL :: 2; // string: specific machine model (deprecated: use HW_TARGET)
+HW_MACHINE :: 1; // string: machine class (deprecated: use [HW_PRODUCT])
+HW_MODEL :: 2; // string: specific machine model (deprecated: use [HW_TARGET])
 HW_NCPU :: 3; // int: number of cpus
 HW_BYTEORDER :: 4; // int: machine byte order
 HW_PHYSMEM :: 5; // int: total memory
@@ -3667,31 +3665,31 @@ HW_L2CACHESIZE :: 20; // int: L2 Cache Size in Bytes
 HW_L3SETTINGS :: 21; // int: L3 Cache Settings
 HW_L3CACHESIZE :: 22; // int: L3 Cache Size in Bytes
 HW_TB_FREQ :: 23; // int: Bus Frequency
-HW_MEMSIZE :: 24; // uint64_t: physical ram size
+HW_MEMSIZE :: 24; // `uint64_t`: physical ram size
 HW_AVAILCPU :: 25; // int: number of available CPUs
 HW_TARGET :: 26; // string: model identifier
 HW_PRODUCT :: 27; // string: product identifier
 HW_MAXID :: 28; // number of valid hw ids
-USER_CS_PATH :: 1; // string: _CS_PATH
-USER_BC_BASE_MAX :: 2; // int: BC_BASE_MAX
-USER_BC_DIM_MAX :: 3; // int: BC_DIM_MAX
-USER_BC_SCALE_MAX :: 4; // int: BC_SCALE_MAX
-USER_BC_STRING_MAX :: 5; // int: BC_STRING_MAX
-USER_COLL_WEIGHTS_MAX :: 6; // int: COLL_WEIGHTS_MAX
-USER_EXPR_NEST_MAX :: 7; // int: EXPR_NEST_MAX
-USER_LINE_MAX :: 8; // int: LINE_MAX
-USER_RE_DUP_MAX :: 9; // int: RE_DUP_MAX
-USER_POSIX2_VERSION :: 10; // int: POSIX2_VERSION
-USER_POSIX2_C_BIND :: 11; // int: POSIX2_C_BIND
-USER_POSIX2_C_DEV :: 12; // int: POSIX2_C_DEV
-USER_POSIX2_CHAR_TERM :: 13; // int: POSIX2_CHAR_TERM
-USER_POSIX2_FORT_DEV :: 14; // int: POSIX2_FORT_DEV
-USER_POSIX2_FORT_RUN :: 15; // int: POSIX2_FORT_RUN
-USER_POSIX2_LOCALEDEF :: 16; // int: POSIX2_LOCALEDEF
-USER_POSIX2_SW_DEV :: 17; // int: POSIX2_SW_DEV
-USER_POSIX2_UPE :: 18; // int: POSIX2_UPE
-USER_STREAM_MAX :: 19; // int: POSIX2_STREAM_MAX
-USER_TZNAME_MAX :: 20; // int: POSIX2_TZNAME_MAX
+USER_CS_PATH :: 1; // string: [_CS_PATH]
+USER_BC_BASE_MAX :: 2; // int: [BC_BASE_MAX]
+USER_BC_DIM_MAX :: 3; // int: [BC_DIM_MAX]
+USER_BC_SCALE_MAX :: 4; // int: [BC_SCALE_MAX]
+USER_BC_STRING_MAX :: 5; // int: [BC_STRING_MAX]
+USER_COLL_WEIGHTS_MAX :: 6; // int: [COLL_WEIGHTS_MAX]
+USER_EXPR_NEST_MAX :: 7; // int: [EXPR_NEST_MAX]
+USER_LINE_MAX :: 8; // int: [LINE_MAX]
+USER_RE_DUP_MAX :: 9; // int: [RE_DUP_MAX]
+USER_POSIX2_VERSION :: 10; // int: `POSIX2_VERSION`
+USER_POSIX2_C_BIND :: 11; // int: `POSIX2_C_BIND`
+USER_POSIX2_C_DEV :: 12; // int: `POSIX2_C_DEV`
+USER_POSIX2_CHAR_TERM :: 13; // int: `POSIX2_CHAR_TERM`
+USER_POSIX2_FORT_DEV :: 14; // int: `POSIX2_FORT_DEV`
+USER_POSIX2_FORT_RUN :: 15; // int: `POSIX2_FORT_RUN`
+USER_POSIX2_LOCALEDEF :: 16; // int: `POSIX2_LOCALEDEF`
+USER_POSIX2_SW_DEV :: 17; // int: `POSIX2_SW_DEV`
+USER_POSIX2_UPE :: 18; // int: `POSIX2_UPE`
+USER_STREAM_MAX :: 19; // int: `POSIX2_STREAM_MAX`
+USER_TZNAME_MAX :: 20; // int: `POSIX2_TZNAME_MAX`
 USER_MAXID :: 21; // number of valid user ids
 CTL_DEBUG_NAME :: 0x0; // string: variable name
 CTL_DEBUG_VALUE :: 1; // int: variable value
@@ -4271,8 +4269,8 @@ CPUSUBFAMILY_ARM_HC_HD :: 5;
 CPUSUBFAMILY_ARM_HA :: 6;
 CPUFAMILY_INTEL_6_23 :: CPUFAMILY_INTEL_PENRYN;
 CPUFAMILY_INTEL_6_26 :: CPUFAMILY_INTEL_NEHALEM;
-// flags for CPU Security Mitigation attribute POSIX_SPAWN_NP_CSM_ALL should be used in most cases,
-// the individual flags are provided only for performance evaluation etc
+// flags for CPU Security Mitigation attribute `POSIX_SPAWN_NP_CSM_ALL` should be used in most
+// cases, the individual flags are provided only for performance evaluation etc
 POSIX_SPAWN_NP_CSM_ALL :: 0x0001;
 POSIX_SPAWN_NP_CSM_NOSMT :: 0x0002;
 POSIX_SPAWN_NP_CSM_TECS :: 0x0004;
@@ -4462,7 +4460,7 @@ SYS_nfssvc :: 155;
 SYS_statfs :: 157;
 SYS_fstatfs :: 158;
 SYS_unmount :: 159;
-// 160 old async_daemon
+// 160 old `async_daemon`
 SYS_getfh :: 161;
 // 162 old getdomainname 163 old setdomainname
 SYS_funmount :: 164;
@@ -4474,7 +4472,7 @@ SYS_csops :: 169;
 SYS_csops_audittoken :: 170;
 // 171 old wait3 172 old rpause
 SYS_waitid :: 173;
-// 174 old getdents 175 old gc_control 176 old add_profil
+// 174 old getdents 175 old `gc_control` 176 old [add_profil]
 SYS_kdebug_typefilter :: 177;
 SYS_kdebug_trace_string :: 178;
 SYS_kdebug_trace64 :: 179;
@@ -4496,7 +4494,7 @@ SYS_getrlimit :: 194;
 SYS_setrlimit :: 195;
 SYS_getdirentries :: 196;
 SYS_mmap :: 197;
-// 198 old __syscall
+// 198 old `__syscall`
 SYS_lseek :: 199;
 SYS_truncate :: 200;
 SYS_ftruncate :: 201;
@@ -4565,7 +4563,7 @@ SYS_sem_wait :: 271;
 SYS_sem_trywait :: 272;
 SYS_sem_post :: 273;
 SYS_sysctlbyname :: 274;
-// 275 old sem_init 276 old sem_destroy
+// 275 old [sem_init] 276 old [sem_destroy]
 SYS_open_extended :: 277;
 SYS_umask_extended :: 278;
 SYS_stat_extended :: 279;
@@ -4584,7 +4582,7 @@ SYS_mkfifo_extended :: 291;
 SYS_mkdir_extended :: 292;
 SYS_identitysvc :: 293;
 SYS_shared_region_check_np :: 294;
-// 295 old shared_region_map_np
+// 295 old `shared_region_map_np`
 SYS_vm_pressure_monitor :: 296;
 SYS_psynch_rw_longrdlock :: 297;
 SYS_psynch_rw_yieldwrlock :: 298;
@@ -4610,7 +4608,7 @@ SYS_aio_error :: 317;
 SYS_aio_read :: 318;
 SYS_aio_write :: 319;
 SYS_lio_listio :: 320;
-// 321 old __pthread_cond_wait
+// 321 old `__pthread_cond_wait`
 SYS_iopolicysys :: 322;
 SYS_process_policy :: 323;
 SYS_mlockall :: 324;
@@ -4653,12 +4651,12 @@ SYS_bsdthread_terminate :: 361;
 SYS_kqueue :: 362;
 SYS_kevent :: 363;
 SYS_lchown :: 364;
-// 365 old stack_snapshot
+// 365 old `stack_snapshot`
 SYS_bsdthread_register :: 366;
 SYS_workq_open :: 367;
 SYS_workq_kernreturn :: 368;
 SYS_kevent64 :: 369;
-// 370 old __semwait_signal 371 old __semwait_signal
+// 370 old `__semwait_signal` 371 old `__semwait_signal`
 SYS_thread_selfid :: 372;
 SYS_ledger :: 373;
 SYS_kevent_qos :: 374;
@@ -4719,7 +4717,7 @@ SYS_pid_suspend :: 433;
 SYS_pid_resume :: 434;
 SYS_pid_hibernate :: 435;
 SYS_pid_shutdown_sockets :: 436;
-// 437 old shared_region_slide_np 438 old shared_region_map_and_slide_np
+// 437 old `shared_region_slide_np` 438 old `shared_region_map_and_slide_np`
 SYS_kas_info :: 439;
 SYS_memorystatus_control :: 440;
 SYS_guarded_open_np :: 441;
@@ -4844,7 +4842,7 @@ SYS_invalid :: 63;
 FSOPT_NOFOLLOW :: 0x00000001;
 FSOPT_NOINMEMUPDATE :: 0x00000002;
 FSOPT_REPORT_FULLSIZE :: 0x00000004;
-// The following option only valid when requesting ATTR_CMN_RETURNED_ATTRS
+// The following option only valid when requesting [ATTR_CMN_RETURNED_ATTRS]
 FSOPT_PACK_INVAL_ATTRS :: 0x00000008;
 FSOPT_ATTR_CMN_EXTENDED :: 0x00000020;
 FSOPT_RETURN_REALDEV :: 0x00000200;
@@ -4862,109 +4860,111 @@ VOL_CAPABILITIES_RESERVED1 :: 2;
 VOL_CAPABILITIES_RESERVED2 :: 3;
 // XXX this value needs to be raised - 3893388
 ATTR_MAX_BUFFER :: 8192;
-// VOL_CAP_FMT_PERSISTENTOBJECTIDS: When set, the volume has object IDs that are persistent (retain
-// their values even when the volume is unmounted and remounted), and a file or directory can be
-// looked up by ID. Volumes that support VolFS and can support Carbon File ID references should set
-// this bit.
+// `VOL_CAP_FMT_PERSISTENTOBJECTIDS`: When set, the volume has object IDs that are persistent
+// (retain their values even when the volume is unmounted and remounted), and a file or directory
+// can be looked up by ID. Volumes that support VolFS and can support Carbon File ID references
+// should set this bit.
 //
-// VOL_CAP_FMT_SYMBOLICLINKS: When set, the volume supports symbolic links. The symlink(),
-// readlink(), and lstat() calls all use this symbolic link.
+// [VOL_CAP_FMT_SYMBOLICLINKS]: When set, the volume supports symbolic links. The [symlink],
+// [readlink], and [lstat] calls all use this symbolic link.
 //
-// VOL_CAP_FMT_HARDLINKS: When set, the volume supports hard links. The link() call creates hard
+// [VOL_CAP_FMT_HARDLINKS]: When set, the volume supports hard links. The [link] call creates hard
 // links.
 //
-// VOL_CAP_FMT_JOURNAL: When set, the volume is capable of supporting a journal used to speed
+// [VOL_CAP_FMT_JOURNAL]: When set, the volume is capable of supporting a journal used to speed
 // recovery in case of unplanned shutdown (such as a power outage or crash). This bit does not
 // necessarily mean the volume is actively using a journal for recovery.
 //
-// VOL_CAP_FMT_JOURNAL_ACTIVE: When set, the volume is currently using a journal for use in speeding
-// recovery after an unplanned shutdown. This bit can be set only if VOL_CAP_FMT_JOURNAL is also
-// set.
+// [VOL_CAP_FMT_JOURNAL_ACTIVE]: When set, the volume is currently using a journal for use in
+// speeding recovery after an unplanned shutdown. This bit can be set only if [VOL_CAP_FMT_JOURNAL]
+// is also set.
 //
-// VOL_CAP_FMT_NO_ROOT_TIMES: When set, the volume format does not store reliable times for the root
-// directory, so you should not depend on them to detect changes, etc.
+// [VOL_CAP_FMT_NO_ROOT_TIMES]: When set, the volume format does not store reliable times for the
+// root directory, so you should not depend on them to detect changes, etc.
 //
-// VOL_CAP_FMT_SPARSE_FILES: When set, the volume supports sparse files. That is, files which can
+// [VOL_CAP_FMT_SPARSE_FILES]: When set, the volume supports sparse files. That is, files which can
 // have "holes" that have never been written to, and are not allocated on disk. Sparse files may
 // have an allocated size that is less than the file's logical length.
 //
-// VOL_CAP_FMT_ZERO_RUNS: For security reasons, parts of a file (runs) that have never been written
-// to must appear to contain zeroes. When this bit is set, the volume keeps track of allocated but
-// unwritten runs of a file so that it can substitute zeroes without actually writing zeroes to the
-// media. This provides performance similar to sparse files, but not the space savings.
+// [VOL_CAP_FMT_ZERO_RUNS]: For security reasons, parts of a file (runs) that have never been
+// written to must appear to contain zeroes. When this bit is set, the volume keeps track of
+// allocated but unwritten runs of a file so that it can substitute zeroes without actually writing
+// zeroes to the media. This provides performance similar to sparse files, but not the space
+// savings.
 //
-// VOL_CAP_FMT_CASE_SENSITIVE: When set, file and directory names are case sensitive (upper and
+// [VOL_CAP_FMT_CASE_SENSITIVE]: When set, file and directory names are case sensitive (upper and
 // lower case are different). When clear, an upper case character is equivalent to a lower case
 // character, and you can't have two names that differ solely in the case of the characters.
 //
-// VOL_CAP_FMT_CASE_PRESERVING: When set, file and directory names preserve the difference between
+// [VOL_CAP_FMT_CASE_PRESERVING]: When set, file and directory names preserve the difference between
 // upper and lower case. If clear, the volume may change the case of some characters (typically
-// making them all upper or all lower case). A volume that sets VOL_CAP_FMT_CASE_SENSITIVE should
-// also set VOL_CAP_FMT_CASE_PRESERVING.
+// making them all upper or all lower case). A volume that sets [VOL_CAP_FMT_CASE_SENSITIVE] should
+// also set [VOL_CAP_FMT_CASE_PRESERVING].
 //
-// VOL_CAP_FMT_FAST_STATFS: This bit is used as a hint to upper layers (especially Carbon) that
-// statfs() is fast enough that its results need not be cached by those upper layers. A volume that
+// [VOL_CAP_FMT_FAST_STATFS]: This bit is used as a hint to upper layers (especially Carbon) that
+// [statfs] is fast enough that its results need not be cached by those upper layers. A volume that
 // caches the statfs information in its in-memory structures should set this bit. A volume that must
 // always read from disk or always perform a network transaction should not set this bit.
 //
-// VOL_CAP_FMT_2TB_FILESIZE: If this bit is set the volume format supports file sizes larger than
+// [VOL_CAP_FMT_2TB_FILESIZE]: If this bit is set the volume format supports file sizes larger than
 // 4GB, and potentially up to 2TB; it does not indicate whether the filesystem supports files larger
 // than that.
 //
-// VOL_CAP_FMT_OPENDENYMODES: When set, the volume supports open deny modes (e.g. "open for read
+// [VOL_CAP_FMT_OPENDENYMODES]: When set, the volume supports open deny modes (e.g. "open for read
 // write, deny write"; effectively, mandatory file locking based on open modes).
 //
-// VOL_CAP_FMT_HIDDEN_FILES: When set, the volume supports the UF_HIDDEN file flag, and the
-// UF_HIDDEN flag is mapped to that volume's native "hidden" or "invisible" bit (which may be the
+// [VOL_CAP_FMT_HIDDEN_FILES]: When set, the volume supports the [UF_HIDDEN] file flag, and the
+// [UF_HIDDEN] flag is mapped to that volume's native "hidden" or "invisible" bit (which may be the
 // invisible bit from the Finder Info extended attribute).
 //
-// VOL_CAP_FMT_PATH_FROM_ID: When set, the volume supports the ability to derive a pathname to the
+// [VOL_CAP_FMT_PATH_FROM_ID]: When set, the volume supports the ability to derive a pathname to the
 // root of the file system given only the id of an object. This also implies that object ids on this
 // file system are persistent and not recycled. This is a very specialized capability and it is
 // assumed that most file systems will not support it. Its use is for legacy non-posix APIs like
 // ResolveFileIDRef.
 //
-// VOL_CAP_FMT_NO_VOLUME_SIZES: When set, the volume does not support returning values for total
-// data blocks, available blocks, or free blocks (as in f_blocks, f_bavail, or f_bfree in "struct
-// statfs"). Historically, those values were set to 0xFFFFFFFF for volumes that did not support
-// them.
+// [VOL_CAP_FMT_NO_VOLUME_SIZES]: When set, the volume does not support returning values for total
+// data blocks, available blocks, or free blocks (as in `f_blocks`, `f_bavail`, or `f_bfree` in
+// "struct statfs"). Historically, those values were set to 0xFFFFFFFF for volumes that did not
+// support them.
 //
-// VOL_CAP_FMT_DECMPFS_COMPRESSION: When set, the volume supports transparent decompression of
+// [VOL_CAP_FMT_DECMPFS_COMPRESSION]: When set, the volume supports transparent decompression of
 // compressed files using decmpfs.
 //
-// VOL_CAP_FMT_64BIT_OBJECT_IDS: When set, the volume uses object IDs that are 64-bit. This means
-// that ATTR_CMN_FILEID and ATTR_CMN_PARENTID are the only legitimate attributes for obtaining
-// object IDs from this volume and the 32-bit fid_objno fields of the fsobj_id_t returned by
-// ATTR_CMN_OBJID, ATTR_CMN_OBJPERMID, and ATTR_CMN_PAROBJID are undefined.
+// [VOL_CAP_FMT_64BIT_OBJECT_IDS]: When set, the volume uses object IDs that are 64-bit. This means
+// that [ATTR_CMN_FILEID] and [ATTR_CMN_PARENTID] are the only legitimate attributes for obtaining
+// object IDs from this volume and the 32-bit `fid_objno` fields of the [fsobj_id_t] returned by
+// [ATTR_CMN_OBJID], `ATTR_CMN_OBJPERMID`, and [ATTR_CMN_PAROBJID] are undefined.
 //
-// VOL_CAP_FMT_DIR_HARDLINKS: When set, the volume supports directory hard links.
+// [VOL_CAP_FMT_DIR_HARDLINKS]: When set, the volume supports directory hard links.
 //
-// VOL_CAP_FMT_DOCUMENT_ID: When set, the volume supports document IDs (an ID which persists across
-// object ID changes) for document revisions.
+// [VOL_CAP_FMT_DOCUMENT_ID]: When set, the volume supports document IDs (an ID which persists
+// across object ID changes) for document revisions.
 //
-// VOL_CAP_FMT_WRITE_GENERATION_COUNT: When set, the volume supports write generation counts (a
+// [VOL_CAP_FMT_WRITE_GENERATION_COUNT]: When set, the volume supports write generation counts (a
 // count of how many times an object has been modified)
 //
-// VOL_CAP_FMT_NO_IMMUTABLE_FILES: When set, the volume does not support setting the UF_IMMUTABLE
-// flag.
+// [VOL_CAP_FMT_NO_IMMUTABLE_FILES]: When set, the volume does not support setting the
+// [UF_IMMUTABLE] flag.
 //
-// VOL_CAP_FMT_NO_PERMISSIONS: When set, the volume does not support setting permissions.
+// [VOL_CAP_FMT_NO_PERMISSIONS]: When set, the volume does not support setting permissions.
 //
-// VOL_CAP_FMT_SHARED_SPACE: When set, the volume supports sharing space with other filesystems i.e.
-// multiple logical filesystems can exist in the same "partition". An implication of this is that
-// the filesystem which sets this capability treats waitfor arguments to VFS_SYNC as bit flags.
+// [VOL_CAP_FMT_SHARED_SPACE]: When set, the volume supports sharing space with other filesystems
+// i.e. multiple logical filesystems can exist in the same "partition". An implication of this is
+// that the filesystem which sets this capability treats waitfor arguments to `VFS_SYNC` as bit
+// flags.
 //
-// VOL_CAP_FMT_VOL_GROUPS: When set, this volume is part of a volume-group that implies multiple
+// [VOL_CAP_FMT_VOL_GROUPS]: When set, this volume is part of a volume-group that implies multiple
 // volumes must be mounted in order to boot and root the operating system. Typically, this means a
 // read-only system volume and a writable data volume.
 //
-// VOL_CAP_FMT_SEALED: When set, this volume is cryptographically sealed. Any modifications to
+// [VOL_CAP_FMT_SEALED]: When set, this volume is cryptographically sealed. Any modifications to
 // volume data or metadata will be detected and may render the volume unusable.
 //
-// VOL_CAP_FMT_CLONE_MAPPING: When set, this volume supports full clone tracking. See
-// ATTR_CMNEXT_CLONE_REFCNT and ATTR_CMNEXT_CLONEID for more details. Other features like extended
-// directory statistics, for fast directory sizing, and attribution tags may be supported as well.
-// See VOL_CAP_INT_ATTRIBUTION_TAG for more details related to tagging.
+// [VOL_CAP_FMT_CLONE_MAPPING]: When set, this volume supports full clone tracking. See
+// [ATTR_CMNEXT_CLONE_REFCNT] and [ATTR_CMNEXT_CLONEID] for more details. Other features like
+// extended directory statistics, for fast directory sizing, and attribution tags may be supported
+// as well. See [VOL_CAP_INT_ATTRIBUTION_TAG] for more details related to tagging.
 VOL_CAP_FMT_PERSISTENTOBJECTIDS :: 0x00000001;
 VOL_CAP_FMT_SYMBOLICLINKS :: 0x00000002;
 VOL_CAP_FMT_HARDLINKS :: 0x00000004;
@@ -4992,71 +4992,71 @@ VOL_CAP_FMT_SHARED_SPACE :: 0x00800000;
 VOL_CAP_FMT_VOL_GROUPS :: 0x01000000;
 VOL_CAP_FMT_SEALED :: 0x02000000;
 VOL_CAP_FMT_CLONE_MAPPING :: 0x04000000;
-// VOL_CAP_INT_SEARCHFS: When set, the volume implements the searchfs() system call (the
-// vnop_searchfs vnode operation).
+// `VOL_CAP_INT_SEARCHFS`: When set, the volume implements the [searchfs] system call (the
+// `vnop_searchfs` vnode operation).
 //
-// VOL_CAP_INT_ATTRLIST: When set, the volume implements the getattrlist() and setattrlist() system
-// calls (vnop_getattrlist and vnop_setattrlist vnode operations) for the volume, files, and
-// directories. The volume may or may not implement the readdirattr() system call. XXX Is there any
-// minimum set of attributes that should be supported? To determine the set of supported attributes,
-// get the ATTR_VOL_ATTRIBUTES attribute of the volume.
+// [VOL_CAP_INT_ATTRLIST]: When set, the volume implements the [getattrlist] and [setattrlist]
+// system calls (`vnop_getattrlist` and `vnop_setattrlist` vnode operations) for the volume, files,
+// and directories. The volume may or may not implement the `readdirattr()` system call. XXX Is
+// there any minimum set of attributes that should be supported? To determine the set of supported
+// attributes, get the [ATTR_VOL_ATTRIBUTES] attribute of the volume.
 //
-// VOL_CAP_INT_NFSEXPORT: When set, the volume implements exporting of NFS volumes.
+// [VOL_CAP_INT_NFSEXPORT]: When set, the volume implements exporting of NFS volumes.
 //
-// VOL_CAP_INT_READDIRATTR: When set, the volume implements the readdirattr() system call
-// (vnop_readdirattr vnode operation).
+// [VOL_CAP_INT_READDIRATTR]: When set, the volume implements the `readdirattr()` system call
+// (`vnop_readdirattr` vnode operation).
 //
-// VOL_CAP_INT_EXCHANGEDATA: When set, the volume implements the exchangedata() system call
-// (VNOP_EXCHANGE vnode operation).
+// [VOL_CAP_INT_EXCHANGEDATA]: When set, the volume implements the [exchangedata] system call
+// (`VNOP_EXCHANGE` vnode operation).
 //
-// VOL_CAP_INT_COPYFILE: When set, the volume implements the VOP_COPYFILE vnode operation. (XXX
-// There should be a copyfile() system call in <unistd.h>.)
+// [VOL_CAP_INT_COPYFILE]: When set, the volume implements the `VOP_COPYFILE` vnode operation. (XXX
+// There should be a [copyfile] system call in <unistd.h>.)
 //
-// VOL_CAP_INT_ALLOCATE: When set, the volume implements the VNOP_ALLOCATE vnode operation, which
-// means it implements the F_PREALLOCATE selector of fcntl(2).
+// [VOL_CAP_INT_ALLOCATE]: When set, the volume implements the `VNOP_ALLOCATE` vnode operation,
+// which means it implements the [F_PREALLOCATE] selector of fcntl(2).
 //
-// VOL_CAP_INT_VOL_RENAME: When set, the volume implements the ATTR_VOL_NAME attribute for both
-// getattrlist() and setattrlist(). The volume can be renamed by setting ATTR_VOL_NAME with
-// setattrlist().
+// [VOL_CAP_INT_VOL_RENAME]: When set, the volume implements the [ATTR_VOL_NAME] attribute for both
+// [getattrlist] and [setattrlist]. The volume can be renamed by setting [ATTR_VOL_NAME] with
+// [setattrlist].
 //
-// VOL_CAP_INT_ADVLOCK: When set, the volume implements POSIX style byte range locks via
-// vnop_advlock (accessible from fcntl(2)).
+// [VOL_CAP_INT_ADVLOCK]: When set, the volume implements POSIX style byte range locks via
+// `vnop_advlock` (accessible from fcntl(2)).
 //
-// VOL_CAP_INT_FLOCK: When set, the volume implements whole-file flock(2) style locks via
-// vnop_advlock. This includes the O_EXLOCK and O_SHLOCK flags of the open(2) call.
+// [VOL_CAP_INT_FLOCK]: When set, the volume implements whole-file flock(2) style locks via
+// `vnop_advlock`. This includes the [O_EXLOCK] and [O_SHLOCK] flags of the open(2) call.
 //
-// VOL_CAP_INT_EXTENDED_SECURITY: When set, the volume implements extended security (ACLs).
+// [VOL_CAP_INT_EXTENDED_SECURITY]: When set, the volume implements extended security (ACLs).
 //
-// VOL_CAP_INT_USERACCESS: When set, the volume supports the ATTR_CMN_USERACCESS attribute (used to
-// get the user's access mode to the file).
+// [VOL_CAP_INT_USERACCESS]: When set, the volume supports the [ATTR_CMN_USERACCESS] attribute (used
+// to get the user's access mode to the file).
 //
-// VOL_CAP_INT_MANLOCK: When set, the volume supports AFP-style mandatory byte range locks via an
-// ioctl().
+// [VOL_CAP_INT_MANLOCK]: When set, the volume supports AFP-style mandatory byte range locks via an
+// [ioctl].
 //
-// VOL_CAP_INT_EXTENDED_ATTR: When set, the volume implements native extended attribues.
+// [VOL_CAP_INT_EXTENDED_ATTR]: When set, the volume implements native extended attribues.
 //
-// VOL_CAP_INT_NAMEDSTREAMS: When set, the volume supports native named streams.
+// [VOL_CAP_INT_NAMEDSTREAMS]: When set, the volume supports native named streams.
 //
-// VOL_CAP_INT_CLONE: When set, the volume supports clones.
+// [VOL_CAP_INT_CLONE]: When set, the volume supports clones.
 //
-// VOL_CAP_INT_SNAPSHOT: When set, the volume supports snapshots.
+// [VOL_CAP_INT_SNAPSHOT]: When set, the volume supports snapshots.
 //
-// VOL_CAP_INT_RENAME_SWAP: When set, the volume supports swapping file system objects.
+// [VOL_CAP_INT_RENAME_SWAP]: When set, the volume supports swapping file system objects.
 //
-// VOL_CAP_INT_RENAME_EXCL: When set, the volume supports an exclusive rename operation.
+// [VOL_CAP_INT_RENAME_EXCL]: When set, the volume supports an exclusive rename operation.
 //
-// VOL_CAP_INT_RENAME_OPENFAIL: When set, the volume may fail rename operations on files that are
+// [VOL_CAP_INT_RENAME_OPENFAIL]: When set, the volume may fail rename operations on files that are
 // open.
 //
-// VOL_CAP_INT_RENAME_SECLUDE: When set, the volume supports a seclude rename operation.
+// [VOL_CAP_INT_RENAME_SECLUDE]: When set, the volume supports a seclude rename operation.
 //
-// VOL_CAP_INT_ATTRIBUTION_TAG: When set, the volume supports establishing an owner relationship
+// [VOL_CAP_INT_ATTRIBUTION_TAG]: When set, the volume supports establishing an owner relationship
 // between a file (excluding small files) and a process on the first read/write/truncate/clone
 // operation.
 //
-// VOL_CAP_INT_PUNCHHOLE: When set, the volume supports the F_PUNCHHOLE fcntl.
+// [VOL_CAP_INT_PUNCHHOLE]: When set, the volume supports the [F_PUNCHHOLE] fcntl.
 //
-// VOL_CAP_INT_BARRIERFSYNC: When set, the volume supports the F_BARRIERFSYNC fcntl.
+// [VOL_CAP_INT_BARRIERFSYNC]: When set, the volume supports the [F_BARRIERFSYNC] fcntl.
 VOL_CAP_INT_SEARCHFS :: 0x00000001;
 VOL_CAP_INT_ATTRLIST :: 0x00000002;
 VOL_CAP_INT_NFSEXPORT :: 0x00000004;
@@ -5100,13 +5100,10 @@ ATTR_CMN_OWNERID :: 0x00008000;
 ATTR_CMN_GRPID :: 0x00010000;
 ATTR_CMN_ACCESSMASK :: 0x00020000;
 ATTR_CMN_FLAGS :: 0x00040000;
-// The following were defined as:
-//      #define ATTR_CMN_NAMEDATTRCOUNT		0x00080000
-//      #define ATTR_CMN_NAMEDATTRLIST		0x00100000
-// These bits have been salvaged for use as:
-// 	#define ATTR_CMN_GEN_COUNT		0x00080000
-// 	#define ATTR_CMN_DOCUMENT_ID		0x00100000
-// They can only be used with the FSOPT_ATTR_CMN_EXTENDED option flag.
+// The following were defined as: #define [ATTR_CMN_NAMEDATTRCOUNT]		0x00080000 #define
+// [ATTR_CMN_NAMEDATTRLIST]		0x00100000 These bits have been salvaged for use as: #define
+// `ATTR_CMN_GEN_COUNT`		0x00080000 #define [ATTR_CMN_DOCUMENT_ID]		0x00100000 They can only be used
+// with the [FSOPT_ATTR_CMN_EXTENDED] option flag.
 ATTR_CMN_GEN_COUNT :: 0x00080000;
 ATTR_CMN_DOCUMENT_ID :: 0x00100000;
 ATTR_CMN_USERACCESS :: 0x00200000;
@@ -5119,22 +5116,22 @@ ATTR_CMN_FULLPATH :: 0x08000000;
 ATTR_CMN_ADDEDTIME :: 0x10000000;
 ATTR_CMN_ERROR :: 0x20000000;
 ATTR_CMN_DATA_PROTECT_FLAGS :: 0x40000000;
-// ATTR_CMN_RETURNED_ATTRS is only valid with getattrlist(2) and getattrlistbulk(2). It is always
+// `ATTR_CMN_RETURNED_ATTRS` is only valid with getattrlist(2) and getattrlistbulk(2). It is always
 // the first attribute in the return buffer.
 ATTR_CMN_RETURNED_ATTRS :: cast(u32) (0x80000000);
 ATTR_CMN_VALIDMASK :: cast(u32) (0xffffffff);
-// The settable ATTR_CMN_* attributes include the following: ATTR_CMN_SCRIPT ATTR_CMN_CRTIME
-// ATTR_CMN_MODTIME ATTR_CMN_CHGTIME
+// The settable `ATTR_CMN_*` attributes include the following: [ATTR_CMN_SCRIPT] [ATTR_CMN_CRTIME]
+// [ATTR_CMN_MODTIME] [ATTR_CMN_CHGTIME]
 //
-// ATTR_CMN_ACCTIME ATTR_CMN_BKUPTIME ATTR_CMN_FNDRINFO ATTR_CMN_OWNERID
+// [ATTR_CMN_ACCTIME] [ATTR_CMN_BKUPTIME] [ATTR_CMN_FNDRINFO] [ATTR_CMN_OWNERID]
 //
-// ATTR_CMN_GRPID ATTR_CMN_ACCESSMASK ATTR_CMN_FLAGS
+// [ATTR_CMN_GRPID] [ATTR_CMN_ACCESSMASK] [ATTR_CMN_FLAGS]
 //
-// ATTR_CMN_EXTENDED_SECURITY ATTR_CMN_UUID
+// [ATTR_CMN_EXTENDED_SECURITY] [ATTR_CMN_UUID]
 //
-// ATTR_CMN_GRPUUID
+// [ATTR_CMN_GRPUUID]
 //
-// ATTR_CMN_DATA_PROTECT_FLAGS
+// [ATTR_CMN_DATA_PROTECT_FLAGS]
 ATTR_CMN_SETMASK :: 0x51C7FF00;
 ATTR_CMN_VOLSETMASK :: 0x00006700;
 ATTR_VOL_FSTYPE :: 0x00000001;
@@ -5166,7 +5163,8 @@ ATTR_VOL_RESERVED_SIZE :: 0x20000000;
 ATTR_VOL_ATTRIBUTES :: 0x40000000;
 ATTR_VOL_INFO :: cast(u32) (0x80000000);
 ATTR_VOL_VALIDMASK :: cast(u32) (0xf0ffffff);
-// The list of settable ATTR_VOL_* attributes include the following: ATTR_VOL_NAME ATTR_VOL_INFO
+// The list of settable `ATTR_VOL_*` attributes include the following: [ATTR_VOL_NAME]
+// [ATTR_VOL_INFO]
 ATTR_VOL_SETMASK :: cast(u32) (0x80002000);
 // File/directory attributes:
 ATTR_DIR_LINKCOUNT :: 0x00000001;
@@ -5175,7 +5173,7 @@ ATTR_DIR_MOUNTSTATUS :: 0x00000004;
 ATTR_DIR_ALLOCSIZE :: 0x00000008;
 ATTR_DIR_IOBLOCKSIZE :: 0x00000010;
 ATTR_DIR_DATALENGTH :: 0x00000020;
-// ATTR_DIR_MOUNTSTATUS Flags:
+// [ATTR_DIR_MOUNTSTATUS] Flags:
 DIR_MNTSTATUS_MNTPOINT :: 0x00000001;
 DIR_MNTSTATUS_TRIGGER :: 0x00000002;
 ATTR_DIR_VALIDMASK :: 0x0000003f;
@@ -5192,7 +5190,7 @@ ATTR_FILE_DATAALLOCSIZE :: 0x00000400;
 ATTR_FILE_RSRCLENGTH :: 0x00001000;
 ATTR_FILE_RSRCALLOCSIZE :: 0x00002000;
 ATTR_FILE_VALIDMASK :: 0x000037FF;
-// Settable ATTR_FILE_* attributes include: ATTR_FILE_DEVTYPE
+// Settable `ATTR_FILE_*` attributes include: [ATTR_FILE_DEVTYPE]
 ATTR_FILE_SETMASK :: 0x00000020;
 // CMNEXT attributes extend the common attributes, but in the forkattr field
 ATTR_CMNEXT_RELPATH :: 0x00000004;
@@ -5239,7 +5237,7 @@ SRCHFS_VALIDOPTIONSMASK :: cast(u32) (0x800003ff);
 FST_EOF :: -1; // end-of-file offset
 _SYS_NAMELEN :: 256;
 GLOB_APPEND :: 0x0001; // Append to output from previous call.
-GLOB_DOOFFS :: 0x0002; // Use gl_offs.
+GLOB_DOOFFS :: 0x0002; // Use `gl_offs`.
 GLOB_ERR :: 0x0004; // Return on error.
 GLOB_MARK :: 0x0008; // Append / to matching directories.
 GLOB_NOCHECK :: 0x0010; // Return pattern itself if nothing matches.
@@ -5247,12 +5245,12 @@ GLOB_NOSORT :: 0x0020; // Don't sort.
 GLOB_NOESCAPE :: 0x2000; // Disable backslash escaping.
 GLOB_NOSPACE :: -1; // Malloc call failed.
 GLOB_ABORTED :: -2; // Unignored error.
-GLOB_NOMATCH :: -3; // No match and GLOB_NOCHECK was not set.
+GLOB_NOMATCH :: -3; // No match and [GLOB_NOCHECK] was not set.
 GLOB_NOSYS :: -4; // Obsolete: source comptability only.
 GLOB_ALTDIRFUNC :: 0x0040; // Use alternately specified directory funcs.
 GLOB_BRACE :: 0x0080; // Expand braces ala csh.
 GLOB_MAGCHAR :: 0x0100; // Pattern had globbing characters.
-GLOB_NOMAGIC :: 0x0200; // GLOB_NOCHECK without magic chars (csh).
+GLOB_NOMAGIC :: 0x0200; // [GLOB_NOCHECK] without magic chars (csh).
 GLOB_QUOTE :: 0x0400; // Quote special chars with \.
 GLOB_TILDE :: 0x0800; // Expand tilde names from the passwd file.
 GLOB_LIMIT :: 0x1000; // limit number of returned paths
@@ -5320,7 +5318,7 @@ MNT_SNAPSHOT :: 0x40000000; // The mount is a snapshot
 MNT_STRICTATIME :: cast(u32) (0x80000000); // enable strict update of file access time
 // backwards compatibility only
 MNT_UNKNOWNPERMISSIONS :: MNT_IGNORE_OWNERSHIP;
-// XXX I think that this could now become (~(MNT_CMDFLAGS)) but the 'mount' program may need
+// XXX I think that this could now become (~([MNT_CMDFLAGS])) but the 'mount' program may need
 // changing to handle this.
 MNT_VISFLAGMASK :: cast(u32) (0xdff0f7ff);
 MNT_UPDATE :: 0x00010000; // not a real mount, just an update
@@ -5374,23 +5372,25 @@ NFS_MAX_FH_SIZE :: NFSV4_MAX_FH_SIZE;
 NFSV4_MAX_FH_SIZE :: 128;
 NFSV3_MAX_FH_SIZE :: 64;
 NFSV2_MAX_FH_SIZE :: 32;
-// Cryptex authentication Note: these 2 enums are used in conjunction, graftdmg_type is used for
-// authentication while grafting cryptexes and cryptex_auth_type is currently used for
-// authentication while mounting generic cryptexes. We need to make sure we do not use the reserved
-// values in each for a new authentication type.
+// Cryptex authentication
+//
+// **Note:** these 2 enums are used in conjunction, `graftdmg_type` is used for authentication while
+// grafting cryptexes and `cryptex_auth_type` is currently used for authentication while mounting
+// generic cryptexes. We need to make sure we do not use the reserved values in each for a new
+// authentication type.
 //
 // bump up the version for any change that has kext dependency
 CRYPTEX_AUTH_STRUCT_VERSION :: 2;
 ST_RDONLY :: 0x00000001; // Read-only file system
 ST_NOSUID :: 0x00000002; // Does not honor setuid/setgid
-// wordexp() flags Argument
+// [wordexp] flags Argument
 WRDE_APPEND :: 0x01;
 WRDE_DOOFFS :: 0x02;
 WRDE_NOCMD :: 0x04;
 WRDE_REUSE :: 0x08;
 WRDE_SHOWERR :: 0x10;
 WRDE_UNDEF :: 0x20;
-// wordexp() Return Values
+// [wordexp] Return Values
 //
 // required
 WRDE_BADCHAR :: 1;
@@ -5514,7 +5514,7 @@ COPYFILE_DATA :: 1 << 3;
 COPYFILE_SECURITY :: COPYFILE_STAT | COPYFILE_ACL;
 COPYFILE_METADATA :: COPYFILE_SECURITY | COPYFILE_XATTR;
 COPYFILE_ALL :: COPYFILE_METADATA | COPYFILE_DATA;
-COPYFILE_NOCACHE :: 1 << 14; // when using fcopyfile() force the fd to turn caching off
+COPYFILE_NOCACHE :: 1 << 14; // when using [fcopyfile] force the fd to turn caching off
 COPYFILE_RECURSIVE :: 1 << 15; // Descend into hierarchies
 COPYFILE_CHECK :: 1 << 16; // return flags for xattr or acls if set
 COPYFILE_EXCL :: 1 << 17; // fail if destination exists
@@ -5636,7 +5636,7 @@ PROC_PPID_ONLY :: 6;
 PROC_KDBG_ONLY :: 7;
 PROC_FLAG_SYSTEM :: 1; // System process
 PROC_FLAG_TRACED :: 2; // process currently being traced, possibly by gdb
-PROC_FLAG_INEXIT :: 4; // process is working its way in exit()
+PROC_FLAG_INEXIT :: 4; // process is working its way in `exit()`
 PROC_FLAG_PPWAIT :: 8;
 PROC_FLAG_LP64 :: 0x10; // 64bit process
 PROC_FLAG_SLEADER :: 0x20; // The process is the session leader
@@ -5671,17 +5671,17 @@ TH_STATE_UNINTERRUPTIBLE :: 4;
 TH_STATE_HALTED :: 5;
 TH_FLAGS_SWAPPED :: 0x1; // thread is swapped out
 TH_FLAGS_IDLE :: 0x2; // thread is an idle thread
-// ```
+// ```c
 // 	workqueue state (pwq_state field)
 // ```
 WQ_EXCEEDED_CONSTRAINED_THREAD_LIMIT :: 0x1;
 WQ_EXCEEDED_TOTAL_THREAD_LIMIT :: 0x2;
 WQ_FLAGS_AVAILABLE :: 0x4;
-// WQ_EXCEEDED_COOPERATIVE_THREAD_LIMIT is set if wq has scheduled cooperative threads upto the
+// `WQ_EXCEEDED_COOPERATIVE_THREAD_LIMIT` is set if wq has scheduled cooperative threads upto the
 // cooperative thread pool limit and there is still more work pending in the cooperative pool that
 // require a thread.
 WQ_EXCEEDED_COOPERATIVE_THREAD_LIMIT :: 0x8;
-// WQ_EXCEEDED_ACTIVE_CONSTRAINED_THREAD_LIMIT is set when wq has pending thread requests for the
+// `WQ_EXCEEDED_ACTIVE_CONSTRAINED_THREAD_LIMIT` is set when wq has pending thread requests for the
 // constrained thread pool; but, has failed the allowance check because of active thread limit.
 WQ_EXCEEDED_ACTIVE_CONSTRAINED_THREAD_LIMIT :: 0x10;
 PROC_FP_SHARED :: 1; // shared by more than one fd
@@ -5726,7 +5726,7 @@ SOI_S_INCOMP :: 0x0800; // Unaccepted, incomplete connection
 SOI_S_COMP :: 0x1000; // unaccepted, complete connection
 SOI_S_ISDISCONNECTED :: 0x2000; // socket disconnected from peer
 SOI_S_DRAINING :: 0x4000; // close waiting for blocked system calls to drain
-// keep in sync with KQ_* in sys/eventvar.h
+// keep in sync with `KQ_*` in sys/eventvar.h
 PROC_KQUEUE_SELECT :: 0x0001;
 PROC_KQUEUE_SLEEP :: 0x0002;
 PROC_KQUEUE_32 :: 0x0008;
@@ -5758,7 +5758,7 @@ PROC_CHANNEL_FLAGS_USER_PACKET_POOL :: 0x20;
 PROC_CHANNEL_FLAGS_DEFUNCT_OK :: 0x40;
 PROC_CHANNEL_FLAGS_LOW_LATENCY :: 0x80;
 PROC_CHANNEL_FLAGS_MONITOR :: PROC_CHANNEL_FLAGS_MONITOR_TX | PROC_CHANNEL_FLAGS_MONITOR_RX;
-// Flavors for proc_pidinfo()
+// Flavors for [proc_pidinfo]
 PROC_PIDLISTFDS :: 1;
 PROC_PIDLISTFD_SIZE :: 8;
 PROC_PIDTASKALLINFO :: 2;
@@ -5794,7 +5794,7 @@ PROC_PID_RUSAGE :: 16;
 PROC_PID_RUSAGE_SIZE :: 0x0;
 PROC_PIDARCHINFO :: 19;
 PROC_PIDARCHINFO_SIZE :: 8;
-// Flavors for proc_pidfdinfo
+// Flavors for [proc_pidfdinfo]
 PROC_PIDFDVNODEINFO :: 1;
 PROC_PIDFDVNODEINFO_SIZE :: 176;
 PROC_PIDFDVNODEPATHINFO :: 2;
@@ -5813,60 +5813,58 @@ PROC_PIDFDATALKINFO :: 8;
 PROC_PIDFDATALKINFO_SIZE :: 160;
 PROC_PIDFDCHANNELINFO :: 10;
 PROC_PIDFDCHANNELINFO_SIZE :: 56;
-PROC_PIDFILEPORTVNODEPATHINFO :: 2; // out: vnode_fdinfowithpath
+PROC_PIDFILEPORTVNODEPATHINFO :: 2; // out: [vnode_fdinfowithpath]
 PROC_PIDFILEPORTVNODEPATHINFO_SIZE :: PROC_PIDFDVNODEPATHINFO_SIZE;
-PROC_PIDFILEPORTSOCKETINFO :: 3; // out: socket_fdinfo
+PROC_PIDFILEPORTSOCKETINFO :: 3; // out: [socket_fdinfo]
 PROC_PIDFILEPORTSOCKETINFO_SIZE :: PROC_PIDFDSOCKETINFO_SIZE;
-PROC_PIDFILEPORTPSHMINFO :: 5; // out: pshm_fdinfo
+PROC_PIDFILEPORTPSHMINFO :: 5; // out: [pshm_fdinfo]
 PROC_PIDFILEPORTPSHMINFO_SIZE :: PROC_PIDFDPSHMINFO_SIZE;
-PROC_PIDFILEPORTPIPEINFO :: 6; // out: pipe_fdinfo
+PROC_PIDFILEPORTPIPEINFO :: 6; // out: [pipe_fdinfo]
 PROC_PIDFILEPORTPIPEINFO_SIZE :: PROC_PIDFDPIPEINFO_SIZE;
-// used for proc_setcontrol
+// used for `proc_setcontrol`
 PROC_SELFSET_PCONTROL :: 1;
 PROC_SELFSET_THREADNAME :: 2;
 PROC_SELFSET_THREADNAME_SIZE :: MAXTHREADNAMESIZE - 1;
 PROC_SELFSET_VMRSRCOWNER :: 3;
 PROC_SELFSET_DELAYIDLESLEEP :: 4;
-// used for proc_dirtycontrol
+// used for `proc_dirtycontrol`
 PROC_DIRTYCONTROL_TRACK :: 1;
 PROC_DIRTYCONTROL_SET :: 2;
 PROC_DIRTYCONTROL_GET :: 3;
 PROC_DIRTYCONTROL_CLEAR :: 4;
-// proc_track_dirty() flags
+// [proc_track_dirty] flags
 PROC_DIRTY_TRACK :: 0x1;
 PROC_DIRTY_ALLOW_IDLE_EXIT :: 0x2;
 PROC_DIRTY_DEFER :: 0x4;
 PROC_DIRTY_LAUNCH_IN_PROGRESS :: 0x8;
 PROC_DIRTY_DEFER_ALWAYS :: 0x10;
 PROC_DIRTY_SHUTDOWN_ON_CLEAN :: 0x20;
-// proc_get_dirty() flags
+// [proc_get_dirty] flags
 PROC_DIRTY_TRACKED :: 0x1;
 PROC_DIRTY_ALLOWS_IDLE_EXIT :: 0x2;
 PROC_DIRTY_IS_DIRTY :: 0x4;
 PROC_DIRTY_LAUNCH_IS_IN_PROGRESS :: 0x8;
-// Flavors for proc_udata_info
+// Flavors for [proc_udata_info]
 PROC_UDATA_INFO_GET :: 1;
 PROC_UDATA_INFO_SET :: 2;
-// define PROC_LISTPIDSPATH_PATH_IS_VOLUME
+// @define `PROC_LISTPIDSPATH_PATH_IS_VOLUME`
 //
-// discussion This flag indicates that all processes that hold open
-//               file references on the volume associated with the specified
-//               path should be returned.
+// This flag indicates that all processes that hold open file references on the volume associated
+// with the specified path should be returned.
 PROC_LISTPIDSPATH_PATH_IS_VOLUME :: 1;
-// define PROC_LISTPIDSPATH_EXCLUDE_EVTONLY
+// @define `PROC_LISTPIDSPATH_EXCLUDE_EVTONLY`
 //
-// discussion This flag indicates that file references that were opened
-//               with the O_EVTONLY flag should be excluded from the matching
-//               criteria.
+// This flag indicates that file references that were opened with the [O_EVTONLY] flag should be
+// excluded from the matching criteria.
 PROC_LISTPIDSPATH_EXCLUDE_EVTONLY :: 2;
 // A process can use the following api to set its own process control state on resoure starvation.
-// The argument can have one of the PROC_SETPC_XX values
+// The argument can have one of the `PROC_SETPC_XX` values
 PROC_SETPC_NONE :: 0x0;
 PROC_SETPC_THROTTLEMEM :: 1;
 PROC_SETPC_SUSPEND :: 2;
 PROC_SETPC_TERMINATE :: 3;
 PROC_CSM_ALL :: 0x0001; // Set all available mitigations
-PROC_CSM_NOSMT :: 0x0002; // Set NO_SMT - see above
+PROC_CSM_NOSMT :: 0x0002; // Set `NO_SMT` - see above
 PROC_CSM_TECS :: 0x0004; // Execute VERW on every return to user mode
 VM_PAGE_QUERY_PAGE_PRESENT :: 0x0001;
 VM_PAGE_QUERY_PAGE_FICTITIOUS :: 0x0002;
@@ -6706,11 +6704,11 @@ SWITCH_OPTION_DEPRESS :: 1;
 SWITCH_OPTION_WAIT :: 2;
 RPC_SIGBUF_SIZE :: 8;
 RPC_SUBSYSTEM_NULL :: cast(*rpc_subsystem) 0x0;
-// group voucher_mach_msg Prototypes
+// @group `voucher_mach_msg` Prototypes
 VOUCHER_MACH_MSG_API_VERSION :: 20140205;
-// const VOUCHER_MACH_MSG_STATE_UNCHANGED
+// @const `VOUCHER_MACH_MSG_STATE_UNCHANGED`
 //
-// discussion Constant indicating no state change occurred.
+// Constant indicating no state change occurred.
 VOUCHER_MACH_MSG_STATE_UNCHANGED :: cast,trunc(*voucher_mach_msg_state_s) ~0x0;
 KDBG_CLASS_MASK :: cast(u32) (0xff000000);
 KDBG_CLASS_OFFSET :: 24;
@@ -6815,7 +6813,7 @@ DBG_MACH_VM_LOCK_PERF :: 0xB1; // Performance of VM Locks
 DBG_MACH_MEMINFO :: 0xB2; // General system memory information
 DBG_MACH_VM_COMPRESSOR :: 0xB3; // Mach VM Compressor
 DBG_MACH_VM_PAGEOUT :: 0xB4; // Mach VM Page Replacement
-// Codes for DBG_MACH_IO
+// Codes for [DBG_MACH_IO]
 DBC_MACH_IO_MMIO_READ :: 0x1;
 DBC_MACH_IO_MMIO_WRITE :: 0x2;
 DBC_MACH_IO_PHYS_READ :: 0x3;
@@ -6829,9 +6827,9 @@ DBG_INTR_TYPE_OTHER :: 0x3; // other (usually external) interrupt
 DBG_INTR_TYPE_PMI :: 0x4; // performance monitor interrupt
 DBG_INTR_TYPE_RSVD1 :: 0x5; // reserved interrupt kind
 MACH_SCHED :: 0x0; // Scheduler
-MACH_STACK_ATTACH :: 0x1; // stack_attach()
-MACH_STACK_HANDOFF :: 0x2; // stack_handoff()
-MACH_CALL_CONT :: 0x3; // call_continuation()
+MACH_STACK_ATTACH :: 0x1; // `stack_attach()`
+MACH_STACK_HANDOFF :: 0x2; // `stack_handoff()`
+MACH_CALL_CONT :: 0x3; // `call_continuation()`
 MACH_CALLOUT :: 0x4; // callouts
 MACH_STACK_DETACH :: 0x5;
 MACH_MAKE_RUNNABLE :: 0x6; // make thread runnable
@@ -6848,7 +6846,7 @@ MACH_GET_URGENCY :: 0x14; // Urgency queried by platform
 MACH_URGENCY :: 0x15;
 MACH_REDISPATCH :: 0x16; // "next thread" thread redispatched
 MACH_REMOTE_AST :: 0x17; // AST signal issued to remote processor
-MACH_SCHED_CHOOSE_PROCESSOR :: 0x18; // Result of choose_processor
+MACH_SCHED_CHOOSE_PROCESSOR :: 0x18; // Result of `choose_processor`
 MACH_DEEP_IDLE :: 0x19; // deep idle on master processor
 MACH_CPU_THROTTLE_DISABLE :: 0x1b; // Global CPU Throttle Disable
 MACH_RW_PROMOTE :: 0x1c; // promoted due to RW lock promotion
@@ -6885,9 +6883,9 @@ MACH_SET_RT_DEADLINE :: 0x43; // set thread->realtime.deadline
 MACH_CANCEL_RT_DEADLINE :: 0x44; // cancel thread->realtime.deadline
 MACH_RT_SIGNAL_SPILL :: 0x45; // RT spill signal sent to cpuid
 MACH_RT_STEAL :: 0x46; // RT thread stolen or spilled
-MACH_PENDING_AST_URGENT :: 0x47; // CPU pending_AST_URGENT set/cleared
-MACH_SCHED_THREAD_SELECT :: 0x48; // Result of thread_select
-MACH_SCHED_NEXT_PROCESSOR :: 0x49; // Result of choose_next_rt_processor_for_IPI
+MACH_PENDING_AST_URGENT :: 0x47; // CPU `pending_AST_URGENT` set/cleared
+MACH_SCHED_THREAD_SELECT :: 0x48; // Result of `thread_select`
+MACH_SCHED_NEXT_PROCESSOR :: 0x49; // Result of `choose_next_rt_processor_for_IPI`
 MACH_PSET_AVG_EXEC_TIME :: 0x50;
 MACH_SUSPEND_USERSPACE :: 0x51; // userspace threads are suspended
 MACH_PREEMPTION_EXPIRED :: 0x52; // preemption disable threshold crossed
@@ -6914,10 +6912,10 @@ MACH_SCHED_PREFERRED_PSET :: 0x67; // Recommendation change for a thread group a
 MACH_SCHED_ONCORE_PREEMPT :: 0x68; // CLPC requested thread preemption
 MACH_SCHED_MODE_CHANGE :: 0x69; // thread scheduling mode change
 MACH_SCHED_THREAD_HANDOFF :: 0x6a; // attempt direct context switch to identified thread
-MACH_SCHED_CLUTCH_ROOT_BUCKET_STATE :: 0x0; // __unused
-MACH_SCHED_CLUTCH_TG_BUCKET_STATE :: 0x1; // __unused
+MACH_SCHED_CLUTCH_ROOT_BUCKET_STATE :: 0x0; // `__unused`
+MACH_SCHED_CLUTCH_TG_BUCKET_STATE :: 0x1; // `__unused`
 MACH_SCHED_CLUTCH_THREAD_SELECT :: 0x2; // Thread selection events for Clutch scheduler
-MACH_SCHED_CLUTCH_THREAD_STATE :: 0x3; // __unused
+MACH_SCHED_CLUTCH_THREAD_STATE :: 0x3; // `__unused`
 MACH_SCHED_CLUTCH_TG_BUCKET_PRI :: 0x4; // Clutch bucket priority update event
 MACH_SCHED_EDGE_CLUSTER_OVERLOAD :: 0x5; // Cluster experienced overload; migrating threads to other clusters
 MACH_SCHED_EDGE_STEAL :: 0x6; // Per-cluster avg. thread execution time
@@ -6928,7 +6926,7 @@ MACH_SCHED_CLUTCH_THR_COUNT :: 0xa; // Clutch scheduler runnable thread counts
 MACH_SCHED_EDGE_LOAD_AVG :: 0xb; // Per-cluster load average
 MACH_SCHED_EDGE_CLUSTER_SHARED_LOAD :: 0xc; // Per-cluster shared resource load
 MACH_SCHED_EDGE_RSRC_HEAVY_THREAD :: 0xd; // Resource heavy thread state
-MACH_SCHED_EDGE_SHARED_RSRC_MIGRATE :: 0xe; // __unused
+MACH_SCHED_EDGE_SHARED_RSRC_MIGRATE :: 0xe; // `__unused`
 MACH_SCHED_EDGE_STIR_THE_POT :: 0xf; // Rotate running threads on and off P-cores to share time and make roughly equal forward progress
 WORKGROUP_INTERVAL_CREATE :: 0x0; // work interval creation
 WORKGROUP_INTERVAL_DESTROY :: 0x1; // work interval destruction
@@ -6941,7 +6939,7 @@ WORKGROUP_INTERVAL_SET_WORKLOAD_ID_NAME :: 0x7; // work interval set workload id
 KCOV_STKSZ_THRESHOLD_ABOVE :: 0x0; // thread stack is above threshold
 KCOV_STKSZ_THRESHOLD_BELOW :: 0x1; // thread stack is below threshold
 KCOV_STKSZ_DELTA :: 0x2; // thread stack change is larger than delta.
-// Codes for Mach Virtual Memory (DBG_MACH_VM)
+// Codes for Mach Virtual Memory ([DBG_MACH_VM])
 DBG_VM_VNODE_PAGEOUT :: 0x001;
 DBG_VM_FAULT_INTERNAL :: 0x002;
 DBG_VM_PURGEABLE_TOKEN_ADD :: 0x040;
@@ -6949,7 +6947,7 @@ DBG_VM_PURGEABLE_TOKEN_DELETE :: 0x041;
 DBG_VM_PURGEABLE_TOKEN_RIPEN :: 0x042;
 DBG_VM_PURGEABLE_OBJECT_ADD :: 0x048;
 DBG_VM_PURGEABLE_OBJECT_REMOVE :: 0x049;
-// was: DBG_VM_PURGEABLE_OBJECT_PURGE 0x04a
+// was: `DBG_VM_PURGEABLE_OBJECT_PURGE` 0x04a
 DBG_VM_PURGEABLE_OBJECT_PURGE_ALL :: 0x04b;
 DBG_VM_PURGEABLE_OBJECT_PURGE_ONE :: 0x04c;
 DBG_VM_PURGEABLE_OBJECT_PURGE_LOOP :: 0x04e;
@@ -7015,7 +7013,7 @@ DBG_VM_TAG_PAGE_INACTIVE :: 0x149;
 DBG_VM_TAG_PAGE_CLAIMED :: 0x14a;
 DBG_VM_PAGEOUT_FREE_MTE :: 0x14b;
 DBG_VM_PAGE_MTE_ZFOD :: 0x14c;
-// Previously DBG_VM_MTE_INFO* [0x14d,0x150]
+// Previously `DBG_VM_MTE_INFO`* [0x14d,0x150]
 DBG_VM_REFILL_MTE_2 :: 0x151;
 DBG_VM_KERNEL_TAGGED_INLINE :: 0x152;
 DBG_VM_PAGE_MTE_KERNEL_WAIT_BLOCK :: 0x153;
@@ -7030,7 +7028,7 @@ DBG_VM_OBJECT_READ_AROUND :: 0x167;
 DBG_VM_FAULT_PAGEIN :: 0x168;
 DBG_VM_PAGE_LOCAL_TO_GLOBAL_ACTIVE :: 0x169;
 DBG_VM_REFILL_MTE_NO_PROGRESS :: 0x170;
-// Codes for Working Set Measurement (DBG_MACH_WORKINGSET)
+// Codes for Working Set Measurement ([DBG_MACH_WORKINGSET])
 VM_DISCONNECT_ALL_PAGE_MAPPINGS :: 0x00;
 VM_DISCONNECT_TASK_PAGE_MAPPINGS :: 0x01;
 VM_REAL_FAULT_ADDR_INTERNAL :: 0x02;
@@ -7040,8 +7038,8 @@ VM_REAL_FAULT_ADDR_SHAREDCACHE :: 0x05;
 VM_REAL_FAULT_FAST :: 0x06;
 VM_REAL_FAULT_SLOW :: 0x07;
 VM_MAP_LOOKUP_OBJECT :: 0x08;
-// Fault Type Enumeration (DBG_MACH_WORKINGSET) NB: These are *not* trace codes. They comprise an
-// enumeration passed as an argument to real_fault events.
+// Fault Type Enumeration ([DBG_MACH_WORKINGSET]) NB: These are *not* trace codes. They comprise an
+// enumeration passed as an argument to `real_fault` events.
 DBG_ZERO_FILL_FAULT :: 0x01;
 DBG_PAGEIN_FAULT :: 0x02;
 DBG_COW_FAULT :: 0x03;
@@ -7053,7 +7051,7 @@ DBG_PAGEIND_FAULT :: 0x08;
 DBG_COMPRESSOR_FAULT :: 0x09;
 DBG_COMPRESSOR_SWAPIN_FAULT :: 0x0a;
 DBG_COR_FAULT :: 0x0b;
-// Codes for VM Compressor (DBG_MACH_VM_COMPRESSOR)
+// Codes for VM Compressor ([DBG_MACH_VM_COMPRESSOR])
 DBG_CSEG_BUSY :: 0x01;
 DBG_CSEG_SLEEP :: 0x02;
 DBG_COMPACT_AND_SWAP :: 0x03;
@@ -7070,23 +7068,23 @@ DBG_CPGR_GET :: 0x10;
 DBG_CPGR_PUT :: 0x11;
 DBG_CPGR_CLR :: 0x12;
 DBG_CPGR_REAP :: 0x13;
-// Codes for VM Page Replacement (DBG_MACH_VM_PAGEOUT)
+// Codes for VM Page Replacement ([DBG_MACH_VM_PAGEOUT])
 DBG_PGOUT_FREE_SPECULATIVE :: 0x01;
 DBG_PGOUT_FREE_CLEANED :: 0x02;
 DBG_PGOUT_FREE_ANON :: 0x03;
 DBG_PGOUT_FREE_EXTERNAL :: 0x04;
-// Codes for IPC (DBG_MACH_IPC) unused MACH_TASK_SUSPEND 0x0 was: Suspended a task unused
-// MACH_TASK_RESUME 0x1 was: Resumed a task
+// Codes for IPC ([DBG_MACH_IPC]) unused [MACH_TASK_SUSPEND] 0x0 was: Suspended a task unused
+// [MACH_TASK_RESUME] 0x1 was: Resumed a task
 MACH_THREAD_SET_VOUCHER :: 0x2;
 MACH_IPC_MSG_SEND :: 0x3; // mach msg send, uniq msg info
-MACH_IPC_MSG_RECV :: 0x4; // mach_msg receive
-MACH_IPC_MSG_RECV_VOUCHER_REFUSED :: 0x5; // mach_msg receive, voucher refused
+MACH_IPC_MSG_RECV :: 0x4; // [mach_msg] receive
+MACH_IPC_MSG_RECV_VOUCHER_REFUSED :: 0x5; // [mach_msg] receive, voucher refused
 MACH_IPC_KMSG_FREE :: 0x6; // kernel free of kmsg data
 MACH_IPC_VOUCHER_CREATE :: 0x7; // Voucher added to global voucher hashtable
 MACH_IPC_VOUCHER_CREATE_ATTR_DATA :: 0x8; // Attr data for newly created voucher
 MACH_IPC_VOUCHER_DESTROY :: 0x9; // Voucher removed from global voucher hashtable
 MACH_IPC_KMSG_INFO :: 0xa; // Send/Receive info for a kmsg
-MACH_IPC_KMSG_LINK :: 0xb; // link a kernel kmsg pointer to user mach_msg_header_t
+MACH_IPC_KMSG_LINK :: 0xb; // link a kernel kmsg pointer to user [mach_msg_header_t]
 MACH_IPC_PORT_ENTRY_MODIFY :: 0xc; // A port space gained or lost a port right (reference)
 MACH_IPC_DESTROY_GUARDED_DESC :: 0xd; // Unable to receive a guarded descriptor
 MACH_TASK_SUSPEND :: 0x0; // Suspended a task
@@ -7119,7 +7117,7 @@ MACH_EXCLAVES_SCHEDULER_REQ_PMM_EARLY_ALLOC_RESPONSE :: 0x11;
 MACH_EXCLAVES_SCHEDULER_REQ_WATCHDOG_PANIC :: 0x12;
 MACH_EXCLAVES_SCHEDULER_REQ_RESUME_WITH_HOSTID_WITH_AST :: 0x13;
 MACH_EXCLAVES_SCHEDULER_REQ_RESUME_WITH_FLAGS :: 0x14;
-// Codes for Epoch Sync (DBG_MACH_EPOCH_SYNC)
+// Codes for Epoch Sync ([DBG_MACH_EPOCH_SYNC])
 MACH_EPOCH_SYNC_WAIT_STALE :: 0x0;
 MACH_EPOCH_SYNC_WAIT :: 0x1;
 MACH_EPOCH_SYNC_WAKE_NO_WAITERS :: 0x2;
@@ -7127,7 +7125,7 @@ MACH_EPOCH_SYNC_WAKE_ONE :: 0x3;
 MACH_EPOCH_SYNC_WAKE_ALL :: 0x4;
 MACH_EPOCH_SYNC_WAKE_ONE_WITH_OWNER :: 0x5;
 MACH_EPOCH_SYNC_WAKE_THREAD :: 0x6;
-// Codes for thread groups (DBG_MACH_THREAD_GROUP)
+// Codes for thread groups ([DBG_MACH_THREAD_GROUP])
 MACH_THREAD_GROUP_NEW :: 0x0;
 MACH_THREAD_GROUP_FREE :: 0x1;
 MACH_THREAD_GROUP_SET :: 0x2;
@@ -7139,13 +7137,13 @@ MACH_THREAD_GROUP_PREADOPT :: 0x7;
 MACH_THREAD_GROUP_PREADOPT_NEXTTIME :: 0x8;
 MACH_THREAD_GROUP_PREADOPT_CLEAR :: 0x9;
 MACH_THREAD_GROUP_PREADOPT_NA :: 0xa;
-// Codes for coalitions (DBG_MACH_COALITION)
+// Codes for coalitions ([DBG_MACH_COALITION])
 MACH_COALITION_NEW :: 0x0;
 MACH_COALITION_FREE :: 0x1;
 MACH_COALITION_ADOPT :: 0x2;
 MACH_COALITION_REMOVE :: 0x3;
 MACH_COALITION_THREAD_GROUP_SET :: 0x4;
-// Codes for pmap (DBG_MACH_PMAP)
+// Codes for pmap ([DBG_MACH_PMAP])
 PMAP__CREATE :: 0x0;
 PMAP__DESTROY :: 0x1;
 PMAP__PROTECT :: 0x2;
@@ -7188,18 +7186,18 @@ MACH_BRIDGE_TS_PARAMS :: 0x4; // recompute timestamp conversion parameters
 MACH_BRIDGE_SKIP_TS :: 0x5; // skip timestamp
 MACH_BRIDGE_TS_MISMATCH :: 0x6; // mismatch between predicted and received remote timestamp
 MACH_BRIDGE_OBSV_RATE :: 0x7; // out of range observed rates
-// Codes for Stackshot/Microstackshot (DBG_MACH_STACKSHOT)
+// Codes for Stackshot/Microstackshot ([DBG_MACH_STACKSHOT])
 MICROSTACKSHOT_RECORD :: 0x0;
 MICROSTACKSHOT_GATHER :: 0x1;
 STACKSHOT_RECORD :: 0x2; // START/END, syscall stackshot
 STACKSHOT_RECORD_SHORT :: 0x3; // ran out of space inside stackshot, growing buffer
 STACKSHOT_KERN_RECORD :: 0x4; // START/END, internal stackshot
-// Codes for sysdiagnose (DBG_MACH_SYSDIAGNOSE)
+// Codes for sysdiagnose ([DBG_MACH_SYSDIAGNOSE])
 SYSDIAGNOSE_NOTIFY_USER :: 0x0;
 SYSDIAGNOSE_FULL :: 0x1;
 SYSDIAGNOSE_STACKSHOT :: 0x2;
 SYSDIAGNOSE_TAILSPIN :: 0x3;
-// Codes for Selective Forced Idle (DBG_MACH_SFI)
+// Codes for Selective Forced Idle ([DBG_MACH_SFI])
 SFI_SET_WINDOW :: 0x0;
 SFI_CANCEL_WINDOW :: 0x1;
 SFI_SET_CLASS_OFFTIME :: 0x2;
@@ -7211,9 +7209,9 @@ SFI_WAIT_CANCELED :: 0x7;
 SFI_PID_SET_MANAGED :: 0x8;
 SFI_PID_CLEAR_MANAGED :: 0x9;
 SFI_GLOBAL_DEFER :: 0xa;
-// Codes for Zone Allocator (DBG_MACH_ZALLOC)
+// Codes for Zone Allocator ([DBG_MACH_ZALLOC])
 ZALLOC_ZCRAM :: 0x0;
-// Codes for Mach resource management (DBG_MACH_RESOURCE) _K32A/B codes start at double the low
+// Codes for Mach resource management ([DBG_MACH_RESOURCE]) _K32A/B codes start at double the low
 // nibble
 RMON_ENABLE_CPUUSAGE_MONITOR :: 0x001;
 RMON_CPUUSAGE_VIOLATED :: 0x002;
@@ -7233,7 +7231,7 @@ RMON_PHYSWRITES_VIOLATED :: 0x023;
 RMON_LOGWRITES_VIOLATED_K32A :: 0x024;
 RMON_LOGWRITES_VIOLATED_K32B :: 0x025;
 RMON_DISABLE_IO_MONITOR :: 0x02f;
-// Codes for x86 Hypervisor (DBG_MACH_HV)
+// Codes for x86 Hypervisor ([DBG_MACH_HV])
 HV_X86_ENTER :: 0x00;
 HV_X86_ENTER_ERROR :: 0x01;
 HV_X86_TRAP_TASK :: 0x02;
@@ -7409,8 +7407,8 @@ DBG_IOAFK :: 55; // AppleFirmwareKit
 DBG_IOSURFACEPA :: 64; // IOSurface page mappings
 DBG_IOMDPA :: 65; // IOMemoryDescriptor page mappings
 DBG_IODARTPA :: 66; // DART page mappings
-DBG_IOPOINTING :: DBG_IOHID; // OBSOLETE: Use DBG_IOHID instead
-DBG_IODISK :: DBG_IOSTORAGE; // OBSOLETE: Use DBG_IOSTORAGE instead
+DBG_IOPOINTING :: DBG_IOHID; // OBSOLETE: Use [DBG_IOHID] instead
+DBG_IODISK :: DBG_IOSTORAGE; // OBSOLETE: Use [DBG_IOSTORAGE] instead
 DBG_DRVSTORAGE :: 1; // Storage layers
 DBG_DRVNETWORK :: 2; // Network layers
 DBG_DRVKEYBOARD :: 3; // Keyboard
@@ -7445,8 +7443,8 @@ DBG_DRVVIRTIO :: 32; // Hypervisor VirtIO
 DBG_DRVCELLULAR :: 33; // Cellular
 DBG_DRVSPMI :: 34; // System Power Management Interface
 DBG_DRVCORECAPTURE :: 35; // CoreCapture
-DBG_DRVPOINTING :: DBG_DRVHID; // OBSOLETE: Use DBG_DRVHID instead
-DBG_DRVDISK :: DBG_DRVSTORAGE; // OBSOLETE: Use DBG_DRVSTORAGE instead
+DBG_DRVPOINTING :: DBG_DRVHID; // OBSOLETE: Use [DBG_DRVHID] instead
+DBG_DRVDISK :: DBG_DRVSTORAGE; // OBSOLETE: Use [DBG_DRVSTORAGE] instead
 DBG_DLIL_STATIC :: 1; // Static DLIL code
 DBG_DLIL_PR_MOD :: 2; // DLIL Protocol Module
 DBG_DLIL_IF_MOD :: 3; // DLIL Interface Module
@@ -7472,7 +7470,7 @@ DBG_VFS :: 0x13; // VFS layer events
 DBG_LIVEFS :: 0x14; // LiveFS events; see the FSKit project
 DBG_NFS :: 0x15; // NFS-specific events; see the nfs project
 DBG_CONTENT_PROT :: 0xCF; // Content Protection Events: see bsd/sys/cprotect.h
-// For Kernel Debug Sub Class DBG_HFS, state bits for hfs_update event
+// For Kernel Debug Sub Class [DBG_HFS], state bits for `hfs_update` event
 DBG_HFS_UPDATE_ACCTIME :: 0x01;
 DBG_HFS_UPDATE_MODTIME :: 0x02;
 DBG_HFS_UPDATE_CHGTIME :: 0x04;
@@ -7559,7 +7557,7 @@ FSRW_BIO_CREATE_SHADOW :: 397; // 0x3010634
 FSRW_BIO_MAKE_PRIVATE :: 398; // 0x3010638
 FSRW_BIO_BUF_INVALIDATEBLKS :: 399; // 0x301063c
 FSRW_BIO_BRELSE_SHADOW :: 400; // 0x3010640
-// Codes for Kernel Debug Sub Class DBG_VFS
+// Codes for Kernel Debug Sub Class [DBG_VFS]
 DBG_VFS_IO_COMPRESSION_STATS :: 0x1000;
 DBG_BSD_PROC :: 0x01; // process/signals related
 DBG_BSD_MEMSTAT :: 0x02; // memorystatus / jetsam operations
@@ -7589,7 +7587,7 @@ BSD_MEMSTAT_FAST_JETSAM :: 15; // Aggressive jetsam ("clear-the-deck")
 BSD_MEMSTAT_COMPACTOR_RUN :: 16; // run VM compactor after process kill
 BSD_MEMSTAT_FREEZE_DISABLE :: 17; // disable freeze and kill frozen processes
 BSD_MEMSTAT_RELAUNCH_FLAGS :: 18; // flags representing jetsam behavior; based on launchd data
-// Codes for BSD subcode class DBG_BSD_KEVENT
+// Codes for BSD subcode class [DBG_BSD_KEVENT]
 BSD_KEVENT_KQ_PROCESS_BEGIN :: 1;
 BSD_KEVENT_KQ_PROCESS_END :: 2;
 BSD_KEVENT_KQWQ_PROCESS_BEGIN :: 3;
@@ -7612,7 +7610,7 @@ BSD_KEVENT_KQWL_BIND :: 19;
 BSD_KEVENT_KQWL_UNBIND :: 20;
 BSD_KEVENT_KNOTE_ENABLE :: 21;
 BSD_KEVENT_KNOTE_VANISHED :: 22;
-// The Kernel Debug Sub Classes for DBG_TRACE
+// The Kernel Debug Sub Classes for [DBG_TRACE]
 DBG_TRACE_DATA :: 0x0;
 DBG_TRACE_STRING :: 1;
 DBG_TRACE_INFO :: 2;
@@ -7634,11 +7632,11 @@ TRACE_WRITING_EVENTS :: 117571596;
 TRACE_INFO_STRING :: 117571600;
 TRACE_RETROGRADE_EVENTS :: 117571604;
 TRACE_PAST_EVENTS :: 117571608;
-// The Kernel Debug Sub Classes for DBG_CORESTORAGE
+// The Kernel Debug Sub Classes for [DBG_CORESTORAGE]
 DBG_CS_IO :: 0x0;
 DBG_SEC_KERNEL :: 0x0; // raw entropy collected by the kernel
 DBG_SEC_SANDBOX :: 1;
-// The Kernel Debug Sub Classes for DBG_MONOTONIC
+// The Kernel Debug Sub Classes for [DBG_MONOTONIC]
 DBG_MT_INSTRS_CYCLES :: 1;
 DBG_MT_DEBUG :: 2;
 DBG_MT_RESOURCES_PROC_EXIT :: 3;
@@ -7646,15 +7644,15 @@ DBG_MT_RESOURCES_THR_EXIT :: 4;
 DBG_MT_INSTRS_CYCLES_ON_CPU :: 5;
 DBG_MT_TMPTH :: 0xfe;
 DBG_MT_TMPCPU :: 0xff;
-// Kernel Debug events for the DBG_MT_RESOURCES_PROC_EXIT subclass
+// Kernel Debug events for the [DBG_MT_RESOURCES_PROC_EXIT] subclass
 DBG_MT_INSTRS_CYCLES_PROC_EXIT :: 201523200;
 DBG_MT_P_INSTRS_CYCLES_PROC_EXIT :: 201523204;
 DBG_MT_M_INSTRS_CYCLES_PROC_EXIT :: 201523208;
-// Kernel Debug events for the DBG_MT_RESOURCES_THR_EXIT subclass
+// Kernel Debug events for the [DBG_MT_RESOURCES_THR_EXIT] subclass
 DBG_MT_INSTRS_CYCLES_THR_EXIT :: 201588736;
 DBG_MT_P_INSTRS_CYCLES_THR_EXIT :: 201588740;
 DBG_MT_M_INSTRS_CYCLES_THR_EXIT :: 201588744;
-// The Kernel Debug Sub Classes for DBG_MISC
+// The Kernel Debug Sub Classes for [DBG_MISC]
 DBG_MISC_COREBRIGHTNESS :: 0x01;
 DBG_MISC_VIDEOENG :: 0x02;
 DBG_EVENT :: 0x10;
@@ -7664,9 +7662,9 @@ DBG_MISC_RUNLOOP_DETAILS :: 0x13;
 DBG_MISC_RUNLOOP_BUSY :: 0x14;
 DBG_MISC_LAYOUT :: 0x1a;
 DBG_BUFFER :: 0x20;
-// The Kernel Debug Sub Classes for DBG_DYLD
+// The Kernel Debug Sub Classes for [DBG_DYLD]
 DBG_DYLD_UUID :: 5;
-// Kernel Debug codes for the DBG_DYLD_UUID subclass
+// Kernel Debug codes for the [DBG_DYLD_UUID] subclass
 DBG_DYLD_UUID_MAP_A :: 0x0;
 DBG_DYLD_UUID_MAP_B :: 1;
 DBG_DYLD_UUID_MAP_32_A :: 2;
@@ -7684,19 +7682,19 @@ DBG_DYLD_UUID_SHARED_CACHE_32_B :: 13;
 DBG_DYLD_UUID_SHARED_CACHE_32_C :: 14;
 DBG_DYLD_AOT_UUID_MAP_A :: 15;
 DBG_DYLD_AOT_UUID_MAP_B :: 16;
-// The Kernel Debug modifiers for the DBG_DKRW sub class
+// The Kernel Debug modifiers for the [DBG_DKRW] sub class
 DKIO_DONE :: 0x01;
 DKIO_READ :: 0x02;
 DKIO_ASYNC :: 0x04;
 DKIO_META :: 0x08;
 DKIO_PAGING :: 0x10;
-DKIO_THROTTLE :: 0x20; // Deprecated, still provided so fs_usage doesn't break
+DKIO_THROTTLE :: 0x20; // Deprecated, still provided so `fs_usage` doesn't break
 DKIO_PASSIVE :: 0x40;
 DKIO_NOCACHE :: 0x80;
 DKIO_TIER_MASK :: 0xF00;
 DKIO_TIER_SHIFT :: 8;
 DKIO_TIER_UPGRADE :: 0x1000;
-// Kernel Debug Sub Classes for Applications (DBG_APPS)
+// Kernel Debug Sub Classes for Applications ([DBG_APPS])
 DBG_APP_LOGINWINDOW :: 0x03;
 DBG_APP_AUDIO :: 0x04;
 DBG_APP_SYSTEMUI :: 0x05;
@@ -7713,7 +7711,7 @@ DBG_APP_SAMBA :: 0x80;
 DBG_APP_EOSSUPPORT :: 0x81;
 DBG_APP_MACEFIMANAGER :: 0x82;
 DBG_APP_ENTERPRISE :: 0x83;
-// Kernel Debug codes for Throttling (DBG_THROTTLE)
+// Kernel Debug codes for Throttling ([DBG_THROTTLE])
 OPEN_THROTTLE_WINDOW :: 0x1;
 PROCESS_THROTTLED :: 0x2;
 IO_THROTTLE_DISABLE :: 0x3;
@@ -7728,7 +7726,7 @@ IMP_TASK_SUPPRESSION :: 0x17; // Task changed suppression behaviors
 IMP_TASK_APPTYPE :: 0x18; // Task launched with apptype
 IMP_UPDATE :: 0x19; // Requested -> effective calculation
 IMP_USYNCH_QOS_OVERRIDE :: 0x1A; // Userspace synchronization applied QoS override to resource owning thread
-IMP_DONOR_CHANGE :: 0x1B; // The iit_donor bit changed
+IMP_DONOR_CHANGE :: 0x1B; // The `iit_donor` bit changed
 IMP_MAIN_THREAD_QOS :: 0x1C; // The task's main thread QoS was set
 IMP_SYNC_IPC_QOS :: 0x1D; // Sync IPC QOS override
 IMP_SET_GPU_ROLE :: 0x1E; // Update GPU Role
@@ -7741,7 +7739,7 @@ IMP_TASK_POLICY_PASSIVE_IO :: 0x24;
 IMP_TASK_POLICY_BG_VM_QUEUE :: 0x25;
 // task only attributes
 IMP_TASK_POLICY_DARWIN_BG_IOPOL :: 0x27;
-// unused, was IMP_TASK_POLICY_TAL 0x28
+// unused, was `IMP_TASK_POLICY_TAL` 0x28
 IMP_TASK_POLICY_BOOST :: 0x29;
 IMP_TASK_POLICY_ROLE :: 0x2A;
 // unused 0x2B
@@ -7771,28 +7769,28 @@ IMP_TASK_POLICY_RUNAWAY_MITIGATION :: 0x41;
 IMP_HOLD :: 0x2; // Task holds a boost assertion
 IMP_DROP :: 0x4; // Task drops a boost assertion
 IMP_EXTERN :: 0x8; // boost assertion moved from kernel to userspace responsibility (externalized)
-// Codes for IMP_BOOST
+// Codes for [IMP_BOOST]
 IMP_BOOSTED :: 0x1;
 IMP_UNBOOSTED :: 0x2; // Task drops a boost assertion
 IMP_MSG_SEND :: 0x1; // boosting message sent by donating task on donating port
 IMP_MSG_DELV :: 0x2; // boosting message delivered to task
-// Codes for IMP_UPDATE
+// Codes for [IMP_UPDATE]
 IMP_UPDATE_TASK_CREATE :: 0x1;
 IMP_USYNCH_ADD_OVERRIDE :: 0x0; // add override for a contended resource
 IMP_USYNCH_REMOVE_OVERRIDE :: 0x1; // remove override for a contended resource
-// Codes for IMP_DONOR_CHANGE
+// Codes for [IMP_DONOR_CHANGE]
 IMP_DONOR_UPDATE_LIVE_DONOR_STATE :: 0x0;
 IMP_DONOR_INIT_DONOR_STATE :: 0x1;
-// Code for IMP_SYNC_IPC_QOS
+// Code for [IMP_SYNC_IPC_QOS]
 IMP_SYNC_IPC_QOS_APPLIED :: 0x0;
 IMP_SYNC_IPC_QOS_REMOVED :: 0x1;
 IMP_SYNC_IPC_QOS_OVERFLOW :: 0x2;
 IMP_SYNC_IPC_QOS_UNDERFLOW :: 0x3;
-// Subclasses for Turnstiles (DBG_TURNSTILE)
+// Subclasses for Turnstiles ([DBG_TURNSTILE])
 TURNSTILE_HEAP_OPERATIONS :: 0x10;
 TURNSTILE_PRIORITY_OPERATIONS :: 0x20;
 TURNSTILE_FREELIST_OPERATIONS :: 0x30;
-// Codes for TURNSTILE_HEAP_OPERATIONS
+// Codes for [TURNSTILE_HEAP_OPERATIONS]
 THREAD_ADDED_TO_TURNSTILE_WAITQ :: 0x1;
 THREAD_REMOVED_FROM_TURNSTILE_WAITQ :: 0x2;
 THREAD_MOVED_IN_TURNSTILE_WAITQ :: 0x3;
@@ -7804,10 +7802,10 @@ TURNSTILE_REMOVED_FROM_THREAD_HEAP :: 0x8;
 TURNSTILE_MOVED_IN_THREAD_HEAP :: 0x9;
 TURNSTILE_UPDATE_STOPPED_BY_LIMIT :: 0xa;
 THREAD_NOT_WAITING_ON_TURNSTILE :: 0xb;
-// Codes for TURNSTILE_PRIORITY_OPERATIONS
+// Codes for [TURNSTILE_PRIORITY_OPERATIONS]
 TURNSTILE_PRIORITY_CHANGE :: 0x1;
 THREAD_USER_PROMOTION_CHANGE :: 0x2;
-// Codes for TURNSTILE_FREELIST_OPERATIONS
+// Codes for [TURNSTILE_FREELIST_OPERATIONS]
 TURNSTILE_PREPARE :: 0x1;
 TURNSTILE_COMPLETE :: 0x2;
 BANK_ACCOUNT_INFO :: 0x10; // Trace points related to bank account struct
@@ -7819,16 +7817,16 @@ ATM_UNREGISTER_INFO :: 0x30;
 BANK_SETTLE_CPU_TIME :: 0x1; // Bank ledger(chit) rolled up to tasks.
 BANK_SECURE_ORIGINATOR_CHANGED :: 0x2; // Secure Originator changed.
 BANK_SETTLE_ENERGY :: 0x3; // Bank ledger(energy field) rolled up to tasks.
-// Codes for ATM_SUBAID_INFO
+// Codes for [ATM_SUBAID_INFO]
 ATM_MIN_CALLED :: 0x1;
 ATM_LINK_LIST_TRIM :: 0x2;
-// Codes for ATM_GETVALUE_INFO
+// Codes for [ATM_GETVALUE_INFO]
 ATM_VALUE_REPLACED :: 0x1;
 ATM_VALUE_ADDED :: 0x2;
-// Codes for ATM_UNREGISTER_INFO
+// Codes for [ATM_UNREGISTER_INFO]
 ATM_VALUE_UNREGISTERED :: 0x1;
 ATM_VALUE_DIFF_MAILBOX :: 0x2;
-// Kernel Debug Sub Classes for daemons (DBG_DAEMON)
+// Kernel Debug Sub Classes for daemons ([DBG_DAEMON])
 DBG_DAEMON_COREDUET :: 0x1;
 DBG_DAEMON_POWERD :: 0x2;
 // Subclasses for the user space allocator
@@ -7887,8 +7885,8 @@ SEM_R :: 0x100; // read permission
 SHM_RDONLY :: 0x1000; // `[XSI]` Attach read-only (else read-write)
 SHM_RND :: 0x2000; // `[XSI]` Round attach address to SHMLBA
 SHMLBA :: 16 * 1024; // `[XSI]` Segment low boundary address multiple
-// "official" access mode definitions; somewhat braindead since you have to specify (SHM_* >> 3) for
-// group and (SHM_* >> 6) for world permissions
+// "official" access mode definitions; somewhat braindead since you have to specify (`SHM_*` >> 3)
+// for group and (`SHM_*` >> 6) for world permissions
 SHM_R :: IPC_R;
 SHM_W :: IPC_W;
 MSG_NOERROR :: 0x1000; // `[XSI]` No error if big message
@@ -7899,7 +7897,7 @@ IP_DF :: 0x4000; // dont fragment flag
 IP_MF :: 0x2000; // more fragments flag
 IP_OFFMASK :: 0x1fff; // mask for fragmenting bits
 IP_MAXPACKET :: 65535; // maximum packet size
-// Definitions for IP type of service (ip_tos)
+// Definitions for IP type of service (`ip_tos`)
 IPTOS_LOWDELAY :: 0x10;
 IPTOS_THROUGHPUT :: 0x08;
 IPTOS_RELIABILITY :: 0x04;
@@ -7913,7 +7911,7 @@ IPTOS_ECN_ECT1 :: 0x01; // ECN-capable transport (1)
 IPTOS_ECN_ECT0 :: 0x02; // ECN-capable transport (0)
 IPTOS_ECN_CE :: 0x03; // congestion experienced
 IPTOS_ECN_MASK :: 0x03; // ECN field mask
-// Definitions for IP precedence (also in ip_tos) (hopefully unused)
+// Definitions for IP precedence (also in `ip_tos`) (hopefully unused)
 IPTOS_PREC_NETCONTROL :: 0xe0;
 IPTOS_PREC_INTERNETCONTROL :: 0xc0;
 IPTOS_PREC_CRITIC_ECP :: 0xa0;
@@ -7966,7 +7964,7 @@ ICMP_UNREACH_NET :: 0x0; // bad net
 ICMP_UNREACH_HOST :: 1; // bad host
 ICMP_UNREACH_PROTOCOL :: 2; // bad protocol
 ICMP_UNREACH_PORT :: 3; // bad port
-ICMP_UNREACH_NEEDFRAG :: 4; // IP_DF caused drop
+ICMP_UNREACH_NEEDFRAG :: 4; // [IP_DF] caused drop
 ICMP_UNREACH_SRCFAIL :: 5; // src route failed
 ICMP_UNREACH_NET_UNKNOWN :: 6; // unknown net
 ICMP_UNREACH_HOST_UNKNOWN :: 7; // unknown host
@@ -8023,7 +8021,7 @@ IPV6_FLOWLABEL_MASK :: cast(u32) (0xffff0f00); // flow label (20 bits)
 IPV6_FLOW_ECN_MASK :: 0x00003000; // the 2 ECN bits
 IP6TOS_CE :: 0x01; // congestion experienced
 IP6TOS_ECT :: 0x02; // ECN-capable transport
-// To access the 6 bits of the DSCP value in the 32 bits ip6_flow field
+// To access the 6 bits of the DSCP value in the 32 bits `ip6_flow` field
 IP6FLOW_DSCP_MASK :: 0x0fc00000;
 IP6FLOW_DSCP_SHIFT :: 22;
 IP6OPT_PAD1 :: 0x00; // 00 0 00000
@@ -8049,7 +8047,7 @@ IP6_ALERT_MLD :: 0x0000;
 IP6_ALERT_RSVP :: 0x0100;
 IP6_ALERT_AN :: 0x0200;
 IP6F_OFF_MASK :: 0xf8ff; // mask out offset from _offlg
-IP6F_RESERVED_MASK :: 0x0600; // reserved bits in ip6f_offlg
+IP6F_RESERVED_MASK :: 0x0600; // reserved bits in `ip6f_offlg`
 IP6F_MORE_FRAG :: 0x0100; // more-fragments flag
 IPV6_MAXHLIM :: 255; // maximum hoplimit
 IPV6_DEFHLIM :: 64; // default hlim
@@ -8142,7 +8140,7 @@ CRNCYSTR :: 56;
 D_MD_ORDER :: 57;
 _LIBICONV_VERSION :: 0x010B; // Compatible
 __ICONV_F_HIDE_INVALID :: 0x0001;
-// iconvctl() request macros
+// [iconvctl] request macros
 ICONV_TRIVIALP :: 0x0;
 ICONV_GET_TRANSLITERATE :: 1;
 ICONV_SET_TRANSLITERATE :: 2;
@@ -8283,12 +8281,12 @@ FP_ZERO :: 3;
 FP_NORMAL :: 4;
 FP_SUBNORMAL :: 5;
 FP_SUPERNORMAL :: 6; // legacy PowerPC support; this is otherwise unused
-// On these architectures, fma(), fmaf( ), and fmal( ) are generally about as fast as (or faster
+// On these architectures, [fma], fmaf( ), and fmal( ) are generally about as fast as (or faster
 // than) separate multiply and add of the same operands.
 FP_FAST_FMA :: 1;
 FP_FAST_FMAF :: 1;
 FP_FAST_FMAL :: 1;
-// The values returned by `ilogb' for 0 and NaN respectively.
+// The values returned by `ilogb` for 0 and NaN respectively.
 FP_ILOGB0 :: -2147483647 - 1;
 FP_ILOGBNAN :: -2147483647 - 1;
 MATH_ERRNO :: 1; // errno set by math functions.
@@ -8321,7 +8319,7 @@ FE_UNDERFLOW :: 0x0008;
 FE_OVERFLOW :: 0x0004;
 FE_DIVBYZERO :: 0x0002;
 FE_INVALID :: 0x0001;
-// FE_FLUSHTOZERO An ARM-specific flag that is raised when a denormal is flushed to zero. This is
+// `FE_FLUSHTOZERO` An ARM-specific flag that is raised when a denormal is flushed to zero. This is
 // also called the "input denormal exception"
 FE_FLUSHTOZERO :: 0x0080;
 FE_ALL_EXCEPT :: 0x009f;
@@ -8329,7 +8327,7 @@ FE_TONEAREST :: 0x00000000;
 FE_UPWARD :: 0x00400000;
 FE_DOWNWARD :: 0x00800000;
 FE_TOWARDZERO :: 0x00C00000;
-// GNU-like getopt_long()/getopt_long_only() with 4.4BSD optreset extension. getopt() is declared
+// GNU-like getopt_long()/getopt_long_only() with 4.4BSD optreset extension. [getopt] is declared
 // here too for GNU programs.
 no_argument :: 0x0;
 required_argument :: 1;
@@ -8387,7 +8385,7 @@ RESOLVE_VALIDMASK :: 0x000007FF;
 RESOLVE_RELATIVE_MASK :: RESOLVE_BENEATH | RESOLVE_NOCROSSMOUNT;
 _PTHREAD_MUTEX_POLICY_FAIRSHARE :: PTHREAD_MUTEX_POLICY_FAIRSHARE_NP;
 _PTHREAD_MUTEX_POLICY_FIRSTFIT :: PTHREAD_MUTEX_POLICY_FIRSTFIT_NP;
-// header Low-level lock API.
+// @header Low-level lock API.
 OS_LOCK_API_VERSION :: 20160309;
 TARGET_OS_RTKIT :: 0x0;
 TARGET_RT_LITTLE_ENDIAN :: 1;
@@ -8408,20 +8406,20 @@ TARGET_CPU_ALPHA :: 0x0;
 TARGET_ABI_USES_IOS_VALUES :: 1;
 OSATOMIC_DEPRECATED :: 1;
 OSSPINLOCK_DEPRECATED :: 1;
-// abstract The default value for an <code>OSSpinLock</code>.
+// The default value for an `[OSSpinLock]`.
 //
-// discussion
-// 	The convention is that unlocked is zero, locked is nonzero.
+// The convention is that unlocked is zero, locked is nonzero.
 OS_SPINLOCK_INIT :: 0x0;
-// constant MALLOC_ZONE_MALLOC_DEFAULT_ALIGN Default alignment for
-// malloc_type_zone_malloc_with_options
+// @constant `MALLOC_ZONE_MALLOC_DEFAULT_ALIGN` Default alignment for
+// [malloc_type_zone_malloc_with_options]
 MALLOC_ZONE_MALLOC_DEFAULT_ALIGN :: 8;
 MALLOC_PTR_IN_USE_RANGE_TYPE :: 1; // for allocated pointers
 MALLOC_PTR_REGION_RANGE_TYPE :: 2; // for region containing pointers
 MALLOC_ADMIN_REGION_RANGE_TYPE :: 4; // for region used internally
 MALLOC_GUARD_REGION_RANGE_TYPE :: 8; // for region used as guards
 MALLOC_ZONE_SPECIFIC_FLAGS :: 0xff00; // bits reserved for zone-specific purposes
-// The value of "level" when passed to print_task() that corresponds to verbose passed to print()
+// The value of "level" when passed to `print_task()` that corresponds to verbose passed to
+// `print()`
 MALLOC_VERBOSE_PRINT_LEVEL :: 2;
 // Definitions
 //
@@ -8502,7 +8500,7 @@ DKIOCGETPROVISIONSTATUS :: 3223872591;
 DKIOCGETERRORDESCRIPTION :: 1075864656;
 DKIOCSYNCHRONIZECACHE :: 536896534;
 HAVE_VT_LOCKERFS :: 1;
-// flags for VNOP_BLOCKMAP
+// flags for `VNOP_BLOCKMAP`
 VNODE_READ :: 0x01;
 VNODE_WRITE :: 0x02;
 VNODE_BLOCKMAP_NO_TRACK :: 0x04; // APFS Fusion: Do not track this request
@@ -8653,7 +8651,7 @@ __DARWIN_ACL_ENTRY_ONLY_INHERIT :: 1 << 8;
 __DARWIN_ACL_FLAG_NO_INHERIT :: 1 << 17;
 // Implementation constants.
 //
-// The ACL_TYPE_EXTENDED binary format permits 169 entries plus the ACL header in a page. Give
+// The `ACL_TYPE_EXTENDED` binary format permits 169 entries plus the ACL header in a page. Give
 // ourselves some room to grow; this limit is arbitrary.
 ACL_MAX_ENTRIES :: 128;
 XATTR_NOFOLLOW :: 0x0001; // Don't follow symbolic links
@@ -8668,7 +8666,7 @@ XATTR_SHOWCOMPRESSION :: 0x0020;
 XATTR_NOFOLLOW_ANY :: 0x0040; // Don't follow any symbolic links in the path
 XATTR_RESOLVE_BENEATH :: 0x0080; // path must reside in the hierarchy beneath the starting directory
 XATTR_MAXNAMELEN :: 127;
-// See the ATTR_CMN_FNDRINFO section of getattrlist(2) for details on FinderInfo
+// See the [ATTR_CMN_FNDRINFO] section of getattrlist(2) for details on FinderInfo
 XATTR_FINDERINFO_NAME :: "com.apple.FinderInfo";
 XATTR_RESOURCEFORK_NAME :: "com.apple.ResourceFork";
 RB_AUTOBOOT :: 0x0; // flags for system auto-booting itself
@@ -8689,11 +8687,8 @@ RB_PANIC_FORCERESET :: 0x2000; // do force-reset panic
 // Constants for converting boot-style device number to type, adaptor (uba, mba, etc), unit number
 // and partition number. Type (== major device number) is in the low byte for backward
 // compatibility. Except for that of the "magic number", each mask applies to the shifted value.
-// Format:
-// 	 (4) (4) (4) (4)  (8)     (8)
-// 	--------------------------------
-// 	|MA | AD| CT| UN| PART  | TYPE |
-// 	--------------------------------
+// Format: (4) (4) (4) (4) (8) (8)
+// |MA | AD| CT| UN| PART | TYPE |
 B_ADAPTORSHIFT :: 24;
 B_ADAPTORMASK :: 0x0f;
 B_CONTROLLERSHIFT :: 20;
@@ -8718,7 +8713,7 @@ PT_KILL :: 8; // kill the child process
 PT_STEP :: 9; // single step the child
 PT_ATTACH :: 10; // trace some running process
 PT_DETACH :: 11; // stop tracing a process
-PT_SIGEXC :: 12; // signals as exceptions for current_proc
+PT_SIGEXC :: 12; // signals as exceptions for `current_proc`
 PT_THUPDATE :: 13; // signal for thread#
 PT_ATTACHEXC :: 14; // attach to running process with signal exception
 PT_FORCEQUOTA :: 30; // Enforce quota for root
@@ -8879,15 +8874,15 @@ DIF_VAR_PPID :: 0x011d; // parent process ID
 DIF_VAR_UID :: 0x011e; // process user ID
 DIF_VAR_GID :: 0x011f; // process group ID
 DIF_VAR_ERRNO :: 0x0120; // thread errno
-DIF_VAR_PTHREAD_SELF :: 0x0200; // Apple specific PTHREAD_SELF (Not currently supported!)
+DIF_VAR_PTHREAD_SELF :: 0x0200; // Apple specific `PTHREAD_SELF` (Not currently supported!)
 DIF_VAR_DISPATCHQADDR :: 0x0201; // Apple specific dispatch queue addr
-DIF_VAR_MACHTIMESTAMP :: 0x0202; // mach_absolute_time()
+DIF_VAR_MACHTIMESTAMP :: 0x0202; // [mach_absolute_time]
 DIF_VAR_CPU :: 0x0203; // cpu number
 DIF_VAR_CPUINSTRS :: 0x0204; // cpu instructions
 DIF_VAR_CPUCYCLES :: 0x0205; // cpu cycles
 DIF_VAR_VINSTRS :: 0x0206; // virtual instructions
 DIF_VAR_VCYCLES :: 0x0207; // virtual cycles
-DIF_VAR_MACHCTIMESTAMP :: 0x0208; // mach_continuous_time()
+DIF_VAR_MACHCTIMESTAMP :: 0x0208; // [mach_continuous_time]
 DIF_SUBR_RAND :: 0x0;
 DIF_SUBR_MUTEX_OWNED :: 1;
 DIF_SUBR_MUTEX_OWNER :: 2;
@@ -8965,12 +8960,12 @@ DIFV_F_REF :: 0x1; // variable is referenced by DIFO
 DIFV_F_MOD :: 0x2; // variable is written by DIFO
 DTRACEACT_NONE :: 0x0; // no action
 DTRACEACT_DIFEXPR :: 1; // action is DIF expression
-DTRACEACT_EXIT :: 2; // exit() action
-DTRACEACT_PRINTF :: 3; // printf() action
-DTRACEACT_PRINTA :: 4; // printa() action
+DTRACEACT_EXIT :: 2; // `exit()` action
+DTRACEACT_PRINTF :: 3; // [printf] action
+DTRACEACT_PRINTA :: 4; // `printa()` action
 DTRACEACT_LIBACT :: 5; // library-controlled action
-DTRACEACT_TRACEMEM :: 6; // tracemem() action
-DTRACEACT_TRACEMEM_DYNSIZE :: 7; // dynamic tracemem() size
+DTRACEACT_TRACEMEM :: 6; // `tracemem()` action
+DTRACEACT_TRACEMEM_DYNSIZE :: 7; // dynamic `tracemem()` size
 DTRACEACT_APPLEBINARY :: 50; // Apple DT perf. tool action
 DTRACEACT_PROC :: 0x0100;
 DTRACEACT_USTACK :: DTRACEACT_PROC + 1;
@@ -8983,8 +8978,8 @@ DTRACEACT_STOP :: DTRACEACT_PROC_DESTRUCTIVE + 1;
 DTRACEACT_RAISE :: DTRACEACT_PROC_DESTRUCTIVE + 2;
 DTRACEACT_SYSTEM :: DTRACEACT_PROC_DESTRUCTIVE + 3;
 DTRACEACT_FREOPEN :: DTRACEACT_PROC_DESTRUCTIVE + 4;
-// Dtrace stop() will task_suspend the currently running process. Dtrace pidresume(pid) will
-// task_resume it.
+// Dtrace `stop()` will [task_suspend] the currently running process. Dtrace pidresume(pid) will
+// [task_resume] it.
 DTRACEACT_PIDRESUME :: DTRACEACT_PROC_DESTRUCTIVE + 50;
 DTRACEACT_PROC_CONTROL :: 0x0300;
 DTRACEACT_KERNEL :: 0x0400;
@@ -9003,12 +8998,12 @@ DTRACEACT_DISCARD :: DTRACEACT_SPECULATIVE + 3;
 //
 // These are functions f(x) for which the following is true:
 //
-// f(f(x_0) U f(x_1) U ... U f(x_n)) = f(x_0 U x_1 U ... U x_n)
+// f(f(`x_0`) U f(`x_1`) U ... U f(`x_n`)) = f(`x_0` U `x_1` U ... U `x_n`)
 //
-// where x_n is a set of arbitrary data. Aggregating actions are in their own DTrace action class,
-// DTTRACEACT_AGGREGATION. The macros provided here allow for easier processing of the aggregation
-// argument and data payload for a few aggregating actions (notably: quantize(), lquantize(), and
-// ustack()).
+// where `x_n` is a set of arbitrary data. Aggregating actions are in their own DTrace action class,
+// `DTTRACEACT_AGGREGATION`. The macros provided here allow for easier processing of the aggregation
+// argument and data payload for a few aggregating actions (notably: `quantize()`, `lquantize()`,
+// and `ustack()`).
 DTRACEACT_AGGREGATION :: 0x0700;
 DTRACEAGG_COUNT :: DTRACEACT_AGGREGATION + 1;
 DTRACEAGG_MIN :: DTRACEACT_AGGREGATION + 2;
@@ -9035,7 +9030,7 @@ DTRACE_LLQUANTIZE_HIGHSHIFT :: 16;
 DTRACE_LLQUANTIZE_HIGHMASK :: (cast(u64) U16_MAX) << 16;
 DTRACE_LLQUANTIZE_NSTEPSHIFT :: 0x0;
 DTRACE_LLQUANTIZE_NSTEPMASK :: U16_MAX;
-DOF_ID_SIZE :: 16; // total size of dofh_ident[] in bytes
+DOF_ID_SIZE :: 16; // total size of `dofh_ident`[] in bytes
 DOF_ID_MAG0 :: 0x0; // first byte of magic number
 DOF_ID_MAG1 :: 1; // second byte of magic number
 DOF_ID_MAG2 :: 2; // third byte of magic number
@@ -9047,17 +9042,17 @@ DOF_ID_DIFVERS :: 7; // DIF instruction set version
 DOF_ID_DIFIREG :: 8; // DIF integer registers used by compiler
 DOF_ID_DIFTREG :: 9; // DIF tuple registers used by compiler
 DOF_ID_PAD :: 10; // start of padding bytes (all zeroes)
-DOF_MAG_MAG0 :: 0x7F; // DOF_ID_MAG[0-3]
+DOF_MAG_MAG0 :: 0x7F; // `DOF_ID_MAG`[0-3]
 DOF_MAG_MAG1 :: 68;
 DOF_MAG_MAG2 :: 79;
 DOF_MAG_MAG3 :: 70;
 DOF_MAG_STRING :: "\x7fDOF";
 DOF_MAG_STRLEN :: 4;
-DOF_MODEL_NONE :: 0x0; // DOF_ID_MODEL
+DOF_MODEL_NONE :: 0x0; // [DOF_ID_MODEL]
 DOF_MODEL_ILP32 :: 1;
 DOF_MODEL_LP64 :: 2;
 DOF_MODEL_NATIVE :: DOF_MODEL_LP64;
-DOF_ENCODE_NONE :: 0x0; // DOF_ID_ENCODING
+DOF_ENCODE_NONE :: 0x0; // [DOF_ID_ENCODING]
 DOF_ENCODE_LSB :: 1;
 DOF_ENCODE_MSB :: 2;
 DOF_ENCODE_NATIVE :: DOF_ENCODE_LSB;
@@ -9065,36 +9060,36 @@ DOF_VERSION_1 :: 1; // DOF version 1: Solaris 10 FCS
 DOF_VERSION_2 :: 2; // DOF version 2: Solaris Express 6/06
 DOF_VERSION_3 :: 3; // DOF version 3: Minimum version for Leopard
 DOF_VERSION :: DOF_VERSION_3; // Latest DOF version
-DOF_FL_VALID :: 0x0; // mask of all valid dofh_flags bits
+DOF_FL_VALID :: 0x0; // mask of all valid `dofh_flags` bits
 DOF_SECIDX_NONE :: cast(u32) (0xffffffff); // null value for section indices
 DOF_STRIDX_NONE :: cast(u32) (0xffffffff); // null value for string indices
 DOF_SECT_NONE :: 0x0; // null section
 DOF_SECT_COMMENTS :: 1; // compiler comments
 DOF_SECT_SOURCE :: 2; // D program source code
-DOF_SECT_ECBDESC :: 3; // dof_ecbdesc_t
-DOF_SECT_PROBEDESC :: 4; // dof_probedesc_t
-DOF_SECT_ACTDESC :: 5; // dof_actdesc_t array
-DOF_SECT_DIFOHDR :: 6; // dof_difohdr_t (variable length)
-DOF_SECT_DIF :: 7; // uint32_t array of byte code
+DOF_SECT_ECBDESC :: 3; // [dof_ecbdesc_t]
+DOF_SECT_PROBEDESC :: 4; // [dof_probedesc_t]
+DOF_SECT_ACTDESC :: 5; // [dof_actdesc_t] array
+DOF_SECT_DIFOHDR :: 6; // [dof_difohdr_t] (variable length)
+DOF_SECT_DIF :: 7; // `uint32_t` array of byte code
 DOF_SECT_STRTAB :: 8; // string table
-DOF_SECT_VARTAB :: 9; // dtrace_difv_t array
-DOF_SECT_RELTAB :: 10; // dof_relodesc_t array
-DOF_SECT_TYPTAB :: 11; // dtrace_diftype_t array
-DOF_SECT_URELHDR :: 12; // dof_relohdr_t (user relocations)
-DOF_SECT_KRELHDR :: 13; // dof_relohdr_t (kernel relocations)
-DOF_SECT_OPTDESC :: 14; // dof_optdesc_t array
-DOF_SECT_PROVIDER :: 15; // dof_provider_t
-DOF_SECT_PROBES :: 16; // dof_probe_t array
-DOF_SECT_PRARGS :: 17; // uint8_t array (probe arg mappings)
-DOF_SECT_PROFFS :: 18; // uint32_t array (probe arg offsets)
-DOF_SECT_INTTAB :: 19; // uint64_t array
+DOF_SECT_VARTAB :: 9; // [dtrace_difv_t] array
+DOF_SECT_RELTAB :: 10; // [dof_relodesc_t] array
+DOF_SECT_TYPTAB :: 11; // [dtrace_diftype_t] array
+DOF_SECT_URELHDR :: 12; // [dof_relohdr_t] (user relocations)
+DOF_SECT_KRELHDR :: 13; // [dof_relohdr_t] (kernel relocations)
+DOF_SECT_OPTDESC :: 14; // [dof_optdesc_t] array
+DOF_SECT_PROVIDER :: 15; // [dof_provider_t]
+DOF_SECT_PROBES :: 16; // [dof_probe_t] array
+DOF_SECT_PRARGS :: 17; // `uint8_t` array (probe arg mappings)
+DOF_SECT_PROFFS :: 18; // `uint32_t` array (probe arg offsets)
+DOF_SECT_INTTAB :: 19; // `uint64_t` array
 DOF_SECT_UTSNAME :: 20; // struct utsname
-DOF_SECT_XLTAB :: 21; // dof_xlref_t array
-DOF_SECT_XLMEMBERS :: 22; // dof_xlmember_t array
-DOF_SECT_XLIMPORT :: 23; // dof_xlator_t
-DOF_SECT_XLEXPORT :: 24; // dof_xlator_t
-DOF_SECT_PREXPORT :: 25; // dof_secidx_t array (exported objs)
-DOF_SECT_PRENOFFS :: 26; // uint32_t array (enabled offsets)
+DOF_SECT_XLTAB :: 21; // [dof_xlref_t] array
+DOF_SECT_XLMEMBERS :: 22; // [dof_xlmember_t] array
+DOF_SECT_XLIMPORT :: 23; // [dof_xlator_t]
+DOF_SECT_XLEXPORT :: 24; // [dof_xlator_t]
+DOF_SECT_PREXPORT :: 25; // [dof_secidx_t] array (exported objs)
+DOF_SECT_PRENOFFS :: 26; // `uint32_t` array (enabled offsets)
 DOF_SECF_LOAD :: 1; // section should be loaded
 DOF_RELO_NONE :: 0x0; // empty relocation entry
 DOF_RELO_SETX :: 1; // relocate setx value
@@ -9119,8 +9114,8 @@ DTRACEOPT_STATUSRATE :: 17; // status rate
 DTRACEOPT_DESTRUCTIVE :: 18; // destructive actions allowed
 DTRACEOPT_STACKINDENT :: 19; // output indent for stack traces
 DTRACEOPT_RAWBYTES :: 20; // always print bytes in raw form
-DTRACEOPT_JSTACKFRAMES :: 21; // number of jstack() frames
-DTRACEOPT_JSTACKSTRSIZE :: 22; // size of jstack() string table
+DTRACEOPT_JSTACKFRAMES :: 21; // number of `jstack()` frames
+DTRACEOPT_JSTACKSTRSIZE :: 22; // size of `jstack()` string table
 DTRACEOPT_AGGSORTKEY :: 23; // sort aggregations by key
 DTRACEOPT_AGGSORTREV :: 24; // reverse-sort aggregations
 DTRACEOPT_AGGSORTPOS :: 25; // agg. position to sort on
@@ -9172,7 +9167,7 @@ DTRACE_PRIV_PROC :: 0x0004;
 DTRACE_PRIV_OWNER :: 0x0008;
 DTRACE_PRIV_ZONEOWNER :: 0x0010;
 DTRACE_PRIV_ALL :: 31;
-// coding this as IOC_VOID allows this driver to handle its own copyin/copuout
+// coding this as [IOC_VOID] allows this driver to handle its own copyin/copuout
 DTRACEIOC :: 536896512;
 DTRACEIOC_PROVIDER :: DTRACEIOC | 1; // provider query
 DTRACEIOC_PROBES :: DTRACEIOC | 2; // probe query
@@ -9277,7 +9272,7 @@ UL_SETFSIZE :: 2;
 TZDIR :: "/var/db/timezone/zoneinfo";
 TZDEFAULT :: "/etc/localtime";
 TZDEFRULES :: "posixrules";
-// * Each file begins with. . .
+// - Each file begins with. . .
 TZ_MAGIC :: "TZif";
 TZ_MAX_TIMES :: 1200;
 TZ_MAX_TYPES :: 256; // Limited by what (unsigned char)'s can hold
@@ -9427,7 +9422,7 @@ FTW_F :: 0x0; // File.
 FTW_D :: 1; // Directory.
 FTW_DNR :: 2; // Directory without read permission.
 FTW_DP :: 3; // Directory with subdirectories visited.
-FTW_NS :: 4; // Unknown type; stat() failed.
+FTW_NS :: 4; // Unknown type; [stat_t] failed.
 FTW_SL :: 5; // Symbolic link.
 FTW_SLN :: 6; // Sym link that names a nonexistent file.
 FTW_PHYS :: 0x01; // Physical walk, don't follow sym links.
@@ -10087,9 +10082,9 @@ _malloc_zone_t :: struct {
     destroy: (zone: *_malloc_zone_t) -> void #c_call;
     zone_name: *u8;
     // Given a size, returns pointers capable of holding that size; returns the number of pointers
-    // allocated (maybe 0 or less than num_requested)
+    // allocated (maybe 0 or less than `num_requested`)
     batch_malloc: (zone: *_malloc_zone_t, size: u64, results: **void, num_requested: u32) -> u32 #c_call;
-    // Frees all the pointers in to_be_freed; note that to_be_freed may be overwritten during the
+    // Frees all the pointers in `to_be_freed`; note that `to_be_freed` may be overwritten during the
     // process
     batch_free: (zone: *_malloc_zone_t, to_be_freed: **void, num_to_be_freed: u32) -> void #c_call;
     introspect: *malloc_introspection_t;
@@ -10106,7 +10101,7 @@ _malloc_zone_t :: struct {
     // allocated. False negatives are not allowed.
     claimed_address: (zone: *_malloc_zone_t, ptr: *void) -> s32 #c_call;
     // For libmalloc-internal zone 0 implementations only: try to free ptr, promising to call
-    // find_zone_and_free if it turns out not to belong to us. May be present in version >= 13.
+    // `find_zone_and_free` if it turns out not to belong to us. May be present in version >= 13.
     try_free_default: (zone: *_malloc_zone_t, ptr: *void) -> void #c_call;
     // Memory allocation with an extensible binary flags option. Added in version >= 15.
     malloc_with_options: (zone: *_malloc_zone_t, align: u64, size: u64, options: u64) -> *void #c_call;
@@ -10563,7 +10558,7 @@ mkpathat_np :: (dfd: s32, path: *u8, omode: mode_t) -> s32 #c_call #foreign libc
 mkstemps :: (unknown0: *u8, unknown1: s32) -> s32 #c_call #foreign libc;
 mkostemp :: (path: *u8, oflags: s32) -> s32 #c_call #foreign libc;
 mkostemps :: (path: *u8, slen: s32, oflags: s32) -> s32 #c_call #foreign libc;
-// Non-portable mkstemp that uses open_dprotected_np
+// Non-portable mkstemp that uses [open_dprotected_np]
 mkstemp_dprotected_np :: (path: *u8, dpclass: s32, dpflags: s32) -> s32 #c_call #foreign libc;
 mkdtempat_np :: (dfd: s32, path: *u8) -> *u8 #c_call #foreign libc;
 mkstempsat_np :: (dfd: s32, path: *u8, slen: s32) -> s32 #c_call #foreign libc;
@@ -10620,7 +10615,7 @@ fssearchblock :: struct {
 }
 
 searchstate :: struct #no_padding {
-    ss_union_flags: u32 #align 1; // for SRCHFS_START
+    ss_union_flags: u32 #align 1; // for [SRCHFS_START]
     ss_union_layer: u32 #align 1; // 0 = top
     ss_fsstate: [548] u8; // fs private
 }
@@ -10790,8 +10785,8 @@ nlink_t :: u16;
 // XXX So deprecated, it would make your head spin
 //
 // The old stat structure. In fact, this is not used by the kernel at all, and should not be used by
-// user space, and should be removed from this header file entirely (along with the unused cvtstat()
-// prototype in vnode_internal.h).
+// user space, and should be removed from this header file entirely (along with the unused
+// `cvtstat()` prototype in vnode_internal.h).
 ostat :: struct {
     st_dev: u16 #align 8; // inode's device
     st_ino: ino_t; // inode's number
@@ -10931,7 +10926,7 @@ DIR :: struct {
     __dd_buf: *u8; // data buffer
     __dd_len: s32; // size of data buffer
     __dd_seek: s64; // magic cookie returned
-    __padding: s64; // (__dd_rewind space left for bincompat)
+    __padding: s64; // (`__dd_rewind` space left for bincompat)
     __dd_flags: s32; // flags for readdir
     __dd_lock: _opaque_pthread_mutex_t; // for thread locking
     __dd_td: *_telldir; // telldir position recording
@@ -11179,7 +11174,7 @@ pthread_setconcurrency :: (unknown0: s32) -> s32 #c_call #foreign libc;
 pthread_setschedparam :: (unknown0: pthread_t, unknown1: s32, unknown2: *sched_param) -> s32 #c_call #foreign libc;
 pthread_setspecific :: (unknown0: pthread_key_t, unknown1: *void) -> s32 #c_call #foreign libc;
 pthread_testcancel :: () -> void #c_call #foreign libc;
-// returns non-zero if pthread_create or cthread_fork have been called
+// returns non-zero if [pthread_create] or `cthread_fork` have been called
 pthread_is_threaded_np :: () -> s32 #c_call #foreign libc;
 pthread_threadid_np :: (unknown0: pthread_t, unknown1: *u64) -> s32 #c_call #foreign libc;
 // SPI to set and get pthread name
@@ -11191,51 +11186,47 @@ pthread_main_np :: () -> s32 #c_call #foreign libc;
 pthread_mach_thread_np :: (unknown0: pthread_t) -> mach_port_t #c_call #foreign libc;
 pthread_get_stacksize_np :: (unknown0: pthread_t) -> u64 #c_call #foreign libc;
 pthread_get_stackaddr_np :: (unknown0: pthread_t) -> *void #c_call #foreign libc;
-// Like pthread_cond_signal(), but only wake up the specified pthread
+// Like [pthread_cond_signal], but only wake up the specified pthread
 pthread_cond_signal_thread_np :: (unknown0: *pthread_cond_t, unknown1: pthread_t) -> s32 #c_call #foreign libc;
-// Like pthread_cond_timedwait, but use a relative timeout
+// Like [pthread_cond_timedwait], but use a relative timeout
 pthread_cond_timedwait_relative_np :: (unknown0: *pthread_cond_t, unknown1: *pthread_mutex_t, unknown2: *timespec) -> s32 #c_call #foreign libc;
 pthread_create_suspended_np :: (unknown0: *pthread_t, unknown1: *pthread_attr_t, unknown2: (unknown0: *void) -> *void #c_call, unknown3: *void) -> s32 #c_call #foreign libc;
 pthread_from_mach_thread_np :: (unknown0: mach_port_t) -> pthread_t #c_call #foreign libc;
 pthread_yield_np :: () -> void #c_call #foreign libc;
 pthread_jit_write_protect_np :: (enabled: s32) -> void #c_call #foreign libc;
 pthread_jit_write_protect_supported_np :: () -> s32 #c_call #foreign libc;
-// typedef pthread_jit_write_callback_t The type of a function that can be supplied to {@link
-// pthread_jit_write_with_callback_np} to write to the MAP_JIT region while it is writeable.
-//
 // - ctx: A pointer to context that will be passed through to the callback function.
 //
-// result A result code to be returned to the caller of @{link pthread_jit_write_with_callback_np}.
-// The system does not interpret/act on the value of this result.
+// Returns a result code to be returned to the caller of @{link
+// [pthread_jit_write_with_callback_np]}. The system does not interpret/act on the value of this
+// result.
 pthread_jit_write_callback_t :: #type (ctx: *void) -> s32 #c_call;
-// function pthread_jit_write_with_callback_np
+// Toggles per-thread write-protection of the [MAP_JIT] region to writeable, invokes an allowed
+// callback function to write to it, and toggles protection back to executable.
 //
-// abstract Toggles per-thread write-protection of the MAP_JIT region to writeable, invokes an
-// allowed callback function to write to it, and toggles protection back to executable.
-//
-// - callback: The callback function to invoke to write to the MAP_JIT region. It must be statically
-//   allowed using {@link PTHREAD_JIT_WRITE_ALLOW_CALLBACKS_NP}.
+// - callback: The callback function to invoke to write to the [MAP_JIT] region. It must be
+//   statically allowed using `PTHREAD_JIT_WRITE_ALLOW_CALLBACKS_NP`.
 //
 // - ctx: Context to pass through to the invocation of the callback function.
 //
-// result The result code returned by the callback function.
+// Returns the result code returned by the callback function.
 //
-// discussion This function assumes that the MAP_JIT region has executable protection when called.
-// It is therefore invalid to call it recursively from within a write callback. The implementation
-// does not detect such invalid recursive calls, so the client is responsible for preventing them.
+// This function assumes that the [MAP_JIT] region has executable protection when called. It is
+// therefore invalid to call it recursively from within a write callback. The implementation does
+// not detect such invalid recursive calls, so the client is responsible for preventing them.
 //
 // Callbacks _must not_ perform any non-local transfer of control flow (e.g. throw an exception,
-// longjmp(3)), as doing so would leave the MAP_JIT region writeable.
+// longjmp(3)), as doing so would leave the [MAP_JIT] region writeable.
 //
-// On systems where pthread_jit_write_protect_supported_np(3) is false, this function calls
+// On systems where `pthread_jit_write_protect_supported_np(3)` is false, this function calls
 // @callback directly and does nothing else.
 //
 // This function only enforces that @callback is allowed if the caller has the
 // com.apple.security.cs.jit-write-allowlist entitlement. That entitlement also disallows use of
-// pthread_jit_write_protect_np(3). Adopting the entitlement is therefore crucial in realizing the
+// `pthread_jit_write_protect_np(3)`. Adopting the entitlement is therefore crucial in realizing the
 // security benefits of this interface.
 //
-// If the entitlement is not present then this function toggles protection of the MAP_JIT to
+// If the entitlement is not present then this function toggles protection of the [MAP_JIT] to
 // writeable, calls @callback and then toggles protection back to executable, without validating
 // that @callback is an allowed function. This behavior is intended to permit independent adoption
 // of this interface by libraries - once all libraries in an application have adopted, the
@@ -11245,11 +11236,11 @@ pthread_jit_write_callback_t :: #type (ctx: *void) -> s32 #c_call;
 // callbacks in images loaded dynamically via dlopen(3)/etc. are not permitted. However, if the
 // additional entitlement com.apple.security.cs.jit-write-allowlist-freeze-late is _also_ present,
 // any callbacks in dlopen'd libraries are also added to the set of allowed callbacks until the
-// {@link pthread_jit_write_freeze_callbacks_np} function is called.
+// [pthread_jit_write_freeze_callbacks_np] function is called.
 //
 // The goal of this interface is to allow applications that execute JIT-compiled code to mitigate
 // against attempts from attackers to escalate to code execution by getting their own instructions
-// written to the MAP_JIT region.
+// written to the [MAP_JIT] region.
 //
 // Callbacks should assume an attacker can control the input to this function. They must therefore
 // carefully validate the data that they are passed and do so using as little attackable state as
@@ -11257,19 +11248,16 @@ pthread_jit_write_callback_t :: #type (ctx: *void) -> s32 #c_call;
 // those used for validation or control flow).
 //
 // In the event a callback detects that its input is invalid, it should either abort in the simplest
-// fashion possible (preferring e.g. __builtin_trap() over abort(3), the latter being encumbered by
-// various conformance requirements) or return a result indicating failure.
+// fashion possible (preferring e.g. `__builtin_trap()` over abort(3), the latter being encumbered
+// by various conformance requirements) or return a result indicating failure.
 pthread_jit_write_with_callback_np :: (callback: pthread_jit_write_callback_t, ctx: *void) -> s32 #c_call #foreign libc;
-// function pthread_jit_write_freeze_callbacks_np
+// Freezes the set of allowed pthread JIT write callbacks, preventing any callbacks in subsequently
+// dlopen'd libraries from being allowed as arguments to [pthread_jit_write_with_callback_np]
 //
-// abstract Freezes the set of allowed pthread JIT write callbacks, preventing any callbacks in
-// subsequently dlopen'd libraries from being allowed as arguments to {@link
-// pthread_jit_write_with_callback_np}
-//
-// discussion If the com.apple.security.cs.jit-write-allowlist-freeze-late entitlement is present,
-// this function must be called exactly once after all libraries containing JIT write callbacks have
-// been loaded to prevent any further runtime modifications to the set of allowed callbacks. Failing
-// to call this function before calling pthread_jit_write_with_callback_np(3) for the first time is
+// If the com.apple.security.cs.jit-write-allowlist-freeze-late entitlement is present, this
+// function must be called exactly once after all libraries containing JIT write callbacks have been
+// loaded to prevent any further runtime modifications to the set of allowed callbacks. Failing to
+// call this function before calling `pthread_jit_write_with_callback_np(3)` for the first time is
 // an error, as is calling it multiple times.
 //
 // If the jit-write-allowlist-freeze-late entitlement is not present, calling this function is an
@@ -11280,19 +11268,17 @@ pthread_jit_write_with_callback_np :: (callback: pthread_jit_write_callback_t, c
 // accompanying need to call this function, as this allows the runtime to automatically freeze the
 // set of allowed callbacks early in process initialization.
 pthread_jit_write_freeze_callbacks_np :: () -> void #c_call #foreign libc;
-// function pthread_cpu_number_np
-//
 // - cpu_number_out: The CPU number that the thread was running on at the time of query. This cpu
 //   number is in the interval [0, ncpus) (from sysctlbyname("hw.ncpu"))
 //
-// result This function returns 0 or the value of errno if an error occurred.
+// Returns This function returns 0 or the value of errno if an error occurred.
 //
-// **Note** Optimizations of per-CPU datastructures based on the result of this function still
+// **Note:** Optimizations of per-CPU datastructures based on the result of this function still
 // require synchronization since it is not guaranteed that the thread will still be on the same CPU
 // by the time the function returns.
 pthread_cpu_number_np :: (cpu_number_out: *u64) -> s32 #c_call #foreign libc;
 
-// Structure filled in by dladdr().
+// Structure filled in by [dladdr].
 //
 // ```C
 //   struct Dl_info {
@@ -11304,10 +11290,11 @@ pthread_cpu_number_np :: (cpu_number_out: *u64) -> s32 #c_call #foreign libc;
 // ```
 //
 // This structure contains information about the nearest symbol to a given address.
-// - Field dli_fname: The pathname of the mach-o image containing the address.
-// - Field dli_fbase: Load address of mach-o image containing the address.
-// - Field dli_sname: Name of nearest symbol.
-// - Field dli_saddr: Address of nearest symbol.
+//
+// - Field `dli_fname`: The pathname of the mach-o image containing the address.
+// - Field `dli_fbase`: Load address of mach-o image containing the address.
+// - Field `dli_sname`: Name of nearest symbol.
+// - Field `dli_saddr`: Address of nearest symbol.
 dl_info :: struct {
     dli_fname: *u8 #align 8;
     dli_fbase: *void;
@@ -11315,7 +11302,7 @@ dl_info :: struct {
     dli_saddr: *void;
 }
 
-// Structure filled in by dladdr().
+// Structure filled in by [dladdr].
 //
 // ```C
 //   struct Dl_info {
@@ -11327,10 +11314,11 @@ dl_info :: struct {
 // ```
 //
 // This structure contains information about the nearest symbol to a given address.
-// - Field dli_fname: The pathname of the mach-o image containing the address.
-// - Field dli_fbase: Load address of mach-o image containing the address.
-// - Field dli_sname: Name of nearest symbol.
-// - Field dli_saddr: Address of nearest symbol.
+//
+// - Field `dli_fname`: The pathname of the mach-o image containing the address.
+// - Field `dli_fbase`: Load address of mach-o image containing the address.
+// - Field `dli_sname`: Name of nearest symbol.
+// - Field `dli_saddr`: Address of nearest symbol.
 Dl_info :: dl_info;
 Dl_info_t :: dl_info;
 // Returns image and symbol information for an address.
@@ -11341,68 +11329,68 @@ Dl_info_t :: dl_info;
 //
 // - Parameter addr: The address to query.
 // - Parameter info: A pointer to a `Dl_info` structure that will be filled in with information
-//                   about the nearest symbol. The structure contains the pathname of the image,
-//                   its load address, the name of the nearest symbol, and the address of that symbol.
+//   about the nearest symbol. The structure contains the pathname of the image, its load address,
+//   the name of the nearest symbol, and the address of that symbol.
 //
-// - Returns: Returns non-zero if the address lies within a mapped image, zero otherwise.
-//            If no symbol was found, but the address is within a mapped image, the symbol
-//            information (dli_sname and dli_saddr) will be NULL
-//            and the image information (dli_fname and dli_fbase) will be filled in.
+// - Returns: Returns non-zero if the address lies within a mapped image, zero otherwise. If no
+//   symbol was found, but the address is within a mapped image, the symbol information (`dli_sname`
+//   and `dli_saddr`) will be NULL and the image information (`dli_fname` and `dli_fbase`) will be
+//   filled in.
 //
 // > Note: The name `Dl_info_t` exists to match the new POSIX 2024 standard.
 //
 // > Note: This function does not follow Unix tradition. It returns zero as an indication of
-// failure.
-//         Think of it as returning a `bool` where true means information for `addr` was returned.
+// > failure. Think of it as returning a `bool` where true means information for `addr` was
+// > returned.
 //
-// > Note: The strings returned are owned by dyld and do not need to be released/freed. Though
-//         they will become invalid if the image is unloaded.
+// > Note: The strings returned are owned by dyld and do not need to be released/freed. Though they
+// > will become invalid if the image is unloaded.
 dladdr :: (unknown0: *void, unknown1: *Dl_info) -> s32 #c_call #foreign libc;
 // Decrements the reference count on a dynamic library.
 //
 // When the reference count for a particular dynamic library becomes zero, the dynamic library may
 // be unloaded.
 //
-// - Parameter handle: A handle obtained by a previous call to dlopen().
+// - Parameter handle: A handle obtained by a previous call to [dlopen].
 //
-// - Returns: Returns zero on success, or -1 if the handle is invalid or an error occurred.
-//            If an error occurred, a human readable string describing the error can be
-//            retrieved by calling dlerror().
+// - Returns: Returns zero on success, or -1 if the handle is invalid or an error occurred. If an
+//   error occurred, a human readable string describing the error can be retrieved by calling
+//   [dlerror].
 //
-// > Note: There are a couple of cases in which a dynamic library will never be unloaded: > * the
-// main executable directly or indirectly links against it > * the dynamic library is in dyld's
-// shared cache > * the dynamic library has thread-local variables > * the dynamic library contains
-// Objective-C classes.
+// > Note: There are a couple of cases in which a dynamic library will never be unloaded:
+// > * the main executable directly or indirectly links against it
+// > * the dynamic library is in dyld's shared cache
+// > * the dynamic library has thread-local variables
+// > * the dynamic library contains Objective-C classes.
 dlclose :: (unknown0: *void) -> s32 #c_call #foreign libc;
 // Returns a human readable string describing the most recent error on the current thread.
 //
 // This function returns a null-terminated character string describing the last error that occurred
-// during a call to dlopen(), dlsym(), or dlclose() on this thread. If no such error has occurred,
-// dlerror() returns a null pointer. After each call to dlerror(), the error string is reset.
+// during a call to [dlopen], [dlsym], or [dlclose] on this thread. If no such error has occurred,
+// `dlerror()` returns a null pointer. After each call to `dlerror()`, the error string is reset.
 //
-// - Returns: A string describing the last dlopen/dlclose/dlsym error on this thread,
-//            or NULL if no error has occurred since the thread was started or
-//            since dlerror() was last called.
+// - Returns: A string describing the last dlopen/dlclose/dlsym error on this thread, or NULL if no
+//   error has occurred since the thread was started or since `dlerror()` was last called.
 //
-// > Note: You only get the error string once. Calling dlerror() twice in a row will
-//         result in the second call returning NULL.
+// > Note: You only get the error string once. Calling `dlerror()` twice in a row will result in the
+// > second call returning NULL.
 dlerror :: () -> *u8 #c_call #foreign libc;
-// Loads a dynamic library and returns a handle that can be used with dlsym() or dlclose().
+// Loads a dynamic library and returns a handle that can be used with [dlsym] or [dlclose].
 //
 // This function examines the mach-o file specified by path. If the file is compatible with the
 // current process and has not already been loaded into the process, it is loaded and linked (which
 // means recusively loading libraries it depends on). After being linked, and before returning, any
 // static initializers are run and any Objective-C class or methods are registered with the ObjC
-// runtime. A second call to dlopen() that resolves to the same path will not load a second copy,
+// runtime. A second call to `dlopen()` that resolves to the same path will not load a second copy,
 // instead it just returns the existing handle, and increments that handles reference count.
 //
 // In general, dyld does not search for dylibs. Dylibs are specified via a full path, either as a
-// static dependent dylib in a mach-o file, or as a path passed to dlopen() , But during development
-// the env vars `DYLD_LIBRARY_PATH` and `DYLD_FRAMEWORK_PATH` can be used to override the specified
-// path and look for the leaf framework/dylib name in the specified directories.
+// static dependent dylib in a mach-o file, or as a path passed to `dlopen()` , But during
+// development the env vars `DYLD_LIBRARY_PATH` and `DYLD_FRAMEWORK_PATH` can be used to override
+// the specified path and look for the leaf framework/dylib name in the specified directories.
 //
-// For dlopen(), when the path does not contain a slash character (i.e. it is just a leaf name),
-// dlopen() will do searching. If `DYLD_LIBRARY_PATH` was set at launch, dyld will first look in
+// For `dlopen()`, when the path does not contain a slash character (i.e. it is just a leaf name),
+// `dlopen()` will do searching. If `DYLD_LIBRARY_PATH` was set at launch, dyld will first look in
 // that directory. Next, if the calling mach-o file or the main executable specify an `LC_RPATH`,
 // then dyld will look in those directories. Next, if the process is unrestricted, dyld will search
 // in the current working directory. Lastly, for old binaries, dyld will try some fallbacks. If
@@ -11420,7 +11408,7 @@ dlerror :: () -> *u8 #c_call #foreign libc;
 // /System/Library/Frameworks.
 //
 // When the path contains a slash but is not a framework path (i.e. a full path or a partial path to
-// a dylib), dlopen() first looks in (if set) in `DYLD_LIBRARY_PATH` (with leaf part from path ).
+// a dylib), `dlopen()` first looks in (if set) in `DYLD_LIBRARY_PATH` (with leaf part from path ).
 // Next, dyld tries the supplied path (using current working directory for relative paths (but only
 // for unrestricted processes)). Lastly, for older binaries, dyld will try fallbacks. If
 // `DYLD_FALLBACK_LIBRARY_PATH` was set at launch, dyld will search in those directories, otherwise,
@@ -11429,42 +11417,42 @@ dlerror :: () -> *u8 #c_call #foreign libc;
 // If you want to find a dylib via the dynamic run path, use @rpath (e.g.
 // `dlopen("@rpath/libfoo.dylib",RTLD_GLOBAL)`),
 //
-// - Parameter path: The path to a mach-o file. If path is NULL, dlopen() returns a handle
-//                   equivalent to RTLD_DEFAULT.
+// - Parameter path: The path to a mach-o file. If path is NULL, `dlopen()` returns a handle
+//   equivalent to [RTLD_DEFAULT].
 // - Parameter mode: The mode to use when opening the library. This should be one or more of
-//                   RTLD_LAZY, RTLD_NOW, RTLD_LOCAL, RTLD_GLOBAL, RTLD_NOLOAD, RTLD_NODELETE,
-//                   or RTLD_FIRST.
+//   [RTLD_LAZY], [RTLD_NOW], [RTLD_LOCAL], [RTLD_GLOBAL], [RTLD_NOLOAD], [RTLD_NODELETE], or
+//   [RTLD_FIRST].
 //
-// - Returns: A handle that can be used with dlsym() or dlclose(). If the library cannot be loaded,
-//            or an error occurs during loading, dlopen() returns NULL and dlerror() can be called
-//            to retrieve an error message.
+// - Returns: A handle that can be used with [dlsym] or [dlclose]. If the library cannot be loaded,
+//   or an error occurs during loading, `dlopen()` returns NULL and [dlerror] can be called to
+//   retrieve an error message.
 //
-// The `mode` flags are: * RTLD_LAZY - The default * RTLD_NOW - For old binaries, forces lazy
-// symbols to be bound immediately. Lazy symbol
-//                    binding no longer exists with chained fixups, so this is moot.
-// * RTLD_LOCAL - Blocks symbols from being found by `dlsym(RTLD_DEFAULT)` * RTLD_GLOBAL - The
-// Default. Allows symbols to be found by `dlsym(RTLD_DEFAULT)` * RTLD_NOLOAD - If the requested
-// image is not already loaded, return NULL. If is is already
-//                    loaded, bump the ref-count and return the handle.
-// * RTLD_NODELETE - Never unmap the image. * RTLD_FIRST - Causes dlsym() on the returned handle to
-// only search that image and not continue
-//                    searching as it normally does if the requrested handle does not contain the symbol.
+// The `mode` flags are:
 //
-// > Note: On Apple platforms most OS dylibs are combined into the dyld cache and
-//         do not exist on disk. Therefore, calling stat() to preflight if an OS dylib
-//         exists won't work.
+// - [RTLD_LAZY] - The default
+// - [RTLD_NOW] - For old binaries, forces lazy symbols to be bound immediately. Lazy symbol binding
+//   no longer exists with chained fixups, so this is moot.
+// - [RTLD_LOCAL] - Blocks symbols from being found by `dlsym(RTLD_DEFAULT)`
+// - [RTLD_GLOBAL] - The Default. Allows symbols to be found by `dlsym(RTLD_DEFAULT)`
+// - [RTLD_NOLOAD] - If the requested image is not already loaded, return NULL. If is is already
+//   loaded, bump the ref-count and return the handle.
+// - [RTLD_NODELETE] - Never unmap the image.
+// - [RTLD_FIRST] - Causes [dlsym] on the returned handle to only search that image and not continue
+//   searching as it normally does if the requrested handle does not contain the symbol.
+//
+// > Note: On Apple platforms most OS dylibs are combined into the dyld cache and do not exist on
+// > disk. Therefore, calling [stat_t] to preflight if an OS dylib exists won't work.
 //
 // > Note: You can run with `DYLD_PRINT_SEARCHING=1` to see all paths dyld tries (e.g. @rpath
-// expansions).
+// > expansions).
 //
-// > Note: There are many security mechanisms that will disable dyld from using `DYLD_` env vars
-//         to prevent "dylib hijacking".
+// > Note: There are many security mechanisms that will disable dyld from using `DYLD_` env vars to
+// > prevent "dylib hijacking".
 //
 // > Note: There are no configuration files in the OS to control dlopen searching.
 //
 // > Note: Apple platforms use "universal" files to combine multiple architecture support into one
-// file.
-//         This means there is not separate directories or search paths for each architecture.
+// > file. This means there is not separate directories or search paths for each architecture.
 dlopen :: (unknown0: *u8, unknown1: s32) -> *void #c_call #foreign libc;
 // Returns the address of a named symbol in a dynamic library.
 //
@@ -11472,46 +11460,47 @@ dlopen :: (unknown0: *u8, unknown1: s32) -> *void #c_call #foreign libc;
 // character string symbol. Which libraries and bundles are searched depends on the handle
 // parameter.
 //
-// - Parameter handle: A handle returned by dlopen(), or one of the special `RTLD_` values.
+// - Parameter handle: A handle returned by [dlopen], or one of the special `RTLD_` values.
 // - Parameter symbol: The symbol name to look up.
 //
 // - Returns: The address of the symbol, or NULL if the symbol cannot be found. If an error occurs,
-//            dlerror() can be called to retrieve an error message.
+//   [dlerror] can be called to retrieve an error message.
 //
-// > Note: The special handles are: > * RTLD_DEFAULT - searches all mach-o images in the process in
-// the order they were loaded. > * RTLD_NEXT - searches mach-o images that were loaded after the one
-// calling dlsym(). > * RTLD_SELF - searches the image calling dlsym() and those loaded after it. >
-// * RTLD_MAIN_ONLY - searches only the main executable.
+// > Note: The special handles are:
+// > * [RTLD_DEFAULT] - searches all mach-o images in the process in the order they were loaded.
+// > * [RTLD_NEXT] - searches mach-o images that were loaded after the one calling `dlsym()`.
+// > * [RTLD_SELF] - searches the image calling `dlsym()` and those loaded after it.
+// > * [RTLD_MAIN_ONLY] - searches only the main executable.
 //
-// > Note: If the requested symbol name is not in the requested handle, dlsym() will continue
-//         recursively searching in libraries that the handle's library links with.  This can make
-//         looking up symbols likely to be missing very slow. To avoid that cost, use `RTLD_FIRST`
-//         with dlopen() to mark the handle "search shallow".
+// > Note: If the requested symbol name is not in the requested handle, `dlsym()` will continue
+// > recursively searching in libraries that the handle's library links with. This can make looking
+// > up symbols likely to be missing very slow. To avoid that cost, use `RTLD_FIRST` with [dlopen]
+// > to mark the handle "search shallow".
 //
-// > Note: The symbol name string passed to dlsym() is the C name (e.g. `"malloc"`), even though the
-//         internal mach-o symbol name has a leading underscore (e.g. `"_malloc"`)
+// > Note: The symbol name string passed to `dlsym()` is the C name (e.g. `"malloc"`), even though
+// > the internal mach-o symbol name has a leading underscore (e.g. `"_malloc"`)
 //
 // > Note: For processes running with PAC (arm64e), if the symbol found is a function (i.e not data)
-//         the return pointer will be PAC signed with zero-diversity.
+// > the return pointer will be PAC signed with zero-diversity.
 //
 // > Note: `RTLD_DEFAULT` is very expensive and should be avoided. It potentially searches every
-//         dynamic library in the process, which could mean search 1000+ libraries.
+// > dynamic library in the process, which could mean search 1000+ libraries.
 dlsym :: (unknown0: *void, unknown1: *u8) -> *void #c_call #foreign libc;
 // Determines if a dynamic library or bundle can be loaded.
 //
 // This function examines the mach-o file specified by path to determine if it is compatible with
 // the current process and can be loaded. It returns true if the file exists, is accessible, is of
-// the correct Mach-O format, and is compatible. Unlike dlopen(), this function does not actually
+// the correct Mach-O format, and is compatible. Unlike [dlopen], this function does not actually
 // load the library or cause any of its initializer functions to be called.
 //
 // - Parameter path: The path to a mach-o file to examine.
 //
-// - Returns: Returns true if the image appears to be compatible and can be loaded,
-//            false otherwise. If false, dlerror() can be called to retrieve an error message.
+// - Returns: Returns true if the image appears to be compatible and can be loaded, false otherwise.
+//   If false, [dlerror] can be called to retrieve an error message.
 //
-// > Note: The function was created in the Mac PowerPC-to-Intel transition for apps that needed
-//         to build menus showing available plug-ins. Every other use is probably wrong.
-//         If you want to load a library, just call dlopen().
+// > Note: The function was created in the Mac PowerPC-to-Intel transition for apps that needed to
+// > build menus showing available plug-ins. Every other use is probably wrong. If you want to load
+// > a library, just call [dlopen].
 dlopen_preflight :: (unknown0: *u8) -> bool #c_call #foreign libc;
 __error :: () -> *s32 #c_call #foreign libc;
 
@@ -11535,7 +11524,7 @@ timezone :: struct {
 clockinfo :: struct {
     hz: s32 #align 4; // clock frequency
     tick: s32; // micro-seconds per hz tick
-    tickadj: s32; // clock skew rate for adjtime()
+    tickadj: s32; // clock skew rate for [adjtime]
     stathz: s32; // statistics clock frequency
     profhz: s32; // profiling clock frequency
 }
@@ -11590,7 +11579,7 @@ sockaddr :: struct {
     sa_data: [14] u8; // `[XSI]` addr value
 }
 
-// Least amount of information that a sockaddr requires. Sockaddr_header is a compatible prefix
+// Least amount of information that a sockaddr requires. `Sockaddr_header` is a compatible prefix
 // structure of all sockaddr objects.
 __sockaddr_header :: struct {
     sa_len: u8 #align 1;
@@ -11603,7 +11592,7 @@ sockproto :: struct {
     sp_protocol: u16; // protocol
 }
 
-// `[XSI]` sockaddr_storage
+// `[XSI]` `sockaddr_storage`
 sockaddr_storage :: struct {
     ss_len: u8 #align 8; // address length
     ss_family: sa_family_t; // `[XSI]` address family
@@ -11635,26 +11624,26 @@ sockaddr_in :: struct {
 }
 
 // Structure used to describe IP options. Used to store options internally, to pass them to a
-// process, or to restore options retrieved earlier. The ip_dst is used for the first-hop gateway
+// process, or to restore options retrieved earlier. The `ip_dst` is used for the first-hop gateway
 // when using a source route (this gets put into the header proper).
 ip_opts :: struct {
     ip_dst: in_addr #align 4; // first hop, 0 w/o src rt
     ip_opts: [40] u8; // actually variable in size
 }
 
-// Argument structure for IP_ADD_MEMBERSHIP and IP_DROP_MEMBERSHIP.
+// Argument structure for [IP_ADD_MEMBERSHIP] and [IP_DROP_MEMBERSHIP].
 ip_mreq :: struct {
     imr_multiaddr: in_addr #align 4; // IP multicast address of group
     imr_interface: in_addr; // local IP address of interface
 }
 
-// Modified argument structure for IP_MULTICAST_IF, obtained from Linux. This is used to specify an
-// interface index for multicast sends, as the IPv4 legacy APIs do not support this (unless
-// IP_SENDIF is available).
+// Modified argument structure for [IP_MULTICAST_IF], obtained from Linux. This is used to specify
+// an interface index for multicast sends, as the IPv4 legacy APIs do not support this (unless
+// `IP_SENDIF` is available).
 ip_mreqn :: struct {
     imr_multiaddr: in_addr #align 4; // IP multicast address of group
     imr_address: in_addr; // local IP address of interface
-    imr_ifindex: s32; // Interface index; cast to uint32_t
+    imr_ifindex: s32; // Interface index; cast to `uint32_t`
 }
 
 // Argument structure for IPv4 Multicast Source Filter APIs. `[RFC3678]`
@@ -11682,25 +11671,26 @@ group_source_req :: struct #no_padding {
 __msfilterreq :: struct #no_padding {
     msfr_ifindex: u32 #align 4; // interface index
     msfr_fmode: u32; // filter mode for group
-    msfr_nsrcs: u32; // # of sources in msfr_srcs
+    msfr_nsrcs: u32; // # of sources in `msfr_srcs`
     __msfr_align: u32;
     msfr_group: sockaddr_storage #align 4; // group address
     msfr_srcs: *sockaddr_storage #align 4;
 }
 
-// IP_PKTINFO: Packet information (equivalent to RFC2292 sec 5 for IPv4) This structure is used for
+// [IP_PKTINFO]: Packet information (equivalent to RFC2292 sec 5 for IPv4) This structure is used
+// for
 //
-// 1) Receiving ancilliary data about the datagram if IP_PKTINFO sockopt is set on the socket. In
-// this case ipi_ifindex will contain the interface index the datagram was received on, ipi_addr is
-// the IP address the datagram was received to.
+// 1) Receiving ancilliary data about the datagram if [IP_PKTINFO] sockopt is set on the socket. In
+// this case `ipi_ifindex` will contain the interface index the datagram was received on, `ipi_addr`
+// is the IP address the datagram was received to.
 //
-// 2) Sending a datagram using a specific interface or IP source address. if ipi_ifindex is set to
-// non-zero when in_pktinfo is passed as ancilliary data of type IP_PKTINFO, this will be used as
-// the source interface to send the datagram from. If ipi_ifindex is null, ip_spec_dst will be used
-// for the source address.
+// 2) Sending a datagram using a specific interface or IP source address. if `ipi_ifindex` is set to
+// non-zero when `in_pktinfo` is passed as ancilliary data of type [IP_PKTINFO], this will be used
+// as the source interface to send the datagram from. If `ipi_ifindex` is null, `ip_spec_dst` will
+// be used for the source address.
 //
-// Note: if IP_BOUND_IF is set on the socket, ipi_ifindex in the ancillary IP_PKTINFO option
-// silently overrides the bound interface when it is specified during send time.
+// **Note:** if [IP_BOUND_IF] is set on the socket, `ipi_ifindex` in the ancillary [IP_PKTINFO]
+// option silently overrides the bound interface when it is specified during send time.
 in_pktinfo :: struct {
     ipi_ifindex: u32 #align 4; // send/recv interface index
     ipi_spec_dst: in_addr; // Local address
@@ -11848,11 +11838,11 @@ protoent :: struct {
 }
 
 addrinfo :: struct {
-    ai_flags: AI #align 8; // AI_PASSIVE, AI_CANONNAME, AI_NUMERICHOST
-    ai_family: s32; // PF_xxx
-    ai_socktype: SOCK; // SOCK_xxx
-    ai_protocol: IPPROTO; // 0 or IPPROTO_xxx for IPv4 and IPv6
-    ai_addrlen: socklen_t; // length of ai_addr
+    ai_flags: AI #align 8; // [AI_PASSIVE], [AI_CANONNAME], [AI_NUMERICHOST]
+    ai_family: s32; // `PF_xxx`
+    ai_socktype: SOCK; // `SOCK_xxx`
+    ai_protocol: IPPROTO; // 0 or `IPPROTO_xxx` for IPv4 and IPv6
+    ai_addrlen: socklen_t; // length of `ai_addr`
     ai_canonname: *u8; // canonical name for hostname
     ai_addr: *sockaddr; // binary address
     ai_next: *addrinfo; // next structure in linked list
@@ -12177,18 +12167,18 @@ kevent :: struct #no_padding {
     udata: *void #align 4; // opaque user data identifier
 }
 
-// data/hint fflags for EVFILT_PROC, shared with userspace
+// data/hint fflags for [EVFILT_PROC], shared with userspace
 //
-// Please note that EVFILT_PROC and EVFILT_SIGNAL share the same knote list that hangs off the proc
-// structure. They also both play games with the hint passed to KNOTE(). If NOTE_SIGNAL is passed as
-// a hint, then the lower bits of the hint contain the signal. IF NOTE_FORK is passed, then the
-// lower bits contain the PID of the child (but the pid does not get passed through in the actual
-// kevent).
+// Please note that [EVFILT_PROC] and [EVFILT_SIGNAL] share the same knote list that hangs off the
+// proc structure. They also both play games with the hint passed to `KNOTE()`. If [NOTE_SIGNAL] is
+// passed as a hint, then the lower bits of the hint contain the signal. IF [NOTE_FORK] is passed,
+// then the lower bits contain the PID of the child (but the pid does not get passed through in the
+// actual kevent).
 anon_enum :: enum u32 {
     eNoteReapDeprecated :: cast(u32) (268435456);
 }
 
-// If NOTE_EXITSTATUS is present, provide additional info about exiting process.
+// If [NOTE_EXITSTATUS] is present, provide additional info about exiting process.
 anon_enum_1 :: enum u32 {
     eNoteExitReparentedDeprecated :: cast(u32) (524288);
 }
@@ -12660,19 +12650,17 @@ vmspace :: struct {
 // below. Each sysctl level defines a set of name/type pairs to be used by sysctl(1) in manipulating
 // the subsystem.
 //
-// When declaring new sysctl names, use the CTLFLAG_LOCKED flag in the type to indicate that all
+// When declaring new sysctl names, use the [CTLFLAG_LOCKED] flag in the type to indicate that all
 // necessary locking will be handled within the sysctl.
 //
-// Any sysctl defined without CTLFLAG_LOCKED is considered legacy and will be protected by a global
-// mutex.
+// Any sysctl defined without [CTLFLAG_LOCKED] is considered legacy and will be protected by a
+// global mutex.
 //
-// Note:	This is not optimal, so it is best to handle locking
-// 		yourself, if you are able to do so.  A simple design
-// 		pattern for use to avoid in a single function known
-// 		to potentially be in the paging path ot doing a DMA
-// 		to physical memory in a user space process is:
+// **Note:** This is not optimal, so it is best to handle locking yourself, if you are able to do
+// so. A simple design pattern for use to avoid in a single function known to potentially be in the
+// paging path ot doing a DMA to physical memory in a user space process is:
 //
-// ```
+// ```c
 // 			lock
 // 			perform operation vs. local buffer
 // 			unlock
@@ -12692,7 +12680,7 @@ ctlname :: struct {
     ctl_type: s32; // type of name
 }
 
-// KERN_PROC subtype ops return arrays of augmented proc structures:
+// [KERN_PROC] subtype ops return arrays of augmented proc structures:
 _pcred :: struct {
     pc_lock: [72] u8 #align 8; // opaque content
     pc_ucred: *ucred; // Current credentials.
@@ -12730,7 +12718,7 @@ kinfo_proc :: struct {
         e_xccount: s16; // text references
         e_xswrss: s16;
         e_flag: s32;
-        e_login: [12] u8; // short setlogin() name
+        e_login: [12] u8; // short [setlogin] name
         e_spare: [4] s32;
     }
     kp_eproc: eproc;
@@ -12744,8 +12732,8 @@ xsw_usage :: struct {
     xsu_encrypted: s32;
 }
 
-// Load average structure. Use of fixpt_t assume <sys/types.h> in scope. XXX perhaps we should
-// protect fixpt_t, and define it here (or discard it)
+// Load average structure. Use of [fixpt_t] assume <sys/types.h> in scope. XXX perhaps we should
+// protect [fixpt_t], and define it here (or discard it)
 loadavg :: struct {
     ldavg: [3] fixpt_t #align 8;
     fscale: s64;
@@ -12756,9 +12744,8 @@ sysctl :: (unknown0: *s32, unknown1: u32, unknown2: *void, oldlenp: *u64, unknow
 sysctlbyname :: (unknown0: *u8, unknown1: *void, oldlenp: *u64, unknown3: *void, newlen: u64) -> s32 #c_call #foreign libc;
 sysctlnametomib :: (unknown0: *u8, unknown1: *s32, sizep: *u64) -> s32 #c_call #foreign libc;
 
-// IO direction for uio_t.
-// 	UIO_READ - data moves into iovec(s) associated with uio_t
-// 	UIO_WRITE - data moves out of iovec(s) associated with uio_t
+// IO direction for `uio_t`. `UIO_READ` - data moves into iovec(s) associated with `uio_t`
+// `UIO_WRITE` - data moves out of iovec(s) associated with `uio_t`
 uio_rw :: enum u32 {
     READ :: cast(u32) (0);
     UIO_READ :: READ;
@@ -12774,7 +12761,7 @@ pwritev :: (unknown0: s32, unknown1: *iovec, unknown2: s32, unknown3: s64) -> s6
 // `[XSI]` Definitions for UNIX IPC domain.
 sockaddr_un :: struct {
     sun_len: u8 #align 1; // sockaddr len including null
-    sun_family: sa_family_t; // `[XSI]` AF_UNIX
+    sun_family: sa_family_t; // `[XSI]` [AF_UNIX]
     sun_path: [104] u8; // `[XSI]` path name (gag)
 }
 
@@ -12788,11 +12775,11 @@ sem_post :: (unknown0: *sem_t) -> s32 #c_call #foreign libc;
 sem_trywait :: (unknown0: *sem_t) -> s32 #c_call #foreign libc;
 sem_unlink :: (unknown0: *u8) -> s32 #c_call #foreign libc;
 sem_wait :: (unknown0: *sem_t) -> s32 #c_call #foreign libc;
-// Opaque types for use with posix_spawn() family functions. Internals are not defined, and should
+// Opaque types for use with [posix_spawn] family functions. Internals are not defined, and should
 // not be accessed directly. Types are defined as mandated by POSIX.
 posix_spawnattr_t :: *void;
 posix_spawn_file_actions_t :: *void;
-// gcc under c99 mode won't compile "[ __restrict]" by itself. As a workaround, a dummy argument
+// gcc under c99 mode won't compile "\[ `__restrict`]" by itself. As a workaround, a dummy argument
 // name is added.
 posix_spawn :: (unknown0: *pid_t, unknown1: *u8, unknown2: *posix_spawn_file_actions_t, unknown3: *posix_spawnattr_t, __argv: **u8, __envp: **u8) -> s32 #c_call #foreign libc;
 posix_spawnp :: (unknown0: *pid_t, unknown1: *u8, unknown2: *posix_spawn_file_actions_t, unknown3: *posix_spawnattr_t, __argv: **u8, __envp: **u8) -> s32 #c_call #foreign libc;
@@ -13642,7 +13629,7 @@ dirname_r :: (unknown0: *u8, unknown1: *u8) -> *u8 #c_call #foreign libc;
 glob_t :: struct {
     gl_pathc: u64 #align 8; // Count of total paths so far.
     gl_matchc: s32; // Count of paths matching pattern.
-    gl_offs: u64; // Reserved at beginning of gl_pathv.
+    gl_offs: u64; // Reserved at beginning of `gl_pathv`.
     gl_flags: s32; // Copy of flags parameter to glob.
     gl_pathv: **u8; // List of paths matching pattern.
     using anonymous_0: union {
@@ -13762,7 +13749,7 @@ vfsconf :: struct {
 }
 
 vfsidctl :: struct {
-    vc_vers: s32 #align 8; // should be VFSIDCTL_VERS1 (below)
+    vc_vers: s32 #align 8; // should be `VFSIDCTL_VERS1` (below)
     vc_fsid: fsid_t; // fsid to operate on.
     vc_ptr: *void; // pointer to data structure.
     vc_len: u64; // sizeof said structure.
@@ -13779,7 +13766,7 @@ vfs_server :: struct {
     vs_server_name: [768] u8; // UTF8 server name to display (null terminated)
 }
 
-// NetFS mount status - returned by VFS_CTL_NSTATUS
+// NetFS mount status - returned by [VFS_CTL_NSTATUS]
 netfs_status :: struct {
     ns_status: u32 #align 8; // Current status of mount (vfsquery flags)
     ns_mountopts: [512] u8; // Significant mount options
@@ -13804,7 +13791,7 @@ graftdmg_type_t :: enum u32 {
     GRAFTDMG_CRYPTEX_DOWNLEVEL :: DOWNLEVEL;
     AUTH_ENV_GENERIC :: cast(u32) (4);
     GRAFTDMG_CRYPTEX_AUTH_ENV_GENERIC :: AUTH_ENV_GENERIC;
-    // Reserved: CRYPTEX1_AUTH_ENV_GENERIC_SUPPLEMENTAL = 5,
+    // Reserved: `CRYPTEX1_AUTH_ENV_GENERIC_SUPPLEMENTAL` = 5,
     PDI_NONCE :: cast(u32) (6);
     GRAFTDMG_CRYPTEX_PDI_NONCE :: PDI_NONCE;
     EFFECTIVE_AP :: cast(u32) (7);
@@ -13819,12 +13806,12 @@ graftdmg_type_t :: enum u32 {
 }
 
 cryptex_auth_type_t :: enum u32 {
-    // Reserved: GRAFTDMG_CRYPTEX_BOOT = 1, Reserved: GRAFTDMG_CRYPTEX_PREBOOT = 2, Reserved:
-    // GRAFTDMG_CRYPTEX_DOWNLEVEL = 3,
+    // Reserved: `GRAFTDMG_CRYPTEX_BOOT` = 1, Reserved: `GRAFTDMG_CRYPTEX_PREBOOT` = 2, Reserved:
+    // `GRAFTDMG_CRYPTEX_DOWNLEVEL` = 3,
     CRYPTEX1_AUTH_ENV_GENERIC :: cast(u32) (4);
     CRYPTEX1_AUTH_ENV_GENERIC_SUPPLEMENTAL :: cast(u32) (5);
     CRYPTEX_AUTH_PDI_NONCE :: cast(u32) (6);
-    // Reserved: GRAFTDMG_CRYPTEX_EFFECTIVE_AP = 7,
+    // Reserved: `GRAFTDMG_CRYPTEX_EFFECTIVE_AP` = 7,
     CRYPTEX_AUTH_MOBILE_ASSET :: cast(u32) (8);
     CRYPTEX_AUTH_MOBILE_ASSET_WITH_CODE :: cast(u32) (9);
     // Update this when a new type is added
@@ -13848,7 +13835,7 @@ getvfsbyname :: (unknown0: *u8, unknown1: *vfsconf) -> s32 #c_call #foreign libc
 statvfs :: struct {
     f_bsize: u64 #align 8; // File system block size
     f_frsize: u64; // Fundamental file system block size
-    f_blocks: fsblkcnt_t; // Blocks on FS in units of f_frsize
+    f_blocks: fsblkcnt_t; // Blocks on FS in units of `f_frsize`
     f_bfree: fsblkcnt_t; // Free blocks
     f_bavail: fsblkcnt_t; // Blocks available to non-root
     f_files: fsfilcnt_t; // Total inodes
@@ -13955,8 +13942,7 @@ _copyfile_state :: struct {} // Native incomplete type; pointers only.
 copyfile_state_t :: *_copyfile_state;
 copyfile_flags_t :: u32;
 // receives: from	path to source file system object to		path to destination file system object
-// state	opaque blob for future extensibility
-// 		Must be NULL in current implementation
+// state	opaque blob for future extensibility Must be NULL in current implementation
 // flags	(described below) returns: int	negative for error
 copyfile :: (from: *u8, to: *u8, state: copyfile_state_t, flags: copyfile_flags_t) -> s32 #c_call #foreign libc;
 fcopyfile :: (from_fd: s32, to_fd: s32, unknown2: copyfile_state_t, flags: copyfile_flags_t) -> s32 #c_call #foreign libc;
@@ -14089,7 +14075,7 @@ proc_bsdshortinfo :: struct {
     pbsi_pid: u32 #align 4; // process id
     pbsi_ppid: u32; // process parent id
     pbsi_pgid: u32; // process perp id
-    pbsi_status: u32; // p_stat value, SZOMB, SRUN, etc
+    pbsi_status: u32; // `p_stat` value, SZOMB, SRUN, etc
     pbsi_comm: [16] u8; // upto 16 characters of process name
     pbsi_flags: u32; // 64bit; emulated etc
     pbsi_uid: uid_t; // current uid on process
@@ -14279,7 +14265,7 @@ in_sockinfo :: struct {
     insi_gencnt: u64; // generation count of this instance
     insi_flags: u32; // generic IP/datagram flags
     insi_flow: u32;
-    insi_vflag: u8; // ini_IPV4 or ini_IPV6
+    insi_vflag: u8; // `ini_IPV4` or `ini_IPV6`
     insi_ip_ttl: u8; // time to live proto
     rfu_1: u32; // reserved
     insi_faddr: union {
@@ -14325,7 +14311,7 @@ un_sockinfo :: struct {
     }; // address of socket connected to
 }
 
-// PF_NDRV Sockets
+// [PF_NDRV] Sockets
 ndrv_info :: struct {
     ndrvsi_if_family: u32 #align 4;
     ndrvsi_if_unit: u32;
@@ -14360,7 +14346,7 @@ vsock_sockinfo :: struct {
 
 sockbuf_info :: struct {
     sbi_cc: u32 #align 4;
-    sbi_hiwat: u32; // SO_RCVBUF, SO_SNDBUF
+    sbi_hiwat: u32; // [SO_RCVBUF], [SO_SNDBUF]
     sbi_mbcnt: u32;
     sbi_mbmax: u32;
     sbi_lowat: u32;
@@ -14408,13 +14394,13 @@ socket_info :: struct {
     soi_kind: s32;
     rfu_1: u32; // reserved
     soi_proto: union {
-        pri_in: in_sockinfo #align 8; // SOCKINFO_IN
-        pri_tcp: tcp_sockinfo; // SOCKINFO_TCP
-        pri_un: un_sockinfo; // SOCKINFO_UN
-        pri_ndrv: ndrv_info; // SOCKINFO_NDRV
-        pri_kern_event: kern_event_info; // SOCKINFO_KERN_EVENT
-        pri_kern_ctl: kern_ctl_info; // SOCKINFO_KERN_CTL
-        pri_vsock: vsock_sockinfo; // SOCKINFO_VSOCK
+        pri_in: in_sockinfo #align 8; // `SOCKINFO_IN`
+        pri_tcp: tcp_sockinfo; // `SOCKINFO_TCP`
+        pri_un: un_sockinfo; // `SOCKINFO_UN`
+        pri_ndrv: ndrv_info; // `SOCKINFO_NDRV`
+        pri_kern_event: kern_event_info; // `SOCKINFO_KERN_EVENT`
+        pri_kern_ctl: kern_ctl_info; // `SOCKINFO_KERN_CTL`
+        pri_vsock: vsock_sockinfo; // `SOCKINFO_VSOCK`
     };
 }
 
@@ -14518,28 +14504,20 @@ channel_fdinfo :: struct {
     channelinfo: proc_channel_info;
 }
 
-// function proc_listpidspath
+// A function which will search through the current processes looking for open file references which
+// match a specified path or volume.
 //
-// discussion A function which will search through the current
-//               processes looking for open file references which match
-//               a specified path or volume.
-//
-// - type: types of processes to be searched (see proc_listpids)
+// - type: types of processes to be searched (see [proc_listpids])
 // - typeinfo: adjunct information for type
 // - path: file or volume path
-// - pathflags: flags to control which files should be considered
-//               during the process search.
-//
-// - buffer: a C array of int-sized values to be filled with
-//               process identifiers that hold an open file reference
-//               matching the specified path or volume.  Pass NULL to
-//               obtain the minimum buffer size needed to hold the
-//               currently active processes.
-//
+// - pathflags: flags to control which files should be considered during the process search.
+// - buffer: a C array of int-sized values to be filled with process identifiers that hold an open
+//   file reference matching the specified path or volume. Pass NULL to obtain the minimum buffer
+//   size needed to hold the currently active processes.
 // - buffersize: the size (in bytes) of the provided buffer.
 //
-// result the number of bytes of data returned in the provided buffer;
-//               -1 if an error was encountered;
+// Returns the number of bytes of data returned in the provided buffer; -1 if an error was
+// encountered;
 proc_listpidspath :: (type: u32, typeinfo: u32, path: *u8, pathflags: u32, buffer: *void, buffersize: s32) -> s32 #c_call #foreign libc;
 proc_listpids :: (type: u32, typeinfo: u32, buffer: *void, buffersize: s32) -> s32 #c_call #foreign libc;
 proc_listallpids :: (buffer: *void, buffersize: s32) -> s32 #c_call #foreign libc;
@@ -14569,12 +14547,12 @@ proc_signal_with_audittoken :: (audittoken: *audit_token_t, sig: s32) -> s32 #c_
 proc_terminate_with_audittoken :: (audittoken: *audit_token_t, sig: *s32) -> s32 #c_call #foreign libc;
 proc_signal_delegate :: (instigator: audit_token_t, target: audit_token_t, sig: s32) -> s32 #c_call #foreign libc;
 proc_terminate_delegate :: (instigator: audit_token_t, target: audit_token_t, sig: *s32) -> s32 #c_call #foreign libc;
-// NO_SMT means that on an SMT CPU, this thread must be scheduled alone, with the paired CPU idle.
+// `NO_SMT` means that on an SMT CPU, this thread must be scheduled alone, with the paired CPU idle.
 //
-// Set NO_SMT on the current proc (all existing and future threads) This attribute is inherited on
+// Set `NO_SMT` on the current proc (all existing and future threads) This attribute is inherited on
 // fork and exec
 proc_set_no_smt :: () -> s32 #c_call #foreign libc;
-// Set NO_SMT on the current thread
+// Set `NO_SMT` on the current thread
 proc_setthread_no_smt :: () -> s32 #c_call #foreign libc;
 // CPU Security Mitigation APIs
 //
@@ -20614,53 +20592,43 @@ clock_get_res :: (unknown0: mach_port_t, unknown1: *clock_res_t) -> kern_return_
 clock_set_res :: (unknown0: mach_port_t, unknown1: clock_res_t) -> kern_return_t #c_call #foreign libc;
 clock_sleep :: (unknown0: mach_port_t, unknown1: s32, unknown2: mach_timespec_t, unknown3: *mach_timespec_t) -> kern_return_t #c_call #foreign libc;
 voucher_mach_msg_state_s :: struct {} // Native incomplete type; pointers only.
-// typedef voucher_mach_msg_state_t
-//
-// abstract Opaque object encapsulating state changed by voucher_mach_msg_adopt().
+// Opaque object encapsulating state changed by [voucher_mach_msg_adopt].
 voucher_mach_msg_state_t :: *voucher_mach_msg_state_s;
-// function voucher_mach_msg_set
+// Change specified message header to contain current mach voucher with a `COPY_SEND` disposition.
+// Does not change message if it already has non-zero `MACH_MSGH_BITS_VOUCHER`.
 //
-// abstract Change specified message header to contain current mach voucher with a COPY_SEND
-// disposition. Does not change message if it already has non-zero MACH_MSGH_BITS_VOUCHER.
-//
-// discussion Borrows reference to current thread voucher so message should be sent immediately
-// (without intervening calls that might change that voucher).
+// Borrows reference to current thread voucher so message should be sent immediately (without
+// intervening calls that might change that voucher).
 //
 // - msg: The message to modify.
 //
-// result True if header was changed.
+// Returns True if header was changed.
 voucher_mach_msg_set :: (msg: *mach_msg_header_t) -> s32 #c_call #foreign libc;
-// function voucher_mach_msg_clear
+// Removes changes made to specified message header by [voucher_mach_msg_set] and any [mach_msg]
+// send operations (successful or not). If the message is not needed further, [mach_msg_destroy]
+// should be called instead.
 //
-// abstract Removes changes made to specified message header by voucher_mach_msg_set() and any
-// mach_msg() send operations (successful or not). If the message is not needed further,
-// mach_msg_destroy() should be called instead.
-//
-// discussion Not intended to be called if voucher_mach_msg_set() returned false. Releases reference
-// to message mach voucher if an extra reference was acquired due to an unsuccessful send operation
+// Not intended to be called if [voucher_mach_msg_set] returned false. Releases reference to message
+// mach voucher if an extra reference was acquired due to an unsuccessful send operation
 // (pseudo-receive).
 //
 // - msg: The message to modify.
 voucher_mach_msg_clear :: (msg: *mach_msg_header_t) -> void #c_call #foreign libc;
-// function voucher_mach_msg_adopt
+// Adopt the voucher contained in the specified message on the current thread and return the
+// previous thread voucher state.
 //
-// abstract Adopt the voucher contained in the specified message on the current thread and return
-// the previous thread voucher state.
-//
-// discussion Ownership of the mach voucher in the message is transferred to the current thread and
-// the message header voucher fields are cleared.
+// Ownership of the mach voucher in the message is transferred to the current thread and the message
+// header voucher fields are cleared.
 //
 // - msg: The message to query and modify.
 //
-// result The previous thread voucher state or VOUCHER_MACH_MSG_STATE_UNCHANGED if no state change
-// occurred.
+// Returns the previous thread voucher state or [VOUCHER_MACH_MSG_STATE_UNCHANGED] if no state
+// change occurred.
 voucher_mach_msg_adopt :: (msg: *mach_msg_header_t) -> voucher_mach_msg_state_t #c_call #foreign libc;
-// function voucher_mach_msg_revert
+// Restore thread voucher state previously modified by [voucher_mach_msg_adopt].
 //
-// abstract Restore thread voucher state previously modified by voucher_mach_msg_adopt().
-//
-// discussion Current thread voucher reference is released. No change to thread voucher state if
-// passed VOUCHER_MACH_MSG_STATE_UNCHANGED.
+// Current thread voucher reference is released. No change to thread voucher state if passed
+// [VOUCHER_MACH_MSG_STATE_UNCHANGED].
 //
 // - state: The thread voucher state to restore.
 voucher_mach_msg_revert :: (state: voucher_mach_msg_state_t) -> void #c_call #foreign libc;
@@ -20676,9 +20644,9 @@ mach_timebase_info_ :: (info: mach_timebase_info_t) -> kern_return_t #c_call #fo
 mach_wait_until :: (deadline: u64) -> kern_return_t #c_call #foreign libc;
 mach_absolute_time :: () -> u64 #c_call #foreign libc;
 mach_approximate_time :: () -> u64 #c_call #foreign libc;
-// like mach_absolute_time, but advances during sleep
+// like [mach_absolute_time], but advances during sleep
 mach_continuous_time :: () -> u64 #c_call #foreign libc;
-// like mach_approximate_time, but advances during sleep
+// like [mach_approximate_time], but advances during sleep
 mach_continuous_approximate_time :: () -> u64 #c_call #foreign libc;
 getentropy :: (buffer: *void, size: u64) -> s32 #c_call #foreign libc;
 
@@ -20715,31 +20683,30 @@ sem :: struct {
     semzcnt: u16; // # awaiting semval == 0
 }
 
-// Structure of array element for second argument to semop()
+// Structure of array element for second argument to [semop]
 sembuf :: struct {
     sem_num: u16 #align 2; // `[XSI]` semaphore #
     sem_op: s16; // `[XSI]` semaphore operation
     sem_flg: s16; // `[XSI]` operation flags
 }
 
-// Union used as the fourth argment to semctl() in all cases. Specific member values are used for
+// Union used as the fourth argment to [semctl] in all cases. Specific member values are used for
 // different values of the third parameter:
 //
 // Command					Member -------------------------------------------	------ GETALL, SETALL				array
-// SETVAL					val IPC_STAT, IPC_SET				buf
+// SETVAL					val [IPC_STAT], [IPC_SET]				buf
 //
 // The union definition is intended to be defined by the user application in conforming
 // applications; it is provided here for two reasons:
 //
-// 1)	Historical source compatability for non-conforming applications
-// 	expecting this header to declare the union type on their behalf
+// 1)	Historical source compatability for non-conforming applications expecting this header to
+// declare the union type on their behalf
 //
-// 2)	Documentation; specifically, 64 bit applications that do not pass
-// 	this structure for 'val', or, alternately, a 64 bit type, will
-// 	not function correctly
+// 2)	Documentation; specifically, 64 bit applications that do not pass this structure for 'val',
+// or, alternately, a 64 bit type, will not function correctly
 semun :: union {
     val: s32 #align 8; // value for SETVAL
-    buf: *__semid_ds_new; // buffer for IPC_STAT & IPC_SET
+    buf: *__semid_ds_new; // buffer for [IPC_STAT] & [IPC_SET]
     array: *u16; // array for GETALL & SETALL
 }
 
@@ -20759,9 +20726,9 @@ __shmid_ds_new :: struct #no_padding {
     shm_cpid: pid_t; // `[XSI]` PID of creator
     shm_nattch: shmatt_t; // `[XSI]` Number of current attaches
     __padding_42: [2] u8;
-    shm_atime: time_t #align 4; // `[XSI]` Time of last shmat()
-    shm_dtime: time_t #align 4; // `[XSI]` Time of last shmdt()
-    shm_ctime: time_t #align 4; // `[XSI]` Time of last shmctl() change
+    shm_atime: time_t #align 4; // `[XSI]` Time of last [shmat]
+    shm_dtime: time_t #align 4; // `[XSI]` Time of last [shmdt]
+    shm_ctime: time_t #align 4; // `[XSI]` Time of last [shmctl] change
     shm_internal: *void #align 4; // reserved for kernel use
 }
 
@@ -20782,13 +20749,13 @@ __msqid_ds_new :: struct #no_padding {
     msg_cbytes: msglen_t #align 4; // # of bytes on the queue
     msg_qnum: msgqnum_t #align 4; // `[XSI]` number of msgs on the queue
     msg_qbytes: msglen_t #align 4; // `[XSI]` max bytes on the queue
-    msg_lspid: pid_t; // `[XSI]` pid of last msgsnd()
-    msg_lrpid: pid_t; // `[XSI]` pid of last msgrcv()
-    msg_stime: time_t #align 4; // `[XSI]` time of last msgsnd()
+    msg_lspid: pid_t; // `[XSI]` pid of last [msgsnd]
+    msg_lrpid: pid_t; // `[XSI]` pid of last [msgrcv]
+    msg_stime: time_t #align 4; // `[XSI]` time of last [msgsnd]
     msg_pad1: s32; // RESERVED: DO NOT USE
-    msg_rtime: time_t #align 4; // `[XSI]` time of last msgrcv()
+    msg_rtime: time_t #align 4; // `[XSI]` time of last [msgrcv]
     msg_pad2: s32; // RESERVED: DO NOT USE
-    msg_ctime: time_t #align 4; // `[XSI]` time of last msgctl()
+    msg_ctime: time_t #align 4; // `[XSI]` time of last [msgctl]
     msg_pad3: s32; // RESERVED: DO NOT USE
     msg_pad4: [4] s32; // RESERVED: DO NOT USE
 }
@@ -20804,7 +20771,7 @@ msg :: struct {
 }
 
 // Example structure describing a message whose address is to be passed as the second argument to
-// the functions msgrcv() and msgsnd(). The only actual hard requirement is that the first field be
+// the functions [msgrcv] and [msgsnd]. The only actual hard requirement is that the first field be
 // of type long, and contain the message type. The user is encouraged to define their own
 // application specific structure; this definition is included solely for backward compatability
 // with existing source code.
@@ -20857,7 +20824,7 @@ ip :: struct {
 
 // Time stamp option structure.
 ip_timestamp :: struct {
-    ipt_code: u8 #align 4; // IPOPT_TS
+    ipt_code: u8 #align 4; // [IPOPT_TS]
     ipt_len: u8; // size of structure (variable)
     ipt_ptr: u8; // index of current entry
     __bitfield: u8;
@@ -20896,15 +20863,15 @@ icmp :: struct {
     icmp_code: u8; // type sub code
     icmp_cksum: u16; // ones complement cksum of struct
     icmp_hun: union {
-        ih_pptr: u8 #align 4; // ICMP_PARAMPROB
-        ih_gwaddr: in_addr; // ICMP_REDIRECT
+        ih_pptr: u8 #align 4; // [ICMP_PARAMPROB]
+        ih_gwaddr: in_addr; // [ICMP_REDIRECT]
         ih_idseq :: struct {
             icd_id: n_short #align 2;
             icd_seq: n_short;
         }
         ih_idseq: ih_idseq;
         ih_void: s32;
-        // ICMP_UNREACH_NEEDFRAG -- Path MTU Discovery (RFC1191)
+        // [ICMP_UNREACH_NEEDFRAG] -- Path MTU Discovery (RFC1191)
         ih_pmtu :: struct {
             ipm_void: n_short #align 2;
             ipm_nextmtu: n_short;
@@ -21051,7 +21018,7 @@ ip6_frag :: struct #no_padding {
     ip6f_ident: u32 #align 1; // identification
 }
 
-// `[XSI]` Structure whose address is passed as the first parameter to ftime()
+// `[XSI]` Structure whose address is passed as the first parameter to [ftime]
 timeb :: struct {
     time: time_t #align 8; // `[XSI]` Seconds since the Epoch
     millitm: u16; // `[XSI]` Milliseconds since the Epoch
@@ -21062,7 +21029,7 @@ timeb :: struct {
 // `[XSI]` Legacy interface
 ftime :: (unknown0: *timeb) -> s32 #c_call #foreign libc;
 
-// `[XSI]` Structure whose address is passed as the first parameter to times()
+// `[XSI]` Structure whose address is passed as the first parameter to [times]
 tms :: struct {
     tms_utime: clock_t #align 8; // `[XSI]` User CPU time
     tms_stime: clock_t; // `[XSI]` System CPU time
@@ -21289,11 +21256,9 @@ erfl :: (unknown0: float64) -> float64 #c_call #foreign libc;
 erfcf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 erfc :: (unknown0: float64) -> float64 #c_call #foreign libc;
 erfcl :: (unknown0: float64) -> float64 #c_call #foreign libc;
-// ```
-// 	lgammaf, lgamma, and lgammal are not thread-safe. The thread-safe
-// ```
-// variants lgammaf_r, lgamma_r, and lgammal_r are made available if you define the _REENTRANT
-// symbol before including <math.h>
+// lgammaf, lgamma, and lgammal are not thread-safe. The thread-safe variants `lgammaf_r`,
+// `lgamma_r`, and `lgammal_r` are made available if you define the _REENTRANT symbol before
+// including <math.h>
 lgammaf :: (unknown0: float32) -> float32 #c_call #foreign libc;
 lgamma :: (unknown0: float64) -> float64 #c_call #foreign libc;
 lgammal :: (unknown0: float64) -> float64 #c_call #foreign libc;
@@ -21361,30 +21326,30 @@ fminl :: (unknown0: float64, unknown1: float64) -> float64 #c_call #foreign libc
 fmaf :: (unknown0: float32, unknown1: float32, unknown2: float32) -> float32 #c_call #foreign libc;
 fma :: (unknown0: float64, unknown1: float64, unknown2: float64) -> float64 #c_call #foreign libc;
 fmal :: (unknown0: float64, unknown1: float64, unknown2: float64) -> float64 #c_call #foreign libc;
-// __exp10(x) returns 10**x. Edge cases match those of exp( ) and exp2( ).
+// `__exp10(x)` returns 10**x. Edge cases match those of exp( ) and exp2( ).
 __exp10f :: (unknown0: float32) -> float32 #c_call #foreign libc;
 __exp10 :: (unknown0: float64) -> float64 #c_call #foreign libc;
-// __sincos(x,sinp,cosp) computes the sine and cosine of x with a single function call, storing the
-// sine in the memory pointed to by sinp, and the cosine in the memory pointed to by cosp. Edge
+// `__sincos(x,sinp,cosp)` computes the sine and cosine of x with a single function call, storing
+// the sine in the memory pointed to by sinp, and the cosine in the memory pointed to by cosp. Edge
 // cases match those of separate calls to sin( ) and cos( ).
 __sincosf :: (__x: float32, __sinp: *float32, __cosp: *float32) -> void #c_call #foreign libc;
 __sincos :: (__x: float64, __sinp: *float64, __cosp: *float64) -> void #c_call #foreign libc;
-// __sinpi(x) returns the sine of pi times x; __cospi(x) and __tanpi(x) return the cosine and
+// `__sinpi(x)` returns the sine of pi times x; `__cospi(x)` and `__tanpi(x)` return the cosine and
 // tangent, respectively. These functions can produce a more accurate answer than expressions of the
-// form sin(M_PI * x) because they avoid any loss of precision that results from rounding the result
-// of the multiplication M_PI * x. They may also be significantly more efficient in some cases
-// because the argument reduction for these functions is easier to compute. Consult the man pages
-// for edge case details.
+// form sin([M_PI] * x) because they avoid any loss of precision that results from rounding the
+// result of the multiplication [M_PI] * x. They may also be significantly more efficient in some
+// cases because the argument reduction for these functions is easier to compute. Consult the man
+// pages for edge case details.
 __cospif :: (unknown0: float32) -> float32 #c_call #foreign libc;
 __cospi :: (unknown0: float64) -> float64 #c_call #foreign libc;
 __sinpif :: (unknown0: float32) -> float32 #c_call #foreign libc;
 __sinpi :: (unknown0: float64) -> float64 #c_call #foreign libc;
 __tanpif :: (unknown0: float32) -> float32 #c_call #foreign libc;
 __tanpi :: (unknown0: float64) -> float64 #c_call #foreign libc;
-// __sincospi(x,sinp,cosp) computes the sine and cosine of pi times x with a single function call,
+// `__sincospi(x,sinp,cosp)` computes the sine and cosine of pi times x with a single function call,
 // storing the sine in the memory pointed to by sinp, and the cosine in the memory pointed to by
-// cosp. Edge cases match those of separate calls to __sinpi( ) and __cospi( ), and are documented
-// in the man pages.
+// cosp. Edge cases match those of separate calls to `__sinpi( )` and `__cospi( )`, and are
+// documented in the man pages.
 //
 // These functions were introduced in OSX 10.9 and iOS 7.0. Because they are implemented as header
 // inlines, weak-linking does not function as normal, and they are simply hidden when targeting
@@ -21392,10 +21357,10 @@ __tanpi :: (unknown0: float64) -> float64 #c_call #foreign libc;
 __sincospif :: (__x: float32, __sinp: *float32, __cosp: *float32) -> void #c_call #foreign libc;
 __sincospi :: (__x: float64, __sinp: *float64, __cosp: *float64) -> void #c_call #foreign libc;
 
-// Implementation details of __sincos and __sincospi allowing them to return two results while
+// Implementation details of [__sincos] and [__sincospi] allowing them to return two results while
 // allowing the compiler to optimize away unnecessary load- store traffic. Although these interfaces
 // are exposed in the math.h header to allow compilers to generate better code, users should call
-// __sincos[f] and __sincospi[f] instead and allow the compiler to emit these calls.
+// [__sincos][f] and [__sincospi][f] instead and allow the compiler to emit these calls.
 __float2 :: struct {
     __sinval: float32 #align 4;
     __cosval: float32;
@@ -21460,22 +21425,22 @@ anon_enum_3 :: enum u32 {
 }
 
 _FE_DFL_ENV: fenv_t #elsewhere libc;
-// FE_DFL_DISABLE_DENORMS_ENV
+// `FE_DFL_DISABLE_DENORMS_ENV`
 //
-// A pointer to a fenv_t object with the default floating-point state modified to set the FZ (flush
-// to zero) bit in the FPCR. When using this environment denormals encountered by floating-point
-// calculations will be treated as zero. Denormal results of floating-point operations will also be
-// treated as zero. This calculation mode is not IEEE-754 compliant, but it may prevent lengthy
-// stalls that occur in code that encounters denormals. It is suggested that you do not use this
-// mode unless you have established that denormals are the source of measurable performance
-// problems.
+// A pointer to a [fenv_t] object with the default floating-point state modified to set the FZ
+// (flush to zero) bit in the FPCR. When using this environment denormals encountered by
+// floating-point calculations will be treated as zero. Denormal results of floating-point
+// operations will also be treated as zero. This calculation mode is not IEEE-754 compliant, but it
+// may prevent lengthy stalls that occur in code that encounters denormals. It is suggested that you
+// do not use this mode unless you have established that denormals are the source of measurable
+// performance problems.
 //
 // Note that the math library, and other system libraries, are not guaranteed to do the right thing
 // if called in this mode. Edge cases may be incorrect. Use at your own risk.
 _FE_DFL_DISABLE_DENORMS_ENV: fenv_t #elsewhere libc;
 // The following functions provide high level access to the exception flags. The "int" input
-// argument can be constructed by bitwise ORs of the exception macros: for example: FE_OVERFLOW |
-// FE_INEXACT.
+// argument can be constructed by bitwise ORs of the exception macros: for example: [FE_OVERFLOW] |
+// [FE_INEXACT].
 //
 // The function "feclearexcept" clears the supported floating point exceptions represented by its
 // argument.
@@ -21545,7 +21510,8 @@ __assert_rtn :: (unknown0: *u8, unknown1: *u8, unknown2: s32, unknown3: *u8) -> 
 option :: struct {
     // name of long option
     name: *u8 #align 8;
-    // one of no_argument, required_argument, and optional_argument: whether option takes an argument
+    // one of [no_argument], [required_argument], and [optional_argument]: whether option takes an
+    // argument
     has_arg: s32;
     // if not NULL, set *flag to val when option found
     flag: *s32;
@@ -21569,12 +21535,10 @@ catclose :: (unknown0: nl_catd) -> s32 #c_call #foreign libc;
 _pthread_mutex_enable_legacy_mode :: () -> void #c_call #foreign libc;
 pthread_create_from_mach_thread :: (unknown0: *pthread_t, unknown1: *pthread_attr_t, unknown2: (unknown0: *void) -> *void #c_call, unknown3: *void) -> s32 #c_call #foreign libc;
 
-// typedef os_unfair_lock
+// Low-level lock that allows waiters to block efficiently on contention.
 //
-// abstract Low-level lock that allows waiters to block efficiently on contention.
-//
-// os_unfair_lock is an appropriate lock for cases where simple and lightweight mutual exclusion is
-// needed. It can be intrusively stored inline in a datastructure without needing a separate
+// [os_unfair_lock] is an appropriate lock for cases where simple and lightweight mutual exclusion
+// is needed. It can be intrusively stored inline in a datastructure without needing a separate
 // allocation, reducing memory consumption and cost of indirection. For situations where something
 // more sophisticated like condition waits or FIFO ordering is needed, use appropriate higher level
 // APIs such as those from the pthread or dispatch subsystems.
@@ -21582,7 +21546,7 @@ pthread_create_from_mach_thread :: (unknown0: *pthread_t, unknown1: *pthread_att
 // The values stored in the lock should be considered opaque and implementation defined, they
 // contain thread ownership information that the system may use to attempt to resolve priority
 // inversions. However, it is guaranteed that an unlocked lock with no other contending threads will
-// have the value OS_UNFAIR_LOCK_INIT, and so bytewise copying the value to a new location is
+// have the value `OS_UNFAIR_LOCK_INIT`, and so bytewise copying the value to a new location is
 // equivalent to initializing a new lock in the new location.
 //
 // This lock must be unlocked from the same thread that locked it, attempts to unlock from a
@@ -21592,30 +21556,28 @@ pthread_create_from_mach_thread :: (unknown0: *pthread_t, unknown1: *pthread_att
 // memory, because the lock implementation relies on the address of the lock value and identity of
 // the owning process.
 //
-// Must be initialized with OS_UNFAIR_LOCK_INIT.
+// Must be initialized with `OS_UNFAIR_LOCK_INIT`.
 //
-// discussion The name 'unfair' indicates that there is no attempt at enforcing acquisition
-// fairness, e.g. an unlocker can potentially immediately reacquire the lock before a woken up
-// waiter gets an opportunity to attempt to acquire the lock. This is often advantageous for
-// performance reasons, but also makes starvation of waiters a possibility.
+// The name 'unfair' indicates that there is no attempt at enforcing acquisition fairness, e.g. an
+// unlocker can potentially immediately reacquire the lock before a woken up waiter gets an
+// opportunity to attempt to acquire the lock. This is often advantageous for performance reasons,
+// but also makes starvation of waiters a possibility.
 //
-// This lock is suitable as a drop-in replacement for the deprecated OSSpinLock, providing much
+// This lock is suitable as a drop-in replacement for the deprecated [OSSpinLock], providing much
 // better behavior under contention.
 //
 // In Swift, note that use of the `&` operator on an unfair lock can copy or move the lock memory,
 // leading to misbehavior. Use an OSAllocatedUnfairLock to safely wrap access to the lock memory
-// instead. If you use os_unfair_lock APIs directly, always make sure to store and use the lock in
+// instead. If you use [os_unfair_lock] APIs directly, always make sure to store and use the lock in
 // memory with a stable address.
 os_unfair_lock_s :: struct {
     _os_unfair_lock_opaque: u32 #align 4;
 }
 
-// typedef os_unfair_lock
+// Low-level lock that allows waiters to block efficiently on contention.
 //
-// abstract Low-level lock that allows waiters to block efficiently on contention.
-//
-// os_unfair_lock is an appropriate lock for cases where simple and lightweight mutual exclusion is
-// needed. It can be intrusively stored inline in a datastructure without needing a separate
+// `os_unfair_lock` is an appropriate lock for cases where simple and lightweight mutual exclusion
+// is needed. It can be intrusively stored inline in a datastructure without needing a separate
 // allocation, reducing memory consumption and cost of indirection. For situations where something
 // more sophisticated like condition waits or FIFO ordering is needed, use appropriate higher level
 // APIs such as those from the pthread or dispatch subsystems.
@@ -21623,7 +21585,7 @@ os_unfair_lock_s :: struct {
 // The values stored in the lock should be considered opaque and implementation defined, they
 // contain thread ownership information that the system may use to attempt to resolve priority
 // inversions. However, it is guaranteed that an unlocked lock with no other contending threads will
-// have the value OS_UNFAIR_LOCK_INIT, and so bytewise copying the value to a new location is
+// have the value `OS_UNFAIR_LOCK_INIT`, and so bytewise copying the value to a new location is
 // equivalent to initializing a new lock in the new location.
 //
 // This lock must be unlocked from the same thread that locked it, attempts to unlock from a
@@ -21633,27 +21595,25 @@ os_unfair_lock_s :: struct {
 // memory, because the lock implementation relies on the address of the lock value and identity of
 // the owning process.
 //
-// Must be initialized with OS_UNFAIR_LOCK_INIT.
+// Must be initialized with `OS_UNFAIR_LOCK_INIT`.
 //
-// discussion The name 'unfair' indicates that there is no attempt at enforcing acquisition
-// fairness, e.g. an unlocker can potentially immediately reacquire the lock before a woken up
-// waiter gets an opportunity to attempt to acquire the lock. This is often advantageous for
-// performance reasons, but also makes starvation of waiters a possibility.
+// The name 'unfair' indicates that there is no attempt at enforcing acquisition fairness, e.g. an
+// unlocker can potentially immediately reacquire the lock before a woken up waiter gets an
+// opportunity to attempt to acquire the lock. This is often advantageous for performance reasons,
+// but also makes starvation of waiters a possibility.
 //
-// This lock is suitable as a drop-in replacement for the deprecated OSSpinLock, providing much
+// This lock is suitable as a drop-in replacement for the deprecated [OSSpinLock], providing much
 // better behavior under contention.
 //
 // In Swift, note that use of the `&` operator on an unfair lock can copy or move the lock memory,
 // leading to misbehavior. Use an OSAllocatedUnfairLock to safely wrap access to the lock memory
-// instead. If you use os_unfair_lock APIs directly, always make sure to store and use the lock in
+// instead. If you use `os_unfair_lock` APIs directly, always make sure to store and use the lock in
 // memory with a stable address.
 os_unfair_lock :: os_unfair_lock_s;
-// typedef os_unfair_lock
+// Low-level lock that allows waiters to block efficiently on contention.
 //
-// abstract Low-level lock that allows waiters to block efficiently on contention.
-//
-// os_unfair_lock is an appropriate lock for cases where simple and lightweight mutual exclusion is
-// needed. It can be intrusively stored inline in a datastructure without needing a separate
+// [os_unfair_lock] is an appropriate lock for cases where simple and lightweight mutual exclusion
+// is needed. It can be intrusively stored inline in a datastructure without needing a separate
 // allocation, reducing memory consumption and cost of indirection. For situations where something
 // more sophisticated like condition waits or FIFO ordering is needed, use appropriate higher level
 // APIs such as those from the pthread or dispatch subsystems.
@@ -21661,7 +21621,7 @@ os_unfair_lock :: os_unfair_lock_s;
 // The values stored in the lock should be considered opaque and implementation defined, they
 // contain thread ownership information that the system may use to attempt to resolve priority
 // inversions. However, it is guaranteed that an unlocked lock with no other contending threads will
-// have the value OS_UNFAIR_LOCK_INIT, and so bytewise copying the value to a new location is
+// have the value `OS_UNFAIR_LOCK_INIT`, and so bytewise copying the value to a new location is
 // equivalent to initializing a new lock in the new location.
 //
 // This lock must be unlocked from the same thread that locked it, attempts to unlock from a
@@ -21671,82 +21631,68 @@ os_unfair_lock :: os_unfair_lock_s;
 // memory, because the lock implementation relies on the address of the lock value and identity of
 // the owning process.
 //
-// Must be initialized with OS_UNFAIR_LOCK_INIT.
+// Must be initialized with `OS_UNFAIR_LOCK_INIT`.
 //
-// discussion The name 'unfair' indicates that there is no attempt at enforcing acquisition
-// fairness, e.g. an unlocker can potentially immediately reacquire the lock before a woken up
-// waiter gets an opportunity to attempt to acquire the lock. This is often advantageous for
-// performance reasons, but also makes starvation of waiters a possibility.
+// The name 'unfair' indicates that there is no attempt at enforcing acquisition fairness, e.g. an
+// unlocker can potentially immediately reacquire the lock before a woken up waiter gets an
+// opportunity to attempt to acquire the lock. This is often advantageous for performance reasons,
+// but also makes starvation of waiters a possibility.
 //
-// This lock is suitable as a drop-in replacement for the deprecated OSSpinLock, providing much
+// This lock is suitable as a drop-in replacement for the deprecated [OSSpinLock], providing much
 // better behavior under contention.
 //
 // In Swift, note that use of the `&` operator on an unfair lock can copy or move the lock memory,
 // leading to misbehavior. Use an OSAllocatedUnfairLock to safely wrap access to the lock memory
-// instead. If you use os_unfair_lock APIs directly, always make sure to store and use the lock in
+// instead. If you use [os_unfair_lock] APIs directly, always make sure to store and use the lock in
 // memory with a stable address.
 os_unfair_lock_t :: *os_unfair_lock_s;
-// function os_unfair_lock_lock
+// Locks an [os_unfair_lock].
 //
-// abstract Locks an os_unfair_lock.
-//
-// - lock: Pointer to an os_unfair_lock.
+// - lock: Pointer to an [os_unfair_lock].
 os_unfair_lock_lock :: (lock: os_unfair_lock_t) -> void #c_call #foreign libc;
-// function os_unfair_lock_trylock
+// Locks an [os_unfair_lock] if it is not already locked.
 //
-// abstract Locks an os_unfair_lock if it is not already locked.
-//
-// discussion It is invalid to surround this function with a retry loop, if this function returns
-// false, the program must be able to proceed without having acquired the lock, or it must call
-// os_unfair_lock_lock() directly (a retry loop around os_unfair_lock_trylock() amounts to an
-// inefficient implementation of os_unfair_lock_lock() that hides the lock waiter from the system
+// It is invalid to surround this function with a retry loop, if this function returns false, the
+// program must be able to proceed without having acquired the lock, or it must call
+// [os_unfair_lock_lock] directly (a retry loop around `os_unfair_lock_trylock()` amounts to an
+// inefficient implementation of [os_unfair_lock_lock] that hides the lock waiter from the system
 // and prevents resolution of priority inversions).
 //
-// - lock: Pointer to an os_unfair_lock.
+// - lock: Pointer to an [os_unfair_lock].
 //
-// result Returns true if the lock was succesfully locked and false if the lock was already locked.
+// Returns true if the lock was succesfully locked and false if the lock was already locked.
 os_unfair_lock_trylock :: (lock: os_unfair_lock_t) -> bool #c_call #foreign libc;
-// function os_unfair_lock_unlock
+// Unlocks an [os_unfair_lock].
 //
-// abstract Unlocks an os_unfair_lock.
-//
-// - lock: Pointer to an os_unfair_lock.
+// - lock: Pointer to an [os_unfair_lock].
 os_unfair_lock_unlock :: (lock: os_unfair_lock_t) -> void #c_call #foreign libc;
-// function os_unfair_lock_assert_owner
+// Asserts that the calling thread is the current owner of the specified unfair lock.
 //
-// abstract Asserts that the calling thread is the current owner of the specified unfair lock.
-//
-// discussion If the lock is currently owned by the calling thread, this function returns.
+// If the lock is currently owned by the calling thread, this function returns.
 //
 // If the lock is unlocked or owned by a different thread, this function asserts and terminates the
 // process.
 //
-// - lock: Pointer to an os_unfair_lock.
+// - lock: Pointer to an [os_unfair_lock].
 os_unfair_lock_assert_owner :: (lock: *os_unfair_lock) -> void #c_call #foreign libc;
-// function os_unfair_lock_assert_not_owner
+// Asserts that the calling thread is not the current owner of the specified unfair lock.
 //
-// abstract Asserts that the calling thread is not the current owner of the specified unfair lock.
-//
-// discussion If the lock is unlocked or owned by a different thread, this function returns.
+// If the lock is unlocked or owned by a different thread, this function returns.
 //
 // If the lock is currently owned by the current thread, this function asserts and terminates the
 // process.
 //
-// - lock: Pointer to an os_unfair_lock.
+// - lock: Pointer to an [os_unfair_lock].
 os_unfair_lock_assert_not_owner :: (lock: *os_unfair_lock) -> void #c_call #foreign libc;
 
-// typedef os_unfair_lock_flags_t
-//
-// const OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN This flag allows the caller of
-// os_unfair_lock_lock_with_flags API to spin temporarily before blocking, particularly useful when
-// the holder of the lock is on core. This should only be used for locks where the protected
+// @const `OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN` This flag allows the caller of
+// [os_unfair_lock_lock_with_flags] API to spin temporarily before blocking, particularly useful
+// when the holder of the lock is on core. This should only be used for locks where the protected
 // critical section is always extremely short.
 os_unfair_lock_flags_t :: enum u32 {
-    // typedef os_unfair_lock_flags_t
-    //
-    // const OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN This flag allows the caller of
-    // os_unfair_lock_lock_with_flags API to spin temporarily before blocking, particularly useful when
-    // the holder of the lock is on core. This should only be used for locks where the protected
+    // @const `OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN` This flag allows the caller of
+    // [os_unfair_lock_lock_with_flags] API to spin temporarily before blocking, particularly useful
+    // when the holder of the lock is on core. This should only be used for locks where the protected
     // critical section is always extremely short.
     NONE :: cast(u32) (0);
     OS_UNFAIR_LOCK_FLAG_NONE :: NONE;
@@ -21754,352 +21700,302 @@ os_unfair_lock_flags_t :: enum u32 {
     OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN :: ADAPTIVE_SPIN;
 }
 
-// function os_unfair_lock_lock_with_flags
+// Locks an [os_unfair_lock].
 //
-// abstract Locks an os_unfair_lock.
+// - lock: Pointer to an [os_unfair_lock].
 //
-// - lock: Pointer to an os_unfair_lock.
-//
-// - flags: Flags to alter the behavior of the lock. See os_unfair_lock_flags_t.
+// - flags: Flags to alter the behavior of the lock. See [os_unfair_lock_flags_t].
 os_unfair_lock_lock_with_flags :: (lock: os_unfair_lock_t, flags: os_unfair_lock_flags_t) -> void #c_call #foreign libc;
 OSAtomic_int64_aligned64_t :: s64;
-// abstract Atomically adds two 32-bit values.
+// Atomically adds two 32-bit values.
 //
-// discussion
-// 	This function adds the value given by <code>__theAmount</code> to the
-// 	value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function adds the value given by ``__theAmount`` to the value in the memory location
+// referenced by ``__theValue``, storing the result back to that memory location atomically.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicAdd32 :: (__theAmount: s32, __theValue: *s32) -> s32 #c_call #foreign libc;
-// abstract Atomically adds two 32-bit values.
+// Atomically adds two 32-bit values.
 //
-// discussion
-// 	This function adds the value given by <code>__theAmount</code> to the
-// 	value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function adds the value given by ``__theAmount`` to the value in the memory location
+// referenced by ``__theValue``, storing the result back to that memory location atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicAdd32}
 // 	except that it also introduces a barrier.
 // ```
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicAdd32Barrier :: (__theAmount: s32, __theValue: *s32) -> s32 #c_call #foreign libc;
-// abstract Atomically increments a 32-bit value.
+// Atomically increments a 32-bit value.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicIncrement32 :: (__theValue: *s32) -> s32 #c_call #foreign libc;
-// abstract Atomically increments a 32-bit value with a barrier.
+// Atomically increments a 32-bit value with a barrier.
 //
-// discussion
-// 	This function is equivalent to {@link OSAtomicIncrement32}
-// 	except that it also introduces a barrier.
+// This function is equivalent to [OSAtomicIncrement32] except that it also introduces a barrier.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicIncrement32Barrier :: (__theValue: *s32) -> s32 #c_call #foreign libc;
-// abstract Atomically decrements a 32-bit value.
+// Atomically decrements a 32-bit value.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicDecrement32 :: (__theValue: *s32) -> s32 #c_call #foreign libc;
-// abstract Atomically decrements a 32-bit value with a barrier.
+// Atomically decrements a 32-bit value with a barrier.
 //
-// discussion
-// 	This function is equivalent to {@link OSAtomicDecrement32}
-// 	except that it also introduces a barrier.
+// This function is equivalent to [OSAtomicDecrement32] except that it also introduces a barrier.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicDecrement32Barrier :: (__theValue: *s32) -> s32 #c_call #foreign libc;
-// abstract Atomically adds two 64-bit values.
+// Atomically adds two 64-bit values.
 //
-// discussion
-// 	This function adds the value given by <code>__theAmount</code> to the
-// 	value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function adds the value given by ``__theAmount`` to the value in the memory location
+// referenced by ``__theValue``, storing the result back to that memory location atomically.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicAdd64 :: (__theAmount: s64, __theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
-// abstract Atomically adds two 64-bit values with a barrier.
+// Atomically adds two 64-bit values with a barrier.
 //
-// discussion
-// 	This function adds the value given by <code>__theAmount</code> to the
-// 	value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function adds the value given by ``__theAmount`` to the value in the memory location
+// referenced by ``__theValue``, storing the result back to that memory location atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicAdd64}
 // 	except that it also introduces a barrier.
 // ```
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicAdd64Barrier :: (__theAmount: s64, __theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
-// abstract Atomically increments a 64-bit value.
+// Atomically increments a 64-bit value.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicIncrement64 :: (__theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
-// abstract Atomically increments a 64-bit value with a barrier.
+// Atomically increments a 64-bit value with a barrier.
 //
-// discussion
-// 	This function is equivalent to {@link OSAtomicIncrement64}
-// 	except that it also introduces a barrier.
+// This function is equivalent to [OSAtomicIncrement64] except that it also introduces a barrier.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicIncrement64Barrier :: (__theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
-// abstract Atomically decrements a 64-bit value.
+// Atomically decrements a 64-bit value.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicDecrement64 :: (__theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
-// abstract Atomically decrements a 64-bit value with a barrier.
+// Atomically decrements a 64-bit value with a barrier.
 //
-// discussion
-// 	This function is equivalent to {@link OSAtomicDecrement64}
-// 	except that it also introduces a barrier.
+// This function is equivalent to [OSAtomicDecrement64] except that it also introduces a barrier.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicDecrement64Barrier :: (__theValue: *OSAtomic_int64_aligned64_t) -> s64 #c_call #foreign libc;
-// abstract Atomic bitwise OR of two 32-bit values.
+// Atomic bitwise OR of two 32-bit values.
 //
-// discussion
-// 	This function performs the bitwise OR of the value given by <code>__theMask</code>
-// 	with the value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function performs the bitwise OR of the value given by ``__theMask`` with the value in the
+// memory location referenced by ``__theValue``, storing the result back to that memory location
+// atomically.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicOr32 :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// abstract Atomic bitwise OR of two 32-bit values with barrier.
+// Atomic bitwise OR of two 32-bit values with barrier.
 //
-// discussion
-// 	This function performs the bitwise OR of the value given by <code>__theMask</code>
-// 	with the value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function performs the bitwise OR of the value given by ``__theMask`` with the value in the
+// memory location referenced by ``__theValue``, storing the result back to that memory location
+// atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicOr32}
 // 	except that it also introduces a barrier.
 // ```
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicOr32Barrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// abstract Atomic bitwise OR of two 32-bit values returning original.
+// Atomic bitwise OR of two 32-bit values returning original.
 //
-// discussion
-// 	This function performs the bitwise OR of the value given by <code>__theMask</code>
-// 	with the value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function performs the bitwise OR of the value given by ``__theMask`` with the value in the
+// memory location referenced by ``__theValue``, storing the result back to that memory location
+// atomically.
 //
-// result Returns the original value referenced by <code>__theValue</code>.
+// Returns the original value referenced by ``__theValue``.
 OSAtomicOr32Orig :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// abstract Atomic bitwise OR of two 32-bit values returning original with barrier.
+// Atomic bitwise OR of two 32-bit values returning original with barrier.
 //
-// discussion
-// 	This function performs the bitwise OR of the value given by <code>__theMask</code>
-// 	with the value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function performs the bitwise OR of the value given by ``__theMask`` with the value in the
+// memory location referenced by ``__theValue``, storing the result back to that memory location
+// atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicOr32Orig}
 // 	except that it also introduces a barrier.
 // ```
 //
-// result Returns the original value referenced by <code>__theValue</code>.
+// Returns the original value referenced by ``__theValue``.
 OSAtomicOr32OrigBarrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// abstract Atomic bitwise AND of two 32-bit values.
+// Atomic bitwise AND of two 32-bit values.
 //
-// discussion
-// 	This function performs the bitwise AND of the value given by <code>__theMask</code>
-// 	with the value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function performs the bitwise AND of the value given by ``__theMask`` with the value in the
+// memory location referenced by ``__theValue``, storing the result back to that memory location
+// atomically.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicAnd32 :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// abstract Atomic bitwise AND of two 32-bit values with barrier.
+// Atomic bitwise AND of two 32-bit values with barrier.
 //
-// discussion
-// 	This function performs the bitwise AND of the value given by <code>__theMask</code>
-// 	with the value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function performs the bitwise AND of the value given by ``__theMask`` with the value in the
+// memory location referenced by ``__theValue``, storing the result back to that memory location
+// atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicAnd32}
 // 	except that it also introduces a barrier.
 // ```
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicAnd32Barrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// abstract Atomic bitwise AND of two 32-bit values returning original.
+// Atomic bitwise AND of two 32-bit values returning original.
 //
-// discussion
-// 	This function performs the bitwise AND of the value given by <code>__theMask</code>
-// 	with the value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function performs the bitwise AND of the value given by ``__theMask`` with the value in the
+// memory location referenced by ``__theValue``, storing the result back to that memory location
+// atomically.
 //
-// result Returns the original value referenced by <code>__theValue</code>.
+// Returns the original value referenced by ``__theValue``.
 OSAtomicAnd32Orig :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// abstract Atomic bitwise AND of two 32-bit values returning original with barrier.
+// Atomic bitwise AND of two 32-bit values returning original with barrier.
 //
-// discussion
-// 	This function performs the bitwise AND of the value given by <code>__theMask</code>
-// 	with the value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function performs the bitwise AND of the value given by ``__theMask`` with the value in the
+// memory location referenced by ``__theValue``, storing the result back to that memory location
+// atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicAnd32Orig}
 // 	except that it also introduces a barrier.
 // ```
 //
-// result Returns the original value referenced by <code>__theValue</code>.
+// Returns the original value referenced by ``__theValue``.
 OSAtomicAnd32OrigBarrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// abstract Atomic bitwise XOR of two 32-bit values.
+// Atomic bitwise XOR of two 32-bit values.
 //
-// discussion
-// 	This function performs the bitwise XOR of the value given by <code>__theMask</code>
-// 	with the value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function performs the bitwise XOR of the value given by ``__theMask`` with the value in the
+// memory location referenced by ``__theValue``, storing the result back to that memory location
+// atomically.
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicXor32 :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// abstract Atomic bitwise XOR of two 32-bit values with barrier.
+// Atomic bitwise XOR of two 32-bit values with barrier.
 //
-// discussion
-// 	This function performs the bitwise XOR of the value given by <code>__theMask</code>
-// 	with the value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function performs the bitwise XOR of the value given by ``__theMask`` with the value in the
+// memory location referenced by ``__theValue``, storing the result back to that memory location
+// atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicXor32}
 // 	except that it also introduces a barrier.
 // ```
 //
-// result Returns the new value.
+// Returns the new value.
 OSAtomicXor32Barrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// abstract Atomic bitwise XOR of two 32-bit values returning original.
+// Atomic bitwise XOR of two 32-bit values returning original.
 //
-// discussion
-// 	This function performs the bitwise XOR of the value given by <code>__theMask</code>
-// 	with the value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function performs the bitwise XOR of the value given by ``__theMask`` with the value in the
+// memory location referenced by ``__theValue``, storing the result back to that memory location
+// atomically.
 //
-// result Returns the original value referenced by <code>__theValue</code>.
+// Returns the original value referenced by ``__theValue``.
 OSAtomicXor32Orig :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// abstract Atomic bitwise XOR of two 32-bit values returning original with barrier.
+// Atomic bitwise XOR of two 32-bit values returning original with barrier.
 //
-// discussion
-// 	This function performs the bitwise XOR of the value given by <code>__theMask</code>
-// 	with the value in the memory location referenced by <code>__theValue</code>,
-// 	storing the result back to that memory location atomically.
+// This function performs the bitwise XOR of the value given by ``__theMask`` with the value in the
+// memory location referenced by ``__theValue``, storing the result back to that memory location
+// atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicXor32Orig}
 // 	except that it also introduces a barrier.
 // ```
 //
-// result Returns the original value referenced by <code>__theValue</code>.
+// Returns the original value referenced by ``__theValue``.
 OSAtomicXor32OrigBarrier :: (__theMask: u32, __theValue: *u32) -> s32 #c_call #foreign libc;
-// abstract Compare and swap for 32-bit values.
+// Compare and swap for 32-bit values.
 //
-// discussion
-// 	This function compares the value in <code>__oldValue</code> to the value
-// 	in the memory location referenced by <code>__theValue</code>.  If the values
-// 	match, this function stores the value from <code>__newValue</code> into
-// 	that memory location atomically.
+// This function compares the value in ``__oldValue`` to the value in the memory location referenced
+// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
+// that memory location atomically.
 //
-// result Returns TRUE on a match, FALSE otherwise.
+// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwap32 :: (__oldValue: s32, __newValue: s32, __theValue: *s32) -> bool #c_call #foreign libc;
-// abstract Compare and swap for 32-bit values with barrier.
+// Compare and swap for 32-bit values with barrier.
 //
-// discussion
-// 	This function compares the value in <code>__oldValue</code> to the value
-// 	in the memory location referenced by <code>__theValue</code>.  If the values
-// 	match, this function stores the value from <code>__newValue</code> into
-// 	that memory location atomically.
+// This function compares the value in ``__oldValue`` to the value in the memory location referenced
+// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
+// that memory location atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicCompareAndSwap32}
 // 	except that it also introduces a barrier.
 // ```
 //
-// result Returns TRUE on a match, FALSE otherwise.
+// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwap32Barrier :: (__oldValue: s32, __newValue: s32, __theValue: *s32) -> bool #c_call #foreign libc;
-// abstract Compare and swap pointers.
+// Compare and swap pointers.
 //
-// discussion
-// 	This function compares the pointer stored in <code>__oldValue</code> to the pointer
-// 	in the memory location referenced by <code>__theValue</code>.  If the pointers
-// 	match, this function stores the pointer from <code>__newValue</code> into
-// 	that memory location atomically.
+// This function compares the pointer stored in ``__oldValue`` to the pointer in the memory location
+// referenced by ``__theValue``. If the pointers match, this function stores the pointer from
+// ``__newValue`` into that memory location atomically.
 //
-// result Returns TRUE on a match, FALSE otherwise.
+// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapPtr :: (__oldValue: *void, __newValue: *void, __theValue: **void) -> bool #c_call #foreign libc;
-// abstract Compare and swap pointers with barrier.
+// Compare and swap pointers with barrier.
 //
-// discussion
-// 	This function compares the pointer stored in <code>__oldValue</code> to the pointer
-// 	in the memory location referenced by <code>__theValue</code>.  If the pointers
-// 	match, this function stores the pointer from <code>__newValue</code> into
-// 	that memory location atomically.
+// This function compares the pointer stored in ``__oldValue`` to the pointer in the memory location
+// referenced by ``__theValue``. If the pointers match, this function stores the pointer from
+// ``__newValue`` into that memory location atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicCompareAndSwapPtr}
 // 	except that it also introduces a barrier.
 // ```
 //
-// result Returns TRUE on a match, FALSE otherwise.
+// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapPtrBarrier :: (__oldValue: *void, __newValue: *void, __theValue: **void) -> bool #c_call #foreign libc;
-// abstract Compare and swap for <code>int</code> values.
+// Compare and swap for `int` values.
 //
-// discussion
-// 	This function compares the value in <code>__oldValue</code> to the value
-// 	in the memory location referenced by <code>__theValue</code>.  If the values
-// 	match, this function stores the value from <code>__newValue</code> into
-// 	that memory location atomically.
+// This function compares the value in ``__oldValue`` to the value in the memory location referenced
+// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
+// that memory location atomically.
 //
-// ```
-// 	This function is equivalent to {@link OSAtomicCompareAndSwap32}.
-// ```
+// This function is equivalent to [OSAtomicCompareAndSwap32].
 //
-// result Returns TRUE on a match, FALSE otherwise.
+// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapInt :: (__oldValue: s32, __newValue: s32, __theValue: *s32) -> bool #c_call #foreign libc;
-// abstract Compare and swap for <code>int</code> values.
+// Compare and swap for `int` values.
 //
-// discussion
-// 	This function compares the value in <code>__oldValue</code> to the value
-// 	in the memory location referenced by <code>__theValue</code>.  If the values
-// 	match, this function stores the value from <code>__newValue</code> into
-// 	that memory location atomically.
+// This function compares the value in ``__oldValue`` to the value in the memory location referenced
+// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
+// that memory location atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicCompareAndSwapInt}
 // 	except that it also introduces a barrier.
 //
 // 	This function is equivalent to {@link OSAtomicCompareAndSwap32Barrier}.
 // ```
 //
-// result Returns TRUE on a match, FALSE otherwise.
+// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapIntBarrier :: (__oldValue: s32, __newValue: s32, __theValue: *s32) -> bool #c_call #foreign libc;
-// abstract Compare and swap for <code>long</code> values.
+// Compare and swap for `long` values.
 //
-// discussion
-// 	This function compares the value in <code>__oldValue</code> to the value
-// 	in the memory location referenced by <code>__theValue</code>.  If the values
-// 	match, this function stores the value from <code>__newValue</code> into
-// 	that memory location atomically.
+// This function compares the value in ``__oldValue`` to the value in the memory location referenced
+// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
+// that memory location atomically.
 //
-// ```
-// 	This function is equivalent to {@link OSAtomicCompareAndSwap32} on 32-bit architectures,
-// 	or {@link OSAtomicCompareAndSwap64} on 64-bit architectures.
-// ```
+// This function is equivalent to [OSAtomicCompareAndSwap32] on 32-bit architectures, or
+// [OSAtomicCompareAndSwap64] on 64-bit architectures.
 //
-// result Returns TRUE on a match, FALSE otherwise.
+// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapLong :: (__oldValue: s64, __newValue: s64, __theValue: *s64) -> bool #c_call #foreign libc;
-// abstract Compare and swap for <code>long</code> values.
+// Compare and swap for `long` values.
 //
-// discussion
-// 	This function compares the value in <code>__oldValue</code> to the value
-// 	in the memory location referenced by <code>__theValue</code>.  If the values
-// 	match, this function stores the value from <code>__newValue</code> into
-// 	that memory location atomically.
+// This function compares the value in ``__oldValue`` to the value in the memory location referenced
+// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
+// that memory location atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicCompareAndSwapLong}
 // 	except that it also introduces a barrier.
 //
@@ -22107,62 +22003,51 @@ OSAtomicCompareAndSwapLong :: (__oldValue: s64, __newValue: s64, __theValue: *s6
 // 	or {@link OSAtomicCompareAndSwap64} on 64-bit architectures.
 // ```
 //
-// result Returns TRUE on a match, FALSE otherwise.
+// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwapLongBarrier :: (__oldValue: s64, __newValue: s64, __theValue: *s64) -> bool #c_call #foreign libc;
-// abstract Compare and swap for <code>uint64_t</code> values.
+// Compare and swap for ``uint64_t`` values.
 //
-// discussion
-// 	This function compares the value in <code>__oldValue</code> to the value
-// 	in the memory location referenced by <code>__theValue</code>.  If the values
-// 	match, this function stores the value from <code>__newValue</code> into
-// 	that memory location atomically.
+// This function compares the value in ``__oldValue`` to the value in the memory location referenced
+// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
+// that memory location atomically.
 //
-// result Returns TRUE on a match, FALSE otherwise.
+// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwap64 :: (__oldValue: s64, __newValue: s64, __theValue: *OSAtomic_int64_aligned64_t) -> bool #c_call #foreign libc;
-// abstract Compare and swap for <code>uint64_t</code> values.
+// Compare and swap for ``uint64_t`` values.
 //
-// discussion
-// 	This function compares the value in <code>__oldValue</code> to the value
-// 	in the memory location referenced by <code>__theValue</code>.  If the values
-// 	match, this function stores the value from <code>__newValue</code> into
-// 	that memory location atomically.
+// This function compares the value in ``__oldValue`` to the value in the memory location referenced
+// by ``__theValue``. If the values match, this function stores the value from ``__newValue`` into
+// that memory location atomically.
 //
-// ```
+// ```c
 // 	This function is equivalent to {@link OSAtomicCompareAndSwap64}
 // 	except that it also introduces a barrier.
 // ```
 //
-// result Returns TRUE on a match, FALSE otherwise.
+// Returns TRUE on a match, FALSE otherwise.
 OSAtomicCompareAndSwap64Barrier :: (__oldValue: s64, __newValue: s64, __theValue: *OSAtomic_int64_aligned64_t) -> bool #c_call #foreign libc;
 // Test and set. They return the original value of the bit, and operate on bit (0x80>>(n&7)) in byte
 // ((char*)theAddress + (n>>3)).
 //
-// abstract Atomic test and set
+// Atomic test and set
 //
-// discussion
-// 	This function tests a bit in the value referenced by
-// 	<code>__theAddress</code> and if it is not set, sets it.
+// This function tests a bit in the value referenced by ``__theAddress`` and if it is not set, sets
+// it.
 //
-// ```
-// 	The bit is chosen by the value of <code>__n</code> such that the
-// 	operation will be performed on bit <code>(0x80 >> (__n & 7))</code>
-// 	of byte <code>((char *)__theAddress + (n >> 3))</code>.
+// The bit is chosen by the value of ``__n`` such that the operation will be performed on bit `(0x80
+// >> (`__n` & 7))` of byte `((char *)`__theAddress` + (n >> 3))`.
 //
-// 	For example, if <code>__theAddress</code> points to a 64-bit value,
-// 	to compare the value of the most significant bit, you would specify
-// 	<code>56</code> for <code>__n</code>.
-// ```
+// For example, if ``__theAddress`` points to a 64-bit value, to compare the value of the most
+// significant bit, you would specify `56` for ``__n``.
 //
-// result
-// 	Returns the original value of the bit being tested.
+// Returns the original value of the bit being tested.
 OSAtomicTestAndSet :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign libc;
-// abstract Atomic test and set with barrier
+// Atomic test and set with barrier
 //
-// discussion
-// 	This function tests a bit in the value referenced by <code>__theAddress</code>
-// 	and if it is not set, sets it.
+// This function tests a bit in the value referenced by ``__theAddress`` and if it is not set, sets
+// it.
 //
-// ```
+// ```c
 // 	The bit is chosen by the value of <code>__n</code> such that the
 // 	operation will be performed on bit <code>(0x80 >> (__n & 7))</code>
 // 	of byte <code>((char *)__theAddress + (n >> 3))</code>.
@@ -22175,35 +22060,27 @@ OSAtomicTestAndSet :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign l
 // 	except that it also introduces a barrier.
 // ```
 //
-// result
-// 	Returns the original value of the bit being tested.
+// Returns the original value of the bit being tested.
 OSAtomicTestAndSetBarrier :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign libc;
-// abstract Atomic test and clear
+// Atomic test and clear
 //
-// discussion
-// 	This function tests a bit in the value referenced by <code>__theAddress</code>
-// 	and if it is not cleared, clears it.
+// This function tests a bit in the value referenced by ``__theAddress`` and if it is not cleared,
+// clears it.
 //
-// ```
-// 	The bit is chosen by the value of <code>__n</code> such that the
-// 	operation will be performed on bit <code>(0x80 >> (__n & 7))</code>
-// 	of byte <code>((char *)__theAddress + (n >> 3))</code>.
+// The bit is chosen by the value of ``__n`` such that the operation will be performed on bit `(0x80
+// >> (`__n` & 7))` of byte `((char *)`__theAddress` + (n >> 3))`.
 //
-// 	For example, if <code>__theAddress</code> points to a 64-bit value,
-// 	to compare the value of the most significant bit, you would specify
-// 	<code>56</code> for <code>__n</code>.
-// ```
+// For example, if ``__theAddress`` points to a 64-bit value, to compare the value of the most
+// significant bit, you would specify `56` for ``__n``.
 //
-// result
-// 	Returns the original value of the bit being tested.
+// Returns the original value of the bit being tested.
 OSAtomicTestAndClear :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign libc;
-// abstract Atomic test and clear
+// Atomic test and clear
 //
-// discussion
-// 	This function tests a bit in the value referenced by <code>__theAddress</code>
-// 	and if it is not cleared, clears it.
+// This function tests a bit in the value referenced by ``__theAddress`` and if it is not cleared,
+// clears it.
 //
-// ```
+// ```c
 // 	The bit is chosen by the value of <code>__n</code> such that the
 // 	operation will be performed on bit <code>(0x80 >> (__n & 7))</code>
 // 	of byte <code>((char *)__theAddress + (n >> 3))</code>.
@@ -22216,13 +22093,11 @@ OSAtomicTestAndClear :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign
 // 	except that it also introduces a barrier.
 // ```
 //
-// result
-// 	Returns the original value of the bit being tested.
+// Returns the original value of the bit being tested.
 OSAtomicTestAndClearBarrier :: (__n: u32, __theAddress: *void) -> bool #c_call #foreign libc;
-// abstract Memory barrier.
+// Memory barrier.
 //
-// discussion
-// 	This function serves as both a read and write barrier.
+// This function serves as both a read and write barrier.
 OSMemoryBarrier :: () -> void #c_call #foreign libc;
 
 OSFifoQueueHead :: struct {
@@ -22231,76 +22106,49 @@ OSFifoQueueHead :: struct {
     opaque3: s32;
 }
 
-// abstract Enqueue an element onto a list.
+// Enqueue an element onto a list.
 //
-// discussion
-// 	Memory barriers are incorporated as needed to permit thread-safe access
-// 	to the queue element.
+// Memory barriers are incorporated as needed to permit thread-safe access to the queue element.
 //
-// - __list:
-// 	The list on which you want to enqueue the element.
+// - __list: The list on which you want to enqueue the element.
+// - __new: The element to add.
+// - __offset: The "offset" parameter is the offset (in bytes) of the link field from the beginning
+//   of the data structure being queued (``__new``). The link field should be a pointer type. The
+//   ``__offset`` value needs to be same for all enqueuing and dequeuing operations on the same
+//   list, even if different structure types are enqueued on that list. The use of ``offsetset()``,
+//   defined in `stddef.h` is the common way to specify the ``__offset`` value.
 //
-// - __new:
-// 	The element to add.
-//
-// - __offset:
-// 	The "offset" parameter is the offset (in bytes) of the link field
-// 	from the beginning of the data structure being queued (<code>__new</code>).
-// 	The link field should be a pointer type.
-// 	The <code>__offset</code> value needs to be same for all enqueuing and
-// 	dequeuing operations on the same list, even if different structure types
-// 	are enqueued on that list.  The use of <code>offsetset()</code>, defined in
-// 	<code>stddef.h</code> is the common way to specify the <code>__offset</code>
-// 	value.
-//
-// **Note**
-// 	This API is deprecated and no longer recommended
+// **Note:** This API is deprecated and no longer recommended
 OSAtomicFifoEnqueue :: (__list: *OSFifoQueueHead, __new: *void, __offset: u64) -> void #c_call #foreign libc;
-// abstract Dequeue an element from a list.
+// Dequeue an element from a list.
 //
-// discussion
-// 	Memory barriers are incorporated as needed to permit thread-safe access
-// 	to the queue element.
+// Memory barriers are incorporated as needed to permit thread-safe access to the queue element.
 //
-// - __list:
-// 	The list from which you want to dequeue an element.
+// - __list: The list from which you want to dequeue an element.
+// - __offset: The "offset" parameter is the offset (in bytes) of the link field from the beginning
+//   of the data structure being dequeued (``__new``). The link field should be a pointer type. The
+//   ``__offset`` value needs to be same for all enqueuing and dequeuing operations on the same
+//   list, even if different structure types are enqueued on that list. The use of ``offsetset()``,
+//   defined in `stddef.h` is the common way to specify the ``__offset`` value.
 //
-// - __offset:
-// 	The "offset" parameter is the offset (in bytes) of the link field
-// 	from the beginning of the data structure being dequeued (<code>__new</code>).
-// 	The link field should be a pointer type.
-// 	The <code>__offset</code> value needs to be same for all enqueuing and
-// 	dequeuing operations on the same list, even if different structure types
-// 	are enqueued on that list.  The use of <code>offsetset()</code>, defined in
-// 	<code>stddef.h</code> is the common way to specify the <code>__offset</code>
-// 	value.
+// Returns the oldest enqueued element, or `NULL` if the list is empty.
 //
-// result
-// 	Returns the oldest enqueued element, or <code>NULL</code> if the
-// 	list is empty.
-//
-// **Note**
-// 	This API is deprecated and no longer recommended
+// **Note:** This API is deprecated and no longer recommended
 OSAtomicFifoDequeue :: (__list: *OSFifoQueueHead, __offset: u64) -> *void #c_call #foreign libc;
-// abstract Data type for a spinlock.
+// Data type for a spinlock.
 //
-// discussion
-// 	You should always initialize a spinlock to {@link OS_SPINLOCK_INIT} before
-// 	using it.
+// You should always initialize a spinlock to [OS_SPINLOCK_INIT] before using it.
 OSSpinLock :: s32;
-// abstract Locks a spinlock if it would not block
+// Locks a spinlock if it would not block
 //
-// result
-// 	Returns <code>false</code> if the lock was already held by another thread,
-// 	<code>true</code> if it took the lock successfully.
+// Returns `false` if the lock was already held by another thread, `true` if it took the lock
+// successfully.
 OSSpinLockTry :: (__lock: *OSSpinLock) -> bool #c_call #foreign libc;
-// abstract Locks a spinlock
+// Locks a spinlock
 //
-// discussion
-// 	Although the lock operation spins, it employs various strategies to back
-// 	off if the lock is held.
+// Although the lock operation spins, it employs various strategies to back off if the lock is held.
 OSSpinLockLock :: (__lock: *OSSpinLock) -> void #c_call #foreign libc;
-// abstract Unlocks a spinlock
+// Unlocks a spinlock
 OSSpinLockUnlock :: (__lock: *OSSpinLock) -> void #c_call #foreign libc;
 
 OSQueueHead :: struct {
@@ -22308,64 +22156,42 @@ OSQueueHead :: struct {
     opaque2: s64;
 }
 
-// abstract Enqueue an element onto a list.
+// Enqueue an element onto a list.
 //
-// discussion
-// 	Memory barriers are incorporated as needed to permit thread-safe access
-// 	to the queue element.
+// Memory barriers are incorporated as needed to permit thread-safe access to the queue element.
 //
-// - __list:
-// 	The list on which you want to enqueue the element.
-//
-// - __new:
-// 	The element to add.
-//
-// - __offset:
-// 	The "offset" parameter is the offset (in bytes) of the link field
-// 	from the beginning of the data structure being queued (<code>__new</code>).
-// 	The link field should be a pointer type.
-// 	The <code>__offset</code> value needs to be same for all enqueuing and
-// 	dequeuing operations on the same list, even if different structure types
-// 	are enqueued on that list.  The use of <code>offsetset()</code>, defined in
-// 	<code>stddef.h</code> is the common way to specify the <code>__offset</code>
-// 	value.
+// - __list: The list on which you want to enqueue the element.
+// - __new: The element to add.
+// - __offset: The "offset" parameter is the offset (in bytes) of the link field from the beginning
+//   of the data structure being queued (``__new``). The link field should be a pointer type. The
+//   ``__offset`` value needs to be same for all enqueuing and dequeuing operations on the same
+//   list, even if different structure types are enqueued on that list. The use of ``offsetset()``,
+//   defined in `stddef.h` is the common way to specify the ``__offset`` value.
 OSAtomicEnqueue :: (__list: *OSQueueHead, __new: *void, __offset: u64) -> void #c_call #foreign libc;
-// abstract Dequeue an element from a list.
+// Dequeue an element from a list.
 //
-// discussion
-// 	Memory barriers are incorporated as needed to permit thread-safe access
-// 	to the queue element.
+// Memory barriers are incorporated as needed to permit thread-safe access to the queue element.
 //
-// - __list:
-// 	The list from which you want to dequeue an element.
+// - __list: The list from which you want to dequeue an element.
+// - __offset: The "offset" parameter is the offset (in bytes) of the link field from the beginning
+//   of the data structure being dequeued (``__new``). The link field should be a pointer type. The
+//   ``__offset`` value needs to be same for all enqueuing and dequeuing operations on the same
+//   list, even if different structure types are enqueued on that list. The use of ``offsetset()``,
+//   defined in `stddef.h` is the common way to specify the ``__offset`` value.
 //
-// - __offset:
-// 	The "offset" parameter is the offset (in bytes) of the link field
-// 	from the beginning of the data structure being dequeued (<code>__new</code>).
-// 	The link field should be a pointer type.
-// 	The <code>__offset</code> value needs to be same for all enqueuing and
-// 	dequeuing operations on the same list, even if different structure types
-// 	are enqueued on that list.  The use of <code>offsetset()</code>, defined in
-// 	<code>stddef.h</code> is the common way to specify the <code>__offset</code>
-// 	value.
-// 	IMPORTANT: the memory backing the link field of a queue element must not be
-// 	unmapped after OSAtomicDequeue() returns until all concurrent calls to
-// 	OSAtomicDequeue() for the same list on other threads have also returned,
-// 	as they may still be accessing that memory location.
+// **Important:** the memory backing the link field of a queue element must not be unmapped after
+// `OSAtomicDequeue()` returns until all concurrent calls to `OSAtomicDequeue()` for the same list
+// on other threads have also returned, as they may still be accessing that memory location.
 //
-// result
-// 	Returns the most recently enqueued element, or <code>NULL</code> if the
-// 	list is empty.
+// Returns the most recently enqueued element, or `NULL` if the list is empty.
 OSAtomicDequeue :: (__list: *OSQueueHead, __offset: u64) -> *void #c_call #foreign libc;
 
-// enum malloc_zone_malloc_options_t
+// @constant `MALLOC_ZONE_MALLOC_OPTION_NONE` Empty placeholder option.
 //
-// constant MALLOC_ZONE_MALLOC_OPTION_NONE Empty placeholder option.
+// @constant `MALLOC_ZONE_MALLOC_OPTION_CLEAR` Zero out the allocated memory, similar to `calloc()`.
 //
-// constant MALLOC_ZONE_MALLOC_OPTION_CLEAR Zero out the allocated memory, similar to calloc().
-//
-// constant MALLOC_ZONE_MALLOC_OPTION_CANONICAL_TAG Under MTE, use a tag of zero (canonical) instead
-// of a random value.
+// @constant `MALLOC_ZONE_MALLOC_OPTION_CANONICAL_TAG` Under MTE, use a tag of zero (canonical)
+// instead of a random value.
 malloc_zone_malloc_options_t :: enum u64 {
     NONE :: cast(u64) (0);
     MALLOC_ZONE_MALLOC_OPTION_NONE :: NONE;
@@ -22377,16 +22203,14 @@ malloc_zone_malloc_options_t :: enum u64 {
 
 malloc_type_zone_malloc_with_options :: (zone: *malloc_zone_t, alignment: u64, size: u64, type_id: malloc_type_id_t, opts: malloc_zone_malloc_options_t) -> *void #c_call #foreign libc;
 
-// enum malloc_type_callsite_flags_v0_t
-//
 // Information about where and how malloc was called
 //
-// constant MALLOC_TYPE_CALLSITE_FLAGS_V0_FIXED_SIZE Set in malloc_type_summary_v0_t if the call to
-// malloc was called with a fixed size. Note that, at present, this bit is set in all callsites
-// where the compiler rewrites a call to malloc
+// @constant `MALLOC_TYPE_CALLSITE_FLAGS_V0_FIXED_SIZE` Set in [malloc_type_summary_v0_t] if the
+// call to malloc was called with a fixed size. Note that, at present, this bit is set in all
+// callsites where the compiler rewrites a call to malloc
 //
-// constant MALLOC_TYPE_CALLSITE_FLAGS_V0_ARRAY Set in malloc_type_summary_v0_t if the type being
-// allocated is an array, e.g. allocated via new[] or calloc(count, size)
+// @constant `MALLOC_TYPE_CALLSITE_FLAGS_V0_ARRAY` Set in [malloc_type_summary_v0_t] if the type
+// being allocated is an array, e.g. allocated via new[] or calloc(count, size)
 malloc_type_callsite_flags_v0_t :: enum u32 {
     NONE :: cast(u32) (0);
     MALLOC_TYPE_CALLSITE_FLAGS_V0_NONE :: NONE;
@@ -22396,15 +22220,13 @@ malloc_type_callsite_flags_v0_t :: enum u32 {
     MALLOC_TYPE_CALLSITE_FLAGS_V0_ARRAY :: ARRAY;
 }
 
-// enum malloc_type_kind_v0_t
+// @constant `MALLOC_TYPE_KIND_V0_OTHER` Default allocation type, used for most calls to malloc
 //
-// constant MALLOC_TYPE_KIND_V0_OTHER Default allocation type, used for most calls to malloc
+// @constant `MALLOC_TYPE_KIND_V0_OBJC` Marks a type allocated by libobjc
 //
-// constant MALLOC_TYPE_KIND_V0_OBJC Marks a type allocated by libobjc
+// @constant `MALLOC_TYPE_KIND_V0_SWIFT` Marks a type allocated by the Swift runtime
 //
-// constant MALLOC_TYPE_KIND_V0_SWIFT Marks a type allocated by the Swift runtime
-//
-// constant MALLOC_TYPE_KIND_V0_CXX Marks a type allocated by the C++ runtime's operator new
+// @constant `MALLOC_TYPE_KIND_V0_CXX` Marks a type allocated by the C++ runtime's operator new
 malloc_type_kind_v0_t :: enum u32 {
     OTHER :: cast(u32) (0);
     MALLOC_TYPE_KIND_V0_OTHER :: OTHER;
@@ -22416,23 +22238,21 @@ malloc_type_kind_v0_t :: enum u32 {
     MALLOC_TYPE_KIND_V0_CXX :: CXX;
 }
 
-// struct malloc_type_layout_semantics_v0_t
-//
-// field contains_data_pointer True if the allocated type or any of its fields is a pointer to a
+// @field `contains_data_pointer` True if the allocated type or any of its fields is a pointer to a
 // data type (i.e. the pointee contains no pointers)
 //
-// field contains_struct_pointer True if the allocated type or any of its fields is a pointer to a
-// struct or union
+// @field `contains_struct_pointer` True if the allocated type or any of its fields is a pointer to
+// a struct or union
 //
-// field contains_immutable_pointer True if the allocated type or any of its fields is a const
+// @field `contains_immutable_pointer` True if the allocated type or any of its fields is a const
 // pointer
 //
-// field contains_anonymous_pointer True if the allocated type or any of its fields is a pointer to
-// something other than a struct or data type
+// @field `contains_anonymous_pointer` True if the allocated type or any of its fields is a pointer
+// to something other than a struct or data type
 //
-// field is_reference_counted True if the allocated type is reference counted
+// @field `is_reference_counted` True if the allocated type is reference counted
 //
-// field contains_generic_data True if the allocated type or any of its fields are not pointers
+// @field `contains_generic_data` True if the allocated type or any of its fields are not pointers
 malloc_type_layout_semantics_v0_t :: struct {
     __bitfield: u16 #align 2;
     /*
@@ -22447,20 +22267,19 @@ malloc_type_layout_semantics_v0_t :: struct {
     */
 }
 
-// struct malloc_type_summary_v0_t
-//
-// field version Versioning field of the type summary. Set to 0 for the current verison. New fields
+// @field version Versioning field of the type summary. Set to 0 for the current verison. New fields
 // can be added where the reserved fields currently are without incrementing the version, as long as
 // they are non-breaking.
 //
-// field callsite_flags Details from the callsite of malloc inferred by the compiler
+// @field `callsite_flags` Details from the callsite of malloc inferred by the compiler
 //
-// field type_kind Details about the runtime making the allocation
+// @field `type_kind` Details about the runtime making the allocation
 //
-// field layout_semantics Details about what kinds of data are contained in the type being allocated
+// @field `layout_semantics` Details about what kinds of data are contained in the type being
+// allocated
 //
-// discussion The reserved fields should not be read from or written to, and may be used for
-// additional fields and information in future versions
+// The reserved fields should not be read from or written to, and may be used for additional fields
+// and information in future versions
 malloc_type_summary_v0_t :: struct {
     __bitfield: u16 #align 4;
     /*
@@ -22473,20 +22292,18 @@ malloc_type_summary_v0_t :: struct {
     layout_semantics: malloc_type_layout_semantics_v0_t;
 }
 
-// union malloc_type_descriptor_v0_t
-//
-// field hash Hash of the type layout of the allocated type, or if type inference failed, the hash
+// @field hash Hash of the type layout of the allocated type, or if type inference failed, the hash
 // of the callsite's file, line and column. The hash allows the allocator to disambiguate between
 // different types with the same summary, e.g. types that have the same fields in different orders.
 //
-// field summary Details of the type being allocated
+// @field summary Details of the type being allocated
 //
-// field type_id opaque type used for punning
+// @field `type_id` opaque type used for punning
 //
-// discussion Use malloc_type_descriptor_v0_t to decode the opaque malloc_type_id_t with version ==
-// 0 into a malloc_type_summary_v0_t:
+// Use `malloc_type_descriptor_v0_t` to decode the opaque [malloc_type_id_t] with version == 0 into
+// a [malloc_type_summary_v0_t]:
 //
-// <code> malloc_type_descriptor_v0_t desc = (malloc_type_descriptor_v0_t){ .type_id = id }; </code>
+// ` `malloc_type_descriptor_v0_t` desc = (`malloc_type_descriptor_v0_t`){ .type_id = id }; `
 //
 // See LLVM documentation for more details
 malloc_type_descriptor_v0_t :: union {
@@ -22504,30 +22321,28 @@ malloc_create_zone :: (start_size: vm_size_t, flags: u32) -> *malloc_zone_t #c_c
 malloc_destroy_zone :: (zone: *malloc_zone_t) -> void #c_call #foreign libc;
 // *******	Block creation and manipulation	***********
 malloc_zone_malloc :: (zone: *malloc_zone_t, size: u64) -> *void #c_call #foreign libc;
-// function malloc_zone_malloc_with_options
-//
 // - zone: The malloc zone that should be used to used to serve the allocation. This parameter may
 //   be NULL, in which case the default zone will be used.
 //
 // - align: The minimum alignment of the requested allocation. This non-zero parameter must be
-//   MALLOC_ZONE_MALLOC_DEFAULT_ALIGN to request default alignment, or a power of 2 > sizeof(void
+//   [MALLOC_ZONE_MALLOC_DEFAULT_ALIGN] to request default alignment, or a power of 2 > sizeof(void
 //   *).
 //
 // - size: The size, in bytes, of the requested allocation, which must be an integral multiple of
 //   align. This requirement is relaxed slightly on OS versions strictly newer than 26.0, where a
-//   non-multiple size is permitted if and only if align is MALLOC_ZONE_MALLOC_DEFAULT_ALIGN. OS
+//   non-multiple size is permitted if and only if align is [MALLOC_ZONE_MALLOC_DEFAULT_ALIGN]. OS
 //   version 26.0 does not implement this exception.
 //
 // - opts: A bitmask of options defining how the memory should be allocated. See the available bit
-//   values in the malloc_zone_malloc_options_t enum definition.
+//   values in the [malloc_zone_malloc_options_t] enum definition.
 //
-// result A pointer to the newly allocated block of memory, or NULL if the allocation failed.
+// Returns a pointer to the newly allocated block of memory, or NULL if the allocation failed.
 //
-// discussion This API does not use errno to signal information about the reason for its success or
-// failure, and makes no guarantees about preserving or settings its value in any case.
+// This API does not use errno to signal information about the reason for its success or failure,
+// and makes no guarantees about preserving or settings its value in any case.
 malloc_zone_malloc_with_options :: (zone: *malloc_zone_t, align: u64, size: u64, opts: malloc_zone_malloc_options_t) -> *void #c_call #foreign libc;
 malloc_zone_calloc :: (zone: *malloc_zone_t, num_items: u64, size: u64) -> *void #c_call #foreign libc;
-// Allocates a new pointer of size num_items * size; block is cleared; zone must be non-NULL
+// Allocates a new pointer of size `num_items` * size; block is cleared; zone must be non-NULL
 malloc_zone_valloc :: (zone: *malloc_zone_t, size: u64) -> *void #c_call #foreign libc;
 // Allocates a new pointer of size size; zone must be non-NULL; Pointer is guaranteed to be
 // page-aligned and block is cleared
@@ -22536,8 +22351,8 @@ malloc_zone_free :: (zone: *malloc_zone_t, ptr: *void) -> void #c_call #foreign 
 malloc_zone_realloc :: (zone: *malloc_zone_t, ptr: *void, size: u64) -> *void #c_call #foreign libc;
 // Enlarges block if necessary; zone must be non-NULL
 malloc_zone_from_ptr :: (ptr: *void) -> *malloc_zone_t #c_call #foreign libc;
-// Returns the zone for a pointer, or NULL if not in any zone.
-// 	The ptr must have been returned from a malloc or realloc call.
+// Returns the zone for a pointer, or NULL if not in any zone. The ptr must have been returned from
+// a malloc or realloc call.
 malloc_size :: (ptr: *void) -> u64 #c_call #foreign libc;
 // Returns size of given ptr, including any padding inserted by the allocator
 malloc_good_size :: (size: u64) -> u64 #c_call #foreign libc;
@@ -22547,14 +22362,14 @@ malloc_zone_batch_malloc :: (zone: *malloc_zone_t, size: u64, results: **void, n
 // Allocates num blocks of the same size; Returns the number truly allocated (may be 0)
 malloc_zone_batch_free :: (zone: *malloc_zone_t, to_be_freed: **void, num: u32) -> void #c_call #foreign libc;
 malloc_default_purgeable_zone :: () -> *malloc_zone_t #c_call #foreign libc;
-// Returns a pointer to the default purgeable_zone.
+// Returns a pointer to the default `purgeable_zone`.
 malloc_make_purgeable :: (ptr: *void) -> void #c_call #foreign libc;
 // Make an allocation from the purgeable zone purgeable if possible.
 malloc_make_nonpurgeable :: (ptr: *void) -> s32 #c_call #foreign libc;
 malloc_zone_register :: (zone: *malloc_zone_t) -> void #c_call #foreign libc;
-// Registers a custom malloc zone; Should typically be called after a malloc_zone_t has been filled
-// in with custom methods by a client. See malloc_create_zone for creating additional malloc zones
-// with the default allocation and free behavior.
+// Registers a custom malloc zone; Should typically be called after a [malloc_zone_t] has been
+// filled in with custom methods by a client. See [malloc_create_zone] for creating additional
+// malloc zones with the default allocation and free behavior.
 malloc_zone_unregister :: (zone: *malloc_zone_t) -> void #c_call #foreign libc;
 malloc_set_zone_name :: (zone: *malloc_zone_t, name: *u8) -> void #c_call #foreign libc;
 // Sets the name of a zone
@@ -22575,7 +22390,7 @@ malloc_statistics_t :: struct {
 
 memory_reader_t :: #type (remote_task: task_t, remote_address: vm_address_t, size: vm_size_t, local_memory: **void) -> kern_return_t #c_call;
 vm_range_recorder_t :: #type (unknown0: task_t, unknown1: *void, type: u32, unknown3: *vm_range_t, unknown4: u32) -> void #c_call;
-// Print function for the print_task() operation.
+// Print function for the `print_task()` operation.
 print_task_printer_t :: #type (fmt: *u8, varargs_0: ..Any) -> void #c_call;
 
 malloc_introspection_t :: struct {
@@ -22593,7 +22408,7 @@ malloc_introspection_t :: struct {
     disable_discharge_checking: (zone: *malloc_zone_t) -> void #c_call;
     discharge: (zone: *malloc_zone_t, memory: *void) -> void #c_call;
     enumerate_discharged_pointers: (zone: *malloc_zone_t, report_discharged: Block) -> void #c_call;
-    reinit_lock: (zone: *malloc_zone_t) -> void #c_call; // Reinitialize zone locks, called only from atfork_child handler. Present in version >= 9.
+    reinit_lock: (zone: *malloc_zone_t) -> void #c_call; // Reinitialize zone locks, called only from `atfork_child` handler. Present in version >= 9.
     print_task: (task: task_t, level: u32, zone_address: vm_address_t, reader: memory_reader_t, printer: print_task_printer_t) -> void #c_call; // debug print for another process. Present in version >= 11.
     task_statistics: (task: task_t, zone_address: vm_address_t, reader: memory_reader_t, stats: *malloc_statistics_t) -> void #c_call; // Present in version >= 12.
     zone_type: u32; // Identifies the zone type. 0 means unknown/undefined zone type. Present in version >= 14.
@@ -22717,7 +22532,7 @@ vtagtype :: enum u32 {
     // 0
     NON :: cast(u32) (0);
     VT_NON :: NON;
-    // 1 reserved, overlaps with (CTL_VFS, VFS_NUMMNTOPS)
+    // 1 reserved, overlaps with (`CTL_VFS`, `VFS_NUMMNTOPS`)
     UFS :: cast(u32) (1);
     VT_UFS :: UFS;
     // 2 - 5
@@ -23047,8 +22862,8 @@ panic_with_data_flags :: enum_flags u32 {
 
 // userspace reboot control
 usrctl :: (flags: u32) -> s32 #c_call #foreign libc;
-// Used with RB_PANIC to panic the kernel from userspace with a message. Requires an entitlement on
-// Release.
+// Used with [RB_PANIC] to panic the kernel from userspace with a message. Requires an entitlement
+// on Release.
 reboot_np :: (howto: s32, message: *u8) -> s32 #c_call #foreign libc;
 // Used to panic the kernel from user space and add additional data to the paniclog.
 panic_with_data :: (uuid: uuid_t, addr: *void, len: u32, flags: u32, msg: *u8) -> s32 #c_call #foreign libc;
@@ -23126,7 +22941,7 @@ dtrace_diftype_t :: dtrace_diftype;
 // by a given DIF object. It contains an integer variable identifier along with variable scope and
 // properties, as shown below. The size of this structure must be sizeof (int) aligned.
 dtrace_difv :: struct {
-    dtdv_name: u32 #align 4; // variable name index in dtdo_strtab
+    dtdv_name: u32 #align 4; // variable name index in `dtdo_strtab`
     dtdv_id: u32; // variable reference identifier
     dtdv_kind: u8; // variable kind (see below)
     dtdv_scope: u8; // variable scope (see below)
@@ -23167,9 +22982,9 @@ dof_sec :: struct {
 dof_sec_t :: dof_sec;
 
 dof_ecbdesc :: struct {
-    dofe_probes: dof_secidx_t #align 8; // link to DOF_SECT_PROBEDESC
-    dofe_pred: dof_secidx_t; // link to DOF_SECT_DIFOHDR
-    dofe_actions: dof_secidx_t; // link to DOF_SECT_ACTDESC
+    dofe_probes: dof_secidx_t #align 8; // link to [DOF_SECT_PROBEDESC]
+    dofe_pred: dof_secidx_t; // link to [DOF_SECT_DIFOHDR]
+    dofe_actions: dof_secidx_t; // link to [DOF_SECT_ACTDESC]
     dofe_pad: u32; // reserved for future use
     dofe_uarg: u64; // user-supplied library argument
 }
@@ -23177,7 +22992,7 @@ dof_ecbdesc :: struct {
 dof_ecbdesc_t :: dof_ecbdesc;
 
 dof_probedesc :: struct {
-    dofp_strtab: dof_secidx_t #align 4; // link to DOF_SECT_STRTAB section
+    dofp_strtab: dof_secidx_t #align 4; // link to [DOF_SECT_STRTAB] section
     dofp_provider: dof_stridx_t; // provider string
     dofp_mod: dof_stridx_t; // module string
     dofp_func: dof_stridx_t; // function string
@@ -23188,9 +23003,9 @@ dof_probedesc :: struct {
 dof_probedesc_t :: dof_probedesc;
 
 dof_actdesc :: struct {
-    dofa_difo: dof_secidx_t #align 8; // link to DOF_SECT_DIFOHDR
-    dofa_strtab: dof_secidx_t; // link to DOF_SECT_STRTAB section
-    dofa_kind: u32; // action kind (DTRACEACT_* constant)
+    dofa_difo: dof_secidx_t #align 8; // link to [DOF_SECT_DIFOHDR]
+    dofa_strtab: dof_secidx_t; // link to [DOF_SECT_STRTAB] section
+    dofa_kind: u32; // action kind (`DTRACEACT_*` constant)
     dofa_ntuple: u32; // number of subsequent tuple actions
     dofa_arg: u64; // kind-specific argument
     dofa_uarg: u64; // user-supplied argument
@@ -23206,8 +23021,8 @@ dof_difohdr :: struct {
 dof_difohdr_t :: dof_difohdr;
 
 dof_relohdr :: struct {
-    dofr_strtab: dof_secidx_t #align 4; // link to DOF_SECT_STRTAB for names
-    dofr_relsec: dof_secidx_t; // link to DOF_SECT_RELTAB for relos
+    dofr_strtab: dof_secidx_t #align 4; // link to [DOF_SECT_STRTAB] for names
+    dofr_relsec: dof_secidx_t; // link to [DOF_SECT_RELTAB] for relos
     dofr_tgtsec: dof_secidx_t; // link to section we are relocating
 }
 
@@ -23215,7 +23030,7 @@ dof_relohdr_t :: dof_relohdr;
 
 dof_relodesc :: struct {
     dofr_name: dof_stridx_t #align 8; // string name of relocation symbol
-    dofr_type: u32; // relo type (DOF_RELO_* constant)
+    dofr_type: u32; // relo type (`DOF_RELO_*` constant)
     dofr_offset: u64; // byte offset for relocation
     dofr_data: u64; // additional type-specific data
 }
@@ -23232,17 +23047,17 @@ dof_optdesc_t :: dof_optdesc;
 dof_attr_t :: u32;
 
 dof_provider :: struct {
-    dofpv_strtab: dof_secidx_t #align 4; // link to DOF_SECT_STRTAB section
-    dofpv_probes: dof_secidx_t; // link to DOF_SECT_PROBES section
-    dofpv_prargs: dof_secidx_t; // link to DOF_SECT_PRARGS section
-    dofpv_proffs: dof_secidx_t; // link to DOF_SECT_PROFFS section
+    dofpv_strtab: dof_secidx_t #align 4; // link to [DOF_SECT_STRTAB] section
+    dofpv_probes: dof_secidx_t; // link to [DOF_SECT_PROBES] section
+    dofpv_prargs: dof_secidx_t; // link to [DOF_SECT_PRARGS] section
+    dofpv_proffs: dof_secidx_t; // link to [DOF_SECT_PROFFS] section
     dofpv_name: dof_stridx_t; // provider name string
     dofpv_provattr: dof_attr_t; // provider attributes
     dofpv_modattr: dof_attr_t; // module attributes
     dofpv_funcattr: dof_attr_t; // function attributes
     dofpv_nameattr: dof_attr_t; // name attributes
     dofpv_argsattr: dof_attr_t; // args attributes
-    dofpv_prenoffs: dof_secidx_t; // link to DOF_SECT_PRENOFFS section
+    dofpv_prenoffs: dof_secidx_t; // link to [DOF_SECT_PRENOFFS] section
 }
 
 dof_provider_t :: dof_provider;
@@ -23267,8 +23082,8 @@ dof_probe :: struct {
 dof_probe_t :: dof_probe;
 
 dof_xlator :: struct {
-    dofxl_members: dof_secidx_t #align 4; // link to DOF_SECT_XLMEMBERS section
-    dofxl_strtab: dof_secidx_t; // link to DOF_SECT_STRTAB section
+    dofxl_members: dof_secidx_t #align 4; // link to [DOF_SECT_XLMEMBERS] section
+    dofxl_strtab: dof_secidx_t; // link to [DOF_SECT_STRTAB] section
     dofxl_argv: dof_stridx_t; // input parameter type strings
     dofxl_argc: u32; // input parameter list length
     dofxl_type: dof_stridx_t; // output type string name
@@ -23278,7 +23093,7 @@ dof_xlator :: struct {
 dof_xlator_t :: dof_xlator;
 
 dof_xlmember :: struct {
-    dofxm_difo: dof_secidx_t #align 4; // member link to DOF_SECT_DIFOHDR
+    dofxm_difo: dof_secidx_t #align 4; // member link to [DOF_SECT_DIFOHDR]
     dofxm_name: dof_stridx_t; // member name
     dofxm_type: dtrace_diftype_t; // member type
 }
@@ -23286,9 +23101,9 @@ dof_xlmember :: struct {
 dof_xlmember_t :: dof_xlmember;
 
 dof_xlref :: struct {
-    dofxr_xlator: dof_secidx_t #align 4; // link to DOF_SECT_XLATORS section
-    dofxr_member: u32; // index of referenced dof_xlmember
-    dofxr_argn: u32; // index of argument for DIF_OP_XLARG
+    dofxr_xlator: dof_secidx_t #align 4; // link to `DOF_SECT_XLATORS` section
+    dofxr_member: u32; // index of referenced [dof_xlmember]
+    dofxr_argn: u32; // index of argument for [DIF_OP_XLARG]
 }
 
 dof_xlref_t :: dof_xlref;
@@ -23298,7 +23113,7 @@ dof_xlref_t :: dof_xlref;
 // A DIFO is used to store the compiled DIF for a D expression, its return type, and its string and
 // variable tables. The string table is a single buffer of character data into which sets
 // instructions and variable references can reference strings using a byte offset. The variable
-// table is an array of dtrace_difv_t structures that describe the name and type of each variable
+// table is an array of [dtrace_difv_t] structures that describe the name and type of each variable
 // and the id used in the DIF code. This structure is described above in the DIF section of this
 // header file. The DIFO is used at both user-level (in the library) and in the kernel, but the
 // structure is never passed between the two: the DOF structures form the only interface. As a
@@ -23328,7 +23143,7 @@ dtrace_difo :: struct {
 // A DIFO is used to store the compiled DIF for a D expression, its return type, and its string and
 // variable tables. The string table is a single buffer of character data into which sets
 // instructions and variable references can reference strings using a byte offset. The variable
-// table is an array of dtrace_difv_t structures that describe the name and type of each variable
+// table is an array of [dtrace_difv_t] structures that describe the name and type of each variable
 // and the id used in the DIF code. This structure is described above in the DIF section of this
 // header file. The DIFO is used at both user-level (in the library) and in the kernel, but the
 // structure is never passed between the two: the DOF structures form the only interface. As a
@@ -23339,7 +23154,7 @@ dtrace_difo_t :: dtrace_difo;
 // When DTrace is tracking the description of a DTrace enabling entity (probe, predicate, action,
 // ECB, record, etc.), it does so in a description structure. These structures all end in "desc",
 // and are used at both user-level and in the kernel -- but (with the exception of
-// dtrace_probedesc_t) they are never passed between them. Typically, user-level will use the
+// [dtrace_probedesc_t]) they are never passed between them. Typically, user-level will use the
 // description structures when assembling an enabling. It will then distill those description
 // structures into a DOF object (see above), and send it into the kernel. The kernel will again use
 // the description structures to create a description of the enabling as it reads the DOF. When the
@@ -23398,15 +23213,16 @@ dtrace_ecbdesc_t :: dtrace_ecbdesc;
 // DTrace Metadata Description Structures
 //
 // DTrace separates the trace data stream from the metadata stream. The only metadata tokens placed
-// in the data stream are the dtrace_rechdr_t (EPID + timestamp) or (in the case of aggregations)
+// in the data stream are the [dtrace_rechdr_t] (EPID + timestamp) or (in the case of aggregations)
 // aggregation identifiers. To determine the structure of the data, DTrace consumers pass the token
 // to the kernel, and receive in return a corresponding description of the enabled probe (via the
-// dtrace_eprobedesc structure) or the aggregation (via the dtrace_aggdesc structure). Both of these
-// structures are expressed in terms of record descriptions (via the dtrace_recdesc structure) that
-// describe the exact structure of the data. Some record descriptions may also contain a format
-// identifier; this additional bit of metadata can be retrieved from the kernel, for which a format
-// description is returned via the dtrace_fmtdesc structure. Note that all four of these structures
-// must be bitness-neutral to allow for a 32-bit DTrace consumer on a 64-bit kernel.
+// [dtrace_eprobedesc] structure) or the aggregation (via the [dtrace_aggdesc] structure). Both of
+// these structures are expressed in terms of record descriptions (via the `dtrace_recdesc`
+// structure) that describe the exact structure of the data. Some record descriptions may also
+// contain a format identifier; this additional bit of metadata can be retrieved from the kernel,
+// for which a format description is returned via the [dtrace_fmtdesc] structure. Note that all four
+// of these structures must be bitness-neutral to allow for a 32-bit DTrace consumer on a 64-bit
+// kernel.
 dtrace_recdesc :: struct {
     dtrd_action: dtrace_actkind_t #align 8; // kind of action
     dtrd_size: u32; // size of record
@@ -23420,15 +23236,16 @@ dtrace_recdesc :: struct {
 // DTrace Metadata Description Structures
 //
 // DTrace separates the trace data stream from the metadata stream. The only metadata tokens placed
-// in the data stream are the dtrace_rechdr_t (EPID + timestamp) or (in the case of aggregations)
+// in the data stream are the [dtrace_rechdr_t] (EPID + timestamp) or (in the case of aggregations)
 // aggregation identifiers. To determine the structure of the data, DTrace consumers pass the token
 // to the kernel, and receive in return a corresponding description of the enabled probe (via the
-// dtrace_eprobedesc structure) or the aggregation (via the dtrace_aggdesc structure). Both of these
-// structures are expressed in terms of record descriptions (via the dtrace_recdesc structure) that
-// describe the exact structure of the data. Some record descriptions may also contain a format
-// identifier; this additional bit of metadata can be retrieved from the kernel, for which a format
-// description is returned via the dtrace_fmtdesc structure. Note that all four of these structures
-// must be bitness-neutral to allow for a 32-bit DTrace consumer on a 64-bit kernel.
+// [dtrace_eprobedesc] structure) or the aggregation (via the [dtrace_aggdesc] structure). Both of
+// these structures are expressed in terms of record descriptions (via the [dtrace_recdesc]
+// structure) that describe the exact structure of the data. Some record descriptions may also
+// contain a format identifier; this additional bit of metadata can be retrieved from the kernel,
+// for which a format description is returned via the [dtrace_fmtdesc] structure. Note that all four
+// of these structures must be bitness-neutral to allow for a 32-bit DTrace consumer on a 64-bit
+// kernel.
 dtrace_recdesc_t :: dtrace_recdesc;
 
 dtrace_eprobedesc :: struct {
@@ -23467,11 +23284,11 @@ dtrace_fmtdesc_t :: dtrace_fmtdesc;
 // DTrace Buffer Interface
 //
 // In order to get a snapshot of the principal or aggregation buffer, user-level passes a buffer
-// description to the kernel with the dtrace_bufdesc structure. This describes which CPU user-level
-// is interested in, and where user-level wishes the kernel to snapshot the buffer to (the dtbd_data
-// field). The kernel uses the same structure to pass back some information regarding the buffer:
-// the size of data actually copied out, the number of drops, the number of errors, the offset of
-// the oldest record, and the time of the snapshot.
+// description to the kernel with the `dtrace_bufdesc` structure. This describes which CPU
+// user-level is interested in, and where user-level wishes the kernel to snapshot the buffer to
+// (the `dtbd_data` field). The kernel uses the same structure to pass back some information
+// regarding the buffer: the size of data actually copied out, the number of drops, the number of
+// errors, the offset of the oldest record, and the time of the snapshot.
 //
 // If the buffer policy is a "switch" policy, taking a snapshot of the principal buffer has the
 // additional effect of switching the active and inactive buffers. Taking a snapshot of the
@@ -23479,7 +23296,7 @@ dtrace_fmtdesc_t :: dtrace_fmtdesc;
 // buffers.
 dtrace_bufdesc :: struct {
     dtbd_size: u64 #align 8; // size of buffer
-    dtbd_cpu: u32; // CPU or DTRACE_CPUALL
+    dtbd_cpu: u32; // CPU or [DTRACE_CPUALL]
     dtbd_errors: u32; // number of errors
     dtbd_drops: u64; // number of drops
     dtbd_data: *u8; // data
@@ -23490,11 +23307,11 @@ dtrace_bufdesc :: struct {
 // DTrace Buffer Interface
 //
 // In order to get a snapshot of the principal or aggregation buffer, user-level passes a buffer
-// description to the kernel with the dtrace_bufdesc structure. This describes which CPU user-level
-// is interested in, and where user-level wishes the kernel to snapshot the buffer to (the dtbd_data
-// field). The kernel uses the same structure to pass back some information regarding the buffer:
-// the size of data actually copied out, the number of drops, the number of errors, the offset of
-// the oldest record, and the time of the snapshot.
+// description to the kernel with the [dtrace_bufdesc] structure. This describes which CPU
+// user-level is interested in, and where user-level wishes the kernel to snapshot the buffer to
+// (the `dtbd_data` field). The kernel uses the same structure to pass back some information
+// regarding the buffer: the size of data actually copied out, the number of drops, the number of
+// errors, the offset of the oldest record, and the time of the snapshot.
 //
 // If the buffer policy is a "switch" policy, taking a snapshot of the principal buffer has the
 // additional effect of switching the active and inactive buffers. Taking a snapshot of the
@@ -23502,32 +23319,32 @@ dtrace_bufdesc :: struct {
 // buffers.
 dtrace_bufdesc_t :: dtrace_bufdesc;
 
-// Each record in the buffer (dtbd_data) begins with a header that includes the epid and a
+// Each record in the buffer (`dtbd_data`) begins with a header that includes the epid and a
 // timestamp. The timestamp is split into two 4-byte parts so that we do not require 8-byte
 // alignment.
 dtrace_rechdr :: struct {
     dtrh_epid: dtrace_epid_t #align 4; // enabled probe id
-    dtrh_timestamp_hi: u32; // high bits of hrtime_t
-    dtrh_timestamp_lo: u32; // low bits of hrtime_t
+    dtrh_timestamp_hi: u32; // high bits of [hrtime_t]
+    dtrh_timestamp_lo: u32; // low bits of [hrtime_t]
 }
 
-// Each record in the buffer (dtbd_data) begins with a header that includes the epid and a
+// Each record in the buffer (`dtbd_data`) begins with a header that includes the epid and a
 // timestamp. The timestamp is split into two 4-byte parts so that we do not require 8-byte
 // alignment.
 dtrace_rechdr_t :: dtrace_rechdr;
 
 // DTrace Status
 //
-// The status of DTrace is relayed via the dtrace_status structure. This structure contains members
-// to count drops other than the capacity drops available via the buffer interface (see above). This
-// consists of dynamic drops (including capacity dynamic drops, rinsing drops and dirty drops), and
-// speculative drops (including capacity speculative drops, drops due to busy speculative buffers
-// and drops due to unavailable speculative buffers). Additionally, the status structure contains a
-// field to indicate the number of "fill"-policy buffers have been filled and a boolean field to
-// indicate that exit() has been called. If the dtst_exiting field is non-zero, no further data will
-// be generated until tracing is stopped (at which time any enablings of the END action will be
-// processed); if user-level sees that this field is non-zero, tracing should be stopped as soon as
-// possible.
+// The status of DTrace is relayed via the `dtrace_status` structure. This structure contains
+// members to count drops other than the capacity drops available via the buffer interface (see
+// above). This consists of dynamic drops (including capacity dynamic drops, rinsing drops and dirty
+// drops), and speculative drops (including capacity speculative drops, drops due to busy
+// speculative buffers and drops due to unavailable speculative buffers). Additionally, the status
+// structure contains a field to indicate the number of "fill"-policy buffers have been filled and a
+// boolean field to indicate that `exit()` has been called. If the `dtst_exiting` field is non-zero,
+// no further data will be generated until tracing is stopped (at which time any enablings of the
+// END action will be processed); if user-level sees that this field is non-zero, tracing should be
+// stopped as soon as possible.
 dtrace_status :: struct {
     dtst_dyndrops: u64 #align 8; // dynamic drops
     dtst_dyndrops_rinsing: u64; // dyn drops due to rinsing
@@ -23540,28 +23357,28 @@ dtrace_status :: struct {
     dtst_stkstroverflows: u64; // stack string tab overflows
     dtst_dblerrors: u64; // errors in ERROR probes
     dtst_killed: u8; // non-zero if killed
-    dtst_exiting: u8; // non-zero if exit() called
+    dtst_exiting: u8; // non-zero if `exit()` called
     dtst_pad: [6] u8; // pad out to 64-bit align
 }
 
 // DTrace Status
 //
-// The status of DTrace is relayed via the dtrace_status structure. This structure contains members
-// to count drops other than the capacity drops available via the buffer interface (see above). This
-// consists of dynamic drops (including capacity dynamic drops, rinsing drops and dirty drops), and
-// speculative drops (including capacity speculative drops, drops due to busy speculative buffers
-// and drops due to unavailable speculative buffers). Additionally, the status structure contains a
-// field to indicate the number of "fill"-policy buffers have been filled and a boolean field to
-// indicate that exit() has been called. If the dtst_exiting field is non-zero, no further data will
-// be generated until tracing is stopped (at which time any enablings of the END action will be
-// processed); if user-level sees that this field is non-zero, tracing should be stopped as soon as
-// possible.
+// The status of DTrace is relayed via the [dtrace_status] structure. This structure contains
+// members to count drops other than the capacity drops available via the buffer interface (see
+// above). This consists of dynamic drops (including capacity dynamic drops, rinsing drops and dirty
+// drops), and speculative drops (including capacity speculative drops, drops due to busy
+// speculative buffers and drops due to unavailable speculative buffers). Additionally, the status
+// structure contains a field to indicate the number of "fill"-policy buffers have been filled and a
+// boolean field to indicate that `exit()` has been called. If the `dtst_exiting` field is non-zero,
+// no further data will be generated until tracing is stopped (at which time any enablings of the
+// END action will be processed); if user-level sees that this field is non-zero, tracing should be
+// stopped as soon as possible.
 dtrace_status_t :: dtrace_status;
 
 // DTrace Configuration
 //
 // User-level may need to understand some elements of the kernel DTrace configuration in order to
-// generate correct DIF. This information is conveyed via the dtrace_conf structure.
+// generate correct DIF. This information is conveyed via the `dtrace_conf` structure.
 dtrace_conf :: struct {
     dtc_difversion: uint_t #align 4; // supported DIF version
     dtc_difintregs: uint_t; // # of DIF integer registers
@@ -23573,7 +23390,7 @@ dtrace_conf :: struct {
 // DTrace Configuration
 //
 // User-level may need to understand some elements of the kernel DTrace configuration in order to
-// generate correct DIF. This information is conveyed via the dtrace_conf structure.
+// generate correct DIF. This information is conveyed via the [dtrace_conf] structure.
 dtrace_conf_t :: dtrace_conf;
 
 // DTrace Argument Types
@@ -23582,11 +23399,11 @@ dtrace_conf_t :: dtrace_conf;
 // to determine argument types for args[X] variables, the D compiler queries for argument types on a
 // probe-by-probe basis. (This optimizes for the common case that arguments are either not used or
 // used in an untyped fashion.) Typed arguments are specified with a string of the type name in the
-// dtragd_native member of the argument description structure. Typed arguments may be further
+// `dtragd_native` member of the argument description structure. Typed arguments may be further
 // translated to types of greater stability; the provider indicates such a translated argument by
-// filling in the dtargd_xlate member with the string of the translated type. Finally, the provider
-// may indicate which argument value a given argument maps to by setting the dtargd_mapping member
-// -- allowing a single argument to map to multiple args[X] variables.
+// filling in the `dtargd_xlate` member with the string of the translated type. Finally, the
+// provider may indicate which argument value a given argument maps to by setting the
+// `dtargd_mapping` member -- allowing a single argument to map to multiple args[X] variables.
 dtrace_argdesc :: struct {
     dtargd_id: dtrace_id_t #align 4; // probe identifier
     dtargd_ndx: s32; // arg number (-1 iff none)
@@ -23601,17 +23418,17 @@ dtrace_argdesc :: struct {
 // to determine argument types for args[X] variables, the D compiler queries for argument types on a
 // probe-by-probe basis. (This optimizes for the common case that arguments are either not used or
 // used in an untyped fashion.) Typed arguments are specified with a string of the type name in the
-// dtragd_native member of the argument description structure. Typed arguments may be further
+// `dtragd_native` member of the argument description structure. Typed arguments may be further
 // translated to types of greater stability; the provider indicates such a translated argument by
-// filling in the dtargd_xlate member with the string of the translated type. Finally, the provider
-// may indicate which argument value a given argument maps to by setting the dtargd_mapping member
-// -- allowing a single argument to map to multiple args[X] variables.
+// filling in the `dtargd_xlate` member with the string of the translated type. Finally, the
+// provider may indicate which argument value a given argument maps to by setting the
+// `dtargd_mapping` member -- allowing a single argument to map to multiple args[X] variables.
 dtrace_argdesc_t :: dtrace_argdesc;
 // DTrace Stability Attributes
 //
 // Each DTrace provider advertises the name and data stability of each of its probe description
 // components, as well as its architectural dependencies. The D compiler can query the provider
-// attributes (dtrace_pattr_t below) in order to compute the properties of an input program and
+// attributes ([dtrace_pattr_t] below) in order to compute the properties of an input program and
 // report them.
 dtrace_stability_t :: u8;
 dtrace_class_t :: u8;
@@ -23653,7 +23470,7 @@ dtrace_providerdesc_t :: dtrace_providerdesc;
 // The following structs are used to provide symbol information to the kernel from userspace.
 dtrace_symbol :: struct {
     dtsym_addr: u64 #align 8; // address of the symbol
-    dtsym_size: u64; // size of the symbol, must be uint64_t to maintain alignment when called by 64b uproc in i386 kernel
+    dtsym_size: u64; // size of the symbol, must be `uint64_t` to maintain alignment when called by 64b uproc in i386 kernel
     dtsym_name: [128] u8; // symbol name
 }
 
@@ -23693,11 +23510,11 @@ dof_helper :: struct {
 
 dof_helper_t :: dof_helper;
 
-// This structure is used to register one or more dof_helper_t(s). For counts greater than one,
-// malloc the structure as if the dofiod_helpers field was "count" sized. The kernel will copyin
+// This structure is used to register one or more `dof_helper_t(s)`. For counts greater than one,
+// malloc the structure as if the `dofiod_helpers` field was "count" sized. The kernel will copyin
 // data of size:
 //
-// sizeof(dof_ioctl_data_t) + ((count - 1) * sizeof(dof_helper_t))
+// sizeof([dof_ioctl_data_t]) + ((count - 1) * sizeof([dof_helper_t]))
 dof_ioctl_data :: struct {
     // This field must be 64 bits to keep the alignment the same when 64 bit user procs are sending
     // data to 32 bit xnu
@@ -23705,11 +23522,11 @@ dof_ioctl_data :: struct {
     dofiod_helpers: [1] dof_helper_t;
 }
 
-// This structure is used to register one or more dof_helper_t(s). For counts greater than one,
-// malloc the structure as if the dofiod_helpers field was "count" sized. The kernel will copyin
+// This structure is used to register one or more `dof_helper_t(s)`. For counts greater than one,
+// malloc the structure as if the `dofiod_helpers` field was "count" sized. The kernel will copyin
 // data of size:
 //
-// sizeof(dof_ioctl_data_t) + ((count - 1) * sizeof(dof_helper_t))
+// sizeof(`dof_ioctl_data_t`) + ((count - 1) * sizeof([dof_helper_t]))
 dof_ioctl_data_t :: dof_ioctl_data;
 ___mb_cur_max :: () -> s32 #c_call #foreign libc;
 ___mb_cur_max_l :: (unknown0: locale_t) -> s32 #c_call #foreign libc;
@@ -23885,7 +23702,7 @@ syslog :: (unknown0: s32, unknown1: *u8, varargs_0: ..Any) -> void #c_call #fore
 ulimit :: (unknown0: s32, varargs_0: ..Any) -> s64 #c_call #foreign libc;
 
 tzhead :: struct {
-    tzh_magic: [4] u8 #align 1; // TZ_MAGIC
+    tzh_magic: [4] u8 #align 1; // [TZ_MAGIC]
     tzh_version: [1] u8; // '\0' or '2' as of 2005
     tzh_reserved: [15] u8; // reserved--must be zero
     tzh_ttisgmtcnt: [4] u8; // coded number of trans. time flags
@@ -24123,7 +23940,7 @@ SOCK :: enum u32 {
 SO :: enum u32 {
     DEBUG :: cast(u32) (0x0001); // turn on debugging info recording
     SO_DEBUG :: DEBUG;
-    ACCEPTCONN :: cast(u32) (0x0002); // socket has had listen()
+    ACCEPTCONN :: cast(u32) (0x0002); // socket has had `listen()`
     SO_ACCEPTCONN :: ACCEPTCONN;
     REUSEADDR :: cast(u32) (0x0004); // allow local address reuse
     SO_REUSEADDR :: REUSEADDR;
@@ -24152,7 +23969,7 @@ SO :: enum u32 {
     SO_DONTTRUNC :: DONTTRUNC;
     WANTMORE :: cast(u32) (0x4000); // APPLE: Give hint when more data ready
     SO_WANTMORE :: WANTMORE;
-    WANTOOBFLAG :: cast(u32) (0x8000); // APPLE: Want OOB in MSG_FLAG on receive
+    WANTOOBFLAG :: cast(u32) (0x8000); // APPLE: Want OOB in `MSG_FLAG` on receive
     SO_WANTOOBFLAG :: WANTOOBFLAG;
 
     SNDBUF :: cast(u32) (0x1001); // send buffer size
@@ -24284,7 +24101,7 @@ SAE :: enum u32 {
 }
 
 CONNECT :: enum_flags u32 {
-    RESUME_ON_READ_WRITE :: cast(u32) (0x1); // resume connect() on read/write
+    RESUME_ON_READ_WRITE :: cast(u32) (0x1); // resume `connect()` on read/write
     CONNECT_RESUME_ON_READ_WRITE :: RESUME_ON_READ_WRITE;
     DATA_IDEMPOTENT :: cast(u32) (0x2); // data is idempotent
     CONNECT_DATA_IDEMPOTENT :: DATA_IDEMPOTENT;
@@ -24438,9 +24255,9 @@ PF :: enum u32 {
     PF_CNT :: CNT;
     SIP :: cast(u32) (AF_SIP);
     PF_SIP :: SIP;
-    IPX :: cast(u32) (AF_IPX); // same format as AF_NS
+    IPX :: cast(u32) (AF_IPX); // same format as [AF_NS]
     PF_IPX :: IPX;
-    RTIP :: cast(u32) (pseudo_AF_RTIP); // same format as AF_INET
+    RTIP :: cast(u32) (pseudo_AF_RTIP); // same format as [AF_INET]
     PF_RTIP :: RTIP;
     PIP :: cast(u32) (pseudo_AF_PIP);
     PF_PIP :: PIP;
@@ -24491,11 +24308,11 @@ MSG :: enum_flags u32 {
     MSG_EOF :: EOF;
     WAITSTREAM :: cast(u32) (0x200); // wait up to full request.. may return partial
     MSG_WAITSTREAM :: WAITSTREAM;
-    FLUSH :: cast(u32) (0x400); // Start of 'hold' seq; dump so_temp, deprecated
+    FLUSH :: cast(u32) (0x400); // Start of 'hold' seq; dump `so_temp`, deprecated
     MSG_FLUSH :: FLUSH;
-    HOLD :: cast(u32) (0x800); // Hold frag in so_temp, deprecated
+    HOLD :: cast(u32) (0x800); // Hold frag in `so_temp`, deprecated
     MSG_HOLD :: HOLD;
-    SEND :: cast(u32) (0x1000); // Send the packet in so_temp, deprecated
+    SEND :: cast(u32) (0x1000); // Send the packet in `so_temp`, deprecated
     MSG_SEND :: SEND;
     HAVEMORE :: cast(u32) (0x2000); // Data ready to be read
     MSG_HAVEMORE :: HAVEMORE;
@@ -24515,7 +24332,7 @@ SCM :: enum u32 {
     SCM_TIMESTAMP :: TIMESTAMP;
     CREDS :: cast(u32) (0x03); // process creds (struct cmsgcred)
     SCM_CREDS :: CREDS;
-    TIMESTAMP_MONOTONIC :: cast(u32) (0x04); // timestamp (uint64_t)
+    TIMESTAMP_MONOTONIC :: cast(u32) (0x04); // timestamp (`uint64_t`)
     SCM_TIMESTAMP_MONOTONIC :: TIMESTAMP_MONOTONIC;
 }
 
@@ -24743,11 +24560,11 @@ IPPROTO :: enum u32 {
     MAX :: cast(u32) (256);
     IPPROTO_MAX :: MAX;
 
-    // last return value of *_input(), meaning "all job for this pkt is done".
+    // last return value of *`_input()`, meaning "all job for this pkt is done".
     DONE :: cast(u32) (257);
     IPPROTO_DONE :: DONE;
 
-    MAXID :: cast(u32) (AH + 1); // don't list to IPPROTO_MAX
+    MAXID :: cast(u32) (AH + 1); // don't list to [IPPROTO_MAX]
     IPPROTO_MAXID :: MAXID;
 }
 
@@ -24757,14 +24574,14 @@ IPPORT :: enum u32 {
     USERRESERVED :: cast(u32) (5000);
     IPPORT_USERRESERVED :: USERRESERVED;
 
-    // Default local port range to use by setting IP_PORTRANGE_HIGH
+    // Default local port range to use by setting `IP_PORTRANGE_HIGH`
     HIFIRSTAUTO :: cast(u32) (49152);
     IPPORT_HIFIRSTAUTO :: HIFIRSTAUTO;
     HILASTAUTO :: cast(u32) (65535);
     IPPORT_HILASTAUTO :: HILASTAUTO;
 
-    // Scanning for a free reserved port return a value below IPPORT_RESERVED, but higher than
-    // IPPORT_RESERVEDSTART. Traditionally the start value was 512, but that conflicts with some
+    // Scanning for a free reserved port return a value below `IPPORT_RESERVED`, but higher than
+    // `IPPORT_RESERVEDSTART`. Traditionally the start value was 512, but that conflicts with some
     // well-known-services that firewalls may have a fit if we use.
     RESERVEDSTART :: cast(u32) (600);
     IPPORT_RESERVEDSTART :: RESERVEDSTART;
@@ -24850,17 +24667,17 @@ IP :: enum u32 {
     IP_RECVRETOPTS :: RECVRETOPTS;
     RECVDSTADDR :: cast(u32) (7); // bool; receive IP dst addr w/dgram
     IP_RECVDSTADDR :: RECVDSTADDR;
-    RETOPTS :: cast(u32) (8); // ip_opts; set/get IP options
+    RETOPTS :: cast(u32) (8); // [ip_opts]; set/get IP options
     IP_RETOPTS :: RETOPTS;
-    MULTICAST_IF :: cast(u32) (9); // u_char; set/get IP multicast i/f
+    MULTICAST_IF :: cast(u32) (9); // `u_char`; set/get IP multicast i/f
     IP_MULTICAST_IF :: MULTICAST_IF;
-    MULTICAST_TTL :: cast(u32) (10); // u_char; set/get IP multicast ttl
+    MULTICAST_TTL :: cast(u32) (10); // `u_char`; set/get IP multicast ttl
     IP_MULTICAST_TTL :: MULTICAST_TTL;
-    MULTICAST_LOOP :: cast(u32) (11); // u_char; set/get IP multicast loopback
+    MULTICAST_LOOP :: cast(u32) (11); // `u_char`; set/get IP multicast loopback
     IP_MULTICAST_LOOP :: MULTICAST_LOOP;
-    ADD_MEMBERSHIP :: cast(u32) (12); // ip_mreq; add an IP group membership
+    ADD_MEMBERSHIP :: cast(u32) (12); // [ip_mreq]; add an IP group membership
     IP_ADD_MEMBERSHIP :: ADD_MEMBERSHIP;
-    DROP_MEMBERSHIP :: cast(u32) (13); // ip_mreq; drop an IP group membership
+    DROP_MEMBERSHIP :: cast(u32) (13); // [ip_mreq]; drop an IP group membership
     IP_DROP_MEMBERSHIP :: DROP_MEMBERSHIP;
     MULTICAST_VIF :: cast(u32) (14); // set/get IP mcast virt. iface
     IP_MULTICAST_VIF :: MULTICAST_VIF;
@@ -24954,8 +24771,8 @@ IP :: enum u32 {
     DEFAULT_MULTICAST_LOOP :: cast(u32) (1); // normally hear sends if a member
     IP_DEFAULT_MULTICAST_LOOP :: DEFAULT_MULTICAST_LOOP;
 
-    // The imo_membership vector for each socket is now dynamically allocated at run-time, bounded by
-    // USHRT_MAX, and is reallocated when needed, sized according to a power-of-two increment.
+    // The `imo_membership` vector for each socket is now dynamically allocated at run-time, bounded by
+    // `USHRT_MAX`, and is reallocated when needed, sized according to a power-of-two increment.
     MIN_MEMBERSHIPS :: cast(u32) (31);
     IP_MIN_MEMBERSHIPS :: MIN_MEMBERSHIPS;
     MAX_MEMBERSHIPS :: cast(u32) (4095);
@@ -25295,7 +25112,7 @@ TH :: enum u32 {
     TH_ECE :: ECE;
     CWR :: cast(u32) (0x80);
     TH_CWR :: CWR;
-    AE :: cast(u32) (0x100); // maps into th_x2
+    AE :: cast(u32) (0x100); // maps into `th_x2`
     TH_AE :: AE;
     FLAGS :: cast(u32) (FIN | SYN | RST | ACK | URG | ECE | CWR);
     TH_FLAGS :: FLAGS;
@@ -25390,14 +25207,14 @@ TCP :: enum u32 {
     TCP_MAX_SACK :: MAX_SACK;
 
     // Default maximum segment size for TCP. With an IP MTU of 576, this is 536, but 512 is probably
-    // more convenient. This should be defined as MIN(512, IP_MSS - sizeof (struct tcpiphdr)).
+    // more convenient. This should be defined as MIN(512, `IP_MSS` - sizeof (struct tcpiphdr)).
     MSS :: cast(u32) (512);
     TCP_MSS :: MSS;
 
-    // TCP_MINMSS is defined to be 216 which is fine for the smallest link MTU (256 bytes, SLIP
+    // `TCP_MINMSS` is defined to be 216 which is fine for the smallest link MTU (256 bytes, SLIP
     // interface) in the Internet. However it is very unlikely to come across such low MTU interfaces
     // these days (anno dato 2004). Probably it can be set to 512 without ill effects. But we play
-    // safe. See tcp_subr.c tcp_minmss SYSCTL declaration for more comments. Setting this to "0"
+    // safe. See tcp_subr.c `tcp_minmss` SYSCTL declaration for more comments. Setting this to "0"
     // disables the minmss check.
     MINMSS :: cast(u32) (216);
     TCP_MINMSS :: MINMSS;
@@ -25421,7 +25238,7 @@ TCP :: enum u32 {
     TCP_NOPUSH :: NOPUSH;
     NOOPT :: cast(u32) (0x08); // don't use TCP options
     TCP_NOOPT :: NOOPT;
-    KEEPALIVE :: cast(u32) (0x10); // idle time used when SO_KEEPALIVE is enabled
+    KEEPALIVE :: cast(u32) (0x10); // idle time used when [SO_KEEPALIVE] is enabled
     TCP_KEEPALIVE :: KEEPALIVE;
     CONNECTIONTIMEOUT :: cast(u32) (0x20); // connection timeout
     TCP_CONNECTIONTIMEOUT :: CONNECTIONTIMEOUT;
@@ -25469,11 +25286,11 @@ EAI :: enum u32 {
     EAI_ADDRFAMILY :: ADDRFAMILY;
     AGAIN :: cast(u32) (2); // temporary failure in name resolution
     EAI_AGAIN :: AGAIN;
-    BADFLAGS :: cast(u32) (3); // invalid value for ai_flags
+    BADFLAGS :: cast(u32) (3); // invalid value for `ai_flags`
     EAI_BADFLAGS :: BADFLAGS;
     FAIL :: cast(u32) (4); // non-recoverable failure in name resolution
     EAI_FAIL :: FAIL;
-    FAMILY :: cast(u32) (5); // ai_family not supported
+    FAMILY :: cast(u32) (5); // `ai_family` not supported
     EAI_FAMILY :: FAMILY;
     MEMORY :: cast(u32) (6); // memory allocation failure
     EAI_MEMORY :: MEMORY;
@@ -25481,9 +25298,9 @@ EAI :: enum u32 {
     EAI_NODATA :: NODATA;
     NONAME :: cast(u32) (8); // hostname nor servname provided, or not known
     EAI_NONAME :: NONAME;
-    SERVICE :: cast(u32) (9); // servname not supported for ai_socktype
+    SERVICE :: cast(u32) (9); // servname not supported for `ai_socktype`
     EAI_SERVICE :: SERVICE;
-    SOCKTYPE :: cast(u32) (10); // ai_socktype not supported
+    SOCKTYPE :: cast(u32) (10); // `ai_socktype` not supported
     EAI_SOCKTYPE :: SOCKTYPE;
     SYSTEM :: cast(u32) (11); // system error returned in errno
     EAI_SYSTEM :: SYSTEM;
@@ -25498,9 +25315,9 @@ EAI :: enum u32 {
 }
 
 AI :: enum_flags u32 {
-    PASSIVE :: cast(u32) (0x00000001); // get address to use bind()
+    PASSIVE :: cast(u32) (0x00000001); // get address to use `bind()`
     AI_PASSIVE :: PASSIVE;
-    CANONNAME :: cast(u32) (0x00000002); // fill ai_canonname
+    CANONNAME :: cast(u32) (0x00000002); // fill `ai_canonname`
     AI_CANONNAME :: CANONNAME;
     NUMERICHOST :: cast(u32) (0x00000004); // prevent host name resolution
     AI_NUMERICHOST :: NUMERICHOST;
@@ -25509,7 +25326,7 @@ AI :: enum_flags u32 {
     MASK :: cast(u32) (5127);
     AI_MASK :: MASK;
 
-    ALL :: cast(u32) (0x00000100); // IPv6 and IPv4-mapped (with AI_V4MAPPED)
+    ALL :: cast(u32) (0x00000100); // IPv6 and IPv4-mapped (with [AI_V4MAPPED])
     AI_ALL :: ALL;
     V4MAPPED_CFG :: cast(u32) (0x00000200); // accept IPv4-mapped if kernel supports
     AI_V4MAPPED_CFG :: V4MAPPED_CFG;
@@ -25519,7 +25336,7 @@ AI :: enum_flags u32 {
     AI_V4MAPPED :: V4MAPPED;
     DEFAULT :: cast(u32) (V4MAPPED_CFG | ADDRCONFIG);
     AI_DEFAULT :: DEFAULT;
-    UNUSABLE :: cast(u32) (0x10000000); // return addresses even if unusable (i.e. opposite of AI_DEFAULT)
+    UNUSABLE :: cast(u32) (0x10000000); // return addresses even if unusable (i.e. opposite of [AI_DEFAULT])
     AI_UNUSABLE :: UNUSABLE;
 }
 
@@ -25528,7 +25345,7 @@ NI :: enum u32 {
     NI_MAXHOST :: MAXHOST;
     MAXSERV :: cast(u32) (32);
     NI_MAXSERV :: MAXSERV;
-    // Flag values for getnameinfo()
+    // Flag values for `getnameinfo()`
     NOFQDN :: cast(u32) (0x00000001);
     NI_NOFQDN :: NOFQDN;
     NUMERICHOST :: cast(u32) (0x00000002);
@@ -25885,9 +25702,9 @@ RTAX :: enum u32 {
     RTAX_MAX :: MAX;
 }
 
-// Definitions for IP type of service (ip_tos)
+// Definitions for IP type of service (`ip_tos`)
 IPTOS :: enum u32 {
-    // Definitions for IP type of service (ip_tos)
+    // Definitions for IP type of service (`ip_tos`)
     LOWDELAY :: cast(u32) (0x10);
     IPTOS_LOWDELAY :: LOWDELAY;
     THROUGHPUT :: cast(u32) (0x08);
@@ -25916,7 +25733,7 @@ IPTOS :: enum u32 {
     ECN_MASK :: cast(u32) (0x03); // ECN field mask
     IPTOS_ECN_MASK :: ECN_MASK;
 
-    // Definitions for IP precedence (also in ip_tos) (hopefully unused)
+    // Definitions for IP precedence (also in `ip_tos`) (hopefully unused)
     PREC_NETCONTROL :: cast(u32) (0xe0);
     IPTOS_PREC_NETCONTROL :: PREC_NETCONTROL;
     PREC_INTERNETCONTROL :: cast(u32) (0xc0);
@@ -26020,7 +25837,7 @@ ICMP :: enum u32 {
     ICMP_UNREACH_PROTOCOL :: UNREACH_PROTOCOL;
     UNREACH_PORT :: cast(u32) (3); // bad port
     ICMP_UNREACH_PORT :: UNREACH_PORT;
-    UNREACH_NEEDFRAG :: cast(u32) (4); // IP_DF caused drop
+    UNREACH_NEEDFRAG :: cast(u32) (4); // [IP_DF] caused drop
     ICMP_UNREACH_NEEDFRAG :: UNREACH_NEEDFRAG;
     UNREACH_SRCFAIL :: cast(u32) (5); // src route failed
     ICMP_UNREACH_SRCFAIL :: UNREACH_SRCFAIL;
@@ -26181,7 +25998,7 @@ IP6 :: enum u32 {
 IP6F :: enum u32 {
     OFF_MASK :: cast(u32) (0xf8ff); // mask out offset from _offlg
     IP6F_OFF_MASK :: OFF_MASK;
-    RESERVED_MASK :: cast(u32) (0x0600); // reserved bits in ip6f_offlg
+    RESERVED_MASK :: cast(u32) (0x0600); // reserved bits in `ip6f_offlg`
     IP6F_RESERVED_MASK :: RESERVED_MASK;
     MORE_FRAG :: cast(u32) (0x0100); // more-fragments flag
     IP6F_MORE_FRAG :: MORE_FRAG;

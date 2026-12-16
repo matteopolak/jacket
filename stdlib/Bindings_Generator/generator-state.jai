@@ -71,6 +71,8 @@ Generator :: struct {
     tab_depth: s64;
     template_depth: s64;
     comment_max_width: s64; // Read from the formatter configuration the first time a comment is written.
+    comment_enum: *Enum; // The enum whose value's comment is being written.
+    comment_subject: string; // The C name of the declaration whose comment is being written, which the comment does not link to.
 
     counts: struct {
         functions: s64;

@@ -17,6 +17,7 @@ from native_bindings.build_rpmalloc import platform_c_flags
 from toolkit.hashing import sha256_file
 from toolkit.host import require_tool
 from toolkit.repo import ROOT
+from toolkit.upstream import Manifest
 
 
 def selected_libraries():
@@ -200,7 +201,7 @@ def main():
     # Guard the independent native producer closure, not only its Python recipe.
     # Official SDK implementation identity remains checked by the preparer/pins.
     input_files += [
-        ROOT / "tools/native_bindings/dependencies.json",
+        ROOT / "tools/bindings/sources.json",
         ROOT / "tools/native_bindings/sdl_sdk_headers.py",
         ROOT / "stdlib/internal/bindings/rpmalloc-sdk/provenance.json",
         ROOT / "stdlib/internal/bindings/rpmalloc-callbacks/bridge.c",
@@ -225,12 +226,12 @@ def main():
     subprocess.run(command, check=True)
     build_counter_probes(output, profiles)
     vendor = ROOT / ".work/vendor"
-    pins = json.loads((ROOT / "tools/native_bindings/dependencies.json").read_text())
+    pins = Manifest()
     includes = [
         vendor / "lz4/lib",
-        vendor / "xxhash",
+        vendor / "xxhash070",
         vendor / "meshoptimizer/src",
-        vendor / pins["mojoshader"]["archive"]["root"],
+        vendor / pins.pin("mojoshader")["archive"]["root"],
     ]
     font_flags = shlex.split(
         subprocess.check_output([pkg_config, "--cflags", "freetype2"], text=True)

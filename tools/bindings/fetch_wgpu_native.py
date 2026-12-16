@@ -3,7 +3,7 @@
 
     python3 tools/bindings/fetch_wgpu_native.py [--platform windows-x64] [--out DIR] [--force]
 
-tools/bindings/webgpu.json pins the release tag and the sha256 of each platform's zip. The zip's
+`wgpu_native` in tools/bindings/sources.json pins the release tag and the sha256 of each platform's zip. The zip's
 static library (`libwgpu_native.a`, Windows `wgpu_native.lib`), which `jaic` links, and
 its shared library (`libwgpu_native.dylib`/`.so`, Windows `wgpu_native.dll`), which `jaic -interp`
 loads, land next to the libraries tools/native/build_native_libs.py builds, where `jaic` finds them
@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import argparse
 import io
-import json
 import sys
 import tarfile
 import tomllib
@@ -31,9 +30,7 @@ from native.build_native_libs import output_dir
 from repo_output import host_platform
 from toolkit.download import fetch as download
 from toolkit.hashing import sha256_bytes, sha256_file
-from toolkit.repo import ROOT
-
-MANIFEST = ROOT / "tools" / "bindings" / "webgpu.json"
+from toolkit.upstream import Manifest
 
 # What each platform needs from the zip's lib/ folder: the static library first.
 LIBRARIES = {
@@ -70,21 +67,21 @@ def fetch_crate_notices(native: dict, target: Path) -> None:
     checksum-verified; the list covers the dependencies of every platform."""
     path = target / "THIRD_PARTY_RUST.txt"
     stamp = target / "THIRD_PARTY_RUST.lock.sha256"
-    if path.exists() and stamp.exists() and stamp.read_text().strip() == native["cargo_lock"]:
+    if path.exists() and stamp.exists() and stamp.read_text().strip() == native["files"]["Cargo.lock"]:
         return
     lock = download(
-        f"https://raw.githubusercontent.com/{native['repository']}/{native['tag']}/Cargo.lock"
+        f"https://raw.githubusercontent.com/{native['repository']}/{native['revision']}/Cargo.lock"
     )
-    if sha256_bytes(lock) != native["cargo_lock"]:
+    if sha256_bytes(lock) != native["files"]["Cargo.lock"]:
         sys.exit(f"Cargo.lock: sha256 {sha256_bytes(lock)}, expected {native['cargo_lock']}")
     crates = [p for p in tomllib.loads(lock.decode())["package"] if "checksum" in p]
     with ThreadPoolExecutor(4) as pool:
         entries = sorted(pool.map(crate_notice, crates))
     target.mkdir(parents=True, exist_ok=True)
     path.write_text(
-        render_texts(entries, f"wgpu-native {native['tag']} (all platforms)"), encoding="utf-8"
+        render_texts(entries, f"wgpu-native {native['revision']} (all platforms)"), encoding="utf-8"
     )
-    stamp.write_text(native["cargo_lock"] + "\n")
+    stamp.write_text(native["files"]["Cargo.lock"] + "\n")
 
 
 def fetch_licenses(native: dict, out: Path) -> None:
@@ -93,12 +90,12 @@ def fetch_licenses(native: dict, out: Path) -> None:
     with the notices of its Rust dependencies."""
     target = out / "licenses" / "wgpu-native"
     fetch_crate_notices(native, target)
-    for name, digest in native["license"].items():
+    for name, digest in {name: native["files"][name] for name in native["license"]}.items():
         path = target / name
         if path.exists() and sha256_file(path) == digest:
             continue
         data = download(
-            f"https://raw.githubusercontent.com/{native['repository']}/{native['tag']}/{name}"
+            f"https://raw.githubusercontent.com/{native['repository']}/{native['revision']}/{name}"
         )
         if sha256_bytes(data) != digest:
             sys.exit(f"{name}: sha256 {sha256_bytes(data)}, expected {digest}")
@@ -108,8 +105,8 @@ def fetch_licenses(native: dict, out: Path) -> None:
 
 def fetch(plat: str, out: Path, force: bool = False) -> list[Path]:
     """Put `plat`'s wgpu-native libraries in `out`; returns their paths."""
-    pins = json.loads(MANIFEST.read_text())
-    native, headers = pins["wgpu_native"], pins["webgpu_headers"]
+    manifest = Manifest()
+    native, headers = manifest.pin("wgpu_native"), manifest.pin("webgpu_headers")
     asset = native["assets"].get(plat)
     if not asset:
         sys.exit(f"no wgpu-native asset pinned for {plat}")
@@ -119,13 +116,13 @@ def fetch(plat: str, out: Path, force: bool = False) -> list[Path]:
     if (
         not force
         and stamp.exists()
-        and stamp.read_text().strip() == native["tag"]
+        and stamp.read_text().strip() == native["revision"]
         and all(p.exists() for p in paths)
     ):
-        print(f"wgpu-native {native['tag']} already in {out}")
+        print(f"wgpu-native {native['revision']} already in {out}")
         fetch_licenses(native, out)
         return paths
-    url = f"https://github.com/{native['repository']}/releases/download/{native['tag']}/{asset['name']}"
+    url = f"https://github.com/{native['repository']}/releases/download/{native['revision']}/{asset['name']}"
     print(f"downloading {url}")
     data = download(url, timeout=300)
     digest = sha256_bytes(data)
@@ -136,7 +133,7 @@ def fetch(plat: str, out: Path, force: bool = False) -> list[Path]:
         spec = zf.read("wgpu-native-meta/webgpu.yml").replace(b"\r\n", b"\n")
         if sha256_bytes(spec) != headers["files"]["webgpu.yml"]:
             sys.exit(
-                "the release was built from another webgpu.yml than tools/bindings/webgpu.json pins; "
+                "the release was built from another webgpu.yml than tools/bindings/sources.json pins; "
                 "update the pin and rerun tools/bindings/native/generate.py --module WebGPU"
             )
         out.mkdir(parents=True, exist_ok=True)
@@ -150,7 +147,7 @@ def fetch(plat: str, out: Path, force: bool = False) -> list[Path]:
                 sys.exit(f"{asset['name']} has no lib/{name}")
             (out / name).write_bytes(zf.read(members[name]))
             print(f"  {out / name}")
-    stamp.write_text(native["tag"] + "\n")
+    stamp.write_text(native["revision"] + "\n")
     fetch_licenses(native, out)
     return paths
 

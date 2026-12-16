@@ -1,6 +1,6 @@
 // mimalloc as a `context.allocator`.
 //
-// Binds the mimalloc C library (pinned in `tools/native/native-libs.json`, built into `target/native-libs`) on macOS
+// Binds the mimalloc C library (pinned in `tools/bindings/sources.json`, built into `target/native-libs`) on macOS
 // and Linux. `mimalloc_allocator` allocates from the calling thread's heap; `make_heap` creates a separate heap that
 // `release_heap` frees in one call.
 //

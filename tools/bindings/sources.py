@@ -6,15 +6,15 @@
     PYTHONPATH=tools python3 tools/bindings/sources.py fetch [SOURCE...]
     PYTHONPATH=tools python3 tools/bindings/sources.py update [SOURCE...] [--no-generate]
 
-`tools/bindings/sources.json` lists every source `tools/bindings/native/generate.py` reads. An entry says where
-the source's pin (its version, download address and hash) is recorded, and how to find its newest release (a tag
-pattern, the head of a branch, or why it has none). No headers are committed: `fetch` puts the pinned ones in the
-cache the generator reads (`.work/bindings`), and generating fetches whatever is missing.
+`tools/bindings/sources.json` holds every upstream source the repository pins: its version, download address and
+hashes, and how to find its newest release (a tag pattern, the head of a branch, or why it has none). No headers are
+committed: `fetch` puts the pinned ones in the cache the generator reads (`.work/bindings`), and generating fetches
+whatever is missing.
 
 `check` reads the upstream repositories with `git ls-remote` and needs no build and no token. It prints each source
 that is behind and exits 1 when there is one. `update` moves the named sources (all of them by default) to their newest
-release, with no waiting period since headers are never run, fetches them, regenerates the modules that read them and
-prints what changed: each source's old and new version, the declaration files that changed with the declarations
+release (rewriting only its entry in `sources.json`), with no waiting period since headers are never run, fetches
+them, regenerates the modules that read them and prints what changed: each source's old and new version, the declaration files that changed with the declarations
 added, removed and changed in each (names, not diffs), and any module that failed to generate. Docs:
 docs/tools/native-bindings.md#header-sources.
 
@@ -25,56 +25,22 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import tarfile
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
 from toolkit.repo import ROOT
+from toolkit.upstream import Manifest, pin_of
 
-MANIFEST = ROOT / "tools/bindings/sources.json"
 CACHE = ROOT / ".work/bindings"
 RAW = "https://raw.githubusercontent.com/{repository}/{revision}/{path}"
-
-
-class Manifest:
-    """`sources.json` and the pin files its entries point at."""
-
-    def __init__(self, path: Path = MANIFEST, base: Path = ROOT):
-        self.path = path
-        self.base = base
-        self.data = json.loads(path.read_text())
-
-    def names(self) -> list[str]:
-        return list(self.data["sources"])
-
-    def entry(self, name: str) -> dict:
-        try:
-            return self.data["sources"][name]
-        except KeyError:
-            raise KeyError(f"{name}: no such source in {self.path.name}") from None
-
-    def host(self, name: str) -> dict:
-        """A source the machine that generates provides, as `macos_sdk`."""
-        return self.data["host"][name]
-
-    def location(self, name: str) -> tuple[Path, list[str]]:
-        """The pin file of `name` and the keys that lead to its pin in it."""
-        file, _, path = self.entry(name)["pin"].partition(":")
-        return self.base / file, path.split(".")
-
-    def pin(self, name: str) -> dict:
-        """The pin of `name`: its revision, and the archive or files it is downloaded as, with their hashes."""
-        file, keys = self.location(name)
-        value = json.loads(file.read_text())
-        for key in keys:
-            if not isinstance(value, dict) or key not in value:
-                raise ValueError(f"{name}: {file.name} has no {'.'.join(keys)}")
-            value = value[key]
-        return value
 
 
 @dataclass
@@ -106,7 +72,7 @@ def git_lookup(url: str, request: str) -> list[str]:
 
 
 def check(manifest: Manifest, lookup=git_lookup) -> list[Row]:
-    """One row for each source: where its pin is, the newest release and whether the pin is behind it."""
+    """One row for each source: its pinned revision, the newest release and whether the pin is behind it."""
     rows = []
     for name in manifest.names():
         entry = manifest.entry(name)
@@ -154,39 +120,50 @@ def download_digest(url: str, download) -> str:
     return hashlib.sha256(download(url)).hexdigest()
 
 
+def archive_member(data: bytes, root: str, path: str) -> bytes:
+    """The file `path` of the archive `data` (a tar of any compression, or a zip) under its folder `root`."""
+    if data[:2] == b"PK":
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            return archive.read(f"{root}/{path}")
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as archive:
+        member = archive.extractfile(f"{root}/{path}")
+        if member is None:
+            raise ValueError(f"{root}/{path} is not a file of the archive")
+        return member.read()
+
+
 def update_pin(manifest: Manifest, row: Row, download) -> None:
-    """Moves the pin of `row`'s source to its newest release in the pin file: the revision, the address, root and
-    hash of the archive, or the hash of each file at the new revision. Nothing else in the file changes."""
+    """Moves the pin of `row`'s source to its newest release in `sources.json`: the revision, the hash of the
+    archive (its address and folder follow the revision) and the hash of each file, read from the archive when
+    there is one and else from the new revision of the repository. Nothing else in the file changes."""
     if not row.behind:
         raise ValueError(f"{row.name} is not behind its newest release")
     entry = manifest.entry(row.name)
-    pin = manifest.pin(row.name)
-    file, keys = manifest.location(row.name)
-    old, new = str(pin["revision"]), row.latest
-    swaps = {old: new}
-    version = entry["latest"].get("version")
-    if version:
-        before, after = re.match(version, old), re.match(version, new)
-        if before and after:
-            swaps[before[1]] = after[1]
-
-    def rewritten(text: str) -> str:
-        for was, now in swaps.items():
-            text = text.replace(was, now)
-        return text
-
-    archive = pin.get("archive")
+    new = row.latest
+    current, moved = pin_of(entry), pin_of({**entry, "revision": new})
+    swaps = {}
+    data = None
+    archive = entry.get("archive")
     if archive:
-        url = rewritten(archive["url"])
-        swaps[archive["sha256"]] = download_digest(url, download)
-    for path, digest in (pin.get("files") or {}).items():
-        swaps[digest] = download_digest(RAW.format(repository=pin["repository"], revision=new, path=path), download)
+        if moved["archive"]["url"] == current["archive"]["url"]:
+            raise ValueError(f"{row.name}: the archive address does not name the revision; make it a template")
+        data = download(moved["archive"]["url"])
+        swaps[archive["sha256"]] = hashlib.sha256(data).hexdigest()
+    for path, digest in (entry.get("files") or {}).items():
+        content = (archive_member(data, moved["archive"]["root"], path) if data is not None else
+                   download(RAW.format(repository=entry["repository"], revision=new, path=path)))
+        swaps[digest] = hashlib.sha256(content).hexdigest()
 
+    file = manifest.path
     lines = file.read_text().split("\n")
-    start, end = entry_span(lines, keys)
+    start, end = entry_span(lines, ["sources", row.name])
     for index in range(start, end + 1):
-        lines[index] = rewritten(lines[index])
+        line = re.sub(r'("revision"\s*:\s*)"[^"]*"', lambda found: f'{found[1]}{json.dumps(new)}', lines[index])
+        for was, now in swaps.items():
+            line = line.replace(was, now)
+        lines[index] = line
     file.write_text("\n".join(lines))
+    manifest.data = json.loads(file.read_text())
 
 
 # Reporting what a bump changed
@@ -266,6 +243,12 @@ def fetch_source(manifest: Manifest, name: str) -> str:
     pin = manifest.pin(name)
     if "archive" not in pin and "files" not in pin:
         return "fetched by the generator"
+    archive = pin.get("archive")
+    if archive and "root" not in archive:
+        # A package the generator reads in place (the Windows metadata), not a tree of headers.
+        from toolkit.download import pinned
+
+        return str(pinned(archive["url"], archive["sha256"], f"pinned/{archive['sha256']}"))
     return str(fetch(pin, cache_folder(name)))
 
 
@@ -310,7 +293,7 @@ def update(manifest: Manifest, names: list[str], generate: bool) -> int:
     failures = []
     modules: dict[str, list[str]] = {}
     for row in rows:
-        fetch_source(Manifest(manifest.path, manifest.base), row.name)
+        fetch_source(Manifest(manifest.path), row.name)
         for module in modules_reading(row.name):
             modules.setdefault(module, []).append(row.name)
     if generate:

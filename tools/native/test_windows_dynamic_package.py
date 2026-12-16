@@ -49,7 +49,7 @@ class DynamicPackage(unittest.TestCase):
         )
 
     def test_rpmalloc_profiles_ship_static_dynamic_and_import_libraries_on_windows(self):
-        manifest = json.loads(builder.MANIFEST.read_text())
+        manifest = builder.load_manifest()
         windows = builder.shipped_files(manifest, "windows-x64")
         profile = builder.rpmalloc_libraries()[0]
         for name in (f"{profile}.lib", f"{profile}.dll", f"dynamic-imports/{profile}.lib"):

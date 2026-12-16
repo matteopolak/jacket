@@ -118,9 +118,13 @@ def declarations(raw, wgl, glx, headers):
         `GL_TRUE` and `GL_FALSE` are written as booleans, since `GLboolean` is one.
         """
         lines = [BOOLEAN.sub(lambda m: f'GL_{m.group(1)} :: {m.group(1).lower()};', line) for line in lines]
-        return [line for line in lines
+        kept = [line for line in lines
                 if not re.match(r'^PFN\w+PROC :: #type', line)
                 and not (re.match(r'^\w+ :: 1;$', line) and line.split()[0] in guards)]
+        # A comment that links a flag, which is a member of the struct now, names it in code.
+        flags = {line.split()[0] for line in lines if re.match(r'^\w+ :: 1;$', line) and line.split()[0] in guards}
+        return [re.sub(r'\[(\w+)\]', lambda m: f'`{m.group(1)}`' if m.group(1) in flags else m.group(0), line)
+                if line.lstrip().startswith('//') else line for line in kept]
 
     top = clean(gl_rest, set(gl_names))
     wgl_top = clean(wgl_rest, set(wgl_names))

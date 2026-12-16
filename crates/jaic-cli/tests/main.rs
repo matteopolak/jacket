@@ -78,6 +78,8 @@ mod interpreter_assertions;
 mod language_contracts;
 #[path = "llvm_inbounds.rs"]
 mod llvm_inbounds;
+#[path = "llvm_ir_shape.rs"]
+mod llvm_ir_shape;
 #[path = "llvm_pointer_facts.rs"]
 mod llvm_pointer_facts;
 #[path = "loaded_import_scope.rs"]

@@ -24,7 +24,7 @@ There is no single front-door script: [CI job selection](ci-job-selection.md) re
 | `generators/` | Generators of checked-in files |
 | `lsp/` | Language-server comparison with the compiler ([LSP comparison](lsp-compare.md)) |
 | `native/` | Native dependency stages: `build_native_libs.py`, `ci_native_deps.sh` |
-| `native_bindings/` | Native dependency builds for the binding tests (`build_dependencies.py`), rpmalloc profiles and the SDK header pins (`dependencies.json`) |
+| `native_bindings/` | Native dependency builds for the binding tests (`build_dependencies.py`), and rpmalloc profiles |
 | `numerics/` | The expected-value generator for `stdlib/Math` tests |
 | `portable/` | Portable stdlib fixtures and checks |
 | `stdlib/` | The stdlib test engine, suite runners, conformance runners |

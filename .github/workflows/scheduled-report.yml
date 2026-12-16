@@ -82,4 +82,6 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Scheduled checks"
           auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          # The wiki workflow and the benchmarks push other pages to the same wiki; a rebase onto theirs is clean.
+          git -c http.extraheader="$auth" pull -q --rebase origin HEAD
           git -c http.extraheader="$auth" push -q origin HEAD

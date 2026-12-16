@@ -24,7 +24,7 @@ runs:
       shell: bash
       run: |
         prefix="native-libs-$RUNNER_OS-$RUNNER_ARCH-${{ inputs.variant }}-llvm$(PYTHONPATH=tools python3 tools/ci/pins.py get llvm)"
-        echo "key=$prefix-${{ hashFiles('tools/native/native-libs.json', 'tools/native/**', '!tools/native/test_*.py', '!tools/native/windows_cross.py', '!tools/native/provided_libs.py', '!tools/native/package_native_libs.py', 'tools/native/build_native_libs.py', 'tools/bindings/sdl3_native.py', 'tools/repo_output.py', 'stdlib/internal/bindings/callback-context/**', 'stdlib/internal/audio/native/**', 'stdlib/internal/clipboard/native/**') }}" >> "$GITHUB_OUTPUT"
+        echo "key=$prefix-${{ hashFiles('tools/bindings/sources.json', 'tools/native/**', '!tools/native/test_*.py', '!tools/native/windows_cross.py', '!tools/native/provided_libs.py', '!tools/native/package_native_libs.py', 'tools/native/build_native_libs.py', 'tools/bindings/sdl3_native.py', 'tools/repo_output.py', 'stdlib/internal/bindings/callback-context/**', 'stdlib/internal/audio/native/**', 'stdlib/internal/clipboard/native/**') }}" >> "$GITHUB_OUTPUT"
         echo "helpers=helpers-$RUNNER_OS-$RUNNER_ARCH-llvm$(PYTHONPATH=tools python3 tools/ci/pins.py get llvm)" >> "$GITHUB_OUTPUT"
     - if: github.ref == 'refs/heads/main'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

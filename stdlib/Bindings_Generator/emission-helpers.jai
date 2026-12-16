@@ -115,3 +115,5 @@ debug_print_cursor :: (cur: CXCursor) {
 #scope_file
 #import "Basic";
 #load "../internal/developer-tools/generator-emission.jai";
+#load "../internal/developer-tools/generator-comment-markdown.jai";
+#load "../internal/developer-tools/generator-comment-html.jai";

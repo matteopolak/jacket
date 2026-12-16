@@ -36,19 +36,23 @@ With `try_to_preserve_comments` (the default), `Bindings_Generator` turns libcla
 
 | Header | Output |
 | --- | --- |
-| `@brief text` | `text` |
-| `@param[in] x text` | `- x: text` (consecutive params form one list) |
-| `@return text` | `Returns text` |
-| `@note`, `@warning`, `@deprecated` | `**Note** text`, ... |
-| `@see`, `@sa` | `See also: text` |
-| `@code` ... `@endcode` | a ```` ```c ```` fence |
-| other `@tag text` | `tag text` |
+| `@brief text` | `text`, the first line |
+| `@param[in] x text` | `- x: text` (`[out]` and `[in,out]` add "(output)" or "(input and output)") |
+| `@return text`, `@retval v text` | `Returns text`, `- Returns `v`: text` |
+| `@note`, `@warning`, `@deprecated`, `@since`, `@todo`, ... | a paragraph `**Note:** text`, ... |
+| `@see`, `@sa`, `@copydoc` | `See also: [name], ...` |
+| `@code` ... `@endcode`, `@verbatim` | a fence tagged `c`, the `{.lang}` given, or `text` |
+| `@c x`, `@p x`, `\e x`, `\b x` | `` `x` ``, `*x*`, `**x**` |
+| `Note :`, `name : text`, `@name:` | `**Note:**`, list items |
+| other `@tag text` | kept as written, in a paragraph of its own |
 
-Backslash tags work too. Each tag starts its own paragraph. Prose wraps at `[format].max_width` from the nearest `jacket.toml` above the working directory. A trailing `///<` member doc stays on the member's line, since a doc below a field would document the next one. A trailing comment is one line of text: indentation inside it is not a code block.
+A name the output binds (a function, type, enum or macro) becomes a link `[name]`, except the name of the declaration the comment is above; any other name made of code (`NAME_*`, `foo()`) is in backticks. Banners, separators, star columns, license headers and empty comments are dropped.
+
+Backslash tags work too. Each tag starts its own paragraph. Prose wraps at `[format].max_width` from the nearest `jacket.toml` above the working directory. A trailing `///<` member doc stays on the member's line, since a doc below a field would document the next one. A trailing comment is one line of text: indentation inside it is not a code block. The styles found in the bound headers are in [bindings comments](../tools/bindings-comments.md).
 
 Macros and enum values keep their comments too: the comment before a macro or value, or the one after it on its line (`LZ4_MAX_INPUT_SIZE :: 0x7E000000; // 2 113 929 216 bytes`). A comment before a value belongs to that value only, although libclang also hands it to the values after it that only commas separate from it. An enum keeps the blank lines of the header between its values; lines of a comment or of a preprocessor directive are not blank.
 
-The conversion is in `stdlib/internal/developer-tools/generator-emission.jai`. `tools/developer_checks/check_developer_doc_comments.py` checks the exact output, the configured width, and that `jacket doc` reads the parameter docs.
+The conversion is in `stdlib/internal/developer-tools/generator-comment-markdown.jai`. `tools/developer_checks/check_developer_doc_comments.py` checks the exact output, the configured width, and that `jacket doc` reads the parameter docs.
 
 ## How docs are read
 

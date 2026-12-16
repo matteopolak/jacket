@@ -304,7 +304,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_windows_d3dcompiler_provider.py` | Inspect real SDK import/runtime identities and require both Jai execution modes. | CI |
 | `check_windows_time_zone.py` | Cross-source Windows time-zone layout checks; actual MSVC ABI is opt-in. | CI |
 | `http_native.py` | Prepare HTTP/Io/Tls's native dependency closure using the pinned SDK builder. | CI |
-| `package_native_libs.py` | Put the native libraries a release archive needs into it, as native-libs.json and the stdlib's `@native` notes declare. | CI, tools |
+| `package_native_libs.py` | Put the native libraries a release archive needs into it, as sources.json and the stdlib's `@native` notes declare. | CI, tools |
 | `vendor_tpde.py` | Copy the pinned TPDE sources into `crates/tpde-sys/vendor/` (docs/native/tpde-backend.md). | tools |
 | `windows_cross.py` | Cross-build Windows test programs with `jaic -os windows`, and run them on Windows. | CI, tools |
 

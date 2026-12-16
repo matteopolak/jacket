@@ -10,7 +10,7 @@
 
 // Each stb library allocates from its own C runtime, which on Windows is a static one with its own
 // heap, so a buffer goes back to the library that made it: stbi_image_free for stb_image's, and for
-// stb_image_write's the jai_stbiw_free that tools/native/native-libs.json adds to the library.
+// stb_image_write's the jai_stbiw_free that tools/bindings/sources.json adds to the library.
 write_library :: #library,system "stb_image_write";
 jai_stbiw_free :: (memory: *void) #foreign write_library;
 

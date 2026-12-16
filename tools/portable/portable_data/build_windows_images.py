@@ -6,12 +6,12 @@ downloaded, and no non-Windows execution is represented as a native build.
 
 from repo_output import output_dir
 import argparse
-import json
 import os
 import subprocess
 
 from native_bindings.build_dependencies import prepare_source
 from toolkit.repo import ROOT
+from toolkit.upstream import Manifest
 
 if os.name != "nt":
     raise SystemExit("Native Windows is required")
@@ -19,9 +19,9 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--cpu", choices=("x64", "arm64"), default="x64")
 args = parser.parse_args()
 
-pins = json.loads((ROOT / "tools/native_bindings/dependencies.json").read_text())
+pins = Manifest()
 sdk = ROOT / ".work/vendor"
-prepare_source("stb", pins["stb"], sdk)
+prepare_source("stb", pins.pin("stb"), sdk)
 output = output_dir("portable-data", "native")
 output.mkdir(parents=True, exist_ok=True)
 triple = "x86_64-pc-windows-msvc" if args.cpu == "x64" else "aarch64-pc-windows-msvc"

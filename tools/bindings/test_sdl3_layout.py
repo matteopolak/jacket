@@ -1,5 +1,7 @@
 import doctest
+import tempfile
 import unittest
+from pathlib import Path
 
 from bindings import sdl3_layout
 
@@ -50,6 +52,12 @@ class Layout(unittest.TestCase):
             header = sdl3_layout.layout_header(text, system)
             self.assertGreater(header.count("_Static_assert"), 1000, system)
             self.assertIn("sizeof(SDL_Event) == 128", header)
+
+    def test_the_header_is_written_into_a_folder_that_does_not_exist_yet(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "build" / "layout-macos-arm64.h"
+            sdl3_layout.write_layout_header("macos", path)
+            self.assertIn("_Static_assert", path.read_text(encoding="utf-8"))
 
 
 def load_tests(loader, tests, pattern):
