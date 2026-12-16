@@ -41,7 +41,7 @@ processor_counts_are_positive_and_ordered :: () {
 error_values_and_strings_follow_errno :: () {
     #if OS != .WASM {
         #if OS != .WINDOWS {
-            P.set_errno(P.ENOENT);
+            Errno.set_errno(P.ENOENT);
             expect(S.get_error_value() == P.ENOENT);
             code, description := S.get_error_value_and_string();
 
@@ -57,4 +57,5 @@ error_values_and_strings_follow_errno :: () {
 #if OS != .WASM {
     S :: #import "System";
     #if OS != .WINDOWS P :: #import "POSIX";
+    #if OS != .WINDOWS Errno :: #import "internal/errno-write";
 }

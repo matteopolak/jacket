@@ -15,7 +15,7 @@ check_frames :: (encoded: string, channels: s32, expected: [] u8) {
 
     for size, index: sizes {
         entry := 6 + 16 * index;
-        bytes := 40 + 2 * size * size * channels + 2 * ((size * size) / 4);
+        bytes := 40 + size * size * channels + ((size + 31) / 32) * 4 * size;
 
         assert(encoded[entry] == cast,trunc(u8) size && encoded[entry + 1] == cast,trunc(u8) size);
         assert(encoded[entry + 2] == 0 && encoded[entry + 3] == 0);
@@ -35,7 +35,8 @@ check_frames :: (encoded: string, channels: s32, expected: [] u8) {
 main :: () {
     image_bytes, mask_bytes, total_bytes := Icons.get_bytes_for_image(4, 16);
 
-    assert(image_bytes == 2088 && mask_bytes == 64 && total_bytes == 2216);
+    // 40-byte header + 16*16 BGRA pixels, then one 4-byte mask row per scan line.
+    assert(image_bytes == 1064 && mask_bytes == 64 && total_bytes == 1128);
     assert(Icons.get_total_bytes_for_size(4, 16) == total_bytes);
     arguments := get_command_line_arguments();
 

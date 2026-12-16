@@ -97,9 +97,9 @@ pub struct ProcInfo {
     pub bindings: Option<ScopeId>,
     /// For instances: the call that made the instance, for the note on an error in its body.
     pub instantiated_at: Span,
-    /// For instances: how many instances of the same procedure were made before this one, which
-    /// names the instance independently of procedure numbering.
-    pub instance_number: u32,
+    /// For instances: a hash of the types and values it was made for, which names the instance
+    /// independently of procedure numbering and of which instances were made before it.
+    pub instance_hash: u64,
     /// For instances: the polymorphic procedure they were made from.
     pub generic: Option<ProcId>,
     /// The symbol of a `#program_export` procedure: the name given, or the procedure's own.
@@ -141,7 +141,7 @@ impl ProcInfo {
             instances: HashMap::default(),
             bindings: None,
             instantiated_at: Span::NONE,
-            instance_number: 0,
+            instance_hash: 0,
             generic: None,
             export: None,
             placeholder: false,

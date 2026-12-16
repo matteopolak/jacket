@@ -24,4 +24,4 @@ Helix has no Jai Tree-sitter grammar, so files are not highlighted by Helix itse
 
 ## Zed
 
-There is no Zed extension yet, so Zed does not open `.jai` files as Jai or start `jailsp`. Use [VS Code](vscode-extension.md), [Neovim](neovim-plugin.md) or [Emacs](emacs.md) for editor integration.
+Zed has its own extension, with a Tree-sitter grammar for highlighting. See [Zed](zed-extension.md).

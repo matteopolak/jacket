@@ -111,6 +111,7 @@ mod symbolic;
 mod trap_report;
 mod type_state;
 mod typeinfo;
+pub mod unit_cache;
 pub(crate) mod using;
 pub(crate) mod wide;
 

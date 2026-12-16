@@ -137,4 +137,3 @@ input methods require a desktop session; headless tests cannot verify them.
 Dependencies include Process, Thread, Unicode, file/watcher/clipboard modules,
 Extensions/{Args,Json,Jai_Format,Text_Buffer,UI,Desktop}, FreeType, native window libraries and
 WebGPU. Tests for protocol, layout, menu models and synthetic composition need no GPU or window.
-See [FRICTION.md](FRICTION.md) for limitations.

@@ -392,7 +392,7 @@ impl Compiler {
                 }
 
                 // A result named like a parameter is only reachable through `return`.
-                if !self.scope(scope).names.contains_key(&name) {
+                if self.scope_names(scope, name).is_none() {
                     self.debug_var(&mut f, scope, name, span, (rt, addr), 0);
                     let depth = self.scope(scope).proc_depth;
 
@@ -765,7 +765,7 @@ impl Compiler {
 
         let p = self.proc(id);
         let (name, pspan, is_macro) = (p.name, p.span, p.is_macro);
-        let instance_number = u32::try_from(p.instances.len()).unwrap_or(u32::MAX);
+        let instance_hash = self.instance_hash(&key);
 
         self.pr.add(
             inst,
@@ -773,7 +773,7 @@ impl Compiler {
                 is_macro,
                 bindings: Some(scope),
                 instantiated_at: span,
-                instance_number,
+                instance_hash,
                 generic: Some(id),
                 ..ProcInfo::new(name, lit, parent, pspan)
             },

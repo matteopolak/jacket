@@ -100,6 +100,7 @@ build_terminal :: (app: *Terminal) {
         }, .{ padding = 4 });
 
         node := widget(.LEAF, .CUSTOM, .{ grow = 1, clip = true });
+
         set_label(node, "terminal");
         node.pointer = true;
         node.focusable = true;
@@ -155,6 +156,7 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
     if event.kind == {
         case .SCROLL;
             old := app.view_back;
+
             app.view_back = clamp(app.view_back - cast(int) (event.dy / app.cell_h), 0, ifx app.grid.alternate then 0 else app.grid.history.count / app.grid.cols);
             if app.view_back != old touch(app);
         case .MOUSE_DOWN; #through;
@@ -176,10 +178,13 @@ terminal_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) 
             app.selecting = false;
         case .TEXT;
             text := U.character_utf32_to_utf8(event.character);
+
             queue_input(app, text);
             free(text);
         case .KEY;
             terminal_key(app, ui, event);
+        case;
+            // The terminal takes no commands or composition, and nothing happens when it loses focus.
     }
 }
 

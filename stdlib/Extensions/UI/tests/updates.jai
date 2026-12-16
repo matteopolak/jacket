@@ -20,8 +20,12 @@
         });
 
         for column(.{ gap = 8, padding = 16 }) {
-            label_with(t, (t: *Tally) -> string { return tprint("Clicked % times", get(t.count)); });
-            button("Add", .{ on_click = handler(t, (t: *Tally) { set(t.count, peek(t.count) + 1); }) });
+            label_with(t, (t: *Tally) -> string {
+                return tprint("Clicked % times", get(t.count));
+            });
+            button("Add", .{ on_click = handler(t, (t: *Tally) {
+                set(t.count, peek(t.count) + 1);
+            }) });
         }
     }
 
@@ -84,6 +88,7 @@
         reset_stats(*ui);
 
         node := find_label(*ui, "Add");
+
         send_mouse_move(*ui, node.rect.x + 2, node.rect.y + 2);
         frame(*ui);
 
@@ -128,8 +133,12 @@
                 return get(t.count) * 2;
             });
 
-            label_with(t, (t: *Tally) -> string { return tprint("first %", get(t.doubled)); });
-            label_with(t, (t: *Tally) -> string { return tprint("second %", get(t.doubled)); });
+            label_with(t, (t: *Tally) -> string {
+                return tprint("first %", get(t.doubled));
+            });
+            label_with(t, (t: *Tally) -> string {
+                return tprint("second %", get(t.doubled));
+            });
         });
         frame(*ui);
         expect_equal(t.memo_runs, 1);
@@ -177,7 +186,9 @@
                 return l.rows[index].key;
             }, (l: *List, item: *Each_Item) {
                 row := row_for(l, item.key);
-                node := label_with(row, (r: *Row) -> string { return get(r.text); });
+                node := label_with(row, (r: *Row) -> string {
+                    return get(r.text);
+                });
 
                 bind(node, row, (r: *Row, node: *Node) {
                     style := node.style;
@@ -258,9 +269,11 @@
 
         // Move the row for key 3 to the end and remove the row for key 1.
         moved := list.rows[2];
+
         array_ordered_remove_by_index(*list.rows, 2);
         array_add(*list.rows, moved);
         removed := list.rows[0];
+
         array_ordered_remove_by_index(*list.rows, 0);
         free(removed);
 
@@ -286,9 +299,13 @@
         t.label_signal = create_signal("one");
 
         for column() {
-            show(t, (t: *Toggle) -> bool { return get(t.on); }, (t: *Toggle) {
+            show(t, (t: *Toggle) -> bool {
+                return get(t.on);
+            }, (t: *Toggle) {
                 for row() {
-                    label_with(t, (t: *Toggle) -> string { return get(t.label_signal); });
+                    label_with(t, (t: *Toggle) -> string {
+                        return get(t.label_signal);
+                    });
                     button("Inside");
                 }
             });
@@ -345,6 +362,7 @@
         mount(*ui, *loop, (l: *Loop) {
             l.n = create_signal(0);
             node := label("x");
+
             bind(node, l, (l: *Loop, node: *Node) {
                 set(l.n, get(l.n) + 1);
             });
@@ -352,6 +370,7 @@
         frame(*ui);
 
         errors := reactive_errors(*ui.reactive);
+
         expect_equal(errors.count, 1);
         expect(errors[0].kind == .EFFECT_LOOP);
         expect(!needs_frame(*ui) || true);
@@ -371,8 +390,12 @@
 
         mount(*ui, *ticks, (t: *Ticks) {
             t.on = create_signal(true);
-            show(t, (t: *Ticks) -> bool { return get(t.on); }, (t: *Ticks) {
-                after(1.0, handler(t, (t: *Ticks) { t.fired += 1; }));
+            show(t, (t: *Ticks) -> bool {
+                return get(t.on);
+            }, (t: *Ticks) {
+                after(1.0, handler(t, (t: *Ticks) {
+                    t.fired += 1;
+                }));
             });
         });
         frame(*ui);
@@ -408,12 +431,16 @@
         beat: Beat;
 
         mount(*ui, *beat, (b: *Beat) {
-            after(1.0, handler(b, (b: *Beat) { b.fired += 1; }));
+            after(1.0, handler(b, (b: *Beat) {
+                b.fired += 1;
+            }));
         });
         frame(*ui);
 
         arm :: (b: *Beat) {
-            after(1.0, handler(b, (b: *Beat) { b.fired += 1; }));
+            after(1.0, handler(b, (b: *Beat) {
+                b.fired += 1;
+            }));
         }
 
         waiting := ui.reactive.root.cleanups.count; // the timer from mount, and what the UI keeps

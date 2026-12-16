@@ -153,7 +153,6 @@ main :: () {
         assert(doubled == 10);
 
         // Feature sets: flags after the directive.
-        #asm AVX, AVX2 {
-        }
+        #asm AVX, AVX2 {}
     }
 }

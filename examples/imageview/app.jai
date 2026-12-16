@@ -158,6 +158,7 @@ tick :: (app: *Viewer) {
 
     app.gif_frame = (app.gif_frame + 1) % app.picture.delays.count;
     bytes := app.picture.image.pixels.count;
+
     memcpy(app.picture.image.pixels.data, app.picture.frames.data + app.gif_frame * bytes, bytes);
     bump(app.frame_rev);
 }
@@ -189,6 +190,7 @@ info_line :: (app: *Viewer) -> string {
     if index < 0 || index >= app.cache.entries.count return "";
 
     image := app.picture.image;
+
     return tprint("% | % x % | % | % bits/channel -> RGBA8 | % bytes | % frames", path_filename(app.cache.entries[index].path), image.width, image.height, app.picture.format, app.picture.bits, app.picture.file_bytes, max(1, app.picture.delays.count));
 }
 
@@ -216,30 +218,43 @@ build :: (app: *Viewer) {
             text_field(*app.open_path, .{ grow = 1, on_submit = handler(app, open_typed) });
             button("Open", .{ on_click = handler(app, open_typed) });
             button("Grid", .{ on_click = handler(app, go_to_grid) });
-            button("Previous", .{ on_click = handler(app, (a: *Viewer) { select_image(a, max(0, peek(a.selected) - 1)); }) });
-            button("Next", .{ on_click = handler(app, (a: *Viewer) { select_image(a, peek(a.selected) + 1); }) });
-            button("Fit", .{ on_click = handler(app, (a: *Viewer) { set(a.fitting, true); }) });
+            button("Previous", .{ on_click = handler(app, (a: *Viewer) {
+                select_image(a, max(0, peek(a.selected) - 1));
+            }) });
+            button("Next", .{ on_click = handler(app, (a: *Viewer) {
+                select_image(a, peek(a.selected) + 1);
+            }) });
+            button("Fit", .{ on_click = handler(app, (a: *Viewer) {
+                set(a.fitting, true);
+            }) });
             button("1:1", .{ on_click = handler(app, actual_size) });
             button("Rotate", .{ on_click = handler(app, rotate_image) });
-            button("Pause GIF", .{ on_click = handler(app, (a: *Viewer) { set(a.paused, !peek(a.paused)); }) });
+            button("Pause GIF", .{ on_click = handler(app, (a: *Viewer) {
+                set(a.paused, !peek(a.paused));
+            }) });
         }
 
         for row(.{ gap = 6, height = 30 }) {
             text_field(*app.export_path, .{ grow = 1, on_submit = handler(app, export_current) });
             button("Export as", .{ on_click = handler(app, export_current) });
-            button("Page back", .{ on_click = handler(app, (a: *Viewer) { set(a.page, max(0, peek(a.page) - 1)); }) });
+            button("Page back", .{ on_click = handler(app, (a: *Viewer) {
+                set(a.page, max(0, peek(a.page) - 1));
+            }) });
             button("Page forward", .{ on_click = handler(app, (a: *Viewer) {
                 set(a.page, min(max(0, (a.cache.entries.count - 1) / PAGE_SIZE), peek(a.page) + 1));
             }) });
         }
 
-        show(app, (a: *Viewer) -> bool { return get(a.selected) >= 0; }, (a: *Viewer) {
+        show(app, (a: *Viewer) -> bool {
+            return get(a.selected) >= 0;
+        }, (a: *Viewer) {
             label_with(a, info_line);
         });
 
         label_with(app, status_line);
 
         node := widget(.LEAF, .CUSTOM, .{ grow = 1, min_height = 100 });
+
         set_label(node, "Images");
         node.pointer = true;
         node.focusable = true;
@@ -261,6 +276,7 @@ canvas_click :: (app: *Viewer) {
     r := app.canvas.rect;
     col := cast(s64) ((ui.input.mouse_x - r.x) / max(1.0, r.w / 6));
     row := cast(s64) ((ui.input.mouse_y - r.y) / max(1.0, r.h / 4));
+
     select_image(app, peek(app.page) * PAGE_SIZE + row * 6 + col);
 }
 
@@ -271,7 +287,9 @@ canvas_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
     if event.kind == {
         case .SCROLL;
             if event.dy == 0 return;
+
             r := node.rect;
+
             set(app.fitting, false);
             zoom_at(*app.view, ifx event.dy < 0 then 1.2 else 1.0 / 1.2, ui.input.mouse_x - r.x, ui.input.mouse_y - r.y);
             bump(app.view_rev);
@@ -297,6 +315,8 @@ canvas_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
             if event.key == cast(Key_Code) #char "R" rotate_image(app);
             if event.key == cast(Key_Code) #char "F" set(app.fitting, true);
             if event.key == cast(Key_Code) #char "1" actual_size(app);
+        case;
+            // The canvas ignores text and composition input, and focus loss.
     }
 }
 
@@ -308,6 +328,7 @@ paint_canvas :: (ui: *UI_State, node: *Node) {
     grid := get(app.grid);
     page := get(app.page);
     fitting := get(app.fitting);
+
     get(app.thumbs_rev);
     get(app.picture_rev);
     get(app.frame_rev);

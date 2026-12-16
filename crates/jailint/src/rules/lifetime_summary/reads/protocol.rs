@@ -26,9 +26,7 @@ pub(in crate::rules) fn address_query(
     let scope = compiler.ns.modules[preload.0 as usize].scope;
 
     compiler
-        .scope(scope)
-        .names
-        .get(&Sym::intern("Allocator"))
+        .scope_names(scope, Sym::intern("Allocator"))
         .into_iter()
         .flatten()
         .any(|id| {

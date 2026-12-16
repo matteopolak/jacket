@@ -102,6 +102,7 @@ main :: () {
     assert(count == 0);
 
     while first_positive(count, 0) == 0 count += 1;
+
     assert(count == 1);
 
     if first_positive(0, 2) == {

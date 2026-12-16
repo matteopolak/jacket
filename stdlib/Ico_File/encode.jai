@@ -1,16 +1,20 @@
-// How many bytes one square icon image takes in an ICO file: the pixels with their header, the
-// transparency mask, and the total. `comp` is bytes per pixel (3 or 4).
+// How many bytes one square icon image takes in an ICO file: the 40-byte bitmap header with the
+// pixel rows, the 1-bit transparency mask (one 32-bit-aligned row per scan line), and the total.
+// `comp` is bytes per pixel (3 or 4).
 // Sources: [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 1:44:18]
 get_bytes_for_image :: (comp: s32, size: s32) -> (image_bytes: s32, mask_bytes: s32, total_bytes: s32) {
-    image_bytes: s32 = 2 * size * size * comp + 40;
-    mask_bytes: s32 = (2 * size * size) / 8;
-    return image_bytes, mask_bytes, image_bytes + 2 * mask_bytes;
+    pixel_stride := ((size * comp * 8 + 31) / 32) * 4;
+    mask_stride := ((size + 31) / 32) * 4;
+    image_bytes: s32 = 40 + pixel_stride * size;
+    mask_bytes: s32 = mask_stride * size;
+
+    return image_bytes, mask_bytes, image_bytes + mask_bytes;
 }
 
 // The total of `get_bytes_for_image` for an image of `size` by `size` pixels.
 //
 // ```jai
-// assert(get_total_bytes_for_size(4, 16) == 2216);
+// assert(get_total_bytes_for_size(4, 16) == 1128);
 // ```
 // Sources: [@jblow-stream-2019-01-29-saturday-night-compiler-improvement-stream-party, 1:44:18]
 get_total_bytes_for_size :: (comp: s32, size: s32) -> s32 {
@@ -19,7 +23,8 @@ get_total_bytes_for_size :: (comp: s32, size: s32) -> s32 {
 }
 
 // Builds an ICO file from a picture of `x` by `y` pixels, scaled to 256, 128, 48, 32 and 16 pixels
-// square. `image_data` is tightly packed BGR (`comp` 3) or BGRA (`comp` 4). Returns the file's
+// square. `image_data` is tightly packed BGR (`comp` 3) or BGRA (`comp` 4), top row first; the file
+// stores each image bottom row first, as the DIB format does. Returns the file's
 // bytes (free them), or an empty string after logging an error.
 //
 // ```jai
@@ -75,11 +80,15 @@ create_ico_file :: (x: s32, y: s32, comp: s32, image_data: *u8) -> string {
             return "";
         }
 
+        // The resize writes the top row first; a DIB stores the bottom row first.
+        flip_rows(result.data + cursor + 40, size, size * comp);
+
         if comp == 4 {
             mask := result.data + cursor + 40 + size * size * 4;
             stride := ((size + 31) / 32) * 4;
 
             for row: 0..size - 1 for column : 0..size - 1 {
+                // `row` counts from the bottom, like the stored rows and the mask.
                 alpha := result.data[cursor + 40 + (row * size + column) * 4 + 3];
                 if alpha == 0 mask[row * stride + column / 8] |= cast(u8) (128 >> (column % 8));
             }
@@ -92,6 +101,19 @@ create_ico_file :: (x: s32, y: s32, comp: s32, image_data: *u8) -> string {
 }
 
 #scope_file
+flip_rows :: (rows: *u8, count: s32, row_bytes: s32) {
+    for top: 0..count / 2 - 1 {
+        a := rows + cast(s64) top * row_bytes;
+        b := rows + cast(s64) (count - 1 - top) * row_bytes;
+
+        for i: 0..row_bytes - 1 {
+            held := a[i];
+            a[i] = b[i];
+            b[i] = held;
+        }
+    }
+}
+
 B :: #import "Basic";
 Wire_Integers :: #import "internal/resource-wire/integers";
 Resize :: #import "internal/resource-wire/ico-resize";

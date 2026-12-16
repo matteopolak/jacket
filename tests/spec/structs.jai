@@ -193,8 +193,12 @@ main :: () {
     anon.u = 5;
     assert(anon.u == 5 && size_of(type_of(anon)) == 16, "a variable of an anonymous struct type");
     same := anon;
+
     assert(type_of(same) == type_of(anon) && same.u == 5, "the type of an unnamed struct is inferred");
-    assert(size_of(struct { a: int; b: s8; }) == 16, "a struct type written where no declaration holds it");
+    assert(size_of(struct {
+        a: int;
+        b: s8;
+    }) == 16, "a struct type written where no declaration holds it");
 
     // Struct scope and body.
     sc: Scoped;

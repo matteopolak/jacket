@@ -1,5 +1,6 @@
 // Bounded, seekable decoding of WAV PCM/IMA ADPCM and Ogg Vorbis files.
-// A reader owns its file and scratch block; it never loads the whole recording.
+// A reader owns its file and scratch block; it never loads the whole recording. Tags come from
+// Vorbis comments and from a WAV file's RIFF INFO list.
 // @experimental
 
 #import "Basic";
@@ -15,6 +16,7 @@ A :: #import "Adpcm";
 }
 
 Extras :: #import "internal/audio/wav-extras";
+Utf8 :: #import "Extensions/Utf8";
 #scope_export
 
 // An open decoder. Keep it on one thread, close it before reuse, and do not copy it.
@@ -31,9 +33,15 @@ Reader :: struct {
     rate: s32;
     frames: s64;
     position: s64;
+    // Tags, or empty strings. Each is owned by the reader and freed by `close`. Text that is not
+    // UTF-8 (WAV INFO strings are often Latin-1) is converted from Latin-1.
     artist: string;
     album: string;
     title: string;
+    genre: string;
+    date: string;
+    track: string;
+    comment: string;
     format: W.Waveformatex;
     extra: Extras.Wav_Extras;
     offset: s64;
@@ -42,8 +50,12 @@ Reader :: struct {
     cached_block: s64 = -1;
 }
 
-// Opens a file and copies Vorbis ARTIST/ALBUM/TITLE comments. Returns false on unsupported
-// or malformed headers, including Vorbis on WebAssembly, which has no native decoder.
+// Opens a file and copies its tags: Vorbis ARTIST, ALBUM, TITLE, GENRE, DATE, TRACKNUMBER and
+// COMMENT comments, or the matching items (IART, IPRD, INAM, IGNR, ICRD, ITRK, ICMT) of a WAV
+// file's LIST/INFO chunk, which may sit before or after the samples. In a WAV file the first item
+// of a kind wins; one over 4096 bytes, or a damaged list, is ignored and never fails the open.
+// Returns false on unsupported or malformed headers, including Vorbis on WebAssembly, which has no
+// native decoder.
 // PCM 8/16/24/32-bit and IMA ADPCM, one or two channels, are accepted on every target.
 // ```jai,no_run
 // r: Reader;
@@ -96,20 +108,13 @@ open :: (r: *Reader, path: string) -> bool {
                 defer free(name);
                 value := slice(comment, equal + 1, comment.count - equal - 1);
 
-                if name == "ARTIST" {
-                    free(r.artist);
-                    r.artist = copy_string(value);
-                }
-
-                if name == "ALBUM" {
-                    free(r.album);
-                    r.album = copy_string(value);
-                }
-
-                if name == "TITLE" {
-                    free(r.title);
-                    r.title = copy_string(value);
-                }
+                if name == "ARTIST" store_tag(*r.artist, value, true);
+                if name == "ALBUM" store_tag(*r.album, value, true);
+                if name == "TITLE" store_tag(*r.title, value, true);
+                if name == "GENRE" store_tag(*r.genre, value, true);
+                if name == "DATE" store_tag(*r.date, value, true);
+                if name == "TRACKNUMBER" store_tag(*r.track, value, true);
+                if name == "COMMENT" store_tag(*r.comment, value, true);
             }
 
             return true;
@@ -138,6 +143,10 @@ close :: (r: *Reader) {
     free(r.artist);
     free(r.album);
     free(r.title);
+    free(r.genre);
+    free(r.date);
+    free(r.track);
+    free(r.comment);
     array_free(r.block);
     array_free(r.decoded);
     r.* = .{};
@@ -244,6 +253,93 @@ u32le :: (p: *u8) -> u32 {
     return cast(u32) u16le(p) | ((cast(u32) u16le(p + 2)) << 16);
 }
 
+// The longest INFO item kept; a longer one is skipped.
+MAX_TAG :: 4096;
+// The largest LIST chunk looked into.
+MAX_LIST :: 1 << 20;
+
+// Stores a copy of `value` as the tag, converting Latin-1 text to UTF-8. Without `replace` an empty
+// `value` and a tag that is set already are left alone.
+store_tag :: (tag: *string, value: string, replace := false) {
+    if !replace && (tag.count > 0 || value.count == 0) return;
+
+    free(tag.*);
+    tag.* = "";
+
+    if Utf8.is_valid(value) {
+        tag.* = copy_string(value);
+        return;
+    }
+
+    out: [..] u8;
+
+    for value {
+        if it < 0x80 {
+            array_add(*out, it);
+        } else {
+            array_add(*out, 0xC0 | (it >> 6));
+            array_add(*out, 0x80 | (it & 0x3F));
+        }
+    }
+
+    tag.* = .{ out.count, out.data };
+}
+
+// Reads the items of the LIST chunk's data (`size` bytes at `at`) when it is an INFO list. Anything
+// that does not fit inside the list ends it; whatever was read stays.
+read_info :: (r: *Reader, at: s64, size: s64) {
+    if size < 4 || size > MAX_LIST return;
+
+    form: [4] u8;
+
+    if !file_set_position(r.file, at) return;
+
+    ok, got := file_read(r.file, form.data, 4);
+    if !ok || got != 4 || string.{ 4, form.data } != "INFO" return;
+
+    cursor := at + 4;
+    end := at + size;
+
+    while cursor + 8 <= end {
+        item: [8] u8;
+
+        if !file_set_position(r.file, cursor) return;
+
+        ok, got = file_read(r.file, item.data, 8);
+        if !ok || got != 8 return;
+
+        length := cast(s64) u32le(item.data + 4);
+        if length > end - cursor - 8 return;
+
+        id := string.{ 4, item.data };
+        target: *string;
+
+        if id == "INAM" target = *r.title;
+        else if id == "IART" target = *r.artist;
+        else if id == "IPRD" target = *r.album;
+        else if id == "IGNR" target = *r.genre;
+        else if id == "ICRD" target = *r.date;
+        else if id == "ITRK" target = *r.track;
+        else if id == "ICMT" target = *r.comment;
+
+        if target && length <= MAX_TAG {
+            text := NewArray(length, u8);
+
+            defer array_free(text);
+            ok, got = file_read(r.file, text.data, length);
+            if !ok || got != length return;
+
+            // Items are NUL-terminated strings; drop the terminator and anything after it.
+            used: s64;
+            while used < length && text[used] != 0 used += 1;
+
+            store_tag(target, .{ used, text.data });
+        }
+
+        cursor += 8 + length + (length & 1);
+    }
+}
+
 wav_header :: (r: *Reader) -> bool {
     length, sized := file_length(r.file);
     if !sized || length < 12 return false;
@@ -287,6 +383,8 @@ wav_header :: (r: *Reader) -> bool {
         } else if tag == "data" && payload < 0 {
             r.offset = cursor + 8;
             payload = size;
+        } else if tag == "LIST" {
+            read_info(r, cursor + 8, size);
         }
 
         cursor += 8 + size + (size & 1);

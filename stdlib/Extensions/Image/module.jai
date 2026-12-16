@@ -344,6 +344,7 @@ Byte_Search :: #import "Extensions/Byte_Search";
 #load "bmp.jai";
 #load "pnm.jai";
 #load "ico.jai";
+#load "gif.jai";
 
 #scope_module
 

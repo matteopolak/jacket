@@ -360,7 +360,7 @@ impl Compiler {
 
     /// Where the local `name` in `scope` was declared.
     fn local_declaration(&self, scope: ScopeId, name: Sym) -> Option<Span> {
-        let ids = self.scope(scope).names.get(&name)?;
+        let ids = self.scope_names(scope, name)?;
 
         ids.iter()
             .find(|&&e| matches!(self.entity(e).kind, EntityKind::Local { .. }))
@@ -425,7 +425,7 @@ impl Compiler {
 
     /// Whether `scope` itself already holds a runtime local called `name`.
     pub(crate) fn declares_local(&self, scope: ScopeId, name: Sym) -> bool {
-        self.scope(scope).names.get(&name).is_some_and(|ids| {
+        self.scope_names(scope, name).is_some_and(|ids| {
             ids.iter()
                 .any(|&e| matches!(self.entity(e).kind, EntityKind::Local { .. }))
         })

@@ -62,9 +62,7 @@ impl Compiler {
         }
 
         let own: Vec<EntityId> = self
-            .scope(scope)
-            .names
-            .get(&name)
+            .scope_names(scope, name)
             .map(|ids| {
                 ids.iter()
                     .copied()
@@ -203,9 +201,7 @@ impl Compiler {
         self.module_declarations(module, name)?;
         let scope = self.ns.modules[module.0 as usize].scope;
         let own: Vec<_> = self
-            .scope(scope)
-            .names
-            .get(&name)
+            .scope_names(scope, name)
             .into_iter()
             .flatten()
             .copied()

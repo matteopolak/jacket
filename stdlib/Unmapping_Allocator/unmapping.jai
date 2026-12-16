@@ -126,6 +126,7 @@ Wrapper_Allocation :: struct {
     }
 } else {
     Posix_Api_Errno :: #import "internal/bindings/posix/errno";
+    Posix_Api_Set_Errno :: #import "internal/errno-write";
 
     OS_Error_Code :: Posix_Api_Errno.OS_Error_Code;
 
@@ -136,7 +137,7 @@ Wrapper_Allocation :: struct {
     }
 
     allocation_overflow :: () -> OS_Error_Code {
-        Posix_Api_Errno.set_errno(Posix_Api_Errno.ENOMEM);
+        Posix_Api_Set_Errno.set_errno(Posix_Api_Errno.ENOMEM);
         return Posix_Api_Errno.ENOMEM;
     }
 
@@ -195,7 +196,7 @@ allocate :: (wrapper: *Unmapping_Allocator, bytes: s64) -> *void {
         if !Virtual_Memory.release(base, cast(u64) total) report_failure(last_error());
 
         report_failure(error);
-        #if OS != .WINDOWS Posix_Api_Errno.set_errno(error);
+        #if OS != .WINDOWS Posix_Api_Set_Errno.set_errno(error);
 
         return null;
     }

@@ -197,7 +197,7 @@ main :: () {
 
     assert(base_view.thread_index == context.thread_index);
     assert(base_view.allocator.proc == context.allocator.proc && base_view.logger == context.logger);
-    #assert size_of(Context) > size_of(Context_Base);
+    #assert size_of(#Context) > size_of(Context_Base);
 
     // `context.allocator` is accepted as the default value of an argument.
     assert(default_allocator_proc() == context.allocator.proc);

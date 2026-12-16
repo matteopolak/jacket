@@ -157,6 +157,7 @@ main :: () {
 
     // Calls: a procedure may be used before its declaration within an imperative scope.
     assert(declared_below(2) == 4, "a local procedure used before its declaration");
+
     declared_below :: (v: int) -> int {
         return v * 2;
     }

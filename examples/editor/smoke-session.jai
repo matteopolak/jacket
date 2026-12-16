@@ -32,23 +32,23 @@ both_modifiers :: Modifiers.{ ctrl = true, super = true };
 
 // Run one frame. The UI's clock moves a tenth of a second per frame, so its timers (the poll of
 // the watcher and the language server, the caret blink) come due without waiting for real time.
-step :: (ui: *UI_State, ed: *Editor) {
+step :: (ui: *UI_State) {
     ui.now += 0.1;
     frame(ui);
 }
 
-press :: (ui: *UI_State, ed: *Editor, key: Key_Code, mods: Modifiers = .{}) {
+press :: (ui: *UI_State, key: Key_Code, mods: Modifiers = .{}) {
     send_key(ui, key, mods);
-    step(ui, ed);
+    step(ui);
 }
 
-type :: (ui: *UI_State, ed: *Editor, text: string) {
+type :: (ui: *UI_State, text: string) {
     send_text(ui, text);
-    step(ui, ed);
+    step(ui);
 }
 
-shortcut :: (ui: *UI_State, ed: *Editor, letter: u8) {
-    press(ui, ed, cast(Key_Code) letter, both_modifiers);
+shortcut :: (ui: *UI_State, letter: u8) {
+    press(ui, cast(Key_Code) letter, both_modifiers);
 }
 
 read_text :: (path: string) -> string {
@@ -84,8 +84,8 @@ run_smoke :: (gpu_frame: bool = false) {
     ed.config_file = copy_string(config);
     mount(*ui, *ed, build);
 
-    step(*ui, *ed);
-    step(*ui, *ed);
+    step(*ui);
+    step(*ui);
 
     // The tree lists the folder, and clicking an entry opens it in a tab.
     check(find_label(*ui, "  hello.jai") != null, "tree lists hello.jai");
@@ -93,22 +93,22 @@ run_smoke :: (gpu_frame: bool = false) {
     check(find_label(*ui, "No file open") != null, "empty state before opening");
 
     click(*ui, find_label(*ui, "  hello.jai"));
-    step(*ui, *ed);
+    step(*ui);
     check(ed.docs.count == 1, "click opens a tab");
     check(find_label(*ui, "hello.jai") != null, "tab is titled hello.jai");
 
     // Type into the editor, then save.
     click(*ui, find_role(*ui, .TEXT_EDITOR));
-    step(*ui, *ed);
-    press(*ui, *ed, .HOME, .{ ctrl = true, super = true });
-    type(*ui, *ed, "// header");
-    press(*ui, *ed, .ENTER);
+    step(*ui);
+    press(*ui, .HOME, .{ ctrl = true, super = true });
+    type(*ui, "// header");
+    press(*ui, .ENTER);
     doc := active_document(*ed);
 
     check(is_dirty(doc), "typing marks the document modified");
     check(begins_with(contents(*doc.edit), "// header\nmain"), "typed text reached the buffer");
 
-    shortcut(*ui, *ed, #char "S");
+    shortcut(*ui, #char "S");
     check(!is_dirty(doc), "Cmd+S clears the modified flag");
     saved_file := read_text(hello);
 
@@ -119,67 +119,67 @@ run_smoke :: (gpu_frame: bool = false) {
     saved := copy_string(contents(*doc.edit));
 
     send_composition(*ui, "か");
-    step(*ui, *ed);
+    step(*ui);
     check(doc.edit.composing && doc.edit.composition == "か", "marked text reaches the editor");
     check(!is_dirty(doc) && contents(*doc.edit) == saved, "preedit leaves saved contents unchanged");
     send_composition(*ui, "かな");
-    step(*ui, *ed);
+    step(*ui);
     check(doc.edit.composition == "かな", "marked text updates across frames");
     send_composition(*ui, "仮名", commit = true);
-    step(*ui, *ed);
+    step(*ui);
     check(!doc.edit.composing && is_dirty(doc), "IME commit modifies the document");
     check(undo_edit(*doc.edit) && contents(*doc.edit) == saved, "one undo removes the complete IME commit");
     sync_doc(doc);
     send_composition(*ui, "discard");
-    step(*ui, *ed);
+    step(*ui);
     send_composition(*ui, "", cancel = true);
-    step(*ui, *ed);
+    step(*ui);
     check(!doc.edit.composing && contents(*doc.edit) == saved, "cancel discards marked text");
     free(saved.data);
 
     // Undo and redo.
-    shortcut(*ui, *ed, #char "Z");
+    shortcut(*ui, #char "Z");
     check(is_dirty(doc), "undo makes the saved text stale");
     after_undo := read_text(hello);
 
     defer free(after_undo);
     check(contents(*doc.edit) != after_undo, "undo changed the text");
-    press(*ui, *ed, cast(Key_Code) #char "Z", .{ ctrl = true, super = true, shift = true });
+    press(*ui, cast(Key_Code) #char "Z", .{ ctrl = true, super = true, shift = true });
 
     // Clipboard: select all, copy, then paste at the end.
-    shortcut(*ui, *ed, #char "A");
-    shortcut(*ui, *ed, #char "C");
+    shortcut(*ui, #char "A");
+    shortcut(*ui, #char "C");
     check(begins_with(clipboard_text, "// header"), "copy fills the clipboard");
-    press(*ui, *ed, .END, .{ ctrl = true, super = true });
-    shortcut(*ui, *ed, #char "V");
+    press(*ui, .END, .{ ctrl = true, super = true });
+    shortcut(*ui, #char "V");
     check(doc.edit.buffer.length > clipboard_text.count, "paste inserts the clipboard text");
 
     // A second document, a tab switch and the unsaved-changes guard on close.
     open_document(*ed, "notes.txt");
-    step(*ui, *ed);
-    step(*ui, *ed);
+    step(*ui);
+    step(*ui);
     check(ed.docs.count == 2 && peek(ed.active) == 1, "second tab opens and is active");
 
     // Search: plain text, then a regex.
-    shortcut(*ui, *ed, #char "F");
-    step(*ui, *ed);
+    shortcut(*ui, #char "F");
+    step(*ui);
     click(*ui, find_role(*ui, .TEXT_FIELD));
-    step(*ui, *ed);
-    type(*ui, *ed, "alpha");
-    step(*ui, *ed);
+    step(*ui);
+    type(*ui, "alpha");
+    step(*ui);
     check(ed.search_marks.count == 2, "plain search finds two matches");
 
     set(ed.search_regex, true);
     set_search_query(*ed, "[0-9]+");
-    step(*ui, *ed);
+    step(*ui);
     check(ed.search_marks.count == 2, "regex search finds the two numbers");
     check(find_label(*ui, "2 matches") != null, "the match count is shown");
 
     set_search_query(*ed, "(");
-    step(*ui, *ed);
+    step(*ui);
     check(ed.search_error.count > 0, "invalid regex reports an error");
     set(ed.search_open, false);
-    step(*ui, *ed);
+    step(*ui);
     check(find_label(*ui, "Find") == null && ed.search_marks.count == 0, "closing the search bar clears the marks");
 
     // Closing the modified first tab needs a second request.
@@ -192,7 +192,7 @@ run_smoke :: (gpu_frame: bool = false) {
     // Files appear on disk and the tree picks them up.
     write_entire_file(tprint("%/later.jai", root), "x :: 1;\n");
     mark_tree_dirty(*ed);
-    step(*ui, *ed);
+    step(*ui);
     check(find_label(*ui, "  later.jai") != null, "new file shows in the tree");
 
     // The configuration survives a round trip.
@@ -209,16 +209,16 @@ run_smoke :: (gpu_frame: bool = false) {
     before := ed.config.line_numbers;
 
     send_menu_action(*ui, editor_menus, 13);
-    step(*ui, *ed);
+    step(*ui);
     check(ed.config.line_numbers != before, "View menu action follows the shortcut path once");
     apply_dialog_result(*ed, .SAVE, .{ status = .CANCELLED });
-    step(*ui, *ed);
+    step(*ui);
     check(!peek(ed.quick_open_open) && find_label(*ui, "Save as (absolute, or relative to the folder)") == null, "cancelled dialog does not open the fallback");
     apply_dialog_result(*ed, .SAVE, .{ status = .UNSUPPORTED });
-    step(*ui, *ed);
+    step(*ui);
     check(peek(ed.quick_open_open) && peek(ed.prompt_kind) == .SAVE, "unsupported save dialog opens Save As prompt");
     check(find_label(*ui, "Save as (absolute, or relative to the folder)") != null, "the Save As prompt is on screen");
-    press(*ui, *ed, .ESCAPE);
+    press(*ui, .ESCAPE);
     check(!peek(ed.quick_open_open), "Escape closes the prompt");
     renamed := tprint("%/renamed.txt", root);
 
@@ -232,8 +232,8 @@ run_smoke :: (gpu_frame: bool = false) {
 
         open_editor(*shown, *gpu, root, hello, language = false);
         mount(*gpu, *shown, build);
-        step(*gpu, *shown);
-        step(*gpu, *shown);
+        step(*gpu);
+        step(*gpu);
         shot := tprint("%/frame.png", root);
 
         if write_screenshot(*gpu, shot) {
@@ -303,7 +303,7 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     check(open_document(ed, tprint("%/./language.jai", root)) == doc, "canonical paths share a document and LSP URI");
 
     for 0..1499 {
-        step(ui, ed);
+        step(ui);
         if doc.diagnostics.items.count || ed.language.failed break;
         sleep_milliseconds(10);
     }
@@ -323,7 +323,7 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     wait_language(ui, ed);
     check(active_document(ed) == doc && doc.edit.cursor == 0, "definition selects the declaration");
     check(ed.back_path == path && ed.back_cursor == origin, "definition records the return location");
-    press(ui, ed, .ARROW_LEFT, .{ alt = true });
+    press(ui, .ARROW_LEFT, .{ alt = true });
     check(doc.edit.cursor == origin, "Alt+Left returns from definition");
     next := ed.language.next_id;
 
@@ -333,14 +333,14 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     wait_language(ui, ed);
     check(ed.completions.items.count > 0, "completion items arrive from jailsp");
     set_completion_filter(ed, "identity");
-    step(ui, ed);
+    step(ui);
     item := find_label(ui, "identity");
 
     check(item != null, "completion filter shows the matching item");
 
     if item {
         click(ui, item);
-        step(ui, ed);
+        step(ui);
         check(contents(*doc.edit) == source && doc.edit.cursor == find_index_from_left(source, "identity(7)") + 8, "completion click replaces the whole identifier using its textEdit");
         undo_edit(*doc.edit);
         sync_doc(doc);
@@ -360,7 +360,7 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
     sync_doc(doc);
 
     for 0..1499 {
-        step(ui, ed);
+        step(ui);
         if doc.diagnostic_version == doc.edit.buffer.version break;
         sleep_milliseconds(10);
     }
@@ -385,7 +385,7 @@ language_smoke :: (ui: *UI_State, ed: *Editor, root: string) {
 
 wait_language :: (ui: *UI_State, ed: *Editor) {
     for 0..1499 {
-        step(ui, ed);
+        step(ui);
         if ed.language.pending.count == 0 || ed.language.failed break;
         sleep_milliseconds(10);
     }

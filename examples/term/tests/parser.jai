@@ -74,6 +74,26 @@ insert_delete_and_wide_overwrite :: () {
     expect_equal(g.history.count, 0);
 } @test
 
+// Widths come from the Unicode tables, not hand-written ranges: emoji and fullwidth signs outside
+// the old CJK ranges take two cells, combining marks and zero width characters take none.
+widths_follow_the_unicode_tables :: () {
+    g := make_grid(12, 2);
+
+    defer free_grid(*g);
+    feed(*g, "\u231a\uffe0\U0001f1e6a\u0301\u200bb");
+    expect_equal(g.cells[0].code, cast(u32) 0x231a);
+    expect_equal(g.cells[0].width, 2);
+    expect_equal(g.cells[1].width, 0);
+    expect_equal(g.cells[2].code, cast(u32) 0xffe0);
+    expect_equal(g.cells[2].width, 2);
+    expect_equal(g.cells[4].code, cast(u32) 0x1f1e6);
+    expect_equal(g.cells[4].width, 2);
+    // `a` follows in cell 6; the combining accent and zero width space take no cell of their own.
+    expect_equal(g.cells[6].code, cast(u32) #char "a");
+    expect_equal(g.cells[7].code, cast(u32) #char "b");
+    expect_equal(g.x, 8);
+} @test
+
 malformed_and_bounded_sequences :: () {
     g := make_grid(4, 2);
 

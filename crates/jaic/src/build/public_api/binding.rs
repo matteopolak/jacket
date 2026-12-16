@@ -146,8 +146,7 @@ fn shared(
                 let scope = compiler.ns.modules[module.0 as usize].scope;
 
                 compiler
-                    .scope(scope)
-                    .names
+                    .scope_all_names(scope)
                     .values()
                     .map(|ids| ids.len())
                     .sum::<usize>()

@@ -107,7 +107,7 @@ impl Compiler {
 
         for file in &self.src.files {
             if file.module == runtime
-                && let Some(ids) = self.scope(file.scope).names.get(&name)
+                && let Some(ids) = self.scope_names(file.scope, name)
             {
                 found.extend(ids.iter().copied());
             }

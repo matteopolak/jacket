@@ -151,7 +151,7 @@ pub struct Scope {
     pub module: ModuleId,
     pub file: Option<FileId>,
     /// Entities declared in the scope, by name. [`Scope::declared`] lists them in a stable order.
-    pub names: HashMap<Sym, crate::few::Few<EntityId>>,
+    names: HashMap<Sym, crate::few::Few<EntityId>>,
     pub imports: Vec<ImportEntry>,
     /// Conditional or generated top-level items whose declarations are not known yet.
     pub pending: Vec<Pending>,
@@ -192,6 +192,56 @@ pub struct PendingIndex {
 }
 
 impl Scope {
+    /// An empty scope.
+    pub(super) fn new(
+        kind: ScopeKind,
+        parent: Option<ScopeId>,
+        module: ModuleId,
+        file: Option<FileId>,
+        proc_depth: u32,
+    ) -> Self {
+        Self {
+            kind,
+            parent,
+            inserted_into: None,
+            module,
+            file,
+            names: HashMap::default(),
+            imports: Vec::new(),
+            pending: Vec::new(),
+            pending_done: 0,
+            index: None,
+            usings: Vec::new(),
+            using_sites: Vec::new(),
+            proc_depth,
+            proc: None,
+            fallbacks: Vec::new(),
+        }
+    }
+
+    /// The entities bound to `name` in this scope itself. Callers go through `Compiler::scope_names`.
+    pub(super) fn names_get(&self, name: Sym) -> Option<&crate::few::Few<EntityId>> {
+        self.names.get(&name)
+    }
+
+    /// The entities bound to `name`, to be changed. Callers go through `Compiler::scope_names_mut`.
+    pub(super) fn names_get_mut(&mut self, name: Sym) -> Option<&mut crate::few::Few<EntityId>> {
+        self.names.get_mut(&name)
+    }
+
+    /// Every name bound in this scope. Callers go through `Compiler::scope_all_names`.
+    pub(super) fn names_all(&self) -> &HashMap<Sym, crate::few::Few<EntityId>> {
+        &self.names
+    }
+
+    /// Every name bound in this scope, to be changed.
+    /// (Also used to renumber the scopes of a speculative body, which are not in a `Compiler`.)
+    pub(in crate::sema) fn names_all_mut(
+        &mut self,
+    ) -> &mut HashMap<Sym, crate::few::Few<EntityId>> {
+        &mut self.names
+    }
+
     /// How many leading `pending` items are known to be finished.
     pub fn finished_items(&self) -> usize {
         self.pending_done

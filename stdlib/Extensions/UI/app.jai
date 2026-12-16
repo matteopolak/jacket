@@ -48,18 +48,19 @@ App_Window :: struct {
 // build :: (app: *Counter) {
 //     app.count = create_signal(0);
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label_with(app, (app: *Counter) -> string { return tprint("Clicked % times", get(app.count)); });
-//         button("Click me", .{ on_click = handler(app, (app: *Counter) { set(app.count, peek(app.count) + 1); }) });
+//         label_with(app, (app: *Counter) -> string {
+//             return tprint("Clicked % times", get(app.count));
+//         });
+//         button("Click me", .{ on_click = handler(app, (app: *Counter) {
+//             set(app.count, peek(app.count) + 1);
+//         }) });
 //     }
 // }
 // ```
 run_app :: (options: App_Options, app: *$T, build: (app: *T)) -> bool {
     ui := New(UI_State);
 
-    defer {
-        free(ui);
-        free(ui);
-    }
+    defer release(ui);
 
     return run_app_with(options, ui, app, build);
 }
@@ -91,7 +92,7 @@ run_app_with :: (options: App_Options, ui: *UI_State, app: *$T, build: (app: *T)
 
     defer destroy_native_menu(menu);
 
-    ui.theme_value = default_theme(options.theme);
+    set_theme(ui, default_theme(options.theme));
 
     if options.fonts {
         error := load_system_fonts(*ui.text);
@@ -181,9 +182,11 @@ run_app_with :: (options: App_Options, ui: *UI_State, app: *$T, build: (app: *T)
         }
 
         redraw := must_draw;
+
         must_draw = false;
         reset_temporary_storage();
         drew := frame(ui);
+
         set_text_input_rect(window, ui.ime_active, ui.ime_rect.x, ui.ime_rect.y, ui.ime_rect.h);
 
         if drew || redraw {

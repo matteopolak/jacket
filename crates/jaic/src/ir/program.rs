@@ -270,6 +270,91 @@ impl Program {
         self.funcs[id.0 as usize].as_ref()
     }
 
+    /// Names the globals that are alike in all of their content by what uses them, not by the
+    /// order they were made in. `add_global` tells such globals apart by creation order, which a
+    /// cache that makes things in another order would change; once every function is lowered,
+    /// the members of each class are put in the order of the keys of the functions (and globals)
+    /// that refer to them and named again in that order. Members that nothing tells apart (the
+    /// same content, the same users) are interchangeable, so their order shows nowhere. Only
+    /// globals that point at nothing are settled: one that holds a pointer is keyed by the keys
+    /// of the globals it points at, which may themselves be in a class.
+    pub fn settle_global_keys(&mut self) {
+        if self.alike_globals.is_empty() {
+            return;
+        }
+
+        let mut classes: crate::fxhash::HashMap<u64, Vec<usize>> =
+            crate::fxhash::HashMap::default();
+
+        for (i, g) in self.globals.iter().enumerate() {
+            if g.relocs.is_empty() {
+                classes
+                    .entry(self.global_content_key(g))
+                    .or_default()
+                    .push(i);
+            }
+        }
+
+        classes.retain(|_, members| members.len() > 1);
+
+        if classes.is_empty() {
+            return;
+        }
+
+        // The keys of what refers to each global.
+        let mut users: Vec<Vec<u64>> = vec![Vec::new(); self.globals.len()];
+
+        for (f, func) in self.funcs.iter().enumerate() {
+            let Some(func) = func else {
+                continue;
+            };
+
+            for block in &func.blocks {
+                for inst in &block.insts {
+                    if let Inst::GlobalAddr {
+                        global, ..
+                    } = inst
+                    {
+                        users[global.0 as usize].push(self.func_keys[f]);
+                    }
+                }
+            }
+        }
+
+        for (j, g) in self.globals.iter().enumerate() {
+            for reloc in &g.relocs {
+                if let RelocTarget::Global(target) = reloc.target {
+                    users[target.0 as usize].push(self.global_keys[j]);
+                }
+            }
+        }
+
+        for list in &mut users {
+            list.sort_unstable();
+            list.dedup();
+        }
+
+        let mut contents: Vec<u64> = classes.keys().copied().collect();
+
+        contents.sort_unstable();
+
+        for content in contents {
+            let mut members = classes.remove(&content).unwrap_or_default();
+
+            members.sort_by(|&a, &b| users[a].cmp(&users[b]).then(a.cmp(&b)));
+
+            for &m in &members {
+                self.used_global_keys.remove(&self.global_keys[m]);
+            }
+
+            self.alike_globals.remove(&content);
+
+            for &m in &members {
+                self.global_keys[m] = self.claim_global_key(content);
+            }
+        }
+    }
+
     /// Appends `global` and returns its id. The global's key comes from what it is (its name,
     /// layout, bytes and what the bytes point at), never from its number; two globals that are
     /// alike in all of it are told apart by the order they were made in.
@@ -452,5 +537,70 @@ impl Program {
         }
 
         used
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::{Builder, Conv, Sig};
+
+    fn table() -> Global {
+        Global {
+            name: "table".into(),
+            size: 8,
+            align: 8,
+            init: vec![1, 2, 3, 4, 5, 6, 7, 8],
+            relocs: Vec::new(),
+            read_only: false,
+            export: None,
+            section: None,
+        }
+    }
+
+    /// Two functions, each with a table of its own that is alike in name, size and bytes. The
+    /// tables are made in `order` (`[0, 1]`: the first function's first). Returns the key each
+    /// function's table has.
+    fn keys_of_tables(order: [usize; 2]) -> [u64; 2] {
+        let mut program = Program::default();
+        let mut ids = [GlobalId(0); 2];
+
+        for i in order {
+            ids[i] = program.add_global(table());
+        }
+
+        for (i, global) in ids.into_iter().enumerate() {
+            let sig = Sig {
+                params: Vec::new(),
+                returns: Vec::new(),
+                conv: Conv::Jai,
+                c_varargs: false,
+                c_fixed: 0,
+                c_abi: None,
+            };
+            let id = program.reserve_func(format!("f{i}"), 0x1000 + i as u64);
+            let mut b = Builder::new(format!("f{i}"), sig);
+
+            b.global_addr(global);
+            b.ret(Vec::new());
+            program.funcs[id.0 as usize] = Some(b.finish());
+        }
+
+        program.settle_global_keys();
+        [
+            program.global_keys[ids[0].0 as usize],
+            program.global_keys[ids[1].0 as usize],
+        ]
+    }
+
+    /// Globals alike in all of their content are named by who uses them, so the table of a
+    /// function is called the same whichever table was made first.
+    #[test]
+    fn alike_globals_are_named_by_their_users_not_by_creation_order() {
+        let forward = keys_of_tables([0, 1]);
+        let backward = keys_of_tables([1, 0]);
+
+        assert_ne!(forward[0], forward[1], "the two tables are told apart");
+        assert_eq!(forward, backward);
     }
 }

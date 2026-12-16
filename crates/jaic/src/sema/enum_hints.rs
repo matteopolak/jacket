@@ -100,7 +100,7 @@ impl Compiler {
             format!("enum member `{name}` is declared more than once"),
         )
         .with_label("declared again here");
-        let first = self.scope(scope).names.get(&name).and_then(|ids| {
+        let first = self.scope_names(scope, name).and_then(|ids| {
             ids.iter()
                 .map(|&id| self.entity(id))
                 .find(|e| matches!(e.kind, EntityKind::EnumMember { .. }))

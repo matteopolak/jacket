@@ -483,7 +483,7 @@ impl Compiler {
         let mut bound = Vec::new();
 
         for name in super::super::calls::header_poly_names(header) {
-            let ty = self.scope(scope).names.get(&name).and_then(|ids| {
+            let ty = self.scope_names(scope, name).and_then(|ids| {
                 match &self.entity(*ids.first()?).kind {
                     EntityKind::Const {
                         value: Value::Type(ty),
@@ -680,7 +680,7 @@ impl Compiler {
     /// bound the same name to a different one (`(a: Table, b: Table)`).
     fn own_struct_instance(&mut self, scope: ScopeId, param: &ast::Param) -> Option<TypeId> {
         let key = super::super::calls::own_instance_key(param.name?.name);
-        let id = *self.scope(scope).names.get(&key)?.first()?;
+        let id = *self.scope_names(scope, key)?.first()?;
         let Resolved::Const {
             value: Value::Type(mut ty),
             ..

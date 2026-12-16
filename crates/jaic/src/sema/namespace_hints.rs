@@ -29,7 +29,7 @@ impl Compiler {
         seen.push(module);
         let data = &self.ns.modules[module.0 as usize];
         let scope = self.scope(data.scope);
-        let declared = scope.names.get(&name).is_some_and(|ids| {
+        let declared = self.scope_names(data.scope, name).is_some_and(|ids| {
             ids.iter().any(|&id| {
                 let e = self.entity(id);
                 e.exported && !e.file_private
@@ -59,7 +59,7 @@ impl Compiler {
         let data = &self.ns.modules[module.0 as usize];
         let scope = self.scope(data.scope);
 
-        for (name, ids) in &scope.names {
+        for (name, ids) in self.scope_all_names(data.scope) {
             if ids.iter().any(|&id| {
                 let e = self.entity(id);
                 e.exported && !e.file_private
@@ -228,12 +228,10 @@ impl Compiler {
             .files
             .iter()
             .filter(|f| f.module == module)
-            .any(|f| self.scope(f.scope).names.contains_key(&name));
+            .any(|f| self.scope_names(f.scope, name).is_some());
         let hidden = in_file
             || self
-                .scope(self.ns.modules[module.0 as usize].scope)
-                .names
-                .get(&name)
+                .scope_names(self.ns.modules[module.0 as usize].scope, name)
                 .is_some_and(|ids| {
                     ids.iter().any(|&id| {
                         let e = self.entity(id);

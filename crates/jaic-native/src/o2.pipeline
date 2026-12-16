@@ -6,11 +6,14 @@
 # examples (docs/compiler/compile-speed.md):
 #   mldst-motion, loop-unroll-full (the later `loop-unroll<O2>` unrolls the same loops),
 #   loop-interchange, loop-distribute, loop-sink, mergeicmps, expand-memcmp, dfa-jump-threading,
-#   libcalls-shrinkwrap, openmp-opt, openmp-opt-cgscc, the coro-* passes, memprof-remove-attributes,
-#   annotation2metadata, ee-instrument, cg-profile, alloc-token, transform-warning,
-#   lower-comment-string, annotation-remarks.
+#   libcalls-shrinkwrap, openmp-opt, openmp-opt-cgscc, coro-early, coro-split, coro-elide,
+#   coro-cleanup, coro-annotation-elide, memprof-remove-attributes, annotation2metadata,
+#   ee-instrument, cg-profile, alloc-token, transform-warning, lower-comment-string,
+#   annotation-remarks.
 #
 # When LLVM changes its default list, regenerate this from `default<O2>` and drop the same passes.
+# `cargo nextest run -p jaic-llvm --test o2_pipeline` checks the list against the pinned LLVM and prints
+# the list to paste when it differs.
 forceattrs,
 inferattrs,
 function<eager-inv>(lower-expect,simplifycfg<bonus-inst-threshold=1;no-forward-switch-cond;no-switch-range-to-icmp;no-switch-to-arithmetic;no-switch-to-lookup;keep-loops;no-hoist-common-insts;no-hoist-loads-stores-with-cond-faulting;no-sink-common-insts;speculate-blocks;simplify-cond-branch;no-speculate-unpredictables>,sroa<modify-cfg>,early-cse<>),

@@ -192,7 +192,7 @@ pub(crate) fn prepare(
 
         if let Some(name) = imp.name {
             let used = [file_scope, module_scope].iter().any(|&sc| {
-                compiler.scope(sc).names.get(&name.name).is_some_and(|ids| {
+                compiler.scope_names(sc, name.name).is_some_and(|ids| {
                     ids.iter().any(|&e| {
                         matches!(compiler.entity(e).kind, EntityKind::Import(_))
                             && compiler.is_used(e)
@@ -209,7 +209,7 @@ pub(crate) fn prepare(
                     names.get(&name.name).is_some_and(|&n| n > 1)
                 };
             let declared = [file_scope, module_scope].iter().any(|&sc| {
-                compiler.scope(sc).names.get(&name.name).is_some_and(|ids| {
+                compiler.scope_names(sc, name.name).is_some_and(|ids| {
                     ids.iter()
                         .any(|&e| matches!(compiler.entity(e).kind, EntityKind::Import(_)))
                 })

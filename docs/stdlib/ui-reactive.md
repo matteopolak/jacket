@@ -106,6 +106,22 @@ Static structure is plain code. Structure that depends on signals goes through t
 - `show(data, condition, when_true, when_false)` builds `when_true` when `condition(data)` is true and `when_false` when false (`then` is a keyword). The condition is a memo, so a change that leaves it equal does nothing, and an effect builds the branch. When it flips, the branch's scope is disposed and the other is built. A branch's contents are one fragment: a node with no layout of its own, which the parent lays out as if its children were its own.
 - `each(data, count, key, row)` builds one row per index `0..count(data)-1` and identifies each by `key(data, index)`. `count` and `key` are tracked. When they change, rows whose keys are still present keep their nodes, rows whose keys are gone are disposed and new keys are built. Reordering moves nodes without rebuilding them. `row(data, item)` runs once per key inside the row's own scope. `item.index` is a `*Signal(int)` that follows the row when the list changes.
 
+### Text editors
+
+A `Text_Edit` keeps its own signals, made the first time a widget or a reader watches it and released with the UI or the edit, whichever goes first. Any number of editors may show one `Text_Edit`; each repaints when it changes.
+
+- `caret_of(edit)` is the caret's byte offset.
+- `selection_of(edit)` is the selected range; with nothing selected both ends are the caret.
+- `has_selection_of(edit)` is whether anything is selected. Moving or extending a selection leaves it alone, so a "Copy" button that reads it does not run again.
+
+A reader whose value did not change is not run again.
+
+### Split, grow and nesting
+
+- `text_field` takes `grow` from its options. The default is 0 (as wide as its minimum); `text_editor` defaults to 1.
+- A `split` keeps its first pane no larger than leaves the second its minimum, whenever it is laid out, so shrinking the window shrinks the first pane. The position signal keeps what the user chose, and the pane returns to it when the window grows.
+- `push_ui` and `pop_ui` nest, also for the UI that is already current. `set_theme(*ui, theme)` works before or after the first `push_ui`; `run_app` uses it for `App_Options.theme`. `run_app` frees the UI's block when the app ends.
+
 ## Input
 
 Events are handlers. A handler is a `Handler`, a procedure plus its data, made by `handler(data, proc)`. It runs while input is processed, and whatever it sets is picked up by the following `flush`.
@@ -136,7 +152,7 @@ Events are handlers. A handler is a `Handler`, a procedure plus its data, made b
 | `request_frame`, `wake_in` | set a signal, or `after` |
 | `ui.wants_frame`, `wake_time` | `needs_frame`, `next_wake` |
 | `text_editor(edit, options)` | same name; the `Text_Edit` notifies its editor when it changes. `Editor_Options.marks` is replaced by `set_marks(edit, marks)`, and `on_change` and `on_submit` are handlers |
-| `ui.theme` field | `theme()` (a tracked read returning `*Theme`); `set_theme` sets the value and the cell behind it |
+| `ui.theme` field | `theme()` (a tracked read returning `*Theme`); `set_theme(theme)` inside a UI, or `set_theme(*ui, theme)` from outside, at any time |
 | `widget`, `begin_container` | same names, node creation without call sites |
 | `Node.paint_data` borrowed for one frame | `scoped_new` data that lives with the node |
 
@@ -151,5 +167,4 @@ Every other test, and the examples, move to the new API.
 
 ## Limits
 
-- One `Text_Edit` shows in one editor widget at a time.
-- A `split` clamps its first pane's size while the divider is dragged, not when the window shrinks.
+- Editors that show one `Text_Edit` share its scroll position, and a `text_field` and a `text_editor` should not share one (the field makes the text single-line).

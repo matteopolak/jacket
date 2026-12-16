@@ -737,7 +737,7 @@ impl Compiler {
             scope.parent = scope.parent.map(|p| shift.scope(p));
             scope.inserted_into = scope.inserted_into.map(|p| shift.scope(p));
 
-            for ids in scope.names.values_mut() {
+            for ids in scope.names_all_mut().values_mut() {
                 for e in ids.iter_mut() {
                     *e = shift.entity(*e);
                 }

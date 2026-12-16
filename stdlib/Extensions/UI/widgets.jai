@@ -182,6 +182,7 @@ label :: (text: string, options: Text_Options = .{}) -> *Node {
     style.padding = options.padding;
 
     node := widget(.TEXT, .TEXT, style);
+
     set_text(node, text);
     set_label(node, text);
 
@@ -204,11 +205,15 @@ label :: (text: string, options: Text_Options = .{}) -> *Node {
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// Counter :: struct { count: *Signal(int); }
+// Counter :: struct {
+//     count: *Signal(int);
+// }
 // counter: Counter;
 // mount(*ui, *counter, (c: *Counter) {
 //     c.count = create_signal(0);
-//     label_with(c, (c: *Counter) -> string { return tprint("Clicked % times", get(c.count)); });
+//     label_with(c, (c: *Counter) -> string {
+//         return tprint("Clicked % times", get(c.count));
+//     });
 // });
 // frame(*ui);
 // assert(find_role(*ui, .TEXT).text == "Clicked 0 times");
@@ -257,7 +262,9 @@ Button_Options :: struct {
 // defer free(*ui);
 // clicks := 0;
 // mount(*ui, *clicks, (n: *int) {
-//     button("Go", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+//     button("Go", .{ on_click = handler(n, (n: *int) {
+//         n.* += 1;
+//     }) });
 // });
 // frame(*ui);
 // click(*ui, find_label(*ui, "Go"));
@@ -266,6 +273,7 @@ Button_Options :: struct {
 // ```
 button :: (text: string, options: Button_Options = .{}) -> *Node {
     node := widget(.TEXT, .BUTTON, .{});
+
     set_text(node, text);
     set_label(node, text);
     node.focusable = options.enabled;
@@ -289,7 +297,9 @@ button :: (text: string, options: Button_Options = .{}) -> *Node {
 // ```jai
 // ui := headless(.{ width = 200, height = 100 });
 // defer free(*ui);
-// Form :: struct { on: *Signal(bool); }
+// Form :: struct {
+//     on: *Signal(bool);
+// }
 // form: Form;
 // mount(*ui, *form, (f: *Form) {
 //     f.on = create_signal(false);
@@ -327,6 +337,7 @@ checkbox :: (value: *Signal(bool), text: string = "", on_change: Handler = .{}) 
         set_value(node, ifx get(data.value) then "checked" else "unchecked");
     });
 
+    // jailint: allow(leaked_allocation): the parent node owns it and frees it with the tree
     box := widget(.LEAF, .CUSTOM, .{});
     box.paint_size = .{ 16, 16 };
     box.paint = checkbox_paint;
@@ -356,7 +367,9 @@ Bool_Source :: struct {
 //
 // ```jai
 // flag := true;
-// on := source(*flag, (f: *bool) -> bool { return f.*; });
+// on := source(*flag, (f: *bool) -> bool {
+//     return f.*;
+// });
 // assert(read(on));
 // ```
 source :: (data: *$D, proc: (*D) -> bool) -> Bool_Source {
@@ -397,6 +410,7 @@ List_Item_Options :: struct {
 // ```
 list_item :: (text: string, options: List_Item_Options = .{}) -> *Node {
     node := widget(.TEXT, .LIST_ITEM, .{});
+
     set_text(node, text);
     set_label(node, text);
     node.pointer = true;
@@ -529,6 +543,7 @@ tab :: (text: string, options: Tab_Options = .{}) -> *Node {
     bind(node, look, tab_look);
 
     caption := label(text);
+
     bind(caption, look, (look: *Tab_Look, caption: *Node) {
         style := caption.text_style;
         style.color = ifx read(look.options.active) then theme().text else theme().text_muted;
@@ -537,6 +552,7 @@ tab :: (text: string, options: Tab_Options = .{}) -> *Node {
 
     if options.closable {
         close := widget(.TEXT, .BUTTON, .{ padding_x = 3 });
+
         set_label(close, "Close");
         close.pointer = true;
         close.on_click = options.on_close;
@@ -552,6 +568,7 @@ tab :: (text: string, options: Tab_Options = .{}) -> *Node {
         });
     } else {
         dot := widget(.TEXT, .TEXT, .{});
+
         bind(dot, look, (look: *Tab_Look, dot: *Node) {
             set_text(dot, ifx read(look.options.dirty) then "●" else "");
             set_text_style(dot, .{ size = theme().font_size, color = theme().text });
@@ -566,7 +583,9 @@ tab :: (text: string, options: Tab_Options = .{}) -> *Node {
 // ```jai
 // ui := headless(.{ width = 400, height = 100 });
 // defer free(*ui);
-// Layout :: struct { width: *Signal(float); }
+// Layout :: struct {
+//     width: *Signal(float);
+// }
 // layout: Layout;
 // mount(*ui, *layout, (l: *Layout) {
 //     l.width = create_signal(100.0);
@@ -608,9 +627,17 @@ split :: (axis: Layout_Axis, position: *Signal(float), options: Split_Options = 
 
     if peek(position) < options.min set(position, options.min);
 
+    node.split_min = options.min;
+    node.split_max = options.max;
+
     return .{ node, position, axis, options.min, options.max };
 }
 
+// Lay out the two panes of a split and the divider between them, running the `for` body twice: with `it` 0 for the first pane and 1 for the second.
+//
+// - s: the split, from `split`.
+// - body: the `for` body, which fills the pane `it` names.
+// - flags: the `for` flags. Unused.
 for_expansion :: (s: Split_Pane, body: Code, flags: For_Flags) #expand {
     ui := context.ui;
 
@@ -652,6 +679,7 @@ divider :: (s: Split_Pane) {
     if horizontal style.width = DIVIDER_WIDTH;
     else style.height = DIVIDER_WIDTH;
 
+    // jailint: allow(leaked_allocation): the parent node owns it and frees it with the tree
     node := widget(.LEAF, .SEPARATOR, style);
     node.pointer = true;
     node.cursor = ifx horizontal then Cursor_Kind.RESIZE_HORIZONTAL else Cursor_Kind.RESIZE_VERTICAL;
@@ -832,9 +860,15 @@ divider_input :: (data: *void, ui: *UI_State, node: *Node, event: Input_Event) {
     origin := ifx d.horizontal then d.split.rect.x else d.split.rect.y;
     extent := ifx d.horizontal then d.split.rect.w else d.split.rect.h;
 
-    limit := ifx d.max_size > 0 then d.max_size else extent - d.min_size;
+    set(d.position, first_pane_size(start - origin - 2, d.min_size, d.max_size, extent));
+}
 
-    set(d.position, clamp(start - origin - 2, d.min_size, max(limit, d.min_size)));
+// `size` limited to what a split allows its first pane: at least `min_size`, at most `max_size`
+// (0: whatever leaves the second pane `min_size` and the divider) of the split's `extent`.
+first_pane_size :: (size: float, min_size: float, max_size: float, extent: float) -> float {
+    limit := ifx max_size > 0 then max_size else extent - min_size - DIVIDER_WIDTH;
+
+    return clamp(size, min_size, max(limit, min_size));
 }
 
 mix_color :: (a: Color, b: Color, t: float) -> Color {

@@ -16,12 +16,16 @@
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// Page :: struct { title: *Signal(string); }
+// Page :: struct {
+//     title: *Signal(string);
+// }
 // page: Page;
 // mount(*ui, *page, (p: *Page) {
 //     p.title = create_signal("Home");
 //     node := label("");
-//     bind(node, p, (p: *Page, node: *Node) { set_text(node, get(p.title)); });
+//     bind(node, p, (p: *Page, node: *Node) {
+//         set_text(node, get(p.title));
+//     });
 // });
 // frame(*ui);
 // assert(find_role(*ui, .TEXT).text == "Home");
@@ -35,7 +39,9 @@ bind :: (node: *Node, data: *$D, proc: (*D, *Node)) {
     b.data = data;
     b.proc = cast((data: *void, node: *Node)) proc;
 
-    create_effect(b, (b: *Bind) { b.proc(b.data, b.node); });
+    create_effect(b, (b: *Bind) {
+        b.proc(b.data, b.node);
+    });
 }
 
 // Bind the node's text to `text(data)`: the node's text and label are replaced when a signal the
@@ -48,11 +54,15 @@ bind :: (node: *Node, data: *$D, proc: (*D, *Node)) {
 // ```jai
 // ui := headless();
 // defer free(*ui);
-// Page :: struct { n: *Signal(int); }
+// Page :: struct {
+//     n: *Signal(int);
+// }
 // page: Page;
 // mount(*ui, *page, (p: *Page) {
 //     p.n = create_signal(1);
-//     bind_text(button("Count"), p, (p: *Page) -> string { return tprint("Count %", get(p.n)); });
+//     bind_text(button("Count"), p, (p: *Page) -> string {
+//         return tprint("Count %", get(p.n));
+//     });
 // });
 // frame(*ui);
 // assert(find_role(*ui, .BUTTON).text == "Count 1");
@@ -83,13 +93,21 @@ bind_text :: (node: *Node, data: *$D, text: (*D) -> string) {
 // ```jai
 // ui := headless(.{ width = 200, height = 100 });
 // defer free(*ui);
-// Page :: struct { signed_in: *Signal(bool); }
+// Page :: struct {
+//     signed_in: *Signal(bool);
+// }
 // page: Page;
 // mount(*ui, *page, (p: *Page) {
 //     p.signed_in = create_signal(false);
-//     show(p, (p: *Page) -> bool { return get(p.signed_in); },
-//         (p: *Page) { label("Welcome"); },
-//         (p: *Page) { label("Sign in"); });
+//     show(p, (p: *Page) -> bool {
+//         return get(p.signed_in);
+//     },
+//         (p: *Page) {
+//             label("Welcome");
+//         },
+//         (p: *Page) {
+//             label("Sign in");
+//         });
 // });
 // frame(*ui);
 // assert(find_label(*ui, "Sign in") != null && find_label(*ui, "Welcome") == null);
@@ -104,7 +122,9 @@ show :: (data: *$D, condition: (*D) -> bool, when_true: (*D), when_false: (*D) =
     s.when_true = cast((data: *void)) when_true;
     s.when_false = cast((data: *void)) when_false;
     s.fragment = widget(.FRAGMENT, .GROUP, .{});
-    s.wanted = create_memo(s, (s: *Show) -> bool { return s.condition(s.data); });
+    s.wanted = create_memo(s, (s: *Show) -> bool {
+        return s.condition(s.data);
+    });
 
     create_effect(s, (s: *Show) {
         branch := ifx get(s.wanted) then s.when_true else s.when_false;
@@ -138,16 +158,26 @@ Each_Item :: struct {
 // ```jai
 // ui := headless(.{ width = 200, height = 200 });
 // defer free(*ui);
-// Page :: struct { ids: [..] u64; version: *Signal(int); }
+// Page :: struct {
+//     ids: [..] u64;
+//     version: *Signal(int);
+// }
 // page: Page;
 // defer array_free(page.ids);
 // array_add(*page.ids, 10);
 // array_add(*page.ids, 20);
 // mount(*ui, *page, (p: *Page) {
 //     p.version = create_signal(0);
-//     each(p, (p: *Page) -> int { get(p.version); return p.ids.count; },
-//         (p: *Page, i: int) -> u64 { return p.ids[i]; },
-//         (p: *Page, item: *Each_Item) { label(tprint("row %", item.key)); });
+//     each(p, (p: *Page) -> int {
+//         get(p.version);
+//         return p.ids.count;
+//     },
+//         (p: *Page, i: int) -> u64 {
+//             return p.ids[i];
+//         },
+//         (p: *Page, item: *Each_Item) {
+//             label(tprint("row %", item.key));
+//         });
 // });
 // frame(*ui);
 // assert(find_label(*ui, "row 20") != null);
@@ -166,6 +196,7 @@ each :: (data: *$D, count: (*D) -> int, key: (*D, int) -> u64, row: (*D, *Each_I
     e.holder = create_scope();
 
     erased: *void = e;
+
     on_cleanup(erased, (data: *void) {
         e := cast(*Each) data;
         for e.rows free(it);
@@ -294,6 +325,7 @@ build_row :: (e: *Each, key: u64, index: int) -> *Each_Row {
     row.item.index = create_signal(index);
 
     ui := context.ui;
+
     array_add(*ui.stack, e.fragment);
     row.fragment = widget(.FRAGMENT, .GROUP, .{});
     pop(*ui.stack);

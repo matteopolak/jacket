@@ -46,6 +46,9 @@ pub struct Tuning {
     #[arg(name = "-run_budget", value = "steps", needs = "a number of steps", parse = read_run_budget)]
     pub run_budget: Option<u64>,
     // The `-dev_*` flags, for studying the compiler (unlisted in `-help`).
+    /// print the records the module cache would write for the unit whose entry file is the input
+    #[arg(name = "-dev_unit_records", hidden)]
+    pub unit_records: bool,
     #[arg(name = "-dev_body_probe", hidden)]
     pub body_probe: bool,
     #[arg(name = "-dev_body_fifo", hidden)]

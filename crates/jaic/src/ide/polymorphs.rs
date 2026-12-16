@@ -38,7 +38,7 @@ impl Compiler {
         let mut origins = BTreeSet::new();
 
         if let Some(scope) = self.proc(id).bindings {
-            for ids in self.scope(scope).names.values() {
+            for ids in self.scope_all_names(scope).values() {
                 for &entity in ids {
                     if let EntityKind::Const {
                         value: Value::Type(t),
@@ -273,8 +273,7 @@ impl Keys<'_> {
     fn bindings(&mut self, scope: ScopeId) -> String {
         let c = self.c;
         let mut values: Vec<_> = c
-            .scope(scope)
-            .names
+            .scope_all_names(scope)
             .iter()
             .flat_map(|(n, ids)| {
                 ids.iter().filter_map(move |id| {

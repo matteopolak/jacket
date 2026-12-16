@@ -20,7 +20,7 @@ if Audio.open(*r, "song.ogg") {
 
 ## Opening and reading
 
-- `open` picks the codec by file extension. It copies Vorbis `ARTIST`, `ALBUM` and `TITLE` comments into the reader.
+- `open` picks the codec by file extension. It copies tags into the reader: `title`, `artist`, `album`, `genre`, `date`, `track` and `comment`, empty when the file has none. Vorbis supplies them from its comments (`TITLE`, `ARTIST`, `ALBUM`, `GENRE`, `DATE`, `TRACKNUMBER`, `COMMENT`). WAV supplies them from a `LIST`/`INFO` chunk (`INAM`, `IART`, `IPRD`, `IGNR`, `ICRD`, `ITRK`, `ICMT`) before or after the samples; the first item of a kind wins, text that is not UTF-8 is read as Latin-1, and an item over 4096 bytes or a damaged list is skipped without failing `open`.
 - `rate`, `channels` and `frames` describe the stream. `position` counts frames.
 - `seek` is exact and clamps to the ends. For IMA it decodes from the start of the containing block.
 - Float WAV and more than two channels are rejected.

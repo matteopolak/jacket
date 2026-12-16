@@ -142,7 +142,7 @@ impl Compiler {
         });
 
         for (name, restriction) in restrictions {
-            let bound = self.scope(scope).names.get(&name).and_then(|ids| {
+            let bound = self.scope_names(scope, name).and_then(|ids| {
                 match ids.first().map(|&id| &self.entity(id).kind) {
                     Some(EntityKind::Const {
                         value: Value::Type(t),
@@ -469,7 +469,7 @@ impl Compiler {
             else {
                 continue;
             };
-            let Some(ids) = self.scope(scope).names.get(&name.name) else {
+            let Some(ids) = self.scope_names(scope, name.name) else {
                 continue;
             };
             let [id] = ids.as_slice() else {

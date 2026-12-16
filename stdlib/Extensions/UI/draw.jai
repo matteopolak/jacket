@@ -231,6 +231,7 @@ paint_tree :: (ui: *UI_State) -> bool {
 
     dirty := ui.dirty_paint;
     empty: [..] *Node;
+
     ui.dirty_paint = empty;
 
     for dirty {
@@ -263,7 +264,9 @@ record_node :: (ui: *UI_State, node: *Node) {
         draw_text(ui, node.rect.x + pad + style.padding_x, node.rect.y + pad + style.padding_y, node.text, node.text_style);
     } else if node.kind == .LEAF && node.paint {
         if !node.paint_watch {
-            node.paint_watch = create_watch(node, (node: *Node) { invalidate_paint(node); });
+            node.paint_watch = create_watch(node, (node: *Node) {
+                invalidate_paint(node);
+            });
         }
 
         watch_begin(node.paint_watch);

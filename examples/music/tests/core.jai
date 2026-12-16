@@ -137,6 +137,33 @@ library_recurses_sorts_and_reports_bad_audio :: (t: *Test) {
     expect_equal(library.tracks[1].title, "z.wav");
 } @test
 
+wav_info_tags_reach_the_library_and_its_order :: (t: *Test) {
+    root := temp_dir(t);
+
+    // Sorted by artist (or file name when untagged), then album, then title.
+    require(write_sweep(tprint("%/b.wav", root), frames = 16, info = .["IART", "Zed", "INAM", "Late", "IPRD", "Second"]));
+    require(write_sweep(tprint("%/a.wav", root), frames = 16, info = .["IART", "Ann", "IPRD", "First", "INAM", "Early", "ICRD", "1999", "IGNR", "Folk", "ITRK", "3"]));
+    require(write_sweep(tprint("%/c.wav", root), frames = 16));
+    library := scan_library(root);
+
+    defer free_library(*library);
+    expect_equal(library.errors.count, 0);
+    expect_equal(library.tracks.count, 3);
+    // Byte order: "Ann" and "Zed" sort before the untagged file's name "c.wav".
+    expect_equal(library.tracks[0].artist, "Ann");
+    expect_equal(library.tracks[0].album, "First");
+    expect_equal(library.tracks[0].title, "Early");
+    expect_equal(library.tracks[0].date, "1999");
+    expect_equal(library.tracks[0].genre, "Folk");
+    expect_equal(library.tracks[0].number, "3");
+    expect_equal(library.tracks[1].artist, "Zed");
+    expect_equal(library.tracks[1].title, "Late");
+    expect_equal(library.tracks[2].title, "c.wav");
+    expect_equal(track_summary(library.tracks[0]), "Ann - First - 1999 - Folk - track 3");
+    expect_equal(track_summary(library.tracks[1]), "Zed - Second");
+    expect_equal(track_summary(library.tracks[2]), "");
+} @test
+
 waveform_runs_on_a_separate_decoder :: (t: *Test) {
     path := tprint("%/sweep.wav", temp_dir(t));
 

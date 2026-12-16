@@ -81,7 +81,7 @@ impl Compiler {
                 break;
             }
 
-            if let Some(ids) = s.names.get(&name) {
+            if let Some(ids) = self.scope_names(start, name) {
                 if let &[id] = ids.as_slice()
                     && matches!(self.entity(id).kind, EntityKind::Local { .. })
                     && self.diag.dependencies.bindings.is_empty()
@@ -161,7 +161,7 @@ impl Compiler {
             };
 
             if pending && !self.epochs.lookup_without_expansion {
-                let settled = self.scope(sid).names.get(&name).is_some_and(|ids| {
+                let settled = self.scope_names(sid, name).is_some_and(|ids| {
                     ids.iter().any(|&e| {
                         !matches!(self.entity(e).kind, EntityKind::Placeholder)
                             && !self.entity_is_overloadable(e)
@@ -173,7 +173,7 @@ impl Compiler {
                 }
             }
 
-            if let Some(ids) = self.scope(sid).names.get(&name) {
+            if let Some(ids) = self.scope_names(sid, name) {
                 let mut ids = self.diag.bound_entities(ids);
                 // A `#placeholder` gives way to the real declaration (possibly
                 // added later by a metaprogram).

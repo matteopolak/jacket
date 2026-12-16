@@ -30,7 +30,6 @@ Exit status, like grep: `0` when a line matched, `1` when none did, `2` for a ba
 - [search/](search): The search as a library. `walk.jai` lists the files, `scan.jai` searches one, `matcher.jai` is the pattern (fixed text or `Extensions/Regex`), `glob.jai` the `--glob` patterns, `run.jai` the thread pool.
 - [tests/](tests): `jacket test` in this folder. Each flag, the exit codes, the same output at `-j 1` and `-j 8`, binary files and hidden folders, and the small parts.
 - [tools/smoke.sh](tools/smoke.sh): Builds the program and runs it on a small tree. Not part of CI.
-- [FRICTION.md](FRICTION.md): What got in the way while writing it.
 
 ## How it works
 

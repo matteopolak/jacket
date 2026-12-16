@@ -105,7 +105,9 @@ Input_State :: struct {
 // count := 0;
 // mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+//         button("Add", .{ on_click = handler(n, (n: *int) {
+//             n.* += 1;
+//         }) });
 //     }
 // });
 // frame(*ui);
@@ -129,7 +131,9 @@ send_mouse_move :: (ui: *UI_State, x: float, y: float) {
 // count := 0;
 // mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+//         button("Add", .{ on_click = handler(n, (n: *int) {
+//             n.* += 1;
+//         }) });
 //     }
 // });
 // frame(*ui);
@@ -155,7 +159,9 @@ send_mouse_down :: (ui: *UI_State, button: Mouse_Button = .LEFT) {
 // count := 0;
 // mount(*ui, *count, (n: *int) {
 //     for column(.{ gap = 8, padding = 16 }) {
-//         button("Add", .{ on_click = handler(n, (n: *int) { n.* += 1; }) });
+//         button("Add", .{ on_click = handler(n, (n: *int) {
+//             n.* += 1;
+//         }) });
 //     }
 // });
 // frame(*ui);
@@ -290,6 +296,7 @@ process_input :: (ui: *UI_State) {
     // A handler may queue more input; those events wait for the next frame.
     events := input.events;
     empty: [..] Input_Event;
+
     input.events = empty;
 
     for event: events {
@@ -316,6 +323,7 @@ process_input :: (ui: *UI_State) {
                 set_hover(ui, hit_test(ui, input.mouse_x, input.mouse_y));
 
                 target := ui.pressed;
+
                 route_to_pressed(ui, event);
                 input.mouse_down = false;
                 set_pressed(ui, null);
@@ -336,6 +344,8 @@ process_input :: (ui: *UI_State) {
             case .TEXT; #through;
             case .COMPOSITION;
                 deliver_to_focus(ui, event);
+            case .FOCUS_LOST;
+                // `set_focus` sends it straight to the node that loses focus; it is never queued.
         }
 
         free(event.composition.data);
@@ -344,8 +354,7 @@ process_input :: (ui: *UI_State) {
     array_free(events);
 }
 
-finish_input :: (ui: *UI_State) {
-}
+finish_input :: (ui: *UI_State) {}
 
 count_clicks :: (ui: *UI_State, x: float, y: float) {
     close := abs(x - ui.last_click_x) < 4 && abs(y - ui.last_click_y) < 4;

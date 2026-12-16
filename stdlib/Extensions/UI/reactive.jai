@@ -12,7 +12,9 @@
 // defer free(*reactive);
 //
 // count := create_signal(1);
-// double := create_memo(count, (c: *Signal(int)) -> int { return get(c) * 2; });
+// double := create_memo(count, (c: *Signal(int)) -> int {
+//     return get(c) * 2;
+// });
 // assert(get(double) == 2);
 // set(count, 4);
 // assert(get(double) == 8);
@@ -56,7 +58,8 @@ Reactive :: struct {
     errors: [..] Reactive_Error;
     flushing: bool;
     flush_id: int;
-    outer: *Reactive;
+    outers: [PUSH_DEPTH] *Reactive; // what was current at each `push_reactive`, innermost last
+    pushed: int;
 }
 
 #add_context reactive: *Reactive;
@@ -88,6 +91,9 @@ Scope :: struct {
     using cell: Cell;
 }
 
+// How many times one `Reactive` or UI can be pushed while it is already pushed.
+PUSH_DEPTH :: 16;
+
 // Make `reactive` the one that `create_signal` and the rest use, until `pop_reactive`.
 //
 // ```jai
@@ -97,14 +103,18 @@ Scope :: struct {
 // pop_reactive();
 // ```
 push_reactive :: (reactive: *Reactive) {
-    reactive.outer = context.reactive;
+    assert(reactive.pushed < PUSH_DEPTH, "push_reactive is nested too deeply");
+    reactive.outers[reactive.pushed] = context.reactive;
+    reactive.pushed += 1;
     reactive.root.reactive = reactive;
     context.reactive = reactive;
 }
 
 // Restore the `Reactive` that was current before the matching `push_reactive`.
 pop_reactive :: () {
-    context.reactive = context.reactive.outer;
+    current := context.reactive;
+    current.pushed -= 1;
+    context.reactive = current.outers[current.pushed];
 }
 
 // Dispose everything in `reactive` and release it.
@@ -128,7 +138,14 @@ free :: (reactive: *Reactive) {
     array_free(reactive.owners);
     array_free(reactive.root.owned);
     array_free(reactive.root.cleanups);
+
+    // A `Reactive` freed while still pushed must still pop back to where it came from.
+    outers := reactive.outers;
+    pushed := reactive.pushed;
+
     reactive.* = .{};
+    reactive.outers = outers;
+    reactive.pushed = pushed;
 }
 
 // A new signal holding `value`, owned by the current scope. A string is copied.
@@ -148,14 +165,18 @@ free :: (reactive: *Reactive) {
 // ```
 create_signal :: (value: $T, name: string = "") -> *Signal(T) {
     r := context.reactive;
+
     assert(r != null, "create_signal needs a current Reactive: call push_reactive first");
 
     s := New(Signal(T));
+
     adopt(r, s, .SIGNAL, name);
     assign(*s.value, value);
 
     #if T == string {
-        s.release = (cell: *Cell) { free((cast(*Signal(string)) cell).value.data); };
+        s.release = (cell: *Cell) {
+            free((cast(*Signal(string)) cell).value.data);
+        };
     }
 
     return s;
@@ -217,24 +238,35 @@ set :: (s: *Signal($T), value: T) {
 //
 // a := create_signal(2);
 // b := create_signal(3);
-// Pair :: struct { a: *Signal(int); b: *Signal(int); }
+// Pair :: struct {
+//     a: *Signal(int);
+//     b: *Signal(int);
+// }
 // pair := Pair.{ a, b };
-// sum := create_memo(*pair, (p: *Pair) -> int { return get(p.a) + get(p.b); });
+// sum := create_memo(*pair, (p: *Pair) -> int {
+//     return get(p.a) + get(p.b);
+// });
 // assert(get(sum) == 5);
 // ```
 create_memo :: (data: *$D, fn: (*D) -> $T, name: string = "") -> *Memo(T) {
     r := context.reactive;
+
     assert(r != null, "create_memo needs a current Reactive: call push_reactive first");
 
     m := New(Memo(T));
+
     adopt(r, m, .MEMO, name);
     m.state = .DIRTY;
     m.fn = cast((data: *void) -> T) fn;
     m.data = data;
-    m.compute = (cell: *Cell) -> bool { return memo_step(cast(*Memo(T)) cell); };
+    m.compute = (cell: *Cell) -> bool {
+        return memo_step(cast(*Memo(T)) cell);
+    };
 
     #if T == string {
-        m.release = (cell: *Cell) { free((cast(*Memo(string)) cell).value.data); };
+        m.release = (cell: *Cell) {
+            free((cast(*Memo(string)) cell).value.data);
+        };
     }
 
     return m;
@@ -279,18 +311,25 @@ peek :: (m: *Memo($T)) -> T {
 //
 // n := create_signal(0);
 // seen := 0;
-// Watch :: struct { n: *Signal(int); seen: *int; }
+// Watch :: struct {
+//     n: *Signal(int);
+//     seen: *int;
+// }
 // watch := Watch.{ n, *seen };
-// create_effect(*watch, (w: *Watch) { w.seen.* = get(w.n); });
+// create_effect(*watch, (w: *Watch) {
+//     w.seen.* = get(w.n);
+// });
 // set(n, 7);
 // flush();
 // assert(seen == 7);
 // ```
 create_effect :: (data: *$D, fn: (*D), name: string = "") -> *Effect {
     r := context.reactive;
+
     assert(r != null, "create_effect needs a current Reactive: call push_reactive first");
 
     e := New(Effect);
+
     adopt(r, e, .EFFECT, name);
     e.state = .DIRTY;
     e.fn = cast((data: *void)) fn;
@@ -323,9 +362,11 @@ create_effect :: (data: *$D, fn: (*D), name: string = "") -> *Effect {
 // ```
 create_scope :: (name: string = "") -> *Scope {
     r := context.reactive;
+
     assert(r != null, "create_scope needs a current Reactive: call push_reactive first");
 
     s := New(Scope);
+
     adopt(r, s, .SCOPE, name);
 
     return s;
@@ -351,6 +392,7 @@ dispose :: (cell: *Cell) {
     if !cell return;
 
     r := cell.reactive;
+
     assert(!cell.running, "a computation cannot dispose itself while it runs");
 
     dispose_contents(cell);
@@ -385,7 +427,9 @@ dispose :: (cell: *Cell) {
 // closed := false;
 // scope := create_scope();
 // enter_scope(scope);
-// on_cleanup(*closed, (c: *bool) { c.* = true; });
+// on_cleanup(*closed, (c: *bool) {
+//     c.* = true;
+// });
 // leave_scope();
 // dispose(scope);
 // assert(closed);
@@ -421,7 +465,10 @@ forget_cleanup :: (owner: *Cell, data: *void) {
 scoped_new :: ($T: Type) -> *T {
     item := New(T);
     erased: *void = item;
-    on_cleanup(erased, (item: *void) { free(item); });
+
+    on_cleanup(erased, (item: *void) {
+        free(item);
+    });
 
     return item;
 }
@@ -440,6 +487,9 @@ flush :: () {
     flush(context.reactive);
 }
 
+// Run every stale effect of `r`, as `flush()` does for the current one.
+//
+// - r: the reactive graph whose stale effects run.
 flush :: (r: *Reactive) {
     if r.flushing return;
 
@@ -525,6 +575,22 @@ Watch :: struct {
     saved: *Cell;
 }
 
+// A scope owned by the reactive's root, whatever scope is current. For state that outlives the
+// widget that first needed it, such as the signals of a `Text_Edit`.
+create_root_scope :: () -> *Scope {
+    r := context.reactive;
+    r.root.reactive = r;
+
+    s := New(Scope);
+    s.kind = .SCOPE;
+    s.reactive = r;
+    s.owner = *r.root;
+    s.depth = 1;
+    array_add(*r.root.owned, s);
+
+    return s;
+}
+
 // Make a signal that lives inside a larger value, such as a node. `dispose` unlinks it but does not
 // free it, and it has no owner.
 embed_signal :: (s: *Signal($T), r: *Reactive, value: T) {
@@ -557,6 +623,7 @@ watch_begin :: (w: *Watch) {
     w.state = .CLEAN;
     w.previous = w.sources;
     empty: [..] *Cell;
+
     w.sources = empty;
     w.saved = r.current;
     r.current = w;
@@ -649,16 +716,7 @@ track :: (r: *Reactive, source: *Cell) {
 
 finish_tracking :: (cell: *Cell) {
     for old: cell.previous {
-        found := false;
-
-        for cell.sources {
-            if it == old {
-                found = true;
-                break;
-            }
-        }
-
-        if !found remove_value(*old.observers, cell);
+        if !array_find(cell.sources, old) remove_value(*old.observers, cell);
     }
 
     array_reset(*cell.previous);
@@ -668,6 +726,7 @@ mark :: (r: *Reactive, cell: *Cell, state: Cell_State) {
     if cell.state >= state return;
 
     was_clean := cell.state == .CLEAN;
+
     cell.state = state;
 
     if !was_clean return;
@@ -735,10 +794,12 @@ recompute :: (r: *Reactive, cell: *Cell) {
 
     cell.previous = cell.sources;
     empty: [..] *Cell;
+
     cell.sources = empty;
 
     outer_current := r.current;
     outer_owner := r.owner;
+
     array_add(*r.stack, cell);
     r.current = cell;
     r.owner = cell;
@@ -769,6 +830,7 @@ describe :: (cell: *Cell) -> string {
 
 report_cycle :: (r: *Reactive, memo: *Cell) {
     builder: String_Builder;
+
     append(*builder, "memo cycle: ");
 
     started := false;

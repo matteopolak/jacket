@@ -102,14 +102,9 @@ Test: `rebasing_matches_a_fresh_compile` in `crates/jaic/tests/ide_facts_golden.
 - An edit in a second file while bodies of another are replaced checks the program.
 - One change that spans two bodies, a body that declares something, or a half-typed statement that does not parse checks the program as before.
 
-`edit_bench` (in `crates/jai-language-server/examples`) times the first publication and the whole round an editor asks for after an edit. Means of six edits, release build:
+`edit_bench` (in `crates/jai-language-server/examples`) runs the round an editor asks for after an edit and prints, for each round, how many programs it compiled. Checking the program costs 1 compile per round; replacing the body costs 0, on `examples/game2d` (`game/main.jai:97`) and on `benchgen.py --lines 20000 --seed 1` (`main.jai:20252`). The summary updates and the lint reuse below cut the work inside that round, which `-timings_raw` or callgrind counts show, not the compile count.
 
-| Program | Checking the program: first publication / round / compiles per round | Body replaced, summaries built again | Summaries updated | Lints reused |
-| --- | --- | --- | --- | --- |
-| `examples/game2d` (`game/main.jai:97`) | 4 ms / 1466 ms / 1 | 3 ms / 263 ms / 0 | 2 ms / 49 ms / 0 | 2 ms / 44 ms / 0 |
-| `benchgen.py --lines 20000 --seed 1` (`main.jai:20252`) | 129 ms / 2320 ms / 1 | 54 ms / 782 ms / 0 | 44 ms / 524 ms / 0 | 41 ms / 314 ms / 0 |
-
-It also prints each request's time. The lint pass runs again on the settled compile, reusing the findings of the statements the edit did not touch ([lint reuse](../tools/jailint.md#lint-reuse-in-the-language-server)); the rebase itself takes 5 to 20 ms. Updating the lifetime summaries takes about 13 ms on `game2d` (a build takes about 140 ms) and about 30 ms on the generated program (a build about 65 ms). On the generated program diagnostics take about 80 ms (about 300 ms without reuse), then completion about 60 ms and semantic tokens about 50 ms; what is left is mostly lexing the 20,000-line file again for each of them, the UTF-16 position of every semantic token, and comparing the whole text in the doc-comment cache (`jaic_syntax::docs::trivia`).
+The lint pass runs again on the settled compile, reusing the findings of the statements the edit did not touch ([lint reuse](../tools/jailint.md#lint-reuse-in-the-language-server)). What is left per request on the generated program is mostly lexing the 20,000-line file again for each of them, the UTF-16 position of every semantic token, and comparing the whole text in the doc-comment cache (`jaic_syntax::docs::trivia`). Read the cost of a change in `jai/stats` counts or callgrind instruction counts, not in the milliseconds the tool also prints.
 
 ```sh
 cargo run --release -p jai-language-server --example edit_bench -- examples/game2d examples/game2d/game/main.jai 97

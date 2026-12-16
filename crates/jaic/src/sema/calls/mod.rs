@@ -585,7 +585,7 @@ impl Compiler {
         let s = self.scope(info.scope);
 
         matches!(s.kind, ScopeKind::File)
-            && s.names.get(&info.name).is_some_and(|ids| {
+            && self.scope_names(info.scope, info.name).is_some_and(|ids| {
                 ids.iter().any(|&id| {
                     let e = self.entity(id);
 

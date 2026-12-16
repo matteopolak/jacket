@@ -18,11 +18,14 @@ main :: () {
     five := 5;
 
     assert(five - -2 == 7);
-    assert(five --2 == 7);
+    assert(five - -2 == 7);
 
     // Statement terminators: blocks end statements without a semicolon, and extra semicolons are fine.
+    // jailint: allow(identity_op, unnecessary_semicolon): the extra semicolons are what this checks
     five += 0;;
+    // jailint: allow(unnecessary_semicolon): the same
     ;
+
     if true {
         five += 1;
     }

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Generate compact normalization and segmentation tables from the shared pinned UCD."""
+"""Generate compact normalization, segmentation and terminal column width tables from the shared pinned UCD."""
 from generators.gen_regex_unicode import open_source, data_lines, parse_span, MAX_CP
 from toolkit.repo import ROOT
 from generators.jai_codegen import emit_generated, generator_parser
 
-OUTPUTS = ["stdlib/Extensions/Unicode_Text/properties_data.jai", "stdlib/Extensions/Unicode_Text/normalization_data.jai"]
+OUTPUTS = ["stdlib/Extensions/Unicode_Text/properties_data.jai", "stdlib/Extensions/Unicode_Text/normalization_data.jai", "stdlib/Extensions/Unicode_Text/width_data.jai"]
 DOWNLOADS = True
 FORMATTED = True
 
@@ -102,7 +102,39 @@ def generate(source):
     normalization += array("decompositions", pool, "u32")
     normalization += array("composition_keys", sorted(pairs), "u64")
     normalization += array("composition_values", [pairs[k] for k in sorted(pairs)], "u32")
-    return properties, normalization
+    return properties, normalization, width_table(source, header)
+
+
+# Terminal column width of every code point, as 0, 1 or 2:
+#   0: nonspacing and enclosing marks (Mn, Me), format characters (Cf) other than the soft hyphen,
+#      controls (Cc), line and paragraph separators (Zl, Zp), and conjoining Hangul vowels and final
+#      consonants (grapheme break V and T), which combine into the syllable that precedes them.
+#   2: East Asian Width Wide or Fullwidth, and Emoji_Presentation.
+#   1: everything else, including Ambiguous and unassigned code points.
+# The first matching rule wins, in the order above.
+def width_table(source, header):
+    width = [1] * (MAX_CP + 1)
+    for row in data_lines(source.read("EastAsianWidth.txt")):
+        if row[1] in ("W", "F"):
+            lo, hi = parse_span(row[0])
+            for cp in range(lo, hi + 1):
+                width[cp] = 2
+    for row in data_lines(source.read("emoji/emoji-data.txt")):
+        if row[1] == "Emoji_Presentation":
+            lo, hi = parse_span(row[0])
+            for cp in range(lo, hi + 1):
+                width[cp] = 2
+    for row in data_lines(source.read("auxiliary/GraphemeBreakProperty.txt")):
+        if row[1] in ("V", "T"):
+            lo, hi = parse_span(row[0])
+            for cp in range(lo, hi + 1):
+                width[cp] = 0
+    for row in data_lines(source.read("UnicodeData.txt")):
+        if row[2] in ("Mn", "Me", "Cf", "Cc", "Zl", "Zp"):
+            width[int(row[0], 16)] = 0
+    width[0xAD] = 1
+    assert sum(1 for w in width if w == 0) > 1000 and sum(1 for w in width if w == 2) > 100000
+    return header + staged("width", width, "u8")
 
 
 def main():

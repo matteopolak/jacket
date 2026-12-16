@@ -147,9 +147,7 @@ impl Compiler {
 
         while let Some(s) = walk {
             if self
-                .scope(s)
-                .names
-                .get(&name.name)
+                .scope_names(s, name.name)
                 .is_some_and(|ids| !ids.is_empty())
             {
                 return Ok(self.written_scope(s));

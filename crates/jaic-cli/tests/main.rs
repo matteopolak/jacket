@@ -132,6 +132,8 @@ mod struct_argument_conversion;
 mod symbol_order;
 #[path = "terminal_output.rs"]
 mod terminal_output;
+#[path = "unit_records.rs"]
+mod unit_records;
 #[path = "unwritten_output.rs"]
 mod unwritten_output;
 #[path = "void_ifx.rs"]

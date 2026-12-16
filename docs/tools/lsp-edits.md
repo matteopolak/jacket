@@ -4,13 +4,13 @@ Every request of an editor session should answer within 5 ms, whatever the size 
 
 ## Why requests waited
 
-Measured on the release `jailsp` in generated programs of 25,000 lines in 6 files and 150,000 lines in 36, typing in a procedure body of a file of about 4,500 lines:
+Typing in a procedure body of a file of about 4,500 lines, in the generated programs of `tools/bench/lsp_editor.py` (25,000 lines in 6 files, 150,000 in 36), cost one keystroke:
 
-| Cost of one keystroke | 25k | 150k | Grows with |
-|---|---|---|---|
-| Parse of the document (`Syntax::new`, outline, exports) | 6–8 ms | 6–8 ms | file |
-| Moving the compile's spans to the new text (`settle`: syntax 5.5 / 29 ms, facts 17 / 110 ms) | 24 ms | 140 ms | program |
-| Lints run again on a worker | 85–500 ms | 30 ms–2 s | program |
+| Work of one keystroke | Grows with |
+|---|---|
+| Parse of the document (`Syntax::new`, outline, exports) | file |
+| Moving the compile's spans to the new text (`settle`: the syntax's spans, then the facts') | program |
+| Lints run again on a worker | program |
 
 A request that needed the compile in the text's own positions (semantic tokens, code actions) was parked until the spans had moved; code actions also waited for the lints. Inlay hints, which placed their spans themselves, waited only for the parse.
 
@@ -33,7 +33,7 @@ The rest of the planned work fits the same units. Rechecking only what a signatu
 **Rejected:**
 
 - Spans relative to their item, so an edit moves none. Every place the compiler reads a span's text or line, or compares files, would change (about 200 files, debug info included), and the editor layer would still convert each span to the document, since a cursor is a document offset. The conversion alone gives the same speed.
-- Keeping spans absolute and moving one file's facts in place after an edit: cheaper than today but still several milliseconds for a 5,000-line file, which is the whole budget.
+- Keeping spans absolute and moving one file's facts in place after an edit: cheaper than today but still work for every fact of a 5,000-line file on each keystroke, which the budget does not allow.
 - A general query framework (salsa-style). The type checker is a worklist with polymorph instantiation and compile-time execution, not pure queries; making it one is a rewrite.
 
 ## Order

@@ -50,7 +50,8 @@ An `Image` is `width`, `height`, `format` and `pixels`, with rows packed top to 
 - **QOI:** 3 or 4 channels. The API requires one fully framed file: an exact end marker, no excess chunks and no run past the declared pixel count.
 - **BMP:** OS/2 and V3-V5 headers, palettes, RLE, bitfields, bottom-up and top-down.
 - **PNM:** `P2`, `P3`, `P5` and `P6`.
-- **ICO:** `decode_ico(data)` (in `ico.jai`) decodes the largest icon entry and `decode_ico_entry(data, index)` a chosen one, PNG-compressed or 32 or 24-bit truecolor BMP. `decode_image` does not detect ICO files, so call `decode_ico` directly. AND bits become transparency; background-dependent legacy XOR and invert effects are not represented by the RGBA result.
+- **ICO:** `decode_ico(data)` (in `ico.jai`) decodes the largest icon entry and `decode_ico_entry(data, index)` a chosen one. Entries may be PNG or a DIB with a 1, 4 or 8-bit palette, 16, 24 or 32-bit colour, or `BI_BITFIELDS` channel masks; run-length DIBs are `.UNSUPPORTED`. If the largest entry cannot be decoded, `decode_ico` tries the next largest and so on; `decode_ico_entry` never falls back. `decode_image` does not detect ICO files, so call `decode_ico` directly. AND bits become transparency; background-dependent legacy XOR and invert effects are not represented by the RGBA result.
+- **GIF:** `decode_gif(data, limits)` (in `gif.jai`) returns a `Gif` with one full-size RGBA8 canvas per frame, with transparency and disposal applied, a delay in milliseconds and the loop count; call `free(*gif)`. The caller sets `Gif_Limits`: `max_frames`, `max_bytes` (pixel memory held at once, including the two working canvases) and `max_pixels` (screen size). A file past a limit fails with `.TOO_LARGE` before the excess is allocated. Disposal "restore to background" clears to transparent. The file may end without its trailer after a complete frame. `decode_image` does not detect GIF.
 
 ## Encoding
 

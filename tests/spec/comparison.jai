@@ -30,10 +30,12 @@ main :: () {
     assert(chain_a == 5 && chain_b == 5);
     negated := 0;
     inner := 4;
+
     negated = -(inner = 6);
     assert(inner == 6 && negated == -6);
     shifted := 1;
     shifted_copy := (shifted <<= 2);
+
     assert(shifted == 4 && shifted_copy == 4);
     cells: [4] int;
     step := 0;

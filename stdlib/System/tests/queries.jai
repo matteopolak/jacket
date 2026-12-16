@@ -52,7 +52,7 @@ the_last_error_is_reported_with_a_description :: () {
             W.SetLastError(2);
             expect(S.get_error_string(W.GetLastError()).count > 0);
         } else {
-            P.set_errno(P.ENOENT);
+            Errno.set_errno(P.ENOENT);
             expect(S.get_error_value() == P.ENOENT);
             code, description := S.get_error_value_and_string();
             expect(code == P.ENOENT && description.count > 0);
@@ -70,4 +70,5 @@ the_last_error_is_reported_with_a_description :: () {
 
     #if OS == .WINDOWS W :: #import "Windows";
     else P :: #import "POSIX";
+    #if OS != .WINDOWS Errno :: #import "internal/errno-write";
 }

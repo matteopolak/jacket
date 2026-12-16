@@ -34,8 +34,8 @@ check_rgba :: (folder: string, name: string, with_alpha: bool = true) {
         assert(u32_at(encoded, directory + 12) == cursor);
         length := u32_at(encoded, directory + 8);
 
-        // The existing wire layout reserves two pixel planes and two mask planes.
-        assert(length == 40 + size * size * 8 + size * size / 2);
+        // Header, one BGRA plane, then a mask row of whole 32-bit words per scan line.
+        assert(length == 40 + size * size * 4 + ((size + 31) / 32) * 4 * size);
         assert(cursor + length <= encoded.count);
         color := cursor + 40;
         mask := color + size * size * 4;

@@ -8,9 +8,10 @@
 //! number among the instances of the same procedure.
 use std::hash::Hasher;
 
-use super::{Compiler, ProcId};
+use super::{Compiler, InstanceKeyValue, ProcId, TypeId, Value};
 use crate::fxhash::FxHasher;
 use crate::source::{FileId, Span};
+use crate::types::{ArrayKind, TypeKind};
 
 /// Mixes the parts of a key. A tag first, so keys of different kinds never meet.
 pub(in crate::sema) struct KeyBuilder(FxHasher);
@@ -92,18 +93,188 @@ impl Compiler {
             .finish()
     }
 
+    /// The number an instance of a polymorphic procedure goes by: a hash of the types and values
+    /// it was made for, so it is the same whichever instances were made before it.
+    pub(in crate::sema) fn instance_hash(&mut self, key: &[InstanceKeyValue]) -> u64 {
+        let mut b = KeyBuilder::new("instance");
+
+        for argument in key {
+            let ty = self.type_key(argument.ty);
+
+            b.number(ty);
+            self.value_key(&mut b, &argument.value);
+        }
+
+        b.finish()
+    }
+
+    /// A hash of what the type is: its shape for a structural type, its declaration and
+    /// arguments for a nominal one.
+    pub(in crate::sema) fn type_key(&mut self, ty: TypeId) -> u64 {
+        let mut b = KeyBuilder::new("type");
+
+        match self.ty.types.kind(ty).clone() {
+            TypeKind::Pointer(to) => {
+                let to = self.type_key(to);
+
+                b.text("pointer").number(to);
+            }
+            TypeKind::Array {
+                elem,
+                kind,
+            } => {
+                let elem = self.type_key(elem);
+
+                b.text("array").number(elem);
+
+                match kind {
+                    ArrayKind::Fixed(n) => b.text("fixed").number(n),
+                    ArrayKind::View => b.text("view"),
+                    ArrayKind::Resizable => b.text("resizable"),
+                };
+            }
+            TypeKind::Proc(p) => {
+                b.text("proc");
+
+                for &q in &p.params {
+                    let k = self.type_key(q);
+
+                    b.number(k);
+                }
+
+                b.text("returns");
+
+                for &r in &p.returns {
+                    let k = self.type_key(r);
+
+                    b.number(k);
+                }
+
+                b.number(p.variadic.map_or(0, |v| v as u64 + 1))
+                    .number(u64::from(p.c_varargs))
+                    .number(u64::from(p.c_call))
+                    .number(u64::from(p.no_context))
+                    .number(u64::from(p.non_pod_return))
+                    .number(u64::from(p.cpp_method));
+            }
+            TypeKind::Struct(id) => {
+                let info = self.ty.types.struct_info(id).clone();
+                let at = self.span_key("struct", info.span);
+
+                b.text("struct").text(info.name.as_str()).number(at);
+
+                for value in &info.poly_args {
+                    self.value_key(&mut b, value);
+                }
+            }
+            TypeKind::Enum(id) => {
+                let info = self.ty.types.enum_info(id).clone();
+                let at = self.span_key("enum", info.span);
+
+                b.text("enum").text(info.name.as_str()).number(at);
+            }
+            TypeKind::Distinct(id) => {
+                let info = self.ty.types.distincts[id.0 as usize].clone();
+                let base = self.type_key(info.base);
+
+                b.text("distinct").text(info.name.as_str()).number(base);
+            }
+            TypeKind::PolyStruct {
+                name, ..
+            } => {
+                b.text("poly_struct").text(name.as_str());
+            }
+            other => {
+                b.text(&format!("{other:?}"));
+            }
+        }
+
+        b.finish()
+    }
+
+    /// Mixes `value` into `b` by what it holds. A pointer inside an aggregate is mixed in by
+    /// what it points at, not by the number of the global or function.
+    fn value_key(&mut self, b: &mut KeyBuilder, value: &Value) {
+        match value {
+            Value::Int(v) => {
+                b.text("int").number(*v as u64).number((*v >> 64) as u64);
+            }
+            Value::Float(v, wide) => {
+                b.text("float")
+                    .number(v.to_bits())
+                    .number(u64::from(wide.requires_float64));
+            }
+            Value::Bool(v) => {
+                b.text("bool").number(u64::from(*v));
+            }
+            Value::String(v) => {
+                b.text("string").number(v.len() as u64);
+                b.text(&String::from_utf8_lossy(v));
+            }
+            Value::Type(t) => {
+                let k = self.type_key(*t);
+
+                b.text("type").number(k);
+            }
+            Value::Null => {
+                b.text("null");
+            }
+            Value::Void => {
+                b.text("void");
+            }
+            Value::Proc(p) => {
+                let k = self.proc_key(*p);
+
+                b.text("proc").number(k);
+            }
+            Value::Bytes(a) => {
+                b.text("bytes").number(a.bytes.len() as u64);
+                b.text(&String::from_utf8_lossy(&a.bytes));
+
+                for r in &a.relocs {
+                    b.number(r.offset).number(r.addend as u64);
+
+                    match r.target {
+                        crate::ir::RelocTarget::Global(g) => {
+                            let global = &self.out.program.globals[g.0 as usize];
+
+                            b.text("global").number(global.size);
+                            b.text(&String::from_utf8_lossy(&global.init));
+                        }
+                        crate::ir::RelocTarget::Func(f) => {
+                            let name = self.out.program.funcs[f.0 as usize]
+                                .as_ref()
+                                .map_or("", |f| f.name.as_str());
+
+                            b.text("func").text(name);
+                        }
+                        crate::ir::RelocTarget::Foreign(_) => {
+                            b.text("foreign");
+                        }
+                    }
+                }
+            }
+            Value::Code(_) => {
+                b.text("code");
+            }
+            Value::Scope(_) => {
+                b.text("scope");
+            }
+        }
+    }
+
     /// The key of procedure `id`'s function.
     pub(in crate::sema) fn proc_key(&mut self, id: ProcId) -> u64 {
         let (span, name, instance, generic) = {
             let p = self.proc(id);
 
-            (p.span, p.name, p.instance_number, p.generic)
+            (p.span, p.name, p.instance_hash, p.generic)
         };
         let mut key = KeyBuilder::new("proc");
 
         key.number(self.span_key("at", span))
             .text(name.as_str())
-            .number(u64::from(instance));
+            .number(instance);
 
         if let Some(generic) = generic {
             let span = self.proc(generic).span;

@@ -424,9 +424,11 @@ how_much_of_path_exists_on_the_local_filesystem :: (path: Path) -> (fully_exists
 
 #if OS == .WASM {
     Posix_Api_Errno :: #import "internal/files/wasi-libc";
+    Posix_Api_Set_Errno :: #import "internal/files/wasi-libc";
     Posix_Api_Files :: #import "internal/files/wasi-libc";
 } else {
     Posix_Api_Errno :: #import "internal/bindings/posix/errno";
+    Posix_Api_Set_Errno :: #import "internal/errno-write";
     Posix_Api_Files :: #import "internal/bindings/posix/files";
 }
 
@@ -467,7 +469,7 @@ walk_directory :: (path: string, recursive: bool, user_data: $T, proc: (info: *F
     success := true;
 
     while true {
-        Posix_Api_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) 0);
+        Posix_Api_Set_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) 0);
         entry := Posix_Api_Files.readdir(directory);
         if !entry {
             if Posix_Api_Errno.errno() != 0 success = false;
@@ -640,7 +642,7 @@ copy_tree :: (source: string, dest: string, ancestors: *[..] Directory_Identity)
 
 copy_directory_entries :: (directory: *Posix_Api_Files.DIR, source: string, dest: string, ancestors: *[..] Directory_Identity) -> bool {
     while true {
-        Posix_Api_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) 0);
+        Posix_Api_Set_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) 0);
         entry := Posix_Api_Files.readdir(directory);
         if !entry return Posix_Api_Errno.errno() == 0;
 

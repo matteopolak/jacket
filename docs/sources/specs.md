@@ -62,6 +62,36 @@ mach-o/x86_64/reloc.h, Apple, macOS SDK
 
 https://github.com/apple-oss-distributions/xnu/blob/main/EXTERNAL_HEADERS/mach-o/x86_64/reloc.h
 
+## spec-macos-sdk-sys-errno-h
+
+sys/errno.h, Apple, macOS SDK
+
+https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/errno.h
+
+## spec-macos-sdk-sys-types-off-t-h
+
+sys/_types/_off_t.h, Apple, macOS SDK
+
+https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/_types/_off_t.h
+
+## spec-macos-sdk-sys-types-size-t-h
+
+sys/_types/_size_t.h, Apple, macOS SDK
+
+https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/_types/_size_t.h
+
+## spec-macos-sdk-sys-types-ssize-t-h
+
+sys/_types/_ssize_t.h, Apple, macOS SDK
+
+https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/_types/_ssize_t.h
+
+## spec-macos-sdk-sys-wait-h
+
+sys/wait.h, Apple, macOS SDK
+
+https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/wait.h
+
 ## spec-microsoft-pdb-cvinfo-h
 
 cvinfo.h, Microsoft, microsoft-pdb

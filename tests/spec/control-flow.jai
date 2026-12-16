@@ -408,13 +408,19 @@ main :: () {
     // An `ifx` written as a statement, with blocks that end in statements, runs as an `if` and gives no value.
     branch := 0;
 
-    ifx flag { branch = 1; } else { branch = 2; }
+    ifx flag {
+        branch = 1;
+    } else {
+        branch = 2;
+    }
+
     assert(branch == 1);
 
     // switch: the condition is evaluated even when the switch has no cases.
     only_chosen = 0;
 
     if pick(3) == {}
+
     assert(only_chosen == 3);
 
     // switch: `if x == { case ... }` matches integers, strings, enums, bools and floats, and breaks by default.

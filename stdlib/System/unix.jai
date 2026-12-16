@@ -238,7 +238,7 @@ get_passwd_for_user :: (username := "") -> (success: bool, p: Posix_Api_Users.pa
         if error == 0 return found != null, account;
 
         if error != cast(s32) Posix_Api_Errno.ERANGE {
-            Posix_Api_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) error);
+            Posix_Api_Set_Errno.set_errno(cast(Posix_Api_Errno.OS_Error_Code) error);
             return false, .{};
         }
 
@@ -251,6 +251,7 @@ get_passwd_for_user :: (username := "") -> (success: bool, p: Posix_Api_Users.pa
 
 #scope_file
 Posix_Api_Errno :: #import "internal/bindings/posix/errno";
+Posix_Api_Set_Errno :: #import "internal/errno-write";
 Posix_Api_Files :: #import "internal/bindings/posix/files";
 Posix_Api_Time :: #import "internal/bindings/posix/time";
 Posix_Api_Types :: #import "internal/bindings/posix/types";

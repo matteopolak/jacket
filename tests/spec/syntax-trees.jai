@@ -64,6 +64,7 @@ check_getting_nodes :: () {
     // Syntax tree nodes: every node keeps a pointer to its load, and its source position.
     all_loaded := true;
     for nodes if it.enclosing_load == null || it.l0 < 1 all_loaded = false;
+
     assert(all_loaded && root.enclosing_load == nodes[0].enclosing_load, "each node records the file it was loaded from");
 
     // Each call returns a copy that may be modified destructively.

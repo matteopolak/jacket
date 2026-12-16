@@ -19,6 +19,7 @@
         mount(*ui, *edit, build_editor);
 
         marks := Text_Mark.[.{ start = 0, end = 3, color = rgb(231, 17, 44) }];
+
         set_marks(*edit, marks);
 
         // The marks are copied: later reuse of the caller's memory cannot change paint.

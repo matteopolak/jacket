@@ -84,5 +84,6 @@ main :: () {
 
     // An expression that evaluates to a constant can be baked.
     sum_ten :: #bake_arguments proc(x = 3 + 2 * 3);
+
     assert(sum_ten(1) == 91);
 }

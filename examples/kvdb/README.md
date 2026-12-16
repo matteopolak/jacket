@@ -22,7 +22,6 @@ The data file is `kvdb.log` in the current folder; `--file` or `KVDB_FILE` picks
 - [protocol/](protocol): The line protocol (`commands.jai`), the server and client on `Extensions/Io` fibers, and the line reader they share.
 - [tests/](tests): `jacket test` in this folder. Recovery from a log cut at every byte of its last record, damage in the middle of the log, compaction, the record format, the protocol, and a server with several clients over real sockets.
 - [tools/smoke.sh](tools/smoke.sh): The same story with the built program. Not part of CI.
-- [FRICTION.md](FRICTION.md): What got in the way while writing it.
 
 ## How it works
 

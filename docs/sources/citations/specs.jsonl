@@ -1,3 +1,15 @@
+{"declaration": "POSIX.WCOREDUMP", "key": "spec-macos-sdk-sys-wait-h", "locator": "WCOREDUMP", "tier": "spec", "date": ""}
+{"declaration": "POSIX.WEXITSTATUS", "key": "spec-macos-sdk-sys-wait-h", "locator": "WEXITSTATUS", "tier": "spec", "date": ""}
+{"declaration": "POSIX.WIFCONTINUED", "key": "spec-macos-sdk-sys-wait-h", "locator": "WIFCONTINUED", "tier": "spec", "date": ""}
+{"declaration": "POSIX.WIFEXITED", "key": "spec-macos-sdk-sys-wait-h", "locator": "WIFEXITED", "tier": "spec", "date": ""}
+{"declaration": "POSIX.WIFSIGNALED", "key": "spec-macos-sdk-sys-wait-h", "locator": "WIFSIGNALED", "tier": "spec", "date": ""}
+{"declaration": "POSIX.WIFSTOPPED", "key": "spec-macos-sdk-sys-wait-h", "locator": "WIFSTOPPED", "tier": "spec", "date": ""}
+{"declaration": "POSIX.WSTOPSIG", "key": "spec-macos-sdk-sys-wait-h", "locator": "WSTOPSIG", "tier": "spec", "date": ""}
+{"declaration": "POSIX.WTERMSIG", "key": "spec-macos-sdk-sys-wait-h", "locator": "WTERMSIG", "tier": "spec", "date": ""}
+{"declaration": "POSIX.errno", "key": "spec-macos-sdk-sys-errno-h", "locator": "errno", "tier": "spec", "date": ""}
+{"declaration": "POSIX.off_t", "key": "spec-macos-sdk-sys-types-off-t-h", "locator": "off_t", "tier": "spec", "date": ""}
+{"declaration": "POSIX.size_t", "key": "spec-macos-sdk-sys-types-size-t-h", "locator": "size_t", "tier": "spec", "date": ""}
+{"declaration": "POSIX.ssize_t", "key": "spec-macos-sdk-sys-types-ssize-t-h", "locator": "ssize_t", "tier": "spec", "date": ""}
 {"declaration": "executable_formats.BIND_IMMEDIATE_MASK", "key": "spec-macos-sdk-mach-o-loader-h", "locator": "BIND_IMMEDIATE_MASK", "tier": "spec", "date": ""}
 {"declaration": "executable_formats.BIND_OPCODE_ADD_ADDR_ULEB", "key": "spec-macos-sdk-mach-o-loader-h", "locator": "BIND_OPCODE_ADD_ADDR_ULEB", "tier": "spec", "date": ""}
 {"declaration": "executable_formats.BIND_OPCODE_DONE", "key": "spec-macos-sdk-mach-o-loader-h", "locator": "BIND_OPCODE_DONE", "tier": "spec", "date": ""}

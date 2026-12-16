@@ -560,7 +560,7 @@ impl Compiler {
             }
             TypeKind::Enum(e) => {
                 if let Some(&member_scope) = self.ty.enum_member_scopes.get(&t)
-                    && let Some(ids) = self.scope(member_scope).names.get(&name).cloned()
+                    && let Some(ids) = self.scope_names(member_scope, name).cloned()
                     && ids
                         .iter()
                         .any(|&id| matches!(self.entity(id).kind, EntityKind::EnumMember { .. }))

@@ -320,9 +320,7 @@ impl Compiler {
 
         for (id, name) in self.declared(source) {
             let existing = self
-                .scope(target)
-                .names
-                .get(&name)
+                .scope_names(target, name)
                 .map_or(&[][..], |ids| ids.as_slice());
             let mut already_bound = false;
 
@@ -413,9 +411,7 @@ impl Compiler {
                 let index = sets.len();
 
                 sets.push(
-                    self.scope(target)
-                        .names
-                        .get(&name)
+                    self.scope_names(target, name)
                         .map(|ids| ids.to_vec())
                         .unwrap_or_default(),
                 );
@@ -468,14 +464,10 @@ impl Compiler {
             for name in ["it", "it_index"] {
                 let name = Sym::intern(name);
                 let missing = self
-                    .scope(body.scope)
-                    .names
-                    .get(&name)
+                    .scope_names(body.scope, name)
                     .is_none_or(|ids| ids.is_empty());
                 let found = self
-                    .scope(inserter)
-                    .names
-                    .get(&name)
+                    .scope_names(inserter, name)
                     .and_then(|ids| ids.last().copied());
 
                 if missing && let Some(id) = found {
@@ -489,8 +481,7 @@ impl Compiler {
         // The types of the `it` / `it_index` the macro declares, for the loop's name hints.
         let declared = ["it", "it_index"].map(|name| {
             let id = [names, body.scope].into_iter().find_map(|holder| {
-                self.scope(holder)
-                    .names
+                self.scope_all_names(holder)
                     .get(&Sym::intern(name))?
                     .last()
                     .copied()
@@ -518,7 +509,7 @@ impl Compiler {
 
             let original = Sym::intern(original);
             let Some((holder, id)) = [names, body.scope].into_iter().find_map(|holder| {
-                let id = *self.scope(holder).names.get(&original)?.last()?;
+                let id = *self.scope_names(holder, original)?.last()?;
                 Some((holder, id))
             }) else {
                 if let Some(at) = at {
@@ -544,7 +535,7 @@ impl Compiler {
                 self.ide_note_entity(alias_id);
             }
 
-            if let Some(ids) = self.scope_mut(holder).names.get_mut(&original) {
+            if let Some(ids) = self.scope_names_mut(holder, original) {
                 ids.retain(|&e| e != id);
             }
 
@@ -565,7 +556,7 @@ impl Compiler {
             {
                 let Some(id) = [names, body.scope]
                     .into_iter()
-                    .find_map(|holder| self.scope(holder).names.get(&name)?.last().copied())
+                    .find_map(|holder| self.scope_names(holder, name)?.last().copied())
                 else {
                     continue;
                 };

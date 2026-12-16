@@ -35,7 +35,6 @@ The template is HTML with `{{ placeholders }}`: `title`, `content`, `nav`, `root
 - [demo/](demo): A small site to try it on.
 - [tests/](tests): `jacket test` in this folder. The Markdown forms, the small parts, and whole builds in temporary folders.
 - [tools/smoke.sh](tools/smoke.sh): Builds the program and checks the demo site's output. Not part of CI.
-- [FRICTION.md](FRICTION.md): What got in the way while writing it.
 
 ## How it works
 

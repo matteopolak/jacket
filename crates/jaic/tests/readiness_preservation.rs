@@ -179,7 +179,9 @@ fn readiness_constant_run_failure_is_terminal() {
         .iter()
         .find(|module| module.name == "Flags")
         .unwrap();
-    let ready = compiler.scope(flags.scope).names[&Sym::intern("ready")][0];
+    let ready = compiler
+        .scope_names(flags.scope, Sym::intern("ready"))
+        .unwrap()[0];
 
     assert!(matches!(
         compiler.entity(ready).state,

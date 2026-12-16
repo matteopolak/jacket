@@ -318,8 +318,7 @@ impl Compiler {
 
         self.expand_pending(scope)?;
         let mut declared: Vec<Sym> = self
-            .scope(scope)
-            .names
+            .scope_all_names(scope)
             .iter()
             .filter(|(_, ids)| {
                 ids.iter().any(|&id| {
