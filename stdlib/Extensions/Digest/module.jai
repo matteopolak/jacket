@@ -7,7 +7,8 @@
 //
 // Three things to know. MD5 and SHA-1 are broken: use them for formats and protocols that ask for them, not for
 // security. No digest is for storing passwords (use a slow, salted password hash). And a digest is not a message
-// authentication code: a digest of key and data is not authentication.
+// authentication code: a digest of key and data is not authentication, so use `hmac` (and `equal` to compare codes). `hkdf` derives keys
+// from a secret.
 //
 // ```jai
 // #import "Extensions/Digest";
@@ -28,5 +29,6 @@
 #load "engine.jai";
 #load "meow.jai";
 #load "api.jai";
+#load "keyed.jai";
 #load "fast.jai";
 #load "text.jai";

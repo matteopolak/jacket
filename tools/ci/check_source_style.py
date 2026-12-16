@@ -60,6 +60,8 @@ TARGET_ENV = "CARGO_TARGET_DIR"
 HOST_PATH_ALLOWED = {
     "crates/jacket/src/upgrade/managed.rs": "cache and install paths for fake homes",
     "crates/jai-language-server/src/document.rs": "Windows file URI and path conversion cases",
+    "stdlib/Extensions/File/places.jai": "doc examples of home folders",
+    "stdlib/Extensions/File/tests/places.jai": "made-up home folders as input",
     "stdlib/Extensions/Postgres/tests/managed.jai": "per-OS cache folder for fake homes",
     "stdlib/Extensions/SDL3/declarations.jai": "SDL's own documentation comments show example home folders",
     "stdlib/SDL/declarations.jai": "SDL's own documentation comments show example home folders",

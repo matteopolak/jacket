@@ -2,6 +2,7 @@
 use super::parameters::{ParameterContract, ParameterContractState};
 use crate::diagnostics::Code;
 use crate::ide::Recorder;
+use crate::sema::namespaces::Expanding;
 use crate::sema::scope::{EntityKind, ImportEntry, Pending, PendingState, ScopeKind, UsingEntry};
 use crate::sema::{Arc, Compiler, EntityId, Result, ScopeId, Sym, ast, err, lower, procs};
 use crate::sema::{MODULE_ASM_NOTE, SECTION_NOTE};
@@ -53,7 +54,16 @@ impl Compiler {
         mut vis: ast::ScopeKind,
     ) -> Result<ast::ScopeKind> {
         for stmt in stmts {
-            match self.declare_stmt(scope, file_scope, stmt, vis) {
+            if matches!(stmt.kind, ast::StmtKind::Empty) {
+                continue;
+            }
+
+            let order = self.statement_order(scope, stmt.span.start);
+            let result = self.in_statement(order, scope, file_scope, |c| {
+                c.declare_stmt(scope, file_scope, stmt, vis)
+            });
+
+            match result {
                 Ok(next) => vis = next,
                 // The editor keeps the error and goes on: the directives after one bad
                 // statement (`#assert`, `#run`, `#poke_name`) still check, so the names in
@@ -63,6 +73,46 @@ impl Compiler {
         }
 
         Ok(vis)
+    }
+
+    /// The place of the next statement of `scope` among its declarations: its rank in the
+    /// module's source for a module or file scope, its offset for the body of a struct, so
+    /// that it is the same however late the statement is declared.
+    pub(crate) fn statement_order(&mut self, scope: ScopeId, start: u32) -> u32 {
+        if matches!(self.scope(scope).kind, ScopeKind::Struct(_)) {
+            return start.saturating_mul(2).saturating_add(2).min(1 << 30);
+        }
+
+        let module = self.scope(scope).module.0 as usize;
+        let count = &mut self.ns.modules[module].statements;
+
+        *count += 1;
+        count.saturating_mul(2).min(1 << 30)
+    }
+
+    /// Runs `f`, which declares a statement of `scope` at `order`. Inside the expansion of a
+    /// pending item of `scope` the statement keeps the item's place.
+    pub(crate) fn in_statement<T>(
+        &mut self,
+        order: u32,
+        scope: ScopeId,
+        file_scope: ScopeId,
+        f: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        if Expanding::order_in(self.ns.expanding.filter(|e| !e.statement), scope).is_some() {
+            return f(self);
+        }
+
+        let saved = self.ns.expanding.replace(Expanding {
+            order,
+            scope,
+            file_scope,
+            statement: true,
+        });
+        let out = f(self);
+
+        self.ns.expanding = saved;
+        out
     }
 
     fn target_scope(&self, scope: ScopeId, file_scope: ScopeId, vis: ast::ScopeKind) -> ScopeId {

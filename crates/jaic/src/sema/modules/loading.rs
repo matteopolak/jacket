@@ -46,7 +46,10 @@ impl Compiler {
     /// Distribution boundary for library-owned helpers, checked before cache hits.
     /// Canonical paths cover relative traversal and native filesystem aliases alike.
     fn check_source_access(&self, path: &Path, span: Span) -> Result<()> {
-        if span == Span::NONE && self.ed.is_selected_entry(&self.src.canon(path)) {
+        if span == Span::NONE
+            && (self.ed.is_selected_entry(&self.src.canon(path))
+                || self.src.export_entry.as_deref() == Some(&*self.src.canon(path)))
+        {
             return Ok(());
         }
 
@@ -132,6 +135,11 @@ impl Compiler {
 
     fn load_file_inner(&mut self, path: &Path, module: ModuleId, span: Span) -> Result<()> {
         self.check_not_stopped(span)?;
+
+        if let Some(replayed) = self.replay_loaded(path, module) {
+            return replayed;
+        }
+
         let parsing = crate::progress::enter(crate::progress::Phase::Parsing);
 
         if self.ed.allows_parse_ahead()
@@ -292,6 +300,7 @@ impl Compiler {
             return self.ns.module_load_result(id);
         }
 
+        let stored = self.stored_unit(entry, &params);
         let id = ModuleId(self.ns.modules.len() as u32);
         let scope = self.new_scope(ScopeKind::Module, Some(self.ns.root_scope), id, None);
 
@@ -306,6 +315,7 @@ impl Compiler {
             scope,
             params,
             param_entities: Vec::new(),
+            statements: 0,
             program_params: Vec::new(),
             parameter_contracts: Vec::new(),
             exported_usings: Vec::new(),
@@ -315,7 +325,10 @@ impl Compiler {
             files: Vec::new(),
         });
         self.ns.module_cache.insert(key, id);
-        let loaded = self.load_file(entry, id, span);
+        let loaded = crate::memory_limit::track_units(|| match stored {
+            Some(records) => self.import_files(id, Arc::new(records), entry),
+            None => self.load_file(entry, id, span),
+        });
 
         self.ns.modules[id.0 as usize].loading = false;
 
@@ -440,6 +453,7 @@ impl Compiler {
             scope,
             params,
             param_entities: Vec::new(),
+            statements: 0,
             program_params: Vec::new(),
             parameter_contracts: Vec::new(),
             exported_usings: Vec::new(),

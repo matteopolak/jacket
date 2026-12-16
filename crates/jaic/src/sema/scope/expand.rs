@@ -87,6 +87,7 @@ impl Compiler {
             order,
             scope,
             file_scope,
+            statement: false,
         });
         let out = f(self);
 

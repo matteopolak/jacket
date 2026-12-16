@@ -19,6 +19,9 @@ pub struct Expanding {
     pub order: u32,
     pub scope: ScopeId,
     pub file_scope: ScopeId,
+    /// Set for the place of a statement being declared, clear for the expansion of a pending
+    /// item: a statement of another scope declared inside the first still takes its own place.
+    pub statement: bool,
 }
 
 impl Expanding {
@@ -39,9 +42,9 @@ pub struct Namespaces {
     pub(in crate::sema) module_failures:
         Probed<HashMap<ModuleId, Box<Diagnostic>>, { W::NsModuleFailures as usize }>,
     /// Scopes, indexed by `ScopeId`.
-    pub scopes: Probed<Vec<scope::Scope>, { W::NsScopes as usize }>,
+    pub scopes: Probed<super::chunked::Chunked<scope::Scope>, { W::NsScopes as usize }>,
     /// Entities, indexed by `EntityId`.
-    pub entities: Probed<Vec<scope::Entity>, { W::NsEntities as usize }>,
+    pub entities: Probed<super::chunked::Chunked<scope::Entity>, { W::NsEntities as usize }>,
     /// Libraries declared with `#library` and `#system_library`, indexed by `LibraryId`.
     pub libraries: Probed<Vec<decls::LibraryInfo>, { W::NsLibraries as usize }>,
     /// The outermost scope, which every other scope ends in.
@@ -93,6 +96,9 @@ pub struct Namespaces {
     /// module entry path: (name, value expression, scope it is evaluated in). Applied to
     /// the module's instance as soon as both exist, before anything reads the parameter.
     pub program_param_settings: Vec<(PathBuf, Sym, ast::Expr, ScopeId)>,
+    /// The units declared from records, so that a file one loads later (from a conditional
+    /// item) is declared from them too.
+    pub(in crate::sema) replays: HashMap<ModuleId, crate::sema::unit_cache::Replay>,
 }
 
 impl Default for Namespaces {
@@ -124,6 +130,7 @@ impl Default for Namespaces {
             named_imports_done: 0,
             expanding: None,
             program_param_settings: Vec::default(),
+            replays: HashMap::default(),
         }
     }
 }

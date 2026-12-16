@@ -74,6 +74,9 @@ pub struct SourceState {
     /// Import sites and failed asserts, for tools that attribute a failure to the file that asked
     /// for the code (`sema::import_trace`).
     pub(in crate::sema) import_trace: super::ImportTrace,
+    /// The entry file of the unit an export compile writes the records of (canonical): it may
+    /// be a standard-library internal unit, which only library code loads otherwise.
+    pub(in crate::sema) export_entry: Option<PathBuf>,
 }
 
 impl SourceState {
@@ -100,6 +103,7 @@ impl SourceState {
             program_sources: Vec::default(),
             twin_outbox: Probed::default(),
             import_trace: super::ImportTrace::default(),
+            export_entry: None,
         }
     }
 }

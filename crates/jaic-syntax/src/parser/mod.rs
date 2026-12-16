@@ -27,6 +27,7 @@ mod ide;
 pub mod ide_facts;
 mod procedure;
 mod stmt;
+mod stub;
 mod syntax;
 #[cfg(test)]
 mod tests;
@@ -39,6 +40,7 @@ pub use ide::{
 };
 pub use ide::{parse_block_callees_ide, parse_callees_ide};
 pub use stmt::check_bits;
+pub use stub::{StubShape, StubSource, stub_shape, stub_stmt};
 pub use syntax::Syntax;
 
 use crate::ast::{File, Ident, Note, Stmt};
@@ -104,6 +106,37 @@ pub fn parse_file_stoppable(
 
 /// How many statements `parse_file_stoppable` parses between two questions to `stop`.
 pub const STOP_POLL_STATEMENTS: u32 = 256;
+
+/// Whether two syntax trees are the same but for the file they were read from and the numbers
+/// given to their nodes in the order they were made: what a statement read again from its range
+/// must equal.
+pub fn same_shape(a: &dyn std::fmt::Debug, b: &dyn std::fmt::Debug) -> bool {
+    shape_text(a) == shape_text(b)
+}
+
+/// A tree's debug text with the numbers that differ between two parses of the same text (the
+/// file, and the ids made in creation order) taken out.
+fn shape_text(tree: &dyn std::fmt::Debug) -> String {
+    let text = format!("{tree:?}");
+    let mut out = String::new();
+    let mut rest = text.as_str();
+
+    while let Some(at) = [rest.find("FileId("), rest.find("AstId(")]
+        .into_iter()
+        .flatten()
+        .min()
+    {
+        let open = at + rest[at..].find('(').unwrap_or(0);
+        let close = open + rest[open..].find(')').unwrap_or(0);
+
+        out.push_str(&rest[..=open]);
+        out.push(')');
+        rest = &rest[close + 1..];
+    }
+
+    out.push_str(rest);
+    out
+}
 
 /// Parses the one top-level statement in `text[range]`, the way [`parse_file_for_target`] (for a
 /// `target`) or [`parse_file`] (for none) parses it as part of the whole file: spans are offsets into `text`

@@ -559,6 +559,7 @@ in_no_file!(
     crate::types::TypeId,
     (crate::types::TypeId, crate::intern::Sym),
     (crate::sema::scope::ScopeId, usize),
+    (crate::sema::scope::ScopeId, crate::intern::Sym),
 );
 
 /// The keys of one file, each with its contributions.
@@ -892,6 +893,11 @@ impl<T: Keyed> OwnedSet<T> {
     /// Whether any owner noted `item`.
     pub fn contains(&self, item: &T) -> bool {
         self.notes.contributions(item).next().is_some()
+    }
+
+    /// Every item some owner noted.
+    pub fn keys(&self) -> impl Iterator<Item = &T> {
+        self.notes.keys()
     }
 
     /// The owners that noted `item`.

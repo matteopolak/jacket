@@ -28,8 +28,12 @@ const DEFAULT_RUN_BUDGET: u64 = 10 * jaic::ide::lint_compile::CheckLimits::DEFAU
 pub(super) fn run(cli: Cli) -> ExitCode {
     jaic::knobs::set(tuning::knobs(&cli));
 
-    if cli.timings_raw {
+    if cli.timings_raw || cli.tuning.alloc_stats {
         timings::enable();
+    }
+
+    if cli.tuning.alloc_stats {
+        jaic::alloc_profile::enable();
     }
 
     start_progress(&cli);
@@ -82,9 +86,22 @@ fn compile_and_run(mut cli: Cli) -> ExitCode {
     };
     let fs: SharedFs = Arc::new(NativeFs);
 
-    if cli.tuning.unit_records {
-        return print_unit_records(options, fs, &path);
+    if cli.tuning.unit_store_loaded {
+        let Some(store) = cli.tuning.unit_store.as_deref() else {
+            print_error("`-dev_unit_store_loaded` needs `-dev_unit_store`");
+            return ExitCode::from(2);
+        };
+
+        return store_loaded_units(options, fs, &path, store);
     }
+
+    if cli.tuning.unit_records {
+        return print_unit_records(options, fs, &path, cli.tuning.unit_store.as_deref());
+    }
+
+    let mut options = options;
+
+    options.unit_store.clone_from(&cli.tuning.unit_store);
 
     let library = options.stdlib_root().unwrap_or(&stdlib).to_path_buf();
 
@@ -907,13 +924,82 @@ fn write_program(
     }
 }
 
+/// `-dev_unit_store_loaded`: writes the records of each unit the program at `program` loads, with
+/// the parameters it loads it with, into `store`. A unit that does not export is named and left out.
+fn store_loaded_units(
+    options: jaic::sema::Options,
+    fs: SharedFs,
+    program: &Path,
+    store: &Path,
+) -> ExitCode {
+    use jaic::sema::unit_cache;
+
+    let units = match unit_cache::loaded_units(options.clone(), fs.clone(), program) {
+        Ok(units) => units,
+        Err(error) => {
+            print_error(&format!("cannot load `{}`: {error:?}", program.display()));
+            return ExitCode::from(1);
+        }
+    };
+
+    if let Err(error) = std::fs::create_dir_all(store) {
+        print_error(&format!("cannot create `{}`: {error}", store.display()));
+        return ExitCode::from(1);
+    }
+
+    for (entry, params) in units {
+        match unit_cache::export_unit_with(options.clone(), fs.clone(), &entry, params) {
+            Ok(records) => {
+                let file = unit_cache::store_file(store, &records.unit.path, &records.unit.params);
+
+                if let Err(error) = std::fs::write(&file, unit_cache::codec::encode(&records)) {
+                    print_error(&format!("cannot write `{}`: {error}", file.display()));
+                    return ExitCode::from(1);
+                }
+            }
+            Err(error) => println!("not stored: {}: {error:?}", entry.display()),
+        }
+    }
+
+    ExitCode::SUCCESS
+}
+
 /// `-dev_unit_records`: the records of the unit whose entry file is `entry`, as the module cache
 /// would write them. The text is the same under every `JAIC_*_SCRAMBLE` seed.
-fn print_unit_records(options: jaic::sema::Options, fs: SharedFs, entry: &Path) -> ExitCode {
-    match jaic::sema::unit_cache::export_unit(options, fs, entry) {
+fn print_unit_records(
+    options: jaic::sema::Options,
+    fs: SharedFs,
+    entry: &Path,
+    store: Option<&Path>,
+) -> ExitCode {
+    // `Runtime_Support` is the one unit the compiler loads with parameters.
+    let params = if entry
+        .parent()
+        .and_then(Path::file_name)
+        .is_some_and(|n| n == "Runtime_Support")
+    {
+        jaic::sema::unit_cache::runtime_support_params(&options)
+    } else {
+        Vec::new()
+    };
+
+    match jaic::sema::unit_cache::export_unit_with(options, fs, entry, params) {
         Ok(records) => {
-            println!("{records:#?}");
-            ExitCode::SUCCESS
+            let Some(store) = store else {
+                println!("{records:#?}");
+                return ExitCode::SUCCESS;
+            };
+            let file =
+                jaic::sema::unit_cache::store_file(store, &records.unit.path, &records.unit.params);
+            let bytes = jaic::sema::unit_cache::codec::encode(&records);
+
+            match std::fs::create_dir_all(store).and_then(|()| std::fs::write(&file, bytes)) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    print_error(&format!("cannot write `{}`: {error}", file.display()));
+                    ExitCode::from(1)
+                }
+            }
         }
         Err(error) => {
             // The lines `-cache_stats` prints for a unit the cache would rerun.

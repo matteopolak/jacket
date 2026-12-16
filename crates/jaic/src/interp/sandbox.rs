@@ -41,7 +41,7 @@ use guest::{
 };
 use symbols::{LibcFn, SandboxFn};
 
-use super::errno::{EBADF, EEXIST, EINVAL, EISDIR, ENOENT, ENOTDIR, ENOTEMPTY, EPERM};
+use super::errno::{EAGAIN, EBADF, EEXIST, EINVAL, EISDIR, ENOENT, ENOTDIR, ENOTEMPTY, EPERM};
 
 /// Too many levels of symbolic links (Linux number; `set_errno` renumbers it).
 const ELOOP: u64 = 40;
@@ -401,6 +401,8 @@ struct OpenFile {
     writable: bool,
     append: bool,
     eof: bool,
+    /// The `flock` lock this descriptor holds: `Some(true)` exclusive, `Some(false)` shared.
+    lock: Option<bool>,
 }
 
 struct DirStream {
@@ -667,6 +669,7 @@ impl SandboxHost {
                 writable,
                 append: open.append,
                 eof: false,
+                lock: None,
             },
         );
         Ok(fd)
@@ -781,6 +784,74 @@ impl SandboxHost {
         file.pos = target as usize;
         file.eof = false;
         Some(target)
+    }
+
+    /// `flock(fd, operation)` with `LOCK_SH` 1, `LOCK_EX` 2, `LOCK_NB` 4 and `LOCK_UN` 8, which Linux and macOS number
+    /// alike. The program runs alone, so a lock that another descriptor holds is never released during a wait: a call
+    /// that would wait fails with `EAGAIN` whether or not it asked for `LOCK_NB`. A descriptor's lock ends with its
+    /// `close`.
+    fn flock(&mut self, fd: i64, operation: u32) -> Result<(), u64> {
+        const SHARED: u32 = 1;
+        const EXCLUSIVE: u32 = 2;
+        const UNLOCK: u32 = 8;
+
+        let path = self.fds.get(&fd).ok_or(EBADF)?.path.clone();
+
+        if operation & UNLOCK != 0 {
+            self.fds.get_mut(&fd).ok_or(EBADF)?.lock = None;
+            return Ok(());
+        }
+
+        let exclusive = match operation & (SHARED | EXCLUSIVE) {
+            SHARED => false,
+            EXCLUSIVE => true,
+            _ => return Err(EINVAL),
+        };
+        let held_elsewhere = self
+            .fds
+            .iter()
+            .filter(|(other, file)| **other != fd && file.path == path)
+            .filter_map(|(_, file)| file.lock)
+            .any(|other| exclusive || other);
+
+        if held_elsewhere {
+            return Err(EAGAIN);
+        }
+
+        self.fds.get_mut(&fd).ok_or(EBADF)?.lock = Some(exclusive);
+        Ok(())
+    }
+
+    /// The `struct statvfs` at `out` for the volume holding `path`: the sandbox's one virtual volume of a gigabyte,
+    /// less what its files use.
+    fn fill_volume(&self, path: &str, out: u64) -> Result<(), u64> {
+        if !self.fs.is_dir(path) && !self.fs.exists_file(path) {
+            return Err(ENOENT);
+        }
+
+        const BLOCK: u64 = 4096;
+        const BLOCKS: u64 = 262_144;
+
+        let used = self
+            .fs
+            .files
+            .keys()
+            .map(|path| self.fs.file_size(path) as u64)
+            .sum::<u64>()
+            .div_ceil(BLOCK);
+        let free = BLOCKS.saturating_sub(used);
+        let volume = records::VolumeStat {
+            block_size: BLOCK,
+            blocks: BLOCKS,
+            free,
+            available: free,
+            files: 1 << 20,
+            files_free: 1 << 19,
+            name_max: 255,
+        };
+
+        records::fill_volume(self.abi(), out, &volume);
+        Ok(())
     }
 
     fn fill_stat(&self, path: &str, out: u64) -> Result<(), u64> {

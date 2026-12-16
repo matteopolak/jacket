@@ -31,7 +31,6 @@ import sys
 import tempfile
 from pathlib import Path
 import build_slot
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from toolkit import llvm
 from toolkit.process import run as toolkit_run

@@ -190,6 +190,36 @@ What a hello `-check` holds, by `jaic` build (Linux, 4 cores, `/proc/PID/smaps` 
 
 So a development build's peak is mostly LLVM, not the compiler: the shared library's pages are the largest part, touched by the loader's relocations and static initialisers even though `-check` never calls it, and release archives never load it ([lazy backend](lazy-backend.md)). The rest is the same in both. The live heap at its peak is 10.8 MB of 61.5 MB allocated over the run (`jaic-alloc: total` 101.6 k blocks): the lowered bodies' `CallArg` lists made by `new_entity` (1.2 MB), the parser's `Arg`, `Param` and `Ident` vectors (1.8 MB between them), `ir::Builder` instruction buffers (0.5 MB), and scope tables from overload ranking (0.4 MB); 504 other sites are each under 2%. The anonymous 14.6 MiB is that heap plus the allocator's retained pages, thread stacks and the 4 KiB spelling blocks.
 
+### Peak memory of a large build
+
+A debug build of a 96 thousand line program (216 files) with the standard library it loads, on x86-64 Linux with `-threads 1`, holds about 420 MB of live heap when the front end has finished and peaks in code generation, 110 MB higher, while the object file is built. Everything the front end made is still alive then, because the build program may ask for it until the output is written. `jaic -dev_alloc_stats` prints this breakdown ([finding where memory goes](../tools/development.md#finding-where-memory-goes)). Live heap at the peak, by what holds it:
+
+| Owner | Live at the peak |
+| --- | --- |
+| Records and the export state behind `TYPECHECKED` messages | about 100 MB |
+| Object file under construction: sections, symbols, relocations | about 70 MB |
+| Syntax trees | about 65 MB |
+| Intermediate code: bodies, string globals, the stack trace pass | about 60 MB |
+| Entities and scopes | about 55 MB |
+| DWARF being encoded and installed | about 45 MB |
+| Interpreter and program memory | about 30 MB |
+
+What changed:
+
+- ELF and COFF objects are written to the file as the writer lays them out, not built as a second copy in memory first (Mach-O is patched after layout and still is), and the encoded debug sections move into the object instead of being copied.
+- The allocator hands a freed page back after 10 ms, not after a second, so the pages of data the front end freed no longer stay resident through code generation (`allocator.rs`).
+
+Peak resident memory of that build before and after, in MiB:
+
+| Threads | Before | After |
+| --- | --- | --- |
+| 1 | 654 | 577 |
+| default (8) | 757 | 654 |
+
+With more threads, the compile units of debug information are encoded at the same time, and each holds its part of the tree until it is done: about 50 MB more than one thread holds.
+
+What stays, largest first: records live until the compile ends, because the struct a build program built from a record is found again by the record's id and a record can still be changed; entities and scopes live in vectors that double as they grow, so a table is copied whole while it grows and up to half of its last allocation is unused; the object writer holds every section, symbol and relocation until it has laid the file out; the stack trace pass adds about a dozen blocks to every procedure.
+
 ### Ideas tried and not adopted
 
 - **Fewer debug variable records in `-o` builds.** The `dbg_declare` records are 9.2% of `opt` plus `llc` on `nbody.jai` (8,140 M instructions with them, 7,389 M without), and jaic's own work to make them is under 0.1% of a build, so the cost is in LLVM's passes. Debugger output must stay the same, and the cheap cuts all change it: the 69 `dbg.addr` records of variables that are not in a slot are 0.7% of the total (deleting them outright, not just turning them into `dbg_value`), and they keep a parameter's address valid for the whole procedure; switching `llc` to the older variable-location pass is 3.8% of `llc` but moves the ranges in the location lists (`-experimental-debug-variable-locations=false`, compared with `llvm-dwarfdump`). Nothing was changed. The earlier measurements are in [the LLVM backend page](../native/llvm-backend.md#what-in-our-ir-costs).

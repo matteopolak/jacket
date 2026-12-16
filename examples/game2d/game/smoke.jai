@@ -285,7 +285,7 @@ smoke_render :: (smoke: *Smoke, cli: Cli, assets: *Assets) -> Renderer, bool {
         hashes[pass] = XXH64_of(string.{ frame.stride * frame.height, frame.data.data });
 
         check(smoke, frame.width == VIEW_W * 2 && frame.height == VIEW_H * 2, "the frame is % x %", frame.width, frame.height);
-        free(*frame);
+        deinit(*frame);
     }
 
     check(smoke, lit_pixels > 2000, "the frame has content: % lit pixels", lit_pixels);

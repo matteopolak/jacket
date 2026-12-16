@@ -8,12 +8,14 @@
 //! string constant) starts resolved; every other entity starts unresolved and resolves from its
 //! syntax when something asks, as for an uncached unit.
 use std::path::Path;
+use std::sync::Arc;
 
 use super::export::unit_name;
 use super::records::{
-    Answer, EntityRecord, Outcome, ScopeSlot, ScopeStatement, StatementKind, SymValue, TypeRef,
-    UnitRecords,
+    Answer, EntityRecord, Outcome, ScopeSlot, ScopeStatement, SpanRecord, StatementKind, SymValue,
+    TypeRef, UnitRecords,
 };
+use crate::fxhash::HashMap;
 use crate::intern::Sym;
 use crate::sema::scope::{EntityId, EntityState, Resolved, ScopeKind};
 use crate::sema::{
@@ -25,82 +27,179 @@ impl Compiler {
     /// declares its statements. A later `#import` of `entry` finds the module.
     pub fn import_unit(&mut self, records: &UnitRecords, entry: &Path) -> Result<ModuleId> {
         let name = unit_name(entry);
-        let module = self.new_module(&name, Some(entry.to_path_buf()), Vec::new());
-        let module_scope = self.ns.modules[module.0 as usize].scope;
-        let dir = entry.parent().map(Path::to_path_buf).unwrap_or_default();
-        let key = (self.src.canon(entry), Vec::new());
+        let params = super::export::param_values(&records.unit.params).unwrap_or_default();
+        let module = self.new_module(&name, Some(entry.to_path_buf()), params.clone());
+        let key = (self.src.canon(entry), params);
 
         self.ns.module_cache.insert(key, module);
+        self.import_files(module, Arc::new(records.clone()), entry)?;
+        self.apply_program_params(module);
+        Ok(module)
+    }
 
-        let mut files = Vec::new();
-        let mut file_scopes = Vec::new();
+    /// The records of the unit whose entry file is `entry` in the store `-dev_unit_store` names,
+    /// if there are any and they are the bytes of a unit of that name.
+    pub(in crate::sema) fn stored_unit(
+        &self,
+        entry: &Path,
+        params: &[(Sym, Value, TypeId)],
+    ) -> Option<UnitRecords> {
+        let store = self.options.unit_store.as_deref()?;
+        let unit = self.unit_path(entry);
+        let key = super::export::param_key(params)?;
+        let bytes = self.src.fs.read(&super::store_file(store, &unit, &key))?;
+        let records = super::codec::decode(&bytes)?;
 
-        for record in &records.files {
-            let path = dir.join(&record.path);
-            let canonical = self.src.canon(&path);
+        (records.unit.path == unit && records.unit.params == key && !records.files.is_empty())
+            .then_some(records)
+    }
 
-            self.src.file_by_path.insert(
-                (canonical, module),
-                crate::sema::modules::FileLoadState::Ready,
-            );
-            let file = self.read_source(&path, Span::NONE)?;
-            let scope = self.new_scope(ScopeKind::File, Some(module_scope), module, Some(file));
+    /// Declares the files of `records` into `module`: the entry file, then the files it loads
+    /// where it loads them.
+    pub(in crate::sema) fn import_files(
+        &mut self,
+        module: ModuleId,
+        records: Arc<UnitRecords>,
+        entry: &Path,
+    ) -> Result<()> {
+        let dir = self.src.canon(entry.parent().unwrap_or(Path::new("")));
+        let done = vec![false; records.files.len()];
+        let scopes = vec![None; records.files.len()];
+        let paths = records
+            .files
+            .iter()
+            .map(|f| self.src.canon(&dir.join(&f.path)))
+            .collect();
+        let mut declared: HashMap<SpanRecord, Vec<usize>> = HashMap::default();
 
-            self.src.files.push(FileInfo {
-                id: file,
-                path: SourcePath::File(path.clone()),
-                module,
-                scope,
-            });
-            self.ns.modules[module.0 as usize].files.push(file);
-            files.push((file, scope, path));
-            file_scopes.push(scope);
+        for (at, entity) in records.entities.iter().enumerate() {
+            if let Some(range) = entity.declaration {
+                declared.entry(range).or_default().push(at);
+            }
         }
 
-        for (at, record) in records.files.iter().enumerate() {
-            let (file, file_scope, path) = &files[at];
-            let text = self.src.sources.get(*file).text.clone();
-            let target = self.library_platform(path);
-            let mut vis = ast::ScopeKind::Export;
+        let mut replay = Replay {
+            records,
+            module,
+            paths,
+            declared,
+            done,
+            scopes,
+        };
 
-            for statement in &record.statements {
-                let range = statement.range.start as usize..statement.range.end as usize;
+        let result = self.replay_file(&mut replay, 0);
 
-                match statement.kind {
-                    StatementKind::Scope(kind) => {
-                        vis = match kind {
-                            ScopeStatement::File => ast::ScopeKind::File,
-                            ScopeStatement::Export => ast::ScopeKind::Export,
-                            ScopeStatement::Module => ast::ScopeKind::Module,
-                        };
-                    }
-                    StatementKind::Declaration => {
-                        let stmt = crate::parser::parse_decl_range(*file, &text, range, target)
-                            .map_err(Box::new)?;
+        self.ns.replays.insert(module, replay);
+        result
+    }
 
-                        self.declare_stmt(module_scope, *file_scope, &stmt, vis)?;
+    /// Declares the file at `path` of `module` from the records the module was imported from, if
+    /// there are any and they have the file: a file a conditional item loads, after the unit
+    /// was imported. `None` when the file is to be read from source.
+    pub(in crate::sema) fn replay_loaded(
+        &mut self,
+        path: &Path,
+        module: ModuleId,
+    ) -> Option<Result<()>> {
+        let mut replay = self.ns.replays.remove(&module)?;
+        let result = replay
+            .paths
+            .iter()
+            .position(|p| p == path)
+            .map(|at| self.replay_file(&mut replay, at));
 
-                        for entity in &records.entities {
-                            if entity.declaration == Some(statement.range) {
-                                self.preset_entity(entity, module_scope, &file_scopes);
-                            }
+        self.ns.replays.insert(module, replay);
+        result
+    }
+
+    /// Declares file `at` of the unit as a load of it would: its scope, then its statements in
+    /// order, a `#load` declaring the file it names in its place.
+    fn replay_file(&mut self, replay: &mut Replay, at: usize) -> Result<()> {
+        if std::mem::replace(&mut replay.done[at], true) {
+            return Ok(());
+        }
+
+        let records = Arc::clone(&replay.records);
+        let record = &records.files[at];
+        let module = replay.module;
+        let module_scope = self.ns.modules[module.0 as usize].scope;
+        let path = replay.paths[at].clone();
+        let canonical = path.clone();
+
+        self.src.file_by_path.insert(
+            (canonical, module),
+            crate::sema::modules::FileLoadState::Ready,
+        );
+        let file = self.read_source(&path, Span::NONE)?;
+        let file_scope = self.new_scope(ScopeKind::File, Some(module_scope), module, Some(file));
+
+        replay.scopes[at] = Some(file_scope);
+        self.src.files.push(FileInfo {
+            id: file,
+            path: SourcePath::File(path.clone()),
+            module,
+            scope: file_scope,
+        });
+        self.ns.modules[module.0 as usize].files.push(file);
+
+        let text = self.src.sources.get(file).text.clone();
+        let target = self.library_platform(&path);
+        let mut vis = ast::ScopeKind::Export;
+        let stubs = target.map(|t| crate::parser::StubSource::new(text.clone(), file, t));
+
+        for statement in &record.statements {
+            let range = statement.range.start as usize..statement.range.end as usize;
+            // The place the statement has in the unit's source, as declaring it from source gives.
+            let order = self.statement_order(module_scope, 0);
+
+            match statement.kind {
+                StatementKind::Scope(kind) => {
+                    vis = match kind {
+                        ScopeStatement::File => ast::ScopeKind::File,
+                        ScopeStatement::Export => ast::ScopeKind::Export,
+                        ScopeStatement::Module => ast::ScopeKind::Module,
+                    };
+                }
+                StatementKind::Checked => {}
+                StatementKind::Load(index) => self.replay_file(replay, index as usize)?,
+                StatementKind::Declaration | StatementKind::Directive => {
+                    let stmt = match (&statement.stub, &stubs) {
+                        (Some(shape), Some(source)) => crate::parser::stub_stmt(source, shape),
+                        _ => crate::parser::parse_decl_range(file, &text, range, target)
+                            .map_err(Box::new)?,
+                    };
+
+                    self.in_statement(order, module_scope, file_scope, |c| {
+                        c.declare_stmt(module_scope, file_scope, &stmt, vis)
+                    })?;
+
+                    if statement.kind == StatementKind::Declaration {
+                        for &at in replay.declared.get(&statement.range).into_iter().flatten() {
+                            self.preset_entity(&records.entities[at], module_scope, &replay.scopes);
                         }
                     }
                 }
             }
         }
 
-        self.apply_program_params(module);
-        Ok(module)
+        Ok(())
     }
 
     /// Gives the entity `record` describes its answer, when the record holds one this part
     /// reads. The entity is found by name, ordinal and where it sits; one that is not where the
     /// record says (or whose declaration is not the one recorded) stays unresolved.
-    fn preset_entity(&mut self, record: &EntityRecord, module_scope: ScopeId, files: &[ScopeId]) {
+    fn preset_entity(
+        &mut self,
+        record: &EntityRecord,
+        module_scope: ScopeId,
+        files: &[Option<ScopeId>],
+    ) {
         let scope = match record.scope {
             ScopeSlot::Module => module_scope,
-            ScopeSlot::File(at) => files[at as usize],
+            ScopeSlot::File(at) => match files[at as usize] {
+                Some(scope) => scope,
+                None => return,
+            },
         };
         let Some(id) = self
             .scope_names(scope, Sym::intern(&record.name))
@@ -145,18 +244,28 @@ impl Compiler {
 
         *index as u32 == record.index
             && decl.notes.is_empty()
+            // Converting an untyped float to a declared `float32` can warn, which presetting
+            // would skip: such a constant resolves from source.
+            && (decl.ty.is_none() || !matches!(record.outcome, Outcome::Resolved(Answer::Const { value: SymValue::Float(..), .. })))
             && record
                 .span
                 .is_some_and(|s| s.start == e.span.start && s.end == e.span.end)
     }
 }
 
-/// The compile-time value for a record this part reads: an integer, boolean or string.
-/// A float is left out: its record keeps one of the three flags that say how it converts.
+/// The compile-time value for a record this part reads: an integer, float, boolean or string.
 fn scalar_value(value: &SymValue) -> Option<Value> {
     match value {
         SymValue::Int(v) => Some(Value::Int(*v)),
         SymValue::Bool(v) => Some(Value::Bool(*v)),
+        SymValue::Float(bits, flags) => Some(Value::Float(
+            f64::from_bits(*bits),
+            crate::lexer::FloatLiteralPrecision {
+                defaults_to_float64: flags.defaults_to_float64,
+                requires_float64: flags.requires_float64,
+                requires_float64_due_to_significant_digits: flags.requires_float64_for_digits,
+            },
+        )),
         SymValue::String(v) => Some(Value::String(v.as_slice().into())),
         _ => None,
     }
@@ -165,6 +274,12 @@ fn scalar_value(value: &SymValue) -> Option<Value> {
 fn scalar_type(ty: &TypeRef) -> Option<TypeId> {
     match ty {
         TypeRef::Bool => Some(TypeId::BOOL),
+        TypeRef::Float {
+            bits: 32,
+        } => Some(TypeId::F32),
+        TypeRef::Float {
+            bits: 64,
+        } => Some(TypeId::F64),
         TypeRef::String => Some(TypeId::STRING),
         TypeRef::Int {
             bits,
@@ -172,4 +287,17 @@ fn scalar_type(ty: &TypeRef) -> Option<TypeId> {
         } if matches!(bits, 8 | 16 | 32 | 64) => Some(crate::types::Types::int(*bits, *signed)),
         _ => None,
     }
+}
+
+/// What replaying a unit's files keeps between them.
+pub(in crate::sema) struct Replay {
+    records: Arc<UnitRecords>,
+    module: ModuleId,
+    /// The canonical path of each file.
+    paths: Vec<std::path::PathBuf>,
+    /// The entities each declaration statement makes, by where it is written.
+    declared: HashMap<SpanRecord, Vec<usize>>,
+    /// Which files were declared, and the scope of each.
+    done: Vec<bool>,
+    scopes: Vec<Option<ScopeId>>,
 }

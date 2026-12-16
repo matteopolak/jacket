@@ -639,6 +639,27 @@ impl Records {
 mod tests {
     use super::*;
 
+    /// A metaprogram reading the typed tree of a large program makes a record for each node, 140
+    /// thousand for a 96 thousand line project, each with about ten fields.
+    #[test]
+    fn a_record_and_its_fields_stay_small() {
+        assert!(
+            size_of::<Record>() <= 56,
+            "Record is {} bytes",
+            size_of::<Record>()
+        );
+        assert!(
+            size_of::<Slot>() <= 16,
+            "Slot is {} bytes",
+            size_of::<Slot>()
+        );
+        assert!(
+            size_of::<Option<Record>>() <= 56,
+            "an empty place for a record is {} bytes",
+            size_of::<Option<Record>>()
+        );
+    }
+
     #[test]
     fn records_made_while_lent_keep_unique_ids() {
         // Found by the `lsp_edits` fuzz target: compile-time code run while `compiler_get_nodes`

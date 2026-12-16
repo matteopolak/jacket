@@ -209,7 +209,7 @@ sys_truncate :: (handle: *void, length: s64) -> Fs_Failure {
 
 // 100-nanosecond ticks since 1601 to nanoseconds since 1970.
 unix_nanoseconds :: (time: Windows_Api.FILETIME) -> s64 {
-    ticks := (cast(s64) time.dwHighDateTime << 32) | cast(s64) time.dwLowDateTime;
+    ticks := ((cast(s64) time.dwHighDateTime) << 32) | cast(s64) time.dwLowDateTime;
 
     return (ticks - 116444736000000000) * 100;
 }
@@ -228,7 +228,7 @@ sys_stat :: (path: string, follow: bool) -> Info, Fs_Failure {
     info: Info;
 
     info.kind = .FILE;
-    info.size = (cast(s64) data.nFileSizeHigh << 32) | cast(s64) data.nFileSizeLow;
+    info.size = ((cast(s64) data.nFileSizeHigh) << 32) | cast(s64) data.nFileSizeLow;
     info.modified_ns = unix_nanoseconds(data.ftLastWriteTime);
 
     if data.dwFileAttributes & Windows_Api.FILE_ATTRIBUTE_DIRECTORY info.kind = .DIRECTORY;
@@ -391,6 +391,52 @@ sys_sync_dir :: (path: string) -> Fs_Failure {
     return .{};
 }
 
+sys_disk_space :: (path: string) -> Space, Fs_Failure {
+    name := wide(path);
+
+    if !name return .{}, invalid_path(path);
+
+    defer free(name);
+
+    available, total, free_bytes: Windows_Api.ULARGE_INTEGER;
+
+    if Windows_Api.GetDiskFreeSpaceExW(name, *available, *total, *free_bytes) == 0 return .{}, system_failure(path);
+
+    space: Space;
+    space.total = ((cast(u64) total.HighPart) << 32) | cast(u64) total.LowPart;
+    space.free = ((cast(u64) free_bytes.HighPart) << 32) | cast(u64) free_bytes.LowPart;
+    space.available = ((cast(u64) available.HighPart) << 32) | cast(u64) available.LowPart;
+
+    return space, .{};
+}
+
+// Locks the whole file. A byte-range lock on a Windows file is mandatory: other handles cannot read or write the range
+// either. With `wait` false, a lock held elsewhere gives `false` and no failure.
+sys_lock :: (handle: *void, mode: Lock_Mode, wait: bool) -> bool, Fs_Failure {
+    flags: u32;
+
+    if mode == .EXCLUSIVE flags |= Windows_Api.LOCKFILE_EXCLUSIVE_LOCK;
+    if !wait flags |= Windows_Api.LOCKFILE_FAIL_IMMEDIATELY;
+
+    area: Windows_Api.OVERLAPPED;
+
+    if Windows_Api.LockFileEx(handle, flags, 0, 0xFFFFFFFF, 0xFFFFFFFF, *area) != 0 return true, .{};
+
+    code := cast(s32) Windows_Api.GetLastError();
+
+    if !wait && code == Windows_Api.ERROR_LOCK_VIOLATION return false, .{};
+
+    return false, .{ classify(code), code, "" };
+}
+
+sys_unlock :: (handle: *void) -> Fs_Failure {
+    area: Windows_Api.OVERLAPPED;
+
+    if Windows_Api.UnlockFileEx(handle, 0, 0xFFFFFFFF, 0xFFFFFFFF, *area) == 0 return system_failure("");
+
+    return .{};
+}
+
 sys_map :: (stream: *Stream, length: s64, writable: bool) -> Mapping, Fs_Failure {
     protection: u32 = Windows_Api.PAGE_READONLY;
     view: u32 = Windows_Api.FILE_MAP_READ;
@@ -500,7 +546,7 @@ sys_identity :: (path: string) -> device: u64, number: u64, Fs_Failure {
 
     if Windows_Api.GetFileInformationByHandle(handle, *data) == 0 return 0, 0, system_failure(path);
 
-    return cast(u64) data.dwVolumeSerialNumber, (cast(u64) data.nFileIndexHigh << 32) | cast(u64) data.nFileIndexLow, .{};
+    return cast(u64) data.dwVolumeSerialNumber, ((cast(u64) data.nFileIndexHigh) << 32) | cast(u64) data.nFileIndexLow, .{};
 }
 
 sys_make_hard_link :: (existing: string, path: string) -> Fs_Failure {

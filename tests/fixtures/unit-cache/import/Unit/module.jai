@@ -7,6 +7,11 @@ ENABLED :: true;
 NEGATIVE : s32 : -5;
 RATIO :: 0.75;
 
+// `using` is part of the statement, though its span starts after it; the note comes after the `;`.
+using Inner :: #import "Inner";
+Both :: INNER + 1;
+Marked :: 2; @Marker
+
 Color :: enum u8 {
     RED;
     GREEN;

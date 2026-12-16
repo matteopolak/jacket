@@ -156,6 +156,7 @@ impl Compiler {
     /// uses `module_member_lookup` to include M's own module-scope declarations too.
     /// Keep imported-name lookup here so export filters and its caches agree.
     pub fn module_lookup(&mut self, module: ModuleId, name: Sym) -> Result<Found> {
+        self.ide_note_lookup(self.ns.modules[module.0 as usize].scope, name);
         // Looking up a name a module lacks walks its re-exports and `using` globals, and a
         // scope asks every module it imports for every name it uses: remember the misses.
         let generation = self.epochs.declaration_generation;

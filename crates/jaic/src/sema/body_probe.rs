@@ -236,6 +236,23 @@ impl<T, const I: usize> Probed<Vec<T>, I> {
 
         self.0.push(value);
     }
+}
+
+/// The tables that grow by chunks (`Chunked`) are written and read as the vectors are.
+impl<T, const I: usize> Probed<super::chunked::Chunked<T>, I> {
+    /// [`Probed::push_new`] for a chunked table.
+    #[inline(always)]
+    pub fn push_new(&mut self, value: T) {
+        if super::speculative::BUILT {
+            super::speculative::append_hit(I);
+        }
+
+        if COUNTING && ON.load(std::sync::atomic::Ordering::Relaxed) {
+            WRITES.with(|w| w.borrow_mut()[I] += 1);
+        }
+
+        self.0.push(value);
+    }
 
     /// Take the elements from `at` on, without counting a write (speculation's rollback).
     pub(super) fn split_off_tail(&mut self, at: usize) -> Vec<T> {
@@ -245,6 +262,25 @@ impl<T, const I: usize> Probed<Vec<T>, I> {
     /// Append elements without counting a write (speculation's commit).
     pub(super) fn extend_tail(&mut self, tail: Vec<T>) {
         self.0.extend(tail);
+    }
+}
+
+impl<T, const I: usize> std::ops::Index<usize> for Probed<super::chunked::Chunked<T>, I> {
+    type Output = T;
+
+    #[inline(always)]
+    fn index(&self, at: usize) -> &T {
+        read_at(I);
+        &self.0[at]
+    }
+}
+
+impl<T, const I: usize> std::ops::IndexMut<usize> for Probed<super::chunked::Chunked<T>, I> {
+    #[inline(always)]
+    fn index_mut(&mut self, at: usize) -> &mut T {
+        write_at_index(I, at);
+        old_write(I, at);
+        &mut self.0[at]
     }
 }
 

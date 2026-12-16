@@ -35,6 +35,11 @@ impl BodySource {
             platform,
         }
     }
+
+    /// The file the parsed spans name.
+    pub(super) fn file(&self) -> u32 {
+        self.file.load(Ordering::Relaxed)
+    }
 }
 
 /// The parser state a deferred parse starts from: what the file's parse had at the first
@@ -106,6 +111,7 @@ impl DeferredRange {
     fn parse<'s, T>(
         &'s self,
         end: &str,
+        defer_inner: bool,
         parse: impl FnOnce(&mut Parser<'s>) -> PResult<T>,
     ) -> (PResult<T>, Vec<ParsedLeniency>) {
         let range = self.start as usize..self.end as usize;
@@ -120,6 +126,10 @@ impl DeferredRange {
         parser.static_if_depth = self.context.static_if_depth.into();
         parser.file_level_depth = self.context.file_level_depth.into();
         parser.platform = self.source.platform;
+
+        if defer_inner {
+            parser.deferred = Some(self.source.clone());
+        }
 
         let parsed = parse(&mut parser).and_then(|parsed| {
             if parser.at_eof() {
@@ -189,9 +199,9 @@ impl DeferredBody {
     }
 
     fn parse(&self) -> ParsedBody {
-        let (block, lenient) = self
-            .range
-            .parse("the end of the body", Parser::parse_proc_body);
+        let (block, lenient) =
+            self.range
+                .parse("the end of the body", false, Parser::parse_proc_body);
 
         match block {
             Ok(block) => ParsedBody {
@@ -217,6 +227,9 @@ impl DeferredBody {
 pub(crate) struct DeferredValue {
     /// From the token after `::` to the last before the `;`.
     range: DeferredRange,
+    /// Whether the procedure bodies inside the value are deferred when it is parsed: a value
+    /// made by [`super::stub`] is a whole procedure, where one the parser steps over has none.
+    defer_inner: bool,
     /// Boxed, so that a value nothing reads costs a declaration little.
     parsed: OnceLock<Box<ParsedValue>>,
 }
@@ -231,6 +244,44 @@ pub(crate) struct ParsedValue {
 }
 
 impl DeferredValue {
+    /// Where the value is, and the parser state it is read in.
+    pub(crate) fn parts(&self) -> (u32, u32, bool, [u16; 3]) {
+        let c = self.range.context;
+
+        (
+            self.range.start,
+            self.range.end,
+            self.range.newline,
+            [c.depth, c.static_if_depth, c.file_level_depth],
+        )
+    }
+
+    /// The value at `start..end` of `source`, made without reading it.
+    pub(super) fn stub(
+        source: Arc<BodySource>,
+        start: u32,
+        end: u32,
+        newline: bool,
+        context: [u16; 3],
+        defer_inner: bool,
+    ) -> Self {
+        Self {
+            range: DeferredRange {
+                source,
+                start,
+                end,
+                newline,
+                context: ParseContext {
+                    depth: context[0],
+                    static_if_depth: context[1],
+                    file_level_depth: context[2],
+                },
+            },
+            defer_inner,
+            parsed: OnceLock::new(),
+        }
+    }
+
     /// The value's tokens, in the file its spans name.
     pub(crate) fn span(&self) -> Span {
         self.range.span()
@@ -269,9 +320,11 @@ impl DeferredValue {
     }
 
     fn parse(&self) -> ParsedValue {
-        let (value, lenient) = self.range.parse("`;` after the value", |parser| {
-            parser.parse_decl_value(DeclKind::Const)
-        });
+        let (value, lenient) =
+            self.range
+                .parse("`;` after the value", self.defer_inner, |parser| {
+                    parser.parse_decl_value(DeclKind::Const)
+                });
 
         match value {
             Ok(value) => ParsedValue {
@@ -478,6 +531,7 @@ impl Parser<'_> {
 
         let value = DeferredValue {
             range: DeferredRange::new(self, first, last)?,
+            defer_inner: false,
             parsed: OnceLock::new(),
         };
 

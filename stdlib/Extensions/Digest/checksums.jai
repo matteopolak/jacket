@@ -88,14 +88,15 @@ XXH64_PRIME4: u64 : (0x85EBCA77 << 32) | 0xC2B2AE63;
 XXH64_PRIME5: u64 : (0x27D4EB2F << 32) | 0x165667C5;
 
 // Little-endian reads. On x86-64 and Arm64 (little-endian, and fine with unaligned reads) they are one load; elsewhere they
-// are built from bytes, so the result never depends on the machine.
-load32 :: inline (at: *u8) -> u32 {
+// are built from bytes, so the result never depends on the machine. No pointer check: every caller reads inside the bytes it
+// was given, and a check on each word is a third of the work of a short hash.
+load32 :: inline (at: *u8) -> u32 #no_abc {
     #if CPU == .X64 || CPU == .ARM64 return (cast(*u32) at).*;
 
     return cast(u32) at[0] | ((cast(u32) at[1]) << 8) | ((cast(u32) at[2]) << 16) | ((cast(u32) at[3]) << 24);
 }
 
-load64 :: inline (at: *u8) -> u64 {
+load64 :: inline (at: *u8) -> u64 #no_abc {
     #if CPU == .X64 || CPU == .ARM64 return (cast(*u64) at).*;
 
     return cast(u64) load32(at) | ((cast(u64) load32(at + 4)) << 32);

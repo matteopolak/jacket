@@ -18,6 +18,7 @@ pub(in crate::sema) mod binary;
 #[cfg(test)]
 mod body_failure_tests;
 pub mod body_probe;
+pub mod chunked;
 pub mod speculative;
 #[cfg(all(test, feature = "speculative-bodies"))]
 mod speculative_tests;
@@ -330,6 +331,10 @@ pub struct Options {
     pub preload: Option<PathBuf>,
     /// Configured module root, independent of an explicitly selected prelude file.
     pub preload_stdlib: Option<PathBuf>,
+    /// A folder of stored unit records (`-dev_unit_store`): a unit found there is declared from
+    /// them instead of from source. Nothing checks that the stored unit is still the source's:
+    /// it is for measuring, until the store validates what it keeps.
+    pub unit_store: Option<PathBuf>,
     /// Load `Runtime_Support` (entry point, context initialization) for programs.
     pub runtime_support: bool,
     /// Bytes of temporary storage the program gets.
@@ -532,6 +537,7 @@ impl Options {
             package_imports: Vec::new(),
             preload: None,
             preload_stdlib: None,
+            unit_store: None,
             runtime_support: true,
             temporary_storage_size: DEFAULT_TEMPORARY_STORAGE_SIZE,
             array_bounds_check: true,
@@ -595,6 +601,9 @@ pub struct Module {
     pub params: Vec<(Sym, Value, TypeId)>,
     /// Entities of `#module_parameters` (readable as `Module.NAME`).
     pub param_entities: Vec<scope::EntityId>,
+    /// How many top-level statements the module has declared so far, a `#load` counted in the
+    /// place it stands: the next one's place in the module's source.
+    pub statements: u32,
     /// Names of the second `#module_parameters` list: one value for the whole program,
     /// so an import that only sets these joins the existing instance.
     pub program_params: Vec<Sym>,

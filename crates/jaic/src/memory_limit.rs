@@ -105,6 +105,15 @@ static ALLOCATED: AtomicU64 = AtomicU64::new(0);
 static BODY_ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
 static BODY_ALLOCATED: AtomicU64 = AtomicU64::new(0);
 
+/// Blocks and bytes requested while declaring the files of modules (`track_units`).
+static UNIT_ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
+static UNIT_ALLOCATED: AtomicU64 = AtomicU64::new(0);
+
+thread_local! {
+    /// How many `track_units` calls are open on this thread.
+    static UNIT_DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// What the allocator has been asked for since tallying started; subtract two to measure a span.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Tally {
@@ -141,6 +150,33 @@ pub fn tally() -> Tally {
 pub fn note_body(spent: Tally) {
     BODY_ALLOCATIONS.fetch_add(spent.allocations, Relaxed);
     BODY_ALLOCATED.fetch_add(spent.bytes, Relaxed);
+}
+
+/// Runs `load`, a module's files being declared, and charges what it requested to the units'
+/// total. A load inside another (a module importing a module) is part of the outer one.
+pub fn track_units<R>(load: impl FnOnce() -> R) -> R {
+    let depth = UNIT_DEPTH.with(|d| d.replace(d.get() + 1));
+    let before = tally();
+    let done = load();
+
+    UNIT_DEPTH.with(|d| d.set(depth));
+
+    if depth == 0 {
+        let spent = tally().since(before);
+
+        UNIT_ALLOCATIONS.fetch_add(spent.allocations, Relaxed);
+        UNIT_ALLOCATED.fetch_add(spent.bytes, Relaxed);
+    }
+
+    done
+}
+
+/// What declaring the files of modules requested so far, as charged by [`track_units`].
+pub fn units_tally() -> Tally {
+    Tally {
+        allocations: UNIT_ALLOCATIONS.load(Relaxed),
+        bytes: UNIT_ALLOCATED.load(Relaxed),
+    }
 }
 
 /// What lowering procedure bodies requested so far, as charged by [`note_body`].
@@ -311,7 +347,13 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAllocator<A> {
         tally_request(layout.size());
         charge(layout.size());
         // SAFETY: the caller upholds `GlobalAlloc::alloc`'s contract for `layout`.
-        unsafe { self.0.alloc(layout) }
+        let ptr = unsafe { self.0.alloc(layout) };
+
+        if crate::alloc_profile::enabled() {
+            crate::alloc_profile::on_alloc(ptr, layout.size());
+        }
+
+        ptr
     }
 
     #[inline]
@@ -319,12 +361,23 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAllocator<A> {
         tally_request(layout.size());
         charge(layout.size());
         // SAFETY: the caller upholds `GlobalAlloc::alloc_zeroed`'s contract for `layout`.
-        unsafe { self.0.alloc_zeroed(layout) }
+        let ptr = unsafe { self.0.alloc_zeroed(layout) };
+
+        if crate::alloc_profile::enabled() {
+            crate::alloc_profile::on_alloc(ptr, layout.size());
+        }
+
+        ptr
     }
 
     #[inline]
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         refund(layout.size());
+
+        if crate::alloc_profile::enabled() {
+            crate::alloc_profile::on_free(ptr, layout.size());
+        }
+
         // SAFETY: the caller upholds `GlobalAlloc::dealloc`'s contract: `ptr` came from this
         // allocator with `layout`.
         unsafe { self.0.dealloc(ptr, layout) }
@@ -341,7 +394,13 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAllocator<A> {
 
         // SAFETY: the caller upholds `GlobalAlloc::realloc`'s contract for `ptr`, `layout` and
         // `new_size`.
-        unsafe { self.0.realloc(ptr, layout, new_size) }
+        let new = unsafe { self.0.realloc(ptr, layout, new_size) };
+
+        if crate::alloc_profile::enabled() {
+            crate::alloc_profile::on_realloc(ptr, layout.size(), new, new_size);
+        }
+
+        new
     }
 }
 

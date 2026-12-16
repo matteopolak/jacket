@@ -11,12 +11,13 @@ use jaic_syntax::ast;
 
 use super::records::{
     Answer, ArrayShape, DiagnosticRecord, EntityRecord, EntityRef, FieldRecord, FileRecord,
-    Outcome, ParamRecord, ProcShape, ScopeSlot, ScopeStatement, SignatureRecord, SpanRecord,
-    StatementKind, StatementRecord, SymValue, TemplateKind, TemplateShape, TypeRecord, TypeRef,
-    UnitRecords, UnitRef, WideFloatKind,
+    FloatFlags, Outcome, ParamRecord, ProcShape, ScopeSlot, ScopeStatement, SignatureRecord,
+    SpanRecord, StatementKind, StatementRecord, SymReloc, SymTarget, SymValue, TemplateKind,
+    TemplateShape, TypeRecord, TypeRef, UnitRecords, UnitRef, WideFloatKind,
 };
 use crate::diagnostics::{Diagnostic, Severity};
 use crate::fxhash::HashMap;
+use crate::intern::Sym;
 use crate::sema::scope::{EntityId, EntityKind, EntityState, Resolved};
 use crate::sema::value::{PolyStructId, Value};
 use crate::sema::{
@@ -71,18 +72,112 @@ pub fn export_unit(
     fs: SharedFs,
     entry: &Path,
 ) -> Result<UnitRecords, ExportError> {
+    export_unit_with(options, fs, entry, Vec::new())
+}
+
+/// `export_unit` for the instance of the unit that `params` configure.
+pub fn export_unit_with(
+    options: Options,
+    fs: SharedFs,
+    entry: &Path,
+    params: Vec<(Sym, Value, TypeId)>,
+) -> Result<UnitRecords, ExportError> {
     let mut compiler = Compiler::new(options, fs);
 
     compiler
         .begin_sources(&[ProgramSource::String(String::new())])
         .map_err(ExportError::Unit)?;
+    compiler.src.export_entry = Some(compiler.src.canon(entry));
     let name = unit_name(entry);
     let module = compiler
-        .load_module(&name, entry, Vec::new(), Span::NONE)
+        .load_module(&name, entry, params, Span::NONE)
         .map_err(ExportError::Unit)?;
 
     compiler.settle_parsed().map_err(ExportError::Unit)?;
     compiler.export_records(module)
+}
+
+/// A unit a compile loaded: its entry file and the parameters it was loaded with.
+pub type LoadedUnit = (std::path::PathBuf, Vec<(Sym, Value, TypeId)>);
+
+/// The units a compile of `program` loads, each as its entry file and the parameters it was
+/// loaded with: what a store needs to serve the next compile of a program like it.
+pub fn loaded_units(
+    options: Options,
+    fs: SharedFs,
+    program: &Path,
+) -> Result<Vec<LoadedUnit>, ExportError> {
+    let mut compiler = Compiler::new(options, fs);
+
+    compiler
+        .parse_sources(&[ProgramSource::File(program.to_path_buf())])
+        .map_err(ExportError::Unit)?;
+    compiler.settle_parsed().map_err(ExportError::Unit)?;
+
+    Ok(compiler
+        .ns
+        .modules
+        .iter()
+        .filter_map(|m| Some((m.path.clone()?, m.params.clone())))
+        .collect())
+}
+
+/// The records of a unit declared in a compile of its own from `records` (see
+/// [`Compiler::import_unit`]) instead of from source. Equal to `records` when importing loses
+/// nothing: it is how the round trip is checked.
+pub fn reexport_unit(
+    options: Options,
+    fs: SharedFs,
+    entry: &Path,
+    records: &UnitRecords,
+) -> Result<UnitRecords, ExportError> {
+    let mut compiler = Compiler::new(options, fs);
+
+    compiler
+        .begin_sources(&[ProgramSource::String(String::new())])
+        .map_err(ExportError::Unit)?;
+    compiler.src.export_entry = Some(compiler.src.canon(entry));
+    let module = compiler
+        .import_unit(records, entry)
+        .map_err(ExportError::Unit)?;
+
+    compiler.settle_parsed().map_err(ExportError::Unit)?;
+    compiler.export_records(module)
+}
+
+/// The key a module's parameters make in a unit's name: only values that read back as the
+/// same value and type can be part of one: a bool or a string (untyped, as a literal gives
+/// them, or typed: they have one type either way) and an `s64`.
+pub(super) fn param_key(params: &[(Sym, Value, TypeId)]) -> Option<Vec<(String, SymValue)>> {
+    params
+        .iter()
+        .map(|(name, value, ty)| {
+            let value = match (value, *ty) {
+                (Value::Bool(v), TypeId::BOOL | TypeId::VOID) => SymValue::Bool(*v),
+                (Value::String(v), TypeId::STRING | TypeId::VOID) => SymValue::String(v.to_vec()),
+                (Value::Int(v), TypeId::S64) => SymValue::Int(*v),
+                _ => return None,
+            };
+
+            Some((name.as_str().to_owned(), value))
+        })
+        .collect()
+}
+
+/// The parameters `key` stands for.
+pub(super) fn param_values(key: &[(String, SymValue)]) -> Option<Vec<(Sym, Value, TypeId)>> {
+    key.iter()
+        .map(|(name, value)| {
+            let (value, ty) = match value {
+                SymValue::Bool(v) => (Value::Bool(*v), TypeId::BOOL),
+                SymValue::String(v) => (Value::String(v.as_slice().into()), TypeId::STRING),
+                SymValue::Int(v) => (Value::Int(*v), TypeId::S64),
+                _ => return None,
+            };
+
+            Some((Sym::intern(name), value, ty))
+        })
+        .collect()
 }
 
 pub(super) fn unit_name(entry: &Path) -> String {
@@ -109,6 +204,20 @@ struct Writer {
     poly_structs: HashMap<PolyStructId, (Vec<String>, u32)>,
     procs: HashMap<ProcId, (Vec<String>, u32)>,
     nested: BTreeMap<Vec<String>, TypeId>,
+    /// The paths in `nested` now or before: a type that names itself is written once.
+    nested_seen: std::collections::BTreeSet<Vec<String>>,
+    index: Option<DeclIndex>,
+}
+
+/// Which entity declares each type and polymorphic struct.
+#[derive(Default)]
+struct DeclIndex {
+    /// The types in `types` whose entity writes the type, as against one that only names it.
+    declaring: std::collections::BTreeSet<TypeId>,
+    types: HashMap<TypeId, EntityId>,
+    polys: HashMap<PolyStructId, EntityId>,
+    /// Entities whose value is a struct or enum literal, by where the literal is written.
+    by_span: HashMap<(crate::sema::FileId, u32, u32), EntityId>,
 }
 
 impl Compiler {
@@ -128,24 +237,35 @@ impl Compiler {
 
         let data = &self.ns.modules[module.0 as usize];
 
-        if !data.params.is_empty() {
-            return Err(ExportError::Unsupported("module parameters".into()));
-        }
+        let Some(params) = param_key(&data.params) else {
+            return Err(ExportError::Unsupported(
+                "module parameters that are not a bool, a string or an `s64`".into(),
+            ));
+        };
 
         let entry = data.path.clone().unwrap_or_default();
-        let dir = entry.parent().map(Path::to_path_buf).unwrap_or_default();
-        let root = self.options.stdlib_root().map(Path::to_path_buf);
-        let shown = match root.as_deref().and_then(|r| entry.strip_prefix(r).ok()) {
-            Some(below) => below.to_string_lossy().replace('\\', "/"),
-            None => entry.to_string_lossy().replace('\\', "/"),
-        };
+        let dir = self.src.canon(entry.parent().unwrap_or(Path::new("")));
+        let shown = self.unit_path(&entry);
         let unit = UnitRef {
             path: shown,
-            params: Vec::new(),
+            params,
         };
         let files = data.files.clone();
         let module_scope = data.scope;
         let mut file_records = Vec::new();
+        let unit_files: Vec<std::path::PathBuf> = files
+            .iter()
+            .map(|&f| {
+                let path = self
+                    .src
+                    .sources
+                    .try_get(f)
+                    .map(|s| s.path.to_path().to_path_buf())
+                    .unwrap_or_default();
+
+                self.src.canon(&path)
+            })
+            .collect();
 
         for (at, &file) in files.iter().enumerate() {
             let path = self
@@ -155,15 +275,9 @@ impl Compiler {
                 .map(|f| f.path.to_path())
                 .unwrap_or_default()
                 .to_path_buf();
-            let below = match path.strip_prefix(&dir) {
-                Ok(below) => below.to_string_lossy().replace('\\', "/"),
-                Err(_) => path
-                    .file_name()
-                    .map(|n| n.to_string_lossy().into_owned())
-                    .unwrap_or_default(),
-            };
+            let below = relative_to(&dir, &path);
 
-            let statements = self.statement_records(file, &path, at)?;
+            let statements = self.statement_records(file, &path, at, &unit_files)?;
 
             file_records.push(FileRecord {
                 path: below,
@@ -185,9 +299,14 @@ impl Compiler {
         }
 
         // The entities in declaration order, each with its ordinal among those of one name.
+        // An entity of another kind (a `Name :: #import`, a module parameter, a placeholder) is
+        // made again by declaring the statement that makes it.
         let mut ids: Vec<EntityId> = (0..self.ns.entities.len() as u32)
             .map(EntityId)
-            .filter(|&id| slots.contains_key(&self.entity(id).scope))
+            .filter(|&id| {
+                slots.contains_key(&self.entity(id).scope)
+                    && matches!(self.entity(id).kind, EntityKind::Decl { .. })
+            })
             .collect();
 
         ids.sort_by_key(|&id| {
@@ -215,23 +334,6 @@ impl Compiler {
         let mut answers = Vec::new();
 
         for &(id, slot, ordinal, rank) in &ordered {
-            let kind = &self.entity(id).kind;
-
-            match kind {
-                EntityKind::Decl {
-                    ..
-                } => {}
-                EntityKind::Import(_) => {
-                    return Err(ExportError::Unsupported("import edges".into()));
-                }
-                other => {
-                    return Err(ExportError::Unsupported(format!(
-                        "an entity of kind {}",
-                        kind_name(other)
-                    )));
-                }
-            }
-
             let result = match self.entity(id).state.clone() {
                 EntityState::Done(done) => Ok(done),
                 EntityState::Failed(diagnostic) => Err(diagnostic),
@@ -258,6 +360,8 @@ impl Compiler {
             poly_structs: HashMap::default(),
             procs: HashMap::default(),
             nested: BTreeMap::new(),
+            nested_seen: std::collections::BTreeSet::new(),
+            index: None,
         };
 
         for (id, _, ordinal, _, result) in &answers {
@@ -292,7 +396,7 @@ impl Compiler {
                 e.span,
             );
             let outcome = match result {
-                Ok(done) => Outcome::Resolved(self.answer(&mut writer, id, done)?),
+                Ok(done) => self.outcome(&mut writer, id, done)?,
                 Err(diagnostic) => Outcome::Failed(self.diagnostic_record(&writer, &diagnostic)?),
             };
 
@@ -338,6 +442,7 @@ impl Compiler {
         file: crate::sema::FileId,
         path: &Path,
         at: usize,
+        unit_files: &[std::path::PathBuf],
     ) -> Result<Vec<StatementRecord>, ExportError> {
         let target = self.library_platform(path);
         let text = self.src.sources.get(file).text.clone();
@@ -354,7 +459,12 @@ impl Compiler {
             ));
         }
 
+        // Where the statement before ended: a range starts there, because the span of a
+        // statement can start after a keyword that belongs to it (`using`).
+        let mut previous_end = 0;
+
         for stmt in &tree.stmts {
+            let after = std::mem::replace(&mut previous_end, stmt.span.end as usize);
             let kind = match &stmt.kind {
                 ast::StmtKind::Decl(decl) => {
                     if decl.using && decl.names.iter().any(|n| n.name.as_str() == "_") {
@@ -369,18 +479,41 @@ impl Compiler {
                     ast::ScopeKind::Module => ScopeStatement::Module,
                 }),
                 ast::StmtKind::Empty => continue,
-                _ => {
-                    return Err(ExportError::Unsupported(
-                        "a top-level statement that is not a declaration".into(),
-                    ));
+                ast::StmtKind::Assert(..) => StatementKind::Checked,
+                ast::StmtKind::Load {
+                    path: loaded, ..
+                } => {
+                    let full = path.parent().unwrap_or(Path::new("")).join(&**loaded);
+                    let full = self.src.canon(&full);
+
+                    match unit_files.iter().position(|p| *p == full) {
+                        Some(index) => StatementKind::Load(index as u32),
+                        None => {
+                            return Err(ExportError::Unsupported(
+                                "a `#load` of a file the unit did not load".into(),
+                            ));
+                        }
+                    }
                 }
+                _ => StatementKind::Directive,
             };
 
             // The statement's span stops before its `;`: the range to read it again takes it.
-            let (start, mut end) = (stmt.span.start as usize, stmt.span.end as usize);
+            let (mut start, mut end) = (stmt.span.start as usize, stmt.span.end as usize);
 
-            while text[end..].starts_with([' ', '\t']) {
-                end += 1;
+            // Blanks and block comments may sit between the statement and its `;`.
+            loop {
+                let rest = &text[end..];
+
+                if rest.starts_with([' ', '\t']) {
+                    end += 1;
+                } else if rest.starts_with("/*")
+                    && let Some(close) = rest.find("*/")
+                {
+                    end += close + 2;
+                } else {
+                    break;
+                }
             }
 
             if text[end..].starts_with(';') {
@@ -389,10 +522,52 @@ impl Compiler {
                 end = stmt.span.end as usize;
             }
 
-            if kind == StatementKind::Declaration
-                && let Err(error) = crate::parser::parse_decl_range(file, &text, start..end, target)
-            {
-                return Err(ExportError::Unit(Box::new(error)));
+            // The notes written after the statement (after its `;` too) belong to it.
+            let own_notes = match &stmt.kind {
+                ast::StmtKind::Decl(decl) | ast::StmtKind::AddContext(decl) => Some(&decl.notes),
+                _ => None,
+            };
+
+            for note in stmt.notes.iter().chain(own_notes.into_iter().flatten()) {
+                end = end.max(note.span.end as usize);
+            }
+
+            previous_end = end;
+
+            let mut stub = None;
+            // Before anything prints the statement, which reads values the parser left pending.
+            let shape = (kind == StatementKind::Declaration)
+                .then(|| crate::parser::stub_shape(stmt, &text))
+                .flatten();
+
+            if matches!(kind, StatementKind::Declaration | StatementKind::Directive) {
+                // Read again, it must be the statement the file has. Starting at the statement
+                // spares the comments before it; a keyword that belongs to it (`using`) needs
+                // the range to start where the statement before ended.
+                let tight = crate::parser::parse_decl_range(file, &text, start..end, target);
+
+                if !matches!(&tight, Ok(again) if crate::parser::same_shape(again, stmt)) {
+                    start = after.min(start);
+                }
+
+                let read = if start == stmt.span.start as usize {
+                    tight
+                } else {
+                    crate::parser::parse_decl_range(file, &text, start..end, target)
+                };
+
+                match read {
+                    Ok(again) if crate::parser::same_shape(&again, stmt) => {
+                        stub =
+                            shape.filter(|shape| stub_reads_as(file, &text, target, stmt, shape));
+                    }
+                    Ok(_) => {
+                        return Err(ExportError::Unsupported(
+                            "a statement that reads differently from its range".into(),
+                        ));
+                    }
+                    Err(error) => return Err(ExportError::Unit(Box::new(error))),
+                }
             }
 
             out.push(StatementRecord {
@@ -402,6 +577,7 @@ impl Compiler {
                     end: end as u32,
                 },
                 kind,
+                stub,
             });
         }
 
@@ -444,10 +620,9 @@ impl Compiler {
             }
         }
 
-        Err(ExportError::Unsupported(format!(
-            "a declaration of `{}` outside the unit's top-level statements",
-            e.name.as_str()
-        )))
+        // Made by a statement that is not a declaration (an `#if`'s branch): declaring that
+        // statement makes it again.
+        Ok((None, *index as u32, e.untyped_const))
     }
 
     fn unserializable(&mut self, writer: &Writer, detail: String) -> ExportError {
@@ -458,6 +633,38 @@ impl Compiler {
             unit: self.ns.modules[writer.module.0 as usize].name.clone(),
             detail,
         }
+    }
+
+    /// What the records keep of a resolved entity: its answer, or that it is left to resolve
+    /// from source (a module, a library, a foreign declaration).
+    fn outcome(
+        &mut self,
+        w: &mut Writer,
+        id: EntityId,
+        done: Resolved,
+    ) -> Result<Outcome, ExportError> {
+        let foreign = match &done {
+            Resolved::Module(_) | Resolved::Library(_) => true,
+            // A `#code` value is a piece of the unit's syntax: it comes from the source again.
+            Resolved::Const {
+                value: Value::Code(_),
+                ..
+            } => true,
+            Resolved::Global {
+                storage, ..
+            } => !matches!(storage, crate::ir::Storage::Data(_)),
+            Resolved::Proc(p) => matches!(
+                self.proc(*p).target,
+                Some(crate::sema::procs::ProcTarget::Foreign(_))
+            ),
+            _ => false,
+        };
+
+        if foreign {
+            return Ok(Outcome::Unrecorded);
+        }
+
+        Ok(Outcome::Resolved(self.answer(w, id, done)?))
     }
 
     fn answer(
@@ -553,15 +760,22 @@ impl Compiler {
             } => {
                 let global = &self.out.program.globals[g.0 as usize];
 
-                if !global.relocs.is_empty() {
-                    return Err(self.unserializable(w, "a global holding a pointer".into()));
-                }
-
                 let init = global.init.clone();
+                let pointers = global.relocs.clone();
+                let mut relocs = Vec::new();
+
+                for r in &pointers {
+                    relocs.push(SymReloc {
+                        offset: r.offset,
+                        target: self.reloc_target(w, r.target)?,
+                        addend: r.addend,
+                    });
+                }
 
                 Ok(Answer::Global {
                     ty: self.type_ref(w, ty)?,
                     init,
+                    relocs,
                 })
             }
             Resolved::Global {
@@ -598,6 +812,51 @@ impl Compiler {
         )
     }
 
+    /// What a pointer in a constant points at: the descriptor of a type or the code of a
+    /// procedure. Anything else (a global, a foreign symbol) has no name that reads back the same.
+    fn reloc_target(
+        &mut self,
+        w: &mut Writer,
+        target: crate::ir::RelocTarget,
+    ) -> Result<SymTarget, ExportError> {
+        use crate::ir::RelocTarget;
+
+        match target {
+            RelocTarget::Global(g) => {
+                if let Some((bytes, _)) = self.out.strings.iter().find(|(_, global)| **global == g)
+                {
+                    return Ok(SymTarget::String(bytes.to_vec()));
+                }
+
+                let ty = self
+                    .ty
+                    .infos
+                    .iter()
+                    .find_map(|(t, global)| (*global == g).then_some(*t))
+                    .ok_or_else(|| {
+                        let name = self.out.program.globals[g.0 as usize].name.clone();
+
+                        self.unserializable(
+                            w,
+                            format!("a constant pointing at the global `{name}`"),
+                        )
+                    })?;
+
+                Ok(SymTarget::TypeInfo(self.type_ref(w, ty)?))
+            }
+            RelocTarget::Func(f) => {
+                let proc = self.pr.func_procs.get(&f).copied().ok_or_else(|| {
+                    self.unserializable(w, "a constant pointing at generated code".into())
+                })?;
+
+                Ok(SymTarget::Proc(self.proc_ref(w, proc)?))
+            }
+            RelocTarget::Foreign(_) => {
+                Err(self.unserializable(w, "a constant pointing at a foreign symbol".into()))
+            }
+        }
+    }
+
     fn proc_ref(&mut self, w: &mut Writer, p: ProcId) -> Result<EntityRef, ExportError> {
         match w.procs.get(&p) {
             Some((path, ordinal)) => Ok(w.entity(path.clone(), *ordinal)),
@@ -611,7 +870,14 @@ impl Compiler {
     fn sym_value(&mut self, w: &mut Writer, value: &Value) -> Result<SymValue, ExportError> {
         Ok(match value {
             Value::Int(v) => SymValue::Int(*v),
-            Value::Float(v, p) => SymValue::Float(v.to_bits(), p.requires_float64),
+            Value::Float(v, p) => SymValue::Float(
+                v.to_bits(),
+                FloatFlags {
+                    defaults_to_float64: p.defaults_to_float64,
+                    requires_float64: p.requires_float64,
+                    requires_float64_for_digits: p.requires_float64_due_to_significant_digits,
+                },
+            ),
             Value::Bool(v) => SymValue::Bool(*v),
             Value::String(v) => SymValue::String(v.to_vec()),
             Value::Type(t) => SymValue::Type(self.type_ref(w, *t)?),
@@ -619,11 +885,21 @@ impl Compiler {
             Value::Void => SymValue::Void,
             Value::Proc(p) => SymValue::Proc(self.proc_ref(w, *p)?),
             Value::Bytes(a) => {
-                if !a.relocs.is_empty() {
-                    return Err(self.unserializable(w, "a constant holding a pointer".into()));
-                }
+                if a.relocs.is_empty() {
+                    SymValue::Bytes(a.bytes.clone())
+                } else {
+                    let mut relocs = Vec::new();
 
-                SymValue::Bytes(a.bytes.clone())
+                    for r in &a.relocs {
+                        relocs.push(SymReloc {
+                            offset: r.offset,
+                            target: self.reloc_target(w, r.target)?,
+                            addend: r.addend,
+                        });
+                    }
+
+                    SymValue::Pointers(a.bytes.clone(), relocs)
+                }
             }
             Value::Code(_) => return Err(self.unserializable(w, "a `Code` value".into())),
             Value::Scope(_) => return Err(self.unserializable(w, "a `Scope` value".into())),
@@ -720,7 +996,10 @@ impl Compiler {
         })
     }
 
-    /// The reference to a struct, enum or distinct type, which must be declared by this unit.
+    /// The reference to a struct, enum or distinct type: by the entity that declares it (in this
+    /// unit or another, at the top or inside a struct), by its polymorphic struct and arguments
+    /// for an instance, by where it is written for an anonymous struct, or as `Context`, which
+    /// every unit that adds to it shapes.
     fn nominal_ref(&mut self, w: &mut Writer, t: TypeId) -> Result<TypeRef, ExportError> {
         if let Some((path, ordinal)) = w.types.get(&t) {
             return Ok(TypeRef::Nominal {
@@ -729,44 +1008,244 @@ impl Compiler {
             });
         }
 
-        let TypeKind::Struct(sid) = self.ty.types.kind(t).clone() else {
-            return Err(ExportError::Unsupported("a type of another unit".into()));
-        };
-        let info = self.ty.types.struct_info(sid).clone();
-
-        if let Some(parent) = info.poly_parent {
-            let _ = parent;
-
-            return Err(ExportError::Unsupported(
-                "an instance of a polymorphic struct".into(),
-            ));
+        if self.ty.context_type == Some(t) {
+            return Ok(TypeRef::Context);
         }
 
-        if let Some(owner) = info.owner
-            && let Some((path, ordinal)) = w.types.get(&owner)
+        if let TypeKind::Struct(sid) = self.ty.types.kind(t).clone() {
+            let info = self.ty.types.struct_info(sid).clone();
+
+            if let Some(parent) = self.poly_parent_of(t) {
+                let entity = if let Some((path, ordinal)) = w.poly_structs.get(&parent) {
+                    w.entity(path.clone(), *ordinal)
+                } else {
+                    let id = *self.decl_index(w).polys.get(&parent).ok_or_else(|| {
+                        ExportError::Unsupported(format!(
+                            "the polymorphic struct of `{}`",
+                            self.ty.types.name(t)
+                        ))
+                    })?;
+
+                    self.entity_ref_of(w, id).ok_or_else(|| {
+                        ExportError::Unsupported(
+                            "a polymorphic struct of a unit with parameters".into(),
+                        )
+                    })?
+                };
+                let mut args = Vec::new();
+
+                for value in &info.poly_args {
+                    args.push(self.sym_value(w, value)?);
+                }
+
+                return Ok(TypeRef::Nominal {
+                    entity,
+                    args,
+                });
+            }
+        }
+
+        // The entity of a type whose resolution was undone (a speculative check made the type
+        // and was rolled back) is found by where its literal is written.
+        let written = match self.ty.types.kind(t).clone() {
+            TypeKind::Struct(sid) => Some(self.ty.types.struct_info(sid).span),
+            TypeKind::Enum(eid) => Some(self.ty.types.enum_info(eid).span),
+            _ => None,
+        };
+        let declared = self.decl_index(w).types.get(&t).copied().or_else(|| {
+            let span = written?;
+
+            self.decl_index(w)
+                .by_span
+                .get(&(span.file, span.start, span.end))
+                .copied()
+        });
+
+
+        if let Some(id) = declared
+            && let Some(entity) = self.entity_ref_of(w, id)
         {
-            let mut nested = path.clone();
-
-            nested.push(info.name.as_str().to_owned());
-            let _ = ordinal;
-
-            w.nested.insert(nested.clone(), t);
+            if entity.unit == w.unit && entity.path.len() > 1 {
+                w.queue_nested(&entity.path, t);
+            }
 
             return Ok(TypeRef::Nominal {
-                entity: w.entity(nested, 0),
+                entity,
+                args: Vec::new(),
+            });
+        }
+
+        // A struct or enum written where no name declares it (`x: struct { ... }`): named by
+        // the file and place it is written at.
+        if let Some(span) = written
+            && let Some(entity) = self.anonymous_ref(w, span)
+        {
+            if entity.unit == w.unit {
+                w.queue_nested(&entity.path, t);
+            }
+
+            return Ok(TypeRef::Nominal {
+                entity,
                 args: Vec::new(),
             });
         }
 
         Err(ExportError::Unsupported(format!(
-            "a struct `{}` that is not declared at the top of the unit",
-            info.name.as_str()
+            "the type `{}`, which no declaration at the top of a unit or inside a struct makes",
+            self.ty.types.name(t)
         )))
+    }
+
+    /// The polymorphic struct `t` is an instance of.
+    fn poly_parent_of(&self, t: TypeId) -> Option<PolyStructId> {
+        self.ty
+            .poly_structs
+            .iter()
+            .position(|p| p.instances.values().any(|&i| i == t))
+            .map(|i| PolyStructId(i as u32))
+    }
+
+    /// The entities that declare each type and polymorphic struct, found once per export.
+    fn decl_index<'w>(&self, w: &'w mut Writer) -> &'w DeclIndex {
+        w.index.get_or_insert_with(|| {
+            let mut index = DeclIndex::default();
+
+            for (at, e) in self.ns.entities.iter().enumerate() {
+                let EntityKind::Decl {
+                    decl, ..
+                } = &e.kind
+                else {
+                    continue;
+                };
+
+                let mut declares = false;
+
+                if let Some(ast::Expr {
+                    kind: ast::ExprKind::Struct(lit),
+                    ..
+                }) = decl.value.get_parsed()
+                {
+                    declares = true;
+                    index
+                        .by_span
+                        .entry((lit.span.file, lit.span.start, lit.span.end))
+                        .or_insert(EntityId(at as u32));
+                } else if let Some(ast::Expr {
+                    kind: ast::ExprKind::Enum(lit),
+                    ..
+                }) = decl.value.get_parsed()
+                {
+                    declares = true;
+                    index
+                        .by_span
+                        .entry((lit.span.file, lit.span.start, lit.span.end))
+                        .or_insert(EntityId(at as u32));
+                }
+
+                match &e.state {
+                    EntityState::Done(Resolved::Const {
+                        value: Value::Type(t),
+                        ..
+                    }) => {
+                        // The entity that writes the type is its declaration; an alias of it
+                        // (`Name :: Other.Name`) is not, whatever order they were made in.
+                        let id = EntityId(at as u32);
+
+                        if declares {
+                            if index.declaring.insert(*t) {
+                                index.types.insert(*t, id);
+                            }
+                        } else if !index.declaring.contains(t) {
+                            index.types.entry(*t).or_insert(id);
+                        }
+                    }
+                    EntityState::Done(Resolved::PolyStruct(p)) => {
+                        index.polys.entry(*p).or_insert(EntityId(at as u32));
+                    }
+                    _ => {}
+                }
+            }
+
+            index
+        })
+    }
+
+    /// The reference to entity `id`: its unit, and its path of names from the top of the unit
+    /// (through the structs that declare it). A unit with parameters has no name yet.
+    fn entity_ref_of(&self, w: &Writer, id: EntityId) -> Option<EntityRef> {
+        let e = self.entity(id);
+        let ordinal = self
+            .scope_names(e.scope, e.name)?
+            .iter()
+            .position(|&x| x == id)? as u32;
+        let scope = self.scope(e.scope);
+
+        match scope.kind {
+            crate::sema::scope::ScopeKind::Module | crate::sema::scope::ScopeKind::File => {
+                Some(EntityRef {
+                    unit: self.unit_of(w, scope.module)?,
+                    path: vec![e.name.as_str().to_owned()],
+                    ordinal,
+                })
+            }
+            crate::sema::scope::ScopeKind::Struct(owner) => {
+                let owner_id = *w.index.as_ref()?.types.get(&owner)?;
+                let mut outer = self.entity_ref_of(w, owner_id)?;
+
+                outer.path.push(e.name.as_str().to_owned());
+                outer.ordinal = ordinal;
+                Some(outer)
+            }
+            _ => None,
+        }
+    }
+
+    fn unit_of(&self, w: &Writer, module: ModuleId) -> Option<UnitRef> {
+        if module == w.module {
+            return Some(w.unit.clone());
+        }
+
+        let data = &self.ns.modules[module.0 as usize];
+
+        Some(UnitRef {
+            path: self.unit_path(data.path.as_deref()?),
+            params: param_key(&data.params)?,
+        })
+    }
+
+    /// The reference to an anonymous struct or enum written at `span`.
+    fn anonymous_ref(&self, w: &Writer, span: Span) -> Option<EntityRef> {
+        let info = self.src.files.iter().find(|f| f.id == span.file)?;
+        let data = &self.ns.modules[info.module.0 as usize];
+        let entry = data.path.as_deref()?;
+        let dir = self.src.canon(entry.parent()?);
+        let file = relative_to(&dir, &self.src.canon(&info.path.to_path()));
+
+        Some(EntityRef {
+            unit: self.unit_of(w, info.module)?,
+            path: vec![format!("struct@{file}:{}", span.start)],
+            ordinal: 0,
+        })
+    }
+
+    /// The unit's path as the records write it: below the standard library for its units.
+    pub(in crate::sema) fn unit_path(&self, entry: &Path) -> String {
+        let root = self.options.stdlib_root();
+
+        match root.and_then(|r| entry.strip_prefix(r).ok()) {
+            Some(below) => below.to_string_lossy().replace('\\', "/"),
+            None => entry.to_string_lossy().replace('\\', "/"),
+        }
     }
 
     fn nominal_record(&mut self, w: &mut Writer, t: TypeId) -> Result<TypeRecord, ExportError> {
         match self.ty.types.kind(t).clone() {
             TypeKind::Struct(sid) => {
+                // The layout is made when something needs it: make it, so a record never holds
+                // a struct that only looks empty.
+                let span = self.ty.types.struct_info(sid).span;
+
+                self.layout_struct(sid, span).map_err(ExportError::Unit)?;
                 let info = self.ty.types.struct_info(sid).clone();
                 let mut fields = Vec::new();
 
@@ -861,6 +1340,14 @@ impl Compiler {
 }
 
 impl Writer {
+    fn queue_nested(&mut self, path: &[String], t: TypeId) {
+        if self.nested_seen.insert(path.to_vec()) {
+            self.nested.insert(path.to_vec(), t);
+        }
+    }
+}
+
+impl Writer {
     fn span(&self, span: Span) -> Option<SpanRecord> {
         let file = self.files.iter().position(|&f| f == span.file)?;
 
@@ -880,23 +1367,32 @@ impl Writer {
     }
 }
 
-fn kind_name(kind: &EntityKind) -> &'static str {
-    match kind {
-        EntityKind::Decl {
-            ..
-        } => "a declaration",
-        EntityKind::Import(_) => "an import",
-        EntityKind::Builtin(_) => "a builtin",
-        EntityKind::Local {
-            ..
-        } => "a local",
-        EntityKind::Const {
-            ..
-        } => "a constant",
-        EntityKind::EnumMember {
-            ..
-        } => "an enum member",
-        EntityKind::Placeholder => "a placeholder",
-        EntityKind::UnboundGenericParameter => "an unbound parameter",
-    }
+/// `path` as written from the folder `dir`, with `..` for each folder it has to leave.
+fn relative_to(dir: &Path, path: &Path) -> String {
+    let (from, to): (Vec<_>, Vec<_>) = (dir.components().collect(), path.components().collect());
+    let common = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    let mut parts: Vec<String> = vec!["..".into(); from.len() - common];
+
+    parts.extend(
+        to[common..]
+            .iter()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned()),
+    );
+    parts.join("/")
+}
+
+/// Whether a stub made from `shape` reads the same as the statement `stmt` does.
+fn stub_reads_as(
+    file: crate::sema::FileId,
+    text: &std::sync::Arc<str>,
+    target: Option<crate::parser::PlatformTarget>,
+    stmt: &ast::Stmt,
+    shape: &crate::parser::StubShape,
+) -> bool {
+    let Some(target) = target else {
+        return false;
+    };
+    let source = crate::parser::StubSource::new(std::sync::Arc::clone(text), file, target);
+
+    crate::parser::same_shape(&crate::parser::stub_stmt(&source, shape), stmt)
 }

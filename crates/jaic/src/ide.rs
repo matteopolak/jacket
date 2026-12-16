@@ -4,6 +4,8 @@
 //! receivers (`ide_receiver`) from those facts and the compiler's scopes.
 mod audit;
 mod completion;
+mod declarations;
+pub use self::declarations::{DeclarationEdit, DeclarationRefused, DeclarationsEdited};
 mod definition;
 mod describe;
 mod doc_site;

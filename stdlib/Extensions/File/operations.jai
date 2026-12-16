@@ -397,6 +397,88 @@ replace :: (from: string, to: string) -> Fs_Failure {
         return sys_set_permissions(path, permissions);
     }
 
+    // How much room the volume holding `path` has, in bytes, for a file or a folder. Fails with `NOT_FOUND` when nothing is
+    // there. Not on wasm: the name does not exist there.
+    //
+    // ```jai,skip_on(wasm)
+    // folder := make_temp_dir("jai-doc-space-");
+    // defer remove_temp_dir(*folder);
+    // space, failure := disk_space(folder.path);
+    // assert(!failed(failure));
+    // assert(space.total > 0 && space.available <= space.free && space.free <= space.total);
+    // ```
+    disk_space :: (path: string) -> Space, Fs_Failure {
+        if !path.count return .{}, .{ .INVALID, 0, path };
+
+        return sys_disk_space(path);
+    }
+
+    // Takes a lock on the file `stream` has open and waits for as long as another stream or program holds a conflicting
+    // one. `.SHARED` locks go together; an `.EXCLUSIVE` one (the default) goes with none. The lock covers the whole file,
+    // belongs to this stream, and ends with `unlock` or `close`. On Unix it is advisory: it orders programs that all ask for
+    // it, and does not stop one that does not. On Windows it is mandatory. Locking again on the same stream changes the
+    // lock's mode on Unix and fails on Windows, so lock once. Not on wasm: the name does not exist there.
+    //
+    // ```jai,skip_on(wasm)
+    // folder := make_temp_dir("jai-doc-lock-");
+    // defer remove_temp_dir(*folder);
+    // path := join(folder.path, "state.lock");
+    // assert(!failed(write_text(path, "")));
+    // file, _ := open(path, .READ_WRITE);
+    // assert(!failed(lock(*file)));
+    // // ... change what the lock protects ...
+    // assert(!failed(unlock(*file)));
+    // assert(!failed(close(*file)));
+    // ```
+    lock :: (stream: *Stream, mode := Lock_Mode.EXCLUSIVE) -> Fs_Failure {
+        if !stream.handle return .{ .INVALID, 0, "" };
+
+        _, failure := sys_lock(stream.handle, mode, true);
+
+        return failure;
+    }
+
+    // Takes the lock `lock` describes if nothing conflicts, and says whether it did: `false` with no failure means another
+    // stream or program holds one, and the stream has no lock. Not on wasm: the name does not exist there.
+    //
+    // ```jai,skip_on(wasm)
+    // folder := make_temp_dir("jai-doc-try-lock-");
+    // defer remove_temp_dir(*folder);
+    // path := join(folder.path, "state.lock");
+    // assert(!failed(write_text(path, "")));
+    // first, _ := open(path, .READ_WRITE);
+    // second, _ := open(path, .READ_WRITE);
+    // got, failure := try_lock(*first);
+    // assert(!failed(failure) && got);
+    // got, failure = try_lock(*second);
+    // assert(!failed(failure) && !got);
+    // assert(!failed(close(*first)) && !failed(close(*second)));
+    // ```
+    try_lock :: (stream: *Stream, mode := Lock_Mode.EXCLUSIVE) -> bool, Fs_Failure {
+        if !stream.handle return false, .{ .INVALID, 0, "" };
+
+        return sys_lock(stream.handle, mode, false);
+    }
+
+    // Gives up the lock of `stream` so others can take it. Closing the stream does the same. Not on wasm: the name does
+    // not exist there.
+    //
+    // ```jai,skip_on(wasm)
+    // folder := make_temp_dir("jai-doc-unlock-");
+    // defer remove_temp_dir(*folder);
+    // path := join(folder.path, "state.lock");
+    // assert(!failed(write_text(path, "")));
+    // file, _ := open(path, .READ_WRITE);
+    // assert(!failed(lock(*file)));
+    // assert(!failed(unlock(*file)));
+    // assert(!failed(close(*file)));
+    // ```
+    unlock :: (stream: *Stream) -> Fs_Failure {
+        if !stream.handle return .{ .INVALID, 0, "" };
+
+        return sys_unlock(stream.handle);
+    }
+
     // Makes a symbolic link at `path` that holds the text `target`. The text is kept as given: a relative one is read from the
     // folder of the link, and it need not name anything yet. Fails with `EXISTS` when `path` is taken. On Windows a link
     // needs the right to make one (developer mode, or an administrator). Not on wasm: the name does not exist there.

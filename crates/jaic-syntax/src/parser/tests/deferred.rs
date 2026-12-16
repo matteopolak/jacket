@@ -423,13 +423,17 @@ fn debug_shape(tree: &dyn std::fmt::Debug) -> String {
 
 #[test]
 fn a_declaration_read_again_by_range_equals_the_one_in_the_full_parse() {
-    let src = "a :: 1;\nf :: (x: int) -> int { return x + 1; }\nS :: struct { n: int; }\nb := 2;\n";
+    let src = "a :: 1;\nf :: (x: int) -> int { return x + 1; }\nS :: struct { n: int; }\nb := 2;\nusing P :: #import \"A\";\nQ :: #import \"B\";\n#load \"x.jai\";\nusing b;\n";
     let text: Arc<str> = src.into();
     let full = parse_file_for_target(FileId(0), &text, TARGET).expect("parses");
 
+    let mut start = 0;
+
     for stmt in &full.stmts {
-        // The range of a statement includes the `;` that ends it, which its span does not.
-        let (start, mut end) = (stmt.span.start as usize, stmt.span.end as usize);
+        // The range of a statement starts where the one before it ended (the span of a
+        // statement can start after a keyword that belongs to it, like `using`) and includes the
+        // `;` that ends it, which its span does not.
+        let mut end = stmt.span.end as usize;
 
         if src[end..].starts_with(';') {
             end += 1;
@@ -438,12 +442,14 @@ fn a_declaration_read_again_by_range_equals_the_one_in_the_full_parse() {
         let again = parse_decl_range(FileId(9), &text, start..end, Some(TARGET)).expect("reparses");
 
         assert_eq!(again.span.file, FileId(9));
-        assert_eq!(
+        assert!(
+            crate::parser::same_shape(&again, stmt),
+            "{}\n{}\n{}",
+            &src[start..end],
             debug_shape(&again),
             debug_shape(stmt),
-            "{}",
-            &src[start..end]
         );
+        start = end;
     }
 }
 
@@ -479,4 +485,60 @@ fn a_declaration_read_by_range_without_a_target_is_parsed_whole() {
 
     assert!(parse_decl_range(FileId(1), &text, 0..src.len() - 1, None).is_err());
     assert!(parse_decl_range(FileId(1), &text, 0..src.len() - 1, Some(TARGET)).is_ok());
+}
+
+/// A statement made again from its stub reads as the full parse's, for every plain constant of
+/// the standard library the stub is offered for.
+#[test]
+fn stubs_of_the_standard_library_read_as_a_full_parse() {
+    use super::super::{StubSource, stub_shape, stub_stmt};
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+
+    jai_files(&root.join("stdlib"), &mut files);
+
+    let target = TARGET;
+    let (mut stubs, mut statements) = (0, 0);
+
+    for path in &files {
+        let text: Arc<str> = std::fs::read_to_string(path).unwrap().into();
+        let Ok(full) = parse_library_file(FileId(1), &text, target, false) else {
+            continue;
+        };
+        let deferred = parse_library_file(FileId(1), &text, target, true).unwrap();
+        let source = StubSource::new(text.clone(), FileId(7), target);
+
+        assert_eq!(full.stmts.len(), deferred.stmts.len());
+
+        for (whole, lazy) in full.stmts.iter().zip(&deferred.stmts) {
+            statements += 1;
+
+            let Some(shape) = stub_shape(lazy, &text) else {
+                continue;
+            };
+            let made = stub_stmt(&source, &shape);
+
+            assert!(
+                super::super::same_shape(&made, whole),
+                "{}: `{}` reads differently as a stub\n{}",
+                path.display(),
+                shape.name,
+                {
+                    let (a, b) = (debug_shape(&made), debug_shape(whole));
+                    let at = a.chars().zip(b.chars()).take_while(|(x, y)| x == y).count();
+
+                    format!(
+                        "{}\n{}",
+                        &a[at.saturating_sub(60)..(at + 120).min(a.len())],
+                        &b[at.saturating_sub(60)..(at + 120).min(b.len())]
+                    )
+                }
+            );
+            stubs += 1;
+        }
+    }
+
+    // Most of what the library declares is offered.
+    assert!(stubs * 3 > statements, "{stubs} of {statements}");
 }

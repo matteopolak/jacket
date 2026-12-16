@@ -21,6 +21,7 @@ impl Compiler {
     /// set; any other binding shadows everything outside it. `using` entries
     /// of a scope are consulted after its own names.
     pub fn lookup_full(&mut self, scope: ScopeId, name: Sym) -> Result<Found> {
+        self.ide_note_lookup(scope, name);
         let found = self.lookup_full_raw(scope, name)?;
 
         // A `#placeholder` reached through an import gives way to its definition (added

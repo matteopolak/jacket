@@ -388,8 +388,9 @@ impl Compiler {
         touched.extend(docs.into_iter().map(|file| self.ide_doc(file)));
         touched.extend(ide.refs[mark.stays..].iter().map(|r| doc(r.span)));
         touched.extend(
-            self.ns.entities[mark.key.entities..]
-                .iter()
+            self.ns
+                .entities
+                .iter_from(mark.key.entities)
                 .map(|e| doc(e.span)),
         );
 

@@ -76,6 +76,24 @@ mod timings {
         }; 4],
     );
 
+    /// Gives the allocation profile back the phase that was open before, after printing what the
+    /// phase that ends left live.
+    struct Restore(&'static str);
+
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            if jaic::alloc_profile::enabled() {
+                let [rss, peak, anon, file] = jaic::alloc_profile::resident_kib();
+
+                eprintln!(
+                    "jaic-mem: {} live {} rss_kib {rss} peak_rss_kib {peak} anon_kib {anon} file_kib {file}",
+                    jaic::alloc_profile::set_phase(self.0),
+                    jaic::alloc_profile::live()
+                );
+            }
+        }
+    }
+
     struct Phase {
         name: &'static str,
         time: Duration,
@@ -148,6 +166,14 @@ mod timings {
         let _shown = progress_phase(phase).map(jaic::progress::enter);
         let rows = jaic::progress::shown();
         let raw = ENABLED.load(Ordering::Relaxed);
+        let _restore = Restore(jaic::alloc_profile::set_phase(phase));
+
+        if jaic::alloc_profile::enabled() {
+            eprintln!(
+                "jaic-mem: enter {phase} live {}",
+                jaic::alloc_profile::live()
+            );
+        }
 
         if !raw && !rows {
             return f();
@@ -270,13 +296,15 @@ mod timings {
         if ENABLED.load(Ordering::Relaxed) {
             report_raw();
         }
+
+        eprint!("{}", jaic::alloc_profile::report());
     }
 
     /// One `jaic-timing: <phase> <seconds> <calls>` line per phase (tools/bench parses them),
     /// then `interp`: the time compile-time code ran, which overlaps `front end`. Then one
     /// `jaic-alloc: <phase> <allocations> <bytes>` line per phase: the blocks Rust code
     /// requested during it (phases nest, so `total` holds the others), then `bodies`: what lowering
-    /// procedure bodies took of `front end`. Then, for a build, `jaic-codegen-input: <functions>
+    /// procedure bodies took of `front end`, then `units`: what declaring the files of modules took of it. Then, for a build, `jaic-codegen-input: <functions>
     /// <instructions>`: the IR the backend wrote (each block's terminator counts as an instruction),
     /// and one `jaic-codegen-stage: <stage> <span seconds> <summed seconds> <calls>` line per
     /// stage of code generation that ran (`jaic_native::stages`). Then one `jaic-stat: <name> <count>` line per count of repeated front-end work (`jaic::stats`). Last, up to five `jaic-slow-function: <seconds> <instructions> <name>` lines: the functions
@@ -339,6 +367,10 @@ mod timings {
         let bodies = jaic::memory_limit::body_tally();
 
         eprintln!("jaic-alloc: bodies {} {}", bodies.allocations, bodies.bytes);
+
+        let units = jaic::memory_limit::units_tally();
+
+        eprintln!("jaic-alloc: units {} {}", units.allocations, units.bytes);
     }
 }
 

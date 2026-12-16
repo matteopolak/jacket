@@ -25,26 +25,16 @@ XXH3_P32_3: u64 : 0xC2B2AE3D;
 
 // The high and low halves of a 64 by 64 bit product, xored together.
 xxh3_fold :: inline (a: u64, b: u64) -> u64 {
-    a_low := a & 0xFFFFFFFF;
-    a_high := a >> 32;
-    b_low := b & 0xFFFFFFFF;
-    b_high := b >> 32;
-
-    low_low := a_low * b_low;
-    cross_1 := a_high * b_low + (low_low >> 32);
-    cross_2 := a_low * b_high + (cross_1 & 0xFFFFFFFF);
-
-    high := a_high * b_high + (cross_1 >> 32) + (cross_2 >> 32);
-    low := (cross_2 << 32) | (low_low & 0xFFFFFFFF);
+    high, low := multiply_64bits_with_overflow(a, b);
 
     return high ^ low;
 }
 
-xxh3_secret64 :: inline (at: int) -> u64 {
+xxh3_secret64 :: inline (at: int) -> u64 #no_abc {
     return load64(XXH3_SECRET.data + at);
 }
 
-xxh3_secret32 :: inline (at: int) -> u64 {
+xxh3_secret32 :: inline (at: int) -> u64 #no_abc {
     return cast(u64) load32(XXH3_SECRET.data + at);
 }
 

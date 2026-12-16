@@ -43,6 +43,28 @@ pub(super) struct ProgramMark {
 /// The program a tool checks a module in: nothing but an empty entry point.
 pub(super) const MODULE_ROOT_STUB: &str = "main :: () {}";
 
+/// The parameters `Runtime_Support` is loaded with: what the options say about the entry point,
+/// initialization and backtraces.
+pub(super) fn runtime_support_params(options: &super::Options) -> Vec<(Sym, Value, TypeId)> {
+    vec![
+        (
+            Sym::intern("DEFINE_SYSTEM_ENTRY_POINT"),
+            Value::Bool(options.defines_system_entry_point()),
+            TypeId::BOOL,
+        ),
+        (
+            Sym::intern("DEFINE_INITIALIZATION"),
+            Value::Bool(options.runtime_initialization()),
+            TypeId::BOOL,
+        ),
+        (
+            Sym::intern("ENABLE_BACKTRACE_ON_CRASH"),
+            Value::Bool(options.backtrace_on_crash()),
+            TypeId::BOOL,
+        ),
+    ]
+}
+
 impl Compiler {
     /// Load the bootstrap modules (Preload, `Runtime_Support`).
     pub fn load_bootstrap(&mut self) -> Result<()> {
@@ -62,23 +84,7 @@ impl Compiler {
                     "Runtime_Support module not found on the import path",
                 );
             };
-            let params = vec![
-                (
-                    Sym::intern("DEFINE_SYSTEM_ENTRY_POINT"),
-                    Value::Bool(self.options.defines_system_entry_point()),
-                    TypeId::BOOL,
-                ),
-                (
-                    Sym::intern("DEFINE_INITIALIZATION"),
-                    Value::Bool(self.options.runtime_initialization()),
-                    TypeId::BOOL,
-                ),
-                (
-                    Sym::intern("ENABLE_BACKTRACE_ON_CRASH"),
-                    Value::Bool(self.options.backtrace_on_crash()),
-                    TypeId::BOOL,
-                ),
-            ];
+            let params = self.runtime_support_params();
             let m =
                 self.load_module(BootstrapModule::RuntimeSupport.name(), &entry, params, span)?;
 
@@ -87,6 +93,11 @@ impl Compiler {
         }
 
         Ok(())
+    }
+
+    /// The parameters `Runtime_Support` is loaded with.
+    pub fn runtime_support_params(&self) -> Vec<(Sym, Value, TypeId)> {
+        runtime_support_params(&self.options)
     }
 
     /// Starts the parse workers on the files this compile loads first.

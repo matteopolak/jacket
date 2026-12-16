@@ -5,10 +5,18 @@
 
 #if OS == .WASM {
     P :: #import "internal/files/wasi-libc";
+
+    size_t :: P.size_t;
 } else {
     P :: #import "internal/bindings/posix/files";
     Memory :: #import "internal/bindings/posix/memory";
+    Types :: #import "internal/bindings/posix/types";
+
+    size_t :: Types.size_t;
+
     Errno :: #import "internal/bindings/posix/errno";
+    // `statvfs`: the C library's file system calls live in this part, apart from the stream calls above.
+    Volume :: #import "internal/bindings/posix/system";
 }
 
 #if OS == .WASM {
@@ -95,19 +103,38 @@ sys_close :: (handle: *void, path := "") -> Fs_Failure {
     return .{};
 }
 
+// The most bytes one `fread` or `fwrite` is given: a `size_t` is 32 bits wide on 32-bit targets, and a longer
+// transfer goes in several calls.
+TRANSFER_LIMIT :: 1 << 30;
+
 sys_read :: (handle: *void, data: *void, count: s64) -> s64, Fs_Failure {
     file := cast(*P.FILE) handle;
-    got := cast(s64) P.fread(data, 1, cast(u64) count, file);
+    done: s64;
 
-    if got < count && P.ferror(file) != 0 return got, system_failure("");
+    while done < count {
+        want := min(count - done, TRANSFER_LIMIT);
+        got := cast(s64) P.fread(data + done, 1, cast(size_t) want, file);
 
-    return got, .{};
+        done += got;
+
+        if got < want break;
+    }
+
+    if done < count && P.ferror(file) != 0 return done, system_failure("");
+
+    return done, .{};
 }
 
 sys_write :: (handle: *void, data: *void, count: s64) -> Fs_Failure {
-    if count == 0 return .{};
+    done: s64;
 
-    if cast(s64) P.fwrite(data, 1, cast(u64) count, cast(*P.FILE) handle) != count return system_failure("");
+    while done < count {
+        want := min(count - done, TRANSFER_LIMIT);
+
+        if cast(s64) P.fwrite(data + done, 1, cast(size_t) want, cast(*P.FILE) handle) != want return system_failure("");
+
+        done += want;
+    }
 
     return .{};
 }
@@ -245,7 +272,7 @@ sys_working_directory :: () -> string, Fs_Failure {
 
         defer free(buffer);
 
-        if P.getcwd(buffer, cast(u64) size) {
+        if P.getcwd(buffer, cast(size_t) size) {
             return copy_string(to_string(buffer)), .{};
         }
 
@@ -341,6 +368,59 @@ sys_sync_dir :: (path: string) -> Fs_Failure {
         return .{};
     }
 
+    sys_disk_space :: (path: string) -> Space, Fs_Failure {
+        status: Volume.statvfs;
+
+        if Volume.statvfs_(c_path(path), *status) != 0 return .{}, system_failure(path);
+
+        // The counts are in fragments; a volume that reports none counts in blocks.
+        unit := cast(u64) status.f_frsize;
+
+        if unit == 0 unit = cast(u64) status.f_bsize;
+
+        space: Space;
+        space.total = cast(u64) status.f_blocks * unit;
+        space.free = cast(u64) status.f_bfree * unit;
+        space.available = cast(u64) status.f_bavail * unit;
+
+        return space, .{};
+    }
+
+    // Takes the advisory lock of the file `handle` is open on. With `wait` false, a lock held elsewhere gives `false`
+    // and no failure.
+    sys_lock :: (handle: *void, mode: Lock_Mode, wait: bool) -> bool, Fs_Failure {
+        descriptor := P.fileno(cast(*P.FILE) handle);
+
+        if descriptor < 0 return false, system_failure("");
+
+        operation: s32 = cast(s32) ifx mode == .SHARED then P.LOCK_SH else P.LOCK_EX;
+
+        if !wait operation |= P.LOCK_NB;
+
+        while true {
+            if P.flock_(descriptor, operation) == 0 return true, .{};
+
+            code := system_code();
+
+            if code == Errno.EINTR continue;
+            if !wait && code == Errno.EWOULDBLOCK return false, .{};
+
+            return false, system_failure("");
+        }
+
+        return false, .{};
+    }
+
+    sys_unlock :: (handle: *void) -> Fs_Failure {
+        descriptor := P.fileno(cast(*P.FILE) handle);
+
+        if descriptor < 0 return system_failure("");
+
+        if P.flock_(descriptor, P.LOCK_UN) != 0 return system_failure("");
+
+        return .{};
+    }
+
     sys_make_link :: (path: string, target: string) -> Fs_Failure {
         if P.symlink(c_path(target), c_path(path)) != 0 return system_failure(path);
 
@@ -359,7 +439,7 @@ sys_sync_dir :: (path: string) -> Fs_Failure {
 
         while true {
             buffer := cast(*u8) alloc(capacity);
-            count := cast(s64) P.readlink(c_path(path), buffer, cast(u64) capacity);
+            count := cast(s64) P.readlink(c_path(path), buffer, cast(size_t) capacity);
 
             if count < 0 {
                 failure := system_failure(path);
@@ -407,11 +487,14 @@ sys_sync_dir :: (path: string) -> Fs_Failure {
 
         if descriptor < 0 return .{}, system_failure("");
 
+        // A length past what a `size_t` counts cannot be mapped.
+        if size_of(size_t) == 4 && length > 0xFFFF_FFFF return .{}, .{ .TOO_LARGE, 0, "" };
+
         protection: s32 = Memory.PROT_READ;
 
         if writable protection |= Memory.PROT_WRITE;
 
-        base := Memory.mmap(null, cast(u64) length, protection, Memory.MAP_SHARED, descriptor, 0);
+        base := Memory.mmap(null, cast(size_t) length, protection, Memory.MAP_SHARED, descriptor, 0);
 
         if base == Memory.MAP_FAILED return .{}, system_failure("");
 
@@ -426,13 +509,13 @@ sys_sync_dir :: (path: string) -> Fs_Failure {
     }
 
     sys_unmap :: (mapping: *Mapping) -> Fs_Failure {
-        if Memory.munmap(mapping.base, cast(u64) mapping.length) != 0 return system_failure("");
+        if Memory.munmap(mapping.base, cast(size_t) mapping.length) != 0 return system_failure("");
 
         return .{};
     }
 
     sys_map_flush :: (mapping: *Mapping) -> Fs_Failure {
-        if Memory.msync(mapping.base, cast(u64) mapping.length, Memory.MS_SYNC) != 0 return system_failure("");
+        if Memory.msync(mapping.base, cast(size_t) mapping.length, Memory.MS_SYNC) != 0 return system_failure("");
 
         return .{};
     }

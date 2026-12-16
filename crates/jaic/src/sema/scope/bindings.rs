@@ -19,6 +19,14 @@ fn source_order(place: u64) -> u32 {
     u32::try_from(place).unwrap_or(u32::MAX)
 }
 
+/// The order of what no statement being declared places: after every statement of the scope,
+/// in the order it was made.
+fn late_order(place: u64) -> u32 {
+    LATE | source_order(place) & !LATE
+}
+
+const LATE: u32 = 1 << 31;
+
 impl Compiler {
     /// Adds an empty scope inside `parent` and returns its id. A procedure scope is one level deeper than its parent's `proc_depth`.
     pub fn new_scope(
@@ -47,7 +55,7 @@ impl Compiler {
     pub fn push_pending(&mut self, scope: ScopeId, mut item: Pending) {
         // Just after the entities declared so far, or where the item being expanded sits.
         item.order = Expanding::order_in(self.ns.expanding, scope)
-            .unwrap_or_else(|| source_order(2 * self.ns.entities.len() as u64 + 1));
+            .unwrap_or_else(|| late_order(2 * self.ns.entities.len() as u64 + 1));
         self.scope_mut(scope).pending.push(item);
         self.namespace_changed(scope);
         self.unsettle(scope);
@@ -87,6 +95,24 @@ impl Compiler {
             self.scope_mut(scope)
                 .names_all_mut()
                 .insert(name, crate::few::Few::from(sorted));
+        }
+
+        self.namespace_changed(scope);
+    }
+
+    /// Takes entity `id` out of the names of `scope`: the name no longer finds it. The entity
+    /// stays in the table, so what pointed at it by number still reads.
+    pub(crate) fn unbind_name(&mut self, scope: ScopeId, name: Sym, id: EntityId) {
+        let names = self.scope_mut(scope).names_all_mut();
+
+        if let Some(ids) = names.get(&name) {
+            let kept: Vec<EntityId> = ids.iter().copied().filter(|&e| e != id).collect();
+
+            if kept.is_empty() {
+                names.remove(&name);
+            } else {
+                names.insert(name, crate::few::Few::from(kept));
+            }
         }
 
         self.namespace_changed(scope);
@@ -253,7 +279,7 @@ impl Compiler {
             untyped_const: false,
             baked_argument: false,
             order: Expanding::order_in(self.ns.expanding, scope)
-                .unwrap_or_else(|| source_order(2 * u64::from(id.0) + 2)),
+                .unwrap_or_else(|| late_order(2 * u64::from(id.0) + 2)),
         });
         self.bind_name(scope, name, id);
 

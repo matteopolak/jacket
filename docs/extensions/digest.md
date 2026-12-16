@@ -32,10 +32,27 @@ MD5, SHA-1 and the SHA-2 family are written in Jai. They run on every target (wa
 | `digest_file(A, path)` | streams a file through the hasher in blocks (uses `Extensions/File`) |
 | `checksum(A, data, seed)` | a 32- or 64-bit algorithm's result as an integer; `seed` continues an earlier value (CRC, Adler, FNV) or seeds xxHash |
 | `to_hex`, `write_hex`, `from_hex` | hex text and back, strictly |
-| `equal_bytes` | whether two results are the same bytes (not constant-time) |
+| `hmac(A, key, data)` | a message authentication code (HMAC, RFC 2104) with MD5, SHA-1 or a SHA-2 algorithm |
+| `hkdf(A, ikm, salt, info, output)`, `hkdf_extract`, `hkdf_expand` | HKDF (RFC 5869): key material of up to 255 digests derived from a secret; `false` when `output` is longer |
+| `equal` | whether two results, strings or byte slices are the same, in time that does not depend on where they differ |
+| `equal_bytes` | whether two results are the same bytes (stops at the first difference; not for secrets) |
 | `digest_size`, `block_size`, `is_cryptographic` | facts about an algorithm |
 
 Results are `Sum(N)` values with `bytes: [N] u8` (`Md5_Sum`, `Sha256_Sum`, ...). Checksums hold their number big-endian, the way it is usually written.
+
+## Keys, codes and passwords
+
+The plain hashes are not message authentication codes: a digest of a key and data does not authenticate the data. Use `hmac`, and compare codes with `equal`, never `==` or `equal_bytes`. `hmac` and `hkdf` are written in Jai on the digests above, run on every target and need no library. No digest here is for storing passwords: a fast hash lets an attacker try billions of guesses a second, so use a slow, salted password hash from a library built for it.
+
+```jai
+#import "Extensions/Digest";
+
+code := hmac(.SHA256, key, message);          // a Sha256_Sum
+ok := equal(code, received_code);             // constant-time
+
+session: [32] u8;
+assert(hkdf(.SHA256, shared_secret, salt, "session keys", session));
+```
 
 ## Fast hashes for tables
 
@@ -47,4 +64,4 @@ Results are `Sum(N)` values with `bytes: [N] u8` (`Md5_Sum`, `Sha256_Sum`, ...).
 
 ## Not built yet
 
-HMAC, HKDF and the constant-time `equal` (they need mbedTLS bindings), the SHA-NI and Arm SHA instruction paths, BLAKE2/BLAKE3. `xxh3` is the 64-bit form with seed 0, as a one-shot on whole bytes; there is no streaming XXH3 `Algorithm` yet. The plan is in [organization](organization.md).
+A streaming HMAC, the SHA-NI and Arm SHA instruction paths, BLAKE2/BLAKE3. `xxh3` is the 64-bit form with seed 0, as a one-shot on whole bytes; there is no streaming XXH3 `Algorithm` yet. The plan is in [organization](organization.md).

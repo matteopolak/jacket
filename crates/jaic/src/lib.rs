@@ -13,6 +13,7 @@ macro_rules! eprintln {
 }
 
 pub mod abi;
+pub mod alloc_profile;
 pub mod build;
 pub mod builtin_keys;
 pub mod doc_inserts;

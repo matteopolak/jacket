@@ -140,12 +140,13 @@ fn install(
     let mut pointed: HashMap<SectionId, Rc<SegmentAndSection>> = HashMap::default();
     let symbols = encoded.symbols;
 
-    for (id, bytes, relocations) in &encoded.sections {
+    // Each section's bytes move into the object, so the encoded copy is not held beside it.
+    for (id, mut data, relocations) in encoded.sections {
+        let id = &id;
         let section = ids[id];
-        let mut data = bytes.clone();
         let mut relocs = Vec::new();
 
-        for r in relocations {
+        for r in &relocations {
             match r.target {
                 RelocationTarget::Symbol(i) => {
                     let symbol = object.symbol(symbols[i]);

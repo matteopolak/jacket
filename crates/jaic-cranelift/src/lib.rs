@@ -232,22 +232,15 @@ pub fn emit_objects(program: &Program, options: &Options, path: &Path) -> R<Vec<
         }
     }
 
-    let bytes = stages::time(Stage::Emit, || {
+    stages::time(Stage::Emit, || {
         object(&shared, &*isa, module, compiled, options, path)
-    })?;
-
-    stages::time(Stage::Unit, || std::fs::write(path, bytes)).map_err(|e| {
-        format!(
-            "could not write `{}`: {}",
-            path.display(),
-            jaic::io_reason(&e)
-        )
     })?;
     Ok(vec![path.to_path_buf()])
 }
 
-/// The object's bytes: the compiled functions, the data, unwind tables, debug information and
-/// exports.
+/// Writes the object file at `path`: the compiled functions, the data, unwind tables, debug
+/// information and exports. ELF and COFF go to the file as they are laid out; Mach-O is patched
+/// after layout, so it is built in memory first.
 fn object(
     shared: &Shared,
     isa: &dyn cranelift_codegen::isa::TargetIsa,
@@ -255,7 +248,7 @@ fn object(
     compiled: Vec<Compiled>,
     options: &Options,
     path: &Path,
-) -> R<Vec<u8>> {
+) -> R<()> {
     let (program, target, symbols) = (shared.program, shared.target, shared.symbols);
     let mut debug = Vec::new();
     let mut unwind = Vec::new();
@@ -327,12 +320,24 @@ fn object(
     } else {
         Vec::new()
     };
-    let mut bytes = product
-        .emit()
-        .map_err(|e| format!("could not write `{}`: {e}", path.display()))?;
+    let failed = |reason: &dyn std::fmt::Display| -> Error {
+        format!("could not write `{}`: {reason}", path.display()).into()
+    };
 
-    debuginfo::patch_macho(&mut bytes, &patches, &shared.layout)?;
-    Ok(bytes)
+    if product.object.format() == object::BinaryFormat::MachO {
+        let mut bytes = product.emit().map_err(|e| failed(&e))?;
+
+        debuginfo::patch_macho(&mut bytes, &patches, &shared.layout)?;
+
+        return std::fs::write(path, bytes).map_err(|e| failed(&jaic::io_reason(&e)));
+    }
+
+    let file = std::fs::File::create(path).map_err(|e| failed(&jaic::io_reason(&e)))?;
+
+    product
+        .object
+        .write_stream(std::io::BufWriter::new(file))
+        .map_err(|e| failed(&e))
 }
 
 /// The `.drectve` section that puts each `#program_export` procedure in a DLL's export table
