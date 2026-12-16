@@ -24,3 +24,6 @@ main :: () {
     assert(integer == 10 && real == 1.5);
     print("ok\n");
 }
+
+//= stdout
+//| ok

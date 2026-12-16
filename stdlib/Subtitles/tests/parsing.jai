@@ -81,3 +81,5 @@ main :: () {
     assert(input[0] == 91 && subs.all_sections.count == 0);
     print("ok\n");
 }
+
+//= exit 0

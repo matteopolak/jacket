@@ -32,3 +32,5 @@ main :: () {
     assert(contains(text, "Device_Create :: inline (this: *Device,"), "an interface gets wrappers for its own methods");
     assert(!contains(text, "Device_Create :: inline (this: *Device1,"), "a written parent's wrappers take the derived pointer as they are");
 }
+
+//= exit 0

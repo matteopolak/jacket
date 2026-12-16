@@ -42,3 +42,5 @@ main :: () {
     assert(short_count == long_count, tprint("short=% long=%", short_count, long_count));
     print("ok\n");
 }
+
+//= exit 0

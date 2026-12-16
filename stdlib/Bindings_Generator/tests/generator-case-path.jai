@@ -24,3 +24,5 @@ main :: () {
     print("%\n", text);
     assert(contains(text, "CASE_SYSTEM_LIMIT :: 9"), "the macro of the header under the named folder is bound");
 }
+
+//= exit 0

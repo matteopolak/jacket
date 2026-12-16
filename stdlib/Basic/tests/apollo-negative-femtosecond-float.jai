@@ -15,3 +15,5 @@ main :: () {
 
     if seconds != -1.0e-15 exit(4);
 }
+
+//= stdout

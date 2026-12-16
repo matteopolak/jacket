@@ -78,3 +78,5 @@ main :: () {
     Raw.rpmalloc_allocator_proc(.DESTROY_HEAP, 0, 0, null, raw_heap);
     Raw.rpmalloc_allocator_proc(.SHUTDOWN, 0, 0, null, null);
 }
+
+//= exit 0

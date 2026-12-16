@@ -19,3 +19,7 @@ main :: () {
     assert((cast(*Message_Complete) *complete).error_code == .COMPILATION_FAILED);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

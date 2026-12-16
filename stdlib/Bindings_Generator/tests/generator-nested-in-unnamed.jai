@@ -21,3 +21,5 @@ main :: () {
     assert(contains(text, "#assert(size_of(icmp_like) == 8);"), "the outer record is checked");
     assert(!contains(text, "icmp_like.idseq"), "the nested record has no path to assert through");
 }
+
+//= exit 0

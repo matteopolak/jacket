@@ -30,3 +30,6 @@ main :: () {
     assert(seen_nan);
     print("ok\n");
 }
+
+//= stdout
+//| ok

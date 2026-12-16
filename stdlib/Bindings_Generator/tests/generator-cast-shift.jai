@@ -21,3 +21,5 @@ main :: () {
     assert(contains(text, "WIDE_SUM :: (cast(u64) (3)) + 1"), "the cast closes before the sum");
     assert(contains(text, "PLAIN_CAST :: cast(u64) U16_MAX"), "a cast alone stays unparenthesized");
 }
+
+//= exit 0

@@ -9,3 +9,11 @@ main :: () {
     print("size %\n", info.runtime_size);
     for info.members print("% %\n", it.name, it.offset_in_bytes);
 }
+
+//= stdout
+//| size 40
+//| version 0
+//| info 8
+//| retain 16
+//| release 24
+//| copyDescription 32

@@ -8,3 +8,6 @@ main :: () {
     saved: W.Saved_Window_Info;
     W.toggle_fullscreen(window, true, *saved);
 }
+
+//= stdout
+//= stderr

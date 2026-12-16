@@ -86,3 +86,7 @@ main :: () {
     assert(stb_print_float(*builder, formatFloat(cast(float64) 1.25)) == 4);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

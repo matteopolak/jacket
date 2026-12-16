@@ -15,3 +15,9 @@ main :: () {
     P.print_color("error", color = .BG_BLUE, to_standard_error = true);
     print("ok\n");
 }
+
+//= stdout
+//| \x1b[1;31mcolor 42\x1b[0m\x1b[4;32mscope\x1b[0mok
+//= stderr
+//| \x1b[0;44merror\x1b[0m
+//\ no newline

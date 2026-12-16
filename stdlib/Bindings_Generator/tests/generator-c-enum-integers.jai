@@ -27,3 +27,5 @@ main :: () {
     assert(contains(text, "FLAG_BOTH :: "), "a member built from others is written");
     assert(!contains(text, "enum"), "no Jai enum is written");
 }
+
+//= exit 0

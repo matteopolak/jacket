@@ -39,3 +39,5 @@ main :: () {
     P.close(queue);
     print("ok\n");
 }
+
+//= exit 0

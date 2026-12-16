@@ -16,6 +16,8 @@ impl Compiler {
 
         if let Some(t) = self.proc(id).target {
             crate::sema::speculative::refuse_provisional(t, &self.out.program);
+            self.queue_probed_body(id);
+
             return Ok(t);
         }
 
@@ -30,10 +32,35 @@ impl Compiler {
         self.ide_note_proc_use(id);
 
         if let Some(t) = self.proc(id).target {
+            self.queue_probed_body(id);
             return Ok(t);
         }
 
         self.first_use(FirstUse::Target(id), |c| c.make_proc_target(id, span, true))
+    }
+
+    /// Queues the body of a procedure a contextual type probe gave a target but no body to
+    /// check, now that something other than a probe uses it. A probe never runs the
+    /// compile-time code it expands, so the procedures it reaches (those a macro expansion it
+    /// abandoned made) are not the program's, and their bodies are not checked for it.
+    fn queue_probed_body(&mut self, id: ProcId) {
+        if self.ed.type_probe
+            || self.proc(id).body_state != BodyState::NotNeeded
+            || !self.proc(id).probed_body
+        {
+            return;
+        }
+
+        self.pr.procs[id.0 as usize].probed_body = false;
+
+        if self.defers_body(id) {
+            self.pr.procs[id.0 as usize].body_state = BodyState::Deferred;
+            self.pr.deferred_bodies += 1;
+        } else {
+            self.pr.procs[id.0 as usize].body_state = BodyState::Queued;
+            crate::sema::body_probe::enqueued(id.0);
+            self.pr.body_queue.push(id);
+        }
     }
 
     /// The part of `proc_func` that runs once: the procedure has no target yet.
@@ -151,7 +178,9 @@ impl Compiler {
 
             let func = self.out.program.reserve_func_with_sig(display, ir_sig);
 
-            if self.defers_body(id) {
+            if self.ed.type_probe {
+                self.pr.procs[id.0 as usize].probed_body = true;
+            } else if self.defers_body(id) {
                 self.pr.procs[id.0 as usize].body_state = BodyState::Deferred;
                 self.pr.deferred_bodies += 1;
             } else {

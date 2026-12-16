@@ -56,3 +56,5 @@ main :: () {
     free(wide_values.data);
     print("ok\n");
 }
+
+//= exit 0

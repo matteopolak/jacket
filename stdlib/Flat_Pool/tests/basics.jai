@@ -143,3 +143,6 @@ main :: () {
 #scope_file
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID P :: #import "POSIX";
 #if OS == .WINDOWS W :: #import "Windows";
+
+//= stdout
+//| ok

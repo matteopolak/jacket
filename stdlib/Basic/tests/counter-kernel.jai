@@ -36,3 +36,7 @@ from_counter :: (counter: s64, frequency: s64) -> Apollo_Time {
     if !valid return APOLLO_TIME_INVALID;
     return .{ low, high };
 }
+
+//= stdout
+//| ok
+//= stderr

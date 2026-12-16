@@ -31,3 +31,5 @@ main :: () {
     assert(second == text, second);
     print("ok\n");
 }
+
+//= exit 0

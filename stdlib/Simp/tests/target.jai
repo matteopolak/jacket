@@ -7,3 +7,5 @@ main :: () {
     texture: S.Texture;
     assert(texture.width == 1);
 }
+
+//= exit 0

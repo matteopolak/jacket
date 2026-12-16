@@ -128,3 +128,6 @@ main :: () {
     Regex.free(*original);
     print("ok\n");
 }
+
+//= stdout
+//| ok

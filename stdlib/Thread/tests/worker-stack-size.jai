@@ -29,3 +29,6 @@ main :: () {
     thread_deinit(*thread);
     print("ok\n");
 }
+
+//= stdout
+//| ok

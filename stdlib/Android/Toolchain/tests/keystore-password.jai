@@ -94,3 +94,6 @@ main :: () {
     assert(!has_environment_variable("JACKET_ANDROID_KEYSTORE_PASSWORD"));
     print("ok\n");
 }
+
+//= stdout
+//| ok

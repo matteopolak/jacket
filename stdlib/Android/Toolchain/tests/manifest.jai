@@ -39,3 +39,7 @@ main :: () {
     assert(package_seen);
     print("ok\n");
 }
+
+//= stdout
+//| elements 18, namespace http://schemas.android.com/apk/res/android
+//| ok

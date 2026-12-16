@@ -39,3 +39,5 @@ main :: () {
     assert(bad.message == "a port from 1 to 9", bad.message);
     print("ok\n");
 }
+
+//= exit 0

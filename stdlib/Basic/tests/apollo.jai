@@ -20,3 +20,7 @@ main :: () {
     assert(ok && rounded == -2);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

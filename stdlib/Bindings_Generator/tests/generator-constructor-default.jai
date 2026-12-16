@@ -23,3 +23,5 @@ main :: () {
     print("%\n", text);
     assert(contains(text, "Place :: (size: Vec2 = Vec2.{0.0, 1.0})"), "the constructor call is the aggregate of its arguments");
 }
+
+//= exit 0

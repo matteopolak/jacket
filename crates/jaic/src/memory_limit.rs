@@ -294,6 +294,7 @@ fn overrun_message(limit: usize, physical: bool) -> Line {
 fn exceeded(limit: usize, physical: bool) -> ! {
     let line = overrun_message(limit, physical);
 
+    crate::progress::release_now();
     sys::write_stderr(&line.bytes[..line.len]);
     sys::exit_now(EXIT_CODE as i32)
 }

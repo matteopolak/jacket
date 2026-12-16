@@ -391,14 +391,14 @@ def cmd_lint(args) -> int:
     return int(failed)
 
 
-EDITOR_SCRIPTS = [["build-grammar.ts"], ["build.ts", "schemas"]]
+EDITOR_SCRIPTS = [["build-grammar.ts"]]
 
 
 def editor_skip_reason() -> str | None:
     """Why the VS Code generated-file checks cannot run here (they need node 24), or None."""
     node = shutil.which("node")
     if node is None:
-        return "node not found: skipping the VS Code grammar and schema checks (CI runs them)"
+        return "node not found: skipping the VS Code grammar checks (CI runs them)"
     version = subprocess.run([node, "--version"], capture_output=True, text=True).stdout.strip()
     try:
         major = int(version.lstrip("v").split(".")[0])
@@ -411,7 +411,7 @@ def editor_skip_reason() -> str | None:
 
 
 def cmd_editor(args) -> int:
-    """Check that the VS Code extension's generated grammar and schemas are current (needs node)."""
+    """Check that the files generated from the VS Code grammar script are current (needs node)."""
     reason = editor_skip_reason()
     if reason:
         print(reason)
@@ -848,6 +848,28 @@ def hook_spacing(hook: Hook) -> str | None:
     return str(binary) if binary.is_file() and not stale(binary, "tools/rust-spacing", "Cargo.lock") else None
 
 
+# The `// test:` notes that mark a negative fixture: jailint's folder scans leave it out, since it
+# breaks the rules on purpose.
+NEGATIVE_NOTE = re.compile(r"^//\s*test:.*\b(compile_fail|should_fail|xfail)\b")
+
+
+def negative_fixture(path: str) -> bool:
+    """Whether `path` is a negative fixture: in a `tests/compile_fail/` folder, or marked by a note in the comment
+    lines that open the file. jailint lints a file named on its command line even then, so the hook skips these.
+
+    >>> negative_fixture("stdlib/Csv/tests/compile_fail/bad.jai")
+    True
+    """
+    if "/tests/compile_fail/" in f"/{path}":
+        return True
+    for line in (ROOT / path).read_text(errors="replace").splitlines():
+        if line.strip() and not line.startswith("//"):
+            return False
+        if NEGATIVE_NOTE.match(line):
+            return True
+    return False
+
+
 def check_jai(hook: Hook, jai: list[str]) -> None:
     if not hook.skipped("jaifmt"):
         jaifmt = hook_jaifmt(hook)
@@ -873,7 +895,10 @@ def check_jai(hook: Hook, jai: list[str]) -> None:
             hook_warn("partially staged, linted as in the working tree: " + " ".join(changed.split()))
         # A platform's modules (Windows, Linux, X11, ...) cannot compile on another host, as in `just lint`.
         hook.say("jailint -D warnings")
-        status, output = run_captured([jailint, "-D", "warnings", "--allow-incomplete", *jai])
+        lintable = [f for f in jai if not negative_fixture(f)]
+        if not lintable:
+            return
+        status, output = run_captured([jailint, "-D", "warnings", "--allow-incomplete", *lintable])
         if status:
             hook.fail("jailint --fix <files>   (then fix the rest by hand)", output)
 

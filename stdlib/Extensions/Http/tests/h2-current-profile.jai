@@ -59,3 +59,5 @@ main :: () {
 
     Io.io_run(entry, null);
 }
+
+//= exit 0

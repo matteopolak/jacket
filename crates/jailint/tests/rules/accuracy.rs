@@ -574,3 +574,28 @@ fn unused_variable_runs_on_the_statements_before_a_failure() {
     assert_eq!(lints.len(), 1, "{}", rendered(&lints, &text, &path));
     assert_eq!(&text[lints[0].start..lints[0].end], "unused");
 }
+
+#[test]
+fn typed_rules_run_on_the_statements_before_a_failure() {
+    // `identity_op` reads types the compiler recorded: those before the failure are whole,
+    // and the statement after it, whose type was never found, is left alone.
+    let dir = TempDir::new("jailint-failed-typed");
+    let path = dir.join("failed.jai");
+
+    std::fs::write(
+        &path,
+        "broken :: (n: s32) -> s32 {\n\
+         \x20   m := n + 0;\n\
+         \x20   nothing_called_this(m);\n\
+         \x20   k := unknown_value * 1;\n\
+         \x20   return m;\n\
+         }\n\
+         main :: () { broken(1); }\n",
+    )
+    .unwrap();
+
+    let (lints, text) = lint_failing(&path, &[("identity_op", Level::Warn)]);
+
+    assert_eq!(lints.len(), 1, "{}", rendered(&lints, &text, &path));
+    assert_eq!(&text[lints[0].start..lints[0].end], "n + 0");
+}

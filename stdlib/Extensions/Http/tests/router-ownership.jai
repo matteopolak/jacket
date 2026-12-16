@@ -63,3 +63,5 @@ main :: () {
     assert(count == 0 && bytes == 0);
     print("ok\n");
 }
+
+//= exit 0

@@ -197,3 +197,5 @@ main :: () {
     threaded();
     print("ok\n");
 }
+
+//= exit 0

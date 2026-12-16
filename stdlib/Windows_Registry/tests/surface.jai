@@ -8,3 +8,7 @@ R :: #import "Windows_Registry";
 main :: () {
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

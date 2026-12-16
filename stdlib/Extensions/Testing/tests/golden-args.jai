@@ -17,3 +17,7 @@ main :: () {
 ends_with_data :: (path: string) -> bool {
     return path.count > 5 && slice(path, path.count - 5, 5) == "/data";
 }
+
+//= stdout
+//| one two Three
+//| true

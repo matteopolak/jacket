@@ -59,3 +59,5 @@ main :: () {
         free_toml(*unicode);
     }
 }
+
+//= exit 0

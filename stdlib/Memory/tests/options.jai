@@ -11,3 +11,6 @@ main :: () {
     assert(target[159] == 159);
     print("ok\n");
 }
+
+//= stdout
+//| ok

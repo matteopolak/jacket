@@ -208,3 +208,10 @@ main :: () {
     release(adapter);
     release(factory);
 }
+
+//= stdout
+//| device created
+//| rtv heap: ok
+//| rtv created: ok
+//| fence: ok
+//| readback mismatches: 0

@@ -397,7 +397,10 @@ impl Recorder for Editor {
                     .iter()
                     .any(|known| known.span == error.span && known.message == error.message)
                 {
-                    facts.errors.push(facts.owner, *error);
+                    // The import's, not that of the body whose lookup got there first: editing
+                    // the body must not take it back, for a later lookup is answered without
+                    // trying the import again.
+                    facts.errors.push(Owner::Top, *error);
                 }
 
                 Ok(())

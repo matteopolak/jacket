@@ -34,3 +34,5 @@ main :: () {
     assert(config.doc_format[0].key == "max-width" && config.doc_format[0].value == "80");
     print("ok\n");
 }
+
+//= exit 0

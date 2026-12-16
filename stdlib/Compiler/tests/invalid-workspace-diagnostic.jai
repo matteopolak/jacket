@@ -6,3 +6,7 @@ C :: #import "Compiler";
 }
 
 main :: () {}
+
+//= stdout
+//= stderr
+//= exit 1

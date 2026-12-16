@@ -16,3 +16,7 @@ main :: () {
     assert(!ok && message == "Cannot set a null native cursor");
     print("cursor provider explicitly unavailable\n");
 }
+
+//= stdout
+//| cursor provider explicitly unavailable
+//= exit 0

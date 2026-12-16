@@ -126,3 +126,7 @@ remove_tree :: (path: string) {
         Proc.run_command("rm", "-rf", path);
     }
 }
+
+//= stdout
+//| ok
+//= stderr

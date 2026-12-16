@@ -38,3 +38,6 @@ main :: () {
     assert(plain[0] == 1 && plain[2] == 3);
     print("ok\n");
 }
+
+//= stdout
+//| ok

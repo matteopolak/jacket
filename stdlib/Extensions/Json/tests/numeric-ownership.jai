@@ -65,3 +65,5 @@ main :: () {
     assert(allocations > 0 && outstanding == 0, "numeric paths leaked % allocations", outstanding);
     print("ok\n");
 }
+
+//= exit 0

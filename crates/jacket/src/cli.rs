@@ -391,12 +391,12 @@ pub(crate) struct TestArgs {
     /// Keep every test's temporary folder (failed tests keep theirs anyway)
     #[arg(long)]
     pub keep_temp: bool,
-    /// Write what golden and compile-fail tests printed into their expected files, and keep
-    /// the snapshots that differ or are new
+    /// Write what golden and compile-fail tests printed into the expected output at the end of
+    /// their files, and keep the snapshots that differ or are new
     #[arg(long)]
     pub accept: bool,
-    /// Write the missing `.stderr` of compile-fail tests from what the compiler printed, and
-    /// change nothing else (a missing one fails otherwise)
+    /// Write the missing expected diagnostics of compile-fail tests from what the compiler
+    /// printed, and change nothing else (missing ones fail otherwise)
     #[arg(long)]
     pub create_missing: bool,
     /// Go through the pending `.snap.new` snapshots one by one (only lists them without a terminal)

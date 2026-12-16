@@ -21,3 +21,5 @@ main :: () {
     core_graphics :: #library,system "CoreGraphics";
     native_level :: (key: s32) -> s32 #foreign core_graphics "CGWindowLevelForKey";
 }
+
+//= exit 0

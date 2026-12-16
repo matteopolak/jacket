@@ -47,3 +47,5 @@ main :: () {
     assert(tally.outstanding == 0);
     print("ok\n");
 }
+
+//= exit 0

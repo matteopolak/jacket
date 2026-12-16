@@ -686,3 +686,5 @@ begins_with :: (s: string, prefix: string) -> bool {
     if s.count < prefix.count return false;
     return string.{ prefix.count, s.data } == prefix;
 }
+
+//= exit 0

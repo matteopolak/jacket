@@ -41,3 +41,7 @@ main :: () {
     assert(calls == 2 && received == "answer 9");
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

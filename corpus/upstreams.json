@@ -64,8 +64,7 @@
             }
           ],
           "skip": {
-            "linux-x64": "not yet tried on a Linux host: `LD.GL` (declared after `#scope_module`) now resolves, and the next step is src/platform/linux.jai's compile-time `#run` icon loader calling stbi_load_from_memory, which needs the stb libraries built for Linux (a cross check from macOS stops there)",
-            "linux-arm64": "not yet tried on a Linux host: `LD.GL` (declared after `#scope_module`) now resolves, and the next step is src/platform/linux.jai's compile-time `#run` icon loader calling stbi_load_from_memory, which needs the stb libraries built for Linux (a cross check from macOS stops there)"
+            "linux-arm64": "not yet run on a Linux arm64 host: the Linux x64 check passes, and the stb and freetype libraries it links are built for arm64 too"
           }
         }
       ]

@@ -26,3 +26,6 @@ main :: () {
     F.fini(*pool);
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -72,3 +72,5 @@ main :: () {
     assert(calls == 4);
     print("ok\n");
 }
+
+//= exit 0

@@ -44,3 +44,5 @@ main :: () {
     Render();
     DestroyContext(ctx);
 }
+
+//= exit 0

@@ -183,11 +183,6 @@ fn golden_programs_share_one_build_and_each_checks_its_own_output() {
             ""
         };
 
-        std::fs::write(
-            root.join(format!("tests/{name}.jai")),
-            format!("{broken}main :: () {{}} // OUT {out}\n"),
-        )
-        .unwrap();
         let want = if name == "b" {
             "wrong"
         } else {
@@ -195,8 +190,8 @@ fn golden_programs_share_one_build_and_each_checks_its_own_output() {
         };
 
         std::fs::write(
-            root.join(format!("tests/{name}.stdout")),
-            format!("{want}\n"),
+            root.join(format!("tests/{name}.jai")),
+            format!("{broken}main :: () {{}} // OUT {out}\n\n//= stdout\n//| {want}\n"),
         )
         .unwrap();
     }

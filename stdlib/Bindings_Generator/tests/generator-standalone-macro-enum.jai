@@ -30,3 +30,5 @@ main :: () {
     assert(contains(text, "\nSM_INIT_HUGE :: "), "such a macro stays a constant");
     assert(!contains(text, "OTHER :: cast"), "an unrelated macro is not a member");
 }
+
+//= exit 0

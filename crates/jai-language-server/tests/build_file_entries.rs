@@ -196,3 +196,44 @@ fn computed_untidy_absolute_path() {
 
     check_with("abs-odd", BUILD_TOML, "build.jai", &build);
 }
+
+/// A build file that hands its own workspace's `import_path` on to the program it creates, as
+/// `get_build_options().import_path` lists it, keeps the module folders `jacket.toml` names: they
+/// are the build file's own, not ones it adds, so the next compile hands them to it again.
+#[test]
+fn project_module_folders_the_build_file_passes_on() {
+    let build = "#import \"Basic\";\n#import \"Compiler\";\n#run build();\nbuild :: () {\n    \
+        set_build_options_dc(.{do_output = false});\n    w := compiler_create_workspace(\"app\");\n    \
+        options := get_build_options(w);\n    options.output_type = .NO_OUTPUT;\n    \
+        paths: [..] string;\n    array_add(*paths, tprint(\"%../\", #filepath));\n    \
+        for get_build_options(get_current_workspace()).import_path array_add(*paths, it);\n    \
+        options.import_path = paths;\n    set_build_options(options, w);\n    \
+        add_build_file(tprint(\"%tests/shared_tests.jai\", #filepath), w);\n}\n";
+    let tests = "#import \"Basic\";\n#import \"Shared\";\nmain :: () {\n    \
+        print(\"%\\n\", shared_value());\n}\n";
+    let dir = project(
+        "build-passes-import-path-on",
+        &[
+            (
+                "app/jacket.toml",
+                "[project]\nentry = [\"build.jai\"]\nimport-path = [\"../libs\"]\n",
+            ),
+            ("app/build.jai", build),
+            ("app/tests/shared_tests.jai", tests),
+            (
+                "libs/Shared/module.jai",
+                "shared_value :: () -> int { return 7; }\n",
+            ),
+        ],
+    );
+    let (s, uri, _) = open_file(&dir.join("app"), "tests/shared_tests.jai");
+    let errors: Vec<_> = s
+        .diagnostics(&uri)
+        .unwrap()
+        .into_iter()
+        .filter(|d| d.code == DiagnosticCode::Check)
+        .map(|d| d.message)
+        .collect();
+
+    assert_eq!(errors, Vec::<String>::new());
+}

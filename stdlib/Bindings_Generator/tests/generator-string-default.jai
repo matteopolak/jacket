@@ -23,3 +23,5 @@ main :: () {
     assert(contains(text, "draw ::"), "the member function is written");
     assert(contains(text, "\"%.3f\".data"), "the string default is written");
 }
+
+//= exit 0

@@ -81,3 +81,5 @@ main :: () {
     assert(S.prepare_text(font, "A") > 0);
     print("ok\n");
 }
+
+//= exit 0

@@ -19,3 +19,6 @@ main :: () {
     assert(Unicode.firstByteMark[0] == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

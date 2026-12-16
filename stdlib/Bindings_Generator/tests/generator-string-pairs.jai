@@ -45,3 +45,5 @@ main :: () {
     defer free(plain);
     assert(!contains(plain, "text: string"), "the overloads are off by default");
 }
+
+//= exit 0

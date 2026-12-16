@@ -12,3 +12,6 @@ main :: () {
     #assert size_of(Word) == 8;
     print("ok\n");
 }
+
+//= stdout
+//| ok

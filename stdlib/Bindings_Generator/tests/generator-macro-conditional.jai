@@ -22,3 +22,5 @@ main :: () {
     assert(contains(text, "CAPPED :: ifx LIMIT <= 0xffff then LIMIT else 0xffff;"), "the capped limit is a conditional");
     assert(contains(text, "PICKED :: ifx (LIMIT > 10) then (LIMIT / 2) else 0x0;"), "a parenthesized condition stays");
 }
+
+//= exit 0

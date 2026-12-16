@@ -143,3 +143,6 @@ main :: () {
     assert(!connected);
     print("ok\n");
 }
+
+//= stdout
+//| ok

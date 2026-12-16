@@ -141,3 +141,5 @@ main :: () {
     required(W.wglDeleteContext(multisampled) != 0, "multisample wglDeleteContext");
     print("ok\n");
 }
+
+//= exit 0

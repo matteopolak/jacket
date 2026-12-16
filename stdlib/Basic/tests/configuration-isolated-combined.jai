@@ -39,3 +39,7 @@ check_combined_configuration :: () {
         check(retained[0] == Fill.RESET_FILL_BYTE);
     }
 }
+
+//= stdout
+//| ok
+//= stderr

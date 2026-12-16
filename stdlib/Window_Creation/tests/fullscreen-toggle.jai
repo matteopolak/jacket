@@ -176,3 +176,5 @@ main :: () {
         assert(false, "native fullscreen transition did not complete");
     }
 }
+
+//= exit 0

@@ -9,3 +9,5 @@ main :: () {
     code, count, status := U.character_utf8_to_utf32("a".data, 1, true);
     assert(code == 97 && count == 1 && status == .CONVERSION_OK);
 }
+
+//= exit 0

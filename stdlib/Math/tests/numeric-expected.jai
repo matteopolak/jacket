@@ -11175,3 +11175,6 @@ main :: () {
 
     print("numeric expected values ok\n");
 }
+
+//= stdout
+//| numeric expected values ok

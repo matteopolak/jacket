@@ -69,3 +69,7 @@ main :: () {
     assert(enum_found && enum_value == 4);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

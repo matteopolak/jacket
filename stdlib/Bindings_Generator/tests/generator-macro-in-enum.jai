@@ -34,3 +34,5 @@ main :: () {
     assert(port >= 0 && find_index_from_right(text, "\nPORT_KIND ::") == port, "a macro with an enum value's own name is written once");
     assert(contains(text, "\nPORT_OTHER :: 4;"), "the other value is written");
 }
+
+//= exit 0

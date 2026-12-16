@@ -30,3 +30,5 @@ main :: () {
     assert(contains(text, "sized :: (count: *u32, size: u32)"), "an optional argument that is not a pointer has no default");
     assert(contains(text, "plain :: (buffer: *void, size: u32, overlapped: *Overlapped = null)"), "only the trailing run takes null");
 }
+
+//= exit 0

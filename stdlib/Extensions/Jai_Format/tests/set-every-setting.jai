@@ -66,3 +66,5 @@ main :: () {
     array_free(config.ignore);
     print("ok\n");
 }
+
+//= exit 0

@@ -6,3 +6,6 @@ main :: () {
     print("%", value);
     print("unreachable\n");
 }
+
+//= stdout
+//= stderr

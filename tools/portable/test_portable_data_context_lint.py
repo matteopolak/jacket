@@ -68,7 +68,7 @@ class PortableDataContexts(unittest.TestCase):
     def test_portable_ico_producer_is_an_owned_golden_and_sdk_input(self):
         source = lint.ROOT / "stdlib/Ico_File/tests/gdi.jai"
         self.assertTrue(source.is_file())
-        self.assertEqual(source.with_suffix(".exit").read_text().strip(), "0")
+        self.assertIn("\n//= exit 0\n", source.read_text())
         self.assertIn('args("$TEMP")', source.read_text())
         runner = ast.parse(
             (lint.ROOT / "tools/portable/portable_data/run.py").read_text()

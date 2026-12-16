@@ -28,9 +28,9 @@ A test root is a folder with a `tests/` directory.
 
 | File | Kind |
 | --- | --- |
-| `tests/name.jai` with `name.stdout`, `name.stderr` or `name.exit` beside it | golden test: built and run alone, output compared |
-| `tests/compile_fail/name.jai` (with `name.stderr`) | compile-fail test: must fail to type-check with exactly those diagnostics |
-| a `.jai` file in a folder below `tests/` with expected-output files beside it | golden test too (`folder/name`); with `// test: compile_fail` on top, a compile-fail test |
+| `tests/name.jai` that ends with expected output (`//= stdout`, `//= stderr` or `//= exit CODE`) | golden test: built and run alone, output compared |
+| `tests/compile_fail/name.jai` (ending with `//= stderr`) | compile-fail test: must fail to type-check with exactly those diagnostics |
+| a `.jai` file in a folder below `tests/` that ends with expected output | golden test too (`folder/name`); with `// test: compile_fail` on top, a compile-fail test |
 | every other `tests/*.jai` | unit test file: all are `#load`ed into one program whose `@test` procedures are the tests |
 | a ```` ```jai ```` block in a doc comment of a library (a root with `module.jai`) | doc test |
 
@@ -107,11 +107,35 @@ Notes go after the body. A golden or compile-fail file, or every test of a unit 
 
 ### Golden and compile-fail tests
 
-A golden test passes when its exit status equals `name.exit` (default 0), and its stdout and stderr equal `name.stdout` and `name.stderr` when those exist. Line endings are compared as `\n`. `name.stdout.2`, `.3`, ... are other accepted outputs, for machine-dependent results.
+The expected output is the last thing in the test file, a block of comment lines:
 
-A program that must fault at run time is a golden test with `// test: should_fail("text")` on top and a (usually empty) `name.stdout`. A golden program with no `main` is only type-checked, and what the compiler prints is its output.
+```jai fragment
+main :: () {
+    print("hello\n");
+    exit(3);
+}
 
-A compile-fail test is checked with `jaic name.jai -check -quiet -no_color` from its folder. It passes when the diagnostics equal `name.stderr`, with these paths written as placeholders:
+//= stdout
+//| hello
+//= exit 3
+```
+
+| Line | Meaning |
+| --- | --- |
+| `//= stdout`, `//= stderr` | opens the expected standard output or error; the `//|` lines after it are the output's lines |
+| `//= exit CODE` | the exit status the program ends with |
+| `//\ no newline` | after the last `//|` line: the output does not end with a newline |
+
+A golden test passes when its exit status equals the `//= exit` code (default 0), and its stdout and stderr equal the `//= stdout` and `//= stderr` sections that exist. A stream with no section is not checked, and a section with no `//|` lines expects empty output. Line endings are compared as `\n`.
+
+- A line is written after `//| `, and an empty line is a bare `//|`.
+- A backslash is written `\\`, a control character other than a tab `\xNN` (`\x1b`), and spaces and tabs at the end of a line `\x20` and `\x09`, so editors that trim lines change nothing.
+- Naming a stream twice adds another accepted output, for machine-dependent results (a sound device that is or is not present).
+- A block that does not read (an unknown `//=` line, a bad escape) fails the test with the line number.
+
+A program that must fault at run time is a golden test with `// test: should_fail("text")` on top and a (usually empty) `//= stdout` section. A golden program with no `main` is only type-checked, and what the compiler prints is its output.
+
+A compile-fail test is checked with `jaic name.jai -check -quiet -no_color` from its folder. It passes when the diagnostics equal its `//= stderr` section, with these paths written as placeholders:
 
 | Placeholder | Path |
 | --- | --- |
@@ -122,11 +146,11 @@ A compile-fail test is checked with `jaic name.jai -check -quiet -no_color` from
 
 Only whole paths are replaced (`/r` does not match inside `/rs`). The first of `$STDLIB`, `$DIR`, `$ROOT`, `$IMPORTn` that fits wins, and separators after a placeholder become `/`. A path outside all of them, such as a system library, stays as printed, so a test should not depend on one.
 
-`// test: compile_fail("text")` takes no `.stderr` and passes when the diagnostics contain the text.
+`// test: compile_fail("text")` needs no `//= stderr` section and passes when the diagnostics contain the text.
 
-A compile-fail test with no `.stderr` fails. `jacket test --create-missing` writes the missing files from what the compiler printed and says `CREATED <file>`. Check them and commit them. `--accept` writes them too, and rewrites the ones that differ. A `.jai` file below `tests/` with no expected file at all is not a test.
+A compile-fail test with no `//= stderr` section fails. `jacket test --create-missing` adds the section from what the compiler printed and says `CREATED <file>`. Check it and commit it. `--accept` writes it too, and rewrites the ones that differ. A `.jai` file below `tests/` with no expected output at all is not a test.
 
-`--accept` writes the output into the expected files instead of comparing. It rewrites the `.stdout`, `.stderr` and `.exit` files that exist and creates none; the `.stderr` of a program that crashed stays as it is. For compile-fail it writes `.stderr`. It also replaces snapshots. Narrow it with filters: `jacket test --accept --exact NAME`. A bare `--accept` rewrites every golden output.
+`--accept` writes the output into the block at the end of the test file instead of comparing. It rewrites the `//= stdout`, `//= stderr` and `//= exit` sections that exist and adds none; the `//= stderr` of a program that crashed stays as it is. For compile-fail it writes the `//= stderr` section. Of several accepted outputs it keeps those that match and rewrites the first. It also replaces snapshots. Narrow it with filters: `jacket test --accept --exact NAME`. A bare `--accept` rewrites every golden output.
 
 ### Snapshots
 
@@ -250,9 +274,10 @@ Missing inputs that can be built are prepared once before the run:
 
 - the fixture data and the machine fixture;
 - the conformance data the Time, Csv, Unicode_Text, Archive and Gltf (validator) tests read;
+- the expected values of the Pack tests, which the tests read as they compile, so they are made before the programs are built (`tools/pack_conformance/generate.py`);
 - the Debug helper.
 
-All but the helper come from one `build_portable.py data` run, which downloads pinned archives. A test needs a setup when its code (comments ignored) names the setup's fixture directory. Inputs are looked for in `JACKET_OUTPUT_DIR` when set, else in `target/`. The Gltf sample models are not part of `data`. Fetch them with `tools/gltf_conformance/fetch.py --samples`.
+All but the Pack values and the helper come from one `build_portable.py data` run, which downloads pinned archives. A test needs a setup when its code (comments ignored) names the setup's fixture directory. Inputs are looked for in `JACKET_OUTPUT_DIR` when set, else in `target/`. The Gltf sample models are not part of `data`. Fetch them with `tools/gltf_conformance/fetch.py --samples`.
 
 If `python3` is missing or a build script fails, the run stops with the command to run by hand. A failure list ending in `missing build outputs` names the rest with the command that builds each. `tools/native/ci_native_deps.sh full` builds them all the way CI does.
 

@@ -4608,3 +4608,7 @@ test_formats :: () {
         people_query("people unaligned expanded fieldsep_zero recordsep_zero tuples only", options, "id\x001\x00name\x00alice\x00score\x0010.5\x00\x00id\x0022\x00name\x00bob\x00score\x00\x00\x00id\x00333\x00name\x00\x00score\x00-7\x00\x00id\x004\x00name\x00\x00score\x001000.25\x00");
     }
 }
+
+//= stdout
+//| ok
+//= stderr

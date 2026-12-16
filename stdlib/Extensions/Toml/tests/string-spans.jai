@@ -114,3 +114,5 @@ parse_allocations :: (input: string, expected: string) -> int {
 
     return stats.allocations;
 }
+
+//= exit 0

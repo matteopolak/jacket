@@ -22,3 +22,5 @@ main :: () {
     assert(contains(text, "Seen :: struct"), "a record the header declares is still written");
     assert(!contains(text, "Undeclared :: struct {} // Native incomplete type; pointers only.\nUndeclared"), "it is written once");
 }
+
+//= exit 0

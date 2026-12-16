@@ -13,3 +13,5 @@ main :: () {
         print("%,%,%\n", 32, exponent, formatFloat(value, mode = .SHORTEST));
     }
 }
+
+//= exit 0

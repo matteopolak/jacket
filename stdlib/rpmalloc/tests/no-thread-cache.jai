@@ -77,3 +77,5 @@ main :: () {
     RawBothOff.finalize();
     RawBothOffSmall.finalize();
 }
+
+//= exit 0

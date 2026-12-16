@@ -5,3 +5,6 @@ WORKSPACE :: #run get_current_workspace();
 main :: () {
     write_string("ok\n");
 }
+
+//= stdout
+//| ok

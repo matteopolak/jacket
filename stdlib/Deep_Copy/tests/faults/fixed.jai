@@ -5,3 +5,5 @@ main :: () {
     value: [2] u32;
     D.Deep_Copy(*value, .{});
 }
+
+//= stdout

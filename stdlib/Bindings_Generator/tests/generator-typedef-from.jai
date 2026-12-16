@@ -30,3 +30,5 @@ main :: () {
     assert(plain.failed, "`from` on a plain typedef is an error");
     print("ok\n");
 }
+
+//= exit 0

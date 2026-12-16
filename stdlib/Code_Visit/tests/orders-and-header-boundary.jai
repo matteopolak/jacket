@@ -38,3 +38,6 @@ main :: () {
     assert(children.count == 0, "headers do not descend into their bodies");
     print("ok\n");
 }
+
+//= stdout
+//| ok

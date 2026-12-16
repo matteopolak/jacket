@@ -8,3 +8,5 @@ Options :: #import "internal/machine-options";
 main :: () {
     print("ok\n");
 }
+
+//= exit 0

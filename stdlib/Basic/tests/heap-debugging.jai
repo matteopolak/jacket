@@ -30,3 +30,6 @@ main :: () {
     assert(heap_destroyed);
     print("ok\n");
 }
+
+//= stdout
+//| ok

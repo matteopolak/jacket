@@ -22,3 +22,6 @@ main :: () {
 #scope_file
 libc :: #system_library "libc";
 begin_thread :: (security: *void, stack_size: u32, entry: *void, argument: *void, flags: u32, id: *u32) -> u64 #foreign libc "_beginthreadex";
+
+//= stdout
+//| ok

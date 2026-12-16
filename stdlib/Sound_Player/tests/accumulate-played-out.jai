@@ -48,3 +48,6 @@ main :: () {
     assert(!accumulate_stream(*stream, output, 2));
     print("ok\n");
 }
+
+//= stdout
+//| ok

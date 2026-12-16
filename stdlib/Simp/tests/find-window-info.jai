@@ -21,3 +21,7 @@ main :: () {
     assert(find_window_info(other) == null, "another window stays unknown");
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= exit 0

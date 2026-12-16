@@ -69,3 +69,5 @@ main :: () {
     assert(SDL_WasInit(SDL_INIT_EVERYTHING) == 0, "SDL_Quit shuts everything down");
     print("sdl2 ok\n");
 }
+
+//= exit 0

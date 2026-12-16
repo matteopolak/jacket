@@ -49,3 +49,5 @@ main :: () {
 }
 
 quiet :: (_text: string, _data: *void, _info: Log_Info) {}
+
+//= exit 0

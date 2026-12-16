@@ -28,3 +28,5 @@ main :: () {
     assert(!contains(text, "AL_SEVEN :: SEVEN"), "nor is a macro that is no enumerator");
     assert(contains(text, "clock: al_clock_t"), "records take the enum");
 }
+
+//= exit 0

@@ -34,3 +34,5 @@ main :: () {
     context_record.ContextFlags = xx W.CONTEXT_CONTROL;
     assert(context_record.ContextFlags == xx W.CONTEXT_CONTROL);
 }
+
+//= exit 0

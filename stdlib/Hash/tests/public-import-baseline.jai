@@ -9,3 +9,7 @@ main :: () {
     assert(H.get_hash(cast(u64) 0) == cast(u32) (H.knuth_hash(5381) >> 32));
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

@@ -59,3 +59,7 @@ prepare :: (font: type_of(G.Label_Theme.font), text: string, effects: type_of(G.
 }
 
 draw_text :: (font: type_of(G.Label_Theme.font), x: s64, y: s64, color: Vector4, effects: type_of(G.Label_Theme.effects) = 0) {}
+
+//= stdout
+//| ui interaction ok
+//= exit 0

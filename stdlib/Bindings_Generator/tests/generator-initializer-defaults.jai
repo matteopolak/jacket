@@ -30,3 +30,5 @@ main :: () {
     assert(!contains(text, "a: s32 ="), "a record without a macro has no defaults");
     assert(!contains(text, "CONFIG_INIT ::"), "the initializer macro is not bound");
 }
+
+//= exit 0

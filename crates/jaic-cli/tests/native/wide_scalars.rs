@@ -105,6 +105,18 @@ fn build_with(dir: &Path, source: &Path, backend: &str, name: &str) -> (String, 
     (line, exe)
 }
 
+/// The standard output the test program `source` ends with (`//= stdout`).
+fn expected_stdout(source: &Path) -> String {
+    let text = std::fs::read_to_string(source).unwrap();
+    let found = jaic::test_expectations::Expectations::parse(&text).unwrap();
+
+    found
+        .outputs(jaic::test_expectations::Stream::Stdout)
+        .first()
+        .expect("the program ends with its expected output")
+        .to_string()
+}
+
 /// Whether Cranelift writes unoptimized builds on this host (LLVM writes arm64 Windows builds).
 fn cranelift_builds_here() -> bool {
     !cfg!(all(windows, not(target_arch = "x86_64")))
@@ -116,7 +128,7 @@ fn cranelift_builds_here() -> bool {
 fn wide_integer_operations_match_in_both_backends() {
     let dir = TempDir::new("native-wide-int-ops");
     let source = repo_root().join("tests/compiler/semantics/wide-int-ops.jai");
-    let expected = include_str!("../../../../tests/compiler/semantics/wide-int-ops.expected");
+    let expected = expected_stdout(&source);
 
     for backend in ["cranelift", "llvm"] {
         let (line, exe) = build_with(&dir, &source, backend, &format!("ops-{backend}"));
@@ -184,9 +196,7 @@ main :: () {
     assert!(!line.contains("`s128`"), "{line}");
 
     let run = Command::new(&exe).output().unwrap();
-    let expected =
-        std::fs::read_to_string(repo_root().join("stdlib/Basic/tests/wide-scalar-printing.stdout"))
-            .unwrap();
+    let expected = expected_stdout(&printing);
 
     assert_eq!(
         String::from_utf8_lossy(&run.stdout).replace('\r', ""),

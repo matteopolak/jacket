@@ -24,3 +24,5 @@ main :: () {
     assert(contains(text, "strlen ::"), "strlen is written");
     assert(contains(text, "strcspn ::"), "strcspn is written");
 }
+
+//= exit 0

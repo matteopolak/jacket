@@ -120,3 +120,6 @@ main :: () {
     F.file_close(*file);
     print("ok\n");
 }
+
+//= stdout
+//| ok

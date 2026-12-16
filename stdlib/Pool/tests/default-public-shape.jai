@@ -13,3 +13,6 @@ main :: () {
     assert(pool.bytes_left == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

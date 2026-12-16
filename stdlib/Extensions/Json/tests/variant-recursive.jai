@@ -64,3 +64,7 @@ main :: () {
     if failures print("% check(s) failed\n", failures);
     else print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

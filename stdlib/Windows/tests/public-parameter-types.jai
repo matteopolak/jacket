@@ -41,3 +41,5 @@ main :: () {
     assert(operation.Offset == 2 && operation.OffsetHigh == 1);
     print("ok\n");
 }
+
+//= exit 0

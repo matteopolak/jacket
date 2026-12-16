@@ -40,3 +40,6 @@ main :: () {
     assert(cast(u32) Jai_Lexer.Token_Type.RIGHT_ARROW < cast(u32) Jai_Lexer.Token_Type.__FIRST_KEYWORD);
     print("ok\n");
 }
+
+//= stdout
+//| ok

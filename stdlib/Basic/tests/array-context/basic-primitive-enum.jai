@@ -19,3 +19,5 @@ check :: () -> bool {
 main :: () {
     B.assert(check());
 }
+
+//= exit 0

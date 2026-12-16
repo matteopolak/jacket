@@ -347,3 +347,5 @@ main :: () {
 
     print("ok (% skipped)\n", skipped);
 }
+
+//= exit 0

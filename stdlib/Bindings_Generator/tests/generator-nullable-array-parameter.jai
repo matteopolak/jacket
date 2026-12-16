@@ -25,3 +25,5 @@ main :: () {
     assert(contains(text, "use_pair ::"), "the nullable array parameter is written");
     assert(contains(text, "use_numbers ::"), "the nonnull array of integers is written");
 }
+
+//= exit 0

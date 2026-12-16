@@ -40,3 +40,5 @@ main :: () {
     probe :: #library,system "window_clipboard_probe";
     inspect_bitmap :: (test_case: s32) -> s32 #foreign probe "window_clipboard_probe";
 }
+
+//= exit 0

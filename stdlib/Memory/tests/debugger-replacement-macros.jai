@@ -58,3 +58,6 @@ main :: () {
     Memory_Debugger.check_realloc(context.allocator, null, 0, null, 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

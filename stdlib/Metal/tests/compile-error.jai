@@ -18,3 +18,8 @@ main :: () {
     print("error set: %\n", error != null);
     print("description non-empty: %\n", NSString.length(NSError.localizedDescription(error)) > 0);
 }
+
+//= stdout
+//| library null: true
+//| error set: true
+//| description non-empty: true

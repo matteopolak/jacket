@@ -27,3 +27,5 @@ main :: () {
         assert(NSModalResponseOK == 1);
     }
 }
+
+//= exit 0

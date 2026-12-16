@@ -10,3 +10,10 @@ main :: () {
     C.show_help(Options, C.Default_Argument_Flags | .DOUBLE_DASH_REQUIRED, .["help"]);
     print("ok\n");
 }
+
+//= stdout
+//| configuration comment
+//|   --alpha\x20
+//|   --zeta  last option\x20
+//|   help: --help
+//| ok

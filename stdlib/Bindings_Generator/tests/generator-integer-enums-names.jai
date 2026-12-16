@@ -51,3 +51,5 @@ main :: () {
     assert(contains(text, "nm_time_t :: s64;") && contains(text, "SoloFlags :: s32;"), "a typedef without a kind of value has none");
     assert(notes.count == 1 && contains(notes[0], "XY_THING_") && contains(notes[0], "`XyThingFlags`") && contains(notes[0], "`Xy_Thing_Flag`"), "both claims are reported");
 }
+
+//= exit 0

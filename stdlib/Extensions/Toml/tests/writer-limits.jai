@@ -70,3 +70,5 @@ main :: () {
     assert(text == "tenth = 0.1\nhalf = 0.5\nbiggest = 3.4028235e+38\nlist = [0.5, 0.25, 8.0]\n", text);
     print("ok\n");
 }
+
+//= exit 0

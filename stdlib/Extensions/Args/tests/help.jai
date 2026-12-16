@@ -93,3 +93,5 @@ check_error_layout :: () {
     expect(error.kind == .UNKNOWN_OPTION, "error layout setup");
     expect(error.message == "unknown option `--chek`" && error.suggestion == "--check" && error.usage == "jaifmt [OPTIONS] [PATHS]..." && error.command == "jaifmt", "error fields feed the report");
 }
+
+//= exit 0

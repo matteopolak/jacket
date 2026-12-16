@@ -66,3 +66,5 @@ main :: () {
     assert(!empty);
     print("ok\n");
 }
+
+//= exit 0

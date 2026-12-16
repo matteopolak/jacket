@@ -42,3 +42,5 @@ main :: () {
     #assert type_of(saved_context.VectorRegister) == [26] W.M128A;
     #assert type_of(saved_context.Xmm0) == W.M128A;
 }
+
+//= exit 0

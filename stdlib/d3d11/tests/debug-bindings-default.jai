@@ -10,3 +10,6 @@ main :: () {
     assert(size_of(D3D11.ID3D11Device) > 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

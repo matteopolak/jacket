@@ -75,3 +75,6 @@ main :: () {
     assert(D.helper_count > 0 && D.time_total >= 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

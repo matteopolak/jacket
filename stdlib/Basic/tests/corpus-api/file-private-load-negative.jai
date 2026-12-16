@@ -6,3 +6,6 @@ main :: () {
     assert(ok);
     free(path);
 }
+
+//= stdout
+//= stderr

@@ -53,3 +53,6 @@ main :: () {
     assert(live() == base);
     print("ok\n");
 }
+
+//= stdout
+//| ok

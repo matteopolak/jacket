@@ -24,3 +24,7 @@ main :: () {
     assert(S.FD_ISSET(3, *set) == 1 && S.FD_ISSET(65, *set) == 1 && S.FD_ISSET(4, *set) == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

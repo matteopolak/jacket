@@ -4,3 +4,9 @@
 main :: () {
     pack_bitmap(null);
 }
+
+//= stderr
+//| private-helper.jai:5:5: error[unknown-identifier]: unknown identifier `pack_bitmap`
+//|         pack_bitmap(null);
+//|         ^^^^^^^^^^^
+//|

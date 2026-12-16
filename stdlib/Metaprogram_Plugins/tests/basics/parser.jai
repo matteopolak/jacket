@@ -66,3 +66,5 @@ main :: () {
     assert(!invalid && no_plugins.count == 0 && original.data == plain.data);
     print("ok\n");
 }
+
+//= exit 0

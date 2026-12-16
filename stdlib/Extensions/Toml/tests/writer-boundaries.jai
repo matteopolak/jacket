@@ -114,3 +114,5 @@ main :: () {
     check_depth(*grid_doc, *grid, 2);
     print("ok\n");
 }
+
+//= exit 0

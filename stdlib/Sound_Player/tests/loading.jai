@@ -60,3 +60,5 @@ main :: () {
     assert(errors == 1, "malformed audio must report an error");
     print("ok\n");
 }
+
+//= exit 0

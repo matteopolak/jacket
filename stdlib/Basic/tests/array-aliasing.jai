@@ -58,3 +58,7 @@ main :: () {
     assert(values.count == 6 && storage.moves == 2);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

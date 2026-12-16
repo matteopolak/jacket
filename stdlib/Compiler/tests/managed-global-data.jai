@@ -67,3 +67,7 @@ main :: () {
     assert(found);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

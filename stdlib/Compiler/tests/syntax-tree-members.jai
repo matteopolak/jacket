@@ -69,3 +69,11 @@ main :: () {
         value_of(type_of(Code_Directive_Run.flags), "STALLABLE"),
         value_of(type_of(Code_Cast.cast_flags), "VERY_FORCE"));
 }
+
+//= stdout
+//| IS_PARENTHESIZED COMPILE_TIME_ONLY | SYNTACTICALLY_MARKED_AS_COMPILE_TIME TYPE_ONLY
+//| CODE_OF INITIALIZER_OF
+//| PATH_TO_DIRECTORY UNSHARED LINK_ALWAYS IS_MODULE_PARAMETERS SHIFT_MARKED_AS_SMALL
+//| 16 8 2 2
+//| 2 16 64 2048
+//| 262144 2 256

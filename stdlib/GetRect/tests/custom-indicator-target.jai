@@ -24,3 +24,5 @@ main :: () {
     rect := G.Rect.{ 0, 0, 10, 10 };
     assert(G.is_inside(5, 5, rect));
 }
+
+//= exit 0

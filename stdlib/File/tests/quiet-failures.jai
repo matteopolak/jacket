@@ -23,3 +23,8 @@ main :: () {
 
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr
+//| file_open failed

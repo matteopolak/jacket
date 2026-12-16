@@ -27,3 +27,6 @@
         print("ok\n");
     }
 }
+
+//= stdout
+//| ok

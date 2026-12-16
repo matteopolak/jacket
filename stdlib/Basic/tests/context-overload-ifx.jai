@@ -9,3 +9,5 @@ make :: () -> int {
 main :: () {
     consume(ifx true then make() else 0);
 }
+
+//= stdout

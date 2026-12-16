@@ -30,3 +30,5 @@ main :: () {
     assert(duplicate.kind == .DUPLICATE && duplicate.related.start == 6);
     print("ok\n");
 }
+
+//= exit 0

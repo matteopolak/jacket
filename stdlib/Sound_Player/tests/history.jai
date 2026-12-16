@@ -8,3 +8,5 @@ main :: () {
     for 0..129 advance_history_cursor();
     print("ok\n");
 }
+
+//= exit 0

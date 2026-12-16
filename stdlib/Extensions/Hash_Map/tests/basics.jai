@@ -517,3 +517,6 @@ main :: () {
     if failures == 0 print("ok\n");
     else exit(1);
 }
+
+//= stdout
+//| ok

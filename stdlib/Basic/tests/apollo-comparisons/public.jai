@@ -59,3 +59,5 @@ main :: () {
     B.assert(advanced == *values[2] && advanced > pointer && pointer < advanced);
     B.assert(advanced >= pointer && !(pointer > advanced) && advanced != pointer);
 }
+
+//= exit 0

@@ -15,3 +15,7 @@ main :: () {
     assert(discarded == 3);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= exit 0

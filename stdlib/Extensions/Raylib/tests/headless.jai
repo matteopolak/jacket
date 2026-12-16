@@ -24,3 +24,5 @@ main :: () {
 
     assert(size_of(Color) == 4 && size_of(Vector3) == 12 && size_of(Rectangle) == 16);
 }
+
+//= exit 0

@@ -44,3 +44,5 @@ main :: () {
     assert(cqe.user_data == 42 && cqe.res == 0);
     Uring.cqe_seen(*ring, cqe);
 }
+
+//= exit 0

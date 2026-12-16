@@ -62,3 +62,5 @@ main :: () {
     p.shutdown(p);
     write_string("ok\n");
 }
+
+//= exit 0

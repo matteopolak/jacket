@@ -32,3 +32,5 @@ main :: () {
     assert(stream.play_cursor == 2 && stream.current_rate == 2);
     print("ok\n");
 }
+
+//= exit 0

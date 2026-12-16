@@ -23,3 +23,5 @@ main :: () {
     assert(A.atomic_read(*completed) == 4);
     print("ok\n");
 }
+
+//= exit 0

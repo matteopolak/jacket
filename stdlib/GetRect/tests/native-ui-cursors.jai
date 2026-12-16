@@ -37,3 +37,7 @@ caller_cursor :: (image: G.Pointer_Image, widget: *Widget) {
     callback_count += 1;
     // Deliberately no system set: this test never changes the visible cursor.
 }
+
+//= stdout
+//| native UI cursor lifecycle ok
+//= exit 0

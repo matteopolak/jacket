@@ -11,3 +11,5 @@ main :: () {
     assert(converted);
     assert(milliseconds > 0);
 }
+
+//= exit 0

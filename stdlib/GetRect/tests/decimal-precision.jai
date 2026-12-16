@@ -31,3 +31,7 @@ main :: () {
     assert(formatted == "1.25000000000000000000", "requested decimal precision must not be capped at twelve");
     print("canonical decimal precision ok\n");
 }
+
+//= stdout
+//| canonical decimal precision ok
+//= exit 0

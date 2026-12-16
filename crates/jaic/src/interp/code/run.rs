@@ -13,6 +13,11 @@ enum Flow {
 }
 
 impl Interp {
+    /// Bytes of bulk work (a block handed out and cleared, a copy or a fill) that cost one step of
+    /// the execution budget. A loop that asks for a gigabyte a turn is minutes of work for a few
+    /// steps otherwise.
+    const BYTES_PER_STEP: u64 = 1024;
+
     /// The trap for a budget that ran out. It names the limit when each evaluation has one.
     #[cold]
     fn budget_trap<T>(&mut self) -> Res<T> {
@@ -78,6 +83,34 @@ impl Interp {
 
         if self.host.stop_requested() {
             return self.trap_of(TrapKind::Stopped, "checking stopped");
+        }
+
+        Ok(())
+    }
+
+    /// Charges the budget for `bytes` of bulk work: one step per `BYTES_PER_STEP`. Traps like a
+    /// loop that ran too long when the budget cannot cover it.
+    pub(crate) fn charge_bytes(&mut self, bytes: u64) -> Res<()> {
+        let mut owed = bytes / Self::BYTES_PER_STEP;
+
+        if owed == 0 || self.step_budget.is_none() {
+            return Ok(());
+        }
+
+        while let Some(left) = self.step_budget.as_mut() {
+            if *left >= owed {
+                *left -= owed;
+
+                return Ok(());
+            }
+
+            owed -= *left;
+            *left = 0;
+
+            match self.host.refill_budget() {
+                Some(more) => *left = more,
+                None => return self.budget_trap(),
+            }
         }
 
         Ok(())
@@ -224,8 +257,10 @@ impl Interp {
                 if block != 0 && !entered {
                     // Where the block starts is looked up only when it is needed: a thread
                     // switch saves it, and a trap (budget, suspension) reports it.
-                    if self.multi {
-                        self.sync_loc(code, pc);
+                    if self.multi
+                        && let Some(loc) = code.blocks[block as usize - 1].loc
+                    {
+                        self.loc = Some(loc);
                     }
 
                     if let Err(trap) = self.enter_block(program, func, code, block as usize - 1) {
@@ -580,6 +615,12 @@ impl Interp {
                         }
 
                         watch!(s, n as u64);
+
+                        if let Err(trap) = self.charge_bytes(n as u64) {
+                            self.sync_loc(code, here);
+                            return Err(trap.at(self.loc));
+                        }
+
                         // Like a load or store, a copy goes through the program's pointers
                         // directly, so a bad one faults as it would natively.
                         memory.copy(self.host_addr(d), self.host_addr(s), n);
@@ -604,6 +645,11 @@ impl Interp {
                         };
 
                         if let Err(trap) = self.check_writable(d, n) {
+                            self.sync_loc(code, here);
+                            return Err(trap.at(self.loc));
+                        }
+
+                        if let Err(trap) = self.charge_bytes(n as u64) {
                             self.sync_loc(code, here);
                             return Err(trap.at(self.loc));
                         }

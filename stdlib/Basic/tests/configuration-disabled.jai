@@ -62,3 +62,7 @@ check_off_capacity :: () {
     check(B.get_current_buffer(*guarded.builder) != B.get_base_buffer(*guarded.builder));
     for byte: guarded.canary check(byte == 206);
 }
+
+//= stdout
+//| ok
+//= stderr

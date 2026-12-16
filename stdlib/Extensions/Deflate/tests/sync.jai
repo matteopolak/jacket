@@ -75,3 +75,5 @@ main :: () {
     assert(ok && cast(string) plain == cast(string) far);
     free(plain.data);
 }
+
+//= exit 0

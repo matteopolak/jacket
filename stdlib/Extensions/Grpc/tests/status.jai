@@ -44,3 +44,5 @@ main :: () {
     assert(G.http2_reset_status(0xffffffff) == .UNKNOWN);
     print("ok\n");
 }
+
+//= exit 0

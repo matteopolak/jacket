@@ -33,3 +33,6 @@ main :: () {
 
     print("% %\n", expression, block);
 }
+
+//= stdout
+//| PROCEDURE_CALL BLOCK

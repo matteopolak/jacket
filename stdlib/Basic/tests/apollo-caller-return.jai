@@ -38,3 +38,7 @@ main :: () {
     assert(cleanups == 6);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

@@ -1,11 +1,8 @@
 //! Which program a file belongs to: the project's files, its `jacket.toml`, the file a fragment is
 //! analysed from, and the folders and entries that make up one program.
-use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-
-use jaic::fxhash::{HashMap, HashSet};
 
 use super::index_fs::IndexFs;
 use super::{Index, Program, SKIPPED_FOLDERS, Sources};
@@ -180,30 +177,16 @@ impl Sources<'_> {
             .map(|loaded| loaded.config.clone())
             .unwrap_or_default();
 
-        // The expected-output files a test program may have beside it are looked for in its
-        // folder's listing, which costs one read of the folder, not a lookup per probe.
-        let listings = RefCell::new(HashMap::<PathBuf, HashSet<String>>::default());
-        let has_file = |path: &Path| {
-            let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
-                return false;
-            };
-
-            listings
-                .borrow_mut()
-                .entry(dir.to_path_buf())
-                .or_insert_with(|| {
-                    self.list_dir(dir)
-                        .into_iter()
-                        .filter_map(|(name, is_dir)| (!is_dir).then_some(name))
-                        .collect()
-                })
-                .contains(name.to_string_lossy().as_ref())
+        // A file below `tests/` is a test program when it holds an expected-output block.
+        let has_expectations = |path: &Path| {
+            self.read(path)
+                .is_some_and(|text| jaic::test_expectations::Expectations::is_present(&text))
         };
 
         self.project_files(index, base)
             .into_iter()
             .filter(|file| {
-                jaic::test_notes::test_program_root(file, has_file)
+                jaic::test_notes::test_program_root(file, has_expectations)
                     .is_some_and(|root| jacket_config::test_roots::is_root(&config, base, &root))
             })
             .collect()

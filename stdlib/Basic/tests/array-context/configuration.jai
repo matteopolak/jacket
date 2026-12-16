@@ -12,3 +12,5 @@ main :: () {
     found, index := A.array_find(values, 2);
     B.assert(found && index == 1);
 }
+
+//= exit 0

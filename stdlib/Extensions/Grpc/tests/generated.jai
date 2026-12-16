@@ -148,3 +148,5 @@ main :: () {
     assert(count == 1);
     finish();
 }
+
+//= exit 0

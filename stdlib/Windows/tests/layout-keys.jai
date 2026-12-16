@@ -50,3 +50,5 @@ main :: () {
     assert(I.get_vk(.UNKNOWN) == 0);
     print("ok\n");
 }
+
+//= exit 0

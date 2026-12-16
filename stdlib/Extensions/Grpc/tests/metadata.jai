@@ -17,3 +17,5 @@ main :: () {
     assert(!valid);
     print("ok\n");
 }
+
+//= exit 0

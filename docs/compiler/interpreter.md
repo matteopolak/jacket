@@ -33,13 +33,13 @@ Arguments between `-` and `--` go to a metaprogram. The program runs in the main
 
 - `debug_break()` stops the program with a runtime error, so a failed `assert` ends it.
 - Bounds checks are the `BoundsCheck` intrinsic ([pointers and arrays](../language/arrays.md)); pointer indexing is never checked.
-- `step_budget` counts steps: loop back-edges, calls and `switch` jumps and traps with `execution budget exhausted`. The language server, jailint and the playground set it; `jaic` does too unless `-run_budget 0` ([limits](compile-time-limits.md)).
+- `step_budget` counts steps: loop back-edges, calls and `switch` jumps, plus one step for every 1,024 bytes a call hands out, copies or fills (`Host::take_work`, `memcpy`, `memset`), and traps with `execution budget exhausted`. The language server, jailint and the playground set it; `jaic` does too unless `-run_budget 0` ([limits](compile-time-limits.md)).
 - String literals and other `read_only` globals live in one page-protected region, so a write traps instead of changing every equal literal.
 - A load, store or copy through a pointer into the stack above the running frame traps with `use of stack memory after its procedure returned: read at 0x...`. That memory belongs to procedures that have returned. The check is one comparison per access, so a pointer to a dead frame that a later call has reused is not caught.
 
 ### Hosts
 
-`Host::foreign` can implement a foreign symbol itself. `SandboxHost` (`interp/sandbox.rs`) is the browser's operating system: a virtual clock, an in-memory file system over a read-only base, one CPU and the heap. `jaic -interp -os wasm file.jai` runs a program on it natively. Its paths start at `/`; on a Windows host it names a drive's files `/C:/...`, so `C:/a` and `/C:/a` are one file, and `host_path` turns a sandbox path back into the host's.
+`Host::foreign` can implement a foreign symbol itself. `SandboxHost` (`interp/sandbox.rs`) is the browser's operating system: a virtual clock, an in-memory file system over a read-only base, one CPU and the heap. `jaic -interp -os wasm file.jai` runs a program on it natively. The sandbox heap marks freed blocks and a 16-byte guard after every block; loads, stores and the `memcpy`, `memset`, `memcmp`, `strlen` and `strcmp` stand-ins trap on them as a use after free or heap buffer overflow (`Interp::check_libc_heap`). Its paths start at `/`; on a Windows host it names a drive's files `/C:/...`, so `C:/a` and `/C:/a` are one file, and `host_path` turns a sandbox path back into the host's.
 
 The editor compiles one program for every target, so the sandbox also stands in for Windows and Objective-C calls a metaprogram makes. Process creation and shared memory fail with `EPERM` instead of trapping. An unknown call traps with "unavailable".
 

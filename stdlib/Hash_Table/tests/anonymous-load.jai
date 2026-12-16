@@ -7,3 +7,6 @@ main :: () {
     free(path);
     print("ok\n");
 }
+
+//= stdout
+//| ok

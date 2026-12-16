@@ -62,3 +62,5 @@ main :: () {
     assert(S.get_font_at_size(first_folder, "same.ttf", 32) != first);
     print("ok\n");
 }
+
+//= exit 0

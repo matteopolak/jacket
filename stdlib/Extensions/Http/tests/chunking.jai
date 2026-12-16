@@ -129,3 +129,5 @@ main :: () {
     print("% inputs, each cut in many ways\n", inputs);
     finish();
 }
+
+//= exit 0

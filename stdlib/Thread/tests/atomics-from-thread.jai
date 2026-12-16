@@ -10,3 +10,6 @@ main :: () {
     assert(atomic_read(*flag) == 1);
     print("ok\n");
 }
+
+//= stdout
+//| ok

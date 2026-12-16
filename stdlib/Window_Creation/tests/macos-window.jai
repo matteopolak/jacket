@@ -27,3 +27,5 @@ main :: () {
     assert(!valid && invalid_width == 0 && invalid_height == 0);
     print("ok\n");
 }
+
+//= exit 0

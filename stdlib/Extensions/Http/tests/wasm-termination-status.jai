@@ -6,3 +6,8 @@ main :: () {
     exit(37);
     print("ERROR: execution continued after exit 37\n");
 }
+
+//= stdout
+//| before exit 37
+//= stderr
+//= exit 37

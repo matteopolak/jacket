@@ -22,3 +22,5 @@ main :: () {
     print("%\n", text);
     assert(contains(text, "WARNED_COUNT :: 3"), "the listed header's macro is bound");
 }
+
+//= exit 0

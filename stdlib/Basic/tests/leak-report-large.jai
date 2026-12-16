@@ -121,3 +121,6 @@ main :: () {
     inside_block();
     print("ok\n");
 }
+
+//= stdout
+//| ok

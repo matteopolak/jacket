@@ -29,3 +29,7 @@ main :: () {
     assert(chained.x == 8 && chained.y == -38);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

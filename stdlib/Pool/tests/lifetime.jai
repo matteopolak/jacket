@@ -25,3 +25,6 @@ main :: () {
     Pool.release(*pool);
     print("ok\n");
 }
+
+//= stdout
+//| ok

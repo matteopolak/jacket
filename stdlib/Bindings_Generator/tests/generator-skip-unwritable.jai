@@ -25,3 +25,5 @@ main :: () {
     assert(contains(text, "after ::"), "the declaration after it is still written");
     assert(!contains(text, "operator"), "the member function that cannot be written is left out");
 }
+
+//= exit 0

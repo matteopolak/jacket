@@ -26,3 +26,5 @@ main :: () {
     assert(!contains(text, "HAVE_STRING_H") && !contains(text, "HAVE_MATH_H"), "a feature flag named like a guard is not bound");
     assert(contains(text, "PAGE_INCLUDED :: 7"), "a macro whose name ends in _INCLUDED is bound when nothing guards the header with it");
 }
+
+//= exit 0

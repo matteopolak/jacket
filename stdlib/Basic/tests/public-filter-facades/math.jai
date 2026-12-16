@@ -21,3 +21,7 @@ main :: () {
     assert(first == second && type_info(M.Matrix2) == type_info(Again.Matrix2));
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

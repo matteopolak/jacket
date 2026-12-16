@@ -6,3 +6,5 @@ main :: () {
     window: WT.Window_Type = WT.INVALID_WINDOW;
     print("%\n", window);
 }
+
+//= exit 0

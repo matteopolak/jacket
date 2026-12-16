@@ -106,3 +106,5 @@ main :: () {
 }
 
 app: App;
+
+//= exit 0

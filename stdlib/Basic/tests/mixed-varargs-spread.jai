@@ -11,3 +11,7 @@ main :: () {
     assert(result.type == .EXITED && result.exit_code == 0 && !timed && out == "tail" && err == "");
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

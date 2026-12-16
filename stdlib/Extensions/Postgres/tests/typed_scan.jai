@@ -84,3 +84,7 @@ test_ids :: () {
     assert(Pg.id_hex(0x0123456789abcdef) == "0123456789abcdef");
     assert(Pg.statement_digest_hex("") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
 }
+
+//= stdout
+//| ok
+//= stderr

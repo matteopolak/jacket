@@ -12,3 +12,6 @@ main :: () {
     assert(A.atomic_swap(*value, 7) == 11 && value == 7);
     print("ok\n");
 }
+
+//= stdout
+//| ok

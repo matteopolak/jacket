@@ -75,3 +75,7 @@ main :: () {
     assert(values.count == 4 && values[0].amount == 5 && values[3].amount == 31);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

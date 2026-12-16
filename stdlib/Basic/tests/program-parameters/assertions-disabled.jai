@@ -5,3 +5,5 @@ Again :: #import "Basic";
 #assert Basic.Apollo_Time == Again.Apollo_Time;
 
 main :: () {}
+
+//= exit 0

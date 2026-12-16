@@ -84,3 +84,45 @@ fn the_last_element_of_a_block_is_fine() {
 
     compile(&source).unwrap();
 }
+
+const C_STRINGS: &str = "libc :: #library,system \"c\";\n\
+    malloc :: (size: u64) -> *void #foreign libc;\n\
+    memcpy :: (to: *void, from: *void, n: u64) -> *void #foreign libc;\n\
+    memcmp :: (a: *void, b: *void, n: u64) -> s32 #foreign libc;\n\
+    strlen :: (s: *u8) -> u64 #foreign libc;\n\
+    strcmp :: (a: *u8, b: *u8) -> s32 #foreign libc;\n\
+    block :: (fill: u8) -> *u8 {\n\
+        p := cast(*u8) malloc(16);\n\
+        for 0..15 p[it] = fill;\n\
+        return p;\n\
+    }\n";
+
+#[test]
+fn the_c_string_and_copy_stand_ins_trap_when_they_run_off_the_end_of_a_block() {
+    for call in [
+        "return cast(s64) strlen(block(65));",
+        "return cast(s64) strcmp(block(65), block(65));",
+        "memcpy(block(1), block(2), 17); return 0;",
+        "memcpy(block(1), block(2), 32); return 0;",
+        "return cast(s64) memcmp(block(1), block(1), 17);",
+    ] {
+        let source =
+            format!("{C_STRINGS}use :: () -> s64 {{ {call} }}\n#run use();\nmain :: () {{}}");
+        let error = compile(&source).expect_err("the call past the block must trap");
+
+        assert!(error.contains("heap buffer overflow"), "{call}: {error}");
+    }
+}
+
+#[test]
+fn the_c_string_and_copy_stand_ins_accept_what_fits_in_a_block() {
+    let source = format!(
+        "{C_STRINGS}use :: () -> s64 {{\n\
+            a := block(65); a[15] = 0; b := block(65); b[15] = 0;\n\
+            memcpy(a, b, 16);\n\
+            return cast(s64) strlen(a) + cast(s64) strcmp(a, b) + cast(s64) memcmp(a, b, 16);\n\
+         }}\n#run use();\nmain :: () {{}}"
+    );
+
+    compile(&source).unwrap();
+}

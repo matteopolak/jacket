@@ -25,3 +25,11 @@ main :: () {
     free(normal);
     exit(17);
 }
+
+//= stdout
+//| out 7++
+//\ no newline
+//= stderr
+//| err true
+//\ no newline
+//= exit 17

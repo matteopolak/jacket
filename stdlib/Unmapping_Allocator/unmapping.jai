@@ -125,7 +125,7 @@ Wrapper_Allocation :: struct {
         return S.get_error_string(code);
     }
 } else {
-    Posix_Api :: #import "internal/bindings/posix-api";
+    Posix_Api :: #import "internal/bindings/posix-core";
 
     OS_Error_Code :: Posix_Api.OS_Error_Code;
 

@@ -19,3 +19,7 @@ main :: () {
     assert(Random.random_bytes(empty));
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

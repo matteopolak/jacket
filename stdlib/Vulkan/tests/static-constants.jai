@@ -16,3 +16,6 @@ main :: () {
     assert(Vulkan.VK_ACCESS_2_NONE == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

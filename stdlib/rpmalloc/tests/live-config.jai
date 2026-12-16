@@ -217,3 +217,5 @@ native_error :: () -> s32 {
 
     return native_error_raw();
 }
+
+//= exit 0

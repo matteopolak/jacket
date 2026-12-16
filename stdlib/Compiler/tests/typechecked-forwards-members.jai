@@ -18,3 +18,7 @@ main :: () {
     assert(checked.expression.name == "answer");
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

@@ -67,3 +67,7 @@ load :: (texture: *Renderer.Texture, memory: [] u8, srgb: bool, build_mipmaps: b
     loaded += 1;
     return true;
 }
+
+//= stdout
+//| alternate type indicator ok
+//= exit 0

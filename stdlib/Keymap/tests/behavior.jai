@@ -163,3 +163,5 @@ main :: () {
     Bucket.bucket_array_reset(*other.keymaps);
     print("ok\n");
 }
+
+//= exit 0

@@ -611,3 +611,7 @@ test_numerics :: () {
     assert(Pg.or_else(Pg.Nullable(s64).{ null = true }, 7) == 7);
     assert(Pg.or_else(Pg.some(3), 7) == 3);
 }
+
+//= stdout
+//| ok
+//= stderr

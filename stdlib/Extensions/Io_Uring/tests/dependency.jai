@@ -7,3 +7,5 @@ main :: () {
     ring: Uring.Ring;
     Uring.submit_and_wait(*ring, 1);
 }
+
+//= exit 0

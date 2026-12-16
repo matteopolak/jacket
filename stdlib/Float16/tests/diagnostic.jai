@@ -36,3 +36,5 @@ main :: () {
 
     print("all half patterns ok\n");
 }
+
+//= exit 0

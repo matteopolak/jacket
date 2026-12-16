@@ -10,3 +10,5 @@ main :: () {
     assert(W.QueryPerformanceCounter(*first) != 0 && first > 0, "the counter is read");
     assert(W.QueryPerformanceCounter(*second) != 0 && second >= first, "the counter does not go back");
 }
+
+//= exit 0

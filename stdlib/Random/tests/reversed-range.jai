@@ -24,3 +24,6 @@ main :: () {
     assert(R.random_get_within_range(*state, 4, 4) == 4);
     print("ok\n");
 }
+
+//= stdout
+//| ok

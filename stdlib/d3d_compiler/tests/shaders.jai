@@ -56,3 +56,8 @@ main :: () {
     check(contains(diagnostics, "broken.hlsl"), "diagnostics name the source");
     print("diagnostics: ok\n");
 }
+
+//= stdout
+//| magic: DXBC
+//| version field: 1
+//| diagnostics: ok

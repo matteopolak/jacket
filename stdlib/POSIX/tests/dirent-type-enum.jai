@@ -29,3 +29,6 @@ main :: () {
     assert(found, "'.' is listed");
     print("ok\n");
 }
+
+//= stdout
+//| ok

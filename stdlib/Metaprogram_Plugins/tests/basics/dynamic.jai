@@ -34,3 +34,5 @@ exercise :: () {
 #run,stallable exercise();
 
 main :: () {}
+
+//= exit 0

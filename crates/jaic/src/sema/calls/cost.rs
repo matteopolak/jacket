@@ -536,6 +536,20 @@ impl Compiler {
             let mut cost = convert::LITERAL;
 
             for branch in [then_value, else_value].into_iter().flatten() {
+                // A branch that is an `ifx` costs what its own branches do.
+                if matches!(branch.kind, E::Ifx { .. }) {
+                    let probe = CallArg {
+                        op: None,
+                        expr: Some((**branch).clone()),
+                        span: branch.span,
+                        ..arg.clone()
+                    };
+
+                    cost = cost.max(self.arg_cost(&probe, param, macro_call)?);
+
+                    continue;
+                }
+
                 if is_deferred(branch) {
                     continue;
                 }

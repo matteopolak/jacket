@@ -36,3 +36,6 @@ main :: () {
     check_s(S128.{ 0x0, 0 }, S128.{ 0xfffffffffffffffb, -1 }, S128.{ 0x0, 0 });
     print("ok\n");
 }
+
+//= stdout
+//| ok

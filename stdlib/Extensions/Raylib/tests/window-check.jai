@@ -15,3 +15,5 @@ main :: () {
         EndDrawing();
     }
 }
+
+//= exit 0

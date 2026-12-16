@@ -29,3 +29,5 @@ main :: () {
     assert(contains(text, "FbOrphanFlags :: FbFlags;"), "a typedef with no bits stays an integer");
     assert(contains(text, "FbWideFlags :: u64;") && contains(text, "FbWideFlagBits :: enum u32 {"), "a typedef of another size stays an integer");
 }
+
+//= exit 0

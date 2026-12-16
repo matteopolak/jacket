@@ -118,3 +118,6 @@ main :: () {
     many_marks();
     print("ok\n");
 }
+
+//= stdout
+//| ok

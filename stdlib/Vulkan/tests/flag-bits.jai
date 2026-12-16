@@ -12,3 +12,6 @@ main :: () {
     assert(queues & .COMPUTE_BIT != 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

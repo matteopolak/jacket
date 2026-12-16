@@ -10,3 +10,5 @@ main :: () {
     for 0..255 M.pause();
     print("ok\n");
 }
+
+//= exit 0

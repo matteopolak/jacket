@@ -7,3 +7,5 @@ main :: () {
     assert(ctx != null);
     R.__jai_runtime_fini(ctx);
 }
+
+//= exit 0

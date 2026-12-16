@@ -29,3 +29,5 @@ main :: () {
     assert(!contains(text, "GUARDED_5627135585666179"), "the #ifndef guard is not bound");
     assert(!contains(text, "DEFINED_GUARD_42"), "the #if !defined guard is not bound");
 }
+
+//= exit 0

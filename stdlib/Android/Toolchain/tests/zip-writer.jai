@@ -47,3 +47,8 @@ main :: () {
     assert(T.end_record_get_directory_offset(end) == 0x01020304);
     print("ok\n");
 }
+
+//= stdout
+//| entries 3
+//| b.bin data at 80
+//| ok

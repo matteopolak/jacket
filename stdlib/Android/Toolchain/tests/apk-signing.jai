@@ -48,3 +48,8 @@ main :: () {
     assert(!bad_ok);
     print("ok\n");
 }
+
+//= stdout
+//| block size 184
+//| signer: 1 digest, 1 certificate, algorithm ECDSA_SHA256
+//| ok

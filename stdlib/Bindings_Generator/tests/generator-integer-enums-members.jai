@@ -49,3 +49,5 @@ main :: () {
     assert(notes.count == 2 && contains(notes[0], "`PT_*`") && contains(notes[0], "share a value"), "macros that share a value are reported");
     assert(contains(notes[1], "`ET_*`") && contains(notes[1], "`e_tag`") && contains(notes[1], "`e_type`"), "so are the two claims");
 }
+
+//= exit 0

@@ -7,3 +7,5 @@ main :: () {
     if exists assert(size >= 0);
     if converted assert(milliseconds >= 0);
 }
+
+//= exit 0

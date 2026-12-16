@@ -10,3 +10,6 @@ main :: () {
     for 1..4 pause();
     print("ok\n");
 }
+
+//= stdout
+//| ok

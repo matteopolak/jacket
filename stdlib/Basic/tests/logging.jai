@@ -73,3 +73,7 @@ main :: () {
     assert(state.infos[5].common_flags == (.TO_FILE_ONLY | .TOPIC_ONLY) && state.infos[5].user_flags == 0xffffffff);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

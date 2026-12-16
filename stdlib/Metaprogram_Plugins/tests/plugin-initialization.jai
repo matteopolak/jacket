@@ -13,3 +13,5 @@ Matrix_Plugins :: #import "Metaprogram_Plugins";
     Matrix_Basic.assert(success && results.count == 0);
     Matrix_Basic.array_free(results);
 }
+
+//= exit 0

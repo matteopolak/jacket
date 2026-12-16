@@ -54,3 +54,5 @@ main :: () {
     assert(stream.play_cursor == 3);
     print("ok\n");
 }
+
+//= exit 0

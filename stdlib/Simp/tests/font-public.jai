@@ -3,3 +3,5 @@
 File :: #import "File";
 S :: #import "Simp";
 #load "support/font-test.jai";
+
+//= exit 0

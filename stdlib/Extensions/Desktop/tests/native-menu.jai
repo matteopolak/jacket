@@ -42,3 +42,5 @@ main :: () {
         assert(result.status == .UNSUPPORTED && result.path.count == 0);
     }
 }
+
+//= exit 0

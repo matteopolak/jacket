@@ -34,3 +34,6 @@ main :: () {
     assert(allocations == 0 && frees == 0 && creates == 0 && destroys == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

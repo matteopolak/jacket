@@ -42,3 +42,20 @@ main :: () {
     assert(plist_ok);
     print("%", plist);
 }
+
+//= stdout
+//| executable copy: payload
+//| executable bit kept: true
+//| resources writable: true
+//| <?xml version="1.0" encoding="UTF-8"?>
+//| <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+//| <plist version="1.0">
+//| <dict>
+//|   <key>CFBundleExecutable</key>
+//|   <string>tool</string>
+//|   <key>CFBundleName</key>
+//|   <string>Sample</string>
+//|   <key>CFBundlePackageType</key>
+//|   <string>APPL</string>
+//| </dict>
+//| </plist>

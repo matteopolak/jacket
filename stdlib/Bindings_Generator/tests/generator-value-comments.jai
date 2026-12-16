@@ -33,3 +33,5 @@ main :: () {
     assert(contains(text, "; // // bytes in the record\n"), "an indented comment after a member is text");
     assert(!contains(text, "```"), "no comment after a declaration is fenced as code");
 }
+
+//= exit 0

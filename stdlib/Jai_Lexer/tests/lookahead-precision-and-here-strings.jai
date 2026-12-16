@@ -66,3 +66,6 @@ main :: () {
     assert(!lexer.reported_error);
     print("ok\n");
 }
+
+//= stdout
+//| ok

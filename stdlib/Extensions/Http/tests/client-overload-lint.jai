@@ -13,3 +13,5 @@ main :: () {
     Http.post(*app, "/", handler);
     Http.free(*app);
 }
+
+//= exit 0

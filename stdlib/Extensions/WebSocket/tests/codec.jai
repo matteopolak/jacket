@@ -79,3 +79,5 @@ main :: () {
     assert(tally.outstanding == 0);
     print("codec and ownership passed\n");
 }
+
+//= exit 0

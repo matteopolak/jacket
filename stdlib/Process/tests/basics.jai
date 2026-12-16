@@ -22,3 +22,6 @@ main :: () {
     free(err);
     print("ok\n");
 }
+
+//= stdout
+//| ok

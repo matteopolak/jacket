@@ -96,3 +96,6 @@ main :: () {
     assert(one[0].key == 4 && key_calls == 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

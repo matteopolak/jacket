@@ -182,3 +182,6 @@ main :: () {
     always_pointer(true);
     write_string("ok\n");
 }
+
+//= stdout
+//| ok

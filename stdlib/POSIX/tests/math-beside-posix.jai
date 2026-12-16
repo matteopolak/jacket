@@ -13,3 +13,6 @@ main :: () {
     assert(pow(2.0, 10.0) == 1024.0);
     print("ok\n");
 }
+
+//= stdout
+//| ok

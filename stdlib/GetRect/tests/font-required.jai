@@ -5,3 +5,6 @@ G :: #import "GetRect";
 main :: () {
     G.em(1.0, null);
 }
+
+//= stdout
+//= stderr

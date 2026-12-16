@@ -43,8 +43,6 @@ TEXT_SUFFIXES = (
     ".mjs",
     ".snap",
     ".out",
-    ".stderr",
-    ".stdout",
 )
 
 

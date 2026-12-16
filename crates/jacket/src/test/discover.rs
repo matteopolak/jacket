@@ -1,9 +1,11 @@
 //! Where tests are. A test root is a folder with a `tests/` directory or a `module.jai`:
 //!
-//! - a `.jai` file anywhere below `tests/` with a `.stdout`, `.stderr` or `.exit` file beside it is a
-//!   golden-output test, a program built and run alone; with `// test: compile_fail` on top it
-//!   must instead fail to compile, with the diagnostics in its `.stderr`;
-//! - `tests/compile_fail/*.jai` must fail to compile, with the diagnostics in its `.stderr`;
+//! - a `.jai` file anywhere below `tests/` that ends with expected output (`//= stdout`, `//=
+//!   stderr`, `//= exit CODE`) is a golden-output test, a program built and run alone; with
+//!   `// test: compile_fail` on top it must instead fail to compile, with the diagnostics in its
+//!   `//= stderr` section;
+//! - `tests/compile_fail/*.jai` must fail to compile, with the diagnostics in its `//= stderr`
+//!   section;
 //! - every other `tests/*.jai` goes into one build, whose `@test` procedures are the unit tests;
 //! - the rest of the files below `tests/` are what those files `#load` or `#import`.
 //!
@@ -112,13 +114,14 @@ fn holds_bench(source: &Path) -> bool {
     std::fs::read_to_string(source).is_ok_and(|text| text.contains("@bench"))
 }
 
-/// Whether `source` has an expected-output file beside it, or says in its header what the
-/// diagnostics contain (`compile_fail("text")`), which needs none.
+/// Whether `source` ends with expected output (a block that does not read counts, so the
+/// run reports it), or says in its header what the diagnostics contain
+/// (`compile_fail("text")`), which needs none.
 pub(super) fn is_golden(source: &Path) -> bool {
-    jaic::test_notes::EXPECTED_OUTPUT
-        .iter()
-        .any(|e| source.with_extension(e).is_file())
-        || super::options::header_notes(&std::fs::read_to_string(source).unwrap_or_default())
+    let text = std::fs::read_to_string(source).unwrap_or_default();
+
+    jaic::test_expectations::Expectations::is_present(&text)
+        || super::options::header_notes(&text)
             .iter()
             .any(|n| n.starts_with("compile_fail("))
 }
@@ -527,22 +530,17 @@ mod tests {
         std::fs::create_dir_all(tests.join("faults")).unwrap();
         std::fs::create_dir_all(tests.join("negative")).unwrap();
 
-        for file in [
-            "unit.jai",
-            "hello.jai",
-            "hello.stdout",
-            "compile_fail/bad.jai",
-            "compile_fail/bad.stderr",
-            "helpers/h.jai",
-            "faults/f.jai",
-            "faults/f.exit",
-            "negative/n.jai",
-            "negative/n.stderr",
+        for (file, text) in [
+            ("unit.jai", ""),
+            ("hello.jai", "main :: () {}\n\n//= stdout\n//| hi\n"),
+            ("compile_fail/bad.jai", "\n//= stderr\n"),
+            ("helpers/h.jai", "// a helper\n"),
+            ("faults/f.jai", "main :: () {}\n\n//= exit 3\n"),
+            ("negative/n.jai", "// test: compile_fail\n\n//= stderr\n"),
         ] {
-            std::fs::write(tests.join(file), "").unwrap();
+            std::fs::write(tests.join(file), text).unwrap();
         }
 
-        std::fs::write(tests.join("negative/n.jai"), "// test: compile_fail\n").unwrap();
         std::fs::write(dir.join("module.jai"), "").unwrap();
         let root = Root::read(
             dir.clone(),

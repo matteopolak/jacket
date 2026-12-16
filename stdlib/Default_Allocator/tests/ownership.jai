@@ -33,3 +33,6 @@ main :: () {
     assert(D.allocator_proc(.IS_THIS_YOURS, 0, 0, blocks[2], null) == null);
     print("ok\n");
 }
+
+//= stdout
+//| ok

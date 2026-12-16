@@ -21,3 +21,5 @@ main :: () {
     assert(contains(text, "_Code: s32"), "a field named Code is renamed");
     assert(!contains(text, " Code:"), "no declaration is named Code");
 }
+
+//= exit 0

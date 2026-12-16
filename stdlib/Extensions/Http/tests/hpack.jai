@@ -373,3 +373,5 @@ main :: () {
 
     finish();
 }
+
+//= exit 0

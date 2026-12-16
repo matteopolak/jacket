@@ -5,3 +5,5 @@ main :: () {
     text := sprint("%", formatInt(true));
     defer free(text);
 }
+
+//= stdout

@@ -8,3 +8,6 @@ main :: () {
     Basic.assert(result.low == 5000000000000000);
     Basic.print("ok\n");
 }
+
+//= stdout
+//| ok

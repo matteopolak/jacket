@@ -20,3 +20,5 @@ main :: () {
     assert(size_of(W.OVERLAPPED) == 32, "the added member does not change the size");
     assert(offset_of(W.OVERLAPPED, "Internal") == 0 && offset_of(W.OVERLAPPED, "hEvent") == 24, "the other members keep their places");
 }
+
+//= exit 0

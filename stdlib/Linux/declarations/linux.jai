@@ -1434,6 +1434,7 @@ io_uring_sqe :: struct {
         xattr_flags: u32;
         msg_ring_flags: u32;
         uring_cmd_flags: u32;
+        other_flags: u32; // Sources: [@focus-editor/focus, modules/File_Async/io_uring.jai:137]
     };
     user_data: u64; // data to be passed back at completion time
     using anonymous_3: union {

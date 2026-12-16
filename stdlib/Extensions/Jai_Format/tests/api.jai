@@ -133,3 +133,5 @@ memory_files :: (path: string) -> string, bool {
 
     return "", false;
 }
+
+//= exit 0

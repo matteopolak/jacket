@@ -20,3 +20,11 @@ main :: () {
     print("now after epoch: %\n", M.CFAbsoluteTimeGetCurrent() > 0);
     M.CFRelease(utc);
 }
+
+//= stdout
+//| date: 2001-1-1
+//| time: 0:0:0
+//| week repeats after 7 days: true
+//| next day differs: true
+//| day of year: 1
+//| now after epoch: true

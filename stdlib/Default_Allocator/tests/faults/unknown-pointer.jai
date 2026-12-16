@@ -2,3 +2,5 @@
 // Asks for the usable size of a pointer the allocator never handed out. `usable_size` exists only
 // in the heap backend (x64).
 #load "../heaps.jai";
+
+//= stdout

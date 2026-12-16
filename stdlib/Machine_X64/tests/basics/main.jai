@@ -82,3 +82,5 @@ read_word :: (bytes: string, index: s64) -> u32 {
 
     return result;
 }
+
+//= exit 0

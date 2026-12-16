@@ -92,3 +92,5 @@ main :: () {
     O.release(replacement);
     print("ok\n");
 }
+
+//= exit 0

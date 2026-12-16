@@ -26,3 +26,8 @@ main :: () {
     print_bytes(bytes.data, 2);
     print("ok\n");
 }
+
+//= stdout
+//| 4 ab\x20
+//| ok
+//= stderr

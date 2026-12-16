@@ -26,3 +26,6 @@ main :: () {
 
     print("magic: %\n", magic);
 }
+
+//= stdout
+//| magic: DXBC

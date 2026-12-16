@@ -34,3 +34,7 @@ main :: () {
     assert(text.count > 0);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

@@ -57,3 +57,7 @@ main :: () {
 
 #scope_file
 #if OS == .MACOS || OS == .LINUX || OS == .ANDROID P :: #import "POSIX";
+
+//= stdout
+//| ok
+//= stderr

@@ -3,3 +3,5 @@
 Io :: #import "Extensions/Io"(TEMPORARY_BYTES = 0, POOL_LIMIT = 0);
 
 #load "support/allocator-contract.jai";
+
+//= exit 0

@@ -8,3 +8,5 @@ main :: () {
     seconds, ok := Http.parse_http_date(text);
     assert(ok && seconds > 0);
 }
+
+//= exit 0

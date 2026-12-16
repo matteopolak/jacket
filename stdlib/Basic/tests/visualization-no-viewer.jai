@@ -23,3 +23,6 @@ main :: () {
     B.assert(calls == 0);
     B.print("ok\n");
 }
+
+//= stdout
+//| ok

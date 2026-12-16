@@ -12,3 +12,8 @@ main :: () {
     print("%\n", descriptor);
     print("%\n", record);
 }
+
+//= stdout
+//| void
+//| {void, 0}
+//= stderr

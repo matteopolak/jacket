@@ -7,3 +7,5 @@ main :: () {
     assert(value != null && value.value == 0);
     free(value);
 }
+
+//= stdout

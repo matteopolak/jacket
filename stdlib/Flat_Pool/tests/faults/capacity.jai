@@ -12,3 +12,5 @@ main :: () {
     F.init(*pool, page);
     F.get(*pool, page + 1);
 }
+
+//= stdout

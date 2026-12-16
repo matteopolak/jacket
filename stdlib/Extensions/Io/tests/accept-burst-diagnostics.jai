@@ -7,3 +7,5 @@ main :: () {
     run_group(test_accept_bursts);
     print("accept burst passed (%)\n", last_backend);
 }
+
+//= exit 0

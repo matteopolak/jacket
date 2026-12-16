@@ -77,3 +77,7 @@ Point :: struct {
 main :: () {
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

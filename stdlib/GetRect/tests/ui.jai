@@ -51,3 +51,7 @@ mouse :: (window: type_of(G.Button_State.widget.window), right_handed: bool) -> 
 deactivate :: (w: *type_of(G.Button_State.widget)) {
     deactivated += 1;
 }
+
+//= stdout
+//| ui contracts ok
+//= exit 0

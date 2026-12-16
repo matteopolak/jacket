@@ -27,3 +27,5 @@ main :: () {
     assert(!contains(text, "AT ::"), "a macro that is another position macro is not bound");
     assert(!contains(text, "HERE_AND_NOW ::"), "a macro that combines a position macro is not bound");
 }
+
+//= exit 0

@@ -47,3 +47,7 @@ main :: () {
         }
     }
 }
+
+//= stdout
+//| ok
+//= stderr

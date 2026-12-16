@@ -39,13 +39,16 @@ struct Setup {
     /// Paths (below `under`, with a trailing `*` meaning any file of that prefix) that exist once
     /// it is built.
     outputs: &'static [&'static str],
+    /// The test program reads the output while it compiles (`#insert #run`), so it is built before
+    /// the programs are, not after.
+    before_build: bool,
 }
 
 /// The fixtures `build_portable.py data` writes get a setup each. One run builds them all (the
 /// others are skipped once it has run, [`prepare_with`]), but each is checked for the files its
 /// tests read. A test of a new generated directory needs an entry here; the test
 /// `every_generated_directory_the_stdlib_tests_read_has_a_setup` finds a missing one.
-const SETUPS: [Setup; 8] = [
+const SETUPS: [Setup; 9] = [
     Setup {
         what: "the fixture data",
         script: "tools/portable/build_portable.py",
@@ -54,6 +57,7 @@ const SETUPS: [Setup; 8] = [
         below: None,
         under: Under::Output,
         outputs: &["portable-tests/zip", "portable-tests/archive-fixtures"],
+        before_build: false,
     },
     Setup {
         what: "the machine fixture data",
@@ -63,6 +67,7 @@ const SETUPS: [Setup; 8] = [
         below: None,
         under: Under::Output,
         outputs: &["portable-machine/cpuid.bin"],
+        before_build: false,
     },
     Setup {
         what: "the time zone data",
@@ -72,6 +77,7 @@ const SETUPS: [Setup; 8] = [
         below: None,
         under: Under::Output,
         outputs: &["time-conformance/vectors.bin", "time-conformance/zoneinfo"],
+        before_build: false,
     },
     Setup {
         what: "the CSV conformance data",
@@ -81,6 +87,17 @@ const SETUPS: [Setup; 8] = [
         below: None,
         under: Under::Output,
         outputs: &["csv-conformance/csvs", "csv-conformance/json"],
+        before_build: false,
+    },
+    Setup {
+        what: "the Pack conformance data",
+        script: "tools/pack_conformance/generate.py",
+        args: &[],
+        mentions: &["pack-conformance/"],
+        below: None,
+        under: Under::Output,
+        outputs: &["pack-conformance/expected.jai"],
+        before_build: true,
     },
     Setup {
         what: "the Unicode text conformance data",
@@ -95,6 +112,7 @@ const SETUPS: [Setup; 8] = [
             "unicode-text-conformance/WordBreakTest.txt",
             "unicode-text-conformance/SentenceBreakTest.txt",
         ],
+        before_build: false,
     },
     Setup {
         what: "the archive conformance data",
@@ -104,6 +122,7 @@ const SETUPS: [Setup; 8] = [
         below: None,
         under: Under::Output,
         outputs: &["archive-conformance/zip", "archive-conformance/tar"],
+        before_build: false,
     },
     // The sample models are a separate 1.1 GB download that only the tests tagged for them read.
     // `data` fetches the validator's data, and writes `.complete` last.
@@ -115,6 +134,7 @@ const SETUPS: [Setup; 8] = [
         below: None,
         under: Under::Output,
         outputs: &["gltf-conformance/validator/.complete"],
+        before_build: false,
     },
     Setup {
         what: "the Debug native helper",
@@ -124,6 +144,7 @@ const SETUPS: [Setup; 8] = [
         below: Some("Debug"),
         under: Under::Checkout,
         outputs: &["stdlib/Debug/debug-native/libdeveloper_tools_debug.*"],
+        before_build: false,
     },
 ];
 
@@ -197,11 +218,20 @@ impl Setup {
 /// The setups the `files` need whose outputs are missing below `root`, the checkout the
 /// standard library `stdlib` belongs to, or in the output directory `output`. Nothing in a
 /// package without the build scripts.
-fn needed(files: &[PathBuf], stdlib: &Path, root: &Path, output: &Path) -> Vec<&'static Setup> {
+fn needed(
+    files: &[PathBuf],
+    stdlib: &Path,
+    root: &Path,
+    output: &Path,
+    early: bool,
+) -> Vec<&'static Setup> {
     let mut found: Vec<&'static Setup> = Vec::new();
 
     for setup in &SETUPS {
-        if !root.join(setup.script).is_file() || setup.built(root, output) {
+        if (early && !setup.before_build)
+            || !root.join(setup.script).is_file()
+            || setup.built(root, output)
+        {
             continue;
         }
 
@@ -222,16 +252,22 @@ fn needed(files: &[PathBuf], stdlib: &Path, root: &Path, output: &Path) -> Vec<&
 /// anything runs. It costs a few file checks when they are there. A script that cannot run is an
 /// error that names the command to run by hand: the tests would only fail later, less clearly.
 pub(super) fn prepare(files: &[PathBuf], stdlib: &Path) -> Result<(), String> {
-    prepare_with("python3", files, stdlib)
+    prepare_with("python3", files, stdlib, false)
 }
 
-fn prepare_with(python: &str, files: &[PathBuf], stdlib: &Path) -> Result<(), String> {
+/// [`prepare`] for the outputs a test program reads while it compiles, which must exist before
+/// the programs are built.
+pub(super) fn prepare_for_build(files: &[PathBuf], stdlib: &Path) -> Result<(), String> {
+    prepare_with("python3", files, stdlib, true)
+}
+
+fn prepare_with(python: &str, files: &[PathBuf], stdlib: &Path, early: bool) -> Result<(), String> {
     let Some(root) = stdlib.parent() else {
         return Ok(());
     };
     let mut ran: Vec<(&str, &[&str])> = Vec::new();
 
-    for setup in needed(files, stdlib, root, &output_dir(root)) {
+    for setup in needed(files, stdlib, root, &output_dir(root), early) {
         // One script builds several outputs; a run that was due for two of them is one run.
         if ran.contains(&(setup.script, setup.args)) {
             continue;
@@ -673,6 +709,51 @@ mod tests {
     }
 
     #[test]
+    fn data_read_while_compiling_is_built_before_the_programs_are() {
+        let root = std::env::temp_dir().join(format!("jacket-early-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let stdlib = root.join("stdlib");
+        let output = root.join("target");
+
+        std::fs::create_dir_all(stdlib.join("Extensions/Pack/tests")).unwrap();
+        std::fs::create_dir_all(root.join("tools/pack_conformance")).unwrap();
+        std::fs::create_dir_all(root.join("tools/portable")).unwrap();
+        std::fs::write(root.join("tools/pack_conformance/generate.py"), "").unwrap();
+        std::fs::write(root.join("tools/portable/build_portable.py"), "").unwrap();
+        let packs = stdlib.join("Extensions/Pack/tests/conformance.jai");
+
+        std::fs::write(
+            &packs,
+            "#insert #run read(output_path(\"pack-conformance/expected.jai\"));",
+        )
+        .unwrap();
+        let reads = stdlib.join("Extensions/Pack/tests/reads.jai");
+
+        std::fs::write(&reads, "x := \"%/csv-conformance/csvs/a.csv\";").unwrap();
+        let names = |files: &[PathBuf], early: bool| -> Vec<&'static str> {
+            needed(files, &stdlib, &root, &output, early)
+                .iter()
+                .map(|s| s.what)
+                .collect()
+        };
+
+        assert_eq!(
+            names(std::slice::from_ref(&packs), true),
+            ["the Pack conformance data"]
+        );
+        // Data the tests read when they run waits until they are built.
+        assert!(names(std::slice::from_ref(&reads), true).is_empty());
+        assert_eq!(
+            names(std::slice::from_ref(&reads), false),
+            ["the CSV conformance data"]
+        );
+        std::fs::create_dir_all(output.join("pack-conformance")).unwrap();
+        std::fs::write(output.join("pack-conformance/expected.jai"), "").unwrap();
+        assert!(names(std::slice::from_ref(&packs), true).is_empty());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn a_missing_fixture_or_helper_is_built_only_for_the_tests_that_read_it() {
         let root = std::env::temp_dir().join(format!("jacket-setup-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
@@ -708,7 +789,7 @@ mod tests {
 
         let output = root.join("target");
         let names = |files: &[PathBuf]| -> Vec<&'static str> {
-            needed(files, &stdlib, &root, &output)
+            needed(files, &stdlib, &root, &output, false)
                 .iter()
                 .map(|s| s.what)
                 .collect()
@@ -807,7 +888,7 @@ mod tests {
         // the checkout's.
         let moved = root.join("elsewhere");
         let names_in = |output: &Path, file: &PathBuf| -> Vec<&'static str> {
-            needed(std::slice::from_ref(file), &stdlib, &root, output)
+            needed(std::slice::from_ref(file), &stdlib, &root, output, false)
                 .iter()
                 .map(|s| s.what)
                 .collect()
@@ -1002,7 +1083,7 @@ mod local_prerequisite_tests {
         std::fs::write(&test, "main :: () {}").unwrap();
         let files = [test];
 
-        let error = prepare_with("/nowhere/python3", &files, &stdlib).unwrap_err();
+        let error = prepare_with("/nowhere/python3", &files, &stdlib, false).unwrap_err();
 
         assert!(
             error.contains("`/nowhere/python3` is not installed, and `jacket test` needs it"),
@@ -1019,7 +1100,7 @@ mod local_prerequisite_tests {
         assert!(error.contains(advice), "{error}");
         #[cfg(unix)]
         {
-            let error = prepare_with("false", &files, &stdlib).unwrap_err();
+            let error = prepare_with("false", &files, &stdlib, false).unwrap_err();
 
             assert!(
                 error.contains("could not build the Debug native helper"),

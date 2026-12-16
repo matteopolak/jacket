@@ -453,3 +453,7 @@ test_json_raw :: (db: *Pg.Connection) {
     assert(e1.kind == .NONE && contains(document.value.text, "\"a\"") && e2.kind == .NONE && second == "2", "%", Pg.error_text(e1));
     Pg.free(*result);
 }
+
+//= stdout
+//| ok
+//= stderr

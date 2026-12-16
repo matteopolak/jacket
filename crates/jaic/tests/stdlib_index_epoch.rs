@@ -123,7 +123,10 @@ fn the_library_index_can_be_built_before_a_suggestion_asks_for_it() {
         stamps: Arc::default(),
         indexed: indexed.clone(),
     });
+    // The process keeps one index per library path, and another test may have built it. A path
+    // of the same folder that no other test uses starts with none, whatever ran before.
     let stdlib: PathBuf = test_support::repo::stdlib();
+    let stdlib = stdlib.join("..").join(stdlib.file_name().unwrap());
     let mut options = Options::host();
 
     options.import_paths = vec![stdlib.clone()];

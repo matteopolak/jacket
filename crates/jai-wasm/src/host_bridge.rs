@@ -174,6 +174,10 @@ impl Host for PlayHost {
         self.shared.virtual_now_ns()
     }
 
+    fn take_work(&mut self) -> u64 {
+        self.shared.take_work()
+    }
+
     fn refill_budget(&mut self) -> Option<u64> {
         if std::mem::take(&mut self.waited) {
             self.budget

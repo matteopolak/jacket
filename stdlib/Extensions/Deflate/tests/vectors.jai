@@ -281,3 +281,5 @@ main :: () {
     assert(failures == 0);
     print("ok\n");
 }
+
+//= exit 0

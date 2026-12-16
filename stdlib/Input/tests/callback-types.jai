@@ -33,3 +33,5 @@ main :: () {
     assert(G.Gamepad_Code.A == .FACE_DOWN && G.Gamepad_Code.Y == .FACE_UP);
     print("ok\n");
 }
+
+//= exit 0

@@ -699,7 +699,11 @@ pub fn resolve_root(
 ) -> Root {
     // A test `jacket test` builds as a program of its own is one wherever it lives, also below
     // an import folder: its imports search the `modules` folder beside it.
-    let test_program = crate::test_notes::test_program_root(file, |p| fs.is_file(p)).is_some();
+    let test_program = crate::test_notes::test_program_root(file, |p| {
+        fs.read(p)
+            .is_some_and(|text| crate::test_expectations::Expectations::is_present(&text))
+    })
+    .is_some();
 
     if let Some(import_dirs) = options.import_dirs.as_ref().filter(|_| !test_program)
         && let Some(module) = enclosing_module(fs, file, import_dirs, cache)

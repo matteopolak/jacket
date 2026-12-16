@@ -28,3 +28,5 @@ M :: #import "Metaprogram_Plugins";
 }
 
 main :: () {}
+
+//= exit 0

@@ -94,3 +94,6 @@ make_symlink :: (target: string, path: string) -> bool {
 }
 
 P :: #import "POSIX";
+
+//= stdout
+//| ok

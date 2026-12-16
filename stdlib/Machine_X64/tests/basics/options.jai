@@ -29,3 +29,5 @@ main :: () {
     assert((machine.features.leaves[0] & 255) == 0x7b);
     print("ok\n");
 }
+
+//= exit 0

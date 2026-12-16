@@ -7,3 +7,5 @@ main :: () {
     run_group(run_timeouts);
     print("ok (backend %)\n", last_backend);
 }
+
+//= exit 0

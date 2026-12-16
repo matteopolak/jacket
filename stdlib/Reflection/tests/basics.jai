@@ -45,3 +45,6 @@ main :: () {
     assert(count == 3 && data == array.data);
     print("ok\n");
 }
+
+//= stdout
+//| ok

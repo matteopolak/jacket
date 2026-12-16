@@ -16,3 +16,5 @@ main :: () {
     options, set := Args.parse(Options, HELP);
     print("count=% set=%\n", options.count, set.count);
 }
+
+//= exit 0

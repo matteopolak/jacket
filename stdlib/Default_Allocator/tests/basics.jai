@@ -45,3 +45,6 @@ main :: () {
     Unchecked.allocator_proc(.FREE, 0, 4, small, null);
     print("ok\n");
 }
+
+//= stdout
+//| ok

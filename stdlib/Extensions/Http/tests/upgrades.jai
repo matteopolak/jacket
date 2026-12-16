@@ -74,3 +74,5 @@ fake_open :: (data: *void, url: Url) -> Link, Io.Io_Error {
     Io.spawn(fake_switch, far);
     return pipe_link(near), .NONE;
 }
+
+//= exit 0

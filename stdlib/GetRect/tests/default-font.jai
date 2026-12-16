@@ -59,3 +59,7 @@ main :: () {
     assert(requests.count == 3 && drawn_with == *fonts[3]);
     print("default font ok\n");
 }
+
+//= stdout
+//| default font ok
+//= exit 0

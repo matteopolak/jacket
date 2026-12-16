@@ -30,3 +30,5 @@ main :: () {
     assert(W.AdjustWindowRect(*rect, W.WS_OVERLAPPEDWINDOW, .FALSE) != .FALSE, "the rectangle grows by the frame");
     assert(W.AdjustWindowRect(*rect, W.WS_OVERLAPPEDWINDOW, menu) != 0, "a BOOL variable is an argument");
 }
+
+//= exit 0

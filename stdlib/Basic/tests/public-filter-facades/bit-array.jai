@@ -23,3 +23,7 @@ main :: () {
     assert(bits[1] && first(bits, 1));
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

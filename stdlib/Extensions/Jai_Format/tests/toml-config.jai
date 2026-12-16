@@ -91,3 +91,5 @@ main :: () {
     assert(doc_rich_ok && doc_rich.doc_format[0].value == "0x2" && doc_rich.doc_format[1].value == "\"pres\\u0065rve\"");
     print("ok\n");
 }
+
+//= exit 0

@@ -141,6 +141,12 @@ impl Compiler {
         let mut imports = self.imports_declaring(wanted);
         let namespaces = self.namespaces_exporting(scope, wanted, &imports);
 
+        if let Some(owner) = self.enum_with_member_in_scope(scope, wanted) {
+            d = d.with_help(format!(
+                "`{wanted}` is a member of enum `{owner}`: write `{owner}.{wanted}`, or `.{wanted}` where that enum is expected"
+            ));
+        }
+
         if namespaces.is_empty() {
             let names = self.names_visible_from(scope);
 
@@ -154,6 +160,20 @@ impl Compiler {
         }
 
         Some(self.with_import_suggestions(d, wanted, &imports, None))
+    }
+
+    /// The name of an enum, visible from `scope` and already declared, that has a member
+    /// `wanted`.
+    fn enum_with_member_in_scope(&self, scope: ScopeId, wanted: &str) -> Option<&'static str> {
+        let visible = self.names_visible_from(scope);
+
+        self.ty
+            .types
+            .enums
+            .iter()
+            .filter(|e| e.loose_of.is_none() && e.members.iter().any(|(n, _)| n.as_str() == wanted))
+            .map(|e| e.name.as_str())
+            .find(|name| visible.contains(name))
     }
 
     /// Where another file of the module `scope` belongs to declares `wanted` under `#scope_file`,

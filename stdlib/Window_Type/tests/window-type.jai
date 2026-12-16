@@ -9,3 +9,5 @@ main :: () {
 
 #scope_file
 #import "Basic";
+
+//= exit 0

@@ -39,3 +39,7 @@ main :: () {
     assert(source.text == "next π");
     print("GetRect canonical Linux clipboard text actions ok\n");
 }
+
+//= stdout
+//| GetRect canonical Linux clipboard text actions ok
+//= exit 0

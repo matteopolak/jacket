@@ -33,3 +33,7 @@ main :: () {
     assert(M.abs(-M.FLOAT64_INFINITY) == M.FLOAT64_INFINITY);
     print("IEEE absolute value ok\n");
 }
+
+//= stdout
+//| IEEE absolute value ok
+//= exit 0

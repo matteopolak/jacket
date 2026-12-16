@@ -23,3 +23,5 @@ main :: () {
     assert(has(options.mimic_spacing_flags, .VTABLE));
     print("mimic spacing flags passed\n");
 }
+
+//= exit 0

@@ -26,3 +26,5 @@ main :: () {
     assert(contains(text, "#overlay (low) whole: u64"), "the member is laid over the one it names, inside the anonymous struct that holds it");
     assert(contains(text, "#overlay (a) pair: s16"), "a member of a plain record is added to it");
 }
+
+//= exit 0

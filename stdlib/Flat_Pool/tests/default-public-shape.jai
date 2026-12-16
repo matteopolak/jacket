@@ -11,3 +11,6 @@ main :: () {
     assert(pool.address_limit == null);
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -16,3 +16,5 @@ main :: () {
     array_free(window_hooks);
     array_free(composition_events);
 }
+
+//= exit 0

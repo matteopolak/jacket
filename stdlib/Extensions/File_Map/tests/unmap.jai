@@ -21,3 +21,5 @@ main :: () {
     assert(missing.data.count == 0);
     print("ok\n");
 }
+
+//= exit 0

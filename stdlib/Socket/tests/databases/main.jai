@@ -43,3 +43,11 @@ main :: () {
 offset :: (record: *void, field: *void) -> u64 {
     return cast(u64) field - cast(u64) record;
 }
+
+//= stdout
+//| hostent 32 0 8 16 20 24
+//| netent 24 0 8 16 20
+//| protoent 24 0 8 16
+//| servent 32 0 8 16 24
+//| rpcent 24 0 8 16
+//= stderr

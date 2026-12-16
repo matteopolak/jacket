@@ -14,3 +14,5 @@ main :: () {
         assert(false, "CPUID reproducer requires an x64 target");
     }
 }
+
+//= exit 0

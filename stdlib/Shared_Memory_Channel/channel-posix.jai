@@ -129,7 +129,7 @@ reader_release_channel :: (channel: *Read_Channel) -> bool {
 
 #scope_module
 #import "Basic";
-Posix_Api :: #import "internal/bindings/posix-api";
+Posix_Api :: #import "internal/bindings/posix-core";
 
 // Logs, through `context.logger`, which system call refused to create a channel and its `errno`.
 log_create_failure :: (call: string) {

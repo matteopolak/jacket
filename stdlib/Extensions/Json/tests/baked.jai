@@ -23,3 +23,5 @@ main :: () {
     assert(baked.tags.count == 2 && baked.tags[1] == "b");
     print("ok\n");
 }
+
+//= exit 0

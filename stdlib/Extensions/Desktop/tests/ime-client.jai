@@ -26,3 +26,5 @@ main :: () {
     assert(object_get_class(view) == original);
     assert(composition_events.count == 0);
 }
+
+//= exit 0

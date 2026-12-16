@@ -13,3 +13,6 @@ main :: () {
     G.append_text(*state, "a");
     print("capacity assertion missed\n");
 }
+
+//= stdout
+//= stderr

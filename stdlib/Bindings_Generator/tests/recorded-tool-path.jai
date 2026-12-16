@@ -31,3 +31,5 @@ main :: () {
     assert(contains(errors[0], "PYTHONPATH=tools python3 tools/developer_checks/build_developer_bindings.py"), "%", errors[0]);
     print("recorded tool path passed\n");
 }
+
+//= exit 0

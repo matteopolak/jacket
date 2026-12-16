@@ -70,3 +70,5 @@ main :: () {
     cfg.memory_unmap = unmap_default;
     RPM.rpmalloc_finalize();
 }
+
+//= exit 0

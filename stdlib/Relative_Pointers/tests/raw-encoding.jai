@@ -72,3 +72,13 @@ main :: () {
     assert(block.values[0] == 10 && moved.values[0] == 99);
     print("ok\n");
 }
+
+//= stdout
+//| forward raw=-124 decoded_offset=4
+//| self raw=-128
+//| null raw=0
+//| backward raw=122 decoded=true
+//| ref 0 original=10 copied=99
+//| ref 1 original=20 copied=20
+//| ref 2 original=30 copied=30
+//| ok

@@ -67,3 +67,5 @@ bitmap_load_from_memory :: S.bitmap_load_from_memory;
 deinit :: S.deinit;
 get_image_size :: S.get_image_size;
 get_image_bytes_per_texel :: S.get_image_bytes_per_texel;
+
+//= exit 0

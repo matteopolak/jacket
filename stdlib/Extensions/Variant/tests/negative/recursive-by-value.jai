@@ -16,3 +16,9 @@ Branch :: struct {
 main :: () {
     tree: Tree;
 }
+
+//= stderr
+//| recursive-by-value.jai:13:5: error[struct-contains-itself-use]: struct `Variant` contains itself (use a pointer)
+//|         inner: Tree;
+//|         ^^^^^
+//|

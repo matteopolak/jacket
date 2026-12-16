@@ -54,3 +54,7 @@ record_draw :: (x: s64, y: s64) {
     last_x = x;
     last_y = y;
 }
+
+//= stdout
+//| render callbacks ok
+//= exit 0

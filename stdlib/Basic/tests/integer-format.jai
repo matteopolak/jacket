@@ -18,3 +18,7 @@ main :: () {
     assert(padded.count == 64 && padded[63] == 49);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

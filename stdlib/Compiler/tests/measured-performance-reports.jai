@@ -91,3 +91,7 @@ C :: #import "Compiler";
 main :: () {
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

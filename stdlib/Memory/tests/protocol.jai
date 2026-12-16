@@ -43,3 +43,6 @@ main :: () {
     assert(cast(s64) *trace.hash - cast(s64) *trace == 8);
     print("ok\n");
 }
+
+//= stdout
+//| ok

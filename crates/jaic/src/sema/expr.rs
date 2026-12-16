@@ -92,6 +92,13 @@ impl Compiler {
             self.ct.expr_polls -= 1;
         }
 
+        // `c: Cursor = ARROW;`: nothing is called `ARROW`, so it is the member of the enum wanted.
+        let member = match (&expr.kind, expected) {
+            (E::Ident(_), Some(t)) => self.bare_member_expr(scope, expr, Some(t))?,
+            _ => None,
+        };
+        let expr = member.as_ref().unwrap_or(expr);
+
         let nonuses = f.lifetimes.as_ref().map(|_| f.lifetime_nonuses);
         let comparing = f.lifetime_comparing;
         let metadata_base = f.lifetime_metadata_base;
@@ -614,7 +621,13 @@ impl Compiler {
 
                 result
             }
-            E::InferredMember(name) => self.check_inferred_member(f, scope, name, expected),
+            E::InferredMember(name) => {
+                // Written `.NAME`, the name starts after the dot; a bare name rewritten to it
+                // (`bare_member_expr`) covers the same text.
+                let bare = name.span == span;
+
+                self.check_inferred_member(f, scope, name, expected, bare)
+            }
             E::Index(base, index) => {
                 let element = self.check_index(f, scope, base, index, span)?;
 

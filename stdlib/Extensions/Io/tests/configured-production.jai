@@ -48,3 +48,5 @@ C :: #import "Compiler";
 }
 
 main :: () {}
+
+//= exit 0

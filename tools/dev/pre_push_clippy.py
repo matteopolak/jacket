@@ -3,7 +3,7 @@
 
 `check` runs CI's lint (`cargo clippy --all-targets --locked -- -D warnings`) on the workspace
 packages whose files differ between HEAD and the default branch, and `jacket test` on the stdlib
-modules whose sources or golden outputs changed (the stdlib runtime tests are not part of
+modules whose sources changed (the stdlib runtime tests are not part of
 `cargo nextest`, so CI would be the first to run them), then records that HEAD's tree passed.
 Only those modules' own tests run: finding every test a change can reach (`--changed`) compiles
 every root with the debug compiler, minutes where the modules take seconds, and CI runs the rest. Run it before pushing: a cold build takes minutes, and git holds the SSH connection to the
@@ -35,8 +35,8 @@ ZERO = "0" * 40
 X86_TARGET = "x86_64-apple-darwin"
 # The stamp's name for "the stdlib tests the change can affect passed", beside the package names.
 STDLIB_TESTS = "stdlib-tests"
-# The stdlib files whose module's tests `check` runs: sources and golden outputs.
-STDLIB_SUFFIXES = (".jai", ".stdout", ".stderr", ".exit")
+# The stdlib files whose module's tests `check` runs: sources, which hold the golden outputs.
+STDLIB_SUFFIXES = (".jai",)
 KEPT_STAMPS = 20
 X86_ONLY_TEST = re.compile(r'#!?\[cfg\(target_arch = "x86_64"\)\]')
 
@@ -93,7 +93,7 @@ def tree_of(commit: str) -> str:
 
 
 def stdlib_files(files: set[str]) -> list[str]:
-    """The changed stdlib sources and golden outputs, whose tests `check` runs."""
+    """The changed stdlib sources, whose tests `check` runs."""
     return sorted(f for f in files if f.startswith("stdlib/") and f.endswith(STDLIB_SUFFIXES))
 
 

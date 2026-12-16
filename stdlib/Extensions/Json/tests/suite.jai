@@ -65,3 +65,5 @@ main :: () {
 
     assert(failures == 0);
 }
+
+//= exit 0

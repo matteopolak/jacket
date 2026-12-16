@@ -198,3 +198,5 @@ check_tiny_key_equality :: () {
         free(copied);
     }
 }
+
+//= exit 0

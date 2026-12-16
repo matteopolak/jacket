@@ -21,3 +21,5 @@ main :: () {
     assert(contains(text, "name: [0] u8;"), "the other record's flexible member");
     assert(contains(text, "#assert(size_of(recipe) == 4);"), "the packed record keeps its size");
 }
+
+//= exit 0

@@ -24,3 +24,5 @@ main :: () {
     assert(contains(text, "LIGHT :: cast(u32) (0)"), "the shared prefix is dropped from the values of another enum");
     assert(!contains(text, "pixel_format_unknown :: cast"), "no value is declared with the enum's name");
 }
+
+//= exit 0

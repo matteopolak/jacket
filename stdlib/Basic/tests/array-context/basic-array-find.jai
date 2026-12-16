@@ -15,3 +15,5 @@ main :: () {
     found, index := array_find(items, Parcel.{ value = 2 });
     assert(found && index == 1);
 }
+
+//= exit 0

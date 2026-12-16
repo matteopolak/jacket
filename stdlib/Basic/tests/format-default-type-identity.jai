@@ -25,3 +25,7 @@ main :: () {
     if array[0] != void || array[1] != void exit(1);
 
 }
+
+//= stdout
+//| true true true true true true
+//= stderr

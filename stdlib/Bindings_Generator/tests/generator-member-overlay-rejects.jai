@@ -32,3 +32,5 @@ main :: () {
     assert(!generates(.{ record = "overlapped", member = "whole", type = "u64", over = "high" }), "a type that reaches past the end of the struct that holds the target is an error");
     assert(!generates(.{ record = "small", member = "pair", type = "float32", over = "a" }), "a type that is not an integer is an error");
 }
+
+//= exit 0

@@ -53,6 +53,7 @@ fn thread_main(shared: &Shared, program: usize, id: usize, func: FuncId, argumen
     let value = match result {
         Ok(values) if values.len() == 1 => values[0],
         Ok(_) => {
+            crate::progress::release();
             eprintln!("error: interpreter thread entry returned an invalid result shape");
             std::process::exit(1);
         }
@@ -67,6 +68,7 @@ fn thread_main(shared: &Shared, program: usize, id: usize, func: FuncId, argumen
                 .map(|(_, line, col)| format!(" (line {line}, column {col})"))
                 .unwrap_or_default();
 
+            crate::progress::release();
             eprintln!("error: runtime error in a thread: {}{at}", trap.message);
             std::process::exit(1);
         }

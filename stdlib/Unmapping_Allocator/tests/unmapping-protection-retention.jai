@@ -69,3 +69,7 @@ main :: () {
 #scope_file
 deny_read :: (memory: *void) -> s32 #foreign TEST_VM "test_unmapping_deny_read";
 restore :: (memory: *void) -> s32 #foreign TEST_VM "test_unmapping_restore";
+
+//= stdout
+//| ok
+//= stderr

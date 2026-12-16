@@ -80,3 +80,7 @@ main :: () {
 
 #scope_module
 #import "Basic";
+
+//= stdout
+//| ok
+//= stderr

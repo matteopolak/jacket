@@ -448,6 +448,11 @@ fn catalogue_programs_run_or_reject_as_recorded() {
             &[],
             Reject("not enough values in this struct literal (no value for member `weight`)"),
         ),
+        (
+            "regressions/negative/bare-enum-member-of-another-enum.jai",
+            &[],
+            Reject("`FAST` is a member of enum `Mode`"),
+        ),
     ];
     let mut failures = Vec::new();
 

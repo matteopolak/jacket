@@ -11,3 +11,5 @@ main :: () {
         assert((member.flags & .CONSTANT) == 0);
     }
 }
+
+//= exit 0

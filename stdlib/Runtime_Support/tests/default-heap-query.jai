@@ -30,3 +30,5 @@ main :: () {
 
     if raw base.proc(.DESTROY_HEAP, 0, 0, null, raw);
 }
+
+//= exit 0

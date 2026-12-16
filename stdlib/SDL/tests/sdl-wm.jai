@@ -64,3 +64,5 @@ main :: () {
     check(packet.before == 0x89abcdef01234567);
     for packet.after check(it == 0xfedcba9876543210);
 }
+
+//= exit 0

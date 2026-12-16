@@ -38,3 +38,5 @@ main :: () {
     assert(contains(text, "Level :: enum_flags"), "a C enum of bits is flags");
     assert(contains(text, "Step :: enum "), "a C enum that counts is not flags");
 }
+
+//= exit 0

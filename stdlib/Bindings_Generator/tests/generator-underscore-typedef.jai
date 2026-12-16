@@ -22,3 +22,5 @@ main :: () {
     assert(contains(text, "w: u32"), "a typedef of the header is its type");
     assert(!contains(text, "__"), "no `__` name is written");
 }
+
+//= exit 0

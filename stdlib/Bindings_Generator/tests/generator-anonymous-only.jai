@@ -22,3 +22,5 @@ main :: () {
     assert(contains(text, "width: u32"), "the second union's members are bound");
     assert(!contains(text, "__storage"), "no byte array stands in for the unions");
 }
+
+//= exit 0

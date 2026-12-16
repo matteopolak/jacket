@@ -45,3 +45,6 @@ main :: () {
 visitor :: (info: *U.File_Visit_Info, count: *int) {
     count.* += 1;
 }
+
+//= stdout
+//| ok

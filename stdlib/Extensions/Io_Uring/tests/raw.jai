@@ -251,3 +251,5 @@ main :: () {
         assert(total == 15, "both completions arrived: %", total);
     }
 }
+
+//= exit 0

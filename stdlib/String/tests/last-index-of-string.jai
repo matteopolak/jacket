@@ -16,3 +16,6 @@ main :: () {
     assert(!found && index == -1);
     print("ok\n");
 }
+
+//= stdout
+//| ok

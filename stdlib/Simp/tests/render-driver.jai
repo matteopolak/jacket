@@ -104,3 +104,5 @@ main :: () {
     assert(GL.gl.glGetError() == GL.GL_NO_ERROR);
     print("ok\n");
 }
+
+//= exit 0

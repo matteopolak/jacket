@@ -313,6 +313,89 @@ impl Interp {
         Ok(())
     }
 
+    /// A trap when the host's `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp` or
+    /// `strncmp` stand-in would touch poisoned heap memory (`heap_arena`): the same overrun and
+    /// use-after-free traps an interpreted load or store gets. The stand-ins read and write host
+    /// memory directly, so the check runs before them, over the bytes each one would touch.
+    pub(super) fn check_libc_heap(&self, symbol: &str, args: &[u64]) -> Res<()> {
+        if !self.heap.present() {
+            return Ok(());
+        }
+
+        let arg = |i: usize| args.get(i).copied().unwrap_or(0);
+        let range = |access: &str, at: u64, len: u64| -> Res<()> {
+            let (Ok(len), host) = (usize::try_from(len), self.host_addr(at)) else {
+                return Ok(());
+            };
+            let poison = self.heap.poison_in(host, len);
+
+            if poison != 0 {
+                return self.heap_trap(access, at, poison);
+            }
+
+            Ok(())
+        };
+
+        match symbol {
+            "memcpy" | "memmove" => {
+                range("write", arg(0), arg(2))?;
+                range("read", arg(1), arg(2))
+            }
+            "memset" => range("write", arg(0), arg(2)),
+            "memcmp" => {
+                range("read", arg(0), arg(2))?;
+                range("read", arg(1), arg(2))
+            }
+            "strlen" | "strcmp" | "strncmp" => {
+                let limit = if symbol == "strncmp" {
+                    arg(2)
+                } else {
+                    u64::MAX
+                };
+                let strings = if symbol == "strlen" {
+                    1
+                } else {
+                    2
+                };
+                let mut n = 0;
+
+                // Walk the strings as the stand-in does, up to the byte it stops at.
+                while n < limit {
+                    let mut ended = true;
+                    let first = self.peek_heap_byte(arg(0), n);
+
+                    for i in 0..strings {
+                        let at = arg(i) + n;
+                        let Some(byte) = self.peek_heap_byte(arg(i), n) else {
+                            continue;
+                        };
+
+                        range("read", at, 1)?;
+                        ended &= byte == 0;
+                    }
+
+                    if first.is_none() || ended {
+                        break;
+                    }
+
+                    n += 1;
+                }
+
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// The byte `n` bytes after `at`, if it is inside the heap arena.
+    fn peek_heap_byte(&self, at: u64, n: u64) -> Option<u8> {
+        let host = self.host_addr(at.wrapping_add(n));
+
+        self.heap
+            .contains(host)
+            .then(|| self.peek(at.wrapping_add(n), 1) as u8)
+    }
+
     /// A trap when interpreted code would read from `addr` in the stack of a procedure that has
     /// returned.
     #[inline(always)]

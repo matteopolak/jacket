@@ -79,3 +79,5 @@ main :: () {
     assert(bits[0] && bits[64]);
     print("operator facades ok\n");
 }
+
+//= exit 0

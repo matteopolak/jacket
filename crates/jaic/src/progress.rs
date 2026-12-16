@@ -12,6 +12,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
+mod capture;
 pub mod view;
 mod workspaces;
 
@@ -467,6 +468,9 @@ struct Term {
     hold_until: Option<Instant>,
     /// `finish`/`abandon` ran: nothing more is drawn.
     done: bool,
+    /// The program's last output stopped inside a line: nothing is drawn until it ends one, and
+    /// the next row or verdict starts on a line of its own.
+    mid_line: bool,
     warnings: usize,
     errors: usize,
     /// The rows between the header and the verdict.
@@ -487,6 +491,7 @@ static TERM: Mutex<Term> = Mutex::new(Term {
     drawn: false,
     hold_until: None,
     done: false,
+    mid_line: false,
     warnings: 0,
     errors: 0,
     lines: Vec::new(),
@@ -512,6 +517,22 @@ impl Term {
         out
     }
 
+    /// Takes the status down for output that is about to be written, and keeps it down for a
+    /// moment after. What comes back is to be written before the output.
+    fn step_aside(&mut self) -> String {
+        self.hold_until = Some(Instant::now() + HOLD_AFTER_OUTPUT);
+        self.clear()
+    }
+
+    /// Starts a new line when the program's output ended in the middle of one.
+    fn finish_line(&mut self) -> &'static str {
+        if std::mem::take(&mut self.mid_line) {
+            "\n"
+        } else {
+            ""
+        }
+    }
+
     /// The rows that are not on screen yet, as a live status shows them (without shares: the
     /// whole is not known until the end). The live line must be off the screen.
     fn print_rows(&mut self) -> String {
@@ -531,7 +552,7 @@ impl Term {
     /// live line must be off the screen.
     fn conclusion(&mut self, verdict: &str) -> String {
         let block = render_block(&self.lines, self.look);
-        let mut out = String::new();
+        let mut out = self.finish_line().to_string();
 
         if self.printed > 0 {
             out.push_str(&format!("\x1b[{}A", self.printed));
@@ -576,11 +597,21 @@ fn lock() -> std::sync::MutexGuard<'static, Term> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
+/// Writes to the real standard error, which is not where the program's own output goes while it
+/// is relayed ([`capture`]).
 fn write_err(text: &str) {
-    use std::io::Write;
-    let mut err = std::io::stderr().lock();
-    let _ = err.write_all(text.as_bytes());
-    let _ = err.flush();
+    capture::write_status(text);
+}
+
+/// What the program wrote to a terminal, from the relay: the line comes down, the bytes go to
+/// the real terminal `real`, and the line comes back once output has been quiet for a moment.
+fn relay_output(real: i32, bytes: &[u8]) {
+    let mut term = lock();
+    let mut out = term.step_aside().into_bytes();
+
+    out.extend_from_slice(bytes);
+    term.mid_line = bytes.last() != Some(&b'\n');
+    capture::write_relayed(real, &out);
 }
 
 /// Starts the status for building `name`: prints the header (`meta` is the dim text after the
@@ -588,6 +619,14 @@ fn write_err(text: &str) {
 pub fn start(mode: Mode, name: &str, meta: &str) {
     if mode == Mode::Off {
         return;
+    }
+
+    let mut mode = mode;
+
+    // The program's output reaches a terminal through the relay, which takes the live line
+    // down for it. Without the relay there is no live line.
+    if mode == Mode::Live && capture::install(relay_output).is_err() {
+        mode = Mode::Colored;
     }
 
     let look = Look::stderr(mode.colored());
@@ -627,7 +666,7 @@ fn push(line: Line) {
     term.lines.push(line);
 
     if term.mode == Mode::Live {
-        let mut out = String::new();
+        let mut out = term.finish_line().to_string();
 
         if term.drawn {
             out.push_str("\r\x1b[K");
@@ -716,7 +755,7 @@ mod ticker {
 
         let now = Instant::now();
 
-        if term.hold_until.is_some_and(|until| now < until) {
+        if term.hold_until.is_some_and(|until| now < until) || term.mid_line {
             return true;
         }
 
@@ -777,15 +816,35 @@ pub fn before_output() {
 #[cold]
 fn erase() {
     let mut term = lock();
-    let cleared = term.clear();
+    let cleared = term.step_aside();
 
     // The rows come down with the line and are printed again after the output, so what is
     // written next never stands between them and the verdict.
     if !cleared.is_empty() {
         write_err(&cleared);
     }
+}
 
-    term.hold_until = Some(Instant::now() + HOLD_AFTER_OUTPUT);
+/// Takes the line down before a call into foreign code, unless the program's output is relayed
+/// ([`capture`]), which does it for the output itself. Where it is not, any foreign code may
+/// print.
+#[inline]
+pub fn before_foreign_call() {
+    if live() && !capture::active() {
+        erase();
+    }
+}
+
+/// Gives the terminal back to the program's own standard output and error and passes on what it
+/// wrote, in order. The status calls it when it ends; a process that ends some other way calls
+/// it first, so no output is lost.
+pub fn release() {
+    capture::release();
+}
+
+/// [`release`] for a crash handler or another exit that may not lock or allocate.
+pub(crate) fn release_now() {
+    capture::release_now();
 }
 
 /// Whether lines for host builds are shown: `-verbose`.
@@ -941,6 +1000,8 @@ pub fn after(label: &str, value: &str) {
 /// not ended already.
 fn stop() -> Option<f64> {
     LIVE.store(false, Ordering::Relaxed);
+    // The relay needs the lock to pass on what is left.
+    release();
     let mut term = lock();
 
     if term.mode == Mode::Off || term.done {
@@ -1047,6 +1108,7 @@ mod tests {
             drawn: false,
             hold_until: None,
             done: false,
+            mid_line: false,
             warnings: 0,
             errors: 0,
             lines: Vec::new(),

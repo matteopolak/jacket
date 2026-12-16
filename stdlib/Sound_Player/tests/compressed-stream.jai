@@ -48,3 +48,11 @@ main :: () {
     free(bytes);
     print("ok\n");
 }
+
+//= stdout
+//| native-device-opened
+//| ok
+//= stdout
+//| native-device-unavailable
+//| ok
+//= stderr

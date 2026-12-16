@@ -12,3 +12,5 @@ main :: () {
     assert(Http.http_date(*cache, 0) == "Thu, 01 Jan 1970 00:00:00 GMT");
     assert(Http.http_date(*cache, -86400) == "Wed, 31 Dec 1969 00:00:00 GMT");
 }
+
+//= exit 0

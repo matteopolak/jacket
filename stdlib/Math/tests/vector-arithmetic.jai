@@ -36,3 +36,7 @@ check :: (a: $T, b: T, product: T, quotient: T, reciprocal: T) {
     result /= b;
     assert(result == quotient);
 }
+
+//= stdout
+//| ok
+//= stderr

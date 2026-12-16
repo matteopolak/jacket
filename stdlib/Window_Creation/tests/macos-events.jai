@@ -120,3 +120,5 @@ main :: () {
     assert(found_close);
     print("ok\n");
 }
+
+//= exit 0

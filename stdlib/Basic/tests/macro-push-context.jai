@@ -20,3 +20,7 @@ main :: () {
     assert(context.scope_marker == 55);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

@@ -16,3 +16,6 @@ main :: () {
     assert(values[0] == 9 && values[6] == -7);
     print("ok\n");
 }
+
+//= stdout
+//| ok

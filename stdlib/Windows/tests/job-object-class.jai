@@ -20,3 +20,5 @@ main :: () {
     assert(queried.BasicLimitInformation.LimitFlags == W.JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE);
     assert(W.JobObjectExtendedLimitInformation == W.JOBOBJECTINFOCLASS.ExtendedLimitInformation);
 }
+
+//= exit 0

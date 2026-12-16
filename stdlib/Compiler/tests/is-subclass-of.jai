@@ -25,3 +25,14 @@ main :: () {
 
     print("default: %\n", C.is_subclass_of(type_info(Derived), "Base"));
 }
+
+//= stdout
+//| first_call=true
+//|   Derived of Base: true
+//|   Base of Base: true
+//|   Unrelated of Base: false
+//| first_call=false
+//|   Derived of Base: true
+//|   Base of Base: true
+//|   Unrelated of Base: false
+//| default: true

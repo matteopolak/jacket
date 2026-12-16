@@ -54,3 +54,5 @@ main :: () {
     assert(invalid.setup_errors.count == 3);
     finish();
 }
+
+//= exit 0

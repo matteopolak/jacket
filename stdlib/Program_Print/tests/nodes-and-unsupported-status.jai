@@ -26,3 +26,6 @@ main :: () {
     assert(!P.print_expression(*builder, *unsupported));
     print("ok\n");
 }
+
+//= stdout
+//| ok

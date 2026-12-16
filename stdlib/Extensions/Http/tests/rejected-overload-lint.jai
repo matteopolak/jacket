@@ -31,3 +31,5 @@ main :: () {
     post(*app, handler);
     assert(called && app.marker == 1);
 }
+
+//= exit 0

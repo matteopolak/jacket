@@ -34,3 +34,6 @@ main :: () {
     assert(T.shutdown(*group, 5000));
     print("ok\n");
 }
+
+//= stdout
+//| ok

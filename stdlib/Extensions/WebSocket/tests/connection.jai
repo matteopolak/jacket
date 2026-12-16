@@ -38,3 +38,5 @@ main :: () {
         free(*connection);
     });
 }
+
+//= exit 0

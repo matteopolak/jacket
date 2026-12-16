@@ -88,9 +88,8 @@ fn a_board_skips_the_golden_tests_it_cannot_run_and_checks_the_compile_fail_ones
     );
     dir.write(
         "tests/hello.jai",
-        "#import \"Basic\";\nmain :: () { print(\"hi\\n\"); }\n",
+        "#import \"Basic\";\nmain :: () { print(\"hi\\n\"); }\n\n//= stdout\n//| hi\n",
     );
-    dir.write("tests/hello.stdout", "hi\n");
     dir.write(
         "tests/bad.jai",
         "// test: compile_fail(\"unknown identifier\")\nmain :: () { x := missing_name; }\n",

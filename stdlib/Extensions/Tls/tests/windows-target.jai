@@ -8,3 +8,5 @@ main :: () {
     assert(error.code == 0);
     Tls.tls_config_free(*config);
 }
+
+//= exit 0

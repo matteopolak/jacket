@@ -46,3 +46,5 @@ main :: () {
 
     array_free(composition_events);
 }
+
+//= exit 0

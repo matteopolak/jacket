@@ -99,3 +99,7 @@ Answer :: #type () -> s32 #c_call;
 main :: () {
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

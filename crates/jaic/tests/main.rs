@@ -92,6 +92,8 @@ mod host_runs;
 mod host_target;
 #[path = "ide_alias_names.rs"]
 mod ide_alias_names;
+#[path = "ide_backtick_insert_scope.rs"]
+mod ide_backtick_insert_scope;
 #[path = "ide_deadline.rs"]
 mod ide_deadline;
 #[path = "ide_entry.rs"]

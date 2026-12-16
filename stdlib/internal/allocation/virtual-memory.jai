@@ -48,4 +48,4 @@
 
 #scope_file
 #if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api";
-#if OS == .MACOS || OS == .LINUX || OS == .ANDROID Posix_Api :: #import "internal/bindings/posix-api";
+#if OS == .MACOS || OS == .LINUX || OS == .ANDROID Posix_Api :: #import "internal/bindings/posix-core";

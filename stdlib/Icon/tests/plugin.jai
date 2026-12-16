@@ -50,3 +50,5 @@ main :: () {
     assert(errors == 2 && messages == 4 && I.HELP_STRING.count > 0);
     print("ok\n");
 }
+
+//= exit 0

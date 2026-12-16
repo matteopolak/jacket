@@ -3,3 +3,10 @@
 Api :: #import "Extensions/Protobuf/Schema"(DIR = "unused");
 
 main :: () {}
+
+//= stderr
+//| ../../Schema/module.jai:99:9: error[metaprogram-report]: cannot read schema directory
+//|     #insert #run proto_generate_schema();
+//|             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+//| note: reported for unused:1:1
+//|

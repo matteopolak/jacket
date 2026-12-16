@@ -24,3 +24,5 @@ main :: () {
     assert(contains(text, "CENTER_MASK :: "), "a plain macro is bound");
     assert(contains(text, "PAIR_SIZE :: 8;"), "the value of a sizeof is an untyped integer");
 }
+
+//= exit 0

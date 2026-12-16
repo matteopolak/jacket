@@ -191,7 +191,21 @@ impl Compiler {
                 .chain(audited.map(|(_, error)| error.clone()))
                 .collect()
         });
+        let queued = self.pr.body_queue.len();
+        let mut lowered = crate::fxhash::HashSet::default();
         let _ = self.ide_recheck_body(id);
+
+        // The instances the body made are queued, not lowered: a fresh compile lowers them too,
+        // and their facts (the colors of their bodies) come from that.
+        while self.pr.body_queue.len() > queued {
+            let Some(next) = self.pr.body_queue.pop() else {
+                break;
+            };
+
+            if lowered.insert(next) && self.proc(next).body_state == BodyState::Queued {
+                let _ = self.ide_recheck_body(next);
+            }
+        }
 
         // A fresh compile reports each syntax error, not only the one the body stopped at.
         self.ed.errors(syntax_errors.iter().map(|e| (id, e)));

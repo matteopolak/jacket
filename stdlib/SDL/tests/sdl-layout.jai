@@ -76,3 +76,5 @@ main :: () {
     for byte: guarded.before assert(byte == 0x3a);
     for byte: guarded.after assert(byte == 0xc7);
 }
+
+//= exit 0

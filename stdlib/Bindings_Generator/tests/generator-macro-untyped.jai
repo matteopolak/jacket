@@ -23,3 +23,5 @@ main :: () {
     assert(contains(text, "CENTER :: 805240832;"), "the value of a function-like macro's use is an untyped integer");
     assert(contains(text, "PAIR_SIZE :: 8;"), "the value of a sizeof is an untyped integer");
 }
+
+//= exit 0

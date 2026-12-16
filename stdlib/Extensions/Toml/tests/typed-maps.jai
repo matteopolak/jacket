@@ -229,3 +229,5 @@ main :: () {
     arrays();
     print("ok\n");
 }
+
+//= exit 0

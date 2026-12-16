@@ -42,3 +42,5 @@ main :: () {
     assert(negative_output.kind == .LIMIT);
     print("ok\n");
 }
+
+//= exit 0

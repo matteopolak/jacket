@@ -102,3 +102,5 @@ main :: () {
     free_toml(*root);
     print("ok\n");
 }
+
+//= exit 0

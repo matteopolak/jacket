@@ -63,6 +63,27 @@ fn typed_array_literals_keep_the_written_element_type() {
 }
 
 #[test]
+fn typed_array_literals_resolve_bare_member_names_of_an_enum_element_type() {
+    check(
+        "Cursor :: enum u32 { ARROW; IBEAM; WAIT; } a :: Cursor.[ARROW, IBEAM]; b: [2] Cursor : .[WAIT, ARROW]; #assert a[1] == .IBEAM && b[0] == .WAIT;",
+    );
+}
+
+#[test]
+fn a_bare_name_in_a_typed_array_literal_keeps_the_declaration_it_names() {
+    check(
+        "Cursor :: enum u32 { ARROW; IBEAM; } ARROW :: Cursor.IBEAM; a :: Cursor.[ARROW]; #assert a[0] == .IBEAM;",
+    );
+}
+
+#[test]
+fn a_bare_name_that_is_no_member_of_the_element_type_is_an_unknown_identifier() {
+    let error = failure("Cursor :: enum u32 { ARROW; } a :: Cursor.[HAND];");
+
+    assert!(error.contains("unknown identifier `HAND`"), "{error}");
+}
+
+#[test]
 fn type_only_indexing_describes_an_array_field_element_without_reading_storage() {
     check(
         "Packet :: struct { values: [4]u16; rows: [2][3]s32; } #assert(type_of(Packet.values[0]) == u16); #assert(type_of(Packet.rows[0][1]) == s32);",

@@ -23,7 +23,7 @@ jacket-config = { path = "../jacket-config" }
 jaic-syntax = { path = "../jaic-syntax" }
 
 [target.'cfg(unix)'.dependencies]
-rustix = { workspace = true, features = ["event", "mm", "param", "pipe", "process", "stdio", "termios", "thread"] }
+rustix = { workspace = true, features = ["event", "fs", "mm", "param", "pipe", "process", "pty", "stdio", "termios", "thread"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [

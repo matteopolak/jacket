@@ -30,3 +30,5 @@ main :: () {
     assert(disposition.* == cast(Handler) SIG_IGN && disposition.* != cast(Handler) SIG_DFL);
     print("ok\n");
 }
+
+//= exit 0

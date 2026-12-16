@@ -25,3 +25,5 @@ main :: () {
 // does not reach that copy.
 _wputenv_s :: (name: *u16, value: *u16) -> s32 #c_call #foreign Crt;
 Crt :: #library,system "ucrt";
+
+//= exit 0

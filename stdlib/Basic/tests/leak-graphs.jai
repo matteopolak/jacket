@@ -83,3 +83,7 @@ main :: () {
     D.deinit(*report);
     B.print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

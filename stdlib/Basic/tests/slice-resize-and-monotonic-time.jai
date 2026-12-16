@@ -20,3 +20,7 @@ main :: () {
     assert(first >= 0 && second >= first);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

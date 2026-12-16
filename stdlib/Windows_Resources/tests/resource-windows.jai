@@ -96,3 +96,5 @@ main :: () {
     assert(Win.FreeLibrary(module) != 0);
     print("native Windows resource transaction and SDK readback ok\n");
 }
+
+//= exit 0

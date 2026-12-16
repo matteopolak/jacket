@@ -70,3 +70,5 @@ main :: () {
     assert(toml_key_compare("a", "aa") == -1);
     assert(toml_key_compare("é", "🙂") == -1);
 }
+
+//= exit 0

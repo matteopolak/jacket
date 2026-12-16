@@ -20,7 +20,7 @@ else #load "synchronization.jai";
 #scope_module
 #import "Basic";
 #if OS == .WINDOWS Windows_Api :: #import "internal/bindings/windows-api";
-else Posix_Api :: #import "internal/bindings/posix-api";
+else Posix_Api :: #import "internal/bindings/posix-core";
 #if OS == .MACOS M :: #import "internal/thread/native-macos";
 
 Crash :: #import "internal/runtime/crash-report";

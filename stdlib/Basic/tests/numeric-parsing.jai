@@ -41,3 +41,7 @@ main :: () {
     assert(small == 7);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

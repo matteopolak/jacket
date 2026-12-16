@@ -20,3 +20,5 @@ main :: () {
     assert(client.headers.count == 0);
     array_free(client.headers);
 }
+
+//= exit 0

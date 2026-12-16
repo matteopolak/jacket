@@ -24,3 +24,7 @@ main :: () #no_aoc {
 
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

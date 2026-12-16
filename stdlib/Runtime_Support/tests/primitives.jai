@@ -18,3 +18,7 @@ main :: () {
 
     context.allocator.proc(.FREE, 0, 64, memory, context.allocator.data);
 }
+
+//= stdout
+//| runtime -9223372036854775808 ff
+//= stderr

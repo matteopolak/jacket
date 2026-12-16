@@ -21,3 +21,7 @@ main :: () {
     assert(!state.selection.active, "a pressed flag must never be interpreted as a character code");
     print("canonical keyboard shortcuts ok\n");
 }
+
+//= stdout
+//| canonical keyboard shortcuts ok
+//= exit 0

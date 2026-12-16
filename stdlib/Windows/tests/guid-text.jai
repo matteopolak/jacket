@@ -11,3 +11,5 @@ main :: () {
     assert(FONTS == expected, "a constant GUID read at compile time");
     assert(W.uid("{4d1e55b2-f16f-11cf-88cb-001111000030}") == W.GUID_DEVINTERFACE_HID, "braces and lower case are accepted");
 }
+
+//= exit 0

@@ -22,3 +22,5 @@ main :: () {
         assert(!ends_with(path, "/usr/include") && !ends_with(path, "/usr/local/include") && !begins_with(path, "/usr/include/"), "a host header directory is not searched");
     }
 }
+
+//= exit 0

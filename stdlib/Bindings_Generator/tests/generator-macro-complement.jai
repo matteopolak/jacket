@@ -27,3 +27,5 @@ main :: () {
     assert(contains(text, "NOT_PAREN :: cast(u32) (0xffffffef);"), "a parenthesized operand is the same");
     assert(!contains(text, "NOT_SIGNED_SHIFTED :: cast"), "the complement of a signed value needs no width");
 }
+
+//= exit 0

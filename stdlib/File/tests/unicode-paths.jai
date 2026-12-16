@@ -118,3 +118,5 @@ main :: () {
     assert(!opened);
     print("ok\n");
 }
+
+//= exit 0

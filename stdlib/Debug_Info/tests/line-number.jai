@@ -8,3 +8,6 @@ main :: () {
     assert(D.get_line_number(info) == 42);
     assert(D.get_line_number(.{ text_offset = 0, line_and_delta_and_flag = 0xffffffff }) == 0xffffff);
 }
+
+//= stdout
+//| line 42

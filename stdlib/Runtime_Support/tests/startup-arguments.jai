@@ -35,3 +35,5 @@ main :: () {
 
 #scope_file
 #if OS == .WINDOWS Win :: #import "Windows";
+
+//= exit 0

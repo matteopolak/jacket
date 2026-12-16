@@ -45,5 +45,27 @@ class HookJailintTests(unittest.TestCase):
         self.assertIn("still running", output)
 
 
+class NegativeFixtureTests(unittest.TestCase):
+    def fixture(self, text: str, name: str = "a.jai") -> bool:
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
+            (Path(tmp) / name).write_text(text)
+            with patch.object(dev, "ROOT", Path(tmp)):
+                return dev.negative_fixture(name)
+
+    def test_a_negative_note_in_the_header_marks_a_fixture(self):
+        for note in ("compile_fail", 'compile_fail("text")', "should_fail", "xfail(\"later\")"):
+            self.assertTrue(self.fixture(f"// test: {note}\nmain :: () {{}}\n"), note)
+            self.assertTrue(self.fixture(f"// a note\n// test: timeout(5) {note}\n\nmain :: () {{}}\n"), note)
+
+    def test_other_files_are_not_fixtures(self):
+        self.assertFalse(self.fixture("// test: timeout(5)\nmain :: () {}\n"))
+        self.assertFalse(self.fixture("main :: () {}\n// test: compile_fail\n"))
+
+    def test_the_compile_fail_folder_holds_fixtures(self):
+        self.assertTrue(self.fixture("main :: () {}\n", "Lib/tests/compile_fail/a.jai"))
+        self.assertFalse(self.fixture("main :: () {}\n", "Lib/tests/a.jai"))
+
+
 if __name__ == "__main__":
     unittest.main()

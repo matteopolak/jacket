@@ -156,3 +156,5 @@ clipboard_available :: () -> bool {
         return false;
     }
 }
+
+//= exit 0

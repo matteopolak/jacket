@@ -64,3 +64,7 @@ main :: () {
     assert(!success && value == 0 && remainder == " +.bad");
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

@@ -50,3 +50,7 @@ check_on_capacity :: () {
     B.assert(B.get_current_buffer(*guarded.builder) != B.get_base_buffer(*guarded.builder));
     for byte: guarded.canary B.assert(byte == 206);
 }
+
+//= stdout
+//| ok
+//= stderr

@@ -41,3 +41,6 @@ main :: () {
     array_free(args);
     print("ok\n");
 }
+
+//= stdout
+//| ok

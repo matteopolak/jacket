@@ -20,3 +20,5 @@ main :: () {
     print("%\n", text);
     assert(contains(text, "REINCLUDED_LIMIT :: 40"), "the macro of the listed header is bound");
 }
+
+//= exit 0

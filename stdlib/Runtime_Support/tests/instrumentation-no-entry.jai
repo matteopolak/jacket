@@ -6,3 +6,6 @@ call_default_hooks :: () {
     R.__instrumentation_first();
     R.__instrumentation_second();
 }
+
+//= stdout
+//= stderr

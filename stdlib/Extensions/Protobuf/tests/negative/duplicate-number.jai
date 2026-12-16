@@ -3,3 +3,10 @@
 Api :: #import "Extensions/Protobuf/Schema"(TEXT = "syntax='proto3'; message M { int32 a=1; int32 b=1; }");
 
 main :: () {}
+
+//= stderr
+//| ../../Schema/module.jai:99:9: error[metaprogram-report]: duplicate field number
+//|     #insert #run proto_generate_schema();
+//|             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+//| note: reported for <text.proto>:1:41
+//|

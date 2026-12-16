@@ -343,6 +343,7 @@ pub(in crate::interp) fn build(
         blocks.push(CodeBlock {
             start,
             end: b.ops.len() as u32,
+            loc: None,
         });
     }
 
@@ -450,7 +451,7 @@ pub(in crate::interp) fn build(
         }
     }
 
-    Code {
+    let mut code = Code {
         ops,
         blocks,
         block_at,
@@ -459,7 +460,13 @@ pub(in crate::interp) fn build(
         loc_marks,
         regs,
         source: fingerprint(func),
+    };
+
+    for i in 0..code.blocks.len() {
+        code.blocks[i].loc = code.loc_at(code.blocks[i].start as usize);
     }
+
+    code
 }
 
 /// The op for the loads and stores of the widths most code uses (bytes, 32 and 64 bits) that

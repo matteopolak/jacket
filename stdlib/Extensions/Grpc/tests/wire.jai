@@ -60,3 +60,5 @@ main :: () {
     assert(empty.count == 0);
     print("ok\n");
 }
+
+//= exit 0

@@ -21,3 +21,5 @@ main :: () {
     assert(contains(text, "tag: shared_tag"), "the tag is named at file scope");
     assert(!contains(text, "holder.shared_tag"), "the tag is not qualified by the record that first mentioned it");
 }
+
+//= exit 0

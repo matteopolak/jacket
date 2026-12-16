@@ -138,3 +138,7 @@ count_error :: (message: string, data: *void, info: Log_Info) {
     assert(message.count > 0 && (info.common_flags & .ERROR) != 0);
     (cast(*int) data).* += 1;
 }
+
+//= stdout
+//| ok
+//= stderr

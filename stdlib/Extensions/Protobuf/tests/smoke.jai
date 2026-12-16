@@ -15,3 +15,6 @@ main :: () {
     Proto.free_protobuf(*q);
     Proto.free_protobuf(*q);
 }
+
+//= stdout
+//= exit 0

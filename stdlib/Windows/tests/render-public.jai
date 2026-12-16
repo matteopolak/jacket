@@ -38,3 +38,5 @@ main :: () {
     S.swap_buffers(window, false);
     print("ok\n");
 }
+
+//= exit 0

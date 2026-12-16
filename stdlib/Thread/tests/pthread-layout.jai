@@ -39,3 +39,6 @@ T :: #import "Thread";
 }
 
 main :: () {}
+
+//= stdout
+//= stderr

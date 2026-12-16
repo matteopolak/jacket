@@ -9,3 +9,5 @@ main :: () {
     run_group(run_tcp);
     print("ok (backend %)\n", last_backend);
 }
+
+//= exit 0

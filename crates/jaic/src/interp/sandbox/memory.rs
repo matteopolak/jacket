@@ -34,10 +34,12 @@ impl SandboxHost {
                 0
             }
             LibcFn::Memcpy | LibcFn::Memmove => {
+                self.work = self.work.saturating_add(arg(2));
                 copy(arg(0), arg(1), arg(2) as usize);
                 arg(0)
             }
             LibcFn::Memset => {
+                self.work = self.work.saturating_add(arg(2));
                 fill(arg(0), arg(1) as u8, arg(2) as usize);
                 arg(0)
             }

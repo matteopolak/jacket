@@ -55,3 +55,7 @@ quad :: (p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, color := Vector4.{ 
 mouse :: (window: type_of(G.Button_State.widget.window), right_handed: bool) -> (x: int, y: int, success: bool) {
     return 50, 50, true;
 }
+
+//= stdout
+//| canonical wheel events ok
+//= exit 0

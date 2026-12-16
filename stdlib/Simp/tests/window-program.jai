@@ -24,3 +24,5 @@ main :: () {
 
     print("% %\n", w, h);
 }
+
+//= exit 0

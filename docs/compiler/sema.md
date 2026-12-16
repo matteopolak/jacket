@@ -80,8 +80,10 @@ A :: G;          // error: constant declaration needs a constant value, but `G` 
 ### Pending and deferred work
 
 - Resolving an undefined `#placeholder` makes dependent items wait and retry at the next settle, since a metaprogram may define it later.
+- A contextual type probe (`probing_types`) expands macros without running their compile-time code. The procedures such an expansion reaches get a target but no queued body (`ProcInfo::probed_body`); `queue_probed_body` queues it when the program uses the procedure. Otherwise the body of an abandoned expansion's anonymous procedure is checked outside the macro and reports names the expansion would have declared.
 - `drain_bodies_lenient` lowers what it can before a thunk runs; a body that failed, including one whose compile-time code trapped, is skipped until `lower_epoch` moves, so its `#insert`s do not run again on every call; `drain_bodies` retries failures while any progress is made, then reports the first error.
 - The parser keeps how a literal was spelled; sema carries it on the constant for messages.
+- A bare name where an enum is wanted is the member of that enum when no declaration in scope (`using` entries included) has the name. `check_expr` rewrites an identifier checked against an enum type to `.NAME` (`bare_member_expr`); `check_call` does the same for the arguments of a call and `check_binary` for the operands of comparisons and `| & ^`, where overloads or the other operand decide the type. A rewritten expression has the span of the name for both the expression and its member, which `check_inferred_member` reads as "bare": a name that is no member of the type it gets is then an unknown identifier, and the error names an enum that has the member.
 
 ## Changing sema
 

@@ -108,3 +108,7 @@ mouse :: (window: type_of(G.Button_State.widget.window), right_handed: bool) -> 
 
 scissor :: (x0: s32, y0: s32, x1: s32, y1: s32) {}
 clear :: () {}
+
+//= stdout
+//| ui smoke ok
+//= exit 0

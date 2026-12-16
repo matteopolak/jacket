@@ -2226,3 +2226,5 @@ test_statement_timeout :: () {
 
     assert(scalar(via_options, "show statement_timeout", string) == "300ms");
 }
+
+//= exit 0

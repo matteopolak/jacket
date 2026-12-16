@@ -64,3 +64,6 @@ main :: () {
 
     B.print("ok\n");
 }
+
+//= stdout
+//| ok

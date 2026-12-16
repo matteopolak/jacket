@@ -47,3 +47,5 @@ main :: () {
     free_toml(*arrays);
     print("ok\n");
 }
+
+//= exit 0

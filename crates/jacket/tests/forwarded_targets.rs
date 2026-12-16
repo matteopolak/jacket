@@ -194,8 +194,11 @@ fn compile_fail_cases_use_checking_targets_without_native_link_restrictions() {
     std::fs::create_dir_all(&tests).unwrap();
     let source = tests.join("cross.jai");
 
-    std::fs::write(&source, "// test: only(.X64)\ninvalid source\n").unwrap();
-    std::fs::write(tests.join("cross.stderr"), "known compile error\n").unwrap();
+    std::fs::write(
+        &source,
+        "// test: only(.X64)\ninvalid source\n\n//= stderr\n//| known compile error\n",
+    )
+    .unwrap();
     let foreign = if cfg!(target_os = "linux") {
         "macos"
     } else {
@@ -248,10 +251,9 @@ fn a_check_only_run_skips_a_golden_test_that_skips_the_check_mode() {
 
     std::fs::write(
         &source,
-        "// test: skip_on(mode = .CHECK, reason = \"its #run runs the program it builds\")\nmain :: () {}\n",
+        "// test: skip_on(mode = .CHECK, reason = \"its #run runs the program it builds\")\nmain :: () {}\n\n//= stdout\n",
     )
     .unwrap();
-    std::fs::write(tests.join("builds.stdout"), "").unwrap();
     let log = root.join("args.jsonl");
     let output = Command::new(&jacket)
         .current_dir(&root)

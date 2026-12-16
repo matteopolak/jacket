@@ -11,3 +11,6 @@ main :: () {
     assert(flags == repeated_flags && name == repeated_name && name.data == repeated_name.data);
     print("ok\n");
 }
+
+//= stdout
+//| ok

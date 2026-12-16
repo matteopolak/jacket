@@ -9,3 +9,6 @@ main :: () {
     assert(combined == 8000);
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -8,3 +8,5 @@ main :: () {
     options: C.Build_Options;
     assert(options.machine_options.count == MACHINE_OPTIONS_SIZE);
 }
+
+//= exit 0

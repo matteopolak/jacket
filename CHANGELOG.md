@@ -27,6 +27,7 @@ Top-level directives see what a build program adds.
 
 - A top-level `#run`, `#assert` or `#code` waits for names a build program may still add with `add_build_string`.
 - Declarations made by a static `#if` keep their source order.
+- A name nothing declares is a member of the enum the context wants: `c: Cursor = ARROW;`, `f(IBEAM)`.
 
 #### Standard library
 
@@ -41,6 +42,8 @@ Checks in the editor are no longer cut off.
 
 - The editor no longer stops checks after a fixed time by default; `checkTimeLimit` opts in.
 - `jacket migrate` no longer renames `bubble_sort`, which `Sort` provides again.
+- Golden and compile-fail tests end with their expected output as `//= stdout`, `//= stderr` and `//= exit` sections.
+- `jacket test --accept` rewrites those sections; the `.stdout`, `.stderr` and `.exit` files beside tests are no longer read.
 
 ### Fixed
 
@@ -74,7 +77,7 @@ The language server no longer hangs or reports errors the compiler does not.
 - Diagnostics are listed in source order.
 - `jaic -check` no longer prints "Unable to connect to memory visualization channel" when no memory viewer is running.
 - The `jaic -check` warning about unwritten workspace output is coloured like other warnings and shows relative paths.
-- The build status stays up while a build program reads files through streams, waits for child processes or loads libraries.
+- The build status line steps aside for all output of compile-time code, and programs it starts keep their colours.
 - Build timings count only the build program as `build script`; each workspace it creates shows its own phases.
 - `Bindings_Generator` binds macros such as `SDLK_H` and `XK_H`, and no longer binds the line of `__LINE__` as a constant.
 - `Bindings_Generator` binds the `static inline` functions of a header through wrappers it writes (`static_wrapper_prefix`).

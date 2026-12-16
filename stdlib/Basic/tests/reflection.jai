@@ -49,3 +49,7 @@ main :: () {
     assert(wide[0] == .HIGH && wide[1] == .LOW);
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

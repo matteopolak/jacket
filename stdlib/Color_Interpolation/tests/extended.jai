@@ -64,3 +64,7 @@ main :: () {
     assert(t.text == "h");
     print("extended numerics ok\n");
 }
+
+//= stdout
+//| extended numerics ok
+//= exit 0

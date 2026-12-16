@@ -24,3 +24,5 @@ main :: () {
     assert(S.linear_to_srgb(c).w == c.w);
     print("ok\n");
 }
+
+//= exit 0

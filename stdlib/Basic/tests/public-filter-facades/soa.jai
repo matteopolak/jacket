@@ -23,3 +23,7 @@ main :: () {
     assert(type_info(S.Soa(Item, 2)) == type_info(Again.Soa(Item, 2)));
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr

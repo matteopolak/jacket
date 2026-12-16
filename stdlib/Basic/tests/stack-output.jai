@@ -6,3 +6,8 @@ main :: () {
     print_stack_trace(*node, prefix = "OUT ", to_standard_error = false);
     print_stack_trace(*node, prefix = "ERR ");
 }
+
+//= stdout
+//| OUT 'walk' at tree.jai:3
+//= stderr
+//| ERR 'walk' at tree.jai:3

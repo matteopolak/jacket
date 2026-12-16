@@ -637,22 +637,31 @@ fn run_once(
         }
     };
 
-    if os == host_os() && cpu == host_cpu() && !bench && !args.check_only && !list {
-        let files: Vec<_> = roots
-            .iter()
-            .flat_map(|root| root.unit.iter().chain(&root.golden))
-            .cloned()
-            .collect();
+    let programs: Vec<_> = roots
+        .iter()
+        .flat_map(|root| root.unit.iter().chain(&root.golden))
+        .cloned()
+        .collect();
 
-        if let Err(error) = link_probes(
+    if os == host_os()
+        && cpu == host_cpu()
+        && !bench
+        && !args.check_only
+        && !list
+        && let Err(error) = link_probes(
             &mut toolchain,
-            &files,
+            &programs,
             &stdlib,
             args.allow_missing_prerequisites,
-        ) {
-            let _ = std::fs::remove_dir_all(&work);
-            return fail(error);
-        }
+        )
+    {
+        let _ = std::fs::remove_dir_all(&work);
+        return fail(error);
+    }
+
+    if let Err(error) = prerequisites::prepare_for_build(&programs, &stdlib) {
+        let _ = std::fs::remove_dir_all(&work);
+        return fail(error);
     }
 
     // Native compilation runs #run code and generators too. Their interpreter coverage belongs

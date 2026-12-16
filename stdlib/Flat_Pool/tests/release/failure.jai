@@ -29,3 +29,8 @@ main :: () {
 
     print("ok\n");
 }
+
+//= stdout
+//| ok
+//= stderr
+//| flat-pool reservation release failed

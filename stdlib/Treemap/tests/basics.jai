@@ -104,3 +104,6 @@ main :: () {
     array_free(tree.nodes.unfull_buckets);
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -52,3 +52,6 @@ main :: () {
     assert(elapsed < 20, "allocating and freeing % blocks took % seconds", COUNT, elapsed);
     print("ok\n");
 }
+
+//= stdout
+//| ok

@@ -1218,6 +1218,7 @@ dependencies = [
  "jaic-llvm",
  "jaic-syntax",
  "jaic-toolchain",
+ "rustix",
  "windows-sys",
 ]
 

@@ -5,3 +5,5 @@ main :: () {
     map: K.Keymap;
     K.reset_keymap(*map);
 }
+
+//= exit 0
