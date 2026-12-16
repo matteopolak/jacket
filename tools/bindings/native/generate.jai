@@ -245,7 +245,7 @@ MODULES :: Module.[
         defines = .["STB_IMAGE_WRITE_IMPLEMENTATION"],
         omit = .["STB_IMAGE_WRITE_IMPLEMENTATION", "stbiw__ZHASH", "stbi__write_context", "stb_image_write_test"],
         library = "libstb_image_write",
-        preamble = "libstb_image_write :: #library,system \"stb_image_write\";",
+        preamble = "ptrdiff_t :: s64;\nlibstb_image_write :: #library,system \"stb_image_write\";",
     },
     .{
         name = "stb_vorbis",
@@ -1020,6 +1020,7 @@ main :: () {
     append(*header_builder, "\n#scope_file\n\n");
     if BINDINGS_OS == Operating_System_Tag.LINUX && module.linux_preamble.count append(*header_builder, module.linux_preamble);
     else append(*header_builder, module.preamble);
+
     append(*header_builder, "\n");
     append(*header_builder, builder_to_string(*library_lines));
     append(*header_builder, "\n\n#scope_export\n\n");

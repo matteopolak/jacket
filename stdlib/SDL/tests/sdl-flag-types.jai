@@ -83,6 +83,7 @@ main :: () {
 
     // An integer of the flags' type takes them as in C.
     integer: u32 = 34;
+
     assert(integer & SDL_WINDOW_RESIZABLE != 0 && integer & SDL_WINDOW_FULLSCREEN == 0);
     assert((integer | SDL_WINDOW_OPENGL) == 34);
     assert(cast(u32) (SDL_WindowFlags.OPENGL | SDL_WindowFlags.RESIZABLE) == (SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE));

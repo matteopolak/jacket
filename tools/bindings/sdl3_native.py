@@ -20,7 +20,7 @@ from repo_output import output_dir
 from toolkit.hashing import sha256_bytes, sha256_file
 from toolkit.platforms import PLATFORMS
 from toolkit.repo import ROOT
-from toolkit.upstream import Manifest
+from toolkit.upstream import Manifest, version_of
 
 WINDOWS_ARTIFACTS = {
     "SDL3.lib": ("lib/SDL3-static.lib", "static"),
@@ -29,11 +29,26 @@ WINDOWS_ARTIFACTS = {
 }
 
 
+def version():
+    """The pinned release as (major, minor, micro), read from the revision in sources.json."""
+    return tuple(int(n) for n in version_of(Manifest().entry("sdl3")).split("."))
+
+
+def version_text():
+    return ".".join(map(str, version()))
+
+
+def version_number():
+    """SDL_VERSION as the header spells it: major * 1000000 + minor * 1000 + micro."""
+    major, minor, micro = version()
+    return major * 1000000 + minor * 1000 + micro
+
+
 def checked_archive(cache, offline=False):
     source = Manifest().pin("sdl3")
     spec = source["archive"]
     cache.mkdir(parents=True, exist_ok=True)
-    packed = cache / "SDL3-3.4.18.tar.gz"
+    packed = cache / f"SDL3-{version_text()}.tar.gz"
     if not packed.exists():
         if offline:
             raise RuntimeError(f"offline: missing {packed}")
@@ -77,9 +92,9 @@ def checked_archive(cache, offline=False):
             if src.exists():
                 shutil.rmtree(src)
             tar.extractall(cache)
-    version = (src / "include/SDL3/SDL_version.h").read_text()
-    for key, n in [("MAJOR", 3), ("MINOR", 4), ("MICRO", 18)]:
-        if not re.search(rf"#define SDL_{key}_VERSION\s+{n}\b", version):
+    header = (src / "include/SDL3/SDL_version.h").read_text()
+    for key, n in zip(("MAJOR", "MINOR", "MICRO"), version()):
+        if not re.search(rf"#define SDL_{key}_VERSION\s+{n}\b", header):
             raise RuntimeError("source version mismatch")
     return src, source
 
@@ -372,6 +387,8 @@ def check_relocated_consumers(out, info, plat, cmake_args, jobs):
             f"-DJAI_SDL3_PREFIX={relocated}",
             f"-DSDL3_DIR={relocated / info['cmake_dir']}",
             f"-DJAI_SDL3_PLATFORM={plat}",
+            f"-DJAI_SDL3_VERSION={version_text()}",
+            f"-DJAI_SDL3_VERSION_NUMBER={version_number()}",
             "-DCMAKE_BUILD_TYPE=Release",
             *cmake_args,
         ],
@@ -604,7 +621,7 @@ def build(out, plat, cache=None, offline=False, jobs=2):
     consumers = check_relocated_consumers(out, sdk, plat, consumer_args, jobs)
     record = {
         "platform": plat,
-        "version": "3.4.18",
+        "version": version_text(),
         "source": source,
         "cmake_options": options,
         "sdk": sdk,

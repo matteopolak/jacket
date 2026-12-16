@@ -41,6 +41,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `regex_bench.py` | Benchmark jaic's Extensions/Regex against other regex engines. | - |
 | `release.py` | The release command: every step the release workflow and a maintainer run, by name. | CI, tools |
 | `run_tests.py` | Run the unittest suites under tools/: one `unittest discover` per folder and pattern, in parallel. | CI, tools |
+| `scalegen.py` | Generate Jai programs of a requested size N in shapes that expose work growing faster than linearly. | CI, tools |
 
 ## `archive_conformance/`
 
@@ -60,13 +61,14 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 
 | Script | What it does | Called by |
 | --- | --- | --- |
-| `gate.py` | Fail when the compiler allocates or executes noticeably more than the committed baseline says it should. | CI |
+| `gate.py` | Fail when the compiler allocates or executes noticeably more than the committed baseline says it should. | CI, tools |
 | `http_compare.py` | Compares HTTP servers under load: `benchmarks/compare/http`. | tools |
 | `library_compare.py` | Runs the library comparison benchmarks (`benchmarks/compare/<name>/benches`) with `jacket bench`. | tools |
 | `lsp_editor.py` | An editor session on a generated program, timed request by request. | CI, tools |
 | `lsp_workspace.py` | Writes the program `lsp_editor.py` works in to a folder and prints, as JSON, where an editor session would act. | - |
 | `main.py` | One benchmark harness for the compiler, the language server, the linter and the formatter. | CI, tools |
 | `request_latency.py` | Edit-to-response benchmark for every registered LSP request. | just |
+| `scaling.py` | Fail when a compile or language-server shape costs more than linearly more as its input grows. | CI, tools |
 | `typing_latency.py` | Completion latency while typing: a three-letter prefix of an in-scope identifier, one `didChange` per | - |
 | `wiki.py` | Compiler benchmarks on the GitHub wiki: record a platform's result, render the page, publish both. | tools |
 
@@ -75,13 +77,14 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `fetch_wgpu_native.py` | Download the pinned wgpu-native release into target/native-libs/<os>-<arch>/. | CI, tools |
+| `native/comment_survey.py` | Counts the comment styles of the C headers the bindings are generated from. | - |
 | `native/generate.py` | Generate stdlib binding modules from pinned C headers with Bindings_Generator. | tools |
 | `prepare_sdl_python_tests.py` | Prepare hash-pinned public C header inputs and explicit SDL test scratch. | CI, tools |
 | `run_sdl3.py` | Audit a packaged SDL3 runtime, then compile/run its Jai ABI and headless tests. | CI |
 | `run_webgpu_native.py` | Run native WebGPU primitive, window or UI image tests: | CI |
 | `sdl3_native.py` | Pinned SDL3 native build; also called by build_native_libs.py. Never consults another checkout. | CI, tools |
 | `sources.py` | The upstream sources the generated bindings are read from: check them for newer releases, bump them, fetch them. | tools |
-| `webgpu_gen.py` | Generate what the browser playground needs of the WebGPU bindings, from webgpu-headers' machine-readable spec. | tools |
+| `webgpu_gen.py` | Generate what the browser playground needs of the WebGPU bindings, from webgpu-headers' machine-readable spec. | - |
 
 ## `browser/`
 
@@ -101,7 +104,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `check_ci_sources.py` | Check literal Rust includes against public checkout inputs before compiling. | tools |
 | `check_dependency_age.py` | Fail closed for every registry dependency, including existing lock entries. | CI, tools |
 | `check_diagnostics_covered.py` | Fail when a compiler diagnostic code has no test that expects it (docs/tools/diagnostic-coverage.md). | CI |
-| `check_format_free.py` | Fail when a format module under `stdlib/Extensions` declares a public `free` overload. | tools |
+| `check_format_free.py` | Fail when a format module declares a public `free` overload. | tools |
 | `check_glibc_floor.py` | Fail when a packaged Linux executable or library needs a newer glibc than the release floor. | CI |
 | `check_guide_files.py` | Check that a book chapter's `jai` block headed `// <path>.jai` is a stretch of that file in the chapter's examples. | tools |
 | `check_images_ui.py` | Check cross-target macros and runtime dispatch used by images and UI. | CI |
@@ -225,7 +228,6 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `jaic_reduce.py` | Shrink a program on which jaic's backends disagree, keeping the disagreement. | tools |
 | `jaic_sweep.py` | Run jaic over test programs and summarize results. | CI, tools |
 | `jaigen.py` | Random program generator for differential testing (csmith-style). | CI, tools |
-| `metamorph.py` | Source transformations that must not change what a Jai program means, and the comparison of results. | tools |
 
 ## `embedded/`
 
@@ -286,7 +288,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | Script | What it does | Called by |
 | --- | --- | --- |
 | `compare.py` | Language-server comparison over every file `jaic -check` accepts (docs/tools/lsp-compare.md). | CI, tools |
-| `project_compare.py` | Open whole projects as an editor does and compare the server's errors with `jaic -check`, over repeated and contended runs (docs/tools/lsp-compare.md). | CI |
+| `project_compare.py` | Whole-project language-server check against `jaic -check` (docs/tools/lsp-compare.md#whole-projects). | CI |
 | `project_graph.py` | Audit the compiler's actual project inclusion graph in reproducible file-open orders. | CI |
 | `scale_sandbox.py` | Run the established upstream LSP scale case under the bench sandbox, without fallback. | - |
 
@@ -303,7 +305,7 @@ extension's pinned `@resvg/resvg-js`; `--check` compares the result.
 | `build_windows_resource_fixture.py` | Build and inspect real resource-only Windows PE fixtures; never execute them. | CI |
 | `check_windows_d3dcompiler_provider.py` | Inspect real SDK import/runtime identities and require both Jai execution modes. | CI |
 | `check_windows_time_zone.py` | Cross-source Windows time-zone layout checks; actual MSVC ABI is opt-in. | CI |
-| `http_native.py` | Prepare HTTP/Io/Tls's native dependency closure using the pinned SDK builder. | CI |
+| `http_native.py` | Prepare HTTP/Io/Tls's native dependency closure using the pinned SDK builder. | CI, tools |
 | `package_native_libs.py` | Put the native libraries a release archive needs into it, as sources.json and the stdlib's `@native` notes declare. | CI, tools |
 | `vendor_tpde.py` | Copy the pinned TPDE sources into `crates/tpde-sys/vendor/` (docs/native/tpde-backend.md). | tools |
 | `windows_cross.py` | Cross-build Windows test programs with `jaic -os windows`, and run them on Windows. | CI, tools |

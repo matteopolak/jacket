@@ -271,6 +271,9 @@ jai_literal_fragment :: (builder: *String_Builder, literal: *Literal, target: *C
     // `null` converts to every pointer type, so it is written without a cast.
     if base && base.pointer_to && literal.literal_kind == .NULL target = null;
 
+    // A value for a member of a template parameter's type, `Size size = 0;`, takes that type where the template is applied.
+    if base && base.type_of_declaration && base.type_of_declaration.decl_flags & .TEMPLATE && numeric target = null;
+
     // Decimal spellings beyond the signed range do not read back as unsigned; wide targets keep
     // their decimal payload.
     if literal.literal_kind == .UNSIGNED_INTEGER && literal.uint_value > 0x7fffffffffffffff && !binding_wide_integer_type(base) hexadecimal = true;

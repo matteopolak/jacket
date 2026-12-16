@@ -14,7 +14,7 @@ import shutil
 import subprocess
 from pathlib import Path
 from bindings.sdl3_layout import active_lines
-from bindings.sdl3_native import ROOT, host
+from bindings.sdl3_native import ROOT, host, version_number, version_text
 from repo_output import output_dir
 from toolkit.hashing import sha256_file
 
@@ -22,7 +22,7 @@ from toolkit.hashing import sha256_file
 def audit(native, plat):
     native = native.resolve()
     meta = json.loads((native / "sdl3/build.json").read_text())
-    assert meta["platform"] == plat and meta["version"] == "3.4.18"
+    assert meta["platform"] == plat and meta["version"] == version_text()
     for name, digest in meta["artifacts"].items():
         assert sha256_file((native / name)) == digest, name
     sdk = meta["sdk"]
@@ -63,7 +63,7 @@ def audit(native, plat):
     )
     library = ctypes.CDLL(str(native / filename))
     library.SDL_GetVersion.restype = ctypes.c_int
-    assert library.SDL_GetVersion() == 3004018
+    assert library.SDL_GetVersion() == version_number()
     # Every symbol the bindings of this system name must be exported: a missing one raises.
     text = "\n".join(active_lines((ROOT / "stdlib/Extensions/SDL3/declarations.jai").read_text(encoding="utf-8"),
                                   plat.split("-")[0]))

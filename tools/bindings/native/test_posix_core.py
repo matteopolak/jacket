@@ -1,8 +1,8 @@
 import re
 import unittest
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+from toolkit.repo import ROOT
+
 FOLDER = ROOT / "stdlib/POSIX/declarations"
 CPUS = ["x64", "x86", "arm", "arm64", "powerpc64", "s390x"]
 

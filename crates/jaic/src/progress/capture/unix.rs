@@ -71,12 +71,12 @@ pub(crate) fn active() -> bool {
 }
 
 /// The device `fd` is, when it is a terminal.
-fn terminal_device(fd: BorrowedFd<'_>) -> Option<u64> {
+fn terminal_device(fd: BorrowedFd<'_>) -> Option<rustix::fs::Dev> {
     if !rustix::termios::isatty(fd) {
         return None;
     }
 
-    rustix::fs::fstat(fd).ok().map(|stat| stat.st_rdev as u64)
+    rustix::fs::fstat(fd).ok().map(|stat| stat.st_rdev)
 }
 
 /// A pseudo-terminal that writes bytes out as they come (the real terminal does the output

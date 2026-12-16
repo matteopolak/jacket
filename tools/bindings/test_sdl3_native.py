@@ -9,6 +9,7 @@ from unittest.mock import patch
 from bindings import sdl3_native as sdl
 from native import build_native_libs as pipeline
 from toolkit.hashing import sha256_file
+from toolkit.upstream import Manifest
 
 
 class BuildContract(unittest.TestCase):
@@ -49,9 +50,14 @@ class BuildContract(unittest.TestCase):
     def test_bad_cached_archive_is_rejected_offline(self):
         with temporary_directory() as d:
             p = Path(d)
-            (p / "SDL3-3.4.18.tar.gz").write_bytes(b"corrupt")
+            (p / f"SDL3-{sdl.version_text()}.tar.gz").write_bytes(b"corrupt")
             with self.assertRaisesRegex(RuntimeError, "cache hash mismatch"):
                 sdl.checked_archive(p, True)
+
+    def test_the_expected_version_is_the_pinned_release(self):
+        major, minor, micro = sdl.version()
+        self.assertEqual(sdl.version_number(), major * 1000000 + minor * 1000 + micro)
+        self.assertIn(f"release-{sdl.version_text()}", Manifest().pin("sdl3")["revision"])
 
     def test_offline_missing_archive_is_rejected(self):
         with temporary_directory() as d:

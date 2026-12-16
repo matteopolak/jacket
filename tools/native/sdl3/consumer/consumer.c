@@ -21,7 +21,7 @@ extern bool SDLCALL JAI_SDL3_SDL_size_add_check_overflow(size_t a, size_t b, siz
 
 int main(void) {
     size_t result = 0;
-    if (SDL_GetVersion() != SDL_VERSION || SDL_VERSION != 3004018) {
+    if (SDL_GetVersion() != SDL_VERSION || SDL_VERSION != JAI_SDL3_VERSION_NUMBER) {
         fprintf(stderr, "Installed SDL3 header/runtime version mismatch\n"); return 1;
     }
     if (!JAI_SDL3_SDL_size_add_check_overflow(20, 22, &result) || result != 42 ||
