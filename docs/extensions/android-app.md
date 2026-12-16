@@ -2,12 +2,12 @@
 
 `#import "Extensions/Android_App"` is for an app that is one native activity (`jacket build --target android`). It waits for the window, reads assets and writes to the system log. It is built on `Android`, the NDK bindings, and builds only for Android.
 
-Give `Android` the app's procedure, then import this module next to it:
+Import the module with the app's procedure as `MAIN`. It defines the entry point the system calls and runs `MAIN` on its own thread once the activity is in the foreground; when `MAIN` returns, the activity finishes. `WAIT_FOR_FOREGROUND = false` calls `MAIN` without waiting for the foreground.
 
 ```jai
 #import "Basic";
-Android :: #import "Android"()(DEFINE_ANDROID_MAIN_AND_CALL_THIS = app_main);
-App :: #import "Extensions/Android_App";
+Android :: #import "Android";
+App :: #import "Extensions/Android_App"(MAIN = app_main);
 
 app_main :: () {
     App.log_write(.INFO, "game", "waiting for the window");

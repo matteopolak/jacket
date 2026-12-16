@@ -41,7 +41,7 @@ as the export destination.
 
 ## How it works and how to change it
 
-`main.jai` owns flags and the app lifetime. `app.jai` owns the model (cache, picture, view) and the UI on top of it: `build` declares every widget once, and signals (grid/page/selected, fitting/paused, status and a few revision counters) say what changed. Labels read signals through `label_with`, the canvas reads them in its paint procedure, button handlers and the canvas `on_input` handler set them, and two effects load the visible thumbnails and arm the GIF timer (`after`). Nothing is rebuilt per frame; an idle window runs no frames.
+`main.jai` owns flags and the app lifetime. `app.jai` owns the model (cache, picture, view) and the UI on top of it: `build` declares every widget once, and signals (grid/page/selected, fitting/paused, status and a few revision counters) say what changed. Labels read signals through `label(data, proc)`, the canvas reads them in its paint procedure, button handlers and the canvas `on_input` handler set them, and two effects load the visible thumbnails and arm the GIF timer (`after`). Nothing is rebuilt per frame; an idle window runs no frames.
 `viewer/images.jai` dispatches codecs, scales thumbnails and exports. PNG/JPEG/BMP/QOI/PNM use
 `Extensions/Image`; GIF/TGA use `stb_image`; icons use `Extensions/Image.decode_ico`. File signatures
 are used where available; TGA is inferred from the suffix. Each worker owns its decode result,

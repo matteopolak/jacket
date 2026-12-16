@@ -27,6 +27,9 @@ Comment_Tag :: enum u8 {
     FIELD; // `@name: text` of a kernel-doc comment: a member or an argument.
     ENTRIES; // `@input:`, `@output:`, `@values:`: the lines below it are `name :: text` entries.
     DROP_LINE; // Names where the comment is, or closes a group: nothing a reader needs.
+    FORMAT_ONLY; // `\htmlonly`: the lines up to its `\end` are for one output format.
+    XREF; // `\xrefitem key "Heading" "List" text`.
+    IMAGE; // `\image html file "caption"`.
     DROP_BLOCK; // File metadata, or the name of the declaration the comment is above: its paragraph goes.
 }
 
@@ -57,11 +60,21 @@ ge_tag_class :: (name: string) -> Comment_Tag, string {
     if name == "li" || name == "arg" return .ITEM, "";
     if name == "code" return .CODE, "";
     if name == "verbatim" return .VERBATIM, "";
-    if name == "endcode" || name == "endverbatim" return .END_CODE, "";
+    if name == "endcode" || name == "endverbatim" || name == "enduml" || name == "enddot" || name == "endmsc" || name == "endmermaid" return .END_CODE, "";
+    if name == "startuml" return .CODE, "plantuml";
+    if name == "dot" return .CODE, "dot";
+    if name == "msc" return .CODE, "msc";
+    if name == "mermaid" return .CODE, "mermaid";
+    if name == "htmlonly" || name == "latexonly" || name == "manonly" || name == "rtfonly" || name == "xmlonly" || name == "docbookonly" return .FORMAT_ONLY, "";
+    if name == "xrefitem" return .XREF, "";
+    if name == "image" return .IMAGE, "";
     if name == "input" || name == "output" || name == "inout" || name == "values" || name == "fields" return .ENTRIES, "";
     if name == "ingroup" || name == "addtogroup" || name == "cond" || name == "endcond" || name == "endinternal" return .DROP_LINE, "";
     if name == "parblock" || name == "endparblock" || name == "endif" || name == "internal" || name == "weakgroup" || name == "anchor" || name == "noop" return .DROP_LINE, "";
     if name == "hideinitializer" || name == "showinitializer" || name == "overload" || name == "nosubgrouping" || name == "callgraph" || name == "callergraph" || name == "hidecallgraph" || name == "hidecallergraph" return .DROP_LINE, "";
+    if name == "public" || name == "private" || name == "protected" || name == "static" || name == "pure" || name == "publicsection" || name == "privatesection" || name == "protectedsection" || name == "showenumvalues" || name == "hideenumvalues" || name == "showinlinesource" || name == "hideinlinesource" || name == "showrefby" || name == "hiderefby" || name == "includegraph" || name == "hideincludegraph" || name == "includedbygraph" || name == "hideincludedbygraph" || name == "directorygraph" || name == "hidedirectorygraph" || name == "collaborationgraph" || name == "hidecollaborationgraph" || name == "inheritancegraph" || name == "hideinheritancegraph" || name == "groupgraph" || name == "hidegroupgraph" || name == "hidecallgraph" || name == "tableofcontents" return .DROP_LINE, "";
+    // Commands that pull in text or a picture from another file; the file is not part of the output.
+    if name == "snippet" || name == "snippetdoc" || name == "snippetlineno" || name == "include" || name == "includedoc" || name == "includelineno" || name == "dontinclude" || name == "skip" || name == "skipline" || name == "until" || name == "line" || name == "htmlinclude" || name == "verbinclude" || name == "latexinclude" || name == "rtfinclude" || name == "maninclude" || name == "docbookinclude" || name == "xmlinclude" || name == "dotfile" || name == "mscfile" || name == "diafile" || name == "plantumlfile" || name == "mermaidfile" return .DROP_LINE, "";
     if name == "relatesalso" || name == "memberof" || name == "qualifier" || name == "headerfile" || name == "addindex" || name == "showrefs" || name == "hiderefs" return .DROP_LINE, "";
 
     if name == "defgroup" || name == "file" || name == "author" || name == "date" || name == "copyright" || name == "version" return .DROP_BLOCK, "";
@@ -76,7 +89,7 @@ ge_tag_class :: (name: string) -> Comment_Tag, string {
 ge_is_license_text :: (text: string) -> bool {
     lower := to_lower_copy(text);
 
-    for phrase: string.["permission is hereby granted", "permission is granted to anyone", "all rights reserved", "redistribution and use in source", "this software is provided 'as-is'", "this program is free software", "copyright (c)", "the above copyright notice"] {
+    for phrase: string.["permission is hereby granted", "permission is granted to anyone", "all rights reserved", "redistribution and use in source", "this software is provided 'as-is'", "this program is free software", "copyright (c)", "the above copyright notice", "spdx-license-identifier", "under the apache license", "part of the llvm project"] {
         if contains(lower, phrase) return true;
     }
 
@@ -182,9 +195,30 @@ ge_command_word :: (text: string, start: int) -> string, int {
     return slice(text, start, word_end - start), word_end;
 }
 
+// Whether the text in `builder` ends with a space, or is empty.
+builder_ends_with_space :: (builder: *String_Builder) -> bool {
+    text := builder_to_string(builder, do_reset = false);
+    defer free(text);
+
+    return !text.count || text[text.count - 1] == #char " ";
+}
+
 // Writes the Markdown for `\c`, `@ref` and the like to `builder`. Returns the index after the command and its word, and
 // whether it was one. A reference with its word on the next line, where it is a word of the sentence, is dropped.
 ge_command :: (builder: *String_Builder, name: string, text: string, from: int) -> int, bool {
+    if name == "emoji" || name == "cite" {
+        start := from;
+        while start < text.count && (text[start] == #char " " || text[start] == #char "\t") start += 1;
+
+        word, end := ge_command_word(text, start);
+        if !word.count return from, true;
+
+        if name == "emoji" print_to_builder(builder, ":%:", trim(word, ":"));
+        else print_to_builder(builder, "`%`", word);
+
+        return end, true;
+    }
+
     if name == "c" || name == "p" || name == "a" || name == "e" || name == "em" || name == "b" || name == "ref" || name == "copydoc" || name == "copybrief" || name == "copydetails" {
         start := from;
         while start < text.count && (text[start] == #char " " || text[start] == #char "\t") start += 1;
@@ -197,7 +231,19 @@ ge_command :: (builder: *String_Builder, name: string, text: string, from: int) 
         else if name == "ref" {
             // `\ref name "title"` shows the title; the doc names the thing.
             bare := ifx ends_with(word, "()") then slice(word, 0, word.count - 2) else word;
-            append(builder, ge_reference(bare, word));
+            reference := ge_reference(bare, word);
+
+            // `\ref name "title"`: the reader sees the title, and the link follows it.
+            title, after_title := ge_quoted(slice(text, end, text.count - end));
+
+            if title.count && after_title.count < text.count - end && begins_with(trim_left(slice(text, end, text.count - end)), "\"") {
+                append(builder, title);
+                if begins_with(reference, "[") print_to_builder(builder, " (%)", reference);
+
+                return text.count - after_title.count, true;
+            }
+
+            append(builder, reference);
         } else if name == "copydoc" || name == "copybrief" || name == "copydetails" {
             bare := ifx ends_with(word, "()") then slice(word, 0, word.count - 2) else word;
 
@@ -334,12 +380,45 @@ ge_inline_escape :: (builder: *String_Builder, text: string, at: int) -> int {
         return at + 2;
     }
 
+    // Doxygen's other escapes: `\$` and `\|`.
+    if byte == #char "\\" && (next == #char "$" || next == #char "|") {
+        append(builder, next);
+
+        return at + 2;
+    }
+
+    // A formula, `\f$ x^2 \f$`, `\f[ x \f]` or `\f( x \f)`, is code.
+    if next == #char "f" && at + 2 < text.count && ge_at_command_start(text, at) {
+        opener := text[at + 2];
+        closer := ifx opener == #char "$" then "\\f$" else ifx opener == #char "[" then "\\f]" else ifx opener == #char "(" then "\\f)" else "";
+
+        if closer.count {
+            close := find_index_from_left(text, closer, at + 3);
+
+            if close > 0 {
+                print_to_builder(builder, "`%`", trim(slice(text, at + 3, close - at - 3)));
+
+                return close + 3;
+            }
+        }
+    }
+
     if !is_alpha(next) || !ge_at_command_start(text, at) return at;
 
     end := at + 1;
     while end < text.count && ge_is_identifier_byte(text[end]) end += 1;
 
     name := slice(text, at + 1, end - at - 1);
+
+    // `\n` is a line break; the text is wrapped to the width, so it is a space.
+    if byte == #char "\\" && name == "n" {
+        if !builder_ends_with_space(builder) append(builder, " ");
+
+        while end < text.count && text[end] == #char " " end += 1;
+
+        return end;
+    }
+
     // `\link Name text \endlink` names the thing, and the text is dropped.
     if name == "link" {
         link_end := find_index_from_left(text, "endlink", end);
@@ -577,6 +656,11 @@ Comment_State :: struct {
     fenced: bool; // Inside a block indented four spaces, which Markdown reads as code.
     in_list: bool; // The last block was a list item, so the next item follows without an empty line.
     skipping: bool; // The rest of a paragraph of file metadata.
+    in_table: bool; // The last lines were rows of a Markdown table.
+    fence_threshold: int; // The spaces a line needs to stay in the indented block that is open: four, or what a colon's example has.
+    fence_strip: int; // The spaces the lines of that block have in common, which the fence does not keep.
+    code_indent: int; // The spaces `\code` ... `\endcode` lines have in common, which the fence does not keep.
+    format_only: bool; // Inside `\htmlonly` and the like: lines for one output format, which are dropped.
     entries: string; // After `@input:` and the like: "", "output" or "in and output".
     pending: string; // Written in front of the next text, when its tag had none.
     heading: bool; // The next text starts a paragraph below a title (`\par`).
@@ -604,6 +688,7 @@ ge_cs_end_see :: (state: *Comment_State) {
 // Starts a block with `text`; a list item follows another one with no empty line.
 ge_cs_start :: (state: *Comment_State, text: string, item := false) {
     ge_cs_flush(state);
+    state.in_table = false;
     if !(item && state.in_list) ge_comment_break(*state.output);
 
     state.in_list = item;
@@ -696,7 +781,7 @@ ge_fence_opening :: (bodies: [] string, index: int) -> string {
 // What the lines of `bodies` from `from`, up to the first one that is not indented, are: `c` when a line ends a
 // statement or a block or includes a header, `text` when they are laid out in columns or a box, and an empty string
 // when they are sentences, as the paragraphs under the entries of a docmaker comment are.
-ge_indented_run_language :: (bodies: [] string, from: int) -> string {
+ge_indented_run_language :: (bodies: [] string, from: int, threshold := 4) -> string {
     layout := false;
 
     for from..bodies.count - 1 {
@@ -704,7 +789,7 @@ ge_indented_run_language :: (bodies: [] string, from: int) -> string {
         text := trim(body);
 
         if !text.count continue;
-        if !(begins_with(body, "    ") || begins_with(body, "\t")) break;
+        if ge_leading_spaces(body) < threshold && !begins_with(body, "\t") break;
 
         if ends_with(text, ";") || ends_with(text, "{") || ends_with(text, "}") || ends_with(text, ")") || begins_with(text, "#") || begins_with(text, "//") return "c";
 
@@ -712,6 +797,41 @@ ge_indented_run_language :: (bodies: [] string, from: int) -> string {
     }
 
     return ifx layout then "text" else "";
+}
+
+// The spaces `text` starts with.
+ge_leading_spaces :: (text: string) -> int {
+    count := 0;
+    while count < text.count && text[count] == #char " " count += 1;
+
+    return count;
+}
+
+// Whether `text` is a row of a Markdown table: `| a | b |`.
+ge_is_table_row :: (text: string) -> bool {
+    return text.count >= 3 && text[0] == #char "|" && text[text.count - 1] == #char "|";
+}
+
+// Whether `text` is a Markdown heading: one to six `#`, a space and a title.
+ge_is_heading :: (text: string) -> bool {
+    hashes := 0;
+    while hashes < text.count && text[hashes] == #char "#" hashes += 1;
+
+    return hashes >= 1 && hashes <= 6 && hashes + 1 < text.count && text[hashes] == #char " " && trim(slice(text, hashes, text.count - hashes)).count > 0;
+}
+
+// `<h2>Title</h2>`, a line of HTML that is a heading, as `## Title`; any other line as it is.
+ge_html_heading :: (line: string) -> string {
+    text := trim(line);
+
+    if text.count < 9 || text[0] != #char "<" || text[1] != #char "h" || !is_digit(text[2]) || text[3] != #char ">" return line;
+
+    level := text[2] - #char "0";
+    closing := tprint("</h%>", level);
+
+    if level < 1 || level > 6 || !ends_with(text, closing) return line;
+
+    return tprint("% %", slice("######", 0, level), trim(slice(text, 4, text.count - 4 - closing.count)));
 }
 
 // Whether `text` starts a list item: `- text` or `1. text`.
@@ -743,11 +863,33 @@ ge_hanging :: (text: string) -> string {
 // Whether `text` starts a labelled paragraph written as plain words (`Note : text`, `Warning: text`, `Note 2 :`): the
 // label as it is shown, and the text after the colon.
 ge_plain_label :: (text: string) -> string, string, bool {
+    // A to-do line as Google writes it, a name in parentheses after the word, and the same word with a plain colon.
+    for marker: string.["TODO", "FIXME"] {
+        if !begins_with(text, marker) continue;
+
+        pos := marker.count;
+        who := "";
+
+        if pos < text.count && text[pos] == #char "(" {
+            close := find_index_from_left(text, #char ")", pos);
+            if close < 0 return "", "", false;
+
+            who = slice(text, pos + 1, close - pos - 1);
+            pos = close + 1;
+        }
+
+        if pos >= text.count || text[pos] != #char ":" || (pos + 1 < text.count && text[pos + 1] == #char ":") return "", "", false;
+
+        label := ifx marker == "TODO" then "To do" else "Fix";
+
+        return ifx who.count then tprint("% (%)", label, who) else label, trim_left(slice(text, pos + 1, text.count - pos - 1)), true;
+    }
+
     end := 0;
     while end < text.count && is_alpha(text[end]) end += 1;
 
     word := to_lower_copy(slice(text, 0, end));
-    if !(word == "note" || word == "notes" || word == "warning" || word == "warnings" || word == "important" || word == "caution" || word == "attention") return "", "", false;
+    if !(word == "note" || word == "notes" || word == "warning" || word == "warnings" || word == "important" || word == "caution" || word == "attention" || word == "deprecated") return "", "", false;
 
     pos := end;
     while pos < text.count && text[pos] == #char " " pos += 1;
@@ -846,6 +988,11 @@ ge_comment_bodies :: (raw: string) -> [] string {
 
     clean := builder_to_string(*normalized);
 
+    // Entities that stand for more than one byte, as pairs of the entity and its text.
+    pairs := string.["&copy;", "©", "&reg;", "®", "&trade;", "™", "&hellip;", "…", "&ndash;", "–", "&mdash;", "—"];
+
+    for 0..pairs.count / 2 - 1 clean = replace(clean, pairs[it * 2], pairs[it * 2 + 1]);
+
     // Licenses and copyright notices are not documentation.
     if ge_is_license_text(clean) return .[];
 
@@ -857,6 +1004,7 @@ ge_comment_bodies :: (raw: string) -> [] string {
 
     // Lists and `<pre>` blocks of HTML are lines of Markdown from here on; a link split over two lines is one line.
     blocks := split(ge_html_blocks(join(..bodies, separator = "\n")), "\n");
+    for *blocks it.* = ge_html_heading(it.*);
 
     return ge_join_open_tags(blocks);
 }
@@ -913,7 +1061,7 @@ ge_parse_tag :: (text: string, blocks: bool) -> Comment_Line {
     is_group := line.name == "{" || line.name == "}";
 
     // `\name Title` names a group of declarations; `@name: text` is an entry.
-    if line.name == "name" && line.tag == .UNKNOWN && text[0] == #char "\\" line.tag = .DROP_LINE;
+    if line.name == "name" && line.tag == .UNKNOWN line.tag = .DROP_LINE;
 
     line.tagged = line.tag != .UNKNOWN || is_group;
     if is_group line.tag = .DROP_LINE;
@@ -926,16 +1074,38 @@ ge_parse_tag :: (text: string, blocks: bool) -> Comment_Line {
     return line;
 }
 
+// Whether `text` is `\endcode`, `\enduml` or another command that closes a block of code.
+ge_is_end_command :: (text: string) -> bool {
+    if text.count < 5 || (text[0] != #char "\\" && text[0] != #char "@") return false;
+
+    word, _ := ge_split_word(slice(text, 1, text.count - 1));
+    class, _ := ge_tag_class(to_lower_copy(word));
+
+    return class == .END_CODE;
+}
+
+// Whether `text` closes the block `\htmlonly` opened: `\endhtmlonly`, `\endlatexonly` and the like.
+ge_is_end_format :: (text: string) -> bool {
+    if text.count < 8 || (text[0] != #char "\\" && text[0] != #char "@") || !begins_with(slice(text, 1, text.count - 1), "end") return false;
+
+    word, _ := ge_split_word(slice(text, 1, text.count - 1));
+
+    return ends_with(word, "only");
+}
+
 // Writes a line inside `\code` ... `\endcode`: the line as it is, or the closing fence.
 ge_cs_code_line :: (state: *Comment_State, text: string, body: string) {
-    if text == "\\endcode" || text == "@endcode" || text == "\\endverbatim" || text == "@endverbatim" || begins_with(text, "```") {
+    if ge_is_end_command(text) || begins_with(text, "```") {
         append(*state.output, "```\n");
         state.code = false;
 
         return;
     }
 
-    append(*state.output, body);
+    spaces := 0;
+    while spaces < state.code_indent && spaces < body.count && body[spaces] == #char " " spaces += 1;
+
+    append(*state.output, slice(body, spaces, body.count - spaces));
     append(*state.output, "\n");
 }
 
@@ -948,6 +1118,7 @@ ge_cs_blank :: (state: *Comment_State) {
 
     state.skipping = false;
     state.in_list = false;
+    state.in_table = false;
     state.pending = "";
 }
 
@@ -969,14 +1140,42 @@ ge_cs_param :: (state: *Comment_State, rest: string) {
     name, described := ge_split_word(remaining);
     if ends_with(name, ":") name = slice(name, 0, name.count - 1);
 
+    // `\param x,y text` and `\param x, y text` document two names at once.
+    while ends_with(name, ",") && described.count {
+        next_name, after := ge_split_word(described);
+        name = tprint("% %", name, next_name);
+        described = after;
+    }
+
+    name = replace(name, ",", ", ");
+    while contains(name, ",  ") name = replace(name, ",  ", ", ");
+
     ge_cs_start(state, tprint("- %: %%", name, direction, ge_inline_markup(described)), true);
 }
 
 // Writes the block a `\code` or `\verbatim` tag opens.
-ge_cs_open_code :: (state: *Comment_State, line: Comment_Line) {
+ge_cs_open_code :: (state: *Comment_State, line: Comment_Line, bodies: [] string, index: int) {
     ge_cs_flush(state);
+
+    // `\code` is written one space in, and LLVM's examples three: the fence keeps only what is indented past the rest.
+    state.code_indent = -1;
+
+    for index + 1..bodies.count - 1 {
+        text := trim(bodies[it]);
+        if ge_is_end_command(text) || begins_with(text, "```") break;
+        if !text.count continue;
+
+        spaces := 0;
+        while spaces < bodies[it].count && bodies[it][spaces] == #char " " spaces += 1;
+
+        if state.code_indent < 0 || spaces < state.code_indent state.code_indent = spaces;
+    }
+
+    state.code_indent = max(state.code_indent, 0);
     ge_comment_break(*state.output);
-    print_to_builder(*state.output, "```%\n", ifx line.tag == .VERBATIM then "text" else ge_code_language(line.rest, "c"));
+    fallback := ifx line.label.count then line.label else "c";
+
+    print_to_builder(*state.output, "```%\n", ifx line.tag == .VERBATIM then "text" else ge_code_language(line.rest, fallback));
     state.code = true;
 }
 
@@ -994,8 +1193,20 @@ ge_lower_article :: (text: string) -> string {
     return tprint("%1%2", slice("abcdefghijklmnopqrstuvwxyz", text[0] - #char "A", 1), slice(text, 1, text.count - 1));
 }
 
+// The text in the double quotes at the start of `text`, and what follows the closing quote; the whole text when it
+// does not start with a quote.
+ge_quoted :: (text: string) -> string, string {
+    start := trim_left(text);
+    if !start.count || start[0] != #char "\"" return "", start;
+
+    close := find_index_from_left(start, #char "\"", 1);
+    if close < 0 return slice(start, 1, start.count - 1), "";
+
+    return slice(start, 1, close - 1), trim_left(slice(start, close + 1, start.count - close - 1));
+}
+
 // Starts the block a tag stands for: a list item, a `Returns` line, a labelled paragraph or an entry.
-ge_cs_tag :: (state: *Comment_State, line: Comment_Line) {
+ge_cs_tag :: (state: *Comment_State, line: Comment_Line, bodies: [] string, index: int) {
     state.skipping = false;
     state.entries = "";
 
@@ -1008,7 +1219,7 @@ ge_cs_tag :: (state: *Comment_State, line: Comment_Line) {
     } else if tag == .DROP_LINE || tag == .END_CODE {
         ge_cs_flush(state);
     } else if tag == .CODE || tag == .VERBATIM {
-        ge_cs_open_code(state, line);
+        ge_cs_open_code(state, line, bodies, index);
     } else if tag == .BRIEF || tag == .DETAILS {
         ge_cs_start(state, ge_inline_markup(rest));
     } else if tag == .PARAM {
@@ -1022,7 +1233,27 @@ ge_cs_tag :: (state: *Comment_State, line: Comment_Line) {
     } else if tag == .THROWS {
         name, described := ge_split_word(rest);
         ge_cs_start(state, tprint("- Throws `%`: %", name, ge_inline_markup(described)), true);
+    } else if tag == .FORMAT_ONLY {
+        ge_cs_flush(state);
+        state.format_only = true;
+    } else if tag == .XREF {
+        // `key "Heading" "List title" text`: the heading labels the paragraph.
+        _, after_key := ge_split_word(rest);
+        heading, after_heading := ge_quoted(after_key);
+        _, text := ge_quoted(after_heading);
+
+        ge_cs_start(state, ifx text.count then tprint("**%:** %", heading, ge_inline_markup(text)) else tprint("**%:**", heading));
+    } else if tag == .IMAGE {
+        // The file is not part of the output; its caption is the text.
+        _, caption := ge_split_word(rest);
+        _, caption = ge_split_word(caption);
+        caption, _ = ge_quoted(caption);
+
+        ge_cs_flush(state);
+        if caption.count ge_cs_start(state, ge_inline_markup(caption));
     } else if tag == .SEE {
+        if !rest.count return;
+
         if !state.see_count ge_cs_flush(state);
         ge_cs_see(state, rest);
     } else if tag == .COPYDOC {
@@ -1088,11 +1319,40 @@ ge_is_unknown_tag :: (text: string) -> bool {
     // `@FT_Done_Face` at the start of a line is a reference, a word of the sentence.
     word, _ := ge_split_word(slice(text, 1, text.count - 1));
 
+    // So is a command of the sentence: `\c name`, `\emoji smile`, `\f$ x \f$`, `\n`.
+    for command: string.["c", "p", "a", "e", "em", "b", "ref", "emoji", "cite", "link", "n", "copydoc", "copybrief", "copydetails"] {
+        if word == command return false;
+    }
+
+    if begins_with(word, "f$") || begins_with(word, "f[") || begins_with(word, "f(") return false;
+
     return !(contains(word, "_") || (word[0] >= #char "A" && word[0] <= #char "Z"));
 }
 
 // Adds the line `text` of prose to the paragraph in progress, after the block break its first words call for.
 ge_cs_prose :: (state: *Comment_State, text: string, blocks: bool, nested: bool) {
+    // The rows of a Markdown table and a heading are lines of their own: joining them to the text next to them breaks them.
+    if blocks && ge_is_table_row(text) {
+        ge_cs_flush(state);
+        if !state.in_table ge_comment_break(*state.output);
+
+        state.in_table = true;
+        state.in_list = false;
+        append(*state.output, ge_inline_markup(text));
+        append(*state.output, "\n");
+
+        return;
+    }
+
+    state.in_table = false;
+
+    if blocks && ge_is_heading(text) {
+        ge_cs_start(state, ge_inline_markup(text));
+        ge_cs_flush(state);
+
+        return;
+    }
+
     line := ge_inline_markup(text);
 
     // A `*` bullet is a `-` one.
@@ -1133,11 +1393,27 @@ ge_cs_prose :: (state: *Comment_State, text: string, blocks: bool, nested: bool)
 ge_cs_line :: (state: *Comment_State, bodies: [] string, index: int, blocks: bool) {
     body := bodies[index];
     text := trim(body);
-    code_indent := blocks && (begins_with(body, "    ") || begins_with(body, "\t"));
+    threshold := ifx state.fenced then state.fence_threshold else 4;
+    code_indent := blocks && (ge_leading_spaces(body) >= threshold || begins_with(body, "\t"));
 
     if code_indent && ge_is_list_marker(text) code_indent = false;
 
     previous_blank := index == 0 || !trim(bodies[index - 1]).count;
+
+    // Google writes an example under a line that ends in a colon, three spaces in, with no empty line before it.
+    colon_start := false;
+    run_indent := ge_leading_spaces(body);
+
+    if blocks && !state.fenced && !state.code && !code_indent && !previous_blank && text.count && run_indent >= 3 && !ge_is_list_marker(text) && text[0] != #char "@" && text[0] != #char "\\" {
+        above := trim(bodies[index - 1]);
+
+        colon_start = ends_with(above, ":") && run_indent >= ge_leading_spaces(bodies[index - 1]) + 3 && ge_indented_run_language(bodies, index, run_indent).count > 0;
+    }
+
+    if colon_start {
+        code_indent = true;
+        previous_blank = true;
+    }
 
     // The decoration of a header's section titles carries no text, and would be joined to the line next to it.
     if !state.code && !state.fenced && !(code_indent && previous_blank) {
@@ -1158,13 +1434,20 @@ ge_cs_line :: (state: *Comment_State, bodies: [] string, index: int, blocks: boo
         return;
     }
 
+    // The lines of `\htmlonly` up to its end are for one output format.
+    if state.format_only {
+        if ge_is_end_format(text) state.format_only = false;
+
+        return;
+    }
+
     line := ge_parse_tag(text, blocks);
 
     if line.tag != .SEE ge_cs_end_see(state);
 
     // A block indented four spaces after an empty line is code to Markdown; it gets a fence that says what it is.
     indented := code_indent && !line.tagged && text.count > 0 && (previous_blank || state.fenced);
-    language := ifx indented && !state.fenced then ge_indented_run_language(bodies, index) else "";
+    language := ifx indented && !state.fenced then ge_indented_run_language(bodies, index, ifx colon_start then run_indent else 4) else "";
 
     // Sentences that are only indented are a paragraph.
     if indented && !state.fenced && !language.count indented = false;
@@ -1179,11 +1462,24 @@ ge_cs_line :: (state: *Comment_State, bodies: [] string, index: int, blocks: boo
     } else if indented {
         if !state.fenced {
             ge_cs_flush(state);
+            if colon_start ge_comment_break(*state.output);
+
             print_to_builder(*state.output, "```%\n", language);
             state.fenced = true;
+            state.fence_threshold = ifx colon_start then run_indent else 4;
+            state.fence_strip = 0;
+
+            if colon_start {
+                state.fence_strip = run_indent;
+
+                for index..bodies.count - 1 {
+                    if !trim(bodies[it]).count || ge_leading_spaces(bodies[it]) < run_indent break;
+                    state.fence_strip = min(state.fence_strip, ge_leading_spaces(bodies[it]));
+                }
+            }
         }
 
-        append(*state.output, body);
+        append(*state.output, slice(body, min(state.fence_strip, ge_leading_spaces(body)), body.count - min(state.fence_strip, ge_leading_spaces(body))));
         append(*state.output, "\n");
     } else if begins_with(text, "```") {
         ge_cs_flush(state);
@@ -1191,7 +1487,7 @@ ge_cs_line :: (state: *Comment_State, bodies: [] string, index: int, blocks: boo
         print_to_builder(*state.output, "%\n", ifx text == "```" then ge_fence_opening(bodies, index) else text);
         state.code = true;
     } else if line.tagged {
-        ge_cs_tag(state, line);
+        ge_cs_tag(state, line, bodies, index);
     } else if !state.skipping && !ge_cs_entry(state, text, body, blocks) {
         ge_cs_prose(state, text, blocks, begins_with(body, "  ") && !begins_with(body, "    "));
     }

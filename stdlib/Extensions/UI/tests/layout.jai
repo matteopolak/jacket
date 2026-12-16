@@ -13,10 +13,10 @@
     }
 
     counter_build :: (app: *Counter) {
-        app.count = create_signal(0);
+        app.count = signal(0);
 
         for column(.{ gap = 8, padding = 16 }) {
-            label_with(app, (a: *Counter) -> string {
+            label(app, (a: *Counter) -> string {
                 return tprint("Clicked % times", get(a.count));
             });
             button("Click me", .{ on_click = handler(app, (a: *Counter) {
@@ -185,7 +185,7 @@
         }
 
         build :: (panes: *Panes) {
-            panes.position = create_signal(100.0);
+            panes.position = signal(100.0);
 
             for pane: split(.HORIZONTAL, panes.position) {
                 if pane == 0 label("left");
@@ -216,7 +216,7 @@
         }
 
         build :: (panes: *Panes) {
-            panes.position = create_signal(100.0);
+            panes.position = signal(100.0);
 
             for pane: split(.HORIZONTAL, panes.position) {
                 if pane == 0 label("left");

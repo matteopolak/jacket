@@ -4,8 +4,8 @@
 //
 // ```jai,no_run,only(android)
 // #import "Basic";
-// Android :: #import "Android"()(DEFINE_ANDROID_MAIN_AND_CALL_THIS = app_main);
-// #import "Extensions/Android_App";
+// Android :: #import "Android";
+// #import "Extensions/Android_App"(MAIN = app_main);
 //
 // // The program needs a `main` to be built as an example; the app starts in `app_main`.
 // main :: () {}
@@ -23,12 +23,13 @@
 // }
 // ```
 read_asset :: (name: string) -> bytes: [] u8, ok: bool {
-    app := Android.android_app_state();
+    app := app_state();
 
     if app.activity == null || app.activity.assetManager == null return .[], false;
 
     asset := Android.AAssetManager_open(app.activity.assetManager, temp_c_string(name), cast(s32) Android.AASSET_MODE.BUFFER);
     if asset == null return .[], false;
+
     defer Android.AAsset_close(asset);
 
     size := Android.AAsset_getLength64(asset);

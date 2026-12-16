@@ -359,6 +359,37 @@ MODULES :: Module.[
         preamble = "liblz4 :: #library,system \"lz4\";",
     },
     .{
+        name = "mbedtls",
+        folder = "mbedtls/include",
+        // What Extensions/Tls and the keyed digests call, and the glue it links (`tools/native/mbedtls/jai_mbedtls.h`).
+        headers = .[
+            "mbedtls/ssl.h", "mbedtls/x509.h", "mbedtls/x509_crt.h", "mbedtls/x509_crl.h", "mbedtls/pk.h", "mbedtls/md.h",
+            "mbedtls/hkdf.h", "mbedtls/constant_time.h", "mbedtls/error.h", "mbedtls/net_sockets.h", "@repo/tools/native/mbedtls/jai_mbedtls.h",
+        ],
+        // The other headers of the library are read for the types these name, which are bound where they are used.
+        system_includes = .["mbedtls/include", "repo/tools/native/mbedtls"],
+        bound_paths = .[
+            "/mbedtls/ssl.h", "/mbedtls/x509.h", "/mbedtls/x509_crt.h", "/mbedtls/x509_crl.h", "/mbedtls/pk.h", "/mbedtls/md.h",
+            "/mbedtls/hkdf.h", "/mbedtls/constant_time.h", "/mbedtls/error.h", "/mbedtls/net_sockets.h", "/jai_mbedtls.h",
+        ],
+        // The library is built with these, so its layouts are the ones the declarations describe.
+        defines = .["MBEDTLS_USER_CONFIG_FILE=\"jai_mbedtls_config.h\""],
+        bind_referenced_types = true,
+        // `mbedtls_pk_rsa`, an inline function with no symbol, returns the RSA context, which holds the platform's mutex:
+        // the one layout that differs by system, and nothing bound uses it. The mutex's own types are left out with it.
+        omit = .[
+            "mbedtls_rsa_context", "mbedtls_threading_mutex_t", "HANDLE", "LIST_ENTRY", "_LIST_ENTRY",
+            "_RTL_CRITICAL_SECTION_DEBUG", "PRTL_CRITICAL_SECTION_DEBUG", "_RTL_CRITICAL_SECTION", "RTL_CRITICAL_SECTION",
+            "CRITICAL_SECTION",
+        ],
+        // The library is built without its sockets (`MBEDTLS_NET_C`): only the error codes of `net_sockets.h` are used, as the
+        // codes the stream's own callbacks return.
+        omit_prefixes = .["pthread_", "__pthread_", "_opaque_pthread_", "mbedtls_net_"],
+        library = "libmbedtls",
+        // mbedTLS's entropy source on Windows is BCryptGenRandom, and its X.509 name matching parses addresses with inet_pton.
+        preamble = "libmbedtls :: #library,system \"mbedtls\";\n#if OS == .WINDOWS {\n    link_bcrypt :: #library,system,link_always \"bcrypt\"; @native(external)\n    link_ws2_32 :: #library,system,link_always \"ws2_32\"; @native(external)\n}",
+    },
+    .{
         name = "xxHash",
         headers = .["xxhash070/xxhash.h"],
         // The state records are only declared with it, and callers keep them on the stack.

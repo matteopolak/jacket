@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sys
 import tempfile
@@ -16,7 +17,8 @@ from bench.lsp_positions import delete_lines_edit, insert_edit, pick_positions
 from bench.lsp_report import render
 from bench.lsp_session import PROBES, SESSION_PROBES, Document, ProbeFailed, Session
 from bench.lsp_workloads import WORKLOADS, Prepared
-from bench.results import Report, Result, Status, checkout_info, tool_version
+from bench.results import ROOT, Report, Result, Status, checkout_info, tool_version
+from bench.sandbox import Sandbox, environment
 from bench.stats import Stat
 
 DEFAULTS = Defaults(repeat=5, warmup=1, threshold=0.20, min_seconds=0.005, timeout=60)
@@ -64,13 +66,14 @@ class SessionRunner:
     """One fresh server and the whole script of probes. A timeout, crash or memory blow-up ends the script;
     the probes it did not reach are recorded as skipped."""
 
-    def __init__(self, command: list[str], prepared: Prepared, args: argparse.Namespace):
+    def __init__(self, command: list[str], prepared: Prepared, args: argparse.Namespace,
+                 env: dict[str, str] | None = None):
         self.args = args
         self.prepared = prepared
         text = prepared.document.read_text(encoding='utf-8', errors='replace')
         self.picks = pick_positions(text)
         self.document = Document(prepared.document, text, self.picks or {}, list(prepared.also))
-        self.client = Client(command, max_rss_mib=args.max_rss)
+        self.client = Client(command, max_rss_mib=args.max_rss, env=env)
         self.session = Session(self.client, prepared.workspace, self.document, args.diagnostics == 'pull',
                                args.timeout, args.push_wait)
         self.outcomes: dict[str, Outcome] = {}
@@ -261,6 +264,19 @@ def server_info(name: str, command: list[str]) -> dict:
     return info
 
 
+def launch(command: list[str], prepared: Prepared, scratch: Path) -> tuple[list[str], dict[str, str] | None]:
+    """The command and environment a session starts its server with. A workload that opens corpus code runs
+    the server in the bench sandbox: it reads the workspace, the server's own folder and the stdlib, and writes
+    only the scratch folder, with no network."""
+    if not prepared.reads:
+        return command, None
+    server_folder = Path(command[0]).resolve().parent
+    reads = [*prepared.reads, server_folder, ROOT / 'stdlib']
+    reads += [Path(os.environ[v]).resolve() for v in ('JAIC_STDLIB',) if os.environ.get(v)]
+    sandbox = Sandbox(reads=[r for r in reads if r.exists()], writes=[scratch])
+    return sandbox.wrap(command), environment(scratch)
+
+
 def chosen_workloads(only: str):
     if only:
         return [w for w in WORKLOADS if common.selected(only, w.name)]
@@ -287,10 +303,16 @@ def run(args: argparse.Namespace) -> int:
     try:
         for workload in workloads:
             prepared = workload.prepare(scratch)
+            if prepared.reads:
+                reason = 'the language server benchmark cannot start a sandboxed server on Windows yet' \
+                    if sys.platform == 'win32' else Sandbox.available()
+                if reason:
+                    sys.exit(f'{workload.name}: the server runs in the bench sandbox, which is unavailable: {reason}')
             for server, command in servers.items():
+                command, env = launch(command, prepared, scratch)
                 for _ in range(args.warmup):
-                    SessionRunner(command, prepared, args).run()
-                records = [SessionRunner(command, prepared, args).run() for _ in range(args.repeat)]
+                    SessionRunner(command, prepared, args, env).run()
+                records = [SessionRunner(command, prepared, args, env).run() for _ in range(args.repeat)]
                 prefix = f'{server}/{workload.name}'
                 report.results[f'{prefix}/session'] = session_result(records)
                 for name in [*SESSION_PROBES, *(p.name for p in PROBES)]:

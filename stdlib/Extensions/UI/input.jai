@@ -18,7 +18,7 @@ Mouse_Button :: enum u8 {
     MIDDLE;
 }
 
-// Which modifier keys are held. `primary` is Cmd on macOS and Ctrl elsewhere.
+// Which modifier keys are held. `primary_held` is Cmd on macOS and Ctrl elsewhere.
 //
 // ```jai
 // mods := Modifiers.{ ctrl = true };
@@ -37,9 +37,9 @@ Modifiers :: struct {
 //
 // ```jai
 // mods := Modifiers.{ ctrl = true, shift = true };
-// shortcut := primary(mods); // Ctrl on Windows and Linux, Cmd on macOS
+// shortcut := primary_held(mods); // Ctrl on Windows and Linux, Cmd on macOS
 // ```
-primary :: (mods: Modifiers) -> bool {
+primary_held :: (mods: Modifiers) -> bool {
     #if OS == .MACOS return mods.super;
     else return mods.ctrl;
 }

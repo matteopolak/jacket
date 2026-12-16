@@ -51,7 +51,7 @@ Other trust options:
 
 - `verify_proc` hooks your own chain check.
 - `verify = false` skips every check.
-- Names match against DNS and IP SANs, never the CN alone. `verify_name = false` still checks the chain.
+- Names match against DNS and IP SANs, never the CN alone: a host name only against DNS entries, an IP address only against IP entries. A final dot of the name is dropped, and an IP address is not sent as SNI (RFC 6066). `verify_name = false` still checks the chain.
 - `crl_pem` supplies revocation lists. The server's certificate needs one from its issuer.
 - `root_must_be_self_signed` makes the chain end in a self-signed root.
 

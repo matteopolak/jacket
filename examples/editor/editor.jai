@@ -130,32 +130,32 @@ Editor :: struct {
 
 // Create the signals the widgets read. It needs the UI that will show them to be current.
 init_state :: (ed: *Editor) {
-    ed.active = create_signal(0);
-    ed.docs_rev = create_signal(0);
-    ed.root_rev = create_signal(0);
-    ed.tree_rev = create_signal(0);
-    ed.expanded_rev = create_signal(0);
-    ed.sidebar = create_signal(ed.config.sidebar_width);
-    ed.line_numbers = create_signal(ed.config.line_numbers);
-    ed.status = create_signal("");
-    ed.search_open = create_signal(false);
-    ed.search_regex = create_signal(false);
-    ed.query_rev = create_signal(0);
-    ed.search_rev = create_signal(0);
-    ed.quick_open_open = create_signal(false);
-    ed.prompt_kind = create_signal(Dialog_Kind.OPEN);
-    ed.popup_rev = create_signal(0);
-    ed.filter_rev = create_signal(0);
-    ed.tick = create_signal(0);
+    ed.active = signal(0);
+    ed.docs_rev = signal(0);
+    ed.root_rev = signal(0);
+    ed.tree_rev = signal(0);
+    ed.expanded_rev = signal(0);
+    ed.sidebar = signal(ed.config.sidebar_width);
+    ed.line_numbers = signal(ed.config.line_numbers);
+    ed.status = signal("");
+    ed.search_open = signal(false);
+    ed.search_regex = signal(false);
+    ed.query_rev = signal(0);
+    ed.search_rev = signal(0);
+    ed.quick_open_open = signal(false);
+    ed.prompt_kind = signal(Dialog_Kind.OPEN);
+    ed.popup_rev = signal(0);
+    ed.filter_rev = signal(0);
+    ed.tick = signal(0);
 
     // The settings that are saved on exit follow the signals that change them.
-    create_effect(ed, (ed: *Editor) {
+    effect(ed, (ed: *Editor) {
         ed.config.sidebar_width = get(ed.sidebar);
         ed.config.line_numbers = get(ed.line_numbers);
     });
 
     // The poll of the watcher and the language server: one timer at a time, armed again by `poll_tick`.
-    create_effect(ed, (ed: *Editor) {
+    effect(ed, (ed: *Editor) {
         get(ed.tick);
 
         if ed.next_poll > 0 after(ed.next_poll, handler(ed, poll_tick));
@@ -163,7 +163,7 @@ init_state :: (ed: *Editor) {
 }
 
 // Start the editor on `root` (a directory) and open `file` if it is not empty. `ui` is the UI that
-// will show it: pass it to `mount` or `run_app_with` with `build`. Pass `language = false` to leave
+// will show it: pass it to `mount` or `run_app` with `build`. Pass `language = false` to leave
 // the language server alone.
 open_editor :: (ed: *Editor, ui: *UI_State, root: string, file: string = "", language: bool = true) {
     push_ui(ui);
@@ -313,13 +313,13 @@ open_document :: (ed: *Editor, path: string) -> *Document {
     doc.path = copy_string(full);
     doc.name = copy_string(file_name_of(full));
 
-    doc.scope = create_scope();
-    enter_scope(doc.scope);
-    doc.version = create_signal(0);
-    doc.dirty = create_signal(false);
-    doc.caret = create_signal(Doc_Caret.{});
-    doc.diagnostics_rev = create_signal(0);
-    leave_scope();
+    doc.scope = scope();
+    push_scope(doc.scope);
+    doc.version = signal(0);
+    doc.dirty = signal(false);
+    doc.caret = signal(Doc_Caret.{});
+    doc.diagnostics_rev = signal(0);
+    pop_scope();
 
     text, ok := read_entire_file(full);
 
@@ -410,7 +410,7 @@ reap_documents :: (ed: *Editor) {
         }
 
         array_ordered_remove_by_index(*ed.retired, i);
-        dispose(doc.scope);
+        free(doc.scope);
         release_document(doc);
     }
 }
@@ -436,7 +436,7 @@ set_completion_filter :: (ed: *Editor, text: string) {
 build :: (ed: *Editor) {
     ed.ui.on_key = .{ global_keys, ed };
 
-    ed.pane_key = create_memo(ed, (ed: *Editor) -> u64 {
+    ed.pane_key = memo(ed, (ed: *Editor) -> u64 {
         doc := active_document(ed);
         if !doc return 0;
 
@@ -462,7 +462,7 @@ global_keys :: (data: *void, ui: *UI_State, event: Input_Event) -> bool {
 
     if event.kind != .KEY || event.repeat return false;
 
-    if primary(event.mods) {
+    if primary_held(event.mods) {
         if event.key == {
             case cast(Key_Code) #char "S";
                 if event.mods.shift request_path(ed, ui, .SAVE);
@@ -503,7 +503,7 @@ quick_open_overlay :: (ed: *Editor) {
 
     for column(.{ padding = 60, align = .CENTER }) {
         for panel(.{ padding = 12, gap = 8, width = 520, radius = t.radius, border = 1, border_color = t.outline }) {
-            label_with(ed, (ed: *Editor) -> string {
+            label(ed, (ed: *Editor) -> string {
                 kind := get(ed.prompt_kind);
 
                 if kind == .SAVE return "Save as (absolute, or relative to the folder)";
@@ -530,7 +530,7 @@ submit_prompt :: (ed: *Editor) {
 // The file tree, one row per entry.
 file_tree :: (ed: *Editor) {
     for panel(.{ grow = 1 }) {
-        label_with(ed, (ed: *Editor) -> string {
+        label(ed, (ed: *Editor) -> string {
             get(ed.root_rev);
             return file_name_of(ed.root);
         }, .{ muted = true, padding = 8 });
@@ -578,26 +578,25 @@ tree_row :: (ed: *Editor, item: *Each_Item) {
 
     // A memo tells its reader only when the answer changed, so one tab switch or one folder toggle
     // updates the rows it affects and no others.
-    row.selected = create_memo(row, (row: *Tree_Row) -> bool {
+    row.selected = memo(row, (row: *Tree_Row) -> bool {
         doc := active_document(row.ed);
         return doc != null && doc.path == row.path;
     });
 
-    row.expanded = create_memo(row, (row: *Tree_Row) -> bool {
+    row.expanded = memo(row, (row: *Tree_Row) -> bool {
         get(row.ed.expanded_rev);
         return is_expanded(row.ed, row.path);
     });
 
     options := List_Item_Options.{ indent = row.depth * 14.0, on_click = handler(row, tree_click) };
-    options.selected = source(row, (row: *Tree_Row) -> bool {
-        return get(row.selected);
-    });
+    node := list_item("", row.selected, options);
 
-    node := list_item("", options);
-
-    bind_text(node, row, (row: *Tree_Row) -> string {
+    bind(node, row, (row: *Tree_Row, node: *Node) {
         prefix := ifx row.is_directory then (ifx get(row.expanded) then "v " else "> ") else "  ";
-        return tprint("%%", prefix, file_name_of(row.path));
+        text := tprint("%%", prefix, file_name_of(row.path));
+
+        set_text(node, text);
+        set_label(node, text);
     });
 }
 
@@ -646,17 +645,17 @@ tab_row :: (ed: *Editor, item: *Each_Item) {
 
     options := Tab_Options.{ closable = true, on_select = handler(data, tab_select), on_close = handler(data, tab_close) };
 
-    options.active = source(data, (data: *Tab_Data) -> bool {
+    active := memo(data, (data: *Tab_Data) -> bool {
         doc := find_document(data.ed, data.id);
         return doc != null && doc == active_document(data.ed);
     });
 
-    options.dirty = source(data, (data: *Tab_Data) -> bool {
+    dirty := memo(data, (data: *Tab_Data) -> bool {
         doc := find_document(data.ed, data.id);
         return doc != null && get(doc.dirty);
     });
 
-    tab(doc.name, options);
+    tab(doc.name, active, dirty, options);
 }
 
 tab_select :: (data: *Tab_Data) {
@@ -686,7 +685,7 @@ pane_region :: (ed: *Editor) {
     region.ed = ed;
     region.fragment = widget(.FRAGMENT, .GROUP, .{});
 
-    create_effect(region, (region: *Pane_Region) {
+    effect(region, (region: *Pane_Region) {
         get(region.ed.pane_key);
 
         // The effect owns what it builds, and builds without depending on what the widgets read.
@@ -740,8 +739,8 @@ build_pane :: (ed: *Editor) {
     watch.doc = doc;
     node.on_input = .{ watched_input, watch };
 
-    create_effect(pane, pane_marks);
-    create_effect(pane, popup_guard);
+    effect(pane, pane_marks);
+    effect(pane, popup_guard);
 
     language_panel(pane);
 }
@@ -822,7 +821,7 @@ search_bar :: (ed: *Editor) {
         button("Prev", .{ on_click = handler(ed, search_previous) });
         button("Next", .{ on_click = handler(ed, search_next) });
 
-        summary := label_with(ed, (ed: *Editor) -> string {
+        summary := label(ed, (ed: *Editor) -> string {
             get(ed.search_rev);
 
             if ed.search_error.count return ed.search_error;
@@ -856,14 +855,14 @@ status_line :: (ed: *Editor) {
         show(ed, (ed: *Editor) -> bool {
             return active_document(ed) != null;
         }, (ed: *Editor) {
-            label_with(ed, (ed: *Editor) -> string {
+            label(ed, (ed: *Editor) -> string {
                 doc := active_document(ed);
                 if !doc return "";
 
                 return ifx doc.path.count then doc.path else "(untitled)";
             }, .{ muted = true });
 
-            label_with(ed, (ed: *Editor) -> string {
+            label(ed, (ed: *Editor) -> string {
                 doc := active_document(ed);
                 if !doc return "";
 
@@ -880,7 +879,7 @@ status_line :: (ed: *Editor) {
         });
 
         spacer();
-        label_with(ed, (ed: *Editor) -> string {
+        label(ed, (ed: *Editor) -> string {
             return get(ed.status);
         }, .{ muted = true });
     }
@@ -962,7 +961,7 @@ step_match :: (ed: *Editor, doc: *Document, direction: int) {
     ed.search_current = chosen;
 }
 
-// Free what a document owns. Its signals are not touched: they die with the UI, or with `dispose`
+// Free what a document owns. Its signals are not touched: they die with the UI, or with `free`
 // of its scope.
 release_document :: (doc: *Document) {
     free(doc.lsp_text);

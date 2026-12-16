@@ -279,7 +279,7 @@ language_panel :: (pane: *Pane) {
         return pane.ed.hover.count > 0;
     }, (pane: *Pane) {
         for panel(.{ padding = 8 }) {
-            label_with(pane.ed, (ed: *Editor) -> string {
+            label(pane.ed, (ed: *Editor) -> string {
                 get(ed.popup_rev);
                 return ed.hover;
             });
@@ -372,7 +372,7 @@ completion_row :: (pane: *Pane, item: *Each_Item) {
 
 diagnostics_panel :: (pane: *Pane) {
     for panel(.{ height = 110, padding = 6 }) {
-        label_with(pane, (pane: *Pane) -> string {
+        label(pane, (pane: *Pane) -> string {
             get(pane.doc.diagnostics_rev);
             return tprint("Diagnostics (%)", pane.doc.diagnostics.items.count);
         });

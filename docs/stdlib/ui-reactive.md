@@ -23,8 +23,8 @@ Three kinds of reactive value, one kind of scope.
 
 - **`Signal(T)`** holds a value. `get` reads it and subscribes the running computation. `peek` reads without subscribing. `set` stores a new value; setting an equal value does nothing.
 - **`Memo(T)`** is a derived value. It runs its procedure on first read, and again only after a signal it read has changed, and only when someone reads it. If it recomputes to an equal value, whatever read it is left alone. Reading a memo twice in one frame computes it once.
-- **Effect** (`create_effect`) runs a procedure, remembers which signals and memos it read, and runs again after any of them changes. It runs once when created, then only when `flush` finds it stale.
-- **`Scope`** owns what is created while it is current. Disposing a scope disposes everything in it, newest first.
+- **Effect** (`effect`) runs a procedure, remembers which signals and memos it read, and runs again after any of them changes. It runs once when created, then only when `flush` finds it stale.
+- **`Scope`** owns what is created while it is current. Freeing a scope frees everything in it, newest first.
 
 `set` never runs an effect. It marks readers stale, and effects queue up. `flush` runs them, each at most once per round, after the memos they read have settled. `frame` calls `flush` once the input has been handled, so a handler that sets three signals causes one run of each affected effect.
 
@@ -34,11 +34,11 @@ Equality is `==` for numbers, booleans and enums, string comparison for strings,
 
 Every reactive value is one heap allocation made with the context allocator. It belongs to the scope that was current when it was created. Disposing the scope frees it, unsubscribes it from everything it read and removes it from every list that mentions it. There is no separate free for a signal, a memo or an effect inside a scope.
 
-- `create_scope()` makes a child of the current scope. `dispose(scope)` frees it early.
+- `scope()` makes a child of the current scope. `free(scope)` frees it early; `push_scope(scope)` and `pop_scope()` make it the current one.
 - `scoped_new(T)` allocates a zeroed `T` that dies with the current scope. It is how a widget's callback data lives exactly as long as the widget.
 - `on_cleanup(data, proc)` runs `proc(data)` when the current scope or effect run is disposed or re-run.
 - An effect owns what it creates while it runs, so a nested effect or widget is disposed and recreated on every re-run of its parent.
-- Created with no current scope, a value belongs to the `Reactive`'s root and is freed by `free(*reactive)`, or earlier by `dispose`.
+- Created with no current scope, a value belongs to the `Reactive`'s root and is freed by `free(*reactive)`, or earlier by `free` on the value.
 
 The UI owns one root scope. `mount` runs the app's build procedure inside it, and `free(*ui)` disposes it. Every node, binding, signal and callback made in the build is gone after that, and the test runner's leak check covers it.
 
@@ -50,7 +50,7 @@ A cycle is a program bug, so it is reported and then broken. It is never left to
 - Setting a signal inside a memo reports `.WRITE_IN_MEMO`. The set is dropped.
 - An effect that keeps making itself stale reports `.EFFECT_LOOP` after 32 runs in one `flush` and is not queued again until its inputs change.
 
-`reactive_errors` returns them; `clear_reactive_errors` empties the list. Each is also logged as a warning unless `quiet` is set on the `Reactive`, which tests do.
+`errors` returns them; `clear_errors` empties the list. Each is also logged as a warning unless `quiet` is set on the `Reactive`, which tests do.
 
 ## The UI on top of it
 
@@ -60,10 +60,10 @@ A widget has static properties, set once, and bound properties, set by an effect
 
 ```jai
 label("Static text");
-label_with(app, (a: *App) -> string { return tprint("Clicked % times", get(a.count)); });
+label(app, (a: *App) -> string { return tprint("Clicked % times", get(a.count)); });
 ```
 
-`label_with` creates the text node and an effect that reads the procedure's result. The effect subscribes to `a.count` and to nothing else. When `a.count` changes, only this node's text is replaced. If its width did not change nothing around it is laid out again.
+`label(data, proc)` creates the text node and an effect that reads the procedure's result. The effect subscribes to `a.count` and to nothing else. When `a.count` changes, only this node's text is replaced. If its width did not change nothing around it is laid out again.
 
 `bind(node, data, proc)` is the general form. The procedure runs as an effect and may call any node setter (`set_text`, `set_style`, `set_background`, `set_visible`, ...). Each setter compares with the current value and marks only what it changed:
 
@@ -126,7 +126,7 @@ A reader whose value did not change is not run again.
 
 Events are handlers. A handler is a `Handler`, a procedure plus its data, made by `handler(data, proc)`. It runs while input is processed, and whatever it sets is picked up by the following `flush`.
 
-- `Button_Options.on_click`, `checkbox`'s `on_change`, `list_item`'s and `tab`'s `on_select` replace the returned `if button(...)`. Their selected and active state is a `Bool_Source`, made by `source(signal)` or a plain bool (`.{ selected = ... }`), so it may be a signal or fixed. `Tab_Result` is gone.
+- `Button_Options.on_click`, `checkbox`'s `on_change`, `list_item`'s and `tab`'s `on_select` replace the returned `if button(...)`. Their selected and active state is a parameter that takes a bool, a `*Signal(bool)` or a `*Memo(bool)`: `list_item(text, selected)`, `tab(text, active)` and `tab(text, active, dirty, options)`. `Tab_Result` is gone.
 - `ui.on_key` is a `Key_Handler` that sees every key event before the focused node, for shortcuts and menu commands.
 - A node's hovered, pressed and focused state is one `Signal(Interaction)`, read with `interaction_of(node)`. A widget that looks different when hovered reads one inside a `bind`, so hover repaints that widget and nothing else.
 - A node with an `on_input` handler receives keys, text, composition and commands while focused, and mouse events while pressed. Text editors use it.
@@ -142,7 +142,7 @@ Events are handlers. A handler is a `Handler`, a procedure plus its data, made b
 | `build` runs every frame (twice with input) | runs once, inside the root scope |
 | `if button("x") { ... }` | `button("x", .{ on_click = handler(app, proc) })` |
 | `checkbox(*bool, text)` returning changed | `checkbox(signal, text)` over a `*Signal(bool)` |
-| `label(tprint(...))` each frame | `label_with(data, proc)` |
+| `label(tprint(...))` each frame | `label(data, proc)` |
 | `key(id)` | `each` with `key` |
 | `for x: list { widget }` | `each(...)` |
 | `if cond { widget }` | `show(...)` |

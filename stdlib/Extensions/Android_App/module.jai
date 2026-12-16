@@ -1,14 +1,15 @@
-// What an Android app written as one native activity needs from the system: waiting for its window, reading the files
-// it shipped as assets, and writing to the system log. It is built on `Android`, the bindings to the NDK.
+// What an Android app written as one native activity needs from the system: the entry point the system calls, waiting
+// for the app's window, reading the files it shipped as assets, and writing to the system log. It is built on `Android`,
+// the bindings to the NDK.
 //
-// The program gives `Android` the app's procedure (`DEFINE_ANDROID_MAIN_AND_CALL_THIS`), which runs on its own thread
-// once the activity is in the foreground and finishes the activity when it returns. This module reads what that
-// thread's activity keeps: import it next to `Android`, in the program that makes the app.
+// The program gives the module the app's procedure (`MAIN`), which runs on its own thread once the activity is in the
+// foreground and finishes the activity when it returns. The module's state is private; read it through the
+// procedures below.
 //
 // ```jai,no_run,only(android)
 // #import "Basic";
-// Android :: #import "Android"()(DEFINE_ANDROID_MAIN_AND_CALL_THIS = app_main);
-// App :: #import "Extensions/Android_App";
+// Android :: #import "Android";
+// App :: #import "Extensions/Android_App"(MAIN = app_main);
 //
 // // The program needs a `main` to be built as an example; the app starts in `app_main`.
 // main :: () {}
@@ -29,14 +30,21 @@
 // This code builds only for Android: `jacket build --target android` makes the app, and
 // `jacket check --target android` type-checks it.
 
+#module_parameters(
+    // The procedure to run as the app's main. The module defines the Android entry points and calls it.
+    MAIN: () -> () = null,
+    // Waits until the app is in the foreground before calling `MAIN`.
+    WAIT_FOR_FOREGROUND := true
+);
+
 #assert OS == .ANDROID, "Extensions/Android_App builds only for Android";
+#assert MAIN != null, "give the app's procedure: #import \"Extensions/Android_App\"(MAIN = app_main);";
 
 #import "Basic";
 #import "POSIX";
 Android :: #import "Android";
 
-#assert #exists(Android.android_app_state), "give Android the app's procedure: #import \"Android\"()(DEFINE_ANDROID_MAIN_AND_CALL_THIS = app_main);";
-
+#load "entry.jai";
 #load "window.jai";
 #load "assets.jai";
 #load "log.jai";

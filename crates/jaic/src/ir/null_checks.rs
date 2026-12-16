@@ -78,6 +78,8 @@ struct Flow {
     tracked: usize,
     /// Per block, `tracked` entries: what is known about the pointer each tracked slot holds.
     entry: Vec<u32>,
+    /// Passes over the blocks it took to find `entry`.
+    rounds: u32,
 }
 
 impl Flow {
@@ -286,12 +288,25 @@ impl NullChecks {
             }
         }
 
-        let (first, last) = dominator_tree(order, &preds, count);
+        let mut number = vec![usize::MAX; count];
+
+        for (i, &b) in order.iter().enumerate() {
+            number[b] = i;
+        }
+
+        // With no edge back to an earlier block, each block's predecessors are settled before it
+        // is reached in reverse post-order, so one pass finds everything and a second would only
+        // confirm it.
+        let acyclic = order
+            .iter()
+            .all(|&b| preds[b].iter().all(|&p| number[p as usize] < number[b]));
+        let (first, last) = dominator_tree(order, &preds, count, acyclic);
         let mut flow = Flow {
             first,
             last,
             tracked,
             entry: Vec::new(),
+            rounds: 0,
         };
 
         if tracked == 0 || order.len() < 2 || tracked.saturating_mul(count) > MAX_FLOW_ENTRIES {
@@ -311,7 +326,7 @@ impl NullChecks {
         self.flow = flow;
 
         for round in 0.. {
-            if !changed {
+            if !changed || (acyclic && round == 1) {
                 break;
             }
 
@@ -324,6 +339,7 @@ impl NullChecks {
             }
 
             changed = false;
+            self.flow.rounds += 1;
             self.reset();
 
             for &b in order {
@@ -575,7 +591,12 @@ fn reverse_post_order(func: &Func) -> Vec<usize> {
 
 /// Preorder numbers of the dominator tree: for each block its own, and the last one below it
 /// (`u32::MAX` for an unreachable block). `order` is the reverse post-order.
-fn dominator_tree(order: &[usize], preds: &[Vec<u32>], count: usize) -> (Vec<u32>, Vec<u32>) {
+fn dominator_tree(
+    order: &[usize],
+    preds: &[Vec<u32>],
+    count: usize,
+    acyclic: bool,
+) -> (Vec<u32>, Vec<u32>) {
     let mut first = vec![u32::MAX; count];
     let mut last = vec![u32::MAX; count];
 
@@ -596,8 +617,8 @@ fn dominator_tree(order: &[usize], preds: &[Vec<u32>], count: usize) -> (Vec<u32
 
     let mut changed = true;
 
-    for _ in 0..=count {
-        if !changed {
+    for round in 0..=count {
+        if !changed || (acyclic && round == 1) {
             break;
         }
 
@@ -665,4 +686,76 @@ fn dominator_tree(order: &[usize], preds: &[Vec<u32>], count: usize) -> (Vec<u32
     }
 
     (first, last)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ir::{Builder, Conv, Sig};
+
+    fn sig() -> Sig {
+        Sig {
+            params: vec![Ty::Ptr, Ty::I8],
+            returns: Vec::new(),
+            conv: Conv::Jai,
+            c_varargs: false,
+            c_fixed: 0,
+            c_abi: None,
+        }
+    }
+
+    /// Stores the pointer parameter in a variable and loads it in two blocks after a branch;
+    /// with `looped` the join jumps back to the branch.
+    fn function(looped: bool) -> Func {
+        let mut b = Builder::new("f".into(), sig());
+        let (ptr, cond) = (b.param(0), b.param(1));
+        let slot = b.slot(8, 8);
+        let var = b.slot_addr(slot);
+
+        b.store(Ty::Ptr, var, ptr);
+
+        let head = b.new_block();
+        let (left, right, join) = (b.new_block(), b.new_block(), b.new_block());
+
+        b.jump(head);
+        b.switch_to(head);
+        b.branch(cond, left, right);
+
+        for side in [left, right] {
+            b.switch_to(side);
+
+            let p = b.load(Ty::Ptr, var);
+
+            b.load(Ty::I64, p);
+            b.jump(join);
+        }
+
+        b.switch_to(join);
+
+        if looped {
+            b.jump(head);
+        } else {
+            b.ret(Vec::new());
+        }
+
+        let mut func = b.finish();
+
+        func.null_checks = true;
+        func
+    }
+
+    #[test]
+    fn a_function_without_a_loop_is_analysed_in_one_pass() {
+        let facts = NullChecks::new(&function(false));
+
+        assert_eq!(facts.flow.tracked, 1);
+        assert_eq!(facts.flow.rounds, 1);
+    }
+
+    #[test]
+    fn a_loop_needs_a_pass_to_confirm_what_it_found() {
+        let facts = NullChecks::new(&function(true));
+
+        assert!(facts.flow.rounds >= 2);
+    }
 }

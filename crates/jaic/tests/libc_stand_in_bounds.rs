@@ -1,4 +1,4 @@
-//! The sandbox's `memcpy`, `memcmp`, `strlen` and `strcmp` stand-ins check every byte they touch
+//! The sandbox's `memcpy`, `memmove`, `memset`, `memcmp`, `strlen`, `strcmp` and `strncmp` stand-ins check every byte they touch
 //! against the interpreter's memory, and the compile-time error names the call.
 use std::sync::Arc;
 
@@ -33,6 +33,9 @@ const DECLS: &str = "libc :: #library,system \"c\";\n\
     malloc :: (size: u64) -> *void #foreign libc;\n\
     memcpy :: (to: *void, from: *void, n: u64) -> *void #foreign libc;\n\
     memcmp :: (a: *void, b: *void, n: u64) -> s32 #foreign libc;\n\
+    memmove :: (to: *void, from: *void, n: u64) -> *void #foreign libc;\n\
+    memset :: (to: *void, value: s32, n: u64) -> *void #foreign libc;\n\
+    strncmp :: (a: *u8, b: *u8, n: u64) -> s32 #foreign libc;\n\
     strlen :: (s: *u8) -> u64 #foreign libc;\n\
     strcmp :: (a: *u8, b: *u8) -> s32 #foreign libc;\n\
     block :: (fill: u8) -> *u8 {\n\
@@ -175,13 +178,118 @@ fn memcpy_checks_every_byte_it_reads_and_writes() {
 }
 
 #[test]
+fn memmove_checks_every_byte_it_reads_and_writes() {
+    assert_traps(
+        "memmove",
+        "heap buffer overflow",
+        &[
+            "memmove(block(1), block(2), 17); return 0;",
+            "memmove(block(1), block(2), 32); return 0;",
+        ],
+    );
+    assert_traps(
+        "memmove",
+        "null pointer dereference",
+        &[
+            "memmove(cast(*u8) 0, block(2), 4); return 0;",
+            "memmove(block(1), cast(*u8) 0, 4); return 0;",
+        ],
+    );
+    assert_traps(
+        "memmove",
+        "use of stack memory after its procedure returned",
+        &[
+            "p := dead(); memmove(block(1), p, 4); return 0;",
+            "p := dead(); memmove(p, block(1), 4); return 0;",
+        ],
+    );
+    assert_traps(
+        "memmove",
+        "read-only memory",
+        &["memmove(\"literal\".data, block(1), 4); return 0;"],
+    );
+    assert_traps(
+        "memmove",
+        "no memory has",
+        &["memmove(block(1), nowhere(), 4); return 0;"],
+    );
+}
+
+#[test]
+fn memset_checks_every_byte_it_writes() {
+    assert_traps(
+        "memset",
+        "heap buffer overflow",
+        &[
+            "memset(block(1), 0, 17); return 0;",
+            "p := block(1); memset(p + 8, 0, 9); return 0;",
+        ],
+    );
+    assert_traps(
+        "memset",
+        "null pointer dereference",
+        &["memset(cast(*u8) 0, 0, 4); return 0;"],
+    );
+    assert_traps(
+        "memset",
+        "use of stack memory after its procedure returned",
+        &["p := dead(); memset(p, 0, 4); return 0;"],
+    );
+    assert_traps(
+        "memset",
+        "read-only memory",
+        &["memset(\"literal\".data, 0, 4); return 0;"],
+    );
+    assert_traps(
+        "memset",
+        "no memory has",
+        &["memset(nowhere(), 0, 4); return 0;"],
+    );
+}
+
+#[test]
+fn strncmp_checks_every_byte_it_reads_up_to_the_limit() {
+    assert_traps(
+        "strncmp",
+        "heap buffer overflow",
+        &[
+            "return cast(s64) strncmp(block(65), block(65), 17);",
+            "return cast(s64) strncmp(block(65), block(65), 1000);",
+        ],
+    );
+    assert_traps(
+        "strncmp",
+        "null pointer dereference",
+        &[
+            "return cast(s64) strncmp(cast(*u8) 0, block(65), 4);",
+            "return cast(s64) strncmp(block(65), cast(*u8) 0, 4);",
+        ],
+    );
+    assert_traps(
+        "strncmp",
+        "use of stack memory after its procedure returned",
+        &["p := dead(); return cast(s64) strncmp(p, p, 4);"],
+    );
+    assert_traps(
+        "strncmp",
+        "no memory has",
+        &["return cast(s64) strncmp(nowhere(), nowhere(), 4);"],
+    );
+}
+
+#[test]
 fn the_stand_ins_accept_every_access_that_stays_in_memory() {
     let source = format!(
         "{DECLS}use :: () -> s64 {{\n\
             a := block(65); a[15] = 0; b := block(65); b[15] = 0;\n\
             local: [8] u8; for 0..6 local[it] = 66; local[7] = 0;\n\
             memcpy(a, b, 16); memcpy(a, \"literal\".data, 4); memcpy(cast(*u8) 8, a, 0);\n\
+            memmove(a + 1, a, 15); memmove(a, a + 1, 15); memmove(cast(*u8) 8, a, 0);\n\
+            memset(a, 65, 15); memset(cast(*u8) 8, 0, 0); a[15] = 0; b[15] = 0;\n\
+            for 0..14 b[it] = 65;\n\
+            memset(b, 66, 0);\n\
             return cast(s64) strlen(a) + cast(s64) strcmp(a, b) + cast(s64) memcmp(a, b, 16)\n\
+                + cast(s64) strncmp(a, b, 16) + cast(s64) strncmp(block(1), block(1), 16) + cast(s64) strncmp(cast(*u8) 8, cast(*u8) 8, 0)\n\
                 + cast(s64) strlen(local.data) + cast(s64) strlen(\"abc\\0\".data);\n\
          }}\n#run use();\nmain :: () {{}}"
     );

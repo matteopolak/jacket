@@ -654,7 +654,7 @@ impl Sources<'_> {
         let found = self.import_dirs(index, &root, folders).0;
 
         jaic::project::add_import_dirs(&mut options.import_paths, &found);
-        let stdlib = options.stdlib_root().map(Path::to_path_buf);
+        let stdlib = options.stdlib_root().map(|s| self.key(s));
         let configured = match (&base, &config) {
             (Some(base), Some((_, config))) => config.import_dirs(base),
             _ => Vec::new(),
@@ -671,7 +671,7 @@ impl Sources<'_> {
         );
         let module_dirs: Vec<PathBuf> = module_dirs
             .into_iter()
-            .filter(|d| Some(d) != stdlib.as_ref().map(|s| self.key(s)).as_ref())
+            .filter(|d| Some(d) != stdlib.as_ref())
             .collect();
 
         Program {

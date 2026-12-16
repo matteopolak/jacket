@@ -43,6 +43,24 @@ fn fake_ndk(root: &Path) {
     std::fs::set_permissions(bin.join("clang"), std::fs::Permissions::from_mode(0o755)).unwrap();
 }
 
+/// The Android SDK `ANDROID_HOME` names. Without one the test says it is skipped, and on a host
+/// that requires its tools (`JACKET_TEST_REQUIRE_TOOLS`) it fails, so a missing SDK is never a pass.
+fn sdk() -> Option<std::path::PathBuf> {
+    let found = jacket_config::env::ANDROID_HOME
+        .non_empty()
+        .map(std::path::PathBuf::from)
+        .filter(|dir| dir.is_dir());
+
+    if found.is_none() {
+        let why = "ANDROID_HOME does not name an Android SDK (docs/tools/android.md says how to install one)";
+
+        assert!(!toolchain::strict(), "{why}");
+        toolchain::skip(why);
+    }
+
+    found
+}
+
 fn tool_output(program: &Path, args: &[&str]) -> String {
     let out = Command::new(program).args(args).output().unwrap();
 
@@ -58,17 +76,11 @@ fn a_project_builds_into_a_signed_apk_with_both_cpus() {
     let jacket = Path::new(env!("CARGO_BIN_EXE_jacket"));
     let (Some(_), Some(sdk), Some(_)) = (
         toolchain::jaic_beside(jacket),
-        jacket_config::env::ANDROID_HOME
-            .non_empty()
-            .map(std::path::PathBuf::from),
+        sdk(),
         toolchain::require("keytool"),
     ) else {
         return;
     };
-
-    if !sdk.is_dir() {
-        return;
-    }
 
     let root = TempDir::new("android-apk");
     let project = root.join("hello");
@@ -162,12 +174,7 @@ fn a_project_builds_into_a_signed_apk_with_both_cpus() {
 #[test]
 fn without_an_ndk_the_build_says_how_to_get_one() {
     let jacket = Path::new(env!("CARGO_BIN_EXE_jacket"));
-    let (Some(_), Some(sdk)) = (
-        toolchain::jaic_beside(jacket),
-        jacket_config::env::ANDROID_HOME
-            .non_empty()
-            .map(std::path::PathBuf::from),
-    ) else {
+    let (Some(_), Some(sdk)) = (toolchain::jaic_beside(jacket), sdk()) else {
         return;
     };
     let root = TempDir::new("android-no-ndk");
@@ -200,19 +207,13 @@ fn bundle_writes_a_signed_app_bundle_next_to_the_apk() {
     let jacket = Path::new(env!("CARGO_BIN_EXE_jacket"));
     let (Some(_), Some(sdk), Some(_), Some(_), Some(_)) = (
         toolchain::jaic_beside(jacket),
-        jacket_config::env::ANDROID_HOME
-            .non_empty()
-            .map(std::path::PathBuf::from),
+        sdk(),
         toolchain::require("keytool"),
         toolchain::require("jarsigner"),
         toolchain::require("unzip"),
     ) else {
         return;
     };
-
-    if !sdk.is_dir() {
-        return;
-    }
 
     let root = TempDir::new("android-aab");
     let project = root.join("hello");
@@ -285,4 +286,44 @@ fn bundle_writes_a_signed_app_bundle_next_to_the_apk() {
     let verified = tool_output(Path::new("jarsigner"), &["-verify", aab.to_str().unwrap()]);
 
     assert!(verified.contains("jar verified"), "{verified}");
+
+    // Google's own tool accepts the bundle and splits it for each CPU. It is optional: it is a
+    // download (https://github.com/google/bundletool/releases), not part of the SDK.
+    let Some(bundletool) = toolchain::optional("bundletool") else {
+        return;
+    };
+    let validated = tool_output(
+        &bundletool,
+        &["validate", &format!("--bundle={}", aab.display())],
+    );
+
+    assert!(validated.contains("Feature module: base"), "{validated}");
+
+    let apks = out.join("hello.apks");
+    let key = home.join(".android/debug.keystore");
+    let built = Command::new(&bundletool)
+        .args([
+            "build-apks",
+            "--ks-pass=pass:android",
+            "--key-pass=pass:android",
+        ])
+        .args(["--ks-key-alias=androiddebugkey"])
+        .arg(format!("--bundle={}", aab.display()))
+        .arg(format!("--output={}", apks.display()))
+        .arg(format!("--ks={}", key.display()))
+        .output()
+        .unwrap();
+
+    assert!(
+        built.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&built.stdout),
+        String::from_utf8_lossy(&built.stderr)
+    );
+
+    let splits = tool_output(Path::new("unzip"), &["-Z1", apks.to_str().unwrap()]);
+
+    // A device gets the code for its own CPU, not both.
+    assert!(splits.contains("splits/base-arm64_v8a.apk"), "{splits}");
+    assert!(splits.contains("splits/base-x86_64.apk"), "{splits}");
 }

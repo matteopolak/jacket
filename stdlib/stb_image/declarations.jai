@@ -136,8 +136,6 @@ stbi_zlib_decode_noheader_malloc :: (buffer: *u8, len: s32, outlen: *s32) -> *u8
 stbi_zlib_decode_noheader_buffer :: (obuffer: *u8, olen: s32, ibuffer: *u8, ilen: s32) -> s32 #c_call #foreign libstb_image;
 
 #scope_file
-#import "Basic";
-
 #assert(size_of(stbi_io_callbacks) == 24);
 #assert(align_of(stbi_io_callbacks) == 8);
 #assert(offset_of(stbi_io_callbacks, "read") == 0);

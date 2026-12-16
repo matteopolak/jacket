@@ -277,7 +277,7 @@ fn an_extension_module_without_its_path_names_the_extensions_import() {
         ),
         (
             "Extensions",
-            "help: `Extensions` is the folder of jaic's extension modules, not a module: import one of them by its path: `Extensions/Archive`, `Extensions/Args`, ",
+            "help: `Extensions` is the folder of jaic's extension modules, not a module: import one of them by its path: `Extensions/Android_App`, `Extensions/Archive`, ",
         ),
     ];
 

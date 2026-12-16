@@ -199,17 +199,17 @@ status_line :: (app: *Viewer) -> string {
 }
 
 build :: (app: *Viewer) {
-    app.grid = create_signal(true);
-    app.page = create_signal(cast(s64) 0);
-    app.selected = create_signal(cast(s64) -1);
-    app.fitting = create_signal(true);
-    app.paused = create_signal(false);
-    app.status = create_signal("");
-    app.folder_rev = create_signal(0);
-    app.thumbs_rev = create_signal(0);
-    app.picture_rev = create_signal(0);
-    app.frame_rev = create_signal(0);
-    app.view_rev = create_signal(0);
+    app.grid = signal(true);
+    app.page = signal(cast(s64) 0);
+    app.selected = signal(cast(s64) -1);
+    app.fitting = signal(true);
+    app.paused = signal(false);
+    app.status = signal("");
+    app.folder_rev = signal(0);
+    app.thumbs_rev = signal(0);
+    app.picture_rev = signal(0);
+    app.frame_rev = signal(0);
+    app.view_rev = signal(0);
 
     if app.initial.count open_target(app, app.initial);
 
@@ -248,10 +248,10 @@ build :: (app: *Viewer) {
         show(app, (a: *Viewer) -> bool {
             return get(a.selected) >= 0;
         }, (a: *Viewer) {
-            label_with(a, info_line);
+            label(a, info_line);
         });
 
-        label_with(app, status_line);
+        label(app, status_line);
 
         node := widget(.LEAF, .CUSTOM, .{ grow = 1, min_height = 100 });
 
@@ -265,8 +265,8 @@ build :: (app: *Viewer) {
         app.canvas = node;
     }
 
-    create_effect(app, load_page);
-    create_effect(app, animate);
+    effect(app, load_page);
+    effect(app, animate);
 }
 
 canvas_click :: (app: *Viewer) {

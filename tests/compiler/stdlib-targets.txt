@@ -218,6 +218,15 @@ nvidia_aftermath android-x64: nvidia_aftermath/module.jai: #assert failed: nvidi
 nvidia_aftermath macos-arm64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
 nvidia_aftermath macos-x64: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
 nvidia_aftermath wasm: nvidia_aftermath/module.jai: #assert failed: nvidia_aftermath requires its documented native platform
+Extensions/Android_App android-arm64: Extensions/Android_App/module.jai: #assert failed: give the app's procedure: #import "Extensions/Android_App"(MAIN = app_main);
+Extensions/Android_App android-x64: Extensions/Android_App/module.jai: #assert failed: give the app's procedure: #import "Extensions/Android_App"(MAIN = app_main);
+Extensions/Android_App linux-arm64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
+Extensions/Android_App linux-x64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
+Extensions/Android_App macos-arm64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
+Extensions/Android_App macos-x64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
+Extensions/Android_App wasm: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
+Extensions/Android_App windows-arm64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
+Extensions/Android_App windows-x64: Extensions/Android_App/module.jai: #assert failed: Extensions/Android_App builds only for Android
 Extensions/Desktop android-arm64: Extensions/Desktop/module.jai: module `internal/window/pixel-scale` has no exported member `get_pixel_scale`
 Extensions/Desktop android-x64: Extensions/Desktop/module.jai: module `internal/window/pixel-scale` has no exported member `get_pixel_scale`
 Extensions/Desktop wasm: Extensions/Desktop/module.jai: #assert failed: Extensions/Desktop drives native windows, and WebAssembly has none

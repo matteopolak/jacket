@@ -5,6 +5,7 @@ use crate::ide::Recorder;
 use crate::ir::Ty;
 use crate::sema::lower::FnCtx;
 use crate::sema::speculative::FirstUse;
+use crate::sema::value::Aggregate;
 use crate::sema::{
     Compiler, Diagnostic, FileId, ProcId, Result, ScopeId, Span, ast, err, ir, scope,
 };
@@ -44,10 +45,26 @@ impl Compiler {
     /// compile-time code it expands, so the procedures it reaches (those a macro expansion it
     /// abandoned made) are not the program's, and their bodies are not checked for it.
     fn queue_probed_body(&mut self, id: ProcId) {
-        if self.ed.type_probe
-            || self.proc(id).body_state != BodyState::NotNeeded
-            || !self.proc(id).probed_body
-        {
+        if !self.ed.type_probe {
+            self.queue_unprobed_body(id);
+        }
+    }
+
+    /// Queues the body of every procedure a default image points at. The image is kept for the
+    /// type, so a probe that built it built it for the program: the procedures its fields name
+    /// are the program's too.
+    pub(in crate::sema) fn queue_image_bodies(&mut self, image: &Aggregate) {
+        for reloc in &image.relocs {
+            if let ir::RelocTarget::Func(func) = reloc.target
+                && let Some(&id) = self.pr.func_procs.get(&func)
+            {
+                self.queue_unprobed_body(id);
+            }
+        }
+    }
+
+    fn queue_unprobed_body(&mut self, id: ProcId) {
+        if self.proc(id).body_state != BodyState::NotNeeded || !self.proc(id).probed_body {
             return;
         }
 

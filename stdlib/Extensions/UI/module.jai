@@ -4,7 +4,7 @@
 // Windows, rendering and text are our own: the window comes from `Window_Creation`, drawing from
 // `Extensions/WebGPU` (Metal, Vulkan or D3D12 natively, the page's WebGPU in the playground) and
 // text from FreeType into a glyph atlas. Widgets are built once. What changes over time lives in
-// signals (`create_signal`, `create_memo`), and each text, style or paint that reads one is
+// signals (`signal`, `memo`), and each text, style or paint that reads one is
 // redone alone when it changes. A frame with nothing changed does nothing. Containers are `for`
 // blocks.
 //
@@ -22,9 +22,9 @@
 // }
 //
 // build :: (app: *Counter) {
-//     app.count = create_signal(0);
+//     app.count = signal(0);
 //     for column(.{ gap = 8, padding = 16 }) {
-//         label_with(app, (app: *Counter) -> string {
+//         label(app, (app: *Counter) -> string {
 //             return tprint("Clicked % times", get(app.count));
 //         });
 //         button("Click me", .{ on_click = handler(app, (app: *Counter) {

@@ -4,8 +4,8 @@
 //
 // ```jai,no_run,only(android)
 // #import "Basic";
-// Android :: #import "Android"()(DEFINE_ANDROID_MAIN_AND_CALL_THIS = app_main);
-// #import "Extensions/Android_App";
+// Android :: #import "Android";
+// #import "Extensions/Android_App"(MAIN = app_main);
 //
 // // The program needs a `main` to be built as an example; the app starts in `app_main`.
 // main :: () {}
@@ -20,10 +20,11 @@
 // }
 // ```
 current_window :: () -> *Android.ANativeWindow {
-    app := Android.android_app_state();
+    app := app_state();
 
     pthread_mutex_lock(*app.mutex);
     window := app.window;
+
     pthread_mutex_unlock(*app.mutex);
 
     return window;
@@ -34,27 +35,28 @@ current_window :: () -> *Android.ANativeWindow {
 //
 // ```jai,no_run,only(android)
 // #import "Basic";
-// Android :: #import "Android"()(DEFINE_ANDROID_MAIN_AND_CALL_THIS = app_main);
-// #import "Extensions/Android_App";
+// Android :: #import "Android";
+// #import "Extensions/Android_App"(MAIN = app_main);
 //
 // // The program needs a `main` to be built as an example; the app starts in `app_main`.
 // main :: () {}
 //
 // app_main :: () {
 //     window := wait_for_window();
-//     if !window return;  // The user left before the window came.
+//     if !window return; // The user left before the window came.
 //
 //     width := Android.ANativeWindow_getWidth(window);
 //     assert(width > 0);
 // }
 // ```
 wait_for_window :: () -> *Android.ANativeWindow {
-    app := Android.android_app_state();
+    app := app_state();
 
     pthread_mutex_lock(*app.mutex);
     while app.window == null && app.destroyRequested == 0 pthread_cond_wait(*app.cond, *app.mutex);
 
     window := app.window;
+
     pthread_mutex_unlock(*app.mutex);
 
     return window;

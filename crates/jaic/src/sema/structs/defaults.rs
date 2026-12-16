@@ -179,6 +179,10 @@ impl Compiler {
             _ => None,
         };
 
+        if let Some(image) = &img {
+            self.queue_image_bodies(image);
+        }
+
         self.ty.default_images.insert(ty, img.clone());
         Ok(img)
     }

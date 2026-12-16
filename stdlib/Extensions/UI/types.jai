@@ -84,17 +84,6 @@ contains :: (rect: UI_Rect, x: float, y: float) -> bool {
     return x >= rect.x && y >= rect.y && x < rect.x + rect.w && y < rect.y + rect.h;
 }
 
-// Whether two rectangles have the same position and size.
-//
-// ```jai
-// assert(same_rect(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 4 }));
-// assert(!same_rect(.{ 1, 2, 3, 4 }, .{ 1, 2, 3, 5 }));
-// ```
-same_rect :: (a: UI_Rect, b: UI_Rect) -> bool {
-    // jailint: allow(float_equality): rectangles are the same only when they match exactly
-    return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
-}
-
 // The overlap of two rectangles (zero-sized when they do not touch).
 //
 // - a: the first rectangle.
@@ -219,14 +208,17 @@ Node_Style :: struct {
     clip: bool; // clip children to the rectangle
 }
 
+#scope_module
+
+// Whether two rectangles have the same position and size.
+same_rect :: (a: UI_Rect, b: UI_Rect) -> bool {
+    // jailint: allow(float_equality): rectangles are the same only when they match exactly
+    return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
+}
+
 // `value` rounded to the nearest whole number (halves go up).
 //
 // - value: the number to round.
-//
-// ```jai
-// assert(round_half_up(2.5) == 3);
-// assert(round_half_up(2.4) == 2);
-// ```
 round_half_up :: (value: float) -> float {
     return floor(value + 0.5);
 }

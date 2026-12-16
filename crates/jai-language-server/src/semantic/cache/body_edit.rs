@@ -44,6 +44,14 @@ pub(super) fn body_edit(entry: &Analysis, inputs: &Inputs) -> Option<BodyEdit> {
         return None;
     }
 
+    // A metaprogram that loaded the file too (it is among the programs beside the answering
+    // one) may have built the program from its text: an edit then checks the program again.
+    if (entry.others.iter())
+        .any(|p| crate::semantic::compile::find_file(&p.compiler, path).is_some())
+    {
+        return None;
+    }
+
     let old = &entry.files[path];
     let file = entry.file(path)?;
     let (prefix, suffix) = common_ends(old, new);

@@ -33,12 +33,12 @@ FRUIT :: string.["Apple", "Banana", "Cherry", "Date", "Elderberry", "Fig", "Grap
 TABS :: string.["Widgets", "Editor"];
 
 build :: (g: *Gallery) {
-    g.count = create_signal(0);
-    g.dark = create_signal(true);
-    g.tab = create_signal(0);
-    g.selected = create_signal(0);
-    g.split = create_signal(220.0);
-    g.visitor = create_signal("");
+    g.count = signal(0);
+    g.dark = signal(true);
+    g.tab = signal(0);
+    g.selected = signal(0);
+    g.split = signal(220.0);
+    g.visitor = signal("");
 
     for column() {
         for tab_bar() {
@@ -47,10 +47,9 @@ build :: (g: *Gallery) {
                 pick.gallery = g;
                 pick.index = i;
 
-                tab(name, .{
-                    active = source(pick, (p: *Pick) -> bool {
-                        return get(p.gallery.tab) == p.index;
-                    }),
+                tab(name, memo(pick, (p: *Pick) -> bool {
+                    return get(p.gallery.tab) == p.index;
+                }), .{
                     on_select = handler(pick, (p: *Pick) {
                         set(p.gallery.tab, p.index);
                     }),
@@ -73,10 +72,9 @@ widgets :: (g: *Gallery) {
                     pick.gallery = g;
                     pick.index = i;
 
-                    list_item(fruit, .{
-                        selected = source(pick, (p: *Pick) -> bool {
-                            return get(p.gallery.selected) == p.index;
-                        }),
+                    list_item(fruit, memo(pick, (p: *Pick) -> bool {
+                        return get(p.gallery.selected) == p.index;
+                    }), .{
                         on_click = handler(pick, (p: *Pick) {
                             set(p.gallery.selected, p.index);
                         }),
@@ -86,12 +84,12 @@ widgets :: (g: *Gallery) {
         } else {
             for column(.{ gap = 10, padding = 16 }) {
                 label("Widgets", .{ size = 22 });
-                label_with(g, (g: *Gallery) -> string {
+                label(g, (g: *Gallery) -> string {
                     return tprint("You picked %", FRUIT[get(g.selected)]);
                 }, .{ muted = true });
 
                 for row(.{ gap = 8, align = .CENTER }) {
-                    label_with(g, (g: *Gallery) -> string {
+                    label(g, (g: *Gallery) -> string {
                         return tprint("Clicked % times", get(g.count));
                     });
                     button("Click me", .{ variant = .PRIMARY, on_click = handler(g, (g: *Gallery) {
@@ -122,7 +120,7 @@ widgets :: (g: *Gallery) {
                     });
                 }
 
-                label_with(g, (g: *Gallery) -> string {
+                label(g, (g: *Gallery) -> string {
                     name := get(g.visitor);
                     return tprint("Hello, %!", ifx name.count then name else "stranger");
                 });

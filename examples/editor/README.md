@@ -57,12 +57,12 @@ before changing identity, rejects another tab's canonical path, and closes/reope
 menu model, dialog outcomes and Save As. `main.jai` starts the native loop or the shared headless
 session in `smoke-session.jai`; `smoke.jai` retains the standalone interpreted entry point.
 
-The widgets are declared once. `build` runs a single time, inside `mount` (or `run_app_with`), and
+The widgets are declared once. `build` runs a single time, inside `mount` (or `run_app`), and
 what changes afterwards is a signal that a widget reads. `open_editor(ed, ui, ...)` creates the
 signals (active tab, status text, search and prompt state, sidebar width, line numbers) and
 `Document` carries three of its own (version, dirty flag, caret) that `sync_doc` keeps current. The
-status line, the tab marks, the match count and the prompt text are `label_with`/`bind` bindings
-and the `Bool_Source` options of `tab` and `list_item`, so a keystroke repaints a label or two and
+status line, the tab marks, the match count and the prompt text are `label`/`bind` bindings
+and the signal or memo flags of `tab` and `list_item`, so a keystroke repaints a label or two and
 builds nothing. The file tree and the tabs are `each` lists keyed by path and by document; the
 search bar, the prompt and the language popups are `show` branches. The one part that is built
 again is the pane under the tabs, when the active document or the line-number setting changes (a

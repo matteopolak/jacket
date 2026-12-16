@@ -16,16 +16,16 @@
     status_build :: (app: *Status_App) {
         for column(.{ grow = 1 }) {
             text_editor(*app.edit);
-            label_with(app, (a: *Status_App) -> string {
+            label(app, (a: *Status_App) -> string {
                 a.caret_runs += 1;
                 return tprint("caret %", caret_of(*a.edit));
             });
-            label_with(app, (a: *Status_App) -> string {
+            label(app, (a: *Status_App) -> string {
                 a.selection_runs += 1;
                 start, end := selection_of(*a.edit);
                 return tprint("selected %-%", start, end);
             });
-            label_with(app, (a: *Status_App) -> string {
+            label(app, (a: *Status_App) -> string {
                 a.has_runs += 1;
                 return ifx has_selection_of(*a.edit) then "has selection" else "no selection";
             });

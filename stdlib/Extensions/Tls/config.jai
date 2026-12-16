@@ -62,8 +62,9 @@ Tls_Config :: struct {
     crl_pem: string;
 
     // The protocols to offer (client) or accept (server) through ALPN, most preferred first:
-    // `.["h2", "http/1.1"]`. Empty: no ALPN extension. A server that has a list and a client that
-    // offers protocols but none in common fails the handshake.
+    // `.["h2", "http/1.1"]`; each name is 1 to 255 bytes with no zero byte. Empty: no ALPN extension.
+    // A server that has a list and a client that offers protocols but none in common fails the
+    // handshake.
     alpn: [] string;
 
     // Client: check the server's certificate chain and name. Turning it off makes the connection
@@ -108,16 +109,18 @@ Tls_Config :: struct {
 
 // What a config builds: one mbedTLS configuration for each side, and the objects they point to.
 Tls_Native :: struct {
-    client: *void;
-    server: *void;
+    client: *mbedtls_ssl_config;
+    server: *mbedtls_ssl_config;
     // Why there is no `client` (no system roots): `tls_connect` returns it.
     client_error: Tls_Error;
 
-    own_chain: *void;
-    own_key: *void;
-    roots: *void;
-    crl: *void;
+    own_chain: *mbedtls_x509_crt;
+    own_key: *mbedtls_pk_context;
+    roots: *mbedtls_x509_crt;
+    crl: *mbedtls_x509_crl;
     check_name: bool;
+    // The library judges the name (the chain is checked by it, not by `verify_proc` or the system).
+    name_in_library: bool;
 
     // Which `tls_config_init` built this: never repeated in a process, unlike an address.
     generation: u64;
@@ -261,16 +264,16 @@ config_generations: u64;
 
 SYSTEM_VERIFIER :: OS == .MACOS || OS == .WINDOWS;
 
-version_number :: (version: Tls_Version) -> s32 {
-    return cast(s32) ifx version == .TLS_1_3 then VERSION_TLS_1_3 else VERSION_TLS_1_2;
+version_number :: (version: Tls_Version) -> mbedtls_ssl_protocol_version {
+    return ifx version == .TLS_1_3 then mbedtls_ssl_protocol_version.TLS1_3 else mbedtls_ssl_protocol_version.TLS1_2;
 }
 
-parse_certificates :: (text: string, what: string) -> *void, Tls_Error {
+parse_certificates :: (text: string, what: string) -> *mbedtls_x509_crt, Tls_Error {
     crt := jai_tls_crt_new();
 
     if !crt return null, make_error(.CONFIG, "out of memory");
 
-    status := jai_tls_crt_parse(crt, text.data, cast(Size) text.count);
+    status := jai_tls_crt_parse(crt, text.data, cast(u64) text.count);
 
     if status != 0 {
         jai_tls_crt_free(crt);
@@ -303,11 +306,11 @@ build_native :: (config: *Tls_Config, native: *Tls_Native) -> Tls_Error {
 
         if !native.own_key return make_error(.CONFIG, "out of memory");
 
-        status := jai_tls_pk_parse(native.own_key, config.private_key_pem.data, cast(Size) config.private_key_pem.count, config.private_key_password.data, cast(Size) config.private_key_password.count);
+        status := jai_tls_pk_parse(native.own_key, config.private_key_pem.data, cast(u64) config.private_key_pem.count, config.private_key_password.data, cast(u64) config.private_key_password.count);
 
         if status != 0 {
             error = make_error(.CONFIG, tprint("the private key: %", library_message(status)), status);
-            error.wrong_key_password = status == ERR_PK_PASSWORD_MISMATCH || status == ERR_PK_PASSWORD_REQUIRED || config.private_key_password.count > 0;
+            error.wrong_key_password = status == MBEDTLS_ERR_PK_PASSWORD_MISMATCH || status == MBEDTLS_ERR_PK_PASSWORD_REQUIRED || config.private_key_password.count > 0;
 
             return error;
         }
@@ -320,7 +323,7 @@ build_native :: (config: *Tls_Config, native: *Tls_Native) -> Tls_Error {
 
         if !native.crl return make_error(.CONFIG, "out of memory");
 
-        status := jai_tls_crl_parse(native.crl, config.crl_pem.data, cast(Size) config.crl_pem.count);
+        status := jai_tls_crl_parse(native.crl, config.crl_pem.data, cast(u64) config.crl_pem.count);
 
         if status != 0 return make_error(.CONFIG, tprint("the revocation lists could not be read: %", library_message(status)), status);
     }
@@ -333,6 +336,9 @@ build_native :: (config: *Tls_Config, native: *Tls_Native) -> Tls_Error {
 
     for name: config.alpn {
         if name.count == 0 || name.count > 255 return make_error(.CONFIG, "an ALPN name is empty or longer than 255 bytes");
+
+        // The library takes the names as C strings: a zero byte would end one early.
+        for byte: name if byte == 0 return make_error(.CONFIG, "an ALPN name has a zero byte in it");
 
         array_add(*native.alpn_names, to_c_string(name));
         array_add(*native.alpn_list, native.alpn_names[native.alpn_names.count - 1]);
@@ -356,7 +362,7 @@ build_native :: (config: *Tls_Config, native: *Tls_Native) -> Tls_Error {
     return .{};
 }
 
-build_client :: (config: *Tls_Config, native: *Tls_Native, min: s32, max: s32) -> Tls_Error {
+build_client :: (config: *Tls_Config, native: *Tls_Native, min: mbedtls_ssl_protocol_version, max: mbedtls_ssl_protocol_version) -> Tls_Error {
     status: s32;
 
     conf := jai_tls_conf_new(1, min, max, *status);
@@ -374,19 +380,20 @@ build_client :: (config: *Tls_Config, native: *Tls_Native, min: s32, max: s32) -
     }
 
     if !config.verify {
-        mbedtls_ssl_conf_authmode(conf, SSL_VERIFY_NONE);
+        mbedtls_ssl_conf_authmode(conf, MBEDTLS_SSL_VERIFY_NONE);
     } else if config.verify_proc {
-        mbedtls_ssl_conf_authmode(conf, SSL_VERIFY_OPTIONAL);
+        mbedtls_ssl_conf_authmode(conf, MBEDTLS_SSL_VERIFY_OPTIONAL);
 
         native.external_verify = config.verify_proc;
         native.external_data = config.verify_data;
     } else if native.roots {
-        mbedtls_ssl_conf_authmode(conf, SSL_VERIFY_REQUIRED);
+        mbedtls_ssl_conf_authmode(conf, MBEDTLS_SSL_VERIFY_REQUIRED);
         mbedtls_ssl_conf_ca_chain(conf, native.roots, native.crl);
+        native.name_in_library = config.verify_name;
         jai_tls_conf_verify(conf, native.roots, native.crl, cast(s32) ifx config.verify_name then 0 else 1, cast(s32) ifx config.root_must_be_self_signed then 1 else 0);
     } else #if SYSTEM_VERIFIER {
         // The operating system's verifier has the last word (see trust_*.jai).
-        mbedtls_ssl_conf_authmode(conf, SSL_VERIFY_OPTIONAL);
+        mbedtls_ssl_conf_authmode(conf, MBEDTLS_SSL_VERIFY_OPTIONAL);
 
         native.external_verify = system_verify;
     } else {
@@ -400,8 +407,9 @@ build_client :: (config: *Tls_Config, native: *Tls_Native, min: s32, max: s32) -
             return .{};
         }
 
-        mbedtls_ssl_conf_authmode(conf, SSL_VERIFY_REQUIRED);
+        mbedtls_ssl_conf_authmode(conf, MBEDTLS_SSL_VERIFY_REQUIRED);
         mbedtls_ssl_conf_ca_chain(conf, system_roots, native.crl);
+        native.name_in_library = config.verify_name;
         jai_tls_conf_verify(conf, system_roots, native.crl, cast(s32) ifx config.verify_name then 0 else 1, cast(s32) ifx config.root_must_be_self_signed then 1 else 0);
     }
 
@@ -420,7 +428,7 @@ build_client :: (config: *Tls_Config, native: *Tls_Native, min: s32, max: s32) -
     return .{};
 }
 
-build_server :: (config: *Tls_Config, native: *Tls_Native, min: s32, max: s32) -> Tls_Error {
+build_server :: (config: *Tls_Config, native: *Tls_Native, min: mbedtls_ssl_protocol_version, max: mbedtls_ssl_protocol_version) -> Tls_Error {
     status: s32;
 
     conf := jai_tls_conf_new(0, min, max, *status);
@@ -448,10 +456,10 @@ build_server :: (config: *Tls_Config, native: *Tls_Native, min: s32, max: s32) -
             return make_error(.CONFIG, "client_auth needs roots_pem to check the clients' certificates against");
         }
 
-        mbedtls_ssl_conf_authmode(conf, SSL_VERIFY_REQUIRED);
+        mbedtls_ssl_conf_authmode(conf, MBEDTLS_SSL_VERIFY_REQUIRED);
         mbedtls_ssl_conf_ca_chain(conf, trust, null);
     } else {
-        mbedtls_ssl_conf_authmode(conf, SSL_VERIFY_NONE);
+        mbedtls_ssl_conf_authmode(conf, MBEDTLS_SSL_VERIFY_NONE);
     }
 
     if native.alpn_list.count > 0 {

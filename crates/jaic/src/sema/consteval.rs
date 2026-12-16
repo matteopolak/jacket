@@ -1022,3 +1022,7 @@ impl SourceState {
 #[cfg(test)]
 #[path = "consteval_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "default_probe_tests.rs"]
+mod default_probe_tests;

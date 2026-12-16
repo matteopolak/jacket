@@ -14,7 +14,9 @@ pub(crate) fn generate(package: &str, label: &str, library: &str, exported: bool
     format!(
         r#"<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="{package}">
+    package="{package}"
+    android:versionCode="1"
+    android:versionName="1.0">
     <application android:label="{label}" android:hasCode="false">
         <activity android:name="android.app.NativeActivity"
             android:label="{label}"
@@ -72,6 +74,14 @@ mod tests {
         assert!(text.contains("Hi &amp; &lt;bye&gt;"));
         assert!(!text.contains("exported"));
         assert!(generate("p", "l", "x", true).contains(r#"android:exported="true""#));
+    }
+
+    #[test]
+    fn the_manifest_has_the_version_a_bundle_requires() {
+        let text = generate("dev.jacket.hi", "Hi", "hi", false);
+
+        assert!(text.contains(r#"android:versionCode="1""#), "{text}");
+        assert!(text.contains(r#"android:versionName="1.0""#), "{text}");
     }
 
     #[test]

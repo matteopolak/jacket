@@ -1,12 +1,14 @@
 /* Glue between stdlib/Extensions/Tls and mbedTLS: what is easier to write in C than to bind. It
- * allocates the library's opaque objects (the Jai side never needs their sizes), starts the library
- * once, reads the system's root certificates and reads fields of structures that are private to
- * the library. Everything else in the module calls mbedTLS directly. */
+ * allocates the library's objects, starts the library once, reads the system's root certificates
+ * and reads fields of structures that are private to the library. jai_mbedtls.h declares it.
+ * Everything else in the module calls mbedTLS directly. */
 /* The alert a peer sent is in a private field of the connection. */
 #define MBEDTLS_ALLOW_PRIVATE_ACCESS
+#include "jai_mbedtls.h"
 #include "mbedtls/ssl.h"
 #include "mbedtls/x509_crt.h"
 #include "mbedtls/x509_crl.h"
+#include "mbedtls/oid.h"
 #include "mbedtls/pk.h"
 #include "mbedtls/psa_util.h"
 #include "mbedtls/threading.h"
@@ -96,22 +98,22 @@ int jai_tls_random(void *state, unsigned char *output, size_t length) {
     return mbedtls_psa_get_random(state, output, length);
 }
 
-void *jai_tls_ssl_new(void) {
+mbedtls_ssl_context *jai_tls_ssl_new(void) {
     mbedtls_ssl_context *ssl = calloc(1, sizeof *ssl);
     if (ssl) mbedtls_ssl_init(ssl);
     return ssl;
 }
 
 /* Each connection's own pointer (the Jai side's stream), which the library's callbacks hand back. */
-void jai_tls_ssl_set_user(void *ssl, void *user) {
+void jai_tls_ssl_set_user(mbedtls_ssl_context *ssl, void *user) {
     mbedtls_ssl_set_user_data_p(ssl, user);
 }
 
-void *jai_tls_ssl_user(void *ssl) {
+void *jai_tls_ssl_user(mbedtls_ssl_context *ssl) {
     return mbedtls_ssl_get_user_data_p(ssl);
 }
 
-void jai_tls_ssl_free(void *ssl) {
+void jai_tls_ssl_free(mbedtls_ssl_context *ssl) {
     if (!ssl) return;
     mbedtls_ssl_free(ssl);
     free(ssl);
@@ -130,7 +132,7 @@ typedef struct {
 
 /* A configuration for a client or a server with the library's defaults, the shared random
  * generator and the protocol versions (0x0303 is TLS 1.2, 0x0304 TLS 1.3). */
-void *jai_tls_conf_new(int is_client, int min_version, int max_version, int *status) {
+mbedtls_ssl_config *jai_tls_conf_new(int is_client, mbedtls_ssl_protocol_version min_version, mbedtls_ssl_protocol_version max_version, int *status) {
     jai_conf *wrapper = calloc(1, sizeof *wrapper);
     if (!wrapper) {
         *status = MBEDTLS_ERR_SSL_ALLOC_FAILED;
@@ -146,12 +148,12 @@ void *jai_tls_conf_new(int is_client, int min_version, int max_version, int *sta
         return NULL;
     }
     mbedtls_ssl_conf_rng(conf, jai_tls_random, NULL);
-    mbedtls_ssl_conf_min_tls_version(conf, (mbedtls_ssl_protocol_version) min_version);
-    mbedtls_ssl_conf_max_tls_version(conf, (mbedtls_ssl_protocol_version) max_version);
+    mbedtls_ssl_conf_min_tls_version(conf, min_version);
+    mbedtls_ssl_conf_max_tls_version(conf, max_version);
     return conf;
 }
 
-void jai_tls_conf_free(void *conf) {
+void jai_tls_conf_free(mbedtls_ssl_config *conf) {
     if (!conf) return;
     mbedtls_ssl_config_free(conf);
     free(conf);
@@ -168,6 +170,13 @@ static int verify_callback(void *data, mbedtls_x509_crt *crt, int depth, uint32_
     const jai_conf *wrapper = data;
 
     if (depth == 0 && wrapper->ignore_name) *flags &= ~(uint32_t) MBEDTLS_X509_BADCERT_CN_MISMATCH;
+
+    /* The library falls back to the common name when a certificate has no subject alternative
+     * name extension. RFC 9525 (6.2) does not allow that, and neither does this module: a
+     * certificate without one names nobody. */
+    if (depth == 0 && !wrapper->ignore_name && !(crt->ext_types & MBEDTLS_X509_EXT_SUBJECT_ALT_NAME)) {
+        *flags |= MBEDTLS_X509_BADCERT_CN_MISMATCH;
+    }
 
     if (wrapper->anchored && wrapper->roots) {
         int trusted = 0;
@@ -198,8 +207,8 @@ static int verify_callback(void *data, mbedtls_x509_crt *crt, int depth, uint32_
  * `ignore_name` drops its host name check (the name is still sent as SNI), `anchored` demands that
  * the chain ends in a self-signed certificate of `roots`. If `crl` is given, the leaf's issuer must
  * have a list in it. */
-void jai_tls_conf_verify(void *conf, const void *roots, const void *crl, int ignore_name, int anchored) {
-    jai_conf *wrapper = conf;
+void jai_tls_conf_verify(mbedtls_ssl_config *conf, const mbedtls_x509_crt *roots, const mbedtls_x509_crl *crl, int ignore_name, int anchored) {
+    jai_conf *wrapper = (jai_conf *) conf;
     wrapper->roots = roots;
     wrapper->crl = crl;
     wrapper->ignore_name = ignore_name;
@@ -208,8 +217,7 @@ void jai_tls_conf_verify(void *conf, const void *roots, const void *crl, int ign
 }
 
 /* The alert description (RFC 8446, 6) the peer's fatal alert carried. */
-int jai_tls_ssl_alert(void *ssl) {
-    mbedtls_ssl_context *context = ssl;
+int jai_tls_ssl_alert(mbedtls_ssl_context *context) {
     if (!context->in_msg) return -1;
     return context->in_msg[1];
 }
@@ -224,20 +232,20 @@ static int looks_like_pem(const unsigned char *data, size_t length) {
     return 0;
 }
 
-void *jai_tls_crl_new(void) {
+mbedtls_x509_crl *jai_tls_crl_new(void) {
     mbedtls_x509_crl *crl = calloc(1, sizeof *crl);
     if (crl) mbedtls_x509_crl_init(crl);
     return crl;
 }
 
-void jai_tls_crl_free(void *crl) {
+void jai_tls_crl_free(mbedtls_x509_crl *crl) {
     if (!crl) return;
     mbedtls_x509_crl_free(crl);
     free(crl);
 }
 
 /* Adds the lists in `data` (PEM, any number, or one DER) to `crl`: 0, or the library's error. */
-int jai_tls_crl_parse(void *crl, const unsigned char *data, size_t length) {
+int jai_tls_crl_parse(mbedtls_x509_crl *crl, const unsigned char *data, size_t length) {
     unsigned char *copy = malloc(length + 1);
     if (!copy) return MBEDTLS_ERR_X509_ALLOC_FAILED;
     memcpy(copy, data, length);
@@ -248,25 +256,25 @@ int jai_tls_crl_parse(void *crl, const unsigned char *data, size_t length) {
     return status;
 }
 
-void *jai_tls_crt_new(void) {
+mbedtls_x509_crt *jai_tls_crt_new(void) {
     mbedtls_x509_crt *crt = calloc(1, sizeof *crt);
     if (crt) mbedtls_x509_crt_init(crt);
     return crt;
 }
 
-void jai_tls_crt_free(void *crt) {
+void jai_tls_crt_free(mbedtls_x509_crt *crt) {
     if (!crt) return;
     mbedtls_x509_crt_free(crt);
     free(crt);
 }
 
-void *jai_tls_pk_new(void) {
+mbedtls_pk_context *jai_tls_pk_new(void) {
     mbedtls_pk_context *pk = calloc(1, sizeof *pk);
     if (pk) mbedtls_pk_init(pk);
     return pk;
 }
 
-void jai_tls_pk_free(void *pk) {
+void jai_tls_pk_free(mbedtls_pk_context *pk) {
     if (!pk) return;
     mbedtls_pk_free(pk);
     free(pk);
@@ -275,7 +283,7 @@ void jai_tls_pk_free(void *pk) {
 /* The PEM or DER parsers want PEM text to end in a NUL that is counted: this adds one. For a
  * chain it returns 0 when every certificate parsed, else a negative error (nothing parsed and the
  * first failure) or the count of certificates that did not (the rest are in `crt`). */
-int jai_tls_crt_parse(void *crt, const unsigned char *data, size_t length) {
+int jai_tls_crt_parse(mbedtls_x509_crt *crt, const unsigned char *data, size_t length) {
     unsigned char *copy = malloc(length + 1);
     if (!copy) return MBEDTLS_ERR_X509_ALLOC_FAILED;
     memcpy(copy, data, length);
@@ -286,7 +294,7 @@ int jai_tls_crt_parse(void *crt, const unsigned char *data, size_t length) {
 }
 
 /* A private key in PEM or DER, with the password it is encrypted with (NULL for none). */
-int jai_tls_pk_parse(void *pk, const unsigned char *data, size_t length, const unsigned char *password, size_t password_length) {
+int jai_tls_pk_parse(mbedtls_pk_context *pk, const unsigned char *data, size_t length, const unsigned char *password, size_t password_length) {
     unsigned char *copy = malloc(length + 1);
     if (!copy) return MBEDTLS_ERR_PK_ALLOC_FAILED;
     memcpy(copy, data, length);
@@ -299,14 +307,13 @@ int jai_tls_pk_parse(void *pk, const unsigned char *data, size_t length, const u
 }
 
 /* The DER of a certificate and the next one of a chain (NULL at the end). */
-const unsigned char *jai_tls_crt_der(const void *crt, size_t *length) {
-    const mbedtls_x509_crt *c = crt;
-    *length = c->raw.len;
-    return c->raw.p;
+const unsigned char *jai_tls_crt_der(const mbedtls_x509_crt *crt, size_t *length) {
+    *length = crt->raw.len;
+    return crt->raw.p;
 }
 
-const void *jai_tls_crt_next(const void *crt) {
-    return ((const mbedtls_x509_crt *) crt)->next;
+const mbedtls_x509_crt *jai_tls_crt_next(const mbedtls_x509_crt *crt) {
+    return crt->next;
 }
 
 /* System root certificates, where mbedTLS verifies against them (not on macOS and Windows, where
@@ -369,12 +376,12 @@ static void roots_load(void) {
 
 /* The parsed system roots, loaded on first use and shared (read-only) afterwards; NULL when the
  * system has none. */
-const void *jai_tls_system_roots(void) {
+const mbedtls_x509_crt *jai_tls_system_roots(void) {
     jai_once(&roots_once, roots_load);
     return count_roots() > 0 ? &system_roots : NULL;
 }
 #else
-const void *jai_tls_system_roots(void) {
+const mbedtls_x509_crt *jai_tls_system_roots(void) {
     return NULL;
 }
 #endif
