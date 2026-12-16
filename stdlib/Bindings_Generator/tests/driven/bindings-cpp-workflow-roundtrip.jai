@@ -2,7 +2,7 @@
 G :: #import "developer-tools-cpp-workflow-generated";
 
 // The generated bindings describe the C++ declarations; the bridge's out-pointer ABI is declared separately.
-Native_Search :: #import "Extensions/Environment";
+Native_Search :: #import "Extensions/System";
 Native_Compiler :: #import "Compiler";
 
 #run Native_Compiler.compiler_add_library_search_directory(Native_Search.output_directory());

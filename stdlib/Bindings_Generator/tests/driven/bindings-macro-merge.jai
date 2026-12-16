@@ -1,5 +1,5 @@
 #import "Basic";
-#import "Extensions/Environment";
+#import "Extensions/System";
 B :: #import "Bindings_Generator";
 
 choose_enum :: (decl: *B.Declaration) -> string {

@@ -54,9 +54,12 @@ impl SandboxHost {
                 }
             }
             LibcFn::Mkdir => {
-                let path = self.path(arg(0));
+                let path = self.path_nofollow(arg(0));
 
-                if self.fs.is_dir(&path) || self.fs.exists_file(&path) {
+                if self.fs.is_dir(&path)
+                    || self.fs.exists_file(&path)
+                    || self.fs.symlinks.contains_key(&path)
+                {
                     self.set_errno(EEXIST)
                 } else if !self.parent_exists(&path) {
                     self.set_errno(ENOENT)
@@ -111,7 +114,7 @@ impl SandboxHost {
                 arg(0)
             }
             LibcFn::Rmdir => {
-                let path = self.path(arg(0));
+                let path = self.path_nofollow(arg(0));
                 return Some(self.rmdir(&path));
             }
             LibcFn::Opendir => {
@@ -200,6 +203,7 @@ impl SandboxHost {
         }
 
         self.fs.dirs.remove(path);
+        self.fs.modes.remove(path);
         self.fs.removed.insert(path.to_string());
         Ok(())
     }

@@ -1,7 +1,7 @@
 // A function that returns a procedure is printed with the result in parentheses, so the directives that follow the
 // declaration belong to it and not to the result, and the generated file compiles.
 #import "Basic";
-#import "Extensions/Environment";
+#import "Extensions/System";
 #import "File";
 #import "String";
 B :: #import "Bindings_Generator";

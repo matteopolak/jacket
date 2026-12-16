@@ -1,6 +1,6 @@
 // Reviewed source_files array: shared native declarations across multiple headers.
 #import "Basic";
-#import "Extensions/Environment";
+#import "Extensions/System";
 #import "File";
 B :: #import "Bindings_Generator";
 

@@ -1,5 +1,5 @@
 // Jai callers must remain named and unwindable across an actual SDK fault.
-Env_Output :: #import "Extensions/Environment";
+Env_Output :: #import "Extensions/System";
 Compiler_Output :: #import "Compiler";
 
 #program_export "platform_io_fault_leaf"

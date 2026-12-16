@@ -71,7 +71,7 @@ The limits are `DEFAULT_STATE_LIMIT`, `STATIC_STATE_LIMIT` (256), `ONEPASS_STATE
 
 `Static` builds the engine in a `#run` constant, so a search needs no setup. A `Static` DFA that needs more than `STATIC_STATE_LIMIT` states is built on first use instead; large Unicode classes such as `\w` hit this, and freezing them would add about a second of compile time per pattern.
 
-The module depends on [Byte_Search](byte-search.md) and Atomics.
+The module depends on [Text](text.md) and Atomics.
 
 ## Threads
 

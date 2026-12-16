@@ -1,0 +1,251 @@
+// CRC-32, CRC-32C, Adler-32, FNV-1a and xxHash (32- and 64-bit). None of these resists an attacker; they catch accidents
+// and spread keys.
+
+#scope_module
+
+CRC32_TABLE: [256] u32 : #run crc_table(0xEDB88320);
+CRC32C_TABLE: [256] u32 : #run crc_table(0x82F63B78);
+
+// The table of a reflected CRC with the polynomial `reflected`.
+crc_table :: (reflected: u32) -> [256] u32 {
+    table: [256] u32;
+
+    for n: 0..255 {
+        value := cast(u32) n;
+
+        for 0..7 {
+            if (value & 1) != 0 value = (value >> 1) ^ reflected;
+            else value >>= 1;
+        }
+
+        table[n] = value;
+    }
+
+    return table;
+}
+
+crc_update :: (value: u32, table: *[256] u32, data: [] u8) -> u32 {
+    crc := ~value;
+
+    for data crc = table.*[(crc ^ it) & 0xFF] ^ (crc >> 8);
+
+    return ~crc;
+}
+
+adler_update :: (value: u32, data: [] u8) -> u32 {
+    low := value & 0xFFFF;
+    high := value >> 16;
+    at := 0;
+
+    // 5552 bytes is the most that cannot overflow 32 bits before the modulo.
+    while at < data.count {
+        stop := min(at + 5552, data.count);
+
+        while at < stop {
+            low += data[at];
+            high += low;
+            at += 1;
+        }
+
+        low %= 65521;
+        high %= 65521;
+    }
+
+    return (high << 16) | low;
+}
+
+FNV_OFFSET_32 :: 0x811C9DC5;
+FNV_PRIME_32 :: 0x01000193;
+FNV_OFFSET_64 :: (0xCBF29CE4 << 32) | 0x84222325;
+FNV_PRIME_64 :: 0x100000001B3;
+
+fnv_update32 :: (value: u32, data: [] u8) -> u32 {
+    hash := value;
+
+    for data hash = (hash ^ it) * FNV_PRIME_32;
+
+    return hash;
+}
+
+fnv_update64 :: (value: u64, data: [] u8) -> u64 {
+    hash := value;
+
+    for data hash = (hash ^ it) * FNV_PRIME_64;
+
+    return hash;
+}
+
+XXH32_PRIME1: u32 : 0x9E3779B1;
+XXH32_PRIME2: u32 : 0x85EBCA77;
+XXH32_PRIME3: u32 : 0xC2B2AE3D;
+XXH32_PRIME4: u32 : 0x27D4EB2F;
+XXH32_PRIME5: u32 : 0x165667B1;
+
+XXH64_PRIME1: u64 : (0x9E3779B1 << 32) | 0x85EBCA87;
+XXH64_PRIME2: u64 : (0xC2B2AE3D << 32) | 0x27D4EB4F;
+XXH64_PRIME3: u64 : (0x165667B1 << 32) | 0x9E3779F9;
+XXH64_PRIME4: u64 : (0x85EBCA77 << 32) | 0xC2B2AE63;
+XXH64_PRIME5: u64 : (0x27D4EB2F << 32) | 0x165667C5;
+
+// Little-endian reads. On x86-64 and Arm64 (little-endian, and fine with unaligned reads) they are one load; elsewhere they
+// are built from bytes, so the result never depends on the machine.
+load32 :: inline (at: *u8) -> u32 {
+    #if CPU == .X64 || CPU == .ARM64 return (cast(*u32) at).*;
+
+    return cast(u32) at[0] | ((cast(u32) at[1]) << 8) | ((cast(u32) at[2]) << 16) | ((cast(u32) at[3]) << 24);
+}
+
+load64 :: inline (at: *u8) -> u64 {
+    #if CPU == .X64 || CPU == .ARM64 return (cast(*u64) at).*;
+
+    return cast(u64) load32(at) | ((cast(u64) load32(at + 4)) << 32);
+}
+
+rotate_left64 :: inline (value: u64, count: u64) -> u64 {
+    return (value << count) | (value >> (64 - count));
+}
+
+xxh32_start :: (e: *Engine) {
+    seed := cast,trunc(u32) e.seed;
+
+    e.words32[0] = seed + XXH32_PRIME1 + XXH32_PRIME2;
+    e.words32[1] = seed + XXH32_PRIME2;
+    e.words32[2] = seed;
+    e.words32[3] = seed - XXH32_PRIME1;
+}
+
+xxh32_round :: inline (accumulator: u32, input: u32) -> u32 {
+    return rotate_left32(accumulator + input * XXH32_PRIME2, 13) * XXH32_PRIME1;
+}
+
+xxh32_block :: (e: *Engine, block: *u8) {
+    for 0..3 e.words32[it] = xxh32_round(e.words32[it], load32(block + it * 4));
+}
+
+xxh32_finish :: (e: *Engine) -> u32 {
+    hash: u32;
+
+    if e.total_bytes >= 16 {
+        hash = rotate_left32(e.words32[0], 1) + rotate_left32(e.words32[1], 7) + rotate_left32(e.words32[2], 12) + rotate_left32(e.words32[3], 18);
+    } else {
+        hash = cast,trunc(u32) e.seed + XXH32_PRIME5;
+    }
+
+    hash += cast,trunc(u32) e.total_bytes;
+
+    at := 0;
+
+    while e.pending_count - at >= 4 {
+        hash = rotate_left32(hash + load32(e.pending.data + at) * XXH32_PRIME3, 17) * XXH32_PRIME4;
+        at += 4;
+    }
+
+    while at < e.pending_count {
+        hash = rotate_left32(hash + cast(u32) e.pending[at] * XXH32_PRIME5, 11) * XXH32_PRIME1;
+        at += 1;
+    }
+
+    hash ^= hash >> 15;
+    hash *= XXH32_PRIME2;
+    hash ^= hash >> 13;
+    hash *= XXH32_PRIME3;
+    hash ^= hash >> 16;
+
+    return hash;
+}
+
+xxh64_start :: (e: *Engine) {
+    e.words64[0] = e.seed + XXH64_PRIME1 + XXH64_PRIME2;
+    e.words64[1] = e.seed + XXH64_PRIME2;
+    e.words64[2] = e.seed;
+    e.words64[3] = e.seed - XXH64_PRIME1;
+}
+
+xxh64_round :: inline (accumulator: u64, input: u64) -> u64 {
+    return rotate_left64(accumulator + input * XXH64_PRIME2, 31) * XXH64_PRIME1;
+}
+
+xxh64_merge :: inline (hash: u64, lane: u64) -> u64 {
+    return (hash ^ xxh64_round(0, lane)) * XXH64_PRIME1 + XXH64_PRIME4;
+}
+
+xxh64_block :: (e: *Engine, block: *u8) {
+    for 0..3 e.words64[it] = xxh64_round(e.words64[it], load64(block + it * 8));
+}
+
+xxh64_finish :: (e: *Engine) -> u64 {
+    hash: u64;
+
+    if e.total_bytes >= 32 hash = xxh64_converge(e.words64[0], e.words64[1], e.words64[2], e.words64[3]);
+    else hash = e.seed + XXH64_PRIME5;
+
+    return xxh64_tail(hash + e.total_bytes, e.pending.data, e.pending_count);
+}
+
+// The four lanes of a long input folded into one value.
+xxh64_converge :: (v1: u64, v2: u64, v3: u64, v4: u64) -> u64 {
+    hash := rotate_left64(v1, 1) + rotate_left64(v2, 7) + rotate_left64(v3, 12) + rotate_left64(v4, 18);
+
+    hash = xxh64_merge(hash, v1);
+    hash = xxh64_merge(hash, v2);
+    hash = xxh64_merge(hash, v3);
+
+    return xxh64_merge(hash, v4);
+}
+
+// The last (fewer than 32) bytes and the final mixing.
+xxh64_tail :: (start: u64, bytes: *u8, count: int) -> u64 {
+    hash := start;
+    at := 0;
+
+    while count - at >= 8 {
+        hash = rotate_left64(hash ^ xxh64_round(0, load64(bytes + at)), 27) * XXH64_PRIME1 + XXH64_PRIME4;
+        at += 8;
+    }
+
+    if count - at >= 4 {
+        hash = rotate_left64(hash ^ ((cast(u64) load32(bytes + at)) * XXH64_PRIME1), 23) * XXH64_PRIME2 + XXH64_PRIME3;
+        at += 4;
+    }
+
+    while at < count {
+        hash = rotate_left64(hash ^ ((cast(u64) bytes[at]) * XXH64_PRIME5), 11) * XXH64_PRIME1;
+        at += 1;
+    }
+
+    hash ^= hash >> 33;
+    hash *= XXH64_PRIME2;
+    hash ^= hash >> 29;
+    hash *= XXH64_PRIME3;
+    hash ^= hash >> 32;
+
+    return hash;
+}
+
+// XXH64 of bytes held whole, without the state and the copies a running computation needs.
+xxh64_oneshot :: (data: [] u8, seed: u64) -> u64 {
+    count := data.count;
+    at := 0;
+    hash: u64;
+
+    if count >= 32 {
+        v1 := seed + XXH64_PRIME1 + XXH64_PRIME2;
+        v2 := seed + XXH64_PRIME2;
+        v3 := seed;
+        v4 := seed - XXH64_PRIME1;
+
+        while count - at >= 32 {
+            v1 = xxh64_round(v1, load64(data.data + at));
+            v2 = xxh64_round(v2, load64(data.data + at + 8));
+            v3 = xxh64_round(v3, load64(data.data + at + 16));
+            v4 = xxh64_round(v4, load64(data.data + at + 24));
+            at += 32;
+        }
+
+        hash = xxh64_converge(v1, v2, v3, v4);
+    } else {
+        hash = seed + XXH64_PRIME5;
+    }
+
+    return xxh64_tail(hash + cast(u64) count, data.data + at, count - at);
+}

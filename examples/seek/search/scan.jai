@@ -35,9 +35,9 @@ looks_binary :: (text: string) -> bool {
 scan_file :: (matcher: *Matcher, options: Options, path: string, buffer: *[..] u8) -> Scan_Result {
     result: Scan_Result;
 
-    text, ok := read_entire_file(path);
+    text, failure := F.read_text(path);
 
-    if !ok {
+    if F.failed(failure) {
         result.error = copy_string(tprint("%: cannot read", path));
 
         return result;

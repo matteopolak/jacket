@@ -128,8 +128,10 @@ operator == :: (a: Uuid, b: Uuid) -> bool {
 }
 
 // Hashes all 16 bytes; e.g. `Map.Map(Uuid, int, uuid_hash, uuid_equal)`.
-uuid_hash :: (value: Uuid) -> u32 {
-    return cast,trunc(u32) Hash.fnv1a_hash(value.bytes.data, 16);
+uuid_hash :: (value: Uuid) -> u64 {
+    copy := value;
+
+    return Digest.xxh64(([] u8).{ 16, copy.bytes.data });
 }
 
 // System CSPRNG v4; e.g. `id, err := uuid_v4()`; failure returns nil.
@@ -182,11 +184,9 @@ uuid_json_decode :: (reader: *Json.Json_Reader, out: *Uuid) -> bool {
 #scope_module
 #import "Basic";
 #import "String";
-Hash :: #import "Hash";
 Json :: #import "Extensions/Json";
 Crypto :: #import,file "../../internal/crypto/random.jai";
-Sha :: #import,file "../../internal/crypto/sha.jai";
-Md5 :: #import "md5";
+Digest :: #import "Extensions/Digest";
 
 v7_state: u64;
 
@@ -262,13 +262,12 @@ name_uuid :: (namespace: Uuid, name: string, sha: bool) -> Uuid {
     value: Uuid;
 
     if sha {
-        digest := Sha.sha1(input);
-        memcpy(value.bytes.data, digest.data, 16);
+        sum := Digest.digest(.SHA1, input);
+        memcpy(value.bytes.data, sum.bytes.data, 16);
         set_layout(*value, 5);
     } else {
-        digest := Md5.md5(input);
-        defer free(digest);
-        for i: 0..15 value.bytes[i] = cast(u8) ((hex_digit(digest[i * 2]) << 4) | hex_digit(digest[i * 2 + 1]));
+        sum := Digest.digest(.MD5, input);
+        memcpy(value.bytes.data, sum.bytes.data, 16);
         set_layout(*value, 3);
     }
 

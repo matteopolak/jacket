@@ -193,7 +193,7 @@ fn source(units: &[&Unit], flavor: Flavor) -> String {
 
     match flavor {
         Flavor::Doc => out.push_str("__jacket_doc_testing :: #import \"Extensions/Testing\";\n"),
-        Flavor::Golden => out.push_str("__jacket_env :: #import \"Extensions/Environment\";\n"),
+        Flavor::Golden => out.push_str("__jacket_env :: #import \"Extensions/System\";\n"),
     }
 
     for unit in units {

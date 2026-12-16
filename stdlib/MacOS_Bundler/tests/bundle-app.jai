@@ -6,7 +6,7 @@
 M :: #import "MacOS_Bundler";
 F :: #import "File";
 P :: #import "Process";
-#import "Extensions/Environment";
+#import "Extensions/System";
 
 capture_error :: (message: string, data: *void, info: Log_Info) {
     assert(message.count > 0 && (info.common_flags & .ERROR) != 0);

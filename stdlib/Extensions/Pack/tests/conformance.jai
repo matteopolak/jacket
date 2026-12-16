@@ -11,7 +11,7 @@
 // - RGB9E5 encoding and decoding by the shared-exponent algorithm of EXT_texture_shared_exponent
 //   section 3.8.1 in exact rational arithmetic, including NaN, infinity and denormals.
 
-Env_Output :: #import "Extensions/Environment";
+Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 #import "Basic";
 #import "Extensions/Testing";

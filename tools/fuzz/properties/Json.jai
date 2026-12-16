@@ -1,4 +1,4 @@
-#import "Extensions/Utf8";
+#import "Extensions/Text";
 
 // A record with every kind of field the typed decoder handles.
 Json_Record :: struct {

@@ -1,6 +1,6 @@
 // A small VT terminal; see README.md for flags, keys and supported sequences.
 #import "Basic";
-#import "Extensions/Environment";
+#import "Extensions/System";
 #import "String";
 #import "Extensions/UI";
 #import "Input";

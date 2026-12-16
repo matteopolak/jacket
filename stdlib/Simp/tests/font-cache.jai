@@ -1,12 +1,12 @@
 // test: skip_on(.ANDROID, .WASM, reason = "needs a native window, and Window_Type has no wasm target")
 #import "Basic";
-#import "Extensions/Environment";
+Files :: #import "Extensions/File";
 S :: #import "Simp";
 F :: #import "File";
 
 // Two font files that share a name and sit in different folders are two fonts.
 main :: () {
-    base := temp_directory();
+    base := Files.temp_root();
 
     stamp, _ := to_milliseconds(current_time_monotonic());
     root := sprint("%/simp-font-cache-%", base, stamp);

@@ -341,9 +341,12 @@ scram_pbkdf2_runs :: () -> s64 {
 // - password: the plain password.
 // - user: the role name.
 md5_secret :: (password: string, user: string) -> string {
-    hash := Md5.md5(join(password, user,, temp));
+    return tprint("md5%", md5_text(join(password, user,, temp)));
+}
 
-    defer free(hash);
+#scope_module
 
-    return tprint("md5%", hash);
+// The MD5 of `text` as 32 lowercase hex characters, in temporary storage.
+md5_text :: (text: string) -> string {
+    return Digest.to_hex(Digest.digest(.MD5, text));
 }

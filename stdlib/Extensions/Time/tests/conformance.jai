@@ -1,6 +1,6 @@
 #import "Basic";
 Files_Time :: #import "File";
-Environment_Time :: #import "Extensions/Environment";
+Environment_Time :: #import "Extensions/System";
 Conformance_Time :: #import "Extensions/Time";
 
 vector_number :: (data: string, cursor: *s64, width: s64) -> s64 {

@@ -14,7 +14,7 @@ expect :: (condition: bool, what: string, loc := #caller_location) {
 }
 
 // FNV-1a over the lowercased bytes.
-hash_ignore_case :: (text: string) -> u32 {
+hash_ignore_case :: (text: string) -> u64 {
     h: u32 = 2166136261;
 
     for text {
@@ -23,7 +23,7 @@ hash_ignore_case :: (text: string) -> u32 {
         h = (h ^ cast(u32) c) * 16777619;
     }
 
-    return h;
+    return cast(u64) h;
 }
 
 equal_ignore_case :: (a: string, b: string) -> bool {

@@ -4,7 +4,7 @@
 #import "File_Utilities";
 #import "Extensions/Archive";
 #import "Extensions/Testing";
-#import "Extensions/Environment";
+#import "Extensions/System";
 
 archive_case :: (b: *Bench, name: string, format: Archive_Format, extracting: bool) {
     base := output_directory();

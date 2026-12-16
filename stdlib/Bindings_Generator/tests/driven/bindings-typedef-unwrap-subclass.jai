@@ -1,6 +1,6 @@
 // A visitor reads and sets `Typedef.unwrap`, and reads `Struct.Flags.MAY_HAVE_SUBCLASS`.
 #import "Basic";
-#import "Extensions/Environment";
+#import "Extensions/System";
 #import "File";
 #import "String";
 B :: #import "Bindings_Generator";

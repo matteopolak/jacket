@@ -1,7 +1,7 @@
 #import "Basic";
 M :: #import "meow_hash";
 L :: #import "internal/hash/meow-lanes";
-P :: #import "Extensions/Meow_Portable";
+P :: #import "Extensions/Digest";
 
 #if CPU == .X64 {
     libc :: #system_library "libc"; @native(external)
@@ -24,7 +24,7 @@ P :: #import "Extensions/Meow_Portable";
     // Compare independent scalar output with every native entry point. The direct
     // finalizer receives its own allocation, so it cannot borrow earlier blocks.
     check :: (source: *u8, count: int, seed: [128] u8) {
-        expected := P.hash_bytes(([] u8).{ count, source }, seed);
+        expected := P.meow_lanes(([] u8).{ count, source }, seed);
 
         #asm { pxor hash:, hash; }
         M.MeowHash(seed, cast(u64) count, source, hash);
@@ -97,7 +97,7 @@ P :: #import "Extensions/Meow_Portable";
 
         L.shift_adjustments[0] = saved;
         zero: [1] u8;
-        expected := P.hash_bytes(zero);
+        expected := P.meow_lanes(zero);
 
         assert(low == expected[0] && high == expected[1]);
     }

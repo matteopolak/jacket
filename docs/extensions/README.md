@@ -13,7 +13,7 @@
 | `Time` | Civil time, exact instants, TZif zones and calendar-aware spans | [time](time.md) |
 | `Archive` | bounded ZIP/ZIP64 and TAR codecs, CRC checks and safe extraction | [archive](archive.md) |
 | `Build_Profile` | the build profile a build was started with, and `apply_build_profile` for a workspace a metaprogram creates | [build-profile](build-profile.md) |
-| `Environment` | reading environment variables, UTF-8 on every platform, and the temporary directory | — |
+| `System` | environment variables, running programs with captured output and exit status, host and user name | [system](system.md) |
 | `Member_Overlays` | members the bindings generator adds to a record, laid over one it has | [native bindings](../tools/native-bindings.md) |
 | `Testing` | `@test` procedures, checks, subtests and a leak-checking allocator, run by `jacket test` | [testing](testing.md) |
 | `Fuzz` | deterministic argument generators and procedure fuzz runners | [stdlib fuzzing](../tools/stdlib-fuzzing.md) |
@@ -34,7 +34,6 @@
 | `Vt` | sans-IO streaming DEC ANSI parser with UTF-8, CSI, OSC and DCS callbacks | [vt](vt.md) |
 | `Pty` | nonblocking pseudoterminal sessions on macOS and Linux: spawn, read, write, resize, reap; `@experimental` | [pty](pty.md) |
 | `Iprof_Trace` | records Iprof zones as nested per-frame timelines and saves/loads them in a small binary format (`.jipt`); `@experimental` | [iprof-trace](iprof-trace.md) |
-| `Meow_Portable` | `hash_bytes`: the Meow hash in portable scalar code, same lanes as `meow_hash` on CPUs without AES-NI; `@experimental` | — |
 | `Assets` | `load_asset`: a program's files from disk natively, over `fetch` in the playground | [assets](assets.md) |
 | `Grpc` | TLS HTTP/2 RPC client/server, all four modes and typed generated services | [gRPC](grpc.md), [independent interop](../tools/grpc-interop.md) |
 | `WebSocket` | RFC 6455 messages, permessage-deflate and fiber client/server upgrades | [websocket](websocket.md) |
@@ -53,13 +52,10 @@
 | `Stack_Allocator` | LIFO allocator with `mark` and `rewind` | [stack-allocator](stack-allocator.md) |
 | `Simple_Package` | `free_package` for a read `Load_Package` | [simple-package](simple-package.md) |
 | `Android_App` | An Android native activity's window, assets and system log, on top of `Android` | [android-app](android-app.md) |
-| `File_Map` | `unmap_entire_file` for a file read with `map_entire_file_start` | [file-map](file-map.md) |
-| `File_Ops` | `file_truncate`, `file_sync`, `sync_directory` and the atomic `replace_file` | [file-ops](file-ops.md) |
-| `Directory_List` | sorted relative folder listings that can stop early and say why they failed | [directory-list](directory-list.md) |
-| `Md5` | MD5 as 16 raw bytes, with an incremental interface | [md5](md5.md) |
+| `File` | files, folders and paths: whole-file I/O that replaces atomically, streams, sorted listings and walks, copy, move, remove, temp files and memory mapping | [file](file.md) |
+| `Digest` | MD5, SHA-1 and SHA-2 in Jai, CRC-32/32C, Adler-32, FNV-1a, xxHash and Meow, with one shape for one-shot, incremental and file digests | [digest](digest.md) |
 | `Hash_Map` | opt-in SwissTable hash map: single-key, 16-slot SIMD group probing | [hash-map](hash-map.md) |
-| `Utf8` | strict UTF-8 decode, encode and validation | — |
-| `Byte_Search` | vectorized `memchr`/`memmem` | [byte-search](byte-search.md) |
+| `Text` | strict UTF-8, vectorized search, trim, split, join, replace, ASCII case and whole-number parsing | [text](text.md) |
 | `Jai_Format` | the formatter behind `jaifmt` and the playground's Format button | [jaifmt](../tools/jaifmt.md) |
 | `WebGPU` | the standard `webgpu.h` API: wgpu-native natively, the page's WebGPU in the playground | [webgpu](webgpu.md) |
 | `Unicode_Text` | UCD 17.0.0 normalization and extended grapheme, word and sentence boundaries | [unicode-text](unicode-text.md) |

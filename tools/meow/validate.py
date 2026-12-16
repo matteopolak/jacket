@@ -61,7 +61,7 @@ finally:
 for opt in ['O0', 'O2']:
     for sanitized in [False, True]:
         for test in ['stdlib/meow_hash/tests/hash.jai', 'stdlib/meow_hash/tests/vectors.jai',
-                     'stdlib/meow_hash/tests/exact.jai', 'stdlib/Extensions/Meow_Portable/tests/portable.jai']:
+                     'stdlib/meow_hash/tests/exact.jai', 'stdlib/Extensions/Digest/tests/meow-portable.jai']:
             name = Path(test).stem + '-' + opt + ('-asan' if sanitized else '')
             exe = compile_test(test, name, opt, sanitized)
             command([exe], name + '-run')

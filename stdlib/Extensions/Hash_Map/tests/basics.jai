@@ -164,7 +164,7 @@ churn :: () {
     }
 
     // A hash that sends everything to one group keeps deleted slots in the probe path.
-    clumped: Map.Map(s64, s64, (key: s64) -> u32 {
+    clumped: Map.Map(s64, s64, (key: s64) -> u64 {
         return 0;
     });
 
@@ -260,8 +260,8 @@ string_lengths :: () {
     }
 }
 
-case_insensitive_hash :: (key: string) -> u32 {
-    value: u32 = 17;
+case_insensitive_hash :: (key: string) -> u64 {
+    value: u64 = 17;
 
     for byte: key {
         lower := byte;
@@ -303,7 +303,7 @@ custom_functions :: () {
     check(replaced, "custom equal finds the existing key");
 
     // Every key collides, so lookups lean on the compare procedure alone.
-    all_same: Map.Map(s64, s64, (key: s64) -> u32 {
+    all_same: Map.Map(s64, s64, (key: s64) -> u64 {
         return 5;
     });
 
@@ -475,8 +475,8 @@ struct_values :: () {
         y: s32;
     }
 
-    map: Map.Map(Point, string, (p: Point) -> u32 {
-        return cast(u32) p.x * 73856093 + cast(u32) p.y * 19349663;
+    map: Map.Map(Point, string, (p: Point) -> u64 {
+        return cast(u64) cast(u32) p.x * 73856093 + cast(u64) cast(u32) p.y * 19349663;
     }, (a: Point, b: Point) -> bool {
         return a.x == b.x && a.y == b.y;
     });

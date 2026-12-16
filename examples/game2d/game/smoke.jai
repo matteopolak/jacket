@@ -5,6 +5,7 @@
 // A check that cannot run on this machine (no display, no audio device) says so and is skipped;
 // every check that runs must pass.
 
+Files :: #import "Extensions/File";
 GL :: #import "GL";
 Image_IO :: #import "Extensions/Image";
 Desktop :: #import "Extensions/Desktop";
@@ -445,7 +446,7 @@ run_smoke :: (cli: Cli) -> bool {
 
     if !directory directory = join(#filepath, "assets");
 
-    scratch := tprint("%/game2d-smoke-%", temp_directory(), to_milliseconds(current_time_monotonic()));
+    scratch := tprint("%/game2d-smoke-%", Files.temp_root(), to_milliseconds(current_time_monotonic()));
 
     make_directory_if_it_does_not_exist(scratch);
 

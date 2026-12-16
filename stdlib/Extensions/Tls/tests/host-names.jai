@@ -4,7 +4,7 @@
 // only the name decides. `jacket test` makes the table before it builds this file.
 #import "Extensions/Testing";
 #load "support/suite.jai";
-Env_Output :: #import "Extensions/Environment";
+Env_Output :: #import "Extensions/System";
 Env_Output_File :: #import "File";
 
 Name_Certificate :: struct {
@@ -13,7 +13,7 @@ Name_Certificate :: struct {
     // What the certificate was made with: its dNSName entries, its iPAddress entries (raw bytes)
     // and its common name.
     dns: [] string;
-    addresses: [] [] u8;
+    addresses: [][] u8;
     common_name: string;
 }
 

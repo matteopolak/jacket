@@ -236,6 +236,24 @@ fn stat_of(h: &mut SandboxHost, symbol: &str, subject: u64) -> Result<(u32, u64,
     Ok((word(24) as u32, word(48), word(16)))
 }
 
+/// The modification time of `path` as `stat` reports it: seconds and nanoseconds.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the sandbox's records are read back from host memory"
+)]
+fn mtime_of(h: &mut SandboxHost, path: &str) -> (u64, u64) {
+    let mut st = [0u8; 144];
+    let file = cstring(path);
+
+    assert_eq!(
+        call(h, "stat", &[file.as_ptr() as u64, st.as_mut_ptr() as u64]),
+        0
+    );
+    let word = |at: usize| u64::from_le_bytes(st[at..at + 8].try_into().unwrap());
+
+    (word(88), word(96))
+}
+
 fn size_of_path(h: &mut SandboxHost, path: &str) -> u64 {
     stat_of(h, "stat", cstring(path).as_ptr() as u64).unwrap().1
 }
@@ -359,6 +377,68 @@ fn a_stream_syncs_and_truncates_through_its_descriptor() {
     assert_eq!(call(&mut h, "ftruncate", &[fd, 2]), 0);
     assert_eq!(call(&mut h, "fseeko", &[file, 0, 2]), 0);
     assert_eq!(call(&mut h, "ftello", &[file]), 2);
+}
+
+#[test]
+fn an_exclusive_stream_open_refuses_an_existing_file() {
+    let mut h = host();
+    let name = cstring("exclusive");
+    let (create, exclusive) = (cstring("wx"), cstring("w+bx"));
+    let first = call(
+        &mut h,
+        "fopen",
+        &[name.as_ptr() as u64, create.as_ptr() as u64],
+    );
+
+    assert_ne!(first, 0);
+    let second = call(
+        &mut h,
+        "fopen",
+        &[name.as_ptr() as u64, exclusive.as_ptr() as u64],
+    );
+
+    assert_eq!(second, 0);
+    assert_eq!(errno(&h), EEXIST as u32);
+}
+
+#[test]
+fn rename_moves_a_directory_with_everything_in_it() {
+    let mut h = host();
+    let (a, ab, c, inner) = (cstring("a"), cstring("a/b"), cstring("c"), cstring("c/b"));
+
+    assert_eq!(call(&mut h, "mkdir", &[a.as_ptr() as u64, 0o755]), 0);
+    assert_eq!(call(&mut h, "mkdir", &[ab.as_ptr() as u64, 0o755]), 0);
+    let fd = open(&mut h, "a/b/file", O_CREAT | O_WRONLY);
+
+    write_to(&mut h, fd, b"kept");
+    call(&mut h, "close", &[fd]);
+    assert_eq!(
+        call(&mut h, "rename", &[a.as_ptr() as u64, c.as_ptr() as u64]),
+        0
+    );
+    let fd = open(&mut h, "c/b/file", 0);
+
+    assert_ne!(fd, u64::MAX);
+    assert_eq!(read_from(&mut h, fd, 4), b"kept");
+    assert!(!h.fs.is_dir("/tmp/a"));
+    assert!(h.fs.is_dir("/tmp/c/b"));
+    assert_eq!(open(&mut h, "a/b/file", 0), u64::MAX);
+    // A directory does not replace a file or a directory with entries.
+    assert_eq!(call(&mut h, "mkdir", &[a.as_ptr() as u64, 0o755]), 0);
+    assert_eq!(
+        call(&mut h, "rename", &[a.as_ptr() as u64, c.as_ptr() as u64]),
+        u64::MAX
+    );
+    assert_eq!(errno(&h), ENOTEMPTY as u32);
+    assert_eq!(
+        call(
+            &mut h,
+            "rename",
+            &[c.as_ptr() as u64, inner.as_ptr() as u64]
+        ),
+        u64::MAX
+    );
+    assert_eq!(errno(&h), EINVAL as u32);
 }
 
 #[test]
@@ -1169,4 +1249,209 @@ fn a_share_working_directory_resolves_relative_paths() {
         host_path("/UNC/server/share/project/src").as_ref(),
         Path::new(r"\\server\share\project\src")
     );
+}
+
+#[test]
+fn chmod_changes_the_permission_bits_that_stat_reports() {
+    let mut h = host();
+    let (file, copy, folder) = (cstring("f"), cstring("g"), cstring("d"));
+    let fd = open(&mut h, "f", O_CREAT | O_WRONLY);
+
+    call(&mut h, "close", &[fd]);
+    assert_eq!(
+        stat_of(&mut h, "stat", file.as_ptr() as u64).unwrap().0,
+        0o100_644
+    );
+    assert_eq!(call(&mut h, "chmod", &[file.as_ptr() as u64, 0o600]), 0);
+    assert_eq!(
+        stat_of(&mut h, "stat", file.as_ptr() as u64).unwrap().0,
+        0o100_600
+    );
+
+    // The bits stay with the file when it is renamed, and go when it is removed.
+    assert_eq!(
+        call(
+            &mut h,
+            "rename",
+            &[file.as_ptr() as u64, copy.as_ptr() as u64]
+        ),
+        0
+    );
+    assert_eq!(
+        stat_of(&mut h, "stat", copy.as_ptr() as u64).unwrap().0,
+        0o100_600
+    );
+    assert_eq!(call(&mut h, "unlink", &[copy.as_ptr() as u64]), 0);
+    let fd = open(&mut h, "g", O_CREAT | O_WRONLY);
+
+    call(&mut h, "close", &[fd]);
+    assert_eq!(
+        stat_of(&mut h, "stat", copy.as_ptr() as u64).unwrap().0,
+        0o100_644
+    );
+
+    // A folder keeps them too, and the type bits are not changeable.
+    assert_eq!(call(&mut h, "mkdir", &[folder.as_ptr() as u64, 0o755]), 0);
+    assert_eq!(call(&mut h, "chmod", &[folder.as_ptr() as u64, 0o700]), 0);
+    assert_eq!(
+        stat_of(&mut h, "stat", folder.as_ptr() as u64).unwrap().0,
+        0o040_700
+    );
+    assert_eq!(
+        call(
+            &mut h,
+            "chmod",
+            &[cstring("missing").as_ptr() as u64, 0o600]
+        ),
+        u64::MAX
+    );
+    assert_eq!(errno(&h), ENOENT as u32);
+}
+
+#[test]
+fn utimensat_sets_the_modification_time_that_stat_reports() {
+    let mut h = host();
+    let file = cstring("t");
+    let fd = open(&mut h, "t", O_CREAT | O_WRONLY);
+
+    call(&mut h, "close", &[fd]);
+    // struct timespec times[2]: the access time is not kept, the modification time is.
+    let mut times = [0u64; 4];
+
+    times[2] = 1_500_000_000;
+    times[3] = 123_456_789;
+    let at_cwd = (-100i64) as u64;
+
+    assert_eq!(
+        call(
+            &mut h,
+            "utimensat",
+            &[at_cwd, file.as_ptr() as u64, times.as_ptr() as u64, 0]
+        ),
+        0
+    );
+    assert_eq!(mtime_of(&mut h, "t"), (1_500_000_000, 123_456_789));
+
+    // UTIME_OMIT leaves it alone; writing moves it on and clears the fraction.
+    times[3] = 0x3fff_fffe;
+    assert_eq!(
+        call(
+            &mut h,
+            "utimensat",
+            &[at_cwd, file.as_ptr() as u64, times.as_ptr() as u64, 0]
+        ),
+        0
+    );
+    assert_eq!(mtime_of(&mut h, "t"), (1_500_000_000, 123_456_789));
+    let fd = open(&mut h, "t", O_WRONLY);
+
+    write_to(&mut h, fd, b"x");
+    call(&mut h, "close", &[fd]);
+    let (seconds, nanos) = mtime_of(&mut h, "t");
+
+    assert_ne!(seconds, 1_500_000_000);
+    assert_eq!(nanos, 0);
+
+    // A missing path fails.
+    let none = cstring("none");
+
+    assert_eq!(
+        call(
+            &mut h,
+            "utimensat",
+            &[at_cwd, none.as_ptr() as u64, times.as_ptr() as u64, 0]
+        ),
+        u64::MAX
+    );
+    assert_eq!(errno(&h), ENOENT as u32);
+}
+
+#[test]
+fn symbolic_links_are_followed_by_paths_and_reported_by_lstat_and_readlink() {
+    let mut h = host();
+    let (target, link, folder, via) = (
+        cstring("target.txt"),
+        cstring("l"),
+        cstring("d"),
+        cstring("dl"),
+    );
+    let ptr = |c: &Vec<u8>| c.as_ptr() as u64;
+
+    // A link may point at nothing yet: stat follows it and fails, lstat sees the link.
+    assert_eq!(call(&mut h, "symlink", &[ptr(&target), ptr(&link)]), 0);
+    assert_eq!(
+        call(&mut h, "symlink", &[ptr(&target), ptr(&link)]),
+        u64::MAX
+    );
+    assert_eq!(errno(&h), EEXIST as u32);
+    assert_eq!(stat_of(&mut h, "stat", ptr(&link)), Err(ENOENT as u32));
+    let (mode, size, _) = stat_of(&mut h, "lstat", ptr(&link)).unwrap();
+
+    assert_eq!(mode & 0o170_000, 0o120_000);
+    assert_eq!(size, 10);
+
+    // Once the target exists the link reads through to it.
+    let fd = open(&mut h, "target.txt", O_CREAT | O_WRONLY);
+
+    write_to(&mut h, fd, b"hi");
+    call(&mut h, "close", &[fd]);
+    assert_eq!(stat_of(&mut h, "stat", ptr(&link)).unwrap().1, 2);
+    let fd = open(&mut h, "l", 0);
+
+    assert_eq!(read_from(&mut h, fd, 2), b"hi");
+
+    // readlink gives the text, cut to the buffer and with no terminator.
+    let mut buffer = [0u8; 4];
+
+    assert_eq!(
+        call(
+            &mut h,
+            "readlink",
+            &[ptr(&link), buffer.as_mut_ptr() as u64, 4]
+        ),
+        4
+    );
+    assert_eq!(&buffer, b"targ");
+    assert_eq!(
+        call(
+            &mut h,
+            "readlink",
+            &[ptr(&target), buffer.as_mut_ptr() as u64, 4]
+        ),
+        u64::MAX
+    );
+    assert_eq!(errno(&h), EINVAL as u32);
+    assert_eq!(
+        call(
+            &mut h,
+            "readlink",
+            &[ptr(&cstring("none")), buffer.as_mut_ptr() as u64, 4]
+        ),
+        u64::MAX
+    );
+    assert_eq!(errno(&h), ENOENT as u32);
+
+    // A link to a folder is entered by the paths below it, and is listed by name.
+    assert_eq!(call(&mut h, "mkdir", &[ptr(&folder), 0o755]), 0);
+    let fd = open(&mut h, "d/x", O_CREAT | O_WRONLY);
+
+    write_to(&mut h, fd, b"in");
+    call(&mut h, "close", &[fd]);
+    assert_eq!(call(&mut h, "symlink", &[ptr(&folder), ptr(&via)]), 0);
+    let fd = open(&mut h, "dl/x", 0);
+
+    assert_eq!(read_from(&mut h, fd, 2), b"in");
+    assert!(h.fs.list("/tmp").iter().any(|(name, _)| name == "dl"));
+
+    // Removing the link leaves what it pointed at.
+    assert_eq!(call(&mut h, "unlink", &[ptr(&link)]), 0);
+    assert_eq!(stat_of(&mut h, "lstat", ptr(&link)), Err(ENOENT as u32));
+    assert_eq!(stat_of(&mut h, "stat", ptr(&target)).unwrap().1, 2);
+
+    // Links that point at each other are a loop.
+    let (a, b) = (cstring("a"), cstring("b"));
+
+    assert_eq!(call(&mut h, "symlink", &[ptr(&b), ptr(&a)]), 0);
+    assert_eq!(call(&mut h, "symlink", &[ptr(&a), ptr(&b)]), 0);
+    assert_eq!(stat_of(&mut h, "stat", ptr(&a)), Err(40));
 }

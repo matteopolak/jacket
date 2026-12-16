@@ -43,8 +43,8 @@ fn windows_target_run_reads_and_walks_real_host_files() {
         r#"
         #import "Basic";
         #import "File";
-        #import "Extensions/File_Map";
         #import "File_Utilities";
+        Files :: #import "Extensions/File";
         #import "Compiler";
         #run {{
             // Access target compiler state so this run cannot succeed through the host twin.
@@ -69,11 +69,11 @@ fn windows_target_run_reads_and_walks_real_host_files() {
             count: int;
             assert(visit_files("{dir}", true, *count, (info: *File_Visit_Info, count: *int) {{ count.* += 1; }}));
             assert(count == {entry_count});
-            mapped, mapped_ok := map_entire_file_start("{input}");
-            assert(mapped_ok && mapped.data == "host bytes: café 😀");
-            unmap_entire_file(*mapped);
+            mapped, mapping_failure := Files.map("{input}");
+            assert(!Files.failed(mapping_failure) && cast(string) mapped.data == "host bytes: café 😀");
+            assert(!Files.failed(Files.unmap(*mapped)));
             assert(mapped.data.count == 0);
-            unmap_entire_file(*mapped);
+            assert(!Files.failed(Files.unmap(*mapped)));
             assert(compare_apollo_times(current_time_monotonic(), APOLLO_TIME_INVALID) != 0);
             assert(current_time_consensus().low != 0);
             _, missing := file_open("{dir}/missing.txt");

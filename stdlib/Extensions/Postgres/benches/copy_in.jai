@@ -4,7 +4,7 @@
 // tests/start_server.sh) when that is set, and a managed server otherwise.
 #import "Extensions/Testing";
 #import "Basic";
-#import "Extensions/Environment";
+#import "Extensions/System";
 Copy_Io :: #import "Extensions/Io";
 Copy_Pg :: #import "Extensions/Postgres";
 

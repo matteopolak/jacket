@@ -11,7 +11,8 @@
 #import "String";
 #import "File";
 POSIX :: #import "POSIX";
-#import "Extensions/Environment";
+#import "Extensions/System";
+Files :: #import "Extensions/File";
 Io :: #import "Extensions/Io";
 Pg :: #import "Extensions/Postgres";
 
@@ -3565,7 +3566,7 @@ run_command :: (l: *Loop, name: string) -> Command_Status {
 
             if found && begins_with(arg, "|") {
                 psql.gpipe = copy_string(advance(arg, 1));
-                psql.gfile = sprint("%/psql-pipe-%", temp_directory(), POSIX.getpid());
+                psql.gfile = sprint("%/psql-pipe-%", Files.temp_root(), POSIX.getpid());
             } else if found {
                 psql.gfile = arg;
             }

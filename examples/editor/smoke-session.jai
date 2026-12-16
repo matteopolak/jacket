@@ -4,6 +4,7 @@
 // `jaic examples/editor/smoke.jai -interp`). It exits non-zero on the first failed check.
 
 #import "String";
+Files :: #import "Extensions/File";
 #load "editor.jai";
 
 failures := 0;
@@ -58,7 +59,7 @@ read_text :: (path: string) -> string {
 }
 
 run_smoke :: (gpu_frame: bool = false) {
-    base := temp_directory();
+    base := Files.temp_root();
 
     root := tprint("%/jacket-editor-smoke-%", base, to_milliseconds(current_time_monotonic()));
 

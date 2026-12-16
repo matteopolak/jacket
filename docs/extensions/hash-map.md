@@ -65,7 +65,7 @@ for value, name: ages print("% is %\n", name, value);   // `it_index` is the key
 for ages if it < 18 remove it;                          // removal inside the loop is supported
 ```
 
-`Map.Map(Key, Value, hash, equal)` takes an optional hash `(Key) -> u32` and an optional equality `(Key, Key) -> bool`.
+`Map.Map(Key, Value, hash, equal)` takes an optional hash `(Key) -> u64` and an optional equality `(Key, Key) -> bool`. Without them, integers, enums, bools and pointers use `fx_hash` of `Extensions/Digest`, strings use `xxh3`, floats hash by value, and any other key (a struct) is hashed as its bytes, so a struct key needs an `equal` and no padding that differs between equal keys. The map uses the whole 64-bit hash as it comes: the low bits pick the first group and the top seven bits are the tag, so a custom hash should mix well at both ends. The fast hashes of Digest (`fx_hash`, `xxh3`, `xxh64`, `fnv1a`, `meow`) can be named directly (`hash = Digest.fnv1a`); the doc comment of `Map` shows a custom key.
 
 - A map is zero-initialized and allocates on first insert.
 - Iteration order is not stable.
@@ -74,7 +74,7 @@ for ages if it < 18 remove it;                          // removal inside the lo
 
 ## Layout and probing
 
-- One allocation holds `capacity` control bytes, then `capacity` entries. A control byte is `EMPTY` (`0xFF`), `DELETED` (`0x80`) or the top seven bits of the spread hash.
+- One allocation holds `capacity` control bytes, then `capacity` entries. A control byte is `EMPTY` (`0xFF`), `DELETED` (`0x80`) or the top seven bits of the hash.
 - Lookup starts at the group chosen by the low hash bits and compares its 16 control bytes against the tag in one SIMD compare; keys are compared only for those candidates. A group with an `EMPTY` slot ends the search; otherwise probing moves by triangular offsets.
 - The load limit is 7/8. Removing marks a slot `EMPTY` if its group already has an empty slot, `DELETED` otherwise. When `growth_left` reaches zero the map is rebuilt at the same size (dropping tombstones) if at most half the limit is live, and doubled otherwise.
 - `for` walks groups by occupied-slot bits and skips empty groups.

@@ -3,7 +3,7 @@
 #import "String";
 T :: #import "Extensions/Toml";
 J :: #import "Extensions/Json";
-Env :: #import "Extensions/Environment";
+Env :: #import "Extensions/System";
 
 #if OS == .WASM {
     libc :: #system_library "libc";

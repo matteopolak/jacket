@@ -15,7 +15,7 @@ a := splat(f32x4, 1.5) * indices(f32x4);           // 0 1.5 3 4.5
 print("%\n", reduce_add(a));                       // 9
 ```
 
-`#module_parameters(VECTOR_BYTES := 16)` is the preferred width. Wasm builds run scalar code unless built with `+simd128`. [Byte_Search](byte-search.md), [Json](json.md) and the [HTTP codec](http-codec.md) use this module.
+`#module_parameters(VECTOR_BYTES := 16)` is the preferred width. Wasm builds run scalar code unless built with `+simd128`. [Text](text.md), [Json](json.md) and the [HTTP codec](http-codec.md) use this module.
 
 ## Vectors and masks
 

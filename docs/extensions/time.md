@@ -152,7 +152,7 @@ System-zone lookup uses `TZ` (a POSIX string, `:name` or an IANA name), then `/e
 
 TZif versions 1 to 4 and their POSIX footers are supported. Leap seconds are rejected.
 
-The module imports `Basic`, `String`, `File`, `Hash_Table`, `Atomics`, `Extensions/Environment` and `Extensions/Json`. `timestamp_now` reuses `Basic.current_time_consensus()`. No embedded tz database or external service is required.
+The module imports `Basic`, `String`, `File`, `Hash_Table`, `Atomics`, `Extensions/System` and `Extensions/Json`. `timestamp_now` reuses `Basic.current_time_consensus()`. No embedded tz database or external service is required.
 
 ## Representation and range
 

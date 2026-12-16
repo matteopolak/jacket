@@ -98,7 +98,7 @@ Room :: struct {
 Model :: struct {
     rooms: [..] *Room;
     history_limit: s64 = 20;
-    log: File;
+    log: F.Stream;
     opened: bool;
     failed: bool;
 }
@@ -134,7 +134,7 @@ record_message :: (model: *Model, room: *Room, nick: string, text: string) -> bo
 
     defer free(digest);
     record := tprint("%\t%\n", body, digest);
-    if model.failed || !file_write(*model.log, record) || !file_flush(model.log) {
+    if model.failed || F.failed(F.write_string(*model.log, record)) || F.failed(F.flush(*model.log)) {
         model.failed = true;
         return false;
     }
@@ -146,11 +146,11 @@ record_message :: (model: *Model, room: *Room, nick: string, text: string) -> bo
 
 // Only an unterminated final record is recoverable. A corrupt complete line fails closed.
 model_open :: (model: *Model, path: string) -> bool {
-    data, exists := read_entire_file(path);
-    if !exists {
-        probe, ok := file_open(path, for_writing = true, keep_existing_content = true);
-        if !ok return false;
-        file_close(*probe);
+    data, read_failure := F.read_text(path);
+    if F.failed(read_failure) {
+        probe, opened := F.open(path, .APPEND);
+        if F.failed(opened) return false;
+        F.close(*probe);
     }
 
     defer free(data);
@@ -160,8 +160,7 @@ model_open :: (model: *Model, path: string) -> bool {
         newline := find_index_from_left(rest, #char "\n");
 
         if newline < 0 {
-            recovery := tprint("%.recover", path);
-            if !write_entire_file(recovery, slice(data, 0, at)) || !replace_file(recovery, path) return false;
+            if F.failed(F.write_text(path, slice(data, 0, at))) return false;
             break;
         }
 
@@ -184,13 +183,16 @@ model_open :: (model: *Model, path: string) -> bool {
         at += newline + 1;
     }
 
-    model.log, model.opened = file_open(path, for_writing = true, keep_existing_content = true);
+    opened: F.Fs_Failure;
 
-    return model.opened && file_seek(model.log, 0, .END);
+    model.log, opened = F.open(path, .APPEND);
+    model.opened = !F.failed(opened);
+
+    return model.opened;
 }
 
 model_free :: (model: *Model) {
-    if model.opened file_close(*model.log);
+    if model.opened F.close(*model.log);
 
     for model.rooms {
         for message: it.history {

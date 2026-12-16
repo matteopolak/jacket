@@ -202,7 +202,7 @@ beside :: (path: string, loc := #caller_location) -> string {
 
 #scope_module
 Basic :: #import "Basic";
-Utf8 :: #import "Extensions/Utf8";
+Utf8 :: #import "Extensions/Text";
 #import "Basic";
 #import "String";
 

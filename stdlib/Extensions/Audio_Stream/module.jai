@@ -16,7 +16,7 @@ A :: #import "Adpcm";
 }
 
 Extras :: #import "internal/audio/wav-extras";
-Utf8 :: #import "Extensions/Utf8";
+Utf8 :: #import "Extensions/Text";
 #scope_export
 
 // An open decoder. Keep it on one thread, close it before reuse, and do not copy it.

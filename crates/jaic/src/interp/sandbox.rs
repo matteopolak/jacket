@@ -42,6 +42,11 @@ use guest::{
 use symbols::{LibcFn, SandboxFn};
 
 use super::errno::{EBADF, EEXIST, EINVAL, EISDIR, ENOENT, ENOTDIR, ENOTEMPTY, EPERM};
+
+/// Too many levels of symbolic links (Linux number; `set_errno` renumbers it).
+const ELOOP: u64 = 40;
+const S_IFLNK: u32 = 0o120_000;
+
 use super::posix::{Open, PosixAbi, StatSyscall, records};
 use crate::sema::SharedFs;
 use crate::shared::Shared;
@@ -65,6 +70,12 @@ pub(super) struct SandboxFs {
     inodes: HashMap<String, u64>,
     /// Modification times: every change of a file advances a virtual clock by one second.
     mtimes: HashMap<String, u64>,
+    /// Permission bits set by `chmod`; a path without an entry has the default for its kind.
+    modes: HashMap<String, u32>,
+    /// The fraction of a second of a time set by `utimensat`; every other time is whole seconds.
+    mtime_nanos: HashMap<String, u32>,
+    /// Symbolic links: the path of each, and the text it holds.
+    symlinks: HashMap<String, String>,
     clock: u64,
 }
 
@@ -105,12 +116,15 @@ impl SandboxFs {
         }
 
         self.mtimes.insert(path.to_string(), stamp);
+        self.mtime_nanos.remove(path);
     }
 
     /// `path` no longer names a file (its other names keep the contents).
     fn forget(&mut self, path: &str) {
         self.inodes.remove(path);
         self.mtimes.remove(path);
+        self.mtime_nanos.remove(path);
+        self.modes.remove(path);
     }
 
     fn exists_file(&self, path: &str) -> bool {
@@ -210,7 +224,56 @@ impl SandboxFs {
             }
         }
 
+        for link in self.symlinks.keys() {
+            if let Some(name) = link.strip_prefix(&prefix).filter(|n| !n.contains('/')) {
+                out.insert(name.to_string(), false);
+            }
+        }
+
         out.into_iter().collect()
+    }
+
+    /// `path` with the symbolic links on the way replaced by what they point at; the last part
+    /// too when `follow_last`. The error is `ELOOP` after 40 links.
+    fn resolve(&self, path: &str, follow_last: bool) -> Result<String, u64> {
+        if self.symlinks.is_empty() {
+            return Ok(path.to_string());
+        }
+
+        let mut current = path.to_string();
+        let mut hops = 0;
+
+        'again: loop {
+            let parts: Vec<&str> = current.split('/').filter(|c| !c.is_empty()).collect();
+            let mut prefix = String::new();
+
+            for (index, part) in parts.iter().enumerate() {
+                let here = format!("{prefix}/{part}");
+                let last = index + 1 == parts.len();
+
+                if let Some(text) = self.symlinks.get(&here).filter(|_| !last || follow_last) {
+                    hops += 1;
+
+                    if hops > 40 {
+                        return Err(ELOOP);
+                    }
+
+                    let base = if text.starts_with('/') {
+                        text.clone()
+                    } else {
+                        format!("{prefix}/{text}")
+                    };
+
+                    current = absolute("/", &format!("{base}/{}", parts[index + 1..].join("/")));
+
+                    continue 'again;
+                }
+
+                prefix = here;
+            }
+
+            return Ok(current);
+        }
     }
 }
 
@@ -526,7 +589,28 @@ impl SandboxHost {
         u64::MAX
     }
 
+    /// The absolute path `ptr` names, with every link on the way followed. A loop of links is
+    /// left as it is (use `path_checked` to learn of it).
     fn path(&self, ptr: u64) -> String {
+        let raw = self.raw_path(ptr);
+
+        self.fs.resolve(&raw, true).unwrap_or(raw)
+    }
+
+    /// Like `path`, but the error of a loop of links is returned.
+    fn path_checked(&self, ptr: u64) -> Result<String, u64> {
+        self.fs.resolve(&self.raw_path(ptr), true)
+    }
+
+    /// The absolute path `ptr` names, following the links on the way but not one at the end: for
+    /// the calls that work on a link itself (`lstat`, `unlink`, `rename`, `symlink`).
+    fn path_nofollow(&self, ptr: u64) -> String {
+        let raw = self.raw_path(ptr);
+
+        self.fs.resolve(&raw, false).unwrap_or(raw)
+    }
+
+    fn raw_path(&self, ptr: u64) -> String {
         absolute(
             if self.cwd.is_empty() {
                 "/"
@@ -701,20 +785,25 @@ impl SandboxHost {
 
     fn fill_stat(&self, path: &str, out: u64) -> Result<(), u64> {
         let inode = self.fs.inode(path);
+        let link_size = self.fs.symlinks.get(path).map(|text| text.len() as u64);
         let links = 1 + self
             .fs
             .inodes
             .iter()
             .filter(|(p, i)| **i == inode && p.as_str() != path)
             .count() as u64;
-        let (mode, size) = if self.fs.is_dir(path) {
-            (S_IFDIR | 0o755, 4096)
+        let (kind, default, size) = if let Some(size) = link_size {
+            (S_IFLNK, 0o777, size)
+        } else if self.fs.is_dir(path) {
+            (S_IFDIR, 0o755, 4096)
         } else if self.fs.exists_file(path) {
-            (S_IFREG | 0o644, self.fs.file_size(path) as u64)
+            (S_IFREG, 0o644, self.fs.file_size(path) as u64)
         } else {
             return Err(ENOENT);
         };
+        let mode = kind | self.fs.modes.get(path).copied().unwrap_or(default);
         let mtime = self.fs.mtimes.get(path).copied().unwrap_or(BASE_MTIME) as i64;
+        let nanos = self.fs.mtime_nanos.get(path).copied().unwrap_or(0);
         let file = records::FileStat {
             dev: 1,
             inode,
@@ -726,7 +815,7 @@ impl SandboxHost {
             size,
             blksize: 4096,
             blocks: size.div_ceil(512),
-            times: [(mtime, 0); 4],
+            times: [(mtime, 0), (mtime, nanos), (mtime, 0), (mtime, 0)],
         };
 
         records::fill_stat(self.abi(), out, &file);

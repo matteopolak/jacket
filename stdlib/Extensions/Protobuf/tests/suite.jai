@@ -3,7 +3,7 @@
 #import "Extensions/Testing";
 Fuzz :: #import "Extensions/Fuzz";
 Proto :: #import "Extensions/Protobuf";
-Utf8 :: #import "Extensions/Utf8";
+Utf8 :: #import "Extensions/Text";
 Api :: #import "Extensions/Protobuf/Schema"(PATH = #run Proto.beside("fixtures/all.proto"));
 Flat :: #import "Extensions/Protobuf/Schema"(PATH = #run Proto.beside("fixtures/all.proto"), MAP = .ARRAY, STRIP_ENUM_PREFIX = true);
 Tables :: #import "Extensions/Protobuf/Schema"(PATH = #run Proto.beside("fixtures/all.proto"), MAP = .TABLE);

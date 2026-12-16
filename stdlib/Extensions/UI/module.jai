@@ -51,9 +51,9 @@
 #import "File";
 #import "Input";
 #import "freetype";
-#import "Extensions/Environment";
+#import "Extensions/System";
 #import "Extensions/Text_Buffer";
-Utf8 :: #import "Extensions/Utf8";
+Utf8 :: #import "Extensions/Text";
 #import "Extensions/WebGPU";
 #import "Window_Type";
 #import "Window_Creation";

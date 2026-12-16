@@ -1,7 +1,7 @@
 // Run with jacket bench --path stdlib/Extensions/Postgres.
 #import "Extensions/Testing";
 #import "Basic";
-#import "Extensions/Environment";
+#import "Extensions/System";
 Io :: #import "Extensions/Io";
 Pg :: #import "Extensions/Postgres";
 

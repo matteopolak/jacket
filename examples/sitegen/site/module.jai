@@ -12,9 +12,7 @@
 
 #import "Basic";
 #import "String";
-#import "File";
-#import "File_Utilities";
-#import "Extensions/Directory_List";
+F :: #import "Extensions/File";
 #import "Hash_Table";
 #import "Sort";
 #import "Xar";

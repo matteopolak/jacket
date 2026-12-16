@@ -14,7 +14,7 @@ terminate_process :: (status: s32) {
     else exit(status);
 }
 
-Env :: #import "Extensions/Environment";
+Env :: #import "Extensions/System";
 
 #if OS == .WINDOWS {
     Windows :: #import "Windows";

@@ -99,25 +99,27 @@ load_site :: (site: *Site) -> error: string {
     if template_error.count > 0 return template_error;
 
     // Files only, as paths below the source folder, in path order.
-    paths, listing_error, _ := list_directory(site.src, .{ recursive = true });
+    entries, listing_failure, _ := F.list(site.src, .{ recursive = true });
 
-    defer free_listing(paths);
+    defer F.free_entries(entries);
 
-    if listing_error != .NONE return sprint("cannot read %", site.src);
+    if F.failed(listing_failure) return sprint("cannot read %", site.src);
 
     // The output folder may be inside the source folder.
     out_prefix := tprint("%/", site.src);
     inside := begins_with(site.out, out_prefix);
     out_relative := ifx inside then slice(site.out, out_prefix.count, site.out.count - out_prefix.count) else "";
 
-    for relative: paths {
+    for entry: entries {
+        relative := entry.path;
+
         if inside && (relative == out_relative || begins_with(relative, tprint("%/", out_relative))) continue;
         if is_private(relative) continue;
 
         path := tprint("%/%", site.src, relative);
-        data, ok := read_entire_file(path);
+        data, read_failure := F.read_text(path);
 
-        if !ok return sprint("cannot read %", path);
+        if F.failed(read_failure) return sprint("cannot read %", path);
 
         if ends_with(relative, ".md") load_page(site, relative, data);
         else add_asset(*site.assets, relative, data);
@@ -133,13 +135,13 @@ load_template :: (site: *Site) -> error: string {
     if path.count == 0 {
         path = tprint("%/_template.html", site.src);
 
-        if !file_exists(path) path = "";
+        if !F.exists(path) path = "";
     }
 
     if path.count > 0 {
-        text, ok := read_entire_file(path);
+        text, read_failure := F.read_text(path);
 
-        if !ok return sprint("cannot read the template %", path);
+        if F.failed(read_failure) return sprint("cannot read the template %", path);
 
         source = text;
     }
@@ -208,9 +210,9 @@ write_site :: (site: *Site) -> error: string {
 write_output :: (site: *Site, relative: string, data: string) -> bool {
     path := tprint("%/%", site.out, relative);
 
-    if !make_directory_if_it_does_not_exist(path_strip_filename(path), recursive = true) return false;
+    if F.failed(F.make_dir(F.parent(path), parents = true)) return false;
 
-    if !write_entire_file(path, data) return false;
+    if F.failed(F.write_text(path, data)) return false;
 
     array_add(*site.written, relative);
 

@@ -51,7 +51,7 @@ Basic allocation and copy, and compiler SIMD lowering. AES operations may be sof
 
 ### Verifying a change
 
-`stdlib/meow_hash/tests/exact.jai` uses direct C `malloc` and `free` to cover exact heap extents, including aligned allocator slack that Basic may otherwise reserve. It also covers stack inputs, all short lengths and alignments, direct finalization, streaming splits, dirty states, and protected pages on POSIX. Existing binary fixtures preserve digest and stored-state compatibility, including table mutations. `Extensions/Meow_Portable` tests compare independent scalar results.
+`stdlib/meow_hash/tests/exact.jai` uses direct C `malloc` and `free` to cover exact heap extents, including aligned allocator slack that Basic may otherwise reserve. It also covers stack inputs, all short lengths and alignments, direct finalization, streaming splits, dirty states, and protected pages on POSIX. Existing binary fixtures preserve digest and stored-state compatibility, including table mutations. `Extensions/Digest` tests compare independent scalar results.
 
 The diagnostic driver selects an AES-capable x64 host. An ARM portable pass does not establish native x64 safety.
 

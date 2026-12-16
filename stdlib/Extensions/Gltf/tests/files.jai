@@ -5,7 +5,7 @@
     #import "Basic";
     #import "String";
     #import "File";
-    #import "Extensions/Environment";
+    #import "Extensions/System";
     #import "Extensions/Testing";
     #import "Extensions/Gltf";
     #import,file "../../test-support/counting-allocator.jai";

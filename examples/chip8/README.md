@@ -79,6 +79,6 @@ jp start
 
 ## Dependencies and verification
 
-The CLI uses `Extensions/Args`, `File` and `Basic`; the core uses PCG's caller-owned RNG and `Extensions/Meow_Portable.hash_bytes`. That portable scalar API produces the same Meow 0.5 lanes on ARM and x64 without needing AES-NI. The window uses `Simp`, `Window_Creation`, `Input`, `Math` and `Sound_Player`, and their platform OpenGL/audio libraries. No packages are installed by this app.
+The CLI uses `Extensions/Args`, `File` and `Basic`; the core uses PCG's caller-owned RNG and `Extensions/Digest.meow_lanes`. That portable scalar API produces the same Meow 0.5 lanes on ARM and x64 without needing AES-NI. The window uses `Simp`, `Window_Creation`, `Input`, `Math` and `Sound_Player`, and their platform OpenGL/audio libraries. No packages are installed by this app.
 
 Smoke rebuilds both Jai executables, assembles all four ROMs, checks twelve committed framebuffer digests across the three presets, checks replay/seed differences while the paddle demo is active, rejects invalid inputs, and attempts twelve real window frames when display access is available. Frame hashes include all 8192 bytes of the 128-stride framebuffer, including zero inactive cells; they measure emulation output, not GPU rendering. Native window interaction, actual pixel appearance and audible output require a usable desktop/audio device and manual acceptance.

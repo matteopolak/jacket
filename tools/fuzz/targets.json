@@ -321,7 +321,7 @@
   "Extensions/Service": {
     "skip": "touches files, the network, processes, threads or the machine's global state"
   },
-  "Extensions/Environment": {
+  "Extensions/System": {
     "skip": "touches files, the network, processes, threads or the machine's global state"
   },
   "Extensions/Wasi_Runtime": {
@@ -508,9 +508,16 @@
     "known": {},
     "hooks": "properties/Csv.jai"
   },
-  "Extensions/Utf8": {
+  "Extensions/Text": {
     "deny": {
-      "decode": "its doc comment says `at` must be inside the text; the Utf8 hooks decode at valid positions"
+      "decode": "its doc comment says `at` must be inside the text; the Utf8 hooks decode at valid positions",
+      "split": "an empty separator stops the program, by its doc comment",
+      "replace": "an empty `from` stops the program, by its doc comment",
+      "repeat": "a negative count stops the program, by its doc comment",
+      "parse_uint": "a base outside 2 to 36 stops the program, by its doc comment",
+      "parse_int": "a base outside 2 to 36 stops the program, by its doc comment",
+      "format_int": "a base outside 2 to 36 stops the program, by its doc comment",
+      "format_uint": "a base outside 2 to 36 stops the program, by its doc comment"
     },
     "known": {}
   },

@@ -33,7 +33,7 @@ Exit status, like grep: `0` when a line matched, `1` when none did, `2` for a ba
 
 ## How it works
 
-`list_files` lists each folder with `visit_directory` from `Extensions/Directory_List` (sorted, and hidden folders are not entered), filters by glob, then orders the paths of the several roots among themselves and drops repeats. Every file becomes a `Job`; the jobs are handed to a `Thread_Group`, and `shutdown` runs the queued jobs and joins the workers. The pattern is compiled once; each worker takes a `Regex.clone` of it in the group's `worker_start` hook.
+`list_files` lists each folder with `walk` from `Extensions/File` (sorted, and hidden folders are not entered), filters by glob, then orders the paths of the several roots among themselves and drops repeats. Every file becomes a `Job`; the jobs are handed to a `Thread_Group`, and `shutdown` runs the queued jobs and joins the workers. The pattern is compiled once; each worker takes a `Regex.clone` of it in the group's `worker_start` hook.
 
 A worker owns a `Worker`: a `Matcher` (made on its first job, because a compiled regex keeps a search cache that two threads cannot share) and one output buffer. Scanning a file appends its finished output lines to the worker's buffer, and the job remembers where they start and how long they are. When every job is done `join_output` reads the buffers back in job order, which is path order. Which worker ran which file never reaches the output.
 
