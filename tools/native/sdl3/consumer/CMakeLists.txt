@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
 project(JaiSDL3InstalledConsumer LANGUAGES C CXX)
-if(NOT JAI_SDL3_PREFIX OR NOT SDL3_DIR OR NOT JAI_SDL3_PLATFORM)
+if(NOT JAI_SDL3_PREFIX OR NOT SDL3_DIR OR NOT JAI_SDL3_PLATFORM OR NOT JAI_SDL3_VERSION OR NOT JAI_SDL3_VERSION_NUMBER)
   message(FATAL_ERROR "An explicit relocated SDL3 SDK prefix/config and target are required")
 endif()
-find_package(SDL3 3.4.18 EXACT CONFIG REQUIRED COMPONENTS Headers SDL3-static SDL3-shared
+find_package(SDL3 ${JAI_SDL3_VERSION} EXACT CONFIG REQUIRED COMPONENTS Headers SDL3-static SDL3-shared
              PATHS "${JAI_SDL3_PREFIX}" NO_DEFAULT_PATH)
 
 # Reject any accidental reference to the original staging tree or a system SDK.
@@ -53,6 +53,7 @@ foreach(language c cpp)
                           CXX_STANDARD 11 CXX_STANDARD_REQUIRED YES
                           RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${target}")
     target_link_libraries(${target} PRIVATE SDL3::SDL3-${mode})
+    target_compile_definitions(${target} PRIVATE JAI_SDL3_VERSION_NUMBER=${JAI_SDL3_VERSION_NUMBER})
     if(JAI_SDL3_PLATFORM MATCHES "arm64$")
       target_compile_definitions(${target} PRIVATE JAI_CONSUMER_ARM64=1)
     else()

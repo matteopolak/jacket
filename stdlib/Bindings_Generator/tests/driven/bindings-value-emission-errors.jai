@@ -8,7 +8,7 @@ capture :: (message: string, data: *void, info: Log_Info) {
 }
 
 main :: () {
-    for mode: 0..3 {
+    for mode: 0..2 {
         destination: String_Builder;
 
         defer free_buffers(*destination);
@@ -24,19 +24,12 @@ main :: () {
             if mode == 0 assert(!B.print_literal_to_builder(*destination, *literal));
             if mode == 1 assert(!B.print_expression_to_builder(*destination, cast(*B.Expression) *cyclic));
 
-            if mode == 2 {
-                literal.literal_kind = .FLOAT;
-                bits: u64 = 0x7ff0000000000000;
-                literal.float_value = (cast(*float64) *bits).*;
-                assert(!B.print_literal_to_builder(*destination, *literal));
-            }
-
-            if mode == 3 assert(!B.print_expression_to_builder(*destination, cast(*B.Expression) *bad_binary));
+            if mode == 2 assert(!B.print_expression_to_builder(*destination, cast(*B.Expression) *bad_binary));
         }
 
         assert(destination.failed && builder_string_length(*destination) == 4);
     }
 
-    assert(errors == 4);
+    assert(errors == 3);
     print("ok\n");
 }

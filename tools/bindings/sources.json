@@ -4,11 +4,11 @@
   "sources": {
     "sdl3": {
       "repository": "libsdl-org/SDL",
-      "revision": "release-3.4.18",
+      "revision": "release-3.4.22",
       "version": "^release-(.+)$",
       "archive": {
         "url": "https://github.com/libsdl-org/SDL/releases/download/{revision}/SDL3-{version}.tar.gz",
-        "sha256": "9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3",
+        "sha256": "60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427",
         "root": "SDL3-{version}"
       },
       "license": [
@@ -26,10 +26,10 @@
     },
     "sdl2-runtime-headers": {
       "repository": "libsdl-org/sdl2-compat",
-      "revision": "release-2.32.70",
+      "revision": "release-2.32.76",
       "archive": {
         "url": "https://codeload.github.com/libsdl-org/sdl2-compat/tar.gz/refs/tags/{revision}",
-        "sha256": "e4a8bd5a7052418b8f9cb031e31927389051c22b81d9069806d70b047d856d12",
+        "sha256": "1aa4e02dd19f37a13b6aa0096e86726162838431d51a791d6a60b6975440fe57",
         "root": "sdl2-compat-{revision}"
       },
       "latest": {
@@ -39,18 +39,18 @@
     },
     "lz4": {
       "repository": "lz4/lz4",
-      "revision": "v1.10.0",
+      "revision": "v1.11.1",
       "version": "^v(.+)$",
       "archive": {
         "url": "https://github.com/lz4/lz4/releases/download/{revision}/lz4-{version}.tar.gz",
-        "sha256": "537512904744b35e232912055ccf8ec66d768639ff3abe5788d90d792ec5f48b",
+        "sha256": "683fed08a844ad012196381e40badf80c0bbe4962959761416d41c9e67d77ec7",
         "root": "lz4-{version}"
       },
       "files": {
-        "lib/lz4.c": "9396f7de527bc8435de9c7569fb7998e56545a84b4f3c2d808c0235c01774539",
-        "lib/lz4.h": "26b82efc53d1570f3b54eef02e9c4764c1ad374ff03cac04e2ced5ea4d4c552f",
-        "lib/lz4hc.c": "126cafafdb91767e6e55238298a910903851b35b2cee27ce80ae2280469ee232",
-        "lib/lz4hc.h": "e43824e8a9ba16f54100c4ccbccfa5782a858ca9ab83c48aac303fea3e76e21e",
+        "lib/lz4.c": "2e58f124f1032f15aecc99772b7de624c4289245729fa5403506f00b06a54937",
+        "lib/lz4.h": "c204caad0638a12c9ce80831094ec8fffb34aa57e74307067b08fc9452fc2611",
+        "lib/lz4hc.c": "44344dc172a6b8f6e4b915d0e792f32911b966d1df1d39731674327ffaec40f3",
+        "lib/lz4hc.h": "8b55bd835048b399ab451dad77d40227fcbcce5d2db7b622a79d92f36dc563e1",
         "lib/LICENSE": "8b58c446121a109ccf32edc094bba3010a3d85e4ee3702950db55e4d3e87736c"
       },
       "license": ["lib/LICENSE"],
@@ -74,13 +74,13 @@
     },
     "stb": {
       "repository": "nothings/stb",
-      "revision": "2c980bb59875b0d32144a71867fbdebb2f77cd20",
+      "revision": "21866938dc8288aec83f31bb02e655a0d3847cd7",
       "files": {
-        "stb_image.h": "594c2fe35d49488b4382dbfaec8f98366defca819d916ac95becf3e75f4200b3",
-        "stb_image_write.h": "cbd5f0ad7a9cf4468affb36354a1d2338034f2c12473cf1a8e32053cb6914a05",
+        "stb_image.h": "dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020",
+        "stb_image_write.h": "5d89edc8bffd848f3e138b2a1dbec67aadbed591894bde16ade7c83dc233af9b",
         "deprecated/stb_image_resize.h": "6a0e75adbabb48df9031c2e39ccd97437bb226fe31e7d4a01c7bf70a18d32ec6",
-        "stb_vorbis.c": "4c7cb2ff1f7011e9d67950446b7eb9ca044f2e464d76bfbb0b84dd2e23e65636",
-        "LICENSE": "bebfe904b14301657e4e5d655c811d51fd31b97c455b9cc2d8600d6bac6cff63"
+        "stb_vorbis.c": "97a8febc738e6a29fafc8d8bc557c7f17ad3db7ba6544485f59395cc6008b764",
+        "LICENSE": "eb36e45c704dd0b59730115523e089b051852625b4db0a6fe76c991900af20e7"
       },
       "license": ["LICENSE"],
       "latest": {
@@ -90,34 +90,34 @@
     },
     "meshoptimizer": {
       "repository": "zeux/meshoptimizer",
-      "revision": "9e1f07b159d3cb777f1c67ed31fc11fd117986f4",
+      "revision": "67a14bf4845963b35b67f857234ab3baf62260d9",
       "archive": {
         "url": "https://github.com/zeux/meshoptimizer/archive/{revision}.tar.gz",
-        "sha256": "e753b45fbc410031bd69cb278180ae31fa0d5430d0c3e662e3a3b100467ce0b3",
+        "sha256": "ba2e07dbebe35e7d9777ffaa22b734490a618c9e7c58713a53f4caefe99397fb",
         "root": "meshoptimizer-{revision}"
       },
       "files": {
-        "src/meshoptimizer.h": "e3688ef553f603391747895a5c221ef1528574cc7f8173782417a96cb531f61b",
-        "src/allocator.cpp": "d2cc48691fe2f4c6d097bf7a766389cfb7f83ca14a5f747e3944332656d02254",
-        "src/clusterizer.cpp": "a2775edf77d86a9a5f0ca82f4635ce6ce741bbda79fd9a652ffc8c5dd61d3b0e",
+        "src/meshoptimizer.h": "ea0d98f121873cd0cf453a6adb2dcb6440198ccf05778d62bf937a046b6e7c7e",
+        "src/allocator.cpp": "036b0f875c51a086a6f66f4fff4818cded51e84a7bfa6490fd6fff54b2f8d32c",
+        "src/clusterizer.cpp": "b2320845bc96ab2894306c277a123cab5331d5f5cf63d514ff44c39afd53ee03",
         "src/indexanalyzer.cpp": "bff37aecb10cefa33f3f6a217413c6ac98899c23e6de5282420c60e6baf786ec",
-        "src/indexcodec.cpp": "2b98ede67ab4731e8ab54da794c46b735d659ea360666fe66bc5725c027fff6e",
+        "src/indexcodec.cpp": "d2eb6447afccd87d4cfef9d02b9e8396748df6d02b4f079f7f8a19a35b257e66",
         "src/indexgenerator.cpp": "f362cdcd8af10016333bf699347a9364335987f413f061e5b7e8cafe3b498948",
-        "src/meshletcodec.cpp": "f7bad517cb77a646ba0beef916ac42715c2fe18002f29e12c6cd4ccd5835e678",
-        "src/meshletutils.cpp": "4813a0c9e8648c6de53f317322fa17c9486ff024f186aa9d631e7c60ba96c33e",
+        "src/meshletcodec.cpp": "ff2a7cc2a7bd8db951525bc17d8c8e8915197b014904c20e63826c51a221d5ec",
+        "src/meshletutils.cpp": "3f97e91e762dfbdb90ad0609b956b7c2b5cb690e44a8d5f7fd64fbc5e4f29271",
         "src/opacitymap.cpp": "81037b530d10aaac80a43197294aef5b27b3ccf8d1e323c5ccdc0945fc4c5d69",
         "src/overdrawoptimizer.cpp": "a70412562f991133ce52b2833adee9de0a9029dc45312ada1eb5c2452dc4f3ee",
         "src/partition.cpp": "cf34f00dd7a550c7b18b31c35d683ac2efb9e1d711bcec411649d311477d4b2d",
         "src/quantization.cpp": "28282f555d42a118a6735f161b1ba78fcbe0d1810a6a337a399bd8471f79105e",
         "src/rasterizer.cpp": "2172e0ac82359a19f2880763e2088f51b7ec361b23fb54f743b618691967dbe5",
-        "src/remesher.cpp": "51a06f9d348709b99e2f750710cc607793c8a08c5486193d8622ca2a06f67fb2",
-        "src/simplifier.cpp": "719303b6970398631e30724e8eebc6cd2e7e08b67fe8ab7cbf7eecafdaa08616",
+        "src/remesher.cpp": "a4bcca7aff39462c0eb36a83a1111d3d46b32d5c397cd1309b3179f003ed0d10",
+        "src/simplifier.cpp": "d75a504c2371a9aabc4257ad19f5dc5fecff63d9b7c97d6ed3940dec5db33d7e",
         "src/spatialorder.cpp": "9005ee0069ed8c56797606de80c0cd951ab55ffb608bc3af83c4e5b2517371b1",
-        "src/stripifier.cpp": "e653e6be3a9b821016a1f6a90b756b971422f1246ebd03e60b478251a288bfd4",
-        "src/tangentspace.cpp": "1ba72a59793887e870e5cc2c31b9b3d38296b436ee2fcdfb2c9e409b480e4079",
+        "src/stripifier.cpp": "6021dde6b2cfd951a61b05a30b2cb7fb847b5b94662f4ceeb7be6d4187e8df32",
+        "src/tangentspace.cpp": "09c084279b3d306130cf04a13d4dd6e809a230ba171d960257950a82bee0506e",
         "src/vcacheoptimizer.cpp": "618429ef4db8ab9b16fde4e73dcf425d89452acbf103085478bc8b1761fa6689",
-        "src/vertexcodec.cpp": "6af26a85ed38daffb97d988e9704ffc257c690af05048304044bfc786699550f",
-        "src/vertexfilter.cpp": "780e7f95024b577b8adcb8ee2a2e442294ebd62a1b6aaf37627fc1ff3cac4ff3",
+        "src/vertexcodec.cpp": "c8516318d938a2c9e20fbf24769078ddb99d80ecb5ee11cc151ce7b00e4ed842",
+        "src/vertexfilter.cpp": "392e33f8581f14975b89e7a409ae5b789d3862134f8036f3c3e3b26ae9ed084d",
         "src/vfetchoptimizer.cpp": "aa534bb8150ca27ae229c58a0dc51f85f9acccbc5d4214f4c82edd91fc08e478",
         "LICENSE.md": "f03037ca7bad1e3eb7f4a63fa6084a8baabd5ba30d3c239a9a7f35705d873e26"
       },
@@ -140,17 +140,15 @@
         "LICENSE.txt": "5ed333fa2c0bcfa3e593b69545998426cdf5ba3d100892b1387206e0565dae27"
       },
       "license": ["LICENSE.txt"],
-      "latest": {
-        "git": "https://github.com/icculus/mojoshader.git",
-        "head": true
-      }
+      "latest": null,
+      "why": "held: newer revisions drop the shader compiler, preprocessor and assembler that the module's tests and its native library are built from"
     },
     "freetype": {
       "repository": "freetype/freetype",
-      "revision": "0a0221a1347e2f1e07c395263540026e9a0aa7c7",
+      "revision": "28c9638df3886c45ef9ff59c2d2179d627c0301d",
       "archive": {
         "url": "https://github.com/freetype/freetype/archive/{revision}.tar.gz",
-        "sha256": "11cd478953fc1d382f20a233b8e2aed6c31b47cbf0568c4bdb3334bcc1550698",
+        "sha256": "849b07d8cf06a29165c2100f674e8328685c9ff7db32608ce90043572e2ad563",
         "root": "freetype-{revision}"
       },
       "license": ["LICENSE.TXT", "docs/FTL.TXT"],
@@ -175,14 +173,14 @@
     },
     "imgui": {
       "repository": "ocornut/imgui",
-      "revision": "5319d1cffafd5045c4742892c38c9e5cfa23d195",
+      "revision": "23d6ea12104aa5e08583ff18841b27f7a545a328",
       "archive": {
         "url": "https://github.com/ocornut/imgui/archive/{revision}.tar.gz",
-        "sha256": "b649193495892e199ab6e8a04d281832c96f50afceade461f966ef9bcf20bde2",
+        "sha256": "56a4636fb508908b88ac3d068d6244f6d6c4d3027b1711376f322aabff2f3008",
         "root": "imgui-{revision}"
       },
       "files": {
-        "imgui.h": "27ce505daa602cc7cb69345606b14cccd8d4bc8b248c30765093416dead73ec8"
+        "imgui.h": "9bcf42f243bb022662863a551b3c81c508ac0b86dd44163028bfb9f165226d72"
       },
       "license": ["LICENSE.txt"],
       "latest": {
@@ -199,17 +197,15 @@
         "LICENSE": "992dc09524f6c215f1ae0ff7d26e8ce548b7212df65a09919dbafc98e2323b41"
       },
       "license": ["LICENSE"],
-      "latest": {
-        "git": "https://github.com/mjansson/rpmalloc.git",
-        "head": true
-      }
+      "latest": null,
+      "why": "held: the SDK's reviewed patches in stdlib/internal/bindings/rpmalloc-heaps are written against this revision and do not apply to newer ones"
     },
     "curl": {
       "repository": "curl/curl",
-      "revision": "curl-8_23_0",
+      "revision": "curl-8_24_0",
       "archive": {
         "url": "https://codeload.github.com/curl/curl/tar.gz/{revision}",
-        "sha256": "d0605d5883124ef5ae64c6d2b307e1417c482b362583b57491fdf37d9a99a792",
+        "sha256": "889729e3d720d3d50aecc11a7f28ad9a84d7eb32fa548e78f212640ac47f4932",
         "root": "curl-{revision}"
       },
       "latest": {
@@ -219,11 +215,11 @@
     },
     "vulkan_headers": {
       "repository": "KhronosGroup/Vulkan-Headers",
-      "revision": "v1.4.363",
+      "revision": "v1.4.371",
       "version": "^v(.+)$",
       "archive": {
         "url": "https://codeload.github.com/KhronosGroup/Vulkan-Headers/tar.gz/{revision}",
-        "sha256": "cbaf687d3c59b9666fe080e7f8396b6b4f4d344a768ee6b337c59852f4526b68",
+        "sha256": "8f420e53af977e012041f73eb30015bdde48445bfa5661a640ba2e977d091c20",
         "root": "Vulkan-Headers-{version}"
       },
       "latest": {
@@ -274,10 +270,10 @@
     },
     "x11": {
       "repository": "mirror/libX11",
-      "revision": "libX11-1.8.12",
+      "revision": "libX11-1.8.14",
       "archive": {
         "url": "https://www.x.org/releases/individual/lib/{revision}.tar.xz",
-        "sha256": "fa026f9bb0124f4d6c808f9aef4057aad65e7b35d8ff43951cef0abe06bb9a9a",
+        "sha256": "bbc78c46217174655c2b32b138ad119f3ac15f50808b4d0b3a2677a4b1afc950",
         "root": "{revision}"
       },
       "files": {
@@ -290,10 +286,10 @@
     },
     "xorgproto": {
       "repository": "Official X.Org release archive",
-      "revision": "xorgproto-2024.1",
+      "revision": "xorgproto-2026.1",
       "archive": {
         "url": "https://www.x.org/releases/individual/proto/{revision}.tar.xz",
-        "sha256": "372225fd40815b8423547f5d890c5debc72e88b91088fbfb13158c20495ccb59",
+        "sha256": "f9bfe4a9ed8c8ab9d2a3b0d49797f046052dadd06b7a8b45dbffaffb137e8290",
         "root": "{revision}"
       },
       "usage": "Official native X11 protocol constants for real-server regression; no new Jai exports",
@@ -304,14 +300,14 @@
     },
     "libevdev": {
       "repository": "Official freedesktop.org release archive",
-      "revision": "libevdev-1.13.4",
+      "revision": "libevdev-1.14.0",
       "archive": {
         "url": "https://www.freedesktop.org/software/libevdev/{revision}.tar.xz",
-        "sha256": "f00ab8d42ad8b905296fab67e13b871f1a424839331516642100f82ad88127cd",
+        "sha256": "5a0966c7110648665983848bad696c7acba614a2160d2865d535397101007332",
         "root": "{revision}"
       },
       "files": {
-        "libevdev/libevdev.h": "afb637077d8b7636e7d9d31d96614c2cd99567a74a09e99a310bb8cae54f2789",
+        "libevdev/libevdev.h": "56189db3063c813c5d95e4f8a2e2b4f46404bd691eeea2261b12f7e17772d0d6",
         "libevdev/libevdev-uinput.h": "dffa904ffdde4cc09a8275720ccc3c2899cc9b1ab3742cbd9b2f3a0e15110d5a"
       },
       "latest": {
@@ -351,13 +347,13 @@
     },
     "dxc-sdk": {
       "repository": "microsoft/DirectXShaderCompiler",
-      "revision": "v1.8.2505",
+      "revision": "v1.10.2611",
       "files": {
-        "include/dxc/dxcapi.h": "1855295d3e9ed604a8f2b9dbd415a9d8f39f9e78b386f2f46fd00615da2cdfee",
+        "include/dxc/dxcapi.h": "a8d409642ded485ea4fd4c055f1199a13538f0393755c2d958ade281afed4ca0",
         "tools/clang/tools/dxcompiler/dxclibrary.cpp": "6fbfa9a82ba43962d5c042ef48d727ec7adba48529a05994d69601384caeace3",
-        "include/dxc/WinAdapter.h": "645600f7d2c5496a2ea187d218568f202f8661dc5150b1da665302196940267f",
-        "docs/SPIR-V.rst": "09cf683be5c02395deb42fb8b0b6db1ad19786ccf69854abacb0f252582d1d8a",
-        "include/dxc/Support/HLSLOptions.td": "6f99e52ff20b95f48860c70e82da37b3dfe50295b07cc3267bcb30289d818f2f"
+        "include/dxc/WinAdapter.h": "f5688a1408a8de8c0c35176bc900f21d7679d492215da94da4ab643cb66867f4",
+        "docs/SPIR-V.rst": "00b589d89d4f67d442fa29496378271ffe9dd092697c28d2cda26fe7963439a5",
+        "include/dxc/Support/HLSLOptions.td": "91876090a54315381d047aedb610a7c2d73087a95080b31bed75430095a11a0c"
       },
       "usage": "Official native SDK header and native implementation only, for COM reflection ABI and accepted buffer/ownership contracts; not a Jai compatibility check",
       "latest": {
@@ -974,6 +970,7 @@
         "src/cff/cff.c",
         "src/cid/type1cid.c",
         "src/gzip/ftgzip.c",
+        "src/hvf/hvf.c",
         "src/lzw/ftlzw.c",
         "src/pcf/pcf.c",
         "src/pfr/pfr.c",

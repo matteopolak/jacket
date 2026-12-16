@@ -82,6 +82,20 @@ class Reading(Fixture):
             for name in names:
                 self.assertIn(name, committed.names(), f"{module} reads {name}")
 
+    def test_every_source_is_regenerated_by_modules_the_generator_accepts(self):
+        import sys
+        from toolkit.repo import ROOT
+
+        sys.path.insert(0, str(ROOT / "tools/bindings/native"))
+        import generate
+
+        accepted = set(generate.MODULES) - generate.GL_PARTS
+        for name in Manifest().names():
+            for module in sources.modules_reading(name):
+                self.assertIn(module, accepted, f"{name} is read by {module}")
+        self.assertIn("GL", sources.modules_reading("x11"))
+        self.assertNotIn("GL_GLX", sources.modules_reading("x11"))
+
 
 class Checking(Fixture):
     def test_the_newest_tag_is_the_highest_number_that_matches(self):
@@ -202,6 +216,16 @@ class Fetching(Fixture):
             self.assertEqual(sources.fetch_source(manifest, "tiny"), "/cache/package")
 
         pinned.assert_called_once_with("https://example.test/tiny/release-1.2.0/tiny-1.2.0.tar.gz", "a" * 64, "pinned/" + "a" * 64)
+
+
+class Generating(unittest.TestCase):
+    def test_the_generator_tools_are_built_before_any_module_is_generated(self):
+        calls = []
+        done = mock.Mock(returncode=0, stdout="", stderr="")
+        with mock.patch.object(sources, "build_generator_tools", lambda: calls.append("tools")), \
+                mock.patch.object(sources.subprocess, "run", lambda *a, **k: calls.append("module") or done):
+            self.assertEqual(sources.generate_modules(["A", "B"]), [])
+        self.assertEqual(calls, ["tools", "module", "module"])
 
 
 class Reporting(unittest.TestCase):

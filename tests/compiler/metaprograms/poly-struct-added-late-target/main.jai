@@ -12,7 +12,7 @@ get :: (b: *Box) -> int {
 }
 
 for_expansion :: (stack: Stack, body: Code, flags: For_Flags) #expand {
-    for i : 0..stack.count - 1 {
+    for i: 0..stack.count - 1 {
         `it := stack.items[i];
         `it_index := i;
         #insert body;
@@ -25,8 +25,9 @@ main :: () {
     print("%\n", get(*boxed));
 
     stack: Stack(int, 4);
+
     push(*stack, 5);
     push(*stack, 1);
 
-    for value : stack print("% ", value);
+    for value: stack print("% ", value);
 }

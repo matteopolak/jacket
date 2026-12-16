@@ -1055,7 +1055,7 @@ gm_build_declaration :: (cur: CXCursor, parent: CXCursor, only_structs: bool, ty
 
             defer array_free(children);
 
-            for child: children if clang_isExpression(child.kind) != 0 && gm_array_bound_position(cur, child) < 0 {
+            for child: children if clang_isExpression(child.kind) != 0 && gm_array_bound_position(cur, child) < 0 && gm_follows_declared_name(cur, child) {
                 errors_before := session.model_errors;
 
                 declaration.expression = gm_build_expression(child, cur);

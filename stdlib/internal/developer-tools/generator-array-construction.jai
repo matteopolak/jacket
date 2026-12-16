@@ -1,6 +1,18 @@
 #scope_module
 #import "Basic";
 
+// Whether the expression `child` of the declaration `cur` is written after the declared name, where an initializer
+// is. An expression before it belongs to the declared type, such as the `3` of `Stack<int, 3> items;`.
+gm_follows_declared_name :: (cur: CXCursor, child: CXCursor) -> bool {
+    name_file, begin_file: CXFile;
+    name_offset, begin_offset: u32;
+
+    clang_getExpansionLocation(clang_getCursorLocation(cur), *name_file, null, null, *name_offset);
+    clang_getExpansionLocation(clang_getRangeStart(clang_getCursorExtent(child)), *begin_file, null, null, *begin_offset);
+
+    return !name_file || begin_file != name_file || begin_offset >= name_offset;
+}
+
 // SDK child traversal order is not array dimension order. Match native expression
 // extents to the declarator's bracket ranges, ordered from outermost to innermost.
 // Ambiguous macro/source extents remain diagnosed instead of assigning a wrong bound.

@@ -85,6 +85,53 @@ class AptConfiguration(unittest.TestCase):
                 (root / "jai-ci-sources.list.d/ubuntu.list").read_text(), source
             )
 
+    def configure_with(self, root, env):
+        return subprocess.run(
+            [
+                "bash",
+                "-euo",
+                "pipefail",
+                "-c",
+                'source "$1"; sudo() { "$@"; }; apt_configure "$2"',
+                "test",
+                str(SCRIPT),
+                str(root),
+            ],
+            text=True,
+            capture_output=True,
+            env={
+                **{
+                    k: v
+                    for k, v in os.environ.items()
+                    if k.lower() not in ("http_proxy", "https_proxy", "jai_apt_archives")
+                },
+                "JAI_APT_MIRRORS": "/nonexistent/apt-mirrors.txt",
+                **env,
+            },
+        )
+
+    def test_a_proxy_in_the_environment_reaches_apt(self):
+        # apt runs under sudo, which drops the proxy variables, so they are written into apt's own
+        # configuration.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "sources.list").write_text("deb http://archive.ubuntu.com/ubuntu noble main\n")
+            result = self.configure_with(
+                root, {"https_proxy": "http://proxy.test:3128", "HTTP_PROXY": "http://plain.test:8080"}
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            config = (root / "apt.conf.d/80jai-ci-network").read_text()
+            self.assertIn('Acquire::https::Proxy "http://proxy.test:3128";', config)
+            self.assertIn('Acquire::http::Proxy "http://plain.test:8080";', config)
+
+    def test_no_proxy_in_the_environment_writes_none(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "sources.list").write_text("deb http://archive.ubuntu.com/ubuntu noble main\n")
+            result = self.configure_with(root, {})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("Proxy", (root / "apt.conf.d/80jai-ci-network").read_text())
+
     def test_missing_base_sources_fail_before_replacing_configuration(self):
         with tempfile.TemporaryDirectory() as tmp:
             result = self.configure(tmp)

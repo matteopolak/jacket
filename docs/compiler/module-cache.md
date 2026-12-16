@@ -179,16 +179,16 @@ An artifact is a pure function of its base key and validated dependencies: no ti
 
 ## 5. Storage
 
-- **Where.** One store per user, under the user cache folder `jacket/units/` (`~/Library/Caches`, `$XDG_CACHE_HOME` or `~/.cache`, `%LOCALAPPDATA%`; the same root the other jacket caches use), overridden by `JAIC_CACHE_DIR` or `jacket.toml`. The store is shared by `jaic`, `jacket` and `jailsp`. Nothing is written into a project. Project units are separated by their path being part of the key.
+- **Where.** One store per project, in its [output folder](../tools/output-folder.md) at `target/cache/units/`, beside the other build intermediates. `jacket build`, `jacket run`, `jacket test` and `jailsp` in that project all use it, so the editor and builds share units. Plain `jaic` without a `jacket.toml` keeps it beside its output, in the intermediates folder (`-intermediate_path`, else `.build/units/`). Each project builds its stdlib and package units once, on its first compile; nothing is shared between projects or written outside the project.
 - **Layout.** `v<format>/<build stamp>/<aa>/<base key>/` holds `iface.unit` and, beside it, `bodies/<n>` and `instances/<key>`, all immutable. A unit's entries are listed in `entries`, an append-only file of one line per entry.
 - **Build stamp.** The hash of the compiler's sources made at build time, as `jaic_backend_stamp` is for the backend (`lazy-backend.md`), not the version string: a development build changes semantics without changing the version. A release uses its version and commit.
-- **Format version.** An integer in the directory name and header. A reader never reads another format and never migrates; old directories are deleted by eviction. Any change to what an artifact may contain bumps it.
+- **Format version.** An integer in the directory name and header. A reader never reads another format and never migrates; old directories are removed by the output folder's eviction. Any change to what an artifact may contain bumps it.
 - **Writing.** Write to a temporary name in the same folder, then rename. Content is deterministic, so two processes that race write the same bytes and either may win. There is no lock for reading or writing. On Windows a replace that fails because a file is open is ignored.
 - **Reading.** Read whole files in the first steps; map them once decoding on demand matters. Every section has a checksum, checked when it is decoded. A bad one is a miss and the file is removed.
-- **Size and eviction.** Default limit 2 GiB. A hit touches the unit's folder at most once an hour. When a process finds the store over the limit at exit it takes `gc.lock` (try only: others skip), removes whole unit folders by oldest touch and any folder of another build stamp or format first. Eviction never runs inside a compile that is reading.
+- **Size and eviction.** The store is one entry of kind `units` in the output folder's index, so `jacket clean` removes it and the folder's size limit covers it. Folders of another build stamp or format go first. A running jacket or `jailsp` claims the entry, so eviction never removes it under a compile that is reading.
 - **Memory tier (`jailsp`).** Decoded artifacts are `Arc`s in an in-memory store shared by all compile workers, bounded by bytes, evicted least recently used, next to the existing compile cache (`semantic/cache.rs`).
 - **Failure.** If the store cannot be created or written, `jaic` prints one warning with the path and the reason and compiles without the cache. `-cache off` (and `jacket.toml`) turns it off without a warning. It never switches to another location.
-- **Releases** could ship a prebuilt stdlib store keyed by stdlib content, so a first compile is warm.
+- **Releases** could ship prebuilt stdlib units keyed by stdlib content, copied into a project's store on its first compile.
 
 ## 6. Use
 
@@ -206,7 +206,18 @@ The language server asks the same store. It writes **interface-only** artifacts 
 
 ### Machine code
 
-Cranelift and TPDE at `-O0` generate each function independently, given the symbol and signature of its callees. So the cache can hold a function's object code keyed by `hash(Func, backend id, target, debug and check options)`, with relocations to callees by stable symbol name, and the unit's functions and instances are emitted from those pieces. Data (constants, type info) is emitted per unit with deduplicating sections. Optimized builds are not cached: they inline across units and balance the whole program (`partition.rs`), so a change anywhere can change any unit. Per-unit machine code must be measured against the extra link time of many objects; if it costs more than it saves, functions are packed into one object per build in a stable order.
+Cranelift and TPDE at `-O0` generate each function independently, given the symbol and signature of its callees. So the cache can hold a function's object code keyed by `hash(Func, backend id, target, debug and check options)`, with relocations to callees by stable symbol name, and the unit's functions and instances are emitted from those pieces. Data (constants, type info) is emitted per unit with deduplicating sections. Optimized builds are cached per codegen unit in step (f), below. Per-unit machine code must be measured against the extra link time of many objects; if it costs more than it saves, functions are packed into one object per build in a stable order.
+
+### Optimized builds
+
+`-O2` and `-o` builds are split today by `partition::flat`, which balances the whole program by size, so one edit moves functions between units and every unit is optimized again. Step (f) makes them incremental:
+
+- **Stable units.** Functions are grouped into codegen units by module (small modules together, large ones split by a stable hash of their symbol names), so an edit changes only its own unit. This needs step 0's stable names.
+- **Cached objects.** Each unit's optimized object is stored under `hash(unit IR, target, options, LLVM version)`.
+- **Inlining across units.** ThinLTO through LLVM's C API: each unit is optimized alone, a summary step decides which functions each unit imports, and LLVM's own ThinLTO cache, pointed into the store, keys each result by the unit and the exact functions it imported. An edit re-optimizes the changed unit and the units that imported from it.
+- **Linking** stays whole-program.
+
+Splitting by module and inlining through ThinLTO can produce slower code than one whole-program unit. Measure it on `benchmarks/runtime` and the examples (instructions and cycles). If the loss is negligible, `-O2` becomes incremental; otherwise only `-o` and development profiles are, and release builds stay whole-program.
 
 ### Incremental rebuilds
 
@@ -220,21 +231,32 @@ Each step ships alone and is measured. Targets are goals to check, not results. 
 | --- | --- | --- | --- | --- |
 | 0 | Id-independent output (symbol names, trace hash, partition order from symbolic ids). The symbolic ids and the observation frames (options, probes), the reason-code detector, `-cache_stats`, **with no cache**: it prints which units would be rerun, for the stdlib and the corpus (run in `tools/bench`). | Symbol and hash changes visible in backtraces. Observation frames cost a bit set per option read. | The scramble tests; the options mutation test; the list of rerun units compared with the allowed list. | No compile slowdown above 1%. A list of rerun units whose size decides the plan: if more than about 5% of imported stdlib modules are rerun, fix them before step (b). |
 | (a) | `export_unit` and `import_unit`, in memory, in `jailsp` (an `Arc` store shared by workers). Interface and effects only, no bodies. Exercises the whole symbolic ABI with no disk. | The largest: loading entities lazily into scopes and `module_lookup`. | Round trip: compile, export, import into a fresh `Compiler`, and compare every hover, definition and diagnostic for the unit's users with an uncached compile (the existing editor tests, run twice). `JAIC_TYPE_SCRAMBLE` and `JAIC_PROC_SCRAMBLE`. | `jailsp` second-and-later compiles of programs importing already seen modules: declare-and-load phase at most a quarter of today's; a check of a stdlib-only program at least 1.6x faster; editor limits (10 ms) unchanged. |
-| (b) | On-disk store: manifest, validation, atomic writes, eviction, `jaic -cache`. Interfaces only; bodies are still checked. | Stale hits (wrong dependencies); disk errors. | Differential run above; kill the writer at random; eight processes at once on one store; flip each option; edit each file kind; corrupt bytes. Fuzzed edit sequences (rename, add and remove a declaration, change a signature, toggle `#if`, change a module parameter) compared with a clean compile. | Warm `jaic -check` of the `examples/` at least 1.6x faster; a cold compile that writes at most 5% slower. |
+| (b) | On-disk store: manifest, validation, atomic writes, eviction, `jaic -cache`. Interfaces only; bodies are still checked. The test harnesses (`test-support` for the Rust suites, `jacket test`) point every compile of one run at a single store, so tests in temporary folders share units instead of each starting cold. | Stale hits (wrong dependencies); disk errors. | Differential run above; kill the writer at random; eight processes at once on one store; flip each option; edit each file kind; corrupt bytes. Fuzzed edit sequences (rename, add and remove a declaration, change a signature, toggle `#if`, change a module parameter) compared with a clean compile. | Warm `jaic -check` of the `examples/` at least 1.6x faster; a cold compile that writes at most 5% slower; total instructions of the `jaic-cli` suite and the stdlib `jacket test` run measured before and after. |
 | (c) | Body cache with early cutoff: bodies in artifacts and in sidecars, the `body_hash` and `interface_hash` split, `#run` results with the functions they ran. Also covers the program's own bodies by entity and source hash. | Wrong cutoff leaving a stale body or `#run` result. | An edit-sequence fuzzer that makes body-only, signature-only, template-body and constant edits and checks the set of rebuilt units against the expected set, and the results against a clean compile. | Edit of one body: front end at most 30% of a full compile. Unchanged recompile: the front end is the program's own parse and declare. |
 | (d) | Template shapes and the instance store: instances as sidecar files under their home unit, `jacket cache warm`. | Instance keys missing something the body observed. | Compare instance bodies with and without the store over every instantiation in the corpus; instances of types from edited units must miss. | A second program using the same `Array`, `Hash_Table` and `String_Builder` instances spends near no time checking them; check time of `examples/` down by the share instances took (measured in step 0). |
 | (e) | Machine code per function at `-O0` (Cranelift, TPDE, and LLVM at `-O0` if it holds up). | Many small objects raise link time; debug info across units. | Identical executables with and without the cache and after edits; a program's output and `-emit_ir` identical. | `-O0` rebuild after a one-line edit at most 40% of a full build, link time not counted. |
+| (f) | Optimized builds per codegen unit: stable module-based units, cached objects, ThinLTO with its cache in the store. | Slower generated code than whole-program optimization; ThinLTO through the C API. | Identical program output with and without the cache and after edits; runtime instructions and cycles of `benchmarks/runtime` compared with today's single-unit `-O2`. | `-O2` rebuild after a one-line edit at most 25% of a full `-O2` build, link time not counted; runtime within 2% of single-unit `-O2`, or the step applies only to `-o` and development profiles. |
 
 ## 8. Open questions
 
 1. **On by default?** Recommendation: on in `jailsp` and `jacket` once (b) has run clean through the fuzzers for a release cycle; `jaic` opt-in (`-cache`) until (c), then on.
-2. **Where the store lives.** Recommendation: per user only, `JAIC_CACHE_DIR` to override. A project-local folder pollutes the tree and does not share the stdlib.
-3. **Hash function.** Recommendation: SHA-256 (`sha2` is already pinned for `jacket`) for sources and keys, because projects are untrusted input and a store is shared; switch to BLAKE3 only if hashing shows in a profile.
+2. **Where the store lives.** Decided: per project, in `target/cache/units/`. Sharing the stdlib between projects saves one first build per project, which is not worth build output outside the project.
+3. **Hash function.** Recommendation: SHA-256 (`sha2` is already pinned for `jacket`) for sources and keys, because projects are untrusted input; switch to BLAKE3 only if hashing shows in a profile.
 4. **Artifact encoding.** Recommendation: hand-written, indexed tables for the interface (a lookup must not decode the whole unit) and plain length-prefixed records for blocks; no serde format, whose decode would cost what the cache saves.
 5. **Cycles.** Recommendation: rerun until step 0 counts them in the stdlib and the corpus.
 6. **Compiler-API and environment units.** Recommendation: rerun, never record inputs, unless step 0 shows a stdlib or corpus module of the common set among them.
 7. **Per-entity dependencies instead of per-unit interface hashes.** Recommendation: not yet; decide on the step (c) stats of importers rerun for nothing.
-8. **Machine code granularity.** Recommendation: per function at `-O0` only; no cache for optimized builds.
+8. **Machine code granularity.** Recommendation: per function at `-O0`, per codegen unit at `-O2` (step (f)).
 9. **Ship a prebuilt stdlib store in releases?** Recommendation: yes after (b), keyed by stdlib content and build stamp, so first use is warm. It adds release size (to be measured) and one more thing a release test must check.
 10. **Default size limit.** Recommendation: 2 GiB, from the measured artifact size of the stdlib plus a few projects; revisit after (b).
 11. **Symbol names and trace hashes change in step 0.** Recommendation: accept, as breaking our own output is allowed, and note it in the changelog.
+
+## 9. Experiments
+
+Measurements to run alongside the steps. Each decides a design choice, so record the numbers (instructions and cycles) in this document.
+
+1. **Link time share.** How much of a `-O0` and an `-O2` rebuild is linking, for focus, the examples and kvdb, with the system linker, `lld` and `mold` (Linux). If linking dominates after step (e), a faster default linker is the next lever.
+2. **Split debug information.** `-gsplit-dwarf` on Linux and leaving debug information in the objects on macOS (no `dsymutil` at build time), and how much link time each saves.
+3. **Module-based units against whole-program `-O2`.** The runtime cost of step (f)'s split, before it is built: emit IR, split by module with `llvm-split`, run ThinLTO with the LLVM tools, and compare.
+4. **A process that stays running.** `jacket watch` (or a build server shared with `jailsp`) keeps decoded units in memory between builds, so a rebuild reads nothing from disk. Measure what disk decoding costs after step (b) before deciding.
+5. **Prebuilt stdlib units in releases** (open question 9): their size, and how long a first build of a new project takes with and without them.

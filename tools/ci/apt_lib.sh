@@ -22,11 +22,17 @@ apt_configure() {
   sudo install -d "$parts" "$apt_root/apt.conf.d"
   sudo rm -f "$parts/ubuntu.sources" "$parts/ubuntu.list"
   sudo install -m 0644 "$base" "$parts/$name"
+  # apt runs under sudo, which drops the proxy variables, so a proxy the environment names is
+  # written into apt's own configuration.
+  local proxies=() http_proxy_url=${http_proxy:-${HTTP_PROXY:-}} https_proxy_url=${https_proxy:-${HTTPS_PROXY:-}}
+  [[ -n "$http_proxy_url" ]] && proxies+=("Acquire::http::Proxy \"$http_proxy_url\";")
+  [[ -n "$https_proxy_url" ]] && proxies+=("Acquire::https::Proxy \"$https_proxy_url\";")
   printf '%s\n' \
     'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' \
     'APT::Update::Error-Mode "any";' \
     'Dir::Etc::sourcelist "/dev/null";' \
     "Dir::Etc::sourceparts \"$parts\";" \
+    ${proxies[@]+"${proxies[@]}"} \
     | sudo tee "$apt_root/apt.conf.d/80jai-ci-network" > /dev/null
   # JAI_APT_ARCHIVES: a directory the job caches between runs (setup-unix), so packages come from
   # the cache instead of the mirror. apt keeps what it downloads there.
