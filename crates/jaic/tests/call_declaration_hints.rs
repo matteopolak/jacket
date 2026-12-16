@@ -570,3 +570,21 @@ fn a_repeated_load_is_reported_in_the_style_of_the_other_messages() {
 fn rendered_file(source: &str) -> String {
     test_support::compiler::compile_main_file(source).expect_err("an error")
 }
+
+#[test]
+fn a_name_declared_twice_is_reported_at_the_declaration_written_later() {
+    // The declaration in the `#if` is entered after the one written below it.
+    let source = "#if true {\nLimit :: 4;\n}\nLimit := 5;\nmain :: () { }\n";
+    let (_, error) = failure(source);
+    let at = |line: usize| {
+        source
+            .lines()
+            .take(line)
+            .map(|l| l.len() + 1)
+            .sum::<usize>()
+    };
+
+    assert_eq!(error.message, "`Limit` is already declared in this scope");
+    assert_eq!(error.span.start as usize, at(3));
+    assert_eq!(error.notes[0].0.start as usize, at(1));
+}

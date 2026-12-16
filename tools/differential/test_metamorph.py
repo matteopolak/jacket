@@ -148,6 +148,14 @@ class TransformTests(unittest.TestCase):
         b = meta.apply(program(SAMPLE), ["shuffle"], random.Random(5)).read("main.jai")
         self.assertEqual(a, b)
 
+    def test_shuffle_keeps_the_overloads_of_a_name_in_their_order(self):
+        text = "f :: (a: int) { }\ng :: 1;\nf :: (a: float) { }\nh :: 2;\nf :: (a: string) { }\n"
+        for seed in range(40):
+            v = meta.apply(program(text), ["shuffle"], random.Random(seed))
+            if v is not None:
+                heads = [line for line in v.read("main.jai").splitlines() if line.startswith("f ::")]
+                self.assertEqual(heads, ["f :: (a: int) { }", "f :: (a: float) { }", "f :: (a: string) { }"])
+
     def test_a_chunk_ending_the_file_without_a_newline_still_ends_its_line(self):
         v = meta.apply(program("a :: 1;\nb :: 2;"), ["shuffle"], random.Random(0))
         if v is not None:
@@ -167,6 +175,14 @@ class TransformTests(unittest.TestCase):
         self.assertEqual(origin_lines_match(p, v), [])
         self.assertEqual(set(v.project_files()), {"main.jai", *parts})
 
+    def test_split_and_build_string_leave_the_overloads_of_a_name_where_they_are(self):
+        text = "f :: (a: int) { }\nf :: (a: float) { }\ng :: 1;\nh :: 2;\nmain :: () { }\n"
+        for name in ("split", "build_string"):
+            for seed in range(30):
+                v = meta.apply(program(text), [name], random.Random(seed))
+                if v is not None:
+                    self.assertEqual(v.read("main.jai").count("f :: ("), 2, (name, seed))
+
     def test_split_is_not_applied_to_a_file_with_scope_directives(self):
         _, v = self.apply("split", "a :: 1;\n#scope_file\nb :: 2;\nc :: 3;\n")
         self.assertIsNone(v)
@@ -182,6 +198,14 @@ class TransformTests(unittest.TestCase):
         for line, origin in zip(v.harness.text.splitlines(), v.harness.origin):
             self.assertEqual(p.read(origin[0]).splitlines()[origin[1] - 1], line)
 
+    def test_build_string_keeps_a_declaration_an_import_argument_needs(self):
+        text = ("Color :: enum { GREEN; }\nTag :: #import \"Basic\"(TAG = Color.GREEN);\n"
+                "other :: () -> int { return 1; }\nmain :: () { }\n")
+        for seed in range(30):
+            v = meta.apply(program(text), ["build_string"], random.Random(seed))
+            if v is not None:
+                self.assertIn("Color :: enum", v.read("main.jai"))
+
     def test_build_string_leaves_build_programs_alone(self):
         _, v = self.apply("build_string", SAMPLE + '#import "Compiler";\n#run { w := compiler_create_workspace("x"); }\n')
         self.assertIsNone(v)
@@ -190,10 +214,18 @@ class TransformTests(unittest.TestCase):
         _, v = self.apply("build_string", SAMPLE + "#if false {\n}\n")
         self.assertIsNone(v)
 
-    def test_build_string_waits_for_top_level_run_assert_and_poke_name(self):
+    def test_build_string_keeps_what_bodies_read_when_a_directive_runs_code(self):
+        # `#run main();` compiles the bodies it reaches before the string is added.
         for directive in ("#run main();", "#assert true;", "#poke_name M x;"):
-            _, v = self.apply("build_string", SAMPLE + directive + "\n", seed=3)
-            self.assertIsNotNone(v, directive)
+            applied = False
+            for seed in range(20):
+                v = meta.apply(program(SAMPLE + "extra :: 1;\n" + directive + "\n"), ["build_string"], random.Random(seed))
+                if v is not None:
+                    applied = True
+                    kept = v.read("main.jai")
+                    for word in ("add :: (", "Point :: struct", "LIMIT ::"):
+                        self.assertIn(word, kept, directive)
+            self.assertTrue(applied, directive)
 
     def test_wrap_if_balances_braces_and_adds_only_new_lines(self):
         p, v = self.apply("wrap_if", seed=4)
@@ -267,6 +299,31 @@ class TransformTests(unittest.TestCase):
         text = "total :: 5;\nf :: () -> int { total := 1; return total; }\n"
         self.assertIsNone(meta.apply(program(text), ["rename_locals"], random.Random(1)))
 
+    def test_rename_leaves_the_for_of_a_named_expansion_alone(self):
+        text = "f :: (tree: *T) -> int { total := 0; for: tree.Walk total += it; return total; }\n"
+        for seed in range(10):
+            v = meta.apply(program(text), ["rename_locals"], random.Random(seed))
+            if v is not None:
+                self.assertIn("for: ", v.read("main.jai"))
+                self.assertNotIn("for", v.names.values())
+
+    def test_rename_leaves_a_local_a_string_names(self):
+        text = 'f :: () -> string { account := 1; return sql("id %account.id"); }\n'
+        self.assertIsNone(meta.apply(program(text), ["rename_locals"], random.Random(1)))
+
+    def test_rename_leaves_a_local_a_macro_reads_through_a_backtick(self):
+        text = "bump :: () #expand { `count += 1; }\nf :: () -> int { count := 0; bump(); return count; }\n"
+        self.assertIsNone(meta.apply(program(text), ["rename_locals"], random.Random(1)))
+
+    def test_rename_leaves_a_keyword_declared_as_a_local(self):
+        text = "main :: () { context := 5; print(\"%\", context); }\n"
+        self.assertIsNone(meta.apply(program(text), ["rename_locals"], random.Random(1)))
+
+    def test_rename_leaves_the_locals_a_scope_value_can_name(self):
+        text = ("later :: (caller := #scope_caller) #expand { print(\"%\", caller.value); }\n"
+                "main :: () { value := 3; later(); }\n")
+        self.assertIsNone(meta.apply(program(text), ["rename_locals"], random.Random(1)))
+
     def test_rename_covers_for_loop_variables(self):
         p = program("f :: () -> int { r := 0; for item, pos: arr { r += item + pos; } return r; }\n")
         seen = set()
@@ -279,10 +336,21 @@ class TransformTests(unittest.TestCase):
                     self.assertNotRegex(new, rf"\b{old}\b")
         self.assertEqual(seen, {"item", "pos"})
 
+    def test_a_file_that_ends_inside_a_string_or_comment_is_left_alone(self):
+        for text in ('main :: () { text := "unfinished; }', "main :: () { }\n/* open\n"):
+            for name in ("add_unused", "comments", "wrap_if", "shuffle", "split"):
+                self.assertIsNone(meta.apply(program(text), [name], random.Random(1)), (name, text))
+
+    def test_wrap_if_counts_the_nesting_inside_a_line(self):
+        text = "main :: () {\n    x := " + "(" * 300 + "1" + ")" * 300 + ";\n}\n"
+        self.assertIsNone(meta.apply(program(text), ["wrap_if"], random.Random(1)))
+
     def test_stacking_applies_each_that_applies_and_build_string_last(self):
-        v = meta.apply(program(SAMPLE), ["build_string", "comments", "wrap_if"], random.Random(3))
-        self.assertTrue(v.applied[-1].startswith("build_string"))
-        self.assertIn("comments", v.applied)
+        for seed in range(20):
+            v = meta.apply(program(SAMPLE), ["build_string", "comments", "wrap_if"], random.Random(seed))
+            if v is not None and "comments" in v.applied and v.applied[-1].startswith("build_string"):
+                return
+        self.fail("no seed stacked all three")
 
     def test_nothing_applying_gives_none(self):
         self.assertIsNone(meta.apply(program("a :: 1;\n"), ["shuffle", "split"], random.Random(1)))
@@ -295,6 +363,12 @@ class DiagnosticTests(unittest.TestCase):
         "             ^^^\n"
         "help: write a number\n"
     )
+
+    def test_a_diagnostic_in_a_scrubbed_path_starts_a_diagnostic(self):
+        p = program("a :: 1;\n")
+        stderr = "<added string 1>:1:1: error[x]: bad\n<scratch>/root/main.jai:1:3: warning: later\n"
+        d = meta.parse_diagnostics(p, stderr, lambda f: f.rsplit("/", 1)[-1])
+        self.assertEqual([x.text for x in d], ["bad", "later"])
 
     def moved(self):
         p = program("a :: 1;\n\n\nb :: 2;\n\nc :: 3;\n\nfoo :: () { y: int = \"s\"; }\n")

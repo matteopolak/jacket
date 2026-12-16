@@ -137,6 +137,11 @@ impl Compiler {
             .iter()
             .filter(|((p, _), _)| p == path)
             .map(|(_, &id)| id)
+            // The instance a plain `#import` gets: one with ordinary parameters set is another.
+            .filter(|id| {
+                let m = &self.ns.modules[id.0 as usize];
+                m.params.iter().all(|(n, ..)| m.program_params.contains(n))
+            })
             .min_by_key(|id| id.0)
         else {
             return Ok(None);

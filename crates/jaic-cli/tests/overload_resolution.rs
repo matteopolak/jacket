@@ -64,3 +64,47 @@ fn overloads_that_a_type_cannot_rule_out_are_still_tried() {
 
     assert!(more < 8 * 60, "{more} more candidates for 60 more calls");
 }
+
+/// `jaic -check` of `main.jai` and `part.jai` (which `main.jai` loads) written beside each other.
+fn check_two_files(main: &str, part: &str) -> (bool, String) {
+    let dir = std::env::temp_dir().join(format!("overload-two-files-{}", std::process::id()));
+
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("main.jai"), main).unwrap();
+    fs::write(dir.join("part.jai"), part).unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_jaic"))
+        .arg(dir.join("main.jai"))
+        .args(["-check", "-no_color"])
+        .env(
+            "JAIC_STDLIB",
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../stdlib"),
+        )
+        .output()
+        .unwrap();
+
+    fs::remove_dir_all(&dir).ok();
+    (
+        output.status.success(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn polymorphic_overloads_in_two_files_of_a_module_are_ambiguous_like_those_in_one() {
+    let poly = "f :: (a: $T) -> int {\n    return 1;\n}\n";
+    let main = format!("#import \"Basic\";\n{poly}main :: () {{ f(1); }}\n#load \"part.jai\";\n");
+    let (ok, stderr) = check_two_files(&main, poly);
+
+    assert!(!ok, "{stderr}");
+    assert!(stderr.contains("is ambiguous"), "{stderr}");
+}
+
+#[test]
+fn a_constant_inserted_into_the_scope_of_a_code_of_another_file_is_seen_by_the_module() {
+    let main = "#import \"Basic\";\n\nuses :: () -> int {\n    g: Generated;\n    g.value = 5;\n    return g.value;\n}\n\nmain :: () {\n    declares();\n    if uses() != 5 exit(1);\n}\n#load \"part.jai\";\n";
+    let part = "Top :: #code();\n\ndeclares :: () {\n    #insert,scope(Top) \"Generated :: struct { value: int; }\";\n}\n";
+    let (ok, stderr) = check_two_files(main, part);
+
+    assert!(ok, "{stderr}");
+}

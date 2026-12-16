@@ -1,4 +1,5 @@
-// Every kind of type has a tag, so a switch over the tags can name each one.
+// Every kind of type has a tag, so a switch over the tags can name each one, `SCOPE` included, which
+// public code names though no value has it.
 #import "Basic";
 
 name_of :: (info: *Type_Info) -> string {
@@ -13,7 +14,8 @@ name_of :: (info: *Type_Info) -> string {
         case .TYPE; #through;
         case .CODE; #through;
         case .UNTYPED_LITERAL; #through;
-        case .UNTYPED_ENUM;
+        case .UNTYPED_ENUM; #through;
+        case .SCOPE;
             return "compile-time";
         case;
             return "other";
@@ -40,6 +42,7 @@ is_complete :: (info: *Type_Info) -> bool {
         case .CODE; #through;
         case .UNTYPED_LITERAL; #through;
         case .UNTYPED_ENUM; #through;
+        case .SCOPE; #through;
         case .VARIANT;
             return true;
     }
